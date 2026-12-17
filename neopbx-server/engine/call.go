@@ -371,9 +371,14 @@ type Call struct {
 	// channels, adoptFailed set once a write failed (adopt.go).
 	adoptWritten string
 	adoptFailed  bool
+	// adoptOn are the channels the last snapshot was written on.
+	adoptOn []asterisk.ChannelID
 	// takingOver is set while the application of an adopted call is made
 	// again (TakingOver).
 	takingOver bool
+	// adoptChannels are the application's channels while companions
+	// resume on an adopted call (AdoptSnoopFor).
+	adoptChannels []asterisk.ChannelID
 
 	// parties are the legs that talk once the call is answered: the
 	// caller's (or whoever took its place) and one other, or three in a

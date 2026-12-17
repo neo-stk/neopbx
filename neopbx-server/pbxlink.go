@@ -124,6 +124,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// Parking slots get their BLF hints, shared phones follow who is
 	// logged in at them.
 	feats.addParts(source)
+	// Queue login keys get a hint that follows the agent's login (#308).
+	source.Add(qs.Part())
 	// The address list becomes Asterisk's SIP ACL, after the trunks,
 	// whose addresses it always permits; the manager interface reports
 	// failed SIP requests (docs/security.md).
@@ -151,7 +153,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// never waits for the database (#383).
 	registry.Add("office hours", calls.Schedules().Run)
 	registry.Add("ring groups", ringgroups.For(calls).Run)
-	groups := &ringgroups.Runtime{Source: ringgroups.For(calls), Bus: bus}
+	// A member in do not disturb, or whose status ignores ring group
+	// calls, is left out (#314)
+	groups := &ringgroups.Runtime{Source: ringgroups.For(calls), Bus: bus, Availability: forwarding.GroupAvailability{Source: statuses}}
 	groups.Register(dests)
 	dialCodes := engine.NewDialCodes(statuses)
 	forwarding.RegisterFeatures(dialCodes, statuses, statuses.SetStatusByCode)
@@ -275,6 +279,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		return nil, err
 	}
 	calls.OnChange(svc.Changed)
+	// A queue's number or department moves its login keys' hints
+	qs.Store.OnChange(svc.Changed)
 	if sec != nil {
 		sec.OnChange(svc.Changed)
 	}

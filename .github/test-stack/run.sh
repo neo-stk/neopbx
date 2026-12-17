@@ -8,13 +8,15 @@
 #
 # Usage: run.sh [go test flags...]     for example: run.sh -count=20 -failfast
 #
-# CALLS_PART splits the run in four for CI, whose job runs them side by
+# CALLS_PART splits the run in five for CI, whose job runs them side by
 # side (#1465, #1389, #1499): "fax" runs only the fax tests (package
 # calls/faxcalls), "tryout" only the comparison of every try-out with a real
 # call (each case brings its own phone system), "slow" the five call tests
 # that took a third of the package's time (the connection tests against the
 # carrier simulator and the real network, the slow provider, the incoming
-# paths), "rest" everything else.
+# paths), "restart" the tests of calls that go on across a server restart
+# (every test in calls/adopt_test.go, each with a second engine start),
+# "rest" everything else.
 # Unset runs all of it.
 #
 # The image is NEOPBX_ASTERISK_IMAGE, by default neopbx-asterisk:dev
@@ -28,8 +30,13 @@ go=${GO:-go}
 part=${CALLS_PART:-}
 tryout='^TestTheTryOutTakesTheWayARealCallTakes$'
 slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying|TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister|TestAnExplicitUnregisterCancelsTheDeferredSignIn|TestChangingThePasswordWhileTheUnregisterWaits|TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider)$'
+# Every test calls/adopt_test.go defines, so a new one there is in the part
+restart="^($(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' calls/adopt_test.go | paste -sd '|'))\$"
 
 case "$part" in
+restart)
+	exec "$go" test -race -count=1 -v -tags calls -run "$restart" "$@" ./calls/
+	;;
 fax)
 	exec "$go" test -race -count=1 -tags calls "$@" ./calls/faxcalls/
 	;;
@@ -52,7 +59,7 @@ slow)
 	;;
 rest | "") ;;
 *)
-	echo "run.sh: CALLS_PART is fax, tryout, slow, rest or unset, not $part" >&2
+	echo "run.sh: CALLS_PART is fax, tryout, slow, restart, rest or unset, not $part" >&2
 	exit 2
 	;;
 esac
@@ -61,7 +68,7 @@ calls=$("$go" list -tags calls ./calls/...)
 skip=()
 if [ "$part" = rest ]; then
 	calls=$(echo "$calls" | grep -v '/calls/faxcalls$')
-	skip=(-skip "$tryout|$slow")
+	skip=(-skip "$tryout|$slow|$restart")
 fi
 # shellcheck disable=SC2086 # one package per word
 "$go" test -race -count=1 -tags calls "${skip[@]}" "$@" $calls ./carriersim/... ./provisioning/...

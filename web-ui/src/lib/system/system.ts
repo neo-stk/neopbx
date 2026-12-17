@@ -105,6 +105,7 @@ export const AREA_KEY: Readonly<Record<AreaKey, string>> = {
 	recordings: 'system.storage.area_recordings',
 	voicemail: 'system.storage.area_voicemail',
 	fax: 'system.storage.area_fax',
+	chat_files: 'system.storage.area_chat_files',
 	backups: 'system.storage.area_backups',
 	prompts: 'system.storage.area_prompts',
 	call_journal: 'system.storage.area_call_journal',
@@ -155,6 +156,24 @@ export function looksLikeAddress(a: string): boolean {
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a);
 }
 
+/**
+ * The templates the list names by a title of their own: the texts every
+ * mail shares; the live chat's, which holds two mails (the visitor's
+ * message to the company and the transcript to the visitor, #653); and a
+ * forwarded fax, whose subject is the same as a received fax's.
+ */
+const TEMPLATE_TITLE: Readonly<Record<string, string>> = {
+	common: 'system.mail.template_common',
+	live_chat: 'system.mail.template_live_chat',
+	fax_forwarded: 'system.mail.template_fax_forwarded'
+};
+
+/** A template's name in the list: its own title, else its mail's subject, else its name */
+export function templateTitle(m: { name: string; subject: string }, t: (key: string) => string): string {
+	const key = TEMPLATE_TITLE[m.name];
+	return key ? t(key) : m.subject || m.name;
+}
+
 /** The last part of a text's key: what the text is in its mail ("subject", "lead") */
 export function textName(key: string): string {
 	return key.slice(key.lastIndexOf('.') + 1);
@@ -163,7 +182,10 @@ export function textName(key: string): string {
 /** The kind of a text by its name, for its label: subject, lead, button, fact, greeting, footer or other */
 export function textKind(key: string): string {
 	const n = textName(key);
-	if (n.startsWith('subject')) return 'system.mail.text_subject';
+	// The live chat's two mails name their subjects by the mail (#653)
+	if (n.startsWith('subject') || n === 'offline_subject' || n === 'transcript_subject') {
+		return 'system.mail.text_subject';
+	}
 	if (n.startsWith('lead')) return 'system.mail.text_lead';
 	if (n === 'action' || n === 'open_console') return 'system.mail.text_button';
 	if (n.startsWith('fact')) return 'system.mail.text_fact';

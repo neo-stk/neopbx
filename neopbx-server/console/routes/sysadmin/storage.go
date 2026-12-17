@@ -43,6 +43,7 @@ var areaSettings = map[string]string{
 	"recordings":   "/admin/settings/recording#recording-retention",
 	"voicemail":    "/admin/incoming-calls/voicemail",
 	"fax":          "/admin/settings/mail#fax-retention-days",
+	"chat_files":   "/admin/messaging",
 	"backups":      "/admin/settings/backup",
 	"prompts":      "/admin/incoming-calls/announcements",
 	"call_journal": "/admin/settings/server#calling-retention",

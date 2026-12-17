@@ -8300,7 +8300,7 @@
     "value": "Värde",
     "value_hint_dtmf": "Siffror, * och # som telefonen skickar under ett samtal, till exempel en dörröppningskod.",
     "value_hint_park": "Numret på den delade parkeringsplatsen.",
-    "value_hint_queue_login": "Köns nummer, eller tomt för alla köer.",
+    "value_hint_queue_login": "Köns nummer, eller tomt för alla köer. Lampan lyser så länge agenten är inloggad; för alla köer, så länge agenten är inloggad i minst en.",
     "value_hint_speed_dial": "Ett internt eller externt nummer, eller en kod som *20*.",
     "value_hint_status": "Statusen att byta till, till exempel dnd eller away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Ångra alla ändringar?",
       "sheet_subtitle": "Språk: {lang}",
       "template_common": "Gemensamt för alla mejl",
+      "template_fax_forwarded": "Fax vidarebefordrat av en kollega",
+      "template_live_chat": "Livechatt: meddelande från webbplatsen och utskrift",
       "text_button": "Knapp",
       "text_fact": "Uppgift",
       "text_footer": "Sidfot",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Säkerhetskopior",
       "area_call_journal": "Samtalsjournal",
+      "area_chat_files": "Chattfiler",
       "area_database": "Databas",
       "area_event_log": "Händelselogg",
       "area_fax": "Fax",

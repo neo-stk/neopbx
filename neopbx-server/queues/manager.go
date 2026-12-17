@@ -44,6 +44,8 @@ type Options struct {
 type Snapshot struct {
 	Queues []Queue
 	Breaks map[string]bool
+	// Lamps are the queue login keys' lamps the phones show (#308).
+	Lamps []Lamp
 }
 
 // AgentChange is a change of an agent the engine made: LoggedIn is set for
@@ -82,11 +84,15 @@ type Manager struct {
 	numbers map[string]string // queue number -> queue id, for the directory
 
 	// Owned by the engine's loop.
-	queues      map[string]*queueState
-	agents      map[string]*agentState
-	waiting     []*caller
-	seq         int
-	overlay     map[overlayKey]bool
+	queues  map[string]*queueState
+	agents  map[string]*agentState
+	waiting []*caller
+	seq     int
+	overlay map[overlayKey]bool
+	// lamps are the queue login keys' lamps to keep set, lampState what
+	// each was set to last (#308).
+	lamps       []Lamp
+	lampState   map[Lamp]bool
 	dispatching bool
 	again       bool
 	dests       *engine.Destinations
@@ -188,7 +194,7 @@ func New(opts Options) *Manager {
 		opts: opts, log: opts.Logger,
 		numbers: map[string]string{},
 		queues:  map[string]*queueState{}, agents: map[string]*agentState{},
-		overlay: map[overlayKey]bool{},
+		overlay: map[overlayKey]bool{}, lampState: map[Lamp]bool{},
 	}
 }
 
@@ -206,6 +212,7 @@ func (m *Manager) Attach(ctx context.Context, eng *engine.Engine) error {
 			m.dispatch()
 			m.republish()
 		})
+		eng.OnConnect(func() { m.syncLamps(true) })
 		if snap != nil {
 			m.apply(*snap)
 		}
@@ -306,6 +313,7 @@ func (m *Manager) apply(snap Snapshot) {
 	for _, q := range m.queues {
 		m.publish(q)
 	}
+	m.setLamps(snap.Lamps)
 	m.dispatch()
 	if m.dests != nil {
 		// The callers a restart left waiting are taken over now
@@ -911,6 +919,7 @@ func (m *Manager) setLogin(q *queueState, mb *member, in bool, by AgentChange) {
 		m.opts.Persist(by)
 	}
 	m.publish(q)
+	m.syncLamps(false)
 }
 
 // loginAll logs an extension in or out of every queue it is an agent of,

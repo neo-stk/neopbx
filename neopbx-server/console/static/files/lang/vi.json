@@ -8300,7 +8300,7 @@
     "value": "Giá trị",
     "value_hint_dtmf": "Chữ số, * và # mà điện thoại gửi trong cuộc gọi, ví dụ mã mở cửa.",
     "value_hint_park": "Số của chỗ giữ cuộc gọi dùng chung.",
-    "value_hint_queue_login": "Số của hàng chờ, hoặc để trống cho mọi hàng chờ.",
+    "value_hint_queue_login": "Số của hàng chờ, hoặc để trống cho mọi hàng chờ. Đèn sáng khi nhân viên đang đăng nhập; với mọi hàng chờ, khi đăng nhập ít nhất một hàng chờ.",
     "value_hint_speed_dial": "Một số nội bộ hoặc bên ngoài, hoặc mã như *20*.",
     "value_hint_status": "Trạng thái để chuyển sang, ví dụ dnd hoặc away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Hoàn tác mọi thay đổi?",
       "sheet_subtitle": "Ngôn ngữ: {lang}",
       "template_common": "Dùng chung cho mọi email",
+      "template_fax_forwarded": "Fax do đồng nghiệp chuyển tiếp",
+      "template_live_chat": "Trò chuyện trực tiếp: tin nhắn từ trang web và bản ghi",
       "text_button": "Nút",
       "text_fact": "Thông tin",
       "text_footer": "Chân thư",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Bản sao lưu",
       "area_call_journal": "Nhật ký cuộc gọi",
+      "area_chat_files": "Tệp trò chuyện",
       "area_database": "Cơ sở dữ liệu",
       "area_event_log": "Nhật ký sự kiện",
       "area_fax": "Fax",

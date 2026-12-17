@@ -8300,7 +8300,7 @@
     "value": "Valeur",
     "value_hint_dtmf": "Chiffres, * et # envoyés par le téléphone pendant un appel, comme un code d'ouverture de porte.",
     "value_hint_park": "Le numéro de la place de parcage partagée.",
-    "value_hint_queue_login": "Le numéro de la file, ou vide pour toutes les files.",
+    "value_hint_queue_login": "Le numéro de la file, ou vide pour toutes les files. Le voyant est allumé tant que l'agent est connecté ; pour toutes les files, tant qu'il est connecté à au moins une.",
     "value_hint_speed_dial": "Un numéro interne ou externe, ou un code comme *20*.",
     "value_hint_status": "Le statut à activer, comme dnd ou away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Annuler tous les changements ?",
       "sheet_subtitle": "Langue : {lang}",
       "template_common": "Commun à tous les e-mails",
+      "template_fax_forwarded": "Fax transféré par un collègue",
+      "template_live_chat": "Chat en direct : message du site web et transcription",
       "text_button": "Bouton",
       "text_fact": "Information",
       "text_footer": "Pied de page",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Sauvegardes",
       "area_call_journal": "Journal des appels",
+      "area_chat_files": "Fichiers du chat",
       "area_database": "Base de données",
       "area_event_log": "Journal des événements",
       "area_fax": "Fax",

@@ -34,31 +34,8 @@ Future<void> _print() async {
   }
 }
 
-class _ObservedPopup extends FaxPopupWindow {
-  _ObservedPopup(super.window);
-
-  bool displayed = false;
-  bool ready = false;
-  @override
-  void update(PopupMessage data) {
-    ready = data['ready'] == true;
-    super.update(data);
-  }
-
-  late final void Function(PopupMessage) act;
-
-  @override
-  Future<void> open(void Function(PopupMessage) action) {
-    act = action;
-    return super.open((message) {
-      if (message['action'] == 'displayed' && message['page'] == 1) displayed = true;
-      action(message);
-    });
-  }
-}
-
-/// The fax window as the app drives it on Windows, where it is a process of
-/// its own (#1969): what the app shows in it is recorded, no window is made.
+/// The fax window as the app drives it, a process of its own (#1969): what the
+/// app shows in it is recorded, no window is made.
 class _RecordedFaxWindow extends FaxPopupWindow {
   _RecordedFaxWindow(super.window);
 
@@ -85,11 +62,9 @@ void main() {
   if (runFaxPopup()) return;
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  // Linux and macOS open a printout in the main window's New fax; Windows shows it in the fax window, a
-  // process of its own (#1969), and the main window stays in the tray (#2023)
-  final inMainWindow = !Platform.isWindows;
-
-  testWidgets('a system print shows its pages from the tray, in New fax or the fax window, and comes back from Fax', (
+  // A printout shows in the fax window, a process of its own (#1969), and the main window stays in the tray
+  // (#2023)
+  testWidgets('a system print shows its pages in the fax window from the tray, and comes back from Fax', (
     tester,
   ) async {
     const folder = String.fromEnvironment('NEOPBX_TEST_PRINTER');
@@ -97,7 +72,6 @@ void main() {
     final directory = printerDirectory()!;
     expect(File('$directory${Platform.pathSeparator}state.json').existsSync(), isFalse, reason: 'Use a fresh account');
     final repo = FakeFaxRepository();
-    var windows = 0;
     final faxWindows = <_RecordedFaxWindow>[];
     final container = await pumpApp(
       tester,
@@ -105,14 +79,9 @@ void main() {
       faxRepository: repo,
       overrides: [
         connectionProvider('fernhill').overrideWith((ref) async => null),
-        // Where printouts open in the main window, no fax window is made: one made would count here
         faxPopupFactoryProvider.overrideWith((ref) {
           final window = ref.watch(desktopWindowProvider);
-          return () {
-            windows++;
-            if (inMainWindow) return _ObservedPopup(window);
-            return (faxWindows..add(_RecordedFaxWindow(window))).last;
-          };
+          return () => (faxWindows..add(_RecordedFaxWindow(window))).last;
         }),
         startPrinterProvider.overrideWithValue(
           ({required wanted}) => LocalPrinter.start(
@@ -146,54 +115,28 @@ void main() {
     final untilNextSecond = Duration.millisecondsPerSecond - DateTime.now().millisecond;
     await Future<void>.delayed(Duration(milliseconds: untilNextSecond));
     await _print();
-    if (inMainWindow) {
-      // The window comes up from the tray with New fax and the printout's pages (no frames while it is hidden)
-      await waitFor('the printout held', () => printer().held != null, hidden: true);
-      await waitFor('the sender', () => repo.previews.isNotEmpty);
-      expect(await window.visible(), isTrue);
-      final id = printer().held;
-      expect(id, isNotNull);
-      final document = repo.previews.last.documents.single;
-      expect(document.mediaType, 'image/tiff');
-      expect(document.bytes.take(4), anyOf(equals([73, 73, 42, 0]), equals([77, 77, 0, 42])));
-      expect(find.text(document.name), findsOneWidget);
-      expect(printer().held, isNotNull);
-      final close = find.byKey(const ValueKey('fax-sender-close'));
-      await waitFor('the close button', () => close.hitTestable().evaluate().isNotEmpty);
-      await tester.tap(close);
-      await waitFor('the printout back in Fax', () => printer().waiting.singleOrNull?.id == id);
-      // Open brings it back into New fax, again in the main window
-      final previews = repo.previews.length;
-      await container.read(faxPrinterProvider.notifier).take();
-      await waitFor('the sender again', () => repo.previews.length > previews);
-      expect(printer().held, id);
-      await waitFor('the close button again', () => close.hitTestable().evaluate().isNotEmpty);
-      await tester.tap(close);
-      await waitFor('the printout back in Fax again', () => printer().waiting.singleOrNull?.id == id);
-      expect(windows, 0);
-      debugPrint(
-        'desktop fax: ${Platform.operatingSystem} brought the window up with ${document.bytes.length} TIFF bytes in New fax',
-      );
-    } else {
-      // The fax window shows the printout's first page, ready to send; the main window stays in the tray
-      bool ready() => faxWindows.lastOrNull?.shown == true && faxWindows.last.state['ready'] == true;
-      await waitFor('the fax window with its pages', ready, hidden: true);
-      expect(await window.visible(), isFalse, reason: 'the main window came up with the fax window');
-      final id = printer().held;
-      expect(id, isNotNull);
-      expect(faxWindows.last.state['pages'], greaterThan(0));
-      expect(faxWindows.last.state['image'], isNotNull);
-      // Closing it keeps the printout in Fax, and Open shows it in the fax window again
-      faxWindows.last.act({'action': 'close'});
-      await waitFor('the printout back in Fax', () => printer().waiting.singleOrNull?.id == id, hidden: true);
-      final opened = faxWindows.length;
-      await container.read(faxPrinterProvider.notifier).take();
-      await waitFor('the fax window again', () => faxWindows.length > opened && ready(), hidden: true);
-      expect(printer().held, id);
-      faxWindows.last.act({'action': 'close'});
-      await waitFor('the printout back in Fax again', () => printer().waiting.singleOrNull?.id == id, hidden: true);
-      debugPrint('desktop fax: windows showed the printout in the fax window, ${faxWindows.length} times');
-    }
+    // The fax window shows the printout's first page, ready to send; the main window stays in the tray
+    bool ready() => faxWindows.lastOrNull?.shown == true && faxWindows.last.state['ready'] == true;
+    await waitFor('the fax window with its pages', ready, hidden: true);
+    expect(await window.visible(), isFalse, reason: 'the main window came up with the fax window');
+    final id = printer().held;
+    expect(id, isNotNull);
+    expect(faxWindows.last.state['pages'], greaterThan(0));
+    expect(faxWindows.last.state['image'], isNotNull);
+    // Closing it keeps the printout in Fax, and Open shows it in the fax window again
+    faxWindows.last.act({'action': 'close'});
+    await waitFor('the printout back in Fax', () => printer().waiting.singleOrNull?.id == id, hidden: true);
+    final opened = faxWindows.length;
+    await container.read(faxPrinterProvider.notifier).take();
+    await waitFor('the fax window again', () => faxWindows.length > opened && ready(), hidden: true);
+    expect(printer().held, id);
+    faxWindows.last.act({'action': 'close'});
+    await waitFor('the printout back in Fax again', () => printer().waiting.singleOrNull?.id == id, hidden: true);
+    debugPrint(
+      'desktop fax: ${Platform.operatingSystem} showed the printout in the fax window ${faxWindows.length} times',
+    );
+    // The main window back on screen: a hidden window draws no frames on Linux, and the steps below pump them
+    await window.show();
     await container.read(faxPrinterProvider.notifier).discard(printer().waiting);
     await waitFor('the empty queue', () => printer().count == 0);
     expect(repo.sent, isEmpty);

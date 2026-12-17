@@ -41,6 +41,11 @@ func (c *Call) SetValue(key string, v any) {
 		c.values = map[string]any{}
 	}
 	c.values[key] = v
+	if key == ValueRecording || key == ValueRecordingAsked {
+		// What the caller said about recording holds across a restart
+		// from the moment they said it (#2016)
+		c.SnapshotChanged()
+	}
 }
 
 // Forward counts a forward of the call from one destination to another.

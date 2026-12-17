@@ -695,6 +695,11 @@ type Hint struct {
 	// into that department's hint context; empty puts it into
 	// HintContext.
 	Department string
+	// State names a device state the server sets, "Stasis:<State>", in
+	// place of the custom state of the extension: a queue login key's
+	// lamp follows one agent's login (#308). Lowercase letters, digits
+	// and dashes.
+	State string
 }
 
 // CustomStateName returns the name of the device state the server sets

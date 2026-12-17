@@ -27,6 +27,8 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationWillFinishLaunching(_ notification: Notification) {
     super.applicationWillFinishLaunching(notification)
+    // The fax window's own process: a window of the app, no second app in the Dock
+    if FaxWindowPlugin.wanted { NSApp.setActivationPolicy(.accessory) }
     NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main
     ) { [weak self] _ in
@@ -63,6 +65,56 @@ class AppDelegate: FlutterAppDelegate {
     DesktopLinksPlugin.deliver(urls.map { $0.absoluteString })
     NSApp.activate(ignoringOtherApps: true)
     mainFlutterWindow?.makeKeyAndOrderFront(nil)
+  }
+}
+
+/// `org.neopbx.app/fax_process` in the fax window's own process (#1969): the
+/// app starts itself with `--fax-window <socket>` and talks to it over that
+/// socket (lib/features/desktop/fax_printer/fax_process.dart). "show" raises
+/// the window over the others, "hide" hides it, and closing it hides it and
+/// calls "closed": the printout stays in Fax.
+final class FaxWindowPlugin: NSObject, FlutterPlugin {
+  static weak var window: NSWindow?
+  private static var channel: FlutterMethodChannel?
+
+  static var wanted: Bool { CommandLine.arguments.contains("--fax-window") }
+
+  /// The socket the window's Dart connects to: the argument after `--fax-window`.
+  static var socket: String? {
+    let args = CommandLine.arguments
+    guard let at = args.firstIndex(of: "--fax-window"), at + 1 < args.count else { return nil }
+    return args[at + 1]
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "org.neopbx.app/fax_process", binaryMessenger: registrar.messenger)
+    self.channel = channel
+    registrar.addMethodCallDelegate(FaxWindowPlugin(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "show":
+      // Raised once for each printout: nothing else raises it
+      if let window = Self.window {
+        window.alphaValue = 1
+        window.ignoresMouseEvents = false
+        window.level = .floating
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+      }
+      result(nil)
+    case "hide":
+      Self.window?.orderOut(nil)
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  static func closeRequested() {
+    window?.orderOut(nil)
+    channel?.invokeMethod("closed", arguments: nil)
   }
 }
 

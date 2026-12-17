@@ -311,7 +311,9 @@ spool file, it leaves where it is.
    permission `fax.send` for a department's boxes, and an extension of your own.
 2. Print from any program and pick the printer **NeoPBX Fax**. Pick the paper as for a letter, A4
    or Letter, portrait or landscape.
-3. In the native app a preview opens in front, even while the main window stays in the tray.
+3. In the native app the fax window opens in front, a window of its own, while the main window
+   stays in the tray. It comes up as soon as the print reaches the computer's print queue, with the
+   document's name and the cursor in **To**, and shows the pages once they are drawn.
    Turn the pages with the arrows. Type the number in **To** or choose a contact's fax number or a
    recent recipient. Choose **From** if you have more than one line. **More options** takes the
    pages, recipient and line to the full sender, where you can add a cover page. Electron opens
@@ -380,7 +382,7 @@ and treats a known zero as empty. No timer turns a waiting printout into a new o
 app. Without a count or a marker, Electron treats printouts in the first 45 seconds after startup
 and in the 20 seconds after each of them as waiting ones.
 
-Printing while the app is closed opens it, in both apps; that print opens the fax sender once the app is signed in and not locked (the native app's New fax in its main window), and prints that waited from before are offered. The printer
+Printing while the app is closed opens it, in both apps; that print opens the fax sender once the app is signed in and not locked (the native app's fax window; its main window stays in the tray unless the app is locked or signed out), and prints that waited from before are offered. The printer
 program runs from the account's sign-in for that, as the account and never elevated, and takes
 no printout while no app follows its channel, so the job waits in the computer's print queue,
 and it opens the app through its link `neopbx-fax://printouts` with the system's

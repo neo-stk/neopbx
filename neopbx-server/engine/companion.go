@@ -328,7 +328,7 @@ func (e *Engine) stepDone() {
 	if len(e.held) > 0 {
 		// A destination whose configuration a takeover waited for may be
 		// ready now (Destinations.Ready)
-		e.adoptHeld(false)
+		e.adoptHeld(false, false)
 	}
 	for _, c := range e.order {
 		if c.listen != nil {

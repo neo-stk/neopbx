@@ -8300,7 +8300,7 @@
     "value": "Arvo",
     "value_hint_dtmf": "Numerot, * ja #, jotka puhelin lähettää puhelun aikana, esimerkiksi oven avauskoodi.",
     "value_hint_park": "Jaetun pysäköintipaikan numero.",
-    "value_hint_queue_login": "Jonon numero, tai tyhjä kaikille jonoille.",
+    "value_hint_queue_login": "Jonon numero, tai tyhjä kaikille jonoille. Merkkivalo palaa, kun agentti on kirjautunut; kaikille jonoille, kun agentti on kirjautunut vähintään yhteen.",
     "value_hint_speed_dial": "Sisäinen tai ulkoinen numero tai koodi, kuten *20*.",
     "value_hint_status": "Tila, johon vaihdetaan, esimerkiksi dnd tai away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Perutaanko kaikki muutokset?",
       "sheet_subtitle": "Kieli: {lang}",
       "template_common": "Yhteiset kaikille viesteille",
+      "template_fax_forwarded": "Kollegan välittämä faksi",
+      "template_live_chat": "Live-chat: viesti verkkosivustolta ja keskustelun tallenne",
       "text_button": "Painike",
       "text_fact": "Tieto",
       "text_footer": "Alatunniste",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Varmuuskopiot",
       "area_call_journal": "Puhelupäiväkirja",
+      "area_chat_files": "Chatin tiedostot",
       "area_database": "Tietokanta",
       "area_event_log": "Tapahtumaloki",
       "area_fax": "Faksit",

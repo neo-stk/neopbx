@@ -127,7 +127,7 @@ func TestStorageShowsTheAreasAndSavesTheThresholds(t *testing.T) {
 		for _, a := range areas {
 			keys = append(keys, a.(map[string]any)["key"].(string))
 		}
-		if strings.Join(keys, ",") != "database,recordings,voicemail,fax,backups,prompts,call_journal,event_log" {
+		if strings.Join(keys, ",") != "database,recordings,voicemail,fax,chat_files,backups,prompts,call_journal,event_log" {
 			t.Fatalf("areas %v", keys)
 		}
 		if len(got["disks"].([]any)) == 0 {
@@ -137,7 +137,10 @@ func TestStorageShowsTheAreasAndSavesTheThresholds(t *testing.T) {
 		if rec["retention_days"].(float64) != 90 || rec["settings_path"] != "/admin/settings/recording#recording-retention" || rec["retention_count"] != nil {
 			t.Fatalf("recordings %v", rec)
 		}
-		if p := areas[5].(map[string]any); p["retention_days"] != nil {
+		if c := areas[4].(map[string]any); c["retention_days"] == nil || c["settings_path"] != "/admin/messaging" {
+			t.Fatalf("chat files %v", c)
+		}
+		if p := areas[6].(map[string]any); p["retention_days"] != nil {
 			t.Fatalf("prompts %v", p)
 		}
 		if a := owner.do("PUT", "/api/settings/storage", map[string]any{"low_free_percent": 10, "full_free_percent": 20}); a.status != 403 {

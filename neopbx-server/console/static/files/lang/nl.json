@@ -8300,7 +8300,7 @@
     "value": "Waarde",
     "value_hint_dtmf": "Cijfers, * en # die de telefoon tijdens een gesprek stuurt, zoals een code voor de deuropener.",
     "value_hint_park": "Het nummer van de gedeelde parkeerplaats.",
-    "value_hint_queue_login": "Het nummer van de wachtrij, of leeg voor alle.",
+    "value_hint_queue_login": "Het nummer van de wachtrij, of leeg voor alle. Het lampje brandt zolang de agent is aangemeld; bij alle, zolang die bij minstens één is aangemeld.",
     "value_hint_speed_dial": "Een intern of extern nummer, of een code zoals *20*.",
     "value_hint_status": "De status waarnaar wordt gewisseld, zoals dnd of away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Alle wijzigingen terugdraaien?",
       "sheet_subtitle": "Taal: {lang}",
       "template_common": "Gedeeld door alle mails",
+      "template_fax_forwarded": "Fax doorgestuurd door een collega",
+      "template_live_chat": "Livechat: bericht van de website en transcript",
       "text_button": "Knop",
       "text_fact": "Gegeven",
       "text_footer": "Voettekst",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Back-ups",
       "area_call_journal": "Gespreksjournaal",
+      "area_chat_files": "Chatbestanden",
       "area_database": "Database",
       "area_event_log": "Gebeurtenissenlog",
       "area_fax": "Faxen",

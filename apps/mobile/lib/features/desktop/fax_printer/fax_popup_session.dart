@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,18 +21,17 @@ import 'fax_process.dart';
 import 'printer_controller.dart';
 import 'printer_link.dart';
 
-/// Where a printout opens: on Windows in the fax window's own process (one
-/// Flutter engine per process, #1969); elsewhere in the main window's New fax
-/// until those systems have the window's process too.
-final faxPrintoutInMainWindowProvider = Provider<bool>((ref) => !Platform.isWindows);
+/// Where a printout opens: in the fax window's own process on every system
+/// (one Flutter engine per process, #1969). Tests set it to the main window's
+/// New fax.
+final faxPrintoutInMainWindowProvider = Provider<bool>((ref) => false);
 
-/// The fax window's process on Windows, started with the app and kept hidden.
+/// The fax window's process, started with the app and kept hidden.
 final faxWindowProcessProvider = Provider<FaxWindowProcess>((ref) => FaxWindowProcess());
 
 final faxPopupFactoryProvider = Provider<FaxPopupWindow Function()>((ref) {
   final window = ref.watch(desktopWindowProvider);
-  return () =>
-      Platform.isWindows ? FaxProcessWindow(window, ref.read(faxWindowProcessProvider)) : FaxPopupWindow(window);
+  return () => FaxProcessWindow(window, ref.read(faxWindowProcessProvider));
 });
 
 class FaxPopupSession {

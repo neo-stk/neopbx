@@ -8300,7 +8300,7 @@
     "value": "मान",
     "value_hint_dtmf": "अंक, * और # जो फ़ोन कॉल के दौरान भेजता है, जैसे दरवाज़ा खोलने का कोड।",
     "value_hint_park": "साझा पार्किंग स्लॉट का नंबर।",
-    "value_hint_queue_login": "कतार का नंबर, या सभी कतारों के लिए खाली।",
+    "value_hint_queue_login": "कतार का नंबर, या सभी कतारों के लिए खाली। एजेंट के लॉग इन रहने तक लैंप जलता है; सभी कतारों के लिए, कम से कम एक में लॉग इन रहने तक।",
     "value_hint_speed_dial": "कोई आंतरिक या बाहरी नंबर, या *20* जैसा कोड।",
     "value_hint_status": "जिस स्थिति पर जाना है, जैसे dnd या away।"
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "सभी बदलाव वापस लें?",
       "sheet_subtitle": "भाषा: {lang}",
       "template_common": "सभी मेल में साझा",
+      "template_fax_forwarded": "किसी सहकर्मी द्वारा आगे भेजा गया फ़ैक्स",
+      "template_live_chat": "लाइव चैट: वेबसाइट से संदेश और बातचीत का लिखित रूप",
       "text_button": "बटन",
       "text_fact": "जानकारी",
       "text_footer": "फ़ुटर",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "बैकअप",
       "area_call_journal": "कॉल जर्नल",
+      "area_chat_files": "चैट फ़ाइलें",
       "area_database": "डेटाबेस",
       "area_event_log": "इवेंट लॉग",
       "area_fax": "फ़ैक्स",

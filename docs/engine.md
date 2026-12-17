@@ -326,15 +326,27 @@ adopts the calls it can rebuild instead of ending them (#2016):
   it again and the little state it needs, and the new engine resolves that destination and lets a
   fresh application `Resume` with the caller (in its holding bridge, which Asterisk kept playing)
   and the legs it had. A caller waiting in a queue does so ([queues.md](queues.md#across-a-restart)),
-  and so does each person in a conference room ([conferences.md](conferences.md#across-a-restart)),
-  whose call talks in the room's bridge.
+  and so does a parked call ([parking.md](parking.md#across-a-restart)) and each person in a
+  conference room ([conferences.md](conferences.md#across-a-restart)), whose call talks in the
+  room's bridge.
   A destination whose configuration comes after the engine connected (the queues, read from the
   database) says so with `Destinations.Wait` and `Ready`: until then the engine holds those
   takeovers and keeps their channels and bridges from the orphan clean-up, for at most 30 seconds.
-  The resolver sees `Call.TakingOver` and skips checks meant for new entries.
-- Anything else is an orphan as before: a call that waited in a menu, or was in a transfer
-  or park when the server stopped. A recording that ran keeps writing its
-  file in Asterisk, which the new server does not know.
+  The resolver sees `Call.TakingOver` and skips checks meant for new entries; one that cannot read
+  its configuration right now answers `ErrNotReady`, and the engine holds the takeover the same
+  way and tries again every two seconds.
+- A companion can hand its work over too (`CompanionTakeover`): its state rides in the snapshot
+  (rewritten with every save, or at once with `Call.SnapshotChanged`), and the new engine attaches
+  the companions of an adopted call at once and lets them `Resume` before their first `Changed`.
+  They claim what runs on in Asterisk with `AdoptRecordingFor` and `AdoptSnoopFor`. The recorder
+  does so with a running recording ([recording.md](recording.md#across-a-restart)).
+- A snapshot lives only while the call is in the state it describes: once the call leaves it (a
+  parked call that comes back, a conference that ended, a talking call put on hold), the engine
+  takes the snapshot off the channels, so a fresh engine never takes a call over as it was. A
+  ringing or app snapshot names the caller first, whatever its role, so a call whose caller left
+  by a transfer, or a person invited into a room, is taken over too.
+- Anything else is an orphan as before: a call that waited in a menu, or was in a transfer when
+  the server stopped.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
   `NPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its

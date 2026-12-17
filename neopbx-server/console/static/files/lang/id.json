@@ -8300,7 +8300,7 @@
     "value": "Nilai",
     "value_hint_dtmf": "Angka, * dan # yang dikirim telepon selama panggilan, misalnya kode pembuka pintu.",
     "value_hint_park": "Nomor slot parkir bersama.",
-    "value_hint_queue_login": "Nomor antrean, atau kosong untuk semua antrean.",
+    "value_hint_queue_login": "Nomor antrean, atau kosong untuk semua antrean. Lampu menyala selama agen masuk; untuk semua antrean, selama agen masuk ke setidaknya satu.",
     "value_hint_speed_dial": "Nomor internal atau eksternal, atau kode seperti *20*.",
     "value_hint_status": "Status yang dituju, misalnya dnd atau away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Batalkan semua perubahan?",
       "sheet_subtitle": "Bahasa: {lang}",
       "template_common": "Dipakai bersama semua email",
+      "template_fax_forwarded": "Faks yang diteruskan rekan kerja",
+      "template_live_chat": "Chat langsung: pesan dari situs web dan transkrip",
       "text_button": "Tombol",
       "text_fact": "Keterangan",
       "text_footer": "Kaki",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Cadangan",
       "area_call_journal": "Jurnal panggilan",
+      "area_chat_files": "File obrolan",
       "area_database": "Basis data",
       "area_event_log": "Log peristiwa",
       "area_fax": "Faks",

@@ -107,9 +107,10 @@ the generic headers.
 
 ## Seams for other parts
 
-- `ringgroups.Availability` (`TakesGroupCalls(extensionID) bool`): the statuses part (EXT-06 to
-  EXT-15) says whether a member takes ring group calls now (do not disturb, "ignore ring group
-  calls"). Nil lets every member take them.
+- `ringgroups.Availability` (`TakesGroupCalls(extensionID) bool`): whether a member takes ring
+  group calls now. The server passes `forwarding.GroupAvailability`: a member in do not disturb,
+  or whose current status has "ignore ring group calls" on, is left out; a ring group never
+  follows a member's forwarding. Nil lets every member take them.
 - `ringgroups.VendorOf` (`func(deviceID) string`): provisioning names the vendor of a desk phone.
 - `ringgroups.Runtime.Bus`: the live state goes on the event bus as `ring_group_call`
   (`ring_group_id`, `call_id`, `state` ringing, answered, no_answer or cancelled, `ringing` the

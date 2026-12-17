@@ -4,12 +4,17 @@ package calls_test
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
@@ -319,6 +324,279 @@ func TestQueueCallersGoOnAcrossARestart(t *testing.T) {
 		}
 	}
 	pbx.AssertIdle(ctx)
+}
+
+// recordingRestartSetup is the server's set-up (forwardingSetup) with the
+// recording rules given and, as a restarted server has, a recording
+// service of its own for every start of the engine, on one store and one
+// media folder. svc returns the service of the engine that runs.
+func recordingRestartSetup(t *testing.T, rules []recording.RuleRow, settings func(*recording.Settings)) (setup calls.Setup, svc func() *recordingSvc) {
+	t.Helper()
+	ctx := context.Background()
+	db := storetest.Migrated(t)
+	set := recording.DefaultSettings()
+	set.MinFreeBytes = 0
+	if settings != nil {
+		settings(&set)
+	}
+	must(t, recording.SaveSettings(ctx, db, set, time.Now()))
+	for _, r := range rules {
+		r.Enabled = true
+		must(t, recording.CheckRule(ctx, db, &r))
+		_, err := recording.CreateRule(ctx, db, r, time.Now())
+		must(t, err)
+	}
+	media := t.TempDir()
+	var (
+		mu   sync.Mutex
+		cur  *recordingSvc
+		stop func()
+	)
+	t.Cleanup(func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if stop != nil {
+			stop()
+		}
+	})
+	setup = forwardingSetup(t, forwarding.NewMemorySource())
+	setup.Destinations = nil
+	setup.Uploads = []sandbox.Upload{{Dir: "/var/lib", Files: map[string][]byte{
+		"neopbx/notice/notice.wav": sandbox.ToneWAV([]float64{noticeTone}, 3*time.Second)}}}
+	setup.Observe = func(ev asterisk.Event) {
+		mu.Lock()
+		s := cur
+		mu.Unlock()
+		if s != nil {
+			s.Observe(ev)
+		}
+	}
+	setup.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
+		s, err := recording.New(recording.Options{Store: db, MediaDir: media, Secret: "test-only-secret-0123456789",
+			Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+			Notice: func(key, _ string) ([]string, error) {
+				if key == "recording.notice" || key == "recording.notice_key" {
+					return []string{"sound:" + noticeFile}, nil
+				}
+				return nil, nil
+			}})
+		must(t, err)
+		must(t, s.Reload(ctx))
+		s.CheckStorage(ctx)
+		s.SetPort(cfg.Recordings)
+		dests := engine.NewDestinations(20 * time.Second)
+		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
+		cfg.Destinations = dests
+		cfg.Companions = s.Companions
+		cfg.BridgeDTMF = true
+		runCtx, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() { s.Run(runCtx); close(done) }()
+		mu.Lock()
+		if stop != nil {
+			stop() // the former server's service ended with it
+		}
+		cur, stop = &recordingSvc{Service: s, db: db}, func() { cancel(); <-done }
+		mu.Unlock()
+		return nil
+	}
+	return setup, func() *recordingSvc {
+		mu.Lock()
+		defer mu.Unlock()
+		return cur
+	}
+}
+
+// A call recorded at a server restart is recorded on in the same file
+// (#2016): the new server takes the running recording over instead of
+// playing the notice again and starting a second one, and the one
+// recording holds the conversation from before and after the restart.
+func TestARecordingRunsOnAcrossARestart(t *testing.T) {
+	for _, stereo := range []bool{false, true} {
+		name := "mixed"
+		if stereo {
+			name = "stereo"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			setup, svc := recordingRestartSetup(t, []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer,
+				Mode: recording.ModeAlways, Announcement: recording.AnnounceNotice}}, func(s *recording.Settings) { s.Stereo = stereo })
+			pbx := calls.Start(t, setup)
+			ctx := pbx.WaitRegistered()
+			a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+			out, err := a1.Dial(ctx, "202")
+			must(t, err)
+			in, err := b1.WaitCall(ctx)
+			must(t, err)
+			must(t, in.Answer(ctx))
+			must(t, out.Hears(ctx, noticeTone))
+			must(t, out.StopsHearing(ctx, noticeTone))
+			waitSegment(t, pbx, "recording")
+			talk(t, pbx, out, in, a1.Tone(), b1.Tone(), 2*time.Second)
+
+			pbx.StopEngine()
+			must(t, out.HearsOnly(ctx, b1.Tone()))
+			pbx.StartEngine()
+			// No second notice through the adoption and after it: the
+			// call goes on as it was.
+			talk(t, pbx, out, in, a1.Tone(), b1.Tone(), 6*time.Second)
+
+			must(t, out.Hangup(ctx))
+			must(t, in.WaitEnded(ctx))
+			rec, err := pbx.WaitEnded(ctx, "c1")
+			must(t, err)
+			var spans []engine.Segment
+			for _, s := range rec.Segments {
+				if s.Kind == "recording" {
+					spans = append(spans, s)
+				}
+			}
+			if len(spans) != 1 || spans[0].RecordingID == "" || spans[0].EndedAt.IsZero() {
+				t.Fatalf("recording segments %v, want one closed one", segments(rec))
+			}
+			r := waitReady(t, svc(), "c1")
+			if r.ID != spans[0].RecordingID || r.Stereo != stereo {
+				t.Errorf("recording %+v, want %s stereo=%v", r, spans[0].RecordingID, stereo)
+			}
+			// Talk before the restart (2 s), the restart (3 s), talk after it (3 s)
+			if r.DurationMS < 7000 {
+				t.Errorf("the recording lasts %d ms, want the whole call", r.DurationMS)
+			}
+			ch := channels(t, svc(), r)
+			tail := func(c []int16) []int16 { return c[max(0, len(c)-16000):] } // the last 2 s
+			if stereo {
+				if len(ch) != 2 || !heard(tail(ch[0]), a1.Tone()) || !heard(tail(ch[1]), b1.Tone()) {
+					t.Error("the end of the stereo recording does not hold each party in its channel")
+				}
+			} else if len(ch) != 1 || !anyHeard(tail(ch[0]), a1.Tone()) || !anyHeard(tail(ch[0]), b1.Tone()) {
+				t.Error("the end of the recording does not hold both parties")
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
+// parkRestartSetup is the server's set-up (forwardingSetup) with a parking
+// slot 700 of timeout. Each engine start makes new destinations and a new
+// parking, as a new server process does; parked counts the calls the
+// running engine's parking last reported on the slot (what the slot's
+// lamp and the parked lists follow).
+func parkRestartSetup(t *testing.T, timeout time.Duration) (setup calls.Setup, parked func() int) {
+	slots := engine.StaticParkSlots{{ID: "s1", Number: "700", Name: "Front desk", Timeout: timeout}}
+	s := forwardingSetup(t, forwarding.NewMemorySource())
+	s.Destinations = nil
+	s.Resolve = func(n string) (engine.Destination, bool) {
+		ref, ok := engine.ResolveParkNumber(n, engine.DefaultParkCodes, slots)
+		return engine.Destination{Kind: ref.Kind, ID: ref.ID, Number: n}, ok
+	}
+	var mu sync.Mutex
+	count := 0
+	s.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
+		dests := engine.NewDestinations(20 * time.Second)
+		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
+		cfg.Destinations = dests
+		mu.Lock()
+		count = 0
+		mu.Unlock()
+		cfg.Parking = &engine.Parking{Source: slots, OnChange: func(_ engine.ParkSlot, calls []engine.ParkedCall) {
+			mu.Lock()
+			count = len(calls)
+			mu.Unlock()
+		}}
+		return nil
+	}
+	return s, func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return count
+	}
+}
+
+// A call parked at a server restart stays on its slot with its music
+// (#2016). After the restart the parking reports it again, dialling the
+// slot takes it, and a call nobody takes comes back to the parker when its
+// time is up, counted from when it was parked.
+func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
+	for _, way := range []string{"retrieve", "return", "caller"} {
+		t.Run(way, func(t *testing.T) {
+			t.Parallel()
+			setup, parked := parkRestartSetup(t, 12*time.Second)
+			pbx := calls.Start(t, setup)
+			ctx := pbx.WaitRegistered()
+			a1, b1, c1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
+			out, err := a1.Dial(ctx, "202")
+			must(t, err)
+			in, err := b1.WaitCall(ctx)
+			must(t, err)
+			must(t, in.Answer(ctx))
+			must(t, out.HearsOnly(ctx, b1.Tone()))
+			// Bob parks alice; in the "caller" way alice parks bob, whose
+			// leg is the call's callee
+			parker, waiting, waiter, parkerExt := in, out, a1, "bob"
+			if way == "caller" {
+				parker, waiting, waiter, parkerExt = out, in, b1, "alice"
+			}
+			must(t, parker.Transfer(ctx, "700"))
+			must(t, parker.WaitEnded(ctx))
+			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
+			parkedAt := time.Now()
+			if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool {
+				return len(r.Segments) > 0 && r.Segments[len(r.Segments)-1].Kind == "park"
+			}); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(2 * time.Second)
+
+			pbx.StopEngine()
+			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
+			pbx.StartEngine()
+			// The rest of the test has a minute of its own
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			time.Sleep(3 * time.Second)
+			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
+			list, err := pbx.Engine().Parked(ctx)
+			must(t, err)
+			if len(list["s1"]) != 1 || list["s1"][0].Parker.ExtensionID != parkerExt || parked() != 1 {
+				t.Fatalf("parked after the restart %+v, reported %d", list, parked())
+			}
+
+			if way != "return" {
+				taker, err := c1.Dial(ctx, "700")
+				must(t, err)
+				must(t, taker.WaitAnswered(ctx))
+				must(t, taker.HearsOnly(ctx, waiter.Tone()))
+				must(t, waiting.HearsOnly(ctx, c1.Tone()))
+				must(t, taker.Hangup(ctx))
+			} else {
+				back, err := b1.WaitCall(ctx)
+				must(t, err)
+				if since := time.Since(parkedAt); since < 11*time.Second || since > 15*time.Second {
+					t.Errorf("the call came back %s after it was parked, want 12 s", since.Round(time.Second))
+				}
+				must(t, back.Answer(ctx))
+				must(t, back.HearsOnly(ctx, a1.Tone()))
+				must(t, out.HearsOnly(ctx, b1.Tone()))
+				must(t, back.Hangup(ctx))
+			}
+			must(t, waiting.WaitEnded(ctx))
+			rec, err := pbx.WaitEnded(ctx, "c1")
+			must(t, err)
+			park := ""
+			for _, s := range rec.Segments {
+				if s.Kind == "park" {
+					park += s.Result + " "
+				}
+			}
+			if want := map[string]string{"retrieve": "retrieved ", "return": "timeout ", "caller": "retrieved "}[way]; park != want {
+				t.Errorf("park segments %q, want one %q: %v", park, want, segments(rec))
+			}
+			if parked() != 0 {
+				t.Errorf("the parking still reports %d calls", parked())
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
 }
 
 // A conference goes on across a server restart (#2016), with the server's

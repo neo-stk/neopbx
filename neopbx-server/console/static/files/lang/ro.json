@@ -8300,7 +8300,7 @@
     "value": "Valoare",
     "value_hint_dtmf": "Cifre, * și # pe care telefonul le trimite în timpul unui apel, de exemplu un cod de deschidere a ușii.",
     "value_hint_park": "Numărul locului de parcare comun.",
-    "value_hint_queue_login": "Numărul cozii, sau gol pentru toate cozile.",
+    "value_hint_queue_login": "Numărul cozii, sau gol pentru toate cozile. Lumina este aprinsă cât timp agentul este conectat; pentru toate cozile, cât timp este conectat la cel puțin una.",
     "value_hint_speed_dial": "Un număr intern sau extern, sau un cod precum *20*.",
     "value_hint_status": "Starea în care se trece, de exemplu dnd sau away."
   },
@@ -11294,6 +11294,8 @@
       "reset_title": "Anulezi toate schimbările?",
       "sheet_subtitle": "Limbă: {lang}",
       "template_common": "Comune tuturor e-mailurilor",
+      "template_fax_forwarded": "Fax redirecționat de un coleg",
+      "template_live_chat": "Chat live: mesaj de pe site și transcriere",
       "text_button": "Buton",
       "text_fact": "Informație",
       "text_footer": "Subsol",
@@ -11371,6 +11373,7 @@
     "storage": {
       "area_backups": "Copii de siguranță",
       "area_call_journal": "Jurnal de apeluri",
+      "area_chat_files": "Fișierele chatului",
       "area_database": "Bază de date",
       "area_event_log": "Jurnal de evenimente",
       "area_fax": "Faxuri",

@@ -8300,7 +8300,7 @@
     "value": "值",
     "value_hint_dtmf": "通话中电话发送的数字、* 和 #，例如开门密码。",
     "value_hint_park": "共享驻留位的号码。",
-    "value_hint_queue_login": "队列号码，留空表示所有队列。",
+    "value_hint_queue_login": "队列号码，留空表示所有队列。坐席登录时指示灯亮；所有队列时，只要登录至少一个队列即亮。",
     "value_hint_speed_dial": "内部或外部号码，或像 *20* 这样的代码。",
     "value_hint_status": "要切换到的状态，例如 dnd 或 away。"
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "撤销所有修改？",
       "sheet_subtitle": "语言：{lang}",
       "template_common": "所有邮件共用",
+      "template_fax_forwarded": "同事转发的传真",
+      "template_live_chat": "在线聊天：来自网站的消息和聊天记录",
       "text_button": "按钮",
       "text_fact": "信息项",
       "text_footer": "页脚",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "备份",
       "area_call_journal": "通话记录",
+      "area_chat_files": "聊天文件",
       "area_database": "数据库",
       "area_event_log": "事件日志",
       "area_fax": "传真",

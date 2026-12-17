@@ -108,9 +108,19 @@ number are not offered a callback.
 ### Agents
 
 - Feature codes: `*62` logs the calling extension into every queue it is an agent of, `*63` out of
-  every one; `*62700` and `*63700` change queue 700 alone. The caller hears a confirmation tone
-  (or prompt) and the change is written with an audit entry that names the extension and the
-  call.
+  every one; `*62700` and `*63700` change queue 700 alone. `*64` toggles: out of every queue while
+  the agent is logged in to any, else into every one; `*64700` toggles queue 700. The caller hears
+  a confirmation tone (or prompt) and the change is written with an audit entry that names the
+  extension and the call. A change by code counts as one by hand: a status or the office hours
+  no longer bring the agent back where the code changed it.
+- Queue login keys: a phone key of the kind `queue_login` (the queue's number, or empty for all
+  queues) is provisioned as a BLF key on `*64<queue>*<own number>`, such as `*64700*201`. Its
+  lamp is on while the agent is logged in to that queue, or to at least one queue for the key of
+  all queues; a press dials it and toggles the login. The number after the second `*` must be the
+  caller's own: any other gets "You are not allowed to use this feature" and changes nothing.
+  The queue part writes a hint only for the keys on provisioned devices, in the department of the
+  key's extension, and none for a queue of another department. A key typed in by hand on a phone
+  NeoPBX does not provision gets no lamp; it still toggles the login.
 - The codes act only for the extension whose own phone dials them, on a call that reaches them
   directly. A call that was transferred, diverted, forwarded, picked up or parked on the way, or
   that the server placed for the extension without the person's own request, changes nobody's

@@ -14,8 +14,8 @@ import (
 
 // Call queues through the real Asterisk: the caller waits in a holding
 // bridge with music, the queue rings its agents, prompts play as tones
-// (queues.DefaultTones, until the prompt resolver is wired in) and a
-// callback rings the agent first and then the caller.
+// (queues.DefaultTones; queue_prompts_test.go plays them from a sound
+// pack) and a callback rings the agent first and then the caller.
 
 // withQueues runs the queue Manager inside the test's engine with the
 // queues given.

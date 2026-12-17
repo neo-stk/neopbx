@@ -222,8 +222,12 @@ type Engine struct {
 	// held are the takeovers that wait for their destination's
 	// configuration (Destinations.Wait), heldChans and heldBridges what
 	// they keep from the orphan clean-up meanwhile.
-	held        []adoptSnapshot
-	heldTimer   *timer
+	held      []adoptSnapshot
+	heldTimer *timer
+	// retrying are the held takeovers whose resolver could not read its
+	// configuration (ErrNotReady); retryTimer tries them again.
+	retrying    map[string]bool
+	retryTimer  *timer
 	heldChans   map[asterisk.ChannelID]bool
 	heldBridges map[asterisk.BridgeID]bool
 	// contacts are the registered contacts of PJSIP endpoints as the
@@ -249,8 +253,10 @@ type Engine struct {
 	trunkFailures map[string]trunkFailure
 	// endWatchers run when any call ends (OnCallEnd), moveWatchers after
 	// each move (OnMove).
-	endWatchers  []func(*Call)
-	moveWatchers []func(c *Call, from, to *Leg)
+	endWatchers []func(*Call)
+	// connectWatchers run after each connect (OnConnect).
+	connectWatchers []func()
+	moveWatchers    []func(c *Call, from, to *Leg)
 	// emergencyWatchers run when a call becomes an emergency call
 	// (OnEmergency).
 	emergencyWatchers []func(*Call)
@@ -596,6 +602,9 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.discordReconcile()
 		e.replaced = false
 		e.syncParkLamps()
+		for _, fn := range e.connectWatchers {
+			fn()
+		}
 		return
 	case asterisk.ChannelTransfer:
 		e.phoneTransfer(ev)

@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 )
 
 // SealPurpose is the purpose of the key phones' admin passwords are
@@ -578,14 +579,16 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 		return prov.Device{}, fmt.Errorf("device %d: site: %w", n, err)
 	}
 	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
-		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind, Keys: keysOf(keys)}, nil
+		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind, Keys: keysOf(keys, number)}, nil
 }
 
-// keyKinds maps the presence part's key kinds to the profile's. Queue
-// login and status keys need a feature code per vendor and are left out
-// until the vendors' templates have them.
+// keyKinds maps the presence part's key kinds to the profile's. A queue
+// login key is a BLF key on the toggle code with the extension's number,
+// whose hint shows the login (#308). Status keys need a feature code per
+// vendor and are left out until the vendors' templates have them.
 var keyKinds = map[presence.KeyKind]prov.KeyKind{
-	presence.KeyLine: prov.KeyLine, presence.KeyBLF: prov.KeyBLF, presence.KeySpeedDial: prov.KeySpeedDial,
+	presence.KeyQueueLogin: prov.KeyBLF,
+	presence.KeyLine:       prov.KeyLine, presence.KeyBLF: prov.KeyBLF, presence.KeySpeedDial: prov.KeySpeedDial,
 	presence.KeyIntercom: prov.KeyIntercom, presence.KeyPark: prov.KeyPark, presence.KeyVoicemail: prov.KeyVoicemail,
 	presence.KeyDTMF: prov.KeyDTMF, presence.KeyNone: prov.KeyNone,
 }
@@ -593,7 +596,7 @@ var keyKinds = map[presence.KeyKind]prov.KeyKind{
 // keysOf turns a device's keys into the profile's. A blf or intercom key
 // whose extension is gone becomes an empty key, so the phone shows no
 // stale target.
-func keysOf(keys []presence.Key) []prov.Key {
+func keysOf(keys []presence.Key, number string) []prov.Key {
 	out := make([]prov.Key, 0, len(keys))
 	for _, k := range keys {
 		kind, ok := keyKinds[k.Kind]
@@ -603,7 +606,13 @@ func keysOf(keys []presence.Key) []prov.Key {
 		pk := prov.Key{Index: k.Position, Kind: kind, Label: k.Label}
 		switch kind {
 		case prov.KeyBLF, prov.KeyIntercom:
-			if k.ExtensionID == nil || k.Number == "" {
+			if k.Kind == presence.KeyQueueLogin {
+				// The key dials and watches *64<queue>*<own number>
+				pk.Value = queues.CodeToggle + k.Value + "*" + number
+				if number == "" {
+					pk = prov.Key{Index: k.Position, Kind: prov.KeyNone}
+				}
+			} else if k.ExtensionID == nil || k.Number == "" {
 				pk = prov.Key{Index: k.Position, Kind: prov.KeyNone}
 			} else {
 				pk.Value = k.Number

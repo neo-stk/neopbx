@@ -8300,7 +8300,7 @@
     "value": "Wartość",
     "value_hint_dtmf": "Cyfry, * i #, które telefon wysyła w trakcie rozmowy, np. kod otwierania drzwi.",
     "value_hint_park": "Numer wspólnego miejsca parkowania.",
-    "value_hint_queue_login": "Numer kolejki lub puste pole dla wszystkich kolejek.",
+    "value_hint_queue_login": "Numer kolejki lub puste pole dla wszystkich kolejek. Lampka świeci, gdy agent jest zalogowany; dla wszystkich, gdy jest zalogowany do co najmniej jednej.",
     "value_hint_speed_dial": "Numer wewnętrzny lub zewnętrzny albo kod, np. *20*.",
     "value_hint_status": "Status, na który się przełącza, np. dnd lub away."
   },
@@ -11296,6 +11296,8 @@
       "reset_title": "Cofnąć wszystkie zmiany?",
       "sheet_subtitle": "Język: {lang}",
       "template_common": "Wspólne dla wszystkich wiadomości",
+      "template_fax_forwarded": "Faks przekazany przez współpracownika",
+      "template_live_chat": "Czat na żywo: wiadomość ze strony i zapis rozmowy",
       "text_button": "Przycisk",
       "text_fact": "Informacja",
       "text_footer": "Stopka",
@@ -11373,6 +11375,7 @@
     "storage": {
       "area_backups": "Kopie zapasowe",
       "area_call_journal": "Dziennik połączeń",
+      "area_chat_files": "Pliki czatu",
       "area_database": "Baza danych",
       "area_event_log": "Dziennik zdarzeń",
       "area_fax": "Faksy",

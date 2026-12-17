@@ -33,6 +33,7 @@ theirs.
 | `recordings` | `MEDIA_DIR/recordings`, table `recordings` | Settings, Recordings |
 | `voicemail` | `MEDIA_DIR/voicemail`, table `voicemail_messages` | Voicemail, the server's settings |
 | `fax` | `MEDIA_DIR/fax`, table `faxes` | Settings, Fax |
+| `chat_files` | `MEDIA_DIR/chat`, table `chat_files` | Messaging, General: how long messages are kept |
 | `backups` | `BACKUP_DIR` | Settings, Backups: the schedule's count and days |
 | `prompts` | `MEDIA_DIR/custom` | None |
 | `call_journal` | Table `calls` | Settings, Calling |
@@ -40,7 +41,7 @@ theirs.
 
 Each area's retention is the setting of the part that owns it; this page reads it and links to
 the page that changes it (`settings_path`). The folders are measured every 30 minutes, or now with
-`POST /api/system/storage/measure`. Chat files are not an area yet (#608).
+`POST /api/system/storage/measure`.
 
 The recording part stops new recordings when its disk has less free space than its
 `min_free_bytes` (500 MB by default) and mails the admins; that is 3CX's disk protect mode.
@@ -81,7 +82,10 @@ mail and language:
 
 - A template is a group of keys: `server.mail.<name>.*` for one mail (`welcome`, `voicemail`,
   `system_alert` and the others), and `common` for the keys every mail shares (the greeting, the
-  footers, the labels of facts).
+  footers, the labels of facts). The list names a template by its mail's subject in the chosen
+  language; `common`, `live_chat` (two mails: the visitor's message to the company and the
+  transcript to the visitor) and `fax_forwarded` (whose subject is a received fax's) have a title
+  of their own.
 - A changed text may use only the `{variables}` its default text uses (in that language or in
   English), so a mail never shows a placeholder nothing fills. An empty text goes back to the
   default.
