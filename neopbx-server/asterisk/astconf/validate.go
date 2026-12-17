@@ -287,6 +287,26 @@ func Validate(cfg Config) error {
 		if t.OutboundProxyPort < 0 || t.OutboundProxyPort > 65535 || (t.OutboundProxyPort != 0 && t.OutboundProxy == "") {
 			c.add(f+".outbound_proxy_port", "must be 0 to 65535, and only with an outbound proxy")
 		}
+		if sec := t.Second; sec != nil {
+			if t.Mode == TrunkPeer {
+				c.add(f+".second.host", "a peer trunk has no second server: the other system registers")
+			} else {
+				c.host(f+".second.host", sec.Host, true)
+				c.trunkSource(f+".second.host", sec.Host, cfg.System.HTTP)
+			}
+			if sec.Port < 0 || sec.Port > 65535 {
+				c.add(f+".second.port", "must be 0 to 65535")
+			}
+			if sec.OutboundProxy != "" {
+				c.host(f+".second.outbound_proxy", sec.OutboundProxy, true)
+			}
+			if sec.OutboundProxyPort < 0 || sec.OutboundProxyPort > 65535 || (sec.OutboundProxyPort != 0 && sec.OutboundProxy == "") {
+				c.add(f+".second.outbound_proxy_port", "must be 0 to 65535, and only with an outbound proxy")
+			}
+		}
+		if t.SecondRegisters && (t.Second == nil || t.Mode != TrunkRegister) {
+			c.add(f+".second", "only a registration trunk with a second server registers there")
+		}
 		if t.ServerUser != "" && !reURIUser.MatchString(t.ServerUser) {
 			c.add(f+".server_user", "must be 1 to 64 of A-Z a-z 0-9 . _ ~ + -")
 		}

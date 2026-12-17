@@ -247,6 +247,7 @@ func (s *Service) pollRegistrationLines(ctx context.Context) (map[string]string,
 	m := ParseRegistrations(text)
 	s.regs.Store(&m)
 	s.regMu.Unlock()
+	s.followSecondServers(m)
 	s.liveTrunks()
 	return m, ParseRegistrationLines(text), nil
 }

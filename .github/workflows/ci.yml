@@ -343,6 +343,11 @@ jobs:
           install/test/release.sh
           appliance/test/unit.sh
 
+      # LiveKit's pins, amd64 and arm64, against its release's checksums.txt;
+      # native-unit.sh checks how they are used without the network
+      - name: LiveKit's pins
+        run: install/test/livekit-pins.sh
+
       # The mobile push relay (relay, its own Go module)
       - name: Build and test the relay
         working-directory: relay
@@ -1093,8 +1098,33 @@ jobs:
           docker save "$ASTERISK" | gzip > "$RUNNER_TEMP/images/asterisk.tar.gz"
           ls -l "$RUNNER_TEMP/images"
 
+      # The images the e2e's updates bring for the way back (#123): this
+      # server with one more migration that works, and with one that fails,
+      # so the server of that update never comes up. Built after both
+      # images above were saved.
+      - name: Build the updates' server images with one more migration
+        env:
+          SERVER: ${{ steps.server.outputs.image }}
+        run: |
+          dir=neopbx-server/console/store/migrations
+          next=$(printf '%04d' $(( $(ls "$dir/sqlite"/*.sql | wc -l) + 1 )))
+          build() { # NAME SQL
+            for d in sqlite postgres; do
+              printf -- '-- The e2e only: a migration the installed image does not know\n%s\n' "$2" >"$dir/$d/${next}_e2e_update_marker.sql"
+            done
+            docker build -q -f docker/Dockerfile --build-arg COMMIT="$(git rev-parse --short HEAD)" -t "$SERVER" . >/dev/null
+            rm -f "$dir"/*/"${next}_e2e_update_marker.sql"
+            mkdir -p "$RUNNER_TEMP/$1"
+            docker save -o "$RUNNER_TEMP/$1/server.tar" "$SERVER"
+          }
+          build migrated 'CREATE TABLE e2e_update_marker (id INTEGER PRIMARY KEY);'
+          build failing 'CREATE TABLE e2e_update_marker (id INTEGER PRIMARY KEY); SELECT no_such_column FROM e2e_update_marker;'
+
       - name: Install, sign in, update, stop the server, start, uninstall
-        run: sudo --preserve-env=E2E_HTTPS_PORT,E2E_HTTP_PORT install/test/e2e.sh "$RUNNER_TEMP/images"
+        run: |
+          sudo --preserve-env=E2E_HTTPS_PORT,E2E_HTTP_PORT \
+            E2E_MIGRATED_SERVER="$RUNNER_TEMP/migrated/server.tar" E2E_FAILING_SERVER="$RUNNER_TEMP/failing/server.tar" \
+            install/test/e2e.sh "$RUNNER_TEMP/images"
 
   # The contract suite (docs/contract-tests.md): the matrix of one request
   # per route and role and the cases of every area against fresh seeded

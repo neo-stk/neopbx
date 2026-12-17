@@ -408,6 +408,10 @@ type trunkStatus struct {
 	Reason       string      `json:"reason"`
 	Since        *httpx.Time `json:"since"`
 	SinceAtLeast bool        `json:"since_at_least"`
+	// Server and ServerSince say which server a line with a second
+	// server is on, as lines.State does (#213).
+	Server      string      `json:"server"`
+	ServerSince *httpx.Time `json:"server_since"`
 	// Host, Port and Transport are the provider's address the line uses.
 	Host      string `json:"host"`
 	Port      int    `json:"port"`
@@ -428,6 +432,7 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 	out := trunkStatus{TrunkID: idText(t.ID), Enabled: t.Enabled, Asterisk: "off"}
 	st := lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.Of(t)
 	out.State, out.Reason, out.Since, out.SinceAtLeast = st.State, st.Reason, st.Since, st.SinceAtLeast
+	out.Server, out.ServerSince = st.Server, st.ServerSince
 	// A template builds the address from the account's fields, which only
 	// trunk.edit of a system role reads (hideLogin)
 	if at, err := lineAddress(t); err == nil {

@@ -492,7 +492,8 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 		p.refuse(u, http.StatusServiceUnavailable, "unavailable")
 		return
 	}
-	ast, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
+	dialed := time.Now()
+	ast, via, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
 	if !ok {
 		p.refuse(u, http.StatusServiceUnavailable, "unavailable")
 		return
@@ -507,12 +508,17 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	l := p.add(dev.ID, conn, ast)
 	p.devices.Seen(r.Context(), dev.ID)
 	p.metrics.Opened()
-	logging.Logf("sipws", "device %s: socket open", dev.ID)
+	// The socket's number ties its lines together: how it reached Asterisk,
+	// its first message each way, and how long its end took (#2311)
+	logging.Logf("sipws", "device %s: socket open (#%d, %s in %s)", dev.ID, l.n, via, ms(time.Since(dialed)))
 	p.run(l, ss, dev)
 	p.remove(dev.ID, l)
 	p.metrics.Closed(l.reason)
-	logging.Logf("sipws", "device %s: socket closed (%s)", dev.ID, l.reason)
+	logging.Logf("sipws", "device %s: socket closed (%s, #%d)", dev.ID, l.reason, l.n)
 }
+
+// ms is a duration in whole milliseconds, for the log.
+func ms(d time.Duration) string { return strconv.FormatInt(d.Milliseconds(), 10) + " ms" }
 
 // keeperOwner names the owner of a socket for the SIP keeper: the account
 // and its sign-in session. The keeper hands a held connection only to an
@@ -534,18 +540,18 @@ const keeperTimeout = time.Second
 // keeper when it runs, so the connection outlives a server restart and a
 // reconnect takes the same one over (#2016), else straight to Asterisk's
 // WebSocket transport.
-func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*websocket.Conn, bool) {
+func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*websocket.Conn, string, bool) {
 	if _, err := os.Stat(p.keeper); err == nil {
 		kctx, cancel := context.WithTimeout(ctx, keeperTimeout)
 		c, err := sipkeep.Dial(kctx, p.keeper, deviceID, owner)
 		cancel()
 		if err == nil {
-			return c, true
+			return c, "attached to the SIP keeper", true
 		}
 		logging.Logf("sipws", "WARN: device %s: the SIP keeper does not answer, so a restart ends its calls: %v", deviceID, err)
 	}
 	if p.upstream == "" {
-		return nil, false
+		return nil, "", false
 	}
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
@@ -555,14 +561,14 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 	}
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: Asterisk's WebSocket transport does not answer: %v", deviceID, err)
-		return nil, false
+		return nil, "", false
 	}
 	if ast.Subprotocol() != Subprotocol {
 		_ = ast.CloseNow()
 		logging.Logf("sipws", "WARN: Asterisk's WebSocket transport did not take the subprotocol sip")
-		return nil, false
+		return nil, "", false
 	}
-	return ast, true
+	return ast, "connected to Asterisk", true
 }
 
 func (p *Proxy) refuse(u *ws.Upgrade, status int, reason string) {
@@ -621,12 +627,18 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			_ = l.ast.Close(websocket.StatusGoingAway, "the server stops")
 		}
 	}()
+	opened := p.now()
 	// Asterisk to the browser
 	go func() {
 		defer wg.Done()
 		defer cancel()
+		first := true
 		for {
 			typ, data, err := l.ast.Read(actx)
+			if err == nil && first {
+				first = false
+				logging.Logf("sipws", "device %s: socket #%d: first message from Asterisk after %s", dev.ID, l.n, ms(p.now().Sub(opened)))
+			}
 			if err != nil {
 				switch {
 				case ending.Load():
@@ -698,6 +710,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	}()
 	// The browser to Asterisk, here
 	bucket := newBucket(p.now(), MessagesPerSecond, Burst)
+	sent := false
 	for {
 		binary, data, err := l.browser.Read()
 		if err == nil {
@@ -738,6 +751,10 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			l.browser.Close(CloseAsterisk, "the phone system closed the connection")
 			break
 		}
+		if !sent {
+			sent = true
+			logging.Logf("sipws", "device %s: socket #%d: first message to Asterisk after %s", dev.ID, l.n, ms(p.now().Sub(opened)))
+		}
 	}
 	ending.Store(true)
 	cancel()
@@ -745,10 +762,16 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	// above takes it. When the server stops, the SIP keeper keeps the
 	// Asterisk side for the browser's reconnect: a normal close would
 	// tell it the browser left (#2016).
+	closing := time.Now()
 	if l.browser.ServerStopping() {
 		_ = l.ast.Close(websocket.StatusGoingAway, "the server stops")
 	} else {
 		_ = l.ast.Close(websocket.StatusNormalClosure, "")
+	}
+	if d := time.Since(closing); d > time.Second {
+		// The other side did not answer the close: the keeper's or
+		// Asterisk's end of this socket was stuck
+		logging.Logf("sipws", "WARN: device %s: socket #%d: the Asterisk side took %s to answer the close", dev.ID, l.n, ms(d))
 	}
 	acancel()
 	wg.Wait()

@@ -8,7 +8,9 @@
 				"reason": "",
 				"since": null,
 				"since_at_least": false,
-				"calls_up": 0
+				"calls_up": 0,
+				"server": "",
+				"server_since": null
 			},
 			{
 				"trunk_id": "2",
@@ -16,7 +18,9 @@
 				"reason": "",
 				"since": null,
 				"since_at_least": false,
-				"calls_up": 0
+				"calls_up": 0,
+				"server": "",
+				"server_since": null
 			}
 		],
 		"total": 2,

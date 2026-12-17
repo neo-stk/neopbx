@@ -1,0 +1,164 @@
+package pbx
+
+import (
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+)
+
+// secondTrunks is a configuration with line 5 that registers at its
+// second server only while the first fails, line 6 that always registers
+// at both, and line 7 without a second server.
+func secondTrunks() []astconf.Trunk {
+	sec := &astconf.TrunkServer{Host: "sip2.example.net"}
+	return []astconf.Trunk{
+		{ID: "5", Mode: astconf.TrunkRegister, Host: "sip1.example.net", Second: sec},
+		{ID: "6", Mode: astconf.TrunkRegister, Host: "sip1.example.net", Second: sec, SecondRegisters: true},
+		{ID: "7", Mode: astconf.TrunkRegister, Host: "sip1.example.net"},
+	}
+}
+
+func secondDirty(s *Service) bool {
+	s.cmu.Lock()
+	defer s.cmu.Unlock()
+	d := s.dirty
+	s.dirty = false
+	return d
+}
+
+// A line moves to its second server once the first has not been
+// registered for SecondServerAfter, registers there from the next apply
+// on, and goes back once the first is registered again and the line has
+// stayed SecondServerStay on the second; a first server that comes back
+// sooner does not move it (#213).
+func TestALineMovesToItsSecondServerAfterTheFirstFailsAndStaysThere(t *testing.T) {
+	manual := clock.NewManual(time.Date(2027, 3, 3, 10, 0, 0, 0, time.UTC))
+	s := &Service{clock: manual}
+	trunks := secondTrunks()
+	if got := s.noteSecondServers(trunks); got[0].SecondRegisters {
+		t.Fatal("line 5 registers at its second server before the first failed")
+	}
+	start := manual.Now()
+	poll := func(first string) {
+		t.Helper()
+		s.followSecondServers(map[string]string{"trk-5": first, "trk-7": "Rejected"})
+	}
+	on := func(want string, moved bool) {
+		t.Helper()
+		if got, _ := s.ServerOf("5"); got != want {
+			t.Errorf("at %s line 5 is on its %s server, want %s", manual.Now().Sub(start), got, want)
+		}
+		if got := secondDirty(s); got != moved {
+			t.Errorf("at %s an apply is due: %v, want %v", manual.Now().Sub(start), got, moved)
+		}
+	}
+
+	poll("Registered")
+	on(ServerFirst, false)
+	poll("Rejected")
+	on(ServerFirst, false)
+	manual.Advance(SecondServerAfter - time.Second)
+	poll("Unregistered")
+	on(ServerFirst, false)
+	// Asterisk has nothing of it for a moment: not a failure, but not
+	// the first registered again either
+	poll("")
+	on(ServerFirst, false)
+	poll("Rejected")
+	manual.Advance(SecondServerAfter - time.Second)
+	poll("Rejected")
+	on(ServerFirst, false)
+	manual.Advance(time.Second)
+	poll("Rejected")
+	on(ServerSecond, true)
+	moved := manual.Now()
+	if got := s.noteSecondServers(trunks); !got[0].SecondRegisters || !got[1].SecondRegisters || got[2].SecondRegisters {
+		t.Errorf("after the move the apply registers at the second servers %v %v %v, want line 5 and 6, not 7",
+			got[0].SecondRegisters, got[1].SecondRegisters, got[2].SecondRegisters)
+	}
+	if trunks[0].SecondRegisters {
+		t.Error("noteSecondServers changed the configuration it was given")
+	}
+	if server, since := s.ServerOf("5"); server != ServerSecond || !since.Equal(moved) {
+		t.Errorf("line 5 is on %q since %s, want the second since %s", server, since, moved)
+	}
+	if server, _ := s.ServerOf("7"); server != "" {
+		t.Errorf("line 7 without a second server is on %q", server)
+	}
+
+	// The first comes back before the stay is over: the line stays
+	manual.Advance(5 * time.Minute)
+	poll("Registered")
+	on(ServerSecond, false)
+	manual.Advance(SecondServerStay - 5*time.Minute - time.Second)
+	poll("Registered")
+	on(ServerSecond, false)
+	manual.Advance(time.Second)
+	poll("Rejected")
+	on(ServerSecond, false)
+	poll("Registered")
+	on(ServerFirst, true)
+	if got := s.noteSecondServers(trunks); got[0].SecondRegisters {
+		t.Error("back on the first server, line 5 still registers at its second")
+	}
+	// And the first failing again starts the wait anew
+	poll("Rejected")
+	manual.Advance(SecondServerAfter - time.Second)
+	poll("Rejected")
+	on(ServerFirst, false)
+}
+
+// A line that always registers at both servers is on the second while
+// only that one holds, at once, and needs no apply for it; a line that
+// gets its second server removed is forgotten.
+func TestALineThatAlwaysRegistersAtBothIsOnTheOneThatHolds(t *testing.T) {
+	manual := clock.NewManual(time.Date(2027, 3, 3, 10, 0, 0, 0, time.UTC))
+	s := &Service{clock: manual}
+	trunks := secondTrunks()
+	s.noteSecondServers(trunks)
+	for _, c := range []struct {
+		first, second, want string
+	}{
+		{"Registered", "Registered", ServerFirst},
+		{"Rejected", "Registered", ServerSecond},
+		{"Rejected", "Rejected", ServerFirst},
+		{"Unregistered", "Registered", ServerSecond},
+		{"Registered", "Rejected", ServerFirst},
+	} {
+		s.followSecondServers(map[string]string{"trk-6": c.first, "trk-6-2": c.second})
+		if got, _ := s.ServerOf("6"); got != c.want {
+			t.Errorf("first %s, second %s: line 6 is on %q, want %q", c.first, c.second, got, c.want)
+		}
+		if secondDirty(s) {
+			t.Errorf("first %s, second %s: an apply is due for a line that registers at both", c.first, c.second)
+		}
+	}
+	trunks[1].Second, trunks[1].SecondRegisters = nil, false
+	s.noteSecondServers(trunks)
+	if got, _ := s.ServerOf("6"); got != "" {
+		t.Errorf("line 6 without its second server is still on %q", got)
+	}
+}
+
+// A line is registered while either server holds its sign-in; the
+// second servers' own registrations never reach the live state as lines.
+func TestALineRegisteredAtItsSecondServerIsRegistered(t *testing.T) {
+	got := lineRegistrations(map[string]string{
+		"trk-5": "Rejected", "trk-5-2": "Registered",
+		"trk-6": "Registered", "trk-6-2": "Rejected",
+		"trk-7": "Unregistered", "trk-7-2": "Rejected",
+		"trk-8":  "Registered",
+		"trk-12": "Rejected",
+	})
+	want := map[string]string{"trk-5": "Registered", "trk-6": "Registered", "trk-7": "Unregistered", "trk-8": "Registered", "trk-12": "Rejected"}
+	if len(got) != len(want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s is %q, want %q (all: %v)", k, got[k], v, got)
+		}
+	}
+}

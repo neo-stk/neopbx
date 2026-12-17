@@ -264,9 +264,18 @@ server_before=$(cid $SERVER)
 asterisk_before=$(cid $ASTERISK)
 asterisk_started=$(started $ASTERISK)
 keeper_before=$(cid $KEEPER)
+# The images the way back puts back (#123)
+server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
+asterisk_image_before=$(docker inspect -f '{{.Image}}' $ASTERISK)
 keeper_pid=$(docker inspect -f '{{.State.Pid}}' $KEEPER)
 mkdir -p "$work/update1"
-rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
+# CI's update brings a server with one more migration (E2E_MIGRATED_SERVER),
+# so the way back below meets a database the image from before cannot open
+if [ -n "${E2E_MIGRATED_SERVER:-}" ]; then
+	cp "$E2E_MIGRATED_SERVER" "$work/update1/server.tar"
+else
+	rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
+fi
 hold_keeper
 KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$work/update1.out"
 [ "$(cid $SERVER)" != "$server_before" ] || fail "the server was not recreated with its new image"
@@ -275,6 +284,16 @@ KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$
 grep -q "Asterisk's image is unchanged" "$work/update1.out" || fail "the update does not say Asterisk stays"
 wait_for "the link after the server's update" 60 connected
 pass "the server runs its new image, Asterisk ran on"
+# The backup before the update, kept as the way back with the images it
+# replaced
+update_backup=$(sed -n 's/^UPDATE_BACKUP=//p' "$DIR/rollback.env")
+[ -n "$update_backup" ] && [ -f "$DIR/data/neopbx/backups/$update_backup" ] || fail "the update kept no backup: $(cat "$DIR/rollback.env" 2>&1)"
+[ "$(sed -n 's/^ROLLBACK_SERVER=//p' "$DIR/rollback.env")" = "$server_image_before" ] || fail "rollback.env does not name the server's image from before"
+[ "$(stat -c %a "$DIR/rollback.env")" = 600 ] || fail "rollback.env is $(stat -c %a "$DIR/rollback.env")"
+manifest=$(tar -xOf "$DIR/data/neopbx/backups/$update_backup" manifest.json | tr -d " \n\t")
+grep -q '"database"' <<<"$manifest" || fail "the backup before the update holds no database: $manifest"
+grep -q '"contents":\[[^]]*"keys"' <<<"$manifest" && fail "the backup before the update holds the keys: $manifest"
+pass "the update made a backup first and keeps it, with the images it replaced, as the way back"
 [ "$(cid $KEEPER)" = "$keeper_before" ] || fail "the SIP keeper was recreated while it held a connection"
 [ "$(docker inspect -f '{{.State.Pid}}' $KEEPER)" = "$keeper_pid" ] || fail "the SIP keeper was restarted while it held a connection"
 [ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
@@ -391,6 +410,66 @@ server_started=$(docker inspect -f '{{.State.StartedAt}}' $SERVER)
 fw_stop_check helper_stop helper_start helper_table
 [ "$(docker inspect -f '{{.State.StartedAt}}' $SERVER)" = "$server_started" ] || fail "the server was restarted with the helper"
 
+step "the way back from the last update that replaced the server (#123)"
+keep_logs
+# A session from after the update: the restore of the backup from before
+# ends it
+sign_in
+curl -fsS -b "$work/jar" "$BASE/api/pbx/status" >/dev/null || fail "no session after the update"
+bash "$manager" rollback --yes >"$work/rollback.out" 2>&1 || {
+	cat "$work/rollback.out"
+	fail "the rollback failed"
+}
+[ "$(docker inspect -f '{{.Image}}' $SERVER)" = "$server_image_before" ] || fail "the server does not run its image from before the update"
+[ "$(docker inspect -f '{{.Image}}' $ASTERISK)" = "$asterisk_image_before" ] || fail "Asterisk does not run its image from before the update"
+[ "$(health $SERVER)" = healthy ] && [ "$(health $ASTERISK)" = healthy ] || fail "not healthy after the rollback"
+wait_for "the link after the rollback" 60 connected
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$work/jar" "$BASE/api/pbx/status")" = 401 ] || fail "a session from after the update survived the rollback"
+grep -q "Restored" "$work/rollback.out" || fail "the rollback did not say it restored: $(cat "$work/rollback.out")"
+# The database the update left is kept as it lay, beside the backups
+ls -d "$DIR"/data/neopbx/backups/database-as-is-* >/dev/null 2>&1 || fail "the rollback kept no copy of the database it replaced"
+if [ -n "${E2E_MIGRATED_SERVER:-}" ]; then
+	# The update's migration ran: the image from before restores its
+	# backup without opening the database, which is ahead of it
+	if ! grep -q "with the server from before the update" "$work/rollback.out" || grep -q "with the server of the update" "$work/rollback.out"; then
+		fail "the server from before did not restore its backup over the migrated database: $(cat "$work/rollback.out")"
+	fi
+	pass "the update's migration ran, and the server from before restores its backup over it and runs"
+fi
+if ! grep -q "What the way back changes" "$work/rollback.out" || ! grep -q "Since then:" "$work/rollback.out"; then
+	fail "the rollback did not say what it changes: $(cat "$work/rollback.out")"
+fi
+pass "rollback puts back the server's and Asterisk's images from before and restores the backup"
+grep -q '^ROLLBACK_SERVER=' "$DIR/rollback.env" && fail "rollback.env still offers the way back"
+out=$(bash "$manager" rollback --yes 2>&1) && fail "a second rollback went through: $out"
+grep -q 'There is no way back' <<<"$out" || fail "a second rollback says: $out"
+pass "the way back is used once"
+sign_in
+
+if [ -n "${E2E_FAILING_SERVER:-}" ]; then
+	step "the way back from an update whose migration fails (#123)"
+	keep_logs
+	server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
+	mkdir -p "$work/failing"
+	cp "$E2E_FAILING_SERVER" "$work/failing/server.tar"
+	if bash "$manager" update --timeout 60 --images-from "$work/failing" >"$work/update-failing.out" 2>&1; then
+		fail "an update whose migration fails went through: $(cat "$work/update-failing.out")"
+	fi
+	grep -q "neopbx-docker.sh rollback" "$work/update-failing.out" || fail "the failed update does not name the way back: $(cat "$work/update-failing.out")"
+	pass "an update whose migration fails stops and names the way back"
+	rm -rf "$DIR"/data/neopbx/backups/database-as-is-*
+	bash "$manager" rollback --yes >"$work/rollback-failing.out" 2>&1 || {
+		cat "$work/rollback-failing.out"
+		fail "the rollback after the failed migration failed"
+	}
+	[ "$(docker inspect -f '{{.Image}}' $SERVER)" = "$server_image_before" ] || fail "the server does not run its image from before the failed update"
+	[ "$(health $SERVER)" = healthy ] || fail "the server is not healthy after the rollback"
+	wait_for "the link after the rollback from the failed update" 60 connected
+	ls -d "$DIR"/data/neopbx/backups/database-as-is-* >/dev/null 2>&1 || fail "the rollback kept no copy of the half-migrated database"
+	sign_in
+	pass "rollback brings the server from before back over the half-migrated database, healthy, and keeps that database"
+fi
+
 step "uninstall: the data stays"
 keep_logs
 server_image=$(docker inspect -f '{{.Config.Image}}' $SERVER)
@@ -423,11 +502,14 @@ pass "the second install uses the kept data: the owner signs in with the first p
 step "a backup restored on another install"
 printf 'Fernhill passphrase\n' >"$work/passphrase"
 old_password=$(owner_password)
+# The backups the updates above made stay in the kept data: this step's
+# file is the one that was not there before
+before_e2e=$(find "$DIR/data/neopbx/backups" -name 'neopbx-*.tar' | sort)
 bash "$manager" backup --passphrase-file "$work/passphrase" --name "e2e" >"$work/backup.out" 2>&1 || {
 	cat "$work/backup.out"
 	fail "the backup failed"
 }
-backup_file=$(find "$DIR/data/neopbx/backups" -name 'neopbx-*-manual-*.tar' | head -n 1)
+backup_file=$(comm -13 <(printf '%s\n' "$before_e2e") <(find "$DIR/data/neopbx/backups" -name 'neopbx-*.tar' | sort) | head -n 1)
 [ -n "$backup_file" ] || fail "no backup file in $DIR/data/neopbx/backups"
 cp "$backup_file" "$work/backup.tar"
 grep -qx 'payload.tar.gz.age' <<<"$(tar -tf "$work/backup.tar")" || fail "the backup is not encrypted: $(tar -tf "$work/backup.tar")"

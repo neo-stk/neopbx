@@ -188,6 +188,32 @@ state does; an event written before it kept that says the refusal by Asterisk's 
 The event log leaves out a line's first state while it is Unregistered (a new line, or every line
 after a start, before the provider first answers), so a new line does not start with "Went down".
 
+## A second server
+
+A line made by hand can name a second server at the same provider ("Second server" on the line's
+page; `second_server` in its settings: `host`, `port`, `outbound_proxy`, `outbound_proxy_port` and
+`register`). It uses the line's own login and password; no provider in the templates needs a
+second password, and no template names a second server, since none of their providers documents
+a second registrar.
+
+- Calls in: a call from the second server's address is the line's, as one from the first is,
+  whether or not the line ever moved there (the line's `identify` matches both).
+- Sign-in, "Register at the second server": "Only while the first fails" (`on_failure`, the
+  default) or "Always" (`always`). A line that does not sign in ignores it.
+- Only while the first fails: the server registers the line at its second server once the first
+  has not been registered for 2 minutes (`pbx.SecondServerAfter`; Asterisk's own retries of the
+  first go on meanwhile), and goes back once the first is registered again and the line has been
+  on the second for at least 15 minutes (`pbx.SecondServerStay`), so a first server that comes and
+  goes does not move the line every few minutes. Each move applies Asterisk's configuration again.
+- Always: the line signs in at both all the time and is on the second while only that sign-in
+  holds.
+- A line is `registered` while either sign-in holds. Its state carries `server` (`first` or
+  `second`, empty for a line without a second server) and `server_since` (when it moved there,
+  null when it has not moved since the server started); the line's page says "On the second
+  server since ...". Admin home shows "Main line runs on its second server" under Needs attention
+  (`lines_on_second_server`, a warning) while a line is there.
+- Calls out still go to the first server's address.
+
 ## Where the called number arrives
 
 Each inbound call names the number the caller dialled somewhere: in the request, in To or in a

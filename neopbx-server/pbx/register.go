@@ -212,6 +212,7 @@ func (s *Service) RegistrationNow(ctx context.Context, resource string) (Registr
 	m := ParseRegistrations(text)
 	s.regs.Store(&m)
 	s.regMu.Unlock()
+	s.followSecondServers(m)
 	s.liveTrunks()
 	lines := ParseRegistrationLines(text)
 	s.observeSignIns(lines)

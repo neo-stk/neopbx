@@ -36,6 +36,8 @@ const state = (s: Partial<LineState>): LineState => ({
 	since: '2026-12-08T06:02:00.000Z',
 	since_at_least: false,
 	calls_up: 0,
+	server: '',
+	server_since: null,
 	...s
 });
 

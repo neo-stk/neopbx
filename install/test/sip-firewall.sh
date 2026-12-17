@@ -109,8 +109,16 @@ try:
 except OSError as e:
     print("cannot connect: " + e.strerror)
     sys.exit(0)
-s.sendall(json.dumps({"op": "hello", "instance": "neopbx"}).encode() + b"\n")
-print(s.makefile().readline().strip() or "closed")
+# The helper may answer a caller it refuses and close at once, before
+# this hello is sent: the answer is read either way
+try:
+    s.sendall(json.dumps({"op": "hello", "instance": "neopbx"}).encode() + b"\n")
+except OSError:
+    pass
+try:
+    print(s.makefile().readline().strip() or "closed")
+except OSError as e:
+    print("closed: " + e.strerror)
 EOF
 }
 

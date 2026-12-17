@@ -123,6 +123,17 @@ export const TrunkInputs = v.object({
 });
 export type TrunkInputs = v.InferOutput<typeof TrunkInputs>;
 
+/** A line's second server at the same provider, with the line's own sign-in (#213) */
+export const SecondServer = v.object({
+	host: v.string(),
+	port: v.number(),
+	outbound_proxy: v.string(),
+	outbound_proxy_port: v.number(),
+	/** on_failure: registers there only while the first fails; always: at both */
+	register: v.string()
+});
+export type SecondServer = v.InferOutput<typeof SecondServer>;
+
 export const GenericSettings = v.object({
 	mode: v.string(),
 	host: v.string(),
@@ -141,7 +152,8 @@ export const GenericSettings = v.object({
 	outbound_proxy: v.string(),
 	outbound_proxy_port: v.number(),
 	inbound_source: v.string(),
-	inbound_header: v.string()
+	inbound_header: v.string(),
+	second_server: v.nullable(SecondServer)
 });
 export type GenericSettings = v.InferOutput<typeof GenericSettings>;
 
@@ -191,6 +203,10 @@ export const TrunkStatus = v.object({
 	since: v.nullable(v.string()),
 	/** True when nothing tells when the state began: since is when the server first saw it */
 	since_at_least: v.boolean(),
+	/** For a line with a second server: first or second; '' for none */
+	server: v.string(),
+	/** When it moved to that server; null when it has not moved since the server started */
+	server_since: v.nullable(v.string()),
 	/** The provider's address the line uses */
 	host: v.string(),
 	port: v.number(),
@@ -211,6 +227,10 @@ export const LineState = v.object({
 	since: v.nullable(v.string()),
 	/** True when nothing tells when the state began: since is when the server first saw it */
 	since_at_least: v.boolean(),
+	/** For a line with a second server: first or second; '' for none */
+	server: v.string(),
+	/** When it moved to that server; null when it has not moved since the server started */
+	server_since: v.nullable(v.string()),
 	calls_up: v.number()
 });
 export type LineState = v.InferOutput<typeof LineState>;

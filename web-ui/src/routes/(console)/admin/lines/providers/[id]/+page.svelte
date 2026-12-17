@@ -114,6 +114,10 @@
 		g_host: string;
 		g_port: string;
 		g_username: string;
+		/** The second server (#213): '' for none */
+		g_second_host: string;
+		g_second_port: string;
+		g_second_register: string;
 		password: string;
 		main_number: string;
 		call_limit: string;
@@ -144,6 +148,9 @@
 			g_host: tr.settings.host,
 			g_port: tr.settings.port ? String(tr.settings.port) : '',
 			g_username: tr.settings.username,
+			g_second_host: tr.settings.second_server?.host ?? '',
+			g_second_port: tr.settings.second_server?.port ? String(tr.settings.second_server.port) : '',
+			g_second_register: tr.settings.second_server?.register || 'on_failure',
 			password: '',
 			main_number: tr.main_number ? formatPhone(tr.main_number) : '',
 			call_limit: tr.call_limit ? String(tr.call_limit) : '',
@@ -159,7 +166,14 @@
 			name: '',
 			transport: '',
 			inputs: { login: '', auth_login: '', domain: '', host: '', proxy: '' },
-			settings: { host: '', port: 0, username: '', inbound_source: '', inbound_header: '' },
+			settings: {
+				host: '',
+				port: 0,
+				username: '',
+				inbound_source: '',
+				inbound_header: '',
+				second_server: null
+			},
 			main_number: '',
 			call_limit: 0,
 			inbound: true,
@@ -175,6 +189,10 @@
 					Number.isInteger(limit) && limit >= 0 && limit <= 10000 ? undefined : t('trunks.limit_invalid'),
 				g_port:
 					generic && v.g_port && !(Number(v.g_port) > 0 && Number(v.g_port) < 65536)
+						? t('trunks.port_invalid')
+						: undefined,
+				g_second_port:
+					generic && v.g_second_port && !(Number(v.g_second_port) > 0 && Number(v.g_second_port) < 65536)
 						? t('trunks.port_invalid')
 						: undefined
 			};
@@ -200,8 +218,21 @@
 					v.g_host !== before.g_host ||
 					v.g_port !== before.g_port ||
 					v.g_username !== before.g_username ||
-					v.called_from !== before.called_from
+					v.called_from !== before.called_from ||
+					v.g_second_host !== before.g_second_host ||
+					v.g_second_port !== before.g_second_port ||
+					v.g_second_register !== before.g_second_register
 				) {
+					const was = tr.settings.second_server;
+					const second = v.g_second_host.trim()
+						? {
+								host: v.g_second_host.trim(),
+								port: Number(v.g_second_port) || 0,
+								outbound_proxy: was?.outbound_proxy ?? '',
+								outbound_proxy_port: was?.outbound_proxy_port ?? 0,
+								register: v.g_second_register
+							}
+						: null;
 					const place =
 						v.called_from === before.called_from
 							? { inbound_source: tr.settings.inbound_source, inbound_header: tr.settings.inbound_header }
@@ -215,6 +246,7 @@
 						host: v.g_host.trim(),
 						port: Number(v.g_port) || 0,
 						username: v.g_username.trim(),
+						second_server: second,
 						...place
 					};
 				}
@@ -493,6 +525,15 @@
 		? t(PLACE_KEY[p.used] ?? '', { header: p.header })
 		: p.used}{/snippet}
 
+{#snippet onSecond()}
+	{#if status?.server === 'second'}
+		{#if status.server_since}<span
+				>{t('lines.on_second_since')}
+				<Time value={status.server_since} relative={false} kind={sinceKind(status.server_since)} />.</span
+			>{:else}<span>{t('lines.on_second')}</span>{/if}
+	{/if}
+{/snippet}
+
 {#snippet bandText()}
 	{#if !trunk || !status}
 		{t('lines.state_loading')}
@@ -501,11 +542,13 @@
 				>{t(sinceKey('lines.up_since', status.since_at_least))}
 				<Time value={status.since} relative={false} kind={sinceKind(status.since)} />.</span
 			>{/if}
+		{@render onSecond()}
 		<span>{tn('lines.calls_now_one', 'lines.calls_now_other', status.calls_up)}.</span>
 	{:else if status.state === 'down'}
 		{#if words.reasonKey}{t(words.reasonKey)}.{/if}
 		{#if status.since}{t(sinceKey('lines.down_since', status.since_at_least))}
 			<Time value={status.since} relative={false} kind={sinceKind(status.since)} />.{/if}
+		{@render onSecond()}
 		{#if status.reason === 'rejected'}{t('lines.down_rejected_hint')}{:else}{t('lines.down_hint')}{/if}
 	{:else if status.state === 'off'}
 		{t('lines.off_text')}
@@ -653,6 +696,49 @@
 									autocomplete="off"
 									bind:value={form.values.g_username}
 								/>
+							</div>
+						{/if}
+						<div class="row">
+							<label for="pr-g_second_host"
+								>{t('lines.second_server')}<span class="hint">{t('lines.second_server_hint')}</span></label
+							>
+							<span class="inline">
+								<Input
+									id="pr-g_second_host"
+									class="mono"
+									readonly={!canEdit}
+									placeholder={t('lines.second_server_none')}
+									bind:value={form.values.g_second_host}
+								/>
+								<Input
+									width="short"
+									inputmode="numeric"
+									aria-label={t('lines.second_server_port')}
+									readonly={!canEdit}
+									placeholder="5060"
+									invalid={!!form.errors.g_second_port}
+									describedby={form.errors.g_second_port ? 'err-second-port' : undefined}
+									bind:value={form.values.g_second_port}
+								/>
+								{#if form.errors.g_second_port}<span class="err" id="err-second-port"
+										>{form.errors.g_second_port}</span
+									>{/if}
+							</span>
+						</div>
+						{#if form.values.g_second_host.trim() && tr.settings.mode === 'register'}
+							<div class="row">
+								<label for="pr-g_second_register">{t('lines.second_register')}</label>
+								<div class="control">
+									<Select
+										id="pr-g_second_register"
+										disabled={!canEdit}
+										options={[
+											{ value: 'on_failure', label: t('lines.second_register_on_failure') },
+											{ value: 'always', label: t('lines.second_register_always') }
+										]}
+										bind:value={form.values.g_second_register}
+									/>
+								</div>
 							</div>
 						{/if}
 					{:else}

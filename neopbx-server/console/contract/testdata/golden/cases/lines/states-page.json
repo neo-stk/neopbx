@@ -34,6 +34,8 @@
        {
         "calls_up": 0,
         "reason": "engine_off",
+        "server": "",
+        "server_since": null,
         "since": null,
         "since_at_least": false,
         "state": "no_engine",

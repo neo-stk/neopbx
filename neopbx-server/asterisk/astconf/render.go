@@ -656,6 +656,33 @@ func renderTrunks(cfg Config) *confWriter {
 			// which identifies the trunk whatever address they come from.
 			w.setBool("line", true)
 			w.set("endpoint", name)
+			if t.Second != nil && t.SecondRegisters {
+				// The same sign-in at the second server, for the same
+				// endpoint (#213)
+				sec := *t.Second
+				w.section(SecondRegistration(t.ID))
+				w.set("type", "registration")
+				w.set("transport", trunkTransport(cfg.System, t))
+				w.set("outbound_auth", name)
+				w.set("server_uri", sipURI(t.ServerUser, sec.Host, sec.Port, t.Transport))
+				w.set("client_uri", sipURI(t.Username, orDefault(t.ClientDomain, orDefault(t.FromDomain, t.Host)), t.ClientPort, ""))
+				if sec.OutboundProxy != "" {
+					w.set("outbound_proxy", sipURI("", sec.OutboundProxy, sec.OutboundProxyPort, t.Transport)+";lr")
+				}
+				if t.ContactUser != "" {
+					w.set("contact_user", t.ContactUser)
+				}
+				if t.RegistrationSeconds != 0 {
+					w.setInt("expiration", t.RegistrationSeconds)
+				}
+				w.setInt("retry_interval", 60)
+				w.setInt("forbidden_retry_interval", 300)
+				w.setInt("fatal_retry_interval", 300)
+				w.setBool("auth_rejection_permanent", false)
+				w.setInt("max_retries", 1000000)
+				w.setBool("line", true)
+				w.set("endpoint", name)
+			}
 		}
 
 		w.section(name)
@@ -664,7 +691,13 @@ func renderTrunks(cfg Config) *confWriter {
 		w.set("match", t.Host)
 		seen := map[string]bool{t.Host: true}
 		var extra []string
-		for _, m := range t.Match {
+		matches := t.Match
+		if t.Second != nil {
+			// The second server's calls are the line's, also before any
+			// failover: providers send from either (#213)
+			matches = append([]string{t.Second.Host}, matches...)
+		}
+		for _, m := range matches {
 			if p, err := netip.ParsePrefix(m); err == nil {
 				m = p.Masked().String()
 			}

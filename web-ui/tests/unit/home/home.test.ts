@@ -120,6 +120,31 @@ describe('attentionCopy describes each condition', () => {
 			action: 'Open lines'
 		},
 		{
+			// A line on its second server (#213)
+			item: {
+				kind: 'lines_on_second_server',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/providers/1',
+				details: { name: 'Main line', names: 'Main line' }
+			},
+			title: 'Main line runs on its second server',
+			detail: 'The first server stopped taking the sign-in. The line moves back once it takes it again.',
+			action: 'Open lines'
+		},
+		{
+			item: {
+				kind: 'lines_on_second_server',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/lines',
+				details: { names: 'Main line, Backup line' }
+			},
+			title: '2 lines run on their second server',
+			detail: 'The first server stopped taking the sign-in. The line moves back once it takes it again.',
+			action: 'Open lines'
+		},
+		{
 			// One line with why, in the words of its page
 			item: {
 				kind: 'lines_down',

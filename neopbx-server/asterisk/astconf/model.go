@@ -453,6 +453,19 @@ type Device struct {
 // TrunkMode says how a trunk finds the provider.
 type TrunkMode string
 
+// TrunkServer is a line's second server: a registrar or peer host, its
+// port (0 for the transport's default or DNS SRV) and its own outbound
+// proxy.
+type TrunkServer struct {
+	Host              string
+	Port              int
+	OutboundProxy     string
+	OutboundProxyPort int
+}
+
+// SecondRegistration names the registration of a line's second server.
+func SecondRegistration(id string) string { return TrunkEndpoint(id) + "-2" }
+
 // The trunk modes.
 const (
 	// TrunkRegister registers with the provider's registrar.
@@ -517,6 +530,14 @@ type Trunk struct {
 	// to DNS (SRV, or NAPTR then SRV, which PJSIP resolves itself).
 	OutboundProxy     string
 	OutboundProxyPort int
+	// Second is the line's second server, nil for none (#213): its host
+	// takes the line's calls in as the first's does, and a registration
+	// line registers there too while SecondRegisters.
+	Second *TrunkServer
+	// SecondRegisters renders the registration at the second server: the
+	// line's setting "always", or the first server failing (package pbx
+	// sets it then).
+	SecondRegisters bool
 	// ServerUser is the user part of the REGISTER request URI, for a
 	// provider that wants one.
 	ServerUser string

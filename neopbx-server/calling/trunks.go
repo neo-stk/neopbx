@@ -226,6 +226,17 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 			SRTP: g.SRTP, T38: g.T38, DTMF: g.DTMF, SendPAI: header == providers.HeaderPAI, SendPPI: header == providers.HeaderPPI, DIDs: dids,
 			OutboundProxy: g.OutboundProxy, OutboundProxyPort: g.OutboundProxyPort,
 		}
+		if sec := g.SecondServer; sec != nil {
+			switch sec.Register {
+			case "", RegisterSecondOnFailure:
+			case RegisterSecondAlways:
+				at.SecondRegisters = at.Mode == astconf.TrunkRegister
+			default:
+				return astconf.Trunk{}, providers.Profile{}, ErrTrunkInvalid
+			}
+			at.Second = &astconf.TrunkServer{Host: sec.Host, Port: sec.Port,
+				OutboundProxy: sec.OutboundProxy, OutboundProxyPort: sec.OutboundProxyPort}
+		}
 		return at, profile, nil
 	}
 	tpl, err := providers.Get(t.TemplateID)
@@ -330,6 +341,11 @@ func (s *Store) writeTrunk(ctx context.Context, tx *store.Tx, t Trunk, sealed st
 	inputs, err := json.Marshal(t.Inputs)
 	if err != nil {
 		return 0, err
+	}
+	if sec := t.Settings.SecondServer; sec != nil && sec.Register == "" {
+		c := *sec
+		c.Register = RegisterSecondOnFailure
+		t.Settings.SecondServer = &c
 	}
 	settings, err := json.Marshal(t.Settings)
 	if err != nil {

@@ -1,0 +1,97 @@
+package astconf
+
+import (
+	"context"
+	"net/netip"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// A line's second server takes the line's calls in from the start, and
+// the line signs in there with its own login only while SecondRegisters
+// (#213).
+func TestALinesSecondServerTakesItsCallsAndRegistersOnlyWhenAsked(t *testing.T) {
+	second := &TrunkServer{Host: "sip2.example.net", Port: 5070, OutboundProxy: "proxy2.example.net", OutboundProxyPort: 5080}
+	for _, registers := range []bool{false, true} {
+		files := renderSample(t, func(c *Config) {
+			c.Trunks[1].Second = second
+			c.Trunks[1].SecondRegisters = registers
+		})
+		tr := files[FilePJSIPTrunks]
+		var first map[string][]string
+		for _, s := range sectionsNamed(t, tr, TrunkEndpoint("t1")) {
+			switch s["type"][0] {
+			case "identify":
+				if !reflect.DeepEqual(s["match"], []string{"203.0.113.20", "sip2.example.net"}) {
+					t.Errorf("registers %v: identify match %v, want the first host then the second", registers, s["match"])
+				}
+			case "registration":
+				first = s
+			}
+		}
+		if first == nil {
+			t.Fatal("the line's own registration is gone")
+		}
+		if !registers {
+			if strings.Contains(string(tr), "["+SecondRegistration("t1")+"]") {
+				t.Error("the line registers at its second server without being asked")
+			}
+			continue
+		}
+		regs := sectionsNamed(t, tr, SecondRegistration("t1"))
+		if len(regs) != 1 {
+			t.Fatalf("second registrations: %v", regs)
+		}
+		r := regs[0]
+		want := map[string]string{
+			"type": "registration", "endpoint": TrunkEndpoint("t1"), "outbound_auth": first["outbound_auth"][0],
+			"client_uri": first["client_uri"][0], "transport": first["transport"][0], "line": "yes",
+			"server_uri":     "sip:sip2.example.net:5070",
+			"outbound_proxy": `sip:proxy2.example.net:5080\;lr`,
+		}
+		for k, v := range want {
+			if !reflect.DeepEqual(r[k], []string{v}) {
+				t.Errorf("second registration %s = %v, want %s", k, r[k], v)
+			}
+		}
+	}
+}
+
+func TestASecondServerIsCheckedLikeTheFirst(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		set   func(*Trunk)
+		field string
+	}{
+		{"no host", func(t *Trunk) { t.Second = &TrunkServer{} }, "second.host"},
+		{"loopback", func(t *Trunk) { t.Second = &TrunkServer{Host: "127.0.0.1"} }, "second.host"},
+		{"port", func(t *Trunk) { t.Second = &TrunkServer{Host: "sip2.example.net", Port: 70000} }, "second.port"},
+		{"proxy port alone", func(t *Trunk) { t.Second = &TrunkServer{Host: "sip2.example.net", OutboundProxyPort: 5060} }, "second.outbound_proxy_port"},
+		{"registers without one", func(t *Trunk) { t.SecondRegisters = true }, "second"},
+		{"peer", func(t *Trunk) { t.Mode, t.Second = TrunkPeer, &TrunkServer{Host: "sip2.example.net"} }, "second.host"},
+	} {
+		cfg := sampleConfig()
+		c.set(&cfg.Trunks[1])
+		err := Validate(cfg)
+		if err == nil || !strings.Contains(err.Error(), "trunks[1]."+c.field+":") {
+			t.Errorf("%s: Validate = %v, want trunks[1].%s refused", c.name, err, c.field)
+		}
+	}
+	cfg := sampleConfig()
+	cfg.Trunks[1].Second = &TrunkServer{Host: "sip2.example.net", OutboundProxy: "proxy2.example.net", OutboundProxyPort: 5080}
+	cfg.Trunks[1].SecondRegisters = true
+	if err := Validate(cfg); err != nil {
+		t.Errorf("a good second server: %v", err)
+	}
+	// A name that leads to the server itself is refused as the first's is
+	lookup := func(_ context.Context, name string) ([]netip.Addr, error) {
+		if name == "sip2.example.net" {
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		}
+		return []netip.Addr{netip.MustParseAddr("192.0.2.40")}, nil
+	}
+	if err := CheckTrunkNames(context.Background(), cfg, lookup); err == nil || !strings.Contains(err.Error(), "trunks[1].second.host") {
+		t.Errorf("CheckTrunkNames = %v, want the second host refused", err)
+	}
+}

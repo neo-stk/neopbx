@@ -158,15 +158,23 @@ own name once it is complete.
 ```sh
 neopbx-server backup --passphrase-file /root/neopbx-passphrase --name "Before the update"
 neopbx-server backup list
+neopbx-server backup changes /var/lib/neopbx/backups/neopbx-20261205-023000-scheduled-1a2b3c.tar
 neopbx-server restore /var/lib/neopbx/backups/neopbx-20261205-023000-scheduled-1a2b3c.tar --passphrase-file /root/neopbx-passphrase --yes
 neopbx-server restore --status
 ```
 
-`neopbx-server backup` runs while the server runs. `neopbx-server restore` refuses while the server runs, since it swaps the
+`neopbx-server backup` runs while the server runs. `backup changes FILE` counts, a line each as
+`KEY=COUNT`, what the database holds from after FILE was made, which a restore of it takes out:
+`calls` in the journal, `voicemails`, `faxes`, `recordings` and `chat_messages`. The Docker
+manager's `rollback` names them before it asks. `neopbx-server restore` refuses while the server runs, since it swaps the
 data folder; stop the server first, or add `--at-next-start`, which checks and prepares the restore
 and leaves the swap to the server's next start. A server that has accounts needs `--yes`. A backup
 without keys made on another server needs `--secret-file` with that server's `secret`.
-`--passphrase-file -` reads the passphrase from standard input. After a restore it swapped in
+`--passphrase-file -` reads the passphrase from standard input. `--database-as-is` (with `--yes`,
+the server stopped) is for a database the server cannot open, such as one an update's failed
+migration left: the restore does not open it, keeps it as it lies (SQLite with its `-wal` and `-shm`
+files, PostgreSQL by `pg_dump`) in `backups/database-as-is-<time>` instead of a safety backup, and
+puts the backup in its place. After a restore it swapped in
 itself, it says what a PostgreSQL restore left out of the backup's database, by kind.
 
 `neopbx-server restore --status` says how the latest restore ended from the data folder alone, so it

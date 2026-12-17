@@ -522,6 +522,88 @@ if [ -n "$found" ]; then
 fi
 pass "no ERROR in the journal outside the allow list"
 
+step "meetings: turned on by an update, LiveKit as a unit of its own (#506)"
+cp -R "$work/a" "$work/m"
+lk=livekit_1.13.11_linux_$(dpkg --print-architecture 2>/dev/null || echo amd64).tar.gz
+curl -fsSL -o "$work/m/$lk" "https://github.com/livekit/livekit/releases/download/v1.13.11/$lk" || fail "LiveKit's release tarball could not be downloaded"
+install -d -m 0750 /etc/neopbx
+printf 'NEOPBX_MEETINGS=off\n' >/etc/neopbx/neopbx.env
+bash "$repo/install/install.sh" --native --from "$work/m" --yes >"$work/install-meetings.out" 2>&1 || {
+	cat "$work/install-meetings.out"
+	fail "the install for meetings failed"
+}
+! grep -q 'LiveKit' "$work/install-meetings.out" || fail "an install with meetings off fetched LiveKit: $(cat "$work/install-meetings.out")"
+livekit_active() { systemctl is-active -q neopbx-livekit.service; }
+# meetings_update on|off: the route docs/meetings.md gives, the setting
+# changed, then an update from the same build
+meetings_update() {
+	sed -i "s/^NEOPBX_MEETINGS=.*/NEOPBX_MEETINGS=$1/" /etc/neopbx/neopbx.env
+	bash "$manager" update --from "$work/m" >"$work/update-meetings-$1.out" 2>&1 || {
+		cat "$work/update-meetings-$1.out"
+		fail "the update that turns meetings $1 failed"
+	}
+}
+meetings_update on
+grep -q 'LiveKit 1.13.11 checked against its SHA-256' "$work/update-meetings-on.out" || fail "the update did not check LiveKit: $(cat "$work/update-meetings-on.out")"
+grep -q 'Restarting the server for the new meetings settings' "$work/update-meetings-on.out" || fail "the update did not restart the server for meetings: $(cat "$work/update-meetings-on.out")"
+wait_for "neopbx-livekit.service runs" 60 livekit_active
+# A simple unit is active from the fork: until systemd has set up the
+# dynamic user and run ExecStart, its main process is systemd's, as root
+livekit_execd() {
+	local p
+	p=$(systemctl show -p MainPID --value neopbx-livekit.service)
+	[ "${p:-0}" != 0 ] && [ "$(readlink "/proc/$p/exe")" = /opt/neopbx/livekit/livekit-server ]
+}
+for ((i = 0; i < 30; i++)); do
+	livekit_execd && break
+	sleep 1
+done
+livekit_execd || {
+	journalctl -u neopbx-livekit.service -n 60 --no-pager >&2 || true
+	fail "LiveKit's process does not run its binary after 30 s (its journal is above)"
+}
+pass "meetings turned on by an update: the server starts again, writes livekit.yaml, and LiveKit runs"
+lk_pid=$(systemctl show -p MainPID --value neopbx-livekit.service)
+lk_uid=$(ps -o uid= -p "$lk_pid" | tr -d ' ')
+lk_gid=$(ps -o gid= -p "$lk_pid" | tr -d ' ')
+[ "$lk_uid" != 0 ] && [ "$lk_uid" != "$(id -u neopbx)" ] || fail "LiveKit runs as uid $lk_uid, not a user of its own"
+[ "$(awk '/^CapEff/ {print $2}' "/proc/$lk_pid/status")" = 0000000000000000 ] || fail "LiveKit holds capabilities: $(grep Cap "/proc/$lk_pid/status")"
+# The same setpriv reads a file anyone may read: the refusals below are
+# then the files' modes, not setpriv failing
+setpriv --reuid="$lk_uid" --regid="$lk_gid" --clear-groups cat /etc/os-release >/dev/null 2>&1 || fail "setpriv cannot read as LiveKit's user, so the checks below would prove nothing"
+for f in /var/lib/neopbx/neopbx.db /etc/neopbx/neopbx.env /var/lib/neopbx/meetings/livekit.yaml; do
+	setpriv --reuid="$lk_uid" --regid="$lk_gid" --clear-groups cat "$f" >/dev/null 2>&1 && fail "LiveKit's user reads $f"
+done
+pass "LiveKit runs as a user of its own, with no capability, and reads neither the server's database, its settings nor its own configuration file"
+sign_in
+sfu_ok() { grep -q '"sfu":"ok"' <<<"$(curl -fsS -b "$work/jar" "$BASE/api/meetings/status")"; }
+wait_for "the server reaches LiveKit" 60 sfu_ok
+# Every socket LiveKit listens on: its API on the loopback, ICE over TCP,
+# and UDP in the media range; nothing else (no TURN, no metrics)
+socks=$(ss -Hltunp | grep "pid=$lk_pid," | awk '{print $1, $5}' | sort -u)
+[ -n "$socks" ] || fail "ss lists no socket of LiveKit (pid $lk_pid)"
+while read -r proto addr; do
+	port=${addr##*:}
+	case "$proto:$port" in
+	tcp:7880) [ "$addr" = 127.0.0.1:7880 ] || fail "LiveKit's API listens on $addr, not on the loopback alone" ;;
+	tcp:7881) ;;
+	udp:*) [ "$port" -ge 50000 ] && [ "$port" -le 50999 ] || fail "LiveKit listens on UDP $addr, outside the media range" ;;
+	*) fail "LiveKit listens on $proto $addr, which NeoPBX does not open: $socks" ;;
+	esac
+done <<<"$socks"
+grep -qx 'tcp 127.0.0.1:7880' <<<"$socks" || fail "LiveKit's API is not on 127.0.0.1:7880: $socks"
+pass "LiveKit listens on its API on 127.0.0.1:7880, ICE on 7881 and UDP in the media range alone, and the server reaches it"
+meetings_update off
+! livekit_active && [ ! -e /etc/systemd/system/neopbx-livekit.service ] && [ ! -e /opt/neopbx/livekit ] ||
+	fail "an update with meetings turned off left LiveKit: $(cat "$work/update-meetings-off.out")"
+pass "meetings turned off by an update with none live: LiveKit's unit and binary are gone"
+meetings_update on
+wait_for "neopbx-livekit.service runs again" 60 livekit_active
+bash "$manager" uninstall --purge --yes >/dev/null
+! livekit_active && [ ! -e /etc/systemd/system/neopbx-livekit.service ] && [ ! -e /opt/neopbx/livekit ] &&
+	[ ! -e /run/neopbx-livekit ] || fail "uninstall --purge left LiveKit behind"
+pass "uninstall --purge stops LiveKit and removes its unit, binary and runtime folder with the copy of its configuration"
+
 step "the first-run setup asks for its code while no owner exists (#135)"
 bash "$repo/install/install.sh" --native --from "$work/a" --no-setup --yes >"$work/install3.out" 2>&1 || {
 	cat "$work/install3.out"

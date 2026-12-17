@@ -406,3 +406,18 @@ func TestTheRTPRangeCarriesAQuarterOfItsPortsInCalls(t *testing.T) {
 		}
 	}
 }
+
+// A native install runs LiveKit without SIP and Egress, so its server
+// refuses dial-in and recordings even when started by hand (#506).
+func TestANativeServerRefusesDialInAndRecordings(t *testing.T) {
+	for _, key := range []string{"NEOPBX_MEETINGS_DIAL_IN", "NEOPBX_MEETINGS_RECORDING"} {
+		set := map[string]string{"NEOPBX_MEETINGS": "on", key: "on", "NEOPBX_INSTALL_KIND": "native"}
+		if _, err := Load(env(set), nil); err == nil || !strings.Contains(err.Error(), key) {
+			t.Errorf("native with %s: %v", key, err)
+		}
+		set["NEOPBX_INSTALL_KIND"] = "docker"
+		if _, err := Load(env(set), nil); err != nil {
+			t.Errorf("docker with %s: %v", key, err)
+		}
+	}
+}
