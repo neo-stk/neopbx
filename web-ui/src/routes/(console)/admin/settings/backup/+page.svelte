@@ -646,7 +646,7 @@
 											invalid={f.invalid}
 											type="password"
 											autocomplete="new-password"
-											disabled={!canBackupRun || draft.values.sched_remove_passphrase}
+											disabled={!canBackupRestore || draft.values.sched_remove_passphrase}
 											value={draft.values.sched_passphrase}
 											oninput={(e) =>
 												draft.set('sched_passphrase', (e.currentTarget as HTMLInputElement).value)}
