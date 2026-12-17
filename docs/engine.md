@@ -340,8 +340,8 @@ adopts the calls it can rebuild instead of ending them (#2016):
   the companions of an adopted call at once and lets them `Resume` before their first `Changed`.
   They claim what runs on in Asterisk with `AdoptRecordingFor` and `AdoptSnoopFor`. The recorder
   does so with a running recording ([recording.md](recording.md#across-a-restart)).
-- The engine writes the snapshots outside its loop, one write at a time per call and only the
-  latest of those that wait: Asterisk carries out a channel's variable writes after a playback on
+- The engine writes the snapshots outside its loop, one batch at a time per call; the writes that
+  wait meanwhile wait per channel, the latest value of each channel winning: Asterisk carries out a channel's variable writes after a playback on
   that channel ends (a menu's greeting, a queue's prompt), and no other call waits for that.
 - A snapshot lives only while the call is in the state it describes: once the call leaves it (a
   parked call that comes back, a conference that ended, a talking call put on hold), the engine

@@ -449,3 +449,42 @@ func TestASlowSnapshotWriteDoesNotHoldUpTheEngine(t *testing.T) {
 	s.settle()
 	s.assertClean()
 }
+
+// A clear that waits for a channel is not dropped when a newer snapshot
+// for other channels comes before it goes out: each channel gets its
+// latest value (#2016).
+func TestAWaitingClearOfAChannelIsNotDroppedForAWriteThatDoesNotNameIt(t *testing.T) {
+	h := newHarness(t, func(c *Config) { c.CommandTimeout = time.Second })
+	s := &twoUsers{harness: h}
+	s.alice = h.user("alice", "201", "Alice Example")
+	s.bob = h.user("bob", "202", "Bob Example")
+	s.a1 = h.device(s.alice, "a1", fake.Behaviour{})
+	s.b1 = h.device(s.bob, "b1", fake.Behaviour{AnswerAfter: time.Second})
+	s.a1.Dial("202")
+	s.settle()
+	s.advance(time.Second)
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatal("call does not talk")
+	}
+	var a, b asterisk.ChannelID
+	h.ast.Stall("set channel variable", 1)
+	if err := h.eng.WithCall(context.Background(), "c1", func(c *Call) error {
+		a, b = c.caller.Channel, c.parties[1].Channel
+		c.writeSnapshot("first", []asterisk.ChannelID{a}) // out, held back
+		c.writeSnapshot("", []asterisk.ChannelID{a, b})    // waits: the call left the snapshot's state
+		c.writeSnapshot("second", []asterisk.ChannelID{a}) // waits: a new state names a alone
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.settle()
+	if v, _ := h.ast.Variable(context.Background(), a, AdoptVar); v != "second" {
+		t.Errorf("a's snapshot %q, want the latest", v)
+	}
+	if v, _ := h.ast.Variable(context.Background(), b, AdoptVar); v != "" {
+		t.Errorf("b keeps a snapshot after it was cleared: %.80s", v)
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
+}
