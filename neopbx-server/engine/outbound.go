@@ -105,7 +105,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 			if choice.Skipped != "" {
 				continue
 			}
-			if c.e.hasSecond(choice.TrunkID, o.emergency) {
+			if c.e.hasSecond(choice.TrunkID) {
 				second := choice
 				second.Second = true
 				o.second = &second
@@ -445,13 +445,10 @@ func (e *Engine) trunkUnusableAt(c *Call, trunkID string, emergency bool, except
 	return ""
 }
 
-// hasSecond reports whether an outside call that cannot use a line's
-// first server may try its second: the line has one, and the call is no
-// emergency call (the emergency route lists servers of its own).
-func (e *Engine) hasSecond(trunkID string, emergency bool) bool {
-	if emergency {
-		return false
-	}
+// hasSecond reports whether a call that cannot use a line's first server
+// may try its second: the line has one. An emergency call tries it right
+// after the first, after any failure, as the failsafe's route does.
+func (e *Engine) hasSecond(trunkID string) bool {
 	ctx, cancel := e.command()
 	routing, err := e.routing(ctx)
 	cancel()

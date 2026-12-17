@@ -113,3 +113,53 @@ func TestASecondServerIsCheckedLikeTheFirst(t *testing.T) {
 		t.Errorf("CheckTrunkNames = %v, want the second host refused", err)
 	}
 }
+
+// An emergency hop at a line's second server dials trk-<id>-2, in a
+// device's route as in the server's, and a line that sends the caller ID
+// in P-Preferred-Identity sends it from its second server too. A hop at
+// the second server of a line without one, or the same hop twice, is
+// refused (#213).
+func TestAnEmergencyHopAtTheSecondServer(t *testing.T) {
+	cfg := sampleConfig()
+	cfg.System.IPv6Address = ""
+	for i := range cfg.Trunks {
+		if cfg.Trunks[i].ID == "t1" {
+			cfg.Trunks[i].Second = &TrunkServer{Host: "sip2.example.net"}
+			cfg.Trunks[i].SendPAI, cfg.Trunks[i].SendPPI = false, true
+		}
+	}
+	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t1", CallerID: "+49305550100", Chosen: true},
+		{TrunkID: "t1", CallerID: "+49305550100", Chosen: true, Second: true}, {TrunkID: "t2"}}
+	cfg.Devices[0].EmergencyRoute = []EmergencyHop{{TrunkID: "t1", CallerID: "+49305550101"}, {TrunkID: "t1", CallerID: "+49305550101", Second: true}}
+	if err := Validate(cfg); err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ext := string(files[FileExtensions])
+	for _, want := range []string{
+		"Set(" + EmergencyTrunkVar + "1=trk-t1)", "Set(" + EmergencyTrunkVar + "2=trk-t1-2)", "Set(" + EmergencyTrunkVar + "3=trk-t2)",
+		"exten => trk-t1-2,1,GotoIf(",
+	} {
+		if !strings.Contains(ext, want) {
+			t.Errorf("the failsafe has no %q", want)
+		}
+	}
+	if !strings.Contains(string(files[FilePJSIPDevices]), "set_var = "+EmergencyTrunkVar+"2=trk-t1-2") &&
+		!strings.Contains(string(files[FilePJSIP]), "set_var = "+EmergencyTrunkVar+"2=trk-t1-2") {
+		t.Error("the device's own route does not name the second server")
+	}
+
+	twice := cfg
+	twice.Emergency.Route = append(append([]EmergencyHop(nil), cfg.Emergency.Route...), EmergencyHop{TrunkID: "t1", Second: true})
+	if err := Validate(twice); err == nil || !strings.Contains(err.Error(), "listed twice") {
+		t.Errorf("the second server twice: %v", err)
+	}
+	none := cfg
+	none.Emergency.Route = []EmergencyHop{{TrunkID: "t2"}, {TrunkID: "t2", Second: true}}
+	if err := Validate(none); err == nil || !strings.Contains(err.Error(), "has no second server") {
+		t.Errorf("a line without a second server: %v", err)
+	}
+}

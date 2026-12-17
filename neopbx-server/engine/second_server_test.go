@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -96,9 +97,8 @@ func TestAnOutsideCallGoesToTheSecondServerWhileTheFirstIsDown(t *testing.T) {
 }
 
 // The line's call limit counts the second server's calls, and a full line
-// does not go to its second server; an emergency call keeps its own
-// route (the second server in it is another step).
-func TestTheSecondServerIsTheLinesForLimitsAndNotForEmergencyCallsYet(t *testing.T) {
+// does not go to its second server.
+func TestTheSecondServerIsTheLinesForLimits(t *testing.T) {
 	h, second := newSecondHarness(t, func(id string) bool { return id == "1" }, func(r *Routing) {
 		tr := r.Trunks["1"]
 		tr.CallLimit = 1
@@ -113,15 +113,84 @@ func TestTheSecondServerIsTheLinesForLimitsAndNotForEmergencyCallsYet(t *testing
 	}
 	h.a1.HangUp()
 	h.b1.HangUp()
-	h.settle()
+	h.assertClean()
+}
 
+// An emergency call tries the line's second server right after the line,
+// after any failure, busy included, and before the next line; it ignores
+// the line's limits and registrations for both servers, as for the line.
+// The call there is marked as an emergency call, carries the emergency
+// caller ID, and survives an engine restart (#213).
+func TestAnEmergencyCallTriesTheLinesSecondServerRightAfterTheLine(t *testing.T) {
+	for _, b := range []fake.Behaviour{{Busy: true}, {FailCause: asterisk.CauseRejected}, {FailCause: asterisk.CauseCongestion}} {
+		h, second := newSecondHarness(t, nil)
+		h.carrierA.SetNumber("112", b)
+		h.a1.Dial("112")
+		h.advance(2 * time.Second)
+		if len(h.carrierA.Dials()) != 1 || len(second.Dials()) != 1 || len(h.carrierB.Dials()) != 0 || !h.a1.TalksTo(second) {
+			t.Fatalf("%+v at the line: line %v, second %v, next line %v", b, h.carrierA.Dials(), second.Dials(), h.carrierB.Dials())
+		}
+		if d := second.Dials()[0]; d.Number != "112" || d.CallerID.Number != "+493023125000" {
+			t.Errorf("%+v: the second server got %+v, want 112 with the emergency caller ID", b, d)
+		}
+		h.a1.HangUp()
+		h.settle()
+		if rec := h.call("c1"); !rec.Emergency || rec.TrunkID != "1" || rec.Outcome != OutcomeAnswered {
+			t.Fatalf("%+v: record %+v", b, rec)
+		}
+		h.assertClean()
+	}
+
+	// Both servers fail: the next line
+	h, second := newSecondHarness(t, nil)
+	h.carrierA.SetNumber("112", fake.Behaviour{Busy: true})
+	second.SetNumber("112", fake.Behaviour{FailCause: asterisk.CauseCongestion})
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if len(second.Dials()) != 1 || len(h.carrierB.Dials()) != 1 || !h.a1.TalksTo(h.carrierB) {
+		t.Fatalf("both servers failed: second %v, next line %v", second.Dials(), h.carrierB.Dials())
+	}
+	h.a1.HangUp()
+	h.assertClean()
+
+	// The line down and full: an emergency call still tries both servers
+	h, second = newSecondHarness(t, func(string) bool { return true }, func(r *Routing) {
+		tr := r.Trunks["1"]
+		tr.CallLimit = 1
+		r.Trunks["1"] = tr
+	})
+	h.b1.Dial("04066969123")
+	h.advance(2 * time.Second)
 	h.carrierA.SetNumber("112", fake.Behaviour{Busy: true})
 	h.a1.Dial("112")
 	h.advance(2 * time.Second)
-	if len(second.Dials()) != 1 {
-		t.Fatalf("an emergency call went to the second server: %v", second.Dials())
+	if len(h.carrierA.Dials()) != 1 || !h.a1.TalksTo(second) {
+		t.Fatalf("line down and full: line %v, second %v, next line %v", h.carrierA.Dials(), second.Dials(), h.carrierB.Dials())
+	}
+	app, err := h.ast.Application(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	marked := 0
+	for _, id := range app.Channels {
+		if v, _ := h.ast.Variable(context.Background(), id, EmergencyVar); strings.HasSuffix(v, ":callee") {
+			marked++
+		}
+	}
+	if marked != 1 {
+		t.Errorf("%d channels carry the emergency callee mark, want the second server's leg", marked)
+	}
+	h.stopEngine()
+	h.startEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
+	h.advance(5 * time.Second)
+	if !h.a1.TalksTo(second) {
+		t.Fatalf("the emergency call at the second server did not survive the restart: %v", h.ast.Leftovers())
 	}
 	h.a1.HangUp()
+	h.b1.HangUp()
 	h.assertClean()
 }
 
@@ -157,5 +226,47 @@ func TestACallAtTheSecondServerIsAdoptedAsTheLinesAcrossARestart(t *testing.T) {
 	if rec, ok := h.journal.Get(live[0].ID); !ok || rec.TrunkID != "1" || rec.Outcome != OutcomeAnswered {
 		t.Fatalf("record %+v", rec)
 	}
+	h.assertClean()
+}
+
+// An emergency call at the line's second server whose snapshot is gone is
+// still taken over after a restart from its marked channels, as the
+// line's call (#213, rule of #2016).
+func TestAnEmergencyCallAtTheSecondServerWithoutASnapshotIsTakenOver(t *testing.T) {
+	h, second := newSecondHarness(t, nil)
+	h.carrierA.SetNumber("112", fake.Behaviour{Busy: true})
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if !h.a1.TalksTo(second) {
+		t.Fatalf("no emergency call at the second server: %v", h.ast.Leftovers())
+	}
+	ctx := context.Background()
+	h.stopEngine()
+	app, err := h.ast.Application(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range app.Channels {
+		if err := h.ast.SetGlobalVariable(ctx, SnapshotVar(id), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.startEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
+	h.advance(5 * time.Second)
+	if !h.a1.TalksTo(second) {
+		t.Fatalf("the emergency call did not survive the restart: %v", h.ast.Leftovers())
+	}
+	live := h.liveCalls()
+	if len(live) != 1 || !live[0].Emergency {
+		t.Fatalf("live calls %+v", live)
+	}
+	states, _ := h.eng.TrunkStates(ctx)
+	if states["1"].Calls != 1 {
+		t.Errorf("trunk states %+v, want the call on line 1", states)
+	}
+	h.a1.HangUp()
 	h.assertClean()
 }

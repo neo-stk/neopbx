@@ -479,7 +479,7 @@ func renderDevices(cfg Config) *confWriter {
 			w.set("set_var", fmt.Sprintf("%s=%s", EmergencyCountryVar, d.EmergencyCountry))
 		}
 		for i, hop := range d.EmergencyRoute {
-			w.set("set_var", fmt.Sprintf("%s%d=%s", EmergencyTrunkVar, i+1, TrunkEndpoint(hop.TrunkID)))
+			w.set("set_var", fmt.Sprintf("%s%d=%s", EmergencyTrunkVar, i+1, hop.Endpoint()))
 			if hop.CallerID != "" {
 				w.set("set_var", fmt.Sprintf("%s%d=%s", EmergencyCallerIDVar, i+1, hop.CallerID))
 			}

@@ -171,12 +171,23 @@ func (p Part) advanceLogins(ctx context.Context, changes []pbx.LoginChange) erro
 // first, then the trunks that can carry the caller ID before those that
 // cannot (decision P42), and in multi-company mode the company's own
 // trunks before other companies' (decision P71). At most
-// astconf.MaxEmergencyHops stay.
+// astconf.MaxEmergencyHops stay, second servers counted. A line with a
+// second server gets that server's hop right after its own, as the
+// engine tries it (#213).
 func offeredHops(route []astconf.EmergencyHop, trunks map[string]astconf.Trunk) []astconf.EmergencyHop {
 	var out []astconf.EmergencyHop
 	for _, hop := range route {
-		if _, ok := trunks[hop.TrunkID]; ok && len(out) < astconf.MaxEmergencyHops {
-			out = append(out, hop)
+		t, ok := trunks[hop.TrunkID]
+		if !ok || hop.Second {
+			continue
+		}
+		for _, h := range []astconf.EmergencyHop{hop, {TrunkID: hop.TrunkID, CallerID: hop.CallerID, Chosen: hop.Chosen, Second: true}} {
+			if h.Second && (t.Second == nil || t.Mode == astconf.TrunkPeer) {
+				continue
+			}
+			if len(out) < astconf.MaxEmergencyHops {
+				out = append(out, h)
+			}
 		}
 	}
 	return out

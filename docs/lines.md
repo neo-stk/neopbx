@@ -220,8 +220,13 @@ a second registrar.
   registration; a line that does not counts its first down while it does not answer Asterisk's
   checks (OPTIONS) and the second does, and then runs on the second (`server` says so). The
   second server's calls use the endpoint `trk-<id>-2` with the line's login, and count on the
-  line's call limits. A busy or refused number goes to no other server. Emergency calls keep
-  their own route.
+  line's call limits. A busy or refused number goes to no other server.
+- Emergency calls: the line's second server comes right after the line in the emergency order,
+  with the same caller ID, after any failure, busy included, as for the next line; the line's
+  limits and registrations count for neither server, as for the line. The failsafe's route has
+  the same hop (`NPBX_EMERGENCY_TRUNK_<n>=trk-<id>-2`, also in a device's own route), and its
+  256 hops count the second servers. A line whose first server does not answer at all costs the
+  call Asterisk's transaction timeout (32 s) before the second is tried, as before the next line.
 
 ## Where the called number arrives
 
