@@ -1,9 +1,11 @@
 package pbx
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -356,23 +358,55 @@ func TestTheWrittenFailsafeFollowsTheLinesServer(t *testing.T) {
 	if ext := h.file(astconf.FileExtensions); !strings.Contains(ext, first) || strings.Contains(ext, second) {
 		t.Fatalf("on the first, the failsafe does not try the line first:\n%s", ext)
 	}
-	moveTo := func(status string, wait time.Duration) {
-		t.Helper()
-		n := h.svc.applies.Load()
-		h.svc.followSecondServers(map[string]string{"trk-5": status})
-		h.clk.Advance(wait)
-		h.svc.followSecondServers(map[string]string{"trk-5": status})
-		h.clk.Advance(time.Second)
-		h.waitApplies(n + 1)
+	// The console answers the registration the test sets, so the
+	// service's own poll, which runs on the test's clock too, sees what
+	// the test does: a console that lists no trk-5 is a line not known
+	// yet and would start the line's two minutes again
+	var mu sync.Mutex
+	status := "Registered"
+	h.control.mu.Lock()
+	h.control.reply = func(command string) string {
+		if command != "pjsip show registrations" {
+			return ""
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return " trk-5/sip:sip1.example.net   trk-5   " + status + "\n"
 	}
-	moveTo("Rejected", SecondServerAfter)
+	h.control.mu.Unlock()
+	poll := func() {
+		t.Helper()
+		if _, err := h.svc.pollRegistrations(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	moveTo := func(to string, wait time.Duration, want func(ext string) bool) {
+		t.Helper()
+		mu.Lock()
+		status = to
+		mu.Unlock()
+		poll()
+		h.clk.Advance(wait)
+		poll()
+		// The service's own poll may make the move and stamp its change
+		// after the test's last step of the clock, and the debounce waits
+		// on the test's clock: it moves on until the failsafe is written
+		h.eventually("the failsafe written after the move to "+to, func() bool {
+			if want(h.file(astconf.FileExtensions)) {
+				return true
+			}
+			h.clk.Advance(100 * time.Millisecond)
+			return false
+		})
+	}
+	moveTo("Rejected", SecondServerAfter, func(ext string) bool { return strings.Contains(ext, second) })
 	if ext := h.file(astconf.FileExtensions); !strings.Contains(ext, second) || !strings.Contains(ext, "Set("+astconf.EmergencyTrunkVar+"2=trk-5)") {
 		t.Fatalf("on the second, the failsafe does not try the second server first:\n%s", ext)
 	}
 	if !strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-5-2]") {
 		t.Error("on the second, no registration at the second server")
 	}
-	moveTo("Registered", SecondServerStay)
+	moveTo("Registered", SecondServerStay, func(ext string) bool { return !strings.Contains(ext, second) })
 	if ext := h.file(astconf.FileExtensions); !strings.Contains(ext, first) {
 		t.Fatalf("back on the first, the failsafe does not try the line first:\n%s", ext)
 	}
