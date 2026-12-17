@@ -1094,7 +1094,7 @@ jobs:
           ls -l "$RUNNER_TEMP/images"
 
       - name: Install, sign in, update, stop the server, start, uninstall
-        run: sudo E2E_HTTPS_PORT=8443 E2E_HTTP_PORT=8080 install/test/e2e.sh "$RUNNER_TEMP/images"
+        run: sudo --preserve-env=E2E_HTTPS_PORT,E2E_HTTP_PORT install/test/e2e.sh "$RUNNER_TEMP/images"
 
   # The contract suite (docs/contract-tests.md): the matrix of one request
   # per route and role and the cases of every area against fresh seeded
