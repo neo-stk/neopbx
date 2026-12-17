@@ -1065,8 +1065,10 @@ void main() {
   });
 
   test('the package kind: the installer\'s marker next to the program; an AppImage from its own image only', () async {
-    final root = await Directory.systemTemp.createTemp('neopbx-appimage-kind');
-    addTearDown(() => root.delete(recursive: true));
+    // Resolved as the program's own path is (macOS keeps temp behind a link)
+    final made = await Directory.systemTemp.createTemp('neopbx-appimage-kind');
+    addTearDown(() => made.delete(recursive: true));
+    final root = Directory(made.resolveSymbolicLinksSync());
     // NeoPBX's AppImage, mounted where its runtime put it, with its marker beside the program
     final mount = Directory('${root.path}/.mount_NeoPBX/usr')..createSync(recursive: true);
     File('${mount.path}/package-kind').writeAsStringSync('appimage\n');
@@ -1090,11 +1092,12 @@ void main() {
     expect(installKind(executable: exe, environment: const {}), 'msi');
     File('${dir.path}/package-kind').writeAsStringSync('zip');
     expect(installKind(executable: exe, environment: const {}), isNull);
-  });
+  }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
 
   test('a deb install started from inside another AppImage keeps its kind and leaves that AppImage alone', () async {
-    final root = await Directory.systemTemp.createTemp('neopbx-foreign-appimage');
-    addTearDown(() => root.delete(recursive: true));
+    final made = await Directory.systemTemp.createTemp('neopbx-foreign-appimage');
+    addTearDown(() => made.delete(recursive: true));
+    final root = Directory(made.resolveSymbolicLinksSync());
     // The editor's AppImage, whose terminal started NeoPBX: its runtime's values are inherited
     final apps = Directory('${root.path}/Applications')..createSync();
     final editor = File('${apps.path}/Editor.AppImage')..writeAsStringSync('the editor');
@@ -1108,7 +1111,7 @@ void main() {
     expect(await appImageReplaceable(executable: exe, environment: inherited), isFalse);
     expect(apps.listSync().map((e) => e.path), [editor.path], reason: 'not even a probe in its folder');
     expect(editor.readAsStringSync(), 'the editor');
-  });
+  }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
 
   test('the new AppImage replaces a plain file only, and is made executable', () async {
     final dir = await Directory.systemTemp.createTemp('neopbx-appimage-replace');

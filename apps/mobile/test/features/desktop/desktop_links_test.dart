@@ -190,7 +190,7 @@ void main() {
     });
 
     test('Linux: an AppImage starts itself, not the file inside it', () async {
-      final mount = Directory('${home.path}/.mount_NeoPBX/usr')..createSync(recursive: true);
+      final mount = Directory('${home.resolveSymbolicLinksSync()}/.mount_NeoPBX/usr')..createSync(recursive: true);
       File('${mount.path}/package-kind').writeAsStringSync('appimage\n');
       final d = DesktopIntegration(
         platform: TargetPlatform.linux,
