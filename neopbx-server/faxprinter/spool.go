@@ -713,6 +713,12 @@ func WindowsRenderScript(pdf, out string, maxPages int) string {
 func WindowsWarmRenderScript(maxPages int) string {
 	lines := append([]string{"$ErrorActionPreference = 'Stop'", "try {"}, windowsRenderSetup...)
 	lines = append(lines,
+		// What drawing calls first, done once now: the first page then draws as fast as the others
+		"  $null = New-Object Windows.Data.Pdf.PdfPageRenderOptions",
+		"  $null = 'page-{0:d4}.png' -f 0",
+		"  $null = [uint32][math]::Round(1.5)",
+		"  $null = 'a b'.Split([char]9)",
+		"  $null = Await ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync($env:TEMP)) ([Windows.Storage.StorageFolder])",
 		"  [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()",
 		"  $line = [Console]::In.ReadLine()",
 		"  if ($null -eq $line) { exit 0 }",
