@@ -565,7 +565,7 @@ func (s *Spool) take(pdf string, work *admission) {
 		return
 	}
 	defer os.RemoveAll(out)
-	files, err := s.Render(pdf, out)
+	files, err := s.renderShowingFirst(pdf, out, work)
 	if err != nil && !errors.Is(err, ErrSpoolTooManyPages) {
 		// Windows' renderer fails now and then on a document it draws the next time: once more before the printout is refused
 		s.log("spool: the PDF was not drawn, drawing it again: %v", err)
@@ -604,6 +604,56 @@ func (s *Spool) take(pdf string, work *admission) {
 	_ = os.RemoveAll(out)
 	_ = os.Remove(pdf)
 	result = p
+}
+
+// renderShowingFirst draws the PDF's pages and, once the first is drawn
+// while the others still are, gives the printout on its way that page's
+// preview (#2157). The renderer writes page-0000.png first and starts the
+// next file only once it is done.
+func (s *Spool) renderShowingFirst(pdf, out string, work *admission) ([]string, error) {
+	type rendered struct {
+		files []string
+		err   error
+	}
+	done := make(chan rendered, 1)
+	go func() {
+		files, err := s.Render(pdf, out)
+		done <- rendered{files, err}
+	}()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	looking := work != nil
+	for {
+		select {
+		case r := <-done:
+			return r.files, r.err
+		case <-tick.C:
+			if !looking {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(out, "page-0001.png")); err != nil {
+				continue
+			}
+			// Once: a page that cannot be read leaves the pages for when all are drawn
+			looking = false
+			if preview := firstPreview(filepath.Join(out, "page-0000.png")); preview != nil {
+				s.Jobs.firstDrawn(work, preview)
+			}
+		}
+	}
+}
+
+// firstPreview is a drawn page's preview as the fax window shows it.
+func firstPreview(file string) []byte {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return nil
+	}
+	img, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		return nil
+	}
+	return Preview(FaxPage(GrayPage{grayOfImage(img), SpoolDPI, SpoolDPI}), document.FaxWidth)
 }
 
 // WindowsRenderScript draws a PDF's pages as PNG files with Windows' own
