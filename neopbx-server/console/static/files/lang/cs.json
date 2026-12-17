@@ -329,6 +329,7 @@
     "chat_body_empty": "Napište zprávu nebo přiložte soubor.",
     "chat_body_too_long": "Zpráva je příliš dlouhá.",
     "chat_channel_off": "Kanál není nastaven. Vyberte poskytovatele v nastavení chatu.",
+    "chat_contact_no_number": "Neexistuje žádné číslo SMS, ze kterého by se tento kontakt dal odhlásit.",
     "chat_contact_not_found": "Takový kontakt neexistuje.",
     "chat_contact_not_reachable": "Tomuto odesílateli nelze odpovědět.",
     "chat_contact_opted_out": "Tato osoba požádala o zastavení zpráv (STOP).",

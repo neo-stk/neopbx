@@ -329,6 +329,7 @@
     "chat_body_empty": "Skriv ett meddelande eller bifoga en fil.",
     "chat_body_too_long": "Meddelandet är för långt.",
     "chat_channel_off": "Kanalen är inte inställd. Välj en leverantör i chattinställningarna.",
+    "chat_contact_no_number": "Det finns inget sms-nummer att avregistrera den här kontakten från.",
     "chat_contact_not_found": "Den kontakten finns inte.",
     "chat_contact_not_reachable": "Den här avsändaren kan inte ta emot svar.",
     "chat_contact_opted_out": "Personen bad om att inte få fler meddelanden (STOP).",

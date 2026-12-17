@@ -329,6 +329,7 @@
     "chat_body_empty": "Écrivez un message ou joignez un fichier.",
     "chat_body_too_long": "Le message est trop long.",
     "chat_channel_off": "Le canal n'est pas configuré. Choisissez un fournisseur dans les paramètres du chat.",
+    "chat_contact_no_number": "Il n’y a aucun numéro SMS duquel désinscrire ce contact.",
     "chat_contact_not_found": "Ce contact n'existe pas.",
     "chat_contact_not_reachable": "Cet expéditeur ne peut pas recevoir de réponse.",
     "chat_contact_opted_out": "Cette personne a demandé à ne plus recevoir de messages (STOP).",

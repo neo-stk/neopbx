@@ -329,6 +329,7 @@
     "chat_body_empty": "Wpisz wiadomość lub dołącz plik.",
     "chat_body_too_long": "Wiadomość jest za długa.",
     "chat_channel_off": "Kanał nie jest skonfigurowany. Wybierz dostawcę w ustawieniach czatu.",
+    "chat_contact_no_number": "Nie ma numeru SMS, z którego można wypisać ten kontakt.",
     "chat_contact_not_found": "Taki kontakt nie istnieje.",
     "chat_contact_not_reachable": "Ten nadawca nie może otrzymać odpowiedzi.",
     "chat_contact_opted_out": "Ta osoba poprosiła o niewysyłanie kolejnych wiadomości (STOP).",

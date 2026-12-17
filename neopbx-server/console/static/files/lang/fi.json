@@ -329,6 +329,7 @@
     "chat_body_empty": "Kirjoita viesti tai liitä tiedosto.",
     "chat_body_too_long": "Viesti on liian pitkä.",
     "chat_channel_off": "Kanavaa ei ole otettu käyttöön. Valitse palveluntarjoaja chatin asetuksissa.",
+    "chat_contact_no_number": "Ei ole tekstiviestinumeroa, josta tämän yhteystiedon voisi poistaa.",
     "chat_contact_not_found": "Tätä yhteystietoa ei ole.",
     "chat_contact_not_reachable": "Tämä lähettäjä ei voi vastaanottaa vastausta.",
     "chat_contact_opted_out": "Henkilö pyysi, ettei viestejä enää lähetetä (STOP).",

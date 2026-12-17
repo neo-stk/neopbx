@@ -83,7 +83,19 @@ func smsRecipient(raw string) string {
 	}, raw)
 }
 
-const contactColumns = `id, department_id, channel, address, name, opted_out_at, created_at, updated_at`
+// contactNumbers are our SMS numbers a contact (ct) has conversations on,
+// or, with no SMS conversation left, every SMS number of its department
+// (as migration 0096 keeps such a contact's opt-out).
+const contactNumbers = `SELECT c.channel_address FROM chat_conversations c WHERE c.contact_id = ct.id AND c.channel = 'sms'
+	UNION SELECT d.number FROM chat_sms_numbers n JOIN dids d ON d.id = n.did_id WHERE n.department_id = ct.department_id
+	AND NOT EXISTS (SELECT 1 FROM chat_conversations c2 WHERE c2.contact_id = ct.id AND c2.channel = 'sms')`
+
+// A contact (ct) counts as opted out, since the earliest one, while an
+// opt-out of its address holds on one of its numbers. A conversation
+// shows the opt-out of its own number (contactIn).
+const contactColumns = `ct.id, ct.department_id, ct.channel, ct.address, ct.name,
+	(SELECT MIN(o.opted_out_at) FROM chat_sms_opt_outs o WHERE o.address = ct.address AND o.number IN (` + contactNumbers + `)),
+	ct.created_at, ct.updated_at`
 
 func scanContact(sc interface{ Scan(...any) error }) (Contact, error) {
 	var c Contact
@@ -94,7 +106,7 @@ func scanContact(sc interface{ Scan(...any) error }) (Contact, error) {
 }
 
 func getContact(ctx context.Context, q store.Querier, id int64) (Contact, error) {
-	c, err := scanContact(q.QueryRow(ctx, `SELECT `+contactColumns+` FROM chat_contacts WHERE id = ?`, id))
+	c, err := scanContact(q.QueryRow(ctx, `SELECT `+contactColumns+` FROM chat_contacts ct WHERE ct.id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, ErrContactNotFound
 	}
@@ -115,6 +127,68 @@ func contactFor(ctx context.Context, tx *store.Tx, dept int64, channelName, addr
 		dept, channelName, address, cut(strings.TrimSpace(name), 120), store.TimeValue(now), store.TimeValue(now))
 }
 
+// mayText answers whether our SMS number may text a person: nil, or
+// ErrOptedOut while the person's STOP to that number holds (#2231). An
+// opt-out belongs to the two numbers, not to a department's contact, so it
+// holds in every department and after the number's destination changes.
+// Every SMS that goes out asks it, by hand or automatic: an agent's answer
+// and a new conversation, a call flow's text, the outbox before it hands a
+// text to the provider, and any automatic text built later.
+func mayText(ctx context.Context, q store.Querier, number, address string) error {
+	at, err := optedOutAt(ctx, q, number, address)
+	if err != nil {
+		return err
+	}
+	if at != nil {
+		return ErrOptedOut
+	}
+	return nil
+}
+
+// optedOutAt is when a person opted out of our number's texts, nil while
+// they get them.
+func optedOutAt(ctx context.Context, q store.Querier, number, address string) (*httpx.Time, error) {
+	var at httpx.Time
+	err := q.QueryRow(ctx, `SELECT opted_out_at FROM chat_sms_opt_outs WHERE number = ? AND address = ?`, number, address).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &at, nil
+}
+
+// setOptOut starts (at set) or ends (at nil) a person's opt-out of our
+// numbers' texts.
+func setOptOut(ctx context.Context, tx *store.Tx, numbers []string, address string, at *time.Time) error {
+	for _, number := range numbers {
+		var err error
+		if at != nil {
+			_, err = tx.Exec(ctx, `INSERT INTO chat_sms_opt_outs (number, address, opted_out_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
+				number, address, store.TimeValue(*at))
+		} else {
+			_, err = tx.Exec(ctx, `DELETE FROM chat_sms_opt_outs WHERE number = ? AND address = ?`, number, address)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// contactIn is a conversation's contact with the opt-out of the
+// conversation's number.
+func contactIn(ctx context.Context, q store.Querier, c conversationRow) (Contact, error) {
+	ct, err := getContact(ctx, q, c.ContactID.Int64)
+	if err != nil || c.Channel != ChannelSMS {
+		return ct, err
+	}
+	ct.OptedOutAt, err = optedOutAt(ctx, q, c.ChannelAddress, ct.Address)
+	ct.OptedOut = ct.OptedOutAt != nil
+	return ct, err
+}
+
 // checkOutbound refuses a message that cannot go out to the contact.
 func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversationRow, sender smsSender) error {
 	ch, ok := s.o.Channels.Get(c.Channel)
@@ -128,8 +202,10 @@ func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversa
 	if err != nil {
 		return err
 	}
-	if ct.OptedOut {
-		return ErrOptedOut
+	if c.Channel == ChannelSMS {
+		if err := mayText(ctx, q, c.ChannelAddress, ct.Address); err != nil {
+			return err
+		}
 	}
 	if r, ok := ch.(channel.Reacher); ok && !r.Reachable(ctx, c.ID) {
 		return ErrNotReachable
@@ -602,6 +678,9 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 		if err := checkTextNumber(ctx, tx, smsSender{account: v.AccountID}, dept, to); err != nil {
 			return err
 		}
+		if err := mayText(ctx, tx, n.Number, to); err != nil {
+			return err
+		}
 		now := s.now()
 		contact, err := contactFor(ctx, tx, dept, ChannelSMS, to, "", now)
 		if err != nil {
@@ -720,7 +799,7 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 		if err != nil {
 			return err
 		}
-		ct, err := getContact(ctx, tx, contact)
+		ct, err := contactIn(ctx, tx, c)
 		if err != nil {
 			return err
 		}
@@ -744,7 +823,10 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 		evs = append(evs, conversationEvent(c), messageEvent(c, m))
 		switch {
 		case IsOptOut(text) && !ct.OptedOut:
-			if _, err := tx.Exec(ctx, `UPDATE chat_contacts SET opted_out_at = ?, updated_at = ? WHERE id = ?`, store.TimeValue(now), store.TimeValue(now), contact); err != nil {
+			if err := setOptOut(ctx, tx, []string{n.Number}, ct.Address, &now); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE chat_contacts SET updated_at = ? WHERE id = ?`, store.TimeValue(now), contact); err != nil {
 				return err
 			}
 			l, err := s.systemLine(ctx, tx, c, "contact_opted_out", map[string]string{"name": name})
@@ -753,11 +835,14 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 			}
 			evs = append(evs, messageEvent(c, l))
 			if err := auditlog.Write(ctx, tx, auditlog.Actor{Via: "system"}, auditlog.Entry{Action: "chat.contact_opted_out", TargetType: "chat_contact",
-				TargetID: idText(contact), DepartmentID: dept, Details: map[string]any{"channel": ChannelSMS}}); err != nil {
+				TargetID: idText(contact), DepartmentID: dept, Details: map[string]any{"channel": ChannelSMS, "number": n.Number}}); err != nil {
 				return err
 			}
 		case IsOptIn(text) && ct.OptedOut:
-			if _, err := tx.Exec(ctx, `UPDATE chat_contacts SET opted_out_at = NULL, updated_at = ? WHERE id = ?`, store.TimeValue(now), contact); err != nil {
+			if err := setOptOut(ctx, tx, []string{n.Number}, ct.Address, nil); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE chat_contacts SET updated_at = ? WHERE id = ?`, store.TimeValue(now), contact); err != nil {
 				return err
 			}
 			l, err := s.systemLine(ctx, tx, c, "contact_opted_in", map[string]string{"name": name})
@@ -766,7 +851,7 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 			}
 			evs = append(evs, messageEvent(c, l))
 			if err := auditlog.Write(ctx, tx, auditlog.Actor{Via: "system"}, auditlog.Entry{Action: "chat.contact_opted_in", TargetType: "chat_contact",
-				TargetID: idText(contact), DepartmentID: dept, Details: map[string]any{"channel": ChannelSMS}}); err != nil {
+				TargetID: idText(contact), DepartmentID: dept, Details: map[string]any{"channel": ChannelSMS, "number": n.Number}}); err != nil {
 				return err
 			}
 		}
@@ -924,8 +1009,10 @@ func (s *Service) SendQueued(ctx context.Context) (int, error) {
 		if !ok || !ch.Ready(ctx) {
 			serr = channel.Permanent(errors.New("channel_off"))
 		} else if j.ch == ChannelSMS {
+			// A STOP that came after the message was queued holds too.
+			serr = mayText(ctx, s.o.DB, j.from, j.to)
 			j.to = smsRecipient(j.to)
-			if j.flowDepartment != 0 {
+			if serr == nil && j.flowDepartment != 0 {
 				if j.flowID != 0 {
 					err := s.o.DB.QueryRow(ctx, `SELECT department_id FROM call_flows WHERE id = ?`, j.flowID).Scan(&j.flowDepartment)
 					if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -1061,23 +1148,23 @@ func (s *Service) channelClosed(ctx context.Context, c conversationRow) {
 // Contacts lists the contacts of the departments where the viewer
 // supervises conversations.
 func (s *Service) Contacts(ctx context.Context, v Viewer, search string, optedOut bool, limit, offset int) ([]Contact, int, error) {
-	cond, args := v.Grants.Scope(PermSupervisor).SQL("department_id")
+	cond, args := v.Grants.Scope(PermSupervisor).SQL("ct.department_id")
 	// A website visitor is a contact of one session, not someone to
 	// keep in a list (docs/live-chat.md).
-	cond += ` AND channel <> 'web'`
+	cond += ` AND ct.channel <> 'web'`
 	if optedOut {
-		cond += ` AND opted_out_at IS NOT NULL`
+		cond += ` AND EXISTS (SELECT 1 FROM chat_sms_opt_outs o WHERE o.address = ct.address AND o.number IN (` + contactNumbers + `))`
 	}
 	if search = strings.TrimSpace(search); search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
-		cond += ` AND (LOWER(name) LIKE ? ESCAPE '\' OR address LIKE ? ESCAPE '\')`
+		cond += ` AND (LOWER(ct.name) LIKE ? ESCAPE '\' OR ct.address LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int
-	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM chat_contacts WHERE `+cond, args...).Scan(&total); err != nil {
+	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM chat_contacts ct WHERE `+cond, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.o.DB.Query(ctx, `SELECT `+contactColumns+` FROM chat_contacts WHERE `+cond+` ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`,
+	rows, err := s.o.DB.Query(ctx, `SELECT `+contactColumns+` FROM chat_contacts ct WHERE `+cond+` ORDER BY ct.updated_at DESC, ct.id DESC LIMIT ? OFFSET ?`,
 		append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, err
@@ -1126,14 +1213,26 @@ func (s *Service) UpdateContact(ctx context.Context, v Viewer, act auditlog.Acto
 			details["name"] = name
 		}
 		if in.OptedOut != nil {
-			var at any
-			if *in.OptedOut {
-				at = store.TimeValue(now)
-			}
-			if _, err := tx.Exec(ctx, `UPDATE chat_contacts SET opted_out_at = ?, updated_at = ? WHERE id = ?`, at, store.TimeValue(now), id); err != nil {
+			// The opt-out starts or ends for every number the contact has
+			// conversations on, in every department.
+			numbers, err := contactNumbersOf(ctx, tx, id)
+			if err != nil {
 				return err
 			}
-			details["opted_out"] = *in.OptedOut
+			if *in.OptedOut && len(numbers) == 0 {
+				return ErrNoNumber
+			}
+			var at *time.Time
+			if *in.OptedOut {
+				at = &now
+			}
+			if err := setOptOut(ctx, tx, numbers, c.Address, at); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE chat_contacts SET updated_at = ? WHERE id = ?`, store.TimeValue(now), id); err != nil {
+				return err
+			}
+			details["opted_out"], details["numbers"] = *in.OptedOut, numbers
 		}
 		if out, err = getContact(ctx, tx, id); err != nil {
 			return err
@@ -1142,6 +1241,28 @@ func (s *Service) UpdateContact(ctx context.Context, v Viewer, act auditlog.Acto
 			TargetID: idText(id), DepartmentID: dept, Details: details})
 	})
 	return out, err
+}
+
+// contactNumbersOf are our SMS numbers a contact has conversations on, or
+// every SMS number of its department while it has none (contactNumbers).
+func contactNumbersOf(ctx context.Context, q store.Querier, contact int64) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT DISTINCT c.channel_address FROM chat_conversations c WHERE c.contact_id = ? AND c.channel = 'sms'
+		UNION SELECT d.number FROM chat_contacts ct JOIN chat_sms_numbers n ON n.department_id = ct.department_id JOIN dids d ON d.id = n.did_id
+		WHERE ct.id = ? AND NOT EXISTS (SELECT 1 FROM chat_conversations c2 WHERE c2.contact_id = ct.id AND c2.channel = 'sms')
+		ORDER BY 1`, contact, contact)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	numbers := []string{}
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		numbers = append(numbers, n)
+	}
+	return numbers, rows.Err()
 }
 
 // SMSNumber is a number that takes SMS, as the API answers it.

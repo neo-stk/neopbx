@@ -329,6 +329,7 @@
     "chat_body_empty": "Viết tin nhắn hoặc đính kèm tệp.",
     "chat_body_too_long": "Tin nhắn quá dài.",
     "chat_channel_off": "Kênh chưa được thiết lập. Chọn nhà cung cấp trong cài đặt trò chuyện.",
+    "chat_contact_no_number": "Không có số SMS nào để hủy đăng ký cho liên hệ này.",
     "chat_contact_not_found": "Không có liên hệ này.",
     "chat_contact_not_reachable": "Người gửi này không thể nhận câu trả lời.",
     "chat_contact_opted_out": "Người này đã yêu cầu ngừng nhận tin nhắn (STOP).",

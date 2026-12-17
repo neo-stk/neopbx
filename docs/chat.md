@@ -268,9 +268,21 @@ tests and screenshots have SMS without a provider.
   ranges. The outbox checks the destination again before handing a text to the provider,
   including on retries.
 - A message that is only STOP, STOPP, ABMELDEN, ABBESTELLEN, ENDE, UNSUBSCRIBE, CANCEL, END or QUIT
-  marks the contact opted out: answers are refused (`chat_contact_opted_out`) until the person
-  sends START, ANMELDEN, UNSTOP or SUBSCRIBE, or a supervisor lifts it under Contacts. Both write
-  a line into the conversation and an audit entry.
+  opts the person out of texts from the number they sent it to, until they send START, ANMELDEN,
+  UNSTOP or SUBSCRIBE to it, or a supervisor lifts it under Contacts. Both write a line into the
+  conversation and an audit entry. The opt-out belongs to our number and the person's number
+  (`chat_sms_opt_outs`), not to a department's contact: it holds in every department the person's
+  conversations land in, also after the number's destination changes or outside its office hours
+  at a closed destination in another department, and it stays when the SMS number or a
+  conversation is deleted. Another of our numbers may still text the person. Every text asks the
+  same check (`mayText` in `chat/external.go`) before it goes out: an agent's answer and a new
+  conversation (`chat_contact_opted_out`), a call flow's text, and the outbox, which marks a text
+  queued before the STOP failed. A conversation shows the opt-out of its own number in its header;
+  the contacts list shows a contact as opted out from one of the numbers it has conversations on,
+  and lifting or setting it there applies to all of them. A contact with no SMS conversation left
+  (retention removed them) counts with every SMS number of its department, as migration 0096 keeps
+  its earlier opt-out; in a department without an SMS number, setting it is refused (409
+  `chat_contact_no_number`).
 - The channels carry text only; files stay in team chat. A website visitor's message can bring
   files in ([live-chat.md](live-chat.md#files)); answers to a visitor are text.
 
@@ -373,7 +385,16 @@ open (`TestAnSMSNumberWithoutOfficeHoursIsAlwaysOpen`), holidays and overrides c
 (`TestAWaitingSMSIsNotMovedWhenTheHoursChange`), a deleted closed destination lets go
 (`TestADeletedClosedDestinationIsReleased`), the schedule cannot be deleted while the number follows
 it (`TestOfficeHoursAnSMSNumberFollowsCannotBeDeleted`) and bad hours are refused
-(`TestAnSMSNumbersOfficeHoursAreChecked`); `files_test.go` the
+(`TestAnSMSNumbersOfficeHoursAreChecked`); `optout_test.go` the opt-out of a number: it holds at a
+closed destination in another department (`TestAStopHoldsAtTheClosedDestinationInAnotherDepartment`)
+and after the number's destination moves, also for a new conversation
+(`TestAStopHoldsAfterTheNumbersDestinationMoves`), START ends it in every department
+(`TestStartEndsTheOptOutInEveryDepartment`), another number still texts the person
+(`TestAStopToOneNumberLeavesAnotherNumberAlone`), and the outbox and call flows ask the same check
+(`TestEverySendPathAsksMayText`), and a contact without a conversation holds for its department's
+numbers or is refused without one (`TestAnOptOutWithoutAConversationHoldsForTheDepartmentsNumbers`);
+`console/store/migration_0096_test.go` carries the earlier opt-outs over, also of a contact with no
+conversation left (`TestMigration0096KeepsEveryOptOutPerNumber`); `files_test.go` the
 file types, uploads, the scanner and clamd's protocol; `sms/sms_test.go` seven's sending, its
 signed webhooks and the test provider. The browser tests let two browsers chat through the real
 server, take an SMS that comes in through the webhook, and save the chat settings.
