@@ -22,6 +22,8 @@ type MemoryInbox struct {
 	Uploads []FileUpload
 	// Full makes Room answer ErrFilesDiskFull.
 	Full bool
+	// Rules are what FileRules answers.
+	Rules FileRules
 }
 
 // Deliver keeps the delivery and answers its conversation.
@@ -70,6 +72,17 @@ func (m *MemoryInbox) Room(context.Context) error {
 		return ErrFilesDiskFull
 	}
 	return nil
+}
+
+// FileRules answers Rules, or the chat's visitor files of 25 MB when it
+// is empty.
+func (m *MemoryInbox) FileRules(context.Context) (FileRules, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.Rules.Types == nil {
+		return FileRules{Types: []string{".pdf", ".png", ".txt"}, MaxBytes: 25 << 20}, nil
+	}
+	return m.Rules, nil
 }
 
 // All returns a copy of the deliveries.

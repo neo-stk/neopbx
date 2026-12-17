@@ -47,6 +47,14 @@ func (in inbox) Room(context.Context) error {
 	return nil
 }
 
+func (in inbox) FileRules(ctx context.Context) (widget.FileRules, error) {
+	st, err := chat.ReadSettings(ctx, in.c.DB())
+	if err != nil {
+		return widget.FileRules{}, err
+	}
+	return widget.FileRules{Types: chat.VisitorFiles.Extensions(), MaxBytes: st.MaxFileBytes}, nil
+}
+
 func (in inbox) Ended(ctx context.Context, conversationID, sessionID int64, how string) error {
 	code := chat.WebEndedByVisitor
 	switch how {

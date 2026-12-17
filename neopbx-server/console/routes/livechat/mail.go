@@ -71,7 +71,19 @@ func (m *Mailer) Transcript(ctx context.Context, to, lang string, w widget.Widge
 		if who == "" {
 			who = w.Name
 		}
-		c.Facts = append(c.Facts, brandmail.Fact{Label: who + ", " + msg.CreatedAt.Time.In(zone).Format("15:04"), Value: msg.Text})
+		label := who + ", " + msg.CreatedAt.Time.In(zone).Format("15:04")
+		if msg.Text != "" {
+			c.Facts = append(c.Facts, brandmail.Fact{Label: label, Value: msg.Text})
+		}
+		// The files of a visitor's message, by name: the mail carries
+		// none of them.
+		if len(msg.Files) > 0 {
+			names := make([]string, len(msg.Files))
+			for i, f := range msg.Files {
+				names[i] = f.Name
+			}
+			c.Facts = append(c.Facts, brandmail.Fact{Label: label, Value: strings.Join(names, ", ")})
+		}
 	}
 	return m.send(ctx, "live_chat_transcript", to, lang, subject, c)
 }

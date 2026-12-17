@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -144,6 +145,73 @@ func TestVisitorFilesKeepTheWidgetsDayAndTheDisk(t *testing.T) {
 		f.inbox.Full = false
 		if _, err := f.upload("198.51.100.74", 1); err != nil {
 			t.Errorf("after the disk has room: %v", err)
+		}
+	})
+}
+
+// The visitor's own copy of a message lists its files by name and size,
+// in the message's answer and in the poll, and nothing that opens them; a
+// message of files alone has no text.
+func TestTheVisitorsMessagesListTheirFilesByName(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFilesWorld(t, db)
+		f.x.ConversationID = "1"
+		file := func(name string, size int64) string {
+			id, err := db.Insert(f.ctx, `INSERT INTO chat_files (token, widget_session_id, name, media_type, size_bytes, created_at)
+				VALUES (?, ?, ?, 'text/plain', ?, ?)`, "t-"+name, f.x.ID, name, size, store.TimeValue(f.now))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return idText(id)
+		}
+		pic, notes := file("router.png", 70), file("notes.txt", 2048)
+		m, err := f.s.Send(f.ctx, f.w, f.x, "", []string{pic, notes})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []MessageFile{{Name: "router.png", SizeBytes: 70}, {Name: "notes.txt", SizeBytes: 2048}}
+		if m.Text != "" || !slices.Equal(m.Files, want) {
+			t.Errorf("the answer to a message of files: %q %v", m.Text, m.Files)
+		}
+		if _, err := f.s.Send(f.ctx, f.w, f.x, "The router blinks red.", nil); err != nil {
+			t.Fatal(err)
+		}
+		sid, _ := ParseID(f.x.ID)
+		msgs, err := f.s.Messages(f.ctx, sid, 0, 10)
+		if err != nil || len(msgs) != 2 {
+			t.Fatalf("the session's messages: %v %v", msgs, err)
+		}
+		if !slices.Equal(msgs[0].Files, want) || msgs[1].Files == nil || len(msgs[1].Files) != 0 || msgs[1].Text != "The router blinks red." {
+			t.Errorf("the poll's copies: %+v", msgs)
+		}
+		// As JSON: names and sizes, nothing else of a file.
+		raw := marshal(msgs)
+		if !strings.Contains(raw, `"files":[{"name":"router.png","size_bytes":70},{"name":"notes.txt","size_bytes":2048}]`) ||
+			!strings.Contains(raw, `"files":[]`) {
+			t.Errorf("the visitor's copies as JSON: %s", raw)
+		}
+	})
+}
+
+// The public config says which files a visitor may attach: the chat's
+// visitor files up to the smaller of the chat's largest file and the
+// widget's day, and none on a widget without files.
+func TestTheConfigSaysWhichFilesAVisitorMayAttach(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFilesWorld(t, db)
+		f.inbox.Rules = FileRules{Types: []string{".pdf", ".png"}, MaxBytes: 25 << 20}
+		got := f.s.Config(f.ctx, f.w, "en").Files
+		if !got.Enabled || !slices.Equal(got.Types, []string{".pdf", ".png"}) || got.MaxBytes != 25<<20 || got.MaxPerMessage != MaxFilesPerMessage {
+			t.Errorf("a widget with files: %+v", got)
+		}
+		f.w.VisitorFilesMBPerDay = 2
+		if got := f.s.Config(f.ctx, f.w, "en").Files; got.MaxBytes != 2<<20 {
+			t.Errorf("a widget of 2 MB a day offers files of %d bytes", got.MaxBytes)
+		}
+		f.w.VisitorFilesMBPerDay = 0
+		got = f.s.Config(f.ctx, f.w, "en").Files
+		if got.Enabled || got.MaxBytes != 0 || got.MaxPerMessage != 0 || !strings.Contains(marshal(got), `"types":[]`) {
+			t.Errorf("a widget without files: %s", marshal(got))
 		}
 	})
 }

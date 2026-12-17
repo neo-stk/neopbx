@@ -144,8 +144,19 @@ func TestLiveChatVisitorFilesReachTheAgentsOfTheConversation(t *testing.T) {
 		// A message of files alone.
 		m := v.plain("POST", "/widget/v1/w/"+lf.key+"/messages", map[string]any{"token": token, "files": []string{pic["id"].(string), notes["id"].(string)}}).
 			want(t, 201, "the message of files").data()
-		if m["text"] != "screenshot.png, notes.txt" || m["direction"] != "in" {
+		// The visitor's copy names the files with their sizes, nothing
+		// that opens them, here and in the poll.
+		wantFiles := fmt.Sprintf(`[{"name":"screenshot.png","size_bytes":%d},{"name":"notes.txt","size_bytes":32}]`, len(smallPNG(t)))
+		if got, _ := json.Marshal(m["files"]); m["text"] != "" || m["direction"] != "in" || string(got) != wantFiles {
 			t.Errorf("the visitor's copy of the message %v", m)
+		}
+		poll := v.plain("POST", "/widget/v1/w/"+lf.key+"/poll", map[string]any{"token": token, "after_id": ""}).want(t, 200, "the poll").data()
+		msgs, _ := poll["messages"].([]any)
+		if len(msgs) == 0 {
+			t.Fatalf("the poll %v", poll)
+		}
+		if got, _ := json.Marshal(msgs[len(msgs)-1].(map[string]any)["files"]); string(got) != wantFiles {
+			t.Errorf("the poll's copy of the message: %s", got)
 		}
 		convs := lf.ben.do("GET", "/api/chat/conversations?show=mine", nil).want(t, 200, "ben's chats").items()
 		if len(convs) != 1 {
@@ -438,8 +449,17 @@ func TestLiveChatWidgetsLimitTheFilesOfTheirVisitorsADay(t *testing.T) {
 				t.Errorf("%v MB a day: %d %s", bad, a.status, a.raw)
 			}
 		}
-		lf.owner.do("PATCH", "/api/live-chat/widgets/"+id, map[string]any{"visitor_files_mb_per_day": 0}).want(t, 200, "no files")
 		v := lf.visitor("198.51.100.68")
+		// The widget's script learns which files it may offer.
+		files, _ := json.Marshal(v.do("GET", "/widget/v1/w/"+lf.key+"/config", nil).want(t, 200, "config").data()["files"])
+		if want := `{"enabled":true,"max_bytes":26214400,"max_per_message":5,"types":[".pdf",".png",".jpg",".jpeg",".gif",".webp",".txt",".csv",".docx",".xlsx",".pptx",".odt",".ods",".odp"]}`; string(files) != want {
+			t.Errorf("the files of the config: %s", files)
+		}
+		lf.owner.do("PATCH", "/api/live-chat/widgets/"+id, map[string]any{"visitor_files_mb_per_day": 0}).want(t, 200, "no files")
+		files, _ = json.Marshal(v.do("GET", "/widget/v1/w/"+lf.key+"/config", nil).want(t, 200, "config").data()["files"])
+		if string(files) != `{"enabled":false,"max_bytes":0,"max_per_message":0,"types":[]}` {
+			t.Errorf("the files of the config of a widget without files: %s", files)
+		}
 		token := lf.session(t, v, lf.key, map[string]any{"name": "Pia"})
 		big := bytes.Repeat([]byte("Order 4711 is packed.\n"), 30_000) // 660 KB
 		if a := lf.upload(v, token, "notes.txt", big); a.status != 409 || a.code() != "widget_files_off" {

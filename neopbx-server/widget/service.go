@@ -49,6 +49,16 @@ type Inbox interface {
 	// Room answers ErrFilesDiskFull while the disk of the chat's files
 	// keeps its free space from visitors' uploads.
 	Room(ctx context.Context) error
+	// FileRules are the files the chat takes from visitors, for the
+	// widget's file picker.
+	FileRules(ctx context.Context) (FileRules, error)
+}
+
+// FileRules are the files the chat takes from a website visitor: the
+// extensions of their names (".pdf") and the largest size.
+type FileRules struct {
+	Types    []string
+	MaxBytes int64
 }
 
 // FileUpload is a visitor's file for the agents.
@@ -470,6 +480,20 @@ type PublicConfig struct {
 	TranscriptEnabled bool    `json:"transcript_enabled"`
 	Challenge         string  `json:"challenge"`
 	MaxMessageRunes   int     `json:"max_message_runes"`
+	// Files are what the visitor may attach to a message.
+	Files PublicFiles `json:"files"`
+}
+
+// PublicFiles are the files a visitor may attach, for the widget's file
+// picker: none while Enabled is false.
+type PublicFiles struct {
+	Enabled bool `json:"enabled"`
+	// Types are the extensions of the names the chat takes (".pdf").
+	Types []string `json:"types"`
+	// MaxBytes is the largest file: the chat's largest, at most the
+	// widget's files of a day.
+	MaxBytes      int64 `json:"max_bytes"`
+	MaxPerMessage int   `json:"max_per_message"`
 }
 
 // Config is the public configuration of a widget for a visitor whose
@@ -488,8 +512,23 @@ func (s *Service) Config(ctx context.Context, w Widget, lang string) PublicConfi
 	return PublicConfig{
 		Name: w.Name, Language: lang, Online: s.Online(ctx, w), Busy: s.Full(ctx, w), CallOnline: s.CallOnline(ctx, w), Texts: w.TextsFor(lang),
 		Look: look, Prechat: w.Prechat, OfflineForm: w.OfflineForm, RatingsEnabled: w.RatingsEnabled,
-		TranscriptEnabled: w.TranscriptEnabled, Challenge: w.Challenge, MaxMessageRunes: MaxMessageRunes,
+		TranscriptEnabled: w.TranscriptEnabled, Challenge: w.Challenge, MaxMessageRunes: MaxMessageRunes, Files: s.publicFiles(ctx, w),
 	}
+}
+
+// publicFiles are the files a visitor of the widget may attach now.
+func (s *Service) publicFiles(ctx context.Context, w Widget) PublicFiles {
+	none := PublicFiles{Types: []string{}}
+	if w.VisitorFilesMBPerDay <= 0 || s.o.Inbox == nil {
+		return none
+	}
+	r, err := s.o.Inbox.FileRules(ctx)
+	if err != nil {
+		logging.Logf("widget", "WARN: read the files visitors may send: %v", err)
+		return none
+	}
+	return PublicFiles{Enabled: true, Types: slices.Clone(r.Types), MaxBytes: min(r.MaxBytes, int64(w.VisitorFilesMBPerDay)<<20),
+		MaxPerMessage: MaxFilesPerMessage}
 }
 
 func (s *Service) challenger(w Widget) Challenger {
@@ -790,12 +829,21 @@ func (s *Service) StartSession(ctx context.Context, w Widget, v Visitor, in Star
 
 // Message is a line of the conversation as the visitor sees it.
 type Message struct {
-	ID        string     `json:"id"`
-	Direction string     `json:"direction"`
-	Author    string     `json:"author"`
-	Text      string     `json:"text"`
-	Code      string     `json:"code"`
-	CreatedAt httpx.Time `json:"created_at"`
+	ID        string `json:"id"`
+	Direction string `json:"direction"`
+	Author    string `json:"author"`
+	Text      string `json:"text"`
+	Code      string `json:"code"`
+	// Files are the files of a visitor's message, by name and size only:
+	// the visitor's browser gets no file back.
+	Files     []MessageFile `json:"files"`
+	CreatedAt httpx.Time    `json:"created_at"`
+}
+
+// MessageFile is a file of a visitor's message as the visitor sees it.
+type MessageFile struct {
+	Name      string `json:"name"`
+	SizeBytes int64  `json:"size_bytes"`
 }
 
 // The directions of a message.
@@ -816,13 +864,26 @@ const (
 	CodeOfflineSent = "offline_sent"
 )
 
-func (s *Service) addMessage(ctx context.Context, q store.Querier, sid int64, dir, author, text, code string, chatMessageID int64) (int64, error) {
+func (s *Service) addMessage(ctx context.Context, q store.Querier, sid int64, dir, author, text, code string, files []MessageFile, chatMessageID int64) (int64, error) {
 	var cm any
 	if chatMessageID != 0 {
 		cm = chatMessageID
 	}
-	return q.Insert(ctx, `INSERT INTO chat_widget_messages (session_id, direction, author_name, body, system_code, chat_message_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, sid, dir, author, text, code, cm, store.TimeValue(s.now()))
+	list := ""
+	if len(files) > 0 {
+		list = marshal(files)
+	}
+	return q.Insert(ctx, `INSERT INTO chat_widget_messages (session_id, direction, author_name, body, system_code, files, chat_message_id, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, sid, dir, author, text, code, list, cm, store.TimeValue(s.now()))
+}
+
+// filesOf reads the files column of a message.
+func filesOf(list string) []MessageFile {
+	out := []MessageFile{}
+	if list != "" {
+		_ = json.Unmarshal([]byte(list), &out)
+	}
+	return out
 }
 
 // Send takes a visitor's message: it is kept for the visitor and goes to
@@ -890,11 +951,8 @@ func (s *Service) send(ctx context.Context, w Widget, x Session, text string, fi
 	if err != nil {
 		return Message{}, err
 	}
-	// The visitor's own copy of a message of files alone names them.
-	body := text
-	if body == "" {
-		body = s.fileNames(ctx, sid, files)
-	}
+	// The visitor's own copy lists the files by name and size.
+	list := s.messageFiles(ctx, sid, files)
 	var mid int64
 	err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		if newConv != conv {
@@ -903,7 +961,7 @@ func (s *Service) send(ctx context.Context, w Widget, x Session, text string, fi
 			}
 		}
 		var err error
-		mid, err = s.addMessage(ctx, tx, sid, DirectionIn, x.Name, body, "", 0)
+		mid, err = s.addMessage(ctx, tx, sid, DirectionIn, x.Name, text, "", list, 0)
 		return err
 	})
 	if err != nil {
@@ -914,17 +972,18 @@ func (s *Service) send(ctx context.Context, w Widget, x Session, text string, fi
 	return s.message(ctx, mid)
 }
 
-// fileNames lists the names of a session's files, for the visitor's copy
-// of a message without text.
-func (s *Service) fileNames(ctx context.Context, sid int64, files []int64) string {
-	var names []string
-	for _, f := range files {
-		var name string
-		if err := s.o.DB.QueryRow(ctx, `SELECT name FROM chat_files WHERE id = ? AND widget_session_id = ?`, f, sid).Scan(&name); err == nil {
-			names = append(names, name)
+// messageFiles lists a session's files by name and size, for the
+// visitor's copy of a message.
+func (s *Service) messageFiles(ctx context.Context, sid int64, files []int64) []MessageFile {
+	var out []MessageFile
+	for _, id := range files {
+		var f MessageFile
+		if err := s.o.DB.QueryRow(ctx, `SELECT name, size_bytes FROM chat_files WHERE id = ? AND widget_session_id = ?`, id, sid).
+			Scan(&f.Name, &f.SizeBytes); err == nil {
+			out = append(out, f)
 		}
 	}
-	return cut(strings.Join(names, ", "), MaxMessageRunes)
+	return out
 }
 
 // Upload keeps a file a visitor will send. The session must still be
@@ -1039,16 +1098,17 @@ func (s *Service) uploadSlot(v Visitor) (release func(), err error) {
 func (s *Service) message(ctx context.Context, id int64) (Message, error) {
 	var m Message
 	var mid int64
-	err := s.o.DB.QueryRow(ctx, `SELECT id, direction, author_name, body, system_code, created_at FROM chat_widget_messages WHERE id = ?`, id).
-		Scan(&mid, &m.Direction, &m.Author, &m.Text, &m.Code, &m.CreatedAt)
-	m.ID = idText(mid)
+	var files string
+	err := s.o.DB.QueryRow(ctx, `SELECT id, direction, author_name, body, system_code, files, created_at FROM chat_widget_messages WHERE id = ?`, id).
+		Scan(&mid, &m.Direction, &m.Author, &m.Text, &m.Code, &files, &m.CreatedAt)
+	m.ID, m.Files = idText(mid), filesOf(files)
 	return m, err
 }
 
 // Messages lists a session's messages after an id, oldest first, at most
 // limit.
 func (s *Service) Messages(ctx context.Context, sid, afterID int64, limit int) ([]Message, error) {
-	rows, err := s.o.DB.Query(ctx, `SELECT id, direction, author_name, body, system_code, created_at FROM chat_widget_messages
+	rows, err := s.o.DB.Query(ctx, `SELECT id, direction, author_name, body, system_code, files, created_at FROM chat_widget_messages
 		WHERE session_id = ? AND id > ? ORDER BY id LIMIT ?`, sid, afterID, limit)
 	if err != nil {
 		return nil, err
@@ -1058,10 +1118,11 @@ func (s *Service) Messages(ctx context.Context, sid, afterID int64, limit int) (
 	for rows.Next() {
 		var m Message
 		var id int64
-		if err := rows.Scan(&id, &m.Direction, &m.Author, &m.Text, &m.Code, &m.CreatedAt); err != nil {
+		var files string
+		if err := rows.Scan(&id, &m.Direction, &m.Author, &m.Text, &m.Code, &files, &m.CreatedAt); err != nil {
 			return nil, err
 		}
-		m.ID = idText(id)
+		m.ID, m.Files = idText(id), filesOf(files)
 		out = append(out, m)
 	}
 	return out, rows.Err()
@@ -1205,7 +1266,7 @@ func (s *Service) endSession(ctx context.Context, sid int64, by, code string) er
 		if n, _ := res.RowsAffected(); n == 0 {
 			return nil
 		}
-		_, err = s.addMessage(ctx, tx, sid, DirectionSystem, "", "", code, 0)
+		_, err = s.addMessage(ctx, tx, sid, DirectionSystem, "", "", code, nil, 0)
 		return err
 	})
 	if err == nil {
@@ -1312,7 +1373,7 @@ func (s *Service) Offline(ctx context.Context, w Widget, v Visitor, in StartInpu
 	if err != nil {
 		return err
 	}
-	if _, err := s.addMessage(ctx, s.o.DB, sid, DirectionIn, in.Name, text, "", 0); err != nil {
+	if _, err := s.addMessage(ctx, s.o.DB, sid, DirectionIn, in.Name, text, "", nil, 0); err != nil {
 		return err
 	}
 	x, err := GetSession(ctx, s.o.DB, sid)
@@ -1354,7 +1415,7 @@ func (s *Service) Reply(ctx context.Context, sessionID int64, author, firstName,
 		return err
 	}
 	author = w.Look.AgentShown(oneLine(author), oneLine(firstName))
-	if _, err := s.addMessage(ctx, s.o.DB, sessionID, DirectionOut, author, cleanText(text), "", chatMessageID); err != nil {
+	if _, err := s.addMessage(ctx, s.o.DB, sessionID, DirectionOut, author, cleanText(text), "", nil, chatMessageID); err != nil {
 		return err
 	}
 	s.notify(sessionID)
