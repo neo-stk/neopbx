@@ -27,7 +27,12 @@ import {
 	BackupTargetTest
 } from '../../../src/lib/api/backups.ts';
 import { CertificateStatus } from '../../../src/lib/api/certificates.ts';
-import { LdapSettings, OidcProviderPage, SignInOptions } from '../../../src/lib/api/identity.ts';
+import {
+	LdapSettings,
+	OidcProviderPage,
+	OidcRedirectUrl,
+	SignInOptions
+} from '../../../src/lib/api/identity.ts';
 import { Department, DepartmentPage, MemberPage, MemberSet } from '../../../src/lib/api/departments.ts';
 import { MailSettings, OutboxPage } from '../../../src/lib/api/mail.ts';
 import { Me, StepUp, TotpStart } from '../../../src/lib/api/me.ts';
@@ -90,6 +95,7 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['step-up', 'post', '/api/auth/step-up', StepUp],
 	['account-settings', 'get', '/api/settings/accounts', AccountSettings],
 	['identity/providers', 'get', '/api/settings/oidc/providers', OidcProviderPage],
+	['identity/redirect-url', 'get', '/api/settings/oidc/redirect-url', OidcRedirectUrl],
 	['identity/ldap', 'get', '/api/settings/ldap', LdapSettings],
 	['identity/sign-in-options', 'get', '/api/auth/sign-in-options', SignInOptions],
 	['passkeys', 'get', '/api/me/passkeys', PasskeyPage],

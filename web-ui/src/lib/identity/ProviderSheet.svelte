@@ -20,6 +20,7 @@
 	import {
 		createOidcProvider,
 		discoverOidc,
+		getOidcRedirectUrl,
 		removeOidcProviderIcon,
 		setOidcProviderIcon,
 		updateOidcProvider,
@@ -71,7 +72,14 @@
 
 	const editing = untrack(() => provider);
 	const loaded = editing ? providerValues(editing, '') : null;
-	const callback = editing?.redirect_url ?? `${location.origin}/api/auth/oidc/callback`;
+	// A new provider: the address the server answers, on the console
+	// address when one is set (#236)
+	let callback = $state(editing?.redirect_url ?? '');
+	if (!editing) {
+		getOidcRedirectUrl()
+			.then((u) => (callback = u))
+			.catch(() => (callback = `${location.origin}/api/auth/oidc/callback`));
+	}
 
 	const form = createForm<ProviderValues>({
 		initial: providerValues(editing, ''),
@@ -312,7 +320,7 @@
 			{/if}
 			<div class="callback">
 				<span class="callback-label">{t('identity.redirect_url')}</span>
-				<ValueCopy value={callback} label={t('identity.redirect_url')} />
+				{#if callback}<ValueCopy value={callback} label={t('identity.redirect_url')} />{/if}
 				<p class="note">{t('identity.redirect_hint')}</p>
 			</div>
 		</FormSection>

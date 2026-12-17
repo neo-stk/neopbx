@@ -15050,6 +15050,47 @@
         }
       }
     },
+    "/api/settings/oidc/redirect-url": {
+      "get": {
+        "operationId": "getOIDCRedirectURL",
+        "tags": ["identity"],
+        "summary": "The callback address to register at a provider",
+        "description": "On the console address when one is set, else on the host the request came to: the address a saved provider shows.",
+        "x-permission": "integration.view",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["redirect_url"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "redirect_url": { "type": "string", "description": "The callback address" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/settings/oidc/providers/{id}": {
       "get": {
         "operationId": "getOIDCProvider",

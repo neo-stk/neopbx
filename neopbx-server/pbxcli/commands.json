@@ -3284,6 +3284,16 @@
       ]
     },
     {
+      "name": "oidc redirect-url",
+      "summary": "Show the callback address to register at a provider, on the console address when one is set.",
+      "route": "GET /api/settings/oidc/redirect-url",
+      "permission": "integration.view",
+      "examples": [
+        "neopbx oidc redirect-url",
+        "neopbx oidc redirect-url --value redirect_url"
+      ]
+    },
+    {
       "name": "ldap show",
       "summary": "Show the directory's settings; the bind password is never shown.",
       "route": "GET /api/settings/ldap",

@@ -81,6 +81,10 @@ describe('ProviderSheet', () => {
 	test('a new provider: checks the fields, then sends them with the secret and PKCE on', async () => {
 		const created = providers.data.items[0]!;
 		server.reply('POST /api/settings/oidc/providers', ok(created));
+		server.reply(
+			'GET /api/settings/oidc/redirect-url',
+			ok({ redirect_url: 'https://pbx.fernhill.example/api/auth/oidc/callback' })
+		);
 		const onsaved = vi.fn();
 		render(ProviderSheet, { provider: null, onclose: vi.fn(), onsaved });
 		await screen.findByRole('combobox', { name: /Default department/ });
@@ -106,8 +110,9 @@ describe('ProviderSheet', () => {
 			use_pkce: true,
 			default_department_id: '1'
 		});
-		// The callback to register at the provider is on the sheet
-		expect(screen.getByText(/\/api\/auth\/oidc\/callback$/)).toBeInTheDocument();
+		// The callback to register at the provider is the server's, on the
+		// console address, not the browser's (#236)
+		expect(screen.getByText('https://pbx.fernhill.example/api/auth/oidc/callback')).toBeInTheDocument();
 	});
 
 	test('a change sends only what changed; the stored secret stays', async () => {
