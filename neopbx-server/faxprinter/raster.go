@@ -304,15 +304,47 @@ func ReadJPEG(data []byte, each func(GrayPage) error) (int, error) {
 func grayOfImage(img image.Image) *document.Gray {
 	b := img.Bounds()
 	g := &document.Gray{Width: b.Dx(), Height: b.Dy(), Pix: make([]uint8, b.Dx()*b.Dy())}
+	// The usual images read their bytes directly: the same values as At, without a call and a colour per pixel
+	switch m := img.(type) {
+	case *image.RGBA:
+		for y := 0; y < g.Height; y++ {
+			row := m.Pix[y*m.Stride:]
+			for x := 0; x < g.Width; x++ {
+				c := row[x*4 : x*4+4]
+				g.Pix[y*g.Width+x] = grayOf(uint32(c[0])*0x101, uint32(c[1])*0x101, uint32(c[2])*0x101, uint32(c[3])*0x101)
+			}
+		}
+		return g
+	case *image.NRGBA:
+		for y := 0; y < g.Height; y++ {
+			row := m.Pix[y*m.Stride:]
+			for x := 0; x < g.Width; x++ {
+				c := row[x*4 : x*4+4]
+				a := uint32(c[3])
+				g.Pix[y*g.Width+x] = grayOf(uint32(c[0])*0x101*a/0xff, uint32(c[1])*0x101*a/0xff, uint32(c[2])*0x101*a/0xff, a*0x101)
+			}
+		}
+		return g
+	case *image.Gray:
+		for y := 0; y < g.Height; y++ {
+			copy(g.Pix[y*g.Width:(y+1)*g.Width], m.Pix[y*m.Stride:y*m.Stride+g.Width])
+		}
+		return g
+	}
 	for y := 0; y < g.Height; y++ {
 		for x := 0; x < g.Width; x++ {
 			r, gg, bb, a := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
-			l := (float64(r)*299 + float64(gg)*587 + float64(bb)*114) / 1000 / 257
-			al := float64(a) / 65535
-			g.Pix[y*g.Width+x] = uint8(l*al + 255*(1-al) + 0.5)
+			g.Pix[y*g.Width+x] = grayOf(r, gg, bb, a)
 		}
 	}
 	return g
+}
+
+// grayOf is a pixel's gray on white from its 16-bit premultiplied colour.
+func grayOf(r, g, b, a uint32) uint8 {
+	l := (float64(r)*299 + float64(g)*587 + float64(b)*114) / 1000 / 257
+	al := float64(a) / 65535
+	return uint8(l*al + 255*(1-al) + 0.5)
 }
 
 // ReadDocument reads a document of any format the printer takes.

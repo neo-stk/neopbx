@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
 )
 
 // Spool takes the printouts the Windows printer writes into the account's
@@ -582,21 +584,17 @@ func (s *Spool) take(pdf string, work *admission) {
 		s.log("spool: the PDF was not drawn: %v", err)
 		return
 	}
-	p, err := printoutOf(work.name, work, func(each func(GrayPage) error) error {
-		for _, f := range files {
-			b, err := os.ReadFile(f)
-			if err != nil {
-				return err
-			}
-			img, err := png.Decode(bytes.NewReader(b))
-			if err != nil {
-				return fmt.Errorf("%w: %v", ErrRaster, err)
-			}
-			if err := each(GrayPage{grayOfImage(img), SpoolDPI, SpoolDPI}); err != nil {
-				return err
-			}
+	// Pages turn into fax pages several at a time: a long document is ready in a fraction of the time (#2002)
+	p, err := printoutOfPages(work.name, work, len(files), func(i int) (*document.Page, error) {
+		b, err := os.ReadFile(files[i])
+		if err != nil {
+			return nil, err
 		}
-		return nil
+		img, err := png.Decode(bytes.NewReader(b))
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrRaster, err)
+		}
+		return FaxPage(GrayPage{grayOfImage(img), SpoolDPI, SpoolDPI}), nil
 	})
 	if err != nil {
 		s.log("spool: %v", err)
