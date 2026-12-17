@@ -3620,6 +3620,13 @@
       "no_destination": "Bare veiledere",
       "no_free_dids": "Alle numrene du administrerer mottar allerede SMS.",
       "no_numbers": "Ingen numre mottar SMS ennå.",
+      "notice": "Varsle veiledere etter (minutter)",
+      "notice_bad": "Skriv 0 eller {min} til {max} minutter.",
+      "notice_column": "Veiledere varslet etter",
+      "notice_ellipsis": "Varsle veiledere…",
+      "notice_hint": "Når ingen tar over eller svarer på en SMS så lenge, får veilederne en e-post. 0 slår det av.",
+      "notice_save": "Lagre",
+      "notice_title": "E-post til veiledere for {number}",
       "number": "Nummer",
       "number_actions": "Handlinger for {number}",
       "number_added": "{number} mottar nå SMS.",
@@ -9497,6 +9504,17 @@
         "reason": "Hvorfor",
         "subject": "En sikkerhetskopi feilet",
         "targets": "Mål uten kopi"
+      },
+      "chat_waiting": {
+        "action": "Åpne samtalen",
+        "fact_destination": "Venter på",
+        "fact_from": "Fra",
+        "fact_number": "Til",
+        "fact_since": "Venter siden",
+        "lead": "En SMS til {number} har ventet {waited}, og ingen har tatt over eller svart på den ennå.",
+        "no_destination": "Bare veiledere",
+        "subject": "En SMS venter på svar: {destination}",
+        "why": "Du får denne e-posten fordi du er veileder for chatten der denne SMS-en venter. Slå den av i chatten under Varsler."
       },
       "email_changed": {
         "lead": "E-postadressen til {username} er nå {email}. E-post om kontoen kommer ikke lenger til denne adressen.",

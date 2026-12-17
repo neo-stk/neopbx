@@ -163,10 +163,10 @@ func (s *Settings) check() error {
 		s.PresentNumber = s.OwnNumbers[len(s.OwnNumbers)-1]
 	}
 	if !slices.Contains(s.OwnNumbers, s.CallNumber) {
-		return fmt.Errorf("call_number %s is not one of own_numbers", Mask(s.CallNumber))
+		return fmt.Errorf("call_number %s is not one of own_numbers", numbering.Mask(s.CallNumber))
 	}
 	if !slices.Contains(s.OwnNumbers, s.PresentNumber) {
-		return fmt.Errorf("present_number %s is not one of own_numbers", Mask(s.PresentNumber))
+		return fmt.Errorf("present_number %s is not one of own_numbers", numbering.Mask(s.PresentNumber))
 	}
 	switch {
 	case s.DailyCap == 0:

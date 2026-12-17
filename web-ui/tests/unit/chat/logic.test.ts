@@ -8,6 +8,7 @@ import {
 	conversationTitle,
 	dayBreaks,
 	newestId,
+	noticeMinutesValue,
 	prependPage,
 	previewText,
 	startsGroup,
@@ -192,5 +193,15 @@ describe('authorAvatar (#1102)', () => {
 		expect(authorAvatar({ kind: 'contact', id: '9', name: 'Greta Lindqvist' })).toBe('Greta Lindqvist');
 		expect(authorAvatar({ kind: 'contact', id: '9', name: '+49 30 23125 821' })).toBe('');
 		expect(authorAvatar({ kind: 'contact', id: '9', name: '030 23125 821' })).toBe('');
+	});
+});
+
+describe('the supervisor notice of an SMS number', () => {
+	test('takes 0 or 1 to 1440 minutes and nothing else', () => {
+		expect(noticeMinutesValue('0')).toBe(0);
+		expect(noticeMinutesValue(' 15 ')).toBe(15);
+		expect(noticeMinutesValue('1')).toBe(1);
+		expect(noticeMinutesValue('1440')).toBe(1440);
+		for (const bad of ['', '1441', '-1', '1.5', 'ten', '15m']) expect(noticeMinutesValue(bad)).toBeNull();
 	});
 });

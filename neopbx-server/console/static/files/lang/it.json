@@ -3620,6 +3620,13 @@
       "no_destination": "Solo supervisori",
       "no_free_dids": "Tutti i numeri che gestisci ricevono già SMS.",
       "no_numbers": "Nessun numero riceve ancora SMS.",
+      "notice": "Avvisa i supervisori dopo (minuti)",
+      "notice_bad": "Inserisci 0, o da {min} a {max} minuti.",
+      "notice_column": "Supervisori avvisati dopo",
+      "notice_ellipsis": "Avvisa i supervisori…",
+      "notice_hint": "Se nessuno prende in carico o risponde a un SMS per questo tempo, i supervisori ricevono un'email. 0 lo disattiva.",
+      "notice_save": "Salva",
+      "notice_title": "Email ai supervisori per {number}",
       "number": "Numero",
       "number_actions": "Azioni per {number}",
       "number_added": "{number} ora riceve SMS.",
@@ -9497,6 +9504,17 @@
         "reason": "Motivo",
         "subject": "Un backup non è riuscito",
         "targets": "Destinazioni senza copia"
+      },
+      "chat_waiting": {
+        "action": "Apri la conversazione",
+        "fact_destination": "Attende",
+        "fact_from": "Da",
+        "fact_number": "A",
+        "fact_since": "In attesa da",
+        "lead": "Un SMS a {number} attende da {waited} e nessuno l'ha ancora preso in carico né ha risposto.",
+        "no_destination": "Solo supervisori",
+        "subject": "Un SMS attende una risposta: {destination}",
+        "why": "Ricevi questa email perché supervisioni la chat in cui attende questo SMS. Disattivala nella chat alla voce Notifiche."
       },
       "email_changed": {
         "lead": "L'indirizzo email di {username} ora è {email}. Le email sull'account non arrivano più a questo indirizzo.",

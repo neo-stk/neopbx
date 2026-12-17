@@ -3620,6 +3620,13 @@
       "no_destination": "Alleen supervisors",
       "no_free_dids": "Alle nummers die je beheert ontvangen al sms.",
       "no_numbers": "Nog geen enkel nummer ontvangt sms.",
+      "notice": "Supervisors waarschuwen na (minuten)",
+      "notice_bad": "Vul 0 in, of {min} tot {max} minuten.",
+      "notice_column": "Supervisors gewaarschuwd na",
+      "notice_ellipsis": "Supervisors waarschuwen…",
+      "notice_hint": "Als niemand een sms zo lang overneemt of beantwoordt, krijgen de supervisors een mail. 0 zet het uit.",
+      "notice_save": "Opslaan",
+      "notice_title": "Mail aan supervisors voor {number}",
       "number": "Nummer",
       "number_actions": "Acties voor {number}",
       "number_added": "{number} ontvangt nu sms.",
@@ -9497,6 +9504,17 @@
         "reason": "Waarom",
         "subject": "Een back-up is mislukt",
         "targets": "Doelen zonder kopie"
+      },
+      "chat_waiting": {
+        "action": "Gesprek openen",
+        "fact_destination": "Wacht op",
+        "fact_from": "Van",
+        "fact_number": "Aan",
+        "fact_since": "Wacht sinds",
+        "lead": "Een sms naar {number} wacht al {waited} en niemand heeft hem nog overgenomen of beantwoord.",
+        "no_destination": "Alleen supervisors",
+        "subject": "Een sms wacht op antwoord: {destination}",
+        "why": "Je krijgt deze mail omdat je toezicht houdt op de chat waarin deze sms wacht. Zet dit uit in de chat onder Meldingen."
       },
       "email_changed": {
         "lead": "Het e-mailadres van {username} is nu {email}. E-mails over het account komen niet meer naar dit adres.",

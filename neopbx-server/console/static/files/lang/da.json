@@ -3620,6 +3620,13 @@
       "no_destination": "Kun supervisorer",
       "no_free_dids": "Alle numre, du administrerer, modtager allerede SMS.",
       "no_numbers": "Intet nummer modtager SMS endnu.",
+      "notice": "Giv supervisorer besked efter (minutter)",
+      "notice_bad": "Skriv 0 eller {min} til {max} minutter.",
+      "notice_column": "Supervisorer får besked efter",
+      "notice_ellipsis": "Giv supervisorer besked…",
+      "notice_hint": "Når ingen overtager eller besvarer en SMS så længe, får supervisorerne en mail. 0 slår det fra.",
+      "notice_save": "Gem",
+      "notice_title": "Mail til supervisorer for {number}",
       "number": "Nummer",
       "number_actions": "Handlinger for {number}",
       "number_added": "{number} modtager nu SMS.",
@@ -9497,6 +9504,17 @@
         "reason": "Årsag",
         "subject": "En sikkerhedskopi mislykkedes",
         "targets": "Mål uden kopi"
+      },
+      "chat_waiting": {
+        "action": "Åbn samtalen",
+        "fact_destination": "Venter på",
+        "fact_from": "Fra",
+        "fact_number": "Til",
+        "fact_since": "Venter siden",
+        "lead": "En SMS til {number} har ventet {waited}, og ingen har overtaget eller besvaret den endnu.",
+        "no_destination": "Kun supervisorer",
+        "subject": "En SMS venter på svar: {destination}",
+        "why": "Du får denne mail, fordi du er supervisor for chatten, hvor denne SMS venter. Slå den fra i chatten under Notifikationer."
       },
       "email_changed": {
         "lead": "E-mailadressen for {username} er nu {email}. Mails om kontoen kommer ikke længere til denne adresse.",

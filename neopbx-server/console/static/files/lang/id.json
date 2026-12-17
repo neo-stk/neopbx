@@ -3620,6 +3620,13 @@
       "no_destination": "Hanya supervisor",
       "no_free_dids": "Semua nomor yang Anda kelola sudah menerima SMS.",
       "no_numbers": "Belum ada nomor yang menerima SMS.",
+      "notice": "Beri tahu supervisor setelah (menit)",
+      "notice_bad": "Ketik 0, atau {min} sampai {max} menit.",
+      "notice_column": "Supervisor diberi tahu setelah",
+      "notice_ellipsis": "Beri tahu supervisor…",
+      "notice_hint": "Jika tidak ada yang mengambil atau menjawab SMS selama ini, supervisor menerima email. 0 mematikannya.",
+      "notice_save": "Simpan",
+      "notice_title": "Email ke supervisor untuk {number}",
       "number": "Nomor",
       "number_actions": "Tindakan untuk {number}",
       "number_added": "{number} kini menerima SMS.",
@@ -9497,6 +9504,17 @@
         "reason": "Alasan",
         "subject": "Pencadangan gagal",
         "targets": "Tujuan tanpa salinan"
+      },
+      "chat_waiting": {
+        "action": "Buka percakapan",
+        "fact_destination": "Menunggu",
+        "fact_from": "Dari",
+        "fact_number": "Ke",
+        "fact_since": "Menunggu sejak",
+        "lead": "SMS ke {number} sudah menunggu {waited} dan belum ada yang mengambil atau menjawabnya.",
+        "no_destination": "Hanya supervisor",
+        "subject": "SMS menunggu jawaban: {destination}",
+        "why": "Anda menerima email ini karena Anda mengawasi obrolan tempat SMS ini menunggu. Nonaktifkan di obrolan pada bagian Notifikasi."
       },
       "email_changed": {
         "lead": "Alamat email {username} sekarang {email}. Email tentang akun ini tidak lagi dikirim ke alamat ini.",

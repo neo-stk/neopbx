@@ -3620,6 +3620,13 @@
       "no_destination": "Yalnızca süpervizörler",
       "no_free_dids": "Yönettiğin tüm numaralar zaten SMS alıyor.",
       "no_numbers": "Henüz SMS alan numara yok.",
+      "notice": "Süpervizörlere şu süreden sonra haber ver (dakika)",
+      "notice_bad": "0 ya da {min} ile {max} dakika arası gir.",
+      "notice_column": "Süpervizörlere haber",
+      "notice_ellipsis": "Süpervizörlere haber ver…",
+      "notice_hint": "Bir SMS'i bu kadar süre kimse üstlenmez veya yanıtlamazsa süpervizörler e-posta alır. 0 kapatır.",
+      "notice_save": "Kaydet",
+      "notice_title": "{number} için süpervizörlere e-posta",
       "number": "Numara",
       "number_actions": "{number} için işlemler",
       "number_added": "{number} artık SMS alıyor.",
@@ -9497,6 +9504,17 @@
         "reason": "Neden",
         "subject": "Bir yedekleme başarısız oldu",
         "targets": "Kopyası olmayan hedefler"
+      },
+      "chat_waiting": {
+        "action": "Konuşmayı aç",
+        "fact_destination": "Beklediği yer",
+        "fact_from": "Kimden",
+        "fact_number": "Kime",
+        "fact_since": "Bekleme başlangıcı",
+        "lead": "{number} numarasına gelen bir SMS {waited} süredir bekliyor ve henüz kimse üstlenmedi veya yanıtlamadı.",
+        "no_destination": "Yalnızca süpervizörler",
+        "subject": "Bir SMS yanıt bekliyor: {destination}",
+        "why": "Bu SMS'in beklediği sohbeti denetlediğin için bu e-postayı alıyorsun. Sohbette Bildirimler altından kapatabilirsin."
       },
       "email_changed": {
         "lead": "{username} hesabının e-posta adresi artık {email}. Hesapla ilgili e-postalar artık bu adrese gelmiyor.",

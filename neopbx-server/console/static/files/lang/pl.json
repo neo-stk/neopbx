@@ -3620,6 +3620,13 @@
       "no_destination": "Tylko nadzorcy",
       "no_free_dids": "Wszystkie zarządzane przez Ciebie numery odbierają już SMS-y.",
       "no_numbers": "Żaden numer nie odbiera jeszcze SMS-ów.",
+      "notice": "Powiadom nadzorców po (minutach)",
+      "notice_bad": "Wpisz 0 lub od {min} do {max} minut.",
+      "notice_column": "Nadzorcy powiadamiani po",
+      "notice_ellipsis": "Powiadom nadzorców…",
+      "notice_hint": "Gdy nikt nie przejmie SMS-a ani na niego nie odpowie przez ten czas, nadzorcy dostaną e-mail. 0 wyłącza.",
+      "notice_save": "Zapisz",
+      "notice_title": "E-mail do nadzorców dla {number}",
       "number": "Numer",
       "number_actions": "Akcje dla {number}",
       "number_added": "{number} odbiera teraz SMS-y.",
@@ -9499,6 +9506,17 @@
         "reason": "Powód",
         "subject": "Kopia zapasowa nie powiodła się",
         "targets": "Cele bez kopii"
+      },
+      "chat_waiting": {
+        "action": "Otwórz rozmowę",
+        "fact_destination": "Czeka na",
+        "fact_from": "Od",
+        "fact_number": "Do",
+        "fact_since": "Czeka od",
+        "lead": "SMS na {number} czeka już {waited} i nikt go jeszcze nie przejął ani na niego nie odpowiedział.",
+        "no_destination": "Tylko nadzorcy",
+        "subject": "SMS czeka na odpowiedź: {destination}",
+        "why": "Otrzymujesz ten e-mail, ponieważ nadzorujesz czat, w którym czeka ten SMS. Wyłączysz go na czacie w sekcji Powiadomienia."
       },
       "email_changed": {
         "lead": "Adres e-mail konta {username} to teraz {email}. Wiadomości o koncie nie trafiają już na ten adres.",

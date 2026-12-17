@@ -3620,6 +3620,13 @@
       "no_destination": "僅限主管",
       "no_free_dids": "你管理的所有號碼都已啟用簡訊接收。",
       "no_numbers": "尚無號碼接收簡訊。",
+      "notice": "多久後通知主管（分鐘）",
+      "notice_bad": "請輸入 0，或 {min} 到 {max} 分鐘。",
+      "notice_column": "通知主管",
+      "notice_ellipsis": "通知主管…",
+      "notice_hint": "簡訊在這段時間內無人接手或回覆時，主管會收到郵件。0 表示關閉。",
+      "notice_save": "儲存",
+      "notice_title": "{number} 的主管郵件",
       "number": "號碼",
       "number_actions": "{number} 的操作",
       "number_added": "{number} 現已接收簡訊。",
@@ -9497,6 +9504,17 @@
         "reason": "原因",
         "subject": "備份失敗",
         "targets": "未收到副本的目標"
+      },
+      "chat_waiting": {
+        "action": "開啟對話",
+        "fact_destination": "等待對象",
+        "fact_from": "來自",
+        "fact_number": "傳至",
+        "fact_since": "開始等待",
+        "lead": "傳至 {number} 的簡訊已等待 {waited}，至今無人接手或回覆。",
+        "no_destination": "僅限主管",
+        "subject": "有簡訊等待回覆：{destination}",
+        "why": "你收到此郵件是因為你是這則簡訊所在聊天的主管。可在聊天的「通知」中關閉。"
       },
       "email_changed": {
         "lead": "{username} 的電子郵件地址現在是 {email}。關於該帳戶的郵件不再寄到此地址。",

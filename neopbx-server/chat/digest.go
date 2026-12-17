@@ -146,18 +146,31 @@ func (s *Service) digestOne(ctx context.Context, m DigestMailer, a DigestAccount
 	return err == nil, err
 }
 
-// RunUpkeep runs the chat's periodic work until ctx ends: digests and
-// sweeping unused files every five minutes (a visitor's upload waits 30
-// minutes), closing idle conversations every hour.
-func (s *Service) RunUpkeep(ctx context.Context, m DigestMailer) {
+// Mailer queues the chat's mails: digests and supervisor notices.
+type Mailer interface {
+	DigestMailer
+	NoticeMailer
+}
+
+// RunUpkeep runs the chat's periodic work until ctx ends: supervisor
+// notices every minute, digests and sweeping unused files every five
+// minutes (a visitor's upload waits 30 minutes), closing idle
+// conversations every hour.
+func (s *Service) RunUpkeep(ctx context.Context, m Mailer) {
+	notice := time.NewTicker(time.Minute)
 	digest := time.NewTicker(5 * time.Minute)
 	hourly := time.NewTicker(time.Hour)
+	defer notice.Stop()
 	defer digest.Stop()
 	defer hourly.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-notice.C:
+			if _, err := s.NotifyWaiting(ctx, m); err != nil && ctx.Err() == nil {
+				logging.Logf("chat", "ERROR: the supervisor notices: %v", err)
+			}
 		case <-digest.C:
 			if _, err := s.SendDigests(ctx, m); err != nil && ctx.Err() == nil {
 				logging.Logf("chat", "ERROR: the digests: %v", err)

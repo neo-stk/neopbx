@@ -3620,6 +3620,13 @@
       "no_destination": "Csak felügyelők",
       "no_free_dids": "Minden általad kezelt szám már fogad SMS-t.",
       "no_numbers": "Még egyetlen szám sem fogad SMS-t.",
+      "notice": "Felügyelők értesítése ennyi idő után (perc)",
+      "notice_bad": "Írj 0-t, vagy {min} és {max} perc közötti értéket.",
+      "notice_column": "Felügyelők értesítése",
+      "notice_ellipsis": "Felügyelők értesítése…",
+      "notice_hint": "Ha ennyi ideig senki sem veszi át és nem válaszol egy SMS-re, a felügyelők e-mailt kapnak. A 0 kikapcsolja.",
+      "notice_save": "Mentés",
+      "notice_title": "E-mail a felügyelőknek: {number}",
       "number": "Szám",
       "number_actions": "Műveletek: {number}",
       "number_added": "{number} mostantól fogad SMS-t.",
@@ -9497,6 +9504,17 @@
         "reason": "Ok",
         "subject": "Egy biztonsági mentés nem sikerült",
         "targets": "Másolat nélküli célok"
+      },
+      "chat_waiting": {
+        "action": "Beszélgetés megnyitása",
+        "fact_destination": "Erre vár",
+        "fact_from": "Feladó",
+        "fact_number": "Címzett",
+        "fact_since": "Várakozik ekkor óta",
+        "lead": "Egy SMS a(z) {number} számra már {waited} óta vár, és még senki sem vette át és nem válaszolt rá.",
+        "no_destination": "Csak felügyelők",
+        "subject": "Egy SMS válaszra vár: {destination}",
+        "why": "Azért kaptad ezt az e-mailt, mert felügyeled azt a csevegést, ahol ez az SMS vár. A csevegésben az Értesítések alatt kikapcsolhatod."
       },
       "email_changed": {
         "lead": "A(z) {username} fiók e-mail-címe mostantól {email}. A fiókkal kapcsolatos levelek már nem erre a címre jönnek.",

@@ -58721,7 +58721,7 @@
           "chat"
         ],
         "summary": "Let a number take SMS",
-        "description": "did_id is a number (DID) of a department where the account holds chat.edit; destination is an extension, ring group or queue of that department, or none (only supervisors see its messages). Writes `chat.sms_number_created`. 400 `chat_did_invalid`, `chat_destination_invalid`; 409 `chat_sms_number_taken`.",
+        "description": "did_id is a number (DID) of a department where the account holds chat.edit; destination is an extension, ring group or queue of that department, or none (only supervisors see its messages). Writes `chat.sms_number_created`. 400 `chat_did_invalid`, `chat_destination_invalid`, `chat_settings_invalid`; 409 `chat_sms_number_taken`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58750,6 +58750,12 @@
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "supervisor_notice_minutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "description": "How many minutes an SMS conversation on the number may wait with nobody taking or answering it before the supervisors of its destination get a mail: 1 to 1440, or 0 (the default) for none (else 400 chat_settings_invalid)."
                   }
                 }
               }
@@ -58811,7 +58817,7 @@
           "chat"
         ],
         "summary": "Change an SMS number",
-        "description": "Where its messages go, or enabled. Writes `chat.sms_number_updated`. 404 `chat_sms_number_not_found`.",
+        "description": "Where its messages go, enabled, or the supervisor notice. Writes `chat.sms_number_updated`. 400 `chat_destination_invalid`, `chat_settings_invalid`; 404 `chat_sms_number_not_found`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58847,6 +58853,12 @@
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "supervisor_notice_minutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "description": "How many minutes an SMS conversation on the number may wait with nobody taking or answering it before the supervisors of its destination get a mail: 1 to 1440, or 0 (the default) for none (else 400 chat_settings_invalid)."
                   }
                 }
               }
@@ -91479,6 +91491,7 @@
           "destination",
           "destination_name",
           "enabled",
+          "supervisor_notice_minutes",
           "created_at",
           "updated_at"
         ],
@@ -91518,6 +91531,12 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "supervisor_notice_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "How many minutes an SMS conversation on the number may wait with nobody taking or answering it before the supervisors of its destination get a mail; 0 sends none."
           },
           "created_at": {
             "type": "string",

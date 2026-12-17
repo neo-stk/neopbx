@@ -3620,6 +3620,13 @@
       "no_destination": "Jen supervizoři",
       "no_free_dids": "Každé číslo, které spravujete, už SMS přijímá.",
       "no_numbers": "Žádné číslo zatím nepřijímá SMS.",
+      "notice": "Upozornit supervizory po (minutách)",
+      "notice_bad": "Zadejte 0 nebo {min} až {max} minut.",
+      "notice_column": "Upozornění supervizorů po",
+      "notice_ellipsis": "Upozornit supervizory…",
+      "notice_hint": "Když SMS nikdo tak dlouho nepřevezme ani na ni neodpoví, supervizoři dostanou e-mail. 0 to vypne.",
+      "notice_save": "Uložit",
+      "notice_title": "E-mail supervizorům pro {number}",
       "number": "Číslo",
       "number_actions": "Akce pro {number}",
       "number_added": "{number} nyní přijímá SMS.",
@@ -9498,6 +9505,17 @@
         "reason": "Důvod",
         "subject": "Záloha se nezdařila",
         "targets": "Cíle bez kopie"
+      },
+      "chat_waiting": {
+        "action": "Otevřít konverzaci",
+        "fact_destination": "Čeká na",
+        "fact_from": "Od",
+        "fact_number": "Na",
+        "fact_since": "Čeká od",
+        "lead": "SMS na {number} čeká už {waited} a nikdo ji zatím nepřevzal ani na ni neodpověděl.",
+        "no_destination": "Jen supervizoři",
+        "subject": "SMS čeká na odpověď: {destination}",
+        "why": "Tento e-mail dostáváte, protože dohlížíte na chat, ve kterém tato SMS čeká. Vypnete ho v chatu v části Oznámení."
       },
       "email_changed": {
         "lead": "E-mailová adresa účtu {username} je nyní {email}. E-maily o účtu už na tuto adresu nechodí.",

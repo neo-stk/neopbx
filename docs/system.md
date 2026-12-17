@@ -96,7 +96,7 @@ mail and language:
   values (the invented company Fernhill IT, numbers from +49 30 23125xxx), without saving or
   sending.
 - The mails of signing in are every template but `voicemail`, `voicemail_quota`, the `fax_*`
-  mails, `live_chat`, `backup_failed`, the `queue_*` mails to queue supervisors, `recording_storage`,
+  mails, `live_chat`, `chat_waiting`, `backup_failed`, the `queue_*` mails to queue supervisors, `recording_storage`,
   `system_alert` and `test`, so a mail
   added later counts as one; `common` does too, as every mail uses it. Their texts carry no link of
   their own (decision P148a): a text with a web or mail address, a host name, an IP address or a

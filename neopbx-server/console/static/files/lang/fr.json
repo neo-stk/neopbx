@@ -3620,6 +3620,13 @@
       "no_destination": "Superviseurs uniquement",
       "no_free_dids": "Tous les numéros que vous gérez reçoivent déjà des SMS.",
       "no_numbers": "Aucun numéro ne reçoit encore de SMS.",
+      "notice": "Prévenir les superviseurs après (minutes)",
+      "notice_bad": "Saisissez 0, ou de {min} à {max} minutes.",
+      "notice_column": "Superviseurs prévenus après",
+      "notice_ellipsis": "Prévenir les superviseurs…",
+      "notice_hint": "Si personne ne prend un SMS ni n'y répond pendant ce temps, les superviseurs reçoivent un courriel. 0 le désactive.",
+      "notice_save": "Enregistrer",
+      "notice_title": "Courriel aux superviseurs pour {number}",
       "number": "Numéro",
       "number_actions": "Actions pour {number}",
       "number_added": "{number} reçoit maintenant les SMS.",
@@ -9497,6 +9504,17 @@
         "reason": "Raison",
         "subject": "Une sauvegarde a échoué",
         "targets": "Cibles sans copie"
+      },
+      "chat_waiting": {
+        "action": "Ouvrir la conversation",
+        "fact_destination": "En attente de",
+        "fact_from": "De",
+        "fact_number": "À",
+        "fact_since": "En attente depuis",
+        "lead": "Un SMS vers {number} attend depuis {waited} et personne ne l'a encore pris ni n'y a répondu.",
+        "no_destination": "Superviseurs uniquement",
+        "subject": "Un SMS attend une réponse : {destination}",
+        "why": "Vous recevez ce courriel parce que vous supervisez le chat où attend ce SMS. Désactivez-le dans le chat sous Notifications."
       },
       "email_changed": {
         "lead": "L'adresse e-mail de {username} est maintenant {email}. Les messages sur le compte n'arrivent plus à cette adresse.",

@@ -11,9 +11,10 @@ import (
 // The chat: each role's turn lists its conversations and the seeded ones,
 // makes a group of its own, sends, edits, reads, searches, exports and
 // deletes in it, uploads a file, and tries the supervisor's routes (quick
-// replies, contacts, settings, SMS numbers), which chat.edit decides. The
-// owner then runs an SMS conversation through the seeded test provider:
-// start, transfer to the support line, take, close, reopen and delete.
+// replies, contacts, settings, SMS numbers and their supervisor notice),
+// which chat.edit decides. The owner then runs an SMS conversation through
+// the seeded test provider: start, transfer to the support line, take,
+// close, reopen and delete.
 func init() {
 	contract.Group("chat",
 		contract.Case{Name: "list", Path: "/api/chat/conversations", Query: url.Values{"limit": {"20"}}},
@@ -94,6 +95,15 @@ func init() {
 		contract.Case{Name: "sms-number-add-unknown-did", Method: "POST", Path: "/api/chat/sms/numbers", Body: map[string]any{"did_id": "999999999"}},
 		contract.Case{Name: "sms-number-update-unknown", Method: "PATCH", Path: "/api/chat/sms/numbers/999999999", Body: map[string]any{"enabled": true}},
 		contract.Case{Name: "sms-number-delete-unknown", Method: "DELETE", Path: "/api/chat/sms/numbers/999999999"},
+		// The supervisor notice (#516): set, refused out of its bounds, and
+		// off again in each role's turn, so later answers see the number as
+		// seeded.
+		contract.Case{Name: "sms-number-notice", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Body: map[string]any{"supervisor_notice_minutes": 15}},
+		contract.Case{
+			Name: "sms-number-notice-refused", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"supervisor_notice_minutes": 1441}, BadBody: "more than 1440 minutes",
+		},
+		contract.Case{Name: "sms-number-notice-off", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Body: map[string]any{"supervisor_notice_minutes": 0}},
 		contract.Case{
 			Name: "sms-start", Method: "POST", Path: "/api/chat/conversations", As: "owner",
 			Body:    map[string]any{"kind": "external", "channel": "sms", "number_id": "{number}", "to": "030 23125829", "body": "Your repair is ready."},

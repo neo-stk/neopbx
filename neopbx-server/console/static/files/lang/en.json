@@ -3620,6 +3620,13 @@
       "no_destination": "Supervisors only",
       "no_free_dids": "Every number you manage takes SMS already.",
       "no_numbers": "No number takes SMS yet.",
+      "notice": "Tell supervisors after (minutes)",
+      "notice_bad": "Type 0, or {min} to {max} minutes.",
+      "notice_column": "Supervisors told after",
+      "notice_ellipsis": "Tell supervisors…",
+      "notice_hint": "When nobody takes or answers an SMS for this long, the supervisors get a mail. 0 turns it off.",
+      "notice_save": "Save",
+      "notice_title": "Mail to supervisors for {number}",
       "number": "Number",
       "number_actions": "Actions for {number}",
       "number_added": "{number} takes SMS now.",
@@ -9497,6 +9504,17 @@
         "reason": "Why",
         "subject": "A backup did not work",
         "targets": "Targets without a copy"
+      },
+      "chat_waiting": {
+        "action": "Open the conversation",
+        "fact_destination": "Waits for",
+        "fact_from": "From",
+        "fact_number": "To",
+        "fact_since": "Waiting since",
+        "lead": "An SMS to {number} has waited {waited} and nobody has taken or answered it yet.",
+        "no_destination": "Supervisors only",
+        "subject": "An SMS waits for an answer: {destination}",
+        "why": "You get this mail because you supervise the chat where this SMS waits. Turn it off in the chat under Notifications."
       },
       "email_changed": {
         "lead": "The email address of {username} is now {email}. Mails about the account no longer come to this address.",
