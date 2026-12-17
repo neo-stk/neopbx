@@ -8,7 +8,6 @@
 package ringgroups
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -184,27 +183,15 @@ func page[T any](items []T, total, limit, offset int) kit.Page[T] {
 // Ring groups.
 
 type ringGroupFields struct {
-	Number       *string             `json:"number"`
-	Name         *string             `json:"name"`
-	DepartmentID *string             `json:"department_id"`
-	Strategy     *string             `json:"strategy"`
-	RingSeconds  *int                `json:"ring_seconds"`
-	NoAnswer     optionalDestination `json:"no_answer_destination"`
-	MemberIDs    *[]string           `json:"member_ids"`
+	Number       *string           `json:"number"`
+	Name         *string           `json:"name"`
+	DepartmentID *string           `json:"department_id"`
+	Strategy     *string           `json:"strategy"`
+	RingSeconds  *int              `json:"ring_seconds"`
+	NoAnswer     calling.DestPatch `json:"no_answer_destination"`
+	MemberIDs    *[]string         `json:"member_ids"`
 	// The group's office hours (#316)
 	calling.HoursPatch
-}
-
-// optionalDestination tells a destination that was sent, null included,
-// from one that was left out.
-type optionalDestination struct {
-	Set   bool
-	Value *calling.Destination
-}
-
-func (o *optionalDestination) UnmarshalJSON(b []byte) error {
-	o.Set = true
-	return json.Unmarshal(b, &o.Value)
 }
 
 func (h *handlers) listRingGroups(w http.ResponseWriter, r *http.Request) {

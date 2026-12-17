@@ -187,9 +187,9 @@ type fields struct {
 	Name              *string                  `json:"name"`
 	DepartmentID      *string                  `json:"department_id"`
 	Enabled           *bool                    `json:"enabled"`
-	Destination       optionalDestination      `json:"destination"`
+	Destination       calling.DestPatch        `json:"destination"`
 	CallEnabled       *bool                    `json:"call_enabled"`
-	CallDestination   optionalDestination      `json:"call_destination"`
+	CallDestination   calling.DestPatch        `json:"call_destination"`
 	ScheduleID        *string                  `json:"schedule_id"`
 	Language          *string                  `json:"language"`
 	AllowedOrigins    *[]string                `json:"allowed_origins"`
@@ -206,18 +206,6 @@ type fields struct {
 	VisitorFilesMBPerDay *int `json:"visitor_files_mb_per_day"`
 	// OfferCallAfterSeconds is when the widget offers a call; 0 never.
 	OfferCallAfterSeconds *int `json:"offer_call_after_seconds"`
-}
-
-// optionalDestination tells a destination that was sent, null included,
-// from one that was left out.
-type optionalDestination struct {
-	Set   bool
-	Value *calling.Destination
-}
-
-func (o *optionalDestination) UnmarshalJSON(b []byte) error {
-	o.Set = true
-	return json.Unmarshal(b, &o.Value)
 }
 
 func (f fields) apply(x *widget.Widget) {

@@ -8,7 +8,6 @@ package queues
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -190,27 +189,6 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, x)
 }
 
-// optDest is a destination member that may be left out (no change), null
-// (none) or set.
-type optDest struct {
-	set bool
-	v   *calling.Destination
-}
-
-func (o *optDest) UnmarshalJSON(b []byte) error {
-	o.set = true
-	if string(b) == "null" {
-		o.v = nil
-		return nil
-	}
-	var d calling.Destination
-	if err := json.Unmarshal(b, &d); err != nil {
-		return err
-	}
-	o.v = &d
-	return nil
-}
-
 type agentIn struct {
 	ExtensionID string `json:"extension_id"`
 	Skill       *int   `json:"skill"`
@@ -219,44 +197,44 @@ type agentIn struct {
 
 // fields are the members a create or a change may send.
 type fields struct {
-	Number                  *string    `json:"number"`
-	DepartmentID            *string    `json:"department_id"`
-	Name                    *string    `json:"name"`
-	Strategy                *string    `json:"strategy"`
-	Escalation              *string    `json:"escalation"`
-	EscalationSeconds       *int       `json:"escalation_seconds"`
-	RingSeconds             *int       `json:"ring_seconds"`
-	MaxWaitSeconds          *int       `json:"max_wait_seconds"`
-	MaxCallers              *int       `json:"max_callers"`
-	WrapUpSeconds           *int       `json:"wrap_up_seconds"`
-	Priority                *int       `json:"priority"`
-	SLASeconds              *int       `json:"sla_seconds"`
-	MissedCallsLogout       *int       `json:"missed_calls_logout"`
-	MusicClass              *string    `json:"music_class"`
-	Language                *string    `json:"language"`
-	IntroPrompt             *string    `json:"intro_prompt"`
-	IntroFull               *bool      `json:"intro_full"`
-	PositionIntervalSeconds *int       `json:"position_interval_seconds"`
-	AnnounceWait            *bool      `json:"announce_wait"`
-	ComfortPrompts          *[]string  `json:"comfort_prompts"`
-	ComfortIntervalSeconds  *int       `json:"comfort_interval_seconds"`
-	ComfortRandom           *bool      `json:"comfort_random"`
-	Callback                *string    `json:"callback"`
-	CallbackAfterSeconds    *int       `json:"callback_after_seconds"`
-	CallbackKey             *string    `json:"callback_key"`
-	CallbackOnTimeout       *bool      `json:"callback_on_timeout"`
-	LeavePrompts            *bool      `json:"leave_prompts"`
-	FollowupDays            *int       `json:"followup_days"`
-	ScheduleID              *string    `json:"schedule_id"`
-	SupervisorMails         *[]string  `json:"supervisor_mails"`
-	RingMobiles             *bool      `json:"ring_mobiles"`
-	CallbackPrefix          *string    `json:"callback_prefix"`
-	PriorityCallers         *[]string  `json:"priority_callers"`
-	TimeoutDestination      optDest    `json:"timeout_destination"`
-	FullDestination         optDest    `json:"full_destination"`
-	NoAgentsDestination     optDest    `json:"no_agents_destination"`
-	StatsReset              *string    `json:"stats_reset"`
-	Agents                  *[]agentIn `json:"agents"`
+	Number                  *string           `json:"number"`
+	DepartmentID            *string           `json:"department_id"`
+	Name                    *string           `json:"name"`
+	Strategy                *string           `json:"strategy"`
+	Escalation              *string           `json:"escalation"`
+	EscalationSeconds       *int              `json:"escalation_seconds"`
+	RingSeconds             *int              `json:"ring_seconds"`
+	MaxWaitSeconds          *int              `json:"max_wait_seconds"`
+	MaxCallers              *int              `json:"max_callers"`
+	WrapUpSeconds           *int              `json:"wrap_up_seconds"`
+	Priority                *int              `json:"priority"`
+	SLASeconds              *int              `json:"sla_seconds"`
+	MissedCallsLogout       *int              `json:"missed_calls_logout"`
+	MusicClass              *string           `json:"music_class"`
+	Language                *string           `json:"language"`
+	IntroPrompt             *string           `json:"intro_prompt"`
+	IntroFull               *bool             `json:"intro_full"`
+	PositionIntervalSeconds *int              `json:"position_interval_seconds"`
+	AnnounceWait            *bool             `json:"announce_wait"`
+	ComfortPrompts          *[]string         `json:"comfort_prompts"`
+	ComfortIntervalSeconds  *int              `json:"comfort_interval_seconds"`
+	ComfortRandom           *bool             `json:"comfort_random"`
+	Callback                *string           `json:"callback"`
+	CallbackAfterSeconds    *int              `json:"callback_after_seconds"`
+	CallbackKey             *string           `json:"callback_key"`
+	CallbackOnTimeout       *bool             `json:"callback_on_timeout"`
+	LeavePrompts            *bool             `json:"leave_prompts"`
+	FollowupDays            *int              `json:"followup_days"`
+	ScheduleID              *string           `json:"schedule_id"`
+	SupervisorMails         *[]string         `json:"supervisor_mails"`
+	RingMobiles             *bool             `json:"ring_mobiles"`
+	CallbackPrefix          *string           `json:"callback_prefix"`
+	PriorityCallers         *[]string         `json:"priority_callers"`
+	TimeoutDestination      calling.DestPatch `json:"timeout_destination"`
+	FullDestination         calling.DestPatch `json:"full_destination"`
+	NoAgentsDestination     calling.DestPatch `json:"no_agents_destination"`
+	StatsReset              *string           `json:"stats_reset"`
+	Agents                  *[]agentIn        `json:"agents"`
 }
 
 func set[T any](dst *T, v *T) {
@@ -309,11 +287,11 @@ func (f fields) apply(x *queuestore.Queue) error {
 	set(&x.PriorityCallers, f.PriorityCallers)
 	set(&x.StatsReset, f.StatsReset)
 	for _, p := range []struct {
-		in  optDest
+		in  calling.DestPatch
 		out **calling.Destination
 	}{{f.TimeoutDestination, &x.TimeoutDestination}, {f.FullDestination, &x.FullDestination}, {f.NoAgentsDestination, &x.NoAgentsDestination}} {
-		if p.in.set {
-			*p.out = p.in.v
+		if p.in.Set {
+			*p.out = p.in.Value
 		}
 	}
 	if x.ComfortPrompts == nil {
