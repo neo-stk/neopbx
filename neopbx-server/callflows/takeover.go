@@ -19,7 +19,11 @@ import (
 // starts again: its prompts play from their start, and its keys are asked
 // for anew. A step that does something only once (a request, a lookup, a
 // mail, a recording, speech recognition), a flow run by another one or
-// one going on after a call it put through is not handed over.
+// one going on after a call it put through is not handed over, and neither
+// is a flow that holds anything the caller entered or that came from
+// outside (app.outside): the snapshot is an Asterisk global any dialplan
+// could read, and holds no such value. A test call of a draft is not
+// handed over either.
 
 // takeoverMaxVars is the most the variables may take in a snapshot: a
 // flow that keeps more (a long answer of a request) is not handed over.
@@ -42,7 +46,6 @@ type takeoverState struct {
 	// flows.
 	Visits    string `json:"visits,omitempty"`
 	CallSteps string `json:"call_steps,omitempty"`
-	Draft     string `json:"draft,omitempty"`
 	Language  string `json:"language,omitempty"`
 }
 
@@ -68,14 +71,13 @@ func (a *app) takeoverSafe() bool {
 // over a restart.
 func (a *app) TakeoverSnapshot() (engine.Ref, []byte, []*engine.Leg, bool) {
 	c := a.call
-	if c == nil || c.Ended() || a.afterCall != "" || a.p == nil || !a.takeoverSafe() ||
-		len(stackOf(c)) > 0 || c.Value(valueInputs) != nil || c.Value(valueResume) != nil {
+	if c == nil || c.Ended() || a.afterCall != "" || a.p == nil || a.outside || !a.takeoverSafe() ||
+		len(stackOf(c)) > 0 || c.Value(valueInputs) != nil || c.Value(valueResume) != nil || c.Value(valueDraft) != nil {
 		return engine.Ref{}, nil, nil, false
 	}
 	st := takeoverState{Node: a.node.ID, Playback: string(a.playback), Loops: a.loops, Path: a.path, Steps: a.steps,
 		Languages: a.languages, Entered: a.entered, Duration: a.duration, Used: a.budget.used, Limit: a.budget.limit,
 		Visits: c.StringValue(valueVisits), CallSteps: c.StringValue(valueCallSteps), Language: c.StringValue(engine.ValueLanguage)}
-	st.Draft, _ = c.Value(valueDraft).(string)
 	size := 0
 	for name, v := range a.vars {
 		b, err := json.Marshal(v)
@@ -103,18 +105,35 @@ func (a *app) TakeoverSnapshot() (engine.Ref, []byte, []*engine.Leg, bool) {
 func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 	a.call = c
 	var st takeoverState
-	if json.Unmarshal(state, &st) != nil || a.run == nil || a.run.Program == nil || a.run.Program.Nodes[st.Node] == nil {
+	if json.Unmarshal(state, &st) != nil {
 		c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal)
 		return
 	}
+	if c.SegmentKind() != SegmentCallFlow {
+		c.OpenSegment(SegmentCallFlow, a.ref)
+	}
+	a.segment = c.SegmentIndex()
+	// The prompt plays on in Asterisk, but its end would reach nobody
+	if id := asterisk.PlaybackID(st.Playback); strings.HasPrefix(string(id), c.ID+"-") {
+		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
+	}
+	a.languages = st.Languages
+	if a.run == nil || a.run.Program == nil {
+		// The flow was deleted or switched off meanwhile: the caller
+		// hears that it is not available, at once
+		a.stop(c, ResultNotPublished, "restart")
+		return
+	}
 	a.p = a.run.Program
+	if a.p.Nodes[st.Node] == nil {
+		// An edit removed the step: the flow's fallback, or the notice
+		a.stop(c, ResultError, "restart: step "+st.Node+" is gone")
+		return
+	}
 	for key, v := range map[string]string{valueVisits: st.Visits, valueCallSteps: st.CallSteps, engine.ValueLanguage: st.Language} {
 		if v != "" {
 			c.SetValue(key, v)
 		}
-	}
-	if st.Draft != "" {
-		c.SetValue(valueDraft, st.Draft)
 	}
 	a.vars = map[string]expr.Value{}
 	for k, v := range a.p.Defaults {
@@ -125,32 +144,24 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 		if json.Unmarshal(raw, &x) != nil {
 			continue
 		}
-		v := expr.FromJSON(x)
-		if t, ok := a.p.Vars[name]; ok {
-			if cv, err := expr.Convert(v, t); err == nil {
-				v = cv
-			}
+		// A variable an edit removed or gave another type keeps the
+		// flow's default
+		t, ok := a.p.Vars[name]
+		if !ok || expr.FromJSON(x).Type() != t {
+			continue
 		}
-		a.vars[name] = v
+		a.vars[name] = expr.FromJSON(x)
 	}
 	a.loops = st.Loops
 	if a.loops == nil {
 		a.loops = map[string]int{}
 	}
-	a.path, a.steps, a.languages = st.Path, st.Steps, st.Languages
+	a.path, a.steps = st.Path, st.Steps
 	if len(a.languages) == 0 {
 		a.languages = a.chooseLanguages(c)
 	}
 	a.entered, a.duration = st.Entered, st.Duration
 	a.budget = flowTime{used: st.Used, limit: st.Limit}
-	if c.SegmentKind() != SegmentCallFlow {
-		c.OpenSegment(SegmentCallFlow, a.ref)
-	}
-	a.segment = c.SegmentIndex()
-	// The prompt plays on in Asterisk, but its end would reach nobody
-	if id := asterisk.PlaybackID(st.Playback); strings.HasPrefix(string(id), c.ID+"-") {
-		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
-	}
 	if a.expire(c) {
 		return
 	}

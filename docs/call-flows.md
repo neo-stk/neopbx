@@ -264,11 +264,16 @@ caller or waits for their keys, at these steps:
 | disconnect | the goodbye plays again, then the call ends |
 | transfer | the destination's own takeover applies (an extension that rings, a queue, a park slot, a menu) |
 
-The flow keeps its variables, its rounds of loops, its path and its time limit. A call at any
-other step ends at a restart as before: a request, a lookup, a mail, a message, a recording,
-speech, a consent question, a step that sets variables, or a flow run by another one (a sub-flow)
-or going on after a call it put through. When the flows cannot be read from the database at the
-start, the engine keeps the callers and tries again every two seconds, for up to 30 seconds.
+The flow keeps its variables, its rounds of loops, its path and its time limit. Only a flow that
+has not yet taken anything from the caller or from outside goes on: once an input, a request, a
+lookup or speech set a variable, the call ends at a restart as before. A call at any other step
+ends too: a request, a lookup, a mail, a message, a recording, speech, a consent question, a step
+that sets variables, a flow run by another one (a sub-flow) or going on after a call it put
+through, and a test call of a draft. A flow deleted or switched off meanwhile tells the caller at
+once that it is not available; a step an edit removed sends the call to the flow's fallback, or
+tells the caller. A variable an edit removed or gave another type takes the flow's default. When
+the flows cannot be read from the database at the start, the engine keeps the callers and tries
+again every two seconds, for up to 30 seconds.
 
 ### Messages across calls
 
