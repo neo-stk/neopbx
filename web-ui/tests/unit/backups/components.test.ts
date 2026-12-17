@@ -44,6 +44,20 @@ const encrypted = backups.data.items[0] as Backup;
 const plain = backups.data.items[1] as Backup;
 
 describe('BackupSheet', () => {
+	test("names the settings file's secrets where a backup holds the file", () => {
+		const withSettings = {
+			...status.data,
+			contents: [
+				...status.data.contents,
+				{ group: 'settings_file', size_bytes: 900, optional: false, key: true }
+			]
+		} as BackupStatus;
+		render(BackupSheet, { status: withSettings, onclose: vi.fn(), onstarted: vi.fn() });
+		expect(
+			screen.getByText(/Like the database, the settings file holds the server's passwords and keys\./)
+		).toBeInTheDocument();
+	});
+
 	test('checks the passphrase, then starts the backup with the targets chosen', async () => {
 		server.reply('GET /api/backup-targets', { body: targets });
 		server.reply('POST /api/backups', { status: 202, body: operation });
@@ -52,9 +66,9 @@ describe('BackupSheet', () => {
 		const user = userEvent.setup();
 		await user.type(screen.getByLabelText('Name'), 'Before the update');
 		expect(screen.getByText(/Without a passphrase the backup holds no keys/)).toBeInTheDocument();
-		expect(
-			screen.getByText(/Like the database, the settings file holds the server's passwords and keys\./)
-		).toBeInTheDocument();
+		// This server's backups hold no settings file, so the sheet does
+		// not speak of one
+		expect(screen.queryByText(/the settings file holds the server's passwords/)).not.toBeInTheDocument();
 		await user.type(screen.getByLabelText('Passphrase', { selector: 'input' }), 'correct horse battery');
 		await user.type(screen.getByLabelText('Passphrase again', { selector: 'input' }), 'correct horse batery');
 		await user.click(screen.getByRole('button', { name: 'Start backup' }));

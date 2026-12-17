@@ -1675,6 +1675,7 @@
     "section_sftp": "Máy chủ SFTP",
     "section_target": "Đích",
     "settings_file_note": "Giống như cơ sở dữ liệu, tệp cài đặt chứa mật khẩu và khóa của máy chủ.",
+    "settings_unreadable": "không có tệp cài đặt, tệp mà máy chủ không đọc được",
     "sheet_title": "Sao lưu ngay",
     "someone": "Ai đó",
     "start": "Bắt đầu sao lưu",

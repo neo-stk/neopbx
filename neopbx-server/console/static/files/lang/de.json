@@ -1675,6 +1675,7 @@
     "section_sftp": "SFTP-Server",
     "section_target": "Ziel",
     "settings_file_note": "Wie die Datenbank enthält die Einstellungsdatei die Passwörter und Schlüssel des Servers.",
+    "settings_unreadable": "ohne die Einstellungsdatei, die der Server nicht lesen konnte",
     "sheet_title": "Jetzt sichern",
     "someone": "Jemand",
     "start": "Sicherung starten",

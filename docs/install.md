@@ -107,7 +107,8 @@ The installer:
    settings it lacks are added at its end, commented out, so an update never changes how the server
    runs (an install from before HTTPS stays on plain HTTP). To start with your own values, write
    `.env` before the
-   install.
+   install. Each install and update sets `.env` to mode 0640, owner root, group 5061 (the server's):
+   the server's container mounts it read-only for its backups ([backup.md](backup.md)).
 4. Checks the ports, copies `compose.yml` and `neopbx-docker.sh` into `/opt/neopbx`, and makes the
    data folders with their owners (see [Folders and owners](#folders-and-owners)).
 5. Loads or pulls the images, starts the stack, and waits until both containers are healthy and

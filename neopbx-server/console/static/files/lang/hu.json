@@ -1675,6 +1675,7 @@
     "section_sftp": "SFTP-szerver",
     "section_target": "Cél",
     "settings_file_note": "Az adatbázishoz hasonlóan a beállításfájl is tartalmazza a szerver jelszavait és kulcsait.",
+    "settings_unreadable": "a beállításfájl nélkül, amelyet a szerver nem tudott olvasni",
     "sheet_title": "Mentés most",
     "someone": "Valaki",
     "start": "Mentés indítása",

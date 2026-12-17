@@ -1675,6 +1675,7 @@
     "section_sftp": "SFTP-palvelin",
     "section_target": "Kohde",
     "settings_file_note": "Tietokannan tavoin asetustiedosto sisältää palvelimen salasanat ja avaimet.",
+    "settings_unreadable": "ilman asetustiedostoa, jota palvelin ei voinut lukea",
     "sheet_title": "Varmuuskopioi nyt",
     "someone": "Joku",
     "start": "Aloita varmuuskopiointi",

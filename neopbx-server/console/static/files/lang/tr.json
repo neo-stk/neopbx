@@ -1675,6 +1675,7 @@
     "section_sftp": "SFTP sunucusu",
     "section_target": "Hedef",
     "settings_file_note": "Veritabanı gibi ayar dosyası da sunucunun parolalarını ve anahtarlarını içerir.",
+    "settings_unreadable": "sunucunun okuyamadığı ayar dosyası olmadan",
     "sheet_title": "Şimdi yedekle",
     "someone": "Biri",
     "start": "Yedeklemeyi başlat",

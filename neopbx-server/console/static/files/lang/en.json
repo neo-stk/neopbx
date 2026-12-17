@@ -1675,6 +1675,7 @@
     "section_sftp": "SFTP server",
     "section_target": "Target",
     "settings_file_note": "Like the database, the settings file holds the server's passwords and keys.",
+    "settings_unreadable": "without the settings file, which the server could not read",
     "sheet_title": "Back up now",
     "someone": "Someone",
     "start": "Start backup",

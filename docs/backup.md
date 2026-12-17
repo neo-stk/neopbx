@@ -183,7 +183,9 @@ sudo bash /opt/neopbx/neopbx-docker.sh restore /root/neopbx-20261205-023000-manu
 `backup` hands `.env` to the running server for the backup, which keeps it only with a passphrase.
 Backups made in the console or by the schedule hold it too: the server's container mounts `.env`
 read-only at `/etc/neopbx/settings.env` (`NEOPBX_SETTINGS_FILE`), readable by the server's group,
-and the server reads it only for backups, never for its settings. Like the database, the settings
+and the server reads it only for backups, never for its settings. When it cannot read the file (a
+mode set by hand, a mount a security module blocks), the backup leaves it out as `unreadable`,
+says so in its row and the log, and is made all the same. Like the database, the settings
 file holds the server's passwords and keys, so it goes only into a backup with a passphrase.
 `restore` stops the server (Asterisk keeps running with the failsafe), restores with a
 one-off container of the server's image and starts the server again.

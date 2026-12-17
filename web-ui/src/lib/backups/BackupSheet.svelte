@@ -37,6 +37,8 @@
 
 	const min = untrack(() => status.passphrase_min_length);
 	const optional = untrack(() => status.contents.filter((g) => g.optional));
+	// The settings file only where a backup holds one
+	const withSettings = untrack(() => status.contents.some((g) => g.group === 'settings_file'));
 
 	const form = createForm({
 		initial: { name: '', passphrase: '', repeat: '', leave_out: [] as string[], target_ids: [] as string[] },
@@ -98,7 +100,7 @@
 		<FormSection title={t('backups.section_passphrase')}>
 			<p class="note">
 				{t('backups.passphrase_note', { min })}
-				{t('backups.settings_file_note')}
+				{#if withSettings}{t('backups.settings_file_note')}{/if}
 			</p>
 			<Field label={t('backups.passphrase')} error={form.errors.passphrase}>
 				{#snippet children(f)}<Input

@@ -1675,6 +1675,7 @@
     "section_sftp": "SFTP 伺服器",
     "section_target": "目標",
     "settings_file_note": "與資料庫一樣，設定檔包含伺服器的密碼和金鑰。",
+    "settings_unreadable": "不含伺服器無法讀取的設定檔",
     "sheet_title": "立即備份",
     "someone": "某人",
     "start": "開始備份",
