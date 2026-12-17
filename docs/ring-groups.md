@@ -64,8 +64,10 @@ member left out has a segment of no length. The reports per ring group (REP-19, 
 A paging group is an internal number that speaks through its members' phones. Every registered
 device of every member is called with the auto-answer headers of its vendor (below); each device
 that answers goes into the call's bridge listen-only (`asterisk.BridgeOptions{Mute: true}`), so the
-caller's voice goes one way to all of them and the devices do not hear each other. The caller is
-answered when the first device answers.
+caller's voice goes one way to all of them and the devices do not hear each other. The bridge sends
+its audio through Asterisk's core (`proxy_media`): in a native bridge of two Asterisk ignores the
+mute, so a page to one phone would carry that room back to the caller. The caller is answered when
+the first device answers.
 
 - `senders` says who may page the group: `everyone` (also callers from outside, when a DID points
   at it), `department` (extensions of the group's department, the default) or `listed` (the
