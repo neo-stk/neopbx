@@ -27,6 +27,8 @@
 		FIELD_STATE_KEY,
 		LIMIT_BOUNDS,
 		LIMIT_KEYS,
+		VISITOR_FILES_BOUNDS,
+		visitorFilesValue,
 		PRECHAT_FIELDS,
 		bodyOf,
 		changesOf,
@@ -135,7 +137,15 @@
 							min: LIMIT_BOUNDS[badLimit][0],
 							max: LIMIT_BOUNDS[badLimit][1]
 						})
-					: undefined
+					: undefined,
+				visitor_files:
+					visitorFilesValue(v.visitor_files) === null
+						? t('live_chat.limit_bad', {
+								what: t('live_chat.field_visitor_files'),
+								min: VISITOR_FILES_BOUNDS[0],
+								max: VISITOR_FILES_BOUNDS[1]
+							})
+						: undefined
 			};
 		},
 		submit: async (v) => {
@@ -439,6 +449,19 @@
 				</Field>
 			{/each}
 			{#if form.errors.limits}<p class="limits-error" role="alert">{form.errors.limits}</p>{/if}
+			<Field
+				label={t('live_chat.field_visitor_files')}
+				hint={t('live_chat.field_visitor_files_hint')}
+				error={form.errors.visitor_files}
+				width="short"
+			>
+				{#snippet children(f)}<Input
+						{...f}
+						class="w-visitor-files"
+						inputmode="numeric"
+						bind:value={form.values.visitor_files}
+					/>{/snippet}
+			</Field>
 		</FormSection>
 	</form>
 	{#snippet footer()}

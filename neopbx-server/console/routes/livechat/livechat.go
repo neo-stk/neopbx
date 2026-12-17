@@ -103,6 +103,11 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
 		return
 	}
+	// The chat's refusals of a visitor's file or message (chat_file_*).
+	if p, ok := chat.AsProblem(err); ok {
+		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
+		return
+	}
 	routeutil.Internal(w, r, where, err)
 }
 
@@ -197,6 +202,8 @@ type fields struct {
 	TranscriptEnabled *bool                    `json:"transcript_enabled"`
 	Challenge         *string                  `json:"challenge"`
 	Limits            *widget.Limits           `json:"limits"`
+	// VisitorFilesMBPerDay is the widget's daily MB of visitor files.
+	VisitorFilesMBPerDay *int `json:"visitor_files_mb_per_day"`
 }
 
 // optionalDestination tells a destination that was sent, null included,
@@ -266,6 +273,9 @@ func (f fields) apply(x *widget.Widget) {
 	}
 	if f.Limits != nil {
 		x.Limits = *f.Limits
+	}
+	if f.VisitorFilesMBPerDay != nil {
+		x.VisitorFilesMBPerDay = *f.VisitorFilesMBPerDay
 	}
 }
 
@@ -405,7 +415,7 @@ func changedMembers(a, b widget.Widget) []string {
 	out := []string{}
 	for _, k := range []string{"name", "department_id", "enabled", "destination", "call_enabled", "call_destination", "schedule_id",
 		"language", "allowed_origins", "look", "texts", "prechat", "offline_form", "offline_mail_to", "ratings_enabled",
-		"transcript_enabled", "challenge", "limits"} {
+		"transcript_enabled", "challenge", "limits", "visitor_files_mb_per_day"} {
 		if string(ma[k]) != string(mb[k]) {
 			out = append(out, k)
 		}

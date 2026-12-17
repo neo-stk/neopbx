@@ -1,0 +1,48 @@
+{
+ "id": "live-chat/upload-guessed-token",
+ "request": {
+  "method": "POST",
+  "path": "/widget/v1/w/{key}/files",
+  "notes": [
+   "multipart form: token, file (file router.png, 70 bytes)",
+   "header Origin: https://contract.fernhill.example",
+   "no CSRF token",
+   "no session cookie",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 404,
+   "headers": {
+    "access-control-allow-origin": "https://contract.fernhill.example",
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "cross-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "240",
+    "ratelimit-policy": "240;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "widget_session_not_found",
+     "error": "This chat has ended or does not exist. Start a new one.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

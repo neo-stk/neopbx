@@ -29,7 +29,22 @@ type inbox struct{ c *chat.Service }
 
 func (in inbox) Deliver(ctx context.Context, d widget.Delivery) (int64, error) {
 	return in.c.ReceiveWeb(ctx, chat.WebMessage{ConversationID: d.ConversationID, SessionID: d.SessionID, DepartmentID: d.DepartmentID,
-		Destination: d.Destination, Title: d.WidgetName, VisitorName: d.VisitorName, Text: d.Text, Offline: d.Offline})
+		Destination: d.Destination, Title: d.WidgetName, VisitorName: d.VisitorName, Text: d.Text, Files: d.Files, Offline: d.Offline})
+}
+
+func (in inbox) Upload(ctx context.Context, u widget.FileUpload) (widget.File, error) {
+	f, err := in.c.UploadWeb(ctx, u.SessionID, u.DepartmentID, u.Name, u.Data)
+	if err != nil {
+		return widget.File{}, err
+	}
+	return widget.File{ID: f.ID, Name: f.Name, MediaType: f.MediaType, SizeBytes: f.SizeBytes}, nil
+}
+
+func (in inbox) Room(context.Context) error {
+	if !in.c.VisitorRoom() {
+		return widget.ErrFilesDiskFull
+	}
+	return nil
 }
 
 func (in inbox) Ended(ctx context.Context, conversationID, sessionID int64, how string) error {

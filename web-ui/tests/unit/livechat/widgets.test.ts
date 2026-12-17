@@ -14,6 +14,7 @@ import {
 	limitValue,
 	originLooksRight,
 	originsFromText,
+	visitorFilesValue,
 	visitorState
 } from '../../../src/lib/livechat/widgets.ts';
 
@@ -46,6 +47,7 @@ const widget: Widget = {
 	transcript_enabled: true,
 	challenge: 'proof_of_work',
 	limits: { ...DEFAULT_LIMITS },
+	visitor_files_mb_per_day: 200,
 	created_at: '2026-12-06T10:00:00.000Z',
 	updated_at: '2026-12-06T10:00:00.000Z'
 };
@@ -79,6 +81,24 @@ describe('limits', () => {
 		expect(limitValue('max_call_seconds', '59')).toBeNull();
 		expect(limitValue('calls_per_hour', '2.5')).toBeNull();
 		expect(limitValue('calls_per_hour', '')).toBeNull();
+	});
+});
+
+describe('files from visitors', () => {
+	test('whole MB from 0, which takes no files, to 10000', () => {
+		expect(visitorFilesValue('0')).toBe(0);
+		expect(visitorFilesValue(' 10000 ')).toBe(10000);
+		expect(visitorFilesValue('10001')).toBeNull();
+		expect(visitorFilesValue('-1')).toBeNull();
+		expect(visitorFilesValue('1.5')).toBeNull();
+		expect(visitorFilesValue('')).toBeNull();
+	});
+
+	test('a new widget takes 200 MB a day, and a change sends the new number', () => {
+		expect(formFromWidget(null, '3', 'de').visitor_files).toBe('200');
+		const f = formFromWidget(widget, '1', 'en');
+		f.visitor_files = '0';
+		expect(changesOf(widget, f)).toEqual({ visitor_files_mb_per_day: 0 });
 	});
 });
 

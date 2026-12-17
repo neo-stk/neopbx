@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/diskspace"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -41,7 +42,10 @@ type Options struct {
 	// Scanner checks uploads; nil uses the clamd address of the settings,
 	// or none.
 	Scanner Scanner
-	Now     func() time.Time
+	// DiskSpace measures the disk of a folder: its size and free space.
+	// Nil measures the real disk; tests stand in for it.
+	DiskSpace func(path string) (total, free int64, err error)
+	Now       func() time.Time
 }
 
 // Service is the chat of one server.
@@ -56,6 +60,9 @@ type Service struct {
 	// account last opened its conversation list.
 	pushedAt map[string]time.Time
 	listedAt map[int64]time.Time
+	// fullLogged is when the server log last said that visitors' files
+	// are refused for want of disk space.
+	fullLogged time.Time
 }
 
 // New returns the service.
@@ -65,6 +72,12 @@ func New(o Options) *Service {
 	}
 	if o.Channels == nil {
 		o.Channels = channel.NewRegistry()
+	}
+	if o.DiskSpace == nil {
+		o.DiskSpace = func(path string) (int64, int64, error) {
+			total, free, _, err := diskspace.Measure(path)
+			return total, free, err
+		}
 	}
 	return &Service{o: o, wake: make(chan struct{}, 1), typingAt: map[string]time.Time{}}
 }

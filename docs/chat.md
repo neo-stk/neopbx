@@ -63,6 +63,13 @@ With `chat.clamd_address` set (`host:port` or a socket path), every upload goes 
 clamd cannot check is refused too (`chat_scan_failed`). The `chat.Scanner` interface is the seam
 for another scanner.
 
+A website visitor of the live chat uploads files through the widget with the same checks for a
+stricter list of kinds (`UploadWeb` with `VisitorFiles`: no `.doc`, `.xls`, `.ppt` or `.log`,
+[live-chat.md](live-chat.md#files)); such a file belongs to the visitor's session instead of an
+account, only a message of that session takes it, and unsent it is deleted after 30 minutes.
+File names keep no invalid UTF-8, control characters or format characters (such as the direction
+overrides), for every upload.
+
 Files lie in the media folder under `chat/<two characters>/<token>` (mode 0640) and go into every
 backup (`chat_files`). They are served only to readers of their conversation, pictures inline and
 everything else as a download, with `X-Content-Type-Options: nosniff` and a sandboxing
@@ -198,7 +205,8 @@ tests and screenshots have SMS without a provider.
   marks the contact opted out: answers are refused (`chat_contact_opted_out`) until the person
   sends START, ANMELDEN, UNSTOP or SUBSCRIBE, or a supervisor lifts it under Contacts. Both write
   a line into the conversation and an audit entry.
-- The channels carry text only; files stay in team chat.
+- The channels carry text only; files stay in team chat. A website visitor's message can bring
+  files in ([live-chat.md](live-chat.md#files)); answers to a visitor are text.
 
 ## Live events and notifications
 

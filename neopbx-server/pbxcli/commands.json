@@ -21389,6 +21389,13 @@
           "in": "body",
           "type": "json",
           "help": "the limits per address and widget as JSON"
+        },
+        {
+          "name": "visitor-files",
+          "in": "body",
+          "type": "int",
+          "help": "MB of files the widget's visitors may upload a day together, 0 to 10000; 0 takes none (200 by default)",
+          "field": "visitor_files_mb_per_day"
         }
       ],
       "examples": [
@@ -21543,6 +21550,13 @@
           "in": "body",
           "type": "json",
           "help": "the limits per address and widget as JSON"
+        },
+        {
+          "name": "visitor-files",
+          "in": "body",
+          "type": "int",
+          "help": "MB of files the widget's visitors may upload a day together, 0 to 10000; 0 takes none (200 by default)",
+          "field": "visitor_files_mb_per_day"
         }
       ],
       "examples": [
@@ -21868,7 +21882,6 @@
         "neopbx ssh off --yes"
       ]
     },
-
     {
       "name": "storage show",
       "summary": "Show the disks and what each kind of data takes, with its retention.",
@@ -23127,6 +23140,10 @@
     },
     {
       "route": "POST /widget/v1/w/{key}/messages",
+      "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
+    },
+    {
+      "route": "POST /widget/v1/w/{key}/files",
       "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
     },
     {

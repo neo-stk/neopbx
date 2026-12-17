@@ -185,7 +185,8 @@
        }
       },
       "transcript_enabled": true,
-      "updated_at": "<time>"
+      "updated_at": "<time>",
+      "visitor_files_mb_per_day": 200
      },
      "success": true
     }

@@ -8,11 +8,14 @@ import (
 	"io"
 	"io/fs"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"path"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
@@ -27,7 +30,8 @@ import (
 //     carries no CORS header, so the page cannot read it);
 //   - requests are "simple" in the sense of CORS (POST with a text/plain
 //     body, no custom header), so no preflight; the body is JSON of at
-//     most MaxBody bytes, and unknown members are refused;
+//     most MaxBody bytes, and unknown members are refused; a visitor's
+//     file comes as multipart/form-data, also a simple request (files);
 //   - they carry no cookie and set none; the visitor's token travels in
 //     the body;
 //   - every address may make PublicPerMinute requests a minute to all of
@@ -78,6 +82,7 @@ func registerPublic(d *kit.Deps, s *widget.Service) {
 	d.Router.Post(PublicPrefix+"w/{key}/sessions", p.start, mark, lim)
 	d.Router.Post(PublicPrefix+"w/{key}/poll", p.poll, mark, lim)
 	d.Router.Post(PublicPrefix+"w/{key}/messages", p.send, mark, lim)
+	d.Router.Post(PublicPrefix+"w/{key}/files", p.upload, mark, lim)
 	d.Router.Post(PublicPrefix+"w/{key}/end", p.end, mark, lim)
 	d.Router.Post(PublicPrefix+"w/{key}/rating", p.rate, mark, lim)
 	d.Router.Post(PublicPrefix+"w/{key}/transcript", p.transcript, mark, lim)
@@ -256,6 +261,8 @@ func (p *public) poll(w http.ResponseWriter, r *http.Request) {
 type sendInput struct {
 	Token string `json:"token"`
 	Text  string `json:"text"`
+	// Files are ids of the session's uploads (files) the message takes.
+	Files []string `json:"files"`
 }
 
 func (p *public) send(w http.ResponseWriter, r *http.Request) {
@@ -271,12 +278,109 @@ func (p *public) send(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	m, err := p.s.Send(r.Context(), x, sess, in.Text)
+	m, err := p.s.Send(r.Context(), x, sess, in.Text, in.Files)
 	if err != nil {
 		fail(w, r, "send", err)
 		return
 	}
 	kit.Created(w, r, m)
+}
+
+// uploadOverhead is what the form around a visitor's file may take: the
+// token, the part headers and the boundaries.
+const uploadOverhead = 16 << 10
+
+// upload takes one file of a visitor for a message of the session: a
+// multipart form with the field token first, then one file part named
+// file. Until the token's session is accepted and an upload slot is held,
+// the request may send only tokenBytes within TokenWait; then the file is
+// read under the chat's file size, at least at uploadRate. The file
+// passes the visitor checks of the chat (chat.UploadWeb) and the visitor
+// limits (widget.Service.Upload).
+func (p *public) upload(w http.ResponseWriter, r *http.Request) {
+	x, ok := p.widgetOf(w, r)
+	if !ok {
+		return
+	}
+	mt, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if mt != "multipart/form-data" || params["boundary"] == "" {
+		routeutil.Fail(w, r, http.StatusUnsupportedMediaType, "api_errors.widget_body_invalid", "widget_body_invalid")
+		return
+	}
+	st, err := chat.ReadSettings(r.Context(), p.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "chat settings", err)
+		return
+	}
+	limit := st.MaxFileBytes + uploadOverhead
+	// A browser's form always says its length; the read may take as long
+	// as that length needs at a slow line.
+	if r.ContentLength <= 0 {
+		fail(w, r, "", widget.ErrBodyInvalid)
+		return
+	}
+	if r.ContentLength > limit {
+		fail(w, r, "", widget.ErrBodyTooLarge)
+		return
+	}
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Now().Add(TokenWait))
+	body := newVisitorBody(http.MaxBytesReader(w, r.Body, limit), tokenBytes, time.Now)
+	mr := multipart.NewReader(body, params["boundary"])
+	// The token comes first, so a request without a session is refused
+	// before its file is read.
+	part, err := mr.NextPart()
+	if err != nil {
+		fail(w, r, "", readError(err))
+		return
+	}
+	if part.FormName() != "token" || part.FileName() != "" {
+		fail(w, r, "", widget.ErrBodyInvalid)
+		return
+	}
+	token, err := io.ReadAll(io.LimitReader(part, 256))
+	if err != nil {
+		fail(w, r, "", readError(err))
+		return
+	}
+	sess, ok := p.session(w, r, x, string(token))
+	if !ok {
+		return
+	}
+	f, err := p.s.Upload(r.Context(), x, sess, p.visitor(r), func() (string, []byte, error) {
+		// The session is accepted and the slot held: the file may come,
+		// in the time its announced length needs at uploadRate.
+		_ = rc.SetReadDeadline(time.Now().Add(uploadTime(r.ContentLength)))
+		body.open(limit)
+		part, err := mr.NextPart()
+		if err != nil {
+			return "", nil, readError(err)
+		}
+		name := part.FileName()
+		if part.FormName() != "file" || name == "" {
+			return "", nil, widget.ErrBodyInvalid
+		}
+		data, err := io.ReadAll(io.LimitReader(part, st.MaxFileBytes+1))
+		if err != nil {
+			return "", nil, readError(err)
+		}
+		if int64(len(data)) > st.MaxFileBytes {
+			return "", nil, widget.ErrBodyTooLarge
+		}
+		// One file a request: nothing may follow it.
+		if _, err := mr.NextPart(); err != io.EOF {
+			if err == nil {
+				return "", nil, widget.ErrBodyInvalid
+			}
+			return "", nil, readError(err)
+		}
+		return name, data, nil
+	})
+	if err != nil {
+		fail(w, r, "upload", err)
+		return
+	}
+	kit.Created(w, r, f)
 }
 
 // Done is the answer of a route that only did something.

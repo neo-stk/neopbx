@@ -38,7 +38,7 @@ func NewPublicKey() string {
 
 const widgetColumns = `id, department_id, name, public_key, enabled, destination_kind, destination_id, call_enabled,
 	call_destination_kind, call_destination_id, schedule_id, language, allowed_origins, look, texts, prechat, offline_form,
-	offline_mail_to, ratings_enabled, transcript_enabled, challenge, limits, created_at, updated_at`
+	offline_mail_to, ratings_enabled, transcript_enabled, challenge, limits, visitor_files_mb_per_day, created_at, updated_at`
 
 func optDestination(kind, id string) *calling.Destination {
 	if kind == "" && id == "" {
@@ -54,7 +54,7 @@ func scanWidget(sc interface{ Scan(...any) error }) (Widget, error) {
 	var dk, di, ck, ci, origins, look, texts, prechat, limits string
 	err := sc.Scan(&id, &dept, &w.Name, &w.PublicKey, &enabled, &dk, &di, &callEnabled, &ck, &ci, &w.ScheduleID, &w.Language,
 		&origins, &look, &texts, &prechat, &offline, &w.OfflineMailTo, &ratings, &transcript, &w.Challenge, &limits,
-		&w.CreatedAt, &w.UpdatedAt)
+		&w.VisitorFilesMBPerDay, &w.CreatedAt, &w.UpdatedAt)
 	if err != nil {
 		return w, err
 	}
@@ -225,11 +225,11 @@ func Create(ctx context.Context, tx *store.Tx, now time.Time, w *Widget) (int64,
 	ck, ci := destValues(w.CallDestination)
 	id, err := tx.Insert(ctx, `INSERT INTO chat_widgets (department_id, name, public_key, enabled, destination_kind, destination_id,
 		call_enabled, call_destination_kind, call_destination_id, schedule_id, language, allowed_origins, look, texts, prechat,
-		offline_form, offline_mail_to, ratings_enabled, transcript_enabled, challenge, limits, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		offline_form, offline_mail_to, ratings_enabled, transcript_enabled, challenge, limits, visitor_files_mb_per_day, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		dept, w.Name, w.PublicKey, boolInt(w.Enabled), dk, di, boolInt(w.CallEnabled), ck, ci, w.ScheduleID, w.Language,
 		marshal(w.AllowedOrigins), marshal(w.Look), marshal(w.Texts), marshal(w.Prechat), boolInt(w.OfflineForm), w.OfflineMailTo,
-		boolInt(w.RatingsEnabled), boolInt(w.TranscriptEnabled), w.Challenge, marshal(w.Limits),
+		boolInt(w.RatingsEnabled), boolInt(w.TranscriptEnabled), w.Challenge, marshal(w.Limits), w.VisitorFilesMBPerDay,
 		store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
 		return 0, err
@@ -250,10 +250,10 @@ func Update(ctx context.Context, tx *store.Tx, now time.Time, w *Widget) error {
 	res, err := tx.Exec(ctx, `UPDATE chat_widgets SET department_id = ?, name = ?, enabled = ?, destination_kind = ?, destination_id = ?,
 		call_enabled = ?, call_destination_kind = ?, call_destination_id = ?, schedule_id = ?, language = ?, allowed_origins = ?,
 		look = ?, texts = ?, prechat = ?, offline_form = ?, offline_mail_to = ?, ratings_enabled = ?,
-		transcript_enabled = ?, challenge = ?, limits = ?, updated_at = ? WHERE id = ?`,
+		transcript_enabled = ?, challenge = ?, limits = ?, visitor_files_mb_per_day = ?, updated_at = ? WHERE id = ?`,
 		dept, w.Name, boolInt(w.Enabled), dk, di, boolInt(w.CallEnabled), ck, ci, w.ScheduleID, w.Language, marshal(w.AllowedOrigins),
 		marshal(w.Look), marshal(w.Texts), marshal(w.Prechat), boolInt(w.OfflineForm), w.OfflineMailTo,
-		boolInt(w.RatingsEnabled), boolInt(w.TranscriptEnabled), w.Challenge, marshal(w.Limits), store.TimeValue(now), id)
+		boolInt(w.RatingsEnabled), boolInt(w.TranscriptEnabled), w.Challenge, marshal(w.Limits), w.VisitorFilesMBPerDay, store.TimeValue(now), id)
 	if err != nil {
 		return err
 	}

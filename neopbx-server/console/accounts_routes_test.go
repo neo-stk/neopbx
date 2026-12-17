@@ -70,6 +70,7 @@ var publicRoutes = map[string]bool{
 	"POST /widget/v1/w/{key}/sessions":   true,
 	"POST /widget/v1/w/{key}/poll":       true,
 	"POST /widget/v1/w/{key}/messages":   true,
+	"POST /widget/v1/w/{key}/files":      true,
 	"POST /widget/v1/w/{key}/end":        true,
 	"POST /widget/v1/w/{key}/rating":     true,
 	"POST /widget/v1/w/{key}/transcript": true,

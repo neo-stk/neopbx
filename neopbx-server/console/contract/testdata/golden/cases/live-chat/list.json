@@ -157,7 +157,8 @@
          }
         },
         "transcript_enabled": true,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "visitor_files_mb_per_day": 200
        }
       ],
       "limit": 10,
@@ -291,7 +292,8 @@
          }
         },
         "transcript_enabled": true,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "visitor_files_mb_per_day": 200
        },
        {
         "allowed_origins": [
@@ -351,7 +353,8 @@
          }
         },
         "transcript_enabled": true,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "visitor_files_mb_per_day": 200
        }
       ],
       "limit": 10,

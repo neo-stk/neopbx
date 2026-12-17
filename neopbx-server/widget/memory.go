@@ -18,6 +18,10 @@ type MemoryInbox struct {
 	Err error
 	// Nobody makes Staffed answer false: no agent answers.
 	Nobody bool
+	// Uploads are the files Upload kept, numbered from 1.
+	Uploads []FileUpload
+	// Full makes Room answer ErrFilesDiskFull.
+	Full bool
 }
 
 // Deliver keeps the delivery and answers its conversation.
@@ -47,6 +51,24 @@ func (m *MemoryInbox) Ended(_ context.Context, conversationID, _ int64, _ string
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.EndedIDs = append(m.EndedIDs, conversationID)
+	return nil
+}
+
+// Upload keeps the file and answers it with its number.
+func (m *MemoryInbox) Upload(_ context.Context, u FileUpload) (File, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Uploads = append(m.Uploads, u)
+	return File{ID: idText(int64(len(m.Uploads))), Name: u.Name, MediaType: "application/octet-stream", SizeBytes: int64(len(u.Data))}, nil
+}
+
+// Room answers ErrFilesDiskFull while Full is set.
+func (m *MemoryInbox) Room(context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.Full {
+		return ErrFilesDiskFull
+	}
 	return nil
 }
 

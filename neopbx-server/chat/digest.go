@@ -146,9 +146,9 @@ func (s *Service) digestOne(ctx context.Context, m DigestMailer, a DigestAccount
 	return err == nil, err
 }
 
-// RunUpkeep runs the chat's periodic work until ctx ends: digests every
-// five minutes, closing idle conversations and sweeping unused files
-// every hour.
+// RunUpkeep runs the chat's periodic work until ctx ends: digests and
+// sweeping unused files every five minutes (a visitor's upload waits 30
+// minutes), closing idle conversations every hour.
 func (s *Service) RunUpkeep(ctx context.Context, m DigestMailer) {
 	digest := time.NewTicker(5 * time.Minute)
 	hourly := time.NewTicker(time.Hour)
@@ -162,12 +162,12 @@ func (s *Service) RunUpkeep(ctx context.Context, m DigestMailer) {
 			if _, err := s.SendDigests(ctx, m); err != nil && ctx.Err() == nil {
 				logging.Logf("chat", "ERROR: the digests: %v", err)
 			}
+			if _, err := s.SweepFiles(ctx); err != nil && ctx.Err() == nil {
+				logging.Logf("chat", "ERROR: sweep chat files: %v", err)
+			}
 		case <-hourly.C:
 			if _, err := s.CloseIdle(ctx); err != nil && ctx.Err() == nil {
 				logging.Logf("chat", "ERROR: close idle conversations: %v", err)
-			}
-			if _, err := s.SweepFiles(ctx); err != nil && ctx.Err() == nil {
-				logging.Logf("chat", "ERROR: sweep chat files: %v", err)
 			}
 		}
 	}
