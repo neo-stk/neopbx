@@ -1787,8 +1787,8 @@ sip_libs() {
 	done
 	[ ${#missing[@]} -gt 0 ] || return 0
 	step "Installing ${missing[*]} for LiveKit SIP"
-	if ! DEBIAN_FRONTEND=noninteractive apt-get update -q >/dev/null ||
-		! DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${missing[@]}" >/dev/null; then
+	if ! DEBIAN_FRONTEND=noninteractive apt-get update -q >/dev/null 2>&1 ||
+		! DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${missing[@]}" >/dev/null 2>&1; then
 		die "Could not install ${missing[*]}, which LiveKit SIP needs." "Install them: apt-get install ${missing[*]}"
 	fi
 }

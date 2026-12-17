@@ -669,9 +669,14 @@ valkey_ask() {
 }
 [ "$(valkey_ask PING)" = "-NOAUTH Authentication required." ] || fail "Valkey answers without the password: $(valkey_ask PING)"
 pass "Valkey listens on 127.0.0.1:6390 alone (not on ${other:-another address}) and answers nothing without its password; LiveKit SIP listens on 127.0.0.1:5070 alone"
-# A call from Asterisk to LiveKit SIP: LiveKit SIP takes it and decides it
-# with LiveKit over Valkey (the room does not exist, so it turns it down)
-ast 'channel originate PJSIP/meet-sfu/sip:e2e-room@127.0.0.1:5070 application Wait 3' >/dev/null 2>&1 || true
+# A call from Asterisk to LiveKit SIP, placed through ARI (NeoPBX's
+# Asterisk has no "channel originate"): LiveKit SIP matches the server's
+# dispatch rule and asks LiveKit over Valkey to put it into the room,
+# which does not exist, so it ends the call
+ari_password=$(sed -n 's/^password *= *//p' /etc/asterisk/ari.conf)
+code=$(curl -sS -o "$work/originate.out" -w '%{http_code}' -u "neopbx:$ari_password" -X POST \
+	"http://127.0.0.1:8088/ari/channels?endpoint=PJSIP/meet-sfu/sip:e2e-room@127.0.0.1:5070&context=neopbx-meetings&extension=s&timeout=5")
+[ "$code" = 200 ] || fail "Asterisk did not place the call to LiveKit SIP (ARI answered $code: $(cat "$work/originate.out"))"
 sip_decided() {
 	grep -q 'Closing inbound call.*"toUser": "e2e-room"' <<<"$(journalctl -u neopbx-livekit-sip.service --no-pager 2>/dev/null)"
 }
