@@ -31,9 +31,9 @@ export interface NewQueue {
 export async function addQueue(page: Page, q: NewQueue): Promise<void> {
 	await page.getByRole('button', { name: 'Add queue' }).click();
 	const s = sheet(page, 'Add a queue');
-	await expect(s.getByLabel('Name')).toBeVisible();
-	await s.getByLabel('Name').fill(q.name);
-	await s.getByLabel('Number').fill(q.number);
+	await expect(s.getByLabel('Name', { exact: true })).toBeVisible();
+	await s.getByLabel('Name', { exact: true }).fill(q.name);
+	await s.getByLabel('Number', { exact: true }).fill(q.number);
 	if (q.strategy) await s.getByLabel('Strategy', { exact: true }).selectOption({ label: q.strategy });
 	if (q.wrapUp !== undefined) await s.getByLabel('Wrap-up time (seconds)').fill(String(q.wrapUp));
 	if (q.agent) {
