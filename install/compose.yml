@@ -32,10 +32,13 @@ services:
     container_name: neopbx-server
     network_mode: host
     restart: unless-stopped
-    # .env must be there: the server takes its settings from it, and its
-    # mount below needs it
+    # The server takes its settings from .env. The installer always writes
+    # it, and the mount below needs it to start the container; it stays
+    # optional here so that `docker compose config` checks the file without
+    # one.
     env_file:
       - path: .env
+        required: false
     # The settings file, read-only and only for backups: a backup with a
     # passphrase holds it, as it holds the database (#254). The server
     # takes its settings from the environment above, never from it.
