@@ -308,3 +308,48 @@ func TestAnUnreadableShardIsKeptAndReadAgain(t *testing.T) {
 	s.settle()
 	s.assertClean()
 }
+
+// A server that stops while its first connect still reads the snapshots
+// sends nothing more to Asterisk: no marker, no index and no removal, so a
+// server stopped right after its start leaves every snapshot the next
+// start needs.
+func TestAStopDuringTheFirstReadingSendsNothingMore(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+	gone := phantom(0)
+	leave(t, s.ast, gone)
+	kept := s.snapshotGlobals()
+	s.stopEngine()
+	s.ast.Stall("get global variable", 1)
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	// The first connect reads the marker and waits there
+	for deadline := time.Now().Add(5 * time.Second); !s.ast.Did("stalled get global variable"); {
+		if time.Now().After(deadline) {
+			t.Fatal("the first connect did not read the snapshots' marker")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	before := len(s.ast.Actions())
+	s.stopEngine()
+	for _, a := range s.ast.Actions()[before:] {
+		if strings.HasPrefix(a, "set-global") || strings.HasPrefix(a, "get-global") || strings.HasPrefix(a, "hangup") {
+			t.Errorf("after the stop began the engine sent %q", a)
+		}
+	}
+	got := s.snapshotGlobals()
+	for name, v := range kept {
+		if got[name] != v {
+			t.Errorf("%s was %q before the stop, %q after", name, v, got[name])
+		}
+	}
+	// The next start finds them
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+	if v := s.snapshotGlobals()[SnapshotVar(gone)]; v != "" {
+		t.Errorf("the next start did not read the gone channel's snapshot: %q", v)
+	}
+	s.assertClean()
+}
