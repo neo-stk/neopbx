@@ -1692,20 +1692,47 @@ wait_link() {
 	warn "The server is not connected to Asterisk yet: ${health:-no answer}"
 }
 
-# console_url: the address people open, from the external address or the
-# host's first address
-console_url() {
+# lan_address: the host's address on its own network: its first address,
+# else the address of the route out
+lan_address() {
 	local host
-	host=$(env_get NEOPBX_EXTERNAL_ADDRESS)
+	host=$(hostname -I 2>/dev/null | awk '{print $1}')
 	if [ -z "$host" ]; then
-		host=$(hostname -I 2>/dev/null | awk '{print $1}')
-	fi
-	if [ -z "$host" ]; then
-		# The address of the route out; a lookup only, nothing is sent
+		# A lookup only, nothing is sent
 		host=$(ip -o route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
 	fi
+	printf '%s\n' "$host"
+}
+
+# console_url: the address people open. With NEOPBX_HTTPS the public host
+# name or the external address; plain HTTP is for this network, so the LAN
+# address, never the external one, whose port the docs keep closed to the
+# internet (#155)
+console_url() {
+	local host port
+	if https_on; then
+		host=$(env_get NEOPBX_EXTERNAL_ADDRESS)
+		[ -n "$host" ] || host=$(lan_address)
+		host=$(env_get NEOPBX_PUBLIC_HOST "$host")
+		case "$host" in *:*) host="[$host]" ;; esac
+		port=$(env_get NEOPBX_HTTPS_PORT 443)
+		if [ "$port" = 443 ]; then
+			printf 'https://%s/\n' "${host:-<this server>}"
+		else
+			printf 'https://%s:%s/\n' "${host:-<this server>}" "$port"
+		fi
+		return
+	fi
+	host=$(lan_address)
 	case "$host" in *:*) host="[$host]" ;; esac
 	printf 'http://%s:%s/\n' "${host:-<this server>}" "$(server_port)"
+}
+
+# console_note: under the console's address with plain HTTP, where it can
+# be opened from
+console_note() {
+	https_on && return 0
+	say "          Plain HTTP, for this network only: keep port $(server_port) closed to the internet."
 }
 
 # ---- Checks before an install ----
@@ -1887,6 +1914,7 @@ cmd_install() {
 	say ""
 	say "${BOLD}NeoPBX is running.${NC}"
 	say "  Console:  $(console_url)"
+	console_note
 	if [ "$SETUP" = true ] && [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then
 		say "  Sign in:  as $OWNER, with the password in $DATA/$FIRST_PASSWORD_FILE"
 		say "            (sudo bash $OPT/neopbx.sh owner-password prints it)"
@@ -2268,6 +2296,7 @@ cmd_status() {
 		say "Calls:    $(active_calls || echo unknown) up"
 	fi
 	say "Console:  $(console_url)"
+	console_note
 	say "Settings: $ENV_FILE"
 	warn_setup_open
 	if [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then

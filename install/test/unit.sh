@@ -58,7 +58,9 @@ check "the keys it lacks are added once" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
 check "an added key is commented out, also one the template sets" "# NEOPBX_RTP_PORT_START=10082 # NEOPBX_TRUST_PROXY=off" \
 	"$(grep -E '^# (NEOPBX_RTP_PORT_START|NEOPBX_TRUST_PROXY)=' "$DIR/.env" | xargs)"
-check "an update leaves an install from before HTTPS on plain HTTP" "off http://pbx2.example.net:4000/" \
+# The host's addresses, the first on its own network
+hostname() { [ "$1" = -I ] && echo "192.168.1.20 10.8.0.1"; }
+check "an update leaves an install from before HTTPS on plain HTTP, at the LAN address" "off http://192.168.1.20:4000/" \
 	"$(https_on && echo on || echo off) $(console_url)"
 check "a commented-out key counts as present" 1 "$(grep -c 'NEOPBX_SIP_TLS_PORT' "$DIR/.env")"
 write_env >/dev/null
@@ -143,7 +145,14 @@ check "the console's address with HTTPS" "https://pbx.example.com/" "$(console_u
 printf 'NEOPBX_HTTPS_PORT=8443\n' >>"$DIR/.env"
 check "the console's address with HTTPS on another port" "https://pbx.example.com:8443/" "$(console_url)"
 printf 'NEOPBX_HTTPS=off\n' >>"$DIR/.env"
-check "the console's address without HTTPS" "http://pbx.example.com:3376/" "$(console_url)"
+# Plain HTTP is for this network: never the public name or the external
+# address, whose port stays closed to the internet (#155)
+printf 'NEOPBX_EXTERNAL_ADDRESS=203.0.113.7\n' >>"$DIR/.env"
+check "the console's address without HTTPS is the LAN address" "http://192.168.1.20:3376/" "$(console_url)"
+check "and says where it can be opened from" "Plain HTTP, for this network only: keep port 3376 closed to the internet." \
+	"$(console_note | xargs)"
+printf 'NEOPBX_HTTPS=on\n' >>"$DIR/.env"
+check "with HTTPS there is no such note" "" "$(console_note)"
 
 # ports: check_ports while one program listens on TCP $busy_port
 ports() {
