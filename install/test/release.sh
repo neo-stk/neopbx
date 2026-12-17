@@ -136,35 +136,53 @@ PY
 )
 check "release.yml runs pin-digests in a step before Sign" yes "$order"
 
-# The VM image the release ships (#821): vm-release builds and boots it
-# without a secret, publish takes exactly its files, makes the bundle and
-# both land in dist before Sign; publish waits for the update test too
+# The VM image the release ships (#821): vm-release builds and boots it on
+# the build job's binary without a secret; publish checks its files and
+# their server binary in a step without the key, makes the bundle in a step
+# of its own with the key, both before Sign; every job checks out the
+# commit check resolved, and publish checks the tag still names it
 vm=$(python3 - "$wf" "$install/../.github/workflows/vm-release.yml" <<'PY'
 import re, sys
 text = open(sys.argv[1]).read()
-def job(name):
-    body = text[text.index("\n  %s:\n" % name):]
+def job(name, src=text):
+    body = src[src.index("\n  %s:\n" % name):]
     nxt = re.search(r"\n  [a-z-]+:\n", body[1:])
     return body[:nxt.start() + 1] if nxt else body
 vmr, pub = job("vm-release"), job("publish")
 needs = re.search(r"needs: \[([^]]*)\]", pub).group(1).replace(" ", "").split(",")
 steps = re.split(r"\n      - ", pub)[1:]
+def lines(step):
+    return [l.strip() for l in step.splitlines()]
 def runs(step, cmd):
-    lines = [l.strip() for l in step.splitlines()]
-    return not any(l.startswith("if:") for l in lines) and any(cmd in l for l in lines)
-vm = [i for i, s in enumerate(steps) if runs(s, 'appliance/bundle.sh --from vm-release/layout') and 'if [ -z "$SUMS" ] || [ "$got" != "$SUMS" ]; then' in s]
+    return not any(l.startswith("if:") for l in lines(step)) and any(l.startswith(cmd) for l in lines(step))
+check = [i for i, s in enumerate(steps) if runs(s, "appliance/release-check.sh vm-release dist/neopbx-server-linux-amd64")]
+bundle = [i for i, s in enumerate(steps) if runs(s, "appliance/bundle.sh --from vm-release/layout")]
 sign = [i for i, s in enumerate(steps) if s.startswith("name: Sign\n")]
+publish = [i for i, s in enumerate(steps) if s.startswith("name: Publish the release\n")]
+key = [i for i, s in enumerate(steps) if "secrets.RELEASE_SIGNING_KEY" in s]
+# In vm-release.yml, every step that puts a server binary into release-bin
+# other than the download runs only when the binary is not the artifact
 called = open(sys.argv[2]).read()
+csteps = re.split(r"\n      - ", job("vm-release", called))[1:]
+own = [s for s in csteps if "release-bin" in s and "download-artifact" not in s and "release-dist.sh" not in s and "chmod" not in s]
+own_ok = bool(own) and all("if: inputs.binary-from != 'artifact'" in lines(s) for s in own)
 print(" ".join([
     "uses" if "uses: ./.github/workflows/vm-release.yml" in vmr and "if:" not in vmr and "build" in vmr and "binary-from: artifact" in vmr else "no-uses",
+    "own-binary-only-by-hand" if own_ok else "own-binary-always",
     "needs" if {"vm-release", "vm-image"} <= set(needs) else "no-needs",
-    "order" if len(vm) == 1 and len(sign) == 1 and vm[0] < sign[0] else "no-order",
-    "nosecret" if "secrets." not in called and "secrets." not in vmr else "secret",
+    "order" if len(check) == 1 and len(bundle) == 1 and len(sign) == 1 and check[0] < bundle[0] < sign[0] else "no-order",
+    "key-only-to-bundle-and-sign" if key == sorted(bundle + sign) else "key-elsewhere",
+    "nosecret" if "secrets." not in called and "secrets" not in vmr else "secret",
+    "by-commit" if "needs.check.outputs.tag }}\n" not in "\n".join(l for l in text.splitlines() if l.strip().startswith("ref:")) + "\n" and text.count("ref: ${{ needs.check.outputs.commit }}") == 4 else "by-tag",
+    "tag-checked" if len(publish) == 1 and 'if [ "$now" != "$COMMIT" ]; then' in lines(steps[publish[0]]) else "tag-unchecked",
 ]))
 PY
 )
-check "vm-release runs after build on its binary, publish needs it and the update test, checks its files and bundles them before Sign, no secret in vm-release" \
-	"uses needs order nosecret" "$vm"
+check "the release's VM image: built on the release's binary without a secret, checked with it before the key's own bundle step and Sign, every job on one commit" \
+	"uses own-binary-only-by-hand needs order key-only-to-bundle-and-sign nosecret by-commit tag-checked" "$vm"
+# shellcheck disable=SC2016 # the workflow's text, not expansions
+check "vm-release tests the VHDX's zip and compares what it holds with the checked VHDX" "1 1" \
+	"$(grep -c 'unzip -tq "vm-release/neopbx-$VERSION-amd64.vhdx.zip"' "$install/../.github/workflows/vm-release.yml") $(grep -cF '[ "$(unzip -p "vm-release/neopbx-$VERSION-amd64.vhdx.zip" | sha256sum)" = "$(sha256sum < "vm-out/neopbx-$VERSION-amd64.vhdx")" ]' "$install/../.github/workflows/vm-release.yml")"
 
 [ "$failures" -eq 0 ] || { printf '%d failed\n' "$failures"; exit 1; }
 printf 'all passed\n'

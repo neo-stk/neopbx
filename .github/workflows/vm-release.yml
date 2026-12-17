@@ -13,7 +13,7 @@
 #
 # Release calls it after its build job. A run by hand builds the server
 # binary of the ref itself, the way the build job does, and keeps the same
-# artifact for a day; nothing is published.
+# artifact for three days; nothing is published.
 name: VM release image
 on:
   workflow_call:
@@ -130,6 +130,9 @@ jobs:
             mv "vm-out/neopbx-$VERSION-amd64.$f" vm-release/
           done
           (cd vm-out && zip -q -X -6 "../vm-release/neopbx-$VERSION-amd64.vhdx.zip" "neopbx-$VERSION-amd64.vhdx")
+          # The zip holds the VHDX the formats check compared, byte for byte
+          unzip -tq "vm-release/neopbx-$VERSION-amd64.vhdx.zip"
+          [ "$(unzip -p "vm-release/neopbx-$VERSION-amd64.vhdx.zip" | sha256sum)" = "$(sha256sum < "vm-out/neopbx-$VERSION-amd64.vhdx")" ]
           cp -R vm-dist vm-release/layout
           ls -l vm-out/*.vhdx
           (cd vm-release && find . -type f -printf '%s\t%p\n' | sort -k2)
@@ -147,7 +150,7 @@ jobs:
           name: vm-release
           path: vm-release
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
           compression-level: 0
 
       - name: Keep the build's log

@@ -37,6 +37,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      commit: ${{ steps.tag.outputs.commit }}
       version: ${{ steps.tag.outputs.version }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
     steps:
@@ -57,7 +58,10 @@ jobs:
           fi
           pre=false
           case "$version" in *-*) pre=true ;; esac
-          { echo "tag=$TAG"; echo "version=$version"; echo "prerelease=$pre"; } >> "$GITHUB_OUTPUT"
+          # Every later job checks out this commit, not the tag by name, so a
+          # tag moved during the run cannot make two jobs build different
+          # commits; publish checks the tag still names it
+          { echo "tag=$TAG"; echo "commit=$(git rev-parse HEAD)"; echo "version=$version"; echo "prerelease=$pre"; } >> "$GITHUB_OUTPUT"
 
       - name: The signing key exists
         env:
@@ -81,7 +85,7 @@ jobs:
       packages: read
     uses: ./.github/workflows/vm-image.yml
     with:
-      ref: ${{ needs.check.outputs.tag }}
+      ref: ${{ needs.check.outputs.commit }}
 
   # The VM image the release ships, from the build job's own amd64 binary,
   # booted and checked; it trusts only the real release key, which is why
@@ -93,7 +97,7 @@ jobs:
       packages: read
     uses: ./.github/workflows/vm-release.yml
     with:
-      ref: ${{ needs.check.outputs.tag }}
+      ref: ${{ needs.check.outputs.commit }}
       binary-from: artifact
 
   build:
@@ -113,7 +117,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
-          ref: ${{ needs.check.outputs.tag }}
+          ref: ${{ needs.check.outputs.commit }}
           fetch-depth: 1
 
       - name: Name the build
@@ -168,7 +172,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.check.outputs.tag }}
+          ref: ${{ needs.check.outputs.commit }}
           fetch-depth: 1
 
       - uses: ./.github/actions/go
@@ -208,28 +212,33 @@ jobs:
           grep -qx "[^ ]*/neopbx-asterisk:[^@]*@$PIN_ASTERISK_DIGEST" <<<"$refs"
           printf '%s\n' "$refs"
 
-      # The images vm-release booted and checked, byte for byte: every file
-      # of its artifact has the SHA-256 that job printed. Then the appliance
-      # bundle from the same layout, signed with the release key, which
-      # stays in this job. Both before Sign, so SHA256SUMS names them.
-      - name: The VM images, as vm-release checked them, and the appliance bundle
+      # The images vm-release booted and checked, byte for byte (every file
+      # of its artifact has the SHA-256 that job printed), built from the
+      # release's own server binary and the pinned Asterisk tarball
+      # (appliance/release-check.sh). Then the appliance bundle from the same
+      # layout, signed with the release key, which only that step sees.
+      # Both before Sign, so SHA256SUMS names them.
+      - name: The VM images, as vm-release checked them, from the release's binary
         env:
           SUMS: ${{ needs.vm-release.outputs.sums }}
           VERSION: ${{ needs.check.outputs.version }}
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          got=$(cd vm-release && find . -type f | sort | xargs sha256sum)
-          if [ -z "$SUMS" ] || [ "$got" != "$SUMS" ]; then
-            echo "::error::The artifact vm-release is not what the job vm-release checked."
-            diff <(printf '%s\n' "$SUMS") <(printf '%s\n' "$got") || true
-            exit 1
-          fi
+          appliance/release-check.sh vm-release dist/neopbx-server-linux-amd64
           for f in qcow2 raw.xz ova vhdx.zip packages.txt; do
             mv "vm-release/neopbx-$VERSION-amd64.$f" dist/
           done
-          (cd neopbx-server && go build -o "$RUNNER_TEMP/releasesign" ./cmd/releasesign)
+          (cd neopbx-server && go mod verify && go build -o "$RUNNER_TEMP/releasesign" ./cmd/releasesign)
+
+      - name: The appliance bundle, signed
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
           appliance/bundle.sh --from vm-release/layout --releasesign "$RUNNER_TEMP/releasesign" \
             --commit "$(git rev-parse HEAD)" --out "dist/neopbx-appliance-$VERSION-linux-amd64.tar"
+
+      - name: Every file under GitHub's 2 GiB
+        run: |
           too_big=$(find dist -type f -size +2147483647c)
           if [ -n "$too_big" ]; then
             printf '::error::%s is 2 GiB or more, which a GitHub release does not take\n' $too_big
@@ -253,8 +262,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
+          COMMIT: ${{ needs.check.outputs.commit }}
           PRE: ${{ needs.check.outputs.prerelease }}
         run: |
+          now=$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)
+          [ -n "$now" ] || now=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
+          if [ "$now" != "$COMMIT" ]; then
+            echo "::error::The tag $TAG names ${now:-nothing} now; this run built $COMMIT."
+            exit 1
+          fi
           flags=(--verify-tag --title "NeoPBX ${TAG#v}" --notes "See CHANGELOG.md for what changed.")
           if [ "$PRE" = true ]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" dist/*

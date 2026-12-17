@@ -452,15 +452,20 @@ can't be both.
    (`.github/actions/vm-image`, the same steps as CI). It stops when a file is 2 GiB or more,
    which a GitHub release does not take, and prints the SHA-256 of every file it hands on. It has
    no secret.
-3. `publish` waits for both. It takes `vm-release`'s files only when each has the SHA-256 that
-   job printed, so the release carries the image that was booted, byte for byte. It makes
-   `neopbx-appliance-VERSION-linux-amd64.tar` with `appliance/bundle.sh` from the same layout,
-   signed with the release key, which stays in that job, and both go into the release before it
-   signs `SHA256SUMS`.
+3. `publish` waits for both. `appliance/release-check.sh` takes `vm-release`'s files only when
+   each has the SHA-256 that job printed, so the release carries the image that was booted, byte
+   for byte. It also checks that the layout's server binary is the release's own and that its
+   Asterisk tarball has the pinned SHA-256. Then a step of its own, the only one with the release
+   key, makes `neopbx-appliance-VERSION-linux-amd64.tar` with `appliance/bundle.sh` from that
+   layout. Both go into the release before it signs `SHA256SUMS`.
+
+Every job of the run checks out the commit the tag named when the run started, and `publish`
+stops when the tag names another commit by then. `vm-release` keeps its files for three days, so
+`publish` alone can be run again within that time; later, the whole release runs again.
 
 `vm-release` can be run by hand on a ref (Actions, VM release image, Run workflow). It then
-builds the server binary of that ref itself and keeps the files as an artifact for a day;
-nothing is published. A run of 0.0.624 gave these files:
+builds the server binary of that ref itself and keeps the files as an artifact; nothing is
+published. A run of 0.0.624 gave these files:
 
 | File | Size |
 |---|---|
