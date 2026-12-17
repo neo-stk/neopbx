@@ -178,7 +178,7 @@ that names it.
   <id> (<name>) refuses files from <address>: the limit <name> is reached`).
 - **Disk.** While the disk of the chat's files (the media folder, which also holds recordings,
   voicemail and, on SQLite, the database) has less free space than 10 % of its size or 5 GB,
-  whichever is more, every visitor file is refused (409 `widget_files_disk_full`) and the server
+  whichever is smaller, every visitor file is refused (409 `widget_files_disk_full`) and the server
   log says so once an hour. The team chat's uploads do not wait for it.
 - **Sending.** `POST w/{key}/messages` takes `files`, at most 5 ids of the session's uploads; a
   message with files may have no text, and the visitor's own copy then names the files. Each file

@@ -423,7 +423,7 @@ func TestFileNamesLoseDirectionOverridesAndInvalidBytes(t *testing.T) {
 }
 
 // Website visitors' uploads stop while the disk of the chat's files has
-// less free space than 10 % of its size or 5 GB, whichever is more; the
+// less free space than 10 % of its size or 5 GB, whichever is smaller; the
 // log says so once an hour.
 func TestVisitorFilesNeedRoomOnTheDisk(t *testing.T) {
 	var buf bytes.Buffer
@@ -439,10 +439,13 @@ func TestVisitorFilesNeedRoomOnTheDisk(t *testing.T) {
 		total, free int64
 		room        bool
 	}{
-		{100 * gb, 11 * gb, true},
-		{100 * gb, 9 * gb, false},
-		{20 * gb, 5*gb + 1, true},
-		{20 * gb, 4 * gb, false},
+		// A large disk keeps 5 GB
+		{397 * gb, 27 * gb, true},
+		{100 * gb, 6 * gb, true},
+		{100 * gb, 4 * gb, false},
+		// A small one its tenth
+		{20 * gb, 3 * gb, true},
+		{20 * gb, 1 * gb, false},
 	} {
 		total, free = c.total, c.free
 		if got := s.VisitorRoom(); got != c.room {

@@ -397,7 +397,8 @@ func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwne
 
 // The free space the disk of the chat's files keeps from visitors: their
 // uploads stop while it has less than VisitorFloorPercent of its size or
-// VisitorFloorBytes, whichever is more. Recordings, voicemail and, on
+// VisitorFloorBytes, whichever is smaller (a small disk keeps its tenth, a
+// large one 5 GB). Recordings, voicemail and, on
 // SQLite, the database share that disk.
 const (
 	VisitorFloorPercent = 10
@@ -433,7 +434,7 @@ func (s *Service) VisitorRoom() bool {
 	if err != nil || total <= 0 {
 		return true
 	}
-	floor := max(total/100*VisitorFloorPercent, VisitorFloorBytes)
+	floor := min(total/100*VisitorFloorPercent, VisitorFloorBytes)
 	if free >= floor {
 		return true
 	}
