@@ -14,9 +14,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
@@ -699,5 +701,50 @@ func TestACallIsTakenOverAfterADialplanReload(t *testing.T) {
 	rec, err := pbx.WaitEnded(ctx, "c1")
 	must(t, err)
 	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCallee)
+	pbx.AssertIdle(ctx)
+}
+
+// A caller in a menu stays in it across a server restart (#2016), with the
+// server's destinations (menus and extensions rung by their status, made
+// again on each engine start): the greeting starts again and the caller's
+// key sends them on as before.
+func TestACallerInAMenuStaysInItAcrossARestart(t *testing.T) {
+	t.Parallel()
+	menus := menuStore{1: salesMenu()}
+	s := ivrSetup(menus, nil)
+	engineSetup := s.Engine
+	s.Engine = func(p *calls.PBX, cfg *engine.Config) {
+		engineSetup(p, cfg)
+		forwarding.Register(cfg.Destinations, forwarding.Options{Source: forwarding.NewMemorySource()})
+	}
+	pbx := startIVR(t, s)
+	ctx := pbx.WaitRegistered()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.Hears(ctx, greetingTone))
+	time.Sleep(time.Second)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	// The greeting plays again from its start
+	must(t, out.StopsHearing(ctx, greetingTone))
+	must(t, out.Hears(ctx, greetingTone))
+	must(t, out.SendDTMF(ctx, "1"))
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, in.HearsOnly(ctx, outside.Tone()))
+	must(t, out.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if seg := ivrSegment(t, rec); seg.Result != ivr.ResultKey || seg.Detail != "1" {
+		t.Errorf("segment %+v", seg)
+	}
 	pbx.AssertIdle(ctx)
 }

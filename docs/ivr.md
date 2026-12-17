@@ -60,6 +60,16 @@ Each menu a call goes through is a journal segment: kind `ivr`, target `ivr_menu
 result (`key`, `direct_dial`, `timeout`, `invalid`, `language`, `back`, `end_call`,
 `loop_limit`) and the keys in `detail`, separated by commas ("7,1" for a wrong 7, then 1).
 
+### Across a restart
+
+A caller in a menu stays in it when the server restarts or updates (#2016). The new engine gives the
+call back to the same menu with how often nothing came, the wrong keys and the language. A caller
+who heard the greeting, or heard that their key was wrong, hears the greeting again from its start;
+one who waited for a key waits on, with the menu's timeout starting again. A caller who hears the
+goodbye or that the tries are used up is ended as before. When the menus cannot be read from the
+database at the start, the engine keeps the callers and tries again every two seconds, for up to 30
+seconds.
+
 ## Prompts and recordings
 
 The application speaks through `ivr.Speaker`. The server's speaker is `ivr.PromptSpeaker` on the

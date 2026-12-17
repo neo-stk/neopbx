@@ -2,6 +2,7 @@ package ivr
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -65,6 +66,10 @@ func (r *Resolver) Resolve(c *engine.Call, ref engine.Ref) (engine.Application, 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	m, err := r.Menus.Menu(ctx, id)
+	if err != nil && !errors.Is(err, ErrNotFound) && c != nil && c.TakingOver() {
+		// The menus cannot be read now: the takeover waits (#2016)
+		return nil, engine.ErrNotReady
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -114,11 +119,17 @@ type menuApp struct {
 	noInput   int
 	invalid   int
 	next      func(c *engine.Call)
+	// again: the notice that plays leads back to the greeting (a wrong
+	// key), so a restart during it hands the caller over (#2016).
+	again bool
+	// call is the call in the menu, for its takeover snapshot.
+	call *engine.Call
 }
 
 func (a *menuApp) Name() string { return "ivr_menu" }
 
 func (a *menuApp) Enter(c *engine.Call) {
+	a.call = c
 	visits, _ := strconv.Atoi(c.StringValue(valueVisits))
 	visits++
 	c.SetValue(valueVisits, strconv.Itoa(visits))
@@ -265,7 +276,7 @@ func (a *menuApp) say(c *engine.Call, items []Item) bool {
 
 // greet plays the greeting, or waits for a key when there is none.
 func (a *menuApp) greet(c *engine.Call) {
-	a.digits = ""
+	a.digits, a.again = "", false
 	if a.say(c, a.greetingItems()) {
 		a.state = stateGreeting
 		return
@@ -300,6 +311,8 @@ func (a *menuApp) stopPlayback(c *engine.Call) {
 }
 
 func (a *menuApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
+	// Where the caller is in the menu holds across a restart (#2016)
+	defer c.SnapshotChanged()
 	switch ev := ev.(type) {
 	case asterisk.PlaybackFinished:
 		if ev.Playback.ID != a.playback {
@@ -329,6 +342,7 @@ func (a *menuApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 }
 
 func (a *menuApp) Timer(c *engine.Call, name string) {
+	defer c.SnapshotChanged()
 	switch name {
 	case "input":
 		a.noInput++
@@ -419,6 +433,7 @@ func (a *menuApp) wrong(c *engine.Call) {
 		a.leave(c, ResultInvalid, a.m.InvalidDestination, "general.too_many_attempts")
 		return
 	}
+	a.again = true
 	a.notice(c, "general.invalid_choice", a.greet)
 }
 

@@ -2,9 +2,11 @@ package ivr
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -65,6 +67,11 @@ type harness struct {
 	ids               int
 	routing           *engine.Routing
 	dests             *engine.Destinations
+	cfg               engine.Config
+	// down makes the menus unreadable, as a database that does not answer.
+	down atomic.Bool
+	stop context.CancelFunc
+	done chan struct{}
 }
 
 const extBob = "202"
@@ -104,7 +111,7 @@ func newHarness(t *testing.T, ms ...Menu) *harness {
 		"general.too_many_attempts": 2200, "ivr.dial_extension": 2500, "general.no_choice": 2700,
 		"de:ivr.welcome": 2800,
 	}, Language: true}
-	res := &Resolver{Menus: h.menus, Speaker: h.speaker, Recordings: &Recordings{Dir: "/r"},
+	res := &Resolver{Menus: flakyMenus{h}, Speaker: h.speaker, Recordings: &Recordings{Dir: "/r"},
 		Extensions: func(context.Context) ([]engine.Extension, error) {
 			return []engine.Extension{
 				{ID: "alice", Number: "201", DepartmentID: "1"},
@@ -115,7 +122,7 @@ func newHarness(t *testing.T, ms ...Menu) *harness {
 	dests := engine.NewDestinations(30 * time.Second)
 	dests.Register(Kind, res)
 	h.routing, h.dests = routing, dests
-	h.eng, err = engine.New(engine.Config{
+	h.cfg = engine.Config{
 		Asterisk: h.ast, Directory: directory{h.dir, h.menus}, Journal: h.journal, Clock: h.clk,
 		Routing: engine.StaticRouting{R: routing}, Destinations: dests,
 		Logger: slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn})),
@@ -123,14 +130,9 @@ func newHarness(t *testing.T, ms ...Menu) *harness {
 			h.ids++
 			return fmt.Sprintf("c%d", h.ids)
 		},
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { _ = h.eng.Run(ctx); close(done) }()
-	t.Cleanup(func() { cancel(); <-done })
+	h.run()
+	t.Cleanup(func() { h.stop(); <-h.done })
 	for _, u := range []struct{ id, ext, name string }{{"alice", "201", "Alice"}, {"bob", "202", "Bob"}, {"carol", "2030", "Carol"}} {
 		h.dir.AddExtension(engine.Extension{ID: u.id, Number: u.ext, Name: u.name, DepartmentID: "1"})
 		h.dir.AddDevice(engine.Device{ID: u.id[:1] + "1", ExtensionID: u.id})
@@ -140,6 +142,41 @@ func newHarness(t *testing.T, ms ...Menu) *harness {
 	h.carol = h.ast.AddPhone("dev-c1", asterisk.Party{Name: "Carol", Number: "2030"}, fake.Behaviour{})
 	h.trunk = h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
 	return h
+}
+
+func (h *harness) run() {
+	h.t.Helper()
+	eng, err := engine.New(h.cfg)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.eng = eng
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	h.stop, h.done = cancel, done
+	go func() { _ = eng.Run(ctx); close(done) }()
+}
+
+// restart stops the engine as a server restart does and starts a fresh
+// one on the same Asterisk and journal (#2016).
+func (h *harness) restart() {
+	h.t.Helper()
+	h.stop()
+	<-h.done
+	h.run()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
+}
+
+// flakyMenus are the test's menus, unreadable while down is set.
+type flakyMenus struct{ h *harness }
+
+func (f flakyMenus) Menu(ctx context.Context, id int64) (Menu, error) {
+	if f.h.down.Load() {
+		return Menu{}, errors.New("the database does not answer")
+	}
+	return f.h.menus.Menu(ctx, id)
 }
 
 type testWriter struct{ t *testing.T }
