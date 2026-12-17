@@ -222,7 +222,13 @@ c=$(post /api/auth/step-up "{\"password\":\"$password\"}")
 [ "$c" = 200 ] || fail "the step-up answered $c: $(cat "$work/answer")"
 c=$(post /api/system/ssh "$(python3 -c 'import json, sys; print(json.dumps({"enabled": True, "keys": open(sys.argv[1]).read()}))' "$work/id.pub")" PUT)
 [ "$c" = 202 ] || fail "switching SSH on answered $c: $(cat "$work/answer")"
-wait_for "the root unit switches SSH on" 60 ssh_on
+ssh_on_or_say() {
+	ssh_on && return 0
+	[ "${ssh_tries:=0}" -lt 59 ] || echo "SSH's state at the end: $(ssh_status)" >&2
+	ssh_tries=$((ssh_tries + 1))
+	return 1
+}
+wait_for "the root unit switches SSH on" 60 ssh_on_or_say
 [ "$(guest admin "$work/id" 'sudo -n id -un')" = root ] || fail "the key does not get in as admin with sudo"
 pass "the key gets in as admin, and admin has sudo"
 guest root "$work/id" true 2>/dev/null && fail "the key gets in as root"

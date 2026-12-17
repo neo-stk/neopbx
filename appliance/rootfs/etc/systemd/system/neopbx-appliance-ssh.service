@@ -9,3 +9,6 @@ Type=oneshot
 Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env
 ExecStart=/opt/neopbx/bin/neopbx-server appliance ssh-apply
 TimeoutStartSec=3min
+# Also on the serial console, where the boot test reads it
+StandardOutput=journal+console
+StandardError=journal+console
