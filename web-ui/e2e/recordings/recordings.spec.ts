@@ -187,6 +187,36 @@ test.describe('Recording rules', () => {
 		await expectToast(page, 'The rule Reception desk is deleted.');
 		await expect(page.getByRole('row', { name: /Reception desk/ })).toHaveCount(0);
 	});
+
+	test("picks a queue of the rule's department from a list (#419)", async ({ page }) => {
+		await open(page, '/admin/settings/recording/rules', 'Settings');
+		await page.getByRole('button', { name: 'Add rule' }).click();
+		const s = sheet(page, 'Add a recording rule');
+		await s.getByRole('textbox', { name: 'Name' }).fill('Support queue calls');
+		await s.getByRole('combobox', { name: 'Applies to' }).selectOption({ label: 'A queue' });
+		const department = s.getByRole('combobox', { name: 'Department' });
+		const queue = s.getByRole('combobox', { name: 'Queue' });
+		await department.selectOption({ label: 'Sales' });
+		await expect(queue.locator('option')).toHaveText(['Pick a queue', '710 Sales']);
+		await queue.selectOption({ label: '710 Sales' });
+		// Another department: its own queues, and the queue is picked anew
+		await department.selectOption({ label: 'Fernhill IT' });
+		await expect(queue).toHaveValue('');
+		await expect(queue.locator('option')).toHaveText(['Pick a queue', '700 Support line']);
+		await queue.selectOption({ label: '700 Support line' });
+		await expectNoAxeViolations(page);
+		const sent = nextRequest(page, 'POST', /^\/api\/recording-rules$/);
+		await s.getByRole('button', { name: 'Add rule' }).click();
+		expect(bodyOf(await sent)).toMatchObject({
+			applies_to: 'queue',
+			target_id: expect.stringMatching(/^\d+$/)
+		});
+		await expectToast(page, 'The rule Support queue calls is added.');
+		await expect(page.getByRole('row', { name: /Support queue calls/ })).toContainText('700 Support line');
+		await rowMenu(page, 'Actions for Support queue calls', 'Delete…');
+		await confirm(page, 'Delete this rule?', 'Delete');
+		await expectToast(page, 'The rule Support queue calls is deleted.');
+	});
 });
 
 test.describe('as a manager of Support', () => {

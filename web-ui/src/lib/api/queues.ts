@@ -214,6 +214,11 @@ export type QueueBody = Partial<
 	}
 >;
 
+/** Every queue the account may see (up to 500), for pickers */
+export async function allQueues(signal?: AbortSignal): Promise<Queue[]> {
+	return (await listQueues({ limit: 500, offset: 0 }, signal)).items;
+}
+
 export function listQueues(
 	query: { q?: string; limit: number; offset: number },
 	signal?: AbortSignal
