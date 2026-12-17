@@ -3611,6 +3611,8 @@
       "api_key_hint": "Uit de ontwikkelaarsinstellingen van je seven.io-account.",
       "closed": "Buiten openingstijden gaat naar",
       "closed_none": "Dezelfde bestemming",
+      "closed_reply": "Automatisch antwoord",
+      "closed_reply_hint": "Iedereen die buiten de openingstijden schrijft, krijgt het één keer, tot er weer open is. Elk antwoord gaat als sms en kost bij je sms-aanbieder evenveel als elk ander bericht.",
       "destination": "Gaat naar",
       "destination_hint": "Zonder bestemming zien alleen supervisors de berichten.",
       "did": "Nummer",

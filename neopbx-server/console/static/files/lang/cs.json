@@ -3611,6 +3611,8 @@
       "api_key_hint": "Z vývojářského nastavení vašeho účtu seven.io.",
       "closed": "Mimo pracovní dobu směruje na",
       "closed_none": "Stejný cíl",
+      "closed_reply": "Automatická odpověď",
+      "closed_reply_hint": "Každý, kdo napíše mimo otevírací dobu, ji dostane jednou, dokud se znovu neotevře. Každá odpověď se posílá jako SMS a stojí u poskytovatele SMS jako každá jiná zpráva.",
       "destination": "Směruje na",
       "destination_hint": "Bez cíle uvidí zprávy jen supervizoři.",
       "did": "Číslo",

@@ -117,19 +117,21 @@ person's message.
 offered to the queue's logged-in agents who are not on a break, by the same rule as above; it does
 not take a place in the queue's call order, ring an agent or count in the queue's numbers. A
 conversation with no agent stays waiting and supervisors see it, and an SMS number can mail them
-about it ([When nobody takes an SMS](#when-nobody-takes-an-sms)) or send its new conversations
-elsewhere outside its office hours ([Office hours](#office-hours)).
+about it ([When nobody takes an SMS](#when-nobody-takes-an-sms)), send its new conversations
+elsewhere outside its office hours and answer them with an auto reply ([Office hours](#office-hours)).
 
 ### Office hours
 
 An SMS number can follow office hours ([office-hours.md](office-hours.md)), as a DID does (inventory
 CHAT-03, #517): **Office hours** (`schedule_id`, a schedule's id, empty for none) and **Outside office
 hours goes to** (`closed_destination`, an extension, ring group or queue of the number's
-department, or null). The fields are in the dialog that adds a number and under Office hours… in
-the number's menu under Messaging, SMS; the table names the schedule. On the API they are members of
-the SMS number; `neopbx chat sms-number-add` and `sms-number-update` take them as `--schedule` and
-`--closed-destination`. Changing them writes `schedule_id`, `closed_destination_kind` and
-`closed_destination_id` into the audit entry of the change.
+department, or null) and **Auto reply** (`closed_reply`, a text, empty for none). The fields are in
+the dialog that adds a number and under Office hours… in the number's menu under Messaging, SMS,
+the last two once a schedule is picked; the table names the schedule. On the API they are members
+of the SMS number; `neopbx chat sms-number-add` and `sms-number-update` take them as `--schedule`,
+`--closed-destination` and `--closed-reply`. Changing them writes `schedule_id`,
+`closed_destination_kind`, `closed_destination_id` and `closed_reply` into the audit entry of the
+change.
 
 - **When the hours count.** When an SMS starts a conversation: a message from a person with no open
   conversation on the number, also the first message after their last one was closed. If the
@@ -142,10 +144,33 @@ the SMS number; `neopbx chat sms-number-add` and `sms-number-update` take them a
   starts, a hand-on and a reopening keep their destination.
 - **Always open.** A number without a schedule, or with a schedule and no closed destination,
   sends every conversation to its destination. A schedule that cannot be read counts as open, and
-  the server log says so. An empty `schedule_id` clears the closed destination too.
+  the server log says so, and sends no auto reply. An empty `schedule_id` clears the closed
+  destination too.
+- **Auto reply.** An SMS that comes in while the schedule is not open (by the same check as
+  above) gets the auto reply, also when it goes into a conversation that waits already. Each
+  person gets one per closed stretch: when our number last sent them one is stored per our
+  number and theirs (`chat_sms_auto_replies`), and the next goes out only once the schedule was
+  open at some minute since, by its hours, breaks, holidays and the override from when it was
+  set. A stretch of more than 31 days counts as having been open. Five messages in one night get
+  one reply; the next night's messages get one more, also after a restart. The reply is a message
+  of the conversation like a call flow's text: written by the system, with the office hours' name
+  as its author, queued for the outbox, counted, logged (`chat.message_sent` with `auto_reply`)
+  and charged like any SMS. It is no agent's answer: the conversation keeps waiting, and the
+  supervisor notice still counts the wait from the person's message. No reply goes to an
+  alphanumeric sender or a short code (fewer than seven digits), to one of our own SMS numbers,
+  to a person who opted out of the number (in any department), or to STOP and START themselves;
+  the outbox asks `mayText` again before it sends, so a STOP that comes before the reply goes
+  out marks it failed. Every rule for texts holds as for a call flow's text: the number on, the
+  departments' blocks and country limits, the refused ranges and emergency numbers; a refused
+  reply is left out with a log line. Delivery reports never come in as messages, and the
+  providers mark no incoming SMS as an auto reply, so the one reply per stretch is what keeps two
+  auto replies from talking on.
 - **Checks.** The schedule exists and, in multi-company mode, lies in the number's department; a
   closed destination comes only with a schedule (else 400 `schedule_invalid`), and is an
-  extension, ring group or queue of the company (else 400 `chat_destination_invalid`).
+  extension, ring group or queue of the company (else 400 `chat_destination_invalid`). The auto
+  reply is trimmed, comes only with a schedule (else 400 `schedule_invalid`) and is at most 1530
+  characters, the length of an SMS conversation's text (else 400 `chat_body_too_long`). An
+  empty `schedule_id` clears it too.
 - **Deleting.** Office hours an SMS number follows cannot be deleted (`schedule_in_use`, the number
   is listed under the schedule's uses). A closed destination that is deleted lets go of the number:
   the schedule stays, and outside the hours new conversations wait for the number's destination.
@@ -333,7 +358,7 @@ supervisors get them by `chat.edit` in the department too.
 | `POST`, `PATCH`, `DELETE /api/chat/quick-replies…` | chat.edit | change quick replies |
 | `GET /api/chat/contacts`, `PATCH /api/chat/contacts/{id}` | chat.edit | contacts and opt-outs |
 | `GET`, `PATCH /api/chat/settings`, `GET`, `PATCH /api/chat/sms` | chat.edit (writes from a system role, step-up from a browser) | the chat's settings, the SMS provider |
-| `GET /api/chat/sms/numbers`, `POST`, `PATCH`, `DELETE …` | signed in to read, chat.edit to change | SMS numbers, with their destination, on switch, supervisor notice and office hours |
+| `GET /api/chat/sms/numbers`, `POST`, `PATCH`, `DELETE …` | signed in to read, chat.edit to change | SMS numbers, with their destination, on switch, supervisor notice, office hours and auto reply |
 | `POST /api/chat/sms/webhook/{token}` | none: the token and the provider's signature | incoming SMS and delivery reports |
 
 The webhook is a `kit.MachineCall`: a write without cookies passes the CSRF gate, because a
@@ -385,7 +410,18 @@ open (`TestAnSMSNumberWithoutOfficeHoursIsAlwaysOpen`), holidays and overrides c
 (`TestAWaitingSMSIsNotMovedWhenTheHoursChange`), a deleted closed destination lets go
 (`TestADeletedClosedDestinationIsReleased`), the schedule cannot be deleted while the number follows
 it (`TestOfficeHoursAnSMSNumberFollowsCannotBeDeleted`) and bad hours are refused
-(`TestAnSMSNumbersOfficeHoursAreChecked`); `optout_test.go` the opt-out of a number: it holds at a
+(`TestAnSMSNumbersOfficeHoursAreChecked`); `autoreply_test.go` the auto reply: one outside the
+hours through the outbox and none inside them (`TestAnSMSOutsideTheHoursGetsTheAutoReply`), one
+per closed stretch and one more after open hours (`TestOneAutoReplyPerClosedStretch`), across a
+restart (`TestTheAutoReplyMarkSurvivesARestart`), none without a text or a schedule
+(`TestNoAutoReplyWithoutTextOrSchedule`), none to a name, a short code or our own number
+(`TestNoAutoReplyToAShortCodeOrANameOrOurNumber`), none to an opt-out from another department or
+to STOP and START (`TestNoAutoReplyToAnOptOutOrTheKeywords`), none to a delivery report
+(`TestADeliveryReportGetsNoAutoReply`), a STOP before the outbox sends it fails it
+(`TestTheAutoReplyAsksMayTextInTheOutbox`), the supervisor notice still goes out
+(`TestTheAutoReplyDoesNotEndTheNoticesWait`) and the text is checked
+(`TestTheAutoReplyIsChecked`); `schedules/schedules_test.go` finds the open minute between two
+moments (`TestOpenBetweenFindsAnOpenMinute`); `optout_test.go` the opt-out of a number: it holds at a
 closed destination in another department (`TestAStopHoldsAtTheClosedDestinationInAnotherDepartment`)
 and after the number's destination moves, also for a new conversation
 (`TestAStopHoldsAfterTheNumbersDestinationMoves`), START ends it in every department
@@ -401,7 +437,5 @@ server, take an SMS that comes in through the webhook, and save the chat setting
 
 ## Not built here
 
-WhatsApp, Facebook Messenger and RCS (deferred by the owner), an automatic answer outside an SMS
-number's office hours (#517), a remote
-archive for retention, adding an unknown contact to the phonebook from the chat (CHAT-08; a
+WhatsApp, Facebook Messenger and RCS (deferred by the owner), a remote archive for retention, adding an unknown contact to the phonebook from the chat (CHAT-08; a
 supervisor names contacts under Contacts), MMS, and chat reports. Each has an issue.

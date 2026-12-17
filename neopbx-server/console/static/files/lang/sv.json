@@ -3611,6 +3611,8 @@
       "api_key_hint": "Från utvecklarinställningarna i ditt seven.io-konto.",
       "closed": "Utanför öppettiderna går till",
       "closed_none": "Samma mål",
+      "closed_reply": "Automatiskt svar",
+      "closed_reply_hint": "Varje person som skriver utanför öppettiderna får det en gång, tills det öppnar igen. Varje svar skickas som sms och kostar som alla andra meddelanden hos din sms-leverantör.",
       "destination": "Går till",
       "destination_hint": "Utan mål ser bara arbetsledare meddelandena.",
       "did": "Nummer",

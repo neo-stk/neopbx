@@ -20815,6 +20815,13 @@
           "type": "json",
           "help": "where a conversation that starts while the office hours are not open waits, as JSON: {\"kind\":\"ring_group\",\"id\":\"2\"}, or null for the number's destination",
           "field": "closed_destination"
+        },
+        {
+          "name": "closed-reply",
+          "in": "body",
+          "type": "string",
+          "help": "the auto reply a person who writes while the office hours are not open gets, once per closed stretch, as an SMS that costs like any other; at most 1530 characters, only with a schedule; empty sends none (the default)",
+          "field": "closed_reply"
         }
       ],
       "examples": [
@@ -20865,6 +20872,13 @@
           "type": "json",
           "help": "where a conversation that starts while the office hours are not open waits, as JSON: {\"kind\":\"ring_group\",\"id\":\"2\"}, or null for the number's destination",
           "field": "closed_destination"
+        },
+        {
+          "name": "closed-reply",
+          "in": "body",
+          "type": "string",
+          "help": "the auto reply a person who writes while the office hours are not open gets, once per closed stretch, as an SMS that costs like any other; at most 1530 characters, only with a schedule; empty sends none (the default)",
+          "field": "closed_reply"
         }
       ]
     },

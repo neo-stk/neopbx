@@ -3611,6 +3611,8 @@
       "api_key_hint": "A seven.io-fiókod fejlesztői beállításaiból.",
       "closed": "Nyitvatartáson kívüli cél",
       "closed_none": "Ugyanaz a cél",
+      "closed_reply": "Automatikus válasz",
+      "closed_reply_hint": "Aki a nyitvatartási időn kívül ír, egyszer megkapja, amíg újra nem nyitnak. Minden válasz SMS-ként megy ki, és az SMS-szolgáltatónál annyiba kerül, mint bármely más üzenet.",
       "destination": "Cél",
       "destination_hint": "Cél nélkül csak a felügyelők látják az üzeneteit.",
       "did": "Szám",

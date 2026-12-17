@@ -3611,6 +3611,8 @@
       "api_key_hint": "来自你的 seven.io 账户中的开发者设置。",
       "closed": "非营业时间转到",
       "closed_none": "相同目标",
+      "closed_reply": "自动回复",
+      "closed_reply_hint": "在非营业时间发来消息的人会收到一次，直到再次营业。每条回复都作为短信发送，在你的短信服务商处与其他消息一样计费。",
       "destination": "转到",
       "destination_hint": "不设置目的地时，仅主管可见其消息。",
       "did": "号码",

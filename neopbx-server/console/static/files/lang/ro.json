@@ -3611,6 +3611,8 @@
       "api_key_hint": "Din setările de dezvoltator ale contului tău seven.io.",
       "closed": "În afara programului merge către",
       "closed_none": "Aceeași destinație",
+      "closed_reply": "Răspuns automat",
+      "closed_reply_hint": "Fiecare persoană care scrie în afara programului îl primește o dată, până la redeschidere. Fiecare răspuns pleacă drept SMS și costă la furnizorul tău de SMS ca orice alt mesaj.",
       "destination": "Merge către",
       "destination_hint": "Fără o destinație, doar supervizorii văd mesajele.",
       "did": "Număr",

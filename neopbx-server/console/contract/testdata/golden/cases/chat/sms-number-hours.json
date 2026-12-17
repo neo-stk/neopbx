@@ -134,6 +134,7 @@
        "id": "{number}",
        "kind": "ring_group"
       },
+      "closed_reply": "",
       "created_at": "<time>",
       "department_id": "{number}",
       "destination": {

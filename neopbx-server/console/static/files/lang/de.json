@@ -3611,6 +3611,8 @@
       "api_key_hint": "Aus den Entwicklereinstellungen deines seven.io-Kontos.",
       "closed": "Außerhalb der Geschäftszeiten an",
       "closed_none": "Dasselbe Ziel",
+      "closed_reply": "Automatische Antwort",
+      "closed_reply_hint": "Wer außerhalb der Geschäftszeiten schreibt, bekommt sie einmal, bis wieder geöffnet ist. Jede Antwort geht als SMS raus und kostet bei deinem SMS-Anbieter wie jede andere Nachricht.",
       "destination": "Geht an",
       "destination_hint": "Ohne Ziel sehen nur Aufsichten ihre Nachrichten.",
       "did": "Nummer",

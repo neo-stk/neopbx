@@ -3611,6 +3611,8 @@
       "api_key_hint": "Z ustawień programisty na Twoim koncie seven.io.",
       "closed": "Poza godzinami pracy kieruj do",
       "closed_none": "Ten sam cel",
+      "closed_reply": "Automatyczna odpowiedź",
+      "closed_reply_hint": "Każda osoba, która napisze poza godzinami pracy, dostaje ją raz, do ponownego otwarcia. Każda odpowiedź idzie jako SMS i kosztuje u dostawcy SMS tyle co każda inna wiadomość.",
       "destination": "Kieruj do",
       "destination_hint": "Bez celu wiadomości widzą tylko nadzorcy.",
       "did": "Numer",

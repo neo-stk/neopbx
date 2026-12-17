@@ -3611,6 +3611,8 @@
       "api_key_hint": "Lấy từ phần cài đặt nhà phát triển trong tài khoản seven.io của bạn.",
       "closed": "Ngoài giờ làm việc chuyển đến",
       "closed_none": "Cùng đích",
+      "closed_reply": "Trả lời tự động",
+      "closed_reply_hint": "Mỗi người nhắn ngoài giờ làm việc sẽ nhận một lần, cho đến khi mở lại. Mỗi câu trả lời được gửi dưới dạng SMS và tính phí như mọi tin nhắn khác với nhà cung cấp SMS của bạn.",
       "destination": "Chuyển đến",
       "destination_hint": "Nếu không chọn đích, chỉ người giám sát mới thấy tin nhắn.",
       "did": "Số",
