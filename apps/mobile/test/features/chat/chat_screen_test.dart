@@ -1058,4 +1058,49 @@ void main() {
     expect(takeButton, findsOneWidget);
     expect((tester.getCenter(notice).dy - tester.getCenter(takeButton).dy).abs(), lessThan(24));
   });
+
+  testWidgets('a waiting chat the queue does not offer the viewer shows Take without Decline (#523)', (tester) async {
+    final plain = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(plain.dispose);
+    await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => plain,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nordlicht Bäckerei'));
+    await tester.pumpAndSettle();
+    expect(find.text('Take'), findsOneWidget);
+    expect(find.text('Decline'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Conversation actions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Decline'), findsNothing);
+  });
+
+  testWidgets('Decline on an offered chat calls the route and the chat leaves the list (#523)', (tester) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow, offered: true);
+    addTearDown(repo.dispose);
+    await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nordlicht Bäckerei'));
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting, SMS to +49 30 23125 005, Support line, offered to you'), findsOneWidget);
+    expect(find.text('Take'), findsOneWidget);
+    final decline = find.text('Decline');
+    expect(decline, findsOneWidget);
+    expect((tester.getCenter(decline).dy - tester.getCenter(find.text('Take')).dy).abs(), lessThan(24));
+
+    await tester.tap(decline);
+    await tester.pumpAndSettle();
+    expect(repo.declineCalls, ['4']);
+    // Back on the list, without the chat.
+    expect(find.text('Nordlicht Bäckerei'), findsNothing);
+    expect(find.text('Jonas Weber'), findsOneWidget);
+  });
 }

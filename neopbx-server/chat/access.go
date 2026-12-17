@@ -34,8 +34,10 @@ type Viewer struct {
 	Published    []int64
 	MultiCompany bool
 	// Busy: the account's extension is on a call or in wrap-up, so a
-	// queue that offers no chats during calls hides its ring-all chats
-	// from them (#523). The service sets it where it lists.
+	// queue that offers no chats during calls leaves its ring-all chats
+	// out of their list, search and unread count (#523). The service sets
+	// it there only: the agent still opens, answers and takes such a chat
+	// by its id (#2400).
 	Busy bool
 }
 

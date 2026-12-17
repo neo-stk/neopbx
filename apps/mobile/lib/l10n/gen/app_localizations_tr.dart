@@ -835,6 +835,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get chatDayYesterday => 'Dün';
 
   @override
+  String get chatDecline => 'Reddet';
+
+  @override
   String get chatDelete => 'Sil';
 
   @override
@@ -1079,6 +1082,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'SMS numaraları yüklenemedi.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return '$name kişisine sunuldu';
+  }
+
+  @override
+  String get chatOfferedToYou => 'size sunuldu';
 
   @override
   String get chatOffline => 'Çevrimdışı';

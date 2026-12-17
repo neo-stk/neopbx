@@ -833,6 +833,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get chatDayYesterday => 'Včera';
 
   @override
+  String get chatDecline => 'Odmítnout';
+
+  @override
   String get chatDelete => 'Smazat';
 
   @override
@@ -1077,6 +1080,14 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Čísla SMS se nepodařilo načíst.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'nabídnuto: $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'nabídnuto vám';
 
   @override
   String get chatOffline => 'Offline';

@@ -570,6 +570,8 @@ func (s *Service) closeRow(ctx context.Context, tx *store.Tx, c *conversationRow
 // when it had one, else waiting for its destination.
 func (s *Service) Reopen(ctx context.Context, v Viewer, act auditlog.Actor, id int64) (Conversation, error) {
 	var evs []event
+	var push []int64
+	var conv conversationRow
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		c, a, err := readable(ctx, tx, v, id)
 		if err != nil {
@@ -588,9 +590,10 @@ func (s *Service) Reopen(ctx context.Context, v Viewer, act auditlog.Actor, id i
 		if c.AssigneeID.Valid {
 			state = StateActive
 		}
-		if err := s.reopenRow(ctx, tx, &c, state, "reopened", map[string]string{"name": v.Name}, &evs); err != nil {
+		if push, err = s.reopenRow(ctx, tx, &c, state, "reopened", map[string]string{"name": v.Name}, &evs); err != nil {
 			return err
 		}
+		conv = c
 		return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.conversation_reopened", TargetType: "chat_conversation",
 			TargetID: idText(c.ID), DepartmentID: c.DepartmentID.Int64})
 	})
@@ -598,26 +601,34 @@ func (s *Service) Reopen(ctx context.Context, v Viewer, act auditlog.Actor, id i
 		return Conversation{}, err
 	}
 	s.publish(ctx, evs)
+	s.notify(ctx, conv, push, nil)
 	return s.Get(ctx, v, id)
 }
 
-func (s *Service) reopenRow(ctx context.Context, tx *store.Tx, c *conversationRow, state, code string, vars map[string]string, evs *[]event) error {
+// reopenRow opens a closed conversation again. It answers whom to push:
+// the agent a queue offers the chat to anew, as for a new chat.
+func (s *Service) reopenRow(ctx context.Context, tx *store.Tx, c *conversationRow, state, code string, vars map[string]string, evs *[]event) ([]int64, error) {
 	if _, err := tx.Exec(ctx, `UPDATE chat_conversations SET state = ?, closed_at = NULL, closed_by = NULL, updated_at = ? WHERE id = ?`,
 		state, store.TimeValue(s.now()), c.ID); err != nil {
-		return err
+		return nil, err
 	}
 	c.State = state
 	// A chat that waits for a queue again is offered anew.
-	if _, err := s.offerIn(ctx, tx, c, offerFresh); err != nil {
-		return err
+	mv, err := s.offerIn(ctx, tx, c, offerFresh)
+	if err != nil {
+		return nil, err
+	}
+	var push []int64
+	if mv.to != 0 {
+		push = []int64{mv.to}
 	}
 	m, err := s.systemLine(ctx, tx, *c, code, vars)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	c.LastMessageID = mustID(m.ID)
 	*evs = append(*evs, conversationEvent(*c), messageEvent(*c, m))
-	return nil
+	return push, nil
 }
 
 // smsNumber is an SMS number with its DID.

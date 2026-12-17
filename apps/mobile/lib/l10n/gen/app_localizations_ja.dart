@@ -826,6 +826,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatDayYesterday => '昨日';
 
   @override
+  String get chatDecline => '辞退する';
+
+  @override
   String get chatDelete => '削除';
 
   @override
@@ -1069,6 +1072,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'SMS 番号を読み込めませんでした。';
+
+  @override
+  String chatOfferedTo(String name) {
+    return '$name に提示中';
+  }
+
+  @override
+  String get chatOfferedToYou => 'あなたに提示中';
 
   @override
   String get chatOffline => 'オフライン';

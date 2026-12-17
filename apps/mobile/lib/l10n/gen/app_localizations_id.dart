@@ -838,6 +838,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get chatDayYesterday => 'Kemarin';
 
   @override
+  String get chatDecline => 'Tolak';
+
+  @override
   String get chatDelete => 'Hapus';
 
   @override
@@ -1081,6 +1084,14 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Nomor SMS tidak dapat dimuat.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'ditawarkan ke $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'ditawarkan kepada Anda';
 
   @override
   String get chatOffline => 'Luring';

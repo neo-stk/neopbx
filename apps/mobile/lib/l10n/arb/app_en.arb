@@ -1180,6 +1180,10 @@
   "@chatDayYesterday": {
     "description": "Product key mobile.chat.day_yesterday"
   },
+  "chatDecline": "Decline",
+  "@chatDecline": {
+    "description": "Product key chat.decline"
+  },
   "chatDelete": "Delete",
   "@chatDelete": {
     "description": "Product key chat.delete"
@@ -1536,6 +1540,19 @@
   "chatNumbersFailed": "The SMS numbers could not be loaded.",
   "@chatNumbersFailed": {
     "description": "Product key chat.numbers_failed"
+  },
+  "chatOfferedTo": "offered to {name}",
+  "@chatOfferedTo": {
+    "description": "Product key chat.offered_to",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatOfferedToYou": "offered to you",
+  "@chatOfferedToYou": {
+    "description": "Product key chat.offered_to_you"
   },
   "chatOffline": "Offline",
   "@chatOffline": {

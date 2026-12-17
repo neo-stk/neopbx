@@ -2,13 +2,15 @@
   One conversation in the caller's Quiet design: header with person or group
   title, live presence or subtitle, round Call button and actions sheet;
   day-grouped message bubbles (incoming on --np-fill, outgoing outlined on
-  --np-bg); and a compact Quiet composer at the bottom. A website visitor's
+  --np-bg); and a compact Quiet composer at the bottom. A chat a queue
+  offers the reader shows Take and Decline. A website visitor's
   conversation (channel "web") shows who the visitor is from the actions.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import {
 		closeConversation,
+		declineConversation,
 		deleteConversation,
 		fileAddress,
 		listPeople,
@@ -63,7 +65,14 @@
 			? [
 					externalNumber && externalNumber !== title ? externalNumber : '',
 					t(STATE_KEY[c.state] ?? 'chat.state.active'),
-					c.assignee ? t('chat.taken_by', { name: c.assignee.name }) : ''
+					c.assignee ? t('chat.taken_by', { name: c.assignee.name }) : '',
+					c.state !== 'waiting'
+						? ''
+						: c.offered_to_me
+							? t('chat.offered_to_you')
+							: c.offered_to
+								? t('chat.offered_to', { name: c.offered_to.name })
+								: ''
 				]
 					.filter(Boolean)
 					.join(', ')
@@ -264,6 +273,23 @@
 		}
 	}
 
+	/** Hands a chat the queue offers on to the next agent; it leaves the list, as in the console */
+	async function doDecline() {
+		if (!c) return;
+		actionsOpen = false;
+		try {
+			const next = await declineConversation(c.id);
+			ui.say(t('chat.declined'));
+			if (next.can.write) chat.replace(next);
+			else {
+				void chat.loadList(t('chat.load_failed'));
+				callerChat.open(null);
+			}
+		} catch (err) {
+			ui.say(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
+		}
+	}
+
 	async function doReopen() {
 		if (!c) return;
 		actionsOpen = false;
@@ -312,6 +338,19 @@
 		return f.media_type.startsWith('image/');
 	}
 </script>
+
+{#snippet takeOrDecline()}
+	{#if c && (c.can.take || c.can.decline)}
+		<div class="banner-actions">
+			{#if c.can.take}
+				<Btn variant="primary" onclick={() => void doTake()}>{t('chat.take')}</Btn>
+			{/if}
+			{#if c.can.decline}
+				<Btn onclick={() => void doDecline()}>{t('chat.decline')}</Btn>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
 
 <section class={['np-chat-thread', side && 'side']} aria-label={c ? title : t('chat.no_conversation')}>
 	{#if c}
@@ -482,11 +521,13 @@
 		{:else if !c.can.write}
 			<div class="banner">
 				<p>{t('chat.read_only_notice')}</p>
-				{#if c.can.take}
-					<Btn variant="primary" onclick={() => void doTake()}>{t('chat.take')}</Btn>
-				{/if}
+				{@render takeOrDecline()}
 			</div>
 		{:else}
+			<!-- A waiting chat the reader may answer: answering takes it, Take and Decline stay at hand -->
+			{#if c.state === 'waiting' && (c.can.take || c.can.decline)}
+				<div class="banner offer">{@render takeOrDecline()}</div>
+			{/if}
 			<form
 				class="composer"
 				onsubmit={(e) => {
@@ -597,6 +638,9 @@
 		/>
 		{#if c.can.take}
 			<LineRow label={t('chat.take')} glyph="check" onclick={() => void doTake()} />
+		{/if}
+		{#if c.can.decline}
+			<LineRow label={t('chat.decline')} glyph="close" onclick={() => void doDecline()} />
 		{/if}
 		{#if c.can.close}
 			<LineRow
@@ -936,6 +980,13 @@
 	}
 	.banner p {
 		margin: 0;
+	}
+	.banner-actions {
+		display: flex;
+		gap: var(--np-space-2);
+	}
+	.banner.offer {
+		justify-content: flex-end;
 	}
 	.composer {
 		flex: none;

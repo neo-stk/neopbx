@@ -837,6 +837,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get chatDayYesterday => 'Ieri';
 
   @override
+  String get chatDecline => 'Rifiuta';
+
+  @override
   String get chatDelete => 'Elimina';
 
   @override
@@ -1081,6 +1084,14 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Impossibile caricare i numeri SMS.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'offerta a $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'offerta a te';
 
   @override
   String get chatOffline => 'Offline';

@@ -53,6 +53,9 @@ abstract interface class ChatRepository {
   Future<void> sendTyping(String id);
 
   Future<ChatConversation> takeConversation(String id);
+
+  /// Hands a chat the queue offers the viewer on to the next agent.
+  Future<ChatConversation> declineConversation(String id);
   Future<ChatConversation> transferConversation(String id, {String? accountId, Destination? destination});
   Future<ChatConversationClosed> closeConversation(String id, {String? transcriptTo});
   Future<ChatConversation> reopenConversation(String id);
@@ -222,6 +225,9 @@ class ServerChatRepository implements ChatRepository {
 
   @override
   Future<ChatConversation> takeConversation(String id) => _api.takeChatConversation(id: id);
+
+  @override
+  Future<ChatConversation> declineConversation(String id) => _api.declineChatConversation(id: id);
 
   @override
   Future<ChatConversation> transferConversation(String id, {String? accountId, Destination? destination}) =>
@@ -587,7 +593,9 @@ class FakeChatRepository implements ChatRepository {
   );
 
   /// Sample Fernhill IT conversations: direct, group, department and SMS.
-  factory FakeChatRepository.fernhill({bool canViewExternal = true, DateTime? referenceNow}) {
+  /// With [offered] the support line's queue offers the waiting SMS to the
+  /// viewer, who may take or decline it.
+  factory FakeChatRepository.fernhill({bool canViewExternal = true, DateTime? referenceNow, bool offered = false}) {
     final now = (referenceNow ?? DateTime.utc(2026, 12, 7, 9, 45)).toUtc();
     String ago(Duration d) => now.subtract(d).toIso8601String();
     final yesterday = now.subtract(const Duration(days: 1)).toIso8601String();
@@ -724,7 +732,7 @@ class FakeChatRepository implements ChatRepository {
         ),
         destination: const Destination(kind: 'queue', id: '1'),
         destinationName: 'Support line',
-        offeredToMe: false,
+        offeredToMe: offered,
         memberCount: 0,
         role: '',
         muted: false,
@@ -743,7 +751,7 @@ class FakeChatRepository implements ChatRepository {
           write: false,
           manage: false,
           take: canViewExternal,
-          decline: false,
+          decline: offered,
           transfer: canViewExternal,
           close: canViewExternal,
           reopen: false,
@@ -1057,6 +1065,7 @@ class FakeChatRepository implements ChatRepository {
 
   final sentBodies = <String>[];
   final typingCalls = <String>[];
+  final declineCalls = <String>[];
   final readMarksSent = <(String, String?)>[];
   int _nextId = 900;
 
@@ -1646,6 +1655,52 @@ class FakeChatRepository implements ChatRepository {
     );
     _conversations[idx] = taken;
     return taken;
+  }
+
+  /// The offer moves on: the viewer no longer reads the chat, as on the server.
+  @override
+  Future<ChatConversation> declineConversation(String id) async {
+    await _pause();
+    declineCalls.add(id);
+    final idx = _conversations.indexWhere((c) => c.id == id);
+    if (idx < 0 || !_conversations[idx].offeredToMe) {
+      throw const ApiException(ApiFailure.refused, status: 409);
+    }
+    final old = _conversations.removeAt(idx);
+    return ChatConversation(
+      id: old.id,
+      kind: old.kind,
+      title: old.title,
+      departmentId: old.departmentId,
+      state: old.state,
+      channel: old.channel,
+      channelAddress: old.channelAddress,
+      contact: old.contact,
+      peer: old.peer,
+      destination: old.destination,
+      destinationName: old.destinationName,
+      offeredToMe: false,
+      memberCount: old.memberCount,
+      role: old.role,
+      muted: old.muted,
+      lastMessage: old.lastMessage,
+      lastMessageAt: old.lastMessageAt,
+      unreadCount: old.unreadCount,
+      lastReadId: old.lastReadId,
+      can: const ChatAbilities(
+        write: false,
+        manage: false,
+        take: false,
+        decline: false,
+        transfer: false,
+        close: false,
+        reopen: false,
+        delete: false,
+        leave: false,
+      ),
+      createdAt: old.createdAt,
+      updatedAt: DateTime.now().toUtc().toIso8601String(),
+    );
   }
 
   @override
