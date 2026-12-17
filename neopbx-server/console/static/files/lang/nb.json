@@ -5892,6 +5892,8 @@
     "field_name": "Navn",
     "field_name_hint": "For deg; besøkende ser tittelen.",
     "field_off": "Av",
+    "field_offer_call": "Tilby en samtale etter (sekunder)",
+    "field_offer_call_hint": "0 slår det av.",
     "field_offline_form": "Skjema for en melding når ingen er der",
     "field_offline_form_hint": "Besøkende legger igjen navn, e-postadresse og en melding; den venter i chatten.",
     "field_offline_mail": "Send disse meldingene til",

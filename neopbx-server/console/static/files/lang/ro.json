@@ -5892,6 +5892,8 @@
     "field_name": "Nume",
     "field_name_hint": "Pentru tine; vizitatorii văd titlul.",
     "field_off": "Oprit",
+    "field_offer_call": "Oferă un apel după (secunde)",
+    "field_offer_call_hint": "0 îl dezactivează.",
     "field_offline_form": "Formular pentru un mesaj când nu e nimeni",
     "field_offline_form_hint": "Vizitatorii lasă numele, adresa de e-mail și un mesaj; acesta așteaptă în chat.",
     "field_offline_mail": "Trimite aceste mesaje la",

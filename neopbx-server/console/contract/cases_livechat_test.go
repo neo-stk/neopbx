@@ -38,7 +38,10 @@ func init() {
 		return c
 	}
 	contract.Group("live-chat",
-		contract.Case{Name: "list", Path: "/api/live-chat/widgets", Query: url.Values{"limit": {"10"}}, Volatile: []string{"data.items[*].public_key"}},
+		// The owner's list holds the seeded Shop and Website; Website's calls
+		// reach the front desk.
+		contract.Case{Name: "list", Path: "/api/live-chat/widgets", Query: url.Values{"limit": {"10"}}, Volatile: []string{"data.items[*].public_key"},
+			Capture: map[string]string{"front_desk": "data.items[1].call_destination.id"}},
 		contract.Case{
 			Name: "setup", Method: "POST", Path: "/api/live-chat/widgets", As: "owner",
 			Body: map[string]any{"name": "Contract widget", "allowed_origins": []string{origin}, "challenge": "off",
@@ -70,6 +73,16 @@ func init() {
 		},
 		contract.Case{Name: "embed", Path: "/api/live-chat/widgets/{widget}/embed", Volatile: []string{"data.snippet", "data.public_key"}},
 		contract.Case{Name: "new-key", Method: "POST", Path: "/api/live-chat/widgets/{second}/key", Volatile: []string{"data.public_key"}},
+		// The offer of a call (#516) needs the widget's calls on.
+		contract.Case{
+			Name: "change-offer-without-calls", Method: "PATCH", Path: "/api/live-chat/widgets/{second}", Roles: owner,
+			Body: map[string]any{"offer_call_after_seconds": 60},
+		},
+		contract.Case{
+			Name: "change-offer-call", Method: "PATCH", Path: "/api/live-chat/widgets/{second}", Roles: owner, Volatile: key,
+			Body: map[string]any{"call_enabled": true, "call_destination": map[string]any{"kind": "ring_group", "id": "{front_desk}"},
+				"offer_call_after_seconds": 90},
+		},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/live-chat/widgets/{second}"},
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/live-chat/widgets/{second}", As: "owner"},
 

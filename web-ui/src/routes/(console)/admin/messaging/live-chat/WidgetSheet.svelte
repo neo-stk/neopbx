@@ -29,6 +29,8 @@
 		LIMIT_KEYS,
 		VISITOR_FILES_BOUNDS,
 		visitorFilesValue,
+		OFFER_CALL_BOUNDS,
+		offerCallValue,
 		PRECHAT_FIELDS,
 		bodyOf,
 		changesOf,
@@ -123,6 +125,14 @@
 						: undefined,
 				call_destination:
 					v.call_enabled && !v.call_destination ? t('live_chat.call_destination_required') : undefined,
+				offer_call:
+					v.call_enabled && offerCallValue(v.offer_call) === null
+						? t('live_chat.limit_bad', {
+								what: t('live_chat.field_offer_call'),
+								min: OFFER_CALL_BOUNDS[0],
+								max: OFFER_CALL_BOUNDS[1]
+							})
+						: undefined,
 				offline_mail_to:
 					v.offline_mail_to.trim() && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v.offline_mail_to.trim())
 						? t('api_errors.widget_mail_invalid')
@@ -307,6 +317,19 @@
 							{...f}
 							department={departments.length > 1 ? form.values.department_id : undefined}
 							bind:value={form.values.call_destination}
+						/>{/snippet}
+				</Field>
+				<Field
+					label={t('live_chat.field_offer_call')}
+					hint={t('live_chat.field_offer_call_hint')}
+					error={form.errors.offer_call}
+					width="short"
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							class="w-offer-call"
+							inputmode="numeric"
+							bind:value={form.values.offer_call}
 						/>{/snippet}
 				</Field>
 			{/if}

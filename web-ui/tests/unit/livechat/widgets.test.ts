@@ -12,6 +12,7 @@ import {
 	cleanTexts,
 	formFromWidget,
 	limitValue,
+	offerCallValue,
 	originLooksRight,
 	originsFromText,
 	visitorFilesValue,
@@ -48,6 +49,7 @@ const widget: Widget = {
 	challenge: 'proof_of_work',
 	limits: { ...DEFAULT_LIMITS },
 	visitor_files_mb_per_day: 200,
+	offer_call_after_seconds: 0,
 	created_at: '2026-12-06T10:00:00.000Z',
 	updated_at: '2026-12-06T10:00:00.000Z'
 };
@@ -99,6 +101,43 @@ describe('files from visitors', () => {
 		const f = formFromWidget(widget, '1', 'en');
 		f.visitor_files = '0';
 		expect(changesOf(widget, f)).toEqual({ visitor_files_mb_per_day: 0 });
+	});
+});
+
+describe('the offer of a call', () => {
+	test('0, which offers none, or whole seconds from 30 to 1800', () => {
+		expect(offerCallValue('0')).toBe(0);
+		expect(offerCallValue(' 30 ')).toBe(30);
+		expect(offerCallValue('1800')).toBe(1800);
+		expect(offerCallValue('29')).toBeNull();
+		expect(offerCallValue('1801')).toBeNull();
+		expect(offerCallValue('-30')).toBeNull();
+		expect(offerCallValue('90.5')).toBeNull();
+		expect(offerCallValue('')).toBeNull();
+	});
+
+	test('a new widget offers none; with calls on a change sends the seconds, and calls turned off take it along', () => {
+		expect(formFromWidget(null, '3', 'de').offer_call).toBe('0');
+		const f = formFromWidget(widget, '1', 'en');
+		f.offer_call = '90';
+		expect(changesOf(widget, f)).toEqual({});
+		f.call_enabled = true;
+		f.call_destination = { kind: 'queue', id: '2' };
+		expect(changesOf(widget, f)).toEqual({
+			call_enabled: true,
+			call_destination: { kind: 'queue', id: '2' },
+			offer_call_after_seconds: 90
+		});
+		const on = {
+			...widget,
+			call_enabled: true,
+			call_destination: { kind: 'queue', id: '2' },
+			offer_call_after_seconds: 90
+		};
+		const g = formFromWidget(on, '1', 'en');
+		expect(g.offer_call).toBe('90');
+		g.call_enabled = false;
+		expect(changesOf(on, g)).toEqual({ call_enabled: false, offer_call_after_seconds: 0 });
 	});
 });
 

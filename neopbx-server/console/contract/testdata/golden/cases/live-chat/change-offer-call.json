@@ -1,0 +1,108 @@
+{
+ "id": "live-chat/change-offer-call",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/live-chat/widgets/{second}",
+  "body": {
+   "call_destination": {
+    "id": "{front_desk}",
+    "kind": "ring_group"
+   },
+   "call_enabled": true,
+   "offer_call_after_seconds": 90
+  }
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.public_key"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "allowed_origins": [
+       "https://second.fernhill.example"
+      ],
+      "call_destination": {
+       "id": "{front_desk}",
+       "kind": "ring_group"
+      },
+      "call_enabled": true,
+      "challenge": "proof_of_work",
+      "created_at": "<time>",
+      "department_id": "<id>",
+      "destination": null,
+      "enabled": true,
+      "id": "{second}",
+      "language": "",
+      "limits": {
+       "answer_minutes": 30,
+       "calls_at_once": 5,
+       "calls_per_hour": 3,
+       "max_call_seconds": 1800,
+       "messages_per_minute": 20,
+       "sessions_per_hour": 10,
+       "waiting_chats": 20
+      },
+      "look": {
+       "agent_display": "default",
+       "agent_name": "Fernhill",
+       "color": "#2e7d32",
+       "position": "start",
+       "show_on_mobile": false,
+       "style": "bar",
+       "theme": "dark"
+      },
+      "name": "Second site",
+      "offer_call_after_seconds": 90,
+      "offline_form": true,
+      "offline_mail_to": "",
+      "prechat": {
+       "email": "optional",
+       "name": "optional",
+       "phone": "off"
+      },
+      "public_key": "<volatile>",
+      "ratings_enabled": true,
+      "schedule_id": "",
+      "texts": {
+       "de": {
+        "greeting_offline": "",
+        "greeting_online": "",
+        "privacy_notice": "",
+        "title": "Hallo"
+       }
+      },
+      "transcript_enabled": true,
+      "updated_at": "<time>",
+      "visitor_files_mb_per_day": 200
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

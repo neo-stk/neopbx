@@ -204,6 +204,8 @@ type fields struct {
 	Limits            *widget.Limits           `json:"limits"`
 	// VisitorFilesMBPerDay is the widget's daily MB of visitor files.
 	VisitorFilesMBPerDay *int `json:"visitor_files_mb_per_day"`
+	// OfferCallAfterSeconds is when the widget offers a call; 0 never.
+	OfferCallAfterSeconds *int `json:"offer_call_after_seconds"`
 }
 
 // optionalDestination tells a destination that was sent, null included,
@@ -276,6 +278,13 @@ func (f fields) apply(x *widget.Widget) {
 	}
 	if f.VisitorFilesMBPerDay != nil {
 		x.VisitorFilesMBPerDay = *f.VisitorFilesMBPerDay
+	}
+	if f.OfferCallAfterSeconds != nil {
+		x.OfferCallAfterSeconds = *f.OfferCallAfterSeconds
+	} else if !x.CallEnabled {
+		// Turning calls off without naming the offer turns it off too,
+		// since it needs calls on.
+		x.OfferCallAfterSeconds = 0
 	}
 }
 
@@ -415,7 +424,8 @@ func changedMembers(a, b widget.Widget) []string {
 	out := []string{}
 	for _, k := range []string{"name", "department_id", "enabled", "destination", "call_enabled", "call_destination", "schedule_id",
 		"language", "allowed_origins", "look", "texts", "prechat", "offline_form", "offline_mail_to", "ratings_enabled",
-		"transcript_enabled", "challenge", "limits", "visitor_files_mb_per_day"} {
+		"transcript_enabled", "challenge", "limits", "visitor_files_mb_per_day",
+		"offer_call_after_seconds"} {
 		if string(ma[k]) != string(mb[k]) {
 			out = append(out, k)
 		}

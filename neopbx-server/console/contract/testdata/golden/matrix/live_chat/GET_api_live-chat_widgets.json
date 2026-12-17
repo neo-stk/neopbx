@@ -138,6 +138,7 @@
          "theme": "auto"
         },
         "name": "Shop",
+        "offer_call_after_seconds": 0,
         "offline_form": true,
         "offline_mail_to": "",
         "prechat": {
@@ -273,6 +274,7 @@
          "theme": "auto"
         },
         "name": "Shop",
+        "offer_call_after_seconds": 0,
         "offline_form": true,
         "offline_mail_to": "",
         "prechat": {
@@ -334,6 +336,7 @@
          "theme": "auto"
         },
         "name": "Website",
+        "offer_call_after_seconds": 0,
         "offline_form": true,
         "offline_mail_to": "support@fernhill.example",
         "prechat": {

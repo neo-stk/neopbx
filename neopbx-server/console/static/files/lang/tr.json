@@ -5892,6 +5892,8 @@
     "field_name": "Ad",
     "field_name_hint": "Senin için; ziyaretçiler başlığı görür.",
     "field_off": "Kapalı",
+    "field_offer_call": "Şu süreden sonra arama öner (saniye)",
+    "field_offer_call_hint": "0 kapatır.",
     "field_offline_form": "Kimse yokken mesaj formu",
     "field_offline_form_hint": "Ziyaretçiler ad, e-posta adresi ve mesaj bırakır; mesaj sohbette bekler.",
     "field_offline_mail": "Bu mesajları şu adrese gönder",

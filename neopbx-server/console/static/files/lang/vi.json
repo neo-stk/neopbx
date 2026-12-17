@@ -5892,6 +5892,8 @@
     "field_name": "Tên",
     "field_name_hint": "Dành cho bạn; khách thấy tiêu đề.",
     "field_off": "Tắt",
+    "field_offer_call": "Đề nghị gọi sau (giây)",
+    "field_offer_call_hint": "0 để tắt.",
     "field_offline_form": "Biểu mẫu để lại tin nhắn khi không có ai",
     "field_offline_form_hint": "Khách để lại tên, địa chỉ email và tin nhắn; tin nhắn chờ trong trò chuyện.",
     "field_offline_mail": "Gửi các tin nhắn này đến",

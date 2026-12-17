@@ -21411,6 +21411,13 @@
           "type": "int",
           "help": "MB of files the widget's visitors may upload a day together, 0 to 10000; 0 takes none (200 by default)",
           "field": "visitor_files_mb_per_day"
+        },
+        {
+          "name": "offer-call-after",
+          "in": "body",
+          "type": "int",
+          "help": "seconds a visitor's chat waits for an agent before the widget offers a call, 30 to 1800; 0 offers none (the default); needs calls on",
+          "field": "offer_call_after_seconds"
         }
       ],
       "examples": [
@@ -21572,6 +21579,13 @@
           "type": "int",
           "help": "MB of files the widget's visitors may upload a day together, 0 to 10000; 0 takes none (200 by default)",
           "field": "visitor_files_mb_per_day"
+        },
+        {
+          "name": "offer-call-after",
+          "in": "body",
+          "type": "int",
+          "help": "seconds a visitor's chat waits for an agent before the widget offers a call, 30 to 1800; 0 offers none (the default); needs calls on",
+          "field": "offer_call_after_seconds"
         }
       ],
       "examples": [

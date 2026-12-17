@@ -5892,6 +5892,8 @@
     "field_name": "Název",
     "field_name_hint": "Pro vás; návštěvníci vidí titulek.",
     "field_off": "Vypnuto",
+    "field_offer_call": "Nabídnout hovor po (sekundách)",
+    "field_offer_call_hint": "0 to vypne.",
     "field_offline_form": "Formulář pro zprávu, když nikdo není k dispozici",
     "field_offline_form_hint": "Návštěvníci zanechají jméno, e-mail a zprávu; čeká v chatu.",
     "field_offline_mail": "Posílat tyto zprávy na",

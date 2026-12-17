@@ -5892,6 +5892,8 @@
     "field_name": "الاسم",
     "field_name_hint": "لك أنت؛ يرى الزوار العنوان.",
     "field_off": "متوقف",
+    "field_offer_call": "اعرض مكالمة بعد (بالثواني)",
+    "field_offer_call_hint": "0 يوقفه.",
     "field_offline_form": "نموذج رسالة عندما لا يوجد أحد",
     "field_offline_form_hint": "يترك الزوار الاسم وعنوان البريد ورسالة؛ تنتظر في الدردشة.",
     "field_offline_mail": "إرسال هذه الرسائل بالبريد إلى",

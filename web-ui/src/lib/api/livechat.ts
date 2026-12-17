@@ -80,6 +80,8 @@ export const Widget = v.object({
 	challenge: v.picklist(CHALLENGES),
 	limits: Limits,
 	visitor_files_mb_per_day: v.number(),
+	/** Seconds a visitor's chat waits for an agent before the widget offers a call; 0 offers none */
+	offer_call_after_seconds: v.number(),
 	created_at: v.string(),
 	updated_at: v.string()
 });
