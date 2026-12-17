@@ -133,6 +133,8 @@ type Service struct {
 	started bool
 
 	kick chan struct{}
+	// grantsLoader replaces access.Load in tests.
+	grantsLoader func(ctx context.Context, account int64) (*access.Grants, error)
 	// since is when the service started; an entry that has not changed
 	// since then says so in ChangedAt.
 	since time.Time
@@ -210,13 +212,20 @@ func (s *Service) Observe(ev asterisk.Event) {
 	}
 }
 
-// MayPickUp is the engine's pickup rule (engine.Pickup.Allowed). It runs
-// in the engine's loop. It decides on the extensions and rules the
-// service holds, read again first when a change of extensions or devices
-// made them stale, and on the picker's grants as the store has them now,
-// so a role that lost call.control picks up nothing from that moment
-// (#352).
+// MayPickUp is the engine's pickup rule (engine.Pickup.Allowed) for one
+// target: MayPickUpAll.
 func (s *Service) MayPickUp(ctx context.Context, picker, target engine.Extension) bool {
+	return s.MayPickUpAll(ctx, picker, []engine.Extension{target})[target.ID]
+}
+
+// MayPickUpAll is the engine's pickup rule (engine.Pickup.AllowedAll). The
+// engine asks it beside its loop (#1053). It decides on the extensions
+// and rules the service holds, read again first when a change of
+// extensions or devices made them stale, and on the picker's grants as
+// the store has them now, read once for all targets, so a role that lost
+// call.control picks up nothing from that moment (#352).
+func (s *Service) MayPickUpAll(ctx context.Context, picker engine.Extension, targets []engine.Extension) map[string]bool {
+	out := map[string]bool{}
 	s.mu.Lock()
 	w, stale := s.world, s.stale
 	s.mu.Unlock()
@@ -224,22 +233,42 @@ func (s *Service) MayPickUp(ctx context.Context, picker, target engine.Extension
 		var err error
 		if w, err = s.FreshWorld(ctx); err != nil {
 			logging.Logf("presence", "WARN: read the store for a pickup: %v", err)
-			return false
+			return out
 		}
 	}
-	p, err1 := strconv.ParseInt(picker.ID, 10, 64)
-	t, err2 := strconv.ParseInt(target.ID, 10, 64)
-	if err1 != nil || err2 != nil {
-		return false
+	p, err := strconv.ParseInt(picker.ID, 10, 64)
+	if err != nil {
+		return out
 	}
-	return w.mayPickUp(p, t, func(account int64) *access.Grants {
-		g, err := access.Load(ctx, s.o.DB, account)
+	var grants *access.Grants
+	loaded := false
+	grantsOf := func(account int64) *access.Grants {
+		if !loaded {
+			loaded = true
+			g, err := s.loadGrants(ctx, account)
+			if err != nil {
+				logging.Logf("presence", "WARN: read the grants of account %d for a pickup: %v", account, err)
+			}
+			grants = g
+		}
+		return grants
+	}
+	for _, target := range targets {
+		t, err := strconv.ParseInt(target.ID, 10, 64)
 		if err != nil {
-			logging.Logf("presence", "WARN: read the grants of account %d for a pickup: %v", account, err)
-			return nil
+			continue
 		}
-		return g
-	})
+		out[target.ID] = w.mayPickUp(p, t, grantsOf)
+	}
+	return out
+}
+
+// loadGrants reads an account's grants; tests count the reads.
+func (s *Service) loadGrants(ctx context.Context, account int64) (*access.Grants, error) {
+	if s.grantsLoader != nil {
+		return s.grantsLoader(ctx, account)
+	}
+	return access.Load(ctx, s.o.DB, account)
 }
 
 // worldMaxAge is how long World answers from its last reading. Changes

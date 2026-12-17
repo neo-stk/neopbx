@@ -246,7 +246,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 				logging.Logf("pbx", "WARN: could not write the outdated Asterisk to the event log: %v", err)
 			}
 		},
-		Pickup:     engine.Pickup{Code: presence.PickupCode, Allowed: pres.MayPickUp},
+		Pickup:     engine.Pickup{Code: presence.PickupCode, Allowed: pres.MayPickUp, AllowedAll: pres.MayPickUpAll},
 		Companions: rec.Companions,
 		// The recording's dial codes during a call need the digits.
 		BridgeDTMF: true,

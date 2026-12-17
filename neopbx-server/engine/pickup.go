@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"time"
 
@@ -28,8 +29,13 @@ type Pickup struct {
 	// and a table without it turns pickup off.
 	Code string
 	// Allowed says whether picker may pick up a call that rings at target.
-	// Nil allows extensions of the same department.
+	// Nil allows extensions of the same department. The engine asks it
+	// beside its loop, so it may read the store (#1053).
 	Allowed func(ctx context.Context, picker, target Extension) bool
+	// AllowedAll answers Allowed for several targets at once, by
+	// extension id, so a group pickup reads what the rule needs once (the
+	// picker's grants). Nil asks Allowed for each.
+	AllowedAll func(ctx context.Context, picker Extension, targets []Extension) map[string]bool
 }
 
 // Pickable is implemented by applications that keep their own per-member or
@@ -38,14 +44,33 @@ type Pickable interface {
 	PickedUp(c *Call, leg *Leg)
 }
 
-func (p Pickup) allowed(ctx context.Context, picker, target Extension) bool {
-	if picker.ID != "" && picker.ID == target.ID {
-		return true
+// allowedAll says for each target whether picker may pick up a call that
+// rings there, by extension id.
+func (p Pickup) allowedAll(ctx context.Context, picker Extension, targets []Extension) map[string]bool {
+	out := map[string]bool{}
+	var ask []Extension
+	for _, t := range targets {
+		switch {
+		case picker.ID != "" && picker.ID == t.ID:
+			out[t.ID] = true
+		case p.Allowed == nil && p.AllowedAll == nil:
+			out[t.ID] = picker.DepartmentID != "" && picker.DepartmentID == t.DepartmentID
+		default:
+			ask = append(ask, t)
+		}
 	}
-	if p.Allowed == nil {
-		return picker.DepartmentID != "" && picker.DepartmentID == target.DepartmentID
+	switch {
+	case len(ask) == 0:
+	case p.AllowedAll != nil:
+		for id, ok := range p.AllowedAll(ctx, picker, ask) {
+			out[id] = ok
+		}
+	default:
+		for _, t := range ask {
+			out[t.ID] = p.Allowed(ctx, picker, t)
+		}
 	}
-	return p.Allowed(ctx, picker, target)
+	return out
 }
 
 // pickupCode returns the code that starts a pickup: the dial code
@@ -63,21 +88,59 @@ func (e *Engine) pickupCode(ctx context.Context) string {
 func (e *Engine) pickup(c *Call, from Extension, dialled, rest string) {
 	c.rec.To = Party{Number: dialled}
 	ctx, cancel := e.command()
-	defer cancel()
-	refused := false
-	var target *Call
-	if rest != "" {
+	directed := rest != ""
+	var targets []Extension
+	if directed {
 		dest, err := e.cfg.Directory.ResolveNumber(ctx, rest)
 		if err == nil && dest.Kind == DestinationExtension {
 			c.rec.To = Party{ExtensionID: dest.Extension.ID, Extension: dest.Extension.Number, Name: dest.Extension.Name, Number: dialled}
-			if e.cfg.Pickup.allowed(ctx, from, dest.Extension) {
-				target = e.ringingAt(dest.Extension.ID, from.ID)
-			} else {
-				refused = true
-			}
+			targets = []Extension{dest.Extension}
 		}
 	} else {
-		target = e.groupPickup(ctx, from)
+		for _, id := range e.ringingExtensions(from.ID) {
+			if t, err := e.cfg.Directory.Extension(ctx, id); err == nil {
+				targets = append(targets, t)
+			}
+		}
+	}
+	cancel()
+	if len(targets) == 0 {
+		e.pickUp(c, from, directed, nil, nil)
+		return
+	}
+	// The rule may read the store (a role's rights): it is asked beside
+	// the loop, and the pickup goes on in it with the answer (#1053)
+	rule := e.cfg.Pickup
+	e.writesOut.Add(1)
+	go func() {
+		ctx, cancel := context.WithTimeout(e.runCtx, e.cfg.CommandTimeout)
+		ok := rule.allowedAll(ctx, from, targets)
+		cancel()
+		if !e.post(func() {
+			defer e.writesOut.Add(-1)
+			if !c.ended {
+				e.pickUp(c, from, directed, targets, ok)
+			}
+		}) {
+			e.writesOut.Add(-1)
+		}
+	}()
+}
+
+// pickUp ends a pickup once the rule answered: ok says by extension id
+// whether the picker may pick up there.
+func (e *Engine) pickUp(c *Call, from Extension, directed bool, targets []Extension, ok map[string]bool) {
+	refused := false
+	var target *Call
+	switch {
+	case directed && len(targets) == 1:
+		if ok[targets[0].ID] {
+			target = e.ringingAt(targets[0].ID, from.ID)
+		} else {
+			refused = true
+		}
+	case !directed:
+		target = e.groupPickup(from, ok)
 	}
 	if target == nil || !e.takeOver(c, target) {
 		c.publish(LiveCallStarted)
@@ -118,13 +181,31 @@ func (e *Engine) ringingAt(userID, pickerID string) *Call {
 	return best
 }
 
+// ringingExtensions are the extensions other than the picker's where a
+// call the picker may take over rings now.
+func (e *Engine) ringingExtensions(pickerID string) []string {
+	var out []string
+	for _, t := range e.order {
+		if !pickable(t, pickerID) {
+			continue
+		}
+		for _, l := range t.legs {
+			id := l.Device.ExtensionID
+			if ringingLeg(l) && id != "" && id != pickerID && !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
 // groupPickup returns the call that has rung longest at an extension the
-// picker may pick up: the ringing legs from the longest ringing on, the
-// first one at an extension the picker may pick up.
-func (e *Engine) groupPickup(ctx context.Context, picker Extension) *Call {
+// picker may pick up (allowed, by extension id): the ringing legs from
+// the longest ringing on, the first one at such an extension. One that
+// began to ring while the rule was asked is not among them.
+func (e *Engine) groupPickup(picker Extension, allowed map[string]bool) *Call {
 	type candidate struct {
 		call *Call
-		ext  string
 		key  ringKey
 	}
 	var all []candidate
@@ -134,26 +215,17 @@ func (e *Engine) groupPickup(ctx context.Context, picker Extension) *Call {
 		}
 		for _, l := range t.legs {
 			id := l.Device.ExtensionID
-			if !ringingLeg(l) || id == "" || id == picker.ID {
+			if !ringingLeg(l) || id == "" || id == picker.ID || !allowed[id] {
 				continue
 			}
-			all = append(all, candidate{call: t, ext: id, key: keyOf(l)})
+			all = append(all, candidate{call: t, key: keyOf(l)})
 		}
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].key.before(all[j].key) })
-	decided := map[string]bool{}
-	for _, c := range all {
-		ok, seen := decided[c.ext]
-		if !seen {
-			target, err := e.cfg.Directory.Extension(ctx, c.ext)
-			ok = err == nil && e.cfg.Pickup.allowed(ctx, picker, target)
-			decided[c.ext] = ok
-		}
-		if ok {
-			return c.call
-		}
+	if len(all) == 0 {
+		return nil
 	}
-	return nil
+	return all[0].call
 }
 
 // ringKey orders ringing legs: a leg that rings comes before one that is

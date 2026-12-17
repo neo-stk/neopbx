@@ -428,6 +428,37 @@ func TestARoleChangeThatChangesTheScopesTellsTheLink(t *testing.T) {
 // everyone, and a role that lost call.control picks up nothing from that
 // moment, not after the next refresh (#352). Departments of one company
 // and two companies in multi-company mode.
+// A group pickup asks the rule for every extension that rings at once,
+// and the picker's grants are read once for all of them (#1053).
+func TestAGroupPickupReadsThePickersGrantsOnce(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		o := newOffice(t, db)
+		svc := New(Options{DB: db, Refresh: time.Hour})
+		loads := 0
+		svc.grantsLoader = func(ctx context.Context, account int64) (*access.Grants, error) {
+			loads++
+			return access.Load(ctx, db, account)
+		}
+		ext := func(id int64) engine.Extension { return engine.Extension{ID: strconv.FormatInt(id, 10)} }
+		var targets []engine.Extension
+		for i := range 5 {
+			targets = append(targets, ext(o.extension(strconv.Itoa(210+i), o.main, nil, true)))
+		}
+		got := svc.MayPickUpAll(o.ctx, ext(o.mira), targets)
+		if len(got) != 5 {
+			t.Fatalf("answers for %d of 5 extensions: %v", len(got), got)
+		}
+		for id, ok := range got {
+			if ok {
+				t.Errorf("mira of sales may pick up %s in main", id)
+			}
+		}
+		if loads != 1 {
+			t.Errorf("the picker's grants were read %d times for one pickup", loads)
+		}
+	})
+}
+
 func TestTheServicesPickupRuleIsNeverStale(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)

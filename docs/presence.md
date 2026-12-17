@@ -113,9 +113,11 @@ Who may pick up is a rule of the target's department (`department_presence.picku
   `call.control` there;
 - `permission`: only people with `call.control` in the department.
 
-The engine asks `presence.Service.MayPickUp`. It reads the store again when extensions or devices
-changed since its last reading, and the picker's grants at every pickup, so a role that lost
-`call.control` picks up nothing from that moment.
+The engine asks `presence.Service.MayPickUpAll`, beside its loop, so a store that answers slowly
+holds up only the pickup and no other call: once for a directed pickup, and once for every
+extension where a call rings for a group pickup. It reads the store again when extensions or
+devices changed since its last reading, and the picker's grants once per pickup, so a role that
+lost `call.control` picks up nothing from that moment.
 
 ## Keys of a device
 
