@@ -175,28 +175,46 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   ([install.md](install.md)).
 - The server moves idle devices off a keeper an update drains, and off a keeper from before the
   second slot while a newer one runs, so the old keeper empties without anyone signing out
-  ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)). From a minute after its start it
-  looks every 10 seconds and moves one device at a time, a second apart. A device moves only
-  when no call of it is up, ringing or being set up (the call engine says so), no SIP request
-  waits for its answer either way, its socket carried nothing for 2 seconds, Asterisk accepted
-  its REGISTER on this socket and the refresh cannot be due within 5 seconds (only the first half
-  of the time Asterisk granted counts, as JsSIP refreshes at a random point after it), and its
-  last emergency call ended over an hour ago. Nothing moves while the server is not connected to
-  Asterisk or Asterisk's failsafe has calls. The engine hears of the move first; then the server
-  closes the device's side of the old keeper as going away (1001), so the keeper parks the
-  connection and the registration stays, and the client's socket with 4013. The client's next
-  socket goes to the newer keeper and registers there, which replaces the old contact (one
-  contact per device). A call to the device meanwhile waits in the engine until Asterisk accepted
-  that REGISTER, at most 5 seconds for each call, and then rings on the new contact, or on the
-  old one when the move did not finish. Within the old keeper's 30 seconds a client that comes
-  back late still goes to the newer keeper, unless a call went to its old contact meanwhile: then
-  it goes back to the old keeper, which hands the call over, and the move counts as failed. A
-  failed move is tried again after 10 minutes, then after 30, and then not until the server's
-  next start, which the log says once. Nothing on the socket dies with the move: the web caller
-  and the apps keep no subscription or session timer on it, the keep-alives and Asterisk's
-  OPTIONS go on the new socket, and a transfer's NOTIFY only comes during a call, which does not
-  move. The server logs `moving it off the SIP keeper at <socket>`, then `moved to the SIP keeper
-  at <socket>` or `came back to the old SIP keeper`.
+  ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)). It looks every 10 seconds and moves
+  one device at a time, a second apart.
+  - **Calm first:** nothing moves within an hour of the server's start, of the engine's last
+    connect to Asterisk, or of a call seen in Asterisk's failsafe, nor while the engine is not
+    connected. Asterisk's failsafe rings devices with a plain Dial the engine does not see, and an
+    emergency call placed in the failsafe is in no journal while the emergency services may call
+    back. These checks run again before each single move.
+  - **Only an idle device:** the socket is still the device's, no call of the device is up,
+    ringing or being set up (the call engine says so, and refuses while it is not connected), no
+    SIP request waits for its answer either way (one older than 32 seconds is over), the socket
+    carried nothing for 2 seconds, Asterisk accepted the device's REGISTER on this socket, and
+    the refresh cannot be due within 5 seconds. Only the first half of the time Asterisk granted
+    counts, as JsSIP refreshes at a random point after it. The device's last emergency call
+    must have ended over an hour ago.
+  - **The move:** the engine hears of it first. Then, under the socket's lock, the server checks
+    that the socket is still idle and marks it moved, so no message of the client reaches
+    Asterisk after that check. A request that came in between stops the move. It closes the
+    device's side of the old keeper as going away (1001), so the keeper parks the connection and
+    the registration stays, and the client's socket with 4013. A client that knows 4013 (the web
+    caller, the apps since #2416) opens its next socket at once and sends a request it had no
+    answer to again on it, as after 4012. The next socket goes to the newer keeper and registers
+    there, which replaces the old contact (one contact per device). Asterisk's answer reaches the
+    client first, then the engine hears the move ended.
+  - **Calls meanwhile:** a call to the device waits in the engine until then, at most 5 seconds
+    for each call, and then rings on the new contact, or on the old one when the move did not
+    finish. The wait takes nothing from a ring group's, a queue's or an extension's ring time:
+    their timer starts when the dial goes out. A dial of an emergency call never waits: it goes
+    to the old contact at once, and the client goes back to the old keeper, which hands it over.
+  - **A move that fails:** a client that comes back late still goes to the newer keeper within the
+    old keeper's 30 seconds, unless a call went to its old contact meanwhile; then it goes back to
+    the old keeper, which hands the call over. When Asterisk does not accept the REGISTER on the
+    new keeper within 5 seconds, the server closes that socket with 4013 too, so the client comes
+    back to the old keeper while its connection is parked there. Either counts as a failed move,
+    tried again after 10 minutes, then after 30, and then not until the server's next start,
+    which the log says once.
+  - Nothing on the socket dies with the move: the web caller and the apps keep no subscription or
+    session timer on it, the keep-alives and Asterisk's OPTIONS go on the new socket, and a
+    transfer's NOTIFY only comes during a call, which does not move. The server logs `moving it
+    off the SIP keeper at <socket>`, then `moved to the SIP keeper at <socket>` or `moving it off
+    the SIP keeper at <socket> failed (<why>)`.
 - Both sides log each socket under a number, so one that hangs shows where. The keeper logs
   `device <id>: socket <n> attached`, then how long Asterisk took (`connected to Asterisk` or
   `took over the held connection`), the first message to and from Asterisk, a write to Asterisk

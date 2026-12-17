@@ -179,8 +179,13 @@ type Proxy struct {
 	moves     map[string]*keeperMove
 	fails     map[string]moveFails
 	moveEvery time.Duration
-	// moveApart overrides moveApart, for tests
-	moveApart time.Duration
+	// moveApart, moveCalm and registerWait override moveApart, the hour of
+	// calm and engine.MoveWait for the REGISTER's answer, for tests
+	moveApart    time.Duration
+	moveCalm     time.Duration
+	registerWait time.Duration
+	// failsafeSeen is when a call was last seen in Asterisk's failsafe
+	failsafeSeen time.Time
 
 	mu    sync.Mutex
 	open  map[string]*link
@@ -210,11 +215,14 @@ type link struct {
 	owner  string
 	// sip follows the SIP each way, for moves (move.go)
 	sip sipState
-	// move asks the link to end for a move to another keeper; moved is
-	// set once it does
-	move     chan struct{}
-	moveOnce sync.Once
-	moved    atomic.Bool
+	// fwd is held while a message of the client goes to Asterisk, and
+	// while a move decides (moveAway): moved is set under it, and no
+	// message of the client goes to Asterisk after that. ending says the
+	// server ends the Asterisk side itself; over that the link ended
+	fwd    sync.Mutex
+	moved  atomic.Bool
+	ending atomic.Bool
+	over   atomic.Bool
 }
 
 // closeBrowser closes the browser's socket from the server's side.
@@ -553,7 +561,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 		return
 	}
 	dialed := time.Now()
-	ast, via, keeperSocket, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
+	ast, via, keeperSocket, moving, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
 	held := via == viaKeeper
 	if !ok {
 		p.refuse(u, http.StatusServiceUnavailable, "unavailable")
@@ -572,6 +580,9 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	l := p.add(dev.ID, conn, ast, keeperSocket, keeperOwner(ss))
 	if keeperSocket != "" {
 		p.rememberKeeper(dev.ID, keeperOwner(ss), keeperSocket, l.n)
+	}
+	if moving != nil {
+		p.watchRegister(moving, dev.ID, l)
 	}
 	p.devices.Seen(r.Context(), dev.ID)
 	p.metrics.Opened()
@@ -607,7 +618,10 @@ const keeperTimeout = time.Second
 // keeper when it runs, so the connection outlives a server restart and a
 // reconnect takes the same one over (#2016), else straight to Asterisk's
 // WebSocket transport.
-func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*websocket.Conn, string, string, bool) {
+//
+// A moving device's socket that went to another keeper comes back as the
+// move (move.go), whose REGISTER the server then waits for.
+func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*websocket.Conn, string, string, *keeperMove, bool) {
 	keepers := p.keepers(ctx, deviceID, owner)
 	// A device the server moves goes to another keeper than its old one,
 	// unless a call went to its old contact meanwhile (move.go)
@@ -627,16 +641,17 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 		if k.state.Draining && !k.state.Holds {
 			logging.Logf("sipws", "WARN: device %s: the newer SIP keeper does not answer; attached to the one an update drains", deviceID)
 		}
-		if m != nil {
-			p.moveAttached(m, owner, k.socket)
+		var moving *keeperMove
+		if m != nil && p.moveAttached(m, k.socket) {
+			moving = m
 		}
-		return c, viaKeeper, k.socket, true
+		return c, viaKeeper, k.socket, moving, true
 	}
 	if len(keepers) > 0 {
 		logging.Logf("sipws", "WARN: device %s: no SIP keeper answers, so a restart ends its calls", deviceID)
 	}
 	if p.upstream == "" {
-		return nil, "", "", false
+		return nil, "", "", nil, false
 	}
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
@@ -646,14 +661,14 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 	}
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: Asterisk's WebSocket transport does not answer: %v", deviceID, err)
-		return nil, "", "", false
+		return nil, "", "", nil, false
 	}
 	if ast.Subprotocol() != Subprotocol {
 		_ = ast.CloseNow()
 		logging.Logf("sipws", "WARN: Asterisk's WebSocket transport did not take the subprotocol sip")
-		return nil, "", "", false
+		return nil, "", "", nil, false
 	}
-	return ast, "connected to Asterisk", "", true
+	return ast, "connected to Asterisk", "", m, true
 }
 
 // legacyKeeperFirst is how long after the server's start a keeper from
@@ -778,7 +793,7 @@ func (p *Proxy) refuse(u *ws.Upgrade, status int, reason string) {
 func (p *Proxy) add(deviceID string, browser *ws.Conn, ast *websocket.Conn, keeper, owner string) *link {
 	p.mu.Lock()
 	p.nextN++
-	l := &link{n: p.nextN, browser: browser, ast: ast, recheck: make(chan struct{}, 1), keeper: keeper, owner: owner, move: make(chan struct{})}
+	l := &link{n: p.nextN, browser: browser, ast: ast, recheck: make(chan struct{}, 1), keeper: keeper, owner: owner}
 	l.heard.Store(p.now().UnixNano())
 	old := p.open[deviceID]
 	p.open[deviceID] = l
@@ -807,7 +822,6 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	// ends breaks the connection, and its close should be a clean one.
 	actx, acancel := context.WithCancel(context.Background())
 	defer acancel()
-	var ending atomic.Bool
 	var wg sync.WaitGroup
 	wg.Add(3)
 	// When the server stops, the Asterisk side goes first, as "going
@@ -819,19 +833,9 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		select {
 		case <-l.browser.ServerDone():
 		case <-ctx.Done():
-		case <-l.move:
-			// The device moves to another keeper (move.go): the old one
-			// parks the connection, so its registration stays until the
-			// client registered on the new one
-			ending.Store(true)
-			l.moved.Store(true)
-			l.setReason("moved")
-			_ = l.ast.Close(websocket.StatusGoingAway, "the device moves to another SIP keeper")
-			l.closeBrowser(CloseMoved, "moved to another connection")
-			return
 		}
 		if l.browser.ServerStopping() {
-			ending.Store(true)
+			l.ending.Store(true)
 			_ = l.ast.Close(websocket.StatusGoingAway, "the server stops")
 		}
 	}()
@@ -849,7 +853,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			}
 			if err != nil {
 				switch {
-				case ending.Load():
+				case l.ending.Load():
 				case websocket.CloseStatus(err) == sipkeep.CloseReplaced:
 					// A newer socket of the device took the keeper's
 					// connection over: the same as a replacement here.
@@ -862,11 +866,16 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 				return
 			}
 			p.metrics.Message("to_browser", len(data))
-			if l.sip.saw(data, false, p.now()) {
-				p.moveRegistered(dev.ID, l)
-			}
+			l.fwd.Lock()
+			registered := l.sip.saw(data, false, p.now())
+			l.fwd.Unlock()
 			if !l.browser.SendWait(typ == websocket.MessageBinary, data) {
 				return
+			}
+			// The client has the REGISTER's answer before the engine sends a
+			// held call to the new contact
+			if registered {
+				p.moveRegistered(dev.ID, l)
 			}
 		}
 	}()
@@ -957,10 +966,18 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		if binary {
 			typ = websocket.MessageBinary
 		}
+		l.fwd.Lock()
+		if l.moved.Load() {
+			// The move took the socket after its last check: a client that
+			// knows 4013 sends this again on its new socket
+			l.fwd.Unlock()
+			break
+		}
 		l.sip.saw(data, true, p.now())
 		wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
 		err = l.ast.Write(wctx, typ, data)
 		wcancel()
+		l.fwd.Unlock()
 		if err != nil {
 			if !l.moved.Load() {
 				l.setReason("asterisk")
@@ -973,7 +990,8 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			logging.Logf("sipws", "device %s: socket #%d: first message to Asterisk after %s", dev.ID, l.n, ms(p.now().Sub(opened)))
 		}
 	}
-	ending.Store(true)
+	l.ending.Store(true)
+	l.over.Store(true)
 	cancel()
 	// Close waits for Asterisk's answer (at most five seconds); the reader
 	// above takes it. When the server stops, the SIP keeper keeps the

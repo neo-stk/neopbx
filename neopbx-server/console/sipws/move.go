@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/coder/websocket"
+
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -53,8 +55,13 @@ const (
 	// this time does not move.
 	moveRefreshMargin = 5 * time.Second
 	// emergencyCallback is how long after the end of a device's emergency
-	// call it does not move: the emergency service may call back.
+	// call it does not move: the emergency service may call back. Moves
+	// also wait this long after the server could not see the failsafe's
+	// calls (calm).
 	emergencyCallback = time.Hour
+	// timerB is SIP's transaction timeout: an open request older than that
+	// is over for its sender
+	timerB = 32 * time.Second
 )
 
 // moveRetries are the pauses after a failed move of a device: after the
@@ -66,6 +73,9 @@ var moveRetries = []time.Duration{10 * time.Minute, 30 * time.Minute}
 // engine).
 type MoveCalls interface {
 	Connected() bool
+	// UpSince is when the engine's connection to Asterisk came up the last
+	// time; zero while it is down
+	UpSince() time.Time
 	FailsafeCallsUp(ctx context.Context) (bool, error)
 	DeviceMoving(ctx context.Context, deviceID string) (bool, error)
 	DeviceMoved(ctx context.Context, deviceID string) error
@@ -82,6 +92,8 @@ func PBXCalls(s *pbx.Service) MoveCalls {
 type pbxCalls struct{ s *pbx.Service }
 
 func (c pbxCalls) Connected() bool { return c.s.Connected() }
+
+func (c pbxCalls) UpSince() time.Time { return c.s.ConnectedSince() }
 
 func (c pbxCalls) FailsafeCallsUp(ctx context.Context) (bool, error) {
 	up, err := c.s.FailsafeCallsUp(ctx)
@@ -105,9 +117,11 @@ func (c pbxCalls) DeviceMoved(ctx context.Context, id string) error {
 // keeper's park runs out.
 type keeperMove struct {
 	device    string
+	owner     string
 	from      string
 	parkUntil time.Time
-	// done is closed once the device registered on another keeper
+	// done is closed once the move is over: the device registered on
+	// another keeper, or the move failed
 	done chan struct{}
 	once sync.Once
 }
@@ -120,11 +134,31 @@ type moveFails struct {
 
 func (m *keeperMove) finish() { m.once.Do(func() { close(m.done) }) }
 
+func (m *keeperMove) over() bool {
+	select {
+	case <-m.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// MoveCalmEnv shortens the hour of calm before moves (calm) on a test
+// stack, whose update test cannot wait an hour: a Go duration. Never set
+// on a server people call from.
+const MoveCalmEnv = "NEOPBX_TEST_KEEPER_MOVE_CALM"
+
 // MoveFromOldKeepers moves idle devices off old SIP keepers until ctx
 // ends. calls nil moves nothing.
 func (p *Proxy) MoveFromOldKeepers(ctx context.Context, calls MoveCalls) {
 	if p == nil || calls == nil {
 		return
+	}
+	if d, err := time.ParseDuration(os.Getenv(MoveCalmEnv)); err == nil && d > 0 {
+		logging.Logf("sipws", "WARN: %s=%s: moves off old SIP keepers wait %s instead of an hour", MoveCalmEnv, d, d)
+		p.moveMu.Lock()
+		p.moveCalm = d
+		p.moveMu.Unlock()
 	}
 	p.moveMu.Lock()
 	p.calls = calls
@@ -178,7 +212,48 @@ type candidate struct {
 	l      *link
 }
 
+// calmFor is how long the server keeps every device where it is after it
+// could not see what Asterisk's failsafe did: its start, a time without
+// the engine's connection, a call in the failsafe.
+func (p *Proxy) calmFor() time.Duration {
+	p.moveMu.Lock()
+	defer p.moveMu.Unlock()
+	if p.moveCalm > 0 {
+		return p.moveCalm
+	}
+	return emergencyCallback
+}
+
+// calm reports whether moves may happen now. An emergency call placed in
+// Asterisk's failsafe while the engine was away is in no journal, and the
+// emergency services may call back within the hour; the failsafe rings
+// devices with a plain Dial the engine neither sees nor holds. So nothing
+// moves within an hour of the server's start, of the engine's last
+// connect, or of a call seen in the failsafe, nor while the engine has no
+// connection.
+func (p *Proxy) calm(ctx context.Context, calls MoveCalls) bool {
+	now := p.now()
+	calm := p.calmFor()
+	if now.Sub(p.started) < calm || !calls.Connected() {
+		return false
+	}
+	if up := calls.UpSince(); up.IsZero() || now.Sub(up) < calm {
+		return false
+	}
+	if up, err := calls.FailsafeCallsUp(ctx); up || err != nil {
+		p.moveMu.Lock()
+		p.failsafeSeen = now
+		p.moveMu.Unlock()
+		return false
+	}
+	p.moveMu.Lock()
+	seen := p.failsafeSeen
+	p.moveMu.Unlock()
+	return seen.IsZero() || now.Sub(seen) >= calm
+}
+
 // moveRound moves the idle devices of old keepers, one after the other.
+// What holds for all of them is checked again before each move.
 func (p *Proxy) moveRound(ctx context.Context) {
 	now := p.now()
 	p.moveMu.Lock()
@@ -189,11 +264,7 @@ func (p *Proxy) moveRound(ctx context.Context) {
 		}
 	}
 	p.moveMu.Unlock()
-	// The reconnects after the server's start settle first
-	if calls == nil || now.Sub(p.started) < legacyKeeperFirst || !calls.Connected() {
-		return
-	}
-	if up, err := calls.FailsafeCallsUp(ctx); up || err != nil {
+	if calls == nil || !p.calm(ctx, calls) {
 		return
 	}
 	old := p.oldKeepers(ctx)
@@ -210,31 +281,37 @@ func (p *Proxy) moveRound(ctx context.Context) {
 	p.mu.Unlock()
 	sort.Slice(list, func(i, j int) bool { return list[i].l.n < list[j].l.n })
 	for _, c := range list {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || !p.calm(ctx, calls) {
 			return
 		}
-		if !p.mayMove(ctx, calls, c) {
+		if !p.mayMove(ctx, c) {
 			continue
 		}
 		ok, err := calls.DeviceMoving(ctx, c.device)
 		if err != nil || !ok {
 			continue
 		}
-		// A message that came while the engine was asked: the device stays
-		if !c.l.sip.idle(p.now()) {
-			_ = calls.DeviceMoved(ctx, c.device)
-			continue
-		}
-		m := &keeperMove{device: c.device, from: c.l.keeper, parkUntil: p.now().Add(sipkeep.ParkFor), done: make(chan struct{})}
+		m := &keeperMove{device: c.device, owner: c.l.owner, from: c.l.keeper, parkUntil: p.now().Add(sipkeep.ParkFor), done: make(chan struct{})}
+		key := c.device + "\x00" + c.l.owner
 		p.moveMu.Lock()
 		if p.moves == nil {
 			p.moves = map[string]*keeperMove{}
 		}
-		p.moves[c.device+"\x00"+c.l.owner] = m
+		p.moves[key] = m
 		p.moveMu.Unlock()
+		// A message of the client since the checks, or a socket that
+		// ended: the device stays
+		if !p.moveAway(c.device, c.l) {
+			p.moveMu.Lock()
+			if p.moves[key] == m {
+				delete(p.moves, key)
+			}
+			p.moveMu.Unlock()
+			_ = calls.DeviceMoved(ctx, c.device)
+			continue
+		}
 		logging.Logf("sipws", "device %s: socket #%d: moving it off the SIP keeper at %s", c.device, c.l.n, c.l.keeper)
-		c.l.moveAway()
-		wait := time.NewTimer(engine.MoveWait)
+		wait := time.NewTimer(p.registerWaitFor())
 		select {
 		case <-m.done:
 		case <-wait.C:
@@ -254,10 +331,17 @@ func (p *Proxy) moveRound(ctx context.Context) {
 	}
 }
 
-// mayMove reports whether the device of an open socket may move now: it
-// is idle (moveIdle), it did not fail too often, and it made no
-// emergency call in the last hour.
-func (p *Proxy) mayMove(ctx context.Context, calls MoveCalls, c candidate) bool {
+// isOpen reports whether l is still the device's socket.
+func (p *Proxy) isOpen(device string, l *link) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.open[device] == l && !l.over.Load()
+}
+
+// mayMove reports whether the device of an open socket may move now: the
+// socket is still the device's, it is idle (sipState.idle), the device
+// did not fail too often, and it made no emergency call in the last hour.
+func (p *Proxy) mayMove(ctx context.Context, c candidate) bool {
 	now := p.now()
 	key := c.device + "\x00" + c.l.owner
 	p.moveMu.Lock()
@@ -267,10 +351,32 @@ func (p *Proxy) mayMove(ctx context.Context, calls MoveCalls, c candidate) bool 
 	if moving || f.n > len(moveRetries) || now.Before(f.notBefore) {
 		return false
 	}
-	if !c.l.sip.idle(now) {
+	if !p.isOpen(c.device, c.l) || !c.l.sip.idle(now) {
 		return false
 	}
 	return !p.emergencyRecently(ctx, c.device, now)
+}
+
+// moveAway ends the link for its device's move, if it is still the
+// device's socket and idle. Under the link's lock it is marked moved, so
+// no message of the client goes to Asterisk after the last check; then
+// the keeper's side is closed as going away, so the keeper parks the
+// connection, and the client's with CloseMoved. A client that knows 4013
+// sends a request it had no answer to again on its new socket, as after
+// 4012.
+func (p *Proxy) moveAway(device string, l *link) bool {
+	l.fwd.Lock()
+	if !p.isOpen(device, l) || !l.sip.idle(p.now()) {
+		l.fwd.Unlock()
+		return false
+	}
+	l.moved.Store(true)
+	l.ending.Store(true)
+	l.setReason("moved")
+	l.fwd.Unlock()
+	_ = l.ast.Close(websocket.StatusGoingAway, "the device moves to another SIP keeper")
+	l.closeBrowser(CloseMoved, "moved to another connection")
+	return true
 }
 
 // emergencyRecently reports whether the device's last emergency call is
@@ -301,16 +407,16 @@ func (p *Proxy) moveOf(deviceID, owner string) *keeperMove {
 	return m
 }
 
-// moveAttached notes where a moving device's new socket went: back to
-// the old keeper is a failed move; another keeper ends the move once the
-// device registers there (moveRegistered).
-func (p *Proxy) moveAttached(m *keeperMove, owner, socket string) {
-	if socket != m.from {
-		return
-	}
-	key := m.device + "\x00" + owner
+// moveFailed ends a move that did not reach the new keeper: the device's
+// next socket goes back to the old keeper while its park lasts, where a
+// call that went to its old contact meanwhile is handed over. The next
+// try waits (moveRetries).
+func (p *Proxy) moveFailed(m *keeperMove, why string) {
+	key := m.device + "\x00" + m.owner
 	p.moveMu.Lock()
-	delete(p.moves, key)
+	if p.moves[key] == m {
+		delete(p.moves, key)
+	}
 	if p.fails == nil {
 		p.fails = map[string]moveFails{}
 	}
@@ -323,23 +429,72 @@ func (p *Proxy) moveAttached(m *keeperMove, owner, socket string) {
 	calls := p.calls
 	p.moveMu.Unlock()
 	m.finish()
+	// A keeper from before #2319 cannot say it parks the connection: the
+	// server remembers it for the device's return
+	p.keeperMu.Lock()
+	if p.attachedTo == nil {
+		p.attachedTo = map[string]keeperEntry{}
+	}
+	p.attachedTo[key] = keeperEntry{socket: m.from, n: -1, parkedUntil: m.parkUntil}
+	p.keeperMu.Unlock()
 	if calls != nil {
 		_ = calls.DeviceMoved(context.Background(), m.device)
 	}
 	if f.n > len(moveRetries) {
-		logging.Logf("sipws", "WARN: device %s came back to the old SIP keeper at %s %d times; it stays there until the server's next start", m.device, m.from, f.n)
+		logging.Logf("sipws", "WARN: device %s: moving it off the SIP keeper at %s failed %d times (%s); it stays there until the server's next start", m.device, m.from, f.n, why)
 		return
 	}
-	logging.Logf("sipws", "device %s came back to the old SIP keeper at %s; it moves again in %s", m.device, m.from, moveRetries[f.n-1])
+	logging.Logf("sipws", "device %s: moving it off the SIP keeper at %s failed (%s); it moves again in %s", m.device, m.from, why, moveRetries[f.n-1])
 }
 
-// moveRegistered: Asterisk accepted the REGISTER of the device's socket l.
-// A move of the device to l's keeper is over.
+// moveAttached notes where a moving device's new socket went: back to
+// the old keeper is a failed move; another keeper ends the move once the
+// device registers there (moveRegistered), or fails it when Asterisk does
+// not accept the REGISTER in time (watchRegister). It reports whether the
+// socket went to another keeper.
+func (p *Proxy) moveAttached(m *keeperMove, socket string) bool {
+	if socket != m.from {
+		return true
+	}
+	p.moveFailed(m, "it came back to the old keeper")
+	return false
+}
+
+// registerWaitFor is how long a moved device's new socket may take until
+// Asterisk accepts its REGISTER.
+func (p *Proxy) registerWaitFor() time.Duration {
+	if p.registerWait > 0 {
+		return p.registerWait
+	}
+	return engine.MoveWait
+}
+
+// watchRegister fails the move when Asterisk does not accept the REGISTER
+// on the new socket l in time: the device's contact is still the old one,
+// where its calls go. The new socket is closed with CloseMoved, so the
+// client comes back at once to the old keeper, inside the park.
+func (p *Proxy) watchRegister(m *keeperMove, device string, l *link) {
+	time.AfterFunc(p.registerWaitFor(), func() {
+		if m.over() {
+			return
+		}
+		p.moveFailed(m, "Asterisk did not accept its REGISTER on the new keeper in time")
+		if !p.isOpen(device, l) {
+			return
+		}
+		l.setReason("moved")
+		l.closeBrowser(CloseMoved, "back to the connection before")
+	})
+}
+
+// moveRegistered: Asterisk accepted the REGISTER of the device's socket l,
+// and the client has the answer. A move of the device to l's keeper is
+// over.
 func (p *Proxy) moveRegistered(deviceID string, l *link) {
 	p.moveMu.Lock()
 	key := deviceID + "\x00" + l.owner
 	m := p.moves[key]
-	if m == nil || l.keeper == m.from {
+	if m == nil || l.keeper == m.from || m.over() {
 		p.moveMu.Unlock()
 		return
 	}
@@ -354,21 +509,14 @@ func (p *Proxy) moveRegistered(deviceID string, l *link) {
 	logging.Logf("sipws", "device %s: socket #%d: moved to the SIP keeper at %s", deviceID, l.n, l.keeper)
 }
 
-// moveAway ends the link for its device's move: the keeper's side first,
-// as going away, so the keeper parks the connection, then the client's
-// with CloseMoved.
-func (l *link) moveAway() {
-	l.moveOnce.Do(func() { close(l.move) })
-}
-
 // sipState is what the server follows of the SIP on a socket to know
 // whether its device is idle.
 type sipState struct {
 	mu sync.Mutex
 	// open are the requests each way without a final answer, by Call-ID
 	// and CSeq
-	fromClient map[string]bool
-	fromServer map[string]bool
+	fromClient map[string]time.Time
+	fromServer map[string]time.Time
 	// last is when the last SIP message went either way (not a keep-alive)
 	last time.Time
 	// registered is when Asterisk last accepted a REGISTER, for expires
@@ -384,6 +532,16 @@ type sipState struct {
 func (s *sipState) idle(now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// A request without an answer after SIP's timer B is given up by its
+	// sender: one the client never answers (an OPTIONS it ignores) does
+	// not keep the device in place for good
+	for _, open := range []map[string]time.Time{s.fromClient, s.fromServer} {
+		for k, at := range open {
+			if now.Sub(at) > timerB {
+				delete(open, k)
+			}
+		}
+	}
 	if len(s.fromClient) > 0 || len(s.fromServer) > 0 || now.Sub(s.last) < moveQuiet {
 		return false
 	}
@@ -403,7 +561,7 @@ func (s *sipState) saw(msg []byte, fromClient bool, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fromClient == nil {
-		s.fromClient, s.fromServer = map[string]bool{}, map[string]bool{}
+		s.fromClient, s.fromServer = map[string]time.Time{}, map[string]time.Time{}
 	}
 	s.last = now
 	key := h.callID + " " + h.cseq
@@ -412,9 +570,9 @@ func (s *sipState) saw(msg []byte, fromClient bool, now time.Time) bool {
 			return false
 		}
 		if fromClient {
-			s.fromClient[key] = true
+			s.fromClient[key] = now
 		} else {
-			s.fromServer[key] = true
+			s.fromServer[key] = now
 		}
 		return false
 	}

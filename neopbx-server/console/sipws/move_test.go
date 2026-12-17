@@ -12,24 +12,38 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 )
 
-// fakeCalls is the engine's side of a move.
+// fakeCalls is the engine's side of a move. onMoving and onMoved run
+// when the engine is told, before it answers.
 type fakeCalls struct {
-	mu        sync.Mutex
-	down      bool
-	failsafe  bool
-	inCall    map[string]bool
-	moving    []string
-	moved     []string
-	movingErr error
+	mu       sync.Mutex
+	down     bool
+	failsafe bool
+	upSince  time.Time
+	inCall   map[string]bool
+	moving   []string
+	moved    []string
+	onMoving func(id string)
+	onMoved  func(id string)
 }
 
 func (f *fakeCalls) Connected() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.down
+}
+
+func (f *fakeCalls) UpSince() time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.down {
+		return time.Time{}
+	}
+	return f.upSince
 }
 
 func (f *fakeCalls) FailsafeCallsUp(context.Context) (bool, error) {
@@ -40,19 +54,38 @@ func (f *fakeCalls) FailsafeCallsUp(context.Context) (bool, error) {
 
 func (f *fakeCalls) DeviceMoving(_ context.Context, id string) (bool, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	hook := f.onMoving
 	if f.inCall[id] {
+		f.mu.Unlock()
 		return false, nil
 	}
 	f.moving = append(f.moving, id)
+	f.mu.Unlock()
+	if hook != nil {
+		hook(id)
+	}
 	return true, nil
 }
 
 func (f *fakeCalls) DeviceMoved(_ context.Context, id string) error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	hook := f.onMoved
 	f.moved = append(f.moved, id)
+	f.mu.Unlock()
+	if hook != nil {
+		hook(id)
+	}
 	return nil
+}
+
+// readyToMove makes r's server one that moves: its start and the engine's
+// connection two hours back, its rounds quick. It returns the engine.
+func readyToMove(r *rig, clk *clock) *fakeCalls {
+	r.proxy.started = clk.now().Add(-2 * time.Hour)
+	r.proxy.moveEvery = 20 * time.Millisecond
+	r.proxy.moveApart = 10 * time.Millisecond
+	r.proxy.registerWait = 300 * time.Millisecond
+	return &fakeCalls{inCall: map[string]bool{}, upSince: clk.now().Add(-2 * time.Hour)}
 }
 
 func (f *fakeCalls) set(fn func(*fakeCalls)) {
@@ -84,7 +117,11 @@ func parkingKeeperAt(t *testing.T, ast *fakeAsterisk, socket, version string, pa
 }
 
 // registered is Asterisk's acceptance of web1's REGISTER for 300 seconds.
-const registered = "SIP/2.0 200 OK\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:dev-web1@pbx.example>;tag=b\r\nCall-ID: c\r\nCSeq: 1 REGISTER\r\nContact: <sip:dev-web1@client.invalid;transport=ws>;expires=300\r\n\r\n"
+var registered = registeredFor("dev-web1")
+
+func registeredFor(user string) string {
+	return "SIP/2.0 200 OK\r\nFrom: <sip:" + user + "@pbx.example>;tag=a\r\nTo: <sip:" + user + "@pbx.example>;tag=b\r\nCall-ID: c\r\nCSeq: 1 REGISTER\r\nContact: <sip:" + user + "@client.invalid;transport=ws>;expires=300\r\n\r\n"
+}
 
 // registerWeb1 opens web1's socket and registers it.
 func registerWeb1(t *testing.T, r *rig) *websocket.Conn {
@@ -117,7 +154,7 @@ type moveRig struct {
 func newMoveRig(t *testing.T, park time.Duration) *moveRig {
 	t.Helper()
 	r, base, clk := twoKeeperRigWithClock(t)
-	m := &moveRig{rig: r, clk: clk, calls: &fakeCalls{inCall: map[string]bool{}}, base: base}
+	m := &moveRig{rig: r, clk: clk, base: base}
 	m.old = parkingKeeperAt(t, r.ast, base, "test", park)
 	clk.advance(2 * time.Minute)
 	m.c = registerWeb1(t, r)
@@ -125,8 +162,7 @@ func newMoveRig(t *testing.T, park time.Duration) *moveRig {
 	if _, err := sipkeep.Drain(context.Background(), base); err != nil {
 		t.Fatal(err)
 	}
-	r.proxy.moveEvery = 20 * time.Millisecond
-	r.proxy.moveApart = 10 * time.Millisecond
+	m.calls = readyToMove(r, clk)
 	return m
 }
 
@@ -260,6 +296,23 @@ func TestADeviceWithACallGoesBackAndTheMoveIsRetriedLater(t *testing.T) {
 	_ = m.c.Close(websocket.StatusNormalClosure, "")
 }
 
+// refreshedOn has Asterisk accept a refresh of web1's REGISTER on c now
+// and lets the socket go quiet.
+func refreshedOn(t *testing.T, r *rig, c *websocket.Conn, clk *clock) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	send(t, c, register("dev-web1"))
+	r.waitArrived(register("dev-web1"))
+	if err := r.ast.last().Write(ctx, websocket.MessageText, []byte(registered)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Read(ctx); err != nil {
+		t.Fatal(err)
+	}
+	clk.advance(moveQuiet + time.Second)
+}
+
 // refreshed has Asterisk accept a refresh of web1's REGISTER now.
 func refreshed(t *testing.T, m *moveRig) {
 	t.Helper()
@@ -298,8 +351,9 @@ func TestAClientBackAfterTheParkGoesToTheNewerKeeper(t *testing.T) {
 // What keeps a device where it is: a request without its answer, a
 // message in the last two seconds, a REGISTER refresh that may be due
 // within five seconds or none seen, a call (the engine says no), an
-// engine without Asterisk or with calls in the failsafe, and the
-// server's first minute.
+// engine without Asterisk or with calls in the failsafe, and the hour
+// after the server's start, after the engine's last connect and after a
+// call seen in the failsafe.
 func TestABusyDeviceDoesNotMove(t *testing.T) {
 	cases := []struct {
 		name string
@@ -325,12 +379,52 @@ func TestABusyDeviceDoesNotMove(t *testing.T) {
 			_ = m.c.Close(websocket.StatusNormalClosure, "")
 		})
 	}
-	t.Run("first minute", func(t *testing.T) {
+	hour := []struct {
+		name string
+		set  func(t *testing.T, m *moveRig)
+	}{
+		{"server's start", func(t *testing.T, m *moveRig) { m.proxy.started = m.clk.now().Add(-59 * time.Minute) }},
+		{"engine's connect", func(t *testing.T, m *moveRig) {
+			m.calls.set(func(f *fakeCalls) { f.upSince = m.clk.now().Add(-59 * time.Minute) })
+		}},
+		{"failsafe call", func(t *testing.T, m *moveRig) {
+			// A round sees a call in the failsafe; it is over a minute later
+			m.calls.set(func(f *fakeCalls) { f.failsafe = true })
+			m.start()
+			waitFor(t, func() bool {
+				m.proxy.moveMu.Lock()
+				defer m.proxy.moveMu.Unlock()
+				return !m.proxy.failsafeSeen.IsZero()
+			})
+			m.calls.set(func(f *fakeCalls) { f.failsafe = false })
+			m.clk.advance(59 * time.Minute)
+			refreshedOn(t, m.rig, m.c, m.clk)
+		}},
+	}
+	for _, tc := range hour {
+		t.Run("within the hour after the "+tc.name, func(t *testing.T) {
+			m := newMoveRig(t, time.Minute)
+			m.quiet()
+			tc.set(t, m)
+			if tc.name != "failsafe call" {
+				m.start()
+			}
+			stays(t, m.proxy, "web1", "the device moved within the hour after the "+tc.name)
+			_ = m.c.Close(websocket.StatusNormalClosure, "")
+		})
+	}
+	t.Run("an emergency call 59 minutes ago", func(t *testing.T) {
 		m := newMoveRig(t, time.Minute)
+		db := storetest.Migrated(t)
+		ended := m.clk.now().Add(-59 * time.Minute)
+		if _, err := db.Exec(context.Background(), `INSERT INTO calls (id, department_id, direction, from_device_id, emergency, started_at, ended_at)
+			VALUES ('c-112', 1, 'outbound', 'web1', 1, ?, ?)`, store.TimeValue(ended.Add(-time.Minute)), store.TimeValue(ended)); err != nil {
+			t.Fatal(err)
+		}
+		m.proxy.d.Store = db
 		m.quiet()
-		m.proxy.started = m.proxy.now().Add(-legacyKeeperFirst + 10*time.Second)
 		m.start()
-		stays(t, m.proxy, "web1", "the device moved in the server's first minute")
+		stays(t, m.proxy, "web1", "the device moved within the hour after its emergency call")
 		_ = m.c.Close(websocket.StatusNormalClosure, "")
 	})
 	t.Run("no newer keeper", func(t *testing.T) {
@@ -342,10 +436,10 @@ func TestABusyDeviceDoesNotMove(t *testing.T) {
 			t.Fatal(err)
 		}
 		clk.advance(moveQuiet + time.Second)
-		r.proxy.moveEvery = 20 * time.Millisecond
+		calls := readyToMove(r, clk)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go r.proxy.MoveFromOldKeepers(ctx, &fakeCalls{inCall: map[string]bool{}})
+		go r.proxy.MoveFromOldKeepers(ctx, calls)
 		stays(t, r.proxy, "web1", "the device moved with no keeper to go to")
 		_ = c.Close(websocket.StatusNormalClosure, "")
 	})
@@ -362,8 +456,7 @@ func TestADeviceMovesOffAKeeperFromBeforeTheSlots(t *testing.T) {
 	}
 	newer := keeperAt(t, r.ast, base+"-b", "test")
 	clk.advance(2*time.Minute + moveQuiet)
-	calls := &fakeCalls{inCall: map[string]bool{}}
-	r.proxy.moveEvery = 20 * time.Millisecond
+	calls := readyToMove(r, clk)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go r.proxy.MoveFromOldKeepers(ctx, calls)
@@ -387,8 +480,7 @@ func TestADeviceWithACallGoesBackToAKeeperFromBeforeTheSlots(t *testing.T) {
 	c := registerWeb1(t, r)
 	newer := keeperAt(t, r.ast, base+"-b", "test")
 	clk.advance(2*time.Minute + moveQuiet)
-	calls := &fakeCalls{inCall: map[string]bool{}}
-	r.proxy.moveEvery = 20 * time.Millisecond
+	calls := readyToMove(r, clk)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go r.proxy.MoveFromOldKeepers(ctx, calls)
@@ -447,9 +539,226 @@ func TestTheSocketKnowsWhenItsDeviceIsIdle(t *testing.T) {
 	if !s.idle(at.Add(40 * time.Second)) {
 		t.Fatal("not idle after the INVITE's final answer and its ACK")
 	}
+	// An OPTIONS the client never answers is over after timer B
+	s.saw([]byte("OPTIONS sip:dev-web1@x SIP/2.0\r\nCall-ID: o\r\nCSeq: 5 OPTIONS\r\n\r\n"), false, at.Add(36*time.Second))
+	if s.idle(at.Add(40 * time.Second)) {
+		t.Fatal("idle while an OPTIONS to it waits")
+	}
+	s.idle(at.Add(36*time.Second + timerB + time.Second))
+	if len(s.fromServer) != 0 {
+		t.Fatal("an OPTIONS the client never answers keeps the device for good")
+	}
 	s.saw([]byte("REGISTER sip:x SIP/2.0\r\nCall-ID: c\r\nCSeq: 3 REGISTER\r\n\r\n"), true, at.Add(41*time.Second))
 	s.saw([]byte("SIP/2.0 200 OK\r\nCall-ID: c\r\nCSeq: 3 REGISTER\r\nContact: <sip:x@y>;expires=0\r\n\r\n"), false, at.Add(41*time.Second))
 	if s.idle(at.Add(45 * time.Second)) {
 		t.Fatal("idle after an unregister")
 	}
+}
+
+// registerWeb2 opens web2's socket and registers it.
+func registerWeb2(t *testing.T, r *rig) *websocket.Conn {
+	t.Helper()
+	c, status := r.dial("account-2", "web2")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	send(t, c, register("dev-web2"))
+	r.waitArrived(register("dev-web2"))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := r.ast.last().Write(ctx, websocket.MessageText, []byte(registeredFor("dev-web2"))); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Read(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// The engine's connection and the failsafe are checked before each move,
+// not once a round: a round can last minutes (review 109).
+func TestEachMoveChecksTheEngineAndTheFailsafeAgain(t *testing.T) {
+	for _, what := range []string{"no Asterisk", "failsafe"} {
+		t.Run(what, func(t *testing.T) {
+			r, base, clk := twoKeeperRigWithClock(t)
+			keeperAt(t, r.ast, base, "test")
+			clk.advance(2 * time.Minute)
+			c1 := registerWeb1(t, r)
+			c2 := registerWeb2(t, r)
+			keeperAt(t, r.ast, base+"-b", "test")
+			if _, err := sipkeep.Drain(context.Background(), base); err != nil {
+				t.Fatal(err)
+			}
+			clk.advance(moveQuiet + time.Second)
+			calls := readyToMove(r, clk)
+			// The engine loses Asterisk, or the failsafe gets a call, as the
+			// first device moves
+			calls.onMoving = func(string) {
+				calls.set(func(f *fakeCalls) {
+					if what == "failsafe" {
+						f.failsafe = true
+					} else {
+						f.down = true
+					}
+				})
+			}
+			l2 := linkOf(t, r.proxy, "web2")
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			go r.proxy.MoveFromOldKeepers(ctx, calls)
+			if code := closeCode(t, c1); code != CloseMoved {
+				t.Fatalf("close %d", code)
+			}
+			time.Sleep(800 * time.Millisecond)
+			if l2.moved.Load() {
+				t.Fatal("the second device moved after the first move's checks failed")
+			}
+			_ = c2.Close(websocket.StatusNormalClosure, "")
+		})
+	}
+}
+
+// A device whose socket ended since the round listed it is skipped: its
+// state is frozen and may look idle (review 109).
+func TestASocketThatEndedDoesNotMove(t *testing.T) {
+	m := newMoveRig(t, time.Minute)
+	m.quiet()
+	l := linkOf(t, m.proxy, "web1")
+	_ = m.c.Close(websocket.StatusNormalClosure, "")
+	waitFor(t, func() bool { return m.proxy.Open() == 0 })
+	if m.proxy.mayMove(context.Background(), candidate{"web1", l}) {
+		t.Fatal("a socket that ended may move")
+	}
+	if m.proxy.moveAway("web1", l) {
+		t.Fatal("a socket that ended was moved")
+	}
+}
+
+// The engine hears of the move before anything closes; a request of the
+// client that comes after the checks stops the move, and the engine
+// hears it ended (review 109).
+func TestTheEngineHearsFirstAndALastRequestStopsTheMove(t *testing.T) {
+	t.Run("engine first", func(t *testing.T) {
+		m := newMoveRig(t, time.Minute)
+		m.quiet()
+		l := linkOf(t, m.proxy, "web1")
+		closedFirst := make(chan bool, 1)
+		m.calls.onMoving = func(string) { closedFirst <- l.moved.Load() || l.over.Load() }
+		m.start()
+		if code := closeCode(t, m.c); code != CloseMoved {
+			t.Fatalf("close %d", code)
+		}
+		if <-closedFirst {
+			t.Fatal("the socket closed before the engine heard of the move")
+		}
+	})
+	t.Run("a last request", func(t *testing.T) {
+		m := newMoveRig(t, time.Minute)
+		m.quiet()
+		options := "OPTIONS sip:pbx.example SIP/2.0\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:dev-web1@pbx.example>\r\nCall-ID: last\r\nCSeq: 9 OPTIONS\r\n\r\n"
+		once := sync.Once{}
+		m.calls.onMoving = func(string) {
+			once.Do(func() {
+				send(t, m.c, options)
+				m.waitArrived(options)
+			})
+		}
+		l := linkOf(t, m.proxy, "web1")
+		m.start()
+		waitFor(t, func() bool { _, moved := m.calls.counts(); return moved >= 1 })
+		if l.moved.Load() {
+			t.Fatal("the device moved although its request came after the checks")
+		}
+		_ = m.c.Close(websocket.StatusNormalClosure, "")
+	})
+}
+
+// The client gets the REGISTER's answer before the engine hears that the
+// move ended and sends a held call to the new contact (review 109).
+func TestTheRegisterAnswerReachesTheClientBeforeTheEngine(t *testing.T) {
+	m := newMoveRig(t, time.Minute)
+	m.quiet()
+	got := make(chan struct{})
+	lateEngine := make(chan bool, 1)
+	m.calls.onMoved = func(string) {
+		select {
+		case <-got:
+			lateEngine <- false
+		case <-time.After(2 * time.Second):
+			lateEngine <- true
+		}
+	}
+	m.start()
+	if code := closeCode(t, m.c); code != CloseMoved {
+		t.Fatalf("close %d", code)
+	}
+	waitFor(t, func() bool { return m.proxy.Open() == 0 })
+	c := dialWeb1(t, m.rig)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := m.ast.last().Write(ctx, websocket.MessageText, []byte(registered)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Read(ctx); err != nil {
+		t.Fatal(err)
+	}
+	close(got)
+	if <-lateEngine {
+		t.Fatal("the engine heard of the move's end before the client had the REGISTER's answer")
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+}
+
+// A REGISTER on the new keeper that Asterisk does not answer in time is a
+// failed move: the new socket closes, the client comes back to the old
+// keeper inside its park, and a call that went to the old contact
+// meanwhile reaches it (review 109).
+func TestARegisterWithoutAnswerSendsTheDeviceBackToItsCall(t *testing.T) {
+	m := newMoveRig(t, time.Minute)
+	m.quiet()
+	m.start()
+	if code := closeCode(t, m.c); code != CloseMoved {
+		t.Fatalf("close %d", code)
+	}
+	waitFor(t, func() bool { return m.proxy.Open() == 0 && m.old.Held() == 1 })
+	oldConn := m.ast.conns[0]
+	c := dialWeb1(t, m.rig)
+	if m.newer.Held() != 1 {
+		t.Fatalf("the moved device did not go to the newer keeper: newer %d", m.newer.Held())
+	}
+	// A call to the old contact meanwhile: Asterisk sends its INVITE on the
+	// parked connection
+	invite := "INVITE sip:dev-web1@client.invalid SIP/2.0\r\nCall-ID: call-6s\r\nCSeq: 1 INVITE\r\n\r\n"
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := oldConn.Write(ctx, websocket.MessageText, []byte(invite)); err != nil {
+		t.Fatal(err)
+	}
+	if code := closeCode(t, c); code != CloseMoved {
+		t.Fatalf("the new socket without a REGISTER answer ended with %d", code)
+	}
+	m.proxy.moveMu.Lock()
+	fails := m.proxy.fails["web1\x00"+linkOwner(t)]
+	m.proxy.moveMu.Unlock()
+	if fails.n != 1 {
+		t.Fatalf("the move without a REGISTER answer counted %d failures", fails.n)
+	}
+	waitFor(t, func() bool { return m.proxy.Open() == 0 && m.newer.Held() == 0 })
+	c, status := m.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	if _, data, err := c.Read(ctx); err != nil || string(data) != invite {
+		t.Fatalf("the call did not reach the device back on the old keeper: %q, %v", data, err)
+	}
+	if m.old.Held() != 1 {
+		t.Fatalf("old %d", m.old.Held())
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+}
+
+// linkOwner is the keeper owner of account-1's sockets in the rig.
+func linkOwner(t *testing.T) string {
+	t.Helper()
+	return "1:web:11"
 }
