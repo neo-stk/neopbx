@@ -312,3 +312,37 @@ func TestDeletingADepartmentReloadsCalling(t *testing.T) {
 		}
 	})
 }
+
+// PATCH with null clears a DID's destination and a trunk's default
+// destination; a PATCH that leaves the member out keeps it (#390).
+func TestPatchWithNullClearsADestination(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Anna"}).want(t, 201, "extension").data()["id"].(string)
+		to := map[string]any{"kind": "extension", "id": ext}
+		trunk := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"settings": map[string]any{"mode": "address", "host": "192.0.2.10"}, "default_destination": to}).
+			want(t, 201, "trunk").data()["id"].(string)
+		did := owner.do("POST", "/api/dids", map[string]any{"number": "+493023125300", "trunk_id": trunk, "destination": to}).
+			want(t, 201, "DID").data()["id"].(string)
+
+		owner.do("PATCH", "/api/dids/"+did, map[string]any{"name": "Front desk"}).want(t, 200, "DID name")
+		owner.do("PATCH", "/api/trunks/"+trunk, map[string]any{"name": "Carrier 2"}).want(t, 200, "trunk name")
+		if got := owner.do("GET", "/api/dids/"+did, nil).want(t, 200, "DID").data()["destination"]; got == nil {
+			t.Fatal("a PATCH without destination cleared the DID's")
+		}
+		if got := owner.do("GET", "/api/trunks/"+trunk, nil).want(t, 200, "trunk").data()["default_destination"]; got == nil {
+			t.Fatal("a PATCH without default_destination cleared the trunk's")
+		}
+
+		owner.do("PATCH", "/api/dids/"+did, map[string]any{"destination": nil}).want(t, 200, "DID cleared")
+		owner.do("PATCH", "/api/trunks/"+trunk, map[string]any{"default_destination": nil}).want(t, 200, "trunk cleared")
+		if got := owner.do("GET", "/api/dids/"+did, nil).want(t, 200, "DID").data()["destination"]; got != nil {
+			t.Fatalf("the DID still goes to %v", got)
+		}
+		if got := owner.do("GET", "/api/trunks/"+trunk, nil).want(t, 200, "trunk").data()["default_destination"]; got != nil {
+			t.Fatalf("the trunk still goes to %v", got)
+		}
+	})
+}

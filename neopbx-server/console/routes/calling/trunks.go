@@ -190,7 +190,7 @@ type trunkFields struct {
 	Inbound            *bool                    `json:"inbound"`
 	Outbound           *bool                    `json:"outbound"`
 	Enabled            *bool                    `json:"enabled"`
-	DefaultDestination **calling.Destination    `json:"default_destination"`
+	DefaultDestination calling.DestPatch        `json:"default_destination"`
 	// Numbers and DepartmentID are for a new trunk: its DIDs, owned by
 	// the department (the default one when none is given).
 	Numbers      []string `json:"numbers"`
@@ -228,9 +228,7 @@ func (f trunkFields) apply(t *calling.Trunk) {
 	if f.Enabled != nil {
 		t.Enabled = *f.Enabled
 	}
-	if f.DefaultDestination != nil {
-		t.DefaultDestination = *f.DefaultDestination
-	}
+	f.DefaultDestination.Apply(&t.DefaultDestination)
 }
 
 func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
@@ -533,11 +531,11 @@ func (h *handlers) listDIDs(w http.ResponseWriter, r *http.Request) {
 }
 
 type didFields struct {
-	Number       *string               `json:"number"`
-	TrunkID      *string               `json:"trunk_id"`
-	DepartmentID *string               `json:"department_id"`
-	Name         *string               `json:"name"`
-	Destination  **calling.Destination `json:"destination"`
+	Number       *string           `json:"number"`
+	TrunkID      *string           `json:"trunk_id"`
+	DepartmentID *string           `json:"department_id"`
+	Name         *string           `json:"name"`
+	Destination  calling.DestPatch `json:"destination"`
 	calling.HoursPatch
 }
 
@@ -563,9 +561,7 @@ func (f didFields) apply(d *calling.DID) error {
 	if f.Name != nil {
 		d.Name = *f.Name
 	}
-	if f.Destination != nil {
-		d.Destination = *f.Destination
-	}
+	f.Destination.Apply(&d.Destination)
 	return nil
 }
 

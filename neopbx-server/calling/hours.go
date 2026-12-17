@@ -151,6 +151,13 @@ func (p *DestPatch) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// Apply puts a sent destination into dst.
+func (p DestPatch) Apply(dst **Destination) {
+	if p.Set {
+		*dst = p.Value
+	}
+}
+
 // HoursPatch reads the members of OfficeHours a create or a PATCH sends:
 // a member that is there changes, null clears a destination, and an
 // empty schedule_id clears the destinations it does not name.
