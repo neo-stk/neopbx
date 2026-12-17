@@ -149,6 +149,10 @@ type Preferences struct {
 	// file picker.
 	FileTypes    []string `json:"file_types"`
 	MaxFileBytes int64    `json:"max_file_bytes"`
+	// TeamChatsArchived: the server archives the chats of colleagues with
+	// each other every day (archive.go), which the chat says in each such
+	// conversation.
+	TeamChatsArchived bool `json:"team_chats_archived"`
 }
 
 // PreferencesOf reads an account's chat settings.
@@ -163,6 +167,7 @@ func (s *Service) PreferencesOf(ctx context.Context, account int64) (Preferences
 	}
 	st, err := ReadSettings(ctx, s.o.DB)
 	p.DigestMinutes, p.FileTypes, p.MaxFileBytes = st.DigestMinutes, AllowedExtensions(), st.MaxFileBytes
+	p.TeamChatsArchived = st.ArchiveTargetID != "" && st.ArchiveTeamChats
 	return p, err
 }
 

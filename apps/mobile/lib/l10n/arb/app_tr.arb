@@ -394,6 +394,7 @@
   "chatTake": "Üstlen",
   "chatTakePhoto": "Fotoğraf çek",
   "chatTakenBy": "{name} ilgileniyor",
+  "chatTeamArchived": "Bir yedekleme hedefine arşivlendi",
   "chatTooLong": "Mesaj {max} karakterden uzun.",
   "chatTranscriptHint": "E-posta göndermemek için boş bırak.",
   "chatTranscriptTo": "Konuşma dökümünü şu adrese e-postayla gönder",

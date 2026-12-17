@@ -2503,6 +2503,12 @@ abstract class AppLocalizations {
   /// **'with {name}'**
   String chatTakenBy(String name);
 
+  /// Product key chat.team_archived
+  ///
+  /// In en, this message translates to:
+  /// **'Archived to a backup target'**
+  String get chatTeamArchived;
+
   /// Product key chat.too_long
   ///
   /// In en, this message translates to:

@@ -1979,6 +1979,10 @@
       }
     }
   },
+  "chatTeamArchived": "Archived to a backup target",
+  "@chatTeamArchived": {
+    "description": "Product key chat.team_archived"
+  },
   "chatTooLong": "The message is longer than {max} characters.",
   "@chatTooLong": {
     "description": "Product key chat.too_long",

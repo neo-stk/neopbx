@@ -394,6 +394,7 @@
   "chatTake": "รับเรื่อง",
   "chatTakePhoto": "ถ่ายรูป",
   "chatTakenBy": "ดูแลโดย {name}",
+  "chatTeamArchived": "เก็บถาวรไปยังปลายทางสำรองข้อมูล",
   "chatTooLong": "ข้อความยาวเกิน {max} อักขระ",
   "chatTranscriptHint": "เว้นว่างไว้หากไม่ต้องการส่งอีเมล",
   "chatTranscriptTo": "ส่งบันทึกการสนทนาทางอีเมลไปที่",

@@ -394,6 +394,7 @@
   "chatTake": "Взяти",
   "chatTakePhoto": "Зробити фото",
   "chatTakenBy": "у {name}",
+  "chatTeamArchived": "Заархівовано до цілі резервних копій",
   "chatTooLong": "Повідомлення довше за {max} символів.",
   "chatTranscriptHint": "Залиш порожнім, щоб не надсилати листа.",
   "chatTranscriptTo": "Надіслати стенограму листом на",

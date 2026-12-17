@@ -1342,6 +1342,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Bir yedekleme hedefine arşivlendi';
+
+  @override
   String chatTooLong(String max) {
     return 'Mesaj $max karakterden uzun.';
   }

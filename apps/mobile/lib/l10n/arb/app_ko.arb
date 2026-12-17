@@ -394,6 +394,7 @@
   "chatTake": "맡기",
   "chatTakePhoto": "사진 촬영",
   "chatTakenBy": "담당: {name}",
+  "chatTeamArchived": "백업 대상에 보관됨",
   "chatTooLong": "메시지가 {max}자보다 깁니다.",
   "chatTranscriptHint": "메일을 보내지 않으려면 비워 두세요.",
   "chatTranscriptTo": "대화 기록을 보낼 메일 주소",

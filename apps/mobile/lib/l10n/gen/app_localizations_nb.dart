@@ -1338,6 +1338,9 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Arkivert til et sikkerhetskopimål';
+
+  @override
   String chatTooLong(String max) {
     return 'Meldingen er lengre enn $max tegn.';
   }

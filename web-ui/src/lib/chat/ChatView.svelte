@@ -238,6 +238,7 @@
 				}}
 				onmembers={() => (membersOf = chat.current)}
 				ontransfer={() => (transferOf = chat.current)}
+				archived={prefs?.team_chats_archived ?? false}
 			/>
 			<Thread {chat} {me} {accept} {quickReplies} />
 		{:else if selected && chat.threadError}

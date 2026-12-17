@@ -394,6 +394,7 @@
   "chatTake": "Overtag",
   "chatTakePhoto": "Tag et foto",
   "chatTakenBy": "hos {name}",
+  "chatTeamArchived": "Arkiveret til et backupmål",
   "chatTooLong": "Beskeden er længere end {max} tegn.",
   "chatTranscriptHint": "Lad feltet være tomt for ikke at sende mail.",
   "chatTranscriptTo": "Send udskriften pr. mail til",

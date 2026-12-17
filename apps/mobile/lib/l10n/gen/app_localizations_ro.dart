@@ -1344,6 +1344,9 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Arhivat într-o destinație de backup';
+
+  @override
   String chatTooLong(String max) {
     return 'Mesajul are mai mult de $max caractere.';
   }

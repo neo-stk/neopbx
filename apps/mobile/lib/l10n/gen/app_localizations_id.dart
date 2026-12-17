@@ -1343,6 +1343,9 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Diarsipkan ke target cadangan';
+
+  @override
   String chatTooLong(String max) {
     return 'Pesan lebih panjang dari $max karakter.';
   }

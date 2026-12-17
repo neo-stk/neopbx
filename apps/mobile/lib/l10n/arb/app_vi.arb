@@ -394,6 +394,7 @@
   "chatTake": "Nhận",
   "chatTakePhoto": "Chụp ảnh",
   "chatTakenBy": "do {name} phụ trách",
+  "chatTeamArchived": "Đã lưu trữ vào một đích sao lưu",
   "chatTooLong": "Tin nhắn dài hơn {max} ký tự.",
   "chatTranscriptHint": "Để trống nếu không muốn gửi email.",
   "chatTranscriptTo": "Gửi bản ghi cuộc trò chuyện qua email tới",

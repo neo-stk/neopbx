@@ -1338,6 +1338,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'مؤرشفة في وجهة نسخ احتياطي';
+
+  @override
   String chatTooLong(String max) {
     return 'الرسالة أطول من $max حرف.';
   }

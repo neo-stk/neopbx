@@ -4,17 +4,22 @@
   the largest file and the malware check, the mail about missed
   messages, and how long website visitors of the live chat are kept. They are the server's: a system role with chat.edit saves them
   (after the password again in a browser), everyone else reads them.
+  The daily archive to a backup target also needs backup.view: without
+  it the select and the box stay read only.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { getChatSettings, saveChatSettings, type ChatSettings } from '#lib/api/chat.ts';
+	import { formatDate } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
 
 	let settings = $state.raw<ChatSettings | null>(null);
@@ -24,7 +29,10 @@
 	let status = $state('');
 	let tone = $state<'ok' | 'error'>('ok');
 	let values = $state<
-		Record<'retention' | 'closeAfter' | 'edit' | 'maxMB' | 'digest' | 'clamd' | 'visitors', string | number>
+		Record<
+			'retention' | 'closeAfter' | 'edit' | 'maxMB' | 'digest' | 'clamd' | 'visitors' | 'archive',
+			string | number
+		>
 	>({
 		retention: '0',
 		visitors: '30',
@@ -32,7 +40,38 @@
 		edit: '60',
 		maxMB: '25',
 		digest: '0',
-		clamd: ''
+		clamd: '',
+		archive: ''
+	});
+	let archiveTeam = $state(false);
+
+	/** Off, then the backup targets; a target the reader may not see keeps a plain name */
+	const archiveOptions = $derived.by(() => {
+		if (!settings) return [];
+		const out = [
+			{ value: '', label: t('chat.settings.archive_off') },
+			...settings.archive_targets.map((x) => ({ value: x.id, label: x.name }))
+		];
+		const id = settings.archive_target_id;
+		if (id && !settings.archive_targets.some((x) => x.id === id)) {
+			out.push({ value: id, label: t('chat.settings.archive_hidden_target') });
+		}
+		return out;
+	});
+
+	/** The saved archive's last run, in one line; the error itself only with backup.view */
+	const archiveStatus = $derived.by(() => {
+		const a = settings?.archive;
+		if (!a) return '';
+		if (a.failed)
+			return settings?.can_edit_archive && a.last_error
+				? t('chat.settings.archive_failed', { error: a.last_error })
+				: t('chat.settings.archive_failed_hidden');
+		if (!a.last_run_at || !a.archived_through) return t('chat.settings.archive_waiting');
+		const date = formatDate(a.archived_through, { style: 'long' });
+		return a.encrypted
+			? t('chat.settings.archive_through', { date })
+			: t('chat.settings.archive_through_plain', { date });
 	});
 
 	function fill(s: ChatSettings) {
@@ -44,8 +83,10 @@
 			edit: String(s.edit_minutes),
 			maxMB: String(Math.round((s.max_file_bytes / (1024 * 1024)) * 10) / 10),
 			digest: String(s.digest_minutes),
-			clamd: s.clamd_address
+			clamd: s.clamd_address,
+			archive: s.archive_target_id
 		};
+		archiveTeam = s.archive_team_chats;
 	}
 
 	async function load() {
@@ -77,7 +118,10 @@
 					edit_minutes: num(values.edit),
 					max_file_bytes: Math.round(Number(values.maxMB || 0) * 1024 * 1024),
 					digest_minutes: num(values.digest),
-					clamd_address: String(values.clamd).trim()
+					clamd_address: String(values.clamd).trim(),
+					...(settings?.can_edit_archive
+						? { archive_target_id: String(values.archive), archive_team_chats: archiveTeam }
+						: {})
 				})
 			);
 			fill(s);
@@ -209,6 +253,41 @@
 						bind:value={values.digest}
 					/>{/snippet}
 			</Field>
+			<div class="archive">
+				<Field
+					label={t('chat.settings.archive')}
+					hint={settings.can_edit_archive
+						? t('chat.settings.archive_hint')
+						: t('chat.settings.archive_needs_backup_view')}
+					width="medium"
+				>
+					{#snippet children(f)}<Select
+							{...f}
+							options={archiveOptions}
+							disabled={!settings?.can_edit_archive}
+							bind:value={values.archive}
+						/>{/snippet}
+				</Field>
+				{#if values.archive && !settings.archive.encrypted}
+					<p class="archive-line is-warning">{t('chat.settings.archive_plain')}</p>
+				{/if}
+				{#if settings.archive_target_id && values.archive === settings.archive_target_id}
+					<p class={['archive-line', settings.archive.failed && 'is-error']}>{archiveStatus}</p>
+					{#if settings.archive.second_name}
+						<p class="archive-line is-warning">
+							{t('chat.settings.archive_second_name', { name: settings.archive.second_name })}
+						</p>
+					{/if}
+				{/if}
+			</div>
+			{#if values.archive}
+				<Checkbox
+					label={t('chat.settings.archive_team')}
+					hint={t('chat.settings.archive_team_hint')}
+					disabled={!settings.can_edit_archive}
+					bind:checked={archiveTeam}
+				/>
+			{/if}
 		</fieldset>
 		{#if settings.can_edit}
 			<div class="form-actions">
@@ -231,6 +310,27 @@
 		margin: 0;
 		padding: 0;
 		border: 0;
+	}
+	/* The lines under the select belong to it: no field gap before them */
+	.archive {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		margin-bottom: var(--space-4);
+	}
+	.archive :global(.form-group) {
+		margin-bottom: 0;
+	}
+	.archive-line {
+		margin: 0;
+		font-size: var(--text-sm);
+		color: var(--text-muted);
+	}
+	.archive-line.is-warning {
+		color: var(--warning);
+	}
+	.archive-line.is-error {
+		color: var(--danger);
 	}
 	.form-actions {
 		display: flex;

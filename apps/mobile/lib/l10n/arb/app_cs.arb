@@ -394,6 +394,7 @@
   "chatTake": "Převzít",
   "chatTakePhoto": "Vyfotit",
   "chatTakenBy": "vyřizuje {name}",
+  "chatTeamArchived": "Archivováno do cíle záloh",
   "chatTooLong": "Zpráva je delší než {max} znaků.",
   "chatTranscriptHint": "Nechte prázdné, pokud nechcete e-mail posílat.",
   "chatTranscriptTo": "Poslat přepis e-mailem na",

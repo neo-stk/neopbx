@@ -58419,7 +58419,7 @@
           "chat"
         ],
         "summary": "Change the chat's settings",
-        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Writes `chat.settings_changed`. 400 `chat_settings_invalid`.",
+        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule's passphrase came or went, notes whether it is encrypted from then on. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58458,6 +58458,13 @@
                   },
                   "visitor_retention_days": {
                     "type": "integer"
+                  },
+                  "archive_target_id": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "archive_team_chats": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -91514,7 +91521,8 @@
           "digest_mail",
           "digest_minutes",
           "file_types",
-          "max_file_bytes"
+          "max_file_bytes",
+          "team_chats_archived"
         ],
         "additionalProperties": false,
         "properties": {
@@ -91538,6 +91546,10 @@
             "type": "integer",
             "minimum": 0,
             "description": "The largest file the chat takes."
+          },
+          "team_chats_archived": {
+            "type": "boolean",
+            "description": "The server archives the chats of colleagues with each other every day; the chat says so in each such conversation."
           }
         }
       },
@@ -91647,8 +91659,13 @@
           "digest_minutes",
           "clamd_address",
           "visitor_retention_days",
+          "archive_target_id",
+          "archive_team_chats",
           "can_edit",
-          "file_types"
+          "file_types",
+          "can_edit_archive",
+          "archive_targets",
+          "archive"
         ],
         "additionalProperties": false,
         "properties": {
@@ -91686,6 +91703,14 @@
             "maximum": 3650,
             "description": "Website visitors of the live chat (their session, messages and the chat with them) are deleted this long after they were last seen."
           },
+          "archive_target_id": {
+            "type": "string",
+            "description": "The backup target the chat is archived to every day; empty for none."
+          },
+          "archive_team_chats": {
+            "type": "boolean",
+            "description": "The archive also takes the chats of colleagues with each other; without it only conversations with people outside go."
+          },
           "can_edit": {
             "type": "boolean",
             "description": "Only a system role with chat.edit changes the settings."
@@ -91696,6 +91721,72 @@
               "type": "string"
             },
             "description": "The file extensions the chat takes."
+          },
+          "can_edit_archive": {
+            "type": "boolean",
+            "description": "The archive's members also need backup.view from a system role."
+          },
+          "archive_targets": {
+            "type": "array",
+            "description": "The backup targets the archive can go to; empty without backup.view.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "archive": {
+            "type": "object",
+            "description": "How far the archive got. Read only.",
+            "required": [
+              "archived_through",
+              "last_run_at",
+              "last_error",
+              "failed",
+              "second_name",
+              "encrypted"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "archived_through": {
+                "type": "string",
+                "description": "The last day written (YYYY-MM-DD in the server's time zone); empty before the first."
+              },
+              "last_run_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "last_error": {
+                "type": "string",
+                "description": "Why the last run stopped; empty when it went through. The error may name the target's path, host or bucket, so only backup.view from a system role reads it; everyone else reads \"The last archive run failed.\""
+              },
+              "failed": {
+                "type": "boolean",
+                "description": "The last run stopped with an error."
+              },
+              "second_name": {
+                "type": "string",
+                "description": "The file the last run that wrote days put under a second name (chat-YYYY-MM-DD-2.tar.gz), because the target held a file of that day already; empty for none."
+              },
+              "encrypted": {
+                "type": "boolean",
+                "description": "The archive's files are encrypted with the backup schedule's passphrase, as the backups are; false when the schedule has none, and then they are written unencrypted. An archive saved while the schedule had a passphrase stops when it is gone, until the archive is saved again."
+              }
+            }
           }
         }
       },

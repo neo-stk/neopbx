@@ -1334,6 +1334,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => '백업 대상에 보관됨';
+
+  @override
   String chatTooLong(String max) {
     return '메시지가 $max자보다 깁니다.';
   }

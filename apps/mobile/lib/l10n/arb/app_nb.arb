@@ -394,6 +394,7 @@
   "chatTake": "Ta over",
   "chatTakePhoto": "Ta et bilde",
   "chatTakenBy": "hos {name}",
+  "chatTeamArchived": "Arkivert til et sikkerhetskopimål",
   "chatTooLong": "Meldingen er lengre enn {max} tegn.",
   "chatTranscriptHint": "La feltet stå tomt for å ikke sende e-post.",
   "chatTranscriptTo": "Send samtaleloggen på e-post til",

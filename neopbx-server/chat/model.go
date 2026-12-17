@@ -334,6 +334,13 @@ var (
 	ErrScheduleInvalid = problem(http.StatusBadRequest, "schedule_invalid")
 )
 
+// ErrArchiveTargetInvalid refuses an archive target that is no backup
+// target.
+var ErrArchiveTargetInvalid = problem(http.StatusBadRequest, "chat_archive_target_invalid")
+
+// ErrArchiveTargetOff refuses a backup target that is turned off.
+var ErrArchiveTargetOff = problem(http.StatusBadRequest, "chat_archive_target_off")
+
 func runes(s string) int { return utf8.RuneCountInString(s) }
 
 // cut shortens s to n runes.

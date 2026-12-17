@@ -331,6 +331,7 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
             _ConversationHeader(
               conversation: conv,
               peerInfo: peerInfo,
+              teamArchived: ref.watch(chatControllerProvider).preferences?.teamChatsArchived ?? false,
               showBack: widget.showBack,
               onBack: widget.onBack,
               callableTarget: callableTarget,
@@ -616,10 +617,12 @@ class _ConversationHeader extends StatelessWidget {
     required this.onMore,
     this.onBack,
     this.onCall,
+    this.teamArchived = false,
   });
 
   final ChatConversation conversation;
   final ChatPeerInfo? peerInfo;
+  final bool teamArchived;
   final bool showBack;
   final VoidCallback? onBack;
   final String? callableTarget;
@@ -632,7 +635,9 @@ class _ConversationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.neo;
-    final subtitle = sanitizeChatSingleLine(conversationHeaderSubtitle(conversation, peerInfo, l10n));
+    final subtitle = sanitizeChatSingleLine(
+      conversationHeaderSubtitle(conversation, peerInfo, l10n, teamArchived: teamArchived),
+    );
     final cleanTitle = sanitizeChatSingleLine(conversation.title);
 
     return Container(

@@ -5,14 +5,19 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // The chat routes, through the whole pipeline: one server for every part,
@@ -25,6 +30,8 @@ func TestChatRoutesThroughThePipeline(t *testing.T) {
 		t.Run("sockets", func(t *testing.T) { chatMessagesReachTheSocketsOfTheConversationsReadersOnly(t, ls, db, owner, main) })
 		t.Run("files", func(t *testing.T) { chatFilesAreCheckedAndServedOnlyToReadersWithSafeHeaders(t, ls, owner, main) })
 		t.Run("settings", func(t *testing.T) { chatSettingsAreTheServersAndNeedASystemRoleAndAStepUp(t, ls, db, owner, main) })
+		t.Run("archive", func(t *testing.T) { theChatArchiveNeedsBackupViewAndABackupTarget(t, ls, db, owner, main) })
+		t.Run("archive-run", func(t *testing.T) { theWiredArchiveStopsWhenThePassphraseDoesNotOpen(t, ls, db, owner, main) })
 		t.Run("sms", func(t *testing.T) { anSMSComesInThroughTheWebhookAndTheAnswerGoesOut(t, ls, db, owner, main) })
 		t.Run("file-limit", func(t *testing.T) { aTooLargeUploadIsRefusedBeforeItIsRead(t, db, owner) })
 	})
@@ -234,6 +241,207 @@ func chatSettingsAreTheServersAndNeedASystemRoleAndAStepUp(t *testing.T, s *live
 	}
 	if a := mia.do("GET", "/api/chat/sms", nil).want(t, 200, "mia reads sms"); strings.Contains(string(a.raw), token) {
 		t.Errorf("a manager reads the webhook's token: %s", a.raw)
+	}
+}
+
+// theChatArchiveNeedsBackupViewAndABackupTarget: the archive sends
+// conversations to a backup target, so changing it needs backup.view as
+// well as the chat's settings, takes only a backup target, and is audited
+// with the old and the new value.
+func theChatArchiveNeedsBackupViewAndABackupTarget(t *testing.T, s *liveServer, db *store.DB, owner *client, main string) {
+	owner.stepUp(ownerPassword)
+	id := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}).
+		want(t, 201, "target").data()["id"].(string)
+	owner.do("POST", "/api/roles", map[string]any{"key": "chat_admin", "name": "Chat admin", "base_role": "system_admin",
+		"permissions": []string{"chat.view", "chat.edit"}}).want(t, 201, "system role")
+	account := s.addUser(owner, "lena", main, "user")
+	if _, err := db.Exec(t.Context(), `UPDATE accounts SET system_role = 'chat_admin' WHERE id = ?`, account); err != nil {
+		t.Fatal(err)
+	}
+	lena := s.login("lena", "lena-password", "192.0.2.231")
+	lena.stepUp("lena-password")
+	st := lena.do("GET", "/api/chat/settings", nil).want(t, 200, "lena reads").data()
+	if st["can_edit"] != true || st["can_edit_archive"] != false || len(st["archive_targets"].([]any)) != 0 {
+		t.Errorf("the chat admin's view %v", st)
+	}
+	for _, in := range []map[string]any{{"archive_target_id": id}, {"archive_team_chats": true}} {
+		if a := lena.do("PATCH", "/api/chat/settings", in); a.status != 403 || a.code() != "permission_denied" || !strings.Contains(string(a.raw), "backup.view") {
+			t.Errorf("a chat admin without backup.view changes the archive %v: %d %s", in, a.status, a.raw)
+		}
+	}
+	// The archive as it is goes along with the other settings.
+	lena.do("PATCH", "/api/chat/settings", map[string]any{"edit_minutes": 45, "archive_target_id": "", "archive_team_chats": false}).want(t, 200, "lena saves")
+	off := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive off", "kind": "folder", "path": t.TempDir(), "enabled": false}).
+		want(t, 201, "target off").data()["id"].(string)
+	if a := owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": off}); a.status != 400 || a.code() != "chat_archive_target_off" {
+		t.Errorf("a backup target that is off: %d %s", a.status, a.raw)
+	}
+	for _, bad := range []string{"999999", "abc"} {
+		if a := owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": bad}); a.status != 400 || a.code() != "chat_archive_target_invalid" {
+			t.Errorf("the archive target %q: %d %s", bad, a.status, a.raw)
+		}
+	}
+	st = owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": id, "archive_team_chats": true}).want(t, 200, "owner sets").data()
+	targets, _ := st["archive_targets"].([]any)
+	if st["archive_target_id"] != id || st["archive_team_chats"] != true || st["can_edit_archive"] != true || len(targets) != 2 ||
+		targets[0].(map[string]any)["name"] != "Archive" {
+		t.Errorf("the archive set %v", st)
+	}
+	if p := lena.do("GET", "/api/chat/preferences", nil).want(t, 200, "preferences").data(); p["team_chats_archived"] != true {
+		t.Errorf("the chat does not tell the team that their chats are archived: %v", p)
+	}
+	owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": ""}).want(t, 200, "owner turns it off")
+	if p := lena.do("GET", "/api/chat/preferences", nil).want(t, 200, "preferences").data(); p["team_chats_archived"] != false {
+		t.Errorf("team chats count as archived with the archive off: %v", p)
+	}
+	rows, err := db.Query(t.Context(), `SELECT details FROM audit_log WHERE action = 'chat.archive_changed' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []map[string]any
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		var d map[string]any
+		_ = json.Unmarshal([]byte(raw), &d)
+		got = append(got, d)
+	}
+	rows.Close()
+	if len(got) != 2 || got[0]["previous_target_id"] != "" || got[0]["target_id"] != id || got[0]["previous_team_chats"] != false ||
+		got[0]["team_chats"] != true || got[1]["previous_target_id"] != id || got[1]["target_id"] != "" || got[1]["team_chats"] != nil {
+		t.Errorf("the audit entries %v", got)
+	}
+}
+
+// theWiredArchiveStopsWhenThePassphraseDoesNotOpen: the archive as the
+// server wires it, with the backup schedule's sealed passphrase. Sealed
+// with another server's secret (a database restored without its secret),
+// the run stops with an error and writes nothing; with the passphrase
+// that opens, the day goes out encrypted.
+func theWiredArchiveStopsWhenThePassphraseDoesNotOpen(t *testing.T, s *liveServer, db *store.DB, owner *client, main string) {
+	ctx := t.Context()
+	owner.stepUp(ownerPassword)
+	dir := t.TempDir()
+	tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Chat archive", "kind": "folder", "path": dir}).
+		want(t, 201, "target").data()["id"].(string)
+	owner.do("PUT", "/api/backups/schedule", map[string]any{"enabled": false, "frequency": "daily", "time": "02:00", "keep_count": 7,
+		"passphrase": "the schedule's passphrase"}).want(t, 200, "passphrase")
+	st := owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": tgt, "archive_team_chats": true}).want(t, 200, "archive on").data()
+	if a := st["archive"].(map[string]any); a["encrypted"] != true {
+		t.Errorf("the archive with a passphrase %v", a)
+	}
+	defer func() {
+		owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": "", "archive_team_chats": false}).want(t, 200, "archive off")
+	}()
+	benID := s.addUser(owner, "ben-archive", main, "user")
+	c := owner.do("POST", "/api/chat/conversations", map[string]any{"kind": "direct", "account_id": benID}).want(t, 201, "start").data()
+	owner.do("POST", "/api/chat/conversations/"+c["id"].(string)+"/messages", map[string]any{"body": "archived with the real wiring"}).want(t, 201, "send")
+	// The message goes back a day and a half, the mark and the team
+	// chats' start before it.
+	now := s.clock.Now()
+	today := now.In(serverzone.Location())
+	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE chat_messages SET created_at = ? WHERE body = 'archived with the real wiring'`, []any{store.TimeValue(now.Add(-36 * time.Hour))}},
+		{`UPDATE server_config SET value = ? WHERE key = 'chat.archive_through'`, []any{today.AddDate(0, 0, -4).Format("2006-01-02")}},
+		{`UPDATE server_config SET value = ? WHERE key = 'chat.archive_team_since'`, []any{now.Add(-10 * 24 * time.Hour).UTC().Format(time.RFC3339Nano)}},
+	} {
+		if _, err := db.Exec(ctx, q.sql, q.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sealed string
+	if err := db.QueryRow(ctx, `SELECT value FROM server_config WHERE key = 'backup.schedule_passphrase'`).Scan(&sealed); err != nil {
+		t.Fatal(err)
+	}
+	other, err := auth.NewSealer(strings.Repeat("c", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := other.Seal("the schedule's passphrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	setSealed := func(v string) {
+		if _, err := db.Exec(ctx, `UPDATE server_config SET value = ? WHERE key = 'backup.schedule_passphrase'`, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := func() []string {
+		var out []string
+		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				out = append(out, filepath.Base(p))
+			}
+			return nil
+		})
+		return out
+	}
+	setSealed(foreign)
+	if _, err := s.srv.Chat().RunArchive(ctx); err == nil || !strings.Contains(err.Error(), "does not open") {
+		t.Errorf("the archive with a passphrase that does not open: %v", err)
+	}
+	if got := files(); len(got) != 0 {
+		t.Errorf("the archive wrote %v with a passphrase that does not open", got)
+	}
+	// The error may name the target's path, host or bucket: only
+	// backup.view from a system role reads it, a department's manager
+	// reads that the run failed.
+	a := owner.do("GET", "/api/chat/settings", nil).want(t, 200, "owner reads").data()["archive"].(map[string]any)
+	if a["failed"] != true || !strings.Contains(a["last_error"].(string), "does not open") {
+		t.Errorf("the owner's archive status %v", a)
+	}
+	s.addUser(owner, "mara-archive", main, "manager")
+	mara := s.login("mara-archive", "mara-archive-password", "192.0.2.232")
+	ms := mara.do("GET", "/api/chat/settings", nil).want(t, 200, "manager reads").data()
+	if a := ms["archive"].(map[string]any); a["failed"] != true || a["last_error"] != "The last archive run failed." || len(ms["archive_targets"].([]any)) != 0 {
+		t.Errorf("the manager's archive status %v", ms)
+	}
+	setSealed(sealed)
+	if _, err := s.srv.Chat().RunArchive(ctx); err != nil {
+		t.Fatalf("the archive with its passphrase: %v", err)
+	}
+	if got := files(); len(got) != 1 || !strings.HasSuffix(got[0], ".tar.gz.age") {
+		t.Errorf("the archive with its passphrase wrote %v", got)
+	}
+	// The passphrase removed: nothing goes plain until Chat settings is
+	// saved again, as it is, which writes the change in the audit log.
+	owner.do("PUT", "/api/backups/schedule", map[string]any{"enabled": false, "frequency": "daily", "time": "02:00", "keep_count": 7,
+		"passphrase": ""}).want(t, 200, "passphrase removed")
+	again := func() {
+		if _, err := db.Exec(ctx, `UPDATE server_config SET value = ? WHERE key = 'chat.archive_through'`, today.AddDate(0, 0, -4).Format("2006-01-02")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again()
+	if _, err := s.srv.Chat().RunArchive(ctx); err == nil || !strings.Contains(err.Error(), "no passphrase any more") {
+		t.Errorf("the archive after the passphrase was removed: %v", err)
+	}
+	if got := files(); len(got) != 1 {
+		t.Errorf("the archive without its passphrase wrote %v", got)
+	}
+	st = owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": tgt, "archive_team_chats": true}).want(t, 200, "saved again").data()
+	if a := st["archive"].(map[string]any); a["encrypted"] != false {
+		t.Errorf("the archive without a passphrase %v", a)
+	}
+	var details string
+	if err := db.QueryRow(ctx, `SELECT details FROM audit_log WHERE action = 'chat.archive_changed' ORDER BY id DESC LIMIT 1`).Scan(&details); err != nil ||
+		!strings.Contains(details, `"encrypted":false`) {
+		t.Errorf("the save without a passphrase is not audited: %s %v", details, err)
+	}
+	again()
+	if _, err := s.srv.Chat().RunArchive(ctx); err != nil {
+		t.Fatalf("the archive saved again: %v", err)
+	}
+	got := files()
+	slices.Sort(got)
+	if len(got) != 2 || !strings.HasSuffix(got[0], "-2.tar.gz") || !strings.HasSuffix(got[1], ".tar.gz.age") {
+		t.Errorf("after saving again the target holds %v; the day again under a second name, plain", got)
 	}
 }
 

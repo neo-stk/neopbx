@@ -67,13 +67,7 @@ func newPayloadWriter(path, passphrase string, now time.Time) (*payloadWriter, e
 	p := &payloadWriter{file: f, sum: sha256.New(), now: now}
 	var w io.Writer = io.MultiWriter(f, p.sum)
 	if passphrase != "" {
-		r, err := age.NewScryptRecipient(passphrase)
-		if err != nil {
-			f.Close()
-			return nil, err
-		}
-		r.SetWorkFactor(scryptWorkFactor)
-		if p.enc, err = age.Encrypt(w, r); err != nil {
+		if p.enc, err = Encrypt(w, passphrase); err != nil {
 			f.Close()
 			return nil, err
 		}
@@ -82,6 +76,19 @@ func newPayloadWriter(path, passphrase string, now time.Time) (*payloadWriter, e
 	p.gz, _ = gzip.NewWriterLevel(w, gzip.DefaultCompression)
 	p.tw = tar.NewWriter(p.gz)
 	return p, nil
+}
+
+// Encrypt encrypts what is written to w with a passphrase the way a
+// backup's payload is: age with scrypt. Other files that go to the backup
+// targets (the chat archive) use it, so they are no weaker than the
+// backups. Close finishes the encryption.
+func Encrypt(w io.Writer, passphrase string) (io.WriteCloser, error) {
+	r, err := age.NewScryptRecipient(passphrase)
+	if err != nil {
+		return nil, err
+	}
+	r.SetWorkFactor(scryptWorkFactor)
+	return age.Encrypt(w, r)
 }
 
 // addFile copies a file from disk into the payload at name.

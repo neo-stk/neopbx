@@ -394,6 +394,7 @@
   "chatTake": "Atender",
   "chatTakePhoto": "Hacer una foto",
   "chatTakenBy": "con {name}",
+  "chatTeamArchived": "Archivado en un destino de copia",
   "chatTooLong": "El mensaje supera los {max} caracteres.",
   "chatTranscriptHint": "Déjalo vacío para no enviar correo.",
   "chatTranscriptTo": "Enviar la transcripción por correo a",

@@ -578,7 +578,21 @@ String conversationPreviewText(
 }
 
 /// Subtitle under a conversation's title (header or external status).
-String conversationHeaderSubtitle(ChatConversation c, ChatPeerInfo? peerInfo, AppLocalizations l10n) {
+///
+/// While the server archives the chats of colleagues with each other
+/// ([teamArchived]), a team conversation's line says so.
+String conversationHeaderSubtitle(
+  ChatConversation c,
+  ChatPeerInfo? peerInfo,
+  AppLocalizations l10n, {
+  bool teamArchived = false,
+}) {
+  final line = _conversationLine(c, peerInfo, l10n);
+  if (!teamArchived || c.kind == 'external') return line;
+  return [line, l10n.chatTeamArchived].where((s) => s.isNotEmpty).join(', ');
+}
+
+String _conversationLine(ChatConversation c, ChatPeerInfo? peerInfo, AppLocalizations l10n) {
   switch (c.kind) {
     case 'direct':
       if (peerInfo != null) return presenceLabelFor(peerInfo, l10n);

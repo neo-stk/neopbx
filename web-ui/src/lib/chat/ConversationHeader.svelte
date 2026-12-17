@@ -4,6 +4,8 @@
   waits, and the menu with what the reader may do: members, rename, mute,
   hand on, close or open again, export, leave and delete (apart, asking
   first). A website visitor's conversation also shows who the visitor is. Each action says near here that it worked or why not.
+  While the server archives the chats of colleagues (archived), a team
+  conversation says so in its line.
 -->
 <script lang="ts">
 	import {
@@ -38,9 +40,20 @@
 		ongone: () => void;
 		onmembers: () => void;
 		ontransfer: () => void;
+		/** The server archives the chats of colleagues with each other */
+		archived?: boolean;
 	}
 
-	let { conversation: c, me, back, onchange, ongone, onmembers, ontransfer }: Props = $props();
+	let {
+		conversation: c,
+		me,
+		back,
+		onchange,
+		ongone,
+		onmembers,
+		ontransfer,
+		archived = false
+	}: Props = $props();
 
 	let busy = $state(false);
 	let showVisitor = $state(false);
@@ -146,6 +159,7 @@
 				/>{/if}
 			{#if sub}<span>{sub}</span>{/if}
 			{#if c.contact?.opted_out}<span class="opted-out">{t('chat.contact_opted_out')}</span>{/if}
+			{#if archived && c.kind !== 'external'}<span>{t('chat.team_archived')}</span>{/if}
 		</p>
 	</div>
 	<div class="actions">

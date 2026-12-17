@@ -394,6 +394,7 @@
   "chatTake": "Overnemen",
   "chatTakePhoto": "Maak een foto",
   "chatTakenBy": "bij {name}",
+  "chatTeamArchived": "Gearchiveerd naar een back-updoel",
   "chatTooLong": "Het bericht is langer dan {max} tekens.",
   "chatTranscriptHint": "Laat dit leeg om geen mail te sturen.",
   "chatTranscriptTo": "Transcript mailen naar",
