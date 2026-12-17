@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.581"
+VERSION="0.0.582"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -692,21 +692,29 @@ api() {
 	curl -fsS --max-time 5 "http://127.0.0.1:$(server_port)$1"
 }
 
-# console_url: the address people open, from the external address or the
-# host's first address
-console_url() {
+# lan_address: the host's address on its own network, for the plain HTTP
+# console: its first address, else the address of the route out
+lan_address() {
 	local host
-	host=$(env_get NEOPBX_EXTERNAL_ADDRESS)
+	host=$(hostname -I 2>/dev/null | awk '{print $1}')
 	if [ -z "$host" ]; then
-		host=$(hostname -I 2>/dev/null | awk '{print $1}')
-	fi
-	if [ -z "$host" ]; then
-		# The address of the route out; a lookup only, nothing is sent
+		# A lookup only, nothing is sent
 		host=$(ip -o route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
 	fi
-	host=$(env_get NEOPBX_PUBLIC_HOST "$host")
-	case "$host" in *:*) host="[$host]" ;; esac
+	printf '%s\n' "$host"
+}
+
+# console_url: the address people open. With HTTPS the public host name or
+# the external address; plain HTTP is for this network, so the LAN address,
+# never the external one, whose port the docs keep closed to the internet
+# (#155)
+console_url() {
+	local host
 	if https_on; then
+		host=$(env_get NEOPBX_EXTERNAL_ADDRESS)
+		[ -n "$host" ] || host=$(lan_address)
+		host=$(env_get NEOPBX_PUBLIC_HOST "$host")
+		case "$host" in *:*) host="[$host]" ;; esac
 		local port
 		port=$(env_get NEOPBX_HTTPS_PORT 443)
 		if [ "$port" = 443 ]; then
@@ -716,7 +724,16 @@ console_url() {
 		fi
 		return
 	fi
+	host=$(lan_address)
+	case "$host" in *:*) host="[$host]" ;; esac
 	printf 'http://%s:%s/\n' "${host:-<this server>}" "$(server_port)"
+}
+
+# console_note: under the console's address with plain HTTP, where it can
+# be opened from
+console_note() {
+	https_on && return 0
+	say "          Plain HTTP, for this network only: keep port $(server_port) closed to the internet."
 }
 
 # https_on: the server serves HTTPS (NEOPBX_HTTPS)
@@ -901,6 +918,7 @@ cmd_install() {
 	say ""
 	say "${BOLD}NeoPBX is running.${NC}"
 	say "  Console:  $(console_url)"
+	console_note
 	if [ "$SETUP" = true ] && [ -f "$(data_root)/neopbx/$FIRST_PASSWORD_FILE" ]; then
 		say "  Sign in:  as $OWNER, with the password in $(data_root)/neopbx/$FIRST_PASSWORD_FILE"
 		say "            (sudo bash $DIR/neopbx-docker.sh owner-password prints it)"
@@ -1082,6 +1100,7 @@ cmd_status() {
 		say "Keeper:   $(health_of "$KEEPER_CONTAINER")"
 	fi
 	say "Console:  $(console_url)"
+	console_note
 	warn_setup_open
 	if [ -f "$(data_root)/neopbx/$FIRST_PASSWORD_FILE" ]; then
 		warn "$(data_root)/neopbx/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console, then delete the file."

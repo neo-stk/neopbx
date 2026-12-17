@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.581"
+VERSION="0.0.582"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.580"
-PIN_COMMIT="6cee16ec5bbb538704ddf2ed5a8563e14a0cb945"
-PIN_SERVER_AMD64="sha256:847528ca18ed7cad17b6797c7b9c0db3e61e46f15af682d89c511ed2d6a88161"
-PIN_SERVER_ARM64="sha256:b5c1b58e7152e0209afb9eba69b4115b4dfc3f726b01979ac6259939f5d9ddec"
+PIN_VERSION="0.0.582"
+PIN_COMMIT="15dd3e5e4d9e1ad05bdf0b3e0bfff9d9728bebc6"
+PIN_SERVER_AMD64="sha256:b87213822ee12a04fb32dc37afc73ad2220fd23a3e5578456dbf7e1edb2546a3"
+PIN_SERVER_ARM64="sha256:722d76442084bda23c478c6e31ff875145adb370de80117be553fd0f73f4cdbb"
 PIN_ASTERISK_REF="24.0.0-4b9ae9a1162c"
 PIN_ASTERISK_AMD64="sha256:5743b7b6c35edb7c18d5914579531337690537d050bae2d2f3e44f7e178a0777"
 PIN_ASTERISK_ARM64="sha256:694f39159a2da8d843bd902853f789dc90c593c5481e4283d99c4e5ceee18bb9"
@@ -1692,20 +1692,47 @@ wait_link() {
 	warn "The server is not connected to Asterisk yet: ${health:-no answer}"
 }
 
-# console_url: the address people open, from the external address or the
-# host's first address
-console_url() {
+# lan_address: the host's address on its own network: its first address,
+# else the address of the route out
+lan_address() {
 	local host
-	host=$(env_get NEOPBX_EXTERNAL_ADDRESS)
+	host=$(hostname -I 2>/dev/null | awk '{print $1}')
 	if [ -z "$host" ]; then
-		host=$(hostname -I 2>/dev/null | awk '{print $1}')
-	fi
-	if [ -z "$host" ]; then
-		# The address of the route out; a lookup only, nothing is sent
+		# A lookup only, nothing is sent
 		host=$(ip -o route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
 	fi
+	printf '%s\n' "$host"
+}
+
+# console_url: the address people open. With NEOPBX_HTTPS the public host
+# name or the external address; plain HTTP is for this network, so the LAN
+# address, never the external one, whose port the docs keep closed to the
+# internet (#155)
+console_url() {
+	local host port
+	if https_on; then
+		host=$(env_get NEOPBX_EXTERNAL_ADDRESS)
+		[ -n "$host" ] || host=$(lan_address)
+		host=$(env_get NEOPBX_PUBLIC_HOST "$host")
+		case "$host" in *:*) host="[$host]" ;; esac
+		port=$(env_get NEOPBX_HTTPS_PORT 443)
+		if [ "$port" = 443 ]; then
+			printf 'https://%s/\n' "${host:-<this server>}"
+		else
+			printf 'https://%s:%s/\n' "${host:-<this server>}" "$port"
+		fi
+		return
+	fi
+	host=$(lan_address)
 	case "$host" in *:*) host="[$host]" ;; esac
 	printf 'http://%s:%s/\n' "${host:-<this server>}" "$(server_port)"
+}
+
+# console_note: under the console's address with plain HTTP, where it can
+# be opened from
+console_note() {
+	https_on && return 0
+	say "          Plain HTTP, for this network only: keep port $(server_port) closed to the internet."
 }
 
 # ---- Checks before an install ----
@@ -1887,6 +1914,7 @@ cmd_install() {
 	say ""
 	say "${BOLD}NeoPBX is running.${NC}"
 	say "  Console:  $(console_url)"
+	console_note
 	if [ "$SETUP" = true ] && [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then
 		say "  Sign in:  as $OWNER, with the password in $DATA/$FIRST_PASSWORD_FILE"
 		say "            (sudo bash $OPT/neopbx.sh owner-password prints it)"
@@ -2268,6 +2296,7 @@ cmd_status() {
 		say "Calls:    $(active_calls || echo unknown) up"
 	fi
 	say "Console:  $(console_url)"
+	console_note
 	say "Settings: $ENV_FILE"
 	warn_setup_open
 	if [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then

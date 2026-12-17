@@ -71,6 +71,9 @@ type Service struct {
 	// fullLogged is when the server log last said that visitors' files
 	// are refused for want of disk space.
 	fullLogged time.Time
+	// capLogged is when the server log last said, per SMS number, that
+	// auto replies are held back (AutoRepliesPerHour).
+	capLogged map[string]time.Time
 }
 
 // New returns the service.
