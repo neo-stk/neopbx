@@ -128,6 +128,30 @@ type adoptSnapshot struct {
 	// state, so a "no" keeps every later recording off.
 	Recording string   `json:"recording,omitempty"`
 	Asked     []string `json:"asked,omitempty"`
+	// Dial is where a ringing emergency call is in its route (#2358).
+	Dial *adoptDial `json:"dial,omitempty"`
+	// paired: made from emergency marks without a snapshot (pairEmergency).
+	paired bool
+}
+
+// adoptDial is where a ringing emergency call's dial is in its route: the
+// lines whose hops it started (the ringing hop's line last), whether the
+// ringing hop is the line's second server, the line's other server still
+// to try ("first", "second" or ""), and when the hop's time runs out.
+type adoptDial struct {
+	// EmergencyDial: the emergency dial itself wrote the place, the only
+	// one that does (a dial to an outside number on an emergency call
+	// writes none).
+	EmergencyDial bool      `json:"emergency_dial"`
+	Reached       []string  `json:"reached"`
+	Second        bool      `json:"second,omitempty"`
+	Other         string    `json:"other,omitempty"`
+	Ends          time.Time `json:"ends,omitzero"`
+	// Extension, Device and Number are whom the route was built for and
+	// the emergency number, so the fresh engine builds the same route.
+	Extension string `json:"extension,omitempty"`
+	Device    string `json:"device,omitempty"`
+	Number    string `json:"number,omitempty"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on
@@ -315,6 +339,9 @@ func (c *Call) keepForAdoption() {
 		if c.holdBridgeAlive {
 			s.HoldBridge = string(c.holdBridge)
 		}
+	}
+	if o, ok := c.app.(*OutboundDial); ok && o.emergency && state == adoptRinging {
+		s.Dial = o.place(c)
 	}
 	if r, ok := c.app.(RingTakeover); ok && state == adoptRinging {
 		_, ends, tones, _ := r.RingingLegs()
@@ -761,6 +788,17 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 		if !e.unknownChannel(id) {
 			continue
 		}
+		// A channel that may be a line leg of an emergency call the engine
+		// has is never ended here (#2358): one whose mark cannot be read
+		// is asked about again, and a line leg of such a call joins it
+		switch call, role, ok := e.emergencyMarkOf(id); {
+		case ok && call == "":
+			again := id
+			e.after(recheckEvery, func() { e.endUnpaired([]asterisk.ChannelID{again}, nil) })
+			continue
+		case ok && role == RoleCallee && e.calls[call] != nil && e.lateLineLeg(e.calls[call], id):
+			continue
+		}
 		ctx, cancel := e.command()
 		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
 		cancel()
@@ -777,7 +815,7 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 // read from Asterisk. ok is false when there is no caller and line leg to
 // pair.
 func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asterisk.Application) (adoptSnapshot, bool) {
-	s := adoptSnapshot{V: adoptVersion, Call: call, State: adoptRinging, Seg: -1, Holds: 100}
+	s := adoptSnapshot{V: adoptVersion, Call: call, State: adoptRinging, Seg: -1, Holds: 100, paired: true}
 	s.Head = adoptRecord{ID: call, Direction: DirectionOutbound, Emergency: true, StartedAt: e.now()}
 	var caller *asterisk.Channel
 	for _, id := range ids {
@@ -878,7 +916,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		}
 		legs = append(legs, l)
 	}
-	if len(legs) < 2 && s.State != adoptApp {
+	// An emergency call whose ringing line left during the restart goes
+	// on with its next line (#2358)
+	if len(legs) < 2 && s.State != adoptApp && !(s.State == adoptRinging && s.Head.Emergency) {
 		return "no line leg left"
 	}
 
@@ -973,6 +1013,14 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				return ""
 			}
 		}
+		if c.rec.Emergency && e.resumeEmergencyDial(c, s, legs, app) {
+			if !c.ended {
+				c.dirty = true
+				c.publish(LiveCallChanged)
+				c.save()
+			}
+			return ""
+		}
 		ring := &adoptedRing{}
 		c.app = ring
 		if s.Dest != nil {
@@ -1065,6 +1113,14 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 	ch, err := e.port.Channel(ctx, id)
 	cancel()
 	if err != nil {
+		if !errors.Is(err, asterisk.ErrNotFound) && state == adoptRinging && sl.Emergency && sl.Trunk != "" {
+			// An emergency call's line leg Asterisk could not tell about
+			// is not taken for gone: the takeover asks again and never
+			// dials past a hop that may still ring (#2358)
+			l := legOfSnapshot(sl)
+			l.unread = true
+			return l, ""
+		}
 		return nil, "a channel is gone"
 	}
 	if state == adoptTalking && ch.State != asterisk.StateUp {
@@ -1082,12 +1138,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 			return nil, "a channel is not the line's"
 		}
 	}
-	l := &Leg{
-		Channel: id, Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
-		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered,
-		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, onTrunk: sl.OnTrunk, trunkDept: sl.TrunkDept,
-		seat: sl.Seat, held: sl.Held, index: sl.Index,
-	}
+	l := legOfSnapshot(sl)
 	if ch.State == asterisk.StateUp && l.State != LegUp {
 		l.State = LegUp
 		if l.AnsweredAt.IsZero() {
@@ -1104,6 +1155,17 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 		l.Device = dev
 	}
 	return l, ""
+}
+
+// legOfSnapshot is the leg a snapshot describes, before it is checked
+// against its channel.
+func legOfSnapshot(sl adoptLeg) *Leg {
+	return &Leg{
+		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
+		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered,
+		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, onTrunk: sl.OnTrunk, trunkDept: sl.TrunkDept,
+		seat: sl.Seat, held: sl.Held, index: sl.Index,
+	}
 }
 
 // adoptRecordOf rebuilds the call's record: the snapshot's fixed fields,

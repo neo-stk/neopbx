@@ -182,11 +182,37 @@ func (f *Fake) Channel(ctx context.Context, id asterisk.ChannelID) (asterisk.Cha
 	if err := f.checkLocked(ctx, "get channel"); err != nil {
 		return asterisk.Channel{}, err
 	}
+	if f.failReads[id] > 0 {
+		f.failReads[id]--
+		return asterisk.Channel{}, &asterisk.Error{Op: "get channel", Kind: asterisk.ErrFailed, Status: 500, Message: "Internal Server Error"}
+	}
 	c, ok := f.channels[id]
 	if !ok {
 		return asterisk.Channel{}, &asterisk.Error{Op: "get channel", Kind: asterisk.ErrNotFound, Status: 404, Message: "Channel not found"}
 	}
 	return c.Channel, nil
+}
+
+// FailVariableReads makes the next n reads of a channel's variables fail
+// with an error that is not "not found".
+func (f *Fake) FailVariableReads(id asterisk.ChannelID, n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failVars == nil {
+		f.failVars = map[asterisk.ChannelID]int{}
+	}
+	f.failVars[id] = n
+}
+
+// FailChannelReads makes the next n reads of a channel fail with an error
+// that is not "not found", as a busy Asterisk answers.
+func (f *Fake) FailChannelReads(id asterisk.ChannelID, n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failReads == nil {
+		f.failReads = map[asterisk.ChannelID]int{}
+	}
+	f.failReads[id] = n
 }
 
 // Answer answers a channel.
@@ -327,6 +353,10 @@ func (f *Fake) Variable(ctx context.Context, id asterisk.ChannelID, name string)
 	c, err := f.controlLocked(ctx, "get channel variable", id)
 	if err != nil {
 		return "", err
+	}
+	if f.failVars[id] > 0 {
+		f.failVars[id]--
+		return "", &asterisk.Error{Op: "get channel variable", Kind: asterisk.ErrFailed, Status: 500, Message: "Internal Server Error"}
 	}
 	v, ok := c.vars[name]
 	if !ok {

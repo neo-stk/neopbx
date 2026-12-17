@@ -318,6 +318,22 @@ func (p *Phone) Answer() bool {
 	return false
 }
 
+// AnswerNewest picks up the phone's newest ringing call, where Answer
+// picks up the oldest. It reports false when nothing rings.
+func (p *Phone) AnswerNewest() bool {
+	f := p.f
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := len(p.channels) - 1; i >= 0; i-- {
+		c := f.channels[p.channels[i]]
+		if c != nil && c.outgoing && c.State == asterisk.StateRinging {
+			f.answerByPhoneLocked(c)
+			return true
+		}
+	}
+	return false
+}
+
 // HangUp hangs up the phone's newest call, the way a phone sends BYE or
 // CANCEL. A call that rings and is not answered yet is declined (SIP 603,
 // cause 21). It reports false when the phone has no call.

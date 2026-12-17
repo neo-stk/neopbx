@@ -294,7 +294,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		}
 		app = newOutboundDial(d, false)
 	case DecideEmergency:
-		app = newOutboundDial(d, true)
+		app = newEmergencyDial(d, u, x.Device)
 	}
 	if app == nil {
 		return ErrTransferRefused

@@ -105,6 +105,9 @@ type Leg struct {
 	// emergency: the leg goes to an emergency number (the emergency
 	// service); the call is an emergency call while one is on it.
 	emergency bool
+	// unread marks a leg a takeover kept without being able to read its
+	// channel (#2358): OutboundDial asks Asterisk again.
+	unread bool
 	// held is set while the leg's phone holds the call (SIP re-INVITE
 	// with sendonly or inactive, ChannelHold).
 	held bool
@@ -631,7 +634,7 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		}
 		e.log.Warn("emergency call", "call", c.ID, "number", e.loggable(d.Number), "extension", from.Number, "device", dev.ID)
 		c.save()
-		c.Enter(newOutboundDial(d, true))
+		c.Enter(newEmergencyDial(d, from, dev))
 		return
 	case DecideOutbound:
 		c.rec.Direction, c.rec.OutboundRuleID = DirectionOutbound, d.RuleID

@@ -420,11 +420,34 @@ adopts the calls it can rebuild instead of ending them (#2016):
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its
   lines ring too. The adoption takes emergency calls first, before any other call is taken over
   (other takeovers ring agents and devices): a talking one as any call, one whose
-  line still rings as a ringing call that connects when the line answers (`adoptedRing`). Without a
-  usable snapshot it pairs the marked channels of one call, the caller's and the line legs, from
-  the marks. A marked channel it cannot pair is ended 10 seconds after the start, with its call's
-  bridge, so the caller can dial again; the orphan check and the orphan scan leave marked channels
-  to that.
+  line still rings by the rules below (#2358). Without a usable snapshot it pairs the marked
+  channels of one call, the caller's and the line legs, from the marks. A marked channel it cannot
+  pair is ended 10 seconds after the start, with its call's bridge, so the caller can dial again,
+  unless it may be a line leg of an emergency call the engine has (see the rules); the orphan
+  check and the orphan scan leave marked channels to that.
+
+#### An emergency call that rings at the start
+
+An emergency dial keeps its place in the call's snapshot: the lines it reached, whether the
+ringing hop is a line's second server and whether that line's other server is still to try, when
+the hop's ring time ends, and the extension, device and number its route was built for (who
+dialled, or who transferred the call to the number; a help line's number stays out). A fresh
+engine takes such a call over by these rules, each pinned by the test named after it in
+engine/emergency_takeover_test.go:
+
+| Rule | What the takeover does |
+|---|---|
+| 1. Resumes only an emergency dial (`TestTakeoverRule1ResumesOnlyAnEmergencyDial`) | Only a call whose own emergency dial wrote the place resumes as a dial; for one release also an older snapshot whose ringing callee is a line leg to the emergency number. Everything else keeps the plain ringing takeover (`adoptedRing`), which connects an answer and ends the call at the first failure: a phone, a mobile or an outside number the emergency service was handed on to, and channels paired without a snapshot. |
+| 2. The call's line legs (`TestTakeoverRule2TheCallsLineLegs`) | Every live channel Asterisk has that is marked as the call's callee on a line endpoint, named in the snapshot or not. A channel that cannot be read counts as alive. A channel whose mark cannot be read holds the next hop for the pair wait (10 s) at most; after that the next hop may go out, but the engine never hangs that channel up: once its mark can be read and it is the call's, it joins the dial, or is released as answered elsewhere if the caller already talks. |
+| 3. What happens to the line legs (`TestTakeoverRule3WhatHappensToTheLineLegs`) | All are taken over. An answer on any of them connects the caller, and the others are ended as answered elsewhere only after the caller is connected. Otherwise the engine hangs none up and dials none again. A leg that cannot be read is asked about every 3 s until a read works. |
+| 4. A live leg's ring time (`TestTakeoverRule4ALiveLegsRingTime`) | Its own start plus the ring time: the place's end for the hop it names, the start an older snapshot gives its hop, the channel's creation for a leg no snapshot names. When it runs out the call gives up, as without the restart (#2264). |
+| 5. The next hop (`TestTakeoverRule5TheNextHop`) | Dialled only when no line leg of the call is alive: the first hop of the route built again for the place's extension, device and number whose line neither the place nor a live leg has reached, the line's other server first when the place or a leg says it is still to try. An older snapshot counts the lines up to its ringing line in the route built again as reached, and reads which server rang from the channel. A line the engine learns only after the takeover (a leg read late, a channel whose mark is read late) stays in the hops to try, behind the lines nobody tried yet. A line removed meanwhile is not tried again. |
+| 6. Ending (`TestTakeoverRule6Ending`) | Only when no hop is left, or by the ring time of rule 4. |
+
+The caller's phone stays unanswered with its own ringing tone throughout; no audio reaches it
+before an answer (measured in the farm test
+`TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails`). When no line leg
+is left at the takeover, the caller's phone is told to ring again, unless the bridge plays music.
 
 ### Companions
 
