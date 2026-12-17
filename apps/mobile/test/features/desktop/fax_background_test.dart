@@ -30,7 +30,7 @@ class _Commands implements BackgroundCommands {
   }
 
   @override
-  String version() => 'b2';
+  Future<String> version() async => 'b2';
 }
 
 class _Link implements PrinterLink {

@@ -99,8 +99,34 @@ final backgroundPrinterProvider = Provider<BackgroundCommands? Function()>((ref)
   };
 });
 
+/// The program at sign-in, attached to before the fax permission is known, at the app's start (#2401):
+/// the first start of the printer takes it, and attaches again only when it found none.
+final printerWarmUpProvider = Provider<_WarmUp>((ref) => _WarmUp(PrinterHandshake(ref.watch(secretStoreProvider))));
+
+class _WarmUp {
+  _WarmUp(this.handshake);
+
+  final PrinterHandshake handshake;
+  Future<LocalPrinter?>? _early;
+
+  /// Starts the attach, once.
+  void start() {
+    final directory = printerDirectory();
+    if (directory == null || _early != null) return;
+    _early = LocalPrinter.attach(directory: directory, handshake: handshake).catchError((Object _) => null);
+  }
+
+  /// The early attach's link, once; then null.
+  Future<LocalPrinter?>? take() {
+    final early = _early;
+    _early = null;
+    return early;
+  }
+}
+
 final startPrinterProvider = Provider<StartPrinter>((ref) {
   final handshake = PrinterHandshake(ref.watch(secretStoreProvider));
+  final warm = ref.watch(printerWarmUpProvider);
   return ({required wanted}) async {
     final directory = printerDirectory();
     if (directory == null) throw const PrinterFailure();
@@ -112,7 +138,7 @@ final startPrinterProvider = Provider<StartPrinter>((ref) {
       hasState: File('$directory${Platform.pathSeparator}state.json').existsSync(),
       background: ref.read(backgroundPrinterProvider)()!,
       attach: () async {
-        final link = await LocalPrinter.attach(directory: directory, handshake: handshake);
+        final link = await warm.take() ?? await LocalPrinter.attach(directory: directory, handshake: handshake);
         return link == null ? null : (link: link as PrinterLink, version: link.version);
       },
       start: ({required elevated}) async {
@@ -263,6 +289,14 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   @override
   PrinterView build() {
+    // The program at sign-in and this build's version of it, from the app's start on, before the fax
+    // permission is known (#2401)
+    try {
+      ref.read(printerWarmUpProvider).start();
+      unawaited(ref.read(backgroundPrinterProvider)()?.version());
+    } on Object {
+      // Only quicker with it: without, the printer's start attaches and hashes when it needs to
+    }
     final timer = Timer.periodic(const Duration(minutes: 10), (_) => refresh());
     ref.onDispose(() {
       _disposed = true;
@@ -575,7 +609,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
         return;
       }
       faxPrinterLog('start', kind: started.background ? 'background' : 'own');
-      final own = started.background ? (ref.read(backgroundPrinterProvider)()?.version() ?? '') : '';
+      final own = started.background ? (await ref.read(backgroundPrinterProvider)()?.version() ?? '') : '';
       _otherBuild = own.isNotEmpty && started.version.isNotEmpty && started.version != own;
       if (_otherBuild) faxPrinterLog('start', kind: 'other_build');
       _link = started;
@@ -589,6 +623,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _queue = PrintoutQueue(registered: started.registered, waiting: started.waiting);
       _events = started.events.listen((event) {
         if (event.type != 'printouts') faxPrinterLog('event', kind: event.type);
+        // The first page's preview goes to the fax window at once, not after what waits in the queue (#2401)
+        final popup = _popup;
+        if (popup != null && event.jobs?.any((job) => job.id == popup.id && job.preview) == true) popup.firstPage();
         final arrival = _arrival;
         if (event.type == 'printouts') _markUnlisted();
         unawaited(_run(() => _event(started, event, arrival)));

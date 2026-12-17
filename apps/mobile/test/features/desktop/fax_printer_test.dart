@@ -593,6 +593,42 @@ void main() {
     expect(printoutTitle('Smith - Jones contract', 'Printout'), 'Smith - Jones contract');
   });
 
+  testWidgets("the first page's preview reaches the fax window while the printer's queue is busy", (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('long', 'pending', offerOnly: false)]));
+    await _settle(tester);
+    expect(popup.visible, isTrue);
+    // Something else holds the queue: a list read that does not come back yet (#2401)
+    final held = printer.listing = Completer<void>();
+    printer.items.add(Printout('other', 'other.tif', 1, DateTime.now(), offerOnly: true));
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [PrinterJob('long', 'pending', offerOnly: false), PrinterJob('other', 'listed', offerOnly: true)],
+      ),
+    );
+    await tester.pump();
+    expect(printer.listing, isNull, reason: 'the list read holds the queue');
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [
+          PrinterJob('long', 'pending', offerOnly: false, preview: true),
+          PrinterJob('other', 'listed', offerOnly: true),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(printer.previews, [('long', 1)]);
+    held.complete();
+    await _settle(tester);
+    expect(printer.previews, [('long', 1)], reason: 'asked once');
+  }, variant: linux);
+
   testWidgets('a long printout shows its first page while the rest is drawn, and sends only with all pages', (
     tester,
   ) async {
@@ -3163,7 +3199,7 @@ class _Background implements BackgroundCommands {
   }
 
   @override
-  String version() => build;
+  Future<String> version() async => build;
 }
 
 class _Locked extends AppLockGuard {
