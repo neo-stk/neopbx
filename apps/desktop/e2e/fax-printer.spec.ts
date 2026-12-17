@@ -12,7 +12,7 @@
  * FAX_E2E_LP and FAX_E2E_LPSTAT replace lp and lpstat (a cupsd in a container
  * on a developer's machine), CUPS_SERVER names cupsd's socket.
  */
-import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, expect, request, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -90,8 +90,33 @@ let fake: Awaited<ReturnType<typeof startFakePbx>>;
 const STACK_ID = 'sys-stack';
 const FAKE_ID = 'sys-fake';
 
+/**
+ * The stack allows many faxes in 10 minutes, so the spec can run again and
+ * again on one stack (--repeat-each): each run sends about four, and the
+ * server's default of 30 refused the eighth run's send (#1641). The owner
+ * steps up with the password and saves the one setting.
+ */
+async function allowManyFaxes(): Promise<void> {
+	const password = fs.readFileSync(path.join(secrets, 'e2e_password'), 'utf8').trim();
+	const ctx = await request.newContext({ baseURL: new URL(server).origin, extraHTTPHeaders: { Accept: 'application/json' } });
+	try {
+		const csrf = async () =>
+			((await (await ctx.get('/api/auth/state')).json()) as { data: { csrf_token: string } }).data.csrf_token;
+		const send = async (method: 'POST' | 'PATCH', url: string, data: unknown) => {
+			const res = await ctx.fetch(url, { method, data, headers: { 'X-CSRF-Token': await csrf() } });
+			expect(res.ok(), `${method} ${url}: ${res.status()}`).toBe(true);
+		};
+		await send('POST', '/api/auth/login', { username: 'e2e_owner', password, remember: false });
+		await send('POST', '/api/auth/step-up', { password });
+		await send('PATCH', '/api/fax/settings', { max_faxes_per_10_minutes: 1000 });
+	} finally {
+		await ctx.dispose();
+	}
+}
+
 test.beforeAll(async () => {
 	expect(fs.existsSync(path.join(appDir, 'dist/main.cjs')), 'run node build.ts first').toBe(true);
+	await allowManyFaxes();
 	fake = await startFakePbx();
 	// Signed out of both systems at first, as on a first start: the app stops the printer, then starts it on Ben's sign-in
 	fake.state.signedIn = false;
