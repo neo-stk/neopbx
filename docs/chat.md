@@ -83,7 +83,7 @@ An external conversation belongs to a department and waits for its destination:
 |---|---|
 | `extension` | the extension's account, which gets the conversation at once |
 | `ring_group` | the accounts of the ring group's members |
-| `queue` | the agents of the queue who are logged in and not on a break |
+| `queue` | one agent of the queue at a time, by the queue's strategy ([Chats in a queue](#chats-in-a-queue)) |
 
 Only agents with `chat.view` in the conversation's department are offered it. The first agent who
 answers takes it, or one presses Take (inventory CHAT-04); the others lose it at once. Its
@@ -111,14 +111,60 @@ other. STOP, a number turned off and emergency numbers refuse it as they refuse 
 flow's team chat post goes into the conversation of its department and counts as unread like a
 person's message.
 
-### The queue's seam
+### Chats in a queue
 
-`docs/queues.md` leaves chat in queues to this part. A conversation that waits for a queue is
-offered to the queue's logged-in agents who are not on a break, by the same rule as above; it does
-not take a place in the queue's call order, ring an agent or count in the queue's numbers. A
-conversation with no agent stays waiting and supervisors see it, and an SMS number can mail them
-about it ([When nobody takes an SMS](#when-nobody-takes-an-sms)), send its new conversations
-elsewhere outside its office hours and answer them with an auto reply ([Office hours](#office-hours)).
+A conversation that waits for a queue is offered like a call (#523): by the queue's strategy, to
+one agent at a time, each offer for the queue's ring time (`ring_seconds`). Ring all, also the
+skills-based one, offers it to every agent who may take it at once, whatever their skill level.
+
+- **Who may be offered it.** An agent of the queue whose account is active and extension enabled,
+  who is logged in, not on a break, has `chat.view` in the conversation's department and holds fewer open conversations with people
+  outside than the queue's **Chats per agent at once** (`chat_limit`, 0 to 100, 3 by default, 0 is
+  no limit). Open conversations the agent took and chats offered to them now both count.
+- **Calls.** With **Offer chats during calls** off (`chat_during_calls`, the default), an agent on
+  a call (also one that rings, or a queue call offered to them) or in the wrap-up of a queue call
+  is skipped. While every agent who may otherwise take it is busy, the chat waits, offered to
+  nobody, and goes to the first one who is free; it does not run out round the busy ones. With it
+  on, calls do not count.
+- **The order.** The strategy orders the agents with the same inputs as calls: the agent list for
+  hunt and the prioritized hunt by threes, a random start per chat for hunt with a random start,
+  the next agent after the one last offered a chat of the queue for round robin, the time since the
+  last queue call for longest waiting, and the talk time and the answered calls in the queue since
+  the counters were reset for least talk time and fewest answered. The random hunt by threes goes
+  in a random order per chat. The skills-based strategies keep the best level that has an agent
+  who may take the chat; their escalation by time does not apply to chats. Without the call engine
+  every agent counts as free and the counters as zero.
+- **Moving on.** An offer the agent neither takes nor declines moves to the next agent after the
+  ring time. **Decline** (`POST /api/chat/conversations/{id}/decline`, the agent it is offered to,
+  409 `chat_not_offered` for anyone else who reads the chat, audit `chat.conversation_declined`) moves it at once and
+  answers only the chat's id, as the agent no longer reads it.
+  Once every agent who may take it had it, the next round starts a ring time later. A missed or
+  declined chat never logs the agent out or puts them on a break. The chat's upkeep looks at the
+  offers every five seconds, so a chat also goes to an agent who logs in, comes off a call or has
+  room again within that time.
+- **Who sees it.** The agent it is offered to lists it, reads it, takes it (Take, or by answering)
+  or declines it; its answer has `offered_to_me` and `can.decline`. The queue's other agents do not
+  see it, but it counts in their waiting number (`GET /api/chat/unread`, `waiting`). Supervisors
+  see every chat with `offered_to` and take or hand it on at any time; nobody else learns whom it
+  is offered to. With ring all every agent who may take it sees it, and an agent who becomes free
+  gets it as a live event and a push. An agent who may no longer be offered the chat (logged out,
+  on a break, without `chat.view` there, account or extension disabled) loses it at once, also
+  the one it is offered to, and the upkeep offers it to the next agent.
+- **The live event and push.** The agent a chat is offered to gets `chat.conversation` and a push
+  as for a new chat; the agent who loses the offer gets the conversation as gone.
+- **A restart.** The offer is stored in `chat_conversations.offered_to` and `offered_at`, so after
+  a restart the ring time runs on from when it was offered. Who had the chat in the current round
+  is kept in memory: after a restart a round starts again.
+
+A chat nobody may be offered at all (no agent logged in, everyone on a break or without room)
+waits as before the offers: unassigned and offered to nobody, seen by the chat's supervisors, who
+can be mailed about it ([When nobody takes an SMS](#when-nobody-takes-an-sms)); the website
+chat shows its offline form while no agent of the queue is logged in and there; an SMS number can
+send new conversations elsewhere outside its office hours and answer them with an auto reply
+([Office hours](#office-hours)); a queue's own office hours log its agents out, so its chats wait
+the same way. The first agent who may take it is offered it. A chat whose queue is deleted loses
+its destination and its offer and waits for the supervisors. The chat does not take a place in the
+queue's call order and does not count in the queue's live numbers or the wallboard yet.
 
 ### Office hours
 
@@ -350,7 +396,7 @@ supervisors get them by `chat.edit` in the department too.
 | `GET`, `PATCH`, `DELETE /api/chat/conversations/{id}` | signed in | read, rename and mute, delete |
 | `GET`, `POST /api/chat/conversations/{id}/members`, `PATCH`, `DELETE …/members/{account_id}` | signed in | members, roles, leave |
 | `GET`, `POST /api/chat/conversations/{id}/messages` | signed in | a page of messages (offset back from the newest, `before_id` for older pages, or `after_id`), send (non-empty `client_id` deduplicated per conversation and author) |
-| `POST …/read`, `…/typing`, `…/take`, `…/transfer`, `…/close`, `…/reopen` | signed in | read mark, typing, the external workflow |
+| `POST …/read`, `…/typing`, `…/take`, `…/decline`, `…/transfer`, `…/close`, `…/reopen` | signed in | read mark, typing, the external workflow |
 | `GET …/export` | signed in | the transcript as text or JSON |
 | `PATCH`, `DELETE /api/chat/messages/{id}` | signed in | edit, delete |
 | `POST /api/chat/files`, `GET /api/chat/files/{id}` | signed in | upload, download |
@@ -366,7 +412,7 @@ The webhook is a `kit.MachineCall`: a write without cookies passes the CSRF gate
 provider sends no cookies and proves itself with the token and the signature; a request with
 cookies still needs the CSRF token. Every change writes an audit entry (`chat.*`, the actions are
 listed in openapi.json). The command line has the group `chat` (`neopbx chat list`, `send`,
-`take`, `sms-numbers`, `sms-set --api-key-stdin`, …).
+`take`, `decline`, `sms-numbers`, `sms-set --api-key-stdin`, …).
 
 A new conversation with a person outside and each message from one are also the webhook events
 `chat.conversation_started` and `chat.message_received`, without the text or files
@@ -503,6 +549,7 @@ the target, as the backups are.
 ```sh
 cd neopbx-server
 go test ./chat/... ./webpush/ ./console/livepush/ ./console/routes/chat/ ./console/housekeeping/
+go test ./queues/ -run 'TestChat'
 go test ./console/ -run 'TestChat|TestAnSMS|TestLiveChatVisitors'
 cd ../web-ui && npx vitest run tests/unit/chat
 npx playwright test e2e/chat --project chromium    # against a seeded stack (docs/test-stack.md)
@@ -511,7 +558,17 @@ npx playwright test e2e/chat --project chromium    # against a seeded stack (doc
 `chat/chat_test.go` covers privacy of team conversations and companies, group roles, the
 department conversation, edits and deletes, notifications and mutes, live events and their
 audience, the external workflow (ring group, take, transfer, close, reopen, gone), opt-outs, the
-outbox's retries, search, transcripts, digests and closing idle conversations; `notice_test.go`
+outbox's retries, search, transcripts, digests and closing idle conversations; `offers_test.go`
+the chats of a queue: the strategy picks the agent (`TestAQueueOffersAChatByItsStrategy`), the
+chat limit and 0 for none (`TestAQueueOffersNoChatOverTheAgentsLimit`), breaks and logouts
+(`TestAQueueSkipsAgentsOnABreakOrLoggedOut`), calls and wrap-up, the wait while everyone is busy
+and the setting that offers during calls (`TestAQueueOffersNoChatsDuringCallsUnlessItSaysSo`),
+the ring time and Decline (`TestAnOfferMovesOnAfterTheRingTimeOrADecline`), who sees the chat,
+the waiting number and a supervisor's take (`TestOnlyTheOfferedAgentSeesTheChatAndASupervisorTakesIt`),
+a restart (`TestARestartResumesTheOffersFromTheStore`) and a chat nobody may take
+(`TestAChatNobodyMayTakeWaitsAsBefore`); `queues/chat_test.go` the agents' states from the call
+engine and the strategies' order (`TestChatAgentStatesFollowTheCalls`,
+`TestChatOrderFollowsTheStrategy`); `notice_test.go`
 the supervisor notice: it goes out after the minutes and not before
 (`TestASupervisorNoticeGoesOutOnceAfterTheMinutes`, also once per wait and again after an answer),
 not with the setting at 0 or without mail (`TestNoSupervisorNoticeWithTheSettingOff`), not when
@@ -587,5 +644,6 @@ server, take an SMS that comes in through the webhook, and save the chat setting
 
 ## Not built here
 
-WhatsApp, Facebook Messenger and RCS (deferred by the owner), adding an unknown contact to the phonebook from the chat (CHAT-08; a
+WhatsApp, Facebook Messenger and RCS (deferred by the owner), chats in a queue's live numbers, the
+wallboard and the reports (#523), adding an unknown contact to the phonebook from the chat (CHAT-08; a
 supervisor names contacts under Contacts), MMS, and chat reports. Each has an issue.

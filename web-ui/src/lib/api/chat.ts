@@ -18,7 +18,7 @@
  *   POST   /api/chat/conversations/{id}/messages   send
  *   POST   /api/chat/conversations/{id}/read       read mark
  *   POST   /api/chat/conversations/{id}/typing     typing
- *   POST   /api/chat/conversations/{id}/take|transfer|close|reopen
+ *   POST   /api/chat/conversations/{id}/take|decline|transfer|close|reopen
  *   GET    /api/chat/conversations/{id}/export     a file
  *   PATCH  /api/chat/messages/{id}                 edit
  *   DELETE /api/chat/messages/{id}                 delete
@@ -125,6 +125,8 @@ export const ChatAbilities = v.object({
 	write: v.boolean(),
 	manage: v.boolean(),
 	take: v.boolean(),
+	/** Hand a chat the queue offers you on to the next agent */
+	decline: v.boolean(),
 	transfer: v.boolean(),
 	close: v.boolean(),
 	reopen: v.boolean(),
@@ -144,6 +146,10 @@ const conversationEntries = {
 	contact: v.nullable(ChatContact),
 	peer: v.nullable(ChatPerson),
 	assignee: v.nullable(ChatPerson),
+	/** The agent a queue offers the waiting chat to now: supervisors and that agent see it */
+	offered_to: v.nullable(ChatPerson),
+	/** The queue offers the waiting chat to you: take it or decline it */
+	offered_to_me: v.boolean(),
 	destination: v.nullable(Destination),
 	destination_name: v.string(),
 	member_count: v.number(),
@@ -408,6 +414,10 @@ export async function sendTyping(id: string): Promise<void> {
 
 export function takeConversation(id: string): Promise<ChatConversation> {
 	return api(wrapped(ChatConversation), conv(id) + '/take', { method: 'POST' });
+}
+
+export function declineConversation(id: string): Promise<ChatConversation> {
+	return api(wrapped(ChatConversation), conv(id) + '/decline', { method: 'POST' });
 }
 
 export function transferConversation(

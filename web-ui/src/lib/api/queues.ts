@@ -81,6 +81,10 @@ const queueEntries = {
 	followup_days: v.number(),
 	/** Ring agents' mobiles too, while their status rings the mobile */
 	ring_mobiles: v.boolean(),
+	/** Open chats an agent may hold before the queue offers them no other; 0 is no limit */
+	chat_limit: v.number(),
+	/** Offer chats to agents on a call or in wrap-up too */
+	chat_during_calls: v.boolean(),
 	/** The office hours the queue follows; "" for none */
 	schedule_id: v.string(),
 	/** The events the queue mails its supervisors about */

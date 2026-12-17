@@ -122,6 +122,10 @@ func (s *Service) ReceiveWeb(ctx context.Context, m WebMessage) (int64, error) {
 				evs = append(evs, messageEvent(c, l))
 			}
 		}
+		// A queue offers a new chat by its strategy (offers.go).
+		if _, err := s.offerIn(ctx, tx, &c, offerFresh); err != nil {
+			return err
+		}
 		mid, err := tx.Insert(ctx, `INSERT INTO chat_messages (conversation_id, author_kind, author_name, body, direction, created_at)
 			VALUES (?, 'contact', ?, ?, 'in', ?)`, c.ID, name, text, store.TimeValue(now))
 		if err != nil {
@@ -146,7 +150,7 @@ func (s *Service) ReceiveWeb(ctx context.Context, m WebMessage) (int64, error) {
 		}
 		evs = append([]event{conversationEvent(c)}, append(evs, messageEvent(c, msg))...)
 		hooks = externalHooks(c, !ok, mid, SenderVisitor, "", now)
-		readers, err := audience(ctx, tx, c)
+		readers, err := s.audience(ctx, tx, c)
 		if err != nil {
 			return err
 		}
@@ -276,7 +280,7 @@ func (s *Service) WebEnded(ctx context.Context, conversationID, sessionID int64,
 		if err != nil || !ok {
 			return err
 		}
-		before, err := audience(ctx, tx, c)
+		before, err := s.audience(ctx, tx, c)
 		if err != nil {
 			return err
 		}
@@ -304,7 +308,7 @@ func (s *Service) WebStaffed(ctx context.Context, departmentID int64, d calling.
 		return false
 	}
 	dept := webDepartment(ctx, s.o.DB, WebMessage{DepartmentID: departmentID, Destination: &d})
-	agents, err := audience(ctx, s.o.DB, conversationRow{Kind: KindExternal, State: StateWaiting,
+	agents, err := destinationAgents(ctx, s.o.DB, conversationRow{Kind: KindExternal, State: StateWaiting,
 		DepartmentID: sql.NullInt64{Int64: dept, Valid: true}, DestinationKind: d.Kind, DestinationID: d.ID})
 	if err != nil {
 		return false

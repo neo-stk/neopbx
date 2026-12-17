@@ -201,7 +201,7 @@ func (s *Service) PostFromFlow(ctx context.Context, dept int64, flow, text strin
 			return err
 		}
 		evs = append(evs, messageEvent(c, m))
-		if notify, err = audience(ctx, tx, c); err != nil {
+		if notify, err = s.audience(ctx, tx, c); err != nil {
 			return err
 		}
 		conv = c

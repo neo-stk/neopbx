@@ -60,6 +60,9 @@ type Options struct {
 	// Archive is where the daily chat archive goes (archive.go); nil
 	// archives nothing.
 	Archive *Archive
+	// Queues is the call side of the queues, whose chats are offered by
+	// their strategy (offers.go); nil counts every agent free.
+	Queues QueueAgents
 }
 
 // Service is the chat of one server.
@@ -80,6 +83,12 @@ type Service struct {
 	// capLogged is when the server log last said, per SMS number, that
 	// auto replies are held back (AutoRepliesPerHour).
 	capLogged map[string]time.Time
+	// The offers of queue chats (offers.go): the agents each chat was
+	// offered to in this round, the agents told of each ring-all chat,
+	// and where round robin goes on in each queue.
+	tried map[int64]map[int64]bool
+	told  map[int64]map[int64]bool
+	rr    map[int64]int
 }
 
 // New returns the service.
@@ -135,7 +144,7 @@ func (s *Service) publish(ctx context.Context, evs []event) {
 		accounts := ev.accounts
 		if accounts == nil {
 			var err error
-			if accounts, err = audience(ctx, s.o.DB, ev.conv); err != nil {
+			if accounts, err = s.audience(ctx, s.o.DB, ev.conv); err != nil {
 				logging.Logf("chat", "ERROR: the audience of conversation %d: %v", ev.conv.ID, err)
 				continue
 			}

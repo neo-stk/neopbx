@@ -16,7 +16,8 @@ import (
 // office hours and auto reply),
 // which chat.edit decides. The owner then runs an SMS conversation through
 // the seeded test provider: start, transfer to the support line, take,
-// close, reopen and delete.
+// close, reopen, hand to a queue that offers it to one agent, who
+// declines it, and delete.
 func init() {
 	archive := map[string]string{"Authorization": "Bearer {secret:archive_token}"}
 	// Switching the archive on starts it with that day: the mark is the
@@ -193,6 +194,28 @@ func init() {
 		contract.Case{Name: "sms-take", Method: "POST", Path: "/api/chat/conversations/{sms}/take"},
 		contract.Case{Name: "sms-close", Method: "POST", Path: "/api/chat/conversations/{sms}/close", Body: map[string]any{}},
 		contract.Case{Name: "sms-reopen", Method: "POST", Path: "/api/chat/conversations/{sms}/reopen"},
+		// A queue offers the conversation to one agent at a time (#523): a
+		// hunt queue of Ben Schulz's (e2e_user) department with him alone
+		// offers it to him; he declines it, and declining a chat nobody
+		// offers the owner is refused.
+		contract.Case{
+			Name: "chat-queue-extension", Path: "/api/extensions", Query: url.Values{"q": {"301"}}, As: "owner", Roles: contract.Roles("owner"),
+			Capture: map[string]string{"ext301": "data.items[0].id", "ext301_department": "data.items[0].department_id"},
+		},
+		contract.Case{
+			Name: "chat-queue", Method: "POST", Path: "/api/queues", As: "owner", Roles: contract.Roles("owner"),
+			Body: map[string]any{"number": "879", "name": "Chat queue", "department_id": "{ext301_department}", "strategy": "hunt",
+				"agents": []any{map[string]any{"extension_id": "{ext301}"}}},
+			Capture: map[string]string{"chat_queue": "data.id"},
+		},
+		contract.Case{
+			Name: "sms-to-queue", Method: "POST", Path: "/api/chat/conversations/{sms}/transfer", As: "owner", Roles: contract.Roles("owner"),
+			Body: map[string]any{"destination": map[string]any{"kind": "queue", "id": "{chat_queue}"}},
+		},
+		contract.Case{Name: "sms-offered", Path: "/api/chat/conversations/{sms}", As: "user", Roles: contract.Roles("owner")},
+		contract.Case{Name: "sms-decline", Method: "POST", Path: "/api/chat/conversations/{sms}/decline", As: "user", Roles: contract.Roles("owner")},
+		contract.Case{Name: "sms-decline-refused", Method: "POST", Path: "/api/chat/conversations/{sms}/decline", As: "owner", Roles: contract.Roles("owner")},
+		contract.Case{Name: "chat-queue-delete", Method: "DELETE", Path: "/api/queues/{chat_queue}", As: "owner", Roles: contract.Roles("owner")},
 		contract.Case{Name: "sms-delete", Method: "DELETE", Path: "/api/chat/conversations/{sms}", As: "owner"},
 		contract.Case{
 			Name: "webhook-unknown", Method: "POST", Path: "/api/chat/sms/webhook/0000000000000000", NoCookies: true,

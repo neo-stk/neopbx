@@ -172,6 +172,8 @@ export interface QueueForm {
 	leave_prompts: boolean;
 	followup_days: number;
 	ring_mobiles: boolean;
+	chat_limit: number;
+	chat_during_calls: boolean;
 	schedule_id: string;
 	supervisor_mails: string[];
 	priority_callers: string;
@@ -232,6 +234,8 @@ export function formFrom(q: Queue | null): QueueForm {
 		leave_prompts: q?.leave_prompts ?? true,
 		followup_days: q?.followup_days ?? 7,
 		ring_mobiles: q?.ring_mobiles ?? false,
+		chat_limit: q?.chat_limit ?? 3,
+		chat_during_calls: q?.chat_during_calls ?? false,
 		schedule_id: q?.schedule_id ?? '',
 		supervisor_mails: [...(q?.supervisor_mails ?? ['callback_failed', 'agent_logged_out'])],
 		priority_callers: (q?.priority_callers ?? []).join(', '),
@@ -248,7 +252,8 @@ export type Checked =
 	| 'ring_seconds'
 	| 'position_interval_seconds'
 	| 'comfort_interval_seconds'
-	| 'callback_key';
+	| 'callback_key'
+	| 'chat_limit';
 
 /**
  * The fields the server would refuse, with the language key of the
@@ -263,6 +268,8 @@ export function formProblems(f: QueueForm): Partial<Record<Checked, string>> {
 	if (!interval(f.position_interval_seconds, 15)) out.position_interval_seconds = 'queues.interval_invalid';
 	if (!interval(f.comfort_interval_seconds, 10)) out.comfort_interval_seconds = 'queues.interval_invalid';
 	if (f.callback === 'offer' && !/^[0-9*#]$/.test(f.callback_key)) out.callback_key = 'queues.key_invalid';
+	if (!(Number.isInteger(f.chat_limit) && f.chat_limit >= 0 && f.chat_limit <= 100))
+		out.chat_limit = 'queues.chat_limit_invalid';
 	return out;
 }
 
@@ -299,6 +306,8 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		leave_prompts: f.leave_prompts,
 		followup_days: f.followup_days,
 		ring_mobiles: f.ring_mobiles,
+		chat_limit: f.chat_limit,
+		chat_during_calls: f.chat_during_calls,
 		schedule_id: f.schedule_id,
 		supervisor_mails: SUPERVISOR_MAILS.filter((k) => f.supervisor_mails.includes(k)),
 		priority_callers: splitList(f.priority_callers),

@@ -1,0 +1,118 @@
+{
+ "id": "chat/sms-to-queue",
+ "request": {
+  "method": "POST",
+  "path": "/api/chat/conversations/{sms}/transfer",
+  "body": {
+   "destination": {
+    "id": "{chat_queue}",
+    "kind": "queue"
+   }
+  },
+  "notes": [
+   "sent as owner in every role's turn"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "assignee": null,
+      "can": {
+       "close": true,
+       "decline": false,
+       "delete": true,
+       "leave": false,
+       "manage": false,
+       "reopen": false,
+       "take": true,
+       "transfer": true,
+       "write": true
+      },
+      "channel": "sms",
+      "channel_address": "+493023125005",
+      "closed_at": null,
+      "contact": {
+       "address": "+493023125829",
+       "channel": "sms",
+       "created_at": "<time>",
+       "department_id": "{ext301_department}",
+       "id": "{contact}",
+       "name": "",
+       "opted_out": false,
+       "opted_out_at": null,
+       "updated_at": "<time>"
+      },
+      "created_at": "<time>",
+      "department_id": "{ext301_department}",
+      "destination": {
+       "id": "{chat_queue}",
+       "kind": "queue"
+      },
+      "destination_name": "879 Chat queue",
+      "id": "{sms}",
+      "kind": "external",
+      "last_message": {
+       "author_name": "",
+       "created_at": "<time>",
+       "deleted": false,
+       "files": 0,
+       "id": "<id>",
+       "system": {
+        "code": "transferred_to_destination",
+        "vars": {
+         "name": "Clara Fernhill",
+         "to": "879 Chat queue"
+        }
+       },
+       "text": ""
+      },
+      "last_message_at": "<time>",
+      "last_read_id": "<id>",
+      "member_count": 0,
+      "muted": false,
+      "offered_to": {
+       "extension": "301",
+       "extension_id": "{ext301}",
+       "id": "{ext301}",
+       "name": "Ben Schulz",
+       "username": "e2e_user"
+      },
+      "offered_to_me": false,
+      "peer": null,
+      "role": "",
+      "state": "waiting",
+      "title": "+493023125829",
+      "unread_count": 0,
+      "updated_at": "<time>"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

@@ -152,6 +152,20 @@ the hours open again, the agents the queue logged out are logged back in; an age
 by hand in between stays out. The queue service reads the hours once a minute and writes each
 login and logout with an audit entry (`reason` `office_hours`). A status that would log an agent
 back in while the queue is closed brings them back when it opens instead.
+### Chats
+
+A queue offers the chats that wait for it (SMS and website chats, [chat.md](chat.md#chats-in-a-queue))
+by its strategy too: to one agent at a time for the ring time, to everyone at once with ring all.
+**Chats per agent at once** (`chat_limit`, 0 to 100, 3 by default, 0 for no limit; 400
+`queue_chat_limit_invalid` outside) is how many open chats an agent may hold before the queue
+offers them no other, and **Offer chats during calls** (`chat_during_calls`, off by default)
+offers chats to agents on a call or in wrap-up too; off, such an agent is skipped, and while every
+agent is busy the chat waits for the first one who is free. An agent declines a chat with
+**Decline**; neither a declined nor a missed chat counts towards the missed-calls logout. The chat
+side reads the agents' states and the strategy's order from `queues/chat.go`
+(`Manager.ChatAgentStates`, `ChatOrder`) and changes nothing on the call side. Chats do not count
+in the queue's live numbers yet.
+
 ### Mails to supervisors
 
 A queue mails its supervisors (the accounts of the extensions in `queue_supervisors`) about the
@@ -252,6 +266,7 @@ Every change writes an audit entry: `queue.created`, `queue.updated`, `queue.del
 ```sh
 cd neopbx-server
 go test ./queues/... ./console/ -run 'Queue|Agents'
+go test ./chat/ -run 'Queue|Offer|Chat'
 go test -tags calls -run TestQueue ./calls/
 ```
 
@@ -261,7 +276,8 @@ calls and the automatic logout, priority callers and queues, maximum wait and ca
 and its loop guard, SLA flags, counter resets, announcements, callbacks, feature codes, reloads,
 and a load of 200 callers and 50 agents with four strategies. `calls/queues_test.go` places queue
 calls through the real Asterisk with music on hold, a prompt, a callback and a feature code, and
-checks the audio by frequency. The console pages have unit tests in `web-ui/tests/unit/queues`
+checks the audio by frequency. `queues/chat_test.go` covers what the chat side reads (the agents'
+states and the strategies' order for chats), `chat/offers_test.go` the offers of chats. The console pages have unit tests in `web-ui/tests/unit/queues`
 and browser tests in `web-ui/e2e/queues`.
 
 Queue supervisors, their live queue monitor, listen, whisper and barge, the wallboards and the
@@ -269,5 +285,5 @@ switchboard are in [supervisor.md](supervisor.md).
 
 ## Not built here
 
-Queue reports, chat in queues, mails to supervisors, the abandoned-calls follow-up list, logging agents in and out by
+Queue reports, chats in the live numbers, the wallboard and the reports (#523), mails to supervisors, the abandoned-calls follow-up list, logging agents in and out by
 status or office hours, and following an agent's forwarding: the issues of this part name them.
