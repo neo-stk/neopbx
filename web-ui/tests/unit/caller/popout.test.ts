@@ -36,8 +36,7 @@ test('as the pop-out phone it shows the dial pad with no call, stays open and di
 	const dial = vi.spyOn(ui, 'dial').mockResolvedValue(true);
 	render(MiniHost, { win: window });
 	const keys = screen.getByRole('group', { name: 'Keys' });
-	for (const k of ['2', '0', '2'])
-		await fireEvent.click(within(keys).getByRole('button', { name: k }));
+	for (const k of ['2', '0', '2']) await fireEvent.click(within(keys).getByRole('button', { name: k }));
 	await fireEvent.click(screen.getByRole('button', { name: 'Call 202' }));
 	expect(dial).toHaveBeenCalledWith('202');
 	expect(hide).not.toHaveBeenCalled();
