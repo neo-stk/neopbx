@@ -1822,6 +1822,29 @@ class ChatThreadController extends Notifier<ChatThreadState> {
     }
   }
 
+  /// Declines a chat the queue offers the viewer: the offer moves on and the
+  /// chat leaves the viewer's list, as in the console. Answers true when it
+  /// left, so the caller closes the thread.
+  Future<bool> decline() async {
+    final systemId = _systemId;
+    final repo = await _repo();
+    if (systemId == null || repo == null) return false;
+    try {
+      final updated = await repo.declineConversation(conversationId);
+      if (updated.can.write) {
+        state = state.copyWith(conversation: updated, clearActionError: true);
+        ref.read(chatControllerProvider.notifier)._onThreadConversationUpdated(systemId, updated);
+        return false;
+      }
+      state = state.copyWith(gone: true, clearActionError: true);
+      ref.read(chatControllerProvider.notifier)._onThreadConversationRemoved(systemId, conversationId);
+      return true;
+    } on ApiException catch (e) {
+      state = state.copyWith(actionError: e.message);
+      return false;
+    }
+  }
+
   Future<bool> transfer({String? accountId, Destination? destination}) async {
     final systemId = _systemId;
     final repo = await _repo();

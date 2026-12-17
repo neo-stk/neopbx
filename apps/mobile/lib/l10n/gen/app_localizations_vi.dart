@@ -834,6 +834,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get chatDayYesterday => 'Hôm qua';
 
   @override
+  String get chatDecline => 'Từ chối';
+
+  @override
   String get chatDelete => 'Xóa';
 
   @override
@@ -1078,6 +1081,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Không thể tải các số SMS.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'đang giao cho $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'đang giao cho bạn';
 
   @override
   String get chatOffline => 'Ngoại tuyến';

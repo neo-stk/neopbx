@@ -830,6 +830,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get chatDayYesterday => 'เมื่อวาน';
 
   @override
+  String get chatDecline => 'ปฏิเสธ';
+
+  @override
   String get chatDelete => 'ลบ';
 
   @override
@@ -1073,6 +1076,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'โหลดหมายเลข SMS ไม่ได้';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'เสนอให้ $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'เสนอให้คุณ';
 
   @override
   String get chatOffline => 'ออฟไลน์';

@@ -124,8 +124,9 @@ skills-based one, offers it to every agent who may take it at once, whatever the
 - **Calls.** With **Offer chats during calls** off (`chat_during_calls`, the default), an agent on
   a call (also one that rings, or a queue call offered to them) or in the wrap-up of a queue call
   is skipped. While every agent who may otherwise take it is busy, the chat waits, offered to
-  nobody, and goes to the first one who is free; it does not run out round the busy ones. With it
-  on, calls do not count.
+  nobody, and goes to the first one who is free; it does not run out round the busy ones. A
+  ring-all chat leaves a busy agent's list, search and waiting number and pushes them nothing, but
+  they still open it by its link, answer it and take it. With it on, calls do not count.
 - **The order.** The strategy orders the agents with the same inputs as calls: the agent list for
   hunt and the prioritized hunt by threes, a random start per chat for hunt with a random start,
   the next agent after the one last offered a chat of the queue for round robin, the time since the
@@ -143,7 +144,10 @@ skills-based one, offers it to every agent who may take it at once, whatever the
   offers every five seconds, so a chat also goes to an agent who logs in, comes off a call or has
   room again within that time.
 - **Who sees it.** The agent it is offered to lists it, reads it, takes it (Take, or by answering)
-  or declines it; its answer has `offered_to_me` and `can.decline`. The queue's other agents do not
+  or declines it; its answer has `offered_to_me` and `can.decline`. The console, the web caller's
+  chat and the phone app show **Decline** beside **Take** (the web caller and the app also in
+  the conversation's actions) and say "offered to you" in the conversation's line; after Decline the chat leaves the agent's
+  list and the open conversation closes. The queue's other agents do not
   see it, but it counts in their waiting number (`GET /api/chat/unread`, `waiting`). Supervisors
   see every chat with `offered_to` and take or hand it on at any time; nobody else learns whom it
   is offered to. With ring all every agent who may take it sees it, and an agent who becomes free
@@ -151,7 +155,11 @@ skills-based one, offers it to every agent who may take it at once, whatever the
   on a break, without `chat.view` there, account or extension disabled) loses it at once, also
   the one it is offered to, and the upkeep offers it to the next agent.
 - **The live event and push.** The agent a chat is offered to gets `chat.conversation` and a push
-  as for a new chat; the agent who loses the offer gets the conversation as gone.
+  as for a new chat, also when the chat comes to the queue by a hand-on or is opened again into
+  it; the agent who loses the offer gets the conversation as gone.
+- **At the same moment.** An offer is written only while the chat still waits unassigned, so a
+  Take and the upkeep moving the offer at once leave one owner: the agent who took it, or the next
+  agent it is offered to. A Decline that comes after a Take is refused (409 `chat_not_offered`).
 - **A restart.** The offer is stored in `chat_conversations.offered_to` and `offered_at`, so after
   a restart the ring time runs on from when it was offered. Who had the chat in the current round
   is kept in memory: after a restart a round starts again.
@@ -551,7 +559,8 @@ cd neopbx-server
 go test ./chat/... ./webpush/ ./console/livepush/ ./console/routes/chat/ ./console/housekeeping/
 go test ./queues/ -run 'TestChat'
 go test ./console/ -run 'TestChat|TestAnSMS|TestLiveChatVisitors'
-cd ../web-ui && npx vitest run tests/unit/chat
+cd ../web-ui && npx vitest run tests/unit/chat tests/unit/caller/chat-decline.test.ts
+cd ../apps/mobile && flutter test test/features/chat/
 npx playwright test e2e/chat --project chromium    # against a seeded stack (docs/test-stack.md)
 ```
 
@@ -563,7 +572,11 @@ the chats of a queue: the strategy picks the agent (`TestAQueueOffersAChatByItsS
 chat limit and 0 for none (`TestAQueueOffersNoChatOverTheAgentsLimit`), breaks and logouts
 (`TestAQueueSkipsAgentsOnABreakOrLoggedOut`), calls and wrap-up, the wait while everyone is busy
 and the setting that offers during calls (`TestAQueueOffersNoChatsDuringCallsUnlessItSaysSo`),
-the ring time and Decline (`TestAnOfferMovesOnAfterTheRingTimeOrADecline`), who sees the chat,
+the ring time and Decline (`TestAnOfferMovesOnAfterTheRingTimeOrADecline`), the push to the
+agent offered a chat opened again into the queue (`TestAChatReopenedIntoAQueuePushesTheOfferedAgent`),
+a busy agent opening a ring-all chat by its id (`TestABusyAgentOpensARingAllChatByItsID`), a take
+and the upkeep at the same moment (`TestATakeAndTheSweepLeaveExactlyOneOwner`),
+who sees the chat,
 the waiting number and a supervisor's take (`TestOnlyTheOfferedAgentSeesTheChatAndASupervisorTakesIt`),
 a restart (`TestARestartResumesTheOffersFromTheStore`) and a chat nobody may take
 (`TestAChatNobodyMayTakeWaitsAsBefore`); `queues/chat_test.go` the agents' states from the call
@@ -639,7 +652,10 @@ the box after a lost passphrase) and the line in team conversations;
 `web-ui/tests/unit/home/home.test.ts` the Needs attention entry's text; `console/store/migration_0096_test.go` carries the earlier opt-outs over, also of a contact with no
 conversation left (`TestMigration0096KeepsEveryOptOutPerNumber`); `files_test.go` the
 file types, uploads, the scanner and clamd's protocol; `sms/sms_test.go` seven's sending, its
-signed webhooks and the test provider. The browser tests let two browsers chat through the real
+signed webhooks and the test provider. `web-ui/tests/unit/caller/chat-decline.test.ts` and the
+`#523` tests in `apps/mobile/test/features/chat/chat_screen_test.dart` cover Decline in the web
+caller and the phone app: shown only with `can.decline`, it calls the route and the chat leaves
+the list. The browser tests let two browsers chat through the real
 server, take an SMS that comes in through the webhook, and save the chat settings.
 
 ## Not built here

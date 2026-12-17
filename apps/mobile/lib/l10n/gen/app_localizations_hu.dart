@@ -839,6 +839,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get chatDayYesterday => 'Tegnap';
 
   @override
+  String get chatDecline => 'Elutasítás';
+
+  @override
   String get chatDelete => 'Törlés';
 
   @override
@@ -1083,6 +1086,14 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Az SMS-számokat nem sikerült betölteni.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'felajánlva: $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'neked felajánlva';
 
   @override
   String get chatOffline => 'Nem elérhető';

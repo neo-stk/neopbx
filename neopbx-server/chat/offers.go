@@ -207,9 +207,20 @@ type offerMove struct {
 
 // offerIn offers a waiting chat of a queue to the next agent when it has
 // no offer, or moves its offer on as mode says. It changes c to match.
+// A chat taken or handed on meanwhile keeps what that left: nothing moves.
 func (s *Service) offerIn(ctx context.Context, tx *store.Tx, c *conversationRow, mode offerMode) (offerMove, error) {
-	return s.offer(ctx, tx, tx, c, mode)
+	mv, err := s.offer(ctx, tx, tx, c, mode)
+	if errors.Is(err, errOfferGone) {
+		return offerMove{}, nil
+	}
+	return mv, err
 }
+
+// errOfferGone: the chat no longer waits unassigned where the offer was
+// read, because a take or a hand-on in another transaction got there
+// first (PostgreSQL reads committed rows, and nothing locks the row
+// between the read and the write).
+var errOfferGone = errors.New("chat: the offer's chat was taken meanwhile")
 
 // offerDue reports whether the upkeep would change a chat's offer, from
 // the readers, so an idle sweep leaves the writer alone.
@@ -232,7 +243,7 @@ func (s *Service) offer(ctx context.Context, q store.Querier, tx *store.Tx, c *c
 	now := s.now()
 	if !found || queues.ChatOffersAll(qc.Strategy) {
 		// Ring all offers to everyone who may take it (candidateSQL).
-		return mv, s.setOffer(ctx, tx, c, 0, nil, &mv)
+		return mv, s.setOffer(ctx, tx, c, 0, nil, &mv, true)
 	}
 	tried := s.triedOf(c.ID)
 	if c.OfferedTo.Valid {
@@ -254,7 +265,7 @@ func (s *Service) offer(ctx context.Context, q store.Querier, tx *store.Tx, c *c
 		// The round goes on with the next agent; when there is none, the
 		// next round starts a ring time from now.
 		at := httpx.TimeOf(now)
-		if err := s.setOffer(ctx, tx, c, 0, &at, &mv); err != nil {
+		if err := s.setOffer(ctx, tx, c, 0, &at, &mv, true); err != nil {
 			return mv, err
 		}
 		mode = offerDecline
@@ -288,7 +299,7 @@ func (s *Service) offer(ctx context.Context, q store.Querier, tx *store.Tx, c *c
 	order := queues.ChatOrder(qc.Strategy, untried, members, int(c.ID), s.nextRR(qc.ID))
 	pick := order[0]
 	at := httpx.TimeOf(now)
-	if err := s.setOffer(ctx, tx, c, byExt[pick.ExtensionID], &at, &mv); err != nil {
+	if err := s.setOffer(ctx, tx, c, byExt[pick.ExtensionID], &at, &mv, true); err != nil {
 		return mv, err
 	}
 	if tx != nil {
@@ -319,29 +330,43 @@ func stillAgent(ctx context.Context, q store.Querier, queue, account, dept int64
 }
 
 // setOffer stores the offer: to account (0 for none) since at. Without
-// a tx it changes only c.
-func (s *Service) setOffer(ctx context.Context, tx *store.Tx, c *conversationRow, account int64, at *httpx.Time, mv *offerMove) error {
+// a tx it changes only c. With waiting it writes only while the chat
+// still waits unassigned, else it answers errOfferGone and changes
+// nothing: an offer never lands on a chat someone took meanwhile.
+func (s *Service) setOffer(ctx context.Context, tx *store.Tx, c *conversationRow, account int64, at *httpx.Time, mv *offerMove, waiting bool) error {
 	same := (c.OfferedTo.Valid && c.OfferedTo.Int64 == account) || (!c.OfferedTo.Valid && account == 0)
 	if same && (c.OfferedAt == nil) == (at == nil) && (at == nil || c.OfferedAt.Time.Equal(at.Time)) {
 		return nil
 	}
-	if c.OfferedTo.Valid && c.OfferedTo.Int64 != account && mv.from == 0 {
-		mv.from = c.OfferedTo.Int64
-	}
 	var to, when any
 	if account != 0 {
 		to = account
-		mv.to = account
 	}
 	if at != nil {
 		when = store.TimeValue(at.Time)
 	}
-	mv.changed = true
 	if tx != nil {
-		if _, err := tx.Exec(ctx, `UPDATE chat_conversations SET offered_to = ?, offered_at = ? WHERE id = ?`, to, when, c.ID); err != nil {
+		q := `UPDATE chat_conversations SET offered_to = ?, offered_at = ? WHERE id = ?`
+		if waiting {
+			q += ` AND state = 'waiting' AND assignee_id IS NULL`
+		}
+		res, err := tx.Exec(ctx, q, to, when, c.ID)
+		if err != nil {
 			return err
 		}
+		if n, err := res.RowsAffected(); err != nil {
+			return err
+		} else if n == 0 && waiting {
+			return errOfferGone
+		}
 	}
+	if c.OfferedTo.Valid && c.OfferedTo.Int64 != account && mv.from == 0 {
+		mv.from = c.OfferedTo.Int64
+	}
+	if account != 0 {
+		mv.to = account
+	}
+	mv.changed = true
 	c.OfferedTo = sql.NullInt64{Int64: account, Valid: account != 0}
 	c.OfferedAt = at
 	return nil
@@ -354,7 +379,7 @@ func (s *Service) clearOffer(ctx context.Context, tx *store.Tx, c *conversationR
 		return nil
 	}
 	var mv offerMove
-	return s.setOffer(ctx, tx, c, 0, nil, &mv)
+	return s.setOffer(ctx, tx, c, 0, nil, &mv, false)
 }
 
 // offerEvents are the live events and the push of an offer that moved:
@@ -606,6 +631,10 @@ func (s *Service) Decline(ctx context.Context, v Viewer, act auditlog.Actor, id 
 		mv, err := s.offerIn(ctx, tx, &c, offerDecline)
 		if err != nil {
 			return err
+		}
+		if !mv.changed {
+			// Taken or handed on meanwhile: nothing left to decline.
+			return ErrNotOffered
 		}
 		evs, push = offerEvents(c, mv)
 		conv = c

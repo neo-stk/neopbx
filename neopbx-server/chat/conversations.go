@@ -239,9 +239,11 @@ func (s *Service) List(ctx context.Context, v Viewer, f Filter, limit, offset in
 	return out, total, nil
 }
 
-// Get reads one conversation as the viewer sees it.
+// Get reads one conversation as the viewer sees it. Being busy keeps a
+// ring-all chat out of the list, not out of reach: an agent on a call
+// opens it by its id as they answer and take it (#2400).
 func (s *Service) Get(ctx context.Context, v Viewer, id int64) (Conversation, error) {
-	c, a, err := readable(ctx, s.o.DB, s.withBusy(ctx, v), id)
+	c, a, err := readable(ctx, s.o.DB, v, id)
 	if err != nil {
 		return Conversation{}, err
 	}

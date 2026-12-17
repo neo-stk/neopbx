@@ -404,6 +404,16 @@ Future<void> showPersonSheet({
                   await threadCtrl.take();
                 },
               ),
+            if (conv.can.decline)
+              LineRow(
+                icon: NeoIcons.close,
+                label: l10n.chatDecline,
+                opens: false,
+                onPressed: () async {
+                  Navigator.of(sheetContext).pop();
+                  if (await threadCtrl.decline()) onDeletedOrLeft?.call();
+                },
+              ),
             if (conv.can.transfer)
               LineRow(
                 icon: NeoIcons.transfer,
@@ -513,6 +523,16 @@ Future<void> showConversationActionsSheet({
                 onPressed: () async {
                   Navigator.of(sheetContext).pop();
                   await threadCtrl.take();
+                },
+              ),
+            if (conv.can.decline)
+              LineRow(
+                icon: NeoIcons.close,
+                label: l10n.chatDecline,
+                opens: false,
+                onPressed: () async {
+                  Navigator.of(sheetContext).pop();
+                  if (await threadCtrl.decline()) onDeletedOrLeft?.call();
                 },
               ),
             if (conv.can.transfer)

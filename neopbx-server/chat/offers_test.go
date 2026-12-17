@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -126,13 +127,15 @@ func (w *queueWorld) want(what string, id, account int64) {
 	}
 }
 
-// sees reports whether the agent lists the chat and may read it.
+// sees reports whether the agent lists the chat and may read it. An
+// agent on a call may read a ring-all chat they do not list (#2400).
 func (w *queueWorld) sees(account, id int64) bool {
 	w.t.Helper()
 	v := w.viewer(account)
 	listed := slices.ContainsFunc(w.only(v, "waiting"), func(c Conversation) bool { return c.ID == idText(id) })
 	_, err := w.s.Get(w.ctx, v, id)
-	if listed != (err == nil) {
+	busy := must(w.agents.ChatAgentStates(w.ctx, ""))[idText(v.ExtensionID)].Busy()
+	if (listed && err != nil) || (!listed && err == nil && !busy) {
 		w.t.Errorf("%s lists the chat %v but reads it with %v", w.name(account), listed, err)
 	}
 	return listed
@@ -293,6 +296,121 @@ func TestAQueueOffersNoChatsDuringCallsUnlessItSaysSo(t *testing.T) {
 	})
 }
 
+// An agent on a call does not list a ring-all chat, find it or count it,
+// but opens it by its id and answers it, as the messages and Take allow
+// (#2400).
+func TestABusyAgentOpensARingAllChatByItsID(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newQueueWorld(t, db, "ring_all", 3, false)
+		w.agents.set(w.benExt, queues.ChatAgentState{OnCall: true})
+		id := w.chat()
+		bv := w.viewer(w.ben)
+		if slices.ContainsFunc(w.only(bv, ""), func(c Conversation) bool { return c.ID == idText(id) }) {
+			t.Error("ben on a call lists the ring-all chat")
+		}
+		if _, n := must2s(t, w.s, bv, "Hello"); n != 0 {
+			t.Errorf("ben on a call finds %d messages of it", n)
+		}
+		got, err := w.s.Get(w.ctx, bv, id)
+		if err != nil {
+			t.Fatalf("ben on a call opens the chat by its id: %v", err)
+		}
+		if !got.Can.Write || !got.Can.Take {
+			t.Errorf("ben's view of the chat %+v", got.Can)
+		}
+		must(w.s.Messages(w.ctx, bv, id, 0, 0, 50))
+		must(w.s.Send(w.ctx, bv, act, id, SendInput{Body: "I'm on it."}))
+		c := must(getConversationRow(w.ctx, db, id))
+		if c.AssigneeID.Int64 != w.ben || c.State != StateActive {
+			t.Errorf("after ben answered: assignee %d, state %s", c.AssigneeID.Int64, c.State)
+		}
+	})
+}
+
+// owners answers who holds a chat: its assignee, and the agent it is
+// offered to.
+func (w *queueWorld) owners(id int64) (assignee, offered int64) {
+	w.t.Helper()
+	c := must(getConversationRow(w.ctx, w.db, id))
+	if c.AssigneeID.Valid != (c.State == StateActive) {
+		w.t.Errorf("chat %d: assignee %v in state %s", id, c.AssigneeID, c.State)
+	}
+	return c.AssigneeID.Int64, c.OfferedTo.Int64
+}
+
+// A take and the sweep moving the same offer at the same moment, in
+// either order and at once: the chat ends with exactly one owner, the
+// agent who took it or the next agent it is offered to, never both and
+// never nobody.
+func TestATakeAndTheSweepLeaveExactlyOneOwner(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newQueueWorld(t, db, "hunt", 0, false)
+		bv := w.viewer(w.ben)
+		one := func(what string, id int64) {
+			t.Helper()
+			assignee, offered := w.owners(id)
+			if (assignee == 0) == (offered == 0) {
+				t.Errorf("%s: taken by %s and offered to %s", what, w.name(assignee), w.name(offered))
+			}
+		}
+		// Take, then the sweep at the ring time: ben has it.
+		a := w.chat()
+		w.want("the first chat", a, w.ben)
+		w.clock.add(20 * time.Second)
+		must(w.s.Take(w.ctx, bv, act, a))
+		w.sweep()
+		one("take then sweep", a)
+		if got, _ := w.owners(a); got != w.ben {
+			t.Errorf("take then sweep: taken by %s", w.name(got))
+		}
+		// The sweep at the ring time, then the take: carl has the offer.
+		b := w.chat()
+		w.want("the second chat", b, w.ben)
+		w.clock.add(20 * time.Second)
+		w.sweep()
+		_, err := w.s.Take(w.ctx, bv, act, b)
+		wantErr(t, "ben takes the offer that moved on", err, ErrNotFound)
+		one("sweep then take", b)
+		if _, got := w.owners(b); got != w.carl {
+			t.Errorf("sweep then take: offered to %s", w.name(got))
+		}
+		// Both at once, a few times.
+		for i := range 10 {
+			id := w.chat()
+			if w.offered(id) != w.ben {
+				t.Fatalf("round %d: the chat is offered to %s", i, w.name(w.offered(id)))
+			}
+			w.clock.add(20 * time.Second)
+			var wg sync.WaitGroup
+			var takeErr, sweepErr error
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				_, takeErr = w.s.Take(w.ctx, bv, act, id)
+			}()
+			go func() {
+				defer wg.Done()
+				_, sweepErr = w.s.SweepOffers(w.ctx)
+			}()
+			wg.Wait()
+			if sweepErr != nil {
+				t.Fatalf("round %d: the sweep: %v", i, sweepErr)
+			}
+			if takeErr != nil && !errors.Is(takeErr, ErrNotFound) {
+				t.Fatalf("round %d: the take: %v", i, takeErr)
+			}
+			assignee, offered := w.owners(id)
+			one(fmt.Sprintf("round %d", i), id)
+			if (takeErr == nil) != (assignee == w.ben) {
+				t.Errorf("round %d: the take answered %v, the chat is taken by %s", i, takeErr, w.name(assignee))
+			}
+			if offered == w.ben {
+				t.Errorf("round %d: still offered to ben after the ring time", i)
+			}
+		}
+	})
+}
+
 func TestAnOfferMovesOnAfterTheRingTimeOrADecline(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newQueueWorld(t, db, "hunt", 3, false)
@@ -352,6 +470,25 @@ func TestAnOfferMovesOnAfterTheRingTimeOrADecline(t *testing.T) {
 		wantErr(t, "mia declines ben's offer", err, ErrNotOffered)
 		_, err = w.s.Decline(w.ctx, cv, act, id)
 		wantErr(t, "carl declines ben's offer", err, ErrNotFound)
+	})
+}
+
+// A chat reopened into a queue is offered anew and pushes the agent it
+// goes to, as a new chat does.
+func TestAChatReopenedIntoAQueuePushesTheOfferedAgent(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newQueueWorld(t, db, "hunt", 3, false)
+		id := w.chat()
+		w.want("the chat", id, w.ben)
+		mv := w.viewer(w.mia)
+		must(w.s.Close(w.ctx, mv, act, id))
+		w.want("the closed chat", id, 0)
+		w.note.take()
+		must(w.s.Reopen(w.ctx, mv, act, id))
+		w.want("the reopened chat", id, w.ben)
+		if got := w.note.take(); !slices.Equal(got, []int64{w.ben}) {
+			t.Errorf("the reopened chat pushed %v, want ben %d once", got, w.ben)
+		}
 	})
 }
 

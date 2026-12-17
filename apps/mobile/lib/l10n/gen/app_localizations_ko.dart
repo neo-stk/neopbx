@@ -826,6 +826,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatDayYesterday => '어제';
 
   @override
+  String get chatDecline => '거절';
+
+  @override
   String get chatDelete => '삭제';
 
   @override
@@ -1069,6 +1072,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'SMS 번호를 불러오지 못했습니다.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return '$name에게 제안됨';
+  }
+
+  @override
+  String get chatOfferedToYou => '나에게 제안됨';
 
   @override
   String get chatOffline => '오프라인';

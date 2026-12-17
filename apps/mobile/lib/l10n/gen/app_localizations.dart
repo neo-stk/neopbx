@@ -1639,6 +1639,12 @@ abstract class AppLocalizations {
   /// **'Yesterday'**
   String get chatDayYesterday;
 
+  /// Product key chat.decline
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get chatDecline;
+
   /// Product key chat.delete
   ///
   /// In en, this message translates to:
@@ -2076,6 +2082,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The SMS numbers could not be loaded.'**
   String get chatNumbersFailed;
+
+  /// Product key chat.offered_to
+  ///
+  /// In en, this message translates to:
+  /// **'offered to {name}'**
+  String chatOfferedTo(String name);
+
+  /// Product key chat.offered_to_you
+  ///
+  /// In en, this message translates to:
+  /// **'offered to you'**
+  String get chatOfferedToYou;
 
   /// Product key chat.presence_offline
   ///
