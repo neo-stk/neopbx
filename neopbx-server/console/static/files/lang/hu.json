@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "Biztonsági mentések",
       "area_call_journal": "Hívásnapló",
+      "area_chat_files": "Csevegőfájlok",
       "area_database": "Adatbázis",
       "area_event_log": "Eseménynapló",
       "area_fax": "Faxok",

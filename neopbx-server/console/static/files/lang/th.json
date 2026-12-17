@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "ข้อมูลสำรอง",
       "area_call_journal": "บันทึกการโทร",
+      "area_chat_files": "ไฟล์แชท",
       "area_database": "ฐานข้อมูล",
       "area_event_log": "บันทึกเหตุการณ์",
       "area_fax": "แฟกซ์",

@@ -23,6 +23,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -88,6 +89,12 @@ var Areas = []Area{
 		Folder: func(cfg *config.Config) string { return filepath.Join(cfg.MediaDir, fax.Dir) },
 		Retention: func(ctx context.Context, db *store.DB) (Retention, error) {
 			s, err := fax.LoadSettings(ctx, db)
+			return Retention{Days: s.RetentionDays, Known: true}, err
+		}},
+	{Key: "chat_files", Table: "chat_files",
+		Folder: func(cfg *config.Config) string { return filepath.Join(cfg.MediaDir, chat.FilesFolder) },
+		Retention: func(ctx context.Context, db *store.DB) (Retention, error) {
+			s, err := chat.ReadSettings(ctx, db)
 			return Retention{Days: s.RetentionDays, Known: true}, err
 		}},
 	{Key: "backups",

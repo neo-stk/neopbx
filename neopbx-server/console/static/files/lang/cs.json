@@ -11371,6 +11371,7 @@
     "storage": {
       "area_backups": "Zálohy",
       "area_call_journal": "Deník hovorů",
+      "area_chat_files": "Soubory chatu",
       "area_database": "Databáze",
       "area_event_log": "Záznam událostí",
       "area_fax": "Faxy",

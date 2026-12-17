@@ -11375,6 +11375,7 @@
     "storage": {
       "area_backups": "النسخ الاحتياطية",
       "area_call_journal": "سجل المكالمات",
+      "area_chat_files": "ملفات الدردشة",
       "area_database": "قاعدة البيانات",
       "area_event_log": "سجل الأحداث",
       "area_fax": "الفاكسات",
