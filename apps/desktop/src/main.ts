@@ -1140,8 +1140,12 @@ function openSetup(mode: 'first' | 'add' | 'settings', address = ''): void {
 	void setupWin.loadURL(appUrl('setup', query));
 }
 
-/** Links are decided in the order they arrived (#1444). */
-const decideInOrder = inArrivalOrder<boolean>();
+/**
+ * Links are decided in the order they arrived (#1444). The list and the
+ * server's reading each catch their own errors, so their checks do not fail;
+ * if they ever did, the link is decided as possibly an emergency number.
+ */
+const decideInOrder = inArrivalOrder<boolean>(true);
 
 function handleIncomingLink(link: string): void {
 	// The lists, and each server's own reading of the number, which knows

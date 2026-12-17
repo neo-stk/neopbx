@@ -180,7 +180,7 @@ describe("the server's own reading of a link's number", () => {
 describe('links decided in the order they arrived (#1444)', () => {
 	it('a link that waits longer for its checks does not let the next one go first', async () => {
 		const decided: string[] = [];
-		const decide = inArrivalOrder<string>();
+		const decide = inArrivalOrder<string>('failed');
 		let first!: (v: string) => void;
 		decide(new Promise<string>((r) => (first = r)), (v) => decided.push(v));
 		decide(Promise.resolve('second'), (v) => decided.push(v));
@@ -189,5 +189,25 @@ describe('links decided in the order they arrived (#1444)', () => {
 		first('first');
 		await new Promise((r) => setTimeout(r, 20));
 		expect(decided).toEqual(['first', 'second']);
+	});
+
+	it('a link whose checks fail is still decided, as possibly an emergency number, and in its place', async () => {
+		const decided: string[] = [];
+		const decide = inArrivalOrder<string>('could be an emergency number');
+		decide(Promise.reject(new Error('the check failed')), (v) => decided.push(v));
+		decide(Promise.resolve('second'), (v) => decided.push(v));
+		await new Promise((r) => setTimeout(r, 20));
+		expect(decided).toEqual(['could be an emergency number', 'second']);
+	});
+
+	it('a decision that throws does not stop the links after it', async () => {
+		const decided: string[] = [];
+		const decide = inArrivalOrder<string>('failed');
+		decide(Promise.resolve('first'), () => {
+			throw new Error('the window was gone');
+		});
+		decide(Promise.resolve('second'), (v) => decided.push(v));
+		await new Promise((r) => setTimeout(r, 20));
+		expect(decided).toEqual(['second']);
 	});
 });
