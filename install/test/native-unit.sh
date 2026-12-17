@@ -75,6 +75,18 @@ check "a second run adds nothing" "$after" "$(cat "$env_file")"
 check "env_get strips double quotes" 4000 "$(env_get NEOPBX_PORT)"
 check "env_get reads an exported key" 5070 "$(env_get NEOPBX_SIP_PORT)"
 check "env_get takes the last line and strips single quotes" pbx2.example.net "$(env_get NEOPBX_EXTERNAL_ADDRESS)"
+# The console speaks plain HTTP, for this network: the LAN address, not the
+# external one (#155)
+hostname() { [ "$1" = -I ] && echo "192.168.1.20 10.8.0.1"; }
+check "the console's address is the LAN address" "http://192.168.1.20:4000/" "$(console_url)"
+check "and says where it can be opened from" "Plain HTTP, for this network only: keep port 4000 closed to the internet." \
+	"$(console_note | xargs)"
+kept_console=$(cat "$env_file")
+printf 'NEOPBX_HTTPS=on\nNEOPBX_PUBLIC_HOST=pbx.example.com\n' >"$env_file"
+check "with HTTPS the console's address is the public name, without a note" "https://pbx.example.com/ " \
+	"$(console_url) $(console_note)"
+printf '%s\n' "$kept_console" >"$env_file"
+unset -f hostname
 
 # The audio ports leave out 10080, which browsers never send to (#1201)
 kept_env=$(cat "$env_file")
