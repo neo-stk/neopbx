@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -356,9 +355,9 @@ func (a ApplianceRun) download(ctx context.Context, version, to string) error {
 // copyUpload copies the file the server wrote into root's folder. It never
 // follows a link: the server's account owns the upload folder.
 func copyUpload(from, to string) error {
-	in, err := os.OpenFile(from, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	in, err := openRegular(filepath.Dir(from), filepath.Base(from))
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %v", ErrBadBundle, err)
 	}
 	defer in.Close()
 	info, err := in.Stat()

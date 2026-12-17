@@ -54,19 +54,13 @@ func runApplianceOS(apply bool, stdout, stderr io.Writer) int {
 			}
 		}
 	}
-	st := access.Status(ctx, updater.ReadOSStatus(cfg.DataDir))
-	if err := updater.WriteOSStatus(cfg.DataDir, st); err != nil {
-		fmt.Fprintf(stderr, "neopbx-server: record the system's state: %v\n", err)
+	st, err := access.Record(ctx, applianceOSDir, cfg.DataDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
-	security := 0
-	for _, p := range st.Waiting {
-		if p.Security {
-			security++
-		}
-	}
 	fmt.Fprintf(stdout, "%d update(s) wait, %d of them security updates; restart needed: %t; clock synced: %t.\n",
-		len(st.Waiting), security, st.RestartNeeded, st.ClockSynced)
+		st.Updates, st.SecurityUpdates, st.RestartNeeded, st.ClockSynced)
 	if st.Error != "" {
 		fmt.Fprintf(stderr, "neopbx-server: %s\n", strings.TrimSpace(st.Error))
 	}

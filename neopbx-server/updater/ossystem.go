@@ -1,6 +1,7 @@
 package updater
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -20,6 +21,8 @@ import (
 const (
 	osStatusFile  = "os-status.json"
 	osRequestFile = "os-request.json"
+	// MaxOSWaiting is how many waiting updates the status names
+	MaxOSWaiting = 300
 )
 
 // OSSettings are the update window's settings.
@@ -65,9 +68,17 @@ type OSPackage struct {
 
 // OSStatus is what the root timer saw last.
 type OSStatus struct {
-	At       time.Time `json:"at"`
+	At       time.Time  `json:"at"`
 	Settings OSSettings `json:"settings"`
-	// Waiting are the updates the package lists offer
+	// Updates and SecurityUpdates count the updates the package lists
+	// offer; SecuritySince is when the oldest waiting security update was
+	// first seen, nil when none waits
+	Updates         int        `json:"updates"`
+	SecurityUpdates int        `json:"security_updates"`
+	SecuritySince   *time.Time `json:"security_since"`
+	// Waiting are the updates themselves, security updates first and the
+	// oldest first, at most MaxOSWaiting of them: an image left alone for
+	// long has hundreds
 	Waiting []OSPackage `json:"waiting"`
 	// LastRun is when unattended-upgrades last ran; nil for never
 	LastRun *time.Time `json:"last_run"`
@@ -79,6 +90,38 @@ type OSStatus struct {
 	JournalBytes    int64    `json:"journal_bytes"`
 	// Error is what the root timer could not read, in English
 	Error string `json:"error,omitempty"`
+}
+
+// openRegular opens name in dir for reading the way root must open what
+// the server's account could have written: the folder without following a
+// link, the file without following one and without blocking (a FIFO), and
+// only a regular file.
+func openRegular(dir, name string) (*os.File, error) {
+	fd, err := openFolder(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer unix.Close(fd)
+	ffd, err := unix.Openat(fd, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	file := os.NewFile(uintptr(ffd), filepath.Join(dir, name))
+	if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() {
+		file.Close()
+		return nil, fmt.Errorf("%s must be a regular file", name)
+	}
+	return file, nil
+}
+
+// readJSONIn reads name in dir through openRegular, at most 64 KiB.
+func readJSONIn(dir, name string, v any) error {
+	file, err := openRegular(dir, name)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	return decodeJSON(file, v)
 }
 
 // WriteOSRequest writes a request; a newer one replaces one the root unit
@@ -124,7 +167,7 @@ func TakeOSRequest(dataDir string) (OSRequest, error) {
 	return r, r.Check()
 }
 
-// WriteOSStatus records what the root timer saw.
+// WriteOSStatus writes the console's copy of what the root timer saw.
 func WriteOSStatus(dataDir string, s OSStatus) error {
 	if err := makeFolder(UpdatesDir(dataDir)); err != nil {
 		return err
@@ -132,10 +175,43 @@ func WriteOSStatus(dataDir string, s OSStatus) error {
 	return writeJSON(filepath.Join(UpdatesDir(dataDir), osStatusFile), s)
 }
 
-// ReadOSStatus is what the root timer saw last; nil before it ran.
+// WriteOSStatusIn writes os-status.json into dir, root's own folder,
+// readable by root alone.
+func WriteOSStatusIn(dir string, s OSStatus) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return writeJSON(filepath.Join(dir, osStatusFile), s)
+}
+
+// Record reads the system's state and writes it twice: into ownDir, root's
+// own folder, and into the console's copy in dataDir. Since when each
+// update waits carries over from the copy in ownDir. The server's account
+// owns the console's copy and can rewrite it, so root never reads that one:
+// a rewritten copy shows on the console page until the next run at most and
+// never reaches root's own state.
+func (a OSAccess) Record(ctx context.Context, ownDir, dataDir string) (OSStatus, error) {
+	st := a.Status(ctx, ReadOSStatusIn(ownDir))
+	if err := WriteOSStatusIn(ownDir, st); err != nil {
+		return st, fmt.Errorf("keep the system's state: %w", err)
+	}
+	if err := WriteOSStatus(dataDir, st); err != nil {
+		return st, fmt.Errorf("record the system's state: %w", err)
+	}
+	return st, nil
+}
+
+// ReadOSStatus is the copy for the console of what the root timer saw
+// last; nil before it ran. Root never reads it: its own copy is in its own
+// folder (ReadOSStatusIn).
 func ReadOSStatus(dataDir string) *OSStatus {
+	return ReadOSStatusIn(UpdatesDir(dataDir))
+}
+
+// ReadOSStatusIn reads os-status.json in dir; nil when there is none.
+func ReadOSStatusIn(dir string) *OSStatus {
 	var s OSStatus
-	if err := readJSON(filepath.Join(UpdatesDir(dataDir), osStatusFile), &s); err != nil {
+	if err := readJSONIn(dir, osStatusFile, &s); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}

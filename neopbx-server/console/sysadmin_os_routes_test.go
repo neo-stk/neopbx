@@ -28,6 +28,7 @@ func TestTheVMImageShowsTheSystemsUpdatesAndSetsTheWindow(t *testing.T) {
 		newer := time.Date(2026, 12, 16, 3, 0, 0, 0, time.UTC)
 		ran := time.Date(2026, 12, 17, 3, 20, 0, 0, time.UTC)
 		if err := updater.WriteOSStatus(data, updater.OSStatus{At: ran, Settings: updater.OSSettings{WindowStart: 2, Restart: false},
+			Updates: 3, SecurityUpdates: 2, SecuritySince: &old,
 			Waiting: []updater.OSPackage{
 				{Name: "libc6", Version: "2.41-12+deb13u6", Security: true, Since: newer},
 				{Name: "openssl", Version: "3.5.1-1+deb13u2", Security: true, Since: old},

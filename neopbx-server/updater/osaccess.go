@@ -20,7 +20,10 @@ import (
 // 52neopbx-unattended-upgrades), which an update writes again: these come
 // later and win, and an update leaves them alone.
 const (
-	OSWindowFile  = "/etc/systemd/system/apt-daily-upgrade.timer.d/neopbx-window-set.conf"
+	// The image's own drop-in is neopbx-window.conf; systemd reads drop-ins
+	// in the order of their names and the last one wins, so this one's
+	// name must sort after it
+	OSWindowFile  = "/etc/systemd/system/apt-daily-upgrade.timer.d/zz-neopbx-window-set.conf"
 	OSRestartFile = "/etc/apt/apt.conf.d/53neopbx-restart"
 	osUpgradeLog  = "/var/log/unattended-upgrades/unattended-upgrades.log"
 	osRebootFlag  = "/run/reboot-required"
@@ -28,7 +31,9 @@ const (
 )
 
 var (
-	reOSWindow  = regexp.MustCompile(`(?m)^OnCalendar=\*-\*-\* (\d{2}):00$`)
+	reOSWindow = regexp.MustCompile(`(?m)^OnCalendar=\*-\*-\* (\d{2}):00$`)
+	// systemctl show -p TimersCalendar: "{ OnCalendar=*-*-* 05:00:00 ; next_elapse=... }"
+	reOSTimer   = regexp.MustCompile(`OnCalendar=\*-\*-\* (\d{2}):00:00`)
 	reOSRestart = regexp.MustCompile(`Automatic-Reboot "(true|false)"`)
 	// An "Inst" line of apt-get -s: name, [installed version], (new
 	// version and the archives it comes from [arch])
@@ -83,9 +88,27 @@ Unattended-Upgrade::Automatic-Reboot "%t";
 	return nil
 }
 
-// Settings are the settings as the files hold them; the image's defaults
-// for a file that is not there.
-func (a OSAccess) Settings() OSSettings {
+// Settings are the settings in effect, as systemd and apt say them: the
+// timer's calendar and apt's configuration. Where they do not answer, the
+// files say it, and the image's defaults for a file that is not there.
+func (a OSAccess) Settings(ctx context.Context) OSSettings {
+	s := a.fileSettings()
+	if out, err := a.Run(ctx, "systemctl", "show", "-p", "TimersCalendar", "--value", "apt-daily-upgrade.timer"); err == nil {
+		if m := reOSTimer.FindAllStringSubmatch(out, -1); len(m) == 1 {
+			if h, err := strconv.Atoi(m[0][1]); err == nil && h >= 0 && h <= 23 {
+				s.WindowStart = h
+			}
+		}
+	}
+	if out, err := a.Run(ctx, "apt-config", "dump", "Unattended-Upgrade::Automatic-Reboot"); err == nil {
+		if m := reOSRestart.FindStringSubmatch(out); m != nil {
+			s.Restart = m[1] == "true"
+		}
+	}
+	return s
+}
+
+func (a OSAccess) fileSettings() OSSettings {
 	s := DefaultOSSettings
 	if b, err := os.ReadFile(a.Root + OSWindowFile); err == nil {
 		if m := reOSWindow.FindSubmatch(b); m != nil {
@@ -107,7 +130,7 @@ func (a OSAccess) Settings() OSSettings {
 // is still there.
 func (a OSAccess) Status(ctx context.Context, prev *OSStatus) OSStatus {
 	now := a.now()
-	st := OSStatus{At: now, Settings: a.Settings(), Waiting: []OSPackage{}, RestartPackages: []string{}}
+	st := OSStatus{At: now, Settings: a.Settings(ctx), Waiting: []OSPackage{}, RestartPackages: []string{}}
 	var errs []error
 
 	since := map[string]time.Time{}
@@ -131,7 +154,28 @@ func (a OSAccess) Status(ctx context.Context, prev *OSStatus) OSStatus {
 		}
 		st.Waiting = append(st.Waiting, p)
 	}
-	sort.Slice(st.Waiting, func(i, j int) bool { return st.Waiting[i].Name < st.Waiting[j].Name })
+	sort.Slice(st.Waiting, func(i, j int) bool {
+		x, y := st.Waiting[i], st.Waiting[j]
+		if x.Security != y.Security {
+			return x.Security
+		}
+		if !x.Since.Equal(y.Since) {
+			return x.Since.Before(y.Since)
+		}
+		return x.Name < y.Name
+	})
+	st.Updates = len(st.Waiting)
+	for _, p := range st.Waiting {
+		if p.Security {
+			st.SecurityUpdates++
+			if since := p.Since; st.SecuritySince == nil || since.Before(*st.SecuritySince) {
+				st.SecuritySince = &since
+			}
+		}
+	}
+	if len(st.Waiting) > MaxOSWaiting {
+		st.Waiting = st.Waiting[:MaxOSWaiting]
+	}
 
 	if info, err := os.Stat(a.Root + osUpgradeLog); err == nil {
 		t := info.ModTime().UTC()

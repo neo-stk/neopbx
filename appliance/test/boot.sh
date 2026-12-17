@@ -24,7 +24,8 @@
 #     192.168.100.10 by DHCP and the runner 192.168.100.1, as the VM image
 #     workflow sets up: RTP needs addresses both sides reach
 #   - the console shows the system's updates as the root timer read them,
-#     and the root unit sets the update window the console asks for
+#     and the root unit sets the update window the console asks for, as
+#     systemd's timer and apt have it in effect, read over SSH
 #   - after a clean shutdown and a new start the owner still signs in, the
 #     server is connected to Asterisk again and the setup code is gone
 #
@@ -247,7 +248,13 @@ c=$(post /api/system/os '{"window_start":5,"restart":false}' PUT)
 [ "$c" = 202 ] || fail "the update window answered $c: $(cat "$work/answer")"
 os_set() { grep -q '"settings":{"window_start":5,"restart":false},"waiting":false' <<<"$(os_status)"; }
 wait_for "the root unit sets the update window" 60 os_set
-pass "the root unit set the update window the console asked for"
+calendar=$(guest admin "$work/id" 'systemctl show -p TimersCalendar --value apt-daily-upgrade.timer')
+if ! grep -q 'OnCalendar=\*-\*-\* 05:00:00' <<<"$calendar" || grep -q 'OnCalendar=\*-\*-\* 03:00:00' <<<"$calendar"; then
+	fail "systemd's timer has another window: $calendar"
+fi
+reboot=$(guest admin "$work/id" 'apt-config dump Unattended-Upgrade::Automatic-Reboot')
+grep -q 'Automatic-Reboot "false"' <<<"$reboot" || fail "apt still restarts the VM: $reboot"
+pass "systemd's timer starts the update window at 05:00 and apt does not restart the VM, as the console asked"
 
 step "SSH, switched off in the console"
 c=$(post /api/system/ssh '' DELETE)

@@ -23,6 +23,8 @@ const (
 	applianceCLI     = "/usr/local/bin/neopbx"
 	applianceManager = "/opt/neopbx/neopbx.sh"
 	applianceBinary  = "/opt/neopbx/bin/neopbx-server"
+	// applianceOSDir is root's own copy of the system's state (#818)
+	applianceOSDir = "/var/lib/neopbx-appliance/os"
 )
 
 func init() {

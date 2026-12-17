@@ -59,20 +59,13 @@ func (h *handlers) osView() OSView {
 		v.Settings = st.Settings
 	}
 	s := &OSStatusView{At: st.At, LastRun: st.LastRun, RestartNeeded: st.RestartNeeded, ClockSynced: st.ClockSynced,
-		JournalBytes: st.JournalBytes, Error: st.Error, Packages: []string{}, RestartPackages: []string{}}
+		JournalBytes: st.JournalBytes, Error: st.Error, Packages: []string{}, RestartPackages: []string{},
+		Updates: st.Updates, SecurityUpdates: st.SecurityUpdates, SecuritySince: st.SecuritySince}
 	if st.RestartPackages != nil {
 		s.RestartPackages = st.RestartPackages
 	}
 	for _, p := range st.Waiting {
-		s.Updates++
 		s.Packages = append(s.Packages, p.Name)
-		if !p.Security {
-			continue
-		}
-		s.SecurityUpdates++
-		if since := p.Since; s.SecuritySince == nil || since.Before(*s.SecuritySince) {
-			s.SecuritySince = &since
-		}
 	}
 	v.Status = s
 	return v
