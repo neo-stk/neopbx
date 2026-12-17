@@ -44,7 +44,7 @@ func englishDescriptions(t *testing.T) map[string]string {
 var groupTitles = map[string]string{
 	groupCalls: "Calls", groupDevices: "Devices", groupTrunks: "Trunks", groupPresence: "Presence", groupSystem: "System",
 	groupQueues: "Queues", groupSupervision: "Listen in", groupRoutePoints: "Route points", groupVoicemail: "Voicemail", groupFax: "Fax",
-	groupReports: "Reports", groupAccounts: "Accounts", groupSecurity: "Security", groupAudit: "Audit log", groupWebhooks: "Webhooks",
+	groupChat: "Chat", groupReports: "Reports", groupAccounts: "Accounts", groupSecurity: "Security", groupAudit: "Audit log", groupWebhooks: "Webhooks",
 }
 
 // generatedEvents is the catalogue as the docs show it.

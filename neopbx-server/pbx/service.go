@@ -474,19 +474,20 @@ func New(o Options) (*Service, error) {
 		}
 	}
 	ecfg := engine.Config{
-		Destinations: dests,
-		Features:     o.Features,
-		Asterisk:     s.tap,
-		Routing:      o.Routing,
-		TrunkDown:    s.trunkDown,
-		TrunkHeld:    s.TrunkHeld,
-		Directory:    dir,
-		Journal:      o.Journal,
-		Sink:         o.Sink,
-		Clock:        o.Clock,
-		RingTimeout:  o.RingTimeout,
-		Pickup:       o.Pickup,
-		DialCodes:    o.DialCodes,
+		Destinations:   dests,
+		Features:       o.Features,
+		Asterisk:       s.tap,
+		Routing:        o.Routing,
+		TrunkDown:      s.trunkDown,
+		OnSecondServer: s.onSecond,
+		TrunkHeld:      s.TrunkHeld,
+		Directory:      dir,
+		Journal:        o.Journal,
+		Sink:           o.Sink,
+		Clock:          o.Clock,
+		RingTimeout:    o.RingTimeout,
+		Pickup:         o.Pickup,
+		DialCodes:      o.DialCodes,
 		// A refused call says why before it ends (#276).
 		Announcements: o.Announcements,
 		Companions:    o.Companions,
@@ -947,6 +948,8 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	// A line on its second server registers there (#213)
 	model.Asterisk.Trunks = s.noteSecondServers(model.Asterisk.Trunks)
+	// and the failsafe tries it there first, as the engine does
+	model.Asterisk = s.secondFirst(model.Asterisk)
 	files, err := astconf.Render(model.Asterisk)
 	if err != nil {
 		return fail(ErrCodeInvalid, err)

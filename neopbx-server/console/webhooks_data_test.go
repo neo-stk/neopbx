@@ -53,6 +53,8 @@ func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
 			{"voicemail events", []string{"voicemail.received"}, ""},
 			{"report events", []string{"report.sent"}, sales},
 			{"listen-in events", []string{"supervision.started"}, sales},
+			// she may be offered conversations in Sales (chat.view), not read them all
+			{"chat events", []string{"chat.conversation_started", "chat.message_received"}, sales},
 		} {
 			if a := ines.do("POST", "/api/webhooks", hook(c.events, c.department)); a.status != 403 || a.code() != "webhook_events_not_allowed" {
 				t.Errorf("%s without the permission: %d %s", c.what, a.status, a.raw)
@@ -97,8 +99,9 @@ func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
 		if a := max.do("PATCH", "/api/webhooks/"+salesFax, map[string]any{"department_id": ""}); a.code() != "webhook_events_not_allowed" {
 			t.Errorf("his Sales fax webhook moved to every department: %d %s", a.status, a.raw)
 		}
-		// He schedules reports and listens in in Sales only (#611)
-		for _, typ := range []string{"report.sent", "supervision.started"} {
+		// He schedules reports, listens in and supervises the chat in Sales
+		// only (#611)
+		for _, typ := range []string{"report.sent", "supervision.started", "chat.conversation_started", "chat.message_received"} {
 			max.do("POST", "/api/webhooks", hook([]string{typ}, sales)).want(t, 201, typ+" of Sales")
 			for what, department := range map[string]string{"Support": support, "every department": ""} {
 				if a := max.do("POST", "/api/webhooks", hook([]string{typ}, department)); a.code() != "webhook_events_not_allowed" {

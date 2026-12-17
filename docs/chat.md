@@ -368,6 +368,10 @@ cookies still needs the CSRF token. Every change writes an audit entry (`chat.*`
 listed in openapi.json). The command line has the group `chat` (`neopbx chat list`, `send`,
 `take`, `sms-numbers`, `sms-set --api-key-stdin`, …).
 
+A new conversation with a person outside and each message from one are also the webhook events
+`chat.conversation_started` and `chat.message_received`, without the text or files
+([webhooks.md](webhooks.md)); team chat sends none.
+
 ## Settings
 
 | Key | Default | What it does |

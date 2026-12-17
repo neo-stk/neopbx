@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -154,6 +155,84 @@ func TestAnOutsideCallGoesToTheLinesSecondServerWhenTheFirstDoesNotAnswer(t *tes
 	must(t, err)
 	if rec.TrunkID != calls.TrunkAddress || rec.Outcome != engine.OutcomeAnswered {
 		t.Errorf("record: line %q, %s; want the address line, answered", rec.TrunkID, rec.Outcome)
+	}
+	p.AssertIdle(ctx)
+}
+
+// An emergency call whose line's first server does not answer reaches
+// the emergency service at the line's second server, with the engine up
+// and in the failsafe alike: the second server comes right after the
+// line and is the only way left (#213).
+func TestAnEmergencyCallReachesTheLinesSecondServerWithAndWithoutTheEngine(t *testing.T) {
+	t.Parallel()
+	p := calls.Start(t, calls.Setup{
+		Extensions: failsafeUsers(),
+		Carrier:    &carriersim.Options{},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			r := calls.SimRouting(p, nil)
+			tr := r.Trunks[calls.TrunkAddress]
+			tr.Second = true
+			r.Trunks[calls.TrunkAddress] = tr
+			// The registration line takes no emergency call here
+			delete(r.Trunks, calls.TrunkRegistration)
+			r.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{calls.TrunkAddress}}}
+			return r
+		},
+	})
+	wctx := p.WaitRegistered()
+	silent, err := p.Sandbox.NewIP(wctx)
+	must(t, err)
+	carrier := p.Carrier.IP()
+	var cid string
+	if _, err := p.Reconfigure(wctx, func(cfg *astconf.Config) {
+		for i := range cfg.Trunks {
+			if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
+				tr.Host, tr.Second = silent, &astconf.TrunkServer{Host: carrier, Port: 5060}
+			}
+		}
+		cid = cfg.Emergency.Route[0].CallerID
+		cfg.Emergency.Route = []astconf.EmergencyHop{{TrunkID: calls.TrunkAddress, CallerID: cid},
+			{TrunkID: calls.TrunkAddress, CallerID: cid, Second: true}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	must(t, calls.CheckTrunkHosts(p.Config, []string{carrier, silent}))
+
+	// Each call waits for the first server's INVITE to time out (32 s)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	call := func(device string) {
+		t.Helper()
+		out, err := p.Phone(device).Dial(ctx, "112")
+		must(t, err)
+		must(t, out.WaitAnswered(ctx))
+		must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+		must(t, out.Hangup(ctx))
+	}
+	call("b1")
+	rec, err := p.WaitEnded(ctx, "c1")
+	must(t, err)
+	if !rec.Emergency || rec.TrunkID != calls.TrunkAddress || rec.Outcome != engine.OutcomeAnswered {
+		t.Errorf("engine: record emergency %v, line %q, %s; want the address line, answered", rec.Emergency, rec.TrunkID, rec.Outcome)
+	}
+
+	p.StopEngine()
+	call("b2")
+	recs, err := p.Carrier.Records(ctx)
+	must(t, err)
+	reached := 0
+	for _, r := range recs {
+		if r.Emergency() && r.Trunk == carriersim.Address {
+			reached++
+			// The second server's leg carries the emergency caller ID
+			// in From and P-Asserted-Identity, as the line's would
+			if r.CallerNumber != cid || !strings.Contains(r.PAI, cid) {
+				t.Errorf("the carrier saw caller %q, P-Asserted-Identity %q; want %s in both", r.CallerNumber, r.PAI, cid)
+			}
+		}
+	}
+	if reached != 2 {
+		t.Errorf("the carrier took %d emergency calls over the address line, want 2 (engine, failsafe)", reached)
 	}
 	p.AssertIdle(ctx)
 }

@@ -143,6 +143,14 @@ can roll back an unsuccessful start. Every install and request is in the audit l
 (`update.installed`, `update.requested`, `update.request_cancelled`, `settings.updates_changed`,
 and on the VM image `update.uploaded` and `update.go_back_requested`).
 
+An audio port range that carries fewer calls at once than the enabled trunks' and bridges' call
+limits add up to is named before an update gets busy: the Updates page shows it with both numbers
+and a link to the range (`audio_ports_short` in `GET /api/system/updates`, null otherwise), and
+`neopbx-server update status`, `update check` and `update install` print the same line. The Docker
+and native install scripts print it at install, update and `status`; they read it from
+`neopbx-server audio-ports`, which prints `carried=N` and `limits=M` from the saved settings and
+the database.
+
 ## Making a release
 
 1. The owner makes the key once and keeps the private half secret:

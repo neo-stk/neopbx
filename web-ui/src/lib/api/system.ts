@@ -72,7 +72,9 @@ export const UpdateStatus = v.object({
 	/** The version Go back puts back on the VM image, '' for none */
 	previous_version: v.string(),
 	/** The VM image takes an update file */
-	can_upload: v.boolean()
+	can_upload: v.boolean(),
+	/** The audio port range carries fewer calls at once than the call limits add up to, null when it carries them all */
+	audio_ports_short: v.nullable(v.object({ calls: v.number(), limits: v.number() }))
 });
 export type UpdateStatus = v.InferOutput<typeof UpdateStatus>;
 

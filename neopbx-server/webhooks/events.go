@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -64,6 +65,11 @@ const (
 	TypeFaxCancelled = fax.EventCancelled
 	TypeFaxProgress  = fax.EventProgress
 	TypeFaxPage      = fax.EventPage
+	// The chat events (docs/chat.md): a new conversation with a person
+	// outside, and a message from one. They carry chat.WebhookEvent: never
+	// a message's text, a file or a name.
+	TypeChatConversationStarted = chat.WebhookConversationStarted
+	TypeChatMessageReceived     = chat.WebhookMessageReceived
 	// TypeReportSent is a scheduled report that was made and mailed to
 	// its recipients: the run of report_schedule.sent with status sent.
 	TypeReportSent = "report.sent"
@@ -87,6 +93,7 @@ const (
 	groupRoutePoints = "route_points"
 	groupVoicemail   = "voicemail"
 	groupFax         = "fax"
+	groupChat        = "chat"
 	groupReports     = "reports"
 	groupAccounts    = "accounts"
 	groupSecurity    = "security"
@@ -106,8 +113,8 @@ const PayloadVersion = 1
 type EventType struct {
 	Type string
 	// Group sorts the catalogue: calls, devices, trunks, presence,
-	// system, queues, supervision, route_points, voicemail, fax, reports,
-	// accounts, security, audit, webhooks.
+	// system, queues, supervision, route_points, voicemail, fax, chat,
+	// reports, accounts, security, audit, webhooks.
 	Group string
 	// Subscribable is false for the events a webhook gets without
 	// asking (webhook.test).
@@ -162,6 +169,8 @@ var Catalogue = []EventType{
 	{TypeFaxCancelled, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusCancelled, fax.StageCancelled, 0) }},
 	{TypeFaxProgress, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusQueued, fax.StageRetryWait, 0) }},
 	{TypeFaxPage, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusSending, fax.StageSending, 3) }},
+	{TypeChatConversationStarted, groupChat, true, func() any { return exampleChat(false) }},
+	{TypeChatMessageReceived, groupChat, true, func() any { return exampleChat(true) }},
 	{TypeReportSent, groupReports, true, func() any { return exampleReport() }},
 	{TypeAccountCreated, groupAccounts, true, func() any { return exampleAudit("account.created", "account", "14") }},
 	{TypeAccountUpdated, groupAccounts, true, func() any { return exampleAudit("account.updated", "account", "14") }},
@@ -202,12 +211,14 @@ func Subscribable(name string) bool {
 // are the call journal's, the fax events name who faxed whom, and so on.
 // A listen-in is seen by whoever may listen in the call's department
 // (GET /api/monitor/sessions), a report's run by whoever may schedule
-// reports in its department (GET /api/report-schedules/{id}/runs). The
-// system and webhooks groups carry no one's data.
+// reports in its department (GET /api/report-schedules/{id}/runs), a
+// conversation with a person outside by whoever supervises the chat in
+// its department and so reads every such conversation there. The system
+// and webhooks groups carry no one's data.
 var groupPermission = map[string]string{
 	groupCalls: "call.view", groupDevices: "device.view", groupTrunks: "trunk.view", groupPresence: "presence.view",
 	groupQueues: "queue.view", groupSupervision: "call.listen", groupRoutePoints: "call.view", groupVoicemail: "voicemail.view",
-	groupFax: "fax.view", groupReports: "report.schedule", groupAccounts: "account.view", groupSecurity: "audit.view",
+	groupFax: "fax.view", groupChat: "chat.edit", groupReports: "report.schedule", groupAccounts: "account.view", groupSecurity: "audit.view",
 	groupAudit: "audit.view",
 }
 
@@ -446,6 +457,17 @@ func exampleSupervision() SupervisionStarted {
 		Supervisor: SupervisionAccount{SupervisionParty: SupervisionParty{ExtensionID: "1", Number: "200", Name: "Clara Fernhill"},
 			AccountID: "1", Username: "clara"},
 		Party: SupervisionParty{ExtensionID: "6", Number: "301", Name: "Ben Schulz"}, Source: "api", StartedAt: httpx.TimeOf(exampleTime)}
+}
+
+// exampleChat is a text from outside to the support number: the
+// conversation it started, or its message.
+func exampleChat(message bool) chat.WebhookEvent {
+	ev := chat.WebhookEvent{ConversationID: "57", ConversationKind: "external", Channel: chat.ChannelSMS, DepartmentID: "2",
+		SenderKind: chat.SenderContact, Sender: "...017", OccurredAt: httpx.TimeOf(exampleTime)}
+	if message {
+		ev.MessageID = "412"
+	}
+	return ev
 }
 
 func exampleReport() ReportSent {

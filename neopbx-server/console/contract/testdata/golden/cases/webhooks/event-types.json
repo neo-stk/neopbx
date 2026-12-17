@@ -1063,6 +1063,37 @@
         "type": "fax.page"
        },
        {
+        "description": "A conversation with someone outside started, by SMS or on the website.",
+        "example": {
+         "channel": "sms",
+         "conversation_id": "<id>",
+         "conversation_kind": "external",
+         "department_id": "<id>",
+         "occurred_at": "<time>",
+         "sender": "...017",
+         "sender_kind": "contact"
+        },
+        "group": "chat",
+        "subscribable": true,
+        "type": "chat.conversation_started"
+       },
+       {
+        "description": "Someone outside sent a message, by SMS or on the website.",
+        "example": {
+         "channel": "sms",
+         "conversation_id": "<id>",
+         "conversation_kind": "external",
+         "department_id": "<id>",
+         "message_id": "<id>",
+         "occurred_at": "<time>",
+         "sender": "...017",
+         "sender_kind": "contact"
+        },
+        "group": "chat",
+        "subscribable": true,
+        "type": "chat.message_received"
+       },
+       {
         "description": "A scheduled report was made and mailed to its recipients.",
         "example": {
          "format": "pdf",
@@ -1337,9 +1368,9 @@
         "type": "webhook.test"
        }
       ],
-      "limit": 37,
+      "limit": 39,
       "offset": 0,
-      "total": 37
+      "total": 39
      },
      "success": true
     }
