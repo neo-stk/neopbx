@@ -352,3 +352,42 @@ func TestTheFailsafeWaitsForTheServerOnlyBeforeARefusal(t *testing.T) {
 		}
 	}
 }
+
+// Every Dial the dialplan writes ignores a forward the far end asks for
+// (302): Asterisk never follows a redirect on its own, past the outbound
+// rules, the caller ID rules and the call records.
+func TestNoDialFollowsARedirect(t *testing.T) {
+	cfg := soundConfig(t)
+	cfg.Trunks[0].SendPPI = true
+	got := extensionsOf(t, cfg)
+	dials := 0
+	for _, l := range strings.Split(got, "\n") {
+		i := strings.Index(l, ",Dial(")
+		if i < 0 {
+			continue
+		}
+		dials++
+		// The arguments at the top level: destination, timeout, options
+		args, depth, cur := []string{}, 0, ""
+		for _, r := range l[i+len(",Dial(") : strings.LastIndex(l, ")")] {
+			switch {
+			case r == '(' || r == '{':
+				depth++
+			case r == ')' || r == '}':
+				depth--
+			case r == ',' && depth == 0:
+				args, cur = append(args, cur), ""
+				continue
+			}
+			cur += string(r)
+		}
+		args = append(args, cur)
+		// The option letters come before any option's own arguments
+		if len(args) < 3 || !strings.Contains(strings.SplitN(args[2], "(", 2)[0], "i") {
+			t.Errorf("a Dial follows a redirect: %s", l)
+		}
+	}
+	if dials < 3 {
+		t.Errorf("%d Dials, want those of the emergency route, its PPI variant and the inbound fallback", dials)
+	}
+}

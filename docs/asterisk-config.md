@@ -267,7 +267,9 @@ calls to it.
 ### Failsafe
 
 When the server is down, no application is connected to ARI. `Stasis` then fails at once and sets
-`STASISSTATUS` to `FAILED`, and the call goes to the failsafe contexts:
+`STASISSTATUS` to `FAILED`, and the call goes to the failsafe contexts. Every `Dial` they write has
+the option `i`: Asterisk never follows a forward (302) the far end asks for, so a call goes only
+where the dialplan sends it.
 
 - From a device (`neopbx-failsafe-devices`): an emergency number goes to
   `neopbx-failsafe-emergency`, which tries the trunks of an emergency route in turn and moves on

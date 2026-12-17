@@ -342,7 +342,7 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 		`GotoIf($["${NPBX_TRUNK}" = ""]?none)`,
 		"Set(CALLERID(num)=${" + EmergencyCallerIDVar + "${NPBX_HOP}})",
 		"Set(CALLERID(num-pres)=allowed)",
-		"Dial(PJSIP/${EXTEN}@${NPBX_TRUNK})",
+		"Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,i)",
 		`GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`,
 		"Set(NPBX_HOP=$[${NPBX_HOP} + 1])",
 		"Goto(next)",
