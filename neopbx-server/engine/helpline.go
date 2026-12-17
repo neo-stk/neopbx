@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
@@ -74,21 +76,13 @@ func (e *Engine) lastRouting() *Routing {
 	return e.seen.Load()
 }
 
-// failsafeEmergency reports whether the failsafe takes number as an
-// emergency number, and which, judged as the failsafe reads it: by the
-// server's country and the departments' own, also after any company's
-// outside line (P153a). Without routing data it asks the last read, so a
-// call the failsafe takes while the store is down is journalled as an
-// emergency call too (#329).
-func (e *Engine) failsafeEmergency(number string) (string, bool) {
-	r := e.lastRouting()
-	if r == nil {
-		return "", false
-	}
-	lines := AllOutsideLines(r.Outbound)
-	if n, ok := r.Plan.EmergencyVia(number, lines); ok {
-		return n, true
-	}
+// failsafeReading reads a dialled number as the failsafe does on a
+// server with these routing data: the plans of the server's country and
+// of the departments' own, every company's outside lines (P153a) and the
+// codes of every country before the number (numbering.EmergencyReadingOf,
+// which the failsafe's codes come from too).
+func failsafeReading(r *Routing) func(string) (string, bool) {
+	plans := []*numbering.Plan{r.Plan}
 	countries := make([]string, 0, len(r.DepartmentCountry))
 	for _, c := range r.DepartmentCountry {
 		if c != r.Plan.Country && !slices.Contains(countries, c) {
@@ -98,12 +92,85 @@ func (e *Engine) failsafeEmergency(number string) (string, bool) {
 	slices.Sort(countries)
 	for _, c := range countries {
 		if p, err := numbering.Get(c); err == nil {
-			if n, ok := p.EmergencyVia(number, lines); ok {
-				return n, true
-			}
+			plans = append(plans, p)
 		}
 	}
-	return "", false
+	return numbering.EmergencyReadingOf(plans, AllOutsideLines(r.Outbound))
+}
+
+// judgeFailsafe sets in rec what the failsafe made of the number a call
+// handed to it dialled, with routing data r (#329): an emergency call
+// with the number that went out, a help line without its number, else
+// the number as dialled. It reports whether it is a help line.
+func judgeFailsafe(rec *CallRecord, number string, r *Routing) (helpLine bool) {
+	to := number
+	if n, ok := failsafeReading(r)(number); ok {
+		// The failsafe passes it out as an emergency call: the journal
+		// says so, as for one the engine placed
+		rec.Emergency, rec.Direction, rec.Anonymous = true, DirectionEmergency, false
+		to = n
+	}
+	// A help line is one as dialled or as it goes out ("9147", P86)
+	for _, n := range []string{number, to} {
+		if _, ok := r.Plan.HelpLine(n); ok {
+			rec.HelpLine, rec.To = true, Party{}
+			return true
+		}
+	}
+	rec.To = Party{Number: to}
+	return false
+}
+
+// unjudged is the record of a call the engine handed to the failsafe
+// before it had any routing data, with the number it dialled.
+type unjudged struct {
+	rec    CallRecord
+	number string
+}
+
+// unjudgedRetry is how often the engine looks for routing data to judge
+// the records it holds.
+const unjudgedRetry = time.Second
+
+// holdUnjudged keeps the final record of a call handed to the failsafe
+// before any routing data was read: the journal keeps the call open,
+// without a number, until judgeHeld can judge it (#329).
+func (e *Engine) holdUnjudged(rec CallRecord, number string) {
+	e.unjudged = append(e.unjudged, unjudged{rec: rec, number: number})
+	if e.judgeTimer == nil {
+		e.judgeTimer = e.after(unjudgedRetry, e.judgeHeld)
+	}
+}
+
+// judgeHeld judges and saves the records holdUnjudged keeps once routing
+// data is there, and looks again later while it is not.
+func (e *Engine) judgeHeld() {
+	e.judgeTimer = nil
+	r := e.lastRouting()
+	if r == nil {
+		e.judgeTimer = e.after(unjudgedRetry, e.judgeHeld)
+		return
+	}
+	held := e.unjudged
+	e.unjudged = nil
+	for _, u := range held {
+		rec := u.rec
+		if judgeFailsafe(&rec, u.number, r) {
+			for i := range rec.Legs {
+				if rec.Legs[i].ExtensionID == "" && i > 0 {
+					rec.Legs[i].Number = ""
+				}
+			}
+		}
+		if rec.Emergency {
+			e.log.Warn("emergency call taken by the failsafe", "call", rec.ID, "number", e.loggable(rec.To.Number))
+		}
+		ctx, cancel := context.WithTimeout(e.runCtx, e.cfg.CommandTimeout)
+		if err := e.cfg.Journal.Save(ctx, rec); err != nil {
+			e.log.Error("could not save the call record", "call", rec.ID, "err", err)
+		}
+		cancel()
+	}
 }
 
 // loggable is number as the engine's log may write it: "help_line" for a

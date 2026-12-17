@@ -189,6 +189,11 @@ type Engine struct {
 	// seen is the last routing data read with a number plan
 	// (helpline.go): calls the failsafe takes are judged by it.
 	seen atomic.Pointer[Routing]
+	// unjudged are the final records of calls handed to the failsafe
+	// before any routing data was read; judgeTimer looks for the data
+	// (helpline.go, #329).
+	unjudged   []unjudged
+	judgeTimer *timer
 
 	inbox   chan func()
 	done    chan struct{}

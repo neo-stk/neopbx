@@ -1,6 +1,9 @@
 package numbering
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // OutsideLine is how an outbound rule rewrites what people dial before it
 // goes out: it takes Prefix off the front (an outside-line 9) and then
@@ -49,8 +52,45 @@ func (p *Plan) EmergencyVia(dialled string, lines []OutsideLine) (string, bool) 
 // too many still reaches the emergency services. An ordinary number takes
 // one code only (StripPresentation).
 func (p *Plan) EmergencyReading(lines []OutsideLine) func(dialled string) (string, bool) {
-	forms := p.EmergencyForms()
-	codes := p.presentationCodes()
+	return emergencyReading(p.EmergencyForms(), p.presentationCodes(), lines)
+}
+
+// EmergencyReadingOf reads dialled strings as the failsafe of a server
+// with these plans does (asterisk/astconf): every plan's forms, the first
+// plan's on a form two share, and the codes of every plan before them
+// (PresentationCodesOf), each taken off as EmergencyReading does. With
+// the device's country unknown the failsafe reads every country so; the
+// engine's journal judges a call it hands to the failsafe with it.
+func EmergencyReadingOf(plans []*Plan, lines []OutsideLine) func(dialled string) (string, bool) {
+	forms := map[string]string{}
+	for i := len(plans) - 1; i >= 0; i-- {
+		for f, n := range plans[i].EmergencyForms() {
+			forms[f] = n
+		}
+	}
+	return emergencyReading(forms, PresentationCodesOf(plans), lines)
+}
+
+// PresentationCodesOf are the codes that hide or show the caller's
+// number in any of the plans, longest first, without repeats: what the
+// failsafe takes off before an emergency number on a server with these
+// plans.
+func PresentationCodesOf(plans []*Plan) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, p := range plans {
+		for _, code := range p.presentationCodes() {
+			if !seen[code] {
+				seen[code] = true
+				out = append(out, code)
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	return out
+}
+
+func emergencyReading(forms map[string]string, codes []string, lines []OutsideLine) func(dialled string) (string, bool) {
 	// read reads a form, else at most one outside line, else takes a code
 	// off and reads the rest; each code makes the string shorter, so it
 	// ends.

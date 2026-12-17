@@ -330,6 +330,9 @@ type Call struct {
 	// emergencyFrom is when a call that was no emergency call became one
 	// (becomeEmergency); zero for a call that was one from its start.
 	emergencyFrom time.Time
+	// judgeLater is the number of a call handed to the failsafe before
+	// any routing data was read: its final record waits for them (#329).
+	judgeLater string
 	// nameShown is set once an application chose the caller's name
 	// (ShowCallerAs); a lookup that answers later leaves it.
 	nameShown bool
@@ -680,18 +683,24 @@ func (c *Call) toFailsafe(number string, why error) {
 	c.caller.gone(c.e.now())
 	c.caller.left = true
 	c.syncLeg(c.caller)
-	to := number
-	if n, ok := c.e.failsafeEmergency(number); ok {
-		// The failsafe passes it out as an emergency call: the journal
-		// says so, as for one the engine placed (#329)
-		c.rec.Emergency, c.rec.Direction, c.rec.Anonymous = true, DirectionEmergency, false
-		to = n
-		c.Logger().Warn("emergency call taken by the failsafe", "number", c.e.loggable(n))
+	r := c.e.lastRouting()
+	if r == nil {
+		// No routing data was ever read (right after a start): the
+		// journal keeps the call open without a number until there is
+		// some to judge it by (#329)
+		c.judgeLater = number
+		c.End(OutcomeFailsafe, EndedBySystem, 0)
+		return
 	}
-	if c.e.isHelpLine(number) {
+	rec := c.rec
+	if judgeFailsafe(&rec, number, r) {
 		c.markHelpLine()
 	} else {
-		c.rec.To = Party{Number: to}
+		c.rec.To = rec.To
+	}
+	c.rec.Emergency, c.rec.Direction, c.rec.Anonymous = rec.Emergency, rec.Direction, rec.Anonymous
+	if c.rec.Emergency {
+		c.Logger().Warn("emergency call taken by the failsafe", "number", c.e.loggable(rec.To.Number))
 	}
 	c.End(OutcomeFailsafe, EndedBySystem, 0)
 }
@@ -1583,6 +1592,13 @@ func (c *Call) save() {
 	defer cancel()
 	rec := c.rec.clone()
 	c.scrubHelpLine(&rec)
+	if c.ended && c.judgeLater != "" {
+		// Handed to the failsafe before any routing data: saved once
+		// judged (#329)
+		c.e.holdUnjudged(rec, c.judgeLater)
+		c.judgeLater = ""
+		return
+	}
 	if err := c.e.cfg.Journal.Save(ctx, rec); err != nil {
 		c.Logger().Error("could not save the call record", "err", err)
 	}
