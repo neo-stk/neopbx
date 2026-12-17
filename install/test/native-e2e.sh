@@ -641,5 +641,12 @@ bash "$manager" status >"$work/status3.out" 2>&1 || true
 [ ! -e "$code_file" ] || fail "status left the setup code after the owner was made on the page"
 pass "the code from the file opens the setup, and status removes it afterwards"
 bash "$manager" uninstall --purge --yes >/dev/null
+
+step "no command reported a fault of the installer"
+# The scripts' ERR trap reports a failure no check expected; none of the
+# runs above, the failed and rolled-back updates among them, may hit it
+faults=$(grep -h -B1 "This is a fault in the installer" "$work"/*.out 2>/dev/null || true)
+[ -z "$faults" ] || fail "the installer reported a fault of its own: $faults"
+pass "no output of the install, the updates, the rollbacks and the uninstalls reports a fault of the installer"
 rm -rf "$work"
 printf '\nThe native install works from start to end.\n'
