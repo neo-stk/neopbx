@@ -42146,12 +42146,13 @@
                     "enum": [
                       "none",
                       "notice",
-                      "notice_key"
+                      "notice_key",
+                      "notice_optin"
                     ]
                   },
                   "objection_key": {
                     "type": "string",
-                    "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+                    "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
                   },
                   "allow_control": {
                     "type": "boolean",
@@ -42369,12 +42370,13 @@
                     "enum": [
                       "none",
                       "notice",
-                      "notice_key"
+                      "notice_key",
+                      "notice_optin"
                     ]
                   },
                   "objection_key": {
                     "type": "string",
-                    "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+                    "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
                   },
                   "allow_control": {
                     "type": "boolean",
@@ -84525,12 +84527,13 @@
             "enum": [
               "none",
               "notice",
-              "notice_key"
+              "notice_key",
+              "notice_optin"
             ]
           },
           "objection_key": {
             "type": "string",
-            "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+            "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
           },
           "allow_control": {
             "type": "boolean",
@@ -84940,7 +84943,8 @@
             "enum": [
               "none",
               "notice",
-              "notice_key"
+              "notice_key",
+              "notice_optin"
             ]
           }
         }
