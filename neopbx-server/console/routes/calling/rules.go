@@ -453,6 +453,10 @@ type dryRunAnswer struct {
 	// CallerIDWarning is true for an emergency call whose first trunk
 	// cannot carry the emergency caller ID (decision P42).
 	CallerIDWarning bool `json:"caller_id_warning"`
+	// CallerIDSource says where an emergency call's caller ID comes from:
+	// device, extension, site, department or server; "" when each trunk
+	// shows its own number, and for other calls (#1859).
+	CallerIDSource string `json:"caller_id_source"`
 }
 
 type dryRunPassedRule struct {
@@ -518,6 +522,9 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 	}
 	out := dryRunAnswer{Kind: string(d.Kind), Dialled: d.Dialled, Number: d.Number, Emergency: d.Kind == engine.DecideEmergency,
 		Anonymous: d.Anonymous, RuleID: d.RuleID, Trunks: []dryRunTrunk{}, PassedRules: []dryRunPassedRule{}}
+	if out.Emergency {
+		_, out.CallerIDSource = routing.EmergencyCallerIDSource(u, dev)
+	}
 	if d.Kind == engine.DecideInternal {
 		out.Destination = &dryRunDestination{Kind: string(d.Destination.Kind), ID: d.Destination.ID,
 			Number: d.Destination.Number, Name: d.Destination.Extension.Name}

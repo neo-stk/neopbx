@@ -75,6 +75,15 @@
 	const shown = $derived(result ? decision(result.kind) : null);
 	const nameOf = (id: string) => rules.find((r) => r.id === id)?.name ?? '';
 	const ruleName = $derived(result?.rule_id ? nameOf(result.rule_id) : '');
+
+	// Where an emergency call's caller ID comes from (#1859)
+	const SOURCE_KEYS = {
+		device: 'callrules.try_source_device',
+		extension: 'callrules.try_source_extension',
+		site: 'callrules.try_source_site',
+		department: 'callrules.try_source_department',
+		server: 'callrules.try_source_server'
+	} as const;
 </script>
 
 <form
@@ -164,6 +173,9 @@
 				</ol>
 			{:else if result.kind === 'outbound' || result.kind === 'emergency' || result.kind === 'no_route'}
 				<p class="muted">{t('callrules.try_no_trunk')}</p>
+			{/if}
+			{#if result.emergency && result.caller_id_source}
+				<p class="muted">{t(SOURCE_KEYS[result.caller_id_source])}</p>
 			{/if}
 		</div>
 	{/if}

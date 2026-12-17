@@ -152,7 +152,9 @@ export const DryRun = v.object({
 	/** Rules that matched before rule_id but could use none of their trunks, each with why every trunk was skipped */
 	passed_rules: v.array(v.object({ rule_id: v.string(), trunks: v.array(DryRunTrunk) })),
 	/** An emergency call that goes out with the trunk's own number: no usable trunk carries the emergency caller ID */
-	caller_id_warning: v.boolean()
+	caller_id_warning: v.boolean(),
+	/** Where an emergency call's caller ID comes from; '' when each line shows its own, and for other calls */
+	caller_id_source: v.picklist(['device', 'extension', 'site', 'department', 'server', ''])
 });
 export type DryRun = v.InferOutput<typeof DryRun>;
 

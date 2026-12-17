@@ -45,6 +45,15 @@ func TestASiteKeepsItsEmergencyCallerID(t *testing.T) {
 			t.Errorf("without the site's number: %v", e)
 		}
 
+		// Try a number names where the emergency caller ID comes from
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Anna"}).want(t, 201, "extension").data()["id"].(string)
+		if em := owner.do("POST", "/api/emergency/dry-run", map[string]any{"extension_id": ext, "number": "112"}).want(t, 200, "dry run").data(); em["caller_id_source"] != "server" {
+			t.Errorf("dry run source %v", em["caller_id_source"])
+		}
+		owner.do("PATCH", "/api/extensions/"+ext, map[string]any{"emergency_caller_id": "+493023125201"}).want(t, 200, "own number")
+		if em := owner.do("POST", "/api/emergency/dry-run", map[string]any{"extension_id": ext, "number": "112"}).want(t, 200, "dry run").data(); em["caller_id_source"] != "extension" {
+			t.Errorf("dry run source with the extension's own number %v", em["caller_id_source"])
+		}
 		// A role with route.view and no trunk.view sees no site, as on
 		// the Sites page (review 89)
 		owner.do("POST", "/api/sites", map[string]any{"name": "Potsdam", "emergency_caller_id": "+493312312500"}).want(t, 201, "a site of no department")

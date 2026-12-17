@@ -75143,7 +75143,7 @@
       },
       "DryRun": {
         "type": "object",
-        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning"],
+        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning", "caller_id_source"],
         "additionalProperties": false,
         "properties": {
           "kind": {
@@ -75181,6 +75181,11 @@
           "caller_id_warning": {
             "type": "boolean",
             "description": "True for an emergency number whose first trunk that is tried cannot carry the emergency caller ID: the call goes out with the trunk's own number. Trunks that can carry it are tried first, so this means none of them is usable."
+          },
+          "caller_id_source": {
+            "type": "string",
+            "enum": ["device", "extension", "site", "department", "server", ""],
+            "description": "Where an emergency call's caller ID comes from; empty when each trunk shows its own number, and for other calls."
           }
         },
         "description": "What a number dialled by an extension would do. Nothing is dialled."
