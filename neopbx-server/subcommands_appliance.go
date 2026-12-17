@@ -23,11 +23,13 @@ const (
 	applianceCLI     = "/usr/local/bin/neopbx"
 	applianceManager = "/opt/neopbx/neopbx.sh"
 	applianceBinary  = "/opt/neopbx/bin/neopbx-server"
+	// applianceOSDir is root's own copy of the system's state (#818)
+	applianceOSDir = "/var/lib/neopbx-appliance/os"
 )
 
 func init() {
 	subcommands["appliance"] = subcommand{
-		usage: "appliance apply-request|ssh-apply|ssh-off   on the VM image, as root: carry out the update or the SSH change the console asked for, or switch SSH off (docs/vm-image.md)",
+		usage: "appliance apply-request|ssh-apply|ssh-off|os-apply|os-status   on the VM image, as root: carry out the update, the SSH change or the update window the console asked for, switch SSH off, or record the system's updates (docs/vm-image.md)",
 		run:   runAppliance,
 	}
 }
@@ -36,6 +38,9 @@ func init() {
 // neopbx-update.service of the VM image runs it when the console wrote a
 // request. The request is taken once, whatever happens.
 func runAppliance(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 1 && (args[0] == "os-apply" || args[0] == "os-status") {
+		return runApplianceOS(args[0] == "os-apply", stdout, stderr)
+	}
 	if len(args) != 1 || (args[0] != "apply-request" && args[0] != "ssh-apply" && args[0] != "ssh-off") {
 		fmt.Fprintln(stderr, "usage: neopbx-server "+subcommands["appliance"].usage)
 		return exitUsage

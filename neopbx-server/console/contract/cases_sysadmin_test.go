@@ -45,6 +45,9 @@ func init() {
 		// On takes server.ssh, which a system admin does not hold by default
 		write(contract.Case{Name: "ssh-on-not-here", Method: "PUT", Path: "/api/system/ssh", Body: map[string]any{"keys": ""}}),
 		write(contract.Case{Name: "ssh-off-not-here", Method: "DELETE", Path: "/api/system/ssh"}),
+		// The VM image's own system: other installs show it as not available
+		{Name: "os", Path: "/api/system/os", Roles: admins},
+		write(contract.Case{Name: "os-not-here", Method: "PUT", Path: "/api/system/os", Body: map[string]any{"window_start": 2}}),
 		{Name: "update-settings", Path: "/api/settings/updates", Roles: admins},
 		write(contract.Case{Name: "update-settings-bad", Method: "PUT", Path: "/api/settings/updates", Body: map[string]any{"channel": "nightly"},
 			BadBody: "the channel is not one of the two"}),

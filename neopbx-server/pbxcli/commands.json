@@ -289,6 +289,10 @@
       "summary": "SSH on the VM image: whether it is on, switching it on with keys and off."
     },
     {
+      "name": "os",
+      "summary": "The VM image's own system: Debian's waiting updates, a waiting restart, the clock, and the update window."
+    },
+    {
       "name": "storage",
       "summary": "What the server keeps on disk, how long, and how full the disks are."
     },
@@ -21909,6 +21913,42 @@
       "destructive": true,
       "examples": [
         "neopbx ssh off --yes"
+      ]
+    },
+    {
+      "name": "os show",
+      "summary": "On the VM image: the system's waiting updates, the last run, a waiting restart, the clock, the journal's size and the update window.",
+      "route": "GET /api/system/os",
+      "permission": "server.config",
+      "examples": [
+        "neopbx os show",
+        "neopbx os show --json"
+      ]
+    },
+    {
+      "name": "os set",
+      "summary": "On the VM image: the hour the update window starts and whether the VM may restart in it. Give only what changes.",
+      "description": "Security updates install in the hour from the window's start, in the VM's time zone; with restart on, the VM restarts in the window when an update needs it, and calls that are up end. The VM's root unit carries the change out within seconds. Other installs answer os_not_here.",
+      "route": "PUT /api/system/os",
+      "permission": "server.config",
+      "flags": [
+        {
+          "name": "window-start",
+          "in": "body",
+          "type": "int",
+          "help": "the hour, 0 to 23",
+          "field": "window_start"
+        },
+        {
+          "name": "restart",
+          "in": "body",
+          "type": "bool",
+          "help": "let the VM restart in the window when an update needs it"
+        }
+      ],
+      "examples": [
+        "neopbx os set --window-start 2",
+        "neopbx os set --restart=false"
       ]
     },
     {

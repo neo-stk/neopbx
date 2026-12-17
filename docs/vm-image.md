@@ -200,13 +200,27 @@ signature before it takes it, and the root unit checks it again before it instal
 
 ### Updates of the system
 
-Debian's security updates install by themselves every night between 03:00 and 04:00 in the
-VM's time zone (unattended-upgrades, security archive only). When one needs a restart, for a new
-kernel, the VM restarts right after it in the same window. Calls that are up end then, so choose
-a window without calls.
+Debian's security updates install by themselves every night in the update window, by default
+from 03:00 to 04:00 in the VM's time zone (unattended-upgrades, security archive only). When one
+needs a restart, for a new kernel, the VM restarts right after it in the same window. Calls that
+are up end then, so choose a window without calls.
 
-NeoPBX's console will show the waiting updates, the last run and a waiting restart, and set the
-window, under the same page (#818); until then the window is the one above.
+The console shows the system under Admin > Settings > Backup and updates, on the System page (tab
+Updates, section System updates): the waiting updates and how many of them are security updates,
+since when the oldest security update waits, the last run, a waiting restart and for which
+packages, whether the clock is synced, and the journal's size. A root timer
+(`neopbx-appliance-os-status.timer`) reads them two minutes after a start and every 15 minutes,
+keeps them in its own folder `/var/lib/neopbx-appliance/os` and writes the console's copy from there.
+The list names the first 300 updates, security updates and the oldest first; the counts cover all.
+The window and the restart shown are the ones systemd and apt have in effect.
+The same section sets the hour the window starts and whether the VM may restart in it (off: a
+restart waits for someone to restart the VM); with `server.config` and a step-up, or
+`neopbx os set`. The server only writes the request; the root unit `neopbx-appliance-os.service`
+checks it again and writes the window into files of its own, which an update leaves alone; the
+window's drop-in `zz-neopbx-window-set.conf` sorts after the image's `neopbx-window.conf`, so
+systemd takes it. Root reads what the server's account can write only as a regular file, never
+through a link and never a FIFO. Each
+change is in the audit log.
 
 ### What the appliance looks after
 
@@ -254,8 +268,7 @@ already.
 
 - The release itself: the Release workflow building, signing and attaching the images and the
   update bundle (#821).
-- The console's page for the system's security updates and their window (#818), the appliance's
-  items on the Admin home page (#819).
+- The appliance's items on the Admin home page (#819).
 
 ## For developers
 
@@ -317,6 +330,8 @@ appliance/
     etc/systemd/system/neopbx-appliance-boot.service      grow the disk, the setup code
     etc/systemd/system/neopbx-appliance-asterisk.service  Asterisk once its configuration exists
     etc/systemd/system/neopbx-console.service             the screen on tty1
+    etc/systemd/system/neopbx-appliance-os.path, .service  set the update window as the console asked
+    etc/systemd/system/neopbx-appliance-os-status.timer, .service  read the system's updates for the console
     etc/systemd/system/apt-daily-upgrade.timer.d/         the update window
     etc/apt/apt.conf.d/52neopbx-unattended-upgrades       security updates, restart when needed
     etc/ssh/                                              keys only, for admin from root's folder, host keys made at the first SSH start
@@ -377,9 +392,10 @@ starts with the chime for music on hold.
 | `TestTheTextsCommandPrintsTheConsoleScreensTextsInTheOwnersLanguage` | CI (go) | `texts` prints the screen's texts in the language saved in Settings > General, else the environment's, in English for a language outside `--within` or unknown, and never makes a database |
 | `appliance/test/update.sh IMAGE OLD NEW GOOD BROKEN` | CI (VM image) | Through the console's routes, with the owner signed in and stepped up: a bundle whose server never starts is uploaded, installed and rolled back by itself (the page says rolled_back, OLD answers, the owner signs in with the same password); the good bundle of NEW installs (the page shows the steps download, backup and install, NEW answers and is connected to Asterisk, the owner signs in with the same password, the page offers to go back); Go back puts OLD back (went_back). The image trusts a key made for the run alone |
 | `updater/appliance_test.go`, `console/sysadmin_updates_routes_test.go` | CI (go) | The bundle: a changed file, another key, another processor, a file not listed, a path out of the folder, a missing file and a cut-off file are refused and leave nothing behind. The root unit's run downloads the release's bundle from a fake of GitHub's API, makes the backup before the install, records installed, rolled_back and went_back by what the installed binary says, refuses a version that is not newer and a bundle that does not check before its backup, installs an upload. The routes: upload and go back need a step-up, only the VM image takes them, a file that is no bundle is refused and not kept, the progress shows while the root unit works |
-| `appliance/test/boot.sh IMAGE VERSION` | CI (VM image) | Boots the qcow2 in QEMU with a disk 8 GB bigger: the server answers on HTTPS with its own certificate and names the version, the plain HTTP port 3376 does not answer from outside the VM, it is connected to Asterisk, the serial port shows the address and a setup code, SSH is closed, SSH switched on through the console lets a key in as `admin` with sudo and neither root nor another key, and off closes it, the setup refuses no code and a wrong one and makes the owner with the code, the owner signs in, `GET /api/pbx/status` is connected, the file system grew; two farm phones register on the VM's Asterisk over a tap network and call each other, with ringing, audio both ways checked by frequency, DTMF and the hang-up (`phonefarm/vmcall`); after a clean shutdown and a new start the owner signs in again and the code is gone |
+| `appliance/test/boot.sh IMAGE VERSION` | CI (VM image) | Boots the qcow2 in QEMU with a disk 8 GB bigger: the server answers on HTTPS with its own certificate and names the version, the plain HTTP port 3376 does not answer from outside the VM, it is connected to Asterisk, the serial port shows the address and a setup code, SSH is closed, SSH switched on through the console lets a key in as `admin` with sudo and neither root nor another key, and off closes it, the setup refuses no code and a wrong one and makes the owner with the code, the owner signs in, `GET /api/pbx/status` is connected, the file system grew; the console shows the system's updates as the root timer read them and the root unit sets the window the console asks for, and systemd's timer and apt have it in effect (read over SSH); two farm phones register on the VM's Asterisk over a tap network and call each other, with ringing, audio both ways checked by frequency, DTMF and the hang-up (`phonefarm/vmcall`); after a clean shutdown and a new start the owner signs in again and the code is gone |
 | `appliance/test/contents.sh IMAGE` | CI (VM image) | Reads the image's root file system without booting it (debugfs): the machine id is empty; no SSH host keys, setup code, random seed, systemd credential secret, cloud-init state, shell history or root's SSH folder; no files under the server's data folders, Asterisk's configuration and spool, the DHCP and network state and /home; no journal and every log file empty; root locked, no account with a password, ssh.socket masked |
 | The formats | CI (VM image) | `qemu-img compare` finds each of OVA's VMDK, VHDX and the unpacked raw image identical to the qcow2; the OVA lists descriptor, manifest and disk in that order, and the manifest's SHA-256 match |
+| `TestTheVMImagesSystemStatusReadsWhatTheSystemSays`, `TestTheVMImagesUpdateWindowIsWrittenAndReadBack`, `TestTheSystemSettingsRequestIsTakenOnceAndChecked`, `TestRootReadsNoLinkAndNoFIFOFromTheServersFolders`, `TestRootKeepsItsOwnCopyOfTheSystemsState`, `TestTheWindowIsReadFromSystemd`, `TestTheWindowDropInSortsAfterTheImages`, `TestTheSystemStatusIsBounded`, `TestTheVMImageShowsTheSystemsUpdatesAndSetsTheWindow`, `TestOnlyTheVMImageSetsTheUpdateWindow` | CI (go) | The system's status from `apt-get -s` (the security updates apart, since when each waits, at most 300 named, all counted), the last run, a waiting restart, the clock and the journal; root's own copy, which the console's copy does not reach; the status file and an upload refused through a link and as a FIFO; the window written to the root unit's own files, its drop-in read after the image's, and read back from systemd and apt; a request taken once, never through a link, checked again; the routes need server.config and a step-up, show the status, write the request, audit it, and refuse outside the VM image |
 | `TestSetupAsksForTheCodeOfTheFile` | CI (go) | The setup with the setting: refused while the file is missing, without a code and with a wrong one; the code as people type it opens it |
 
 For the call, RTP needs addresses that the VM and the farm phones on the runner both reach, which

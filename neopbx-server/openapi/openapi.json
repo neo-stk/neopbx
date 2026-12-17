@@ -62854,6 +62854,158 @@
         }
       }
     },
+    "/api/system/os": {
+      "get": {
+        "operationId": "getOS",
+        "tags": [
+          "system"
+        ],
+        "summary": "Read the VM image's system updates",
+        "description": "On the VM image: the update window's settings and what the root timer saw last (every 15 minutes): the waiting updates, the security ones apart and since when the oldest waits, the last run of unattended-upgrades, a waiting restart, the clock and the journal's size. Other installs answer `available: false`.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OSView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveOS",
+        "tags": [
+          "system"
+        ],
+        "summary": "Set the VM image's update window",
+        "description": "On the VM image: the hour the update window starts and whether the VM may restart in it. Members left out keep their value. The root unit carries it out within seconds; GET says when. A browser session needs a step-up first; an API token with `server.config` does not. Audited.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "window_start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  "restart": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Requested: the root unit takes over.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OSView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`os_window_invalid` (an hour outside 0 to 23), or the body does not read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "`os_not_here`: not the VM image.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/system/storage": {
       "get": {
         "operationId": "getStorage",
@@ -93885,6 +94037,132 @@
           }
         },
         "description": "SSH on the VM image."
+      },
+      "OSSettings": {
+        "type": "object",
+        "required": [
+          "window_start",
+          "restart"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "window_start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "The hour the window starts, in the VM's time zone; it lasts an hour."
+          },
+          "restart": {
+            "type": "boolean",
+            "description": "The VM restarts in the window when an update needs it."
+          }
+        },
+        "description": "The VM image's update window."
+      },
+      "OSStatusView": {
+        "type": "object",
+        "required": [
+          "at",
+          "updates",
+          "security_updates",
+          "security_since",
+          "packages",
+          "last_run",
+          "restart_needed",
+          "restart_packages",
+          "clock_synced",
+          "journal_bytes",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updates": {
+            "type": "integer"
+          },
+          "security_updates": {
+            "type": "integer"
+          },
+          "security_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the oldest waiting security update was first seen."
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "last_run": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When unattended-upgrades last ran."
+          },
+          "restart_needed": {
+            "type": "boolean"
+          },
+          "restart_packages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "clock_synced": {
+            "type": "boolean"
+          },
+          "journal_bytes": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string",
+            "description": "What the root timer could not read, as the system said it."
+          }
+        },
+        "description": "What the VM image's root timer saw last."
+      },
+      "OSView": {
+        "type": "object",
+        "required": [
+          "available",
+          "settings",
+          "waiting",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False outside the VM image."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/OSSettings"
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "A change of the window the root unit has not carried out yet."
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OSStatusView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "The VM image's own system."
       },
       "UpdateSettings": {
         "type": "object",
