@@ -199,7 +199,8 @@ export function emergencyLastResortText(
 
 /**
  * The lines of a route with outgoing calls off: the call takes them only
- * when every other line failed (#1997). '' when there are none.
+ * when every other line failed, or, when every line has them off, still
+ * takes them (#1997). '' when there are none.
  */
 export function emergencyOutgoingOffText(
 	route: Pick<EmergencyRoute, 'lines'>,
@@ -209,6 +210,8 @@ export function emergencyOutgoingOffText(
 ): string {
 	const off = route.lines.filter((h) => h.outgoing_off);
 	if (!off.length) return '';
+	// No line with outgoing calls on: emergency calls still go out over these
+	if (off.length === route.lines.length) return t('lines.emergency_outgoing_off_all');
 	return tn('lines.emergency_outgoing_off_one', 'lines.emergency_outgoing_off_other', off.length, {
 		lines: emergencyLinesText({ lines: off }, lineName, t, tn)
 	});

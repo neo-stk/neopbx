@@ -399,6 +399,31 @@ describe('what an emergency call does', () => {
 		]);
 	});
 
+	test('when every line has outgoing calls off, the page says emergency calls still go out over them', () => {
+		const s = emergencyStatement(
+			{
+				numbers: ['112'],
+				routes: [
+					route({
+						lines: [
+							{ trunk_id: '1', caller_id: '', last_resort: false, outgoing_off: true },
+							{ trunk_id: '2', caller_id: '', last_resort: false, outgoing_off: true }
+						]
+					})
+				],
+				callers: []
+			},
+			lineName,
+			deptName,
+			phone,
+			t,
+			tn
+		);
+		expect(s.topOutgoingOff).toBe(
+			'Every line has outgoing calls off: emergency calls still go out over them.'
+		);
+	});
+
 	test('no line on leaves the top empty', () => {
 		const s = emergencyStatement(
 			{ numbers: ['112'], routes: [route({ gap: 'none' })], callers: [] },

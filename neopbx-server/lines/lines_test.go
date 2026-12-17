@@ -132,6 +132,27 @@ func TestPlanLeavesOutWhatThePersonMayNotSee(t *testing.T) {
 	if len(got.Callers) != 1 || got.Callers[0].ExtensionID != "31" {
 		t.Errorf("callers %+v", got.Callers)
 	}
+
+	// Lines with outgoing calls off carry the mark, a hidden one too
+	// (#1997)
+	r.Trunks["3"] = engine.Trunk{ID: "3", Enabled: true, MainNumber: "+493023125300"}
+	r.Trunks["4"] = engine.Trunk{ID: "4", Enabled: true, MainNumber: "+493023125400"}
+	got = Plan(PlanInput{
+		Routing:        r,
+		SeesLine:       func(id string) bool { return id != "4" },
+		SeesDepartment: func(d string) bool { return d == "10" },
+	})
+	server = got.Routes[0]
+	want = []EmergencyHop{{TrunkID: "1", CallerID: "+493023125000"}, {TrunkID: "2", CallerID: "+493023125200"},
+		{TrunkID: "3", CallerID: "+493023125300", OutgoingOff: true}, {OutgoingOff: true}}
+	if server.HiddenLines != 1 || len(server.Lines) != 4 {
+		t.Fatalf("the server's route with lines whose outgoing calls are off %+v", server)
+	}
+	for i := range want {
+		if server.Lines[i] != want[i] {
+			t.Errorf("line %d: %+v, want %+v", i, server.Lines[i], want[i])
+		}
+	}
 }
 
 // In multi-company mode the plan marks the lines of other companies as a
