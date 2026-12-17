@@ -450,9 +450,12 @@ checks the folders, loads or pulls the images, and:
 4. Gives the SIP keeper the server's new image in its free slot: the one whose keeper does not
    answer (drained by an update before) or holds no connection of a signed-in app or web caller.
    Once the new keeper answers, the keeper in the other slot is drained: it takes no new device,
-   and once its connections are over it closes its socket and waits idle in its container until
-   the next update recreates it (its restart policy would bring an exited keeper back with the
-   old image). A new keeper that does not answer leaves the one before taking connections, and
+   and once its connections are over (a signed-in app's connection lasts as long as the app runs)
+   it closes its socket and waits idle in its container until the next update recreates it. It
+   stays drained: its restart policy is off, so a reboot does not start it; `start` leaves its
+   slot out (noted in `sip-keeper-drained` in the install folder); and a restart of its
+   container finds the mark it left beside its socket and comes back idle. A new keeper that does
+   not answer leaves the one before taking connections, and
    the update says so. When both slots hold connections it waits up to a minute for one to hold
    none; otherwise both keep the old image and the next update tries again. `--force` does not
    change this ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
@@ -468,7 +471,11 @@ sudo bash /opt/neopbx/neopbx-docker.sh rollback
 ```
 
 `rollback` goes back to the version before the last update that replaced the server, only when you
-run it: after an update that does not come up, or one you do not want.
+run it: after an update that does not come up, or one you do not want. Going back to an image
+from before the SIP keeper's second slot (#2319), which dials only the first slot's keeper, puts
+the compose file from before the update back, so the first slot's keeper runs that image, and
+removes the second slot's container. That cuts the connections the keepers hold, so while they
+hold any the rollback changes nothing and says how many; `--force` goes back anyway.
 
 1. It says what changes, also with `--yes`. It counts what came since the update (calls in the
    journal, voicemail, faxes, recordings and chat messages), all of which leaves the lists, and so do
@@ -776,13 +783,16 @@ settings the file lacks, checks the folders and:
    new tree is unpacked next to the old one and must start (`asterisk -V`) before Asterisk stops.
    The tree before stays as `asterisk.prev`; when the new Asterisk does not come up, it goes back.
 3. The units are written again; a change to the Asterisk unit applies at its next start.
-4. The SIP keeper, after a new server binary, starts with it in its free slot: the unit that does
-   not run, else the one whose keeper holds no web caller call. Once the new keeper answers, the
-   one in the other slot is drained: it takes no new device, ends once its calls are over, and
-   its unit is disabled. A new keeper that does not answer leaves the one before taking calls, and
-   the update says so. When both slots hold calls it waits up to a minute for one to hold none;
-   otherwise both keep running the binary before and the next update tries again. The update from
-   the console does the same ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
+4. The SIP keeper, after a new server binary, starts with it in its free slot: the one whose
+   keeper holds no connection (restarted in place), else the unit that does not run. Once the new
+   keeper answers, the one in the other slot is drained: it takes no new device, ends once its
+   connections are over (a signed-in app's connection lasts as long as the app runs), and its unit
+   is disabled. A new keeper that does not answer leaves the one before taking connections, and
+   the update says so. When both slots hold connections it waits up to a minute for one to hold
+   none; otherwise both keep running the binary before and the next update tries again. The
+   update from the console does the same once `neopbx.sh update` has written the second slot's
+   unit; before that it renews the one keeper as earlier releases did
+   ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
 
 With PostgreSQL there is no database copy: the update says so, and a rollback works only while
 the new binary added no migration. Take a backup with `pg_dump` first.
@@ -794,7 +804,11 @@ also puts back the copy from before the last update, and every change since then
 the update that brought the running version also changed Asterisk, the rollback puts the Asterisk
 tree from before back in its place too (the two trees change places like the binaries). That ends
 calls, so while calls are up the rollback changes nothing and says so; `--force` goes back anyway.
-A rollback gives the SIP keeper the other binary as an update does.
+A rollback gives the SIP keeper the other binary as an update does. Going back to a server from
+before the keeper's second slot (#2319), which dials only the first slot's keeper, restarts the
+first slot's keeper with that binary and stops the second. That cuts the connections the keepers
+hold, so while they hold any the rollback changes nothing and says how many; `--force` goes back
+anyway.
 
 ### Backup by hand
 

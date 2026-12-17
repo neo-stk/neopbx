@@ -254,7 +254,13 @@ renew2() {
 			if [ "$1" = sip-keeper ]; then echo "$held_a"; else echo "$held_b"; fi
 		}
 		image_of() { echo img; }
-		docker() { case "$*" in "image inspect"*) echo new ;; inspect*) echo "$runs" ;; esac; }
+		docker() {
+			case "$*" in
+			"image inspect"*) echo new ;;
+			inspect*) echo "$runs" ;;
+			update* | exec*) echo "docker $*" >>"$work/docker.log" ;;
+			esac
+		}
 		compose() {
 			echo "compose $*"
 			case "$*" in *--force-recreate*) recreated=${*: -1} ;; esac
@@ -269,9 +275,82 @@ check "calls held, the second slot drained: the second slot takes the new image"
 	"$(grep -qx 'compose up -d --no-deps --force-recreate sip-keeper-b' <<<"$out" && echo yes || echo no)"
 check "and the keeper before is drained" yes "$(grep -q 'drain sip-keeper$' <<<"$out" && echo yes || echo no)"
 check "and the keeper before is not recreated" no "$(grep -q 'force-recreate sip-keeper$' <<<"$out" && echo yes || echo no)"
+check "the drained container does not come back by itself, and its slot is noted for start (review 107)" "yes sip-keeper" \
+	"$(grep -qx 'docker update --restart=no neopbx-sip-keeper' "$work/docker.log" && echo yes || echo no) $(cat "$DIR/sip-keeper-drained" 2>/dev/null)"
+check "the slot that gets the new image loses its drained mark first" yes \
+	"$(grep -qx 'docker exec neopbx-sip-keeper rm -f /run/neopbx-sip-keeper/sock-b.drained' "$work/docker.log" && echo yes || echo no)"
+rm -f "$work/docker.log"
 run_a=true held_a="" run_b=true held_b=3 runs=old answers=yes
 out=$(renew2)
 check "the next update swaps back" yes "$(grep -qx 'compose up -d --no-deps --force-recreate sip-keeper' <<<"$out" && grep -q 'drain sip-keeper-b' <<<"$out" && echo yes || echo no)"
+check "and the slot drained before is no longer noted, the other one is" sip-keeper-b "$(cat "$DIR/sip-keeper-drained" 2>/dev/null)"
+rm -f "$DIR/sip-keeper-drained"
+
+# start leaves a drained keeper slot out (review 107)
+start_run() {
+	(
+		compose() {
+			case "$*" in
+			"config --services") printf '%s\n' server asterisk sip-keeper sip-keeper-b ;;
+			*) echo "compose $*" ;;
+			esac
+		}
+		start_all
+	)
+}
+check "start with no drained slot starts everything" "compose up -d --no-recreate" "$(start_run)"
+echo sip-keeper >"$DIR/sip-keeper-drained"
+check "start leaves the drained slot out" "compose up -d --no-recreate server asterisk sip-keeper-b" "$(start_run)"
+rm -f "$DIR/sip-keeper-drained"
+
+# A rollback to a server image from before the second slot (review 107)
+# shellcheck disable=SC2329 # the stubs run inside the functions
+slots_of() { (docker() { return "$code"; }; image_keeper_slots img && echo yes || echo no); }
+code=2
+check "a server image from before the second slot is told apart" no "$(slots_of)"
+code=1
+check "and one with it" yes "$(slots_of)"
+# shellcheck disable=SC2329
+rollback_keepers() {
+	(
+		running() { [ "$1" = neopbx-sip-keeper ] || [ "$run_b" = true ]; }
+		keeper_held() {
+			local h=$held_a
+			[ "$1" = sip-keeper ] || h=$held_b
+			[ -n "$h" ] && echo "$h"
+		}
+		FORCE=$force
+		rollback_keeper_check 0.0.600
+	) 2>&1 | sed 's/\x1b\[[0-9;]*m//g'
+}
+touch "$DIR/compose.yml.prev"
+run_b=true held_a=1 held_b=2 force=false
+check "a rollback across the second slot stops while the keepers hold connections" yes \
+	"$(grep -q 'knows only the SIP keeper.s first slot.*cuts the 3 connection(s)' <<<"$(rollback_keepers)" && echo yes || echo no)"
+run_b=true held_a=1 held_b=2 force=true
+check "with --force it says what it cuts and goes on" yes \
+	"$(grep -q 'Cutting 3 connection(s)' <<<"$(rollback_keepers)" && echo yes || echo no)"
+run_b=true held_a=0 held_b="" force=false
+echo sip-keeper-b >"$DIR/sip-keeper-drained"
+check "a drained slot that does not answer counts as none" "" "$(rollback_keepers)"
+rm -f "$DIR/compose.yml.prev"
+check "without the compose file from before it stops" yes \
+	"$(grep -q 'compose file from before the update.*is gone' <<<"$(rollback_keepers)" && echo yes || echo no)"
+echo 'old: compose' >"$DIR/compose.yml.prev"
+echo 'new: compose' >"$DIR/compose.yml"
+# shellcheck disable=SC2329
+first_slot_out=$( (
+	docker() { echo "docker $*" >>"$work/docker.log"; }
+	compose() { echo "compose $*"; }
+	keeper_first_slot
+) 2>&1)
+check "after it the first slot runs the image rolled back to, with its compose file, and the second slot goes" "yes yes old: compose no" \
+	"$(grep -qx 'docker rm -f neopbx-sip-keeper-b' "$work/docker.log" && echo yes || echo no) $(grep -qx 'compose up -d --no-deps --force-recreate sip-keeper' <<<"$first_slot_out" && echo yes || echo no) $(cat "$DIR/compose.yml") $([ -e "$DIR/sip-keeper-drained" ] && echo yes || echo no)"
+rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$work/docker.log"
+
+# Both keeper slots of compose.yml stay idle once drained (review 107)
+check "both keeper slots wait idle once drained" 2 \
+	"$(grep -c '^    command: \[neopbx-server, sip-keeper.*--when-drained, idle\]$' "$install/compose.yml")"
 run_a=true held_a=2 run_b=true held_b="" runs=old answers=no
 out=$(renew2)
 check "a new keeper that does not answer: the one before is not drained" no "$(grep -q 'drain' <<<"$out" && echo yes || echo no)"
@@ -578,6 +657,8 @@ wb_rollback() {
 		healthy_within() { [ "$wb_healthy" = true ]; }
 		wait_link() { :; }
 		renew_keeper() { :; }
+		# A compose file with one keeper; two_keepers has its own tests
+		two_keepers() { return 1; }
 		image_of() { echo "ghcr.io/x/$1:dev"; }
 		docker() {
 			case "$1 $2" in

@@ -1458,6 +1458,93 @@ keeper_drain() {
 	compose exec -T "$1" neopbx-server sip-keeper drain --socket "$sock" 2>/dev/null | tr -d '[:space:]'
 }
 
+# KEEPER_DRAINED_FILE names the keeper's slot an update drained (#2319,
+# review 107): start leaves it out, so it does not come back as a fresh
+# keeper of the old image. Beside it, the drained keeper's own mark in its
+# volume brings a restarted container back idle, and the container's
+# restart policy is off, so a reboot does not start it.
+KEEPER_DRAINED_FILE="sip-keeper-drained"
+
+# keeper_mark SERVICE CONTAINER: the slot's keeper was drained
+keeper_mark() {
+	docker update --restart=no "$2" >/dev/null 2>&1 || true
+	printf '%s\n' "$1" >"$DIR/$KEEPER_DRAINED_FILE"
+}
+
+# keeper_unmark SERVICE CONTAINER...: the slot gets a new image: its marks
+# go. The mark in the keepers' volume is removed through a running keeper
+# container; recreating the slot restores its restart policy.
+keeper_unmark() {
+	local service=$1 sock=/run/neopbx-sip-keeper/sock c
+	shift
+	[ "$service" = sip-keeper ] || sock=/run/neopbx-sip-keeper/sock-b
+	for c in "$@"; do
+		if running "$c"; then
+			docker exec "$c" rm -f "$sock.drained" >/dev/null 2>&1 || true
+			break
+		fi
+	done
+	if [ "$(cat "$DIR/$KEEPER_DRAINED_FILE" 2>/dev/null)" = "$service" ]; then
+		rm -f "$DIR/$KEEPER_DRAINED_FILE"
+	fi
+}
+
+# image_keeper_slots IMAGE: the server image knows the SIP keeper's second
+# slot (#2319); one from before takes status --json as a usage error
+image_keeper_slots() {
+	local rc=0
+	docker run --rm --network none --entrypoint neopbx-server "$1" sip-keeper status --json --socket /nonexistent/neopbx-sip-keeper/sock >/dev/null 2>&1 || rc=$?
+	[ "$rc" != 2 ]
+}
+
+# keepers_held prints how many connections the keepers of both slots
+# hold. A running keeper that does not answer counts as none when the
+# install noted it drained; otherwise it fails.
+keepers_held() {
+	local n=0 h c service drained
+	drained=$(cat "$DIR/$KEEPER_DRAINED_FILE" 2>/dev/null || true)
+	for service in sip-keeper sip-keeper-b; do
+		c=$KEEPER_CONTAINER
+		[ "$service" = sip-keeper ] || c=$KEEPER_CONTAINER_B
+		running "$c" || continue
+		if h=$(keeper_held "$service"); then
+			n=$((n + h))
+		elif [ "$service" != "$drained" ]; then
+			return 1
+		fi
+	done
+	echo "$n"
+}
+
+# rollback_keeper_check VERSION: a server image from before the second
+# slot dials only the first slot's keeper, which then has to run that
+# image with the command it knows: both keepers are replaced (review 107
+# of #2319). That cuts what they hold, so without --force it stops here.
+rollback_keeper_check() {
+	local n
+	[ -f "$DIR/compose.yml.prev" ] ||
+		die "The server $1 knows only the SIP keeper's first slot, and the compose file from before the update ($DIR/compose.yml.prev) is gone, so its SIP keeper could not run. Nothing changed."
+	n=$(keepers_held) || n=""
+	[ "$n" != 0 ] || return 0
+	[ "$FORCE" = true ] ||
+		die "The server $1 knows only the SIP keeper's first slot, so going back replaces the SIP keeper and cuts the ${n:-unknown number of} connection(s) of signed-in apps and web callers it holds. Nothing changed." \
+			"Wait until they are over, or run the rollback with --force."
+	warn "Cutting ${n:-the} connection(s) of signed-in apps and web callers: the SIP keeper is replaced with the server before (--force)."
+}
+
+# keeper_first_slot: after going back to a server image from before the
+# second slot, the compose file from before the update comes back, so the
+# first slot's keeper runs that image with the command it knows, and the
+# second slot's container goes
+keeper_first_slot() {
+	cp "$DIR/compose.yml.prev" "$DIR/compose.yml"
+	docker rm -f "$KEEPER_CONTAINER_B" >/dev/null 2>&1 || true
+	rm -f "$DIR/$KEEPER_DRAINED_FILE"
+	step "Starting the SIP keeper from before the update"
+	compose up -d --no-deps --force-recreate sip-keeper
+	ok "The SIP keeper runs the image from before the update; the second slot comes back with the next update"
+}
+
 # two_keepers: compose has the keeper's second slot
 two_keepers() {
 	local services
@@ -1526,6 +1613,7 @@ renew_keeper() {
 	done
 	local other=$((1 - target)) n=""
 	step "Starting the new SIP keeper (${services[$target]})"
+	keeper_unmark "${services[$target]}" "${containers[@]}"
 	compose up -d --no-deps --force-recreate "${services[$target]}"
 	deadline=$((SECONDS + KEEPER_ANSWER))
 	until n=$(keeper_held "${services[$target]}"); do
@@ -1541,6 +1629,7 @@ renew_keeper() {
 			warn "The SIP keeper before (${containers[$other]}) did not take the drain (a release before the second slot), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it."
 			return
 		fi
+		keeper_mark "${services[$other]}" "${containers[$other]}"
 		if [ "$n" != 0 ]; then
 			ok "The SIP keeper runs the new image (${containers[$target]}); the one before (${containers[$other]}) waits idle once its $n connection(s) of signed-in apps and web callers are over"
 			return
@@ -1857,6 +1946,11 @@ cmd_rollback() {
 	step "What the way back changes"
 	rollback_question "$file" "$at" "$moved_to" | sed 's/^/  /'
 	ask "Go back to the version from before the update?" || die "Nothing changed."
+	local one_slot=false
+	if two_keepers && ! image_keeper_slots "$server"; then
+		one_slot=true
+		rollback_keeper_check "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$server" 2>/dev/null || echo before)"
+	fi
 	local new
 	new=$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null || true)
 	# The image from before goes under the server's name, which compose
@@ -1894,7 +1988,11 @@ cmd_rollback() {
 	rollback_set ROLLBACK_SERVER=
 	rollback_asterisk "$asterisk"
 	wait_link
-	renew_keeper
+	if [ "$one_slot" = true ]; then
+		keeper_first_slot
+	else
+		renew_keeper
+	fi
 	ok "Back on the version from before the update, with the data of $file. The next update installs the new version again."
 }
 
@@ -2090,6 +2188,19 @@ cmd_stop() {
 	esac
 }
 
+# start_all starts every service but a keeper slot an update drained
+# (KEEPER_DRAINED_FILE), which waits stopped for the next update.
+start_all() {
+	local drained services=()
+	drained=$(cat "$DIR/$KEEPER_DRAINED_FILE" 2>/dev/null || true)
+	if [ -z "$drained" ]; then
+		compose up -d --no-recreate
+		return
+	fi
+	mapfile -t services < <(compose config --services 2>/dev/null | grep -vx "$drained")
+	compose up -d --no-recreate "${services[@]}"
+}
+
 cmd_start() {
 	need_root
 	need_docker
@@ -2104,7 +2215,7 @@ cmd_start() {
 		wait_healthy "$ASTERISK_CONTAINER"
 		;;
 	*)
-		compose up -d --no-recreate
+		start_all
 		wait_healthy "$SERVER_CONTAINER" "$ASTERISK_CONTAINER"
 		;;
 	esac
@@ -2132,9 +2243,9 @@ cmd_uninstall() {
 		compose down --volumes --remove-orphans
 		[ -f "$DIR/$FIREWALL_FILE" ] && remove_firewall_table
 	else
-		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$FIREWALL_CONTAINER" >/dev/null 2>&1 || true
+		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B" "$FIREWALL_CONTAINER" >/dev/null 2>&1 || true
 	fi
-	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE" "$DIR/$ROLLBACK_FILE"
+	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE" "$DIR/$ROLLBACK_FILE" "$DIR/$KEEPER_DRAINED_FILE"
 	if [ "$PURGE" = true ]; then
 		# Only the folders the install made: DATA_ROOT may name a folder that
 		# holds other things too

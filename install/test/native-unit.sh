@@ -484,6 +484,41 @@ run_a=yes held_a=0 run_b=no held_b="" answers=yes changed=false
 check "the same binary: the keepers are left alone" "" "$(keeper_run | grep -E 'restart|start')"
 run_a=no held_a="" run_b=no held_b="" answers=yes changed=false
 check "no keeper runs: the first starts" "enable --now neopbx-sip-keeper.service" "$(keeper_run | tail -n 1)"
+
+# A rollback to a server from before the second slot (review 107)
+printf '#!/bin/sh\nexit 2\n' >"$work/old-server" && chmod +x "$work/old-server"
+printf '#!/bin/sh\nexit 1\n' >"$work/new-server" && chmod +x "$work/new-server"
+check "a server binary from before the second slot is told apart" "no yes" \
+	"$(keeper_slots_known "$work/old-server" && echo yes || echo no) $(keeper_slots_known "$work/new-server" && echo yes || echo no)"
+# shellcheck disable=SC2329 # the stubs run inside the functions
+rollback_keepers() {
+	(
+		active() { [ "$1" = "$KEEPER_UNIT" ] || [ "$run_b" = yes ]; }
+		keeper_calls() { if [ "$1" = "$KEEPER_SOCK_B" ]; then echo "$held_b"; else echo "$held_a"; fi; }
+		FORCE=$force
+		rollback_keeper_check 0.0.600
+	) 2>&1
+}
+run_b=yes held_a=1 held_b=2 force=false
+out=$(rollback_keepers)
+check "a rollback across the second slot stops while the keepers hold connections" yes \
+	"$(grep -q 'knows only the SIP keeper.s first slot.*cuts the 3 connection(s)' <<<"$out" && echo yes || echo no)"
+run_b=yes held_a=1 held_b=2 force=true
+check "with --force it says what it cuts and goes on" yes \
+	"$(grep -q 'Cutting 3 connection(s)' <<<"$(rollback_keepers)" && echo yes || echo no)"
+run_b=no held_a=0 held_b="" force=false
+check "with no connection held it goes on without a word" "" "$(rollback_keepers)"
+# shellcheck disable=SC2329
+first_slot_run() {
+	(
+		systemctl() { echo "$*" >>"$work/keeper.log"; }
+		keeper_first_slot
+	) >/dev/null 2>&1
+	paste -sd'|' "$work/keeper.log"
+	rm -f "$work/keeper.log"
+}
+check "after it the first slot runs the binary rolled back to, the second stops" \
+	"disable --now neopbx-sip-keeper-b.service|enable neopbx-sip-keeper.service|restart neopbx-sip-keeper.service" "$(first_slot_run)"
 check "the server on 3376 holds no capability" "CapabilityBoundingSet=" "$(server_unit | grep -E '^(Ambient|CapabilityBounding)' | xargs)"
 echo 'NEOPBX_PORT=80' >>"$env_file"
 check "the server on 80 holds only the capability to bind it" \

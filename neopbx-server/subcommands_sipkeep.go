@@ -62,6 +62,18 @@ func runSIPKeeper(args []string, stdout, stderr io.Writer) int {
 		}
 		*upstream = "ws://" + net.JoinHostPort(cfg.ARIHost, strconv.Itoa(cfg.ARIPort)) + "/ws"
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	// A container restarted after its keeper drained (review 107): the
+	// mark beside the socket says so, and it stays idle without its socket
+	// until the update recreates it, which removes the mark
+	if *whenDrained == "idle" {
+		if drainedBefore(*socket) {
+			fmt.Fprintln(stdout, "neopbx-server sip-keeper: drained before this start; idle without a socket until the next update replaces this keeper")
+			<-ctx.Done()
+			return exitOK
+		}
+	}
 	ln, err := listenKeeperSocket(*socket)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server sip-keeper: %v\n", err)
@@ -69,8 +81,6 @@ func runSIPKeeper(args []string, stdout, stderr io.Writer) int {
 	}
 	k := &sipkeep.Keeper{Upstream: *upstream, PeerUID: *peer, Logf: log.New(stderr, "[sip-keeper] ", log.LstdFlags).Printf,
 		Version: productversion.Product()}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
 	fmt.Fprintf(stdout, "neopbx-server sip-keeper: socket %s, answering uid %d, Asterisk at %s\n", *socket, *peer, *upstream)
 	if err := k.Serve(ctx, ln); err != nil {
 		fmt.Fprintf(stderr, "neopbx-server sip-keeper: %v\n", err)
@@ -81,10 +91,29 @@ func runSIPKeeper(args []string, stdout, stderr io.Writer) int {
 	// fresh keeper of the old image, so it waits without its socket until
 	// the next update replaces it.
 	if ctx.Err() == nil && *whenDrained == "idle" {
+		if err := markDrained(*socket); err != nil {
+			fmt.Fprintf(stderr, "neopbx-server sip-keeper: %v\n", err)
+		}
 		fmt.Fprintln(stdout, "neopbx-server sip-keeper: drained; idle without a socket until the next update replaces this keeper")
 		<-ctx.Done()
 	}
 	return exitOK
+}
+
+// drainedMark is the file beside a keeper's socket that says it drained
+// (--when-drained idle): a restarted container stays idle (review 107).
+// The update that gives the slot a new image removes it.
+const drainedMark = ".drained"
+
+// drainedBefore reports whether the keeper at socket drained before.
+func drainedBefore(socket string) bool {
+	_, err := os.Stat(socket + drainedMark)
+	return err == nil
+}
+
+// markDrained leaves the mark that the keeper at socket drained.
+func markDrained(socket string) error {
+	return os.WriteFile(socket+drainedMark, []byte(productversion.Product()+"\n"), 0o600)
 }
 
 // sipKeeperStatus prints how many connections the keeper holds: an update

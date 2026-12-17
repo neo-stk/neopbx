@@ -1239,6 +1239,55 @@ keeper_calls() {
 	runuser -u "$SERVER_USER" -- "$(at "$OPT/bin/neopbx-server")" sip-keeper status --socket "${1:-$KEEPER_SOCK}" 2>/dev/null | tr -d '[:space:]'
 }
 
+# keeper_slots_known BIN: the server binary BIN knows the SIP keeper's
+# second slot (#2319); one from before takes status --json as a usage error
+keeper_slots_known() {
+	local rc=0
+	"$1" sip-keeper status --json --socket /nonexistent/neopbx-sip-keeper/sock >/dev/null 2>&1 || rc=$?
+	[ "$rc" != 2 ]
+}
+
+# keepers_held prints how many connections the keepers of both slots hold;
+# it fails when a running one does not say
+keepers_held() {
+	local n=0 h unit sock
+	for unit in "$KEEPER_UNIT" "$KEEPER_UNIT_B"; do
+		sock=$KEEPER_SOCK
+		[ "$unit" = "$KEEPER_UNIT" ] || sock=$KEEPER_SOCK_B
+		active "$unit" || continue
+		h=$(keeper_calls "$sock") || return 1
+		[ -n "$h" ] || return 1
+		n=$((n + h))
+	done
+	echo "$n"
+}
+
+# rollback_keeper_check VERSION: a server from before the second slot
+# dials only the first slot's keeper, which then has to run that version:
+# both keepers restart (review 107 of #2319). That cuts what they hold, so
+# without --force it stops here.
+rollback_keeper_check() {
+	local n
+	n=$(keepers_held) || n=""
+	[ "$n" != 0 ] || return 0
+	[ "$FORCE" = true ] ||
+		die "The server $1 knows only the SIP keeper's first slot, so going back restarts the SIP keeper and cuts the ${n:-unknown number of} connection(s) of signed-in apps and web callers it holds. Nothing changed." \
+			"Wait until they are over, or run the rollback with --force."
+	warn "Cutting ${n:-the} connection(s) of signed-in apps and web callers: the SIP keeper restarts with the server before (--force)."
+}
+
+# keeper_first_slot: after going back to a server from before the second
+# slot, the first slot's keeper runs that binary and the second stops
+keeper_first_slot() {
+	systemctl disable --now "$KEEPER_UNIT_B" >/dev/null 2>&1 || true
+	systemctl enable "$KEEPER_UNIT" >/dev/null 2>&1 || true
+	if systemctl restart "$KEEPER_UNIT" >/dev/null 2>&1; then
+		ok "The SIP keeper runs the binary before in its first slot; the second slot waits for the next update"
+	else
+		warn "Could not start $KEEPER_UNIT. Its log: journalctl -u $KEEPER_UNIT"
+	fi
+}
+
 # keeper_drain SOCKET: the keeper there takes no new device and ends once
 # it holds no connection; prints how many it holds now
 keeper_drain() {
@@ -2876,6 +2925,9 @@ cmd_rollback() {
 		ask "Go back from the server $now to $before? The database stays as it is." || die "Nothing changed."
 	fi
 	rollback_calls_check "$now"
+	local one_slot=false
+	keeper_slots_known "$bin.prev" || one_slot=true
+	[ "$one_slot" = false ] || rollback_keeper_check "$before"
 	step "Going back to $before"
 	systemctl stop "$SERVER_UNIT" || true
 	# The two binaries change places, so a second rollback goes forward again
@@ -2899,8 +2951,12 @@ cmd_rollback() {
 			"Its log: sudo bash $OPT/neopbx.sh logs server"
 	fi
 	wait_link
-	SERVER_CHANGED=true
-	renew_keeper
+	if [ "$one_slot" = true ]; then
+		keeper_first_slot
+	else
+		SERVER_CHANGED=true
+		renew_keeper
+	fi
 	ok "The server runs $before again."
 }
 

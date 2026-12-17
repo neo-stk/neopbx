@@ -166,7 +166,7 @@ type Proxy struct {
 	// what it holds, so a returning device goes back to it (review 107)
 	keeperMu   sync.Mutex
 	attachedTo map[string]string
-	metrics *metrics.SIPSocketMetrics
+	metrics    *metrics.SIPSocketMetrics
 
 	mu    sync.Mutex
 	open  map[string]*link

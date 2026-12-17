@@ -323,7 +323,17 @@ done
 keeper_held >/dev/null 2>&1 && fail "the keeper before still answers once it holds nothing"
 [ "$(docker inspect -f '{{.State.Running}}' $KEEPER)" = true ] || fail "the drained keeper's container stopped, so its restart policy brings it back"
 [ "$(docker inspect -f '{{.RestartCount}}' $KEEPER)" = 0 ] || fail "the drained keeper's container restarted"
+[ "$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' $KEEPER)" = no ] || fail "the drained keeper's container would start again after a reboot"
+[ "$(cat "$DIR/sip-keeper-drained" 2>/dev/null)" = sip-keeper ] || fail "the install does not note the drained slot for start"
 pass "the keeper before closed its socket once it held nothing; the new one runs"
+# A restart of the drained container brings it back idle, not as a fresh
+# keeper of the old image (review 107)
+docker restart "$KEEPER" >/dev/null
+sleep 5
+[ "$(docker inspect -f '{{.State.Running}}' $KEEPER)" = true ] || fail "the drained keeper's container did not come back"
+keeper_held >/dev/null 2>&1 && fail "the drained keeper came back as a keeper after its container's restart"
+grep -q 'drained before this start' <<<"$(docker logs --tail 5 "$KEEPER" 2>&1)" || fail "the restarted keeper does not say it stays drained"
+pass "the drained keeper's container comes back idle after a restart"
 # The server's start gave the folder Asterisk's group back and had Asterisk
 # load the music again
 [ "$(mode "$music")" = "5061:5060 2750" ] || fail "the music folder after the start is $(mode "$music")"

@@ -154,15 +154,21 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   `sock-b` in the same folder ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)). An
   update restarts or recreates the server alone, then starts the new keeper in the free slot and,
   once it answers, drains the keeper in the other (`sip-keeper drain`): that one takes no new
-  device and ends once it holds nothing (in Docker it closes its socket and waits idle instead,
-  so its restart policy does not bring it back). The server attaches a device's socket to the
+  device and ends once it holds no connection (in Docker it closes its socket and waits idle
+  instead, and stays drained across restarts, [install.md](install.md)). A signed-in app keeps
+  its connection as long as it runs, so a keeper with such an app ends only when the app's
+  socket moves; moving it is the next stage of #2319. The server attaches a device's socket to the
   keeper that holds its connection, else to a keeper that does not drain, the newest first, and
   to a draining one only while no other answers, which it logs as a warning. A new keeper that
   does not answer leaves the one before taking sockets, and the update says so. A keeper from a
-  release before the second slot cannot say which devices it holds and takes no drain. In the
-  server's first minute, the reconnects after its restart whose calls it may hold, it takes every
-  socket; later sockets go to the newer keeper, so it empties, and an update that finds it holding
-  nothing replaces it in place. The native
+  release before the second slot cannot say which devices it holds and takes no drain. The server
+  sends a device to it when this server process attached the device to it before (a socket the
+  client renews keeps its call), and in the server's first minute, the reconnects after its
+  restart whose calls it may hold: the keeper parks a connection 30 seconds from the old server's
+  stop, so a minute from this server's start covers those with a margin. A device that comes back
+  after that minute had its parked connection ended already, so its call had lost its signalling
+  before; it goes to the newer keeper. So the old keeper empties, and an update that finds it
+  holding nothing replaces it in place. The native
   install runs the slots as `neopbx-sip-keeper.service` and `neopbx-sip-keeper-b.service`, the
   Docker install as the containers `neopbx-sip-keeper` and `neopbx-sip-keeper-b`
   ([install.md](install.md)).
