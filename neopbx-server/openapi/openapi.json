@@ -15705,7 +15705,7 @@
         "operationId": "createBackup",
         "tags": ["backups"],
         "summary": "Make a backup",
-        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
+        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. A passphrase needs `backup.restore` (403 permission_denied with `backup.run` alone). `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -15883,7 +15883,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -16192,8 +16192,8 @@
         "operationId": "createBackupTarget",
         "tags": ["backups"],
         "summary": "Add a backup target",
-        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. Secrets are stored sealed with the server secret. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. Secrets are stored sealed with the server secret. Needs `backup.restore`: backups leave the server there.",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16332,8 +16332,8 @@
         "operationId": "updateBackupTarget",
         "tags": ["backups"],
         "summary": "Change a backup target",
-        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16438,8 +16438,8 @@
         "operationId": "deleteBackupTarget",
         "tags": ["backups"],
         "summary": "Remove a backup target",
-        "description": "The files on it stay. A target the schedule copies to is refused (409 `backup_target_in_use`). Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "description": "The files on it stay. A target the schedule copies to is refused (409 `backup_target_in_use`). Needs `backup.restore`.",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16481,8 +16481,8 @@
         "operationId": "testBackupTarget",
         "tags": ["backups"],
         "summary": "Test a backup target",
-        "description": "Connects and lists the backups there. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "description": "Connects and lists the backups there. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -42146,12 +42146,13 @@
                     "enum": [
                       "none",
                       "notice",
-                      "notice_key"
+                      "notice_key",
+                      "notice_optin"
                     ]
                   },
                   "objection_key": {
                     "type": "string",
-                    "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+                    "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
                   },
                   "allow_control": {
                     "type": "boolean",
@@ -42369,12 +42370,13 @@
                     "enum": [
                       "none",
                       "notice",
-                      "notice_key"
+                      "notice_key",
+                      "notice_optin"
                     ]
                   },
                   "objection_key": {
                     "type": "string",
-                    "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+                    "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
                   },
                   "allow_control": {
                     "type": "boolean",
@@ -60349,6 +60351,99 @@
         }
       }
     },
+    "/api/live-chat/widgets/{id}/block-waiting": {
+      "post": {
+        "operationId": "blockLiveChatWaitingVisitors",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "Block the visitors waiting on a widget",
+        "description": "Blocks the address of every visitor whose chat waits on the widget (open and nobody answered it: the chats limits.waiting_chats counts) from the widget's department's live chat widgets for some hours, as a block of one visitor does: IPv6 addresses by their /64 prefix, each once, and ends active sessions and guest call grants from those addresses in the department, so their chats end. Addresses with an active block already are skipped. A browser session needs a step-up; an API token with chat.edit does not. Audit: live_chat.waiting_blocked, one entry with the addresses.",
+        "x-permission": "chat.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "description": "At most 200 characters."
+                  },
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "description": "24 when left out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LiveChatBlockedWaiting"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/live-chat/busy": {
       "get": {
         "operationId": "listLiveChatBusyWidgets",
@@ -75028,6 +75123,10 @@
           "last_resort": {
             "type": "boolean",
             "description": "True for a trunk of an emergency call that only other companies may use (multi-company mode): it is tried after every trunk the caller's company may use, and the emergency service may then see its number."
+          },
+          "outgoing_off": {
+            "type": "boolean",
+            "description": "True for a trunk of an emergency call whose outgoing calls are off and that nobody chose for emergency calls: it is tried only after every trunk with outgoing calls on. Left out when false."
           }
         }
       },
@@ -75284,6 +75383,10 @@
           "last_resort": {
             "type": "boolean",
             "description": "True in multi-company mode for a line only other companies may use: the call takes it after every line its company may use, and the emergency service may then see that line's number. Lines the person may not see carry it too."
+          },
+          "outgoing_off": {
+            "type": "boolean",
+            "description": "True for a line whose outgoing calls are off and that nobody chose for emergency calls: the call takes it only when every line with outgoing calls on failed. Lines the person may not see carry it too. Left out when false."
           },
           "hides_caller_id": {
             "type": "boolean",
@@ -79334,7 +79437,8 @@
               "appliance_restart_waiting",
               "appliance_clock_not_synced",
               "appliance_backup_on_vm_only",
-              "appliance_update_rolled_back"
+              "appliance_update_rolled_back",
+              "live_chat_widget_full"
             ]
           },
           "severity": {
@@ -84542,12 +84646,13 @@
             "enum": [
               "none",
               "notice",
-              "notice_key"
+              "notice_key",
+              "notice_optin"
             ]
           },
           "objection_key": {
             "type": "string",
-            "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+            "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
           },
           "allow_control": {
             "type": "boolean",
@@ -84957,7 +85062,8 @@
             "enum": [
               "none",
               "notice",
-              "notice_key"
+              "notice_key",
+              "notice_optin"
             ]
           }
         }
@@ -92130,7 +92236,9 @@
           "calls_at_once",
           "max_call_seconds",
           "waiting_chats",
-          "answer_minutes"
+          "answer_minutes",
+          "chats_per_day",
+          "widget_chats_per_day"
         ],
         "description": "What one address or the widget may do.",
         "properties": {
@@ -92168,13 +92276,25 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 500,
-            "description": "Open chats nobody answered yet (no agent wrote in them or took them) that the widget holds at once, offline messages included (20 by default). Over it a new chat or offline message is refused with 429 widget_busy. The widget takes this many new chats at once, then this many every ten minutes. A change that leaves it out keeps 20."
+            "description": "Open chats nobody answered yet (no agent wrote in them or took them) that the widget holds at once (20 by default). Over it a new chat is refused with 429 widget_busy. Offline messages have as much room of their own, counted the same way, and over it the offline form is refused with widget_busy. The widget takes this many new chats at once, then this many every ten minutes. A change that leaves it out keeps 20."
           },
           "answer_minutes": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1440,
             "description": "A chat nobody answered ends after this long (30 by default): the visitor is offered the offline form and the conversation closes as missed. A change that leaves it out keeps 30."
+          },
+          "chats_per_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "New chats one address may start on the widget in 24 hours, counted from its first (10 by default); an IPv6 address counts with its /64. Over it the widget's config says online false to that address, a new chat is refused with 409 widget_offline, and the offline form still takes messages. A change that leaves it out keeps 10."
+          },
+          "widget_chats_per_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "New chats the widget takes in 24 hours from every address together, counted from its first (500 by default). Over it the widget offers everyone its offline form, as with chats_per_day, until the 24 hours are over. A change that leaves it out keeps 500."
           }
         }
       },
@@ -92624,7 +92744,8 @@
           "widget_id",
           "widget_name",
           "waiting",
-          "waiting_chats"
+          "waiting_chats",
+          "can_block"
         ],
         "description": "A live chat widget that holds as many chats nobody answered as it may.",
         "properties": {
@@ -92644,6 +92765,10 @@
             "type": "integer",
             "minimum": 1,
             "description": "Its limit (limits.waiting_chats)."
+          },
+          "can_block": {
+            "type": "boolean",
+            "description": "Whether the account may block the waiting visitors (chat.edit in the widget's department; POST /api/live-chat/widgets/{id}/block-waiting)."
           }
         }
       },
@@ -92678,6 +92803,27 @@
           }
         },
         "unevaluatedProperties": false
+      },
+      "LiveChatBlockedWaiting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "blocked",
+          "skipped"
+        ],
+        "description": "What a block of a widget's waiting visitors did.",
+        "properties": {
+          "blocked": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Addresses blocked now; an IPv6 /64 counts once."
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Addresses that had an active block already."
+          }
+        }
       },
       "LiveChatBlock": {
         "type": "object",

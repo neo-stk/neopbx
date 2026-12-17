@@ -66,7 +66,14 @@ func recordingPBXWith(t *testing.T, exts []calls.Extension, rules []recording.Ru
 	}
 	for _, r := range rules {
 		r.Enabled = true
-		if err := recording.CheckRule(ctx, db, &r); err != nil {
+		// A rule asking the caller to agree belongs to a queue; these
+		// tests keep the call plain and leave that check to the store's
+		// own test (TestOnlyAQueueRuleAsksTheCallerToAgree)
+		if r.Announcement == recording.AnnounceNoticeOptIn {
+			if r.Direction == "" {
+				r.Direction = recording.DirectionAll
+			}
+		} else if err := recording.CheckRule(ctx, db, &r); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := recording.CreateRule(ctx, db, r, time.Now()); err != nil {
@@ -76,7 +83,7 @@ func recordingPBXWith(t *testing.T, exts []calls.Extension, rules []recording.Ru
 	svc, err := recording.New(recording.Options{Store: db, MediaDir: t.TempDir(), Secret: "test-only-secret-0123456789",
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Notice: func(key, _ string) ([]string, error) {
-			if key == "recording.notice" || key == "recording.notice_key" {
+			if key == "recording.notice" || key == "recording.notice_key" || key == "recording.ask_key" {
 				return []string{"sound:" + noticeFile}, nil
 			}
 			return nil, nil // the other notices stay quiet in these tests
@@ -511,6 +518,38 @@ func TestAnnouncementPlaysBeforeTheRecordingStarts(t *testing.T) {
 	}
 	if !anyHeard(ch[0], alice.Tone()) || !anyHeard(ch[0], bob.Tone()) {
 		t.Error("the mixed recording does not hold both parties")
+	}
+	pbx.AssertIdle(pbx.Context())
+}
+
+// A queue's caller who agrees in the pause after the question is recorded
+// (#416), through the real Asterisk: the question, then three seconds of
+// silence (tone:!0/3000) in which the caller's key still counts.
+func TestACallerWhoAgreesAfterTheQuestionIsRecorded(t *testing.T) {
+	t.Parallel()
+	pbx, svc := recordingPBX(t, []recording.RuleRow{{Name: "Consent", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways,
+		Announcement: recording.AnnounceNoticeOptIn, ObjectionKey: "1"}}, func(s *recording.Settings) { s.Stereo = false })
+	ctx := pbx.Context()
+	alice, bob := pbx.Phone("a1"), pbx.Phone("b1")
+	out, err := alice.Dial(ctx, "202")
+	must(t, err)
+	in, err := bob.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.Hears(ctx, noticeTone))
+	must(t, out.StopsHearing(ctx, noticeTone))
+	// The question is over; the pause after it still takes the key
+	must(t, out.SendDTMF(ctx, "1"))
+	waitSegment(t, pbx, "recording")
+	talk(t, pbx, out, in, alice.Tone(), bob.Tone(), 3*time.Second)
+	must(t, out.Hangup(ctx))
+	if _, err := pbx.WaitEnded(ctx, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	r := waitReady(t, svc, "c1")
+	ch := channels(t, svc, r)
+	if !anyHeard(ch[0], alice.Tone()) || !anyHeard(ch[0], bob.Tone()) {
+		t.Error("the recording does not hold both parties")
 	}
 	pbx.AssertIdle(pbx.Context())
 }

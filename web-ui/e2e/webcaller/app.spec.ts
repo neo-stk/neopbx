@@ -162,6 +162,25 @@ async function openDemo(page: Page, scenario: string): Promise<void> {
 	test.skip(!has, 'the demo line needs a build with the component kit (NEOPBX_KIT=1)');
 }
 
+test.describe('the recorded calls (#417)', () => {
+	// Mira Novak (300) has the seeded recordings of the support line
+	test.use({ role: 'manager' });
+
+	test('Recorded lists only the recorded calls, and one plays its recording', async ({ page }) => {
+		await openCaller(page, '/phone/recent');
+		const chips = page.getByRole('group', { name: 'Show calls' });
+		const all = await page.locator('.np-row').count();
+		await chips.getByRole('button', { name: 'Recorded' }).click();
+		const berlin = page.locator('.np-row', { hasText: 'Caller from Berlin' });
+		await expect(berlin).toBeVisible();
+		expect(await page.locator('.np-row').count()).toBeLessThan(all);
+		await berlin.click();
+		await expect(page.getByRole('heading', { name: 'Recording' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+		await expectNoAxeViolations(page);
+	});
+});
+
 test.describe('on a phone', () => {
 	test.use({ viewport: PHONE });
 
@@ -615,9 +634,12 @@ test.describe('on a desktop', () => {
 		await pop.getByRole('button', { name: 'Hang up' }).click();
 		// The pop-out stays open with its dial pad after the call
 		await expect(pop.getByRole('group', { name: 'Keys' })).toBeVisible();
-		// Closed by the person: Playwright's own close of a pop-up hangs in Firefox
+		// Closed by the person: Playwright's own close of a pop-up hangs in
+		// Firefox, and a close inside the evaluate can take the page before
+		// the evaluate's answer is back. The page closes itself a moment
+		// after answering.
 		const closed = pop.waitForEvent('close');
-		await pop.evaluate(() => window.close());
+		await pop.evaluate(() => void setTimeout(() => window.close(), 50));
 		await closed;
 		await page.getByRole('button', { name: 'More' }).click();
 		await expect(page.getByRole('menuitem', { name: 'Pop out the phone' })).toBeVisible();

@@ -34,7 +34,7 @@ country). What one holds:
 | `offline_form`, `offline_mail_to` | The form for a message when nobody is there; its messages go into the chat and, with an address, by mail. |
 | `ratings_enabled`, `transcript_enabled` | Ask for a rating at the end; let the visitor have the chat mailed once, after an agent answered. |
 | `challenge` | `proof_of_work` (default) or `off`; see below. |
-| `limits` | New chats per address and hour (1 to 120), messages per chat and minute (1 to 60), calls per address and hour (1 to 30), calls at once (1 to 50), the longest call (60 to 14400 seconds), chats nobody answered yet that the widget holds at once (`waiting_chats`, 1 to 500, 20 by default) and the minutes until such a chat ends (`answer_minutes`, 1 to 1440, 30 by default); see [A flood of chats](#a-flood-of-chats). |
+| `limits` | New chats per address and hour (1 to 120), messages per chat and minute (1 to 60), calls per address and hour (1 to 30), calls at once (1 to 50), the longest call (60 to 14400 seconds), chats nobody answered yet that the widget holds at once (`waiting_chats`, 1 to 500, 20 by default), the minutes until such a chat ends (`answer_minutes`, 1 to 1440, 30 by default), new chats per address and day (`chats_per_day`, 1 to 1000, 10 by default) and new chats of the widget per day from all addresses (`widget_chats_per_day`, 1 to 10000, 500 by default); see [A flood of chats](#a-flood-of-chats). A change that leaves out `waiting_chats`, `answer_minutes` or the two daily limits keeps their defaults, and widgets saved before the daily limits have them too. |
 | `visitor_files_mb_per_day` | Files from visitors per day: how many MB of files all the widget's visitors may upload in 24 hours together, 0 to 10000, 200 by default; 0 takes no files ([Files](#files)). |
 
 `public_key` names the widget on the website. Giving it a new key (`POST .../key`) stops the old
@@ -43,13 +43,14 @@ embed code at once.
 ### Permissions
 
 `chat.edit` in the widget's department lists, adds, changes and deletes widgets, shows the embed
-code, blocks a visitor's address for that department's widgets, and lists or lifts those department
-blocks. `chat.view` there lets an agent see the widget's visitors and end a visitor's chat. A widget
+code, blocks a visitor's address for that department's widgets (one visitor, or every visitor waiting
+on a full widget), and lists or lifts those department blocks. `chat.view` there lets an agent see the widget's visitors and end a visitor's chat. A widget
 or block the permission does not reach answers 404, and in multi-company mode nothing crosses
 companies. Blocking and lifting a block need a step-up for browser sessions; API tokens with
 `chat.edit` do not need one. Every change writes an audit entry (`live_chat.widget_created`,
 `live_chat.widget_updated`, `live_chat.widget_deleted`, `live_chat.widget_key_changed`,
-`live_chat.visitor_ended`, `live_chat.visitor_blocked`, `live_chat.block_removed`).
+`live_chat.visitor_ended`, `live_chat.visitor_blocked`, `live_chat.waiting_blocked`,
+`live_chat.block_removed`).
 
 ## The script
 
@@ -304,7 +305,7 @@ not who may write:
   chats (`chat.view` in its department or its destination's) see one line above their chat list,
   "Website: 20 visitors are waiting. New visitors are asked to try later." (`GET
   /api/live-chat/busy`), and no notification for it. The room comes back when an agent takes or
-  closes a chat, or one ends.
+  closes a chat, or one ends. The Live chat page shows the same lines.
 - **Slowly after a burst.** Each widget takes `waiting_chats` new chats at once, then that many
   every ten minutes (two a minute by default), whatever the addresses; offline messages the same,
   from a bucket of their own. While no new chat may come in, the config answers `busy: true` as
@@ -313,14 +314,45 @@ not who may write:
 - **Few pushes.** New chats push each agent once in two minutes, whatever the widget, unless the
   agent opened the chat list since. Further messages of a chat nobody answered push nobody; the list
   shows them. A chat an agent answered pushes like any conversation.
+- **A day's chats.** One address starts at most `chats_per_day` (10 by default) new chats on a
+  widget in 24 hours, an IPv6 address together with its `/64`, and the widget takes at most
+  `widget_chats_per_day` (500 by default) from all addresses together. The 24 hours count from the
+  first new chat; a new chat is a chat that reached the agents, so sessions without a message and
+  offline messages do not count. Over either limit the widget is offline for that visitor: the
+  public config answers `online: false`, a new chat is refused with 409 `widget_offline`, and the
+  widget shows its offline form, which keeps what the visitor typed. Blocked addresses are refused
+  before the limits and do not count. Like the other limits, the counts are kept in memory, so a
+  restart of the server starts them again.
 - **Unanswered chats end.** A chat nobody answered within `answer_minutes` (30 by default) ends: the
   visitor reads "Nobody could answer in time. Leave us a message and we will get back to you." with
   the offline form, and the conversation closes with "Nobody answered in time." Its supervisors find
   it among the closed ones. Offline messages stay waiting until an agent deals with them.
 
+Two things help against a flood that keeps a widget full:
+
+- **Block waiting visitors.** Whoever may block in the widget's department (`chat.edit`) finds
+  "Block waiting visitors…" in the busy line, on the chat pages and on the Live chat page
+  (`POST /api/live-chat/widgets/{id}/block-waiting` with `hours` and `reason`, as a visitor's block
+  takes them; `neopbx live-chat block-waiting`). It blocks the address of every chat that waits on
+  the widget (the chats `waiting_chats` counts) at once, an IPv6 address by its `/64` and each
+  address once, as a block from a visitor's sheet does, and ends their chats and call grants in the
+  department as that block does: the chats end as ended by an agent and close. Answered chats and
+  other widgets' visitors stay. Addresses with an active block already are skipped; the answer
+  says how many were blocked and skipped. Browser sessions need a step-up, and one audit entry
+  (`live_chat.waiting_blocked`) lists the addresses.
+- **Needs attention.** A widget that stayed full for 15 minutes shows on the Admin home under Needs
+  attention for those with `chat.edit` in its department: "Website has been full for 20 min",
+  leading to the Live chat page. Full is its `waiting_chats` chats waiting, or its
+  `widget_chats_per_day` used up; the entry goes as soon as the widget has room again. When it
+  became full comes from the stored chats (the newest of its oldest `waiting_chats` waiting chats),
+  so a restart keeps it, and the server notes it once a minute, so a flood that fills the widget
+  again within two minutes each time its unanswered chats end keeps one stretch. The day's chats
+  count in memory, and so does when they ran out.
+
 What a script with a whole IPv6 `/48` (65,536 `/64`s) can still do against one widget with the
 defaults: put 20 chats into the agents' list at once, then about 20 more each half hour as the
-earlier ones end, so never more than 20 at a time; make each agent's phone ring for them at most
+earlier ones end, so never more than 20 at a time and at most 500 in a day, after which the widget
+offers only its offline form until the day is over; make each agent's phone ring for them at most
 once every two minutes, however many widgets the company has; and keep the widget's chat answering
 busy to honest visitors for as long as it keeps 20 chats waiting. Those visitors can still leave a
 message with the offline form. The challenge costs it about a million hashes per chat while the
@@ -400,7 +432,8 @@ shown it is not shown again for this chat. Both go with the token when the chat 
 ## Command line
 
 `neopbx live-chat` lists, shows, adds, changes and deletes widgets, prints the embed code, makes a
-new key, lists and ends visitors, and blocks, lists and unblocks visitor addresses per department
+new key, lists and ends visitors, and blocks (one visitor or a full widget's waiting visitors), lists
+and unblocks visitor addresses per department
 ([neopbx live-chat](https://docs.neopbx.org/command-line/reference/live-chat)). The public routes are left out of the
 command line on purpose.
 
@@ -410,7 +443,7 @@ command line on purpose.
 cd neopbx-server
 go test ./widget/ ./chat/ ./engine/ ./console/sipws/ ./asterisk/astconf/
 go test ./console/ -run 'TestLiveChat|TestEveryLiveChatRefusalHasAText'
-cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
+cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget tests/unit/home
 ```
 
 - `chat/web_test.go`: who a visitor's conversation is offered to and who reads it, by department;
@@ -438,6 +471,18 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
   offline form and office hours, per-department visitor blocks (with step-up, listing, lifting,
   expiry, IPv6 /64 matching, multi-company isolation and audit entries), departments kept apart,
   and call grants that reach only the destination.
+- `console/livechat_daily_test.go`: the daily limits through the server: an address's chats a day,
+  shared by its `/64` and not by another, refused as offline with the offline form still open, and
+  allowed again after 24 hours; the widget's chats a day for everybody; a blocked address refused
+  as blocked and not counted; widgets saved without the daily limits and changes that leave them
+  out read the defaults; bounds refused with `widget_limits_invalid`.
+- `console/livechat_full_test.go`: Block waiting visitors blocks every waiting chat's address, a
+  `/64` once, skips addresses blocked already, leaves answered chats and other widgets alone, ends
+  the blocked chats, refuses an agent without `chat.edit`, another department's admin and a browser
+  session without a step-up, writes one audit entry, and the addresses are refused afterwards. A
+  widget full for 15 minutes shows under Needs attention (not a second earlier) for its
+  department's admins only, keeps its time over a restart and over a flood's refill, goes when it
+  has room, and shows for its day's chats used up too.
 - `console/sipws/guest_test.go`: the guest socket opens once for its origin, passes only one call
   and ends with it.
 - `engine/guest_test.go`: a guest call reaches only its grant's destination; without a grant or
@@ -451,7 +496,11 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
   after the widget's seconds and its button calls, not with 0 seconds or without calls, not once
   an agent wrote or the visitor called; it goes away when an agent writes and when the chat ends,
   comes once per chat across a reload, counts from the first message across a reload, and counts
-  in the server's time when the browser's clock is an hour off.
+  in the server's time when the browser's clock is an hour off. A new chat refused as offline (a
+  day's chats used up) turns into the offline form with the visitor's text.
+- `web-ui/tests/unit/livechat/components.svelte.test.ts`: the busy line offers Block waiting
+  visitors… only where the reader may block, and its dialog sends the hours and the reason and
+  shows a refusal; `web-ui/tests/unit/home/home.test.ts`: the Needs attention entry's words.
 - `web-ui/tests/unit/livechat`: the console page's logic and parts.
 - `web-ui/e2e/livechat/caller-chat.spec.ts`: a visitor on a page of its own and Ben in the web
   caller chat both ways in Chromium and Firefox; Ben sees the visitor, closes the chat, and the

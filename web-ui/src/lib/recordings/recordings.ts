@@ -16,6 +16,7 @@ import type {
 	RuleDirection,
 	RuleFields
 } from '#lib/api/recordings.ts';
+import { ANNOUNCEMENTS } from '#lib/api/recordings.ts';
 import { formatPhone } from '#lib/i18n/format.ts';
 
 // The recordings list.
@@ -149,14 +150,26 @@ export const MODE_HINT_KEY: Record<Mode, string> = {
 export const ANNOUNCE_KEY: Record<Announcement, string> = {
 	none: 'recording_rules.announce_none',
 	notice: 'recording_rules.announce_notice',
-	notice_key: 'recording_rules.announce_notice_key'
+	notice_key: 'recording_rules.announce_notice_key',
+	notice_optin: 'recording_rules.announce_notice_optin'
 };
 
 export const ANNOUNCE_HINT_KEY: Record<Announcement, string> = {
 	none: 'recording_rules.announce_none_hint',
 	notice: 'recording_rules.announce_notice_hint',
-	notice_key: 'recording_rules.announce_notice_key_hint'
+	notice_key: 'recording_rules.announce_notice_key_hint',
+	notice_optin: 'recording_rules.announce_notice_optin_hint'
 };
+
+/** The announcements a rule may have: asking the caller to agree only on a queue's rule */
+export function announcementsFor(applies: AppliesTo): readonly Announcement[] {
+	return ANNOUNCEMENTS.filter((a) => a !== 'notice_optin' || applies === 'queue');
+}
+
+/** Whether the announcement takes a key: to object, or to agree */
+export function takesKey(a: Announcement): boolean {
+	return a === 'notice_key' || a === 'notice_optin';
+}
 
 /** Rules of the whole server need recording.edit from a system role */
 export function serverWide(applies: AppliesTo): boolean {
@@ -240,7 +253,7 @@ export function ruleBody(v: RuleValues): RuleFields & { name: string; applies_to
 		retention_days: days(v.retention_days) ?? 0,
 		enabled: v.enabled
 	};
-	if (body.announcement === 'notice_key') body.objection_key = v.objection_key;
+	if (body.announcement && takesKey(body.announcement)) body.objection_key = v.objection_key;
 	if (v.applies_to === 'department' || v.applies_to === 'queue') body.department_id = v.department_id;
 	if (v.applies_to === 'extension' || v.applies_to === 'trunk' || v.applies_to === 'queue')
 		body.target_id = v.target_id.trim();
@@ -268,8 +281,7 @@ export function ruleProblem(v: RuleValues): string {
 	if ((v.applies_to === 'department' || v.applies_to === 'queue') && !v.department_id)
 		return 'recording_rules.department_required';
 	if (days(v.retention_days) === null) return 'recording_rules.retention_invalid';
-	if (v.announcement === 'notice_key' && !/^[0-9*#]$/.test(v.objection_key))
-		return 'recording_rules.key_invalid';
+	if (takesKey(v.announcement) && !/^[0-9*#]$/.test(v.objection_key)) return 'recording_rules.key_invalid';
 	return '';
 }
 

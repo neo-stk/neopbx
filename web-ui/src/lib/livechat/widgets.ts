@@ -58,6 +58,8 @@ export const DEFAULT_LOOK: Look = {
 
 export const DEFAULT_LIMITS: Limits = {
 	sessions_per_hour: 10,
+	chats_per_day: 10,
+	widget_chats_per_day: 500,
 	messages_per_minute: 20,
 	calls_per_hour: 3,
 	calls_at_once: 5,
@@ -69,6 +71,8 @@ export const DEFAULT_LIMITS: Limits = {
 /** The bounds of each limit, as the server checks them */
 export const LIMIT_BOUNDS: Record<keyof Limits, [number, number]> = {
 	sessions_per_hour: [1, 120],
+	chats_per_day: [1, 1000],
+	widget_chats_per_day: [1, 10000],
 	messages_per_minute: [1, 60],
 	calls_per_hour: [1, 30],
 	calls_at_once: [1, 50],
@@ -256,3 +260,11 @@ export const VISITOR_STATE_TONE: Record<VisitorState, 'good' | 'neutral' | 'wait
 
 /** The hours a block lasts, as the block dialog offers them */
 export const BLOCK_HOURS = [1, 24, 168, 720] as const;
+
+/** The words of each of BLOCK_HOURS */
+export const BLOCK_HOURS_KEY: Record<(typeof BLOCK_HOURS)[number], string> = {
+	1: 'live_chat.block_hour',
+	24: 'live_chat.block_day',
+	168: 'live_chat.block_week',
+	720: 'live_chat.block_month'
+};

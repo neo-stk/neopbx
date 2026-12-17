@@ -11,7 +11,6 @@
 	import type { Department } from '#lib/api/departments.ts';
 	import type { ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import {
-		ANNOUNCEMENTS,
 		APPLIES,
 		DIRECTIONS,
 		MODES,
@@ -32,8 +31,10 @@
 		ruleBody,
 		ruleChanges,
 		ruleProblem,
+		announcementsFor,
 		ruleValues,
-		serverWide
+		serverWide,
+		takesKey
 	} from '#lib/recordings/recordings.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -73,9 +74,6 @@
 	const modeChoices = $derived(
 		MODES.map((m) => ({ value: m, title: t(MODE_KEY[m]), description: t(MODE_HINT_KEY[m]) }))
 	);
-	const announceChoices = $derived(
-		ANNOUNCEMENTS.map((a) => ({ value: a, title: t(ANNOUNCE_KEY[a]), description: t(ANNOUNCE_HINT_KEY[a]) }))
-	);
 	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
 	const extensionOptions = $derived([
 		{ value: '', label: t('recording_rules.pick_extension') },
@@ -109,6 +107,22 @@
 	});
 
 	const applies = $derived(form.values.applies_to);
+	const announceChoices = $derived(
+		announcementsFor(applies).map((a) => ({
+			value: a,
+			title: t(ANNOUNCE_KEY[a]),
+			description: t(ANNOUNCE_HINT_KEY[a])
+		}))
+	);
+	// Asking the caller to agree belongs to a queue's rule; its key is 1 unless changed
+	$effect(() => {
+		if (applies !== 'queue' && form.values.announcement === 'notice_optin')
+			form.values.announcement = 'notice_key';
+	});
+	$effect(() => {
+		if (form.values.announcement === 'notice_optin' && untrack(() => form.values.objection_key) === '5')
+			form.values.objection_key = '1';
+	});
 </script>
 
 <Sheet
@@ -224,9 +238,13 @@
 					choices={announceChoices}
 					bind:value={form.values.announcement}
 				/>
-				{#if form.values.announcement === 'notice_key'}
+				{#if takesKey(form.values.announcement)}
 					<Field
-						label={t('recording_rules.field_key')}
+						label={t(
+							form.values.announcement === 'notice_optin'
+								? 'recording_rules.field_consent_key'
+								: 'recording_rules.field_key'
+						)}
 						hint={t('recording_rules.field_key_hint')}
 						error={form.errors.objection_key}
 						width="short"

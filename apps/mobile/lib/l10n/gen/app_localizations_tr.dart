@@ -1636,6 +1636,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopFaxPopupMore => 'Diğer seçenekler';
 
   @override
+  String get desktopFaxPreviewReadyOff => 'Çıktılar yaklaşık bir saniye geç görünür.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Faks önizlemesini hazır tut';
+
+  @override
   String get desktopFaxPrintoutsLostOne => 'NeoPBX kapandığında 1 çıktı kayboldu. Yeniden yazdır.';
 
   @override

@@ -44,6 +44,7 @@ class DesktopSettings {
     this.openPhoneLinks = true,
     this.faxPrinter = true,
     this.faxBackground = true,
+    this.faxPreviewReady = true,
     this.startAtSignIn = false,
     this.edge = DockEdge.right,
     this.askBeforeStripCall = false,
@@ -60,6 +61,10 @@ class DesktopSettings {
   /// The fax printer runs from the computer's sign-in and opens the app
   /// when something is printed while it is closed (P94: on by default).
   final bool faxBackground;
+
+  /// Windows: the fax printer keeps a PDF renderer loaded for the next print, so its first page shows sooner;
+  /// it holds about 100 MB while the printer runs (on by default).
+  final bool faxPreviewReady;
 
   /// The app starts hidden when the person signs in to the computer.
   final bool startAtSignIn;
@@ -88,6 +93,7 @@ class DesktopSettings {
     bool? openPhoneLinks,
     bool? faxPrinter,
     bool? faxBackground,
+    bool? faxPreviewReady,
     bool? startAtSignIn,
     DockEdge? edge,
     bool? askBeforeStripCall,
@@ -99,6 +105,7 @@ class DesktopSettings {
     openPhoneLinks: openPhoneLinks ?? this.openPhoneLinks,
     faxPrinter: faxPrinter ?? this.faxPrinter,
     faxBackground: faxBackground ?? this.faxBackground,
+    faxPreviewReady: faxPreviewReady ?? this.faxPreviewReady,
     startAtSignIn: startAtSignIn ?? this.startAtSignIn,
     edge: edge ?? this.edge,
     askBeforeStripCall: askBeforeStripCall ?? this.askBeforeStripCall,
@@ -112,6 +119,7 @@ class DesktopSettings {
 const _openLinksKey = 'desktop.open_phone_links';
 const _faxPrinterKey = 'desktop.fax_printer';
 const _faxBackgroundKey = 'desktop.fax_background';
+const _faxPreviewReadyKey = 'desktop.fax_preview_ready';
 const _edgeKey = 'desktop.strip_edge';
 const _askKey = 'desktop.strip_ask_before_call';
 const _widthKey = 'desktop.column_width';
@@ -147,6 +155,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final open = await prefs.getString(_openLinksKey) != 'false';
     final faxPrinter = await prefs.getString(_faxPrinterKey) != 'false';
     final faxBackground = await prefs.getString(_faxBackgroundKey) != 'false';
+    final faxPreviewReady = await prefs.getString(_faxPreviewReadyKey) != 'false';
     final edge = await prefs.getString(_edgeKey) == 'left' ? DockEdge.left : DockEdge.right;
     final ask = await prefs.getString(_askKey) == 'true';
     final dock = await prefs.getString(_dockKey) == 'true';
@@ -203,6 +212,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
       openPhoneLinks: policy.openPhoneLinks ?? open,
       faxPrinter: policy.faxPrinter ?? faxPrinter,
       faxBackground: faxBackground,
+      faxPreviewReady: faxPreviewReady,
       startAtSignIn: start,
       edge: edge,
       askBeforeStripCall: ask,
@@ -264,6 +274,12 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final current = await future;
     await ref.read(preferencesProvider).setString(_faxBackgroundKey, '$on');
     state = AsyncData(current.copyWith(faxBackground: on));
+  }
+
+  Future<void> setFaxPreviewReady(bool on) async {
+    final current = await future;
+    await ref.read(preferencesProvider).setString(_faxPreviewReadyKey, '$on');
+    state = AsyncData(current.copyWith(faxPreviewReady: on));
   }
 
   Future<void> setEdge(DockEdge edge) async {

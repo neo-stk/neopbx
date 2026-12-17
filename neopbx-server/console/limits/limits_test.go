@@ -417,3 +417,42 @@ func TestForgiveTakesBackOneCountedRequest(t *testing.T) {
 		t.Fatalf("over the limit: %d, want 429", code)
 	}
 }
+
+// Behind a reverse proxy on the same host every visitor of the first-run
+// setup comes from loopback; their tries must not lock out the installer's
+// own request, which comes from loopback with no forwarding header (#135).
+func TestVisitorsBehindAProxyDoNotLockTheInstallersSetupOut(t *testing.T) {
+	c := &clock{}
+	s := NewSet(Options{ClientIP: httpx.SocketIP, Login: 3, Now: c.now})
+	setup := s.Setup.Middleware(http.HandlerFunc(ok))
+	visitor := func() int {
+		r := request("POST", "/api/setup", "127.0.0.1")
+		r.Header.Set("X-Forwarded-For", "203.0.113.50")
+		return hit(setup, r).Code
+	}
+	for i := 0; i < 3; i++ {
+		if visitor() != 200 {
+			t.Fatalf("try %d through the proxy refused", i)
+		}
+	}
+	if code := visitor(); code != 429 {
+		t.Fatalf("the proxy's visitors are not limited: %d", code)
+	}
+	if code := hit(setup, request("POST", "/api/setup", "127.0.0.1")).Code; code != 200 {
+		t.Errorf("the installer's own setup on loopback is locked out: %d", code)
+	}
+	if code := hit(setup, request("POST", "/api/setup", "::1")).Code; code != 200 {
+		t.Errorf("the installer's own setup on ::1 is locked out: %d", code)
+	}
+	// The installer's bucket is limited too
+	for i := 0; i < 3; i++ {
+		hit(setup, request("POST", "/api/setup", "127.0.0.1"))
+	}
+	if code := hit(setup, request("POST", "/api/setup", "127.0.0.1")).Code; code != 429 {
+		t.Errorf("direct loopback tries are not limited: %d", code)
+	}
+	// Another address keeps its own bucket
+	if code := hit(setup, request("POST", "/api/setup", "198.51.100.7")).Code; code != 200 {
+		t.Errorf("another address shares a bucket: %d", code)
+	}
+}

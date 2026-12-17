@@ -72,6 +72,11 @@ type EmergencyHop struct {
 	// the emergency service may then see that line's number (decision
 	// P71). Lines the person may not see carry it too.
 	LastResort bool `json:"last_resort"`
+	// OutgoingOff marks a line whose outgoing calls are off and that
+	// nobody chose for emergency calls: the call takes it only when every
+	// line with outgoing calls on failed (#1997). Lines the person may not
+	// see carry it too. Left out when false.
+	OutgoingOff bool `json:"outgoing_off,omitempty"`
 	// HidesCallerID marks a line that cannot send the emergency caller ID
 	// (a line chosen before the check of #921): its calls show the line's
 	// own number, whatever CallerID says (P42a (3)). Left out when false.
@@ -183,11 +188,11 @@ func Plan(in PlanInput) EmergencyPlanAnswer {
 		for _, c := range r.EmergencyTrunks(u, dev, "") {
 			if in.SeesLine(c.TrunkID) {
 				er.Lines = append(er.Lines, EmergencyHop{TrunkID: c.TrunkID, CallerID: c.CallerIDE164, LastResort: c.LastResort,
-					HidesCallerID: r.Trunks[c.TrunkID].HidesCallerID})
+					OutgoingOff: c.OutgoingOff, HidesCallerID: r.Trunks[c.TrunkID].HidesCallerID})
 				continue
 			}
 			er.HiddenLines++
-			hop := EmergencyHop{LastResort: c.LastResort}
+			hop := EmergencyHop{LastResort: c.LastResort, OutgoingOff: c.OutgoingOff}
 			if er.CallerID != "" {
 				hop.CallerID = er.CallerID
 			}

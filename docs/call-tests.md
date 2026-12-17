@@ -119,6 +119,12 @@ signal it died of, out of memory or not, and when), then its warnings and errors
 output and the log files the spec names, read from the stopped container too. Asterisk runs with
 `TZ=UTC` and `-g`, so a crash can leave a core in the container.
 
+A test that fails through `must` first logs what Asterisk holds at that moment, while the calls are
+still up (`calls.Explain`, `Asterisk.CallState`): every channel with its bridge, application and
+variables, every bridge with its members, and the engine's adoption snapshots. A failure about
+what a phone hears names the strongest frequencies of the audio no known tone explains ("other
+audio 58% (425 Hz 40%)"), so a red run says what the caller heard besides the other party.
+
 Cores and backtraces are taken by hand on a private machine, never in CI: a backtrace of a fault
 in Asterisk can say more than should be public before Asterisk's maintainers have it. On a machine
 whose kernel `core_pattern` is a bare `core` (the core lands in `/var/lib/asterisk`) or an absolute

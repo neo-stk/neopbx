@@ -90,9 +90,12 @@ The rules:
 ## In the console
 
 Settings › Backups (permission `backup.view`; changes need `backup.run`, which only system roles
-hold; downloading a backup with keys, uploading and restoring need `backup.restore`, which only the
-owner holds by default, because a backup with keys holds the server secret and a restore replaces
-every account, the owner's too):
+hold; making or downloading a backup with keys, a schedule with a passphrase and its targets, the
+backup targets, uploading and restoring need `backup.restore`, which only the owner holds by
+default, because a backup with keys holds the server secret, a target is where backups leave the
+server, and a restore replaces every account, the owner's too). On a server that had a schedule
+before this rule, the owner checks its targets and sets its passphrase again. With `backup.run`
+alone a backup holds no keys and goes only to the targets someone with `backup.restore` set up:
 
 - **Backups**: the list, what runs now, the last restore. Back up now opens a sheet with a name, the
   passphrase, the optional groups and the targets to copy to. A row's menu downloads, restores or
@@ -213,15 +216,16 @@ log, so restrict access to that log.
 | Route | Command | Permission |
 |---|---|---|
 | `GET /api/backups` | `neopbx backups list` | backup.view |
-| `POST /api/backups` | `neopbx backups create` | backup.run |
+| `POST /api/backups` | `neopbx backups create` | backup.run, and backup.restore with a passphrase |
 | `GET /api/backups/status` | `neopbx backups status` | backup.view |
 | `GET /api/backups/{id}` | `neopbx backups get` | backup.view |
 | `DELETE /api/backups/{id}` | `neopbx backups delete` | backup.run |
 | `GET /api/backups/{id}/download` | `neopbx backups download -o FILE` | backup.run, and backup.restore for a backup with keys; step-up |
 | `POST /api/backups/upload` | (the raw file; `curl --data-binary`) | backup.restore, step-up |
 | `POST /api/backups/{id}/restore` | (console only; on the server `neopbx-server restore`) | backup.restore, step-up, never an API token |
-| `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run |
-| `/api/backup-targets`, `/{id}`, `/{id}/test` | `neopbx backups target-list`, `target-add`, ... | backup.view, backup.run |
+| `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run, and backup.restore to set a passphrase or, while one is saved, to change the targets |
+| `GET /api/backup-targets`, `/{id}` | `neopbx backups target-list`, `target-get` | backup.view |
+| `POST /api/backup-targets`, `PATCH`, `DELETE /{id}`, `POST /{id}/test` | `neopbx backups target-add`, ... | backup.restore |
 
 Making a backup and restoring run in the background: the answer is the operation (202), and `GET
 /api/backups/status` says what runs and how the last one ended. A backup, also the safety backup of

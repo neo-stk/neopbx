@@ -221,6 +221,13 @@ does not, is refused with `emergency_line_hides_caller_id` (#921). A line chosen
 stays chosen and first, other settings and other edits of it still save, and Home names it until
 it carries the number or another line is chosen (P42a).
 
+The order, with the engine up and in the failsafe alike (`engine.Routing.EmergencyOrder`): the
+chosen emergency lines as chosen, then the lines with **Outgoing calls** on that carry the caller
+ID, then those that cannot (P42), then the lines with **Outgoing calls** off in the same two parts.
+Those last two groups are tried only when every other line failed (#1997); a line that cannot
+carry the caller ID is never left out. Every line sends the emergency caller ID the rules give,
+also when it comes last.
+
 `GET /api/emergency` says what an emergency call does with the engine's own decision
 (`engine.Routing.EmergencyTrunks`, which `engine.Decide` and the emergency dry run use), worked out
 by `lines.Plan`:
@@ -239,6 +246,9 @@ by `lines.Plan`:
   says, under the route's sentence, that the call takes such lines as a last resort and that the
   emergency service may then see that line's number, or that it takes only other companies'
   lines when no line of the caller's company is on.
+- `outgoing_off` marks a line with **Outgoing calls** off that nobody chose for emergency calls.
+  The page says, under the route's sentence, that such lines come last and that the call takes
+  them only when every other line failed. Try a number marks them too.
 - `site_caller_ids` names, for each site the person sees, the number an emergency call from a
   phone of the site's department there shows and its `source` (`site`, `department`, `server`, or
   empty when each line shows its own). The page says it in one sentence per site.

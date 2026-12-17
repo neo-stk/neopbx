@@ -65,7 +65,8 @@ export const DIRECTIONS = ['all', 'external', 'inbound', 'outbound', 'internal',
 export type RuleDirection = (typeof DIRECTIONS)[number];
 export const MODES = ['always', 'on_demand', 'never'] as const;
 export type Mode = (typeof MODES)[number];
-export const ANNOUNCEMENTS = ['none', 'notice', 'notice_key'] as const;
+/** notice_optin: a queue's caller is recorded only after agreeing with a key (queue rules only, #416) */
+export const ANNOUNCEMENTS = ['none', 'notice', 'notice_key', 'notice_optin'] as const;
 export type Announcement = (typeof ANNOUNCEMENTS)[number];
 
 export const RecordingRule = v.object({

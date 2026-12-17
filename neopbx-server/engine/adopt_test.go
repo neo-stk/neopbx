@@ -517,3 +517,50 @@ func TestAVideoCallIsTakenOverAcrossARestart(t *testing.T) {
 	s.settle()
 	s.assertClean()
 }
+
+// A snapshot can be older than the last channel the former server dialled
+// for the call. The adopted call numbers its new channels past it, so the
+// first dial after the restart never asks Asterisk for an id a channel of
+// the call still has (Asterisk refuses it) and the transfer connects.
+func TestTheFirstDialAfterARestartGetsANewChannelID(t *testing.T) {
+	s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: 2 * time.Second})
+	s.talking()
+	s.settle()
+	s.stopEngine()
+	app, err := s.ast.Application(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As if bob's channel c1-1 had been dialled after the last save
+	for _, id := range app.Channels {
+		v, _ := s.ast.GlobalVariable(context.Background(), SnapshotVar(id))
+		if !strings.Contains(v, `"seq":1,`) {
+			t.Fatalf("snapshot of %s: %s", id, v)
+		}
+		if err := s.ast.SetGlobalVariable(context.Background(), SnapshotVar(id), strings.Replace(v, `"seq":1,`, `"seq":0,`, 1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+	s.advance(3 * time.Second)
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatalf("the call was not adopted: %v", s.ast.Leftovers())
+	}
+	if !s.b1.Transfer("203") {
+		t.Fatal("no call to transfer")
+	}
+	s.settle()
+	s.advance(5 * time.Second)
+	if !s.a1.TalksTo(s.c1) {
+		t.Fatalf("the transfer after the restart did not connect: %v", s.ast.Actions())
+	}
+	if n := s.ast.Count("originate c1-1 "); n != 1 {
+		t.Errorf("c1-1 was asked for %d times, want once (bob's)", n)
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
+}

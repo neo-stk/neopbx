@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -369,6 +371,26 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 		}
 		if got := decide(); got != want {
 			t.Errorf("engine order %q, want %q", got, want)
+		}
+
+		// With its outgoing calls off the carrying line is a last resort:
+		// it comes after the PPI line with outgoing calls on, with the
+		// engine up and in the failsafe alike (#1997).
+		f.tx(func(tx *store.Tx) error {
+			tr, err := GetTrunk(f.ctx, tx, carrying)
+			if err != nil {
+				return err
+			}
+			tr.Outbound = false
+			return f.s.UpdateTrunk(f.ctx, tx, tr, nil)
+		})
+		f.s.Changed()
+		want = idText(hidden) + "," + idText(carrying)
+		if got := ids(fill().Asterisk.Emergency.Route); got != want {
+			t.Errorf("failsafe route with the PAI line's outgoing calls off %q, want %q", got, want)
+		}
+		if got := decide(); got != want {
+			t.Errorf("engine order with the PAI line's outgoing calls off %q, want %q", got, want)
 		}
 
 		// A trunk switched off is left out before the order is made.
@@ -958,6 +980,75 @@ func TestWebDevicesCarryVideoWhileTheirDepartmentAllowsIt(t *testing.T) {
 		})
 		f.s.Changed()
 		check("switched off", false)
+	})
+}
+
+// The failsafe's emergency route keeps every line the engine's order has,
+// also on a server with far more lines than the old cap of 16: a line
+// with outgoing calls off whose id sorts first comes last and stays in.
+// A line with outgoing calls off that cannot carry the caller ID (group 5)
+// comes after it, and a line with outgoing calls off that is the only
+// line is the route (#1997).
+func TestTheFailsafeKeepsEveryLineOfTheEmergencyOrder(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		line := func(i int, outbound, carries bool) int64 {
+			t.Helper()
+			mode := "pai"
+			from := ""
+			if !carries {
+				mode, from = "from", "3023125"
+			}
+			var id int64
+			if err := f.try(func(tx *store.Tx) error {
+				var err error
+				id, err = f.s.CreateTrunk(f.ctx, tx, Trunk{
+					Name: "Line " + strconv.Itoa(i), TemplateID: GenericTemplate, Transport: "udp", Enabled: true, Inbound: true,
+					Outbound: outbound, MainNumber: "+493023125000",
+					Settings: GenericSettings{Mode: "address", Host: "192.0.2." + strconv.Itoa(10+i), Port: 5060, FromUser: from, CallerIDMode: mode},
+				}, "")
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		fill := func() []astconf.EmergencyHop {
+			t.Helper()
+			f.s.Changed()
+			m := pbx.Model{Asterisk: astconf.Defaults()}
+			m.Asterisk.System.ARIPassword = "test-only-ari-password"
+			m.Asterisk.Modules = pbx.Modules()
+			if err := f.s.Part().Fill(f.ctx, &m); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := astconf.Render(m.Asterisk); err != nil {
+				t.Fatalf("the configuration is refused: %v", err)
+			}
+			return m.Asterisk.Emergency.Route
+		}
+
+		only := line(0, false, true)
+		if route := fill(); len(route) != 1 || route[0].TrunkID != idText(only) {
+			t.Fatalf("the only line, with outgoing calls off: route %+v", route)
+		}
+		last := line(1, false, false)
+		var on []string
+		for i := 2; i <= 40; i++ {
+			on = append(on, idText(line(i, true, true)))
+		}
+		route := fill()
+		var got []string
+		for _, h := range route {
+			got = append(got, h.TrunkID)
+		}
+		// The engine takes the lines by id as text, as it sorts its map
+		sort.Strings(on)
+		want := append(on, idText(only), idText(last))
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Fatalf("failsafe route %v, want the 39 lines with outgoing calls on, then %d, then %d (cannot carry the caller ID)",
+				got, only, last)
+		}
 	})
 }
 

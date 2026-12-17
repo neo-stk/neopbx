@@ -12,8 +12,16 @@ import type {
 	HomeSetupStep,
 	SetupStepKey
 } from '#lib/api/home.ts';
-import { formatBytes, formatDateTime, formatNumber, formatPercent, formatWords } from '#lib/i18n/format.ts';
-import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+import {
+	LANGUAGE_FORMATS,
+	formatBytes,
+	formatDateTime,
+	formatLocale,
+	formatNumber,
+	formatPercent,
+	formatWords
+} from '#lib/i18n/format.ts';
+import { i18n, t, tn } from '#lib/i18n/i18n.svelte.ts';
 import { lineWords, sinceKey } from '#lib/lines/lines.ts';
 import { AUDIT_AREA_KEY } from '#lib/people/labels.ts';
 import { auditArea } from '#lib/people/people.ts';
@@ -222,6 +230,18 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				? t('home.att_voicemail_detail_names', { names: d.names })
 				: t('home.att_voicemail_detail_generic');
 			return { title, detail, actionLabel: t('home.att_voicemail_action') };
+		}
+		case 'live_chat_widget_full': {
+			// How long the longest is full, in whole minutes (#1069)
+			const title =
+				item.count === 1 && d.name
+					? t('home.att_live_chat_full_named', { name: d.name, duration: spelledDuration(Number(d.seconds)) })
+					: tn('home.att_live_chat_full_title_one', 'home.att_live_chat_full_title_other', item.count);
+			const detail =
+				item.count > 1 && d.names
+					? t('home.att_live_chat_full_detail_names', { names: d.names })
+					: t('home.att_live_chat_full_detail');
+			return { title, detail, actionLabel: t('home.att_live_chat_full_action') };
 		}
 		case 'call_flow_messages_capped':
 			return {
@@ -575,4 +595,24 @@ export function activityLine(item: HomeActivityItem): { title: string; sub: stri
 		return { title: t('home.activity_ran', { actor, area }), sub: name };
 	}
 	return said('home.activity_changed_named', 'home.activity_changed');
+}
+
+/**
+ * A duration in whole minutes with the units written out, in the page's
+ * language: "27 minutes", "1 hour 15 minutes" (en), "27 Minuten" (de).
+ * The Formats setting's region counts when its language is the page's.
+ */
+export function spelledDuration(seconds: number): string {
+	const formats = formatLocale();
+	const lang = i18n.lang || 'en';
+	const base = (tag: string) => tag.split('-')[0]?.toLowerCase() ?? '';
+	const locale =
+		base(formats) === base(lang) ? formats : (LANGUAGE_FORMATS[lang] ?? LANGUAGE_FORMATS[base(lang)] ?? lang);
+	const unit = (n: number, name: string) =>
+		formatNumber(n, { locale, style: 'unit', unit: name, unitDisplay: 'long', maximumFractionDigits: 0 });
+	const minutes = Math.max(1, Math.round((Number.isFinite(seconds) ? seconds : 0) / 60));
+	if (minutes < 60) return unit(minutes, 'minute');
+	const hours = Math.floor(minutes / 60);
+	const rest = minutes % 60;
+	return rest ? `${unit(hours, 'hour')} ${unit(rest, 'minute')}` : unit(hours, 'hour');
 }

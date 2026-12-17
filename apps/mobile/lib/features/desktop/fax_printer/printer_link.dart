@@ -228,6 +228,10 @@ abstract interface class PrinterLink {
   /// setting "Open NeoPBX when something is printed"); nothing for one that
   /// ends with the app.
   Future<void> setMode({required bool openApp});
+
+  /// Tells the program whether a renderer waits loaded for the next print (the setting "Keep the fax preview
+  /// ready"); a program from before it answers 404, which changes nothing.
+  Future<void> setPreviewReady(bool ready);
   PrinterWaiting? get waiting;
 
   /// Printouts the program before this one held when it ended without a decision.
@@ -363,6 +367,10 @@ class LocalPrinter implements PrinterLink {
     cancelPending();
     _events?.close(force: true);
   }
+
+  @override
+  Future<void> setPreviewReady(bool ready) =>
+      _read('preview', (response) => response.drain<void>(), method: 'POST', body: {'ready': ready});
 
   @override
   Future<void> setMode({required bool openApp}) async {

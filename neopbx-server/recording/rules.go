@@ -36,7 +36,14 @@ const (
 	AnnounceNone      = "none"
 	AnnounceNotice    = "notice"     // recording.notice: the parties hear that the call is recorded
 	AnnounceNoticeKey = "notice_key" // recording.notice_key: and may object with a key, then nothing is recorded
+	// AnnounceNoticeOptIn (recording.ask_key) asks a queue's caller to
+	// agree with a key: the call is recorded only after they pressed it
+	// (#416). Only a queue rule has it.
+	AnnounceNoticeOptIn = "notice_optin"
 )
+
+// DefaultConsentKey is the key a caller agrees with when a rule names none.
+const DefaultConsentKey = "1"
 
 // DefaultObjectionKey is the key that objects to a recording when a rule
 // names none.
@@ -59,7 +66,8 @@ type Rule struct {
 	Direction string
 	Mode      string
 	// Announcement is played before the recording starts (Announce*), with
-	// ObjectionKey for AnnounceNoticeKey.
+	// ObjectionKey for AnnounceNoticeKey and, for AnnounceNoticeOptIn, the
+	// key the caller agrees with.
 	Announcement string
 	ObjectionKey string
 	// AllowControl lets the parties the rule covers pause, stop and start
@@ -220,6 +228,9 @@ func Sort(rules []Rule) {
 
 func announceLevel(a string) int {
 	switch a {
+	case AnnounceNoticeOptIn:
+		// Nothing is recorded without the caller's key: the strictest
+		return 3
 	case AnnounceNoticeKey:
 		return 2
 	case AnnounceNotice:
@@ -289,6 +300,9 @@ func Decide(rules []Rule, f Facts) Decision {
 	}
 	if d.Announcement == AnnounceNoticeKey && strings.TrimSpace(d.ObjectionKey) == "" {
 		d.ObjectionKey = DefaultObjectionKey
+	}
+	if d.Announcement == AnnounceNoticeOptIn && strings.TrimSpace(d.ObjectionKey) == "" {
+		d.ObjectionKey = DefaultConsentKey
 	}
 	if len(auto) > 0 {
 		d.Auto = true

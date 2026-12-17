@@ -287,6 +287,7 @@
 		{:else}
 			<p class="statement">{statement.top} {t('lines.emergency_skips')}</p>
 			{#if statement.topLastResort}<p class="statement">{statement.topLastResort}</p>{/if}
+			{#if statement.topOutgoingOff}<p class="statement">{statement.topOutgoingOff}</p>{/if}
 			{#if statement.topHiding}<p class="statement">{statement.topHiding}</p>{/if}
 			{#if canServer && gap === 'no_trunk_set'}
 				<Notice tone="warning" message={t('lines.emergency_no_trunk_set')} />
@@ -299,6 +300,7 @@
 						<li>
 							<p>{d.text}</p>
 							{#if d.lastResort}<p>{d.lastResort}</p>{/if}
+							{#if d.outgoingOff}<p>{d.outgoingOff}</p>{/if}
 							{#if d.hiding}<p>{d.hiding}</p>{/if}
 							{#if d.off}<p class="off">{d.off}</p>{/if}
 						</li>

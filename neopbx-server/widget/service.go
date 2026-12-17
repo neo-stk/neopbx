@@ -158,6 +158,9 @@ type Service struct {
 	// offline messages: WaitingChats at once, then one every
 	// BucketRefill / WaitingChats.
 	buckets map[string]*bucket
+	// fullMarks are the stretches in which widgets were full, by widget
+	// id (FullWidgets).
+	fullMarks map[string]fullMark
 
 	calls callTable
 }
@@ -198,7 +201,7 @@ func NewService(o Options) *Service {
 		o.GrantTTL = time.Minute
 	}
 	s := &Service{o: o, waiters: map[int64][]chan struct{}{}, staffed: map[string]staffedAnswer{}, gates: map[string]*sync.Mutex{},
-		buckets: map[string]*bucket{}}
+		buckets: map[string]*bucket{}, fullMarks: map[string]fullMark{}}
 	s.limits = newCounters(func() time.Time { return s.o.Now() })
 	s.calls = newCallTable()
 	return s
@@ -411,10 +414,14 @@ func (s *Service) takeBucket(w Widget, offline bool) bool {
 	return true
 }
 
-// admitChat lets a new chat (or with offline an offline message) of a
-// widget in: fewer than WaitingChats of its kind wait, and its bucket has
-// a token. The caller holds the gate.
-func (s *Service) admitChat(ctx context.Context, w Widget, offline bool) error {
+// admitChat lets a new chat from the address addr (or with offline an
+// offline message) of a widget in: the day's new chats leave room
+// (dayFull, chats only), fewer than WaitingChats of its kind wait, and its
+// bucket has a token. The caller holds the gate.
+func (s *Service) admitChat(ctx context.Context, w Widget, addr string, offline bool) error {
+	if !offline && s.dayFull(w, addr) {
+		return ErrOffline
+	}
 	id, _ := ParseID(w.ID)
 	n, err := s.countWaiting(ctx, id, offline)
 	if err != nil {
@@ -423,7 +430,32 @@ func (s *Service) admitChat(ctx context.Context, w Widget, offline bool) error {
 	if n >= w.Limits.WaitingChats || !s.takeBucket(w, offline) {
 		return ErrBusy
 	}
+	if !offline {
+		s.limits.take(widgetChatsKey(w), w.Limits.WidgetChatsPerDay, chatDay)
+		s.limits.take(chatsKey(w, addr), w.Limits.ChatsPerDay, chatDay)
+	}
 	return nil
+}
+
+// chatDay is the window of the daily limits of new chats: a day from the
+// first chat it counts. Like the other limits of the widget it is kept
+// in memory.
+const chatDay = 24 * time.Hour
+
+// chatsKey is what the address's new chats on a widget count under: an
+// IPv6 address by its /64.
+func chatsKey(w Widget, addr string) string { return "chats|" + w.ID + "|" + addressKey(addr) }
+
+// widgetChatsKey is what all new chats of a widget count under.
+func widgetChatsKey(w Widget) string { return "widget-chats|" + w.ID }
+
+// dayFull reports a widget that took its WidgetChatsPerDay new chats in
+// the day, or its ChatsPerDay from the address addr. It offers its
+// offline form instead (#1069): the offline messages wait in room of their
+// own, which an agent empties, while unanswered chats end as missed and
+// make room for more.
+func (s *Service) dayFull(w Widget, addr string) bool {
+	return !s.limits.room(widgetChatsKey(w), w.Limits.WidgetChatsPerDay) || !s.limits.room(chatsKey(w, addr), w.Limits.ChatsPerDay)
 }
 
 // MaxExtraBits is the most work a busy widget's challenge adds: each bit
@@ -500,9 +532,11 @@ type PublicFiles struct {
 	MaxPerMessage int   `json:"max_per_message"`
 }
 
-// Config is the public configuration of a widget for a visitor whose
-// browser asks for lang (a code of Languages, or "" for the widget's).
-func (s *Service) Config(ctx context.Context, w Widget, lang string) PublicConfig {
+// Config is the public configuration of a widget for a visitor from the
+// address addr whose browser asks for lang (a code of Languages, or "" for
+// the widget's). A widget over its new chats of the day, or the address
+// over its own, is offline for the visitor (dayFull).
+func (s *Service) Config(ctx context.Context, w Widget, addr, lang string) PublicConfig {
 	if w.Language != "" {
 		lang = w.Language
 	}
@@ -519,7 +553,7 @@ func (s *Service) Config(ctx context.Context, w Widget, lang string) PublicConfi
 		offer = w.OfferCallAfterSeconds
 	}
 	return PublicConfig{
-		Name: w.Name, Language: lang, Online: s.Online(ctx, w), Busy: s.Full(ctx, w), CallOnline: calls, Texts: w.TextsFor(lang),
+		Name: w.Name, Language: lang, Online: s.Online(ctx, w) && !s.dayFull(w, addr), Busy: s.Full(ctx, w), CallOnline: calls, Texts: w.TextsFor(lang),
 		Look: look, Prechat: w.Prechat, OfflineForm: w.OfflineForm, RatingsEnabled: w.RatingsEnabled,
 		TranscriptEnabled: w.TranscriptEnabled, Challenge: w.Challenge, MaxMessageRunes: MaxMessageRunes, Files: s.publicFiles(ctx, w),
 		OfferCallAfterSeconds: offer,
@@ -810,7 +844,7 @@ func (s *Service) StartSession(ctx context.Context, w Widget, v Visitor, in Star
 		g := s.gate(w.ID)
 		g.Lock()
 		defer g.Unlock()
-		if err := s.admitChat(ctx, w, false); err != nil {
+		if err := s.admitChat(ctx, w, v.Address, false); err != nil {
 			return "", Session{}, err
 		}
 	}
@@ -948,7 +982,7 @@ func (s *Service) send(ctx context.Context, w Widget, x Session, text string, fi
 		g := s.gate(w.ID)
 		g.Lock()
 		defer g.Unlock()
-		if err := s.admitChat(ctx, w, false); err != nil {
+		if err := s.admitChat(ctx, w, x.Address, false); err != nil {
 			return Message{}, err
 		}
 	}
@@ -1370,7 +1404,7 @@ func (s *Service) Offline(ctx context.Context, w Widget, v Visitor, in StartInpu
 	g := s.gate(w.ID)
 	g.Lock()
 	defer g.Unlock()
-	if err := s.admitChat(ctx, w, true); err != nil {
+	if err := s.admitChat(ctx, w, v.Address, true); err != nil {
 		return err
 	}
 	now := s.now()
