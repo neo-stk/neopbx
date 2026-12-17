@@ -1,0 +1,76 @@
+# The programs the native install's dial-in by phone needs and NeoPBX
+# builds itself (#2257, install/bundled/): LiveKit SIP and Valkey, built
+# from their pinned commits for amd64 and arm64 and checked on every system
+# the native install takes. Artifacts only, kept a week: nothing is
+# published, pushed or pinned.
+#
+# It runs for a pull request that changes install/bundled/ or this file,
+# and by hand: gh workflow run native-bundled.yml --ref BRANCH
+name: Native bundled builds
+
+on:
+  pull_request:
+    paths:
+      - install/bundled/**
+      - .github/workflows/native-bundled.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-bundled-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pins:
+    name: the pins name their commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+      - name: Each tag still names the pinned commit, and compose.yml runs the same versions
+        run: install/bundled/check-pins.sh
+
+  build:
+    name: build and check ${{ matrix.arch }}
+    needs: pins
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/go
+
+      - name: Build LiveKit SIP and Valkey
+        run: |
+          install/bundled/build.sh livekit-sip dist
+          install/bundled/build.sh valkey dist
+          ls -l dist
+
+      - name: Check them on Debian 12 and 13 and Ubuntu 22.04 and 24.04
+        run: |
+          for system in debian:12 debian:13 ubuntu:22.04 ubuntu:24.04; do
+            echo "== $system"
+            docker run --rm -v "$PWD/install/bundled:/bundled:ro" -v "$PWD/dist:/dist:ro" "mirror.gcr.io/library/$system" \
+              bash /bundled/check.sh /dist
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-bundled-${{ matrix.arch }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7

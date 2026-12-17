@@ -312,6 +312,25 @@ native install refuses `NEOPBX_MEETINGS_DIAL_IN` and `NEOPBX_MEETINGS_RECORDING`
 names Docker, and so does a native server started by hand (#2257). The Helm chart runs no SFU and leaves meetings off
 ([kubernetes.md](kubernetes.md)).
 
+LiveKit SIP and Valkey publish container images only, so for a native dial-in NeoPBX builds them
+itself (`install/bundled/`). The native install doesn't use these builds yet. Each is pinned in
+`install/bundled/pins.env` by the version `compose.yml` runs and the commit its tag names:
+
+- LiveKit SIP comes through the Go module proxy, whose checksum database vouches for the pinned
+  module sum. It links the distribution's libopus, libopusfile and libsoxr at run time.
+- Valkey is built from its commit, with jemalloc and Lua from its own sources.
+- Both are built on Ubuntu 22.04, the oldest system the native install takes, for amd64 and arm64.
+
+Each tarball holds the program, the project's licence and notice, the licences of everything linked
+into it, and `SOURCE` with the commit and the command that builds it again. The workflow Native
+bundled builds builds and checks them for a pull request that changes `install/bundled/`, and keeps
+them as artifacts for a week. The check runs them on Debian 12 and 13 and Ubuntu 22.04 and 24.04,
+including Valkey on 127.0.0.1 with a password, no persistence and a memory limit.
+
+`install/bundled/check-pins.sh` fails when a tag no longer names its pinned commit, or when the
+versions differ from `compose.yml`'s. A new upstream version therefore takes one pull request that
+changes `compose.yml`'s tag and digest and `pins.env` together.
+
 ## Dial-in and dial-out
 
 A DID, an inbound rule or a trunk's default destination points at `{meeting_dial_in, <department
