@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -216,10 +217,59 @@ func (a *analyser) describeLocked(now time.Time) string {
 			parts = append(parts, fmt.Sprintf("%.0f Hz %.0f%%", t, s*100))
 		}
 	}
-	if sum < unknownShare {
-		parts = append(parts, fmt.Sprintf("other audio %.0f%%", (1-sum)*100))
+	// Audio no known tone explains is named from a fifth of the energy
+	// on, with its strongest frequencies
+	if 1-sum >= 0.2 {
+		other := fmt.Sprintf("other audio %.0f%%", (1-sum)*100)
+		if peaks := a.otherPeaks(last); peaks != "" {
+			other += " (" + peaks + ")"
+		}
+		parts = append(parts, other)
 	}
 	return fmt.Sprintf("%s at %.0f dBFS%s", strings.Join(parts, ", "), dbfs(level), stale)
+}
+
+// otherPeaks names the strongest frequencies of the audio that is no
+// known tone, in 25 Hz steps from 100 to 3975 Hz, so a failure says what
+// the other audio was: a ringing tone, music, another phone's tone off
+// its table. Up to three local peaks of 3 % or more, strongest first.
+func (a *analyser) otherPeaks(frames []frame) string {
+	type bin struct{ hz, share float64 }
+	var bins []bin
+	for hz := 100.0; hz < 4000 && hz < a.rate/2; hz += 25 {
+		var s float64
+		for _, f := range frames {
+			s += toneShare(f.samples, a.rate, hz)
+		}
+		bins = append(bins, bin{hz, s / float64(len(frames))})
+	}
+	near := func(hz float64) bool {
+		for _, t := range a.known {
+			if math.Abs(t-hz) < 60 {
+				return true
+			}
+		}
+		return false
+	}
+	var peaks []bin
+	for i, b := range bins {
+		if b.share < 0.03 || near(b.hz) {
+			continue
+		}
+		if (i > 0 && bins[i-1].share > b.share) || (i+1 < len(bins) && bins[i+1].share >= b.share) {
+			continue
+		}
+		peaks = append(peaks, b)
+	}
+	sort.Slice(peaks, func(i, j int) bool { return peaks[i].share > peaks[j].share })
+	var out []string
+	for i, p := range peaks {
+		if i == 3 {
+			break
+		}
+		out = append(out, fmt.Sprintf("%.0f Hz %.0f%%", p.hz, p.share*100))
+	}
+	return strings.Join(out, ", ")
 }
 
 func dbfs(level float64) float64 {

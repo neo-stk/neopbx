@@ -264,6 +264,18 @@ func TestAnalyserOtherAudio(t *testing.T) {
 	}
 }
 
+// A failure that heard other audio names its strongest frequencies: a
+// phone's tone with a ringing tone (425 Hz) under it says 425 Hz, so a
+// red test names what the caller heard besides the other party.
+func TestAnalyserNamesTheFrequenciesOfOtherAudio(t *testing.T) {
+	a := newAnalyser(8000, 10)
+	feed(a, 500*time.Millisecond, tone(Tones[1], 425))
+	err := a.hearsOnly(shortCtx(t, 100*time.Millisecond), "outside", Tones[1])
+	if err == nil || !strings.Contains(err.Error(), "425 Hz") || !strings.Contains(err.Error(), "1700 Hz") {
+		t.Fatalf("the failure says %v, want 1700 Hz and the other audio's 425 Hz", err)
+	}
+}
+
 func TestAnalyserInbandDTMF(t *testing.T) {
 	a := newAnalyser(8000, 10)
 	keys := "0123456789*#ABCD"
