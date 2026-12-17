@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -147,5 +148,74 @@ func TestAPrintoutsFirstPageShowsWhileTheRestIsDrawn(t *testing.T) {
 	}
 	if jobs.PendingPreview(work.id) != nil {
 		t.Error("a listed printout still has a first page on its way")
+	}
+}
+
+// A one-page printout's page shows as soon as it is drawn, before it turns
+// into a fax page, and a page still being written is looked at again
+// instead of given up (#2286).
+func TestAPagesPreviewShowsAsSoonAsItIsWritten(t *testing.T) {
+	dir := t.TempDir()
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	jobs := NewJobs()
+	halfway, written, finish := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	spool := &Spool{Dir: dir, Jobs: jobs, Render: func(pdf, out string) ([]string, error) {
+		f := filepath.Join(out, "page-0000.png")
+		// Half the file first, as a renderer that writes it in place leaves it for a moment
+		if err := os.WriteFile(f, page[:len(page)/2], 0o600); err != nil {
+			return nil, err
+		}
+		close(halfway)
+		time.Sleep(150 * time.Millisecond)
+		if err := os.WriteFile(f, page, 0o600); err != nil {
+			return nil, err
+		}
+		close(written)
+		// The renderer has not said it is done yet: one page, no second one behind it
+		<-finish
+		return []string{f}, nil
+	}}
+	pdf := filepath.Join(dir, "printout-1-1.pdf")
+	if err := os.WriteFile(pdf, []byte("%PDF"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	work := jobs.begin()
+	jobs.accept(work, nil)
+	taken := make(chan struct{})
+	go func() { spool.take(pdf, work); close(taken) }()
+	<-halfway
+	if jobs.PendingPreview(work.id) != nil {
+		t.Fatal("half a page shown")
+	}
+	<-written
+	var first []byte
+	for deadline := time.Now().Add(2 * time.Second); first == nil; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the one page did not show before the renderer was done")
+		}
+		first = jobs.PendingPreview(work.id)
+	}
+	if _, err := png.Decode(bytes.NewReader(first)); err != nil {
+		t.Fatalf("the first page is no PNG: %v", err)
+	}
+	close(finish)
+	<-taken
+	if list := jobs.List(); len(list) != 1 || len(list[0].Pages) != 1 {
+		t.Fatalf("printouts after the drawing: %v", list)
+	}
+}
+
+// Windows' warm renderer writes each page under another name and names it
+// once complete, so a page named page-NNNN.png is always whole.
+func TestTheWarmRendererNamesAPageOnlyOnceItIsWritten(t *testing.T) {
+	script := WindowsWarmRenderScript(MaxPages)
+	create := strings.Index(script, "File]::Create($part)")
+	move := strings.Index(script, "File]::Move($part")
+	dispose := strings.Index(script, "$stream.Dispose()")
+	if create < 0 || move < 0 || !(create < dispose && dispose < move) {
+		t.Fatalf("the page is not written as .part, closed, then named:\n%s", script)
+	}
+	if strings.Contains(script, "File]::Create([System.IO.Path]::Combine(") {
+		t.Error("a page is still created under its final name")
 	}
 }

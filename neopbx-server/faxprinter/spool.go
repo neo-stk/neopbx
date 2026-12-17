@@ -611,10 +611,12 @@ func (s *Spool) take(pdf string, work *admission) {
 	result = p
 }
 
-// renderShowingFirst draws the PDF's pages and, once the first is drawn
-// while the others still are, gives the printout on its way that page's
-// preview (#2157). The renderer writes page-0000.png first and starts the
-// next file only once it is done.
+// renderShowingFirst draws the PDF's pages and, as soon as the first is
+// drawn, gives the printout on its way that page's preview (#2157, #2286):
+// also for a one-page printout, whose page then shows before it turns into
+// a fax page. The warm renderer names a page only once it is written; a
+// page that does not read yet is looked at again until the next one is
+// there.
 func (s *Spool) renderShowingFirst(pdf, out string, work *admission) ([]string, error) {
 	type rendered struct {
 		files []string
@@ -625,9 +627,10 @@ func (s *Spool) renderShowingFirst(pdf, out string, work *admission) ([]string, 
 		files, err := s.Render(pdf, out)
 		done <- rendered{files, err}
 	}()
-	tick := time.NewTicker(100 * time.Millisecond)
+	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	looking := work != nil
+	first := filepath.Join(out, "page-0000.png")
 	for {
 		select {
 		case r := <-done:
@@ -636,15 +639,19 @@ func (s *Spool) renderShowingFirst(pdf, out string, work *admission) ([]string, 
 			if !looking {
 				continue
 			}
-			if _, err := os.Stat(filepath.Join(out, "page-0001.png")); err != nil {
+			if _, err := os.Stat(first); err != nil {
 				continue
 			}
-			// Once: a page that cannot be read leaves the pages for when all are drawn
-			looking = false
-			if preview := firstPreview(filepath.Join(out, "page-0000.png")); preview != nil {
-				s.Jobs.firstDrawn(work, preview)
-				s.log("spool: the first page's preview is there")
+			_, next := os.Stat(filepath.Join(out, "page-0001.png"))
+			preview := firstPreview(first)
+			if preview == nil {
+				// Still being written, or never readable once the next page is there: the pages show when all are drawn
+				looking = next != nil
+				continue
 			}
+			looking = false
+			s.Jobs.firstDrawn(work, preview)
+			s.log("spool: the first page's preview is there")
 		}
 	}
 }
@@ -723,9 +730,12 @@ func windowsRenderDrawFiles(pdf, out string, maxPages int) []string {
 		"    $opts = New-Object Windows.Data.Pdf.PdfPageRenderOptions",
 		"    $opts.DestinationWidth = [uint32][math]::Round($page.Size.Width / 96 * " + strconv.Itoa(SpoolDPI) + ")",
 		"    $opts.DestinationHeight = [uint32][math]::Round($page.Size.Height / 96 * " + strconv.Itoa(SpoolDPI) + ")",
-		"    $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream([System.IO.File]::Create([System.IO.Path]::Combine(" + out + ", ('page-{0:d4}.png' -f $i))))",
+		// Written under another name and named once complete: the first page shows the moment it is drawn
+		"    $part = [System.IO.Path]::Combine(" + out + ", ('page-{0:d4}.part' -f $i))",
+		"    $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream([System.IO.File]::Create($part))",
 		"    Done ($page.RenderToStreamAsync($stream, $opts))",
 		"    $stream.Dispose()",
+		"    [System.IO.File]::Move($part, [System.IO.Path]::Combine(" + out + ", ('page-{0:d4}.png' -f $i)))",
 		"    $page.Dispose()",
 		"  }",
 		"  Write-Output ('PAGES ' + $doc.PageCount)",
