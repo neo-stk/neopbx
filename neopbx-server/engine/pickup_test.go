@@ -368,3 +368,86 @@ func TestAPickupCodeNeverTakesAnEmergencyNumber(t *testing.T) {
 	h.settle()
 	h.assertClean()
 }
+
+// The pickup rule may read the store: the engine asks it beside its loop,
+// which goes on meanwhile, and the pickup goes on once it answered
+// (#1053).
+func TestThePickupRuleIsAskedBesideTheLoop(t *testing.T) {
+	release := make(chan struct{})
+	asked := make(chan struct{}, 1)
+	o := newPickupOffice(t, func(c *Config) {
+		c.Pickup.Allowed = func(context.Context, Extension, Extension) bool {
+			select {
+			case asked <- struct{}{}:
+			default:
+			}
+			<-release
+			return true
+		}
+	})
+	o.a1.Dial("202")
+	o.advance(2 * time.Second)
+	o.c1.Dial("*20*202")
+	select {
+	case <-asked:
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("the rule was not asked")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	_, err := o.eng.Calls(ctx)
+	cancel()
+	close(release)
+	if err != nil {
+		t.Fatalf("the engine loop waits for the pickup rule: %v", err)
+	}
+	o.settle()
+	if !o.a1.TalksTo(o.c1) {
+		t.Fatal("the pickup did not go on after the rule answered")
+	}
+	o.a1.HangUp()
+	o.settle()
+	o.assertClean()
+}
+
+// A group pickup asks the rule once, for every extension where a call
+// rings (Pickup.AllowedAll), and takes the call that rang longest at one
+// it may pick up.
+func TestAGroupPickupAsksTheRuleOnceForEveryExtension(t *testing.T) {
+	var mu sync.Mutex
+	var asked [][]string
+	o := newPickupOffice(t, func(c *Config) {
+		c.Pickup.AllowedAll = func(_ context.Context, _ Extension, targets []Extension) map[string]bool {
+			mu.Lock()
+			defer mu.Unlock()
+			var ids []string
+			out := map[string]bool{}
+			for _, x := range targets {
+				ids = append(ids, x.ID)
+				out[x.ID] = x.ID == "dave"
+			}
+			slices.Sort(ids)
+			asked = append(asked, ids)
+			return out
+		}
+	})
+	o.a1.Dial("202")
+	o.advance(2 * time.Second)
+	o.e1.Dial("204")
+	o.advance(2 * time.Second)
+	o.c1.Dial("*20*")
+	o.settle()
+	mu.Lock()
+	got := asked
+	mu.Unlock()
+	if len(got) != 1 || !slices.Equal(got[0], []string{"bob", "dave"}) {
+		t.Fatalf("the rule was asked %v", got)
+	}
+	if !o.e1.TalksTo(o.c1) || !o.b1.Ringing() {
+		t.Fatalf("carol did not take the call at dave, the one she may pick up: e1-c1 %v, bob rings %v", o.e1.TalksTo(o.c1), o.b1.Ringing())
+	}
+	o.a1.HangUp()
+	o.e1.HangUp()
+	o.settle()
+	o.assertClean()
+}
