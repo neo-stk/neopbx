@@ -991,17 +991,34 @@ jobs:
     steps:
       # Some hosted runners start with the image's outbound-proxy on
       # 127.0.0.2:443 (actions/runner-images#15496), which keeps the
-      # installer from publishing 443 on every address. Such a runner can't
-      # run this test, so say so now instead of after building the images.
+      # installer from publishing 443 on every address. On a pull request
+      # such a runner runs the same install with HTTPS on 8443 and HTTP on
+      # 8080 and says so; main, the nightly run and a run by hand insist on
+      # 443 and 80.
       - name: Check that the runner left TCP 80 and 443 free
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          held=$(sudo ss -Hltnp '( sport = :80 or sport = :443 )' |
-            awk '{n = split($4, a, ":"); s = $0; sub(/.*users:\(\("/, "", s); sub(/".*/, "", s); print "TCP " a[n] " (" s ")"}' |
-            sort -u | paste -sd, - | sed 's/,/, /g')
-          if [ -n "$held" ]; then
-            echo "::error::This runner started with $held in use, so the install can't run here. Run the job again to get another runner (actions/runner-images#15496)."
+          held() {
+            sudo ss -Hltnp "( $1 )" |
+              awk '{n = split($4, a, ":"); s = $0; sub(/.*users:\(\("/, "", s); sub(/".*/, "", s); print "TCP " a[n] " (" s ")"}' |
+              sort -u | paste -sd, - | sed 's/,/, /g'
+          }
+          busy=$(held 'sport = :80 or sport = :443')
+          [ -n "$busy" ] || exit 0
+          if [ "$EVENT" != pull_request ]; then
+            echo "::error::This runner started with $busy in use, so the install can't run on 443 and 80 here. Run the job again to get another runner (actions/runner-images#15496)."
             exit 1
           fi
+          other=$(held 'sport = :8080 or sport = :8443')
+          if [ -n "$other" ]; then
+            echo "::error::This runner holds $busy and $other, so the install has no ports for HTTPS. Run the job again to get another runner."
+            exit 1
+          fi
+          echo "E2E_HTTPS_PORT=8443" >> "$GITHUB_ENV"
+          echo "E2E_HTTP_PORT=8080" >> "$GITHUB_ENV"
+          echo "::notice::This runner started with $busy in use (actions/runner-images#15496), so the install runs with HTTPS on 8443 and HTTP on 8080. Main and the nightly run check 443 and 80."
+          printf '%s\n' "The runner held $busy, so this run's Docker install used HTTPS on 8443 and HTTP on 8080 instead of 443 and 80." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -1077,7 +1094,7 @@ jobs:
           ls -l "$RUNNER_TEMP/images"
 
       - name: Install, sign in, update, stop the server, start, uninstall
-        run: sudo install/test/e2e.sh "$RUNNER_TEMP/images"
+        run: sudo --preserve-env=E2E_HTTPS_PORT,E2E_HTTP_PORT install/test/e2e.sh "$RUNNER_TEMP/images"
 
   # The contract suite (docs/contract-tests.md): the matrix of one request
   # per route and role and the cases of every area against fresh seeded
