@@ -50,7 +50,7 @@ Each extension has a profile per status; a status without one has the defaults o
 | `ring_mobile` | Ring the mobile number together with the devices | off |
 | `accept_multiple_calls` | Ring while the extension is on a call (call waiting); off takes the busy rule | on, off for `dnd` |
 | `push` | The apps get a push for incoming calls | on, off for `dnd` |
-| `ignore_ring_group_calls` | Ring groups leave the extension out | off |
+| `ignore_ring_group_calls` | Ring groups leave the extension out (do not disturb always does) | off |
 | `queues` | What a change to this status does to queue logins: `keep`, `log_in`, `log_out` (see below) | `keep`, `log_out` for `away` and `dnd` |
 | `forward` | The rules: `no_answer`, `busy`, `unregistered`, each with a target for `internal` and for `external` callers | none |
 

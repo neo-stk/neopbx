@@ -153,7 +153,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// never waits for the database (#383).
 	registry.Add("office hours", calls.Schedules().Run)
 	registry.Add("ring groups", ringgroups.For(calls).Run)
-	groups := &ringgroups.Runtime{Source: ringgroups.For(calls), Bus: bus}
+	// A member in do not disturb, or whose status ignores ring group
+	// calls, is left out (#314)
+	groups := &ringgroups.Runtime{Source: ringgroups.For(calls), Bus: bus, Availability: forwarding.GroupAvailability{Source: statuses}}
 	groups.Register(dests)
 	dialCodes := engine.NewDialCodes(statuses)
 	forwarding.RegisterFeatures(dialCodes, statuses, statuses.SetStatusByCode)
