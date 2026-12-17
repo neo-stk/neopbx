@@ -147,10 +147,10 @@ after the first start:
 
 This is NeoDesk's rule for its first admin password: a random password in a file in the data
 folder, never in the log. With `--no-setup` the installer makes no account and keeps the code:
-open the console's first-run page and enter the code `sudo cat` prints from the file above. An
-`status` makes a new code when the owner is still missing. An install from before the
-setup code has the setting commented out in its settings file; set it and run an update to close
-the setup there too.
+open the console's first-run page and enter the code `sudo cat` prints from the file above. While
+the owner is still missing, an update, a start or `status` makes a new code if the file is gone.
+An update of a native install from before the setup code adds the setting; a Docker install's
+update adds it commented out, so set it in `.env` and run an update to close the setup there too.
 
 The Helm chart makes the owner from its owner Secret in the pod's startup probe, and the setup
 asks for that Secret's password as its code, so nobody who reaches the pod first can make the
