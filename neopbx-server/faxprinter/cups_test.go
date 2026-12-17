@@ -31,9 +31,10 @@ type fakeCUPSD struct {
 	auths    []string
 	everyone bool
 	// jobs are the times of the jobs waiting in each queue
-	jobs            map[string][]int32
-	states          []int32
-	jobIDs          []int32
+	jobs   map[string][]int32
+	states []int32
+	jobIDs []int32
+	// before answers an operation with an HTTP status of its own instead (0: answered as cupsd does)
 	before          func(uint16) int
 	afterCount      func()
 	failDeleteAfter int
@@ -949,18 +950,29 @@ func TestWindowsJobsWaitInTheSpoolerUntilAnAppIsThere(t *testing.T) {
 	stop := make(chan struct{})
 	defer close(stop)
 	go sp.Run(stop)
-	time.Sleep(100 * time.Millisecond)
+	// Without an app the program knocks on each tick and the job stays in the spooler: read after a few
+	// knocks, not after a fixed time, so a slow machine is not taken for one that did not knock (#2413)
+	knocked := func() int { mu.Lock(); defer mu.Unlock(); return knocks }
+	for deadline := time.Now().Add(10 * time.Second); knocked() < 3 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
 	mu.Lock()
-	if knocks == 0 || len(jobs.List()) != 0 || len(q.jobs) != 1 {
-		t.Fatalf("without an app: %d knocks, %d printouts, %d held", knocks, len(jobs.List()), len(q.jobs))
+	q.mu.Lock()
+	held := len(q.jobs)
+	q.mu.Unlock()
+	if knocks < 3 || len(jobs.List()) != 0 || held != 1 {
+		t.Fatalf("without an app: %d knocks, %d printouts, %d held", knocks, len(jobs.List()), held)
 	}
 	ready = true
 	mu.Unlock()
-	for deadline := time.Now().Add(5 * time.Second); len(jobs.List()) == 0 && time.Now().Before(deadline); {
+	// The spooler writes the file; the program takes it once it settled (spoolSettled), then draws it.
+	// Under load that took up to 5.6 s (#2413): the wait leaves room for a slow machine, a hang still fails
+	appThere := time.Now()
+	for deadline := time.Now().Add(spoolSettled + 28*time.Second); len(jobs.List()) == 0 && time.Now().Before(deadline); {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if len(jobs.List()) != 1 {
-		t.Fatal("the job did not print once the app was there")
+		t.Fatalf("the job did not print within %v once the app was there", time.Since(appThere).Round(time.Millisecond))
 	}
 }
 

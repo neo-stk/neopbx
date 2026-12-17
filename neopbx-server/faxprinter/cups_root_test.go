@@ -5,6 +5,7 @@ package faxprinter
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -343,7 +344,7 @@ func TestAQueueThatCannotBeReadGoesAtSignOut(t *testing.T) {
 	f.mu.Lock()
 	f.before = func(operation uint16) int {
 		if operation == opGetJobs {
-			return 0x0500
+			return http.StatusInternalServerError
 		}
 		return 0
 	}
