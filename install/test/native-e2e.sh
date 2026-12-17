@@ -524,6 +524,10 @@ pass "no ERROR in the journal outside the allow list"
 
 step "meetings: turned on by an update, LiveKit as a unit of its own (#506)"
 cp -R "$work/a" "$work/m"
+# LiveKit SIP's and Valkey's tarballs, for the dial-in part below
+for f in "$first"/neopbx-livekit-sip-*-linux-*.tar.gz* "$first"/neopbx-valkey-*-linux-*.tar.gz*; do
+	[ ! -f "$f" ] || cp "$f" "$work/m/"
+done
 lk=livekit_1.13.11_linux_$(dpkg --print-architecture 2>/dev/null || echo amd64).tar.gz
 curl -fsSL -o "$work/m/$lk" "https://github.com/livekit/livekit/releases/download/v1.13.11/$lk" || fail "LiveKit's release tarball could not be downloaded"
 install -d -m 0750 /etc/neopbx
