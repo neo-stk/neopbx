@@ -710,6 +710,29 @@ ss() {
 check "a held TCP port names its program once" " (nginx)" "$(port_holder TCP 443)"
 check "a held UDP port names its program" " (kamailio)" "$(port_holder UDP 5060)"
 check "a port ss names no program for adds nothing" "" "$(port_holder TCP 3376)"
+
+# A web server on 443 stops a new install with HTTPS on before anything is
+# installed, naming it and the ways out (#207)
+ss() {
+	case "$*" in
+	-Hltn) echo 'LISTEN 0 511 0.0.0.0:443 0.0.0.0:*' ;;
+	-Hlun) ;;
+	*"sport = :443"*) echo 'LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:(("nginx",pid=12,fd=6))' ;;
+	esac
+}
+kept_ports_env=$(cat "$env_file")
+printf 'NEOPBX_HTTPS=on
+' >"$env_file"
+out=$( (check_ports) 2>&1)
+check "a web server on 443 stops the install, names it and says NEOPBX_HTTPS=off" "1 yes yes" \
+	"$? $(grep -q 'TCP 443 (nginx)' <<<"$out" && echo yes || echo no) $(grep -q 'NEOPBX_HTTPS=off' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_HTTPS=off
+NEOPBX_PORT=443
+' >"$env_file"
+out=$( (check_ports) 2>&1)
+check "with HTTPS off a held port gets the plain hint" "1 no" \
+	"$? $(grep -q 'NEOPBX_HTTPS=off' <<<"$out" && echo yes || echo no)"
+printf '%s\n' "$kept_ports_env" >"$env_file"
 unset -f ss
 
 # --- The accounts a purge removes (#219) ---

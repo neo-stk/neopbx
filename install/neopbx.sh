@@ -1809,6 +1809,17 @@ check_ports() {
 			# shellcheck disable=SC2086
 			named+=("$b$(port_holder $b)")
 		done
+		local web=""
+		if https_on; then
+			for b in "${busy[@]}"; do
+				case $b in "TCP $(env_get NEOPBX_HTTPS_PORT 443)" | "TCP $(env_get NEOPBX_HTTP_PORT 80)") web=yes ;; esac
+			done
+		fi
+		if [ -n "$web" ]; then
+			die "Another program uses ports NeoPBX needs: ${named[*]}." \
+				"See which: ss -ltnup" \
+				"Free the port, or keep that web server: set NEOPBX_HTTPS=off in $ENV_FILE and let it proxy to port 3376 (docs/install.md#https), or move NEOPBX_HTTPS_PORT and NEOPBX_HTTP_PORT; then run the install again."
+		fi
 		die "Another program uses ports NeoPBX needs: ${named[*]}." \
 			"See which: ss -ltnup" \
 			"Or give NeoPBX other ports in $ENV_FILE and run the install again."
