@@ -280,12 +280,15 @@ for (const theme of ['light', 'dark'] as const) {
 		const back = restartServer(33);
 		await expect.poll(() => registrationOf(page)).toBe('reconnecting');
 		await page.getByRole('button', { name: 'Hang up' }).click({ timeout: 3000 });
-		const notice = page.locator('.np-notice');
+		// "Call ended" first, then the waiting hang-up once the keeper's 30 seconds are gone
+		const notice = page.locator('.np-notice', { hasText: 'may still be connected' });
 		await expect(notice).toBeVisible({ timeout: 40_000 });
-		for (const width of [1440, 390]) {
-			await page.setViewportSize({ width, height: 900 });
-			await page.screenshot({ path: `${process.env.CALLS_SHOTS}/phone-hangup-waits-${width}-${theme}.png` });
-		}
+		// The notice and the call screen's lower part around it
+		const box = (await notice.boundingBox())!;
+		await page.screenshot({
+			path: `${process.env.CALLS_SHOTS}/phone-hangup-waits-${theme}.png`,
+			clip: { x: box.x - 40, y: box.y - 260, width: box.width + 80, height: box.height + 290 }
+		});
 		await back;
 		await far.do('wait-ended');
 	});
