@@ -424,7 +424,7 @@
         "value": "<volatile>"
        },
        {
-        "about": "The store's connections (neopbx_db_*).",
+        "about": "The store's connections and the call journal (neopbx_db_*, neopbx_call_journal_*).",
         "default": "on",
         "name": "NEOPBX_METRICS_DB",
         "restart": true,

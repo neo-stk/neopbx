@@ -138,6 +138,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// The failsafe's prompts, in the server's language (#232).
 	source.Add(prompts.FailsafePart{Library: voice, Language: cfg.DefaultLanguage})
 	journal := calling.NewJournal(db)
+	// A journal that loses calls shows in the metrics (#286)
+	mc.SetJournalSource(journal)
 	registry.Add("call journal", journal.Run)
 	// The directory reads the store again after each change in the
 	// background, so the engine never waits for the database.
