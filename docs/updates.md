@@ -187,10 +187,14 @@ the installer do.
   the server's key, that `install/release-images.sh` takes only images built from the tag's commit
   for both platforms, and that `install/pin-digests.sh` names the server's and Asterisk's images by
   digest in a release's `compose.yml`, and that `install/release-tarballs.sh` saves both images
-  for both architectures by those digests, in steps that run before the workflow signs.
+  for both architectures by those digests and refuses a tarball that holds another image, another
+  tag or nothing, in steps that run before the workflow signs; skopeo runs by digest and sees
+  only an empty folder of its own.
 - `install/test/unit.sh`: `--images-from` checks the tarballs against a release's signed
-  `SHA256SUMS` before it loads any, stops on a tarball the sums don't name or that doesn't match
-  them, on a bad or missing signature, and loads unchecked with one line when there are no sums.
+  `SHA256SUMS` and loads only the copies it checked, so a file changed or added afterwards does
+  not load. It stops on a tarball the sums don't name or that doesn't match them, on a bad or
+  missing signature, on another release's `compose.yml`, and without `SHA256SUMS` unless
+  `--load-unchecked-images` is given.
 
 ## The desktop app
 

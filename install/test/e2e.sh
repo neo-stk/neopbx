@@ -154,7 +154,7 @@ seed_env() {
 
 step "install"
 seed_env
-bash "$repo/install/install.sh" --images-from "$images" --yes "$@" 2>&1 | tee "$work/install.out"
+bash "$repo/install/install.sh" --images-from "$images" --load-unchecked-images --yes "$@" 2>&1 | tee "$work/install.out"
 [ "$(health $SERVER)" = healthy ] || fail "the server is not healthy after the install"
 [ "$(health $ASTERISK)" = healthy ] || fail "Asterisk is not healthy after the install"
 pass "both containers are healthy"
@@ -277,7 +277,7 @@ else
 	rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
 fi
 hold_keeper
-KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$work/update1.out"
+KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" --load-unchecked-images 2>&1 | tee "$work/update1.out"
 [ "$(cid $SERVER)" != "$server_before" ] || fail "the server was not recreated with its new image"
 [ "$(cid $ASTERISK)" = "$asterisk_before" ] || fail "Asterisk was recreated although its image did not change"
 [ "$(started $ASTERISK)" = "$asterisk_started" ] || fail "Asterisk was restarted by the server's update"
@@ -311,7 +311,7 @@ keep_logs
 asterisk_before=$(cid $ASTERISK)
 mkdir -p "$work/update2"
 rebuilt "$(docker inspect -f '{{.Config.Image}}' $ASTERISK)" "$work/update2/asterisk.tar"
-bash "$manager" update --images-from "$work/update2" 2>&1 | tee "$work/update2.out"
+bash "$manager" update --images-from "$work/update2" --load-unchecked-images 2>&1 | tee "$work/update2.out"
 [ "$(cid $ASTERISK)" != "$asterisk_before" ] || fail "Asterisk was not recreated with its new image"
 [ "$(health $ASTERISK)" = healthy ] || fail "Asterisk is not healthy after its update"
 wait_for "the link after Asterisk's update" 60 connected
@@ -365,7 +365,7 @@ fw_acl_check docker logs "$ASTERISK"
 step "the firewall helper: update --sip-firewall adds it, the server holds no right to the firewall"
 keep_logs
 [ "$(fw_mode)" = acl ] || fail "the Security page says $(fw_mode) before the helper runs"
-bash "$manager" update --sip-firewall --images-from "$work/update1" 2>&1 | tee "$work/update-fw.out"
+bash "$manager" update --sip-firewall --images-from "$work/update1" --load-unchecked-images 2>&1 | tee "$work/update-fw.out"
 [ -f "$DIR/compose.sip-firewall.yml" ] || fail "update --sip-firewall wrote no compose.sip-firewall.yml"
 [ "$(docker inspect -f '{{.State.Running}}' $HELPER)" = true ] || fail "the helper container does not run"
 [ "$(caps $HELPER CapEff)" = 0000000000001000 ] || fail "the helper holds $(caps $HELPER CapEff), not NET_ADMIN alone"
@@ -383,21 +383,21 @@ FW_PASSWORD=$(owner_password)
 fw_check helper_table
 
 step "the firewall helper: update --no-sip-firewall removes it and its table"
-bash "$manager" update --no-sip-firewall --images-from "$work/update1" 2>&1 | tee "$work/update-nofw.out"
+bash "$manager" update --no-sip-firewall --images-from "$work/update1" --load-unchecked-images 2>&1 | tee "$work/update-nofw.out"
 docker inspect $HELPER >/dev/null 2>&1 && fail "the helper container is still there"
 [ ! -f "$DIR/compose.sip-firewall.yml" ] || fail "compose.sip-firewall.yml is still there"
 helper_table >/dev/null 2>&1 && fail "the table inet $FW_TABLE is still there"
 wait_for "the link after the helper went" 60 connected
 wait_for "the Security page in ACL mode" 60 fw_in_mode acl
 pass "helper, file and table gone; Asterisk's ACL rejects blocked addresses again"
-bash "$manager" update --sip-firewall --images-from "$work/update1" >"$work/update-fw2.out" 2>&1 || {
+bash "$manager" update --sip-firewall --images-from "$work/update1" --load-unchecked-images >"$work/update-fw2.out" 2>&1 || {
 	cat "$work/update-fw2.out"
 	fail "update --sip-firewall failed the second time"
 }
 wait_for "the Security page in firewall mode again" 60 fw_in_mode firewall
 fw_block >/dev/null
 wait_for "the blocked address in the helper's table again" 60 fw_listed helper_table
-bash "$manager" update --images-from "$work/update1" >"$work/update-keep.out" 2>&1 || {
+bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-keep.out" 2>&1 || {
 	cat "$work/update-keep.out"
 	fail "an update after --sip-firewall failed"
 }
@@ -452,7 +452,7 @@ if [ -n "${E2E_FAILING_SERVER:-}" ]; then
 	server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
 	mkdir -p "$work/failing"
 	cp "$E2E_FAILING_SERVER" "$work/failing/server.tar"
-	if bash "$manager" update --timeout 60 --images-from "$work/failing" >"$work/update-failing.out" 2>&1; then
+	if bash "$manager" update --timeout 60 --images-from "$work/failing" --load-unchecked-images >"$work/update-failing.out" 2>&1; then
 		fail "an update whose migration fails went through: $(cat "$work/update-failing.out")"
 	fi
 	grep -q "neopbx-docker.sh rollback" "$work/update-failing.out" || fail "the failed update does not name the way back: $(cat "$work/update-failing.out")"
@@ -490,7 +490,7 @@ pass "containers gone, data and settings kept"
 
 step "install again over the kept data"
 seed_env
-bash "$repo/install/install.sh" --images-from "$images" --yes "$@" >"$work/install2.out" 2>&1 || {
+bash "$repo/install/install.sh" --images-from "$images" --load-unchecked-images --yes "$@" >"$work/install2.out" 2>&1 || {
 	cat "$work/install2.out"
 	fail "the second install failed"
 }
@@ -531,7 +531,7 @@ pass "a backup the server makes by itself holds the settings file, which the con
 keep_logs
 bash "$manager" uninstall --purge --yes
 seed_env
-bash "$repo/install/install.sh" --images-from "$images" --yes "$@" >"$work/install3.out" 2>&1 || {
+bash "$repo/install/install.sh" --images-from "$images" --load-unchecked-images --yes "$@" >"$work/install3.out" 2>&1 || {
 	cat "$work/install3.out"
 	fail "the fresh install failed"
 }
@@ -573,7 +573,7 @@ pass "no ERROR in either container's log outside the allow list ($(find "$logs" 
 
 step "the first-run setup asks for its code while no owner exists (#135)"
 seed_env
-bash "$repo/install/install.sh" --images-from "$images" --no-setup --yes "$@" >"$work/install4.out" 2>&1 || {
+bash "$repo/install/install.sh" --images-from "$images" --load-unchecked-images --no-setup --yes "$@" >"$work/install4.out" 2>&1 || {
 	cat "$work/install4.out"
 	fail "the install with --no-setup failed"
 }

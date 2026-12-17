@@ -704,7 +704,7 @@ check "after the load, only a meetings image that was loaded is marked, the admi
 	"$(grep -cxF "$PIN_LOADED" "$DIR/.env") $(grep -c '^VALKEY_TAG=' "$DIR/.env") $(grep -c '^LIVEKIT_TAG=' "$DIR/.env") $(env_get LIVEKIT_TAG)"
 IMAGES_FROM=""
 out=$(digest_notes 2>&1)
-check "status without the flag still says the images are the loaded ones" 3 "$(grep -c 'taken from the loaded images' <<<"$out")"
+check "status without the flag still says the images are the loaded ones, unchecked" 3 "$(grep -c 'loaded unchecked' <<<"$out")"
 if [ "$has_compose" = true ]; then
 	check "and a plain docker compose takes them by tag, the others by digest" "no no yes" \
 		"$(grep -q 'neopbx:[^@]*@' <<<"$(rendered)" && echo yes || echo no) $(grep -q 'valkey:[^@]*@' <<<"$(rendered)" && echo yes || echo no) $(grep -q 'egress:[^@]*@' <<<"$(rendered)" && echo yes || echo no)"
@@ -743,64 +743,183 @@ check "a build from the repository has no release digest to note" "" "$(digest_n
 
 openssl genpkey -algorithm ed25519 -out "$work/tk.pem" 2>/dev/null
 openssl genpkey -algorithm ed25519 -out "$work/tk-other.pem" 2>/dev/null
-kept_key=$RELEASE_KEY
+kept_key=$RELEASE_KEY kept_script_dir=$SCRIPT_DIR
 RELEASE_KEY=$(openssl pkey -in "$work/tk.pem" -pubout)
+SCRIPT_DIR=$work/release-scripts
+mkdir -p "$SCRIPT_DIR" "$work/stage"
+printf 'services: {}\n' >"$SCRIPT_DIR/compose.yml"
+IMAGES_STAGE_IN=$work/stage
+# shellcheck disable=SC2329 # runs inside machine_arch
+uname() { echo x86_64; }
 tb=$work/tarballs
 mkdir -p "$tb"
 printf 'server image\n' | gzip -n >"$tb/neopbx-image-linux-amd64.tar.gz"
-printf 'asterisk image\n' >"$tb/neopbx-asterisk-image-linux-amd64.tar"
+printf 'asterisk image\n' | gzip -n >"$tb/neopbx-asterisk-image-linux-amd64.tar.gz"
+printf 'arm64 server image\n' | gzip -n >"$tb/neopbx-image-linux-arm64.tar.gz"
+kept_server=$(sha256sum <"$tb/neopbx-image-linux-amd64.tar.gz" | cut -d' ' -f1)
+kept_asterisk=$(sha256sum <"$tb/neopbx-asterisk-image-linux-amd64.tar.gz" | cut -d' ' -f1)
 sign_sums() { openssl pkeyutl -sign -inkey "${1:-$work/tk.pem}" -rawin -in "$tb/SHA256SUMS" -out "$tb/SHA256SUMS.sig"; }
-(cd "$tb" && sha256sum neopbx-image-linux-amd64.tar.gz neopbx-asterisk-image-linux-amd64.tar && printf '%s  compose.yml\n' "$(printf x | sha256sum | cut -d' ' -f1)") >"$tb/SHA256SUMS"
+(cd "$tb" && sha256sum neopbx-image-linux-amd64.tar.gz neopbx-asterisk-image-linux-amd64.tar.gz neopbx-image-linux-arm64.tar.gz) >"$tb/SHA256SUMS"
+(cd "$SCRIPT_DIR" && sha256sum compose.yml) >>"$tb/SHA256SUMS"
 sign_sums
 kept_sums=$(cat "$tb/SHA256SUMS")
-ct() { (IMAGES_FROM=$tb check_image_tarballs) 2>&1; }
+stage_left() { find "$work/stage" -mindepth 1 | wc -l; }
+# ct [VAR=VALUE...]: check_image_tarballs in a subshell, then what it left:
+# the files to load (stage/NAME for a checked copy) and whether checked
+ct() {
+	(
+		for a in "$@"; do export "${a?}"; done
+		IMAGES_FROM=$tb check_image_tarballs || exit
+		printf 'files:'
+		for f in "${IMAGE_FILES[@]}"; do
+			case "$f" in "$IMAGES_STAGE"/*) printf ' stage/%s' "${f##*/}" ;; *) printf ' %s' "$f" ;; esac
+		done
+		printf ' checked:%s\n' "$IMAGES_CHECKED"
+		drop_image_copies
+	) 2>&1
+}
 out=$(ct)
-check "signed sums that name every tarball pass, and say so" "0 1" "$? $(grep -c 'signature and checksums check' <<<"$out")"
+check "signed sums that name every tarball pass, say so, and list this machine's checked copies" \
+	"0 1 files: stage/neopbx-asterisk-image-linux-amd64.tar.gz stage/neopbx-image-linux-amd64.tar.gz checked:yes" \
+	"$? $(grep -c 'signature and checksums check' <<<"$out") $(grep '^files:' <<<"$out")"
+
+# What is loaded is what was checked: the copies, from the one list, even
+# when the folder changes between the check and the load
+load_log=$work/loaded
+lt() {
+	(
+		IMAGES_FROM=$tb
+		check_image_tarballs >/dev/null 2>&1 || exit
+		printf 'changed\n' | gzip -n >"$tb/neopbx-image-linux-amd64.tar.gz"
+		printf 'added\n' >"$tb/zz-added.tar"
+		# shellcheck disable=SC2329 # run by get_images
+		docker() { case "$1" in load) sha256sum <"$4" | cut -d' ' -f1 >>"$load_log" ;; esac; }
+		# shellcheck disable=SC2329
+		image_of() { echo "img-$1"; }
+		get_images >/dev/null 2>&1
+		echo "stage left: $(stage_left)"
+	) 2>&1
+}
+: >"$load_log"
+out=$(lt)
+check "a tarball changed and one added after the check: the checked bytes load, the new file does not, the copies go" \
+	"$kept_asterisk $kept_server|stage left: 0" "$(xargs <"$load_log")|$out"
+rm -f "$tb/zz-added.tar"
+printf 'server image\n' | gzip -n >"$tb/neopbx-image-linux-amd64.tar.gz"
+
 printf 'another image\n' >"$tb/livekit.tar"
 out=$(ct)
-check "a tarball the sums do not name stops and is named" "1 1" "$? $(grep -c 'livekit.tar is not in the release' <<<"$out")"
+check "a tarball the sums do not name stops, is named, and leaves no copy" "1 1 0" \
+	"$? $(grep -c 'livekit.tar is not in the release' <<<"$out") $(stage_left)"
 rm -f "$tb/livekit.tar"
-printf 'changed\n' >>"$tb/neopbx-asterisk-image-linux-amd64.tar"
+# The last tarball is the unnamed one: a check that stops there has loaded
+# none of the good ones before it
+printf 'last\n' | gzip -n >"$tb/zz-last.tar.gz"
+: >"$load_log"
+# shellcheck disable=SC2329 # a load inside the check would call it
+out=$( (docker() { echo "$*" >>"$load_log"; } && IMAGES_FROM=$tb check_image_tarballs) 2>&1)
+check "a check that stops at the last tarball has loaded none before it" "1 1 0" \
+	"$? $(grep -c 'zz-last.tar.gz is not in the release' <<<"$out") $(wc -l <"$load_log")"
+rm -f "$tb/zz-last.tar.gz"
+printf 'changed\n' | gzip -n >"$tb/neopbx-asterisk-image-linux-amd64.tar.gz"
 out=$(ct)
-check "a tarball that does not match its line stops and is named" "1 1" \
-	"$? $(grep -c 'neopbx-asterisk-image-linux-amd64.tar does not match' <<<"$out")"
-printf 'asterisk image\n' >"$tb/neopbx-asterisk-image-linux-amd64.tar"
+check "a tarball that does not match its line stops, is named, and leaves no copy" "1 1 0" \
+	"$? $(grep -c 'neopbx-asterisk-image-linux-amd64.tar.gz does not match' <<<"$out") $(stage_left)"
+printf 'asterisk image\n' | gzip -n >"$tb/neopbx-asterisk-image-linux-amd64.tar.gz"
 sign_sums "$work/tk-other.pem"
 out=$(ct)
-check "sums signed with another key stop" "1 1" "$? $(grep -c 'signature of .* does not check' <<<"$out")"
+check "sums signed with another key stop, naming the release's own scripts as the way out" "1 1 1" \
+	"$? $(grep -c 'signature of .* does not check' <<<"$out") $(grep -c 'install.sh and neopbx-docker.sh of that same release' <<<"$out")"
 sign_sums
 printf '%s  livekit.tar\n' "$(printf y | sha256sum | cut -d' ' -f1)" >>"$tb/SHA256SUMS"
 out=$(ct)
 check "sums changed after signing stop" "1 1" "$? $(grep -c 'does not check' <<<"$out")"
 printf '%s\n' "$kept_sums" >"$tb/SHA256SUMS"
 sign_sums
-rm -f "$tb/SHA256SUMS.sig"
+printf 'services: {other: 1}\n' >"$SCRIPT_DIR/compose.yml"
+out=$(ct)
+check "tarballs of another release than this compose.yml stop" "1 1" "$? $(grep -c 'come from another release' <<<"$out")"
+printf 'services: {}\n' >"$SCRIPT_DIR/compose.yml"
+mv "$tb/SHA256SUMS.sig" "$work/sig"
 out=$(ct)
 check "sums without their signature stop" "1 1" "$? $(grep -c 'not its signature' <<<"$out")"
-rm -f "$tb/SHA256SUMS"
+
+# Without SHA256SUMS: refused, unless loading unchecked on purpose; a
+# folder that looks like a release says SHA256SUMS is missing
+mv "$tb/SHA256SUMS" "$work/sums"
 out=$(ct)
-check "without a release's sums the tarballs load unchecked, in one line" "0 1 1" \
-	"$? $(grep -c 'not checked' <<<"$out") $(wc -l <<<"$out")"
+check "release tarballs without SHA256SUMS are refused, naming the missing file and both ways out" "1 1 1" \
+	"$? $(grep -c "looks like a release's download, but SHA256SUMS is missing" <<<"$out") $(grep -c -- '--load-unchecked-images' <<<"$out")"
+own=$work/own
+mkdir -p "$own"
+printf 'mine\n' >"$own/server.tar"
+mv "$work/sig" "$own/SHA256SUMS.sig"
+out=$( (IMAGES_FROM=$own check_image_tarballs) 2>&1)
+check "a SHA256SUMS.sig without SHA256SUMS also looks like a release" "1 1" "$? $(grep -c "looks like a release's download" <<<"$out")"
+rm -f "$own/SHA256SUMS.sig"
+out=$( (IMAGES_FROM=$own check_image_tarballs) 2>&1)
+check "own tarballs without sums are refused unless loaded unchecked on purpose" "1 1" "$? $(grep -c 'cannot be checked' <<<"$out")"
+out=$( (IMAGES_FROM=$own LOAD_UNCHECKED=true check_image_tarballs && echo "checked:$IMAGES_CHECKED ${IMAGE_FILES[*]}") 2>&1)
+check "--load-unchecked-images loads the folder's own tarballs, in one line" "0 1 checked:no $own/server.tar" \
+	"$? $(grep -c 'load unchecked (--load-unchecked-images)' <<<"$out") $(grep '^checked:' <<<"$out")"
+out=$(ct LOAD_UNCHECKED=true)
+check "--load-unchecked-images also takes release tarballs without sums" "0 checked:no" "$? $(grep -o 'checked:.*' <<<"$out")"
+mv "$work/sums" "$tb/SHA256SUMS"
+sign_sums
 check "without --images-from nothing is checked" "" "$(IMAGES_FROM="" check_image_tarballs 2>&1)"
-# A folder with the whole release loads this machine's architecture only
+check "--load-unchecked-images without --images-from is refused" "ERROR: --load-unchecked-images goes with --images-from." \
+	"$(bash "$install/neopbx-docker.sh" install --load-unchecked-images 2>&1)"
+
+# The folder: this machine's architecture, names and plain files
+arm=$work/arm
+mkdir -p "$arm"
+printf 'x\n' >"$arm/neopbx-image-linux-arm64.tar.gz"
+out=$( (IMAGES_FROM=$arm LOAD_UNCHECKED=true check_image_tarballs) 2>&1)
+check "only another architecture's tarballs stop before anything changes" "1 1" \
+	"$? $(grep -c 'no image tarballs for linux/amd64 .*Nothing was changed' <<<"$out")"
+odd=$work/odd
+mkdir -p "$odd"
+printf 'x\n' >"$odd/neopbx-image\055linux\055arm64.tar.gz"
+out=$( (IMAGES_FROM=$odd LOAD_UNCHECKED=true check_image_tarballs) 2>&1)
+check "a name with other characters stops" "1 1" "$? $(grep -c 'other characters than letters' <<<"$out")"
+odd2=$work/odd2
+mkdir -p "$odd2"
+ln -s "$tb/neopbx-image-linux-amd64.tar.gz" "$odd2/neopbx-image-linux-amd64.tar.gz"
+out=$( (IMAGES_FROM=$odd2 LOAD_UNCHECKED=true check_image_tarballs) 2>&1)
+check "a link named like a tarball stops" "1 1" "$? $(grep -c 'not a plain file' <<<"$out")"
 rel=$work/release
 mkdir -p "$rel"
 for f in neopbx-image-linux-amd64.tar.gz neopbx-image-linux-arm64.tar.gz neopbx-asterisk-image-linux-amd64.tar.gz \
-	neopbx-asterisk-image-linux-arm64.tar.gz own.tar compose.yml; do
+	neopbx-asterisk-image-linux-arm64.tar.gz own-linux-arm64.tar.gz own.tar compose.yml; do
 	: >"$rel/$f"
 done
+files_of() { (IMAGES_FROM=$rel && collect_image_tarballs && printf '%s\n' "${IMAGE_FILES[@]##*/}" | sort | xargs); }
+check "on amd64 the release's amd64 tarballs and every other tarball load" \
+	"neopbx-asterisk-image-linux-amd64.tar.gz neopbx-image-linux-amd64.tar.gz own-linux-arm64.tar.gz own.tar" "$(files_of)"
 # shellcheck disable=SC2329 # runs inside machine_arch
-uname() { echo "$fake_machine"; }
-fake_machine=x86_64
-check "on amd64 the release's amd64 tarballs and the folder's own load" \
-	"neopbx-asterisk-image-linux-amd64.tar.gz neopbx-image-linux-amd64.tar.gz own.tar" \
-	"$(IMAGES_FROM=$rel image_tarballs | xargs -n1 basename | sort | xargs)"
-fake_machine=aarch64
-check "on arm64 the release's arm64 tarballs and the folder's own load" \
-	"neopbx-asterisk-image-linux-arm64.tar.gz neopbx-image-linux-arm64.tar.gz own.tar" \
-	"$(IMAGES_FROM=$rel image_tarballs | xargs -n1 basename | sort | xargs)"
+uname() { echo aarch64; }
+check "on arm64 the release's arm64 tarballs and every other tarball load" \
+	"neopbx-asterisk-image-linux-arm64.tar.gz neopbx-image-linux-arm64.tar.gz own-linux-arm64.tar.gz own.tar" "$(files_of)"
 unset -f uname
-RELEASE_KEY=$kept_key
+
+# status says whether the running images were checked
+printf 'NEOPBX_PORT=3376\n' >"$DIR/.env"
+cp "$install/compose.yml" "$DIR/compose.yml"
+# shellcheck disable=SC2016 # a sed expression, not an expansion
+sed -i 's/\${SERVER_TAG:-\([^}@]*\)}/${SERVER_TAG:-\1@sha256:'"$(printf s | sha256sum | cut -d' ' -f1)"'}/' "$DIR/compose.yml"
+IMAGES_FROM=$tb IMAGES_CHECKED=no
+pin_loaded_images
+IMAGES_CHECKED=yes
+pin_loaded_images
+check "a checked load replaces the unchecked lines with checked ones" "0 1" \
+	"$(grep -cxF "$PIN_LOADED" "$DIR/.env") $(grep -cxF "$PIN_LOADED_CHECKED" "$DIR/.env")"
+check "status says the server's image was checked against a release's sums" 1 \
+	"$(digest_notes 2>&1 | grep -c "server's image is taken from tarballs checked against a release's signed SHA256SUMS")"
+IMAGES_FROM="" IMAGES_CHECKED=""
+pin_loaded_images
+check "an update without --images-from removes the checked lines too" "NEOPBX_PORT=3376" "$(cat "$DIR/.env")"
+
+RELEASE_KEY=$kept_key SCRIPT_DIR=$kept_script_dir
 check "neopbx-docker.sh carries the server's release key" \
 	"$(grep -v '^#' "$install/../neopbx-server/updater/release-key.pub" | sed '/^$/d')" "$RELEASE_KEY"
 # Install and update check the tarballs before anything changes
