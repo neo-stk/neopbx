@@ -1625,6 +1625,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopFaxPopupMore => 'その他のオプション';
 
   @override
+  String get desktopFaxPopupPrintout => '印刷物';
+
+  @override
+  String get desktopFaxPreviewReadyOff => '印刷物の表示が約 1 秒遅くなります。';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'FAX のプレビューを準備しておく';
+
+  @override
   String get desktopFaxPrintoutsLostOne => 'NeoPBX の終了時に印刷物 1 件が失われました。もう一度印刷してください。';
 
   @override

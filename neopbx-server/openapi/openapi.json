@@ -15705,7 +15705,7 @@
         "operationId": "createBackup",
         "tags": ["backups"],
         "summary": "Make a backup",
-        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
+        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. A passphrase needs `backup.restore` (403 permission_denied with `backup.run` alone). `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -15883,7 +15883,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -16192,8 +16192,8 @@
         "operationId": "createBackupTarget",
         "tags": ["backups"],
         "summary": "Add a backup target",
-        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. Secrets are stored sealed with the server secret. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. Secrets are stored sealed with the server secret. Needs `backup.restore`: backups leave the server there.",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16332,8 +16332,8 @@
         "operationId": "updateBackupTarget",
         "tags": ["backups"],
         "summary": "Change a backup target",
-        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16438,8 +16438,8 @@
         "operationId": "deleteBackupTarget",
         "tags": ["backups"],
         "summary": "Remove a backup target",
-        "description": "The files on it stay. A target the schedule copies to is refused (409 `backup_target_in_use`). Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "description": "The files on it stay. A target the schedule copies to is refused (409 `backup_target_in_use`). Needs `backup.restore`.",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16481,8 +16481,8 @@
         "operationId": "testBackupTarget",
         "tags": ["backups"],
         "summary": "Test a backup target",
-        "description": "Connects and lists the backups there. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "description": "Connects and lists the backups there. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -54443,6 +54443,10 @@
                     "type": "string",
                     "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
                   },
+                  "emergency_caller_id": {
+                    "type": "string",
+                    "description": "The site's emergency caller ID (E.164), empty for none. Code: phone_number_invalid."
+                  },
                   "enabled": {
                     "type": "boolean",
                     "description": "false refuses the site's gateway."
@@ -54720,6 +54724,10 @@
                   "country": {
                     "type": "string",
                     "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
+                  },
+                  "emergency_caller_id": {
+                    "type": "string",
+                    "description": "The site's emergency caller ID (E.164), empty for none. Code: phone_number_invalid."
                   },
                   "enabled": {
                     "type": "boolean",
@@ -60327,6 +60335,99 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/live-chat/widgets/{id}/block-waiting": {
+      "post": {
+        "operationId": "blockLiveChatWaitingVisitors",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "Block the visitors waiting on a widget",
+        "description": "Blocks the address of every visitor whose chat waits on the widget (open and nobody answered it: the chats limits.waiting_chats counts) from the widget's department's live chat widgets for some hours, as a block of one visitor does: IPv6 addresses by their /64 prefix, each once, and ends active sessions and guest call grants from those addresses in the department, so their chats end. Addresses with an active block already are skipped. A browser session needs a step-up; an API token with chat.edit does not. Audit: live_chat.waiting_blocked, one entry with the addresses.",
+        "x-permission": "chat.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "description": "At most 200 characters."
+                  },
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "description": "24 when left out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LiveChatBlockedWaiting"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "401": {
             "$ref": "#/components/responses/SignInRequired"
@@ -70928,7 +71029,7 @@
               "additionalProperties": false,
               "properties": {
                 "group": { "type": "string" },
-                "reason": { "enum": ["passphrase", "not_found", "asked"] }
+                "reason": { "enum": ["passphrase", "not_found", "unreadable", "asked"] }
               }
             }
           },
@@ -75042,7 +75143,7 @@
       },
       "DryRun": {
         "type": "object",
-        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning"],
+        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning", "caller_id_source"],
         "additionalProperties": false,
         "properties": {
           "kind": {
@@ -75080,6 +75181,11 @@
           "caller_id_warning": {
             "type": "boolean",
             "description": "True for an emergency number whose first trunk that is tried cannot carry the emergency caller ID: the call goes out with the trunk's own number. Trunks that can carry it are tried first, so this means none of them is usable."
+          },
+          "caller_id_source": {
+            "type": "string",
+            "enum": ["device", "extension", "site", "department", "server", ""],
+            "description": "Where an emergency call's caller ID comes from; empty when each trunk shows its own number, and for other calls."
           }
         },
         "description": "What a number dialled by an extension would do. Nothing is dialled."
@@ -75171,7 +75277,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites", "site_caller_ids"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -75198,6 +75304,11 @@
             "description": "The extensions that are on, and their devices, in departments the person may see with route.view, whose emergency calls show another number than their department's; at most 200. Only extensions the person may also see with extension.view are named, and their devices only with device.view."
           },
           "callers_total": { "type": "integer", "description": "How many such callers there are, also those past the first 200." },
+          "site_caller_ids": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EmergencySiteCallerID" },
+            "description": "The sites the person may see (trunk.view and route.view), each with the number an emergency call from a phone of its department there shows, and where that number comes from."
+          },
           "number_clashes": {
             "type": "array",
             "description": "Internal numbers in the departments the person sees that call the emergency services when dialled, also behind an outside line of an outbound rule: saved before such a number was refused, or under other rules or another country.",
@@ -75286,6 +75397,18 @@
             "type": "boolean",
             "description": "True for a line that cannot send the emergency caller ID (chosen before that was refused): its calls show the line's own number, whatever caller_id says. Left out when false."
           }
+        }
+      },
+      "EmergencySiteCallerID": {
+        "type": "object",
+        "required": ["site_id", "name", "department_id", "caller_id", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "site_id": { "type": "string" },
+          "name": { "type": "string" },
+          "department_id": { "type": "string", "description": "Empty for a site of no department." },
+          "caller_id": { "type": "string", "description": "The number (E.164) the call shows; empty when each line shows its own." },
+          "source": { "type": "string", "enum": ["site", "department", "server", ""], "description": "Where the number comes from; empty with no caller_id." }
         }
       },
       "EmergencyCaller": {
@@ -79319,7 +79442,8 @@
               "appliance_restart_waiting",
               "appliance_clock_not_synced",
               "appliance_backup_on_vm_only",
-              "appliance_update_rolled_back"
+              "appliance_update_rolled_back",
+              "live_chat_widget_full"
             ]
           },
           "severity": {
@@ -89751,6 +89875,7 @@
           "name",
           "department_id",
           "country",
+          "emergency_caller_id",
           "enabled",
           "settings",
           "paired",
@@ -89788,6 +89913,10 @@
           "country": {
             "type": "string",
             "description": "The country of the site's department for emergency numbers and phone tones (ISO 3166-1 alpha-2), the same on every site of that department; empty for the server's."
+          },
+          "emergency_caller_id": {
+            "type": "string",
+            "description": "The number (E.164) an emergency call from a phone at the site shows, after the device's and the extension's and before the department's and the server's; empty for none."
           },
           "enabled": {
             "type": "boolean"
@@ -92620,7 +92749,8 @@
           "widget_id",
           "widget_name",
           "waiting",
-          "waiting_chats"
+          "waiting_chats",
+          "can_block"
         ],
         "description": "A live chat widget that holds as many chats nobody answered as it may.",
         "properties": {
@@ -92640,6 +92770,10 @@
             "type": "integer",
             "minimum": 1,
             "description": "Its limit (limits.waiting_chats)."
+          },
+          "can_block": {
+            "type": "boolean",
+            "description": "Whether the account may block the waiting visitors (chat.edit in the widget's department; POST /api/live-chat/widgets/{id}/block-waiting)."
           }
         }
       },
@@ -92674,6 +92808,27 @@
           }
         },
         "unevaluatedProperties": false
+      },
+      "LiveChatBlockedWaiting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "blocked",
+          "skipped"
+        ],
+        "description": "What a block of a widget's waiting visitors did.",
+        "properties": {
+          "blocked": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Addresses blocked now; an IPv6 /64 counts once."
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Addresses that had an active block already."
+          }
+        }
       },
       "LiveChatBlock": {
         "type": "object",

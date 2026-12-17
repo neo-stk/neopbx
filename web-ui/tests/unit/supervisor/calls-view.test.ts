@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { SEGMENT_KEY, word } from '#lib/calls/calllog.ts';
 import { formatDuration } from '#lib/i18n/format.ts';
 import type { Call, CallFilters } from '../../../src/lib/api/calls.ts';
 import {
@@ -56,7 +59,7 @@ const T = (key: string, vars?: Record<string, string>) => {
 		'supervisor.path_waited': `Waited ${vars?.duration ?? ''}`,
 		'supervisor.path_ring_group': 'Ring group',
 		'supervisor.path_rang': `Rang ${vars?.duration ?? ''}`,
-		'supervisor.path_voicemail': 'Voicemail',
+		'calls.segment_voicemail': 'Voicemail',
 		'supervisor.path_ended': 'Call ended',
 		'supervisor.path_tag': `Tagged: ${vars?.tag ?? ''}`,
 		'supervisor.path_caller_hung_up': 'Caller hung up',
@@ -683,5 +686,57 @@ describe('quality and transcript helpers', () => {
 		expect(activeTranscriptIndex(lines, 0.7)).toBe(0);
 		expect(activeTranscriptIndex(lines, 5.0)).toBe(1);
 		expect(activeTranscriptIndex(lines, 18.0)).toBe(2);
+	});
+});
+
+describe('step names shared with the call sheet', () => {
+	const en = JSON.parse(
+		fs.readFileSync(
+			path.resolve(__dirname, '../../../../neopbx-server/console/static/files/lang/en.json'),
+			'utf8'
+		)
+	) as Record<string, Record<string, string>>;
+	const real = (key: string) => {
+		const [a = '', b = ''] = key.split('.');
+		return en[a]?.[b] ?? key;
+	};
+
+	// A step that has no name of its own (no menu, queue, slot or person)
+	// is called the same on the call detail page as on the call sheet
+	test.each([
+		'hours',
+		'ivr',
+		'queue',
+		'ring_group',
+		'voicemail',
+		'hold',
+		'conference',
+		'fax_detect',
+		'park',
+		'move'
+	])('%s', (kind) => {
+		const call = sampleCall({
+			answered_extension_id: '',
+			answered_device_id: '',
+			segments: [
+				{
+					kind,
+					extension_id: '',
+					device_id: '',
+					trunk_id: '',
+					target_kind: '',
+					target_id: '',
+					target_name: '',
+					started_at: '2026-12-07T11:14:06.000Z',
+					ended_at: '2026-12-07T11:14:11.000Z',
+					duration_ms: 5000,
+					result: '',
+					detail: '',
+					recording_id: ''
+				}
+			]
+		});
+		const step = buildCallPath(call, NAMES, real).find((s) => s.at === '2026-12-07T11:14:06.000Z');
+		expect(step?.title).toBe(word(SEGMENT_KEY, kind, real));
 	});
 });

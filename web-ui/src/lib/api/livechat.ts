@@ -1,7 +1,8 @@
 /**
  * The live chat widget: /api/live-chat/widgets (LiveChatWidget,
  * LiveChatWidgetPage, LiveChatEmbed), /api/live-chat/visitors
- * (LiveChatVisitor, LiveChatVisitorPage, LiveChatBlock) and
+ * (LiveChatVisitor, LiveChatVisitorPage, LiveChatBlock), the block of a
+ * widget's waiting visitors (LiveChatBlockedWaiting) and
  * /api/live-chat/conversations/{id}/visitor. Shapes as in openapi.json;
  * docs/live-chat.md describes the model.
  */
@@ -194,7 +195,9 @@ export const BusyWidget = v.object({
 	widget_id: v.string(),
 	widget_name: v.string(),
 	waiting: v.number(),
-	waiting_chats: v.number()
+	waiting_chats: v.number(),
+	/** The reader may block its waiting visitors (chat.edit in its department) */
+	can_block: v.boolean()
 });
 export type BusyWidget = v.InferOutput<typeof BusyWidget>;
 export const BusyWidgetPage = pageOf(BusyWidget);
@@ -210,6 +213,18 @@ export function endVisitor(id: string): Promise<Visitor> {
 
 export function blockVisitor(id: string, body: { hours: number; reason: string }): Promise<Block> {
 	return api(wrapped(Block), `${visitorPath(id)}/block`, { method: 'POST', body });
+}
+
+/** What a block of a widget's waiting visitors did: addresses blocked now, and those blocked already */
+export const BlockedWaiting = v.object({ blocked: v.number(), skipped: v.number() });
+export type BlockedWaiting = v.InferOutput<typeof BlockedWaiting>;
+
+/** Blocks the addresses of every visitor whose chat waits on the widget, and ends those chats */
+export function blockWaitingVisitors(
+	widgetId: string,
+	body: { hours: number; reason: string }
+): Promise<BlockedWaiting> {
+	return api(wrapped(BlockedWaiting), `${widgetPath(widgetId)}/block-waiting`, { method: 'POST', body });
 }
 
 export function listBlocks(

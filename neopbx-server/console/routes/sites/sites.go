@@ -204,11 +204,14 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 
 // fields are what a request may set; nil leaves a value as it is.
 type fields struct {
-	Name         *string       `json:"name"`
-	DepartmentID *string       `json:"department_id"`
-	Country      *string       `json:"country"`
-	Enabled      *bool         `json:"enabled"`
-	Settings     *sbc.Settings `json:"settings"`
+	Name         *string `json:"name"`
+	DepartmentID *string `json:"department_id"`
+	Country      *string `json:"country"`
+	// EmergencyCallerID is the site's emergency caller ID (#1859); ""
+	// clears it.
+	EmergencyCallerID *string       `json:"emergency_caller_id"`
+	Enabled           *bool         `json:"enabled"`
+	Settings          *sbc.Settings `json:"settings"`
 }
 
 func (f fields) apply(s *sites.Site) error {
@@ -228,6 +231,9 @@ func (f fields) apply(s *sites.Site) error {
 	}
 	if f.Country != nil {
 		s.Country = *f.Country
+	}
+	if f.EmergencyCallerID != nil {
+		s.EmergencyCallerID = *f.EmergencyCallerID
 	}
 	if f.Enabled != nil {
 		s.Enabled = *f.Enabled
@@ -338,6 +344,9 @@ func changes(a, b sites.Site) map[string]any {
 	}
 	if a.Country != strings.ToUpper(strings.TrimSpace(b.Country)) {
 		out["country"] = strings.ToUpper(strings.TrimSpace(b.Country))
+	}
+	if a.EmergencyCallerID != strings.TrimSpace(b.EmergencyCallerID) {
+		out["emergency_caller_id"] = strings.TrimSpace(b.EmergencyCallerID)
 	}
 	if a.Enabled != b.Enabled {
 		out["enabled"] = b.Enabled

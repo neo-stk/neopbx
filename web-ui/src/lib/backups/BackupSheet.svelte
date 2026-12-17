@@ -25,6 +25,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import { FormError, createForm } from '#lib/ui/form.svelte.ts';
+	import { canWritePanel } from '#lib/state/session.svelte.ts';
 	import { groupKey, passphraseProblem } from './backups.ts';
 
 	interface Props {
@@ -36,7 +37,11 @@
 	let { status, onclose, onstarted }: Props = $props();
 
 	const min = untrack(() => status.passphrase_min_length);
+	// A backup with keys holds the server secret: only with backup.restore
+	const withKeys = canWritePanel('backup.restore', 'backup');
 	const optional = untrack(() => status.contents.filter((g) => g.optional));
+	// The settings file only where a backup holds one
+	const withSettings = untrack(() => status.contents.some((g) => g.group === 'settings_file'));
 
 	const form = createForm({
 		initial: { name: '', passphrase: '', repeat: '', leave_out: [] as string[], target_ids: [] as string[] },
@@ -96,25 +101,32 @@
 			</Field>
 		</FormSection>
 		<FormSection title={t('backups.section_passphrase')}>
-			<p class="note">{t('backups.passphrase_note', { min })}</p>
-			<Field label={t('backups.passphrase')} error={form.errors.passphrase}>
-				{#snippet children(f)}<Input
-						{...f}
-						type="password"
-						autocomplete="new-password"
-						bind:value={form.values.passphrase}
-					/>{/snippet}
-			</Field>
-			<Field label={t('backups.passphrase_repeat')} error={form.errors.repeat}>
-				{#snippet children(f)}<Input
-						{...f}
-						type="password"
-						autocomplete="new-password"
-						bind:value={form.values.repeat}
-					/>{/snippet}
-			</Field>
-			{#if !form.values.passphrase}
-				<Notice tone="warning" message={t('backups.no_passphrase_warning')} />
+			{#if !withKeys}
+				<p class="note">{t('backups.no_keys_note')}</p>
+			{:else}
+				<p class="note">
+					{t('backups.passphrase_note', { min })}
+					{#if withSettings}{t('backups.settings_file_note')}{/if}
+				</p>
+				<Field label={t('backups.passphrase')} error={form.errors.passphrase}>
+					{#snippet children(f)}<Input
+							{...f}
+							type="password"
+							autocomplete="new-password"
+							bind:value={form.values.passphrase}
+						/>{/snippet}
+				</Field>
+				<Field label={t('backups.passphrase_repeat')} error={form.errors.repeat}>
+					{#snippet children(f)}<Input
+							{...f}
+							type="password"
+							autocomplete="new-password"
+							bind:value={form.values.repeat}
+						/>{/snippet}
+				</Field>
+				{#if !form.values.passphrase}
+					<Notice tone="warning" message={t('backups.no_passphrase_warning')} />
+				{/if}
 			{/if}
 		</FormSection>
 		{#if optional.length}

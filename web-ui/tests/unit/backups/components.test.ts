@@ -44,6 +44,20 @@ const encrypted = backups.data.items[0] as Backup;
 const plain = backups.data.items[1] as Backup;
 
 describe('BackupSheet', () => {
+	test("names the settings file's secrets where a backup holds the file", () => {
+		const withSettings = {
+			...status.data,
+			contents: [
+				...status.data.contents,
+				{ group: 'settings_file', size_bytes: 900, optional: false, key: true }
+			]
+		} as BackupStatus;
+		render(BackupSheet, { status: withSettings, onclose: vi.fn(), onstarted: vi.fn() });
+		expect(
+			screen.getByText(/Like the database, the settings file holds the server's passwords and keys\./)
+		).toBeInTheDocument();
+	});
+
 	test('checks the passphrase, then starts the backup with the targets chosen', async () => {
 		server.reply('GET /api/backup-targets', { body: targets });
 		server.reply('POST /api/backups', { status: 202, body: operation });
@@ -52,6 +66,9 @@ describe('BackupSheet', () => {
 		const user = userEvent.setup();
 		await user.type(screen.getByLabelText('Name'), 'Before the update');
 		expect(screen.getByText(/Without a passphrase the backup holds no keys/)).toBeInTheDocument();
+		// This server's backups hold no settings file, so the sheet does
+		// not speak of one
+		expect(screen.queryByText(/the settings file holds the server's passwords/)).not.toBeInTheDocument();
 		await user.type(screen.getByLabelText('Passphrase', { selector: 'input' }), 'correct horse battery');
 		await user.type(screen.getByLabelText('Passphrase again', { selector: 'input' }), 'correct horse batery');
 		await user.click(screen.getByRole('button', { name: 'Start backup' }));
@@ -106,6 +123,29 @@ describe('RestoreDialog', () => {
 		render(RestoreDialog, { backup: plain, onclose: vi.fn(), onstarted: vi.fn() });
 		await fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
 		expect(await screen.findByText('A backup or restore is running.')).toBeInTheDocument();
+	});
+});
+
+describe('without backup.restore', () => {
+	// A system admin holds backup.run but not backup.restore: a backup with
+	// keys and the targets are the owner's (review 85 of #2254)
+	beforeEach(() => {
+		session.isOwner = false;
+		session.permissions = ['backup.view', 'backup.run'];
+	});
+
+	test('the sheet offers no passphrase and says why', () => {
+		render(BackupSheet, { status: status.data as BackupStatus, onclose: vi.fn(), onstarted: vi.fn() });
+		expect(screen.getByText(/Your backups hold no keys and no settings file\./)).toBeInTheDocument();
+		expect(screen.queryByLabelText('Passphrase', { selector: 'input' })).toBeNull();
+	});
+
+	test('the targets can be read but not set up', async () => {
+		server.reply('GET /api/backup-targets', { body: targets });
+		render(TargetsGroup);
+		expect(await screen.findByText('Fernhill NAS')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: /add/i })).toBeNull();
+		expect(screen.queryByRole('button', { name: /actions for/i })).toBeNull();
 	});
 });
 

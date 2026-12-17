@@ -270,7 +270,7 @@ under the site.
 
 | Table | Columns |
 |---|---|
-| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the country of the site's department for emergency numbers and tones, the same on every site of that department, empty for the server's), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `paired_at`, `last_seen_at`, `last_address`, timestamps |
+| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the country of the site's department for emergency numbers and tones, the same on every site of that department, empty for the server's), `emergency_caller_id` (E.164, what emergency calls from phones at the site show, empty for none), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `paired_at`, `last_seen_at`, `last_address`, timestamps |
 | `site_devices` | `site_id`, `device_id` (unique, on delete cascade) |
 | `site_phones` | `site_id`, `device_id`, `lan_address`, `user_agent`, `last_seen_at`: who registered through the gateway |
 | `site_discovered` | `site_id`, `mac`, `vendor`, `model`, `firmware`, `lan_address`, `last_seen_at`: plug and play |
@@ -315,7 +315,7 @@ The tunnel's WebSocket is `/ws/sites`, authenticated by the gateway's secret in 
 ### The console
 
 **Lines › Sites** lists the sites with their department, the gateway's state and version, and the
-phones. **Add site** opens a sheet, with the site's **Country** for emergency numbers and tones
+phones. **Add site** opens a sheet, with the site's **Country** for emergency numbers and tones and its **Emergency caller ID**
 ([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). A site's page shows the gateway's state, **Pair a gateway**
 (a step-up, then a dialog with the code and the install line), the devices of the site, the phones
 seen there and the last refusal, the gateway's settings, **Forget gateway** and **Delete site**.

@@ -45,6 +45,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
@@ -397,7 +398,7 @@
 			<FormSection title={t('queues.section_announcements')}>
 				<div class="row">
 					<Field label={t('queues.music_class')} width="medium">
-						{#snippet children(f)}<Input {...f} bind:value={form.values.music_class} />{/snippet}
+						{#snippet children(f)}<MusicClassPicker {...f} bind:value={form.values.music_class} />{/snippet}
 					</Field>
 					<Field label={t('queues.language')} width="medium">
 						{#snippet children(f)}<Select

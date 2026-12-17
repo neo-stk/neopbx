@@ -10,6 +10,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { dryRun, emergencyDryRun, type DryRun, type OutboundRule } from '#lib/api/callrules.ts';
+	import type { Device } from '#lib/api/extensions.ts';
+	import { listDevices } from '#lib/api/phones.ts';
 	import { listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -35,6 +37,10 @@
 
 	let extensions = $state.raw<DestinationOption[]>([]);
 	let extension = $state('');
+	// The extension's phones: a phone at a site, or with a number of its
+	// own, decides an emergency call's caller ID (#1859)
+	let devices = $state.raw<Device[]>([]);
+	let device = $state('');
 	let number = $state(untrack(() => start));
 	let anonymous = $state(false);
 	let busy = $state(false);
@@ -53,6 +59,19 @@
 		return () => ctrl.abort();
 	});
 
+	$effect(() => {
+		const id = extension;
+		device = '';
+		devices = [];
+		if (!id) return;
+		const ctrl = new AbortController();
+		listDevices(id, ctrl.signal).then(
+			(list) => (devices = list),
+			() => (devices = [])
+		);
+		return () => ctrl.abort();
+	});
+
 	async function run(e: SubmitEvent) {
 		e.preventDefault();
 		if (!extension || !number.trim()) {
@@ -62,7 +81,12 @@
 		busy = true;
 		error = '';
 		try {
-			const body = { extension_id: extension, number: asDialled(number), anonymous };
+			const body = {
+				extension_id: extension,
+				number: asDialled(number),
+				anonymous,
+				...(device ? { device_id: device } : {})
+			};
 			result = await (emergency ? emergencyDryRun(body) : dryRun(body));
 		} catch (err) {
 			result = null;
@@ -75,6 +99,15 @@
 	const shown = $derived(result ? decision(result.kind) : null);
 	const nameOf = (id: string) => rules.find((r) => r.id === id)?.name ?? '';
 	const ruleName = $derived(result?.rule_id ? nameOf(result.rule_id) : '');
+
+	// Where an emergency call's caller ID comes from (#1859)
+	const SOURCE_KEYS = {
+		device: 'callrules.try_source_device',
+		extension: 'callrules.try_source_extension',
+		site: 'callrules.try_source_site',
+		department: 'callrules.try_source_department',
+		server: 'callrules.try_source_server'
+	} as const;
 </script>
 
 <form
@@ -91,6 +124,18 @@
 					bind:value={extension}
 				/>{/snippet}
 		</Field>
+		{#if devices.length}
+			<Field label={t('callrules.try_device')} width="medium">
+				{#snippet children(f)}<Select
+						{...f}
+						options={[
+							{ value: '', label: t('callrules.try_device_any') },
+							...devices.map((d) => ({ value: d.id, label: d.name }))
+						]}
+						bind:value={device}
+					/>{/snippet}
+			</Field>
+		{/if}
 		<Field label={t('callrules.try_number')} width="medium">
 			{#snippet children(f)}<Input
 					{...f}
@@ -164,6 +209,9 @@
 				</ol>
 			{:else if result.kind === 'outbound' || result.kind === 'emergency' || result.kind === 'no_route'}
 				<p class="muted">{t('callrules.try_no_trunk')}</p>
+			{/if}
+			{#if result.emergency && result.caller_id_source}
+				<p class="muted">{t(SOURCE_KEYS[result.caller_id_source])}</p>
 			{/if}
 		</div>
 	{/if}

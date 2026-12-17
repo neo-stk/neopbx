@@ -8,7 +8,7 @@
 	import { blockVisitor, type Visitor } from '#lib/api/livechat.ts';
 	import { formatDateTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { BLOCK_HOURS } from '#lib/livechat/widgets.ts';
+	import { BLOCK_HOURS, BLOCK_HOURS_KEY } from '#lib/livechat/widgets.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -23,13 +23,6 @@
 	}
 
 	let { visitor, onclose, ondone }: Props = $props();
-
-	const HOURS_KEY: Record<(typeof BLOCK_HOURS)[number], string> = {
-		1: 'live_chat.block_hour',
-		24: 'live_chat.block_day',
-		168: 'live_chat.block_week',
-		720: 'live_chat.block_month'
-	};
 
 	let hours = $state('24');
 	let reason = $state('');
@@ -67,7 +60,7 @@
 					{...f}
 					class="block-hours"
 					data-autofocus
-					options={BLOCK_HOURS.map((h) => ({ value: String(h), label: t(HOURS_KEY[h]) }))}
+					options={BLOCK_HOURS.map((h) => ({ value: String(h), label: t(BLOCK_HOURS_KEY[h]) }))}
 					bind:value={hours}
 				/>{/snippet}
 		</Field>

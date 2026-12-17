@@ -22,6 +22,7 @@ func (tx disconnectedCopy) Conn() *pgx.Conn {
 }
 
 func TestPostgresRestoreDistinguishesFailedCopyFromBadRows(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	for _, disconnect := range []bool{false, true} {
 		conn, err := pgx.Connect(ctx, freshSchemaDSN(t))
@@ -65,6 +66,7 @@ func TestPostgresRestoreDistinguishesFailedCopyFromBadRows(t *testing.T) {
 }
 
 func TestPostgresRestoreTakesDataButNotStatements(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	source := newInstall(t, "postgres")
 	source.setConfig("timezone", "Europe/Berlin")
@@ -242,6 +244,7 @@ func TestPostgresRestoreRepeatingAnInterruptedBackup(t *testing.T) {
 }
 
 func TestPostgresRestoreSkipsLongMetadataOnce(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	source := newInstall(t, "postgres")
 	if _, err := source.env.Store.Exec(ctx, `COMMENT ON TABLE server_config IS '`+strings.Repeat("a", 70000)+`'`); err != nil {
@@ -263,6 +266,7 @@ func TestPostgresRestoreSkipsLongMetadataOnce(t *testing.T) {
 }
 
 func TestPostgresRestoreRaisesLowSequence(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	source := newInstall(t, "postgres")
 	if _, err := source.env.Store.Exec(ctx, `INSERT INTO departments (name, created_at, updated_at) VALUES ('Second', now(), now());
@@ -288,6 +292,7 @@ func TestPostgresRestoreRaisesLowSequence(t *testing.T) {
 }
 
 func TestPostgresRestoreKeepsInstalledExtensions(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	source := newInstall(t, "postgres")
 	source.setConfig("timezone", "Europe/Berlin")
@@ -380,6 +385,7 @@ func TestPostgresRestoreKeepsExtensionMembers(t *testing.T) {
 }
 
 func TestPostgresRestoreLoadsAtBackupVersionBeforeUpgrading(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	source := newInstall(t, "postgres")
 	known, err := store.Migrations(store.Postgres)

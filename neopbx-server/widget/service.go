@@ -158,6 +158,9 @@ type Service struct {
 	// offline messages: WaitingChats at once, then one every
 	// BucketRefill / WaitingChats.
 	buckets map[string]*bucket
+	// fullMarks are the stretches in which widgets were full, by widget
+	// id (FullWidgets).
+	fullMarks map[string]fullMark
 
 	calls callTable
 }
@@ -198,7 +201,7 @@ func NewService(o Options) *Service {
 		o.GrantTTL = time.Minute
 	}
 	s := &Service{o: o, waiters: map[int64][]chan struct{}{}, staffed: map[string]staffedAnswer{}, gates: map[string]*sync.Mutex{},
-		buckets: map[string]*bucket{}}
+		buckets: map[string]*bucket{}, fullMarks: map[string]fullMark{}}
 	s.limits = newCounters(func() time.Time { return s.o.Now() })
 	s.calls = newCallTable()
 	return s

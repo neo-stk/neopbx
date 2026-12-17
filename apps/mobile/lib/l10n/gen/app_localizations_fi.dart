@@ -1637,6 +1637,15 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopFaxPopupMore => 'Lisää vaihtoehtoja';
 
   @override
+  String get desktopFaxPopupPrintout => 'Tuloste';
+
+  @override
+  String get desktopFaxPreviewReadyOff => 'Tulosteet näkyvät noin sekuntia myöhemmin.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Pidä faksin esikatselu valmiina';
+
+  @override
   String get desktopFaxPrintoutsLostOne => '1 tuloste katosi, kun NeoPBX suljettiin. Tulosta se uudelleen.';
 
   @override

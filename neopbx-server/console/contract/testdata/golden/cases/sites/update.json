@@ -111,6 +111,7 @@
       "created_at": "<time>",
       "department_id": null,
       "device_count": 0,
+      "emergency_caller_id": "",
       "enabled": true,
       "gateway_arch": "",
       "gateway_host": "",

@@ -397,35 +397,80 @@ func emergencyDecision(r *Routing, u Extension, dev Device, d Decision, number s
 
 // EmergencyCallerID is the number (E.164) an emergency call of u from
 // dev shows on every trunk: the device's emergency caller ID, else the
-// extension's, else its department's, else the server's; "" when none is
-// set and each trunk shows its own main number. A device at a site with
-// its own country (P156) never shows the server's: the head office's
-// number would send the emergency service to the wrong address, so
-// without a department number of its own each trunk shows its own.
+// extension's, else the site's the device is at (#1859), else its
+// department's, else the server's; "" when none is set and each trunk
+// shows its own main number. A device at a site with its own country
+// (P156) never shows the server's: the head office's number would send
+// the emergency service to the wrong address, so without a site or
+// department number of its own each trunk shows its own.
 func (r *Routing) EmergencyCallerID(u Extension, dev Device) string {
+	id, _ := r.EmergencyCallerIDSource(u, dev)
+	return id
+}
+
+// The sources of an emergency caller ID (EmergencyCallerIDSource).
+const (
+	CallerIDFromDevice     = "device"
+	CallerIDFromExtension  = "extension"
+	CallerIDFromSite       = "site"
+	CallerIDFromDepartment = "department"
+	CallerIDFromServer     = "server"
+)
+
+// EmergencyCallerIDSource is EmergencyCallerID with where the number
+// comes from: one of the CallerIDFrom kinds, "" when no number is set.
+func (r *Routing) EmergencyCallerIDSource(u Extension, dev Device) (string, string) {
 	if dev.EmergencyCallerID != "" {
-		return dev.EmergencyCallerID
+		return dev.EmergencyCallerID, CallerIDFromDevice
 	}
 	if r.siteCountry(dev) {
 		// Where the phone is decides (P156a): the extension's number only
-		// when it belongs to the site's department, else the department's
-		// own, else each trunk's.
+		// when it belongs to the site's department, else the site's, else
+		// the department's own, else each trunk's.
 		dept := r.EmergencyDepartment(u, dev)
 		if u.EmergencyCallerID != "" && u.DepartmentID == dept {
-			return u.EmergencyCallerID
+			return u.EmergencyCallerID, CallerIDFromExtension
 		}
-		return r.DepartmentEmergency[dept].CallerID
+		if dev.AtSite && dev.SiteEmergencyCallerID != "" {
+			return dev.SiteEmergencyCallerID, CallerIDFromSite
+		}
+		return departmentCallerID(r.DepartmentEmergency[dept].CallerID)
 	}
 	if dev.AtSite && !r.samePlace(u.DepartmentID, dev.EmergencyDepartment) {
 		// A site in the server's country (P156b): someone whose
 		// department calls from elsewhere (a line or country of its own)
 		// shows the site's number, its department's or the server's.
-		return r.emergencyRoute(dev.EmergencyDepartment).CallerID
+		if dev.SiteEmergencyCallerID != "" {
+			return dev.SiteEmergencyCallerID, CallerIDFromSite
+		}
+		return r.routeCallerID(dev.EmergencyDepartment)
 	}
 	if u.EmergencyCallerID != "" {
-		return u.EmergencyCallerID
+		return u.EmergencyCallerID, CallerIDFromExtension
 	}
-	return r.emergencyRoute(u.DepartmentID).CallerID
+	if dev.AtSite && dev.SiteEmergencyCallerID != "" {
+		return dev.SiteEmergencyCallerID, CallerIDFromSite
+	}
+	return r.routeCallerID(u.DepartmentID)
+}
+
+// routeCallerID is the caller ID of a department's emergency route with
+// where it comes from: its own, else the server's.
+func (r *Routing) routeCallerID(department string) (string, string) {
+	if d, ok := r.DepartmentEmergency[department]; ok && d.CallerID != "" {
+		return d.CallerID, CallerIDFromDepartment
+	}
+	if r.Emergency.CallerID != "" {
+		return r.Emergency.CallerID, CallerIDFromServer
+	}
+	return "", ""
+}
+
+func departmentCallerID(id string) (string, string) {
+	if id == "" {
+		return "", ""
+	}
+	return id, CallerIDFromDepartment
 }
 
 // samePlace reports whether an extension of the department calls from

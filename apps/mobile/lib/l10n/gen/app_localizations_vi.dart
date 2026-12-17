@@ -1634,6 +1634,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopFaxPopupMore => 'Tùy chọn khác';
 
   @override
+  String get desktopFaxPopupPrintout => 'Bản in';
+
+  @override
+  String get desktopFaxPreviewReadyOff => 'Bản in hiển thị chậm hơn khoảng một giây.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Giữ sẵn bản xem trước fax';
+
+  @override
   String get desktopFaxPrintoutsLostOne => '1 bản in bị mất khi NeoPBX đóng. Hãy in lại.';
 
   @override

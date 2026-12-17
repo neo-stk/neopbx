@@ -34,9 +34,18 @@ check() {
 
 DIR=$work/opt
 mkdir -p "$DIR"
+# The server's container mounts .env read-only for its backups, so its
+# group reads it (#254); the test cannot chgrp, so it notes the call
+chgrp() { echo "$1" >>"$work/chgrp.log"; }
 write_env >/dev/null
 check "a new settings file has the template's content" "$(env_template)" "$(cat "$DIR/.env")"
 check "a new settings file is not readable by others" 640 "$(stat -c %a "$DIR/.env")"
+check "the server's group reads it" 5061 "$(cat "$work/chgrp.log")"
+chmod 0604 "$DIR/.env"
+write_env >/dev/null
+check "an update gives an existing file to the server's group and takes others' rights" "640 5061 5061" \
+	"$(stat -c %a "$DIR/.env") $(xargs <"$work/chgrp.log")"
+unset -f chgrp
 check "env_get reads a set key" 3376 "$(env_get NEOPBX_PORT)"
 check "env_get takes the default for a commented-out key" fallback "$(env_get NEOPBX_EXTERNAL_ADDRESS fallback)"
 
@@ -321,6 +330,40 @@ check "a held TCP port names its program once" " (nginx)" "$(port_holder TCP 443
 check "a held UDP port names its program" " (kamailio)" "$(port_holder UDP 5060)"
 check "a port ss names no program for adds nothing" "" "$(port_holder TCP 3376)"
 unset -f ss
+
+# --- Old images after a healthy update (#160) ---
+
+# The update replaced server 2 with 3 and Asterisk a with b; the SIP keeper
+# still runs server 2. Server 1 and an untagged one are older.
+image_of() { case "$1" in server) echo ghcr.io/x/neopbx:3 ;; asterisk) echo ghcr.io/x/ast:b ;; esac; }
+docker() {
+	case "$1 $2" in
+	"inspect -f")
+		case "${*: -1}" in
+		neopbx-server) echo sha256:s3 ;;
+		neopbx-asterisk) echo sha256:ab ;;
+		neopbx-sip-keeper) echo sha256:s2 ;;
+		esac
+		;;
+	"image ls")
+		case "${*: -1}" in
+		ghcr.io/x/neopbx) printf '%s\n' "ghcr.io/x/neopbx:3 sha256:s3" "ghcr.io/x/neopbx:2 sha256:s2" \
+			"ghcr.io/x/neopbx:1 sha256:s1" "ghcr.io/x/neopbx:<none> sha256:s0" ;;
+		ghcr.io/x/ast) printf '%s\n' "ghcr.io/x/ast:b sha256:ab" "ghcr.io/x/ast:a sha256:aa" ;;
+		esac
+		;;
+	"image rm") echo "$3" >>"$work/rm.log" ;;
+	esac
+}
+: >"$work/rm.log"
+remove_old_images "$(printf '%s\n' sha256:s2 sha256:aa)" >/dev/null
+check "an update removes only the images older than the ones it replaced" "ghcr.io/x/neopbx:1 sha256:s0" \
+	"$(xargs <"$work/rm.log")"
+: >"$work/rm.log"
+remove_old_images "" >/dev/null
+check "without a replaced image nothing the containers run goes" "ghcr.io/x/neopbx:1 sha256:s0 ghcr.io/x/ast:a" \
+	"$(xargs <"$work/rm.log")"
+unset -f docker image_of
 
 # --- The first-run setup's code (#135) ---
 

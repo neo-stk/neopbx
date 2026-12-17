@@ -150,3 +150,33 @@ func TestAPathWithATabIsDrawnCold(t *testing.T) {
 		t.Errorf("%v %v, %d cold", files, err, r.cold.Load())
 	}
 }
+
+// "Keep the fax preview ready" off: the renderer that waits ends, and each
+// print starts its own; on again, one waits again.
+func TestTheWaitingRendererFollowsTheSetting(t *testing.T) {
+	var r renderers
+	w := r.warm(fakeRenderer)
+	defer w.Close()
+	w.Start()
+	w.SetReady(false)
+	w.mu.Lock()
+	waiting := w.next
+	w.mu.Unlock()
+	if waiting != nil {
+		t.Fatal("a renderer waits with the setting off")
+	}
+	files, err := w.Render(filepath.Join(t.TempDir(), "x.pdf"), folder(t))
+	if err != nil || len(files) != 1 || r.cold.Load() != 1 {
+		t.Fatalf("off: %v %v, %d cold", files, err, r.cold.Load())
+	}
+	w.mu.Lock()
+	waiting = w.next
+	w.mu.Unlock()
+	if waiting != nil {
+		t.Fatal("a renderer started after a print with the setting off")
+	}
+	w.SetReady(true)
+	if _, err := w.Render(filepath.Join(t.TempDir(), "x.pdf"), folder(t)); err != nil || r.cold.Load() != 1 {
+		t.Fatalf("on again: %v, %d cold", err, r.cold.Load())
+	}
+}

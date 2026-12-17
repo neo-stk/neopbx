@@ -13,7 +13,7 @@ server itself. A restore puts the whole install back, on the same server or on a
 | `asterisk_custom` | `NEOPBX_ASTERISK_CONFIG_DIR/custom/`, the files people add to Asterisk's configuration | Always, when Asterisk is on |
 | `prompts` | `NEOPBX_MEDIA_DIR/custom/`, the recordings admins uploaded for prompt sets; the sound packs come back from the packs at the next start | Always |
 | `keys` | The server secret (`DATA_DIR/secret`, or `NEOPBX_SECRET`), the ARI password, the certificates in `DATA_DIR/certs` | Only with a passphrase |
-| `settings_file` | The env file `NEOPBX_ENV_FILE` names; in the Docker install `.env`, handed in by `neopbx-docker.sh backup` | Only with a passphrase |
+| `settings_file` | The env file `NEOPBX_ENV_FILE` names, else the one `NEOPBX_SETTINGS_FILE` names: in the Docker install `.env`, which the server's container mounts read-only for backups. It holds the server's passwords and keys, as the database does | Only with a passphrase |
 | later groups | Folders that features register (`backup.Register`): recordings, voicemail. Groups marked optional can be left out. | As registered |
 
 The server secret seals the second factors and the stored passwords in the database (SMTP,
@@ -90,9 +90,12 @@ The rules:
 ## In the console
 
 Settings › Backups (permission `backup.view`; changes need `backup.run`, which only system roles
-hold; downloading a backup with keys, uploading and restoring need `backup.restore`, which only the
-owner holds by default, because a backup with keys holds the server secret and a restore replaces
-every account, the owner's too):
+hold; making or downloading a backup with keys, a schedule with a passphrase and its targets, the
+backup targets, uploading and restoring need `backup.restore`, which only the owner holds by
+default, because a backup with keys holds the server secret, a target is where backups leave the
+server, and a restore replaces every account, the owner's too). On a server that had a schedule
+before this rule, the owner checks its targets and sets its passphrase again. With `backup.run`
+alone a backup holds no keys and goes only to the targets someone with `backup.restore` set up:
 
 - **Backups**: the list, what runs now, the last restore. Back up now opens a sheet with a name, the
   passphrase, the optional groups and the targets to copy to. A row's menu downloads, restores or
@@ -181,8 +184,13 @@ sudo bash /opt/neopbx/neopbx-docker.sh restore /root/neopbx-20261205-023000-manu
 ```
 
 `backup` hands `.env` to the running server for the backup, which keeps it only with a passphrase.
-Backups made in the console of a Docker install hold no settings file, since the server cannot read
-`.env`. `restore` stops the server (Asterisk keeps running with the failsafe), restores with a
+Backups made in the console or by the schedule hold it too: the server's container mounts `.env`
+read-only at `/etc/neopbx/settings.env` (`NEOPBX_SETTINGS_FILE`), readable by the server's group,
+and the server reads it only for backups, never for its settings. When it cannot read the file (a
+mode set by hand, a mount a security module blocks), the backup leaves it out as `unreadable`,
+says so in its row and the log, and is made all the same. Like the database, the settings
+file holds the server's passwords and keys, so it goes only into a backup with a passphrase.
+`restore` stops the server (Asterisk keeps running with the failsafe), restores with a
 one-off container of the server's image and starts the server again.
 
 ### PostgreSQL
@@ -213,15 +221,16 @@ log, so restrict access to that log.
 | Route | Command | Permission |
 |---|---|---|
 | `GET /api/backups` | `neopbx backups list` | backup.view |
-| `POST /api/backups` | `neopbx backups create` | backup.run |
+| `POST /api/backups` | `neopbx backups create` | backup.run, and backup.restore with a passphrase |
 | `GET /api/backups/status` | `neopbx backups status` | backup.view |
 | `GET /api/backups/{id}` | `neopbx backups get` | backup.view |
 | `DELETE /api/backups/{id}` | `neopbx backups delete` | backup.run |
 | `GET /api/backups/{id}/download` | `neopbx backups download -o FILE` | backup.run, and backup.restore for a backup with keys; step-up |
 | `POST /api/backups/upload` | (the raw file; `curl --data-binary`) | backup.restore, step-up |
 | `POST /api/backups/{id}/restore` | (console only; on the server `neopbx-server restore`) | backup.restore, step-up, never an API token |
-| `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run |
-| `/api/backup-targets`, `/{id}`, `/{id}/test` | `neopbx backups target-list`, `target-add`, ... | backup.view, backup.run |
+| `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run, and backup.restore to set a passphrase or, while one is saved, to change the targets |
+| `GET /api/backup-targets`, `/{id}` | `neopbx backups target-list`, `target-get` | backup.view |
+| `POST /api/backup-targets`, `PATCH`, `DELETE /{id}`, `POST /{id}/test` | `neopbx backups target-add`, ... | backup.restore |
 
 Making a backup and restoring run in the background: the answer is the operation (202), and `GET
 /api/backups/status` says what runs and how the last one ended. A backup, also the safety backup of

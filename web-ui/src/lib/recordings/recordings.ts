@@ -180,9 +180,32 @@ export interface Lookups {
 	extension: (id: string) => { number: string; name: string } | undefined;
 	trunk: (id: string) => { name: string } | undefined;
 	department: (id: string) => string | undefined;
+	queue?: (id: string) => { number: string; name: string } | undefined;
 }
 
-/** What a rule's target reads as in the list: "201 Anna Weber", a trunk's or department's name, a queue's id */
+/** A queue a rule can pick */
+export interface QueueChoice {
+	id: string;
+	number: string;
+	name: string;
+	department_id: string;
+}
+
+/** The rule sheet's queue choices: the queues of the rule's department, a prompt first (#419) */
+export function queueOptions(
+	queues: readonly QueueChoice[],
+	departmentId: string,
+	prompt: string
+): { value: string; label: string }[] {
+	return [
+		{ value: '', label: prompt },
+		...queues
+			.filter((q) => q.department_id === departmentId)
+			.map((q) => ({ value: q.id, label: `${q.number} ${q.name}`.trim() }))
+	];
+}
+
+/** What a rule's target reads as in the list: "201 Anna Weber", a trunk's or department's name, "700 Support" */
 export function targetText(rule: RecordingRule, l: Lookups): string {
 	switch (rule.applies_to) {
 		case 'extension': {
@@ -193,8 +216,10 @@ export function targetText(rule: RecordingRule, l: Lookups): string {
 			return l.trunk(rule.target_id)?.name ?? rule.target_id;
 		case 'department':
 			return l.department(rule.department_id) ?? '';
-		case 'queue':
-			return rule.target_id;
+		case 'queue': {
+			const q = l.queue?.(rule.target_id);
+			return q ? `${q.number} ${q.name}`.trim() : rule.target_id;
+		}
 	}
 	return '';
 }

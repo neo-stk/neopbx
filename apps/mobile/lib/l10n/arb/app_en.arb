@@ -2395,6 +2395,18 @@
   "@desktopFaxPopupMore": {
     "description": "Product key mobile.desktop.fax_popup_more"
   },
+  "desktopFaxPopupPrintout": "Printout",
+  "@desktopFaxPopupPrintout": {
+    "description": "Product key mobile.desktop.fax_popup_printout"
+  },
+  "desktopFaxPreviewReadyOff": "Printouts take about a second longer to show.",
+  "@desktopFaxPreviewReadyOff": {
+    "description": "Product key mobile.desktop.fax_preview_ready_off"
+  },
+  "desktopFaxPreviewReadySwitch": "Keep the fax preview ready",
+  "@desktopFaxPreviewReadySwitch": {
+    "description": "Product key mobile.desktop.fax_preview_ready_switch"
+  },
   "desktopFaxPrintoutsLostOne": "A printout was lost when NeoPBX closed. Print it again.",
   "@desktopFaxPrintoutsLostOne": {
     "description": "Product key mobile.desktop.fax_printouts_lost_one"

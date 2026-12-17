@@ -1642,6 +1642,15 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopFaxPopupMore => 'Więcej opcji';
 
   @override
+  String get desktopFaxPopupPrintout => 'Wydruk';
+
+  @override
+  String get desktopFaxPreviewReadyOff => 'Wydruki pojawiają się około sekundy później.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Utrzymuj podgląd faksu w gotowości';
+
+  @override
   String get desktopFaxPrintoutsLostOne => '1 wydruk przepadł po zamknięciu NeoPBX. Wydrukuj go ponownie.';
 
   @override

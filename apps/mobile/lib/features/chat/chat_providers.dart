@@ -12,6 +12,7 @@ import '../../core/api/generated/neopbx_api.g.dart' hide Provider;
 import '../../core/events/live_events.dart';
 import '../../core/phone_systems/connection.dart';
 import '../../core/phone_systems/phone_system.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../l10n/l10n.dart';
 import '../settings/settings_providers.dart' show localeProvider, notificationSettingsProvider;
 import 'chat_cache.dart';
@@ -20,9 +21,12 @@ import 'chat_models.dart';
 import 'chat_notifications.dart';
 import 'chat_platform.dart';
 import 'chat_repository.dart';
+import 'desktop_chat_platform.dart';
 
 /// Platform bridge for links, file/photo pickers, camera, open/save and cache directory.
-final chatPlatformProvider = Provider<ChatPlatform>((ref) => const PlatformChatPlatform());
+final chatPlatformProvider = Provider<ChatPlatform>(
+  (ref) => isDesktopPlatform ? DesktopChatPlatform() : const PlatformChatPlatform(),
+);
 
 /// Clock used for relative day labels, timestamps and edit windows (overridable in tests/goldens).
 final chatClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

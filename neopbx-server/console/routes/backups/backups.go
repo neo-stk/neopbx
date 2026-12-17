@@ -3,7 +3,11 @@
 // and the targets backups are copied to (docs/backup.md).
 //
 // Reading asks for backup.view, every change for backup.run, both system
-// permissions. Download, upload and restore hand over or replace the
+// permissions. A backup with keys (a passphrase) holds the server secret,
+// and a target is where backups leave the server: both, and a schedule's
+// passphrase, need backup.restore, the owner's by default; with
+// backup.run alone a backup holds no keys and goes only to the targets
+// someone with backup.restore set up. Download, upload and restore hand over or replace the
 // whole install, so a browser session needs a step-up for them; an API
 // token does not (decision P26). Every change writes an audit entry.
 package backups
@@ -84,13 +88,13 @@ func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	d.Router.Get("/api/backups/schedule", h.schedule, view)
 	d.Router.Put("/api/backups/schedule", h.setSchedule, run)
 	d.Router.Get("/api/backup-targets", h.targets, view)
-	d.Router.Post("/api/backup-targets", h.createTarget, run)
+	d.Router.Post("/api/backup-targets", h.createTarget, restore)
 	d.Router.Get("/api/backup-targets/{id}", h.target, view)
 	// The backup target of a standby with automatic take-over is a
 	// sign-in setting (signinsettings, decision P151a)
-	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, run, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
-	d.Router.Delete("/api/backup-targets/{id}", h.deleteTarget, run, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
-	d.Router.Post("/api/backup-targets/{id}/test", h.testTarget, run, signinsettings.Tests(signinsettings.AreaStandbyTarget))
+	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, restore, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
+	d.Router.Delete("/api/backup-targets/{id}", h.deleteTarget, restore, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
+	d.Router.Post("/api/backup-targets/{id}/test", h.testTarget, restore, signinsettings.Tests(signinsettings.AreaStandbyTarget))
 	d.Router.Get("/api/backups/{id}", h.get, view)
 	d.Router.Delete("/api/backups/{id}", h.delete, run)
 	d.Router.Get("/api/backups/{id}/download", h.download, run, a.StepUpForSessions)
@@ -444,6 +448,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.backup_name_long", "backup_name_long")
 		return
 	}
+	if in.Passphrase != "" && !needsRestore(w, r) {
+		return
+	}
 	ids, ok := parseIDs(in.TargetIDs)
 	if !ok {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.backup_target_not_found", "backup_target_not_found")
@@ -456,6 +463,16 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "backup.started", "backup", "", map[string]any{"encrypted": in.Passphrase != "", "targets": len(ids)})
 	accepted(w, r, operationOf(r, op))
+}
+
+// needsRestore refuses a request without backup.restore and reports
+// whether it may go on: a backup with keys holds the server secret.
+func needsRestore(w http.ResponseWriter, r *http.Request) bool {
+	if authn.Grants(r).Has("backup.restore") {
+		return true
+	}
+	kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.permission_denied", kit.Vars{"permission": "backup.restore"}), "permission_denied")
+	return false
 }
 
 // stepUpProbe is the range of the console's check whether a download
@@ -616,10 +633,27 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	// Setting a passphrase makes every scheduled backup one with keys
+	if in.Passphrase != nil && *in.Passphrase != "" && !needsRestore(w, r) {
+		return
+	}
 	ids, ok := parseIDs(in.TargetIDs)
 	if !ok {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.backup_target_not_found", "backup_target_not_found")
 		return
+	}
+	// While a saved passphrase stays, the scheduled backups hold the keys:
+	// where they go then needs backup.restore too. Removing the passphrase
+	// needs nothing more.
+	if in.Passphrase == nil && h.svc.SchedulePassphraseSet(r.Context()) {
+		cur, err := h.svc.Schedule(r.Context())
+		if err != nil {
+			routeutil.Internal(w, r, "read the schedule", err)
+			return
+		}
+		if !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
+			return
+		}
 	}
 	s, err := h.svc.SetSchedule(r.Context(), backup.Schedule{Enabled: in.Enabled, Frequency: in.Frequency, Time: in.Time,
 		Weekday: in.Weekday, KeepCount: in.KeepCount, KeepDays: in.KeepDays, LeaveOut: in.LeaveOut, TargetIDs: ids}, in.Passphrase)
@@ -628,11 +662,37 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	details := map[string]any{"enabled": s.Enabled, "frequency": s.Frequency, "targets": len(s.TargetIDs)}
-	if in.Passphrase != nil {
+	switch {
+	case in.Passphrase == nil:
+		h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)
+	case *in.Passphrase == "":
+		h.audit(r, "backup.schedule_passphrase_removed", "settings", "backup.schedule", details)
+	default:
 		details["passphrase_changed"] = true
+		h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)
 	}
-	h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)
 	kit.OK(w, r, h.scheduleOf(r, s))
+}
+
+// sameIDs reports whether a and b name the same targets, in any order.
+func sameIDs(a, b []int64) bool {
+	set := func(ids []int64) map[int64]bool {
+		m := map[int64]bool{}
+		for _, id := range ids {
+			m[id] = true
+		}
+		return m
+	}
+	sa, sb := set(a), set(b)
+	if len(sa) != len(sb) {
+		return false
+	}
+	for id := range sb {
+		if !sa[id] {
+			return false
+		}
+	}
+	return true
 }
 
 // Target is a target as the API answers it; its secrets are never in it.

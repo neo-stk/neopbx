@@ -1634,6 +1634,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFaxPopupMore => 'More options';
 
   @override
+  String get desktopFaxPopupPrintout => 'Printout';
+
+  @override
+  String get desktopFaxPreviewReadyOff => 'Printouts take about a second longer to show.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Keep the fax preview ready';
+
+  @override
   String get desktopFaxPrintoutsLostOne => 'A printout was lost when NeoPBX closed. Print it again.';
 
   @override

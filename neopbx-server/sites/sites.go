@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 )
 
@@ -32,19 +33,23 @@ type Site struct {
 	DepartmentID *int64 `json:"department_id,string"`
 	// Country is the site's own country for emergency numbers and its
 	// phones' tones (ISO 3166-1 alpha-2), "" for the server's (P156).
-	Country        string       `json:"country"`
-	Enabled        bool         `json:"enabled"`
-	Settings       sbc.Settings `json:"settings"`
-	Paired         bool         `json:"paired"`
-	GatewayHost    string       `json:"gateway_host"`
-	GatewayVersion string       `json:"gateway_version"`
-	GatewayArch    string       `json:"gateway_arch"`
-	PairedAt       *httpx.Time  `json:"paired_at"`
-	LastSeenAt     *httpx.Time  `json:"last_seen_at"`
-	LastAddress    string       `json:"last_address"`
-	CodeExpiresAt  *httpx.Time  `json:"code_expires_at"`
-	DeviceCount    int          `json:"device_count"`
-	PhoneCount     int          `json:"phone_count"`
+	Country string `json:"country"`
+	// EmergencyCallerID is the number (E.164) an emergency call from a
+	// device at the site shows, after the device's and the extension's
+	// and before the department's and the server's (#1859); "" for none.
+	EmergencyCallerID string       `json:"emergency_caller_id"`
+	Enabled           bool         `json:"enabled"`
+	Settings          sbc.Settings `json:"settings"`
+	Paired            bool         `json:"paired"`
+	GatewayHost       string       `json:"gateway_host"`
+	GatewayVersion    string       `json:"gateway_version"`
+	GatewayArch       string       `json:"gateway_arch"`
+	PairedAt          *httpx.Time  `json:"paired_at"`
+	LastSeenAt        *httpx.Time  `json:"last_seen_at"`
+	LastAddress       string       `json:"last_address"`
+	CodeExpiresAt     *httpx.Time  `json:"code_expires_at"`
+	DeviceCount       int          `json:"device_count"`
+	PhoneCount        int          `json:"phone_count"`
 	// State is "connected", "disconnected", "not_paired" or "off".
 	State          string      `json:"state"`
 	Transport      string      `json:"transport"`
@@ -94,7 +99,7 @@ const CodeTTL = 24 * time.Hour
 
 const maxNameLen = 80
 
-const siteColumns = `s.id, s.name, s.department_id, s.country, s.enabled, s.settings, s.secret_hash, s.code_expires_at, s.gateway_host,
+const siteColumns = `s.id, s.name, s.department_id, s.country, s.emergency_caller_id, s.enabled, s.settings, s.secret_hash, s.code_expires_at, s.gateway_host,
 	s.gateway_version, s.gateway_arch, s.paired_at, s.last_seen_at, s.last_address, s.created_at, s.updated_at,
 	(SELECT COUNT(*) FROM site_devices d WHERE d.site_id = s.id),
 	(SELECT COUNT(*) FROM site_phones p WHERE p.site_id = s.id)`
@@ -105,7 +110,7 @@ func scan(row interface{ Scan(...any) error }) (Site, error) {
 	var enabled int
 	var settings string
 	var codeExp, paired, seen httpx.Time
-	err := row.Scan(&s.ID, &s.Name, &dept, &s.Country, &enabled, &settings, &s.secretHash, &codeExp, &s.GatewayHost, &s.GatewayVersion,
+	err := row.Scan(&s.ID, &s.Name, &dept, &s.Country, &s.EmergencyCallerID, &enabled, &settings, &s.secretHash, &codeExp, &s.GatewayHost, &s.GatewayVersion,
 		&s.GatewayArch, &paired, &seen, &s.LastAddress, &s.CreatedAt, &s.UpdatedAt, &s.DeviceCount, &s.PhoneCount)
 	if err != nil {
 		return s, err
@@ -173,6 +178,7 @@ func Get(ctx context.Context, q store.Querier, id int64) (Site, error) {
 func (s *Site) Normalize() {
 	s.Name = strings.TrimSpace(s.Name)
 	s.Country = strings.ToUpper(strings.TrimSpace(s.Country))
+	s.EmergencyCallerID = strings.TrimSpace(s.EmergencyCallerID)
 }
 
 func (s Site) check() error {
@@ -181,6 +187,10 @@ func (s Site) check() error {
 	}
 	if s.Settings.Validate() != nil {
 		return ErrSettings
+	}
+	// Checked as a department's emergency caller ID is: an E.164 number
+	if s.EmergencyCallerID != "" && !numbering.ValidE164(s.EmergencyCallerID) {
+		return calling.ErrPhoneNumberInvalid
 	}
 	return nil
 }
@@ -254,8 +264,9 @@ func Create(ctx context.Context, tx *store.Tx, s Site) (id int64, err error) {
 		return 0, err
 	}
 	now := store.TimeValue(time.Now())
-	id, err = tx.Insert(ctx, `INSERT INTO sites (name, department_id, country, enabled, settings, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		s.Name, deptValue(s.DepartmentID), s.Country, boolInt(s.Enabled), settingsJSON(s.Settings), now, now)
+	id, err = tx.Insert(ctx, `INSERT INTO sites (name, department_id, country, emergency_caller_id, enabled, settings, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.Name, deptValue(s.DepartmentID), s.Country, s.EmergencyCallerID, boolInt(s.Enabled), settingsJSON(s.Settings), now, now)
 	if err != nil {
 		return 0, err
 	}
@@ -319,8 +330,10 @@ func Update(ctx context.Context, tx *store.Tx, s Site) ([]CountryChange, error) 
 			return nil, err
 		}
 	}
-	res, err := tx.Exec(ctx, `UPDATE sites SET name = ?, department_id = ?, country = ?, enabled = ?, settings = ?, updated_at = ? WHERE id = ?`,
-		s.Name, deptValue(s.DepartmentID), s.Country, boolInt(s.Enabled), settingsJSON(s.Settings), store.TimeValue(time.Now()), s.ID)
+	res, err := tx.Exec(ctx, `UPDATE sites SET name = ?, department_id = ?, country = ?, emergency_caller_id = ?, enabled = ?, settings = ?,
+		updated_at = ? WHERE id = ?`,
+		s.Name, deptValue(s.DepartmentID), s.Country, s.EmergencyCallerID, boolInt(s.Enabled), settingsJSON(s.Settings),
+		store.TimeValue(time.Now()), s.ID)
 	if err != nil {
 		return nil, err
 	}

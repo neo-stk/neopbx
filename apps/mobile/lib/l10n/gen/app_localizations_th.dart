@@ -1630,6 +1630,15 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxPopupMore => 'ตัวเลือกเพิ่มเติม';
 
   @override
+  String get desktopFaxPopupPrintout => 'งานพิมพ์';
+
+  @override
+  String get desktopFaxPreviewReadyOff => 'งานพิมพ์จะแสดงช้าลงประมาณหนึ่งวินาที';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'เตรียมตัวอย่างแฟกซ์ไว้ล่วงหน้า';
+
+  @override
   String get desktopFaxPrintoutsLostOne => 'งานพิมพ์ 1 รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง';
 
   @override

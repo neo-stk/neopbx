@@ -115,6 +115,27 @@ type EmergencyCaller struct {
 	CallerID   string `json:"caller_id"`
 }
 
+// EmergencySite is the number an emergency call from a phone at a site
+// shows, and where it comes from (#1859): for a phone of the site's
+// department without a number of its own or of its extension.
+type EmergencySite struct {
+	SiteID       string `json:"site_id"`
+	Name         string `json:"name"`
+	DepartmentID string `json:"department_id"`
+	// CallerID is "" when each line shows its own number.
+	CallerID string `json:"caller_id"`
+	// Source is site, department or server; "" with no CallerID.
+	Source string `json:"source"`
+}
+
+// SiteSource is a site as the engine sees a phone there.
+type SiteSource struct {
+	ID, Name, DepartmentID string
+	// Device is a phone at the site: AtSite, its EmergencyDepartment,
+	// Country and SiteEmergencyCallerID as the directory gives them.
+	Device engine.Device
+}
+
 // PlanInput is what Plan works an emergency plan out from.
 type PlanInput struct {
 	Routing *engine.Routing
@@ -127,6 +148,8 @@ type PlanInput struct {
 	// that have an emergency caller ID of their own (on the extension or
 	// a device). Plan asks the engine what each shows.
 	Callers []CallerSource
+	// Sites are the sites the person may see.
+	Sites []SiteSource
 }
 
 // CallerSource is an extension, and its devices, as the engine knows
@@ -143,6 +166,9 @@ type CallerSource struct {
 type EmergencyPlanAnswer struct {
 	Routes  []EmergencyRoute  `json:"routes"`
 	Callers []EmergencyCaller `json:"callers"`
+	// SiteCallerIDs are the sites the person may see, with the number a
+	// phone there shows and why (#1859).
+	SiteCallerIDs []EmergencySite `json:"site_caller_ids"`
 }
 
 // Plan works out what an emergency call does with the engine's own
@@ -153,7 +179,7 @@ type EmergencyPlanAnswer struct {
 // not see are kept in their place without their id and counted.
 func Plan(in PlanInput) EmergencyPlanAnswer {
 	r := in.Routing
-	out := EmergencyPlanAnswer{Routes: []EmergencyRoute{}, Callers: []EmergencyCaller{}}
+	out := EmergencyPlanAnswer{Routes: []EmergencyRoute{}, Callers: []EmergencyCaller{}, SiteCallerIDs: []EmergencySite{}}
 	route := func(department string) EmergencyRoute {
 		// A department with its own country takes it for its devices at
 		// no site too (P156a).
@@ -229,6 +255,10 @@ func Plan(in PlanInput) EmergencyPlanAnswer {
 					DepartmentID: u.DepartmentID, DeviceID: d.ID, DeviceName: d.Name, CallerID: cid})
 			}
 		}
+	}
+	for _, s := range in.Sites {
+		cid, source := r.EmergencyCallerIDSource(engine.Extension{DepartmentID: s.DepartmentID}, s.Device)
+		out.SiteCallerIDs = append(out.SiteCallerIDs, EmergencySite{SiteID: s.ID, Name: s.Name, DepartmentID: s.DepartmentID, CallerID: cid, Source: source})
 	}
 	return out
 }
@@ -311,9 +341,10 @@ func Warning(r *engine.Routing, serverRoute bool, editsDepartment func(departmen
 
 // SiteLines says for each site with its own country whether its
 // department's emergency line carries its emergency calls (P156a): none
-// when the department has no line of its own, off when the line is off
-// or carries no outside calls, down when its sign-in fails or the
-// provider does not answer.
+// when the department has no line of its own, off when the line is off,
+// down when its sign-in fails or the provider does not answer. A chosen
+// line with outgoing calls off still takes emergency calls first (#1997),
+// so it is not off.
 func (rd Reader) SiteLines(ctx context.Context, q store.Querier, sites []calling.SiteEmergency) error {
 	for i := range sites {
 		s := &sites[i]
@@ -332,7 +363,7 @@ func (rd Reader) SiteLines(ctx context.Context, q store.Querier, sites []calling
 			s.Line = calling.SiteLineNone
 		case err != nil:
 			return err
-		case !t.Enabled || !t.Outbound:
+		case !t.Enabled:
 			s.Line = calling.SiteLineOff
 		case rd.Of(t).State == StateDown:
 			s.Line = calling.SiteLineDown

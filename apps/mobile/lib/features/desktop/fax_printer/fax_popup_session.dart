@@ -28,6 +28,39 @@ final faxPopupFactoryProvider = Provider<FaxPopupWindow Function()>((ref) {
   return () => FaxProcessWindow(window, ref.read(faxWindowProcessProvider));
 });
 
+/// The lines each phone system last let this person send faxes from: the fax
+/// window shows them in its first frame and fills in the current ones in place.
+final lastFaxBoxesProvider = Provider<Map<String, List<FaxBoxInfo>>>((ref) => {});
+
+/// Names Windows and print dialogs give a print job when the program gave none.
+const _genericJobNames = {
+  'local downlevel document',
+  'remote downlevel document',
+  'print document',
+  'document',
+  'untitled',
+  'no document name',
+  'printing',
+  'print job',
+};
+
+final _fileName = RegExp(r'\.[A-Za-z0-9]{1,5}$');
+
+/// What the fax window calls a printout: the document's name without the
+/// program's (`letter.txt - Notepad` is `letter.txt`), and [printout], the app's
+/// own word, for a name Windows made up or none. Never the .tif file the fax
+/// printer keeps its pages in.
+String printoutTitle(String? raw, String printout) {
+  var name = (raw ?? '').trim().replaceFirst(RegExp(r'\.tiff?$', caseSensitive: false), '').trim();
+  final parts = name.split(' - ');
+  if (parts.length > 1) {
+    final file = parts.where((part) => _fileName.hasMatch(part.trim())).firstOrNull;
+    if (file != null) name = file.trim();
+  }
+  if (name.isEmpty || _genericJobNames.contains(name.toLowerCase())) return printout;
+  return name;
+}
+
 class FaxPopupSession {
   FaxPopupSession(this.ref, this.controller, this.link, this.account, this.id, this.onClosed, {this.queued, this.name});
 
@@ -59,7 +92,8 @@ class FaxPopupSession {
   bool get refused => _refused;
   void Function(PrintoutAction)? _done;
   FaxDocument? _document;
-  List<FaxBoxInfo> _boxes = const [];
+  late List<FaxBoxInfo> _boxes = ref.read(lastFaxBoxesProvider)[account] ?? const [];
+  bool _boxesFresh = false;
   FaxUploadLimits? _limits;
   List<List<String>> _matches = const [];
   Timer? _searchTimer;
@@ -96,8 +130,8 @@ class FaxPopupSession {
         repository
             .sendableBoxes()
             .then((boxes) {
-              if (_closed || _boxes.isNotEmpty) return;
-              _boxes = boxes;
+              if (_closed || _boxesFresh) return;
+              _remember(boxes);
               _render();
             })
             .catchError((Object _) {}),
@@ -172,16 +206,22 @@ class FaxPopupSession {
     _render();
   }
 
+  void _remember(List<FaxBoxInfo> boxes) {
+    _boxes = boxes;
+    _boxesFresh = true;
+    ref.read(lastFaxBoxesProvider)[account] = boxes;
+  }
+
   void _render() {
     if (_closed) return;
     _window.update({
       'locale': localeTag(_locale),
       'theme': _mode.index,
       'image': _image,
-      'name': (_item?.name.isNotEmpty ?? false) ? _item!.name : (name ?? ''),
+      'name': printoutTitle((_item?.name.isNotEmpty ?? false) ? _item!.name : name, _l10n.desktopFaxPopupPrintout),
       'page': _page,
       'pages': _item?.pages ?? 0,
-      'ready': _document != null && _image != null && !_retry && _boxes.isNotEmpty,
+      'ready': _document != null && _image != null && !_retry && _boxesFresh && _boxes.isNotEmpty,
       'sending': _sending,
       'busy': _busy,
       'another': _another,
@@ -213,9 +253,7 @@ class FaxPopupSession {
         link.pages(item.id).then((bytes) {
           _document = FaxDocument(name: item.name, bytes: bytes, mediaType: 'image/tiff');
         }),
-        repository.sendableBoxes().then((boxes) {
-          _boxes = boxes;
-        }),
+        repository.sendableBoxes().then(_remember),
       ]);
       if (_boxes.isEmpty) {
         _error = _l10n.faxApiNoExtension;

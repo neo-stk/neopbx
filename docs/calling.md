@@ -606,8 +606,12 @@ A number of the emergency list, dialled from any device in any state:
   groups and order, only when every other trunk failed (#1997). A chosen emergency trunk keeps its
   place first whatever its outgoing setting, and a server whose only trunk takes no outgoing calls
   still places the call over it;
-- carries the emergency caller ID of the device, else of the extension, else of the department,
-  else of the server, always shown;
+- carries the emergency caller ID of the device, else of the extension, else of the site the
+  phone is at (#1859), else of the department, else of the server, always shown. At a site with
+  a country of its own the extension's counts only when the extension belongs to the site's
+  department, and the server's never; a visitor from a department that calls from elsewhere
+  shows the site's number before the site department's. Nothing checks that a site's number, or a
+  department's, is one its line may send: both are only checked for E.164 form;
 - is never queued behind anything, and is journalled with `emergency: true` and the direction
   `emergency`. So is one the engine hands to the failsafe because it cannot read the store: it
   judges the number as the failsafe does (every company's outside lines, the countries of the

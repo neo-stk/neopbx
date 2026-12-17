@@ -51,6 +51,8 @@ export const Site = v.object({
 	department_id: v.nullable(v.string()),
 	/** The site's own country for emergency numbers and tones; '' for the server's */
 	country: v.string(),
+	/** What an emergency call from a phone at the site shows (E.164), before the department's; '' for none */
+	emergency_caller_id: v.string(),
 	enabled: v.boolean(),
 	settings: SiteSettings,
 	paired: v.boolean(),
@@ -151,6 +153,8 @@ export interface SiteFields {
 	department_id?: string;
 	/** '' for the server's */
 	country?: string;
+	/** E.164; '' for none */
+	emergency_caller_id?: string;
 	enabled?: boolean;
 	settings?: SiteSettings;
 }

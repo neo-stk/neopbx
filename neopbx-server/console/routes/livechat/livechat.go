@@ -63,6 +63,7 @@ func Register(d *kit.Deps, a *authn.Service, s *widget.Service, c *chat.Service)
 	d.Router.Get("/api/live-chat/conversations/{id}/visitor", h.conversationVisitor, signedIn)
 	d.Router.Post("/api/live-chat/visitors/{id}/end", h.endVisitor, signedIn)
 	d.Router.Post("/api/live-chat/visitors/{id}/block", h.block, edit, step)
+	d.Router.Post("/api/live-chat/widgets/{id}/block-waiting", h.blockWaiting, edit, step)
 	d.Router.Get("/api/live-chat/blocks", h.listBlocks, edit)
 	d.Router.Delete("/api/live-chat/blocks/{id}", h.deleteBlock, edit, step)
 	if d.Housekeeping != nil {
@@ -73,6 +74,11 @@ func Register(d *kit.Deps, a *authn.Service, s *widget.Service, c *chat.Service)
 	}
 	if d.Jobs != nil {
 		d.Jobs.Every("live chat unanswered", time.Minute, func(ctx context.Context) {
+			// Notes which widgets are full before their unanswered chats
+			// end and make room for a moment (widget.FullGap).
+			if _, err := s.FullWidgets(ctx); err != nil && ctx.Err() == nil {
+				logging.Logf("live-chat", "ERROR: note full widgets: %v", err)
+			}
 			if _, err := s.EndUnanswered(ctx); err != nil && ctx.Err() == nil {
 				logging.Logf("live-chat", "ERROR: end unanswered chats: %v", err)
 			}
@@ -669,6 +675,24 @@ type blockInput struct {
 // MaxBlockHours is the longest block an agent sets: 30 days.
 const MaxBlockHours = 720
 
+// bindBlock reads how long and why to block: 24 hours when left out.
+func bindBlock(w http.ResponseWriter, r *http.Request) (blockInput, int, bool) {
+	var in blockInput
+	if !bind(w, r, &in) {
+		return in, 0, false
+	}
+	hours := 24
+	if in.Hours != nil {
+		hours = *in.Hours
+	}
+	in.Reason = strings.TrimSpace(in.Reason)
+	if hours < 1 || hours > MaxBlockHours || utf8.RuneCountInString(in.Reason) > 200 {
+		fail(w, r, "", widget.ErrBlockInvalid)
+		return in, 0, false
+	}
+	return in, hours, true
+}
+
 // block shuts the visitor's address out of the widget's department's live
 // chat widgets (chat and guest calls) for some hours, without touching the
 // console, SIP or other departments' widgets. Active sessions and guest
@@ -678,17 +702,8 @@ func (h *handlers) block(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in blockInput
-	if !bind(w, r, &in) {
-		return
-	}
-	hours := 24
-	if in.Hours != nil {
-		hours = *in.Hours
-	}
-	in.Reason = strings.TrimSpace(in.Reason)
-	if hours < 1 || hours > MaxBlockHours || utf8.RuneCountInString(in.Reason) > 200 {
-		fail(w, r, "", widget.ErrBlockInvalid)
+	in, hours, ok := bindBlock(w, r)
+	if !ok {
 		return
 	}
 	wid, _ := widget.ParseID(v.WidgetID)
@@ -723,6 +738,83 @@ func (h *handlers) block(w http.ResponseWriter, r *http.Request) {
 	}
 	h.s.EndBlockedAddress(r.Context(), dept, created.Address)
 	kit.OK(w, r, created)
+}
+
+// BlockedWaiting answers a block of a widget's waiting visitors: how
+// many addresses (an IPv6 address by its /64) it blocked, and how many
+// were blocked already.
+type BlockedWaiting struct {
+	Blocked int `json:"blocked"`
+	Skipped int `json:"skipped"`
+}
+
+// blockWaiting blocks the addresses of every visitor whose chat waits on
+// the widget (open and nobody answered it: what its waiting_chats
+// counts), as block does for one visitor, in one action for a full widget
+// (#1069). Like block, it ends those addresses' sessions and call grants
+// in the department, so their waiting chats end as ended by an agent.
+// One audit entry names the addresses.
+func (h *handlers) blockWaiting(w http.ResponseWriter, r *http.Request) {
+	x, ok := h.widgetOf(w, r, "chat.edit")
+	if !ok {
+		return
+	}
+	in, hours, ok := bindBlock(w, r)
+	if !ok {
+		return
+	}
+	wid, _ := widget.ParseID(x.ID)
+	dept, _ := widget.ParseID(x.DepartmentID)
+	addrs, err := h.s.WaitingAddresses(r.Context(), wid)
+	if err != nil {
+		routeutil.Internal(w, r, "read waiting visitors", err)
+		return
+	}
+	actor := authn.Actor(r)
+	now := h.s.Now()
+	var out BlockedWaiting
+	var blocked []string
+	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		out, blocked = BlockedWaiting{}, []string{}
+		seen := map[string]bool{}
+		for _, a := range addrs {
+			key, ok := widget.BlockAddress(a)
+			if !ok || seen[key] {
+				continue
+			}
+			seen[key] = true
+			_, err := widget.CreateBlock(r.Context(), tx, now, widget.NewBlock{
+				DepartmentID:  dept,
+				Address:       key,
+				Reason:        in.Reason,
+				CreatedByID:   actor.ID,
+				CreatedByName: actor.Name,
+				ExpiresAt:     now.Add(time.Duration(hours) * time.Hour),
+			})
+			if errors.Is(err, widget.ErrBlockExists) {
+				out.Skipped++
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			out.Blocked++
+			blocked = append(blocked, key)
+		}
+		return audit(r, tx, auditlog.Entry{
+			Action:       "live_chat.waiting_blocked",
+			TargetType:   "chat_widget",
+			TargetID:     x.ID,
+			DepartmentID: dept,
+			Details:      map[string]any{"blocked": out.Blocked, "skipped": out.Skipped, "hours": hours, "addresses": blocked},
+		})
+	})
+	if err != nil {
+		fail(w, r, "block waiting visitors", err)
+		return
+	}
+	h.s.EndBlockedAddresses(r.Context(), dept, blocked)
+	kit.OK(w, r, out)
 }
 
 func (h *handlers) listBlocks(w http.ResponseWriter, r *http.Request) {
@@ -857,6 +949,9 @@ type Busy struct {
 	Waiting    int    `json:"waiting"`
 	// WaitingChats is the widget's limit.
 	WaitingChats int `json:"waiting_chats"`
+	// CanBlock tells whether the caller may block the waiting visitors
+	// (chat.edit in the widget's department).
+	CanBlock bool `json:"can_block"`
 }
 
 // busy lists the full widgets whose chats the caller may see: chat.view in
@@ -891,7 +986,8 @@ func (h *handlers) busy(w http.ResponseWriter, r *http.Request) {
 		}
 		id, _ := widget.ParseID(x.ID)
 		if n := waiting[id]; n >= x.Limits.WaitingChats {
-			items = append(items, Busy{WidgetID: x.ID, WidgetName: x.Name, Waiting: n, WaitingChats: x.Limits.WaitingChats})
+			items = append(items, Busy{WidgetID: x.ID, WidgetName: x.Name, Waiting: n, WaitingChats: x.Limits.WaitingChats,
+				CanBlock: g.HasIn("chat.edit", dept)})
 		}
 	}
 	total := len(items)

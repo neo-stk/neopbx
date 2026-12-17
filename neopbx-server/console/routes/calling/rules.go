@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 )
 
 func (h *handlers) registerRules() {
@@ -452,6 +453,10 @@ type dryRunAnswer struct {
 	// CallerIDWarning is true for an emergency call whose first trunk
 	// cannot carry the emergency caller ID (decision P42).
 	CallerIDWarning bool `json:"caller_id_warning"`
+	// CallerIDSource says where an emergency call's caller ID comes from:
+	// device, extension, site, department or server; "" when each trunk
+	// shows its own number, and for other calls (#1859).
+	CallerIDSource string `json:"caller_id_source"`
 }
 
 type dryRunPassedRule struct {
@@ -517,6 +522,9 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 	}
 	out := dryRunAnswer{Kind: string(d.Kind), Dialled: d.Dialled, Number: d.Number, Emergency: d.Kind == engine.DecideEmergency,
 		Anonymous: d.Anonymous, RuleID: d.RuleID, Trunks: []dryRunTrunk{}, PassedRules: []dryRunPassedRule{}}
+	if out.Emergency {
+		_, out.CallerIDSource = routing.EmergencyCallerIDSource(u, dev)
+	}
 	if d.Kind == engine.DecideInternal {
 		out.Destination = &dryRunDestination{Kind: string(d.Destination.Kind), ID: d.Destination.ID,
 			Number: d.Destination.Number, Name: d.Destination.Extension.Name}
@@ -860,6 +868,14 @@ func (h *handlers) emergencyPlan(r *http.Request) (emergencyPlanned, error) {
 	if err != nil {
 		return emergencyPlanned{}, err
 	}
+	// The sites as the Sites page shows them: only to someone with
+	// trunk.view, whose sites of no department are listed for any scope
+	siteList := []lines.SiteSource{}
+	if g.Has("trunk.view") {
+		if siteList, err = emergencySites(ctx, h.d.Store, bothScopes(scope, g.Scope("trunk.view")), routing); err != nil {
+			return emergencyPlanned{}, err
+		}
+	}
 	plan := lines.Plan(lines.PlanInput{
 		Routing:  routing,
 		SeesLine: func(id string) bool { return visible[id] },
@@ -868,10 +884,40 @@ func (h *handlers) emergencyPlan(r *http.Request) (emergencyPlanned, error) {
 			return ok && scope.Contains(n)
 		},
 		Callers: callers,
+		Sites:   siteList,
 	})
 	out := emergencyPlanned{Answer: plan, Routing: routing, CallersTotal: len(plan.Callers)}
 	if len(out.Answer.Callers) > emergencyCallersShown {
 		out.Answer.Callers = out.Answer.Callers[:emergencyCallersShown]
+	}
+	return out, nil
+}
+
+// emergencySites are the sites a scope reaches (the sites page's
+// trunk.view and the plan's route.view), each with a phone there as the
+// directory gives it to the engine: at the site, with the site's
+// department, its own country when that differs from the server's, and
+// the site's emergency caller ID (#1859).
+func emergencySites(ctx context.Context, q store.Querier, scope access.Scope, r *engine.Routing) ([]lines.SiteSource, error) {
+	list, err := sites.List(ctx, q, scope)
+	if err != nil {
+		return nil, err
+	}
+	server := ""
+	if r.Plan != nil {
+		server = r.Plan.Country
+	}
+	out := []lines.SiteSource{}
+	for _, s := range list {
+		dept := ""
+		if s.DepartmentID != nil {
+			dept = idText(*s.DepartmentID)
+		}
+		dev := engine.Device{AtSite: true, EmergencyDepartment: dept, SiteEmergencyCallerID: s.EmergencyCallerID}
+		if s.Country != "" && s.Country != server && dept != "" {
+			dev.Country = s.Country
+		}
+		out = append(out, lines.SiteSource{ID: idText(s.ID), Name: s.Name, DepartmentID: dept, Device: dev})
 	}
 	return out, nil
 }

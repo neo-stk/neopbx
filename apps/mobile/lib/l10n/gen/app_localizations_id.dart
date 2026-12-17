@@ -1638,6 +1638,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopFaxPopupMore => 'Opsi lainnya';
 
   @override
+  String get desktopFaxPopupPrintout => 'Hasil cetak';
+
+  @override
+  String get desktopFaxPreviewReadyOff => 'Hasil cetak muncul sekitar satu detik lebih lambat.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Siapkan pratinjau faks';
+
+  @override
   String get desktopFaxPrintoutsLostOne => '1 cetakan hilang saat NeoPBX ditutup. Cetak lagi.';
 
   @override

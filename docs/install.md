@@ -22,9 +22,9 @@ What is there today, plainly:
   (`--from`), or the build of main the script pins by its SHA-256 (`--download`).
 - **HTTPS by NeoPBX.** The server answers HTTPS on port 443 with its own certificate: a
   self-signed one until you set the host name and choose Let's Encrypt (see [HTTPS](#https)).
-  Port 3376 stays plain HTTP for a reverse proxy. The native install does not turn HTTPS on by
-  itself yet (#207): it serves plain HTTP on port 3376 until you set `NEOPBX_HTTPS=on` in its
-  settings file and run an update, which writes the unit again.
+  Port 3376 stays plain HTTP for a reverse proxy. The Docker and the native install both turn
+  HTTPS on in a new settings file; an update adds the HTTPS keys to an older file commented out,
+  so it keeps running as before.
 - **Linux only.** Both containers use the host's network. Docker Desktop on Windows and macOS
   runs containers in a virtual machine, whose network is not the computer's, so phones cannot
   reach Asterisk there the way this compose file expects.
@@ -107,7 +107,8 @@ The installer:
    settings it lacks are added at its end, commented out, so an update never changes how the server
    runs (an install from before HTTPS stays on plain HTTP). To start with your own values, write
    `.env` before the
-   install.
+   install. Each install and update sets `.env` to mode 0640, owner root, group 5061 (the server's):
+   the server's container mounts it read-only for its backups ([backup.md](backup.md)).
 4. Checks the ports, copies `compose.yml` and `neopbx-docker.sh` into `/opt/neopbx`, and makes the
    data folders with their owners (see [Folders and owners](#folders-and-owners)).
 5. Loads or pulls the images, starts the stack, and waits until both containers are healthy and
@@ -414,6 +415,9 @@ checks the folders, loads or pulls the images, and:
    (`neopbx-server sip-keeper status` prints 0). It waits up to a minute for those calls to end;
    otherwise the old keeper keeps running and the next update replaces it. `--force` does not
    change this.
+4. Once all of that is healthy, removes the server's and Asterisk's images that are older than
+   the ones the update replaced. The replaced images stay as the way back, and an image a
+   container still runs (an Asterisk or a SIP keeper that waits for calls) is never removed.
 
 ### From a checkout to another machine
 
@@ -490,7 +494,7 @@ P20), and its failsafe dialplan carries emergency and inbound calls then.
 
 It needs Debian 12 or 13 or Ubuntu 22.04 or 24.04 on amd64 or arm64, with systemd, and nothing
 else installed that listens on the [ports](#ports). The ports are the same as in the Docker
-install, without 443 and 80: the native server serves plain HTTP on 3376 until #207. Asterisk from the distribution must not be installed: the installer refuses an
+install. Asterisk from the distribution must not be installed: the installer refuses an
 `asterisk.service` and an `/etc/asterisk` NeoPBX did not write.
 
 ### Install natively

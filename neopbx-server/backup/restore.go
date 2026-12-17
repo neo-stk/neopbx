@@ -337,13 +337,15 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 			return fail(err)
 		}
 	}
+	// The settings file beside the data belongs to the restore prepared
+	// last: this one's, else none. A Stage, a failed restore or a
+	// standby's sync leaves an earlier one where it is.
 	if envFile := filepath.Join(s.Dir, "settings", "neopbx.env"); fileExists(envFile) {
-		if err := copyTree(envFile, filepath.Join(cfg.DataDir, RestoredEnvFile)+".tmp"); err != nil {
+		if err := putRestoredEnv(envFile, cfg.DataDir); err != nil {
 			return fail(err)
 		}
-		if err := os.Rename(filepath.Join(cfg.DataDir, RestoredEnvFile)+".tmp", filepath.Join(cfg.DataDir, RestoredEnvFile)); err != nil {
-			return fail(err)
-		}
+	} else if err := os.Remove(filepath.Join(cfg.DataDir, RestoredEnvFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fail(err)
 	}
 	if err := writePlan(cfg.DataDir, p); err != nil {
 		return fail(err)
@@ -805,6 +807,43 @@ func copyTree(src, dst string) error {
 		}
 		return nil
 	})
+}
+
+// putRestoredEnv puts the backup's settings file beside the data, always
+// 0600 whatever the backup's file list says: it holds the passwords and
+// keys of the server it came from.
+func putRestoredEnv(src, dataDir string) error {
+	dst := filepath.Join(dataDir, RestoredEnvFile)
+	tmp := dst + ".tmp"
+	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	// O_EXCL: a file or link someone put there in between is not written
+	// through
+	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	if err == nil {
+		err = out.Chmod(0o600)
+	}
+	if err == nil {
+		err = out.Sync()
+	}
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, dst)
 }
 
 func copyFile(src, dst string, mode fs.FileMode) error {
