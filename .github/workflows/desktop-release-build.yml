@@ -99,19 +99,11 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: bash tool/desktop_release_build.sh "$VERSION"
 
-      # This system's names only (releasesign desktop-names), and their sums as this job's output
-      - name: The packages and their sums
+      # Their sums as this job's output; the sign job checks the names and the sums
+      # (apps/mobile/tool/desktop_release_check.sh)
+      - name: The packages' sums
         id: sums
-        env:
-          VERSION: ${{ inputs.version }}
-          PART: ${{ inputs.part }}
         run: |
-          names=$(cd neopbx-server && go run ./cmd/releasesign desktop-names -version "$VERSION" -os "$PART")
-          have=$(cd apps/mobile/build/packages && ls -1 | LC_ALL=C sort)
-          if [ "$have" != "$(printf '%s\n' "$names" | LC_ALL=C sort)" ]; then
-            echo "::error::build/packages is not the $PART set: $have"
-            exit 1
-          fi
           sums=$(bash apps/mobile/tool/desktop_release_sums.sh apps/mobile/build/packages)
           printf '%s\n' "$sums"
           { echo "sums<<SUMS_END"; printf '%s\n' "$sums"; echo "SUMS_END"; } >> "$GITHUB_OUTPUT"
