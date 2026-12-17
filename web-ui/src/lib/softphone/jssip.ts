@@ -370,8 +370,12 @@ class JsSIPUA implements SipUA {
 		this.reconnect();
 	}
 
-	call(target: string, stream: MediaStream): SipSession {
-		const rtc = this.ua.call(target, { mediaStream: stream, pcConfig: pcConfig() });
+	call(target: string, stream: MediaStream, headers?: string[]): SipSession {
+		const rtc = this.ua.call(target, {
+			mediaStream: stream,
+			pcConfig: pcConfig(),
+			...(headers?.length ? { extraHeaders: headers } : {})
+		});
 		return new JsSIPSession(rtc);
 	}
 

@@ -167,7 +167,11 @@ class CallerUi {
 			return false;
 		}
 		try {
-			await caller.dial(n);
+			const here = await caller.place(n);
+			if (here === null) {
+				const device = caller.myDevices.find((d) => d.id === caller.choice.device);
+				this.say(t('caller.dial.rings_on', { device: device?.name ?? '' }));
+			}
 			this.number = '';
 			this.dtmf = '';
 			this.browsing = false;

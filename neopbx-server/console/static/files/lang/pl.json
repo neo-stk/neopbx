@@ -301,6 +301,7 @@
     "call_quality_invalid": "Podsumowanie jakości zawiera liczbę spoza zakresu lub słowo, którego serwer nie zna.",
     "call_quality_no_call": "Żadne odebrane połączenie tego urządzenia nie pasuje do podsumowania.",
     "call_recording_not_found": "To nagranie nie istnieje.",
+    "caller_id_not_allowed": "Twoje połączenia nie mogą pokazywać tego numeru. Wybierz numer z listy.",
     "calls_not_joinable": "Tych dwóch połączeń nie można złączyć.",
     "cannot_manage_account": "Nie możesz zmienić tego konta.",
     "certificate_ca_certificate": "Klucz należy do certyfikatu urzędu certyfikacji. Podaj własny certyfikat serwera.",
@@ -1863,6 +1864,7 @@
       "record": "Nagrywaj",
       "resume": "Wznów",
       "second_call": "Druga rozmowa",
+      "shown": "Wyświetlany: {number}",
       "swap": "Przełącz",
       "take_fax": "Odbierz jako faks",
       "transfer": "Przekaż",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Zadzwoń",
+      "call_from": "Dzwoń z",
       "call_name": "Zadzwoń do {name}",
       "emergency_back": "Połączenia znowu wychodzą.",
       "empty": "Wpisz nazwę lub numer",
@@ -1891,6 +1894,8 @@
       "keys": "Klawisze",
       "nothing_typed": "Nic nie wpisano",
       "plus": "Dodaj znak plus",
+      "rings_on": "{device} dzwoni. Odbierz, a połączenie się rozpocznie.",
+      "show_number": "Wyświetlany numer",
       "title": "Klawiatura numeryczna",
       "tones_sent": "Wysłane tony",
       "tones_to": "Klawisze wysyłają tony do {name}"

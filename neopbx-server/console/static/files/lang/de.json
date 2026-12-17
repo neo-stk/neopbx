@@ -301,6 +301,7 @@
     "call_quality_invalid": "Die Zusammenfassung der Gesprächsqualität enthält eine Zahl außerhalb des erlaubten Bereichs oder ein unbekanntes Wort.",
     "call_quality_no_call": "Kein angenommenes Gespräch dieses Geräts passt zu der Zusammenfassung.",
     "call_recording_not_found": "Diese Aufzeichnung gibt es nicht.",
+    "caller_id_not_allowed": "Diese Nummer kannst du bei deinen Anrufen nicht anzeigen. Wähl eine aus der Liste.",
     "calls_not_joinable": "Diese beiden Anrufe lassen sich nicht verbinden.",
     "cannot_manage_account": "Du kannst dieses Konto nicht ändern.",
     "certificate_ca_certificate": "Der Schlüssel gehört zu einem CA-Zertifikat. Gib das eigene Zertifikat des Servers an.",
@@ -1863,6 +1864,7 @@
       "record": "Aufnehmen",
       "resume": "Fortsetzen",
       "second_call": "Zweiter Anruf",
+      "shown": "Angezeigt: {number}",
       "swap": "Wechseln",
       "take_fax": "Als Fax annehmen",
       "transfer": "Weiterleiten",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Anrufen",
+      "call_from": "Anrufen von",
       "call_name": "{name} anrufen",
       "emergency_back": "Anrufe sind wieder möglich.",
       "empty": "Name oder Nummer eingeben",
@@ -1891,6 +1894,8 @@
       "keys": "Tasten",
       "nothing_typed": "Nichts eingegeben",
       "plus": "Pluszeichen einfügen",
+      "rings_on": "{device} klingelt. Nimm ab, dann startet der Anruf.",
+      "show_number": "Angezeigte Nummer",
       "title": "Wähltastatur",
       "tones_sent": "Gesendete Töne",
       "tones_to": "Tasten senden Töne an {name}"

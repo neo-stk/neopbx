@@ -245,6 +245,13 @@ describe('calls', () => {
 		expect(r.media.playing('ringback')).toBe(0);
 	});
 
+	test('asks for the chosen number in the INVITE, and sends nothing without one (#402)', async () => {
+		await registered();
+		await phone.call('+493023125999', '+493023125030');
+		await phone.call('202');
+		expect(r.ua().headers).toEqual([['X-NeoPBX-Caller-ID: +493023125030'], undefined]);
+	});
+
 	test('refuses what is not a number', async () => {
 		await registered();
 		await expect(phone.call('sip:evil@example.com')).rejects.toThrow();

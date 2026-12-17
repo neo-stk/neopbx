@@ -79,6 +79,13 @@
 			!caller.colleagues.some((x) => sameNumber(x.number, current.remote.number))
 	);
 	const ownCall = $derived(current ? caller.ownCallOf(current) : null);
+	// The number the outside call really shows, once its line took it: the
+	// routing may use another line than the chosen number's (#402)
+	const shown = $derived(
+		(caller.callerIds?.items.length ?? 0) > 1 && ownCall?.shown_number && ownCall.shown_number !== 'anonymous'
+			? ownCall.shown_number
+			: ''
+	);
 	const faxView = $derived(
 		faxCallView(ownCall, (id) => {
 			const box = callerFax.boxes.find((b) => b.id === id);
@@ -172,6 +179,7 @@
 			...callView(named(current), ctx),
 			movedTo,
 			fax: faxView,
+			shown,
 			...(conference
 				? { name: conferenceName(conference.parties, (n, f) => caller.nameOf(n, f)), meta: '' }
 				: {})

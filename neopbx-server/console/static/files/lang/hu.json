@@ -301,6 +301,7 @@
     "call_quality_invalid": "A minőségi összesítőben tartományon kívüli szám vagy a szerver számára ismeretlen szó van.",
     "call_quality_no_call": "Az eszköz egyetlen fogadott hívása sem illik az összesítőhöz.",
     "call_recording_not_found": "Ez a felvétel nem létezik.",
+    "caller_id_not_allowed": "A hívásaid nem jeleníthetik meg ezt a számot. Válassz egyet a listából.",
     "calls_not_joinable": "Ez a két hívás nem kapcsolható össze.",
     "cannot_manage_account": "Nem módosíthatod ezt a fiókot.",
     "certificate_ca_certificate": "A kulcs egy CA-tanúsítványhoz tartozik. Add meg a kiszolgáló saját tanúsítványát.",
@@ -1863,6 +1864,7 @@
       "record": "Felvétel",
       "resume": "Folytatás",
       "second_call": "Második hívás",
+      "shown": "Megjelenik: {number}",
       "swap": "Váltás",
       "take_fax": "Átvétel faxként",
       "transfer": "Átkapcsolás",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Hívás",
+      "call_from": "Hívás innen",
       "call_name": "{name} hívása",
       "emergency_back": "A hívások újra kimennek.",
       "empty": "Írj be egy nevet vagy számot",
@@ -1891,6 +1894,8 @@
       "keys": "Billentyűk",
       "nothing_typed": "Nincs beírva semmi",
       "plus": "Pluszjel hozzáadása",
+      "rings_on": "{device} csörög. Vedd fel, és indul a hívás.",
+      "show_number": "Megjelenített szám",
       "title": "Tárcsázó",
       "tones_sent": "Elküldött hangok",
       "tones_to": "A billentyűk hangot küldenek neki: {name}"

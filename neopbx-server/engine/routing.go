@@ -389,3 +389,61 @@ func (o OutboundRule) matches(dialled string, u Extension) bool {
 	}
 	return o.Extensions == "" || inExtensions(o.Extensions, u.Number)
 }
+
+// CallerIDs lists the numbers (E.164) an outside call of u may show
+// (#402): its own outbound caller ID first, then the main numbers and
+// numbers of the enabled outbound trunks its department may use that
+// belong to its department or company (ownsNumber), each once.
+func (r *Routing) CallerIDs(u Extension) []string {
+	var out []string
+	add := func(n string) {
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	ids := make([]string, 0, len(r.Trunks))
+	for id := range r.Trunks {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	var all, own []string
+	for _, id := range ids {
+		t := r.Trunks[id]
+		if !t.Enabled || !t.Outbound || !r.usable(t, u.DepartmentID) {
+			continue
+		}
+		for _, n := range append([]string{t.MainNumber}, t.Numbers...) {
+			all = append(all, n)
+			if r.ownsNumber(t, n, u.DepartmentID) {
+				own = append(own, n)
+			}
+		}
+	}
+	// The extension's own number as the admin set it, when a usable line
+	// carries it
+	if slices.Contains(all, u.OutboundCallerID) {
+		add(u.OutboundCallerID)
+	}
+	for _, n := range own {
+		add(n)
+	}
+	return out
+}
+
+// ownsNumber reports whether number n of line t belongs to the department
+// dept: a DID of that department, or a number of no department (the
+// company's) in the department's company. In single-company mode every
+// number of no department is the company's; in multi-company mode, where
+// a department is a company, only on a line assigned to that department
+// alone. Another department's DID never is, nor, on a line shared by
+// companies, a number of no department.
+func (r *Routing) ownsNumber(t Trunk, n, dept string) bool {
+	if d, ok := r.DIDs[n]; ok && d.DepartmentID != "" {
+		return d.DepartmentID == dept
+	}
+	if !r.MultiCompany {
+		return true
+	}
+	_, mine := t.Departments[dept]
+	return mine && len(t.Departments) == 1
+}

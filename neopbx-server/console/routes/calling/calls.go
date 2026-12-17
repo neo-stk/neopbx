@@ -30,6 +30,7 @@ func (h *handlers) registerCalls() {
 	d.Router.Get("/api/calls/live", h.liveCalls, d.RequireAuth)
 	d.Router.Get("/api/calls/{id}", h.getCall, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/hangup", h.hangUp, d.RequireAuth)
+	h.registerCallerIDs()
 }
 
 // ownExtension is the extension of the signed-in account, "" for none.
@@ -357,6 +358,9 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		DeviceID    string `json:"device_id"`
 		Number      string `json:"number"`
 		Anonymous   bool   `json:"anonymous"`
+		// CallerID is the number to show on an outside call (#402), one
+		// of GET /api/me/caller-ids; "" shows the usual one
+		CallerID string `json:"caller_id"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -394,11 +398,24 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
 		return
 	}
+	if in.CallerID != "" {
+		// Only a number the extension may show, checked here and again by
+		// the engine (#402)
+		list, _, err := h.callerIDs(r.Context(), x)
+		if err != nil {
+			routeutil.Internal(w, r, "caller ids", err)
+			return
+		}
+		if !slices.ContainsFunc(list, func(c callerID) bool { return c.Number == in.CallerID }) {
+			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.caller_id_not_allowed", "caller_id_not_allowed")
+			return
+		}
+	}
 	if h.d.PBX == nil {
 		off(w, r)
 		return
 	}
-	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous,
+	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous, CallerID: in.CallerID,
 		Own: mine && authn.SignedIn(r), Personal: mine})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
@@ -413,9 +430,23 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	}
 	routeutil.AuditAfter(r, h.d, "call.started", id, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.started", TargetType: "call", TargetID: id, DepartmentID: x.DepartmentID,
-			Details: calling.AuditNumber(r.Context(), tx, map[string]any{"extension": x.Number}, in.Number)})
+			Details: calling.AuditNumber(r.Context(), tx, startedDetails(x.Number, in.CallerID, in.DeviceID), in.Number)})
 	})
 	kit.Created(w, r, callStarted{ID: id})
+}
+
+// startedDetails are the audit details of a started call: the extension,
+// and the number it shows and the device it is placed from when the
+// person chose them (#402).
+func startedDetails(extension, callerID, deviceID string) map[string]any {
+	d := map[string]any{"extension": extension}
+	if callerID != "" {
+		d["caller_id"] = callerID
+	}
+	if deviceID != "" {
+		d["device_id"] = deviceID
+	}
+	return d
 }
 
 // hangUp ends a live call: one of the person's own, or any call of a

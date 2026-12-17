@@ -301,6 +301,7 @@
     "call_quality_invalid": "Opsummeringen af opkaldskvaliteten har et tal uden for området eller et ord, serveren ikke kender.",
     "call_quality_no_call": "Intet besvaret opkald fra denne enhed passer til opsummeringen.",
     "call_recording_not_found": "Denne optagelse findes ikke.",
+    "caller_id_not_allowed": "Dine opkald kan ikke vise dette nummer. Vælg et fra listen.",
     "calls_not_joinable": "De to opkald kan ikke forbindes.",
     "cannot_manage_account": "Du kan ikke ændre denne konto.",
     "certificate_ca_certificate": "Nøglen hører til et CA-certifikat. Angiv serverens eget certifikat.",
@@ -1863,6 +1864,7 @@
       "record": "Optag",
       "resume": "Genoptag",
       "second_call": "Andet opkald",
+      "shown": "Vises: {number}",
       "swap": "Skift",
       "take_fax": "Tag som fax",
       "transfer": "Viderestil",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Ring op",
+      "call_from": "Ring fra",
       "call_name": "Ring til {name}",
       "emergency_back": "Opkald går igennem igen.",
       "empty": "Skriv et navn eller nummer",
@@ -1891,6 +1894,8 @@
       "keys": "Taster",
       "nothing_typed": "Intet skrevet",
       "plus": "Tilføj et plustegn",
+      "rings_on": "{device} ringer. Tag den, så starter opkaldet.",
+      "show_number": "Vist nummer",
       "title": "Taltastatur",
       "tones_sent": "Sendte toner",
       "tones_to": "Tasterne sender toner til {name}"

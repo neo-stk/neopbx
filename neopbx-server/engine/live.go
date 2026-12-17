@@ -79,6 +79,10 @@ type CallSnapshot struct {
 	// a diverted call and say "missed" only for MissedAsFax.
 	FaxDiverted bool
 	MissedAsFax bool
+	// CallerIDPresented is the number an outside call shows on the line
+	// it went out on (E.164, "anonymous" for a hidden one), once a line
+	// took it; "" before and for other calls.
+	CallerIDPresented string
 }
 
 // OnCall lists the extensions that are in the call now: its caller until

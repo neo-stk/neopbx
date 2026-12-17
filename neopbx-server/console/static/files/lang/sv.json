@@ -301,6 +301,7 @@
     "call_quality_invalid": "Kvalitetssammanfattningen har ett tal utanför intervallet eller ett ord som servern inte känner till.",
     "call_quality_no_call": "Inget besvarat samtal från den här enheten passar sammanfattningen.",
     "call_recording_not_found": "Den här inspelningen finns inte.",
+    "caller_id_not_allowed": "Dina samtal kan inte visa det här numret. Välj ett från listan.",
     "calls_not_joinable": "De två samtalen kan inte kopplas ihop.",
     "cannot_manage_account": "Du kan inte ändra det här kontot.",
     "certificate_ca_certificate": "Nyckeln hör till ett CA-certifikat. Ange serverns eget certifikat.",
@@ -1863,6 +1864,7 @@
       "record": "Spela in",
       "resume": "Återuppta",
       "second_call": "Andra samtalet",
+      "shown": "Visas: {number}",
       "swap": "Växla",
       "take_fax": "Ta emot som fax",
       "transfer": "Koppla vidare",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Ring",
+      "call_from": "Ring från",
       "call_name": "Ring {name}",
       "emergency_back": "Samtal går ut igen.",
       "empty": "Skriv ett namn eller nummer",
@@ -1891,6 +1894,8 @@
       "keys": "Knappar",
       "nothing_typed": "Inget skrivet",
       "plus": "Lägg till ett plustecken",
+      "rings_on": "{device} ringer. Svara så startar samtalet.",
+      "show_number": "Visat nummer",
       "title": "Knappsats",
       "tones_sent": "Skickade toner",
       "tones_to": "Knapparna skickar toner till {name}"

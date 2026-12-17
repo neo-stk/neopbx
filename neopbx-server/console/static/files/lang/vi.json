@@ -301,6 +301,7 @@
     "call_quality_invalid": "Bản tóm tắt chất lượng có một số nằm ngoài phạm vi hoặc một từ máy chủ không biết.",
     "call_quality_no_call": "Không có cuộc gọi đã trả lời nào của thiết bị này khớp với bản tóm tắt.",
     "call_recording_not_found": "Bản ghi âm này không tồn tại.",
+    "caller_id_not_allowed": "Cuộc gọi của bạn không thể hiển thị số này. Hãy chọn một số trong danh sách.",
     "calls_not_joinable": "Không thể nối hai cuộc gọi này.",
     "cannot_manage_account": "Bạn không thể sửa đổi tài khoản này.",
     "certificate_ca_certificate": "Khóa thuộc về chứng chỉ CA. Hãy cung cấp chứng chỉ của chính máy chủ.",
@@ -1863,6 +1864,7 @@
       "record": "Ghi âm",
       "resume": "Tiếp tục",
       "second_call": "Cuộc gọi thứ hai",
+      "shown": "Hiển thị: {number}",
       "swap": "Đổi",
       "take_fax": "Nhận thành fax",
       "transfer": "Chuyển",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Gọi",
+      "call_from": "Gọi từ",
       "call_name": "Gọi {name}",
       "emergency_back": "Đã gọi được trở lại.",
       "empty": "Nhập tên hoặc số",
@@ -1891,6 +1894,8 @@
       "keys": "Phím",
       "nothing_typed": "Chưa nhập gì",
       "plus": "Thêm dấu cộng",
+      "rings_on": "{device} đang đổ chuông. Nhấc máy để bắt đầu cuộc gọi.",
+      "show_number": "Số hiển thị",
       "title": "Bàn phím quay số",
       "tones_sent": "Âm đã gửi",
       "tones_to": "Phím gửi âm tới {name}"

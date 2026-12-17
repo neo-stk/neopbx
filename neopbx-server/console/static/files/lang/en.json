@@ -301,6 +301,7 @@
     "call_quality_invalid": "The quality summary has a number out of range or a word the server does not know.",
     "call_quality_no_call": "No answered call of this device fits the summary.",
     "call_recording_not_found": "This recording does not exist.",
+    "caller_id_not_allowed": "Your calls can't show this number. Pick one from the list.",
     "calls_not_joinable": "These two calls cannot be joined.",
     "cannot_manage_account": "You cannot change this account.",
     "certificate_ca_certificate": "The key belongs to a CA certificate. Give the server's own certificate.",
@@ -1863,6 +1864,7 @@
       "record": "Record",
       "resume": "Resume",
       "second_call": "Second call",
+      "shown": "Shown: {number}",
       "swap": "Swap",
       "take_fax": "Take as fax",
       "transfer": "Transfer",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Call",
+      "call_from": "Call from",
       "call_name": "Call {name}",
       "emergency_back": "Calls go out again.",
       "empty": "Type a name or number",
@@ -1891,6 +1894,8 @@
       "keys": "Keys",
       "nothing_typed": "Nothing typed",
       "plus": "Add a plus sign",
+      "rings_on": "{device} rings. Pick up and the call starts.",
+      "show_number": "Number shown",
       "title": "Dial pad",
       "tones_sent": "Tones sent",
       "tones_to": "Keys send tones to {name}"

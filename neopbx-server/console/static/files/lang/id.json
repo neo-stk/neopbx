@@ -301,6 +301,7 @@
     "call_quality_invalid": "Ringkasan kualitas berisi angka di luar rentang atau kata yang tidak dikenal server.",
     "call_quality_no_call": "Tidak ada panggilan yang dijawab dari perangkat ini yang cocok dengan ringkasan.",
     "call_recording_not_found": "Rekaman ini tidak ada.",
+    "caller_id_not_allowed": "Panggilan Anda tidak dapat menampilkan nomor ini. Pilih satu dari daftar.",
     "calls_not_joinable": "Kedua panggilan ini tidak dapat disambungkan.",
     "cannot_manage_account": "Anda tidak dapat mengubah akun ini.",
     "certificate_ca_certificate": "Kunci milik sertifikat CA. Berikan sertifikat milik server sendiri.",
@@ -1863,6 +1864,7 @@
       "record": "Rekam",
       "resume": "Lanjutkan",
       "second_call": "Panggilan kedua",
+      "shown": "Ditampilkan: {number}",
       "swap": "Tukar",
       "take_fax": "Terima sebagai faks",
       "transfer": "Alihkan",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Telepon",
+      "call_from": "Telepon dari",
       "call_name": "Telepon {name}",
       "emergency_back": "Panggilan bisa keluar lagi.",
       "empty": "Ketik nama atau nomor",
@@ -1891,6 +1894,8 @@
       "keys": "Tombol",
       "nothing_typed": "Belum ada yang diketik",
       "plus": "Tambahkan tanda plus",
+      "rings_on": "{device} berdering. Angkat dan panggilan dimulai.",
+      "show_number": "Nomor yang ditampilkan",
       "title": "Papan panggil",
       "tones_sent": "Nada terkirim",
       "tones_to": "Tombol mengirim nada ke {name}"

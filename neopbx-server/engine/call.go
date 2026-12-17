@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -304,6 +305,9 @@ type Call struct {
 	// their own click to call): their setting for the number on outside
 	// calls applies to it (P161 (1)).
 	personal bool
+	// callerID is the number the person chose to show on an outside call
+	// (#402): from POST /api/calls, or the web caller's X-NeoPBX-Caller-ID.
+	callerID string
 	// callerFor is the extension the caller calls for (setCaller), also
 	// when the caller's leg is no device of it, such as a meeting's
 	// dial-out (CallerExtensionID).
@@ -582,6 +586,16 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		decideFn = DecideOwn
 	}
 	d, err := decideFn(ctx, e.cfg.Directory, routing, from, dev, number, anonymous)
+	// An outside call shows the number the person chose, when it is one
+	// they may show (#402); an emergency call never does
+	if err == nil && d.Kind == DecideOutbound {
+		if chosen := c.chosenCallerID(dev); chosen != "" && chosen != from.OutboundCallerID &&
+			slices.Contains(routing.CallerIDs(from), chosen) {
+			own := from
+			own.OutboundCallerID = chosen
+			d, err = decideFn(ctx, e.cfg.Directory, routing, own, dev, number, anonymous)
+		}
+	}
 	cancel()
 	if err != nil {
 		e.log.Error("directory failed", "call", c.ID, "number", e.loggable(number), "err", err)
@@ -1598,7 +1612,7 @@ func (c *Call) snapshot() CallSnapshot {
 		DepartmentID: c.rec.DepartmentID, TrunkID: c.rec.TrunkID, Emergency: c.rec.Emergency, HelpLine: c.helpLine,
 		StartedAt: c.rec.StartedAt, AnsweredAt: c.rec.AnsweredAt, EndedAt: c.rec.EndedAt, Outcome: c.rec.Outcome,
 		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
-		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(),
+		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
 	}
 	if len(s.WakeDevices) > 0 {
 		s.WakeCaller = c.shownCaller(Device{})
@@ -1640,4 +1654,25 @@ func (c *Call) snapshot() CallSnapshot {
 		}
 	}
 	return s
+}
+
+// CallerIDHeader is the SIP header in which the web caller names the
+// number to show on an outside call (#402).
+const CallerIDHeader = "X-NeoPBX-Caller-ID"
+
+// chosenCallerID is the number the person chose to show: the call's own
+// choice, else the header of the device's INVITE.
+func (c *Call) chosenCallerID(dev Device) string {
+	if c.callerID != "" || c.caller == nil || dev.ID == "" {
+		return c.callerID
+	}
+	var v string
+	ch := c.caller.Channel
+	c.Do("read caller id header", func(ctx context.Context, p asterisk.Port) error {
+		var err error
+		v, err = p.Variable(ctx, ch, "PJSIP_HEADER(read,"+CallerIDHeader+")")
+		return err
+	})
+	c.callerID = strings.TrimSpace(v)
+	return c.callerID
 }

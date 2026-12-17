@@ -143,6 +143,18 @@ function callHandlers() {
 	};
 }
 
+test('the call screen says which number an outside call really shows (#402)', () => {
+	const { unmount } = render(CallPanel, {
+		call: { ...baseCall, shown: '+493023125002' },
+		features: baseFeatures,
+		on: callHandlers()
+	});
+	expect(screen.getByText('Shown: +49 30 23125 002')).toBeInTheDocument();
+	unmount();
+	render(CallPanel, { call: baseCall, features: baseFeatures, on: callHandlers() });
+	expect(screen.queryByText(/^Shown:/)).toBeNull();
+});
+
 describe('Move this call', () => {
 	test('shows Move this call only when enabled, disables it while ringing and shows the status line', async () => {
 		const on = callHandlers();

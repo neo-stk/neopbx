@@ -301,6 +301,7 @@
     "call_quality_invalid": "Souhrn kvality hovoru obsahuje číslo mimo rozsah nebo slovo, které server nezná.",
     "call_quality_no_call": "K souhrnu neodpovídá žádný přijatý hovor tohoto zařízení.",
     "call_recording_not_found": "Tato nahrávka neexistuje.",
+    "caller_id_not_allowed": "Vaše hovory nemohou zobrazit toto číslo. Vyberte číslo ze seznamu.",
     "calls_not_joinable": "Tyto dva hovory nelze spojit.",
     "cannot_manage_account": "Tento účet nemůžete změnit.",
     "certificate_ca_certificate": "Klíč patří k certifikátu certifikační autority. Zadej vlastní certifikát serveru.",
@@ -1863,6 +1864,7 @@
       "record": "Nahrávat",
       "resume": "Pokračovat",
       "second_call": "Druhý hovor",
+      "shown": "Zobrazeno: {number}",
       "swap": "Přepnout",
       "take_fax": "Přijmout jako fax",
       "transfer": "Přepojit",
@@ -1882,6 +1884,7 @@
     },
     "dial": {
       "call": "Volat",
+      "call_from": "Volat z",
       "call_name": "Volat {name}",
       "emergency_back": "Volání znovu funguje.",
       "empty": "Napište jméno nebo číslo",
@@ -1891,6 +1894,8 @@
       "keys": "Klávesy",
       "nothing_typed": "Nic nenapsáno",
       "plus": "Přidat znak plus",
+      "rings_on": "{device} zvoní. Zvedněte a hovor začne.",
+      "show_number": "Zobrazené číslo",
       "title": "Číselník",
       "tones_sent": "Odeslané tóny",
       "tones_to": "Klávesy posílají tóny na {name}"

@@ -7693,11 +7693,26 @@
           "in": "body",
           "type": "bool",
           "help": "hide the caller's number"
+        },
+        {
+          "name": "caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "the number to show, one of neopbx calls caller-ids",
+          "field": "caller_id"
         }
       ],
       "exec": true,
       "examples": [
         "neopbx calls make --number 03023125999"
+      ]
+    },
+    {
+      "name": "calls caller-ids",
+      "summary": "List the numbers your outside calls may show, your own first.",
+      "route": "GET /api/me/caller-ids",
+      "examples": [
+        "neopbx calls caller-ids"
       ]
     },
     {

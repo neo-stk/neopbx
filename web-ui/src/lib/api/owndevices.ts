@@ -11,6 +11,8 @@
  *   POST   /api/me/calls/{id}/take         take one on the device that asks
  *   POST   /api/me/calls/{id}/voicemail    send a ringing call straight to your voicemail
  *   POST   /api/me/calls/{id}/reply        send a short chat or SMS reply and decline
+ *   GET    /api/me/caller-ids              the numbers your outside calls may show (MyCallerIDs)
+ *   POST   /api/calls                      a call from a device of yours: it rings, then dials
  */
 
 import * as v from 'valibot';
@@ -80,6 +82,8 @@ export const OwnCall = v.object({
 	emergency: v.boolean(),
 	/** A call to a help line (decision P86): the server sends no number; show "Help line" */
 	help_line: v.boolean(),
+	/** The number an outside call you placed shows, as its line sends it ('anonymous' for a hidden one); '' until a line took it */
+	shown_number: v.optional(v.string()),
 	movable: v.boolean(),
 	move: v.nullable(CallMove),
 	started_at: v.string(),
@@ -108,6 +112,29 @@ export async function removeMyDevice(id: string): Promise<void> {
 
 export function listMyCalls(signal?: AbortSignal): Promise<OwnCallPage> {
 	return api(wrapped(OwnCallPage), '/api/me/calls', { query: { limit: 500 }, signal });
+}
+
+export const MyCallerIDs = v.object({
+	/** Your own number first, then the lines your outside calls may use */
+	items: v.array(v.object({ number: v.string(), line: v.string() })),
+	/** The number shown without a choice; '' when there is none */
+	default: v.string()
+});
+export type MyCallerIDs = v.InferOutput<typeof MyCallerIDs>;
+
+export function getMyCallerIDs(signal?: AbortSignal): Promise<MyCallerIDs> {
+	return api(wrapped(MyCallerIDs), '/api/me/caller-ids', { signal });
+}
+
+/**
+ * A call from one of your devices: it rings first and dials the number once
+ * you pick it up. callerId, when set, is one of getMyCallerIDs.
+ */
+export function callFromDevice(number: string, deviceId: string, callerId = ''): Promise<{ id: string }> {
+	return api(wrapped(v.object({ id: v.string() })), '/api/calls', {
+		method: 'POST',
+		body: { number, device_id: deviceId, ...(callerId ? { caller_id: callerId } : {}) }
+	});
 }
 
 /** Where a call goes: a device of yours, or your mobile. */
