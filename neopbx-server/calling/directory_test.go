@@ -1060,12 +1060,15 @@ func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
+		at := f.genericTrunk("Carrier AT")
 		x := f.extension("201", f.main)
 		y := f.extension("202", f.main)
+		v := f.extension("301", f.sales)
 		devs := map[string]int64{}
 		const site = "+494023125900"
+		const vienna = "+43123125900"
 		if err := f.try(func(tx *store.Tx) error {
-			for name, ext := range map[string]int64{"hamburg": x, "office": x, "own": y} {
+			for name, ext := range map[string]int64{"hamburg": x, "office": x, "own": y, "vienna": v} {
 				id, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: ext, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
 				if err != nil {
 					return err
@@ -1076,6 +1079,10 @@ func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
 				return err
 			}
 			if err := f.s.SetServerEmergency(f.ctx, tx, "DE", "30", idText(a), "+493023125000"); err != nil {
+				return err
+			}
+			// Sales calls from Austria over its own line, with a number of its own
+			if err := f.s.SetDepartmentEmergency(f.ctx, tx, DepartmentEmergency{DepartmentID: f.sales, TrunkID: idText(at), CallerID: "+43123125000"}); err != nil {
 				return err
 			}
 			now := store.TimeValue(time.Now())
@@ -1089,7 +1096,14 @@ func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
 					return err
 				}
 			}
-			return nil
+			// A site in its own country with a number of its own
+			vid, err := tx.Insert(f.ctx, `INSERT INTO sites (name, department_id, country, emergency_caller_id, created_at, updated_at)
+				VALUES ('Vienna', ?, 'AT', ?, ?, ?)`, f.sales, vienna, now, now)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(f.ctx, `INSERT INTO site_devices (device_id, site_id) VALUES (?, ?)`, devs["vienna"], vid)
+			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -1139,7 +1153,7 @@ func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
 		for name, c := range map[string]struct {
 			ext  int64
 			want string
-		}{"hamburg": {x, site}, "own": {y, "+493023125202"}, "office": {x, "+493023125000"}} {
+		}{"hamburg": {x, site}, "own": {y, "+493023125202"}, "office": {x, "+493023125000"}, "vienna": {v, vienna}} {
 			if got := shows(name); got != c.want {
 				t.Errorf("the failsafe shows %s for the %s phone, want %s", got, name, c.want)
 			}
