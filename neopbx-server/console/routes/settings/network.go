@@ -205,6 +205,21 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, "api_errors.network_rtp_blocked_port", "rtp_range_holds_blocked_port", nil)
 		return
 	}
+	// A new range stays apart from the meetings' ports (#2257): their media
+	// range and, with dial-in, LiveKit SIP's RTP ports beside it. The
+	// server refuses such settings at its next start otherwise.
+	if m := cfg.Meetings; rangeChanged && m.On {
+		ranges := [][2]int{{m.RTCPortStart, m.RTCPortEnd}}
+		if m.DialIn {
+			ranges = append(ranges, [2]int{m.SIPRTPStart, m.SIPRTPEnd})
+		}
+		for _, rg := range ranges {
+			if next.RTPPortStart <= rg[1] && rg[0] <= next.RTPPortEnd {
+				fail(w, r, http.StatusBadRequest, "api_errors.network_rtp_meetings_overlap", "rtp_range_meetings_overlap", kit.Vars{"start": rg[0], "end": rg[1]})
+				return
+			}
+		}
+	}
 	// A new range must carry the calls the trunks' and bridges' limits
 	// allow at once (decision P96); one already too small stays until it
 	// changes, and Admin Home names it.

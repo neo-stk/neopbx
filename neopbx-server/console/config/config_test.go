@@ -422,6 +422,33 @@ func TestANativeServerRefusesDialInAndRecordings(t *testing.T) {
 	}
 }
 
+// The bus is a loopback address with a port or a socket path, and LiveKit
+// SIP's RTP ports stay above 1023 and apart from Asterisk's (#2257).
+func TestTheMeetingsBusAndLiveKitSIPsPortsAreChecked(t *testing.T) {
+	base := func() map[string]string {
+		return map[string]string{"NEOPBX_MEETINGS": "on", "NEOPBX_MEETINGS_DIAL_IN": "on"}
+	}
+	for bus, ok := range map[string]bool{"127.0.0.1:6390": true, "/run/neopbx-bus/valkey.sock": true, "127.0.0.1:x": false,
+		"127.0.0.1:0": false, "10.0.0.1:6390": false, "run/valkey.sock": false, "/run/../etc/x": false, "/run/a b": false} {
+		set := base()
+		set["NEOPBX_MEETINGS_BUS_ADDRESS"] = bus
+		_, err := Load(env(set), nil)
+		if got := err == nil; got != ok {
+			t.Errorf("bus %q: %v", bus, err)
+		}
+	}
+	set := base()
+	set["NEOPBX_MEETINGS_RTC_PORT_START"], set["NEOPBX_MEETINGS_RTC_PORT_END"] = "1100", "65400"
+	if _, err := Load(env(set), nil); err == nil || !strings.Contains(err.Error(), "below 1024") {
+		t.Errorf("LiveKit SIP's ports below 1024: %v", err)
+	}
+	set = base()
+	set["NEOPBX_RTP_PORT_START"], set["NEOPBX_RTP_PORT_END"] = "51100", "51300"
+	if _, err := Load(env(set), nil); err == nil || !strings.Contains(err.Error(), "LiveKit SIP's RTP ports 51000-51199 overlap Asterisk's") {
+		t.Errorf("LiveKit SIP's ports on Asterisk's: %v", err)
+	}
+}
+
 // With LiveKit SIP and Valkey as units, which neopbx.sh says in the
 // server's unit, a native server takes dial-in; recordings stay refused
 // (#2257).

@@ -63,8 +63,8 @@ through Docker's port mapping.
 | 7880 | TCP | LiveKit | 127.0.0.1 only | `NEOPBX_MEETINGS_SFU_URL` | The SFU's API and signalling; browsers reach it through the server's `/sfu` socket |
 | 3378 | TCP | server | 127.0.0.1 only | `NEOPBX_MEETINGS_EVENTS_PORT` | The SFU's events (webhooks) |
 | 3379 | TCP | optional mobile push relay | 127.0.0.1 by default | `NEOPBX_RELAY_LISTEN` | Mobile push relay behind HTTPS ([push-relay.md](push-relay.md)) |
-| 5070 | UDP and TCP | LiveKit SIP | 127.0.0.1 only | `NEOPBX_MEETINGS_SIP_PORT` | Phone callers in meetings, bridged by Asterisk (with `NEOPBX_MEETINGS_DIAL_IN`); its RTP on the 200 UDP ports after the media range, on 127.0.0.1 |
-| 6390 | TCP | Valkey | 127.0.0.1 only | `NEOPBX_MEETINGS_BUS_ADDRESS` | The bus of LiveKit SIP and Egress |
+| 5070 | UDP and TCP | LiveKit SIP | 127.0.0.1 only | `NEOPBX_MEETINGS_SIP_PORT` | Phone callers in meetings, bridged by Asterisk (with `NEOPBX_MEETINGS_DIAL_IN`). Its RTP takes the 200 UDP ports after the media range on every address; the native install's unit lets only the loopback reach them; in the Docker install (host network) they are open on every address during a call (#2407) |
+| 6390 | TCP | Valkey | 127.0.0.1 only | `NEOPBX_MEETINGS_BUS_ADDRESS` | The bus of LiveKit SIP and Egress, in the Docker install. The native install takes no port for it: Valkey's socket is `/run/neopbx-bus/valkey.sock` |
 
 Open 80, 443, 5060, 5061 and the RTP range in the firewall for phones, trunks and browsers, and
 3377 for desk phones that provision from outside the local network. Keep 3376 closed to the

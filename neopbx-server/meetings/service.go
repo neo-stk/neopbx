@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,6 +98,11 @@ type Service struct {
 	// phoneRings: joins by phone that ring now, by meeting and account,
 	// until when (#939).
 	phoneRings map[string]time.Time
+	// dialIn: the last answer of DialInState and when it was asked
+	dialIn   string
+	dialInAt time.Time
+	// sipCheck asks LiveKit SIP's SIP port; nil dials it (tests replace it)
+	sipCheck func(ctx context.Context) error
 }
 
 // New returns the service.
@@ -1433,17 +1439,69 @@ func (s *Service) HandleEvent(ctx context.Context, ev *Event) error {
 
 // Status is the state of the meetings' processes.
 type Status struct {
-	On        bool   `json:"on"`
-	SFU       string `json:"sfu"`
-	DialIn    bool   `json:"dial_in"`
-	Recording bool   `json:"recording"`
-	Live      int    `json:"live_meetings"`
+	On     bool   `json:"on"`
+	SFU    string `json:"sfu"`
+	DialIn bool   `json:"dial_in"`
+	// DialInState is DialInState's answer: off, ok, sip_unreachable or
+	// bus_unreachable
+	DialInState string `json:"dial_in_state"`
+	Recording   bool   `json:"recording"`
+	Live        int    `json:"live_meetings"`
+}
+
+// The answers of DialInState.
+const (
+	DialInOff            = "off"
+	DialInOK             = "ok"
+	DialInSIPUnreachable = "sip_unreachable"
+	DialInBusUnreachable = "bus_unreachable"
+)
+
+// DialInState says whether dial-in by phone works now (#2257): off when
+// it is not set up; sip_unreachable when LiveKit SIP takes no connection
+// on its SIP port; bus_unreachable when LiveKit cannot answer for SIP,
+// which it does over the bus (Valkey), or does not answer at all. The
+// answer is kept for ten seconds.
+func (s *Service) DialInState(ctx context.Context) string {
+	if !s.settings.On || !s.settings.DialIn || s.sfu == nil {
+		return DialInOff
+	}
+	s.mu.Lock()
+	if s.dialIn != "" && s.now().Sub(s.dialInAt) < 10*time.Second {
+		v := s.dialIn
+		s.mu.Unlock()
+		return v
+	}
+	s.mu.Unlock()
+	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	state := DialInOK
+	check := s.sipCheck
+	if check == nil {
+		check = func(ctx context.Context) error {
+			var d net.Dialer
+			c, err := d.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.settings.SIPPort)))
+			if err == nil {
+				_ = c.Close()
+			}
+			return err
+		}
+	}
+	if err := check(cctx); err != nil {
+		state = DialInSIPUnreachable
+	} else if err := s.sfu.SIPReady(cctx); err != nil {
+		state = DialInBusUnreachable
+	}
+	s.mu.Lock()
+	s.dialIn, s.dialInAt = state, s.now()
+	s.mu.Unlock()
+	return state
 }
 
 // Status asks the SFU how it is and counts the live meetings the scope
 // reaches.
 func (s *Service) Status(ctx context.Context, scope access.Scope) (Status, error) {
-	st := Status{On: s.settings.On, DialIn: s.settings.On && s.settings.DialIn, Recording: s.settings.On && s.settings.Recording, SFU: "off"}
+	st := Status{On: s.settings.On, DialIn: s.settings.On && s.settings.DialIn, Recording: s.settings.On && s.settings.Recording, SFU: "off", DialInState: DialInOff}
 	cond, args := scope.SQL("department_id")
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM meetings WHERE live_since IS NOT NULL AND `+cond, args...).Scan(&st.Live); err != nil {
 		return st, err
@@ -1455,8 +1513,9 @@ func (s *Service) Status(ctx context.Context, scope access.Scope) (Status, error
 	defer cancel()
 	if err := s.sfu.Health(hctx); err != nil {
 		st.SFU = "unreachable"
-		return st, nil
+	} else {
+		st.SFU = "ok"
 	}
-	st.SFU = "ok"
+	st.DialInState = s.DialInState(ctx)
 	return st, nil
 }

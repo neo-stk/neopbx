@@ -66,6 +66,7 @@
     "json": {
      "data": {
       "dial_in": false,
+      "dial_in_state": "off",
       "live_meetings": 0,
       "on": false,
       "recording": false,

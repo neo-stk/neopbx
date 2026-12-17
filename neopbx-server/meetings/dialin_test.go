@@ -11,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
@@ -23,7 +24,7 @@ import (
 // LiveKit SIP is a phone at 127.0.0.1:5070 that answers at once.
 
 var dialTones = map[string]float64{PromptWelcome: 1100, PromptNumber: 1200, PromptUnknown: 1300, PromptPasscode: 1400,
-	PromptWrongCode: 1500, PromptWaiting: 1600, PromptJoining: 1700, PromptRefused: 1800, PromptGoodbye: 1900}
+	PromptWrongCode: 1500, PromptWaiting: 1600, PromptJoining: 1700, PromptRefused: 1800, PromptGoodbye: 1900, PromptNotStarted: 2000}
 
 type dialHarness struct {
 	*world
@@ -476,5 +477,54 @@ func TestAJoinByPhoneRingsOnceAndAuditsOnlyWhatRang(t *testing.T) {
 	}
 	if n := h.audit("meeting.joined_by_phone"); n != 1 {
 		t.Fatalf("audited %d joins, want 1", n)
+	}
+}
+
+// Dial-in is offered only while LiveKit SIP takes a connection and LiveKit
+// answers for SIP over the bus (#2257): the state says which is down, and
+// a caller hears that meetings are unavailable meanwhile.
+func TestDialInIsOfferedOnlyWhileLiveKitSIPAndTheBusAnswer(t *testing.T) {
+	w := newWorld(t)
+	state := func() string {
+		w.now = w.now.Add(11 * time.Second) // past the kept answer
+		return w.svc.DialInState(w.ctx)
+	}
+	if got := state(); got != DialInOK {
+		t.Fatalf("with both up: %s", got)
+	}
+	w.sfu.SetBusDown(true)
+	if got := state(); got != DialInBusUnreachable {
+		t.Errorf("with the bus down: %s", got)
+	}
+	w.sfu.SetBusDown(false)
+	if got := state(); got != DialInOK {
+		t.Errorf("with the bus back: %s", got)
+	}
+	w.now = w.now.Add(-5 * time.Second)
+	w.sfu.SetBusDown(true)
+	if got := w.svc.DialInState(w.ctx); got != DialInOK {
+		t.Errorf("the answer is kept for ten seconds: %s", got)
+	}
+	w.sfu.SetBusDown(false)
+	w.sfu.SetSIPDown()
+	w.now = w.now.Add(5 * time.Second)
+	if got := state(); got != DialInSIPUnreachable {
+		t.Errorf("with LiveKit SIP down: %s", got)
+	}
+	st, err := w.svc.Status(w.ctx, access.Scope{All: true})
+	if err != nil || st.DialInState != DialInSIPUnreachable || !st.DialIn {
+		t.Errorf("the status: %+v %v", st, err)
+	}
+}
+
+// With LiveKit SIP down, a caller to the dial-in number hears that meetings
+// are unavailable and is not asked for a number (#2257).
+func TestACallerHearsDialInIsUnavailableWhileLiveKitSIPIsDown(t *testing.T) {
+	h := newDialHarness(t)
+	h.world.sfu.SetSIPDown()
+	h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+493023125017"}, nil)
+	h.until("the unavailable notice", func() bool { return h.played(PromptNotStarted) })
+	if h.played(PromptNumber) {
+		t.Fatal("the caller was asked for a meeting number")
 	}
 }

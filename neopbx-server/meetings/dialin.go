@@ -152,14 +152,27 @@ func (a *dialInApp) Enter(c *engine.Call) {
 	}
 	c.SetValue("meeting_dial_in", a.department)
 	a.busy = true
+	type entry struct {
+		languages []string
+		state     string
+	}
 	background(c, func(ctx context.Context) any {
-		if a.d.Languages == nil {
-			return []string{"en"}
+		e := entry{languages: []string{"en"}, state: a.d.Service.DialInState(ctx)}
+		if a.d.Languages != nil {
+			e.languages = a.d.Languages(ctx, a.department)
 		}
-		return a.d.Languages(ctx, a.department)
+		return e
 	}, func(c *engine.Call, v any) {
 		a.busy = false
-		a.languages, _ = v.([]string)
+		e, _ := v.(entry)
+		a.languages = e.languages
+		// LiveKit SIP or the bus down (a failed update or start): the caller
+		// hears that meetings are unavailable instead of waiting for a join
+		// that cannot come (#2257)
+		if e.state != DialInOK {
+			a.goodbye(c, PromptNotStarted)
+			return
+		}
 		if a.preset != nil {
 			// Someone who may only see the meeting is asked its passcode,
 			// as the browser asks them.

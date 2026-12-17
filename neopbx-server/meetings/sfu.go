@@ -381,6 +381,13 @@ func (s *SFU) StopRecording(ctx context.Context, egressID string) error {
 	return err
 }
 
+// SIPReady asks LiveKit for its SIP trunks, which it keeps on the bus:
+// an error says LiveKit or the bus does not answer.
+func (s *SFU) SIPReady(ctx context.Context) error {
+	var trunks struct{}
+	return s.twirp(ctx, "SIP", "ListSIPInboundTrunk", Grant{}, true, map[string]any{}, &trunks)
+}
+
 // EnsureSIP makes LiveKit SIP take calls from Asterisk: one inbound trunk
 // that accepts only Asterisk's address and passes the participant header
 // on as an attribute, and one dispatch rule that puts a call to

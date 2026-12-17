@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -144,9 +145,13 @@ func Configs(s Settings, k Keys) (map[string][]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("meetings: SFU address %q: %w", s.SFUURL, err)
 	}
-	busHost, busPort, err := net.SplitHostPort(s.BusAddress)
-	if err != nil {
-		return nil, fmt.Errorf("meetings: bus address %q: %w", s.BusAddress, err)
+	// The bus: a socket path (the native install's) or host:port
+	var busHost, busPort string
+	if !strings.HasPrefix(s.BusAddress, "/") {
+		busHost, busPort, err = net.SplitHostPort(s.BusAddress)
+		if err != nil {
+			return nil, fmt.Errorf("meetings: bus address %q: %w", s.BusAddress, err)
+		}
 	}
 	out := map[string][]byte{}
 	var b bytes.Buffer
@@ -196,9 +201,15 @@ func Configs(s Settings, k Keys) (map[string][]byte, error) {
 	if s.NeedsBus() {
 		var b bytes.Buffer
 		b.WriteString(header)
-		// A bus with nothing to keep: no file on disk, and a memory limit
-		// that refuses writes past it rather than dropping keys
-		fmt.Fprintf(&b, "bind %s\nport %s\nprotected-mode yes\nrequirepass %s\nsave \"\"\nappendonly no\nmaxmemory 64mb\nmaxmemory-policy noeviction\n", busHost, busPort, quote(k.BusPassword))
+		// On a socket alone (no TCP port), or on the loopback; a bus with
+		// nothing to keep: no file on disk, and a memory limit that refuses
+		// writes past it rather than dropping keys
+		if busHost == "" {
+			fmt.Fprintf(&b, "port 0\nunixsocket %s\nunixsocketperm 770\n", quote(s.BusAddress))
+		} else {
+			fmt.Fprintf(&b, "bind %s\nport %s\n", busHost, busPort)
+		}
+		fmt.Fprintf(&b, "protected-mode yes\nrequirepass %s\nsave \"\"\nappendonly no\nmaxmemory 64mb\nmaxmemory-policy noeviction\n", quote(k.BusPassword))
 		out[FileValkey] = b.Bytes()
 	}
 	return out, nil

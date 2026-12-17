@@ -369,7 +369,13 @@
 						{ label: t('meetings.fact_sfu'), value: sfuFact },
 						{
 							label: t('meetings.fact_dial_in'),
-							value: status.dial_in ? t('meetings.on') : t('meetings.off')
+							value: !status.dial_in
+								? t('meetings.off')
+								: status.dial_in_state === 'sip_unreachable'
+									? t('meetings.dial_in_sip_down')
+									: status.dial_in_state === 'bus_unreachable'
+										? t('meetings.dial_in_bus_down')
+										: t('meetings.on')
 						},
 						{
 							label: t('meetings.fact_recording'),

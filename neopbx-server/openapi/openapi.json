@@ -89805,6 +89805,7 @@
           "on",
           "sfu",
           "dial_in",
+          "dial_in_state",
           "recording",
           "live_meetings"
         ],
@@ -89823,6 +89824,16 @@
           },
           "dial_in": {
             "type": "boolean"
+          },
+          "dial_in_state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "ok",
+              "sip_unreachable",
+              "bus_unreachable"
+            ],
+            "description": "Whether dial-in by phone works now: off when it is not set up; sip_unreachable when LiveKit SIP takes no connection; bus_unreachable when LiveKit cannot answer for SIP over the bus (Valkey). Callers and dial-out are refused unless it is ok."
           },
           "recording": {
             "type": "boolean"

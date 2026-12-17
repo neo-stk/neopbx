@@ -157,7 +157,7 @@ func (h *handlers) state(r *http.Request, m *meetings.Meeting, p *meetings.Parti
 	}
 	set := h.svc.Settings()
 	if p.Organises() {
-		st.Features = MeetingFeatures{DialOut: set.DialIn && mayDialOut(r, p), Recording: set.Recording}
+		st.Features = MeetingFeatures{DialOut: set.DialIn && mayDialOut(r, p) && h.svc.DialInState(r.Context()) == meetings.DialInOK, Recording: set.Recording}
 	}
 	return st
 }

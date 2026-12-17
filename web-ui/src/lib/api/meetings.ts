@@ -165,6 +165,8 @@ export const Status = v.object({
 	on: v.boolean(),
 	sfu: v.picklist(['off', 'ok', 'unreachable']),
 	dial_in: v.boolean(),
+	/** Whether dial-in works now; callers and dial-out are refused unless ok */
+	dial_in_state: v.picklist(['off', 'ok', 'sip_unreachable', 'bus_unreachable']),
 	recording: v.boolean(),
 	live_meetings: v.number()
 });

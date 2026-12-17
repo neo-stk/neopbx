@@ -22,7 +22,7 @@ func TestMeetingJoinByPhoneCallsOnlyTheInviteesOwnExtension(t *testing.T) {
 		t.Cleanup(sfu.Close)
 		dialer := new(meetingDialer)
 		srv := newServerWith(t, db, nil, func(opts *Options) {
-			svc, err := meetings.New(meetings.Options{DB: db, Secret: opts.Secret, Settings: meetings.Settings{On: true, DialIn: true}})
+			svc, err := meetings.New(meetings.Options{DB: db, Secret: opts.Secret, Settings: meetings.Settings{On: true, DialIn: true, SIPPort: sfu.SIPPort()}})
 			if err != nil {
 				t.Fatal(err)
 			}

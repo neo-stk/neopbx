@@ -1131,7 +1131,7 @@ Group=$SERVER_USER
 SupplementaryGroups=$ASTERISK_USER
 Environment=NEOPBX_ENV_FILE=$ENV_FILE
 Environment=NEOPBX_INSTALL_KIND=native
-Environment=NEOPBX_MEETINGS_NATIVE_DIAL_IN=$(dial_in_on && echo on || echo off)
+Environment=NEOPBX_MEETINGS_NATIVE_DIAL_IN=$(dial_in_on && echo on || echo off)$(dial_in_on && printf '\nEnvironment=NEOPBX_MEETINGS_BUS_ADDRESS=%s' "$BUS_SOCKET")
 ExecStart=$OPT/bin/neopbx-server
 WorkingDirectory=$DATA
 # Exit status 3 is a restart the server asked for
@@ -1343,7 +1343,19 @@ check_meetings() {
 		fi
 		return 0
 	fi
-	local key port
+	local key port live
+	# Dial-in turned off while meetings stay on stops LiveKit SIP and Valkey,
+	# which ends the phone callers, so it waits like meetings off does
+	if ! dial_in_on && { active "$SIP_UNIT" || active "$VALKEY_UNIT"; } && [ "$FORCE" != true ]; then
+		live=$(meetings_live) || live=""
+		[ "$live" = 0 ] || die "NEOPBX_MEETINGS_DIAL_IN is off, but ${live:-an unknown number of} meeting(s) are live, so nothing changed." \
+			"Run the update again when they have ended, or end them now: --force"
+	fi
+	if dial_in_on && ! bundled_ready && [ -f "$(at "$UNIT_DIR/$SIP_UNIT")" ]; then
+		die "NEOPBX_MEETINGS_DIAL_IN is on, and this update has no build of LiveKit SIP and Valkey, so nothing changed." \
+			"Put $(bundled_file sip) and $(bundled_file valkey) with their .sha256 beside the build and run it with --from DIR," \
+			"or set NEOPBX_MEETINGS_DIAL_IN=off in $ENV_FILE."
+	fi
 	for key in NEOPBX_MEETINGS_DIAL_IN NEOPBX_MEETINGS_RECORDING; do
 		# Dial-in runs natively with LiveKit SIP's and Valkey's builds at hand
 		[ "$key" != NEOPBX_MEETINGS_DIAL_IN ] || ! bundled_ready || continue
@@ -1373,7 +1385,7 @@ LISTEN_PORTS_AWK='BEGIN { k = split(own, o, " ") } { for (i = 1; i <= k; i++) if
 check_meeting_ports() {
 	meetings_on || return 0
 	command -v ss >/dev/null 2>&1 || return 0
-	local sfu tcp_port events start end p tcp udp busy=() others=() own="" unit sip_port bus_port sip_start sip_end
+	local sfu tcp_port events start end p tcp udp busy=() others=() own="" unit sip_port sip_start sip_end
 	sfu=$(env_get NEOPBX_MEETINGS_SFU_URL http://127.0.0.1:7880)
 	sfu=${sfu%/}
 	sfu=${sfu##*:}
@@ -1392,20 +1404,19 @@ check_meeting_ports() {
 	for p in "$sfu" "$events" "$tcp_port"; do
 		grep -qx "$p" <<<"$tcp" && busy+=("TCP $p")
 	done
-	# Dial-in: LiveKit SIP's SIP port (TCP and UDP) and its RTP ports beside
-	# the media range, and Valkey's port, all on the loopback
+	# Dial-in: LiveKit SIP's SIP port (TCP and UDP), and its RTP ports beside
+	# the media range, which, like the media range, lie among the ports
+	# Linux gives outgoing sockets, so another program's port there only
+	# warns. Valkey takes no port: its socket is in $BUS_DIR.
 	if dial_in_on; then
 		sip_port=$(env_get NEOPBX_MEETINGS_SIP_PORT 5070)
-		bus_port=$(env_get NEOPBX_MEETINGS_BUS_ADDRESS 127.0.0.1:6390)
-		bus_port=${bus_port##*:}
 		read -r sip_start sip_end <<<"$(sip_rtp_range)"
 		grep -qx "$sip_port" <<<"$tcp" && busy+=("TCP $sip_port")
 		grep -qx "$sip_port" <<<"$udp" && busy+=("UDP $sip_port")
-		grep -qx "$bus_port" <<<"$tcp" && busy+=("TCP $bus_port")
 		while read -r p; do
 			[ -n "$p" ] || continue
 			if [ "$p" -ge "$sip_start" ] && [ "$p" -le "$sip_end" ]; then
-				busy+=("UDP $p")
+				others+=("UDP $p$(port_holder UDP "$p")")
 			fi
 		done <<<"$udp"
 	fi
@@ -1425,10 +1436,10 @@ check_meeting_ports() {
 			"See which: ss -ltnup" \
 			"Or give the meetings other ports in $ENV_FILE (docs/meetings.md)."
 	fi
-	[ ${#others[@]} -eq 0 ] || warn "Inside the meetings' UDP range $start-$end other programs hold ${others[*]}; LiveKit uses the rest."
+	[ ${#others[@]} -eq 0 ] || warn "Inside the meetings' UDP ports other programs hold ${others[*]}; LiveKit and LiveKit SIP use the rest."
 	ok "Meeting ports free: TCP $sfu, $events (loopback), $tcp_port; UDP $start-$end"
 	if dial_in_on; then
-		ok "Dial-in ports free on the loopback: LiveKit SIP TCP and UDP $sip_port, UDP $sip_start-$sip_end; Valkey TCP $bus_port"
+		ok "Dial-in ports free: LiveKit SIP TCP and UDP $sip_port (loopback), UDP $sip_start-$sip_end"
 	fi
 }
 
@@ -1519,8 +1530,8 @@ Type=simple
 DynamicUser=yes
 RuntimeDirectory=$LIVEKIT_RUN
 RuntimeDirectoryMode=0700
-ExecStartPre=+/usr/bin/install -m 0644 $LIVEKIT_CONFIG %t/$LIVEKIT_RUN/livekit.yaml
-ExecStart=$LIVEKIT_DIR/livekit-server --config %t/$LIVEKIT_RUN/livekit.yaml
+ExecStartPre=+$COPY_CONFIG $LIVEKIT_CONFIG %t/$LIVEKIT_RUN/livekit.yaml $SERVER_USER
+ExecStart=$LIVEKIT_DIR/livekit-server --config %t/$LIVEKIT_RUN/livekit.yaml$(dial_in_on && printf '\n# With dial-in on, the bus is in the group'"'"'s folder\nSupplementaryGroups=%s' "$BUS_GROUP")
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20
@@ -1698,6 +1709,14 @@ SIP_CONFIG=$DATA/meetings/sip.yaml
 VALKEY_CONFIG=$DATA/meetings/valkey.conf
 SIP_RUN=neopbx-livekit-sip
 VALKEY_RUN=neopbx-valkey
+# Valkey takes no TCP port: its socket is in a folder of the group the
+# three meetings units share, which no other user is in
+BUS_GROUP=neopbx-bus
+BUS_DIR=/run/neopbx-bus
+BUS_SOCKET=$BUS_DIR/valkey.sock
+# COPY_CONFIG copies a configuration file the server wrote into a unit's
+# runtime folder (the units' root step), see copy_config_script
+COPY_CONFIG=$OPT/libexec/neopbx-copy-config
 # The distribution's libraries LiveKit SIP links at run time
 SIP_LIBS="libopus0 libopusfile0 libsoxr0"
 NEW_SIP=""
@@ -1775,7 +1794,11 @@ get_bundled() {
 	# bundled_get has said why when it fails
 	NEW_SIP=$(bundled_get sip "$dir") || exit 1
 	NEW_VALKEY=$(bundled_get valkey "$dir") || exit 1
-	ok "LiveKit SIP $SIP_VERSION and Valkey $VALKEY_VERSION checked against their SHA-256"
+	if [ -n "$(bundled_pin sip)" ] && [ -n "$(bundled_pin valkey)" ]; then
+		ok "LiveKit SIP $SIP_VERSION and Valkey $VALKEY_VERSION checked against the SHA-256 this script pins"
+	else
+		ok "LiveKit SIP $SIP_VERSION and Valkey $VALKEY_VERSION match the .sha256 beside them (no pin yet)"
+	fi
 }
 
 # sip_libs: the distribution's libraries LiveKit SIP links, installed when
@@ -1810,17 +1833,53 @@ install_bundled_dir() {
 	state_set "$3" "$4"
 }
 
-# bundled_unit NAME DESCRIPTION RUN CONFIG FILE EXEC AFTER WANTS: a unit
-# of LiveKit's kind for LiveKit SIP or Valkey
+# copy_config_script prints the step the meetings units run as root
+# before each start: it copies a configuration file the server wrote into
+# the unit's runtime folder, which systemd has just made (0700, the unit's
+# user's). The file must be a plain file of the server's user, not a link
+# or anything else, and it is read as that user, never as root: a link the
+# server's user puts there in the moment between the check and the read
+# reaches nothing the server's user could not read anyway. A FIFO in its
+# place ends the read after five seconds.
+copy_config_script() {
+	cat <<'EOF'
+#!/bin/sh
+# Written by neopbx.sh. Copies SRC, the server's configuration file for a
+# meetings unit, to DST in the unit's runtime folder, reading it as OWNER.
+#   neopbx-copy-config SRC DST OWNER
+set -eu
+src=$1 dst=$2 owner=$3
+if [ ! -f "$src" ] || [ -L "$src" ]; then
+	echo "neopbx-copy-config: $src is not a plain file; the meetings unit does not start" >&2
+	exit 1
+fi
+if [ "$(stat -c %U "$src")" != "$owner" ]; then
+	echo "neopbx-copy-config: $src is not $owner's; the meetings unit does not start" >&2
+	exit 1
+fi
+umask 077
+if [ "$(id -u)" = 0 ]; then
+	setpriv --reuid="$owner" --regid="$owner" --clear-groups timeout 5 cat -- "$src" >"$dst.new"
+else
+	timeout 5 cat -- "$src" >"$dst.new"
+fi
+chmod 0644 "$dst.new"
+mv -f "$dst.new" "$dst"
+EOF
+}
+
+# bundled_unit DESCRIPTION RUN CONFIG FILE EXEC AFTER WANTS EXTRA: a unit
+# of LiveKit's kind for LiveKit SIP or Valkey; EXTRA holds the unit's own
+# lines (its group, its network)
 bundled_unit() {
 	cat <<EOF
 # Written by neopbx.sh $VERSION; an update writes it again.
 # docs/meetings.md describes the unit.
 [Unit]
-Description=$2
+Description=$1
 Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/meetings.md
-After=network-online.target $SERVER_UNIT $7
-Wants=network-online.target $8
+After=network-online.target $SERVER_UNIT $6
+Wants=network-online.target $7
 
 [Service]
 Type=simple
@@ -1829,11 +1888,12 @@ Type=simple
 # and copies the configuration the server writes into the unit's runtime
 # folder (0700, the unit's user's; gone when it stops).
 DynamicUser=yes
-RuntimeDirectory=$3
+RuntimeDirectory=$2
 RuntimeDirectoryMode=0700
-WorkingDirectory=%t/$3
-ExecStartPre=+/usr/bin/install -m 0644 $4 %t/$3/$5
-ExecStart=$6
+WorkingDirectory=%t/$2
+ExecStartPre=+$COPY_CONFIG $3 %t/$2/$4 $SERVER_USER
+ExecStart=$5
+$8
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20
@@ -1850,7 +1910,7 @@ ProtectKernelLogs=yes
 ProtectControlGroups=yes
 ProtectClock=yes
 ProtectHostname=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectProc=invisible
 RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
@@ -1865,14 +1925,29 @@ WantedBy=multi-user.target
 EOF
 }
 
+# valkey_unit: Valkey on its socket alone, in the bus group's folder, which
+# the step as root makes (0770, root and the bus group) and the stop
+# removes; no network at all
 valkey_unit() {
-	bundled_unit "$VALKEY_UNIT" "NeoPBX meetings bus (Valkey)" "$VALKEY_RUN" "$VALKEY_CONFIG" valkey.conf \
-		"$VALKEY_DIR/bin/valkey-server %t/$VALKEY_RUN/valkey.conf" "" ""
+	bundled_unit "NeoPBX meetings bus (Valkey)" "$VALKEY_RUN" "$VALKEY_CONFIG" valkey.conf \
+		"$VALKEY_DIR/bin/valkey-server %t/$VALKEY_RUN/valkey.conf" "" "" \
+		"Group=$BUS_GROUP
+ExecStartPre=+/usr/bin/install -d -m 0770 -o root -g $BUS_GROUP $BUS_DIR
+ExecStopPost=+/bin/rm -rf $BUS_DIR
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any"
 }
 
+# sip_unit: LiveKit SIP reaches the bus through the bus group, and the
+# network on the loopback only: it opens each call's RTP socket on every
+# address, and systemd keeps every other address out
 sip_unit() {
-	bundled_unit "$SIP_UNIT" "NeoPBX meetings by phone (LiveKit SIP)" "$SIP_RUN" "$SIP_CONFIG" sip.yaml \
-		"$SIP_DIR/bin/livekit-sip --config=%t/$SIP_RUN/sip.yaml" "$VALKEY_UNIT $LIVEKIT_UNIT" "$VALKEY_UNIT"
+	bundled_unit "NeoPBX meetings by phone (LiveKit SIP)" "$SIP_RUN" "$SIP_CONFIG" sip.yaml \
+		"$SIP_DIR/bin/livekit-sip --config=%t/$SIP_RUN/sip.yaml" "$VALKEY_UNIT $LIVEKIT_UNIT" "$VALKEY_UNIT" \
+		"SupplementaryGroups=$BUS_GROUP
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+IPAddressDeny=any
+IPAddressAllow=localhost"
 }
 
 # remove_bundled_unit UNIT DIR: the unit, its program and its notes go
@@ -1904,6 +1979,10 @@ write_bundled() {
 		return 0
 	fi
 	sip_libs
+	if ! getent group "$BUS_GROUP" >/dev/null; then
+		groupadd --system "$BUS_GROUP"
+		made group "$BUS_GROUP"
+	fi
 	install_bundled_dir "$NEW_VALKEY" "$VALKEY_DIR" valkey_version "$VALKEY_VERSION"
 	install_bundled_dir "$NEW_SIP" "$SIP_DIR" sip_version "$SIP_VERSION"
 	"$(at "$SIP_DIR/bin/livekit-sip")" --help >/dev/null 2>&1 ||
@@ -2309,6 +2388,8 @@ write_system_files() {
 	update_path_unit | write_file "$UNIT_DIR/$UPDATE_PATH" 0644
 	update_service_unit | write_file "$UNIT_DIR/$UPDATE_SERVICE" 0644
 	cli_wrapper | write_file "$CLI" 0755
+	install -d -m 0755 "$(at "${COPY_CONFIG%/*}")"
+	copy_config_script | write_file "$COPY_CONFIG" 0755
 	systemctl daemon-reload
 	systemctl enable --now "$LOGROTATE_TIMER" >/dev/null 2>&1 || warn "Could not start $LOGROTATE_TIMER."
 	systemctl enable --now "$UPDATE_PATH" >/dev/null 2>&1 || warn "Could not start $UPDATE_PATH."

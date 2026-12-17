@@ -322,29 +322,48 @@ hand. With them, `install` and `update` do the following:
 
 - They check each tarball against its `.sha256`, and against the pin once there is one, and put the
   programs with their licences in `/opt/neopbx/livekit-sip` and `/opt/neopbx/valkey` (root's). The
-  distribution's libopus0, libopusfile0 and libsoxr0 are installed when missing.
+  distribution's libopus0, libopusfile0 and libsoxr0 are installed when missing. While no pin is
+  set, the `.sha256` beside a tarball only shows the copy is whole, not where it came from, and the
+  install says so. A later update of a dial-in install needs both tarballs again; without them it
+  stops before it changes anything and names the two files.
 - They run `neopbx-valkey.service`, then LiveKit, then `neopbx-livekit-sip.service`. LiveKit's
   configuration names Valkey while dial-in is on. The server's unit says
-  `NEOPBX_MEETINGS_NATIVE_DIAL_IN=on`, so the server takes dial-in.
+  `NEOPBX_MEETINGS_NATIVE_DIAL_IN=on` and names Valkey's socket, so the server takes dial-in.
 - Both units are of LiveKit's kind: a user systemd makes for each start, no capability (all their
-  ports are above 1024), no access to the server's database, settings or configuration files, and
-  the configuration the server writes copied by a root step into the unit's runtime folder
-  (`/run/neopbx-valkey`, `/run/neopbx-livekit-sip`, 0700, the unit's user's, gone when it stops).
-  Each has a memory limit of 512 MB.
+  ports are above 1024), no access to the server's database, settings or configuration files, and a
+  memory limit of 512 MB. Before each start a root step copies the configuration the server writes
+  into the unit's runtime folder (`/run/neopbx-valkey`, `/run/neopbx-livekit-sip`, 0700, the unit's
+  user's, gone when it stops). It copies only a plain file of the server's user, and reads it as
+  that user, so a link put in its place stops the start instead of copying what it points to. The
+  same step starts LiveKit.
+- Valkey takes no network port. Its socket is `/run/neopbx-bus/valkey.sock`, in a folder of root
+  and the group `neopbx-bus` (0770), which the install makes and only the three meetings units are
+  in. Valkey runs with that group, LiveKit and LiveKit SIP have it as a second group, and its unit
+  can open no network socket at all. Valkey keeps nothing on disk (`save ""`, no append-only file)
+  and refuses writes past 64 MB.
 - Valkey's password is made by the server at random, kept sealed in its database, and written only
   into `valkey.conf`, `livekit.yaml` and `sip.yaml` in `/var/lib/neopbx/meetings` (neopbx:neopbx,
   0640) and into the units' runtime copies. It appears in no unit file, no command line and not in
-  the settings. Valkey listens on 127.0.0.1 only (port 6390, `NEOPBX_MEETINGS_BUS_ADDRESS`), keeps
-  nothing on disk (`save ""`, no append-only file) and refuses writes past 64 MB. Only LiveKit and
-  LiveKit SIP hold the password.
-- LiveKit SIP listens on 127.0.0.1:5070 (UDP and TCP, `NEOPBX_MEETINGS_SIP_PORT`) and takes its RTP
-  on the 200 UDP ports after the media range, on 127.0.0.1. Nothing of dial-in needs a port in the
-  firewall. The install, and an update that changes the meetings settings, check that these ports
-  and Valkey's are free and name the program that holds one.
+  the settings. Only LiveKit and LiveKit SIP hold it, and only the three units reach the socket.
+- LiveKit SIP listens on 127.0.0.1:5070 (UDP and TCP, `NEOPBX_MEETINGS_SIP_PORT`). It opens each
+  call's RTP socket on every address, on one of the 200 UDP ports after the media range; its unit
+  lets only the loopback reach its sockets (`IPAddressDeny=any`, `IPAddressAllow=localhost`), so
+  packets from anywhere else are dropped. Nothing of dial-in needs a port in the firewall. The
+  install, and an update that changes the meetings settings, check that LiveKit SIP's port is free
+  and name the program that holds it; another program's port among its RTP ports only warns, as
+  for LiveKit's media range, since both lie among the ports Linux gives outgoing sockets. The server
+  refuses settings that put those RTP ports below 1024 or on Asterisk's RTP ports.
 - A new program or configuration replaces a running one only while no meeting is live, as for
-  LiveKit; `--force` ends the meetings. Turning dial-in off, or meetings, removes both units, their
-  programs and Valkey's configuration; `stop` stops them; `uninstall` removes them; `status` shows
-  both with their versions.
+  LiveKit; `--force` ends the meetings. Turning dial-in off stops LiveKit SIP and Valkey, so it waits
+  for the live meetings like turning meetings off does. Then it removes both units, their programs
+  and Valkey's configuration, and starts LiveKit again with a configuration without the bus, in the
+  same update. LiveKit that loses Valkey under it keeps running, but its API answers 406 and it tries
+  the socket again twice a second; once Valkey is back it answers again by itself.
+- The server offers dial-in only while LiveKit SIP takes a connection on its port and LiveKit answers
+  for SIP over the bus, checked at most every ten seconds. Otherwise a caller to the dial-in number
+  hears that meetings are unavailable, dial-out is not offered, and the meetings page says which of
+  the two does not answer.
+- `stop` stops both units, `uninstall` removes them, and `status` shows both with their versions.
 
 The builds come from `install/bundled/`. Each is pinned in `install/bundled/pins.env` by the version
 `compose.yml` runs and the commit its tag names:

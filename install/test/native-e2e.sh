@@ -641,34 +641,98 @@ done
 setpriv --reuid="$(awk '/^Uid:/ {print $2}' "/proc/$(unit_pid neopbx-valkey.service)/status")" --regid=65534 --clear-groups \
 	cat "/run/neopbx-livekit-sip/sip.yaml" >/dev/null 2>&1 && fail "Valkey's user reads LiveKit SIP's copy of its configuration"
 pass "Valkey and LiveKit SIP run as users of their own, with no capability, and read neither the server's database, its settings, the server's configuration files nor each other's copy"
-# The sockets: Valkey on 127.0.0.1 only, LiveKit SIP's SIP port on
-# 127.0.0.1 only
+# The sockets: Valkey on its socket alone (no TCP or UDP port), in a folder
+# only root and the bus group reach; LiveKit SIP's SIP port on 127.0.0.1
+# only
 socks_of() { ss -Htunlp 2>/dev/null | awk -v p="pid=$1," 'index($0, p) {print $1, $5}' | sort -u; }
 vsocks=$(socks_of "$(unit_pid neopbx-valkey.service)")
-[ "$vsocks" = "tcp 127.0.0.1:6390" ] || fail "Valkey listens on: $vsocks"
+[ -z "$vsocks" ] || fail "Valkey listens on a port: $vsocks"
+[ "$(stat -c '%U:%G %a' /run/neopbx-bus)" = "root:neopbx-bus 770" ] && [ -S /run/neopbx-bus/valkey.sock ] ||
+	fail "the bus folder is $(stat -c '%U:%G %a' /run/neopbx-bus 2>&1), its socket $(ls -l /run/neopbx-bus 2>&1)"
+# bus_ask: Valkey's first answer to PING on its socket, or the error
+bus_ask() {
+	python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(5)
+try:
+    s.connect("/run/neopbx-bus/valkey.sock")
+    s.sendall(b"PING\r\n")
+    print(s.recv(200).decode().split("\r\n")[0])
+except OSError as e:
+    print("error:", e.strerror)'
+}
+[ "$(bus_ask)" = "-NOAUTH Authentication required." ] || fail "Valkey answers without the password: $(bus_ask)"
+[ "$(setpriv --reuid=65534 --regid=65534 --clear-groups bash -c "$(declare -f bus_ask); bus_ask")" = "error: Permission denied" ] ||
+	fail "a user outside the bus group reaches Valkey's socket"
 ssocks=$(socks_of "$(unit_pid neopbx-livekit-sip.service)")
 if ! grep -qx 'tcp 127.0.0.1:5070' <<<"$ssocks" || ! grep -qx 'udp 127.0.0.1:5070' <<<"$ssocks"; then
 	fail "LiveKit SIP does not listen on 127.0.0.1:5070: $ssocks"
 fi
-while read -r proto addr; do
-	[ -n "$addr" ] || continue
-	case "$addr" in 127.0.0.1:*) ;; *) fail "LiveKit SIP listens on $proto $addr, not on the loopback" ;; esac
-done <<<"$ssocks"
-other=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1)
-if [ -n "$other" ]; then
-	! timeout 3 bash -c "exec 3<>/dev/tcp/$other/6390" 2>/dev/null || fail "Valkey answers on $other:6390"
+pass "Valkey takes no port: its socket is in /run/neopbx-bus (root:neopbx-bus 0770), which another user cannot reach, and it answers nothing without its password; LiveKit SIP's SIP port is 127.0.0.1:5070"
+# LiveKit SIP opens each call's RTP socket on every address. systemd keeps
+# every address but the loopback away from its sockets: the unit says so,
+# and this systemd holds such a fence for UDP (a listener on every address
+# behind the same two lines gets a packet from 127.0.0.1 but none from the
+# machine's other address; without them it gets both)
+fence_deny=$(systemctl show -p IPAddressDeny --value neopbx-livekit-sip.service)
+fence_allow=$(systemctl show -p IPAddressAllow --value neopbx-livekit-sip.service)
+if ! grep -q '0.0.0.0/0' <<<"$fence_deny" || ! grep -q '127.0.0.0/8' <<<"$fence_allow"; then
+	fail "LiveKit SIP's unit is not fenced to the loopback: IPAddressDeny=$fence_deny IPAddressAllow=$fence_allow"
 fi
-# valkey_ask COMMANDS...: Valkey's first answer line
-valkey_ask() {
-	local reply
-	exec 3<>/dev/tcp/127.0.0.1/6390
-	printf '%s\r\n' "$@" >&3
-	IFS= read -r -t 5 reply <&3 || true
-	exec 3<&-
-	printf '%s\n' "${reply%$'\r'}"
+other=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1)
+[ -n "$other" ] || fail "the machine has no address but the loopback to send from"
+# fence_got PROPERTIES...: what a UDP listener on every address in a unit
+# with these properties receives from 127.0.0.1 and from the other address
+fence_got() {
+	rm -f /run/neopbx-e2e-fence.log
+	systemd-run --quiet --unit=neopbx-e2e-fence "$@" python3 -c '
+import socket
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("0.0.0.0", 51150))
+s.settimeout(8)
+got = []
+try:
+    while True:
+        data, src = s.recvfrom(100)
+        got.append(data.decode())
+except socket.timeout:
+    pass
+open("/run/neopbx-e2e-fence.log", "w").write(" ".join(sorted(got)))'
+	sleep 1
+	python3 -c '
+import socket, sys
+for src, word in ((sys.argv[1], "other"), ("127.0.0.1", "loopback")):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((src, 0))
+    s.sendto(word.encode(), (src, 51150))' "$other"
+	for _ in $(seq 1 12); do
+		[ -f /run/neopbx-e2e-fence.log ] && break
+		sleep 1
+	done
+	cat /run/neopbx-e2e-fence.log 2>/dev/null || echo "no log"
+	systemctl stop neopbx-e2e-fence.service >/dev/null 2>&1 || true
 }
-[ "$(valkey_ask PING)" = "-NOAUTH Authentication required." ] || fail "Valkey answers without the password: $(valkey_ask PING)"
-pass "Valkey listens on 127.0.0.1:6390 alone (not on ${other:-another address}) and answers nothing without its password; LiveKit SIP listens on 127.0.0.1:5070 alone"
+[ "$(fence_got)" = "loopback other" ] || fail "without the fence the listener did not get both packets: $(fence_got)"
+[ "$(fence_got -p IPAddressDeny=any -p IPAddressAllow=localhost)" = "loopback" ] ||
+	fail "this systemd does not keep UDP from $other out of a fenced unit: $(fence_got -p IPAddressDeny=any -p IPAddressAllow=localhost)"
+pass "LiveKit SIP's unit lets the loopback alone reach its sockets, and this systemd drops UDP from $other at such a fence (proven with a listener on every address)"
+# A link the server's user puts in place of sip.yaml stops LiveKit SIP's
+# start: the root step copies only a plain file of the server's user
+cp -a /var/lib/neopbx/meetings/sip.yaml "$work/sip.yaml.keep"
+runuser -u neopbx -- sh -c 'rm -f /var/lib/neopbx/meetings/sip.yaml && ln -s /etc/shadow /var/lib/neopbx/meetings/sip.yaml'
+if systemctl restart neopbx-livekit-sip.service >/dev/null 2>&1; then
+	fail "LiveKit SIP started with a link in place of sip.yaml"
+fi
+grep -q 'sip.yaml is not a plain file; the meetings unit does not start' <<<"$(journalctl -u neopbx-livekit-sip.service --no-pager 2>/dev/null)" ||
+	fail "the refused start does not say why"
+! grep -rqs ':' /run/neopbx-livekit-sip/ || fail "something landed in LiveKit SIP's runtime folder"
+rm -f /var/lib/neopbx/meetings/sip.yaml
+cp -a "$work/sip.yaml.keep" /var/lib/neopbx/meetings/sip.yaml
+systemctl reset-failed neopbx-livekit-sip.service 2>/dev/null || true
+systemctl restart neopbx-livekit-sip.service || fail "LiveKit SIP did not start again with its sip.yaml back"
+wait_for "LiveKit SIP runs again" 30 unit_runs neopbx-livekit-sip.service /opt/neopbx/livekit-sip/bin/livekit-sip
+pass "a link in place of sip.yaml stops LiveKit SIP's start, says why and copies nothing; with the file back it starts"
 # A call from Asterisk to LiveKit SIP, placed through ARI (NeoPBX's
 # Asterisk has no "channel originate"): LiveKit SIP matches the server's
 # dispatch rule and asks LiveKit over Valkey to put it into the room,
