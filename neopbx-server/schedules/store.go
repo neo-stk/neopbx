@@ -450,6 +450,24 @@ func (s *Store) HoursState(ctx context.Context, id string, at time.Time) (engine
 	return c.s.HoursAt(at, c.loc), nil
 }
 
+// OpenBetween answers whether a schedule was open at some minute between
+// two moments (Schedule.OpenBetween), from memory as HoursState.
+func (s *Store) OpenBetween(ctx context.Context, id string, from, to time.Time) (bool, error) {
+	n, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return false, ErrNotFound
+	}
+	all, err := s.cache.Get(ctx)
+	if err != nil {
+		return false, err
+	}
+	c, ok := all[n]
+	if !ok {
+		return false, ErrNotFound
+	}
+	return c.s.OpenBetween(from, to, c.loc), nil
+}
+
 // load reads every schedule and the departments' time zones, the zones
 // in one query.
 func (s *Store) load(ctx context.Context) (map[int64]cached, error) {

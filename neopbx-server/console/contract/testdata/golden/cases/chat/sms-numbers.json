@@ -63,6 +63,7 @@
       "items": [
        {
         "closed_destination": null,
+        "closed_reply": "",
         "created_at": "<time>",
         "department_id": "{file}",
         "destination": {
@@ -116,6 +117,7 @@
       "items": [
        {
         "closed_destination": null,
+        "closed_reply": "",
         "created_at": "<time>",
         "department_id": "{number}",
         "destination": {
@@ -205,6 +207,7 @@
       "items": [
        {
         "closed_destination": null,
+        "closed_reply": "",
         "created_at": "<time>",
         "department_id": "{number}",
         "destination": {

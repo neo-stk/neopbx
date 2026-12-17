@@ -3611,6 +3611,8 @@
       "api_key_hint": "seven.io hesabının geliştirici ayarlarından.",
       "closed": "Çalışma saatleri dışında hedef",
       "closed_none": "Aynı hedef",
+      "closed_reply": "Otomatik yanıt",
+      "closed_reply_hint": "Çalışma saatleri dışında yazan herkes, yeniden açılana kadar bunu bir kez alır. Her yanıt SMS olarak gider ve SMS sağlayıcında diğer mesajlar gibi ücretlendirilir.",
       "destination": "Hedef",
       "destination_hint": "Hedef yoksa mesajları yalnızca süpervizörler görür.",
       "did": "Numara",

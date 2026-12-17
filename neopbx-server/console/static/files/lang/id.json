@@ -3611,6 +3611,8 @@
       "api_key_hint": "Dari pengaturan pengembang di akun seven.io Anda.",
       "closed": "Di luar jam kerja diteruskan ke",
       "closed_none": "Tujuan yang sama",
+      "closed_reply": "Balasan otomatis",
+      "closed_reply_hint": "Setiap orang yang menulis di luar jam buka menerimanya sekali, sampai buka lagi. Setiap balasan dikirim sebagai SMS dan biayanya sama seperti pesan lain di penyedia SMS Anda.",
       "destination": "Diteruskan ke",
       "destination_hint": "Tanpa tujuan, hanya supervisor yang melihat pesannya.",
       "did": "Nomor",

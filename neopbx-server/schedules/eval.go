@@ -151,20 +151,77 @@ func inRanges(rs []Range, wd time.Weekday, minute int) bool {
 	return false
 }
 
+// dateOf is the local date of a moment, as midnight UTC.
+func dateOf(local time.Time) time.Time {
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+}
+
 // plain returns the state by the rules alone, without the override.
 func (s *Schedule) plain(local time.Time, lang string) (engine.HoursState, string, string) {
-	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
-	if name, ok := s.holidayOn(day, lang); ok {
+	if name, ok := s.holidayOn(dateOf(local), lang); ok {
 		return engine.HoursHoliday, "holiday", name
 	}
+	state, reason := s.ranged(local)
+	return state, reason, ""
+}
+
+// ranged returns the state of a moment of a day that is no holiday.
+func (s *Schedule) ranged(local time.Time) (engine.HoursState, string) {
 	minute := local.Hour()*60 + local.Minute()
 	if inRanges(s.Breaks, local.Weekday(), minute) {
-		return engine.HoursBreak, "break", ""
+		return engine.HoursBreak, "break"
 	}
 	if inRanges(s.Hours, local.Weekday(), minute) {
-		return engine.HoursOpen, "hours", ""
+		return engine.HoursOpen, "hours"
 	}
-	return engine.HoursClosed, "closed", ""
+	return engine.HoursClosed, "closed"
+}
+
+// MaxOpenWalk is how far OpenBetween looks: a longer stretch counts as
+// one that had open hours.
+const MaxOpenWalk = 31 * 24 * time.Hour
+
+// OpenBetween reports whether the schedule was open at some minute after
+// from and before to, minute by minute. The override counts from when it
+// was set and the rules before that; an override that was taken back is
+// gone, so its time counts by the rules. A stretch longer than
+// MaxOpenWalk counts as open.
+func (s *Schedule) OpenBetween(from, to time.Time, loc *time.Location) bool {
+	if !from.Before(to) {
+		return false
+	}
+	if to.Sub(from) > MaxOpenWalk {
+		return true
+	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	o := s.Override
+	if o != nil && o.State == "" {
+		o = nil
+	}
+	var day time.Time
+	holiday := false
+	for t := from.Truncate(time.Minute).Add(time.Minute); t.Before(to); t = t.Add(time.Minute) {
+		if o != nil && !t.Before(o.SetAt.Time) && (o.Until == nil || t.Before(o.Until.Time)) {
+			if o.State == engine.HoursOpen {
+				return true
+			}
+			continue
+		}
+		local := t.In(loc)
+		if d := dateOf(local); !d.Equal(day) {
+			day = d
+			_, holiday = s.holidayOn(d, "en")
+		}
+		if holiday {
+			continue
+		}
+		if state, _ := s.ranged(local); state == engine.HoursOpen {
+			return true
+		}
+	}
+	return false
 }
 
 // overrideAt returns the override that holds at t, if one does.

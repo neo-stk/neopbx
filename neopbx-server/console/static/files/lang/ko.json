@@ -3611,6 +3611,8 @@
       "api_key_hint": "seven.io 계정의 개발자 설정에서 확인합니다.",
       "closed": "근무 시간 외 전달 대상",
       "closed_none": "같은 대상",
+      "closed_reply": "자동 답장",
+      "closed_reply_hint": "운영 시간 외에 메시지를 보낸 사람은 다시 열릴 때까지 한 번 받습니다. 답장은 SMS로 보내지며 SMS 제공업체에서 다른 메시지와 같은 요금이 듭니다.",
       "destination": "전달 대상",
       "destination_hint": "대상이 없으면 감독자만 메시지를 볼 수 있습니다.",
       "did": "번호",

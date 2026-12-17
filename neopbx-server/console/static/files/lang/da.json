@@ -3611,6 +3611,8 @@
       "api_key_hint": "Fra udviklerindstillingerne på din seven.io-konto.",
       "closed": "Uden for åbningstiden går til",
       "closed_none": "Samme destination",
+      "closed_reply": "Automatisk svar",
+      "closed_reply_hint": "Hver person, der skriver uden for åbningstiden, får det én gang, indtil der åbnes igen. Hvert svar sendes som sms og koster som enhver anden besked hos din sms-udbyder.",
       "destination": "Går til",
       "destination_hint": "Uden mål ser kun supervisorer beskederne.",
       "did": "Nummer",

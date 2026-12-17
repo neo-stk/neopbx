@@ -3611,6 +3611,8 @@
       "api_key_hint": "取自你 seven.io 帳戶中的開發者設定。",
       "closed": "非營業時間轉送至",
       "closed_none": "相同目的地",
+      "closed_reply": "自動回覆",
+      "closed_reply_hint": "在非營業時間傳來訊息的人會收到一次，直到再次營業。每則回覆都以簡訊傳送，在你的簡訊供應商處與其他訊息一樣計費。",
       "destination": "轉送至",
       "destination_hint": "未設定目的地時，只有主管看得到這些訊息。",
       "did": "號碼",

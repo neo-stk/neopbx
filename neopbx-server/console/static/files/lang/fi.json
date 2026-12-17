@@ -3611,6 +3611,8 @@
       "api_key_hint": "seven.io-tilisi kehittäjäasetuksista.",
       "closed": "Aukioloaikojen ulkopuolella ohjataan kohteeseen",
       "closed_none": "Sama kohde",
+      "closed_reply": "Automaattinen vastaus",
+      "closed_reply_hint": "Jokainen, joka kirjoittaa aukioloaikojen ulkopuolella, saa sen kerran, kunnes on taas auki. Jokainen vastaus lähtee tekstiviestinä ja maksaa SMS-palveluntarjoajallasi kuten mikä tahansa muu viesti.",
       "destination": "Ohjataan kohteeseen",
       "destination_hint": "Ilman kohdetta vain valvojat näkevät sen viestit.",
       "did": "Numero",

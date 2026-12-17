@@ -3611,6 +3611,8 @@
       "api_key_hint": "From the developer settings of your seven.io account.",
       "closed": "Outside office hours goes to",
       "closed_none": "The same destination",
+      "closed_reply": "Auto reply",
+      "closed_reply_hint": "Each person who writes while the hours are not open gets it once, until they open again. Each reply is sent as an SMS and costs like any other message with your SMS provider.",
       "destination": "Goes to",
       "destination_hint": "Without a destination only supervisors see its messages.",
       "did": "Number",

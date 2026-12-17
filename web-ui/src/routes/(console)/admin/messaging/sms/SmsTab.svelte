@@ -4,7 +4,7 @@
   and the numbers that take SMS with where their messages go, after how
   many minutes a conversation nobody takes is mailed to the supervisors,
   and the office hours that send new conversations elsewhere while they
-  are not open (docs/chat.md). The provider
+  are not open, with an auto reply (docs/chat.md). The provider
   is the server's (a system role, after the password again); the numbers
   belong to departments (chat.edit there).
 -->
@@ -38,6 +38,7 @@
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import Textarea from '#lib/ui/Textarea.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import Table from '#lib/ui/Table.svelte';
@@ -72,10 +73,12 @@
 	const noticeBad = $derived(t('chat.sms.notice_bad', { min: NOTICE_BOUNDS[0], max: NOTICE_BOUNDS[1] }));
 	let addSchedule = $state('');
 	let addClosed = $state.raw<Destination | null>(null);
+	let addReply = $state('');
 	let schedules = $state.raw<Schedule[]>([]);
 	let hoursOf = $state.raw<ChatSMSNumber | null>(null);
 	let hoursSchedule = $state('');
 	let hoursClosed = $state.raw<Destination | null>(null);
+	let hoursReply = $state('');
 	let hoursBusy = $state(false);
 	let hoursError = $state('');
 	const scheduleOptions = $derived([
@@ -178,6 +181,7 @@
 		addNotice = '0';
 		addSchedule = '';
 		addClosed = null;
+		addReply = '';
 		try {
 			const page = await listDIDs({ limit: 500, offset: 0 });
 			const taken = new Set(numbers.map((n) => n.did_id));
@@ -207,7 +211,9 @@
 				did_id: addDid,
 				destination: addDest ?? undefined,
 				supervisor_notice_minutes: minutes,
-				...(addSchedule ? { schedule_id: addSchedule, closed_destination: addClosed } : {})
+				...(addSchedule
+					? { schedule_id: addSchedule, closed_destination: addClosed, closed_reply: addReply }
+					: {})
 			});
 			numbers = [...numbers, n];
 			adding = false;
@@ -272,6 +278,7 @@
 		hoursOf = n;
 		hoursSchedule = n.schedule_id;
 		hoursClosed = n.closed_destination;
+		hoursReply = n.closed_reply;
 		hoursError = '';
 	}
 
@@ -283,7 +290,8 @@
 		try {
 			const out = await updateSMSNumber(n.id, {
 				schedule_id: hoursSchedule,
-				closed_destination: hoursSchedule ? hoursClosed : null
+				closed_destination: hoursSchedule ? hoursClosed : null,
+				closed_reply: hoursSchedule ? hoursReply : ''
 			});
 			numbers = numbers.map((x) => (x.id === n.id ? out : x));
 			hoursOf = null;
@@ -464,7 +472,9 @@
 					addSchedule,
 					(v) => (addSchedule = v),
 					addClosed,
-					(d) => (addClosed = d)
+					(d) => (addClosed = d),
+					addReply,
+					(v) => (addReply = v)
 				)}
 				<Field label={t('chat.sms.notice')} hint={t('chat.sms.notice_hint')} width="short">
 					{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={addNotice} />{/snippet}
@@ -515,7 +525,9 @@
 	schedule: string,
 	setSchedule: (v: string) => void,
 	closed: Destination | null,
-	setClosed: (d: Destination | null) => void
+	setClosed: (d: Destination | null) => void,
+	reply: string,
+	setReply: (v: string) => void
 )}
 	<Field label={t('chat.sms.hours')} hint={t('chat.sms.hours_hint')} width="medium">
 		{#snippet children(f)}<Select
@@ -531,6 +543,15 @@
 					describedby={f.describedby}
 					none={t('chat.sms.closed_none')}
 					bind:value={() => closed, setClosed}
+				/>{/snippet}
+		</Field>
+		<Field label={t('chat.sms.closed_reply')} hint={t('chat.sms.closed_reply_hint')}>
+			{#snippet children(f)}<Textarea
+					{...f}
+					rows={3}
+					maxlength={1530}
+					placeholder={t('common.none')}
+					bind:value={() => reply, setReply}
 				/>{/snippet}
 		</Field>
 	{/if}
@@ -555,7 +576,9 @@
 				hoursSchedule,
 				(v) => (hoursSchedule = v),
 				hoursClosed,
-				(d) => (hoursClosed = d)
+				(d) => (hoursClosed = d),
+				hoursReply,
+				(v) => (hoursReply = v)
 			)}
 			{#if hoursError}<FormStatus tone="error" message={hoursError} />{/if}
 		</form>

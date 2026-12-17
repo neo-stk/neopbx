@@ -207,6 +207,53 @@ func TestAnOverrideHoldsUntilItEnds(t *testing.T) {
 	}
 }
 
+// OpenBetween sees an open minute between two moments by the rules and the
+// override: a break, a holiday and the night are not open, and an override
+// counts only from when it was set (an SMS number's auto reply, #517).
+func TestOpenBetweenFindsAnOpenMinute(t *testing.T) {
+	s := office()
+	s.Holidays = []Holiday{{Name: "Company outing", Date: "2027-03-04"}}
+	for _, tc := range []struct {
+		from, to string
+		want     bool
+	}{
+		{"2027-03-02 18:00", "2027-03-03 07:59", false}, // the night
+		{"2027-03-02 18:00", "2027-03-03 08:01", true},  // Wednesday's first minute
+		{"2027-03-03 12:00", "2027-03-03 12:30", false}, // the break
+		{"2027-03-03 17:30", "2027-03-05 07:00", false}, // over the outing
+		{"2027-03-05 17:30", "2027-03-06 09:05", true},  // Saturday morning
+		{"2027-03-06 12:00", "2027-03-08 07:00", false}, // the weekend
+		{"2027-03-03 09:00", "2027-03-03 08:00", false}, // backwards
+	} {
+		if got := s.OpenBetween(at(tc.from), at(tc.to), berlin); got != tc.want {
+			t.Errorf("%s to %s: %v, want %v", tc.from, tc.to, got, tc.want)
+		}
+	}
+	// Hours that are never open count as open after MaxOpenWalk.
+	never, from := Schedule{Name: "Never"}, at("2027-03-06 12:00")
+	if never.OpenBetween(from, from.Add(MaxOpenWalk), berlin) || !never.OpenBetween(from, from.Add(MaxOpenWalk+time.Minute), berlin) {
+		t.Error("MaxOpenWalk does not hold")
+	}
+	// Closed by hand over Wednesday's hours, set on Tuesday evening.
+	set := httpx.TimeOf(at("2027-03-02 19:00"))
+	s.Override = &Override{State: engine.HoursClosed, SetAt: set}
+	if s.OpenBetween(at("2027-03-02 18:00"), at("2027-03-03 18:00"), berlin) {
+		t.Error("open while closed by hand")
+	}
+	// Set on Wednesday at noon: the morning counts by the rules.
+	s.Override.SetAt = httpx.TimeOf(at("2027-03-03 12:00"))
+	if !s.OpenBetween(at("2027-03-02 18:00"), at("2027-03-03 18:00"), berlin) {
+		t.Error("the morning before the override is not open")
+	}
+	// Open by hand on Sunday night, until 03:30.
+	until := httpx.TimeOf(at("2027-03-07 03:30"))
+	s.Override = &Override{State: engine.HoursOpen, SetAt: httpx.TimeOf(at("2027-03-07 03:00")), Until: &until}
+	if !s.OpenBetween(at("2027-03-07 02:00"), at("2027-03-07 04:00"), berlin) ||
+		s.OpenBetween(at("2027-03-07 03:30"), at("2027-03-07 06:00"), berlin) {
+		t.Error("the open override is not seen in its time alone")
+	}
+}
+
 func TestRangesAndHolidaysAreChecked(t *testing.T) {
 	for _, rs := range [][]Range{
 		{{Day: "someday", Start: "08:00", End: "09:00"}},

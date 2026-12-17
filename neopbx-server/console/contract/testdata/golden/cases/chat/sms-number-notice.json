@@ -127,6 +127,7 @@
     "json": {
      "data": {
       "closed_destination": null,
+      "closed_reply": "",
       "created_at": "<time>",
       "department_id": "{number}",
       "destination": {

@@ -3611,6 +3611,8 @@
       "api_key_hint": "En los ajustes de desarrollador de tu cuenta de seven.io.",
       "closed": "Fuera del horario va a",
       "closed_none": "El mismo destino",
+      "closed_reply": "Respuesta automática",
+      "closed_reply_hint": "Cada persona que escribe fuera del horario la recibe una vez, hasta que se vuelva a abrir. Cada respuesta se envía como SMS y cuesta lo mismo que cualquier otro mensaje con tu proveedor de SMS.",
       "destination": "Va a",
       "destination_hint": "Sin destino solo los supervisores ven los mensajes.",
       "did": "Número",

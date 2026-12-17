@@ -3611,6 +3611,8 @@
       "api_key_hint": "Depuis les paramètres développeur de votre compte seven.io.",
       "closed": "En dehors des horaires, va vers",
       "closed_none": "La même destination",
+      "closed_reply": "Réponse automatique",
+      "closed_reply_hint": "Chaque personne qui écrit en dehors des horaires la reçoit une fois, jusqu'à la prochaine ouverture. Chaque réponse part en SMS et coûte comme tout autre message chez votre fournisseur SMS.",
       "destination": "Va vers",
       "destination_hint": "Sans destination, seuls les superviseurs voient ses messages.",
       "did": "Numéro",
