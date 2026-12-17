@@ -256,3 +256,80 @@ func TestAKeeperFromBeforeTheSlotsKeepsItsDevicesAndEmpties(t *testing.T) {
 	_ = c.Close(websocket.StatusNormalClosure, "")
 	_ = c2.Close(websocket.StatusNormalClosure, "")
 }
+
+// attachOld attaches web1 in the server's first minute, where a keeper
+// from before #2319 takes it; it answers the old and the newer keeper.
+func attachOld(t *testing.T) (*rig, *clock, *sipkeep.Keeper, *sipkeep.Keeper, *websocket.Conn) {
+	t.Helper()
+	r, base, clk := twoKeeperRigWithClock(t)
+	old := legacyKeeperAt(t, r.ast, base)
+	newer := keeperAt(t, r.ast, base+"-b", "test")
+	c := dialWeb1(t, r)
+	if old.Held() != 1 || newer.Held() != 0 {
+		t.Fatalf("in the first minute: old %d, newer %d", old.Held(), newer.Held())
+	}
+	return r, clk, old, newer, c
+}
+
+func dialWeb1(t *testing.T, r *rig) *websocket.Conn {
+	t.Helper()
+	c, status := r.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	send(t, c, register("dev-web1"))
+	r.waitArrived(register("dev-web1"))
+	return c
+}
+
+// The app closes its socket for real (it quits) and starts again after
+// the server's first minute: nothing of it is parked on the old keeper,
+// so it goes to the newer one and the old keeper empties (review 107).
+func TestADeviceThatLeftAnOldKeeperComesBackToTheNewerOne(t *testing.T) {
+	r, clk, old, newer, c := attachOld(t)
+	clk.advance(2 * time.Minute)
+	_ = c.Close(websocket.StatusNormalClosure, "")
+	waitFor(t, func() bool { return r.proxy.Open() == 0 && old.Held() == 0 })
+	c = dialWeb1(t, r)
+	if old.Held() != 0 || newer.Held() != 1 {
+		t.Fatalf("after a normal close: old %d, newer %d", old.Held(), newer.Held())
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+}
+
+// A device whose parked connection on the old keeper ran out (30 s) has
+// nothing left there: it goes to the newer keeper (review 107).
+func TestADeviceWhoseParkRanOutComesBackToTheNewerOne(t *testing.T) {
+	r, clk, _, newer, c := attachOld(t)
+	clk.advance(2 * time.Minute)
+	_ = c.Close(CloseComingBack, "")
+	waitFor(t, func() bool { return r.proxy.Open() == 0 })
+	clk.advance(sipkeep.ParkFor + time.Second)
+	c = dialWeb1(t, r)
+	if newer.Held() != 1 {
+		t.Fatalf("after the park ran out web1 did not go to the newer keeper: newer %d", newer.Held())
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+}
+
+// The server's restart: in its first minute the device goes back to the
+// old keeper, where its connection is parked; a normal close and a new
+// socket after that minute go to the newer keeper (review 107).
+func TestAfterARestartADeviceStaysOnTheOldKeeperUntilItLeaves(t *testing.T) {
+	r, clk, old, newer, c := attachOld(t)
+	// The return after the server's restart, within the first minute
+	_ = c.Close(CloseComingBack, "")
+	waitFor(t, func() bool { return r.proxy.Open() == 0 })
+	c = dialWeb1(t, r)
+	if old.Held() != 1 || newer.Held() != 0 {
+		t.Fatalf("the return within the first minute: old %d, newer %d", old.Held(), newer.Held())
+	}
+	clk.advance(2 * time.Minute)
+	_ = c.Close(websocket.StatusNormalClosure, "")
+	waitFor(t, func() bool { return r.proxy.Open() == 0 && old.Held() == 0 })
+	c = dialWeb1(t, r)
+	if old.Held() != 0 || newer.Held() != 1 {
+		t.Fatalf("after a normal close and a new socket: old %d, newer %d", old.Held(), newer.Held())
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+}

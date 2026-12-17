@@ -162,13 +162,15 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   to a draining one only while no other answers, which it logs as a warning. A new keeper that
   does not answer leaves the one before taking sockets, and the update says so. A keeper from a
   release before the second slot cannot say which devices it holds and takes no drain. The server
-  sends a device to it when this server process attached the device to it before (a socket the
-  client renews keeps its call), and in the server's first minute, the reconnects after its
-  restart whose calls it may hold: the keeper parks a connection 30 seconds from the old server's
-  stop, so a minute from this server's start covers those with a margin. A device that comes back
-  after that minute had its parked connection ended already, so its call had lost its signalling
-  before; it goes to the newer keeper. So the old keeper empties, and an update that finds it
-  holding nothing replaces it in place. The native
+  sends a device to it while the device's connection may still be there: in the server's first
+  minute, the reconnects after its restart (the keeper parks a connection 30 seconds from the old
+  server's stop, so a minute from this server's start covers those with a margin), and later
+  while this server process has the device's socket attached there or parked there within the
+  keeper's 30 seconds (a socket the client renews keeps its call). A device that left for real
+  (its app quit, the tab closed) or whose park ran out has nothing there and goes to the newer
+  keeper. So a signed-in app stays on the old keeper until it quits or its connection is gone
+  for longer than the park, and at its next start it moves; the old keeper empties, and an update
+  that finds it holding nothing replaces it in place. The native
   install runs the slots as `neopbx-sip-keeper.service` and `neopbx-sip-keeper-b.service`, the
   Docker install as the containers `neopbx-sip-keeper` and `neopbx-sip-keeper-b`
   ([install.md](install.md)).

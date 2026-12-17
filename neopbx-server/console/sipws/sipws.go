@@ -161,11 +161,13 @@ type Proxy struct {
 	// started is when the proxy started: a keeper from before #2319 takes
 	// the sockets of its first minute (legacyKeeperFirst)
 	started time.Time
-	// attachedTo is the keeper socket each device and owner was last
-	// attached to by this process: a keeper from before #2319 cannot say
-	// what it holds, so a returning device goes back to it (review 107)
+	// attachedTo is the keeper each device and owner is attached to, or
+	// whose park still holds its connection, as far as this process knows:
+	// a keeper from before #2319 cannot say what it holds, so a returning
+	// device goes back to it while something can still be there (review
+	// 107)
 	keeperMu   sync.Mutex
-	attachedTo map[string]string
+	attachedTo map[string]keeperEntry
 	metrics    *metrics.SIPSocketMetrics
 
 	mu    sync.Mutex
@@ -528,7 +530,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 		return
 	}
 	dialed := time.Now()
-	ast, via, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
+	ast, via, keeperSocket, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
 	held := via == viaKeeper
 	if !ok {
 		p.refuse(u, http.StatusServiceUnavailable, "unavailable")
@@ -545,6 +547,9 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 		conn.SetStopClose(CloseRestartHeld, "the server restarts; the phone system connection is held")
 	}
 	l := p.add(dev.ID, conn, ast)
+	if keeperSocket != "" {
+		p.rememberKeeper(dev.ID, keeperOwner(ss), keeperSocket, l.n)
+	}
 	p.devices.Seen(r.Context(), dev.ID)
 	p.metrics.Opened()
 	// The socket's number ties its lines together: how it reached Asterisk,
@@ -579,7 +584,7 @@ const keeperTimeout = time.Second
 // keeper when it runs, so the connection outlives a server restart and a
 // reconnect takes the same one over (#2016), else straight to Asterisk's
 // WebSocket transport.
-func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*websocket.Conn, string, bool) {
+func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*websocket.Conn, string, string, bool) {
 	keepers := p.keepers(ctx, deviceID, owner)
 	for _, k := range keepers {
 		kctx, cancel := context.WithTimeout(ctx, keeperTimeout)
@@ -593,14 +598,13 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 		if k.state.Draining && !k.state.Holds {
 			logging.Logf("sipws", "WARN: device %s: the newer SIP keeper does not answer; attached to the one an update drains", deviceID)
 		}
-		p.rememberKeeper(deviceID, owner, k.socket)
-		return c, viaKeeper, true
+		return c, viaKeeper, k.socket, true
 	}
 	if len(keepers) > 0 {
 		logging.Logf("sipws", "WARN: device %s: no SIP keeper answers, so a restart ends its calls", deviceID)
 	}
 	if p.upstream == "" {
-		return nil, "", false
+		return nil, "", "", false
 	}
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
@@ -610,14 +614,14 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 	}
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: Asterisk's WebSocket transport does not answer: %v", deviceID, err)
-		return nil, "", false
+		return nil, "", "", false
 	}
 	if ast.Subprotocol() != Subprotocol {
 		_ = ast.CloseNow()
 		logging.Logf("sipws", "WARN: Asterisk's WebSocket transport did not take the subprotocol sip")
-		return nil, "", false
+		return nil, "", "", false
 	}
-	return ast, "connected to Asterisk", true
+	return ast, "connected to Asterisk", "", true
 }
 
 // legacyKeeperFirst is how long after the server's start a keeper from
@@ -628,22 +632,60 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 // device that comes back later lost its parked connection already.
 const legacyKeeperFirst = time.Minute
 
-// rememberKeeper notes the keeper socket a device was attached to.
-func (p *Proxy) rememberKeeper(deviceID, owner, socket string) {
+// keeperEntry is the keeper a device's socket n went to; parkedUntil is
+// zero while the socket is open, else when the keeper's park ends.
+type keeperEntry struct {
+	socket      string
+	n           int64
+	parkedUntil time.Time
+}
+
+// rememberKeeper notes the keeper the device's socket n was attached to.
+func (p *Proxy) rememberKeeper(deviceID, owner, socket string, n int64) {
 	p.keeperMu.Lock()
 	defer p.keeperMu.Unlock()
 	if p.attachedTo == nil {
-		p.attachedTo = map[string]string{}
+		p.attachedTo = map[string]keeperEntry{}
 	}
-	p.attachedTo[deviceID+"\x00"+owner] = socket
+	p.attachedTo[deviceID+"\x00"+owner] = keeperEntry{socket: socket, n: n}
 }
 
-// keeperOf is the keeper socket this process last attached the device to
-// for owner, "" for none.
+// keeperParked: socket n ended and its keeper parks the connection (the
+// server stops, or the client comes back on a new socket): it may be
+// there until the park ends.
+func (p *Proxy) keeperParked(deviceID, owner string, n int64) {
+	p.keeperMu.Lock()
+	defer p.keeperMu.Unlock()
+	k := deviceID + "\x00" + owner
+	if e, ok := p.attachedTo[k]; ok && e.n == n {
+		e.parkedUntil = p.now().Add(sipkeep.ParkFor)
+		p.attachedTo[k] = e
+	}
+}
+
+// keeperForget: socket n ended for good (the client left, or the keeper
+// or Asterisk ended its side): nothing of the device is left there. A
+// newer socket of the device keeps its own entry.
+func (p *Proxy) keeperForget(deviceID, owner string, n int64) {
+	p.keeperMu.Lock()
+	defer p.keeperMu.Unlock()
+	k := deviceID + "\x00" + owner
+	if e, ok := p.attachedTo[k]; ok && e.n == n {
+		delete(p.attachedTo, k)
+	}
+}
+
+// keeperOf is the keeper socket that may hold the device's connection for
+// owner, as far as this process knows: the one its socket is attached to,
+// or whose park has not run out. "" for none.
 func (p *Proxy) keeperOf(deviceID, owner string) string {
 	p.keeperMu.Lock()
 	defer p.keeperMu.Unlock()
-	return p.attachedTo[deviceID+"\x00"+owner]
+	e, ok := p.attachedTo[deviceID+"\x00"+owner]
+	if !ok || (!e.parkedUntil.IsZero() && !p.now().Before(e.parkedUntil)) {
+		return ""
+	}
+	return e.socket
 }
 
 // keeper is a SIP keeper that answered, and what it said.
@@ -893,10 +935,13 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	closing := time.Now()
 	if l.browser.ServerStopping() {
 		_ = l.ast.Close(websocket.StatusGoingAway, "the server stops")
+		p.keeperParked(dev.ID, keeperOwner(ss), l.n)
 	} else if comingBack {
 		_ = l.ast.Close(websocket.StatusGoingAway, "the client comes back on a new socket")
+		p.keeperParked(dev.ID, keeperOwner(ss), l.n)
 	} else {
 		_ = l.ast.Close(websocket.StatusNormalClosure, "")
+		p.keeperForget(dev.ID, keeperOwner(ss), l.n)
 	}
 	if d := time.Since(closing); d > time.Second {
 		// The other side did not answer the close: the keeper's or
