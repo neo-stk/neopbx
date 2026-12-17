@@ -73,7 +73,7 @@ func (x Texts) Value(c Column, v any) string {
 	case TypeDurationMS:
 		return x.H.Clock(time.Duration(toFloat(v)) * time.Millisecond)
 	case TypePercent:
-		return x.H.Percent(toFloat(v)/100, 1)
+		return x.H.Percent(toFloat(v), 1)
 	case TypeHour:
 		h := int(toFloat(v))
 		return x.H.Time(time.Date(2000, 1, 1, h, 0, 0, 0, x.H.Zone()))
