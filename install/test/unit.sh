@@ -331,6 +331,40 @@ check "a held UDP port names its program" " (kamailio)" "$(port_holder UDP 5060)
 check "a port ss names no program for adds nothing" "" "$(port_holder TCP 3376)"
 unset -f ss
 
+# --- Old images after a healthy update (#160) ---
+
+# The update replaced server 2 with 3 and Asterisk a with b; the SIP keeper
+# still runs server 2. Server 1 and an untagged one are older.
+image_of() { case "$1" in server) echo ghcr.io/x/neopbx:3 ;; asterisk) echo ghcr.io/x/ast:b ;; esac; }
+docker() {
+	case "$1 $2" in
+	"inspect -f")
+		case "${*: -1}" in
+		neopbx-server) echo sha256:s3 ;;
+		neopbx-asterisk) echo sha256:ab ;;
+		neopbx-sip-keeper) echo sha256:s2 ;;
+		esac
+		;;
+	"image ls")
+		case "${*: -1}" in
+		ghcr.io/x/neopbx) printf '%s\n' "ghcr.io/x/neopbx:3 sha256:s3" "ghcr.io/x/neopbx:2 sha256:s2" \
+			"ghcr.io/x/neopbx:1 sha256:s1" "ghcr.io/x/neopbx:<none> sha256:s0" ;;
+		ghcr.io/x/ast) printf '%s\n' "ghcr.io/x/ast:b sha256:ab" "ghcr.io/x/ast:a sha256:aa" ;;
+		esac
+		;;
+	"image rm") echo "$3" >>"$work/rm.log" ;;
+	esac
+}
+: >"$work/rm.log"
+remove_old_images "$(printf '%s\n' sha256:s2 sha256:aa)" >/dev/null
+check "an update removes only the images older than the ones it replaced" "ghcr.io/x/neopbx:1 sha256:s0" \
+	"$(xargs <"$work/rm.log")"
+: >"$work/rm.log"
+remove_old_images "" >/dev/null
+check "without a replaced image nothing the containers run goes" "ghcr.io/x/neopbx:1 sha256:s0 ghcr.io/x/ast:a" \
+	"$(xargs <"$work/rm.log")"
+unset -f docker image_of
+
 # --- The first-run setup's code (#135) ---
 
 # The data folder is the server's: its account does the file work there.
