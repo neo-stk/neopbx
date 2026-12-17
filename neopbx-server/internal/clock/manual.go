@@ -46,6 +46,22 @@ func (m *Manual) NewTimer(d time.Duration) Timer {
 	return t
 }
 
+// NewTimerAt returns a timer on the manual clock that fires at at, or at
+// the next Advance or Set when at has passed (clock.NewTimerAt).
+func (m *Manual) NewTimerAt(at time.Time) Timer {
+	t := &manualTimer{clock: m, ch: make(chan time.Time, 1)}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.seq++
+	t.seq = m.seq
+	t.when = at
+	if at.Before(m.now) {
+		t.when = m.now
+	}
+	m.timers[t] = struct{}{}
+	return t
+}
+
 // AfterFunc calls f inside Advance or Set once d has passed.
 func (m *Manual) AfterFunc(d time.Duration, f func()) Timer {
 	t := &manualTimer{clock: m, fn: f}

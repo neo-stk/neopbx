@@ -254,7 +254,7 @@ change touches.
 
 | Key | Default | What it does |
 |---|---|---|
-| `SERVER_IMAGE`, `SERVER_TAG` | `ghcr.io/neodeskapp/neopbx`, the version of `compose.yml` | The server image. `SERVER_TAG=dev` follows main; set `ASTERISK_TAG` to the ref main's `compose.yml` names along with it. |
+| `SERVER_IMAGE`, `SERVER_TAG` | `ghcr.io/neodeskapp/neopbx`, the version of `compose.yml` | The server image. `SERVER_TAG=dev` follows main; set `ASTERISK_TAG` to the ref main's `compose.yml` names along with it. A tag set here takes the image by tag, not by a release's digest ([Images and tags](#images-and-tags)). |
 | `ASTERISK_IMAGE`, `ASTERISK_TAG` | `ghcr.io/neodeskapp/neopbx-asterisk`, the recipe of `compose.yml` | The Asterisk image. |
 | `DATA_ROOT` | `./data` | The data folders, relative to `/opt/neopbx` or absolute. |
 | `NEOPBX_PORT` | `3376` | The server's plain HTTP port. |
@@ -804,7 +804,29 @@ and says so.
   script's own `VERSION`.
 
 `install/compose.yml` names the version of its own commit and the Asterisk ref of its own recipe,
-so a checkout installs the images that belong to it. `repotool bump-version` moves the server tag
+so a checkout installs the images that belong to it.
+
+Images by digest: each image's default in `compose.yml` names it by tag and, where one is known, by
+digest (`tag@sha256:...`). The meetings' images (LiveKit, Valkey, LiveKit SIP, Egress) always;
+`install/test/image-digests.sh` checks that each digest is still the one the registry has for the
+tag next to it. A release's `compose.yml` also names the server's and Asterisk's images by digest:
+the release workflow takes the digests of the images Docker publish built from the tag's own commit
+and writes them in with `install/pin-digests.sh` before it signs `SHA256SUMS`, so a release install
+pulls exactly the images the signature covers. A tag set in `.env` (`SERVER_TAG`, `ASTERISK_TAG`,
+`LIVEKIT_TAG`, ...) replaces the default whole and takes its image by that tag alone, also for a
+`docker compose` run by hand; `SERVER_TAG=<tag>@sha256:<digest>` names a digest of your own.
+`neopbx-docker.sh` sets such a tag itself, as two marked lines in `.env`:
+
+- with `--images-from`, for the server, Asterisk and each meetings image a tarball brought, since a
+  loaded tarball carries no registry digest; a meetings image no tarball brought keeps its digest;
+  an update without `--images-from` removes the lines;
+- at `rollback`, which runs the image from before the update under its tag; the next update removes
+  the lines.
+
+An image taken by tag instead of the release's digest says so in one line at every install, update
+and `status`.
+
+`repotool bump-version` moves the server tag
 with every version; CI fails when the Asterisk tag is not what `docker/asterisk/ref.sh` prints,
 so a recipe change updates `compose.yml` in the same pull request.
 

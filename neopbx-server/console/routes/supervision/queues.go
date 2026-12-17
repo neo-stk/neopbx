@@ -242,6 +242,9 @@ type monitorAgent struct {
 	// the session listening to it.
 	CallID        *string `json:"call_id"`
 	MonitorCallID *string `json:"monitor_call_id"`
+	// MayBreak says the person may start or end the agent's break here:
+	// it holds in every queue of the agent (#567)
+	MayBreak bool `json:"may_break"`
 }
 
 type monitorQueueOut struct {
@@ -281,7 +284,11 @@ func (h *handlers) monitorQueueOf(r *http.Request, x queuestore.Queue, supervise
 		return monitorQueueOut{}, err
 	}
 	talking, monitored := h.agentCalls(r)
-	return h.monitorQueueWith(r, x, supervised, queueReads{breaks: breaks, talking: talking, monitored: monitored})
+	reach, err := h.breakReachOf(r)
+	if err != nil {
+		return monitorQueueOut{}, err
+	}
+	return h.monitorQueueWith(r, x, supervised, queueReads{breaks: breaks, talking: talking, monitored: monitored, reach: reach})
 }
 
 // queueReads is what monitorQueueWith needs beside the queue, read once
@@ -290,6 +297,7 @@ func (h *handlers) monitorQueueOf(r *http.Request, x queuestore.Queue, supervise
 type queueReads struct {
 	breaks             map[int64]httpx.Time
 	talking, monitored map[string]string
+	reach              breakReach
 }
 
 func (h *handlers) monitorQueueWith(r *http.Request, x queuestore.Queue, supervised bool, reads queueReads) (monitorQueueOut, error) {
@@ -326,6 +334,7 @@ func (h *handlers) monitorQueueWith(r *http.Request, x queuestore.Queue, supervi
 		id := idText(a.ExtensionID)
 		ma := monitorAgent{ExtensionID: id, Number: a.Number, Name: a.Name, LoggedIn: a.LoggedIn}
 		_, ma.OnBreak = reads.breaks[a.ExtensionID]
+		ma.MayBreak = a.LoggedIn && reads.reach.may(a.ExtensionID, x)
 		if m, ok := states[id]; ok {
 			st := string(m.State)
 			ma.State, ma.Answered = &st, m.Answered
@@ -420,6 +429,15 @@ func (h *handlers) setAgent(w http.ResponseWriter, r *http.Request) {
 		}
 		if !loggedIn {
 			fail(w, r, "", queuestore.ErrAgentSignedOut)
+			return
+		}
+		reach, err := h.breakReachOf(r)
+		if err != nil {
+			routeutil.Internal(w, r, "break reach", err)
+			return
+		}
+		if !reach.may(ext, x) {
+			fail(w, r, "", queuestore.ErrBreakOtherQueues)
 			return
 		}
 	}

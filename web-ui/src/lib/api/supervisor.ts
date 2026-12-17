@@ -145,7 +145,9 @@ export const MonitorAgent = v.object({
 	wrap_up_until: NullableTime,
 	answered: v.number(),
 	call_id: v.nullable(v.string()),
-	monitor_call_id: v.nullable(v.string())
+	monitor_call_id: v.nullable(v.string()),
+	/** The person may start or end the break here: it holds in every queue of the agent (#567) */
+	may_break: v.boolean()
 });
 export type MonitorAgent = v.InferOutput<typeof MonitorAgent>;
 
@@ -464,6 +466,8 @@ export const SupervisorLiveAgentQueue = v.object({
 	answered: v.number(),
 	free: v.boolean(),
 	may_change: v.boolean(),
+	/** The person may start or end the break through this queue: it holds in every queue of the agent (#567) */
+	may_break: v.boolean(),
 	/** The agent's status logged them out of the queue */
 	by_status: v.boolean()
 });

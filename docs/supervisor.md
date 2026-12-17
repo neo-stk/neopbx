@@ -119,7 +119,13 @@ an extension of the queue's department. A supervisor, without any permission of 
 - logs the queue's agents in and out of it and starts or ends their break
   (`PATCH /api/supervisor/queues/{id}/agents/{extension_id}`, which queue.agents in the queue's
   department may also do). A break holds in every queue of the agent, so it changes only for an
-  agent signed in to the queue (409 `queue_agent_signed_out` otherwise). With the audit entries
+  agent signed in to the queue (409 `queue_agent_signed_out` otherwise), and only for a person who
+  may change the agents of every queue the agent is signed in to: supervises it, or holds
+  queue.agents in its department (403 `queue_break_other_queues` otherwise, which suggests
+  logging the agent out of the queue instead). Ending a break follows the same rule. The answers
+  say where it may (`may_break` on each agent of the queue monitor and of the live board), and
+  the board offers Pause and Resume only there. The agent's own break (`PATCH /api/me/agent`) is
+  not limited. With the audit entries
   `queue.agent_logged_in`, `queue.agent_logged_out`, `queue.break_started`, `queue.break_ended`
   and the reason `supervisor`;
 - listens to the calls of its agents that went through the queue.

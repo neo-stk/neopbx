@@ -86464,13 +86464,18 @@
           "wrap_up_until",
           "answered",
           "call_id",
-          "monitor_call_id"
+          "monitor_call_id",
+          "may_break"
         ],
         "additionalProperties": false,
         "properties": {
           "extension_id": {
             "type": "string",
             "description": "An id: digits as text."
+          },
+          "may_break": {
+            "type": "boolean",
+            "description": "Whether the person may start or end the agent's break through this queue: a break holds in every queue the agent is signed in to, so it takes being allowed to change the agents of each of them."
           },
           "number": {
             "type": "string"
@@ -95893,6 +95898,7 @@
           "answered",
           "free",
           "may_change",
+          "may_break",
           "by_status"
         ],
         "additionalProperties": false,
@@ -95930,6 +95936,10 @@
           },
           "may_change": {
             "type": "boolean"
+          },
+          "may_break": {
+            "type": "boolean",
+            "description": "Whether the person may start or end the agent's break through this queue: a break holds in every queue the agent is signed in to."
           },
           "by_status": {
             "type": "boolean",

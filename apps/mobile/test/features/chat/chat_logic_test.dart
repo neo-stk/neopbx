@@ -362,7 +362,10 @@ void main() {
   test('a team conversation says in its line that the server archives it, a conversation with outside not', () {
     final group = _conv(id: '1', kind: 'group', title: 'Support team');
     expect(conversationHeaderSubtitle(group, null, l10n), 'Members: 2');
-    expect(conversationHeaderSubtitle(group, null, l10n, teamArchived: true), 'Members: 2, Archived to a backup target');
+    expect(
+      conversationHeaderSubtitle(group, null, l10n, teamArchived: true),
+      'Members: 2, Archived to a backup target',
+    );
     final direct = _conv(
       id: '2',
       peer: const ChatPerson(id: '7', username: 'jonas', name: 'Jonas Weber', extension: '', extensionId: ''),

@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Vous venez d'envoyer plusieurs notifications de test. Attendez une minute et réessayez.",
     "queue_agent_invalid": "Un agent n'est pas un poste du service de la file, figure deux fois ou a un niveau de compétence hors de 1 à 5.",
     "queue_agent_signed_out": "Cet agent est déconnecté de la file. Connectez-le avant de le mettre en pause ou de le reprendre dans cette file.",
+    "queue_break_other_queues": "Une pause retirerait aussi cet agent de files que vous ne supervisez pas. Déconnectez-le plutôt de cette file.",
     "queue_callback_invalid": "Les réglages du rappel ne sont pas valides : une touche, une attente d'une heure au plus et un préfixe de quatre chiffres au plus.",
     "queue_closed": "La file est fermée selon ses horaires. Vous pourrez vous connecter à son ouverture.",
     "queue_language_invalid": "La langue des annonces n'est pas un code de langue comme de ou en.",

@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Hai appena inviato diverse notifiche di prova. Attendi un minuto e riprova.",
     "queue_agent_invalid": "Un agente non è un interno del reparto della coda, è elencato due volte o ha un livello di competenza fuori da 1 a 5.",
     "queue_agent_signed_out": "Questo agente non è collegato alla coda. Collegalo prima di metterlo in pausa o di farlo riprendere lì.",
+    "queue_break_other_queues": "Una pausa toglierebbe questo operatore anche da code che non supervisioni. Disconnettilo invece da questa coda.",
     "queue_callback_invalid": "Le impostazioni della richiamata non sono valide: un tasto, un'attesa fino a un'ora e un prefisso fino a quattro cifre.",
     "queue_closed": "La coda è chiusa secondo i suoi orari. Potrai accedere quando apre.",
     "queue_language_invalid": "La lingua degli annunci non è un codice di lingua come de o en.",

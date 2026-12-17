@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Du hast gerade mehrere Testbenachrichtigungen geschickt. Warte eine Minute und versuch es dann wieder.",
     "queue_agent_invalid": "Ein Agent ist keine Nebenstelle der Abteilung der Warteschlange, steht doppelt in der Liste oder hat eine Kompetenzstufe außerhalb von 1 bis 5.",
     "queue_agent_signed_out": "Dieser Agent ist von der Warteschlange abgemeldet. Melde ihn an, bevor du ihn dort pausierst oder weitermachen lässt.",
+    "queue_break_other_queues": "Eine Pause würde diesen Agenten auch aus Warteschlangen nehmen, die du nicht betreust. Melde ihn stattdessen von dieser Warteschlange ab.",
     "queue_callback_invalid": "Die Rückruf-Einstellungen sind ungültig: eine Taste, eine Wartezeit bis zu einer Stunde und ein Präfix mit bis zu vier Ziffern.",
     "queue_closed": "Die Warteschlange ist außerhalb ihrer Bürozeiten geschlossen. Du kannst dich anmelden, sobald sie öffnet.",
     "queue_language_invalid": "Die Ansagesprache ist kein Sprachcode wie de oder en.",

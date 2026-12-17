@@ -83,6 +83,29 @@ What the socket holds a browser to:
 | The device | checked again every 5 seconds and at once when the device changes; disabled or switched off `ws` closes with 4403, removed closes with 4404 | close 4403, 4404 |
 | Asterisk | its side closing or failing closes the browser's | close 1013 |
 
+### Close codes
+
+Every close code of `/ws/sip` in one place. The last column is what the desktop and phone apps do.
+The web caller stops on 4000, 4401, 4403, 4404 and 1008 with their error and handles every other
+close, 4012 included, as a lost connection: it shows reconnecting and connects again.
+
+| Code | Who sends it | Meaning | What the client does |
+|---|---|---|---|
+| 1000 | either side | a normal end: the client leaves, or the server ends the socket for no reason of the client's | the server ends the device's connection to Asterisk (with the keeper too) |
+| 1001 | server | going away: the server stops, and no SIP keeper holds this device | a lost connection: reconnect, the phone shows reconnecting, calls recover |
+| 1008 | server | a message broke a rule | stop, with its error |
+| 1009 | server | a message over the size limit | stop, with its error |
+| 1013 | server | Asterisk closed its side | a lost connection: reconnect |
+| 4000 | server | replaced: a newer socket of the device took over | stop |
+| 4010 | client | coming back: the client gives up a socket that stalled and opens a new one at once | the server leaves the connection to Asterisk to the keeper, as at its own stop, for the new socket; without one within 30 seconds the keeper ends it |
+| 4012 | server | the server restarts and the SIP keeper holds this device's connection to Asterisk and its registration | reconnect every half second, keep the phone shown as ready for up to 30 seconds, calls stay as they are; a call placed meanwhile waits up to 5 seconds for the socket; an emergency call goes out on a system whose socket is up at once, else waits up to 20 seconds for the first system that can place it, this one included the moment its socket is back |
+| 4013 | server | moved: reserved for the keeper's update ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)) | defined there |
+| 4401 | server | signed out | stop, signed out |
+| 4403 | server | the device is disabled | stop |
+| 4404 | server | the device was removed | stop |
+
+Any other end, a socket dropped without a close frame included, is a lost connection.
+
 Credentials that run out do not close an open socket: calls go on, and the next REGISTER needs
 the new password. An open socket counts as activity for the session's idle time, so a long call
 does not sign anyone out; the session's absolute end still applies.
@@ -137,6 +160,16 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   close that the keeper or Asterisk took over a second to answer. An attach with `attached` and
   nothing after it waits for Asterisk's transport; one without its first message from Asterisk
   waits for Asterisk's answer.
+- A server that stops closes the socket of each device the keeper holds with 4012 and every other
+  socket with "going away" (1001), all at once, and waits at most half a second for the answers.
+  The desktop and phone apps take 4012 as a restart: they open their socket again about every
+  half second, keep the phone shown as ready for up to 30 seconds (the keeper's time), and only
+  then show it as reconnecting. A 1001 is a lost connection to them. A final close (4000, 4401,
+  4403, 4404) or a refused sign-in during those seconds ends the wait at once. Their log says
+  `sip_step serverRestart` ([#2311](https://github.com/neodeskapp/neopbx/issues/2311)).
+- An app whose new socket gets no answer to its first REGISTER within 6 seconds (12, 24, then 48
+  after each such stall) gives it up with 4010 and opens another at once, so the keeper keeps the
+  device's connection to Asterisk for it. It never does while a call is up.
 - The Helm chart runs no keeper, so on Kubernetes a server restart ends the web callers' calls.
 - Without a keeper at its socket the server opens Asterisk's transport itself, and a restart ends
   the web callers' calls. Guests of the website widget (`/ws/widget-sip`) always go straight to Asterisk.

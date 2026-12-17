@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Tocmai ai trimis mai multe notificări de test. Așteaptă un minut și încearcă din nou.",
     "queue_agent_invalid": "Un agent nu este interior al departamentului cozii, apare de două ori sau are un nivel de competență în afara intervalului 1–5.",
     "queue_agent_signed_out": "Acest agent este deconectat de la coadă. Conectează-l înainte să îl pui pe pauză sau să îl reiei acolo.",
+    "queue_break_other_queues": "O pauză ar scoate acest agent și din cozi pe care nu le supervizați. Deconectați-l în schimb din această coadă.",
     "queue_callback_invalid": "Setările de apel înapoi nu sunt valide: o tastă, o așteptare de cel mult o oră și un prefix de cel mult patru cifre.",
     "queue_closed": "Coada este închisă conform programului ei. Te poți conecta când se deschide.",
     "queue_language_invalid": "Limba mesajelor nu este un cod de limbă precum de sau en.",

@@ -801,8 +801,11 @@ func (s *Service) loop(ctx context.Context) {
 	for {
 		stopTimer()
 		if at, ok := s.due(); ok {
-			if wait := at.Sub(s.clock.Now()); wait > 0 {
-				timer = s.clock.NewTimer(wait)
+			if at.After(s.clock.Now()) {
+				// At at itself: a duration read before the timer is made
+				// lands late when the clock moves in between, and a
+				// manual clock then never reaches it (#2342)
+				timer = clock.NewTimerAt(s.clock, at)
 				fire = timer.C()
 			}
 			// Checked again once the timer is set: a clock that moves on

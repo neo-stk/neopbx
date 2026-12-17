@@ -224,3 +224,39 @@ func TestCloseEndsTheSockets(t *testing.T) {
 		t.Errorf("after Close: %v, %v", res, err)
 	}
 }
+
+// A server that stops tells its clients so (1001, going away): the apps
+// reconnect at once and keep the phone ready instead of taking it for a
+// lost network (#2311).
+func TestAStoppingServerSaysItGoesAway(t *testing.T) {
+	reg := New(Options{Subject: func(*http.Request) string { return "ada" }})
+	reg.Handle("/ws/echo", echo)
+	srv := httptest.NewServer(reg)
+	defer srv.Close()
+	c, _, err := dial(t, srv, "/ws/echo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	time.Sleep(50 * time.Millisecond)
+	read := make(chan error, 1)
+	go func() {
+		_, _, err := c.Read(context.Background())
+		read <- err
+	}()
+	start := time.Now()
+	if !reg.Close(5 * time.Second) {
+		t.Fatal("Close did not end the handler")
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("the stop waited %v for the socket", took)
+	}
+	select {
+	case err := <-read:
+		if got := websocket.CloseStatus(err); got != websocket.StatusGoingAway {
+			t.Errorf("the client read %v (status %d), want going away (1001)", err, got)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the client heard nothing")
+	}
+}

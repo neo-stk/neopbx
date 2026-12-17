@@ -76,6 +76,9 @@ class FakeSipSocket implements SipSocket {
 
   final List<String> sentFrames = <String>[];
 
+  /// The code the client closed the socket with, if it did.
+  int? clientCloseCode;
+
   @override
   bool get isOpen => _open;
 
@@ -125,6 +128,7 @@ class FakeSipSocket implements SipSocket {
       }
     }
     _open = false;
+    clientCloseCode = code;
     _onClientClose?.call(this, code, reason);
     if (!_done.isCompleted) {
       _done.complete(SipSocketCloseEvent(code: code, reason: reason));
@@ -217,6 +221,10 @@ class FakeSipServer {
   /// flow): the client still sees them open.
   final Set<FakeSipSocket> halfOpen = <FakeSipSocket>{};
 
+  /// The next N sockets open but nothing the client sends on them arrives:
+  /// a socket the server took and never answered on (#2311).
+  int silentNextSockets = 0;
+
   /// Whether outgoing INVITEs auto-respond with 180 + 200 (or custom status).
   bool autoAnswerOutgoing = true;
 
@@ -308,6 +316,10 @@ class FakeSipServer {
       older.closeFromServer(4000, 'replaced');
     }
     sockets.add(socket);
+    if (silentNextSockets > 0) {
+      silentNextSockets--;
+      halfOpen.add(socket);
+    }
     return socket;
   }
 

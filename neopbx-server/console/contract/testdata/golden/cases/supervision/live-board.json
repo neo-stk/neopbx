@@ -103,6 +103,7 @@
      "data": {
       "agents": [
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -116,21 +117,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": false,
           "may_change": false,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -144,21 +146,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": false,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -172,21 +175,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": false,
           "may_change": false,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -200,17 +204,17 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": false,
           "may_change": false,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "custom_2",
         "status_message": "At a customer in Potsdam"
        }
@@ -334,6 +338,7 @@
      "data": {
       "agents": [
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext201}",
         "department_name": "Support",
@@ -347,21 +352,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": false,
           "may_change": false,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext201}",
         "department_name": "Support",
@@ -375,21 +381,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": false,
           "may_change": false,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "<id>",
         "department_name": "Sales",
@@ -403,17 +410,17 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": false,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        }
@@ -518,6 +525,7 @@
      "data": {
       "agents": [
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -531,21 +539,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -559,21 +568,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -587,21 +597,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -615,21 +626,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "custom_2",
         "status_message": "At a customer in Potsdam"
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext201}",
         "department_name": "Support",
@@ -643,21 +655,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext201}",
         "department_name": "Support",
@@ -671,21 +684,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "<id>",
         "department_name": "Sales",
@@ -699,17 +713,17 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        }
@@ -856,6 +870,7 @@
      "data": {
       "agents": [
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -869,21 +884,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -897,21 +913,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -925,21 +942,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -953,21 +971,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "custom_2",
         "status_message": "At a customer in Potsdam"
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext201}",
         "department_name": "Support",
@@ -981,21 +1000,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext201}",
         "department_name": "Support",
@@ -1009,10 +1029,11 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
@@ -1020,21 +1041,22 @@
          },
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{board}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{board}",
         "department_name": "Sales",
@@ -1048,21 +1070,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext203}",
         "department_name": "Accounting",
@@ -1076,17 +1099,17 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{board}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        }
@@ -1282,6 +1305,7 @@
      "data": {
       "agents": [
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -1295,21 +1319,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -1323,21 +1348,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -1351,21 +1377,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{dept}",
         "department_name": "Fernhill IT",
@@ -1379,21 +1406,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{dept}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "custom_2",
         "status_message": "At a customer in Potsdam"
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext201}",
         "department_name": "Support",
@@ -1407,21 +1435,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{ext201}",
         "department_name": "Support",
@@ -1435,10 +1464,11 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
@@ -1446,21 +1476,22 @@
          },
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "<id>",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "<id>",
         "department_name": "Sales",
@@ -1474,21 +1505,22 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": false,
+          "may_break": false,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "{ext201}",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        },
        {
+        "call_id": null,
         "calls": [],
         "department_id": "{board}",
         "department_name": "Accounting",
@@ -1502,17 +1534,17 @@
         "queues": [
          {
           "answered": 0,
+          "by_status": false,
           "free": false,
           "logged_in": true,
+          "may_break": true,
           "may_change": true,
-          "by_status": false,
           "on_break": false,
           "queue_id": "<id>",
           "state": null,
           "wrap_up_until": null
          }
         ],
-        "call_id": null,
         "status": "available",
         "status_message": ""
        }

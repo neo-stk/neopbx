@@ -45,6 +45,17 @@ class CallDiagnosticsLog {
     });
   }
 
+  /// A step of a SIP socket's start: where a connect or a registration
+  /// stalled, and the server's restarts (#2311).
+  void sipStep(int system, ce.SipStep step, int ms, int? status) {
+    record('sip_step', 'system=$system step=${step.name} ms=$ms${status == null ? '' : ' status=$status'}', {
+      'system': system,
+      'step': step.name,
+      'ms': ms,
+      'status': ?status,
+    });
+  }
+
   void callState(String key, ce.CallSnapshot snap) {
     final parts = <String>[
       'call=${callRef(key)}',
