@@ -176,6 +176,7 @@ class _FullAppServer {
           'custom_1_name': '',
           'custom_2_name': '',
           'profiles': [for (final p in FakeStatusRepository.defaultProfiles()) p.toJson()],
+          'updated_at': '2026-12-01T08:00:00.000Z',
         });
       case '/api/status-settings':
         return _json(req, {'custom_1_name': '', 'custom_2_name': ''});

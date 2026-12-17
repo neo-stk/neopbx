@@ -236,6 +236,7 @@ class FakeForwardingRepository implements ForwardingRepository {
       custom1Name: '',
       custom2Name: '',
       profiles: FakeStatusRepository.defaultProfiles(),
+      updatedAt: '2026-12-01T08:00:00.000Z',
     ),
     exceptions:
         exceptions ??
@@ -298,6 +299,7 @@ class FakeForwardingRepository implements ForwardingRepository {
       custom1Name: body.custom1Name ?? current.custom1Name,
       custom2Name: body.custom2Name ?? current.custom2Name,
       profiles: body.profiles ?? current.profiles,
+      updatedAt: DateTime.now().toUtc().toIso8601String(),
     );
     _snapshot = _snapshot.copyWith(forwarding: updated);
     return updated;

@@ -107,6 +107,7 @@ class _LocalStatusServer {
             'custom_1_name': 'Lunch',
             'custom_2_name': 'Home office',
             'profiles': profiles,
+            'updated_at': '2026-12-01T08:00:00.000Z',
           },
         });
         continue;
