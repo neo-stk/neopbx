@@ -34,7 +34,8 @@
 					"outbound_proxy": "",
 					"outbound_proxy_port": 0,
 					"inbound_source": "",
-					"inbound_header": ""
+					"inbound_header": "",
+					"second_server": null
 				},
 				"has_password": true,
 				"main_number": "+493023125000",
@@ -91,7 +92,8 @@
 					"outbound_proxy": "",
 					"outbound_proxy_port": 0,
 					"inbound_source": "",
-					"inbound_header": ""
+					"inbound_header": "",
+					"second_server": null
 				},
 				"has_password": true,
 				"main_number": "+493023125100",

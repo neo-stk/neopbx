@@ -14,6 +14,8 @@
 		"reason": "",
 		"since": null,
 		"since_at_least": false,
+		"server": "",
+		"server_since": null,
 		"host": "sip.ipfonie.de",
 		"port": 0,
 		"transport": "udp",
