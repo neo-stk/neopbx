@@ -87,6 +87,18 @@ check "an install refuses a range that holds 10080" "1 yes" \
 printf 'NEOPBX_RTP_PORT_START=10082\nNEOPBX_RTP_PORT_END=10999\n' >"$DIR/.env"
 out=$( (check_rtp_range install) 2>&1)
 check "an install takes a range above 10080 without a word" "0 " "$? $out"
+
+# A SIP port below 1024, which Asterisk without capabilities cannot take (#218)
+printf 'NEOPBX_SIP_PORT=506\n' >"$DIR/.env"
+out=$( (check_sip_ports) 2>&1)
+check "a SIP port below 1024 is refused and named, with the way out" "1 yes yes" \
+	"$? $(grep -q 'NEOPBX_SIP_PORT=506 is below 1024' <<<"$out" && echo yes || echo no) $(grep -q 'from 1024 up' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_SIP_TLS_PORT=443\n' >"$DIR/.env"
+out=$( (check_sip_ports) 2>&1)
+check "a SIP over TLS port below 1024 is refused" "1 yes" "$? $(grep -q 'NEOPBX_SIP_TLS_PORT=443' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_SIP_PORT=5070\nNEOPBX_SIP_TLS_PORT=1024\n' >"$DIR/.env"
+out=$( (check_sip_ports) 2>&1)
+check "ports from 1024 up pass without a word" "0 " "$? $out"
 printf '%s\n' "$kept_env" >"$DIR/.env"
 check "every template key is a server setting or a compose variable" "" \
 	"$(env_keys | grep -v -E '^(NEOPBX_[A-Z0-9_]+|SERVER_IMAGE|SERVER_TAG|ASTERISK_IMAGE|ASTERISK_TAG|DATA_ROOT|COMPOSE_PROFILES)$')"

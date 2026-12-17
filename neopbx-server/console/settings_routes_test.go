@@ -170,6 +170,9 @@ func TestNetworkSettings(t *testing.T) {
 			code string
 		}{
 			{map[string]any{"sip_port": 0}, "sip_port_invalid"},
+			// Asterisk cannot listen below 1024 (#218)
+			{map[string]any{"sip_port": 506}, "sip_port_invalid"},
+			{map[string]any{"sip_tls_port": 1023}, "sip_tls_port_invalid"},
 			{map[string]any{"sip_tls_port": 70000}, "sip_tls_port_invalid"},
 			{map[string]any{"sip_tls_port": 5060}, "ports_same"},
 			{map[string]any{"rtp_port_start": 20000}, "rtp_range_invalid"},

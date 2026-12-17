@@ -130,7 +130,7 @@
 		invalid={f.invalid}
 		type="number"
 		width="short"
-		min={1}
+		min={1024}
 		max={65535}
 		value={draft.values[field]}
 		oninput={(e) => draft.set(field, Number(e.currentTarget.value))}

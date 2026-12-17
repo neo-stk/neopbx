@@ -521,6 +521,24 @@ move_old_rtp_range() {
 	fi
 }
 
+# check_sip_ports: Asterisk runs without any capability, so it cannot
+# listen on a port below 1024: such a SIP port stops an install or an
+# update before anything changes (#218)
+check_sip_ports() {
+	local name port
+	for name in NEOPBX_SIP_PORT NEOPBX_SIP_TLS_PORT; do
+		case $name in
+		NEOPBX_SIP_PORT) port=$(env_get "$name" 5060) ;;
+		*) port=$(env_get "$name" 5061) ;;
+		esac
+		case "$port" in '' | *[!0-9]*) continue ;; esac
+		if [ "$port" -lt 1024 ]; then
+			die "$name=$port is below 1024, and Asterisk may not listen on such a port." \
+				"Pick a port from 1024 up in $DIR/.env (5060 and 5061 are the usual ones), then run it again."
+		fi
+	done
+}
+
 # check_rtp_range install|update: a range that holds 10080 stops an install
 # and is kept by an update with a warning
 check_rtp_range() {
@@ -863,6 +881,7 @@ cmd_install() {
 	mkdir -p "$DIR"
 	write_env
 	check_rtp_range install
+	check_sip_ports
 	check_ports
 	# From here on a failed install leaves files and maybe containers; a
 	# second install refuses them, and update would not make the owner
@@ -989,6 +1008,7 @@ cmd_update() {
 	apply_sip_firewall
 	write_env
 	check_rtp_range update
+	check_sip_ports
 	make_folders
 	get_images
 
