@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 395 |
-| done | 85 |
+| planned | 394 |
+| done | 86 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -23,7 +23,7 @@ it names exist and pass.
 | 0 | Foundation | 20 | 0 |
 | 1 | Core calling | 78 | 20 |
 | 2 | Web caller | 22 | 1 |
-| 3 | Groups and call centre | 73 | 22 |
+| 3 | Groups and call centre | 73 | 23 |
 | 4 | Voicemail, recording, fax | 31 | 0 |
 | 5 | Desk phones | 34 | 1 |
 | 6 | Reports and logs | 29 | 20 |
@@ -56,7 +56,7 @@ it names exist and pass.
 | EXT-12 | Confirm forwarded calls on the mobile | done | 1 | `go:TestMobileConfirmsWithOne`<br>`go:TestMyMobileRingsTooAndAcceptsWithOne`<br>`go:TestForwardingSettingsRoundTrip` | Statuses and forwarding (docs/forwarding.md); the website docs page is still to come. |
 | EXT-13 | Accept multiple calls | done | 1 | `go:TestAcceptMultipleCallsRingsWhileOnACall`<br>`go:TestBusyRuleWhenTheExtensionTakesNoSecondCall`<br>`go:TestExtensionOnCallSeesAnsweredAndPlacedCalls` | Statuses and forwarding (docs/forwarding.md); the website docs page is still to come. |
 | EXT-14 | Push per status | planned | 2 | `go:TestForwardingSettingsRoundTrip` | Stored per status in API, CLI and console (push); the phone apps read it in phase 12. |
-| EXT-15 | Ignore ring group calls per status | planned | 3 | `go:TestForwardingSettingsRoundTrip` | Stored per status (ignore_ring_group_calls) with State.IgnoresRingGroups; ring groups apply it. |
+| EXT-15 | Ignore ring group calls per status | done | 3 | `go:TestForwardingSettingsRoundTrip`<br>`go:TestRingGroupsLeaveOutMembersWhoseStatusRefusesThem`<br>`go:TestRingAllGroupLeavesOutAMemberInDoNotDisturb` | Stored per status (ignore_ring_group_calls); ring groups leave out a member whose status has it on, and one in do not disturb. |
 | EXT-16 | Queue logout per status | planned | 3 | `go:TestForwardingSettingsRoundTrip` | Stored per status (queues keep, log_in, log_out); queues apply it on extension_status_changed. |
 | EXT-17 | Forwarding exceptions | planned | 3 | `go:TestExceptionsByCallerAndHours`<br>`e2e:adds an exception and a schedule time, and deletes both` | Exceptions by caller, DID, days and hours done; office hours, holidays, breaks and rebound to the extension come with office hours. |
 | EXT-18 | Exception destinations | planned | 3 | `go:TestExceptionsAreKeptInOrder` | Targets extension, my mobile and external number now; queue, ring group, IVR, voicemail and fax follow with their kinds. |

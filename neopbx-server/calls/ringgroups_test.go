@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
 )
 
@@ -33,6 +34,12 @@ func (d groupNumbers) ResolveNumber(ctx context.Context, number string) (engine.
 // withGroups starts a phone system with the caller 201 (device a1) and
 // the members 202 (b1) and 203 (c1), and the groups of src.
 func withGroups(t *testing.T, src *ringgroups.MemorySource) *calls.PBX {
+	return withGroupsAndStatuses(t, src, nil)
+}
+
+// withGroupsAndStatuses is withGroups with the members' statuses, which
+// may leave a member out (#314).
+func withGroupsAndStatuses(t *testing.T, src *ringgroups.MemorySource, statuses ringgroups.Availability) *calls.PBX {
 	numbers := map[string]engine.Ref{}
 	for id, g := range src.Ring {
 		numbers[g.Number] = engine.Ref{Kind: ringgroups.KindRingGroup, ID: id}
@@ -48,7 +55,7 @@ func withGroups(t *testing.T, src *ringgroups.MemorySource) *calls.PBX {
 			{ID: "3", Number: "203", Name: "Carol", DepartmentID: "1", Devices: []calls.Device{{ID: "c1"}}},
 		},
 		Extend: func(_ *calls.PBX, dests *engine.Destinations, dir engine.Directory) engine.Directory {
-			rt := &ringgroups.Runtime{Source: src, PageAnswerTimeout: 10 * time.Second}
+			rt := &ringgroups.Runtime{Source: src, PageAnswerTimeout: 10 * time.Second, Availability: statuses}
 			rt.Register(dests)
 			return rt.Directory(groupNumbers{Directory: dir, numbers: numbers})
 		},
@@ -136,6 +143,33 @@ func TestRingAllGroupTheFirstMemberToAnswerTakesTheCall(t *testing.T) {
 	must(t, err)
 	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCallee)
 	wantLeg(t, rec, "c1", engine.LegAnsweredElsewhere)
+	pbx.AssertIdle(ctx)
+}
+
+// A member in do not disturb is left out of a ring-all group: only the
+// other member rings and takes the call (#314).
+func TestRingAllGroupLeavesOutAMemberInDoNotDisturb(t *testing.T) {
+	t.Parallel()
+	statuses := forwarding.NewMemorySource()
+	statuses.SetStatus("3", forwarding.DND)
+	pbx := withGroupsAndStatuses(t, &ringgroups.MemorySource{Ring: map[string]ringgroups.RingGroup{
+		"7": {ID: 7, Number: "600", Name: "Support line", Strategy: ringgroups.StrategyRingAll, RingSeconds: 20, Members: members(2, 3)},
+	}}, forwarding.GroupAvailability{Source: statuses})
+	ctx := pbx.Context()
+	out, err := pbx.Phone("a1").Dial(ctx, "600")
+	must(t, err)
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, in.Hangup(ctx))
+	must(t, out.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rang(rec, "c1") {
+		t.Error("Carol's phone rang while she is in do not disturb")
+	}
+	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCallee)
 	pbx.AssertIdle(ctx)
 }
 
