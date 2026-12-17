@@ -37,6 +37,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "audio_ports_short": null,
       "available": null,
       "can_install": false,
       "can_upload": false,

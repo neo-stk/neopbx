@@ -8,7 +8,8 @@
   restart, goes back to the version before the last update, and takes an
   update file for a server without internet access, switches SSH on and
   off (SshSection), and shows the VM's own system's updates and their
-  window (OsSection).
+  window (OsSection). When the audio port range carries fewer calls than
+  the call limits add up to, it says so as Admin Home does (#1815).
   The channel and the daily look are settings of the section: the page
   that holds this part shows and saves them with its Save bar. `status`
   is bindable, so that page can hand in the answer it already loaded
@@ -28,6 +29,7 @@
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { link } from '#lib/nav.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { KIND_KEY, OUTCOME_KEY, updateSummary } from '#lib/system/system.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -234,6 +236,12 @@
 		{/if}
 		{#if !status.key_configured}
 			<Notice tone="warning" message={t('system.updates.no_key')} />
+		{/if}
+		{#if status.audio_ports_short}
+			<Notice tone="warning" title={t('home.att_rtp_small_title')}>
+				{t('home.att_rtp_small_detail', status.audio_ports_short)}
+				<a href={link('/admin/settings/network#rtp-group')}>{t('home.att_rtp_blocked_action')}</a>
+			</Notice>
 		{/if}
 		<Facts
 			label={t('system.updates.title')}

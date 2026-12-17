@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -59,6 +60,17 @@ type UpdateStatus struct {
 	PreviousVersion string `json:"previous_version"`
 	// CanUpload says the page takes an update file (the VM image).
 	CanUpload bool `json:"can_upload"`
+	// AudioPortsShort names an audio port range that carries fewer calls
+	// at once than the trunks' and bridges' call limits add up to
+	// (decision P96, #1815), null otherwise.
+	AudioPortsShort *AudioPortsShort `json:"audio_ports_short"`
+}
+
+// AudioPortsShort is how many calls the audio ports carry at once and what
+// the call limits add up to.
+type AudioPortsShort struct {
+	Calls  int `json:"calls"`
+	Limits int `json:"limits"`
 }
 
 // UpdateProgress is a running install of the VM image.
@@ -131,6 +143,11 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 	}
 	if p := st.Progress; p != nil {
 		out.Progress = &UpdateProgress{Action: p.Action, Version: p.Version, Step: p.Step, StartedAt: httpx.TimeOf(p.StartedAt)}
+	}
+	if carried, ok, err := routeutil.RTPCallsCarried(ctx, h.d); err == nil && ok {
+		if limits, err := calling.CallLimitsTotal(ctx, h.d.Store, 0, 0); err == nil && carried < limits {
+			out.AudioPortsShort = &AudioPortsShort{Calls: carried, Limits: limits}
+		}
 	}
 	if st.Kind == updater.KindAppliance {
 		out.PreviousVersion = h.updates.Previous()

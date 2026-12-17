@@ -63,6 +63,9 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 		if req, err := updater.ReadRequest(cfg.DataDir); err == nil {
 			fmt.Fprintf(stdout, "Requested in the console: %s by %s\n", req.Version, req.By)
 		}
+		if line := audioPortsLine(ctx); line != "" {
+			fmt.Fprintln(stdout, line)
+		}
 		return exitOK
 	case "check":
 		rel, err := src.Newest(ctx, cfg.UpdateChannel, version())
@@ -75,8 +78,14 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 		fmt.Fprintf(stdout, "%s is available (running %s): %s\n", rel.Version, version(), rel.PageURL)
+		if line := audioPortsLine(ctx); line != "" {
+			fmt.Fprintln(stdout, line)
+		}
 		return exitOK
 	case "install":
+		if line := audioPortsLine(ctx); line != "" {
+			fmt.Fprintln(stdout, line)
+		}
 		return runUpdateInstall(ctx, cfg, src, args[1:], stdout, stderr)
 	}
 	fmt.Fprintf(stderr, "neopbx-server: unknown update command %q\n", args[0])
