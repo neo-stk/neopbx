@@ -25,6 +25,9 @@ std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM
 // registers the channel.
 void StartFaxWindowEarly();
 
+// THROWAWAY trace (#2401)
+void FaxTrace(const char* what);
+
 // Ends the fax window's process with the app.
 void StopFaxProcess();
 

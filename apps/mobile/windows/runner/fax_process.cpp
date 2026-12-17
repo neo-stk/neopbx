@@ -6,6 +6,7 @@
 #include <flutter/standard_method_codec.h>
 #include <sddl.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <cwchar>
 #include <fstream>
@@ -20,6 +21,25 @@
 
 using flutter::EncodableMap;
 using flutter::EncodableValue;
+
+// THROWAWAY trace (#2401, never merged): each step with its ms since this process started
+void FaxTrace(const char* what) {
+  FILETIME created, exited, kernel, user, now;
+  GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
+  GetSystemTimeAsFileTime(&now);
+  ULARGE_INTEGER a, b;
+  a.LowPart = created.dwLowDateTime; a.HighPart = created.dwHighDateTime;
+  b.LowPart = now.dwLowDateTime; b.HighPart = now.dwHighDateTime;
+  wchar_t dir[MAX_PATH];
+  GetTempPathW(MAX_PATH, dir);
+  wchar_t path[MAX_PATH * 2];
+  swprintf_s(path, L"%sneopbx-trace-%lu.txt", dir, GetCurrentProcessId());
+  FILE* f = nullptr;
+  if (_wfopen_s(&f, path, L"a") == 0 && f) {
+    fprintf(f, "%llu %lu %s\n", (b.QuadPart - a.QuadPart) / 10000, GetCurrentThreadId(), what);
+    fclose(f);
+  }
+}
 
 namespace {
 
@@ -125,6 +145,7 @@ bool g_early_failed = false;
 // Hands the connected pipe (or the failure, [pipe] null) to the app's window, or keeps it until the
 // window is there.
 void HandToApp(HANDLE pipe) {
+  FaxTrace(pipe ? "HandToApp pipe" : "HandToApp failed");
   std::lock_guard<std::mutex> lock(g_early_lock);
   if (!g_app_window) {
     if (pipe) {
@@ -161,6 +182,7 @@ std::wstring AccountOnlySddl() {
 }
 
 void StopChild() {
+  FaxTrace(g_child ? "StopChild with a child" : "StopChild without a child");
   g_connecting = false;
   if (g_pipe) g_pipe.reset();
   if (g_child) {
@@ -174,6 +196,7 @@ void StopChild() {
 // Starts the fax window's process and connects the pipe to it. True when it runs. [receiving]: a
 // print started the app, and the window shows at once, before its engine (#2401).
 bool StartChild(bool receiving) {
+  FaxTrace(g_child ? (g_pipe ? "StartChild: child, pipe" : (g_connecting ? "StartChild: child, connecting" : "StartChild: child, nothing")) : "StartChild: none");
   if (g_child && WaitForSingleObject(g_child, 0) == WAIT_TIMEOUT && (g_pipe || g_connecting)) return true;
   StopChild();
   std::random_device random;
@@ -506,6 +529,7 @@ class FaxProcessWindow : public Win32Window {
 void StartFaxWindowEarly() { StartChild(true); }
 
 void RegisterFaxProcessChannel(flutter::BinaryMessenger* messenger, HWND window) {
+  FaxTrace("RegisterFaxProcessChannel");
   {
     // A child started at a print's start may have connected already: its pipe comes now
     std::lock_guard<std::mutex> lock(g_early_lock);
@@ -538,6 +562,7 @@ void RegisterFaxProcessChannel(flutter::BinaryMessenger* messenger, HWND window)
 std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
   if (message == kFaxLine && wparam == 1) {
     // The app's side: the child connected; its lines come from here on
+    FaxTrace("app: connected");
     g_connecting = false;
     g_pipe = std::make_unique<PipeEnd>();
     g_pipe->Attach(reinterpret_cast<HANDLE>(lparam), window);
@@ -555,6 +580,7 @@ std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM
     return 0;
   }
   if (message == kFaxEnded) {
+    FaxTrace("kFaxEnded");
     g_connecting = false;
     if (g_channel) g_channel->InvokeMethod("ended", nullptr);
     return 0;
@@ -565,8 +591,10 @@ std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM
 void StopFaxProcess() { StopChild(); }
 
 int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring& pipe_name, bool receiving) {
+  FaxTrace("child: start");
   HANDLE pipe = CreateFileW(pipe_name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                             FILE_FLAG_OVERLAPPED, nullptr);
+  FaxTrace(pipe == INVALID_HANDLE_VALUE ? "child: no pipe" : "child: pipe open");
   if (pipe == INVALID_HANDLE_VALUE) return EXIT_FAILURE;
   g_hold_lines = true;
   FaxProcessWindow window(project, receiving);
@@ -580,11 +608,13 @@ int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring&
   if (!receiving) window.Place(SWP_HIDEWINDOW);
   g_pipe = std::make_unique<PipeEnd>();
   g_pipe->Attach(pipe, handle);
+  FaxTrace("child: window up, loop");
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
   }
+  FaxTrace("child: loop ended");
   g_pipe.reset();
   return EXIT_SUCCESS;
 }

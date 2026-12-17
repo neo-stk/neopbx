@@ -21,6 +21,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
 
+  FaxTrace("wWinMain");
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
   // The fax window's own process (fax_process.cpp): never the single
@@ -35,6 +36,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::CoUninitialize();
     return code;
   }
+  FaxTrace("before ForwardToRunningInstance");
   if (ForwardToRunningInstance(command_line_arguments)) {
     ::CoUninitialize();
     return EXIT_SUCCESS;
@@ -47,6 +49,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   SetStartArguments(command_line_arguments);
   // A print started the app: its fax window first, before the app's own engine (#2401)
   if (StartedByPrint()) StartFaxWindowEarly();
+  FaxTrace("after StartFaxWindowEarly");
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
@@ -57,6 +60,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
+  FaxTrace("main window created");
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {

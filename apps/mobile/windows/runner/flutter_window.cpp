@@ -64,6 +64,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  FaxTrace("main OnDestroy");
   StopFaxProcess();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
