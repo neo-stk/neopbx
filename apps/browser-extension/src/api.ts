@@ -28,7 +28,7 @@ export const UNREACHABLE = 'unreachable';
 /** The code when the address answers but is no NeoPBX server. */
 export const NOT_NEOPBX = 'not_neopbx';
 
-import { parseEmergencyList, type EmergencyList } from '../../desktop/src/numbers.ts';
+import { NO_LIST, readEmergencyAnswer, type EmergencyList } from '../../desktop/src/numbers.ts';
 
 export type Fetch = typeof fetch;
 
@@ -190,14 +190,17 @@ export async function recentCalls(f: Fetch, server: string, token: string, limit
 	);
 }
 
-/** The server's emergency numbers and the forms it takes them in (#1258). */
+/**
+ * The server's emergency numbers and the forms it takes them in (#1258), or
+ * NO_LIST when it answers with a list that counts as none (#1444).
+ */
 export async function emergencyNumbers(
 	f: Fetch,
 	server: string,
 	token: string,
 	timeoutMs = 8_000
-): Promise<EmergencyList> {
-	const d = parseEmergencyList(
+): Promise<EmergencyList | typeof NO_LIST> {
+	const d = readEmergencyAnswer(
 		await request(f, server, 'GET', '/api/emergency/numbers', {
 			bearer: token,
 			signal: AbortSignal.timeout(timeoutMs)
