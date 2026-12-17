@@ -90,7 +90,11 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 			m.Asterisk.Hints = append(m.Asterisk.Hints, h)
 		}
 	}
+	// The failsafe's sounds come from the prompts' part (#232), before
+	// or after this one
+	sounds := m.Asterisk.Emergency.Sounds
 	m.Asterisk.Emergency = pm.emergency
+	m.Asterisk.Emergency.Sounds = sounds
 	m.Asterisk.Emergency.Route = offeredHops(pm.emergency.Route, trunks)
 	m.Asterisk.InboundFallback = pm.fallback
 	var fb []string

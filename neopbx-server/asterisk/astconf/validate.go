@@ -99,6 +99,21 @@ func (c *checker) add(field, format string, args ...any) {
 	c.errs = append(c.errs, FieldError{Field: field, Problem: fmt.Sprintf(format, args...)})
 }
 
+// reSoundFile is a sound file the failsafe plays: an absolute path that
+// the dialplan's Playback takes as it is (no comma, ampersand, bracket or
+// space).
+var reSoundFile = regexp.MustCompile(`^/[A-Za-z0-9._/-]+$`)
+
+// MaxFailsafeSounds bounds the files of one failsafe prompt.
+const MaxFailsafeSounds = 20
+
+// FailsafeSoundOK says whether the failsafe can play a sound file at path
+// (FailsafeSounds): Validate refuses the configuration with one it cannot,
+// so whoever fills the sounds leaves such a prompt out first.
+func FailsafeSoundOK(path string) bool {
+	return reSoundFile.MatchString(path) && !strings.Contains(path, "..")
+}
+
 // Validate checks every field of the config. Render refuses a config that
 // does not pass. The store can call it before saving, so a person sees the
 // problem where they made it.
@@ -362,6 +377,16 @@ func Validate(cfg Config) error {
 	}
 
 	e := cfg.Emergency
+	for field, files := range map[string][]string{"emergency.sounds.refused": e.Sounds.Refused, "emergency.sounds.no_route": e.Sounds.NoRoute} {
+		if len(files) > MaxFailsafeSounds {
+			c.add(field, "names at most %d files", MaxFailsafeSounds)
+		}
+		for i, f := range files {
+			if !FailsafeSoundOK(f) {
+				c.add(fmt.Sprintf("%s[%d]", field, i), "must be an absolute path of A-Z a-z 0-9 . _ / -")
+			}
+		}
+	}
 	for i, country := range e.Countries {
 		if emergencyPlan(country) == nil {
 			c.add(fmt.Sprintf("emergency.countries[%d]", i), "no number plan with emergency numbers for %q", country)

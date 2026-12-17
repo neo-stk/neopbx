@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -58,6 +59,25 @@ type Library struct {
 	packs  map[string]*pack.Installed // prompt pack by language
 	music  []*pack.Installed
 	custom map[CustomKey]string // path without extension
+	// changed are called after the packs or the recordings changed.
+	changed []func()
+}
+
+// OnChange calls f after the installed packs or the recordings changed,
+// outside the library's lock.
+func (l *Library) OnChange(f func()) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.changed = append(l.changed, f)
+}
+
+func (l *Library) notify() {
+	l.mu.RLock()
+	fs := slices.Clone(l.changed)
+	l.mu.RUnlock()
+	for _, f := range fs {
+		f()
+	}
 }
 
 // NewLibrary returns a library without packs.
@@ -90,6 +110,7 @@ func (l *Library) SetPacks(list []*pack.Installed) {
 	l.mu.Lock()
 	l.packs, l.music = packs, music
 	l.mu.Unlock()
+	l.notify()
 }
 
 // SetCustom replaces the custom recordings.
@@ -101,6 +122,7 @@ func (l *Library) SetCustom(m map[CustomKey]string) {
 	l.mu.Lock()
 	l.custom = c
 	l.mu.Unlock()
+	l.notify()
 }
 
 // Pack returns the prompt pack of a language, nil for none.

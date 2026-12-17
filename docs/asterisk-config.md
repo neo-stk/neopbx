@@ -279,7 +279,7 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   `NPBX_EMERGENCY_TRUNK_2` and so on; the others take the server's
   route (`Emergency.Route`), which the dialplan sets. A route names at most 256 trunks, more than
   any server has lines, so the failsafe tries every line the engine would. When no trunk answers
-  the call is refused with cause 34. The other forms of an emergency number, those of
+  the call hears `emergency.no_route` and is refused with cause 34. The other forms of an emergency number, those of
   the countries' number plans (`0112`, `+49112`, `0049112` and the rest of calling.md's list) and
   any in `Emergency.Aliases`, go out as the number itself. A comma, colon or `X` in the dialled
   string becomes an `x` before it is handed to the failsafe, since Goto would split at a comma or
@@ -293,8 +293,25 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   space or a typographic separator sets the string the reading reads and goes on at the reading's
   next step, so the failsafe reads all of it, as the engine does. URI parameters never reach it:
   `ignore_uri_user_options = yes` in `pjsip.conf` ends the dialled number at a semicolon. These
-  string functions make `func_strings` a required module. Every other number is refused with
-  cause 34 (no circuit available).
+  string functions make `func_strings` a required module. Every other number hears
+  `emergency.failsafe` ("The phone system is in emergency mode. Only emergency calls are possible
+  at the moment.") and is refused with cause 34 (no circuit available).
+  The failsafe plays both prompts as early media (`Progress`, then `Playback(...,noanswer)`), so
+  the call is never answered. The files are the server's language's (`NEOPBX_DEFAULT_LANGUAGE`):
+  an admin's recording first, then the installed sound pack, then English, resolved as calls
+  hear them (`prompts.FailsafePart`, `Emergency.Sounds`) and written with every apply; a new pack
+  or recording applies the configuration again. A prompt that does not resolve leaves its list
+  empty, and the failsafe refuses at once, as it did before. So does a prompt the failsafe
+  cannot take: a path with a character other than `A-Z a-z 0-9 . _ / -` (a media folder with a
+  `+` or `@`), more than 20 files, or more than a minute of sound (a pack's length from its
+  manifest, a recording's from its `.ulaw` file); the server logs which prompt it left out and
+  why, and the rest of the configuration applies. `Validate` keeps the path check as the last
+  guard. With sounds, `app_playback` is a required module.
+  Without an emergency route (no line offered, or every line left out at apply time) an
+  emergency number hears `emergency.no_route` and every other number is refused at once, without
+  `emergency.failsafe`, which would say that emergency calls are possible. A device that may
+  only make emergency calls runs in this context while the server runs too; its endpoint sets
+  `NPBX_EMERGENCY_ONLY`, and a number it may not call is refused without `emergency.failsafe`.
 - From a device while the engine is connected but has no directory to route with (the store
   could not be read since the start): the engine sends the call to `neopbx-failsafe-devices`
   itself, so emergency calls go out the same way.

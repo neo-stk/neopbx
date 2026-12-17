@@ -422,6 +422,12 @@ func renderHints(w *confWriter, cfg Config) {
 // outside lines when it has any.
 func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergency bool) {
 	lines := emergency && len(e.OutsideLines) > 0
+	// The emergency mode prompt says emergency calls are possible: without
+	// an emergency route that is not true, and a call is refused at once
+	refused := e.Sounds.Refused
+	if !emergency {
+		refused = nil
+	}
 
 	w.section(FailsafeDeviceContext,
 		"Failsafe for calls from devices: emergency numbers go out through the",
@@ -464,6 +470,13 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 		aliases := emergencyAliases(e)
 		for _, a := range sortedAliases(aliases, numbers) {
 			form(a, aliases[a])
+		}
+	} else if len(e.Sounds.NoRoute) > 0 {
+		// No emergency route: an emergency number hears that no line took
+		// the call, then is refused as before
+		for _, n := range numbers {
+			w.dialplan(fmt.Sprintf("exten => %s,1,NoOp(no emergency route)", n))
+			failsafePrompt(w, "", e.Sounds.NoRoute, false)
 		}
 	}
 	// A number written with spaces, brackets or dots ("+49 (0) 112"),
@@ -526,7 +539,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	}
 	if !lines {
 		codeSteps()
-		w.dialplan(" same => n(refuse),Hangup(34)")
+		failsafeRefusal(w, "refuse", refused)
 		if multi {
 			renderOtherCountries(w, false)
 		}
@@ -550,7 +563,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", lineRestVar))
 	}
 	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN},1)", FailsafeLinesContext))
-	w.dialplan(" same => n(refuse),Hangup(34)")
+	failsafeRefusal(w, "refuse", refused)
 	renderOutsideLines(w, e, multi)
 	if multi {
 		renderOtherCountries(w, true)
@@ -679,14 +692,47 @@ func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
 		// The first pass read the device's own country: read again over
 		// every country (P156a).
 		w.dialplan(fmt.Sprintf(` same => n(none),GotoIf($["${%s}" = "own"]?%s,s,1)`, passVar, FailsafeOtherContext))
-		w.dialplan(" same => n,Hangup(34)")
+		failsafeRefusal(w, "", e.Sounds.Refused)
 	} else {
-		w.dialplan(" same => n(none),Hangup(34)")
+		failsafeRefusal(w, "none", e.Sounds.Refused)
 	}
 	for i, c := range codes {
 		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=)", i+1, lineNextVar))
 		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN:%d},1)", FailsafeDeviceContext, len(c)))
 	}
+}
+
+// failsafeRefusal ends a call the failsafe refuses, at label when it is
+// not "": with sounds, as early media (the call is never answered), then
+// with cause 34 (no circuit), as without them (#232). The prompt says the
+// phone system is in emergency mode, so a device that may only make
+// emergency calls (EmergencyOnlyVar) is refused without it: its calls come
+// here while the server runs too.
+func failsafeRefusal(w *confWriter, label string, sounds []string) {
+	failsafePrompt(w, label, sounds, true)
+}
+
+// failsafePrompt is failsafeRefusal; quiet says whether an emergency only
+// device is refused without the sounds. How long the sounds play is
+// bounded where they are chosen (Emergency.Sounds).
+func failsafePrompt(w *confWriter, label string, sounds []string, quiet bool) {
+	step := " same => n"
+	if label != "" {
+		step += "(" + label + ")"
+	}
+	if len(sounds) == 0 {
+		w.dialplan(step + ",Hangup(34)")
+		return
+	}
+	end := " same => n,Hangup(34)"
+	if quiet {
+		w.dialplan(fmt.Sprintf(`%s,GotoIf($["${%s}" != ""]?quiet)`, step, EmergencyOnlyVar))
+		step = " same => n"
+		end = " same => n(quiet),Hangup(34)"
+	}
+	w.dialplan(step + ",Progress()")
+	w.dialplan(" same => n,Playback(" + strings.Join(sounds, "&") + ",noanswer)")
+	w.dialplan(end)
 }
 
 func renderFailsafe(w *confWriter, cfg Config) {
@@ -741,7 +787,9 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(` same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`)
 			w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
 			w.dialplan(" same => n,Goto(next)")
-			w.dialplan(" same => n(none),Hangup(34)")
+			// No line took the call: what the engine plays then, also to
+			// a device that may only make emergency calls
+			failsafePrompt(w, "none", e.Sounds.NoRoute, false)
 			w.dialplan(" same => n(done),Hangup()")
 		}
 		if ppi {
