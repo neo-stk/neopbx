@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -702,7 +703,7 @@ abstract interface class BackgroundCommands {
   /// The computer that runs the printer at sign-in, after [on] said elsewhere.
   String get elsewhereHost;
   Future<bool> off();
-  String version();
+  Future<String> version();
 }
 
 /// Which printer program the app uses (#1720, docs/desktop-fax.md): the
@@ -730,7 +731,7 @@ Future<PrinterLink?> choosePrinter({
 
   final attached = await attach();
   if (attached != null) {
-    final own = background.version();
+    final own = await background.version();
     final replace = !atSignIn || (wanted && own.isNotEmpty && attached.version != own);
     if (!replace || !await attached.link.quitAgent()) return follow(attached.link);
     if (!atSignIn) await background.off();
@@ -843,13 +844,18 @@ class BackgroundPrinter implements BackgroundCommands {
     }
   }
 
-  /// This app's build of the program, as agent.json names it.
+  /// This app's build of the program, as agent.json names it: hashed once per start, off the app's
+  /// thread, so a print that started the app is not held up by it (#2401).
   @override
-  String version() {
+  Future<String> version() => _versions[program] ??= _hash(program);
+
+  static final _versions = <String, Future<String>>{};
+
+  static Future<String> _hash(String program) => Isolate.run(() {
     try {
       return sha256.convert(File(program).readAsBytesSync()).toString().substring(0, 16);
     } on Object {
       return '';
     }
-  }
+  });
 }
