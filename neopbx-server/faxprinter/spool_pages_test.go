@@ -111,6 +111,9 @@ func TestAPrintoutsFirstPageShowsWhileTheRestIsDrawn(t *testing.T) {
 	}
 	work := jobs.begin()
 	jobs.accept(work, nil)
+	// What the app reads: the event stream
+	_, _, events, unsubscribe := jobs.subscribe()
+	defer unsubscribe()
 	taken := make(chan struct{})
 	go func() { spool.take(pdf, work); close(taken) }()
 	<-drawing
@@ -129,6 +132,13 @@ func TestAPrintoutsFirstPageShowsWhileTheRestIsDrawn(t *testing.T) {
 	jobs.mu.Unlock()
 	if len(views) != 1 || views[0].State != "pending" || !views[0].Preview {
 		t.Fatalf("views while drawing: %+v", views)
+	}
+	streamed, _ := events()
+	told := slices.ContainsFunc(streamed, func(e Event) bool {
+		return slices.ContainsFunc(e.Jobs, func(v jobView) bool { return v.ID == work.id && v.Preview })
+	})
+	if !told {
+		t.Errorf("the app's stream did not hear of the first page: %+v", streamed)
 	}
 	close(finish)
 	<-taken

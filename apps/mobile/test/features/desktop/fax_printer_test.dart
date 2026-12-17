@@ -440,6 +440,8 @@ void main() {
     await _settle(tester);
     expect(popup.visible, isTrue);
     expect(printer.previews, isEmpty);
+    // Where to send it from is there before the pages
+    expect(popup.data.value['boxes'], isNotEmpty);
     // The program has drawn the first page; the others are still on their way
     printer.changes.add(
       const PrinterEvent('printouts', jobs: [PrinterJob('long', 'pending', offerOnly: false, preview: true)]),

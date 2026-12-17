@@ -89,6 +89,20 @@ class FaxPopupSession {
           })
           .catchError((Object _) => _failed()),
     );
+    // Where to send it from shows with the window, not only once the pages are there
+    final repository = ref.read(faxRepositoryProvider);
+    if (repository != null) {
+      unawaited(
+        repository
+            .sendableBoxes()
+            .then((boxes) {
+              if (_closed || _boxes.isNotEmpty) return;
+              _boxes = boxes;
+              _render();
+            })
+            .catchError((Object _) {}),
+      );
+    }
     _render();
   }
 
