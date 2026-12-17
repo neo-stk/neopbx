@@ -508,5 +508,37 @@ if [ -n "$found" ]; then
 	exit 1
 fi
 pass "no ERROR in the journal outside the allow list"
+
+step "meetings: LiveKit as a unit of its own (#506)"
+cp -R "$work/a" "$work/m"
+lk=livekit_1.13.11_linux_$(dpkg --print-architecture 2>/dev/null || echo amd64).tar.gz
+curl -fsSL -o "$work/m/$lk" "https://github.com/livekit/livekit/releases/download/v1.13.11/$lk" || fail "LiveKit's release tarball could not be downloaded"
+install -d -m 0750 /etc/neopbx
+printf 'NEOPBX_MEETINGS=on\n' >/etc/neopbx/neopbx.env
+bash "$repo/install/install.sh" --native --from "$work/m" --yes >"$work/install-meetings.out" 2>&1 || {
+	cat "$work/install-meetings.out"
+	fail "the install with meetings failed"
+}
+grep -q 'LiveKit 1.13.11 checked against its SHA-256' "$work/install-meetings.out" || fail "the install did not check LiveKit: $(cat "$work/install-meetings.out")"
+livekit_active() { systemctl is-active -q neopbx-livekit.service; }
+wait_for "neopbx-livekit.service runs" 60 livekit_active
+lk_pid=$(systemctl show -p MainPID --value neopbx-livekit.service)
+lk_uid=$(ps -o uid= -p "$lk_pid" | tr -d ' ')
+lk_gid=$(ps -o gid= -p "$lk_pid" | tr -d ' ')
+[ "$lk_uid" != 0 ] && [ "$lk_uid" != "$(id -u neopbx)" ] || fail "LiveKit runs as uid $lk_uid, not a user of its own"
+[ "$(awk '/^CapEff/ {print $2}' "/proc/$lk_pid/status")" = 0000000000000000 ] || fail "LiveKit holds capabilities: $(grep Cap "/proc/$lk_pid/status")"
+for f in /var/lib/neopbx/neopbx.db /etc/neopbx/neopbx.env /var/lib/neopbx/meetings/livekit.yaml; do
+	setpriv --reuid="$lk_uid" --regid="$lk_gid" --clear-groups cat "$f" >/dev/null 2>&1 && fail "LiveKit's user reads $f"
+done
+pass "LiveKit runs as a user of its own, with no capability, and reads neither the server's database, its settings nor its own configuration file"
+listen=$(ss -Hltn 'sport = :7880' | awk '{print $4}' | sort -u | xargs)
+[ "$listen" = 127.0.0.1:7880 ] || fail "LiveKit's API listens on $listen, not on the loopback alone"
+sign_in
+sfu_ok() { grep -q '"sfu":"ok"' <<<"$(curl -fsS -b "$work/jar" "$BASE/api/meetings/status")"; }
+wait_for "the server reaches LiveKit" 60 sfu_ok
+pass "LiveKit's API is on 127.0.0.1:7880 alone, and the server's meetings status says the SFU answers"
+bash "$manager" uninstall --purge --yes >/dev/null
+[ ! -e /etc/systemd/system/neopbx-livekit.service ] && [ ! -e /opt/neopbx/livekit ] || fail "uninstall --purge left LiveKit behind"
+pass "uninstall --purge removes LiveKit's unit and binary"
 rm -rf "$work"
 printf '\nThe native install works from start to end.\n'

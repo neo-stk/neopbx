@@ -277,8 +277,30 @@ COMPOSE_PROFILES=meetings
 in `.env` and `neopbx-docker.sh update`. Open the media ports (UDP 50000 to 50999, TCP 7881) in the
 firewall. The installer checks that they are free when meetings are on.
 
-The native install has no unit for the SFU yet (#506), and the Helm chart runs no SFU and leaves
-meetings off ([kubernetes.md](kubernetes.md)).
+### The native install
+
+With `NEOPBX_MEETINGS=on` in `/etc/neopbx/neopbx.env`, `neopbx.sh install` and `update` fetch
+LiveKit's release binary (1.13.11, from LiveKit's GitHub releases, or `livekit_1.13.11_linux_ARCH.tar.gz`
+beside the build with `--from DIR`), check it against the SHA-256 the script names, put it in
+`/opt/neopbx/livekit` and run it as `neopbx-livekit.service`, after the server:
+
+- The unit runs as a user systemd makes for each start (`DynamicUser=yes`), not the server's: it
+  cannot read the server's database, settings or data folder. systemd reads the `livekit.yaml` the
+  server writes into `/var/lib/neopbx/meetings` and hands it over as a credential
+  (`LoadCredential=`). LiveKit writes no files.
+- It holds no capability, and its API listens on 127.0.0.1:7880 only, behind the server; its media
+  use UDP 50000 to 50999 and TCP 7881 on every address (open them in the firewall). The install
+  checks that these ports are free.
+- An update or a start runs a new binary or a new configuration (new settings in the env file, then
+  an update) only while no meeting is live, as `neopbx-server meetings live` says; otherwise LiveKit
+  keeps running and the next update or start tries again. `--force` ends the meetings.
+- `status` shows the unit, the version and the live meetings; `stop` stops it with the rest;
+  `uninstall` removes the unit and the binary. With meetings off again, an update removes them.
+
+Dial-in by phone (LiveKit SIP) and recordings (Egress) run in the Docker install only for now: the
+native install refuses `NEOPBX_MEETINGS_DIAL_IN` and `NEOPBX_MEETINGS_RECORDING` with an error that
+names Docker (#2257). The Helm chart runs no SFU and leaves meetings off
+([kubernetes.md](kubernetes.md)).
 
 ## Dial-in and dial-out
 
@@ -421,7 +443,7 @@ Each has an issue:
 
 - Dial-in with a real phone of the phone farm through Asterisk and LiveKit SIP in CI (the engine's
   side is tested against the fake Asterisk) (#505).
-- The SFU's unit in the native install (#506).
+- Dial-in by phone and recordings in the native install (#2257).
 - Meeting recordings in the recording part's storage, archive targets and rights; a recording test
   through a real Egress in CI (#507).
 - Whiteboard, PDF and image sharing, files in the chat, Q&A, polls, YouTube streaming and playback,

@@ -68,7 +68,7 @@ write_env >/dev/null
 after=$(cat "$env_file")
 check "an existing file keeps every line it had" "$before" "$(head -n "$(wc -l <<<"$before")" <<<"$after")"
 check "the keys it lacks are added once" \
-	"NEOPBX_HOST NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL" \
+	"NEOPBX_HOST NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL NEOPBX_MEETINGS NEOPBX_MEETINGS_RTC_PORT_START NEOPBX_MEETINGS_RTC_PORT_END NEOPBX_MEETINGS_RTC_TCP_PORT NEOPBX_MEETINGS_NODE_IP" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
 write_env >/dev/null
 check "a second run adds nothing" "$after" "$(cat "$env_file")"
@@ -745,6 +745,48 @@ printf 'user asterisk\ngroup asterisk\nuser neopbx\ngroup neopbx\n' >"$accounts"
 remove_users >/dev/null 2>&1
 check "without notes a purge removes no account" "" "$(cat "$acclog")"
 unset -f getent id id_free groupadd useradd usermod userdel groupdel gpasswd
+
+# --- Meetings: LiveKit (#506) ---
+
+kept_env=$(cat "$env_file")
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
+out=$( (check_meetings) 2>&1)
+check "dial-in by phone stops a native install and names Docker" "1 yes" \
+	"$? $(grep -q 'NEOPBX_MEETINGS_DIAL_IN is on' <<<"$out" && grep -q 'with Docker' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_RECORDING=true\n' >"$env_file"
+out=$( (check_meetings) 2>&1)
+check "so do recordings" "1 yes" "$? $(grep -q 'NEOPBX_MEETINGS_RECORDING is on' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_MEETINGS=on\n' >"$env_file"
+out=$( (check_meetings) 2>&1)
+check "meetings alone pass" "0 " "$? $out"
+
+unit=$(livekit_unit)
+check "LiveKit runs as a user of its own start, not the server's" "yes no" \
+	"$(grep -qx 'DynamicUser=yes' <<<"$unit" && echo yes || echo no) $(grep -qE '^(User|Group|SupplementaryGroups)=' <<<"$unit" && echo yes || echo no)"
+check "systemd hands it the server's configuration as a credential" \
+	"LoadCredential=livekit.yaml:/var/lib/neopbx/meetings/livekit.yaml|ExecStart=/opt/neopbx/livekit/livekit-server --config /run/credentials/neopbx-livekit.service/livekit.yaml" \
+	"$(grep -E '^(LoadCredential|ExecStart)=' <<<"$unit" | paste -sd '|')"
+check "LiveKit holds no capability" "CapabilityBoundingSet=" "$(grep '^CapabilityBoundingSet' <<<"$unit")"
+
+# The release tarball from --from, checked against the pin
+lk=$work/lkfrom
+mkdir -p "$lk/x"
+printf '#!/bin/sh\necho livekit\n' >"$lk/x/livekit-server"
+chmod 0755 "$lk/x/livekit-server"
+tar -czf "$lk/$(livekit_file)" -C "$lk/x" livekit-server
+saved_amd=$LIVEKIT_AMD64 saved_arm=$LIVEKIT_ARM64
+LIVEKIT_AMD64="sha256:$(sha256sum "$lk/$(livekit_file)" | cut -d' ' -f1)" LIVEKIT_ARM64=$LIVEKIT_AMD64
+FROM=$lk
+get_livekit >/dev/null
+check "a tarball that matches the pin gives the binary" "livekit" "$("$NEW_LIVEKIT")"
+LIVEKIT_AMD64="sha256:$(printf '0%.0s' $(seq 64))" LIVEKIT_ARM64=$LIVEKIT_AMD64
+out=$( (get_livekit) 2>&1)
+check "a tarball that does not match the pin is refused" "1 yes" "$? $(grep -q 'does not match the SHA-256' <<<"$out" && echo yes || echo no)"
+LIVEKIT_AMD64=$saved_amd LIVEKIT_ARM64=$saved_arm
+FROM=""
+printf '%s\n' "$kept_env" >"$env_file"
+NEW_LIVEKIT=""
+check "with meetings off nothing is fetched" "" "$(get_livekit; echo "$NEW_LIVEKIT")"
 
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
