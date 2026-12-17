@@ -172,7 +172,9 @@ send new conversations elsewhere outside its office hours and answer them with a
 ([Office hours](#office-hours)); a queue's own office hours log its agents out, so its chats wait
 the same way. The first agent who may take it is offered it. A chat whose queue is deleted loses
 its destination and its offer and waits for the supervisors. The chat does not take a place in the
-queue's call order and does not count in the queue's live numbers or the wallboard yet.
+queue's call order. The queue counts its chats beside its calls, in its live view, the live board
+and the wallboard: waiting, the longest wait, taken and the share taken within the queue's SLA time
+([queues.md](queues.md#chat-numbers)).
 
 ### Office hours
 

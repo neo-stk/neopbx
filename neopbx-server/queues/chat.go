@@ -33,6 +33,28 @@ type ChatAgentState struct {
 // skips: on a call or in wrap-up.
 func (a ChatAgentState) Busy() bool { return a.OnCall || a.WrapUp }
 
+// ChatsChanged tells the Manager that the chats of a queue changed (one
+// started waiting, was taken, handed on or ended): it publishes the
+// queue's live numbers again, so the pages that follow queue.changed read
+// its chat numbers anew. Any goroutine; it does not wait for the engine.
+func (m *Manager) ChatsChanged(queueID string) {
+	if m.opts.Publish == nil || m.engine() == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = m.exec(ctx, func() {
+			if q := m.queues[queueID]; q != nil && m.eng != nil {
+				s := m.summary(q, m.eng.BusyExtensions(), m.eng.Now())
+				s.ChatsOnly = true
+				q.published = s.Members
+				m.opts.Publish(s)
+			}
+		})
+	}()
+}
+
 // ChatAgentStates answers the state of a queue's agents by extension id,
 // or of every agent of every queue for queueID "". It may be called from
 // any goroutine; ErrNotRunning without the call engine, ErrUnknownQueue

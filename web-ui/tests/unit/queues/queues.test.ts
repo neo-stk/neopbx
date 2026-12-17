@@ -3,11 +3,13 @@ import type { Queue, QueueLiveSummary } from '../../../src/lib/api/queues.ts';
 import {
 	bodyFrom,
 	changesFrom,
+	chatsLine,
 	countersLine,
 	destFrom,
 	destValue,
 	formFrom,
 	formProblems,
+	hasChats,
 	liveLines,
 	moveAgent,
 	splitList,
@@ -122,6 +124,27 @@ describe('the live sentences', () => {
 		const plain = live(0, null);
 		plain.counters = { ...counters, service_level_percent: null };
 		expect(countersLine(plain)?.key).toBe('queues.counters');
+	});
+
+	test('show the chats only when the queue has any (#523)', () => {
+		const none = {
+			waiting: 0,
+			longest_waiting_since: null,
+			taken: 0,
+			taken_in_sla: 0,
+			service_level_percent: null
+		};
+		expect(hasChats(none)).toBe(false);
+		expect(chatsLine(none)).toBeNull();
+		expect(hasChats({ ...none, waiting: 1 })).toBe(true);
+		expect(chatsLine({ ...none, taken: 3 })).toEqual({
+			key: 'queues.chats_summary',
+			values: { waiting: 0, taken: 3 }
+		});
+		expect(chatsLine({ ...none, waiting: 2, taken: 4, taken_in_sla: 3, service_level_percent: 75 })).toEqual({
+			key: 'queues.chats_summary_sla',
+			values: { waiting: 2, taken: 4, percent: 75 }
+		});
 	});
 
 	test('never count a wait below zero', () => {

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
@@ -57,6 +58,8 @@ type BoardNumbers struct {
 	ServiceLevelPercent *int  `json:"service_level_percent"`
 	AverageWaitMS       int64 `json:"average_wait_ms"`
 	SLABreachedWaiting  int   `json:"sla_breached_waiting"`
+	// Chats are the chat numbers, beside the calls' (#523).
+	Chats chat.QueueChats `json:"chats"`
 }
 
 // BoardQueue is one queue of a wallboard.
@@ -185,6 +188,11 @@ func BuildBoard(ctx context.Context, q store.Querier, manager *queues.Manager, w
 		}
 		b.Queues = append(b.Queues, bq)
 	}
+	if b.Live {
+		if err := boardChats(ctx, q, &b); err != nil {
+			return b, err
+		}
+	}
 	for id, a := range agents {
 		a.State = string(states[id])
 		b.Totals.Agents.add(states[id])
@@ -212,4 +220,36 @@ func BuildBoard(ctx context.Context, q store.Querier, manager *queues.Manager, w
 		}
 	}
 	return b, nil
+}
+
+// boardChats adds the chat numbers of a live board's queues and their sum.
+// The sum's service level counts only the queues with an SLA time, as the
+// calls' does.
+func boardChats(ctx context.Context, q store.Querier, b *Board) error {
+	windows := map[string]chat.QueueWindow{}
+	for _, bq := range b.Queues {
+		w := chat.QueueWindow{SLASeconds: bq.SLASeconds}
+		if bq.Since != nil {
+			w.Since = bq.Since.Time
+		}
+		windows[bq.ID] = w
+	}
+	nums, err := chat.QueueChatNumbers(ctx, q, windows)
+	if err != nil {
+		return err
+	}
+	var taken, inSLA int
+	for i := range b.Queues {
+		c := nums[b.Queues[i].ID]
+		b.Queues[i].Numbers.Chats = c
+		b.Totals.Chats.Add(c)
+		if b.Queues[i].SLASeconds > 0 {
+			taken += c.Taken
+			inSLA += c.TakenInSLA
+		}
+	}
+	if taken > 0 {
+		b.Totals.Chats.Share(taken, inSLA)
+	}
+	return nil
 }

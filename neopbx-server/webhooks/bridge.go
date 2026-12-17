@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
 )
 
@@ -72,6 +73,11 @@ func (s *Service) Bridge(ctx context.Context, bus *events.Bus, o BridgeOptions) 
 		case ev, ok := <-queueSub.Ch:
 			if !ok {
 				return
+			}
+			// A change of only the queue's chats leaves the call numbers
+			// as they were: no queue.changed event (#523).
+			if l, ok := ev.Payload.(queues.LiveSummary); ok && l.ChatsOnly {
+				continue
 			}
 			s.fromQueue(ctx, ev.Data)
 		case ev, ok := <-faxSub.Ch:

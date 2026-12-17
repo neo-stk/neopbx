@@ -19,6 +19,14 @@ beforeEach(() => {
 
 const NOW = Date.parse('2026-12-07T10:00:00.000Z');
 
+const noChats = {
+	waiting: 0,
+	longest_waiting_since: null,
+	taken: 0,
+	taken_in_sla: 0,
+	service_level_percent: null
+};
+
 const n = (over: Partial<WallboardNumbers> = {}): WallboardNumbers => ({
 	waiting: 0,
 	longest_waiting_since: null,
@@ -30,6 +38,7 @@ const n = (over: Partial<WallboardNumbers> = {}): WallboardNumbers => ({
 	service_level_percent: null,
 	average_wait_ms: 0,
 	sla_breached_waiting: 0,
+	chats: noChats,
 	...over
 });
 
@@ -106,6 +115,79 @@ describe('Board', () => {
 		render(Board, { board: board({ queues: [{ ...board().queues[0]!, numbers: n() }] }), now: NOW });
 		expect(screen.getByText('Nobody is waiting')).toBeTruthy();
 		expect(screen.queryByText(/Longest wait/)).toBeNull();
+	});
+
+	test('a queue without chats shows nothing of them (#523)', () => {
+		render(Board, { board: board(), now: NOW });
+		expect(screen.queryByRole('heading', { name: 'Chats' })).toBeNull();
+		expect(screen.queryByText(/chat/i)).toBeNull();
+	});
+
+	test('the chats stand as their own group beside the calls (#523)', () => {
+		const numbers = n({
+			...board().queues[0]!.numbers,
+			chats: {
+				waiting: 2,
+				longest_waiting_since: '2026-12-07T09:59:00.000Z',
+				taken: 7,
+				taken_in_sla: 6,
+				service_level_percent: 85
+			}
+		});
+		render(Board, { board: board({ queues: [{ ...board().queues[0]!, numbers }] }), now: NOW });
+		const group = screen.getByRole('region', { name: 'Chats' });
+		const lines = within(group)
+			.getAllByText(/./, { selector: 'p' })
+			.map((p) => p.textContent);
+		expect(lines).toEqual([
+			'2 chats waiting',
+			'Longest wait 1 min',
+			'7 chats taken',
+			'85 % taken within 30 sec'
+		]);
+		// The call numbers stay as they were
+		expect(screen.getByText('3 callers waiting')).toBeTruthy();
+		expect(screen.getByText('42 calls answered')).toBeTruthy();
+	});
+
+	test('chats taken and none waiting still show, without a longest wait (#523)', () => {
+		const numbers = n({ chats: { ...noChats, taken: 1 } });
+		render(Board, { board: board({ queues: [{ ...board().queues[0]!, numbers }] }), now: NOW });
+		const group = screen.getByRole('region', { name: 'Chats' });
+		expect(within(group).getByText('No chat is waiting')).toBeTruthy();
+		expect(within(group).getByText('1 chat taken')).toBeTruthy();
+		expect(within(group).queryByText(/Longest wait/)).toBeNull();
+	});
+
+	test('with chats waiting and no caller the headline says no caller waits; with neither, nobody (#523)', () => {
+		const chatsWaiting = n({
+			chats: { ...noChats, waiting: 2, longest_waiting_since: '2026-12-07T09:59:00.000Z' }
+		});
+		const { unmount } = render(Board, {
+			board: board({ queues: [{ ...board().queues[0]!, numbers: chatsWaiting }] }),
+			now: NOW
+		});
+		expect(screen.getByText('No caller is waiting')).toBeTruthy();
+		expect(screen.queryByText('Nobody is waiting')).toBeNull();
+		unmount();
+		render(Board, { board: board({ queues: [{ ...board().queues[0]!, numbers: n() }] }), now: NOW });
+		expect(screen.getByText('Nobody is waiting')).toBeTruthy();
+		expect(screen.queryByText('No caller is waiting')).toBeNull();
+	});
+
+	test('a board of several queues adds a column of waiting chats only when a queue has chats (#523)', () => {
+		const two = (chats: WallboardNumbers['chats']) =>
+			board({
+				queues: [
+					{ ...board().queues[0]!, id: '1', name: 'Support' },
+					{ ...board().queues[0]!, id: '2', number: '802', name: 'Sales', numbers: n({ chats }) }
+				]
+			});
+		const { unmount } = render(Board, { board: two(noChats), now: NOW });
+		expect(screen.queryByRole('columnheader', { name: 'Chats waiting' })).toBeNull();
+		unmount();
+		render(Board, { board: two({ ...noChats, waiting: 4 }), now: NOW });
+		expect(screen.getByRole('columnheader', { name: 'Chats waiting' })).toBeTruthy();
 	});
 
 	test('while the call engine does not run it shows no numbers and says why', () => {

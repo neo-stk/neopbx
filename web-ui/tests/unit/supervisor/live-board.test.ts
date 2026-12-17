@@ -117,7 +117,14 @@ function emptyBoard(): SupervisorLiveBoard {
 				abandoned: 0,
 				service_level_percent: null,
 				free_agents: 1,
-				total_agents: 2
+				total_agents: 2,
+				chats: {
+					waiting: 0,
+					longest_waiting_since: null,
+					taken: 0,
+					taken_in_sla: 0,
+					service_level_percent: null
+				}
 			}
 		],
 		ring_groups: [],

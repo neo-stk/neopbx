@@ -50,6 +50,13 @@ function numbers(over: Partial<WallboardNumbers> = {}): WallboardNumbers {
 		service_level_percent: null,
 		average_wait_ms: 0,
 		sla_breached_waiting: 0,
+		chats: {
+			waiting: 0,
+			longest_waiting_since: null,
+			taken: 0,
+			taken_in_sla: 0,
+			service_level_percent: null
+		},
 		...over
 	};
 }
@@ -87,6 +94,25 @@ describe('wallboard sentences', () => {
 		expect(waitingLine(numbers({ waiting: 1 })).key).toBe('wallboard.waiting_one');
 		const many = waitingLine(numbers({ waiting: 4 }));
 		expect(many).toEqual({ key: 'wallboard.waiting_other', values: { count: 4 }, tone: 'waiting' });
+	});
+
+	test('chats waiting without a caller say no caller waits, not nobody (#523)', () => {
+		const chats = {
+			waiting: 1,
+			longest_waiting_since: null,
+			taken: 0,
+			taken_in_sla: 0,
+			service_level_percent: null
+		};
+		expect(waitingLine(numbers({ chats }))).toEqual({
+			key: 'wallboard.no_caller_waiting',
+			values: {},
+			tone: 'good'
+		});
+		expect(waitingLine(numbers({ chats: { ...chats, waiting: 0, taken: 3 } })).key).toBe(
+			'wallboard.nobody_waiting'
+		);
+		expect(waitingLine(numbers({ waiting: 2, chats })).key).toBe('wallboard.waiting_other');
 	});
 
 	test('a caller past the SLA time turns the headline to danger', () => {

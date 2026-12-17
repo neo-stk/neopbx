@@ -6,7 +6,7 @@
 
 import type { AgentState } from '#lib/api/queues.ts';
 import type { WallboardBoard, WallboardNumbers } from '#lib/api/supervisor.ts';
-import { AGENT_STATE_KEY, AGENT_STATE_TONE, waitedSeconds } from '#lib/queues/queues.ts';
+import { AGENT_STATE_KEY, AGENT_STATE_TONE, hasChats, waitedSeconds } from '#lib/queues/queues.ts';
 
 /** A sentence: a language key and its values */
 export interface Line {
@@ -16,8 +16,10 @@ export interface Line {
 	tone?: 'good' | 'waiting' | 'warning' | 'danger' | 'neutral';
 }
 
-/** The headline: who waits now */
+/** The headline: who waits now; with chats waiting and no caller, no caller (#523) */
 export function waitingLine(n: WallboardNumbers): Line {
+	if (n.waiting === 0 && n.chats.waiting > 0)
+		return { key: 'wallboard.no_caller_waiting', values: {}, tone: 'good' };
 	if (n.waiting === 0) return { key: 'wallboard.nobody_waiting', values: {}, tone: 'good' };
 	return {
 		key: n.waiting === 1 ? 'wallboard.waiting_one' : 'wallboard.waiting_other',
@@ -60,6 +62,44 @@ export function dayLines(n: WallboardNumbers): Line[] {
 			tone: n.abandoned > 0 ? 'warning' : 'neutral'
 		}
 	];
+}
+
+/**
+ * The chats beside the calls: who waits, the chats taken and the share
+ * taken within the SLA time. Empty when there are no chats, so a queue
+ * without chats shows nothing of them.
+ */
+export function chatLines(n: WallboardNumbers, slaSeconds: number): Line[] {
+	const c = n.chats;
+	if (!hasChats(c)) return [];
+	const lines: Line[] = [
+		c.waiting === 0
+			? { key: 'wallboard.chats_nobody_waiting', values: {} }
+			: {
+					key: c.waiting === 1 ? 'wallboard.chats_waiting_one' : 'wallboard.chats_waiting_other',
+					values: { count: c.waiting }
+				},
+		{
+			key: c.taken === 1 ? 'wallboard.chats_taken_one' : 'wallboard.chats_taken_other',
+			values: { count: c.taken }
+		}
+	];
+	if (c.service_level_percent !== null) {
+		const p = c.service_level_percent;
+		const tone = p >= 80 ? 'good' : p >= 60 ? 'warning' : 'danger';
+		lines.push(
+			slaSeconds > 0
+				? { key: 'wallboard.chats_service_level', values: { percent: p, seconds: slaSeconds }, tone }
+				: { key: 'wallboard.chats_service_level_mixed', values: { percent: p }, tone }
+		);
+	}
+	return lines;
+}
+
+/** How long the chat that waits longest has waited, null when none waits */
+export function chatLongestWaitSeconds(n: WallboardNumbers, now: number): number | null {
+	if (n.chats.waiting === 0 || !n.chats.longest_waiting_since) return null;
+	return waitedSeconds(n.chats.longest_waiting_since, now);
 }
 
 /** The order agents are shown in: those who work first */

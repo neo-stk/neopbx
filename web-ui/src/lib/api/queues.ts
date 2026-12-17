@@ -4,7 +4,7 @@
  * /api/queues/{id}/agents/{extension_id} (a supervisor logs an agent in or
  * out), and an agent's own /api/me/queues and /api/me/agent. Shapes as in
  * openapi.json (Queue, QueueAgent, QueueListItem, QueuePage, QueueLive,
- * MyQueue, MyQueuePage, MyAgent). The pickers read /api/extensions.
+ * QueueChats, MyQueue, MyQueuePage, MyAgent). The pickers read /api/extensions.
  */
 
 import * as v from 'valibot';
@@ -173,11 +173,22 @@ export const QueueLiveAgent = v.object({
 });
 export type QueueLiveAgent = v.InferOutput<typeof QueueLiveAgent>;
 
+/** A queue's chat numbers, beside its call numbers (#523) */
+export const QueueChats = v.object({
+	waiting: v.number(),
+	longest_waiting_since: v.nullable(v.string()),
+	taken: v.number(),
+	taken_in_sla: v.number(),
+	service_level_percent: v.nullable(v.number())
+});
+export type QueueChats = v.InferOutput<typeof QueueChats>;
+
 export const QueueLive = v.object({
 	queue_id: v.string(),
 	...summaryEntries,
 	callers: v.array(QueueCaller),
-	agent_states: v.array(QueueLiveAgent)
+	agent_states: v.array(QueueLiveAgent),
+	chats: QueueChats
 });
 export type QueueLive = v.InferOutput<typeof QueueLive>;
 

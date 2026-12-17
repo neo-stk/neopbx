@@ -71,6 +71,10 @@ type LiveSummary struct {
 	// spend in each state from them.
 	Members map[string]AgentState
 	At      time.Time
+	// ChatsOnly says the summary went out only because the queue's chats
+	// changed (ChatsChanged): its call numbers are those of the last one.
+	// The pages read the chats anew; the queue.changed webhook skips it.
+	ChatsOnly bool
 }
 
 // LiveCaller is one caller waiting.
