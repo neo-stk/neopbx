@@ -35,7 +35,7 @@ class MainFlutterWindow: NSWindow {
     self.contentViewController = flutterViewController
     // A narrow, tall window: the strip and the content beside it (P87).
     self.setContentSize(NSSize(width: 416, height: 720))
-    self.contentMinSize = NSSize(width: 416, height: 480)
+    self.contentMinSize = NSSize(width: 416, height: 560)
     self.center()
 
     RegisterGeneratedPlugins(registry: flutterViewController)

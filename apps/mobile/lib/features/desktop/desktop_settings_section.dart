@@ -113,7 +113,7 @@ class DesktopSettingsSection extends ConsumerWidget {
         if (ref.watch(trayShownProvider))
           LineRow(
             key: const ValueKey('desktop-keep-in-tray'),
-            icon: NeoIcons.tray,
+            icon: NeoIcons.keepRunning,
             label: l10n.desktopCloseToTray,
             switchValue: settings.keepInTray,
             onPressed: () => unawaited(controller.setKeepInTray(!settings.keepInTray)),

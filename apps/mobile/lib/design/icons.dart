@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 /// font is downloaded or bundled. Every screen names icons from here only.
 abstract final class NeoIcons {
   static const dialPad = Icons.dialpad;
-  static const tray = Icons.minimize;
+  static const keepRunning = Icons.power_settings_new;
+  static const window = Icons.web_asset;
   static const dock = Icons.dock_outlined;
   static const keyboard = Icons.keyboard_outlined;
   static const folder = Icons.folder_outlined;

@@ -90,6 +90,12 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
       ShortcutAction.answer => l10n.answer,
       ShortcutAction.hangUp => l10n.callHangUp,
     };
+    IconData icon(ShortcutAction a) => switch (a) {
+      ShortcutAction.show => NeoIcons.window,
+      ShortcutAction.callSelection => NeoIcons.paste,
+      ShortcutAction.answer => NeoIcons.call,
+      ShortcutAction.hangUp => NeoIcons.end,
+    };
     String? subtitle(ShortcutAction a) {
       if (fixed.containsKey(a)) return l10n.desktopPolicySet;
       if (_waiting == a) return l10n.desktopShortcutPress;
@@ -114,10 +120,11 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
               )
             else
               for (final a in ShortcutAction.values)
-                NeoRow(
+                // The rows of every other topic: icon, words, and the keys where the chevron goes
+                LineRow(
                   key: ValueKey('desktop-shortcut-${a.name}'),
-                  title: title(a),
-                  wrap: true,
+                  icon: icon(a),
+                  label: title(a),
                   // The whole sentence, over as many lines as it needs.
                   subtitleWidget: switch (subtitle(a)) {
                     final String text => Text(

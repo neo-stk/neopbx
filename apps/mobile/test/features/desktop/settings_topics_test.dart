@@ -232,6 +232,18 @@ void main() {
     expect(find.descendant(of: find.byType(SettingsScreen), matching: find.byType(LineRow)), findsNothing);
   }, variant: _desktop);
 
+  testWidgets('search finds every row of the fax topic, also the ones the printer adds', (tester) async {
+    await _show(tester);
+    for (final (words, row) in const [
+      ('preview', 'Keep the fax preview ready'),
+      ('something is printed', 'Open NeoPBX when something is printed'),
+    ]) {
+      await _search(tester, words);
+      expect(_topic('fax'), findsOneWidget, reason: words);
+      expect(find.descendant(of: _topic('fax'), matching: find.text(row)), findsOneWidget, reason: words);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('Enter reveals a clipped row, Escape returns then clears the query', (tester) async {
     await _show(tester, size: const Size(416, 400));
     await _search(tester, 'run setup again');
