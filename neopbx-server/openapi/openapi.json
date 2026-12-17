@@ -92112,7 +92112,9 @@
           "calls_at_once",
           "max_call_seconds",
           "waiting_chats",
-          "answer_minutes"
+          "answer_minutes",
+          "chats_per_day",
+          "widget_chats_per_day"
         ],
         "description": "What one address or the widget may do.",
         "properties": {
@@ -92150,13 +92152,25 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 500,
-            "description": "Open chats nobody answered yet (no agent wrote in them or took them) that the widget holds at once, offline messages included (20 by default). Over it a new chat or offline message is refused with 429 widget_busy. The widget takes this many new chats at once, then this many every ten minutes. A change that leaves it out keeps 20."
+            "description": "Open chats nobody answered yet (no agent wrote in them or took them) that the widget holds at once (20 by default). Over it a new chat is refused with 429 widget_busy. Offline messages have as much room of their own, counted the same way, and over it the offline form is refused with widget_busy. The widget takes this many new chats at once, then this many every ten minutes. A change that leaves it out keeps 20."
           },
           "answer_minutes": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1440,
             "description": "A chat nobody answered ends after this long (30 by default): the visitor is offered the offline form and the conversation closes as missed. A change that leaves it out keeps 30."
+          },
+          "chats_per_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "New chats one address may start on the widget in 24 hours, counted from its first (10 by default); an IPv6 address counts with its /64. Over it the widget's config says online false to that address, a new chat is refused with 409 widget_offline, and the offline form still takes messages. A change that leaves it out keeps 10."
+          },
+          "widget_chats_per_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "New chats the widget takes in 24 hours from every address together, counted from its first (500 by default). Over it the widget offers everyone its offline form, as with chats_per_day, until the 24 hours are over. A change that leaves it out keeps 500."
           }
         }
       },

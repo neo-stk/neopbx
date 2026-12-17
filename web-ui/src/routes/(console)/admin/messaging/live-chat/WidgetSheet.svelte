@@ -82,7 +82,9 @@
 		calls_at_once: 'live_chat.limit_calls_at_once',
 		max_call_seconds: 'live_chat.limit_call_seconds',
 		waiting_chats: 'live_chat.limit_waiting',
-		answer_minutes: 'live_chat.limit_answer_minutes'
+		answer_minutes: 'live_chat.limit_answer_minutes',
+		chats_per_day: 'live_chat.limit_chats_day',
+		widget_chats_per_day: 'live_chat.limit_widget_chats_day'
 	};
 	const AGENT_HINT: Record<string, string> = {
 		first: 'live_chat.agent_first_hint',

@@ -71,6 +71,16 @@ func (c *counters) take(key string, max int, size time.Duration) bool {
 	return true
 }
 
+// room reports whether one more under key would be within max per
+// window, without counting it.
+func (c *counters) room(key string, max int) bool {
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := c.windows[key]
+	return w == nil || now.Sub(w.start) >= w.size || w.n < max
+}
+
 // sweep drops windows that ended, at most once a minute.
 func (c *counters) sweep(now time.Time) {
 	if now.Sub(c.swept) < time.Minute {

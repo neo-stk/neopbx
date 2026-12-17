@@ -251,6 +251,14 @@ type Limits struct {
 	WaitingChats int `json:"waiting_chats"`
 	// AnswerMinutes ends a chat nobody answered after this long.
 	AnswerMinutes int `json:"answer_minutes"`
+	// ChatsPerDay is how many new chats one address (an IPv6 address by
+	// its /64) may start on the widget in a day; over it the widget
+	// offers that address its offline form (#1069).
+	ChatsPerDay int `json:"chats_per_day"`
+	// WidgetChatsPerDay is how many new chats the widget takes in a day
+	// from every address together; over it the widget offers everyone
+	// its offline form until the day is over.
+	WidgetChatsPerDay int `json:"widget_chats_per_day"`
 }
 
 // The bounds of the limits.
@@ -262,6 +270,8 @@ const (
 	MaxCallSecondsLimit  = 4 * 3600
 	MaxWaitingChats      = 500
 	MaxAnswerMinutes     = 24 * 60
+	MaxChatsPerDay       = 1000
+	MaxWidgetChatsPerDay = 10000
 	MaxOrigins           = 20
 	MaxTextRunes         = 500
 	MaxMessageRunes      = 2000
@@ -279,13 +289,16 @@ const (
 // DefaultLimits are the limits of a new widget.
 func DefaultLimits() Limits {
 	return Limits{SessionsPerHour: 10, MessagesPerMinute: 20, CallsPerHour: 3, CallsAtOnce: 5, MaxCallSeconds: 1800,
-		WaitingChats: DefaultWaitingChats, AnswerMinutes: DefaultAnswerMinutes}
+		WaitingChats: DefaultWaitingChats, AnswerMinutes: DefaultAnswerMinutes, ChatsPerDay: DefaultChatsPerDay,
+		WidgetChatsPerDay: DefaultWidgetChatsPerDay}
 }
 
 // The defaults of the limits that keep a flood of chats from the agents.
 const (
-	DefaultWaitingChats  = 20
-	DefaultAnswerMinutes = 30
+	DefaultWaitingChats      = 20
+	DefaultAnswerMinutes     = 30
+	DefaultChatsPerDay       = 10
+	DefaultWidgetChatsPerDay = 500
 )
 
 // DefaultLook is the look of a new widget.
@@ -429,8 +442,15 @@ func (w *Widget) Check() error {
 	if w.Limits.AnswerMinutes == 0 {
 		w.Limits.AnswerMinutes = DefaultAnswerMinutes
 	}
+	if w.Limits.ChatsPerDay == 0 {
+		w.Limits.ChatsPerDay = DefaultChatsPerDay
+	}
+	if w.Limits.WidgetChatsPerDay == 0 {
+		w.Limits.WidgetChatsPerDay = DefaultWidgetChatsPerDay
+	}
 	m := w.Limits
-	if m.WaitingChats < 1 || m.WaitingChats > MaxWaitingChats || m.AnswerMinutes < 1 || m.AnswerMinutes > MaxAnswerMinutes {
+	if m.WaitingChats < 1 || m.WaitingChats > MaxWaitingChats || m.AnswerMinutes < 1 || m.AnswerMinutes > MaxAnswerMinutes ||
+		m.ChatsPerDay < 1 || m.ChatsPerDay > MaxChatsPerDay || m.WidgetChatsPerDay < 1 || m.WidgetChatsPerDay > MaxWidgetChatsPerDay {
 		return ErrLimitsInvalid
 	}
 	if m.SessionsPerHour < 1 || m.SessionsPerHour > MaxSessionsPerHour || m.MessagesPerMinute < 1 || m.MessagesPerMinute > MaxMessagesPerMinute ||

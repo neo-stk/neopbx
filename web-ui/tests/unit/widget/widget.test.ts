@@ -288,6 +288,33 @@ describe('the widget', () => {
 		await vi.waitFor(() => expect(root().querySelector('[role=alert]')?.textContent).toBe(en.busy));
 	});
 
+	test('a refusal as offline offers the offline form with what the visitor wrote', async () => {
+		const calls = server({
+			'/config': () => ({ body: config() }),
+			'/lang/en.json': () => ({ body: en }),
+			'/challenge': () => ({ body: { success: true, data: { kind: 'off', token: '', bits: 0 } } }),
+			'/sessions': () => ({ status: 409, body: { success: false, code: 'widget_offline', error: 'x' } }),
+			'/offline': () => ({ status: 201, body: { success: true, data: { done: true } } })
+		});
+		const { w, root } = await mounted();
+		w.launcher.click();
+		const start = root().querySelector('form') as HTMLFormElement;
+		(start.querySelector('textarea') as HTMLTextAreaElement).value = 'Is the backup plan monthly?';
+		start.dispatchEvent(new Event('submit', { cancelable: true }));
+		await vi.waitFor(() => expect(root().querySelector('button.pr')?.textContent).toBe(en.offline_send));
+		expect(root().textContent).toContain(en.error_offline);
+		expect(root().querySelectorAll('form')).toHaveLength(1);
+		const form = root().querySelector('form') as HTMLFormElement;
+		expect((form.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Is the backup plan monthly?');
+		(form.querySelector('input[name=name]') as HTMLInputElement).value = 'Pia';
+		(form.querySelector('input[name=email]') as HTMLInputElement).value = 'pia@fernhill.example';
+		form.dispatchEvent(new Event('submit', { cancelable: true }));
+		await vi.waitFor(() => expect(root().textContent).toContain(en.offline_sent));
+		expect(calls.find((c) => c.path.endsWith('/offline'))!.body).toMatchObject({
+			text: 'Is the backup plan monthly?'
+		});
+	});
+
 	test('reads right to left in Arabic and keeps the page out', async () => {
 		server({
 			'/config': () => ({ body: config({ language: 'ar' }) }),
