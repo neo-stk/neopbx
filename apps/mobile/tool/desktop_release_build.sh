@@ -13,7 +13,6 @@ case "$(uname -s)" in
   Darwin) system=macos ;;
   *) echo "desktop_release_build.sh: no packages for $(uname -s)" >&2; exit 2 ;;
 esac
-unset NEOPBX_TEST_RELEASE_KEY
 # The API client is not in git; the build compiles before its hook has written it
 dart run tool/gen_api.dart
 flutter build "$system" --release --build-name="$version" --dart-define=NEOPBX_VERSION="$version"
