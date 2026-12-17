@@ -8925,6 +8925,7 @@
     "pages": "Paginile grupurilor de apel",
     "ring_seconds_hint_all": "Cât timp sună toți membrii împreună: între 5 și 600 de secunde.",
     "ring_seconds_hint_hunt": "Cât timp sună fiecare membru înainte de următorul: între 5 și 600 de secunde.",
+    "ringing_now": "Sună la: {names}",
     "save": "Salvează",
     "saved_done": "{name} a fost salvat.",
     "search": "Caută grupuri de apel",

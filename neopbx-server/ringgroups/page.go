@@ -186,6 +186,6 @@ func (p *pageApp) Timer(c *engine.Call, name string) {
 func (p *pageApp) Leave(c *engine.Call) {}
 
 func (p *pageApp) live(c *engine.Call, state string) {
-	p.rt.publish(EventPagingCall, map[string]string{"paging_group_id": idText(p.g.ID), "call_id": c.ID, "state": state,
-		"devices": strconv.Itoa(len(p.legs)), "answered": strconv.Itoa(p.answered)})
+	p.rt.publish(EventPagingCall, map[string]string{"paging_group_id": idText(p.g.ID), "department_id": idText(p.g.DepartmentID),
+		"call_id": c.ID, "state": state, "devices": strconv.Itoa(len(p.legs)), "answered": strconv.Itoa(p.answered)})
 }

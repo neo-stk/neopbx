@@ -306,8 +306,8 @@ func (a *ringGroupApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event)
 		a.winner = leg
 		a.finish(c, m, resultAnswered)
 		a.leaving = resultAnsweredElsewhere
-		a.rt.publish(EventRingGroupCall, map[string]string{"ring_group_id": idText(a.g.ID), "call_id": c.ID,
-			"state": "answered", "answered_by": m.id})
+		a.rt.publish(EventRingGroupCall, map[string]string{"ring_group_id": idText(a.g.ID), "department_id": idText(a.g.DepartmentID),
+			"call_id": c.ID, "state": "answered", "answered_by": m.id})
 		c.Connect(leg)
 		return
 	}
@@ -447,8 +447,8 @@ func (a *ringGroupApp) PickedUp(c *engine.Call, leg *engine.Leg) {
 			break
 		}
 	}
-	a.rt.publish(EventRingGroupCall, map[string]string{"ring_group_id": idText(a.g.ID), "call_id": c.ID,
-		"state": "answered", "answered_by": leg.Device.ExtensionID})
+	a.rt.publish(EventRingGroupCall, map[string]string{"ring_group_id": idText(a.g.ID), "department_id": idText(a.g.DepartmentID),
+		"call_id": c.ID, "state": "answered", "answered_by": leg.Device.ExtensionID})
 	c.Connect(leg)
 }
 
@@ -460,6 +460,6 @@ func (a *ringGroupApp) live(c *engine.Call, state string) {
 			ringing = append(ringing, m.id)
 		}
 	}
-	a.rt.publish(EventRingGroupCall, map[string]string{"ring_group_id": idText(a.g.ID), "call_id": c.ID, "state": state,
-		"ringing": strings.Join(ringing, ",")})
+	a.rt.publish(EventRingGroupCall, map[string]string{"ring_group_id": idText(a.g.ID), "department_id": idText(a.g.DepartmentID),
+		"call_id": c.ID, "state": state, "ringing": strings.Join(ringing, ",")})
 }

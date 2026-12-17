@@ -91,8 +91,11 @@ type Message struct {
 	MissedCalls *MissedCalls     `json:"missed_calls,omitempty"`
 	QueueMissed *QueueMissed     `json:"queue_missed,omitempty"`
 	Status      *ExtensionStatus `json:"status,omitempty"`
-	Audience    Audience         `json:"-"`
-	CallLine    TrunkAccess      `json:"-"`
+	// RingGroupCall and PagingCall are the messages of groups.go (#319).
+	RingGroupCall *RingGroupCall `json:"ring_group_call,omitempty"`
+	PagingCall    *PagingCall    `json:"paging_call,omitempty"`
+	Audience      Audience       `json:"-"`
+	CallLine      TrunkAccess    `json:"-"`
 	// For, when set, shapes the message for one socket: full is true when
 	// the socket matched Audience, and extension is its own extension id.
 	// Returning nil skips the socket.
@@ -135,6 +138,10 @@ func (m *Message) Key() string {
 		return TypeQueueMissedHandled + ":" + m.QueueMissed.CallID
 	case m.Status != nil:
 		return "extension.status:" + m.Status.ExtensionID
+	case m.RingGroupCall != nil:
+		return TypeRingGroupCall + ":" + m.RingGroupCall.CallID
+	case m.PagingCall != nil:
+		return TypePagingCall + ":" + m.PagingCall.CallID
 	}
 	return m.Type
 }

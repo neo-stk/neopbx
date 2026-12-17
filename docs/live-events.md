@@ -74,6 +74,8 @@ is about.
 | `pbx.link` | `link` | everyone signed in |
 | `queue.changed` | `queue` | `queue.view` in the queue's department, the queue's supervisors (full view), and the queue's own agents (only `id`, `waiting`, `logged_in`, `state`) ([supervisor.md](supervisor.md#live-events)) |
 | `parking.changed` | `slot` | `parking.view` in the slot's department |
+| `ring_group.call` | `ring_group_call` | `ringgroup.view` in the ring group's department ([ring-groups.md](ring-groups.md)) |
+| `paging_group.call` | `paging_call` | `ringgroup.view` in the paging group's department |
 | `emergency.changed` | none | everyone signed in: the server's country and so its emergency numbers changed; the apps read `GET /api/emergency/numbers` again |
 | `conference.changed` | `room` | `conference.view` in the room's department, and the people of its moderator extensions |
 | `hotdesk.changed` | `desk` | `device.view` in the phone's department, and the person logged in |
@@ -232,6 +234,18 @@ from their routes, which check each record ([parking.md](parking.md),
 {"type": "conference.changed", "at": "…", "room": {"id": "2", "department_id": "1", "participants": 3, "locked": false, "talking": ["8b77f6ec61610162"]}}
 {"type": "hotdesk.changed", "at": "…", "desk": {"device_id": "12", "department_id": "1", "extension_id": "4", "by": "phone"}}
 ```
+
+A call to a ring group and a page carry their state; the ring groups page shows who rings now:
+
+```json
+{"type": "ring_group.call", "at": "…", "ring_group_call": {"ring_group_id": "7", "department_id": "1", "call_id": "8b77f6ec61610162", "state": "ringing", "ringing": ["2", "3"], "answered_by": ""}}
+{"type": "paging_group.call", "at": "…", "paging_call": {"paging_group_id": "5", "department_id": "1", "call_id": "8b77f6ec61610163", "state": "dialling", "devices": 4, "answered": 3}}
+```
+
+A ring group call's `state` is `ringing` (with the member extension ids that ring now), `answered`
+(with `answered_by`), `no_answer` or `cancelled`. A page's is `dialling` while it goes on, then
+`refused`, `unavailable`, `no_answer`, `cancelled` or `ended`. The ring group runtime publishes
+them (`live.PublishRingGroupCall`, `live.PublishPagingCall`) next to its bus events.
 
 `calls` is how many calls wait on the slot, `talking` the call ids of who speaks, `extension_id`
 who is logged in at the phone ("" after a logout) and `by` is `phone`, `api`, `automatic` or

@@ -24,6 +24,8 @@
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { DESTINATION_KIND_KEY, STRATEGY_KEY, label as nameOf } from '#lib/ringgroups/groups.ts';
+	import { applyRingGroupCall, ringingIn, type RingingNow } from '#lib/ringgroups/ringing.ts';
+	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -97,6 +99,19 @@
 	const extensionById = $derived(new Map(extensions.map((x) => [x.id, x])));
 	const groupById = $derived(new Map(groups.map((g) => [g.id, g])));
 	const departmentName = $derived(new Map(departments.map((d) => [d.id, d.name])));
+
+	// Who rings now, as the server pushes it (#319)
+	let ringingNow = $state.raw<RingingNow>({});
+	$effect(() => onConsoleEvents((e) => (ringingNow = applyRingGroupCall(ringingNow, e))));
+	function ringingNames(g: RingGroup): string {
+		return ringingIn(ringingNow, g.id)
+			.map((id) => {
+				const x = extensionById.get(id);
+				return x ? x.name || x.number : '';
+			})
+			.filter(Boolean)
+			.join(', ');
+	}
 
 	let searchInput = $state(untrack(() => q));
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -185,7 +200,9 @@
 </script>
 
 {#snippet numberCell(g: RingGroup)}<span class="number">{g.number}</span>{/snippet}
-{#snippet nameCell(g: RingGroup)}{g.name}{/snippet}
+{#snippet nameCell(g: RingGroup)}{@const ringing = ringingNames(g)}{g.name}{#if ringing}<span
+			class="cell-sub ringing">{t('ring_groups.ringing_now', { names: ringing })}</span
+		>{/if}{/snippet}
 {#snippet strategyCell(g: RingGroup)}{t(STRATEGY_KEY[g.strategy])}{/snippet}
 {#snippet membersCell(g: RingGroup)}{#if g.members.length}{tn(
 			'ring_groups.members_count_one',
@@ -293,5 +310,8 @@
 		display: block;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
+	}
+	.ring-groups-page :global(.cell-sub.ringing) {
+		color: var(--text);
 	}
 </style>

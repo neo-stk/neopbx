@@ -8925,6 +8925,7 @@
     "pages": "Sider med ringegrupper",
     "ring_seconds_hint_all": "Hvor lenge alle medlemmer ringer sammen: 5 til 600 sekunder.",
     "ring_seconds_hint_hunt": "Hvor lenge hvert medlem ringer før neste er på tur: 5 til 600 sekunder.",
+    "ringing_now": "Ringer hos: {names}",
     "save": "Lagre",
     "saved_done": "{name} ble lagret.",
     "search": "Søk i ringegrupper",
