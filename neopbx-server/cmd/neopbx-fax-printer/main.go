@@ -458,9 +458,12 @@ func runCmd(args []string) int {
 		var mu sync.Mutex
 		var sp *faxprinter.Spool
 		var stop, done chan struct{}
+		// One renderer waits loaded for the next print, from the program's start on
+		renderer := faxprinter.NewWarmRenderer()
+		renderer.Start()
 		run := func(file string) {
 			sp = &faxprinter.Spool{File: file, Dir: faxprinter.SpoolTaken(file), Jobs: jobs,
-				Render: faxprinter.RenderWithWindows, Log: func(line string) {
+				Render: renderer.Render, Log: func(line string) {
 					// With milliseconds: the steps from a print to the window are seconds apart
 					fmt.Fprintf(os.Stderr, "%s %s\n", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), line)
 				},
@@ -500,6 +503,7 @@ func runCmd(args []string) int {
 		}
 		// The spool folder goes when the program does, so the spooler keeps what is printed meanwhile
 		stopSpool = func() {
+			defer renderer.Close()
 			mu.Lock()
 			defer mu.Unlock()
 			close(stop)

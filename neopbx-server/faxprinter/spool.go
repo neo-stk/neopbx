@@ -2,6 +2,7 @@ package faxprinter
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"image/png"
@@ -656,27 +657,29 @@ func firstPreview(file string) []byte {
 	return Preview(FaxPage(GrayPage{grayOfImage(img), SpoolDPI, SpoolDPI}), document.FaxWidth)
 }
 
-// WindowsRenderScript draws a PDF's pages as PNG files with Windows' own
-// PDF renderer (Windows.Data.Pdf, in every Windows 10 and 11) at SpoolDPI;
-// it prints PAGES and their number, TOOMANY, or FAILED and the reason.
-func WindowsRenderScript(pdf, out string, maxPages int) string {
-	return strings.Join([]string{
-		"$ErrorActionPreference = 'Stop'",
-		"try {",
-		"  Add-Type -AssemblyName System.Runtime.WindowsRuntime",
-		"  $ext = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 }",
-		"  $op = $ext | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1",
-		"  $act = $ext | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' } | Select-Object -First 1",
-		"  function Await($o, [Type]$t) { $task = $op.MakeGenericMethod($t).Invoke($null, @($o)); $task.Wait() | Out-Null; $task.Result }",
-		"  function Done($a) { $act.Invoke($null, @($a)).Wait() | Out-Null }",
-		"  [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime] | Out-Null",
-		"  [Windows.Storage.StorageFolder, Windows.Storage, ContentType = WindowsRuntime] | Out-Null",
-		"  [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime] | Out-Null",
-		"  [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime] | Out-Null",
-		"  $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync(" + PSQuote(pdf) + ")) ([Windows.Storage.StorageFile])",
+// windowsRenderSetup loads what Windows' PDF renderer needs: the part of a
+// renderer's start that takes the longest.
+var windowsRenderSetup = []string{
+	"  Add-Type -AssemblyName System.Runtime.WindowsRuntime",
+	"  $ext = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 }",
+	"  $op = $ext | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1",
+	"  $act = $ext | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' } | Select-Object -First 1",
+	"  function Await($o, [Type]$t) { $task = $op.MakeGenericMethod($t).Invoke($null, @($o)); $task.Wait() | Out-Null; $task.Result }",
+	"  function Done($a) { $act.Invoke($null, @($a)).Wait() | Out-Null }",
+	"  [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime] | Out-Null",
+	"  [Windows.Storage.StorageFolder, Windows.Storage, ContentType = WindowsRuntime] | Out-Null",
+	"  [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime] | Out-Null",
+	"  [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime] | Out-Null",
+}
+
+// windowsRenderDraw draws the PDF at the PowerShell expression pdf into the
+// folder at out.
+func windowsRenderDraw(pdf, out string, maxPages int) []string {
+	return []string{
+		"  $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync(" + pdf + ")) ([Windows.Storage.StorageFile])",
 		"  $doc = Await ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) ([Windows.Data.Pdf.PdfDocument])",
 		"  if ($doc.PageCount -gt " + strconv.Itoa(maxPages) + ") { Write-Output 'TOOMANY'; exit 0 }",
-		"  $folder = Await ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync(" + PSQuote(out) + ")) ([Windows.Storage.StorageFolder])",
+		"  $folder = Await ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync(" + out + ")) ([Windows.Storage.StorageFolder])",
 		"  for ($i = 0; $i -lt $doc.PageCount; $i++) {",
 		"    $page = $doc.GetPage($i)",
 		"    $opts = New-Object Windows.Data.Pdf.PdfPageRenderOptions",
@@ -689,14 +692,105 @@ func WindowsRenderScript(pdf, out string, maxPages int) string {
 		"    $page.Dispose()",
 		"  }",
 		"  Write-Output ('PAGES ' + $doc.PageCount)",
-		// The innermost exception says why: the outer ones only that a call failed
-		"} catch { Write-Output ('FAILED ' + $_.Exception.GetBaseException().Message) }",
-	}, "\n")
+	}
+}
+
+// The innermost exception says why: the outer ones only that a call failed
+const windowsRenderFailed = "} catch { Write-Output ('FAILED ' + $_.Exception.GetBaseException().Message) }"
+
+// WindowsRenderScript draws a PDF's pages as PNG files with Windows' own
+// PDF renderer (Windows.Data.Pdf, in every Windows 10 and 11) at SpoolDPI;
+// it prints PAGES and their number, TOOMANY, or FAILED and the reason.
+func WindowsRenderScript(pdf, out string, maxPages int) string {
+	lines := append([]string{"$ErrorActionPreference = 'Stop'", "try {"}, windowsRenderSetup...)
+	lines = append(lines, windowsRenderDraw(PSQuote(pdf), PSQuote(out), maxPages)...)
+	return strings.Join(append(lines, windowsRenderFailed), "\n")
+}
+
+// windowsRenderDrawFiles draws as windowsRenderDraw does, through plain file
+// streams: Windows' storage calls take a hundred milliseconds and more each.
+func windowsRenderDrawFiles(pdf, out string, maxPages int) []string {
+	return []string{
+		"  $doc = Await ([Windows.Data.Pdf.PdfDocument]::LoadFromStreamAsync([System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream([System.IO.File]::OpenRead(" + pdf + ")))) ([Windows.Data.Pdf.PdfDocument])",
+		"  if ($doc.PageCount -gt " + strconv.Itoa(maxPages) + ") { Write-Output 'TOOMANY'; exit 0 }",
+		"  for ($i = 0; $i -lt $doc.PageCount; $i++) {",
+		"    $page = $doc.GetPage($i)",
+		"    $opts = New-Object Windows.Data.Pdf.PdfPageRenderOptions",
+		"    $opts.DestinationWidth = [uint32][math]::Round($page.Size.Width / 96 * " + strconv.Itoa(SpoolDPI) + ")",
+		"    $opts.DestinationHeight = [uint32][math]::Round($page.Size.Height / 96 * " + strconv.Itoa(SpoolDPI) + ")",
+		"    $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream([System.IO.File]::Create([System.IO.Path]::Combine(" + out + ", ('page-{0:d4}.png' -f $i))))",
+		"    Done ($page.RenderToStreamAsync($stream, $opts))",
+		"    $stream.Dispose()",
+		"    $page.Dispose()",
+		"  }",
+		"  Write-Output ('PAGES ' + $doc.PageCount)",
+	}
+}
+
+// warmPDF is an empty one-page PDF the warm renderer draws once before it
+// is ready: Windows' renderer takes half a second for its first page.
+func warmPDF() []byte {
+	// A line of text: drawing text is the part of the first page that takes long
+	text := "BT /F1 12 Tf 6 30 Td (NeoPBX Fax 0123) Tj ET"
+	objects := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 144 72] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
+		fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(text), text),
+	}
+	var b strings.Builder
+	b.WriteString("%PDF-1.4\n")
+	offsets := make([]int, len(objects))
+	for i, o := range objects {
+		offsets[i] = b.Len()
+		fmt.Fprintf(&b, "%d 0 obj\n%s\nendobj\n", i+1, o)
+	}
+	xref := b.Len()
+	fmt.Fprintf(&b, "xref\n0 %d\n0000000000 65535 f \n", len(objects)+1)
+	for _, o := range offsets {
+		fmt.Fprintf(&b, "%010d 00000 n \n", o)
+	}
+	fmt.Fprintf(&b, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objects)+1, xref)
+	return []byte(b.String())
+}
+
+// WindowsWarmRenderScript loads the renderer, says READY, and draws the one
+// printout the next line of its input names (the PDF and the folder, split
+// by a tab, which no Windows path has), as WindowsRenderScript does. Without
+// a line it ends.
+func WindowsWarmRenderScript(maxPages int) string {
+	lines := append([]string{"$ErrorActionPreference = 'Stop'", "try {"}, windowsRenderSetup...)
+	lines = append(lines,
+		// One small page drawn into memory now: the printout's first page then draws as fast as the others
+		"  [Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime] | Out-Null",
+		"  $warm = Await ([Windows.Data.Pdf.PdfDocument]::LoadFromStreamAsync([System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream([System.IO.MemoryStream]::new([Convert]::FromBase64String('"+base64.StdEncoding.EncodeToString(warmPDF())+"'))))) ([Windows.Data.Pdf.PdfDocument])",
+		"  $warmPage = $warm.GetPage(0)",
+		"  $warmOpts = New-Object Windows.Data.Pdf.PdfPageRenderOptions",
+		"  $warmOpts.DestinationWidth = 16; $warmOpts.DestinationHeight = 16",
+		"  $warmStream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream",
+		"  Done ($warmPage.RenderToStreamAsync($warmStream, $warmOpts))",
+		"  $warmStream.Dispose(); $warmPage.Dispose()",
+		"  $null = 'page-{0:d4}.png' -f 0",
+		"  $null = 'a b'.Split([char]9)",
+		"  [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()",
+		"  $line = [Console]::In.ReadLine()",
+		"  if ($null -eq $line) { exit 0 }",
+		"  $req = $line.Split([char]9)",
+	)
+	lines = append(lines, windowsRenderDrawFiles("$req[0]", "$req[1]", maxPages)...)
+	return strings.Join(append(lines, windowsRenderFailed), "\n")
 }
 
 // RenderWithWindows draws a PDF's pages with Windows' own PDF renderer.
 func RenderWithWindows(pdf, out string) ([]string, error) {
 	stdout, errOut, _ := powershell(WindowsRenderScript(pdf, out, MaxPages), 5*time.Minute)
+	return renderResult(stdout, errOut, out)
+}
+
+// renderResult reads what a renderer printed: the drawn pages in their
+// order, or why there are none.
+func renderResult(stdout, errOut, out string) ([]string, error) {
 	lines := strings.Split(strings.TrimSpace(stdout), "\n")
 	last := strings.TrimSpace(lines[len(lines)-1])
 	switch {
