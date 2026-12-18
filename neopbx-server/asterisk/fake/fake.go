@@ -199,6 +199,9 @@ type channel struct {
 	dialplan  asterisk.DialplanTarget
 	fax       *faxPlay // the fax the channel plays (FaxScript), nil for none
 	destroyed bool
+	// hangupSent: the hang-up request went out already (a redirect's
+	// request before its Dial event)
+	hangupSent bool
 	// subs counts the application's subscriptions to the channel: one
 	// while it is in the application, one more for channels made through
 	// the port.
@@ -578,7 +581,9 @@ func (f *Fake) hangupLocked(c *channel, cause asterisk.Cause, soft bool) {
 	if soft {
 		reqCause = 32
 	}
-	f.emitLocked(asterisk.ChannelHangupRequest{At: f.at(), Channel: c.Channel, Cause: reqCause, Soft: soft})
+	if !c.hangupSent {
+		f.emitLocked(asterisk.ChannelHangupRequest{At: f.at(), Channel: c.Channel, Cause: reqCause, Soft: soft})
+	}
 	f.faxHangupLocked(c)
 	c.destroyed = true
 	for _, t := range c.timers {

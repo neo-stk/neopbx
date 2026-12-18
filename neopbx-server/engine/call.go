@@ -164,6 +164,13 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		if !ev.Soft && ev.Cause != 0 && l.Cause == 0 {
 			l.Cause = ev.Cause
 		}
+		if !ev.Soft && ev.Cause == asterisk.CauseRedirected && l.Role == RoleCallee && l.Trunk == "" && !l.Gone {
+			// A device's redirect: Asterisk sends the Dial event that
+			// names the number before or after this request, so the leg
+			// ends with ChannelDestroyed, after it (#282).
+			l.hangupAsked = true
+			break
+		}
 		if ev.Soft && l.Role == RoleCallee && !l.Gone {
 			// Not the engine's own hang-up (that marks the leg gone at
 			// once) but Asterisk's dial limit or the console. A leg the

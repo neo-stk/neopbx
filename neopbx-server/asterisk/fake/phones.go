@@ -45,6 +45,9 @@ type Behaviour struct {
 	// does: a final Dial event with CANCEL and the number as Forward, then
 	// the hang-up with cause 23. Asterisk follows none (#282).
 	Redirect string
+	// RedirectHangupFirst sends the redirect's hang-up request before its
+	// Dial event, as Asterisk does at times.
+	RedirectHangupFirst bool
 }
 
 // Phone is a SIP phone registered at an endpoint of the fake.
