@@ -2065,6 +2065,10 @@ fetch_release() {
 			die "$name of the release $version does not match its signed checksum. Nothing was changed." \
 				"Someone may have changed its files; report it at github.com/neodeskapp/neopbx/issues."
 	done
+	# Signed files are a release of ours; the asked one names its version
+	[ "$(sed -n 's/^VERSION="\(.*\)"$/\1/p' "$dir/neopbx-docker.sh" | head -n 1)" = "$version" ] ||
+		die "The files at v$version are those of another release. Nothing was changed." \
+			"Report it at github.com/neodeskapp/neopbx/issues."
 	ok "Release $version: signature and checksums check with this install's release key"
 }
 

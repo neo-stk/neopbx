@@ -131,7 +131,7 @@ rel=$work/release
 mkdir -p "$rel"
 openssl genpkey -algorithm ed25519 -out "$work/k.pem" 2>/dev/null
 openssl genpkey -algorithm ed25519 -out "$work/other.pem" 2>/dev/null
-printf 'manager\n' >"$rel/neopbx-docker.sh"
+printf 'VERSION="9.9.9"\n' >"$rel/neopbx-docker.sh"
 printf 'services: {}\n' >"$rel/compose.yml"
 (cd "$rel" && sha256sum neopbx-docker.sh compose.yml >SHA256SUMS)
 sign() { openssl pkeyutl -sign -inkey "$1" -rawin -in "$rel/SHA256SUMS" -out "$rel/SHA256SUMS.sig"; }
@@ -161,6 +161,14 @@ printf 'services: {x: 1}\n' >"$rel/compose.yml"
 out=$( (fetch_release 9.9.9 "$got") 2>&1)
 check "a release file that does not match its signed sum is refused" "1 yes" \
 	"$? $(grep -q 'compose.yml of the release 9.9.9 does not match its signed checksum' <<<"$out" && echo yes || echo no)"
+# Another release's files, signed rightly, under the asked version's name
+printf 'services: {}\n' >"$rel/compose.yml"
+printf 'VERSION="9.9.7"\n' >"$rel/neopbx-docker.sh"
+(cd "$rel" && sha256sum neopbx-docker.sh compose.yml >SHA256SUMS)
+sign "$work/k.pem"
+out=$( (fetch_release 9.9.9 "$got") 2>&1)
+check "a rightly signed release of another version under the asked one's name is refused" "1 yes" \
+	"$? $(grep -q 'The files at v9.9.9 are those of another release. Nothing was changed.' <<<"$out" && echo yes || echo no)"
 out=$( (fetch_release 9.9.8 "$got") 2>&1)
 check "a release that is not there is refused" "1 yes" "$? $(grep -q 'could not be downloaded' <<<"$out" && echo yes || echo no)"
 unset -f curl
