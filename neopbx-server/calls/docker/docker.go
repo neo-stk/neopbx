@@ -223,6 +223,28 @@ func (c *Client) CreateNetwork(ctx context.Context, name string, internal bool, 
 	return out.ID, err
 }
 
+// CreateIPv6Network makes an internal bridge network with IPv6 on, in the
+// IPv6 range subnet6 (a unique local range), and in the IPv4 range
+// subnet4, or one Docker picks when it is empty.
+func (c *Client) CreateIPv6Network(ctx context.Context, name, subnet4, subnet6 string, labels map[string]string) (string, error) {
+	var out struct {
+		ID string `json:"Id"`
+	}
+	body := map[string]any{
+		"Name":       name,
+		"Driver":     "bridge",
+		"Internal":   true,
+		"EnableIPv6": true,
+		"Labels":     labels,
+		"IPAM":       map[string]any{"Config": []map[string]string{{"Subnet": subnet6}}},
+	}
+	if subnet4 != "" {
+		body["IPAM"] = map[string]any{"Config": []map[string]string{{"Subnet": subnet4}, {"Subnet": subnet6}}}
+	}
+	err := c.call(ctx, "create network", http.MethodPost, "/networks/create", nil, body, &out)
+	return out.ID, err
+}
+
 // InspectNetwork returns a network by name or id.
 func (c *Client) InspectNetwork(ctx context.Context, name string) (Network, error) {
 	var n Network

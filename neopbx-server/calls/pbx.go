@@ -124,7 +124,11 @@ const (
 // Setup describes the phone system of one test.
 type Setup struct {
 	OmitFailureLogs bool
-	Extensions      []Extension
+	// IPv6 puts the PBX's Asterisk on an IPv6 network of the run too, so
+	// it has a global IPv6 host address as a hosted server does (#256).
+	// The phones stay on IPv4.
+	IPv6       bool
+	Extensions []Extension
 	// RingTimeout is how long devices ring; zero means 20 seconds.
 	RingTimeout time.Duration
 	// Carrier starts the carrier simulator and connects NeoPBX to it
@@ -242,6 +246,9 @@ const (
 type PBX struct {
 	t     *testing.T
 	setup Setup
+	// AltIP is Asterisk's IPv4 address on the IPv6 network (Setup.IPv6),
+	// which the test process reaches too; empty without it.
+	AltIP string
 
 	amiOnce sync.Once
 	ami     *amiReader
@@ -370,6 +377,24 @@ func Start(t *testing.T, s Setup) *PBX {
 		t.Fatal(err)
 	}
 	p.ip = ip
+	alsoOn := map[string]string{}
+	if s.IPv6 {
+		v6, cidr, err := p.Sandbox.IPv6Network(ctx, "v6")
+		if err != nil {
+			t.Fatal(err)
+		}
+		self, err := sandbox.FixedIP(cidr, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.AltIP, err = sandbox.FixedIP(cidr, 2); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Sandbox.Docker.ConnectNetwork(ctx, v6, p.Sandbox.Self(), self); err != nil {
+			t.Fatal(err)
+		}
+		alsoOn[v6] = p.AltIP
+	}
 	cfg, err := p.config(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -424,6 +449,7 @@ func Start(t *testing.T, s Setup) *PBX {
 		Uploads:         append(uploads, s.Uploads...),
 		LogFiles:        []string{"full.log"},
 		IP:              p.ip,
+		AlsoOn:          alsoOn,
 	})
 	if problems, err := p.Asterisk.Problems(ctx); err != nil {
 		t.Fatal(err)
