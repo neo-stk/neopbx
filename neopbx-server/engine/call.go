@@ -436,6 +436,10 @@ type Call struct {
 	// holder is the leg that put the call on hold through the API: it is
 	// out of the bridge and the others hear music.
 	holder *Leg
+	// builder is the party who made the call of three (Merge): when they
+	// leave, the other two stay connected only as a transfer of theirs
+	// would leave them (#283).
+	builder *Leg
 	// afterGiveUp is asked when an application gives up after a blind
 	// transfer, before the call ends: it rings the transferrer again.
 	afterGiveUp func(outcome Outcome) Application

@@ -601,8 +601,21 @@ func TestMergeMakesAConferenceOfThree(t *testing.T) {
 	if len(live) != 1 || len(live[0].Parties) != 3 {
 		t.Fatalf("live calls %+v", live)
 	}
-	if err := s.eng.Hold(ctx, "c1", "bob"); !errors.Is(err, ErrNotTwoParties) {
-		t.Errorf("hold in a conference: %v", err)
+	// Hold in a call of three: bob steps out, alice and carol go on
+	// talking without music, and resume brings bob back (#283)
+	if err := s.eng.Hold(ctx, "c1", "bob"); err != nil {
+		t.Fatalf("hold in a conference: %v", err)
+	}
+	s.settle()
+	if !s.a1.TalksTo(s.c1) || s.a1.TalksTo(s.b1) || s.c1.TalksTo(s.b1) || s.a1.Hears() == "moh" || s.c1.Hears() == "moh" {
+		t.Fatalf("held by bob: a-c %v a-b %v c-b %v, alice hears %q", s.a1.TalksTo(s.c1), s.a1.TalksTo(s.b1), s.c1.TalksTo(s.b1), s.a1.Hears())
+	}
+	if err := s.eng.Resume(ctx, "c1", "bob"); err != nil {
+		t.Fatalf("resume in a conference: %v", err)
+	}
+	s.settle()
+	if !s.a1.TalksTo(s.b1) || !s.b1.TalksTo(s.c1) {
+		t.Fatal("bob is not back after resume")
 	}
 	if err := s.eng.Transfer(ctx, "c1", "bob", "201"); !errors.Is(err, ErrNotTwoParties) {
 		t.Errorf("transfer in a conference: %v", err)
@@ -618,7 +631,8 @@ func TestMergeMakesAConferenceOfThree(t *testing.T) {
 	s.c1.HangUp()
 	s.settle()
 	rec := s.call("c1")
-	wantSegments(t, rec, "ring:bob:answered", "talk:bob:held", "hold:bob:merged", "conference::left", "talk:carol:answered")
+	wantSegments(t, rec, "ring:bob:answered", "talk:bob:held", "hold:bob:merged", "conference::held", "hold:bob:resumed",
+		"conference::left", "talk:carol:answered")
 	if rec.Outcome != OutcomeAnswered || rec.TalkDuration() != 10*time.Second {
 		t.Errorf("record %+v", rec)
 	}
@@ -1009,4 +1023,46 @@ func TestATransferToAMenuStopsTheTransfersMusic(t *testing.T) {
 			s.settle()
 		})
 	}
+}
+
+// refuseParties is a companion that refuses every change of parties, as
+// a recording without consent for the new set of parties does.
+type refuseParties struct{}
+
+func (refuseParties) Name() string                              { return "refuse" }
+func (refuseParties) Changed(*Call)                             {}
+func (refuseParties) Event(*Call, *Leg, asterisk.Event)         {}
+func (refuseParties) End(*Call)                                 {}
+func (refuseParties) BeforePartyChange(*Call, PartyChange) bool { return false }
+
+// When the one who made the call of three leaves, the other two stay
+// connected only as a transfer of theirs would leave them: a companion
+// that refuses the change ends the call for both, with the reason in the
+// record (#283). Without such a refusal they go on (TestMergeMakesAConferenceOfThree).
+func TestTheBuilderLeavingACallOfThreeEndsItWhenATransferWouldBeRefused(t *testing.T) {
+	s := newThreeUsers(t, defaults(), noAnswer())
+	s.consulting()
+	ctx := context.Background()
+	if err := s.eng.Merge(ctx, "c1", "c2", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	s.settle()
+	s.b1.Resume()
+	s.settle()
+	if err := s.eng.WithCall(ctx, "c1", func(c *Call) error { c.Attach(refuseParties{}); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	s.b1.HangUp()
+	s.settle()
+	if s.a1.TalksTo(s.c1) || s.a1.Calls() != 0 || s.c1.Calls() != 0 {
+		t.Fatalf("alice and carol stay connected: talk %v, calls %d and %d", s.a1.TalksTo(s.c1), s.a1.Calls(), s.c1.Calls())
+	}
+	refused := false
+	for _, seg := range s.call("c1").Segments {
+		refused = refused || seg.Result == "transfer_refused"
+	}
+	if !refused {
+		t.Errorf("the record does not say why: %+v", s.call("c1").Segments)
+	}
+	s.assertClean()
 }

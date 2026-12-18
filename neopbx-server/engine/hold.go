@@ -66,7 +66,8 @@ func (c *Call) hold(l *Leg) error {
 	if err := c.mayControl(l); err != nil {
 		return err
 	}
-	if len(c.parties) != 2 {
+	three := len(c.parties) == 3
+	if len(c.parties) != 2 && !three {
 		return ErrNotTwoParties
 	}
 	if c.holder == l {
@@ -82,7 +83,11 @@ func (c *Call) hold(l *Leg) error {
 	}
 	l.bridge = ""
 	c.holder = l
-	c.startBridgeMOH()
+	if !three {
+		// In a call of three the holder steps out: the other two go on
+		// talking, without music (#283)
+		c.startBridgeMOH()
+	}
 	c.holdChanged()
 	return nil
 }
