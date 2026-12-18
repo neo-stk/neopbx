@@ -9,7 +9,7 @@ NeoPBX is a phone system you run yourself: a Go server with a web console, a web
 on top of Asterisk. Everything it does can be done through the API, the command line and the web
 console.
 
-It is being built and has no release yet. Don't run it for real calls.
+Its first release candidate, 1.0.0-rc.1, is out for testing before 1.0.0.
 
 ## What is in this repository
 
@@ -27,21 +27,19 @@ It is being built and has no release yet. Don't run it for real calls.
 
 ## Trying it
 
-NeoPBX runs on Linux with Docker Compose. There is no release yet, so build the images from a
-checkout and install them on a Debian 12/13 or Ubuntu 22.04/24.04 machine whose SIP, RTP and
-console ports are free:
+NeoPBX runs on Debian 12 and 13 and Ubuntu 22.04 and 24.04, with Docker Compose or natively as
+two systemd units. Install a release on a machine whose SIP, RTP and console ports are free:
 
 ```sh
-docker build -f docker/Dockerfile -t ghcr.io/neodeskapp/neopbx:$(cat VERSION) .
-mkdir -p images
-docker save -o images/server.tar ghcr.io/neodeskapp/neopbx:$(cat VERSION)
-docker save -o images/asterisk.tar "$(docker/asterisk/get.sh)"
-sudo install/install.sh --images-from images --load-unchecked-images
+curl -fsSLO https://github.com/neodeskapp/neopbx/releases/download/v1.0.0-rc.1/install.sh
+sudo bash install.sh --release 1.0.0-rc.1            # Docker Compose
+sudo bash install.sh --native --release 1.0.0-rc.1   # systemd units, without Docker
 ```
 
-Without Docker, the native install runs the server and Asterisk as two systemd units:
-`sudo install/install.sh --native --download` installs the build of main the installer pins, and
-`--native --from DIR` installs a server binary and an Asterisk tarball you built.
+The installer checks the release's signature and every file it uses. The same command with a newer
+release updates the install. The [releases](https://github.com/neodeskapp/neopbx/releases) also
+have VM images for Proxmox VE, VMware, Hyper-V and VirtualBox ([docs/vm-image.md](docs/vm-image.md)).
+To run a build of main or your own instead, see [docs/install.md](docs/install.md).
 
 The installer says where the console is and where the owner's first password is.
 [docs/install.md](docs/install.md) has the ports, the settings, HTTPS behind a reverse proxy,

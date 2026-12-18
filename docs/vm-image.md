@@ -24,8 +24,8 @@ Debian packages in it. The release's signed `SHA256SUMS` has the SHA-256 of each
 | `neopbx-VERSION-amd64.raw.xz` | Anything that takes a raw disk; unpack it with `xz -d` |
 | `neopbx-VERSION-amd64.packages.txt` | Each Debian package in the image with its version, one per line |
 
-There is no release yet, so there is no download either: until there is, build the image from a
-checkout (see [Building the image](#building-the-image)).
+Each release on GitHub has these files. For a build of main, build the image from a checkout (see
+[Building the image](#building-the-image)).
 
 Check a download before you import it: the signature of the release's `SHA256SUMS` with the
 [release key](updates.md) (saved as `release-key.pub`), then the files against it:

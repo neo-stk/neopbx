@@ -15,11 +15,12 @@ ready to import ([vm-image.md](vm-image.md)).
 
 What is there today, plainly:
 
-- **No release yet.** Once a signed release exists, use `--release VERSION` with either install.
-  The installer checks the signature on `SHA256SUMS` and the checksum of each file it uses.
-  Until then, install images you load from tarballs (`--images-from`), or
-  the builds of main from the registry (`--pull`). Natively it installs files you have
-  (`--from`), or the build of main the script pins by its SHA-256 (`--download`).
+- **Releases.** Install a signed release with `--release VERSION`, with either install; the same
+  over an install updates it to that release. The installer checks the signature on `SHA256SUMS`
+  and the checksum of each file it uses. Besides releases, it installs images you load from
+  tarballs (`--images-from`), or the builds of main from the registry (`--pull`). Natively it
+  installs files you have (`--from`), or the build of main the script pins by its SHA-256
+  (`--download`).
 - **HTTPS by NeoPBX.** The server answers HTTPS on port 443 with its own certificate: a
   self-signed one until you set the host name and choose Let's Encrypt (see [HTTPS](#https)).
   Port 3376 stays plain HTTP for a reverse proxy. The Docker and the native install both turn
@@ -74,7 +75,8 @@ set it to turn the phones' port on. SIP and RTP values saved in the console win 
 
 ## Install
 
-Until there is a release, build the two images yourself, or pull the builds of main.
+A release installs with `install.sh --release VERSION` (see [Update](#update) for the commands).
+For a build of main or your own, build the two images yourself, or pull the builds of main.
 
 From a checkout of this repository, on the machine NeoPBX is to run on:
 
@@ -862,8 +864,8 @@ and says so.
 
 - `ghcr.io/neodeskapp/neopbx`: the server, built from `docker/Dockerfile` for amd64 and arm64.
   `.github/workflows/docker-publish.yml` publishes it after each version bump on main with the
-  tags `dev`, the version (such as `0.0.13`) and `sha-<commit>`. There is no `latest` before the
-  first release. Only main writes to the registry; a run by hand on another branch only builds.
+  tags `dev`, the version (such as `1.0.0-rc.1` or a build's `1.0.0-rc.1.dev.3`) and `sha-<commit>`.
+  There is no `latest`: a release's `compose.yml` names its images by digest. Only main writes to the registry; a run by hand on another branch only builds.
 - `ghcr.io/neodeskapp/neopbx-asterisk`: Asterisk, tagged with its recipe's ref
   ([asterisk-build.md](asterisk-build.md)).
 - For the native install, next to the images: `ghcr.io/neodeskapp/neopbx:<version>-linux-<arch>`,
