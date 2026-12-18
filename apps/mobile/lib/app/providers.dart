@@ -537,18 +537,31 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   /// A sign-out a run before this one left waiting, for [system] as the list had it then.
   Future<void> _finish(PhoneSystem system, PendingSignOut pending) async {
     final ended = pending.session ?? _repo.knownSession(system) ?? (sessionId: '', keyId: system.installKeyId);
-    if (!await _repo.endSession(system, sessionId: ended.sessionId)) return;
+    if (!await _repo.endSession(system, sessionId: ended.sessionId, readPairToEnd: pending.byPerson)) return;
+    var owed = false;
     if (pending.byPerson) {
+      // Owed until the server answered, as a sign-out at once (#1833)
+      await _oweQuietly(system, sessionId: ended.sessionId, keyId: ended.keyId);
+      var read = true;
       AppSessionCredentials? pair;
       try {
         pair = await _repo.pairToEnd(system, sessionId: ended.sessionId);
       } on Object {
-        pair = null;
+        read = false;
       }
-      if (pair != null) await _signOutOnServer(system, pair).timeout(serverSignOutDeadline, onTimeout: () {});
+      if (pair != null) {
+        owed = await _signOutOnServer(system, pair);
+      } else if (read) {
+        await _repo.revokePaid(system, ended.sessionId, quiet: true).catchError((Object _) {});
+      } else {
+        owed = true;
+      }
     }
     await _deleteEnded(system);
-    if (ended.keyId.isNotEmpty && ended.keyId != _repo.boundKeyId(system)) await _deleteInstallKey(ended.keyId);
+    if (owed) _repo.retryLater();
+    if (!owed && ended.keyId.isNotEmpty && ended.keyId != _repo.boundKeyId(system)) {
+      await _deleteInstallKey(ended.keyId);
+    }
     if (!ref.mounted || _repo.isBound(system)) return;
     await _wipeSystemData(system.id, clearPrefsAndSecrets: true, stopActiveMedia: false);
   }
