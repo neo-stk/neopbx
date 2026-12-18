@@ -13,7 +13,14 @@ class _StubCaller implements ApiCaller {
   final calls = <(String, String, Map<String, String>?)>[];
 
   @override
-  Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false}) {
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) {
     calls.add((method, path, query));
     return _handler(method, path, query);
   }

@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Apelanți",
   "forwardingCallerPatternHint": "Un număr, un interior, anonymous sau cifre cu * la început sau la sfârșit. Gol pentru toți apelanții.",
   "forwardingCallersLine": "Apelanți: {pattern}",
+  "forwardingChangedMeanwhile": "Redirecționarea a fost modificată între timp. Acum se vede starea actuală; fă din nou modificarea.",
   "forwardingChooseBox": "Alege o căsuță",
   "forwardingChooseExtension": "Alege un interior",
   "forwardingColDays": "Zile",

@@ -9,8 +9,16 @@ abstract interface class ApiCaller {
   /// network failure or an answer that is not the envelope.
   ///
   /// [body] is JSON (a map or a list) unless [raw] is set; then it is an
-  /// [ApiBody].
-  Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false});
+  /// [ApiBody]. [headers] are the route's own (If-Match); they never replace
+  /// the caller's session headers.
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  });
 
   /// Sends a request and answers the raw response: audio, files, texts.
   /// Throws [ApiException] only for network failures.

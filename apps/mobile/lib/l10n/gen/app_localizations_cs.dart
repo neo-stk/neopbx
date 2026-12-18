@@ -2743,6 +2743,10 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Přesměrování bylo mezitím změněno. Teď vidíš aktuální stav; proveď svou změnu znovu.';
+
+  @override
   String get forwardingChooseBox => 'Vyber schránku';
 
   @override

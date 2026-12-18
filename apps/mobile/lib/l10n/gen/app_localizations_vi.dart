@@ -2744,6 +2744,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Chuyển tiếp đã được thay đổi trong lúc đó. Hiện đang hiển thị trạng thái hiện tại; hãy thực hiện lại thay đổi của bạn.';
+
+  @override
   String get forwardingChooseBox => 'Chọn hộp thư';
 
   @override

@@ -2749,6 +2749,10 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Vidarekopplingen har ändrats under tiden. Nu visas det som gäller; gör din ändring igen.';
+
+  @override
   String get forwardingChooseBox => 'Välj en röstbrevlåda';
 
   @override

@@ -2756,6 +2756,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'O reencaminhamento foi alterado entretanto. Mostra-se agora o estado atual; faz a tua alteração de novo.';
+
+  @override
   String get forwardingChooseBox => 'Escolher uma caixa postal';
 
   @override

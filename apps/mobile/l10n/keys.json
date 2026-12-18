@@ -806,6 +806,7 @@
   "forwardingCallerPattern": "forwarding.caller_pattern",
   "forwardingCallerPatternHint": "forwarding.caller_pattern_hint",
   "forwardingCallersLine": "forwarding.callers_line",
+  "forwardingChangedMeanwhile": "forwarding.changed_meanwhile",
   "forwardingChooseBox": "forwarding.choose_box",
   "forwardingChooseExtension": "forwarding.choose_extension",
   "forwardingColDays": "forwarding.col_days",

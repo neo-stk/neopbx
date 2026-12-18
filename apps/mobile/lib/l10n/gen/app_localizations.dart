@@ -4981,6 +4981,12 @@ abstract class AppLocalizations {
   /// **'Callers: {pattern}'**
   String forwardingCallersLine(String pattern);
 
+  /// Product key forwarding.changed_meanwhile
+  ///
+  /// In en, this message translates to:
+  /// **'The forwarding was changed meanwhile. The screen now shows what holds; make your change again.'**
+  String get forwardingChangedMeanwhile;
+
   /// Product key forwarding.choose_box
   ///
   /// In en, this message translates to:

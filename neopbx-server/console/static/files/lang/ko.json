@@ -4802,6 +4802,7 @@
     "caller_pattern": "발신자",
     "caller_pattern_hint": "번호, 내선, anonymous, 또는 앞이나 끝에 *가 붙은 숫자. 비우면 모든 발신자입니다.",
     "callers_line": "발신자: {pattern}",
+    "changed_meanwhile": "그사이 착신 전환이 변경되었습니다. 이제 현재 상태가 표시됩니다. 변경을 다시 하세요.",
     "choose_box": "음성 사서함 선택",
     "choose_extension": "내선 선택",
     "col_days": "요일",

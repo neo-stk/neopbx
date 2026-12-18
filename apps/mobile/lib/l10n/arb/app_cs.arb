@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Volající",
   "forwardingCallerPatternHint": "Číslo, linka, anonymous nebo číslice s * na začátku či na konci. Prázdné pro všechny volající.",
   "forwardingCallersLine": "Volající: {pattern}",
+  "forwardingChangedMeanwhile": "Přesměrování bylo mezitím změněno. Teď vidíš aktuální stav; proveď svou změnu znovu.",
   "forwardingChooseBox": "Vyber schránku",
   "forwardingChooseExtension": "Vyberte linku",
   "forwardingColDays": "Dny",

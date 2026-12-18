@@ -2754,6 +2754,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'El desvío ha cambiado mientras tanto. Ahora se muestra lo vigente; vuelve a hacer tu cambio.';
+
+  @override
   String get forwardingChooseBox => 'Elegir un buzón';
 
   @override

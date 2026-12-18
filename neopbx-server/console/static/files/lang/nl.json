@@ -4802,6 +4802,7 @@
     "caller_pattern": "Bellers",
     "caller_pattern_hint": "Een nummer, een toestel, anonymous, of cijfers met * aan het begin of eind. Leeg voor alle bellers.",
     "callers_line": "Bellers: {pattern}",
+    "changed_meanwhile": "De doorschakeling is intussen gewijzigd. Nu zie je wat geldt; voer je wijziging opnieuw uit.",
     "choose_box": "Kies een voicemailbox",
     "choose_extension": "Kies een toestel",
     "col_days": "Dagen",

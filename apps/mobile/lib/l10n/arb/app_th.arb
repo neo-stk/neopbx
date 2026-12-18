@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "ผู้โทร",
   "forwardingCallerPatternHint": "หมายเลข เบอร์ภายใน anonymous หรือตัวเลขที่มี * ข้างหน้าหรือข้างท้าย เว้นว่างสำหรับผู้โทรทั้งหมด",
   "forwardingCallersLine": "ผู้โทร: {pattern}",
+  "forwardingChangedMeanwhile": "ระหว่างนี้การโอนสายถูกเปลี่ยน ตอนนี้แสดงสถานะปัจจุบันแล้ว โปรดทำการเปลี่ยนแปลงอีกครั้ง",
   "forwardingChooseBox": "เลือกกล่องข้อความเสียง",
   "forwardingChooseExtension": "เลือกเบอร์ภายใน",
   "forwardingColDays": "วัน",

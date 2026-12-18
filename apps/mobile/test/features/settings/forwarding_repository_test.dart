@@ -23,6 +23,7 @@ class _LocalForwardingServer {
   String? patchErrorCode;
   String? patchErrorMessage;
   final List<Map<String, Object?>> patchBodies = [];
+  final List<String?> patchIfMatch = [];
   final List<Map<String, Object?>> createdExceptions = [];
   final List<String> deletedExceptionIds = [];
 
@@ -120,6 +121,17 @@ class _LocalForwardingServer {
       if (req.method == 'PATCH' && path == '/api/extensions/200/forwarding') {
         final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map<String, Object?>;
         patchBodies.add(body);
+        // Like the server: a change on an older version is refused (#2225)
+        final ifMatch = req.headers.value('if-match');
+        patchIfMatch.add(ifMatch);
+        if (ifMatch != null && ifMatch != '"${forwardingData['updated_at']}"') {
+          _reply(req, 412, {
+            'success': false,
+            'code': 'changed_meanwhile',
+            'error': 'This changed after you loaded it.',
+          });
+          continue;
+        }
         if (forwardingPatchStatus != 200) {
           _reply(req, forwardingPatchStatus, {
             'success': false,
@@ -372,6 +384,38 @@ void main() {
             .having((e) => e.message, 'message', 'That mobile number is not valid.'),
       ),
     );
+  });
+
+  test("sends the loaded version, so a save doesn't overwrite another admin's change (#2235)", () async {
+    final server = await _LocalForwardingServer.start();
+    addTearDown(server.close);
+    final conn = server.connection();
+    final repo = ServerForwardingRepository(getConnection: () async => conn);
+    final loaded = (await repo.load()).forwarding!.updatedAt;
+
+    // Another admin saves the forwarding after the app loaded it
+    server.forwardingData = {
+      ...server.forwardingData,
+      'mobile_number': '+493023125111',
+      'updated_at': '2026-12-02T09:00:00.000Z',
+    };
+    await expectLater(
+      repo.updateForwarding('200', const UpdateForwardingBody(mobileNumber: '+493023125299'), version: loaded),
+      throwsA(
+        isA<ApiException>().having((e) => e.status, 'status', 412).having((e) => e.code, 'code', 'changed_meanwhile'),
+      ),
+    );
+    expect(server.patchIfMatch.last, '"2026-12-01T08:00:00.000Z"');
+    expect(server.forwardingData['mobile_number'], '+493023125111');
+
+    final reloaded = (await repo.load()).forwarding!.updatedAt;
+    final saved = await repo.updateForwarding(
+      '200',
+      const UpdateForwardingBody(mobileNumber: '+493023125299'),
+      version: reloaded,
+    );
+    expect(server.patchIfMatch.last, '"2026-12-02T09:00:00.000Z"');
+    expect(saved.mobileNumber, '+493023125299');
   });
 
   test('maps 404 no_extension and 403 permission_denied to snapshot flags', () async {

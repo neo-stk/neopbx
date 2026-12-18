@@ -4802,6 +4802,7 @@
     "caller_pattern": "発信者",
     "caller_pattern_hint": "番号、内線、anonymous、または先頭か末尾に * を付けた数字。空にするとすべての発信者が対象です。",
     "callers_line": "発信者: {pattern}",
+    "changed_meanwhile": "その間に転送が変更されました。現在の状態が表示されています。変更をもう一度行ってください。",
     "choose_box": "ボイスメールボックスを選択",
     "choose_extension": "内線を選ぶ",
     "col_days": "曜日",

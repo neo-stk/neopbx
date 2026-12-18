@@ -33,9 +33,16 @@ class AppApiCaller implements ApiCaller {
   final int maxRawBytes;
 
   @override
-  Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false}) async {
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) async {
     final payload = body == null ? null : (raw ? body as ApiBody : ApiBody.json(body));
-    final response = await _sendAuthenticated(method, path, query, payload, maxBytes: maxJsonBytes);
+    final response = await _sendAuthenticated(method, path, query, payload, maxBytes: maxJsonBytes, extra: headers);
     final error = readEnvelope(response);
     if (error != null) throw error;
     final decoded = response.body.isEmpty ? null : jsonDecode(response.text);
@@ -198,9 +205,16 @@ class PublicAppApiCaller implements ApiCaller {
   bool _needsAppProof(String path) => path.startsWith('/api/app/sign-in/');
 
   @override
-  Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false}) async {
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) async {
     final payload = body == null ? null : (raw ? body as ApiBody : ApiBody.json(body));
-    final response = await _send(method, path, query, payload, maxBytes: maxJsonBytes);
+    final response = await _send(method, path, query, payload, maxBytes: maxJsonBytes, extra: headers);
     final error = readEnvelope(response);
     if (error != null) throw error;
     final decoded = response.body.isEmpty ? null : jsonDecode(response.text);
@@ -217,10 +231,11 @@ class PublicAppApiCaller implements ApiCaller {
     Map<String, String>? query,
     ApiBody? body, {
     required int maxBytes,
+    Map<String, String> extra = const {},
   }) async {
     final sign = _needsAppProof(path);
     var sentAt = _serverNow;
-    var headers = await _headersFor(method, path, sign: sign, now: sentAt);
+    var headers = {...extra, ...await _headersFor(method, path, sign: sign, now: sentAt)};
     var response = await sendHttpRequest(
       client: _client,
       address: address,
@@ -241,7 +256,7 @@ class PublicAppApiCaller implements ApiCaller {
         env?.code == 'token_invalid' &&
         _adjustClockIfSkewed(response.headers['date'], sentAt)) {
       sentAt = _serverNow;
-      headers = await _headersFor(method, path, sign: true, now: sentAt);
+      headers = {...extra, ...await _headersFor(method, path, sign: true, now: sentAt)};
       response = await sendHttpRequest(
         client: _client,
         address: address,

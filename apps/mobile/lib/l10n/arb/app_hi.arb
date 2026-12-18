@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "कॉलर",
   "forwardingCallerPatternHint": "एक नंबर, एक एक्सटेंशन, anonymous, या शुरुआत या अंत में * वाले अंक। सभी कॉलर के लिए खाली छोड़ें।",
   "forwardingCallersLine": "कॉलर: {pattern}",
+  "forwardingChangedMeanwhile": "इस बीच अग्रेषण बदल दिया गया। अब मौजूदा स्थिति दिख रही है; अपना बदलाव फिर से करें।",
   "forwardingChooseBox": "वॉइसमेल बॉक्स चुनो",
   "forwardingChooseExtension": "एक एक्सटेंशन चुनें",
   "forwardingColDays": "दिन",

@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Soittajat",
   "forwardingCallerPatternHint": "Numero, alanumero, anonymous tai numeroita, joiden alussa tai lopussa on *. Tyhjä kaikille soittajille.",
   "forwardingCallersLine": "Soittajat: {pattern}",
+  "forwardingChangedMeanwhile": "Siirtoja muutettiin sillä välin. Nyt näkyy voimassa oleva tila; tee muutoksesi uudelleen.",
   "forwardingChooseBox": "Valitse vastaaja",
   "forwardingChooseExtension": "Valitse alanumero",
   "forwardingColDays": "Päivät",

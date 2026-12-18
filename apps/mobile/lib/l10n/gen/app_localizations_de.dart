@@ -2767,6 +2767,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Die Weiterleitung wurde inzwischen geändert. Hier steht jetzt der aktuelle Stand; nimm deine Änderung noch einmal vor.';
+
+  @override
   String get forwardingChooseBox => 'Mailbox wählen';
 
   @override

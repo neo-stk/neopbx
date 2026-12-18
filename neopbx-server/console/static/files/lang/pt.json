@@ -4802,6 +4802,7 @@
     "caller_pattern": "Chamadores",
     "caller_pattern_hint": "Um número, um ramal, anonymous, ou dígitos com * no início ou no fim. Vazio para todos os chamadores.",
     "callers_line": "Chamadores: {pattern}",
+    "changed_meanwhile": "O reencaminhamento foi alterado entretanto. Mostra-se agora o estado atual; faz a tua alteração de novo.",
     "choose_box": "Escolher uma caixa postal",
     "choose_extension": "Escolha um ramal",
     "col_days": "Dias",

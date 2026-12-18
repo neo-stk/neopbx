@@ -2740,6 +2740,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'The forwarding was changed meanwhile. The screen now shows what holds; make your change again.';
+
+  @override
   String get forwardingChooseBox => 'Choose a mailbox';
 
   @override

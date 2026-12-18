@@ -2745,6 +2745,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'इस बीच अग्रेषण बदल दिया गया। अब मौजूदा स्थिति दिख रही है; अपना बदलाव फिर से करें।';
+
+  @override
   String get forwardingChooseBox => 'वॉइसमेल बॉक्स चुनो';
 
   @override

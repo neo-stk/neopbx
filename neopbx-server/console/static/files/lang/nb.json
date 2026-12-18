@@ -4802,6 +4802,7 @@
     "caller_pattern": "Innringere",
     "caller_pattern_hint": "Et nummer, et internnummer, anonymous, eller sifre med * i starten eller slutten. Tomt for alle som ringer.",
     "callers_line": "Innringere: {pattern}",
+    "changed_meanwhile": "Viderekoblingen er endret i mellomtiden. Nå vises det som gjelder; gjør endringen din på nytt.",
     "choose_box": "Velg en talepostkasse",
     "choose_extension": "Velg et internnummer",
     "col_days": "Dager",

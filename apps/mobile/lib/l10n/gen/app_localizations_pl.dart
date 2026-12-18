@@ -2754,6 +2754,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Przekierowanie zostało w międzyczasie zmienione. Widzisz teraz aktualny stan; wprowadź swoją zmianę ponownie.';
+
+  @override
   String get forwardingChooseBox => 'Wybierz skrzynkę';
 
   @override

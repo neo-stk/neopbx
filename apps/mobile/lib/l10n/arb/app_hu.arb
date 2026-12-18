@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Hívók",
   "forwardingCallerPatternHint": "Egy szám, egy mellékállomás, anonymous, vagy számjegyek *-gal az elején vagy a végén. Üresen minden hívó.",
   "forwardingCallersLine": "Hívók: {pattern}",
+  "forwardingChangedMeanwhile": "Az átirányítást időközben módosították. Most az érvényes állapot látható; végezd el újra a módosítást.",
   "forwardingChooseBox": "Válassz hangpostát",
   "forwardingChooseExtension": "Válassz mellékállomást",
   "forwardingColDays": "Napok",

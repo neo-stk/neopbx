@@ -14,7 +14,14 @@ class _Recorder implements ApiCaller {
   final calls = <(String, String, Map<String, String>?, Object?)>[];
 
   @override
-  Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false}) async {
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) async {
     calls.add((method, path, query, body));
     return data;
   }

@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Arayanlar",
   "forwardingCallerPatternHint": "Bir numara, bir dahili, anonymous veya başında ya da sonunda * olan rakamlar. Tüm arayanlar için boş bırakın.",
   "forwardingCallersLine": "Arayanlar: {pattern}",
+  "forwardingChangedMeanwhile": "Yönlendirme bu arada değiştirildi. Artık geçerli durum gösteriliyor; değişikliğini yeniden yap.",
   "forwardingChooseBox": "Bir posta kutusu seç",
   "forwardingChooseExtension": "Bir dahili seçin",
   "forwardingColDays": "Günler",

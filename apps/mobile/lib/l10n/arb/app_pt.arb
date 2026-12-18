@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Chamadores",
   "forwardingCallerPatternHint": "Um número, um ramal, anonymous, ou dígitos com * no início ou no fim. Vazio para todos os chamadores.",
   "forwardingCallersLine": "Chamadores: {pattern}",
+  "forwardingChangedMeanwhile": "O reencaminhamento foi alterado entretanto. Mostra-se agora o estado atual; faz a tua alteração de novo.",
   "forwardingChooseBox": "Escolher uma caixa postal",
   "forwardingChooseExtension": "Escolha um ramal",
   "forwardingColDays": "Dias",

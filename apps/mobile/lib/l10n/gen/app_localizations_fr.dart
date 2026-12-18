@@ -2765,6 +2765,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Le renvoi a été modifié entre-temps. L\'état actuel est maintenant affiché ; refais ta modification.';
+
+  @override
   String get forwardingChooseBox => 'Choisir une messagerie';
 
   @override

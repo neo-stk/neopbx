@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Appelants",
   "forwardingCallerPatternHint": "Un numéro, un poste, anonymous, ou des chiffres avec * au début ou à la fin. Vide pour tous les appelants.",
   "forwardingCallersLine": "Appelants : {pattern}",
+  "forwardingChangedMeanwhile": "Le renvoi a été modifié entre-temps. L'état actuel est maintenant affiché ; refais ta modification.",
   "forwardingChooseBox": "Choisir une messagerie",
   "forwardingChooseExtension": "Choisir un poste",
   "forwardingColDays": "Jours",

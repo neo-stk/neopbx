@@ -2744,6 +2744,10 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Viderekoblingen er endret i mellomtiden. Nå vises det som gjelder; gjør endringen din på nytt.';
+
+  @override
   String get forwardingChooseBox => 'Velg en talepostkasse';
 
   @override

@@ -69,13 +69,20 @@ class HttpApiCaller implements ApiCaller {
   static bool _isWrite(String method) => method != 'GET' && method != 'HEAD' && method != 'OPTIONS';
 
   @override
-  Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false}) async {
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) async {
     final payload = body == null ? null : (raw ? body as ApiBody : ApiBody.json(body));
     if (_isWrite(method) && _csrfToken == null) await refreshCsrf();
-    var response = await _send(method, path, query, payload, maxBytes: maxJsonBytes);
+    var response = await _send(method, path, query, payload, maxBytes: maxJsonBytes, extra: headers);
     if (response.status == 403 && _isWrite(method) && _codeOf(response) == 'csrf_invalid') {
       await refreshCsrf();
-      response = await _send(method, path, query, payload, maxBytes: maxJsonBytes);
+      response = await _send(method, path, query, payload, maxBytes: maxJsonBytes, extra: headers);
     }
     return _envelope(response);
   }
@@ -118,6 +125,7 @@ class HttpApiCaller implements ApiCaller {
     Map<String, String>? query,
     ApiBody? body, {
     required int maxBytes,
+    Map<String, String> extra = const {},
   }) async {
     final uri = address.resolve(path, query);
     try {
@@ -125,6 +133,8 @@ class HttpApiCaller implements ApiCaller {
       request
         ..followRedirects = false
         ..persistentConnection = true;
+      // The route's own first, so the session's below always win
+      extra.forEach(request.headers.set);
       final headers = request.headers
         ..set(HttpHeaders.acceptHeader, 'application/json')
         ..set('Origin', address.origin);

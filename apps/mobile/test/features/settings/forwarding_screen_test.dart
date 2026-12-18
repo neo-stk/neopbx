@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/api/generated/neopbx_api.g.dart' hide Provider;
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/settings/forwarding_repository.dart';
 
@@ -76,6 +77,46 @@ void main() {
     expect(avail.noAnswerSeconds, 30);
     expect(avail.forward.noAnswer.internal?.kind, 'extension');
     expect(avail.forward.noAnswer.internal?.id, '201');
+    expect(find.text('Forwarding saved.'), findsOneWidget);
+  });
+
+  testWidgets('a save on settings someone changed meanwhile reloads them and says so (#2235)', (tester) async {
+    final repo = FakeForwardingRepository();
+    await _openForwarding(tester, repo: repo);
+    final loaded = repo.snapshot.forwarding!;
+    repo.changeElsewhere(
+      Forwarding(
+        extensionId: loaded.extensionId,
+        mobileNumber: '+49 30 23125 111',
+        mobileConfirm: loaded.mobileConfirm,
+        custom1Name: loaded.custom1Name,
+        custom2Name: loaded.custom2Name,
+        profiles: loaded.profiles,
+        updatedAt: '2026-12-02T09:00:00.000Z',
+      ),
+    );
+
+    await tester.ensureVisible(find.byKey(const Key('forwarding-mobile-field')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('forwarding-mobile-field')), '+49 30 23125 250');
+    await tester.ensureVisible(find.text('Save forwarding'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save forwarding'));
+    await tester.pumpAndSettle();
+
+    expect(repo.recordedVersions, ['2026-12-01T08:00:00.000Z']);
+    expect(repo.snapshot.forwarding!.mobileNumber, '+49 30 23125 111');
+    const message = 'The forwarding was changed meanwhile. The screen now shows what holds; make your change again.';
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('+49 30 23125 111'), findsOneWidget);
+    expect(find.text('Forwarding saved.'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('forwarding-mobile-field')), '+49 30 23125 250');
+    await tester.tap(find.text('Save forwarding'));
+    await tester.pumpAndSettle();
+    expect(repo.recordedVersions.last, '2026-12-02T09:00:00.000Z');
+    expect(repo.snapshot.forwarding!.mobileNumber, '+49 30 23125 250');
+    expect(find.text(message), findsNothing);
     expect(find.text('Forwarding saved.'), findsOneWidget);
   });
 

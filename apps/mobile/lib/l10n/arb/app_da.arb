@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Opkaldere",
   "forwardingCallerPatternHint": "Et nummer, et lokalnummer, anonymous eller cifre med * i starten eller slutningen. Tomt for alle opkaldere.",
   "forwardingCallersLine": "Opkaldere: {pattern}",
+  "forwardingChangedMeanwhile": "Viderestillingen er blevet ændret i mellemtiden. Her vises nu, hvad der gælder; foretag din ændring igen.",
   "forwardingChooseBox": "Vælg en telefonsvarer",
   "forwardingChooseExtension": "Vælg et lokalnummer",
   "forwardingColDays": "Dage",

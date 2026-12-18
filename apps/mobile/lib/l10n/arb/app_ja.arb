@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "発信者",
   "forwardingCallerPatternHint": "番号、内線、anonymous、または先頭か末尾に * を付けた数字。空にするとすべての発信者が対象です。",
   "forwardingCallersLine": "発信者: {pattern}",
+  "forwardingChangedMeanwhile": "その間に転送が変更されました。現在の状態が表示されています。変更をもう一度行ってください。",
   "forwardingChooseBox": "ボイスメールボックスを選択",
   "forwardingChooseExtension": "内線を選ぶ",
   "forwardingColDays": "曜日",

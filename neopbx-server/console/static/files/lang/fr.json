@@ -4802,6 +4802,7 @@
     "caller_pattern": "Appelants",
     "caller_pattern_hint": "Un numéro, un poste, anonymous, ou des chiffres avec * au début ou à la fin. Vide pour tous les appelants.",
     "callers_line": "Appelants : {pattern}",
+    "changed_meanwhile": "Le renvoi a été modifié entre-temps. L'état actuel est maintenant affiché ; refais ta modification.",
     "choose_box": "Choisir une messagerie",
     "choose_extension": "Choisir un poste",
     "col_days": "Jours",

@@ -121,6 +121,10 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
   final _ringSecondsController = TextEditingController();
 
   String? _seededKey;
+
+  /// The settings' updated_at the form was filled from, sent with the save
+  /// so a change someone made since is not overwritten
+  String? _version;
   String _selectedStatus = 'available';
   bool _mobileConfirm = false;
   Map<String, _EditableProfile> _profiles = {};
@@ -149,6 +153,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
     final key = '${snapshot.extensionId}:${fwd.mobileNumber}:${fwd.custom1Name}:${fwd.custom2Name}';
     if (!force && _seededKey == key && _profiles.isNotEmpty) return;
     _seededKey = key;
+    _version = fwd.updatedAt;
     _mobileController.text = fwd.mobileNumber;
     _mobileConfirm = fwd.mobileConfirm;
     _custom1Controller.text = fwd.custom1Name;
@@ -212,13 +217,18 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
     );
 
     try {
-      await ref.read(forwardingProvider.notifier).saveForwarding(body);
+      final saved = await ref.read(forwardingProvider.notifier).saveForwarding(body, version: _version);
       if (!mounted) return;
       setState(() {
+        _version = saved.updatedAt;
         _saving = false;
         _saved = true;
       });
     } on ApiException catch (e) {
+      if (e.code == 'changed_meanwhile') {
+        await _reloadChanged(l10n);
+        return;
+      }
       if (!mounted) return;
       final msg = _errorText(e, l10n);
       setState(() {
@@ -253,6 +263,20 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         _formError = l10n.forwardingSaveFailed;
       });
     }
+  }
+
+  /// Someone saved the forwarding after this screen loaded it: shows what
+  /// holds now instead of the person's edits, which would overwrite it.
+  Future<void> _reloadChanged(AppLocalizations l10n) async {
+    await ref.read(forwardingProvider.notifier).refresh();
+    if (!mounted) return;
+    final fresh = ref.read(forwardingProvider).value;
+    setState(() {
+      if (fresh != null) _seedFrom(fresh, force: true);
+      _saving = false;
+      _saved = false;
+      _formError = l10n.forwardingChangedMeanwhile;
+    });
   }
 
   Future<void> _pickTarget({

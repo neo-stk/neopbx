@@ -2759,6 +2759,10 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'De doorschakeling is intussen gewijzigd. Nu zie je wat geldt; voer je wijziging opnieuw uit.';
+
+  @override
   String get forwardingChooseBox => 'Kies een voicemailbox';
 
   @override

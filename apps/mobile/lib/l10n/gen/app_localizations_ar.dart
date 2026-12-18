@@ -2729,6 +2729,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile => 'تم تغيير التحويل في الأثناء. يُعرض الآن ما هو سارٍ؛ أجرِ تغييرك مرة أخرى.';
+
+  @override
   String get forwardingChooseBox => 'اختر صندوق بريد صوتي';
 
   @override

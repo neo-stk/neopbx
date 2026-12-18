@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "来电者",
   "forwardingCallerPatternHint": "号码、分机、anonymous，或开头或结尾带 * 的数字。留空表示所有来电者。",
   "forwardingCallersLine": "来电者：{pattern}",
+  "forwardingChangedMeanwhile": "转接在此期间已被更改。现在显示当前状态；请再做一次你的更改。",
   "forwardingChooseBox": "选择语音信箱",
   "forwardingChooseExtension": "选择分机",
   "forwardingColDays": "日期",

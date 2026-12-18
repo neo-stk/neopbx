@@ -2749,6 +2749,10 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Siirtoja muutettiin sillä välin. Nyt näkyy voimassa oleva tila; tee muutoksesi uudelleen.';
+
+  @override
   String get forwardingChooseBox => 'Valitse vastaaja';
 
   @override
