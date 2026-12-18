@@ -83,7 +83,22 @@ jobs:
       startsWith(github.event.head_commit.message, 'chore: release ')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      # The subject names this commit's VERSION, a release or release
+      # candidate with its CHANGELOG section, whose image is not published
+      # yet (.github/release-commit.sh)
+      - name: This is a release commit
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: .github/release-commit.sh "${MESSAGE%%$'\n'*}"
+
       - name: Publish the server image of the release commit
         env:
           GH_TOKEN: ${{ github.token }}

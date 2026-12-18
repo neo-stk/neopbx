@@ -184,7 +184,10 @@ How to cut a release:
    `go -C neopbx-server run ./cmd/repotool bump-version --set X.Y.Z` (or `X.Y.Z-rc.N` for a
    pre-release) and fills the version's section in `CHANGELOG.md`. Its squashed commit's subject is
    `chore: release X.Y.Z`: Version bump keeps that commit's version, and starts Docker publish for
-   it while it is main's head.
+   it while it is main's head. It does that only when the subject names exactly the commit's
+   `VERSION`, that is a release or a release candidate (`X.Y.Z` or `X.Y.Z-rc.N`), `CHANGELOG.md` has
+   text in its section, and the registry has no image of that version yet
+   (`.github/release-commit.sh`).
 2. Wait until Docker publish has ended: it pushes `ghcr.io/neodeskapp/neopbx:X.Y.Z` and the native
    install's `X.Y.Z-linux-amd64` and `-arm64` for that commit. Native pins then pushes
    `chore: pin the native install to X.Y.Z` on top; that commit is not the release's.
