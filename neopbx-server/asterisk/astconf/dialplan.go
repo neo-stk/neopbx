@@ -929,9 +929,12 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		// (#111): a call its number forwards back here, which comes in
 		// from the provider as a new call without the mark, rings only
 		// the devices, and the loop ends at one call out. The time ages
-		// out by itself, after a crash or a restart of Asterisk too.
+		// out by itself, after a crash or a restart of Asterisk too. A
+		// stored time that is missing, broken or in the future (a clock
+		// set back) rings the number, so the guard never sticks.
 		window := ring + fallbackWindowExtra
-		w.dialplan(fmt.Sprintf(" same => n(ring),GotoIf($[${EPOCH} - 0${DB(%s)} < %d]?recent)", fallbackKey, window))
+		w.dialplan(fmt.Sprintf(" same => n(ring),Set(%s=0${FILTER(0123456789,${DB(%s)})})", fallbackLastVar, fallbackKey))
+		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${EPOCH} - ${%[1]s} >= 0 & ${EPOCH} - ${%[1]s} < %[2]d]?recent)", fallbackLastVar, window))
 		w.dialplan(fmt.Sprintf(" same => n,Set(DB(%s)=${EPOCH})", fallbackKey))
 		w.dialplan(fmt.Sprintf(" same => n,Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, options))
 		w.dialplan(" same => n,Hangup()")
@@ -964,10 +967,12 @@ func renderFailsafe(w *confWriter, cfg Config) {
 
 // fallbackKey is where the inbound failsafe keeps, in Asterisk's
 // database, when it last rang the fallback's outside number, and
+// fallbackLastVar the channel variable it reads it into, and
 // fallbackWindowExtra the seconds past the ring time in which it does not
 // ring it again (#111).
 const (
 	fallbackKey         = "neopbx-failsafe/fallback"
+	fallbackLastVar     = "NPBX_FS_LAST"
 	fallbackWindowExtra = 15
 )
 

@@ -551,6 +551,50 @@ func TestRealAsterisk(t *testing.T) {
 		}
 	}
 
+	// The time the failsafe last rang the outside number (#111): a recent
+	// one rings the devices only; a missing, empty, future or broken one
+	// rings the number, and reading it logs no error.
+	outside := regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*@trk-t2,45,ib\(neopbx-failsafe-mark`)
+	devicesOnly := regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8,45,i"\)`)
+	now := time.Now().Unix()
+	for _, st := range []struct {
+		name, put string // put "-" deletes the key
+		number    bool
+	}{
+		{"a recent time", fmt.Sprint(now - 5), false},
+		{"a missing key", "-", true},
+		{"an empty value", `""`, true},
+		{"a future time", fmt.Sprint(now + 3600), true},
+		{"a broken value", `"1 2"`, true},
+	} {
+		if st.put == "-" {
+			c.cli("database del neopbx-failsafe fallback")
+		} else if out := c.cli("database put neopbx-failsafe fallback " + st.put); !strings.Contains(out, "Updated") {
+			t.Fatalf("%s: database put: %s", st.name, out)
+		}
+		before := len(c.file("/var/log/asterisk/full.log"))
+		q := url.Values{"endpoint": {"Local/inbound-calls@neopbx-trunks"}, "context": {"test-answer"}, "extension": {"s"}, "priority": {"1"}}
+		if code := ariCall(t, "POST", ari+"/channels?"+q.Encode(), cfg.System.ARIPassword); code != 200 {
+			t.Fatalf("%s: originate: HTTP %d", st.name, code)
+		}
+		var added string
+		waitFor(5*time.Second, func() bool {
+			added = c.file("/var/log/asterisk/full.log")[before:]
+			return outside.MatchString(added) || devicesOnly.MatchString(added)
+		})
+		if got := outside.MatchString(added); got != st.number {
+			t.Errorf("%s: the failsafe rang the outside number: %v, want %v:\n%s", st.name, got, st.number, added)
+		}
+		if !st.number && !devicesOnly.MatchString(added) {
+			t.Errorf("%s: the failsafe did not ring the devices alone:\n%s", st.name, added)
+		}
+		for _, l := range strings.Split(added, "\n") {
+			if (strings.Contains(l, "ERROR[") || strings.Contains(l, "WARNING[")) && (strings.Contains(l, "func_strings") || strings.Contains(l, "FILTER") || strings.Contains(l, "pbx_expr") || strings.Contains(l, "ast_expr")) {
+				t.Errorf("%s: %s", st.name, l)
+			}
+		}
+	}
+
 	// A SIP MESSAGE never reaches the call dialplan (#57): not from a
 	// device to an emergency number, not from a trunk's address. Both are
 	// refused and the provider receives nothing.

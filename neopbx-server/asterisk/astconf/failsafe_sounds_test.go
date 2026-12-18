@@ -431,8 +431,11 @@ func TestTheInboundFailsafeRefusesACallItsFallbackNumberSendsBack(t *testing.T) 
 // Nothing of it is on an emergency number's path.
 func TestTheInboundFailsafeRingsTheOutsideNumberOncePerWindow(t *testing.T) {
 	window := func(ring int) string {
-		return fmt.Sprintf(" same => n(ring),GotoIf($[${EPOCH} - 0${DB(%s)} < %d]?recent)\n same => n,Set(DB(%s)=${EPOCH})\n same => n,Dial(",
-			fallbackKey, ring+fallbackWindowExtra, fallbackKey)
+		// Only digits of the stored time count, and a time in the future
+		// rings the number too
+		return fmt.Sprintf(" same => n(ring),Set(NPBX_FS_LAST=0${FILTER(0123456789,${DB(%[1]s)})})\n"+
+			" same => n,GotoIf($[${EPOCH} - ${NPBX_FS_LAST} >= 0 & ${EPOCH} - ${NPBX_FS_LAST} < %[2]d]?recent)\n"+
+			" same => n,Set(DB(%[1]s)=${EPOCH})\n same => n,Dial(", fallbackKey, ring+fallbackWindowExtra)
 	}
 	for _, c := range []struct {
 		name   string
