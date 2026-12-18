@@ -117,6 +117,95 @@ void main() {
     expect(await again.read(secretStoreProvider).read(fernhill().sessionKey), isNull);
   });
 
+  // #1834: a sign-out the server asked for during a call is saved; a restart starts signed out
+  test('a sign-out held for a call survives a restart: the app starts with the system signed out', () async {
+    final (c, keys) = containerWith([fernhill()]);
+    await keys.ensureKey('key-fernhill');
+    await c.read(phoneSystemsProvider.future);
+    c.read(systemsInCallProvider.notifier).set({'fernhill'});
+    await c
+        .read(phoneSystemsProvider.notifier)
+        .markSignedOut(
+          'fernhill',
+          reason: AppSignOutReason.refreshRefused,
+          session: (sessionId: 'sess-1', keyId: 'key-fernhill'),
+        );
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue, reason: 'the call goes on');
+    // The app ends during the call and starts again
+    final again = ProviderContainer(
+      overrides: [
+        preferencesProvider.overrideWithValue(c.read(preferencesProvider)),
+        secretStoreProvider.overrideWithValue(c.read(secretStoreProvider)),
+        installKeyStoreProvider.overrideWithValue(keys),
+        sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+      ],
+    );
+    addTearDown(again.dispose);
+    final started = await again.read(phoneSystemsProvider.future);
+    expect(started.byId('fernhill')!.signedIn, isFalse);
+    expect(started.byId('fernhill')!.signedOutReason, AppSignOutReason.refreshRefused);
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(await again.read(secretStoreProvider).read(fernhill().sessionKey), isNull);
+    expect(await keys.hasKey('key-fernhill'), isFalse);
+  });
+
+  // #1834: the person's own sign-out during a call waits for its end, and can be taken back until then
+  test("the person's sign-out during a call waits for its end and can be taken back", () async {
+    final (c, keys) = containerWith([fernhill()]);
+    await keys.ensureKey('key-fernhill');
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await c.read(phoneSystemsProvider.future);
+    c.read(systemsInCallProvider.notifier).set({'fernhill'});
+    await systems.signOut('fernhill');
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+    expect(c.read(pendingSignOutsProvider)['fernhill']?.byPerson, isTrue);
+    await systems.keepSignedIn('fernhill');
+    expect(c.read(pendingSignOutsProvider), isEmpty);
+    c.read(systemsInCallProvider.notifier).set({});
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue, reason: 'taken back');
+    // Asked again and not taken back: it goes when the call ends
+    c.read(systemsInCallProvider.notifier).set({'fernhill'});
+    await systems.signOut('fernhill');
+    c.read(systemsInCallProvider.notifier).set({});
+    for (
+      var i = 0;
+      i < 60 &&
+          (c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn ||
+              c.read(pendingSignOutsProvider).isNotEmpty);
+      i++
+    ) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+    expect(c.read(pendingSignOutsProvider), isEmpty);
+  });
+
+  // #1834: two sessions of the system ending during one call: the newer one is the one carried out
+  test('of two sign-outs held during one call the newer one wins', () async {
+    final (c, _) = containerWith([fernhill()]);
+    await c.read(phoneSystemsProvider.future);
+    c.read(systemsInCallProvider.notifier).set({'fernhill'});
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await systems.markSignedOut(
+      'fernhill',
+      reason: AppSignOutReason.renewalNotSaved,
+      session: (sessionId: 'sess-0', keyId: 'k'),
+    );
+    await systems.markSignedOut(
+      'fernhill',
+      reason: AppSignOutReason.refreshRefused,
+      session: (sessionId: 'sess-1', keyId: 'key-fernhill'),
+    );
+    final pending = c.read(pendingSignOutsProvider)['fernhill']!;
+    expect(pending.reason, AppSignOutReason.refreshRefused);
+    expect(pending.session?.sessionId, 'sess-1');
+  });
+
   test('a sign-out held for a call, of a session a new sign-in replaced, leaves the new sign-in and no line after the call', () async {
     final (c, keys) = containerWith([fernhill()]);
     await keys.ensureKey('key-fernhill');

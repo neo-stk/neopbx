@@ -3641,6 +3641,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get settingsSignInAgain => 'เข้าสู่ระบบอีกครั้ง';
 
   @override
+  String get settingsSignOutAfterCall => 'จะออกจากระบบเมื่อการโทรสิ้นสุด';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'ออกจากระบบแล้ว ยังลบข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ออกจากอุปกรณ์นี้ไม่ได้ NeoPBX จะลองอีกครั้ง';
 
@@ -3657,6 +3660,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'เสนอให้โทรหรือวางเมื่อมีหมายเลขโทรศัพท์อยู่ในคลิปบอร์ด';
+
+  @override
+  String get settingsStaySignedIn => 'อยู่ในระบบต่อ';
 
   @override
   String get settingsStopTest => 'หยุด';

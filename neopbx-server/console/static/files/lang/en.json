@@ -7184,11 +7184,13 @@
       "sessions_end_this_phone": "This signs this phone out of this phone system. You can sign in again later.",
       "sessions_this_phone": "This phone",
       "sign_in_again": "Sign in again",
+      "sign_out_after_call": "Signs out when the call ends.",
       "sign_out_not_deleted": "Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.",
       "sign_out_phone": "Sign out of this phone",
       "sign_out_phone_confirm": "You will stop getting calls from {name} on this phone until you sign in again.",
       "smart_paste": "Smart paste",
       "smart_paste_hint": "Offer to call or paste when the clipboard holds a phone number.",
+      "stay_signed_in": "Stay signed in",
       "title": "Settings",
       "version": "Version {version}",
       "vibration": "Vibration"

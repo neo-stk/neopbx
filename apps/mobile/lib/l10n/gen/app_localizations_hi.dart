@@ -3659,6 +3659,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsSignInAgain => 'फिर से साइन इन करें';
 
   @override
+  String get settingsSignOutAfterCall => 'कॉल समाप्त होने पर साइन आउट होगा।';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'साइन आउट हो गया। सहेजा गया साइन-इन अभी इस डिवाइस से हटाया नहीं जा सका। NeoPBX फिर से कोशिश करेगा।';
 
@@ -3675,6 +3678,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'क्लिपबोर्ड में फ़ोन नंबर होने पर कॉल करने या पेस्ट करने का विकल्प दें।';
+
+  @override
+  String get settingsStaySignedIn => 'साइन इन रहें';
 
   @override
   String get settingsStopTest => 'रोकें';

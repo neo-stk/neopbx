@@ -3605,6 +3605,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSignInAgain => '重新登录';
 
   @override
+  String get settingsSignOutAfterCall => '通话结束后将退出登录。';
+
+  @override
   String get settingsSignOutNotDeleted => '已退出登录。暂时无法从此设备删除已保存的登录信息。NeoPBX 会再次尝试。';
 
   @override
@@ -3620,6 +3623,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => '剪贴板中有电话号码时，提供拨打或粘贴选项。';
+
+  @override
+  String get settingsStaySignedIn => '保持登录';
 
   @override
   String get settingsStopTest => '停止';
@@ -8151,6 +8157,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get settingsSignInAgain => '重新登入';
 
   @override
+  String get settingsSignOutAfterCall => '通話結束後將登出。';
+
+  @override
   String get settingsSignOutNotDeleted => '已登出。暫時無法從此裝置刪除已儲存的登入資訊。NeoPBX 會再試一次。';
 
   @override
@@ -8166,6 +8175,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get settingsSmartPasteHint => '剪貼簿中有電話號碼時，提供撥打或貼上選項。';
+
+  @override
+  String get settingsStaySignedIn => '保持登入';
 
   @override
   String get settingsStopTest => '停止';

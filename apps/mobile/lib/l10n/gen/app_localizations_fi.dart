@@ -3671,6 +3671,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get settingsSignInAgain => 'Kirjaudu uudelleen';
 
   @override
+  String get settingsSignOutAfterCall => 'Kirjautuu ulos, kun puhelu päättyy.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Kirjauduttu ulos. Tallennettua kirjautumista ei vielä voitu poistaa tältä laitteelta. NeoPBX yrittää uudelleen.';
 
@@ -3687,6 +3690,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Tarjoa soittamista tai liittämistä, kun leikepöydällä on puhelinnumero.';
+
+  @override
+  String get settingsStaySignedIn => 'Pysy kirjautuneena';
 
   @override
   String get settingsStopTest => 'Lopeta';

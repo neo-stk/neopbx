@@ -3664,6 +3664,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSignInAgain => 'Đăng nhập lại';
 
   @override
+  String get settingsSignOutAfterCall => 'Sẽ đăng xuất khi cuộc gọi kết thúc.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Đã đăng xuất. Chưa thể xóa thông tin đăng nhập đã lưu khỏi thiết bị này. NeoPBX sẽ thử lại.';
 
@@ -3680,6 +3683,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Gợi ý gọi hoặc dán khi bảng nhớ tạm có số điện thoại.';
+
+  @override
+  String get settingsStaySignedIn => 'Giữ đăng nhập';
 
   @override
   String get settingsStopTest => 'Dừng';

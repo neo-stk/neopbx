@@ -3654,6 +3654,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSignInAgain => 'Sign in again';
 
   @override
+  String get settingsSignOutAfterCall => 'Signs out when the call ends.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.';
 
@@ -3670,6 +3673,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Offer to call or paste when the clipboard holds a phone number.';
+
+  @override
+  String get settingsStaySignedIn => 'Stay signed in';
 
   @override
   String get settingsStopTest => 'Stop';

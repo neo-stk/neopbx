@@ -3673,6 +3673,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get settingsSignInAgain => 'Zaloguj się ponownie';
 
   @override
+  String get settingsSignOutAfterCall => 'Wyloguje się po zakończeniu połączenia.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Wylogowano. Zapisanego logowania nie udało się jeszcze usunąć z tego urządzenia. NeoPBX spróbuje ponownie.';
 
@@ -3689,6 +3692,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Proponuj połączenie lub wklejenie, gdy w schowku jest numer telefonu.';
+
+  @override
+  String get settingsStaySignedIn => 'Pozostań zalogowany';
 
   @override
   String get settingsStopTest => 'Zatrzymaj';

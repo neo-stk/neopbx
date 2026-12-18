@@ -7184,11 +7184,13 @@
       "sessions_end_this_phone": "Cela déconnecte ce téléphone de ce standard. Vous pourrez vous reconnecter plus tard.",
       "sessions_this_phone": "Ce téléphone",
       "sign_in_again": "Se reconnecter",
+      "sign_out_after_call": "Se déconnecte à la fin de l'appel.",
       "sign_out_not_deleted": "Déconnecté. La connexion enregistrée n'a pas encore pu être supprimée de cet appareil. NeoPBX va réessayer.",
       "sign_out_phone": "Se déconnecter de ce téléphone",
       "sign_out_phone_confirm": "Vous ne recevrez plus d’appels de {name} sur ce téléphone tant que vous ne vous reconnectez pas.",
       "smart_paste": "Collage intelligent",
       "smart_paste_hint": "Proposer d'appeler ou de coller lorsque le presse-papiers contient un numéro de téléphone.",
+      "stay_signed_in": "Rester connecté",
       "title": "Paramètres",
       "version": "Version {version}",
       "vibration": "Vibration"

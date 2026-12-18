@@ -6709,6 +6709,12 @@ abstract class AppLocalizations {
   /// **'Sign in again'**
   String get settingsSignInAgain;
 
+  /// Product key mobile.settings.sign_out_after_call
+  ///
+  /// In en, this message translates to:
+  /// **'Signs out when the call ends.'**
+  String get settingsSignOutAfterCall;
+
   /// Product key mobile.settings.sign_out_not_deleted
   ///
   /// In en, this message translates to:
@@ -6738,6 +6744,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Offer to call or paste when the clipboard holds a phone number.'**
   String get settingsSmartPasteHint;
+
+  /// Product key mobile.settings.stay_signed_in
+  ///
+  /// In en, this message translates to:
+  /// **'Stay signed in'**
+  String get settingsStaySignedIn;
 
   /// Product key webcaller.settings.stop_test
   ///

@@ -61,6 +61,23 @@ class _RefusingDeletes extends MemorySecretStore {
 }
 
 void main() {
+  // #1834: the person's sign-out during a call waits for its end; Settings says so and offers to take it back
+  testWidgets('a sign-out during a call shows that it waits, and Stay signed in takes it back', (tester) async {
+    final container = await pumpApp(tester);
+    container.read(systemsInCallProvider.notifier).set({'fernhill'});
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NeoButton, 'Sign out').first);
+    await tester.pumpAndSettle();
+    expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+    expect(find.text('Signs out when the call ends.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(NeoButton, 'Stay signed in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Signs out when the call ends.'), findsNothing);
+    expect(container.read(pendingSignOutsProvider), isEmpty);
+    expect(find.widgetWithText(NeoButton, 'Sign out'), findsWidgets);
+  });
+
   testWidgets('a sign-out the keyring would not delete: signed out, and the row says it is tried again', (
     tester,
   ) async {

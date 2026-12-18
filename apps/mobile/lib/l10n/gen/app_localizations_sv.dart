@@ -3668,6 +3668,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get settingsSignInAgain => 'Logga in igen';
 
   @override
+  String get settingsSignOutAfterCall => 'Loggar ut när samtalet avslutas.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Utloggad. Den sparade inloggningen kunde ännu inte tas bort från den här enheten. NeoPBX försöker igen.';
 
@@ -3684,6 +3687,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Erbjud att ringa eller klistra in när urklipp innehåller ett telefonnummer.';
+
+  @override
+  String get settingsStaySignedIn => 'Förbli inloggad';
 
   @override
   String get settingsStopTest => 'Stoppa';

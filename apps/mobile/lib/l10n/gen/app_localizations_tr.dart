@@ -3664,6 +3664,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsSignInAgain => 'Yeniden oturum aç';
 
   @override
+  String get settingsSignOutAfterCall => 'Arama bitince oturum kapanır.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Oturum kapatıldı. Kayıtlı oturum açma bilgisi bu cihazdan henüz silinemedi. NeoPBX yeniden deneyecek.';
 
@@ -3680,6 +3683,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Panoda telefon numarası olduğunda aramayı veya yapıştırmayı öner.';
+
+  @override
+  String get settingsStaySignedIn => 'Oturumu açık tut';
 
   @override
   String get settingsStopTest => 'Durdur';

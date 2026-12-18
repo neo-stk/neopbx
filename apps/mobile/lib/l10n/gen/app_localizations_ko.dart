@@ -3607,6 +3607,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsSignInAgain => '다시 로그인';
 
   @override
+  String get settingsSignOutAfterCall => '통화가 끝나면 로그아웃합니다.';
+
+  @override
   String get settingsSignOutNotDeleted => '로그아웃했습니다. 저장된 로그인 정보를 아직 이 기기에서 삭제하지 못했습니다. NeoPBX가 다시 시도합니다.';
 
   @override
@@ -3622,6 +3625,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => '클립보드에 전화번호가 있을 때 통화 또는 붙여넣기를 제안합니다.';
+
+  @override
+  String get settingsStaySignedIn => '로그인 유지';
 
   @override
   String get settingsStopTest => '중지';

@@ -3680,6 +3680,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settingsSignInAgain => 'Accedi di nuovo';
 
   @override
+  String get settingsSignOutAfterCall => 'Esce al termine della chiamata.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Disconnesso. L\'accesso salvato non è ancora stato eliminato da questo dispositivo. NeoPBX riproverà.';
 
@@ -3697,6 +3700,9 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get settingsSmartPasteHint =>
       'Proponi di chiamare o incollare quando negli appunti c\'è un numero di telefono.';
+
+  @override
+  String get settingsStaySignedIn => 'Resta connesso';
 
   @override
   String get settingsStopTest => 'Ferma';

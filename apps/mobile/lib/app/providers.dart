@@ -364,6 +364,80 @@ class SessionDeleteFailures extends Notifier<Set<String>> {
 /// never ends a newer sign-in to the same phone system.
 typedef EndedSession = ({String sessionId, String keyId});
 
+/// A sign-out that waits for the last call of its system to end (#1834): the server ended the session
+/// (refused renewal, revoked), or the person asked for it during the call and can take it back while
+/// the call lasts ([byPerson]).
+@immutable
+class PendingSignOut {
+  const PendingSignOut({required this.reason, this.session, this.byPerson = false});
+
+  final AppSignOutReason reason;
+  final EndedSession? session;
+  final bool byPerson;
+
+  Map<String, Object?> toJson() => {
+    'reason': reason.code,
+    if (session != null) 'session_id': session!.sessionId,
+    if (session != null) 'key_id': session!.keyId,
+    'by_person': byPerson,
+  };
+
+  static PendingSignOut? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final sessionId = raw['session_id'];
+    final keyId = raw['key_id'];
+    return PendingSignOut(
+      reason: AppSignOutReason.fromCode(raw['reason'] as String?),
+      session: sessionId is String && keyId is String ? (sessionId: sessionId, keyId: keyId) : null,
+      byPerson: raw['by_person'] == true,
+    );
+  }
+}
+
+/// The sign-outs that wait for their system's last call, by system. Saved in the preferences, so one
+/// a restart cuts short is carried out at the next start (#1834).
+final pendingSignOutsProvider = NotifierProvider<PendingSignOuts, Map<String, PendingSignOut>>(PendingSignOuts.new);
+
+class PendingSignOuts extends Notifier<Map<String, PendingSignOut>> {
+  /// The preference that holds them.
+  static const key = 'sign_outs_after_call';
+
+  @override
+  Map<String, PendingSignOut> build() => const {};
+
+  /// The ones a run before this one left, from the preferences.
+  static Future<Map<String, PendingSignOut>> load(PreferencesStore prefs) async {
+    try {
+      final raw = jsonDecode(await prefs.getString(key) ?? '{}');
+      if (raw is! Map) return const {};
+      return {
+        for (final e in raw.entries)
+          if (e.key is String && PendingSignOut.fromJson(e.value) != null)
+            e.key as String: PendingSignOut.fromJson(e.value)!,
+      };
+    } on Object {
+      return const {};
+    }
+  }
+
+  Future<void> put(String id, PendingSignOut pending) => _save({...state, id: pending});
+
+  Future<void> remove(String id) async {
+    if (!state.containsKey(id)) return;
+    await _save({...state}..remove(id));
+  }
+
+  Future<void> _save(Map<String, PendingSignOut> next) async {
+    state = Map.unmodifiable(next);
+    final prefs = ref.read(preferencesProvider);
+    if (next.isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, jsonEncode({for (final e in next.entries) e.key: e.value.toJson()}));
+    }
+  }
+}
+
 /// The phone systems with a call up here now (the call service sets it).
 final systemsInCallProvider = NotifierProvider<SystemsInCall, Set<String>>(SystemsInCall.new);
 
@@ -382,24 +456,31 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   PhoneSystemsRepository get _repo => ref.read(phoneSystemsRepositoryProvider);
   final _signingOut = <String, Future<void>>{};
 
-  /// Automatic sign-outs waiting for the last call of their system to end.
-  final _afterCall = <String, ({AppSignOutReason reason, EndedSession? session})>{};
+  PendingSignOuts get _pending => ref.read(pendingSignOutsProvider.notifier);
 
   @override
   Future<PhoneSystems> build() async {
+    // The last call of a system with a sign-out waiting has ended: the call service took its phone away
+    // in that same step, so no call is answered or placed before the sign-out (#1834)
     ref.listen(systemsInCallProvider, (_, inCall) {
-      for (final id in _afterCall.keys.where((id) => !inCall.contains(id)).toList()) {
-        final waiting = _afterCall.remove(id)!;
-        unawaited(_markSignedOut(id, reason: waiting.reason, session: waiting.session));
+      for (final e in ref.read(pendingSignOutsProvider).entries.where((e) => !inCall.contains(e.key)).toList()) {
+        unawaited(_carryOut(e.key, e.value));
       }
     });
     final loaded = await _repo.load();
+    // A sign-out that waited for a call when the app ended: no call is up now, so it is carried out, and
+    // the app starts with the system signed out (#1834)
+    final left = await PendingSignOuts.load(ref.read(preferencesProvider));
     // Deletes the keyring refused before (a sign-out, a removed system).
     unawaited(_repo.retryDeletes());
     var changed = false;
     final migrated = <PhoneSystem>[];
     for (final system in loaded.systems) {
-      if (system.signedIn && await _repo.hasLegacyCookieSession(system)) {
+      final pending = left[system.id];
+      if (system.signedIn && pending != null) {
+        migrated.add(system.copyWith(signedIn: false, installKeyId: '', signedOutReason: pending.reason));
+        changed = true;
+      } else if (system.signedIn && await _repo.hasLegacyCookieSession(system)) {
         await _forgetQuietly(system);
         migrated.add(
           system.copyWith(signedIn: false, installKeyId: '', signedOutReason: AppSignOutReason.sessionMigrated),
@@ -420,10 +501,63 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
         migrated.add(system);
       }
     }
+    if (left.isNotEmpty) {
+      // The keyring, the install key and the server's sign-out after the start, as at the call's end
+      unawaited(
+        Future<void>.microtask(() async {
+          for (final e in left.entries) {
+            final system = loaded.byId(e.key);
+            if (system == null || !system.signedIn) continue;
+            await _finish(system, e.value);
+          }
+          await ref.read(preferencesProvider).remove(PendingSignOuts.key);
+        }),
+      );
+    }
     if (!changed) return loaded;
     final next = PhoneSystems(List.unmodifiable(migrated), loaded.activeId);
     await _repo.save(next);
     return next;
+  }
+
+  /// The pending sign-out of [id], once its last call ended.
+  Future<void> _carryOut(String id, PendingSignOut pending) async {
+    try {
+      if (pending.byPerson) {
+        await _signOutNow(id);
+      } else {
+        await _markSignedOut(id, reason: pending.reason, session: pending.session);
+      }
+    } finally {
+      // Only now: until the sign-out is through, the call service keeps the system's phone away
+      if (identical(ref.read(pendingSignOutsProvider)[id], pending)) await _pending.remove(id);
+    }
+  }
+
+  /// A sign-out a run before this one left waiting, for [system] as the list had it then.
+  Future<void> _finish(PhoneSystem system, PendingSignOut pending) async {
+    final ended = pending.session ?? _repo.knownSession(system) ?? (sessionId: '', keyId: system.installKeyId);
+    if (!await _repo.endSession(system, sessionId: ended.sessionId)) return;
+    if (pending.byPerson) {
+      AppSessionCredentials? pair;
+      try {
+        pair = await _repo.pairToEnd(system, sessionId: ended.sessionId);
+      } on Object {
+        pair = null;
+      }
+      if (pair != null) await _signOutOnServer(system, pair).timeout(serverSignOutDeadline, onTimeout: () {});
+    }
+    await _deleteEnded(system);
+    if (ended.keyId.isNotEmpty && ended.keyId != _repo.boundKeyId(system)) await _deleteInstallKey(ended.keyId);
+    if (!ref.mounted || _repo.isBound(system)) return;
+    await _wipeSystemData(system.id, clearPrefsAndSecrets: true, stopActiveMedia: false);
+  }
+
+  /// Takes back the person's own sign-out while the call lasts (#1834); one the server asked for stays.
+  Future<void> keepSignedIn(String id) async {
+    final pending = ref.read(pendingSignOutsProvider)[id];
+    if (pending == null || !pending.byPerson) return;
+    await _pending.remove(id);
   }
 
   Future<PhoneSystems> _current() async => state.value ?? await future;
@@ -668,6 +802,17 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   /// keyring refuses that, the system is signed out all the same and
   /// [sessionDeleteFailuresProvider] has it.
   Future<void> signOut(String id) async {
+    // During a call it waits for the call's end, and the person can take it back until then (#1834)
+    if (ref.read(systemsInCallProvider).contains(id)) {
+      final waiting = ref.read(pendingSignOutsProvider)[id];
+      // One the server asked for goes all the same; the person's own adds nothing to it
+      if (waiting == null) await _pending.put(id, const PendingSignOut(reason: AppSignOutReason.none, byPerson: true));
+      return;
+    }
+    await _signOutNow(id);
+  }
+
+  Future<void> _signOutNow(String id) async {
     final now = await _current();
     final system = now.byId(id);
     if (system == null) return;
@@ -678,7 +823,6 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final EndedSession ended = held != null
         ? (sessionId: held.sessionId, keyId: held.keyId)
         : known ?? (sessionId: '', keyId: system.installKeyId);
-    _afterCall.remove(id);
     await _markSignedOut(
       id,
       reason: AppSignOutReason.none,
@@ -705,13 +849,14 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     bool byPerson = false,
   }) async {
     if (!byPerson && ref.read(systemsInCallProvider).contains(id)) {
-      _afterCall[id] ??= (reason: reason, session: session);
+      // The newest wins: a session that ended after another during the same call is the one to end (#1834)
+      await _pending.put(id, PendingSignOut(reason: reason, session: session));
       ref
           .read(systemReachabilityProvider.notifier)
           .setBlock(id, const AppReachabilityBlock(kind: AppReachabilityKind.signInAfterCall));
       return;
     }
-    _afterCall.remove(id);
+    await _pending.remove(id);
     return _markSignedOut(id, reason: reason, session: session);
   }
 

@@ -3662,6 +3662,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get settingsSignInAgain => 'Log ind igen';
 
   @override
+  String get settingsSignOutAfterCall => 'Logger ud, når opkaldet slutter.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Logget ud. Det gemte login kunne endnu ikke slettes fra denne enhed. NeoPBX prøver igen.';
 
@@ -3679,6 +3682,9 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get settingsSmartPasteHint =>
       'Tilbyd at ringe op eller indsætte, når udklipsholderen indeholder et telefonnummer.';
+
+  @override
+  String get settingsStaySignedIn => 'Forbliv logget ind';
 
   @override
   String get settingsStopTest => 'Stop';

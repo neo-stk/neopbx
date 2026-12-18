@@ -3607,6 +3607,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSignInAgain => 'もう一度サインイン';
 
   @override
+  String get settingsSignOutAfterCall => '通話が終わるとサインアウトします。';
+
+  @override
   String get settingsSignOutNotDeleted => 'サインアウトしました。保存されたサインイン情報をこのデバイスからまだ削除できていません。NeoPBX が再試行します。';
 
   @override
@@ -3622,6 +3625,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'クリップボードに電話番号があるときに発信や貼り付けを提案します。';
+
+  @override
+  String get settingsStaySignedIn => 'サインインしたままにする';
 
   @override
   String get settingsStopTest => '停止';

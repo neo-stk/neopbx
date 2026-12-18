@@ -3679,6 +3679,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsSignInAgain => 'Opnieuw aanmelden';
 
   @override
+  String get settingsSignOutAfterCall => 'Meldt af wanneer het gesprek eindigt.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Afgemeld. De opgeslagen aanmelding kon nog niet van dit apparaat worden verwijderd. NeoPBX probeert het opnieuw.';
 
@@ -3696,6 +3699,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get settingsSmartPasteHint =>
       'Aanbieden om te bellen of te plakken als er een telefoonnummer op het klembord staat.';
+
+  @override
+  String get settingsStaySignedIn => 'Aangemeld blijven';
 
   @override
   String get settingsStopTest => 'Stoppen';
