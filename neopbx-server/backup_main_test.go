@@ -471,8 +471,9 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 		t.Fatalf("restore with a wrong passphrase: %v", last)
 	}
 	b.must("POST", "/api/backups/"+id+"/restore", map[string]any{"passphrase": "fernhill passphrase"}, 202)
-	// The restore is prepared and the server restarts (status 3)
-	if code := waitExit(t, exit); code != exitRestart {
+	// The restore is prepared and the server restarts (status 3). Before that it makes a safety
+	// backup of the whole database: on CI under -race that took more than 30 s
+	if code := waitExitIn(t, exit, 3*time.Minute); code != exitRestart {
 		t.Fatalf("the server ended with %d, want %d", code, exitRestart)
 	}
 	close(stop)

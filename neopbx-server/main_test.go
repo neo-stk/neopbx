@@ -292,10 +292,15 @@ func startServer(t *testing.T, args ...string) (addr string, restart func(), sto
 
 func waitExit(t *testing.T, exit chan int) int {
 	t.Helper()
+	return waitExitIn(t, exit, 30*time.Second)
+}
+
+func waitExitIn(t *testing.T, exit chan int, limit time.Duration) int {
+	t.Helper()
 	select {
 	case code := <-exit:
 		return code
-	case <-time.After(30 * time.Second):
+	case <-time.After(limit):
 		t.Fatal("the server did not stop")
 		return -1
 	}
