@@ -154,7 +154,6 @@
 	]);
 	const srtpOptions = $derived([
 		{ value: 'optional', label: t('phones.srtp_optional') },
-		{ value: 'required', label: t('phones.srtp_required') },
 		{ value: 'off', label: t('phones.srtp_off') }
 	]);
 	const tlsOptions = [

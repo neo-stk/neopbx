@@ -8418,7 +8418,6 @@
     "srtp_hint": "Versleuteld geluid heeft TLS nodig.",
     "srtp_off": "Uit",
     "srtp_optional": "Als de telefoon het aanbiedt",
-    "srtp_required": "Vereist",
     "state_fetched": "Ingesteld",
     "state_never": "Wacht op de eerste ophaalactie",
     "state_no_device": "Geen apparaat",

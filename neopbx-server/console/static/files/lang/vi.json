@@ -8418,7 +8418,6 @@
     "srtp_hint": "Âm thanh mã hóa cần TLS.",
     "srtp_off": "Tắt",
     "srtp_optional": "Nếu điện thoại đề nghị",
-    "srtp_required": "Bắt buộc",
     "state_fetched": "Đã cấp phép",
     "state_never": "Đang chờ lần tải đầu tiên",
     "state_no_device": "Không có thiết bị",

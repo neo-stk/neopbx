@@ -8418,7 +8418,6 @@
     "srtp_hint": "Audio terenkripsi membutuhkan TLS.",
     "srtp_off": "Mati",
     "srtp_optional": "Jika telepon menawarkannya",
-    "srtp_required": "Wajib",
     "state_fetched": "Terkonfigurasi",
     "state_never": "Menunggu pengambilan pertama",
     "state_no_device": "Tanpa perangkat",

@@ -17020,7 +17020,7 @@
                     "description": "The name phones register to; empty takes base_url's host."
                   },
                   "transport": { "enum": ["udp", "tcp", "tls"] },
-                  "srtp": { "enum": ["off", "optional", "required"] },
+                  "srtp": { "enum": ["off", "optional"] },
                   "tls_min_version": { "enum": ["1.2", "1.3"] },
                   "register_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
                   "country": { "type": "string" },
@@ -72372,7 +72372,7 @@
             "description": "The name phones register to; empty takes base_url's host."
           },
           "transport": { "enum": ["udp", "tcp", "tls"] },
-          "srtp": { "enum": ["off", "optional", "required"] },
+          "srtp": { "enum": ["off", "optional"] },
           "tls_min_version": { "enum": ["1.2", "1.3"] },
           "register_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
           "country": { "type": "string" },

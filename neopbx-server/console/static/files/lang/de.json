@@ -8418,7 +8418,6 @@
     "srtp_hint": "Verschlüsselter Ton braucht TLS.",
     "srtp_off": "Aus",
     "srtp_optional": "Wenn das Telefon es anbietet",
-    "srtp_required": "Verlangt",
     "state_fetched": "Eingerichtet",
     "state_never": "Wartet auf den ersten Abruf",
     "state_no_device": "Kein Gerät",

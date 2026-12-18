@@ -8418,7 +8418,6 @@
     "srtp_hint": "暗号化された音声には TLS が必要です。",
     "srtp_off": "オフ",
     "srtp_optional": "電話機が提示したとき",
-    "srtp_required": "必須",
     "state_fetched": "設定済み",
     "state_never": "最初の取得を待っています",
     "state_no_device": "デバイスなし",

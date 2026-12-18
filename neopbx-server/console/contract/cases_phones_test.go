@@ -89,7 +89,7 @@ func init() {
 		},
 		contract.Case{
 			Name: "settings-srtp-over-udp", Method: "PATCH", Path: "/api/provisioning/settings",
-			Body: map[string]any{"transport": "udp", "srtp": "required"}, Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"transport": "udp", "srtp": "optional"}, Roles: admin, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{
 			Name: "settings-rps-without-secret", Method: "PATCH", Path: "/api/provisioning/settings",

@@ -8418,7 +8418,6 @@
     "srtp_hint": "Krypteret lyd kræver TLS.",
     "srtp_off": "Fra",
     "srtp_optional": "Hvis telefonen tilbyder det",
-    "srtp_required": "Krævet",
     "state_fetched": "Provisioneret",
     "state_never": "Venter på første hentning",
     "state_no_device": "Ingen enhed",

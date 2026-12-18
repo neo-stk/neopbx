@@ -8418,7 +8418,6 @@
     "srtp_hint": "Encrypted audio needs TLS.",
     "srtp_off": "Off",
     "srtp_optional": "When the phone offers it",
-    "srtp_required": "Required",
     "state_fetched": "Provisioned",
     "state_never": "Waiting for its first fetch",
     "state_no_device": "No device",

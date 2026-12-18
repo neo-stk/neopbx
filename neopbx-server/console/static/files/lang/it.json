@@ -8418,7 +8418,6 @@
     "srtp_hint": "L'audio cifrato richiede TLS.",
     "srtp_off": "Disattivato",
     "srtp_optional": "Se il telefono lo offre",
-    "srtp_required": "Obbligatorio",
     "state_fetched": "Configurato",
     "state_never": "In attesa del primo download",
     "state_no_device": "Nessun dispositivo",

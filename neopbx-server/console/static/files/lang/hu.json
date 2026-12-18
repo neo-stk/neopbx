@@ -8418,7 +8418,6 @@
     "srtp_hint": "A titkosított hanghoz TLS kell.",
     "srtp_off": "Ki",
     "srtp_optional": "Ha a telefon felajánlja",
-    "srtp_required": "Kötelező",
     "state_fetched": "Kiépítve",
     "state_never": "Az első letöltésére vár",
     "state_no_device": "Nincs eszköz",

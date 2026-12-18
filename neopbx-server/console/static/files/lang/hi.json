@@ -8418,7 +8418,6 @@
     "srtp_hint": "एन्क्रिप्टेड ऑडियो के लिए TLS चाहिए।",
     "srtp_off": "बंद",
     "srtp_optional": "जब फ़ोन दे",
-    "srtp_required": "ज़रूरी",
     "state_fetched": "सेट हो गया",
     "state_never": "पहली बार फ़ाइलें लेने का इंतज़ार",
     "state_no_device": "कोई डिवाइस नहीं",
