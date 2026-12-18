@@ -172,6 +172,7 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     onOpenMicrophoneSettings: () => ref.read(permissionsProvider.notifier).openAppSettings(),
     signInAfterCall: (systemId) =>
         ref.read(systemReachabilityProvider)[systemId]?.kind == AppReachabilityKind.signInAfterCall,
+    signOutPending: (systemId) => ref.read(pendingSignOutsProvider).containsKey(systemId),
     onSignedOut: (systemId, sessionId) => ref
         .read(phoneSystemsProvider.notifier)
         .markSignedOut(
@@ -231,6 +232,13 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
   ref
     ..listen(systemReachabilityProvider, (_, _) => service.signInAfterCallChanged())
     ..listen(phoneSystemsProvider, (_, next) => syncFromSystems(next.value))
+    // A sign-out through or taken back: the system's phone may start again while it is signed in
+    ..listen(pendingSignOutsProvider, (previous, next) {
+      final done = (previous ?? const {}).keys.where((id) => !next.containsKey(id)).toList();
+      if (done.isEmpty) return;
+      done.forEach(service.reopenAfterSignOut);
+      syncFromSystems(ref.read(phoneSystemsProvider).value);
+    })
     ..listen(callSettingsProvider, (_, next) {
       final value = next.value;
       if (value != null) unawaited(service.applySettings(value));

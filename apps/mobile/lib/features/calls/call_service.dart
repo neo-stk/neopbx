@@ -66,6 +66,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     this.onOpenMicrophoneSettings,
     this.onSignedOut,
     this.signInAfterCall,
+    this.signOutPending,
     this.onRequestPermission,
     this.onVibrate,
     this.qualityRetryDelay = const Duration(seconds: 2),
@@ -277,6 +278,17 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// on it, so the call screen says the person signs in again after it.
   final bool Function(String systemId)? signInAfterCall;
 
+  /// Whether a sign-out of the system waits for its last call (#1834): when that call ends, the system's
+  /// phone goes in the same step, so no call is answered or placed before the sign-out.
+  final bool Function(String systemId)? signOutPending;
+
+  // Systems whose phone went for a sign-out: not started again until [reopenAfterSignOut]
+  final _closedForSignOut = <String>{};
+
+  /// The sign-out of [systemId] is through or taken back: its phone may start again if it is still
+  /// signed in.
+  void reopenAfterSignOut(String systemId) => _closedForSignOut.remove(systemId);
+
   /// Draws the call again: what [signInAfterCall] answers has changed.
   void signInAfterCallChanged() => _rebuildAndEmit();
 
@@ -420,6 +432,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         if (slot.engine.state.calls.any((c) => !c.isEnded)) slot.system.id,
     };
     if (setEquals(now, _systemsInCall)) return;
+    // The last call of a system with a sign-out waiting ended: its phone goes now, before anything
+    // else can ring or be dialled on it (#1834)
+    for (final id in _systemsInCall.difference(now)) {
+      if (signOutPending?.call(id) ?? false) {
+        _closedForSignOut.add(id);
+        unawaited(_removeSlot(id));
+      }
+    }
     _systemsInCall = Set.unmodifiable(now);
     if (!_systemsInCallChanges.isClosed) _systemsInCallChanges.add(_systemsInCall);
   }
@@ -584,7 +604,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
     // Start engines for all signed-in systems.
     for (final sys in systems) {
-      if (!sys.signedIn) continue;
+      if (!sys.signedIn || _closedForSignOut.contains(sys.id)) continue;
       if (_slots.containsKey(sys.id)) {
         _slots[sys.id]!.system = sys;
         continue;
@@ -2059,6 +2079,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   void _handleIncomingSnapshot(_SystemSlot slot, ce.CallSnapshot snap, String key, _CallMeta meta) {
+    // The system's phone went (a sign-out after its last call, #1834) while its engine still ends:
+    // nothing rings on it
+    if (!identical(_slots[slot.system.id], slot)) {
+      unawaited(slot.engine.decline(snap.id, statusCode: 480, reasonPhrase: 'Temporarily Unavailable'));
+      return;
+    }
     // Auto-answer exact X-NeoPBX-Take call (from Take it here or push wake).
     final takeId = snap.takeCallId;
     final pendingTake = takeId == null ? null : _expectedTakes[takeId];

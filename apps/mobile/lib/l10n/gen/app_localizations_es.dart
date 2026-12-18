@@ -3678,6 +3678,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsSignInAgain => 'Volver a iniciar sesión';
 
   @override
+  String get settingsSignOutAfterCall => 'Se cerrará la sesión cuando termine la llamada.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Sesión cerrada. Aún no se pudo borrar el inicio de sesión guardado de este dispositivo. NeoPBX lo volverá a intentar.';
 
@@ -3694,6 +3697,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Ofrecer llamar o pegar cuando haya un número de teléfono en el portapapeles.';
+
+  @override
+  String get settingsStaySignedIn => 'Mantener la sesión';
 
   @override
   String get settingsStopTest => 'Detener';

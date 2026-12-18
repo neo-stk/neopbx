@@ -3677,6 +3677,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsSignInAgain => 'Conectează-te din nou';
 
   @override
+  String get settingsSignOutAfterCall => 'Se deconectează când se încheie apelul.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Deconectat. Autentificarea salvată nu a putut fi ștearsă încă de pe acest dispozitiv. NeoPBX încearcă din nou.';
 
@@ -3693,6 +3696,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Oferă apelarea sau lipirea când în clipboard se află un număr de telefon.';
+
+  @override
+  String get settingsStaySignedIn => 'Rămâi conectat';
 
   @override
   String get settingsStopTest => 'Oprește';

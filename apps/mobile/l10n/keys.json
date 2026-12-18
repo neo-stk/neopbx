@@ -1094,6 +1094,8 @@
   "settingsSessionsAndDevices": "mobile.settings.sessions_and_devices",
   "settingsSessionsThisPhone": "mobile.settings.sessions_this_phone",
   "settingsSignInAgain": "mobile.settings.sign_in_again",
+  "settingsSignOutAfterCall": "mobile.settings.sign_out_after_call",
+  "settingsStaySignedIn": "mobile.settings.stay_signed_in",
   "settingsSignOutNotDeleted": "mobile.settings.sign_out_not_deleted",
   "settingsSignOutPhone": "mobile.settings.sign_out_phone",
   "settingsSignOutPhoneConfirm": "mobile.settings.sign_out_phone_confirm",

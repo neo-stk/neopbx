@@ -189,6 +189,36 @@ class _FakeMediaEngine implements ce.MediaEngine {
   }
 }
 
+/// A keyring that takes [delay] for each call while [slow]: a sign-out on a real machine is not done
+/// within the call's last microtasks.
+class _SlowKeyring implements SecretStore {
+  _SlowKeyring(this.inner);
+
+  final SecretStore inner;
+  bool slow = false;
+  Duration delay = const Duration(milliseconds: 100);
+
+  Future<void> _wait() => slow ? Future<void>.delayed(delay) : Future<void>.value();
+
+  @override
+  Future<String?> read(String key) async {
+    await _wait();
+    return inner.read(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    await _wait();
+    return inner.write(key, value);
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    await _wait();
+    return inner.delete(key);
+  }
+}
+
 class _FakeSipSession implements ce.SipCallSession {
   _FakeSipSession({
     required this.id,
@@ -5115,7 +5145,7 @@ void main() {
       await service.onSignedOut!('fernhill', 'sess-app-new');
       expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
     });
-    test('an emergency call on a computer outlives a renewal the server refused: the sign-out waits for its hang-up (#1189)', () async {
+    test('an emergency call on a computer outlives a renewal the server refused: the sign-out waits for its hang-up, and no call comes before it (#1189, #1834)', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final server = _RealDpopSipServer();
@@ -5143,6 +5173,8 @@ void main() {
           refreshExpiresAt: DateTime.now().toUtc().add(const Duration(days: 90)),
         ).encode(),
       );
+      // Its writes can be held back: the sign-out after the call then takes a while (#1834)
+      final keyring = _SlowKeyring(secrets);
       final keys = MemoryInstallKeyStore();
       await keys.ensureKey('key-fernhill');
       final telecom = tc.FakeTelecom();
@@ -5152,7 +5184,7 @@ void main() {
         overrides: [
           appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
           preferencesProvider.overrideWithValue(prefs),
-          secretStoreProvider.overrideWithValue(secrets),
+          secretStoreProvider.overrideWithValue(keyring),
           installKeyStoreProvider.overrideWithValue(keys),
           sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
           connectionFactoryProvider.overrideWithValue(HttpConnectionFactory(client: HttpClient.new)),
@@ -5218,9 +5250,23 @@ void main() {
       expect(telecom.activeCalls, hasLength(1), reason: 'the system\'s call is not ended');
       expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
 
-      // Hung up: now the system signs out, for the reason found.
+      // Hung up: now the system signs out, for the reason found, in the same step as the call's end: a
+      // call that comes in the moment the last one ended is not answered on the phone that is going
+      // (#1834)
+      final shown = <CallPhase>[];
+      final watch = service.changes.listen((view) {
+        if (view != null) shown.add(view.phase);
+      });
+      addTearDown(watch.cancel);
+      keyring.slow = true;
       service.hangUp();
+      await Future<void>.delayed(Duration.zero);
+      shown.clear();
+      final late = uas.last.simulateIncoming(number: '201', displayName: 'Anna Weber');
       await server.waitUntil(() => !container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(shown, isEmpty, reason: 'a call rang on the phone that signs out');
+      expect(late.answered, isFalse);
       expect(
         container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedOutReason,
         AppSignOutReason.renewalNotSaved,
@@ -5550,7 +5596,7 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
     }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android}));
 
-    testWidgets('a sign-out the person asks for during a call shows no line', (tester) async {
+    testWidgets('a sign-out the person asks for during a call shows no line and waits for the hang-up', (tester) async {
       final (container, uas) = await pumpWithCalls(tester, desktop: false);
       final service = container.read(mobileCallServiceProvider);
       unawaited(service.call('203'));
@@ -5561,9 +5607,13 @@ void main() {
       await settle(tester);
       expect(find.text('Your session ended. Sign in again after this call.'), findsNothing);
       expect(container.read(systemReachabilityProvider)['fernhill'], isNull);
-      expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+      // The call goes on; the sign-out waits for its end (#1834)
+      expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+      expect(container.read(pendingSignOutsProvider)['fernhill']?.byPerson, isTrue);
+      expect(uas.last.sessions.single.hungUp, isFalse);
       service.hangUp();
       await settle(tester);
+      expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
       // The server's answer to the sign-out has a deadline of its own.
       await tester.pump(const Duration(seconds: 11));
     }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android}));

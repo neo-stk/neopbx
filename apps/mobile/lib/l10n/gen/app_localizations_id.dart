@@ -3671,6 +3671,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsSignInAgain => 'Masuk lagi';
 
   @override
+  String get settingsSignOutAfterCall => 'Keluar setelah panggilan berakhir.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Sudah keluar. Info masuk yang tersimpan belum bisa dihapus dari perangkat ini. NeoPBX akan mencoba lagi.';
 
@@ -3687,6 +3690,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Tawarkan untuk memanggil atau menempel saat papan klip berisi nomor telepon.';
+
+  @override
+  String get settingsStaySignedIn => 'Tetap masuk';
 
   @override
   String get settingsStopTest => 'Berhenti';

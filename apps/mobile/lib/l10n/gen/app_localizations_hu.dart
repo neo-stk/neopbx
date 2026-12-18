@@ -3677,6 +3677,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get settingsSignInAgain => 'Bejelentkezés újra';
 
   @override
+  String get settingsSignOutAfterCall => 'A hívás végén kijelentkezik.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Kijelentkezve. A mentett bejelentkezést még nem sikerült törölni erről az eszközről. A NeoPBX újra megpróbálja.';
 
@@ -3693,6 +3696,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Hívás vagy beillesztés felajánlása, ha telefonszám van a vágólapon.';
+
+  @override
+  String get settingsStaySignedIn => 'Bejelentkezve marad';
 
   @override
   String get settingsStopTest => 'Leállítás';

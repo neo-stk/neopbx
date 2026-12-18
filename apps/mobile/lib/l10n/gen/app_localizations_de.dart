@@ -3689,6 +3689,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsSignInAgain => 'Erneut anmelden';
 
   @override
+  String get settingsSignOutAfterCall => 'Meldet sich ab, wenn der Anruf endet.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Abgemeldet. Die gespeicherte Anmeldung ließ sich auf diesem Gerät noch nicht löschen. NeoPBX versucht es erneut.';
 
@@ -3706,6 +3709,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settingsSmartPasteHint =>
       'Anrufen oder Einfügen anbieten, wenn eine Telefonnummer in der Zwischenablage liegt.';
+
+  @override
+  String get settingsStaySignedIn => 'Angemeldet bleiben';
 
   @override
   String get settingsStopTest => 'Stopp';

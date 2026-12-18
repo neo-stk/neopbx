@@ -3659,6 +3659,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get settingsSignInAgain => 'Znovu se přihlásit';
 
   @override
+  String get settingsSignOutAfterCall => 'Odhlásí se po skončení hovoru.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Odhlášeno. Uložené přihlášení se z tohoto zařízení zatím nepodařilo smazat. NeoPBX to zkusí znovu.';
 
@@ -3675,6 +3678,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Nabídnout volání nebo vložení, když je ve schránce telefonní číslo.';
+
+  @override
+  String get settingsStaySignedIn => 'Zůstat přihlášen';
 
   @override
   String get settingsStopTest => 'Zastavit';

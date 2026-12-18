@@ -3639,6 +3639,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSignInAgain => 'تسجيل الدخول مرة أخرى';
 
   @override
+  String get settingsSignOutAfterCall => 'سيتم تسجيل الخروج عند انتهاء المكالمة.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'تم تسجيل الخروج. تعذّر حذف بيانات تسجيل الدخول المحفوظة من هذا الجهاز حتى الآن. سيحاول NeoPBX مرة أخرى.';
 
@@ -3655,6 +3658,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'عرض الاتصال أو اللصق عندما تحتوي الحافظة على رقم هاتف.';
+
+  @override
+  String get settingsStaySignedIn => 'البقاء مسجّل الدخول';
 
   @override
   String get settingsStopTest => 'إيقاف';

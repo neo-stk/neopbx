@@ -5254,6 +5254,10 @@
   "@settingsSignInAgain": {
     "description": "Product key mobile.settings.sign_in_again"
   },
+  "settingsSignOutAfterCall": "Signs out when the call ends.",
+  "@settingsSignOutAfterCall": {
+    "description": "Product key mobile.settings.sign_out_after_call"
+  },
   "settingsSignOutNotDeleted": "Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.",
   "@settingsSignOutNotDeleted": {
     "description": "Product key mobile.settings.sign_out_not_deleted"
@@ -5278,6 +5282,10 @@
   "settingsSmartPasteHint": "Offer to call or paste when the clipboard holds a phone number.",
   "@settingsSmartPasteHint": {
     "description": "Product key mobile.settings.smart_paste_hint"
+  },
+  "settingsStaySignedIn": "Stay signed in",
+  "@settingsStaySignedIn": {
+    "description": "Product key mobile.settings.stay_signed_in"
   },
   "settingsStopTest": "Stop",
   "@settingsStopTest": {

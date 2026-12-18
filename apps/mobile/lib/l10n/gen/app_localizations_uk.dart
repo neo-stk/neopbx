@@ -3665,6 +3665,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settingsSignInAgain => 'Увійти знову';
 
   @override
+  String get settingsSignOutAfterCall => 'Вийде після завершення дзвінка.';
+
+  @override
   String get settingsSignOutNotDeleted =>
       'Ви вийшли. Збережений вхід поки не вдалося видалити з цього пристрою. NeoPBX спробує ще раз.';
 
@@ -3681,6 +3684,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get settingsSmartPasteHint => 'Пропонувати дзвінок або вставлення, коли в буфері обміну є номер телефону.';
+
+  @override
+  String get settingsStaySignedIn => 'Залишитися в системі';
 
   @override
   String get settingsStopTest => 'Зупинити';

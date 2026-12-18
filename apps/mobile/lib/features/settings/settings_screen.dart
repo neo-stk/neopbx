@@ -1000,6 +1000,8 @@ class _SystemRow extends ConsumerWidget {
     final l10n = context.l10n;
     final controller = ref.read(phoneSystemsProvider.notifier);
     final detail = phoneSystemDetail(l10n, system);
+    // The person signed out during a call: it waits for the call's end, and they can take it back (#1834)
+    final signOutAfterCall = system.signedIn && (ref.watch(pendingSignOutsProvider)[system.id]?.byPerson ?? false);
     final signedOutReason = !system.signedIn && system.signedOutReason != AppSignOutReason.none
         ? phoneSystemSignedOutReason(l10n, system.signedOutReason)
         : null;
@@ -1030,6 +1032,12 @@ class _SystemRow extends ConsumerWidget {
             padding: const EdgeInsets.only(top: NeoSpace.s2),
             child: NoticeBox(text: l10n.settingsSignOutNotDeleted, icon: NeoIcons.problem),
           ),
+        if (signOutAfterCall)
+          Padding(
+            key: const ValueKey('sign-out-after-call'),
+            padding: const EdgeInsets.only(top: NeoSpace.s2),
+            child: NoticeBox(text: l10n.settingsSignOutAfterCall, icon: NeoIcons.signOut),
+          ),
         if (isDesktopPlatform) ...[
           if (!system.signedIn)
             LineRow(
@@ -1052,7 +1060,15 @@ class _SystemRow extends ConsumerWidget {
               opens: false,
               onPressed: () => controller.reorder(index, index + 1),
             ),
-          if (system.signedIn)
+          if (signOutAfterCall)
+            LineRow(
+              key: const ValueKey('stay-signed-in'),
+              icon: NeoIcons.signOut,
+              label: l10n.settingsStaySignedIn,
+              opens: false,
+              onPressed: () => controller.keepSignedIn(system.id),
+            )
+          else if (system.signedIn)
             LineRow(
               icon: NeoIcons.signOut,
               label: l10n.desktopSignOutSystem,
@@ -1072,7 +1088,13 @@ class _SystemRow extends ConsumerWidget {
               spacing: NeoSpace.s2,
               runSpacing: NeoSpace.s2,
               children: [
-                if (system.signedIn)
+                if (signOutAfterCall)
+                  NeoButton(
+                    key: const ValueKey('stay-signed-in'),
+                    label: l10n.settingsStaySignedIn,
+                    onPressed: () => controller.keepSignedIn(system.id),
+                  )
+                else if (system.signedIn)
                   NeoButton(label: l10n.signOut, icon: NeoIcons.signOut, onPressed: () => controller.signOut(system.id))
                 else
                   NeoButton(
