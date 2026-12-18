@@ -21,6 +21,13 @@ abstract interface class SecretStoreLock implements SecretStore {
   Future<bool> isUnlocked();
 }
 
+/// A [SecretStore] whose calls may wait for the person (an unlock prompt, a new keyring's password):
+/// [longestWait] is the most one call takes when every prompt it may bring up is answered at the last
+/// moment. Whoever puts a deadline on the store's calls gives it at least that (#1833).
+abstract interface class SecretStoreWaits implements SecretStore {
+  Duration get longestWait;
+}
+
 /// The system's [SecretStore]: on Linux the Secret Service over D-Bus
 /// ([LinuxSecretStore]), elsewhere [PlatformSecretStore].
 SecretStore platformSecretStore() =>

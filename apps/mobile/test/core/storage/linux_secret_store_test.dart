@@ -7,8 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/server_address.dart';
+import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/storage/linux_secret_store.dart';
+import 'package:neopbx/core/storage/stores.dart';
 
+import '../../support/harness.dart';
 import '../../support/memory_install_key.dart';
 import '../../support/refresh_server.dart';
 
@@ -34,6 +37,15 @@ class _FakeSecretService {
   /// Unlock prompts the person was shown.
   int prompts = 0;
 
+  /// How long the person takes to answer a prompt.
+  Duration answerAfter = const Duration(milliseconds: 10);
+
+  /// The service answers the Prompt call itself only once the person answered (KWallet, KeePassXC).
+  bool blockingPrompts = false;
+
+  /// No default collection yet: the first write asks for a new keyring's password (CreateCollection).
+  bool noDefault = false;
+
   /// Method calls by name that the service takes and never answers.
   final silentCalls = <String>{};
 
@@ -53,8 +65,8 @@ class _FakeSecretService {
     await client.registerObject(_CollectionObject(this));
   }
 
-  Future<DBusObjectPath> promptPath() async {
-    final prompt = _PromptObject(this, DBusObjectPath('/org/freedesktop/secrets/prompt/p${_next++}'));
+  Future<DBusObjectPath> promptPath({DBusValue result = const DBusString('')}) async {
+    final prompt = _PromptObject(this, DBusObjectPath('/org/freedesktop/secrets/prompt/p${_next++}'), result);
     await client.registerObject(prompt);
     return prompt.path;
   }
@@ -139,7 +151,15 @@ class _ServiceObject extends DBusObject {
       case 'Unlock':
         return DBusMethodSuccessResponse([DBusArray.objectPath(const []), await fake.promptPath()]);
       case 'ReadAlias':
-        return DBusMethodSuccessResponse([DBusObjectPath('/org/freedesktop/secrets/collection/login')]);
+        return DBusMethodSuccessResponse([
+          DBusObjectPath(fake.noDefault ? '/' : '/org/freedesktop/secrets/collection/login'),
+        ]);
+      case 'CreateCollection':
+        // The new keyring's password: the collection comes with the prompt's answer
+        return DBusMethodSuccessResponse([
+          DBusObjectPath('/'),
+          await fake.promptPath(result: DBusObjectPath('/org/freedesktop/secrets/collection/login')),
+        ]);
     }
     return DBusMethodErrorResponse.unknownMethod();
   }
@@ -168,9 +188,10 @@ class _CollectionObject extends DBusObject {
 }
 
 class _PromptObject extends DBusObject {
-  _PromptObject(this.fake, super.path);
+  _PromptObject(this.fake, super.path, this.result);
 
   final _FakeSecretService fake;
+  final DBusValue result;
 
   @override
   Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async {
@@ -181,13 +202,27 @@ class _PromptObject extends DBusObject {
     if (call.name != 'Prompt') return DBusMethodErrorResponse.unknownMethod();
     fake.prompts++;
     if (fake.silentPrompts) return DBusMethodSuccessResponse();
-    Future<void>.delayed(const Duration(milliseconds: 10), () async {
-      if (!fake.dismissPrompts) fake.lockedItems = false;
+    Future<void> answer() async {
+      if (!fake.dismissPrompts) {
+        // A new keyring's password makes the collection; an unlock prompt unlocks
+        if (result is DBusObjectPath) {
+          fake.noDefault = false;
+        } else {
+          fake.lockedItems = false;
+        }
+      }
       await emitSignal('org.freedesktop.Secret.Prompt', 'Completed', [
         DBusBoolean(fake.dismissPrompts),
-        const DBusVariant(DBusString('')),
+        DBusVariant(result),
       ]);
-    });
+    }
+
+    if (fake.blockingPrompts) {
+      await Future<void>.delayed(fake.answerAfter);
+      await answer();
+      return DBusMethodSuccessResponse();
+    }
+    Future<void>.delayed(fake.answerAfter, answer);
     return DBusMethodSuccessResponse();
   }
 }
@@ -287,6 +322,49 @@ void main() {
       none.read('session.a'),
       throwsA(isA<SecretStoreException>().having((e) => e.failure, 'failure', SecretStoreFailure.noKeyring)),
     );
+  });
+
+  // #1833: a first sign-in on a keyring without a default collection asks for its password and then
+  // for the unlock; both answered in time, the pair is stored, whatever the repository's own deadline
+  test('a first write that waits for two prompts answered in time is stored, past the store deadline', () async {
+    final slow = LinuxSecretStore(
+      client: () => DBusClient(address),
+      promptTimeout: const Duration(seconds: 1),
+      callDeadline: const Duration(milliseconds: 500),
+    );
+    addTearDown(slow.close);
+    final repo = PhoneSystemsRepository(
+      preferences: MemoryPreferencesStore(),
+      secrets: slow,
+      storeDeadline: const Duration(milliseconds: 300),
+    );
+    fake
+      ..noDefault = true
+      ..lockedItems = true
+      ..answerAfter = const Duration(milliseconds: 250);
+    final system = fernhill();
+    final pair = RefreshServer(DateTime.now).pair();
+    await repo.signInAppSession(system, pair);
+    expect(fake.prompts, 2, reason: "the new keyring's password and the unlock");
+    expect((await repo.appSession(system))?.refreshToken, pair.refreshToken);
+    expect(AppSessionCredentials.decode(await slow.read(system.sessionKey))?.refreshToken, pair.refreshToken);
+  });
+
+  // #1833: KWallet and KeePassXC answer the Prompt call itself only once the person answered
+  test('a prompt whose call returns only with the answer gets the prompt time, not a call deadline', () async {
+    final blocking = LinuxSecretStore(
+      client: () => DBusClient(address),
+      promptTimeout: const Duration(seconds: 2),
+      callDeadline: const Duration(milliseconds: 200),
+    );
+    addTearDown(blocking.close);
+    await store.write('session.a', 'kept');
+    fake
+      ..lockedItems = true
+      ..blockingPrompts = true
+      ..answerAfter = const Duration(milliseconds: 500);
+    expect(await blocking.read('session.a'), 'kept');
+    expect(fake.prompts, 1);
   });
 
   test('an unlock prompt nobody answers ends after its time limit and is dismissed', () async {
@@ -406,7 +484,7 @@ void main() {
         onRevoked: (_, _) async {},
         sendRaw: server.send,
         clock: () => now,
-        storeWait: const Duration(milliseconds: 300),
+        storeWait: const Duration(seconds: 2),
         storeRetry: const Duration(milliseconds: 20),
       );
       addTearDown(quiet.dispose);
@@ -537,7 +615,7 @@ void main() {
           onRevoked: (reason, _) async => reasons.add(reason),
           sendRaw: server.send,
           clock: () => now,
-          storeWait: const Duration(milliseconds: 300),
+          storeWait: const Duration(seconds: 2),
           spentNotes: notes,
         );
         addTearDown(m.dispose);

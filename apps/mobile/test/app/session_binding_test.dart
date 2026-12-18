@@ -25,6 +25,9 @@ class _Keyring extends MemorySecretStore {
 
   bool holding = false;
   bool refuseReads = false;
+
+  /// Reads wait for [readsHeld] to complete: an unlock prompt nobody has answered yet.
+  Completer<void>? readsHeld;
   final holds = <Completer<void>>[];
   final log = <String>[];
 
@@ -38,6 +41,7 @@ class _Keyring extends MemorySecretStore {
   @override
   Future<String?> read(String key) async {
     if (refuseReads) throw StateError('keyring locked');
+    await readsHeld?.future;
     return super.read(key);
   }
 
@@ -129,7 +133,12 @@ void _tests() {
   late MemoryPreferencesStore prefs;
   late MemoryInstallKeyStore keys;
 
-  ProviderContainer containerWith(List<PhoneSystem> systems, {List<Override> more = const []}) {
+  /// [serverAnswers]: each sign-out reaches the server, which ends the session.
+  ProviderContainer containerWith(
+    List<PhoneSystem> systems, {
+    List<Override> more = const [],
+    bool serverAnswers = true,
+  }) {
     final (p, s) = storesWith(systems);
     prefs = p;
     keyring = _Keyring(s.values);
@@ -141,6 +150,7 @@ void _tests() {
         secretStoreProvider.overrideWithValue(keyring),
         installKeyStoreProvider.overrideWithValue(keys),
         sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+        if (serverAnswers) sessionRevokerProvider.overrideWithValue((_, _, _) async => true),
         ...more,
       ],
     );
@@ -198,7 +208,50 @@ void _tests() {
     expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
   });
 
-  test('a sign-out whose keyring read fails ends signed out all the same', () async {
+  // #1833: the list shows the system signed out while the keyring still waits at its unlock prompt;
+  // the server's sign-out and the keyring's delete come after
+  test('a sign-out while the keyring waits at its unlock prompt is signed out in the list at once', () async {
+    final c = containerWith([fernhill()]);
+    await keys.ensureKey('key-fernhill');
+    await c.read(phoneSystemsProvider.future);
+    final prompt = keyring.readsHeld = Completer<void>();
+    final out = c.read(phoneSystemsProvider.notifier).signOut('fernhill');
+    await _settle();
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+    prompt.complete();
+    await out;
+    expect(keyring.values.containsKey(fernhill().sessionKey), isFalse);
+    expect(await keys.hasKey('key-fernhill'), isFalse);
+  });
+
+  // #1833: a sign-in that fails after its pair was staged lets go of it; the session before renews as
+  // before instead of being held for a commit that never comes
+  test('a sign-in that fails after staging its pair leaves the session before renewing', () async {
+    final c = containerWith(
+      [fernhill()],
+      more: [
+        systemDataCleanersProvider.overrideWithValue([(_) async => throw StateError('cleaner failed')]),
+      ],
+    );
+    await keys.ensureKey('key-fernhill');
+    await c.read(phoneSystemsProvider.future);
+    final repo = c.read(phoneSystemsRepositoryProvider);
+    final before = (await repo.appSession(fernhill()))!;
+    // Another person signs in at the same address: their data is wiped first, and that fails
+    await expectLater(
+      c
+          .read(phoneSystemsProvider.notifier)
+          .addAppSession(fernhill().copyWith(username: 'someone_else'), testAppSession(sessionId: 'sess-2')),
+      throwsStateError,
+    );
+    expect((await repo.appSession(fernhill()))?.sessionId, before.sessionId);
+    final renewed = testAppSession(refreshToken: 'npr_${'c' * 64}');
+    expect(await repo.saveAppSession(fernhill(), renewed), isTrue, reason: 'held for a sign-in that failed');
+    expect(AppSessionCredentials.decode(keyring.values[fernhill().sessionKey])?.refreshToken, renewed.refreshToken);
+  });
+
+  // #1833: the pair the server's sign-out needs stays, never handed out, until the server had it
+  test('a sign-out whose keyring read fails ends signed out all the same, and owes the server its sign-out', () async {
     final c = containerWith([fernhill()]);
     await keys.ensureKey('key-fernhill');
     await c.read(phoneSystemsProvider.future);
@@ -206,12 +259,17 @@ void _tests() {
     keyring.refuseReads = true;
     await c.read(phoneSystemsProvider.notifier).signOut('fernhill');
     expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
-    expect(keyring.values.containsKey(fernhill().sessionKey), isFalse);
-    expect(await keys.hasKey('key-fernhill'), isFalse);
+    keyring.refuseReads = false;
+    final repo = c.read(phoneSystemsRepositoryProvider);
+    expect(await repo.appSession(fernhill()), isNull);
+    expect((await repo.revokesOwed()).single.system.id, 'fernhill');
+    expect(await keys.hasKey('key-fernhill'), isTrue, reason: 'it signs the sign-out still owed');
   });
 
   test('Remove, while the server answers, of a system the person signs in to again at the same address: the new sign-in stays', () async {
+    final overrides = HttpOverrides.current;
     HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = overrides);
     final server = _HeldServer();
     await server.start();
     addTearDown(server.close);
@@ -226,6 +284,7 @@ void _tests() {
     final c = containerWith(
       [system],
       more: [connectionFactoryProvider.overrideWithValue(HttpConnectionFactory(client: HttpClient.new))],
+      serverAnswers: false,
     );
     await keys.ensureKey('key-fernhill');
     await keys.ensureKey('key-new');

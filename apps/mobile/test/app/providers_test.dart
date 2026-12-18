@@ -52,6 +52,8 @@ void main() {
         secretStoreProvider.overrideWithValue(secrets),
         installKeyStoreProvider.overrideWithValue(keys),
         sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+        // Each sign-out reaches the server, which ends the session
+        sessionRevokerProvider.overrideWithValue((_, _, _) async => true),
       ],
     );
     addTearDown(c.dispose);
@@ -272,6 +274,7 @@ void main() {
         voicemailAudioPlatformProvider.overrideWithValue(audioPlatform),
         voicemailPlayerProvider.overrideWithValue(voicemailPlayer),
         recordingAudioPlayerProvider.overrideWithValue(recordingPlayer),
+        sessionRevokerProvider.overrideWithValue((_, _, _) async => true),
       ],
     );
     addTearDown(c.dispose);
