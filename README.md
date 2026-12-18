@@ -9,7 +9,8 @@ NeoPBX is a phone system you run yourself: a Go server with a web console, a web
 on top of Asterisk. Everything it does can be done through the API, the command line and the web
 console.
 
-Its first release candidate, 1.0.0-rc.1, is out for testing before 1.0.0.
+Its first release candidates are out for testing before 1.0: the server's 1.0.0-rc.1 and the
+desktop app's desktop-v1.0.0-rc.1 for Windows and Linux.
 
 ## What is in this repository
 
