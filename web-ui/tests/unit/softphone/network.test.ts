@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Softphone } from '#lib/softphone/softphone.ts';
-import { SoftphoneError, type CallSnapshot, type QualitySummary } from '#lib/softphone/types.ts';
+import type { CallSnapshot, QualitySummary } from '#lib/softphone/types.ts';
 import { FakePC, rig, type FakeSession, type Rig } from './fakes.ts';
 
 /**
@@ -549,9 +549,25 @@ describe('a server restart the SIP keeper holds (4012, #2356)', () => {
 		expect(notices()).toBe('hangup_not_sent');
 	});
 
-	test('a transfer does not wait: it is refused with the network error', async () => {
-		await inCall();
+	test('a transfer waits for the new socket, as a hold does (#2381)', async () => {
+		const { s } = await inCall();
 		r.ua().emit('disconnected', 4012);
-		expect(() => phone.blindTransfer(call().id, '203')).toThrow(SoftphoneError);
+		phone.blindTransfer(call().id, '203');
+		expect(call().transferring).toBe(true);
+		expect(s.referred).toBeNull();
+		r.ua().up();
+		expect(s.referred?.target).toContain('203');
+	});
+
+	test('a transfer that cannot go out in 30 seconds leaves the call with the person and says so', async () => {
+		const { s, pc } = await inCall();
+		r.ua().emit('disconnected', 4012);
+		phone.blindTransfer(call().id, '203');
+		await flowing(pc, 30);
+		expect(call().transferring).toBe(false);
+		expect(call().state).toBe('active');
+		expect(notices()).toBe('action_not_sent');
+		r.ua().up();
+		expect(s.referred).toBeNull();
 	});
 });
