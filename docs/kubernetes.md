@@ -1,6 +1,7 @@
 # Running NeoPBX on Kubernetes
 
-NeoPBX has no release yet. Use a checkout and its matching images for testing. The chart
+The chart's `appVersion` is the server's release; for a build of main, use a checkout and its
+matching images. The chart
 installs one phone system on one Linux node. It needs Kubernetes 1.33 or later, Helm 3 or 4,
 kubectl, and one filesystem volume. CI checks the chart against the Kubernetes 1.37 API and
 installs it on kind.

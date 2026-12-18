@@ -3,11 +3,12 @@
 # with three tags:
 #
 # - dev: the newest build of main
-# - the product version in VERSION, e.g. 0.0.13, which install/compose.yml
+# - the product version in VERSION, e.g. 1.0.0-rc.1, which install/compose.yml
 #   of the same commit names
 # - sha-<commit>
 #
-# There is no "latest" tag: it waits for the first release.
+# There is no "latest" tag: a release's compose.yml names its images by
+# digest.
 #
 # The same build's server binary, for the native install, goes out as a
 # workflow artifact neopbx-server-<version>-linux-<arch> with a .sha256
