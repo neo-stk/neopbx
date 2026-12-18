@@ -8420,7 +8420,6 @@
     "srtp_hint": "O áudio cifrado precisa de TLS.",
     "srtp_off": "Desligado",
     "srtp_optional": "Se o telefone o oferecer",
-    "srtp_required": "Obrigatório",
     "state_fetched": "Aprovisionado",
     "state_never": "À espera da primeira transferência",
     "state_no_device": "Sem dispositivo",

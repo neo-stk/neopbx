@@ -8420,7 +8420,6 @@
     "srtp_hint": "L'audio chiffré a besoin de TLS.",
     "srtp_off": "Désactivé",
     "srtp_optional": "Si le téléphone le propose",
-    "srtp_required": "Exigé",
     "state_fetched": "Provisionné",
     "state_never": "En attente de sa première récupération",
     "state_no_device": "Aucun appareil",

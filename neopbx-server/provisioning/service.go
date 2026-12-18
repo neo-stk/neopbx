@@ -105,8 +105,11 @@ func (s Settings) Check() error {
 	switch {
 	case s.Transport != TransportUDP && s.Transport != TransportTCP && s.Transport != TransportTLS:
 		return invalid("transport", "is not udp, tcp or tls")
-	case s.SRTP != SRTPOff && s.SRTP != SRTPOptional && s.SRTP != SRTPRequired:
-		return invalid("srtp", "is not off, optional or required")
+	case s.SRTP != SRTPOff && s.SRTP != SRTPOptional:
+		// "required" waits until the device endpoints follow it: an
+		// endpoint without SRTP answers a phone that offers only SRTP
+		// with 488 (#436)
+		return invalid("srtp", "is not off or optional")
 	case s.SRTP != SRTPOff && s.Transport != TransportTLS:
 		return invalid("srtp", "needs TLS, the keys travel in the SDP")
 	case s.TLSMinVersion != "1.2" && s.TLSMinVersion != "1.3":

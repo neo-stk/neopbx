@@ -8420,7 +8420,6 @@
     "srtp_hint": "加密音訊需要 TLS。",
     "srtp_off": "關閉",
     "srtp_optional": "話機提供時使用",
-    "srtp_required": "必需",
     "state_fetched": "已配置",
     "state_never": "等待首次獲取",
     "state_no_device": "無裝置",

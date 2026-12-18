@@ -8420,7 +8420,6 @@
     "srtp_hint": "เสียงที่เข้ารหัสต้องใช้ TLS",
     "srtp_off": "ปิด",
     "srtp_optional": "เมื่อโทรศัพท์เสนอ",
-    "srtp_required": "บังคับ",
     "state_fetched": "จัดเตรียมแล้ว",
     "state_never": "รอการดึงครั้งแรก",
     "state_no_device": "ไม่มีอุปกรณ์",

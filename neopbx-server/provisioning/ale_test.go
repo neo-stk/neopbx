@@ -70,7 +70,7 @@ func TestAleSettingsFile(t *testing.T) {
 	m := c.Model("ale-m5")
 	mac := macFor("ale")
 	p := richProfile(m, mac)
-	p.Server.Transport, p.Server.SRTP, p.Server.Port = TransportTLS, SRTPRequired, 5061
+	p.Server.Transport, p.Server.SRTP, p.Server.Port = TransportTLS, SRTPOptional, 5061
 	p.Codecs = []string{CodecG722, CodecOpus, CodecPCMA}
 	p.TimeZone = "Europe/Berlin"
 	p.Keys = []Key{
@@ -94,7 +94,7 @@ func TestAleSettingsFile(t *testing.T) {
 		"SIPServer1Address":               p.Server.Host,
 		"SIPServer1Port":                  "5061",
 		"SIPGroup1TransportMode":          "2",
-		"SIPGroup1SrtpWorkingMode":        "2",
+		"SIPGroup1SrtpWorkingMode":        "1",
 		// G.722 and G.711 A-law by their RTP payload types; Opus is not
 		// in the guide's list
 		"SIPPreferredVocoder1":     "9;8",

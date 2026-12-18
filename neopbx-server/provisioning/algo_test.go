@@ -73,7 +73,7 @@ func algoUnitFile(t *testing.T, model string, change func(*Profile)) (map[string
 // a reboot unless the file changed.
 func TestAnAlgoPagingAdapterFile(t *testing.T) {
 	s, _ := algoUnitFile(t, "algo-8301", func(p *Profile) {
-		p.Server.Transport, p.Server.Port, p.Server.SRTP = TransportTLS, 5061, SRTPRequired
+		p.Server.Transport, p.Server.Port, p.Server.SRTP = TransportTLS, 5061, SRTPOptional
 		p.Codecs = []string{CodecPCMU}
 	})
 	algoWant(t, s, map[string]string{
@@ -83,7 +83,7 @@ func TestAnAlgoPagingAdapterFile(t *testing.T) {
 		"sip.interop.checksync": "conditional-reboot",
 		"sip.proxy":             "pbx.example.com:5061",
 		"sip.transp":            "tls",
-		"sip.srtp":              "savp",
+		"sip.srtp":              "avp",
 		"audio.codec.g722":      "0",
 		"sip.u1.user":           "dev-17",
 		"sip.u1.pwd":            "sip-pass-17",

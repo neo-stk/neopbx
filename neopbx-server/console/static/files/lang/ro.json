@@ -8420,7 +8420,6 @@
     "srtp_hint": "Sunetul criptat are nevoie de TLS.",
     "srtp_off": "Oprit",
     "srtp_optional": "Dacă telefonul îl oferă",
-    "srtp_required": "Obligatoriu",
     "state_fetched": "Provizionat",
     "state_never": "Așteaptă prima descărcare",
     "state_no_device": "Fără dispozitiv",

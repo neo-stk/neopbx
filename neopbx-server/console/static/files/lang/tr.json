@@ -8420,7 +8420,6 @@
     "srtp_hint": "Şifreli ses TLS gerektirir.",
     "srtp_off": "Kapalı",
     "srtp_optional": "Telefon sunarsa",
-    "srtp_required": "Zorunlu",
     "state_fetched": "Hazırlandı",
     "state_never": "İlk indirmesini bekliyor",
     "state_no_device": "Cihaz yok",

@@ -8420,7 +8420,6 @@
     "srtp_hint": "Krypterat ljud kräver TLS.",
     "srtp_off": "Av",
     "srtp_optional": "Om telefonen erbjuder det",
-    "srtp_required": "Krävs",
     "state_fetched": "Provisionerad",
     "state_never": "Väntar på sin första hämtning",
     "state_no_device": "Ingen enhet",

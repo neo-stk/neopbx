@@ -8420,7 +8420,6 @@
     "srtp_hint": "Salattu ääni vaatii TLS:n.",
     "srtp_off": "Pois",
     "srtp_optional": "Jos puhelin tarjoaa sitä",
-    "srtp_required": "Pakollinen",
     "state_fetched": "Määritetty",
     "state_never": "Odottaa ensimmäistä hakuaan",
     "state_no_device": "Ei laitetta",

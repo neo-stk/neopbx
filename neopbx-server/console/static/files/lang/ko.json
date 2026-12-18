@@ -8420,7 +8420,6 @@
     "srtp_hint": "암호화된 음성에는 TLS가 필요합니다.",
     "srtp_off": "끔",
     "srtp_optional": "전화기가 제안할 때",
-    "srtp_required": "필수",
     "state_fetched": "설정됨",
     "state_never": "첫 가져오기를 기다리는 중",
     "state_no_device": "장치 없음",

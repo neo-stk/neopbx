@@ -8420,7 +8420,6 @@
     "srtp_hint": "Šifrovaný zvuk potřebuje TLS.",
     "srtp_off": "Vypnuto",
     "srtp_optional": "Když ho telefon nabízí",
-    "srtp_required": "Vyžadováno",
     "state_fetched": "Nastaven",
     "state_never": "Čeká na první stažení",
     "state_no_device": "Bez zařízení",

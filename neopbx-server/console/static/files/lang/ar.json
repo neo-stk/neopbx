@@ -8420,7 +8420,6 @@
     "srtp_hint": "الصوت المشفر يحتاج إلى TLS.",
     "srtp_off": "إيقاف",
     "srtp_optional": "إذا عرضه الهاتف",
-    "srtp_required": "إلزامي",
     "state_fetched": "مُهيّأ",
     "state_never": "ينتظر الجلب الأول",
     "state_no_device": "لا يوجد جهاز",

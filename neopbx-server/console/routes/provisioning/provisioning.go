@@ -276,6 +276,12 @@ func (s savedSettings) apply(set *prov.Settings) {
 	if s.SRTP != "" {
 		set.SRTP = s.SRTP
 	}
+	// Required SRTP was offered before 1.0 and is not now (#436): a saved
+	// one reads as optional, in the console and in the phones' files, until
+	// a device's endpoint follows the setting.
+	if set.SRTP == prov.SRTPRequired {
+		set.SRTP = prov.SRTPOptional
+	}
 	if s.TLSMinVersion != "" {
 		set.TLSMinVersion = s.TLSMinVersion
 	}
