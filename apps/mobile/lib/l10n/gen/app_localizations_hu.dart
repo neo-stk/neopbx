@@ -3912,7 +3912,15 @@ class AppLocalizationsHu extends AppLocalizations {
       'Az alkalmazás frissítette a bejelentkezés módját, ezért újra be kell jelentkezned.';
 
   @override
-  String get signInSessionNotSaved => 'A megújított munkamenetedet nem sikerült menteni. Jelentkezz be újra.';
+  String get signInSessionNotSaved =>
+      'Az új bejelentkezést nem sikerült menteni ezen az eszközön. Oldd fel az eszközt vagy a kulcstartóját, ellenőrizd a tárhelyet, majd jelentkezz be újra.';
+
+  @override
+  String get signInSessionReused =>
+      'A bejelentkezés egy régebbi másolatát használták, ezért biztonsági okból megszűnt. Jelentkezz be újra, és nézd meg a Munkamenetek között, van-e ismeretlen eszköz.';
+
+  @override
+  String get signInSessionUnknown => 'Ez a telefonrendszer már nem ismeri ezt a bejelentkezést. Jelentkezz be újra.';
 
   @override
   String get signInSetupNewPassword => 'Új jelszó';

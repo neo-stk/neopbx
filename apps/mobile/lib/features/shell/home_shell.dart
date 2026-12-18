@@ -355,6 +355,8 @@ String phoneSystemReachabilityText(AppLocalizations l10n, AppReachabilityBlock b
 String? phoneSystemSignedOutReason(AppLocalizations l10n, AppSignOutReason reason) => switch (reason) {
   AppSignOutReason.none => null,
   AppSignOutReason.refreshRefused => l10n.signInSessionEnded,
+  AppSignOutReason.signInUnknown => l10n.signInSessionUnknown,
+  AppSignOutReason.refreshReused => l10n.signInSessionReused,
   AppSignOutReason.updateRequired => l10n.addErrorAppTooOld,
   AppSignOutReason.sessionMigrated => l10n.signInSessionMigrated,
   AppSignOutReason.renewalNotSaved => l10n.signInSessionNotSaved,

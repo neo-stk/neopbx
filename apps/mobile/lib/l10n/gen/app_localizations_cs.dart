@@ -3891,7 +3891,15 @@ class AppLocalizationsCs extends AppLocalizations {
   String get signInSessionMigrated => 'Aplikace změnila způsob přihlašování, přihlas se prosím znovu.';
 
   @override
-  String get signInSessionNotSaved => 'Tvoji obnovenou relaci se nepodařilo uložit. Přihlas se prosím znovu.';
+  String get signInSessionNotSaved =>
+      'Nové přihlášení se nepodařilo uložit do tohoto zařízení. Odemkni zařízení nebo jeho klíčenku, zkontroluj úložiště a pak se přihlas znovu.';
+
+  @override
+  String get signInSessionReused =>
+      'Byla použita starší kopie tohoto přihlášení, proto bylo z bezpečnostních důvodů ukončeno. Přihlas se znovu a v Relacích zkontroluj zařízení, která neznáš.';
+
+  @override
+  String get signInSessionUnknown => 'Tato telefonní ústředna už toto přihlášení nezná. Přihlas se znovu.';
 
   @override
   String get signInSetupNewPassword => 'Nové heslo';

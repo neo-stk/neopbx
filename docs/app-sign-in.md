@@ -63,20 +63,41 @@ The `npr_` refresh token remains usable for 90 days since the last rotation, up 
 days after sign-in. Send it in the JSON body of `POST /api/app/refresh` as `refresh_token`.
 Use the token's digest in the proof's `ath`. The server rotates both tokens on every
 successful refresh. It stores only the token digests and the install key's thumbprint,
-keeps spent refresh digests until the session ends, and records when a refresh token was
-first spent, which refresh token it produced, and whether the current pair has been used
+keeps spent refresh digests until the session ends, and records which refresh token a
+spent one produced, how often it got a fresh pair again, which
+unused tokens a fresh pair replaced (superseded), and whether the current pair has been used
 (on an API call, a socket upgrade or a refresh).
 
-A stolen refresh token string alone cannot authenticate or end a session because the
-server checks the DPoP proof and the install key before inspecting spent state. When the
-immediately previous refresh token arrives again with a valid proof from the same install
-key within 20 seconds of its first spend, and the pair it produced has never been used,
-the server replaces that unused pair with a fresh pair and keeps the session. The replaced
-unused tokens stop working without ending the session, and retries inside the window do
-not extend the 20 seconds. In every other case (the produced pair was already used, the
-20-second window has elapsed, or an older ancestor refresh token comes back), state has
-diverged: the server deletes the app session with its calling device and push registration
-and writes `app_session.refresh_reused`.
+Every refresh needs a valid proof from the session's install key, checked before the
+server looks at spent state. A refresh token alone (in a log, or a backup of one file)
+therefore gains nothing and ends nothing. A refresh with a known token and the session's
+key is answered like this:
+
+| The token | Answer |
+| --- | --- |
+| The current refresh token | `200`, the pair rotates. |
+| The token before it, while the pair it got is unused: its access token never used, its refresh token unspent | `200`, a fresh pair; the unused pair stays known as superseded and the server writes `app_session.refresh_reissued`. There is no time limit other than the session's own expiry. |
+| The token before it, answered this way ten times already | `401 session_not_kept`; the session ends and the server writes `app_session.not_kept`. |
+| Any other spent token: its pair was used, a superseded token, or an older one | `401 refresh_reused`; the session ends and the server writes `app_session.refresh_reused`. |
+| An unknown token, a session that ended, or a proof from another key | `401 token_invalid`; nothing changes. |
+
+A session that ends this way takes its calling device and push registration with it, and
+Asterisk drops the device. The bound of ten ends a session whose device keeps sending the
+same token because it can't store what the server answers.
+
+On Linux the app keeps the install key in the same Secret Service (GNOME Keyring, KWallet)
+as the token pair, because Linux has no key store on every computer. There the key proof
+protects against a token that leaked alone, such as a log or a backup of one file, not
+against a copy of the whole keyring. The server sends no nonce for the proof.
+
+If the keyring refuses a renewed pair and the app quits before it is stored, the next
+start has only the token before it. One such renewal is enough to end the session when
+the app used the renewed access token before it quit, as it does when a request asked for
+the renewal: the server answers `401 refresh_reused`, ends the session and writes
+`app_session.refresh_reused`. The person sees the sign-in page with "The new sign-in
+couldn't be stored on this device. Unlock the device or its keyring, check its storage,
+then sign in again." If the renewed pair was never used, the server answers again and the
+person stays signed in.
 
 The database serializes concurrent refreshes for the same install so two requests cannot
 both leave active pairs or invalidate each other in a loop. On SQLite, all writes share
@@ -84,18 +105,25 @@ one connection opened with `BEGIN IMMEDIATE` in WAL mode, so refresh transaction
 after the other without read-to-write lock upgrades. On PostgreSQL (`READ COMMITTED`),
 `POST /api/app/refresh` locks the session row with `SELECT ... FROM app_sessions WHERE id = ? FOR UPDATE`
 before reading `access_used` or `app_refresh_tokens`; a concurrent refresh waits on that
-row lock and then sees the committed `spent`, `spent_at`, `replaced_by` and `access_used`
+row lock and then sees the committed `spent`, `superseded`, `reissues`, `replaced_by` and `access_used`
 values. The first API call or socket upgrade with a new access token marks the pair used
 via `UPDATE app_sessions SET access_used = 1 WHERE id = ? AND access_hash = ?`, which
-waits on the same row lock and fails with `401` if a grace-window retry already replaced
+waits on the same row lock and fails with `401` if a re-issue already replaced
 `access_hash`. Any number of simultaneous refreshes of the same token therefore finish
 with a live session and one usable pair.
 
 Refresh shortly before access expiry or when resuming the app with an expired token.
 Serialise refresh calls for the same install across foreground and background wakes, and
 save both new tokens atomically before using them. If the connection drops before you can
-store the response, retry once with the old refresh token; if the server still refuses
-renewal, wipe local credentials and sign in again.
+store the response, or the server answers 5xx, keep the old refresh token and send it
+again later: only once every proof you sent with it is stale (its `iat` plus 60 seconds,
+plus a margin), so an earlier request that arrives late can't be taken after a later one,
+and then with backoff, so lost answers don't use up the server's ten answers again. Keep
+the count and the time of the last request across a restart, and stay signed in
+meanwhile. Wipe local credentials and
+ask for a new sign-in only on a `401`, and tell the person why: `refresh_reused` (an older
+copy of the sign-in was used, check Sessions), `token_invalid` (the server no longer knows
+the sign-in) or `session_not_kept` (the device did not store the renewed sign-in).
 
 Up to ten installs per account can stay signed in. An additional sign-in evicts the
 least recently used install. A new sign-in using an existing install key replaces
@@ -398,9 +426,11 @@ How it differs from what an admin could already do:
   the device passcode after the chosen timeout.
 - **Stolen refresh token.** The private key is also needed, and a request without a valid
   proof from the install key fails before spent tokens are checked and never ends the
-  session. A valid proof with a spent token revokes the family and records reuse whenever
-  the produced pair has been used, the 20-second retry window has passed or an older
-  ancestor is presented. Serialise refresh calls and store each new pair before using it.
+  session. A valid proof with a spent token revokes the session and records reuse whenever
+  the produced pair has been used, a superseded or older token is presented, or the token
+  came back more than ten times. On Linux the key sits in the same keyring as the tokens,
+  so a copy of the whole keyring carries both (above). Serialise refresh calls and store
+  each new pair before using it.
 - **Photographed QR code.** The first person to use the code can sign in. The short expiry,
   single use and ability to replace the link limit that window. Show the code only while
   setting up a phone and remove an unexpected install from Sessions. Asking whose account a

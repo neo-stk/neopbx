@@ -3869,7 +3869,15 @@ class AppLocalizationsTh extends AppLocalizations {
   String get signInSessionMigrated => 'แอปอัปเดตวิธีเข้าสู่ระบบแล้ว จึงต้องเข้าสู่ระบบอีกครั้ง';
 
   @override
-  String get signInSessionNotSaved => 'ไม่สามารถบันทึกเซสชันที่ต่ออายุได้ โปรดลงชื่อเข้าใช้อีกครั้ง';
+  String get signInSessionNotSaved =>
+      'บันทึกการลงชื่อเข้าใช้ใหม่บนอุปกรณ์นี้ไม่ได้ ปลดล็อกอุปกรณ์หรือพวงกุญแจของอุปกรณ์ ตรวจสอบพื้นที่จัดเก็บ แล้วลงชื่อเข้าใช้อีกครั้ง';
+
+  @override
+  String get signInSessionReused =>
+      'มีการใช้สำเนาเก่าของการลงชื่อเข้าใช้นี้ จึงยุติไว้เพื่อความปลอดภัย ลงชื่อเข้าใช้อีกครั้ง และตรวจดูอุปกรณ์ที่คุณไม่รู้จักในเซสชัน';
+
+  @override
+  String get signInSessionUnknown => 'ระบบโทรศัพท์นี้ไม่รู้จักการลงชื่อเข้าใช้นี้อีกต่อไป ลงชื่อเข้าใช้อีกครั้ง';
 
   @override
   String get signInSetupNewPassword => 'รหัสผ่านใหม่';
