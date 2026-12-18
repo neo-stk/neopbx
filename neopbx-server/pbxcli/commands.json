@@ -9729,7 +9729,7 @@
     {
       "name": "calls hold",
       "summary": "Put a call on hold: the other party hears music on hold.",
-      "description": "Only in an answered call of two. The extension's device hears nothing until neopbx calls resume. Acting for another extension needs call.control in its department.",
+      "description": "The extension's device hears nothing until neopbx calls resume. In a call of three the extension steps out and the other two go on talking without music. Acting for another extension needs call.control in its department.",
       "route": "POST /api/calls/{id}/hold",
       "args": [
         {

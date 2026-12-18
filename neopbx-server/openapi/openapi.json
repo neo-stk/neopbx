@@ -24746,7 +24746,7 @@
           "calls"
         ],
         "summary": "Put a call on hold",
-        "description": "The other party hears music on hold and the extension's device hears nothing until resume. Only in an answered call of two. 409 call_party_not_found when the extension takes no part in the call, call_not_answered, call_has_three_parties, call_held_by_other, call_is_fax when the call is a fax.",
+        "description": "The other party hears music on hold and the extension's device hears nothing until resume. In a call of three the extension steps out: the other two go on talking without music. 409 call_party_not_found when the extension takes no part in the call, call_not_answered, call_held_by_other, call_is_fax when the call is a fax.",
         "security": [
           {
             "session": []
@@ -25130,7 +25130,7 @@
           "calls"
         ],
         "summary": "Merge two calls into a conference of three",
-        "description": "The other party of the extension's call call_id joins this call, and that call ends. The three talk until fewer than two are left.",
+        "description": "The other party of the extension's call call_id joins this call, and that call ends. The three talk until fewer than two are left. When the extension leaves, the other two stay connected unless the call's companions refuse the change, as for a transfer (a recording without consent for them); then the call ends for both.",
         "security": [
           {
             "session": []

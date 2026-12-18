@@ -28,8 +28,9 @@ A call is held in one of two ways.
 
 Either way the journal closes the talk segment with the result `held`, opens a `hold` segment for
 the holding party and, on resume, a new `talk` segment. The live call list says `on_hold` and
-`held_by`. Hold through the API works in a call of two; in a call of three it answers
-`call_has_three_parties`.
+`held_by`. In a call of three, hold through the API takes the holding party out of the bridge:
+the other two go on talking to each other without music, and resume brings the party back. If one of
+the two leaves meanwhile, the call is a held call of two and the one left hears the music.
 
 ## Several calls on one device
 
@@ -106,9 +107,12 @@ with `call_id`, "connect these two calls").
 `POST /api/calls/{id}/merge` with `call_id` joins two calls of an extension into one call of three:
 the other party of the second call moves into the first call's bridge and the second call ends with
 its legs' result `merged`. The three talk in the first call; its segment is `conference`. When a
-party leaves, the other two go on (a `talk` segment again); when one is left, the call ends. The
-extension's phone still holds the first call when it held it before; it hears the others once it
-resumes.
+party leaves, the other two go on (a `talk` segment again); when one is left, the call ends. When
+the extension that merged leaves, the other two stay connected only as a transfer of theirs would
+leave them: the call's companions are asked as for any change of parties (a recording that has no
+consent for the two refuses it), and a refusal ends the call for both, the `conference` segment
+closed with `transfer_refused`. The extension's phone still holds the first call when it held it
+before; it hears the others once it resumes.
 
 A phone that starts a call of three by itself mixes the two calls on the phone. NeoPBX sees two
 calls, each taken off hold, and needs nothing more.

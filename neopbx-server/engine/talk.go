@@ -1,6 +1,10 @@
 package engine
 
-import "github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+import (
+	"errors"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+)
 
 // Talk is the answered call: its parties in the call's bridge, two of
 // them or three in a conference of three. When a party hangs up and fewer
@@ -35,6 +39,27 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if len(c.parties) >= 2 {
 		if leg == c.caller {
 			c.caller = c.parties[0]
+		}
+		if leg == c.builder {
+			// The one who made the call of three left: the other two stay
+			// connected only as a transfer of theirs would leave them
+			// (the call's companions, such as a recording without
+			// consent for the two, may refuse; #283)
+			c.builder = nil
+			if err := c.beforePartyChange(c.rec.Emergency); err != nil && !errors.Is(err, errStopPending) {
+				c.closeSegment("transfer_refused")
+				c.Logger().Info("the other two of a call of three are not left connected", "err", err)
+				c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal)
+				return
+			}
+		}
+		if leg == c.holder {
+			c.holder = nil
+			c.holdChanged()
+		} else if c.holder != nil && len(c.parties) == 2 {
+			// The one who stepped out of a call of three holds a call of
+			// two now: the other hears the music
+			c.startBridgeMOH()
 		}
 		c.closeSegment("left")
 		c.openTalk()
