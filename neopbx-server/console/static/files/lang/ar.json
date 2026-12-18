@@ -6562,6 +6562,7 @@
     "delete_title": "حذف الاجتماع؟",
     "deleted_done": "تم حذف الاجتماع {name}.",
     "dial_in_bus_down": "مفعّل، لكن ناقل الاجتماعات (Valkey) لا يستجيب: يسمع المتصلون أن الاجتماعات غير متاحة",
+    "dial_in_fence_down": "مفعّل، لكن منافذ الصوت في LiveKit SIP غير مقصورة على هذا الجهاز (يحتاج neopbx-meetings-fence إلى nftables): يسمع المتصلون أن الاجتماعات غير متاحة",
     "dial_in_sip_down": "مفعّل، لكن LiveKit SIP لا يستجيب: يسمع المتصلون أن الاجتماعات غير متاحة",
     "download_ics": "تنزيل الدعوة",
     "edit_menu": "تعديل…",

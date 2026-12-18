@@ -6562,6 +6562,7 @@
     "delete_title": "Poistetaanko kokous?",
     "deleted_done": "Kokous {name} poistettu.",
     "dial_in_bus_down": "Päällä, mutta kokousväylä (Valkey) ei vastaa: soittajat kuulevat, että kokoukset eivät ole käytettävissä",
+    "dial_in_fence_down": "Päällä, mutta LiveKit SIP:n ääniportteja ei ole rajattu tähän koneeseen (neopbx-meetings-fence tarvitsee nftablesin): soittajat kuulevat, että kokoukset eivät ole käytettävissä",
     "dial_in_sip_down": "Päällä, mutta LiveKit SIP ei vastaa: soittajat kuulevat, että kokoukset eivät ole käytettävissä",
     "download_ics": "Lataa kutsu",
     "edit_menu": "Muokkaa…",

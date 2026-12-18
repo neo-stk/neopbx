@@ -6562,6 +6562,7 @@
     "delete_title": "Hapus rapat?",
     "deleted_done": "Rapat {name} dihapus.",
     "dial_in_bus_down": "Aktif, tetapi bus rapat (Valkey) tidak menjawab: penelepon mendengar bahwa rapat tidak tersedia",
+    "dial_in_fence_down": "Aktif, tetapi port audio LiveKit SIP tidak dibatasi ke mesin ini (neopbx-meetings-fence memerlukan nftables): penelepon mendengar bahwa rapat tidak tersedia",
     "dial_in_sip_down": "Aktif, tetapi LiveKit SIP tidak menjawab: penelepon mendengar bahwa rapat tidak tersedia",
     "download_ics": "Unduh undangan",
     "edit_menu": "Edit…",

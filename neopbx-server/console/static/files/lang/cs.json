@@ -6562,6 +6562,7 @@
     "delete_title": "Smazat schůzku?",
     "deleted_done": "Schůzka {name} smazána.",
     "dial_in_bus_down": "Zapnuto, ale sběrnice schůzek (Valkey) neodpovídá: volající uslyší, že schůzky nejsou dostupné",
+    "dial_in_fence_down": "Zapnuto, ale zvukové porty LiveKit SIP nejsou omezeny na tento stroj (neopbx-meetings-fence potřebuje nftables): volající uslyší, že schůzky nejsou dostupné",
     "dial_in_sip_down": "Zapnuto, ale LiveKit SIP neodpovídá: volající uslyší, že schůzky nejsou dostupné",
     "download_ics": "Stáhnout pozvánku",
     "edit_menu": "Upravit…",

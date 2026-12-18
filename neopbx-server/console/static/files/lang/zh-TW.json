@@ -6562,6 +6562,7 @@
     "delete_title": "刪除會議？",
     "deleted_done": "已刪除會議 {name}。",
     "dial_in_bus_down": "已開啟，但會議匯流排 (Valkey) 沒有回應：來電者會聽到會議無法使用",
+    "dial_in_fence_down": "已開啟，但 LiveKit SIP 的音訊連接埠未限制在本機 (neopbx-meetings-fence 需要 nftables)：來電者會聽到會議無法使用",
     "dial_in_sip_down": "已開啟，但 LiveKit SIP 沒有回應：來電者會聽到會議無法使用",
     "download_ics": "下載邀請",
     "edit_menu": "編輯…",

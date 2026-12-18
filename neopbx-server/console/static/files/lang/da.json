@@ -6562,6 +6562,7 @@
     "delete_title": "Slet mødet?",
     "deleted_done": "Mødet {name} er slettet.",
     "dial_in_bus_down": "Til, men mødebussen (Valkey) svarer ikke: opkaldere hører, at møder ikke er tilgængelige",
+    "dial_in_fence_down": "Til, men LiveKit SIPs lydporte er ikke begrænset til denne maskine (neopbx-meetings-fence kræver nftables): opkaldere hører, at møder ikke er tilgængelige",
     "dial_in_sip_down": "Til, men LiveKit SIP svarer ikke: opkaldere hører, at møder ikke er tilgængelige",
     "download_ics": "Download invitation",
     "edit_menu": "Rediger…",

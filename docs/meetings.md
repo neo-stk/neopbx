@@ -278,6 +278,30 @@ COMPOSE_PROFILES=meetings
 in `.env` and `neopbx-docker.sh update`. Open the media ports (UDP 50000 to 50999, TCP 7881) in the
 firewall. The installer checks that they are free when meetings are on.
 
+LiveKit SIP opens each call's RTP socket on every address, on the 200 UDP ports after the media
+range. With `meetings-dial-in` the service `meetings-fence` keeps those ports to this machine
+(#2407):
+
+- It runs the server's image as root with `NET_ADMIN` alone, a read-only root and the host's
+  network, in the server's group to read the meetings folder. Its only input is the `rtp_port` line
+  of the `sip.yaml` LiveKit SIP runs on, read as two numbers.
+- It writes the table `inet neopbx_meetings_neopbx` with one rule: UDP to those ports that does not
+  come in on the loopback is dropped. Every second it checks the table is exactly its own for the
+  ports in `sip.yaml`, and writes it again if not: after a firewall reload that flushed the ruleset,
+  the ports are open for up to a second. A change of the media ports moves the table the same way.
+- While the table holds them, it keeps a mark in a folder in memory and touches it every second. A
+  mark older than 30 seconds, or for other ports, counts as none.
+- LiveKit SIP's container starts its program only behind a fresh mark for the ports in `sip.yaml`,
+  also after a reboot, when Docker starts the containers in no order. When the server writes other
+  ports into `sip.yaml`, it ends LiveKit SIP, and the container starts again behind the fence for
+  them.
+- The server offers dial-in only while there is such a mark. Otherwise the meetings page says the
+  fence is down (`dial_in_state` `fence_down`), and callers hear that meetings are unavailable.
+- `install` and `update` with the profile check first that nftables takes the table, and stop with
+  the reason when it does not. An update starts the fence once the server is healthy. An update
+  without the profile removes LiveKit SIP, then the fence with its table and mark; `uninstall`
+  removes them too. The table stays when the fence only stops.
+
 ### The native install
 
 With `NEOPBX_MEETINGS=on` in `/etc/neopbx/neopbx.env`, `neopbx.sh install` and `update` fetch

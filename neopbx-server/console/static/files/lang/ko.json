@@ -6562,6 +6562,7 @@
     "delete_title": "회의를 삭제할까요?",
     "deleted_done": "{name} 회의를 삭제했습니다.",
     "dial_in_bus_down": "켜짐, 하지만 회의 버스(Valkey)가 응답하지 않습니다: 발신자는 회의를 사용할 수 없다는 안내를 듣습니다",
+    "dial_in_fence_down": "켜짐, 하지만 LiveKit SIP의 오디오 포트가 이 컴퓨터로 제한되지 않았습니다(neopbx-meetings-fence에는 nftables가 필요합니다): 발신자는 회의를 사용할 수 없다는 안내를 듣습니다",
     "dial_in_sip_down": "켜짐, 하지만 LiveKit SIP가 응답하지 않습니다: 발신자는 회의를 사용할 수 없다는 안내를 듣습니다",
     "download_ics": "초대 다운로드",
     "edit_menu": "편집…",

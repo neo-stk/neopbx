@@ -6562,6 +6562,7 @@
     "delete_title": "Eliminare la riunione?",
     "deleted_done": "Riunione {name} eliminata.",
     "dial_in_bus_down": "Attivo, ma il bus delle riunioni (Valkey) non risponde: chi chiama sente che le riunioni non sono disponibili",
+    "dial_in_fence_down": "Attivo, ma le porte audio di LiveKit SIP non sono limitate a questa macchina (neopbx-meetings-fence richiede nftables): chi chiama sente che le riunioni non sono disponibili",
     "dial_in_sip_down": "Attivo, ma LiveKit SIP non risponde: chi chiama sente che le riunioni non sono disponibili",
     "download_ics": "Scarica invito",
     "edit_menu": "Modifica…",

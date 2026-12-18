@@ -443,6 +443,164 @@ server_started=$(docker inspect -f '{{.State.StartedAt}}' $SERVER)
 fw_stop_check helper_stop helper_start helper_table
 [ "$(docker inspect -f '{{.State.StartedAt}}' $SERVER)" = "$server_started" ] || fail "the server was restarted with the helper"
 
+step "dial-in by phone: the meetings fence keeps LiveKit SIP's RTP ports to this machine (#2407)"
+keep_logs
+FENCE=neopbx-meetings-fence
+SIP=neopbx-livekit-sip
+FENCE_TABLE=neopbx_meetings_neopbx
+# nft_in_host ARGS...: nft on the host's ruleset, through a container that
+# holds only the right to read and change the firewall
+nft_in_host() {
+	docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint nft \
+		"$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$@"
+}
+fence_table() { nft_in_host list table inet "$FENCE_TABLE"; }
+fence_rule() { grep -qF "iifname != \"lo\" udp dport $1 drop" <<<"$(fence_table 2>/dev/null)"; }
+# meetings_logs: the meetings containers' state and log, on a failure
+meetings_logs() {
+	docker ps -a --filter name=neopbx- --format '{{.Names}} {{.Status}}' >&2 || true
+	local c
+	for c in $FENCE $SIP neopbx-livekit neopbx-valkey; do
+		printf -- '--- %s\n' "$c" >&2
+		docker logs --tail 30 "$c" 2>&1 | LC_ALL=C tr -d '\000-\010\013-\037\177' >&2 || true
+	done
+}
+# set_env KEY VALUE: the one line that sets the key in .env
+set_env() {
+	sed -i -E "/^#? ?$1=/d" "$DIR/.env"
+	printf '%s=%s\n' "$1" "$2" >>"$DIR/.env"
+}
+# until_or_logs WHAT SECONDS COMMAND...: wait_for that shows the meetings
+# containers when it gives up
+until_or_logs() {
+	local what=$1 seconds=$2 i
+	shift 2
+	for ((i = 0; i < seconds; i++)); do
+		"$@" >/dev/null 2>&1 && return 0
+		sleep 1
+	done
+	meetings_logs
+	fail "$what (waited $seconds s)"
+}
+set_env NEOPBX_MEETINGS on
+set_env NEOPBX_MEETINGS_DIAL_IN on
+set_env COMPOSE_PROFILES meetings,meetings-dial-in
+bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-dial-in.out" 2>&1 || {
+	cat "$work/update-dial-in.out"
+	meetings_logs
+	fail "the update that turns dial-in on failed"
+}
+grep -q "nftables takes the meetings fence's table" "$work/update-dial-in.out" || fail "the update did not check nftables: $(cat "$work/update-dial-in.out")"
+[ "$(health $FENCE)" = healthy ] || fail "the fence is $(health $FENCE)"
+[ "$(caps $FENCE CapEff)" = 0000000000001000 ] && [ "$(caps $FENCE CapBnd)" = 0000000000001000 ] ||
+	fail "the fence holds $(caps $FENCE CapEff) (bounding $(caps $FENCE CapBnd)), not NET_ADMIN alone"
+[ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}}' $FENCE)" = "true host" ] ||
+	fail "the fence's root or network: $(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}}' $FENCE)"
+mounts=$(docker inspect -f '{{range .Mounts}}{{.Destination}}:{{.RW}}{{"\n"}}{{end}}' $FENCE | sed '/^$/d' | sort | paste -sd ' ')
+[ "$mounts" = "/meetings:false /run/neopbx-meetings-fence:true" ] || fail "the fence mounts $mounts"
+fence_rule 51000-51199 || fail "the fence's table: $(fence_table 2>&1)"
+pass "an update with dial-in starts the fence, which holds NET_ADMIN alone, reads the meetings folder only and drops UDP to 51000-51199 that does not come in on the loopback"
+# As an admin starts the services of the profiles: the manager's start,
+# which keeps the firewall helper's file in the project
+bash "$manager" start >"$work/start-dial-in.out" 2>&1 || {
+	cat "$work/start-dial-in.out"
+	meetings_logs
+	fail "start with dial-in failed"
+}
+sip_runs() { grep -qx livekit-sip <<<"$(docker exec $SIP sh -c 'cat /proc/[0-9]*/comm 2>/dev/null')"; }
+sip_waits() { [ "$(docker inspect -f '{{.State.Running}}' $SIP 2>/dev/null)" = true ] && ! sip_runs; }
+until_or_logs "LiveKit SIP runs" 120 sip_runs
+sign_in
+dial_in_is() { grep -q "\"dial_in_state\":\"$1\"" <<<"$(curl -fsS -b "$work/jar" "$BASE/api/meetings/status")"; }
+until_or_logs "dial-in offered" 90 dial_in_is ok
+pass "LiveKit SIP runs once the fence is in, and the server offers dial-in"
+# A packet that comes in on another interface than the loopback: from a
+# container on Docker's bridge to the host's address there. A listener on
+# every address of the host, in LiveKit SIP's RTP ports and just after
+# them, gets what reaches it; the loopback is the control.
+gw=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+[ -n "$gw" ] || fail "Docker's bridge has no gateway address"
+fence_got() {
+	local port=$1
+	rm -f "$work/fence-got"
+	python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("0.0.0.0", int(sys.argv[1])))
+s.settimeout(6)
+got = []
+try:
+    while True:
+        got.append(s.recvfrom(100)[0].decode().strip())
+except socket.timeout:
+    pass
+open(sys.argv[2], "w").write(" ".join(sorted(got)))' "$port" "$work/fence-got" &
+	local listener=$!
+	sleep 1
+	docker run --rm --network bridge --entrypoint /bin/sh "$(docker inspect -f '{{.Config.Image}}' $SERVER)" \
+		-c 'echo bridge | nc -u -w1 "$1" "$2"' _ "$gw" "$port" >/dev/null 2>&1 || true
+	python3 -c 'import socket, sys; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"loopback", ("127.0.0.1", int(sys.argv[1])))' "$port"
+	wait "$listener" || true
+	cat "$work/fence-got" 2>/dev/null || echo "no log"
+}
+[ "$(fence_got 51200)" = "bridge loopback" ] || fail "past LiveKit SIP's RTP ports the listener did not get both packets: $(fence_got 51200)"
+[ "$(fence_got 51150)" = "loopback" ] || fail "the fence let UDP from $gw reach LiveKit SIP's RTP ports: $(fence_got 51150)"
+pass "UDP from Docker's bridge reaches port 51200 but not 51150, among LiveKit SIP's RTP ports; the loopback reaches both"
+# Other media ports, so other RTP ports for LiveKit SIP: the server writes
+# them into sip.yaml, the fence follows, and LiveKit SIP starts again
+# behind it for them
+restarts_before=$(restarts $SIP)
+set_env NEOPBX_MEETINGS_RTC_PORT_START 40000
+set_env NEOPBX_MEETINGS_RTC_PORT_END 40999
+bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-dial-in-ports.out" 2>&1 || {
+	cat "$work/update-dial-in-ports.out"
+	meetings_logs
+	fail "the update with other media ports failed"
+}
+until_or_logs "the fence on 41000-41199" 60 fence_rule 41000-41199
+sip_restarted() { [ "$(restarts $SIP)" -gt "$restarts_before" ] && sip_runs; }
+until_or_logs "LiveKit SIP started again for the new ports" 60 sip_restarted
+grep -q "The RTP ports in sip.yaml changed from 51000-51199 to 41000-41199" <<<"$(docker logs $SIP 2>&1)" ||
+	fail "LiveKit SIP does not say why it started again"
+until_or_logs "dial-in offered on the new ports" 60 dial_in_is ok
+[ "$(fence_got 41150)" = "loopback" ] || fail "the fence let UDP from $gw reach LiveKit SIP's new RTP ports: $(fence_got 41150)"
+pass "with other media ports the fence drops UDP to 41000-41199 from Docker's bridge, and LiveKit SIP started again for them"
+# As after a reboot: no mark and no fence. LiveKit SIP waits for it, and
+# the server says why dial-in is not offered
+docker stop $FENCE >/dev/null
+rm -f "$(docker volume inspect -f '{{.Mountpoint}}' neopbx_meetings-fence)/ready"
+docker restart $SIP >/dev/null
+until_or_logs "LiveKit SIP waiting for the fence" 30 sip_waits
+grep -q "Waiting for the meetings fence" <<<"$(docker logs --since 1m $SIP 2>&1)" || fail "LiveKit SIP does not say what it waits for"
+until_or_logs "dial-in refused with the fence down" 60 dial_in_is fence_down
+docker start $FENCE >/dev/null
+until_or_logs "LiveKit SIP runs once the fence is back" 60 sip_runs
+until_or_logs "dial-in offered again" 60 dial_in_is ok
+pass "without the fence's mark LiveKit SIP waits and the server says fence_down; with the fence back both go on"
+# Dial-in off: LiveKit SIP goes, then the fence with its table
+set_env COMPOSE_PROFILES meetings
+set_env NEOPBX_MEETINGS_DIAL_IN off
+bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-dial-in-off.out" 2>&1 || {
+	cat "$work/update-dial-in-off.out"
+	fail "the update that turns dial-in off failed"
+}
+docker inspect $SIP >/dev/null 2>&1 && fail "LiveKit SIP's container is still there"
+docker inspect $FENCE >/dev/null 2>&1 && fail "the fence's container is still there"
+tables=$(nft_in_host list tables) || fail "nft does not list the tables"
+grep -q "$FENCE_TABLE" <<<"$tables" && fail "the table inet $FENCE_TABLE is still there: $tables"
+pass "an update without dial-in removes LiveKit SIP, the fence and its table"
+# Meetings off again for the steps after this one
+set_env NEOPBX_MEETINGS off
+set_env COMPOSE_PROFILES ""
+set_env NEOPBX_MEETINGS_RTC_PORT_START 50000
+set_env NEOPBX_MEETINGS_RTC_PORT_END 50999
+docker rm -f neopbx-livekit neopbx-valkey >/dev/null
+bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-meetings-off.out" 2>&1 || {
+	cat "$work/update-meetings-off.out"
+	fail "the update that turns meetings off failed"
+}
+wait_for "the link after meetings went" 60 connected
+
 step "the way back from the last update that replaced the server (#123)"
 keep_logs
 # A session from after the update: the restore of the backup from before

@@ -6562,6 +6562,7 @@
     "delete_title": "Usunąć spotkanie?",
     "deleted_done": "Usunięto spotkanie {name}.",
     "dial_in_bus_down": "Włączone, ale magistrala spotkań (Valkey) nie odpowiada: dzwoniący słyszą, że spotkania są niedostępne",
+    "dial_in_fence_down": "Włączone, ale porty audio LiveKit SIP nie są ograniczone do tej maszyny (neopbx-meetings-fence wymaga nftables): dzwoniący słyszą, że spotkania są niedostępne",
     "dial_in_sip_down": "Włączone, ale LiveKit SIP nie odpowiada: dzwoniący słyszą, że spotkania są niedostępne",
     "download_ics": "Pobierz zaproszenie",
     "edit_menu": "Edytuj…",

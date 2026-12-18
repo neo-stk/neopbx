@@ -6562,6 +6562,7 @@
     "delete_title": "Törlöd a megbeszélést?",
     "deleted_done": "{name} megbeszélés törölve.",
     "dial_in_bus_down": "Be, de a megbeszélések busza (Valkey) nem válaszol: a hívók azt hallják, hogy a megbeszélések nem érhetők el",
+    "dial_in_fence_down": "Be, de a LiveKit SIP hangportjai nincsenek erre a gépre korlátozva (a neopbx-meetings-fence-hez nftables kell): a hívók azt hallják, hogy a megbeszélések nem érhetők el",
     "dial_in_sip_down": "Be, de a LiveKit SIP nem válaszol: a hívók azt hallják, hogy a megbeszélések nem érhetők el",
     "download_ics": "Meghívó letöltése",
     "edit_menu": "Szerkesztés…",

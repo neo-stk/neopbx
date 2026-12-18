@@ -6562,6 +6562,7 @@
     "delete_title": "会議を削除しますか？",
     "deleted_done": "会議「{name}」を削除しました。",
     "dial_in_bus_down": "オン、ただし会議バス (Valkey) が応答しません: 発信者には会議を利用できないと案内されます",
+    "dial_in_fence_down": "オン、ただし LiveKit SIP の音声ポートがこのマシンに限定されていません (neopbx-meetings-fence には nftables が必要です): 発信者には会議を利用できないと案内されます",
     "dial_in_sip_down": "オン、ただし LiveKit SIP が応答しません: 発信者には会議を利用できないと案内されます",
     "download_ics": "招待をダウンロード",
     "edit_menu": "編集…",

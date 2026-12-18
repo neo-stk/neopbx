@@ -6562,6 +6562,7 @@
     "delete_title": "Xóa cuộc họp?",
     "deleted_done": "Đã xóa cuộc họp {name}.",
     "dial_in_bus_down": "Đang bật, nhưng bus cuộc họp (Valkey) không phản hồi: người gọi nghe rằng cuộc họp không khả dụng",
+    "dial_in_fence_down": "Đang bật, nhưng các cổng âm thanh của LiveKit SIP không được giới hạn trong máy này (neopbx-meetings-fence cần nftables): người gọi nghe rằng cuộc họp không khả dụng",
     "dial_in_sip_down": "Đang bật, nhưng LiveKit SIP không phản hồi: người gọi nghe rằng cuộc họp không khả dụng",
     "download_ics": "Tải lời mời",
     "edit_menu": "Sửa…",

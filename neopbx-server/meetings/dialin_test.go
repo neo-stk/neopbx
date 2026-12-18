@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
+	"github.com/neodeskapp/neopbx/neopbx-server/meetingsfence"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
@@ -491,6 +494,34 @@ func TestDialInIsOfferedOnlyWhileLiveKitSIPAndTheBusAnswer(t *testing.T) {
 	}
 	if got := state(); got != DialInOK {
 		t.Fatalf("with both up: %s", got)
+	}
+	// The Docker install's fence (#2407): without its mark LiveKit SIP's
+	// RTP ports are not kept to this machine
+	mark := filepath.Join(t.TempDir(), "ready")
+	w.svc.settings.FenceMark = mark
+	w.svc.settings.SIPRTPStart, w.svc.settings.SIPRTPEnd = 51000, 51199
+	if got := state(); got != DialInFenceDown {
+		t.Errorf("without the fence's mark: %s", got)
+	}
+	for _, c := range []struct {
+		name, ports string
+		age         time.Duration
+		want        string
+	}{
+		{"for other ports", "52000-52199", 0, DialInFenceDown},
+		{"half a minute old", "51000-51199", meetingsfence.MarkMaxAge + time.Second, DialInFenceDown},
+		{"fresh, for its ports", "51000-51199", 0, DialInOK},
+	} {
+		if err := os.WriteFile(mark, []byte("neopbx_meetings_neopbx\niifname != \"lo\" udp dport "+c.ports+" drop\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		at := time.Now().Add(-c.age)
+		if err := os.Chtimes(mark, at, at); err != nil {
+			t.Fatal(err)
+		}
+		if got := state(); got != c.want {
+			t.Errorf("with a mark %s: %s", c.name, got)
+		}
 	}
 	w.sfu.SetBusDown(true)
 	if got := state(); got != DialInBusUnreachable {
