@@ -1,15 +1,27 @@
 # The programs the native install's dial-in by phone needs and NeoPBX
 # builds itself (#2257, install/bundled/): LiveKit SIP and Valkey, built
 # from their pinned commits for amd64 and arm64 and checked on every system
-# the native install takes. Artifacts only, kept a week: nothing is
-# published, pushed or pinned.
+# the native install takes.
 #
-# It runs for a pull request that changes install/bundled/ or this file,
-# and by hand: gh workflow run native-bundled.yml --ref BRANCH
+# On main it publishes each tarball as one blob, whose digest is the
+# tarball's SHA-256, to the public packages
+# ghcr.io/neodeskapp/neopbx-livekit-sip and ghcr.io/neodeskapp/neopbx-valkey,
+# tagged "<version>-<recipe hash>-linux-<arch>" (install/bundled/ref.sh). A
+# tag that exists already stays as it is. install/neopbx.sh pins those
+# digests by hand, in a pull request after the recipe's.
+#
+# It runs for a pull request that changes install/bundled/ or this file
+# (build and check only), on main for such a change, and by hand:
+# gh workflow run native-bundled.yml --ref main
 name: Native bundled builds
 
 on:
   pull_request:
+    paths:
+      - install/bundled/**
+      - .github/workflows/native-bundled.yml
+  push:
+    branches: [main]
     paths:
       - install/bundled/**
       - .github/workflows/native-bundled.yml
@@ -74,3 +86,75 @@ jobs:
           path: dist
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    name: publish the tarballs
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ORAS_VERSION: 1.3.6
+      ORAS_SHA256: 66fb0ad7206f3f6fa77ed5b552049d364ccf4b50b1684554f731f76302b52ca0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: native-bundled-*
+          path: tarballs
+          merge-multiple: true
+
+      - name: Install oras
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/oras.tar.gz" \
+            "https://github.com/oras-project/oras/releases/download/v$ORAS_VERSION/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
+          echo "$ORAS_SHA256  $RUNNER_TEMP/oras.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/oras.tar.gz" -C "$RUNNER_TEMP/bin" oras
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # One blob per tarball, so the registry's digest is the tarball's
+      # SHA-256, which install/neopbx.sh pins and checks after the download
+      - name: Publish LiveKit SIP and Valkey
+        run: |
+          . install/bundled/pins.env
+          for name in livekit-sip valkey; do
+            ref=$(install/bundled/ref.sh "$name")
+            case "$name" in livekit-sip) version=$LIVEKIT_SIP_VERSION ;; valkey) version=$VALKEY_VERSION ;; esac
+            for arch in amd64 arm64; do
+              f=neopbx-$name-$version-linux-$arch.tar.gz
+              target=ghcr.io/neodeskapp/neopbx-$name:$ref-linux-$arch
+              (cd tarballs && sha256sum -c "$f.sha256")
+              if manifest=$(oras manifest fetch "$target" 2>/dev/null); then
+                echo "$target is published already ($(jq -r '[.layers[] | .digest] | join(" ")' <<<"$manifest")); it stays" |
+                  tee -a "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
+              (cd tarballs && oras push "$target" \
+                --artifact-type "application/vnd.neopbx.$name.tarball.v1" \
+                --annotation "org.opencontainers.image.source=https://github.com/neodeskapp/neopbx" \
+                --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
+                --annotation "org.opencontainers.image.version=$version" \
+                --annotation "org.opencontainers.image.description=$name $version as NeoPBX builds it for the native install, linux/$arch; recipe install/bundled/ at $GITHUB_SHA" \
+                "$f:application/gzip")
+              got=$(oras manifest fetch "$target" | jq -r '[.layers[] | .digest] | join(" ")')
+              want=sha256:$(cut -d' ' -f1 "tarballs/$f.sha256")
+              if [ "$got" != "$want" ]; then
+                echo "$target holds $got, the tarball is $want"
+                exit 1
+              fi
+              echo "Published $target ($want)" >> "$GITHUB_STEP_SUMMARY"
+            done
+          done

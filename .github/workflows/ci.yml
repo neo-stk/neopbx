@@ -1272,27 +1272,10 @@ jobs:
           done
           ls -l dist/first dist/second
 
-      # LiveKit SIP and Valkey for the dial-in part (#2257): built from
-      # install/bundled's pins, kept between runs by those pins
-      - name: Keep the builds of LiveKit SIP and Valkey
-        id: bundled
-        uses: ./.github/actions/cache
-        with:
-          path: dist-bundled
-          key: native-bundled-amd64-${{ hashFiles('install/bundled/**') }}
-
-      - uses: ./.github/actions/go
-        if: steps.bundled.outputs.cache-hit != 'true'
-
-      - name: Build LiveKit SIP and Valkey
-        if: steps.bundled.outputs.cache-hit != 'true'
-        run: |
-          install/bundled/build.sh livekit-sip dist-bundled
-          install/bundled/build.sh valkey dist-bundled
-
+      # LiveKit SIP and Valkey for the dial-in part (#2257) come from their
+      # packages by the digests install/neopbx.sh pins
       - name: Install, sign in, update, roll back, stop the server, update Asterisk, uninstall, purge
         run: |
-          cp dist-bundled/neopbx-* dist/first/
           install/test/native-container.sh "${{ matrix.system }}" dist/first dist/second
 
   # The VM image, built, booted and updated (.github/workflows/vm-image.yml)
