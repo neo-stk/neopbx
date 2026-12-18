@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -587,6 +588,87 @@ func TestTheFailsafeFollowsNoRedirect(t *testing.T) {
 			t.Errorf("the redirect placed a call: %+v", r)
 		}
 	}
+	pbx.StartEngine()
+	pbx.AssertIdle(pbx.Context())
+}
+
+// While the server is down, a call from outside rings the fallback's
+// device and its outside number, and that number forwards back here (a
+// mobile that forwards to the office). The call that comes back arrives
+// from the provider as a new call without the failsafe's mark, as over
+// the public network: the failsafe rings the outside number at most once
+// per ring time and 15 s, so the loop ends at one call out (#111). A
+// second caller within that time rings the device only; one after it
+// rings the outside number again.
+func TestTheInboundFailsafeDoesNotLoopThroughAFallbackNumberThatForwardsBack(t *testing.T) {
+	t.Parallel()
+	const ring = 8
+	back := carriersim.AddressDID(9)
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: failsafeUsers(),
+		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}, {User: "outside2"}, {User: "outside3"}}},
+		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
+			// A number the provider routes back to this server, which the
+			// configuration does not know as one of its own
+			cfg.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, Number: back, TrunkID: calls.TrunkAddress, RingSeconds: ring}
+			for i := range cfg.Trunks {
+				cfg.Trunks[i].DIDs = slices.DeleteFunc(cfg.Trunks[i].DIDs, func(d string) bool { return d == back })
+			}
+			return nil
+		},
+	})
+	ctx := pbx.Context()
+	callers := map[string]*phonefarm.Phone{}
+	for _, u := range []string{"outside", "outside2", "outside3"} {
+		ph, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, u)
+		must(t, err)
+		callers[u] = ph
+	}
+	b1 := pbx.Phone("b1")
+	placed := func() int {
+		t.Helper()
+		recs, err := pbx.Carrier.Records(pbx.Context())
+		must(t, err)
+		n := 0
+		for _, r := range recs {
+			if r.Source == "pbx" {
+				n++
+			}
+		}
+		return n
+	}
+	call := func(who string) *phonefarm.Call {
+		t.Helper()
+		ctx := pbx.Context()
+		out, err := callers[who].Dial(ctx, carriersim.AddressDID(0))
+		must(t, err)
+		in, err := b1.WaitCall(ctx)
+		must(t, err)
+		_ = in
+		return out
+	}
+	pbx.StopEngine()
+	start := time.Now()
+	first := call("outside")
+	time.Sleep(5 * time.Second)
+	if n := placed(); n != 1 {
+		t.Fatalf("the first caller: the failsafe placed %d calls to the outside number, want one", n)
+	}
+	second := call("outside2")
+	time.Sleep(2 * time.Second)
+	if n := placed(); n != 1 {
+		t.Errorf("a second caller within the window: %d calls to the outside number, want still one", n)
+	}
+	_ = first.Hangup(ctx)
+	_ = second.Hangup(ctx)
+	time.Sleep(time.Duration(ring+15)*time.Second - time.Since(start) + time.Second)
+	third := call("outside3")
+	time.Sleep(2 * time.Second)
+	if n := placed(); n != 2 {
+		t.Errorf("a caller after the window: %d calls to the outside number, want two", n)
+	}
+	_ = third.Hangup(ctx)
+	time.Sleep(time.Duration(ring) * time.Second)
 	pbx.StartEngine()
 	pbx.AssertIdle(pbx.Context())
 }

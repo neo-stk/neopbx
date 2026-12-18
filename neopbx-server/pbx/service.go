@@ -1674,7 +1674,8 @@ func failsafeChannelIn(out string) bool {
 // inboundFailsafe are the contexts of the failsafe that take calls coming
 // in on a line; every other one serves the PBX's own phones, which reach
 // only emergency numbers there.
-var inboundFailsafe = map[string]bool{astconf.FailsafeInboundContext: true, astconf.FailsafeBlocksContext: true}
+var inboundFailsafe = map[string]bool{astconf.FailsafeInboundContext: true, astconf.FailsafeBlocksContext: true,
+	astconf.FailsafeMarkContext: true}
 
 // failsafeChannels reads "core show channels concise": whether a channel
 // is in a context of the failsafe, and whether one is in a context of an

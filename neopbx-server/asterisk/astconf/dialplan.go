@@ -910,11 +910,50 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		ring = 60
 	}
 	steps, version := blockSteps(fb.Blocks.Patterns)
-	renderCallerCheck(w, fb.Blocks, version)
-	w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, dialOptions))
+	options := dialOptions
+	if fb.Number != "" {
+		// A call to the fallback number carries the failsafe's mark: when
+		// that number forwards back here (a mobile that forwards to the
+		// office), the call that comes back with it is refused at once,
+		// so the failsafe does not dial out again until the line's
+		// channels run out (#111). A provider that drops unknown headers
+		// sends it back without the mark.
+		w.dialplan(fmt.Sprintf(`exten => s,1,GotoIf($["${PJSIP_HEADER(read,%s)}" != ""]?looped)`, FailsafeMarkHeader))
+		options += "b(" + FailsafeMarkContext + "^s^1)"
+	}
+	renderCallerCheck(w, fb.Blocks, version, fb.Number != "")
+	if fb.Number == "" {
+		w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, options))
+	} else {
+		// The outside number is rung at most once per ring time and 15 s
+		// (#111): a call its number forwards back here, which comes in
+		// from the provider as a new call without the mark, rings only
+		// the devices, and the loop ends at one call out. The time ages
+		// out by itself, after a crash or a restart of Asterisk too.
+		window := ring + fallbackWindowExtra
+		w.dialplan(fmt.Sprintf(" same => n(ring),GotoIf($[${EPOCH} - 0${DB(%s)} < %d]?recent)", fallbackKey, window))
+		w.dialplan(fmt.Sprintf(" same => n,Set(DB(%s)=${EPOCH})", fallbackKey))
+		w.dialplan(fmt.Sprintf(" same => n,Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, options))
+		w.dialplan(" same => n,Hangup()")
+		devices := sortedEndpoints(fb.DeviceIDs)
+		if len(devices) > 0 {
+			w.dialplan(fmt.Sprintf(" same => n(recent),Dial(%s,%d,%s)", strings.Join(devices, "&"), ring, dialOptions))
+		} else {
+			w.dialplan(" same => n(recent),Log(NOTICE,The failsafe rang its fallback number less than its ring time ago and refused ${CHANNEL})")
+			w.dialplan(" same => n,Hangup(34)")
+		}
+	}
 	w.dialplan(" same => n,Hangup()")
 	w.dialplan(" same => n(blocked),Log(NOTICE,The failsafe refused a caller the server blocks on ${CHANNEL})")
 	w.dialplan(" same => n,Hangup(21)")
+	if fb.Number != "" {
+		w.dialplan(" same => n(looped),Log(NOTICE,The failsafe refused a call its fallback number sent back on ${CHANNEL})")
+		w.dialplan(" same => n,Hangup(34)")
+		w.section(FailsafeMarkContext, "Before the failsafe rings the fallback destination, each call it places gets",
+			"the failsafe's mark, so one that comes back here is known.")
+		w.dialplan(fmt.Sprintf("exten => s,1,Set(PJSIP_HEADER(add,%s)=1)", FailsafeMarkHeader))
+		w.dialplan(" same => n,Return()")
+	}
 	w.section(FailsafeBlocksContext, "The steps of the inbound failsafe's block check: each returns 1 when the",
 		"caller's E.164 number matches one of its blocks; a step past the last returns end.")
 	w.dialplan("exten => _X!,1,Return(end)")
@@ -922,6 +961,15 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.dialplan(fmt.Sprintf(`exten => %d,1,Return(${REGEX("%s" ${%s})})`, i+1, st, blockE164Var))
 	}
 }
+
+// fallbackKey is where the inbound failsafe keeps, in Asterisk's
+// database, when it last rang the fallback's outside number, and
+// fallbackWindowExtra the seconds past the ring time in which it does not
+// ring it again (#111).
+const (
+	fallbackKey         = "neopbx-failsafe/fallback"
+	fallbackWindowExtra = 15
+)
 
 // FailsafeBlocksContext holds the steps of the inbound failsafe's block
 // check, one extension each, so their number never moves a priority of
@@ -1000,11 +1048,15 @@ func blockSteps(patterns []string) (steps []string, version string) {
 // goes into an expression is digits and a leading plus by then, and the
 // caller's bytes go through FILTER one at a time, as in
 // CallerNumberContext.
-func renderCallerCheck(w *confWriter, bl CallerBlocks, version string) {
+func renderCallerCheck(w *confWriter, bl CallerBlocks, version string, opened bool) {
 	num := "CALLERID(num)"
 	digitsSeps := filterChars("0123456789" + numbering.EmergencySeparators)
 	// What may not come before the plus: a digit or another plus
-	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=0)", blockAtVar))
+	first := "exten => s,1"
+	if opened {
+		first = " same => n"
+	}
+	w.dialplan(fmt.Sprintf("%s,Set(%s=0)", first, blockAtVar))
 	w.dialplan(fmt.Sprintf(" same => n(lead),GotoIf($[${%s} >= ${LEN(${%s})} | ${%s} >= %d]?cut)", blockAtVar, num, blockAtVar, callerMax))
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s:${%s}:1})})} = 0]?plus)", digitsSeps, num, blockAtVar))
 	w.dialplan(fmt.Sprintf(" same => n(on),Set(%s=$[${%s} + 1])", blockAtVar, blockAtVar))

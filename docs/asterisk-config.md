@@ -337,7 +337,17 @@ where the dialplan sends it.
 - From a trunk (`neopbx-failsafe-inbound`): the call rings the fallback destination, the listed
   devices together and an outside number through a trunk, for the set time. Without a fallback the
   call is refused with cause 34 at once: a call from outside never waits for the server, since
-  a ringing call holds one of the line's channels. Before it rings, the failsafe checks the server's blocks of inbound
+  a ringing call holds one of the line's channels. The failsafe rings the fallback's outside
+  number at most once per ring time and 15 seconds: it keeps the time it last rang it in
+  Asterisk's database (`neopbx-failsafe/fallback`), and a call within that time rings the
+  fallback's devices only, or is refused with cause 34 when the fallback has no device. So when the
+  outside number forwards back here (a mobile that forwards to the office), the call that comes
+  back as a new call rings the devices, and the loop ends at one call out. A second caller within
+  that time rings the devices and not the outside number. The time ages out by itself, also after
+  a crash or a restart of Asterisk. Each call to the fallback also carries the failsafe's mark, the
+  header `X-NeoPBX-Failsafe` (set in the pre-dial handler `neopbx-failsafe-mark`), and a call that
+  comes in with it is refused at once with cause 34, for a provider that loops inside its own
+  network and keeps the header. Before it rings, the failsafe checks the server's blocks of inbound
   callers (`InboundFallback.Blocks`, the blocks without a department whose direction is inbound or
   both). A blocked caller gets one NOTICE line in the log, without the number, and is refused with
   cause 21, as the engine refuses one. The failsafe reads the caller number Asterisk took for the

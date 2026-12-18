@@ -54,6 +54,14 @@ func requiredModules(cfg Config) []string {
 			add("res_pjsip_t38")
 		}
 	}
+	if cfg.InboundFallback.Number != "" {
+		// The failsafe's mark on the fallback's calls: a header set in a
+		// pre-dial handler and read on the calls that come in, and the
+		// time it last rang the outside number (#111)
+		add("res_pjsip_header_funcs", "app_stack")
+		// When it last rang the outside number, in Asterisk's database
+		add("func_db")
+	}
 	if cfg.Fax.Enabled {
 		// ReceiveFAX and SendFAX, the result's Gosub and hangup handler.
 		add("res_fax", "res_fax_spandsp", "app_stack", "func_channel")

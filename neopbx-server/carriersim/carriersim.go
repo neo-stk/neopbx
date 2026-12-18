@@ -165,6 +165,10 @@ type Options struct {
 	// zero), so a test can check that NeoPBX tries the next trunk.
 	RefuseEmergency     Trunk
 	RefuseEmergencyCode int
+	// KeepsFailsafeMark makes the simulator pass NeoPBX's failsafe mark
+	// (the header X-NeoPBX-Failsafe) on to a call it sends back to NeoPBX,
+	// as a provider that keeps unknown headers does (#111).
+	KeepsFailsafeMark bool
 	// EmergencyNumbers are the numbers the sink takes: Germany's 110 and
 	// 112 when empty.
 	EmergencyNumbers []string
@@ -241,6 +245,7 @@ type templateData struct {
 	EmergencyTone        int
 	RefuseEmergency      string
 	RefuseEmergencyCode  int
+	KeepsFailsafeMark    bool
 	EmergencyNumbers     []string
 	Tones                []int
 	Provider             *providerData
@@ -402,6 +407,7 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 		}
 		s.data.Phones = append(s.data.Phones, p)
 	}
+	s.data.KeepsFailsafeMark = opts.KeepsFailsafeMark
 	if opts.RefuseEmergency != "" {
 		if opts.RefuseEmergency != Address && opts.RefuseEmergency != Registration {
 			return nil, fmt.Errorf("carriersim: no trunk %q to refuse emergency calls on", opts.RefuseEmergency)

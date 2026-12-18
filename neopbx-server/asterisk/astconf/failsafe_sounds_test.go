@@ -391,3 +391,82 @@ func TestNoDialFollowsARedirect(t *testing.T) {
 		t.Errorf("%d Dials, want those of the emergency route, its PPI variant and the inbound fallback", dials)
 	}
 }
+
+// The inbound failsafe's calls to the fallback number carry its mark, and
+// a call that comes in with it (the fallback number forwarded back here)
+// is refused at once with 34, before the block check and the ring, so the
+// failsafe does not dial out again and again (#111). Without a fallback
+// number nothing is marked or read.
+func TestTheInboundFailsafeRefusesACallItsFallbackNumberSendsBack(t *testing.T) {
+	cfg := sampleConfig()
+	if cfg.InboundFallback.Number == "" {
+		t.Fatal("the sample has no fallback number")
+	}
+	inbound := contextOf(t, extensionsOf(t, cfg), FailsafeInboundContext)
+	ext := extensionsIn(inbound)[0]
+	if want := `exten => s,1,GotoIf($["${PJSIP_HEADER(read,` + FailsafeMarkHeader + `)}" != ""]?looped)`; ext[0] != want {
+		t.Errorf("the first step is %q, want %q", ext[0], want)
+	}
+	joined := strings.Join(ext, "\n")
+	if !strings.Contains(joined, ",ib("+FailsafeMarkContext+"^s^1))") ||
+		!strings.Contains(joined, " same => n(looped),Log(NOTICE,") || !strings.HasSuffix(joined, " same => n,Hangup(34)") {
+		t.Errorf("the fallback is not marked or the marked call not refused:\n%s", joined)
+	}
+	mark := contextOf(t, extensionsOf(t, cfg), FailsafeMarkContext)
+	if !strings.Contains(mark, "exten => s,1,Set(PJSIP_HEADER(add,"+FailsafeMarkHeader+")=1)\n same => n,Return()") {
+		t.Errorf("the mark:\n%s", mark)
+	}
+	devicesOnly := sampleConfig()
+	devicesOnly.InboundFallback.Number, devicesOnly.InboundFallback.TrunkID = "", ""
+	got := extensionsOf(t, devicesOnly)
+	if strings.Contains(got, FailsafeMarkHeader) || strings.Contains(got, "["+FailsafeMarkContext+"]") {
+		t.Error("the failsafe marks or reads calls without a fallback number")
+	}
+}
+
+// The inbound failsafe rings the fallback's outside number at most once
+// per ring time and 15 s (#111): a call its number forwards back, without
+// the mark, rings only the devices, or is refused with 34 when the
+// fallback has none. The time ages out by itself in Asterisk's database.
+// Nothing of it is on an emergency number's path.
+func TestTheInboundFailsafeRingsTheOutsideNumberOncePerWindow(t *testing.T) {
+	window := func(ring int) string {
+		return fmt.Sprintf(" same => n(ring),GotoIf($[${EPOCH} - 0${DB(%s)} < %d]?recent)\n same => n,Set(DB(%s)=${EPOCH})\n same => n,Dial(",
+			fallbackKey, ring+fallbackWindowExtra, fallbackKey)
+	}
+	for _, c := range []struct {
+		name   string
+		change func(fb *InboundFallback)
+		want   []string
+		absent []string
+	}{
+		{"devices and a number", nil,
+			[]string{window(45), " same => n(recent),Dial(PJSIP/dev-d1a2&PJSIP/dev-w9c8,45,i)"}, nil},
+		{"a number alone", func(fb *InboundFallback) { fb.DeviceIDs = nil },
+			[]string{window(45), " same => n(recent),Log(NOTICE,", " same => n,Hangup(34)"}, []string{"n(recent),Dial("}},
+		{"devices alone", func(fb *InboundFallback) { fb.Number, fb.TrunkID = "", "" },
+			[]string{" same => n(ring),Dial(PJSIP/dev-d1a2&PJSIP/dev-w9c8,45,i)"}, []string{"DB(", "?recent"}},
+	} {
+		cfg := sampleConfig()
+		if c.change != nil {
+			c.change(&cfg.InboundFallback)
+		}
+		got := extensionsOf(t, cfg)
+		inbound := contextOf(t, got, FailsafeInboundContext)
+		for _, w := range c.want {
+			if !strings.Contains(inbound, w) {
+				t.Errorf("%s: the inbound failsafe lacks %q:\n%s", c.name, w, inbound)
+			}
+		}
+		for _, a := range c.absent {
+			if strings.Contains(inbound, a) {
+				t.Errorf("%s: the inbound failsafe has %q:\n%s", c.name, a, inbound)
+			}
+		}
+		for _, name := range []string{FailsafeDeviceContext, FailsafeEmergencyContext, ServerWaitContext} {
+			if strings.Contains(got, "\n["+name+"]\n") && strings.Contains(contextOf(t, got, name), "DB(") {
+				t.Errorf("%s: %s reads or writes the database", c.name, name)
+			}
+		}
+	}
+}
