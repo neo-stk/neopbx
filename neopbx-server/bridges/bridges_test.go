@@ -356,3 +356,27 @@ func TestBridgePrefixLeavesHelpLinesOfEveryCountryAlone(t *testing.T) {
 		refused(f, "15", "152", "1522")
 	})
 }
+
+// A bridge saved before its prefix check got stricter can still be
+// switched off and renamed; only a new prefix is checked (#1827).
+func TestABridgeWithAnOldPrefixCanStillBeEdited(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		old := f.mustCreate(Bridge{Name: "Old", Mode: ModeAddress, Host: "198.51.100.21", Prefix: "7", Enabled: true, Outbound: true}, "")
+		if _, err := f.db.Exec(f.ctx, `UPDATE bridges SET prefix = '116' WHERE id = ?`, old.ID); err != nil {
+			t.Fatal(err)
+		}
+		old, err := Get(f.ctx, f.db, old.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old.Enabled, old.Name = false, "Old, off"
+		if err := f.db.InTx(f.ctx, func(tx *store.Tx) error { return Update(f.ctx, tx, old) }); err != nil {
+			t.Fatalf("switching off and renaming a bridge with prefix 116: %v", err)
+		}
+		old.Prefix = "1160"
+		if err := f.db.InTx(f.ctx, func(tx *store.Tx) error { return Update(f.ctx, tx, old) }); !errors.Is(err, ErrPrefixOutsideLine) {
+			t.Fatalf("a new prefix 1160: %v, want it refused", err)
+		}
+	})
+}

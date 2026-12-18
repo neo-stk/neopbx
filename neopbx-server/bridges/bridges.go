@@ -412,8 +412,11 @@ func validHost(h string) bool {
 // checkStore refuses what clashes with the rest of the store: a name or a
 // prefix another bridge has, a prefix that overlaps another's, a prefix an
 // internal number starts with, a prefix that starts like a number of the
-// outside world, a department that does not exist.
-func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
+// outside world, a department that does not exist. The prefix is checked
+// only when it is new (prefix true): a bridge saved before a check got
+// stricter can still be renamed and switched off, and the engine never
+// sends a help line across a bridge anyway.
+func checkStore(ctx context.Context, q store.Querier, b Bridge, prefix bool) error {
 	var n int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM bridges WHERE lower(name) = lower(?) AND id <> ?`, b.Name, b.ID).Scan(&n); err != nil {
 		return err
@@ -429,7 +432,7 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
 			return ErrDepartment
 		}
 	}
-	if b.Prefix == "" {
+	if b.Prefix == "" || !prefix {
 		return nil
 	}
 	plan, err := calling.Plan(ctx, q)
@@ -528,7 +531,7 @@ func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password stri
 	if err := b.check(); err != nil {
 		return 0, err
 	}
-	if err := checkStore(ctx, tx, b); err != nil {
+	if err := checkStore(ctx, tx, b, true); err != nil {
 		return 0, err
 	}
 	if b.Mode == ModeAccept && password == "" {
@@ -570,7 +573,13 @@ func Update(ctx context.Context, tx *store.Tx, b Bridge) error {
 	if err := b.check(); err != nil {
 		return err
 	}
-	if err := checkStore(ctx, tx, b); err != nil {
+	var saved string
+	if err := tx.QueryRow(ctx, `SELECT prefix FROM bridges WHERE id = ?`, b.ID).Scan(&saved); errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	if err := checkStore(ctx, tx, b, b.Prefix != saved); err != nil {
 		return err
 	}
 	res, err := tx.Exec(ctx, `UPDATE bridges SET name = ?, prefix = ?, send_prepend = ?, exposed = ?, host = ?, port = ?, transport = ?,
