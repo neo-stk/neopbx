@@ -190,9 +190,12 @@ interface Call {
  * actionWaitMs (#2356). The stream is the answer's.
  */
 interface Pending {
-	kind: 'hold' | 'resume' | 'answer';
+	kind: 'hold' | 'resume' | 'answer' | 'transfer';
 	timer: ReturnType<typeof setTimeout>;
 	stream: MediaStream | null;
+	/** A transfer's target: a number (blind), or the consultation call (attended) */
+	target?: string;
+	consult?: string;
 }
 
 const ERROR_OF_CLOSE: Record<number, ErrorCode> = {
@@ -1448,7 +1451,12 @@ export class Softphone {
 	 * cancel each other. A waiting hold turns the call's microphone off at
 	 * once; the far end still hears music only once the re-INVITE is out.
 	 */
-	private wait(c: Call, kind: Pending['kind'], stream: MediaStream | null = null) {
+	private wait(
+		c: Call,
+		kind: Pending['kind'],
+		stream: MediaStream | null = null,
+		transfer: Pick<Pending, 'target' | 'consult'> = {}
+	) {
 		const before = this.pending.get(c.id);
 		if (before) {
 			clearTimeout(before.timer);
@@ -1459,7 +1467,7 @@ export class Softphone {
 			}
 		}
 		const timer = setTimeout(() => this.notSent(c), this.deps.actionWaitMs ?? 30_000);
-		this.pending.set(c.id, { kind, timer, stream });
+		this.pending.set(c.id, { kind, timer, stream, ...transfer });
 		this.log('action_waits', { call: c.id, action: kind });
 		this.syncMic(c);
 	}
@@ -1492,14 +1500,26 @@ export class Softphone {
 	private runPendingOf(c: Call) {
 		const p = this.pending.get(c.id);
 		if (!p) return;
-		// An answer needs the socket only; hold and resume wait for the call's recovery too
+		// An answer needs the socket only; the others wait for the call's recovery too,
+		// an attended transfer for its consultation call's as well
+		const consult = p.consult ? this.calls.get(p.consult) : undefined;
 		if (p.kind === 'answer' ? this.registration !== 'registered' : !this.canSignal(c)) return;
+		if (consult && consult.state !== 'ended' && !this.canSignal(consult)) return;
 		clearTimeout(p.timer);
 		this.pending.delete(c.id);
 		this.log('action_sent', { call: c.id, action: p.kind });
 		if (p.kind === 'hold') c.session.hold();
 		else if (p.kind === 'resume') c.session.unhold();
-		else if (p.stream) c.session.answer(p.stream);
+		else if (p.kind === 'transfer') {
+			if (consult && consult.state === 'ended') {
+				// The consultation call ended while the transfer waited: nothing to connect
+				c.transferring = false;
+				c.partner = null;
+				this.say('action_not_sent');
+				this.emit();
+			} else if (consult) c.session.refer(consult.remote.number, consult.session);
+			else if (p.target) c.session.refer(p.target);
+		} else if (p.stream) c.session.answer(p.stream);
 	}
 
 	private dropPending(c: Call) {
@@ -1524,6 +1544,11 @@ export class Softphone {
 			c.localHold = true;
 			if (c.state !== 'recovering') c.state = 'held';
 			this.syncMic(c);
+		} else if (p.kind === 'transfer') {
+			// The call stays as it was, with the person
+			c.transferring = false;
+			c.partner = null;
+			this.emit();
 		} else {
 			// Never shown as connected: the call ends here, and the refusal
 			// of this device (not of the person's other devices) waits
@@ -1558,10 +1583,10 @@ export class Softphone {
 		const target = this.dialTargetOf(input);
 		if (!target) throw new Error('softphone: not a number');
 		const c = this.get(id);
-		// A transfer does not wait for the socket: the person tries again
-		if (!this.canSignal(c)) throw new SoftphoneError('network');
 		c.transferring = true;
-		c.session.refer(target);
+		// While the socket is down the transfer waits for it, as a hold does (#2381)
+		if (!this.canSignal(c)) this.wait(c, 'transfer', null, { target });
+		else c.session.refer(target);
 		this.emit();
 	}
 
@@ -1569,10 +1594,11 @@ export class Softphone {
 	attendedTransfer(id: string, consultId: string): void {
 		const c = this.get(id);
 		const consult = this.get(consultId);
-		if (!this.canSignal(c) || !this.canSignal(consult)) throw new SoftphoneError('network');
 		c.transferring = true;
 		c.partner = consult.id;
-		c.session.refer(consult.remote.number, consult.session);
+		if (!this.canSignal(c) || !this.canSignal(consult))
+			this.wait(c, 'transfer', null, { consult: consult.id });
+		else c.session.refer(consult.remote.number, consult.session);
 		this.emit();
 	}
 

@@ -534,8 +534,10 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
   on the next socket. An answer (shown as connecting), a hold (the microphone goes off at once)
   and a resume (the microphone stays off until it went out) wait up to 30 seconds; one that
   cannot go out puts the call back as it was and says it did not go through. An answer that
-  could not go out ends the call here only, never shown as connected. A transfer does not wait:
-  it says the network error. The words are the apps'
+  could not go out ends the call here only, never shown as connected. A transfer, blind or
+  attended, waits the same way and goes out once the socket is back
+  ([#2381](https://github.com/neodeskapp/neopbx/issues/2381)); one that cannot go out leaves the
+  call with the person and says so. The words are the apps'
   ([#2324](https://github.com/neodeskapp/neopbx/issues/2324)).
 - **An emergency call while the socket is down.** One still dialling or ringing out says after 5
   seconds that it may not have gone out and to use another phone if possible. The notice goes
