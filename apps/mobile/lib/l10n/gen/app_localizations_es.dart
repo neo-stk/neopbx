@@ -4603,6 +4603,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Primero graba o sube un saludo temporal.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Los ajustes del buzón han cambiado mientras tanto. Ahora se muestra lo vigente; vuelve a hacer tu cambio.';
+
+  @override
   String get voicemailSettingsSaved => 'Ajustes del buzón guardados.';
 
   @override

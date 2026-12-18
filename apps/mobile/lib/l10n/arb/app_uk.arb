@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Відтворювати тимчасове привітання",
   "voicemailSetTemporaryHelp": "Абоненти чують його замість інших привітань.",
   "voicemailSetTemporaryMissing": "Спершу запиши або завантаж тимчасове привітання.",
+  "voicemailSettingsChangedMeanwhile": "Налаштування скриньки тим часом змінено. Тепер показано поточний стан; зроби свою зміну ще раз.",
   "voicemailSettingsSaved": "Налаштування скриньки збережено.",
   "voicemailStateHeard": "Прослухане",
   "voicemailStateNew": "Нове",

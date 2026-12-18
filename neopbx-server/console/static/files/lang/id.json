@@ -7328,6 +7328,7 @@
       "recording": "Merekam",
       "scrub_position": "Posisi dalam pesan",
       "select_message": "Pilih pesan untuk mendengarkan dan membaca transkripnya.",
+      "settings_changed_meanwhile": "Pengaturan kotak pesan telah diubah sementara itu. Kini ditampilkan keadaan terbaru; lakukan perubahan Anda lagi.",
       "settings_saved": "Pengaturan kotak pesan disimpan.",
       "tab_new_label": "Pesan suara, {count} baru"
     }

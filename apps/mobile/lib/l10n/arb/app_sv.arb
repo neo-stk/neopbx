@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Spela den tillfälliga hälsningen",
   "voicemailSetTemporaryHelp": "Uppringare hör den i stället för de andra hälsningarna.",
   "voicemailSetTemporaryMissing": "Spela in eller ladda upp en tillfällig hälsning först.",
+  "voicemailSettingsChangedMeanwhile": "Röstbrevlådans inställningar har ändrats under tiden. Nu visas det som gäller; gör din ändring igen.",
   "voicemailSettingsSaved": "Röstbrevlådans inställningar har sparats.",
   "voicemailStateHeard": "Avlyssnat",
   "voicemailStateNew": "Nytt",

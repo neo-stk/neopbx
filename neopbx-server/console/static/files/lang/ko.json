@@ -7328,6 +7328,7 @@
       "recording": "녹음 중",
       "scrub_position": "메시지 재생 위치",
       "select_message": "메시지를 선택해 듣고 텍스트 변환을 확인하세요.",
+      "settings_changed_meanwhile": "그사이 음성 사서함 설정이 변경되었습니다. 이제 현재 상태가 표시됩니다. 변경을 다시 하세요.",
       "settings_saved": "음성 사서함 설정이 저장되었습니다.",
       "tab_new_label": "음성 사서함, 새 메시지 {count}건"
     }

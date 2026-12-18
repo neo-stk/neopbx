@@ -7328,6 +7328,7 @@
       "recording": "Tar opp",
       "scrub_position": "Posisjon i meldingen",
       "select_message": "Velg en melding for å lytte og lese utskriften.",
+      "settings_changed_meanwhile": "Innstillingene for talepostkassen er endret i mellomtiden. Nå vises det som gjelder; gjør endringen din på nytt.",
       "settings_saved": "Innstillinger for talepostkassen er lagret.",
       "tab_new_label": "Talepost, {count} nye"
     }

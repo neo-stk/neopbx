@@ -4598,6 +4598,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Rekam atau unggah salam sementara terlebih dahulu.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Pengaturan kotak pesan telah diubah sementara itu. Kini ditampilkan keadaan terbaru; lakukan perubahan Anda lagi.';
+
+  @override
   String get voicemailSettingsSaved => 'Pengaturan kotak pesan disimpan.';
 
   @override

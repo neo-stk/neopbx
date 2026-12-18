@@ -8383,6 +8383,12 @@ abstract class AppLocalizations {
   /// **'Record or upload a temporary greeting first.'**
   String get voicemailSetTemporaryMissing;
 
+  /// Product key mobile.voicemail.settings_changed_meanwhile
+  ///
+  /// In en, this message translates to:
+  /// **'The mailbox settings were changed meanwhile. The screen now shows what holds; make your change again.'**
+  String get voicemailSettingsChangedMeanwhile;
+
   /// Product key mobile.voicemail.settings_saved
   ///
   /// In en, this message translates to:

@@ -4608,6 +4608,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Primeiro grave ou envie uma saudação temporária.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'As definições da caixa foram alteradas entretanto. Mostra-se agora o estado atual; faz a tua alteração de novo.';
+
+  @override
   String get voicemailSettingsSaved => 'Definições da caixa guardadas.';
 
   @override

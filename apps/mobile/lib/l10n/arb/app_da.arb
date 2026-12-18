@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Afspil den midlertidige hilsen",
   "voicemailSetTemporaryHelp": "Opkaldere hører den i stedet for de andre hilsner.",
   "voicemailSetTemporaryMissing": "Indtal eller upload først en midlertidig hilsen.",
+  "voicemailSettingsChangedMeanwhile": "Indstillingerne for telefonsvareren er blevet ændret i mellemtiden. Her vises nu, hvad der gælder; foretag din ændring igen.",
   "voicemailSettingsSaved": "Indstillinger for telefonsvareren er gemt.",
   "voicemailStateHeard": "Aflyttet",
   "voicemailStateNew": "Ny",

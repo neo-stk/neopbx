@@ -4605,6 +4605,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Prima registra o carica un annuncio temporaneo.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Le impostazioni della segreteria sono state modificate nel frattempo. Ora è mostrato lo stato attuale; rifai la tua modifica.';
+
+  @override
   String get voicemailSettingsSaved => 'Impostazioni della segreteria salvate.';
 
   @override

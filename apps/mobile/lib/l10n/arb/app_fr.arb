@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Diffuser l'annonce temporaire",
   "voicemailSetTemporaryHelp": "Les appelants l'entendent à la place des autres annonces.",
   "voicemailSetTemporaryMissing": "Enregistre ou téléverse d'abord une annonce temporaire.",
+  "voicemailSettingsChangedMeanwhile": "Les paramètres de la messagerie ont été modifiés entre-temps. L'état actuel est maintenant affiché ; refais ta modification.",
   "voicemailSettingsSaved": "Paramètres de la messagerie enregistrés.",
   "voicemailStateHeard": "Écouté",
   "voicemailStateNew": "Nouveau",

@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "تشغيل التحية المؤقتة",
   "voicemailSetTemporaryHelp": "يسمعها المتصلون بدلًا من التحيات الأخرى.",
   "voicemailSetTemporaryMissing": "سجّل أو ارفع تحية مؤقتة أولًا.",
+  "voicemailSettingsChangedMeanwhile": "تم تغيير إعدادات صندوق البريد الصوتي في الأثناء. يُعرض الآن ما هو سارٍ؛ أجرِ تغييرك مرة أخرى.",
   "voicemailSettingsSaved": "تم حفظ إعدادات صندوق البريد الصوتي.",
   "voicemailStateHeard": "تم الاستماع",
   "voicemailStateNew": "جديدة",

@@ -4624,6 +4624,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Enregistre ou téléverse d\'abord une annonce temporaire.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Les paramètres de la messagerie ont été modifiés entre-temps. L\'état actuel est maintenant affiché ; refais ta modification.';
+
+  @override
   String get voicemailSettingsSaved => 'Paramètres de la messagerie enregistrés.';
 
   @override

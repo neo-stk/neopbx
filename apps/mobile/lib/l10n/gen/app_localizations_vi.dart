@@ -4583,6 +4583,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Hãy ghi âm hoặc tải lên lời chào tạm thời trước.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Cài đặt hộp thư thoại đã được thay đổi trong lúc đó. Hiện đang hiển thị trạng thái hiện tại; hãy thực hiện lại thay đổi của bạn.';
+
+  @override
   String get voicemailSettingsSaved => 'Đã lưu cài đặt hộp thư thoại.';
 
   @override

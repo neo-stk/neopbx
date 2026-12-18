@@ -4510,6 +4510,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voicemailSetTemporaryMissing => '请先录制或上传临时问候语。';
 
   @override
+  String get voicemailSettingsChangedMeanwhile => '语音信箱设置在此期间已被更改。现在显示当前状态；请再做一次你的更改。';
+
+  @override
   String get voicemailSettingsSaved => '语音信箱设置已保存。';
 
   @override
@@ -9045,6 +9048,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get voicemailSetTemporaryMissing => '請先錄製或上傳暫時問候語。';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile => '語音信箱設定在此期間已被變更。現在顯示目前的狀態；請再做一次你的變更。';
 
   @override
   String get voicemailSettingsSaved => '已儲存語音信箱設定。';

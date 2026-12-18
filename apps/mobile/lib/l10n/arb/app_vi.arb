@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Phát lời chào tạm thời",
   "voicemailSetTemporaryHelp": "Người gọi nghe lời chào này thay cho các lời chào khác.",
   "voicemailSetTemporaryMissing": "Hãy ghi âm hoặc tải lên lời chào tạm thời trước.",
+  "voicemailSettingsChangedMeanwhile": "Cài đặt hộp thư thoại đã được thay đổi trong lúc đó. Hiện đang hiển thị trạng thái hiện tại; hãy thực hiện lại thay đổi của bạn.",
   "voicemailSettingsSaved": "Đã lưu cài đặt hộp thư thoại.",
   "voicemailStateHeard": "Đã nghe",
   "voicemailStateNew": "Mới",

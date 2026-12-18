@@ -1382,5 +1382,6 @@
   "voicemailUnknownCaller": "voicemail.unknown_caller",
   "voicemailUnlock": "voicemail.unlock",
   "voicemailUnlocked": "voicemail.unlocked",
-  "yesterday": "reports.period_yesterday"
+  "yesterday": "reports.period_yesterday",
+  "voicemailSettingsChangedMeanwhile": "mobile.voicemail.settings_changed_meanwhile"
 }

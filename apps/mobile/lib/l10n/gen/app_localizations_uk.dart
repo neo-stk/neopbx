@@ -4589,6 +4589,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Спершу запиши або завантаж тимчасове привітання.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Налаштування скриньки тим часом змінено. Тепер показано поточний стан; зроби свою зміну ще раз.';
+
+  @override
   String get voicemailSettingsSaved => 'Налаштування скриньки збережено.';
 
   @override

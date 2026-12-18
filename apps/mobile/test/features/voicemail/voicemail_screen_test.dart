@@ -649,6 +649,50 @@ void main() {
       expect(updatedBox.delivery, VoicemailDelivery.attach);
       expect(updatedBox.mailAddress, 'clara@fernhill.example');
     });
+
+    testWidgets('a save on settings someone changed meanwhile shows what holds and does not overwrite it (#2440)', (
+      tester,
+    ) async {
+      final repo = FakeVoicemailRepository.fernhill(now: _fixedNow, singleBox: true);
+      await pumpApp(tester, includeVoicemailDefaults: false, overrides: _vmOverrides(repo: repo));
+      await _openVoicemailTab(tester);
+      await tester.tap(find.byKey(const Key('voicemail_settings_button')));
+      await tester.pumpAndSettle();
+      final boxId = (await repo.listMyBoxes()).single.id;
+      // An admin turns off the caller's number on the box meanwhile
+      await repo.updateBox(boxId, const VoicemailBoxPatch(playCallerId: false));
+
+      final settingsScroll = find
+          .descendant(of: find.byType(VoicemailBoxSettingsScreen), matching: find.byType(Scrollable))
+          .first;
+      Future<void> tapSetting(String key) async {
+        await tester.scrollUntilVisible(find.byKey(Key(key)), 200, scrollable: settingsScroll);
+        await tester.ensureVisible(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await tapSetting('voicemail_setting_play_time');
+      await tapSetting('voicemail_settings_save');
+      expect(
+        find.text(
+          'The mailbox settings were changed meanwhile. The screen now shows what holds; make your change again.',
+        ),
+        findsOneWidget,
+      );
+      var box = (await repo.listMyBoxes()).single;
+      expect(box.playCallerId, isFalse);
+      expect(box.playReceivedAt, isTrue);
+
+      // Made again on what holds now, the change goes through and keeps theirs
+      await tapSetting('voicemail_setting_play_time');
+      await tapSetting('voicemail_settings_save');
+      expect(find.text('Mailbox settings saved.'), findsOneWidget);
+      box = (await repo.listMyBoxes()).single;
+      expect(box.playCallerId, isFalse);
+      expect(box.playReceivedAt, isFalse);
+    });
   });
 
   group('Tablet, large text, RTL and semantics', () {

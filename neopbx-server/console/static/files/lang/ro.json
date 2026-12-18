@@ -7328,6 +7328,7 @@
       "recording": "Se înregistrează",
       "scrub_position": "Poziție în mesaj",
       "select_message": "Selectează un mesaj pentru a-l asculta și a citi transcrierea.",
+      "settings_changed_meanwhile": "Setările căsuței vocale au fost modificate între timp. Acum se vede starea actuală; fă din nou modificarea.",
       "settings_saved": "Setările căsuței vocale au fost salvate.",
       "tab_new_label": "Mesagerie vocală, {count} noi"
     }

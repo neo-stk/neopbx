@@ -4576,6 +4576,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Record or upload a temporary greeting first.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'The mailbox settings were changed meanwhile. The screen now shows what holds; make your change again.';
+
+  @override
   String get voicemailSettingsSaved => 'Mailbox settings saved.';
 
   @override

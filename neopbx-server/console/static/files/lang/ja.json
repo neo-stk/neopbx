@@ -7328,6 +7328,7 @@
       "recording": "録音中",
       "scrub_position": "メッセージ内の再生位置",
       "select_message": "メッセージを選択すると再生と文字起こしを表示します。",
+      "settings_changed_meanwhile": "その間にボイスメールの設定が変更されました。現在の状態が表示されています。変更をもう一度行ってください。",
       "settings_saved": "ボイスメールの設定を保存しました。",
       "tab_new_label": "ボイスメール、新着 {count} 件"
     }

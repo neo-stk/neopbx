@@ -7328,6 +7328,7 @@
       "recording": "Nagrywanie",
       "scrub_position": "Pozycja w wiadomości",
       "select_message": "Wybierz wiadomość, aby odsłuchać i przeczytać transkrypcję.",
+      "settings_changed_meanwhile": "Ustawienia skrzynki zostały w międzyczasie zmienione. Widzisz teraz aktualny stan; wprowadź swoją zmianę ponownie.",
       "settings_saved": "Zapisano ustawienia skrzynki.",
       "tab_new_label": "Poczta głosowa, {count} nowe"
     }

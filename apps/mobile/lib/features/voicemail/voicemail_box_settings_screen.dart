@@ -31,6 +31,8 @@ class _VoicemailBoxSettingsScreenState extends ConsumerState<VoicemailBoxSetting
   bool _playCallerId = true;
   bool _playReceivedAt = true;
   String _language = '';
+  // The settings' updated_at as loaded: the save goes on it (#2440)
+  String _version = '';
 
   bool _saving = false;
   bool _unlocking = false;
@@ -58,6 +60,7 @@ class _VoicemailBoxSettingsScreenState extends ConsumerState<VoicemailBoxSetting
     _playCallerId = box.playCallerId;
     _playReceivedAt = box.playReceivedAt;
     _language = box.language;
+    _version = box.updatedAt;
   }
 
   @override
@@ -185,9 +188,10 @@ class _VoicemailBoxSettingsScreenState extends ConsumerState<VoicemailBoxSetting
       _notice = null;
     });
     try {
-      await ref
+      final saved = await ref
           .read(voicemailControllerProvider.notifier)
           .saveBoxSettings(
+            version: _version.isEmpty ? null : _version,
             box.id,
             VoicemailBoxPatch(
               enabled: _enabled,
@@ -200,8 +204,21 @@ class _VoicemailBoxSettingsScreenState extends ConsumerState<VoicemailBoxSetting
               language: _language,
             ),
           );
+      _version = saved.updatedAt;
       if (mounted) setState(() => _notice = context.l10n.voicemailSettingsSaved);
     } on ApiException catch (e) {
+      if (e.code == 'changed_meanwhile') {
+        // Someone saved the settings since this screen loaded them: show what
+        // holds now instead of the person's edits, which would overwrite it
+        await ref.read(voicemailControllerProvider.notifier).refresh();
+        if (mounted) {
+          setState(() {
+            _initialized = false;
+            _notice = context.l10n.voicemailSettingsChangedMeanwhile;
+          });
+        }
+        return;
+      }
       if (mounted) {
         final msg = e.status == 403
             ? context.l10n.voicemailAccessDenied

@@ -4606,6 +4606,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Neem eerst een tijdelijke begroeting op of upload er een.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'De instellingen van de voicemailbox zijn intussen gewijzigd. Nu zie je wat geldt; voer je wijziging opnieuw uit.';
+
+  @override
   String get voicemailSettingsSaved => 'Instellingen van de voicemailbox opgeslagen.';
 
   @override

@@ -4587,6 +4587,10 @@ class AppLocalizationsDa extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Indtal eller upload først en midlertidig hilsen.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Indstillingerne for telefonsvareren er blevet ændret i mellemtiden. Her vises nu, hvad der gælder; foretag din ændring igen.';
+
+  @override
   String get voicemailSettingsSaved => 'Indstillinger for telefonsvareren er gemt.';
 
   @override

@@ -4513,6 +4513,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get voicemailSetTemporaryMissing => '먼저 임시 인사말을 녹음하거나 업로드하세요.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile => '그사이 음성 사서함 설정이 변경되었습니다. 이제 현재 상태가 표시됩니다. 변경을 다시 하세요.';
+
+  @override
   String get voicemailSettingsSaved => '음성 사서함 설정이 저장되었습니다.';
 
   @override

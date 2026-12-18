@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Az ideiglenes köszöntés lejátszása",
   "voicemailSetTemporaryHelp": "A hívók ezt hallják a többi köszöntés helyett.",
   "voicemailSetTemporaryMissing": "Előbb vegyél fel vagy tölts fel egy ideiglenes köszöntést.",
+  "voicemailSettingsChangedMeanwhile": "A hangpostafiók beállításait időközben módosították. Most az érvényes állapot látható; végezd el újra a módosítást.",
   "voicemailSettingsSaved": "A hangpostafiók beállításai mentve.",
   "voicemailStateHeard": "Meghallgatott",
   "voicemailStateNew": "Új",

@@ -4602,6 +4602,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Înregistrează sau încarcă mai întâi un salut temporar.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Setările căsuței vocale au fost modificate între timp. Acum se vede starea actuală; fă din nou modificarea.';
+
+  @override
   String get voicemailSettingsSaved => 'Setările căsuței vocale au fost salvate.';
 
   @override

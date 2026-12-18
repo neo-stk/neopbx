@@ -4579,6 +4579,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Nejdřív namluv nebo nahraj dočasný pozdrav.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Nastavení schránky bylo mezitím změněno. Teď vidíš aktuální stav; proveď svou změnu znovu.';
+
+  @override
   String get voicemailSettingsSaved => 'Nastavení schránky bylo uloženo.';
 
   @override

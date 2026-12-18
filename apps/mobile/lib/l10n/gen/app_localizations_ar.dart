@@ -4558,6 +4558,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'سجّل أو ارفع تحية مؤقتة أولًا.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'تم تغيير إعدادات صندوق البريد الصوتي في الأثناء. يُعرض الآن ما هو سارٍ؛ أجرِ تغييرك مرة أخرى.';
+
+  @override
   String get voicemailSettingsSaved => 'تم حفظ إعدادات صندوق البريد الصوتي.';
 
   @override

@@ -4580,6 +4580,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'पहले एक अस्थायी अभिवादन रिकॉर्ड या अपलोड करो।';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'इस बीच वॉइसमेल बॉक्स की सेटिंग्स बदल दी गईं। अब मौजूदा स्थिति दिख रही है; अपना बदलाव फिर से करें।';
+
+  @override
   String get voicemailSettingsSaved => 'वॉइसमेल बॉक्स की सेटिंग्स सहेजी गईं।';
 
   @override

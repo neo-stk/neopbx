@@ -4602,6 +4602,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Előbb vegyél fel vagy tölts fel egy ideiglenes köszöntést.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'A hangpostafiók beállításait időközben módosították. Most az érvényes állapot látható; végezd el újra a módosítást.';
+
+  @override
   String get voicemailSettingsSaved => 'A hangpostafiók beállításai mentve.';
 
   @override
