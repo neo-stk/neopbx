@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
@@ -430,6 +431,7 @@ func (h *handlers) setMember(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "member", err)
 		return
 	}
+	routeutil.Released(h.d, nil)
 	kit.OK(w, r, struct {
 		UserID       string `json:"user_id"`
 		DepartmentID string `json:"department_id"`
@@ -454,16 +456,28 @@ func (h *handlers) removeMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	var released []calling.Unassigned
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := access.RemoveMembership(ctx, tx, signinsettings.ProofOf(r), a.ID, d.ID); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "department.member_removed", TargetType: "account",
-			TargetID: routeutil.IDText(a.ID), DepartmentID: d.ID, Details: map[string]any{"role": current}})
+		if err := auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "department.member_removed", TargetType: "account",
+			TargetID: routeutil.IDText(a.ID), DepartmentID: d.ID, Details: map[string]any{"role": current}}); err != nil {
+			return err
+		}
+		// In multi-company mode the person's extensions of the company
+		// they left stay there, without them (#766)
+		var err error
+		released, err = routeutil.ReleaseOutsideCompany(r, h.d, tx, a.ID)
+		return err
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "member", err)
 		return
 	}
-	kit.OK(w, r, nil)
+	kit.OK(w, r, struct {
+		UserID               string                          `json:"user_id"`
+		DepartmentID         string                          `json:"department_id"`
+		UnassignedExtensions []routeutil.UnassignedExtension `json:"unassigned_extensions"`
+	}{routeutil.IDText(a.ID), routeutil.IDText(d.ID), routeutil.Released(h.d, released)})
 }

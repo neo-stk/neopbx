@@ -146,7 +146,8 @@ func accessOf(ctx context.Context, q store.Querier, v Viewer, c conversationRow)
 	switch c.Kind {
 	case KindDirect, KindGroup:
 		var role string
-		err := q.QueryRow(ctx, `SELECT role FROM chat_members WHERE conversation_id = ? AND account_id = ?`, c.ID, v.AccountID).Scan(&role)
+		err := q.QueryRow(ctx, `SELECT m.role FROM chat_members m JOIN chat_conversations c ON c.id = m.conversation_id
+			WHERE m.conversation_id = ? AND m.account_id = ? AND `+CompanySQL("m.account_id"), c.ID, v.AccountID).Scan(&role)
 		if errors.Is(err, sql.ErrNoRows) {
 			return a, nil
 		}
@@ -173,6 +174,59 @@ func accessOf(ctx context.Context, q store.Querier, v Viewer, c conversationRow)
 		a.Read = a.Supervisor || a.Assignee || a.Candidate
 	}
 	return a, nil
+}
+
+// CompanySQL is the condition that the member in the column account
+// belongs to the company of the direct or group conversation c (a row of
+// chat_conversations) by the company rule of package access (#766):
+//
+//   - a direct chat: its other member shares a company with it;
+//   - a group of a department: the member is in the department's company;
+//   - a group without a department: the member is in the company stored
+//     with it (company_id, StoreGroupCompanies), whatever its creator did
+//     since;
+//   - such a group of no single company (company_id 0: its creator had a
+//     system role), or one with no company stored yet whose creator has a
+//     system role or is gone: a member sees it while every other member
+//     without a system role shares a company with it, so a group across
+//     companies is gone for its members and stays with the system roles;
+//   - a group with no company stored yet otherwise: the member shares a
+//     company with the creator.
+//
+// The others keep their row but lose the conversation while multi-company
+// mode is on. account appears more than once, so it must be a column.
+func CompanySQL(account string) string {
+	other := `(SELECT co_o.account_id FROM chat_members co_o WHERE co_o.conversation_id = c.id AND co_o.account_id <> ` + account + `)`
+	hostMade := `EXISTS (SELECT 1 FROM accounts co_c WHERE co_c.id = c.created_by AND co_c.system_role <> '')`
+	strangers := `EXISTS (SELECT 1 FROM chat_members co_g JOIN accounts co_ga ON co_ga.id = co_g.account_id
+		WHERE co_g.conversation_id = c.id AND co_g.account_id <> ` + account + ` AND co_ga.system_role = ''
+		AND NOT ` + access.SameCompanySQL(account, "co_g.account_id") + `)`
+	ownless := `c.kind = 'group' AND c.department_id IS NULL`
+	return `((c.kind = 'direct' AND ` + access.SameCompanySQL(account, other) + `)
+		OR (c.kind = 'group' AND c.department_id IS NOT NULL AND ` + access.AccountInCompanySQL(account, "c.department_id") + `)
+		OR (` + ownless + ` AND c.company_id > 0 AND ` + access.AccountInCompanySQL(account, "c.company_id") + `)
+		OR (` + ownless + ` AND (c.company_id = 0 OR (c.company_id IS NULL AND (c.created_by IS NULL OR ` + hostMade + `))) AND NOT ` + strangers + `)
+		OR (` + ownless + ` AND c.company_id IS NULL AND NOT ` + hostMade + ` AND ` + access.SameCompanySQL(account, "c.created_by") + `))`
+}
+
+// groupCompanySQL is the company a group without a department gets from
+// the account in account, its creator (#766): the department of the
+// creator's membership, 0 for a creator with a system role or without a
+// department (a group of no single company).
+func groupCompanySQL(account string) string {
+	return `(SELECT CASE WHEN co_n.system_role <> '' THEN 0
+		ELSE COALESCE((SELECT MIN(co_nm.department_id) FROM memberships co_nm WHERE co_nm.account_id = co_n.id), 0) END
+		FROM accounts co_n WHERE co_n.id = ` + account + `)`
+}
+
+// StoreGroupCompanies stores, when multi-company mode goes on, the company
+// of every group without a department that has none yet (CompanySQL):
+// its creator's now. A group whose creator is gone keeps none and follows
+// the rule for groups of no single company.
+func StoreGroupCompanies(ctx context.Context, tx *store.Tx) error {
+	_, err := tx.Exec(ctx, `UPDATE chat_conversations SET company_id = `+groupCompanySQL("chat_conversations.created_by")+`
+		WHERE kind = 'group' AND department_id IS NULL AND company_id IS NULL AND created_by IS NOT NULL`)
+	return err
 }
 
 // destinationSQL is the condition that the extension ? is an agent of a
@@ -239,7 +293,8 @@ func isCandidate(ctx context.Context, q store.Querier, v Viewer, id int64) (bool
 // visibleSQL is the condition of the conversations c the viewer may read,
 // with its arguments.
 func visibleSQL(v Viewer) (string, []any) {
-	cond := `((c.kind IN ('direct', 'group') AND EXISTS (SELECT 1 FROM chat_members cm WHERE cm.conversation_id = c.id AND cm.account_id = ?))`
+	cond := `((c.kind IN ('direct', 'group') AND EXISTS (SELECT 1 FROM chat_members cm WHERE cm.conversation_id = c.id AND cm.account_id = ?
+		AND ` + CompanySQL("cm.account_id") + `))`
 	args := []any{v.AccountID}
 	var mine []int64
 	for d := range v.Grants.Memberships() {
@@ -343,7 +398,8 @@ func (s *Service) audience(ctx context.Context, q store.Querier, c conversationR
 	var err error
 	switch c.Kind {
 	case KindDirect, KindGroup:
-		rows, err = q.Query(ctx, `SELECT account_id FROM chat_members WHERE conversation_id = ? ORDER BY account_id`, c.ID)
+		rows, err = q.Query(ctx, `SELECT m.account_id FROM chat_members m JOIN chat_conversations c ON c.id = m.conversation_id
+			WHERE m.conversation_id = ? AND `+CompanySQL("m.account_id")+` ORDER BY m.account_id`, c.ID)
 	case KindDepartment:
 		rows, err = q.Query(ctx, `SELECT m.account_id FROM memberships m JOIN accounts a ON a.id = m.account_id
 			WHERE m.department_id = ? AND a.status = 'active' ORDER BY m.account_id`, c.DepartmentID.Int64)

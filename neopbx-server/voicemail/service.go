@@ -262,6 +262,14 @@ func (s *Service) Observe(ev asterisk.Event) {
 func (s *Service) Run(ctx context.Context) error {
 	tick := time.NewTicker(s.o.Refresh)
 	defer tick.Stop()
+	// A move between companies changes who listens to a box: the lamps
+	// follow at once (#766)
+	var moved <-chan events.Event
+	if bus := s.liveBus(); bus != nil {
+		sub := bus.Subscribe(events.TypeAccessChanged)
+		defer bus.Unsubscribe(sub)
+		moved = sub.Ch
+	}
 	s.step(ctx)
 	for {
 		select {
@@ -269,6 +277,7 @@ func (s *Service) Run(ctx context.Context) error {
 			s.jobs.Wait()
 			return nil
 		case <-s.kick:
+		case <-moved:
 		case <-tick.C:
 		}
 		s.step(ctx)

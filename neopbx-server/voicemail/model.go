@@ -126,6 +126,10 @@ type Box struct {
 	// Members are the extensions that listen to a shared box and see its
 	// lamp.
 	Members []string `json:"members"`
+	// Listeners are the members the box counts now: in multi-company mode
+	// those of the box's company (access.ExtensionInCompanySQL). The
+	// others keep their row and get nothing from the box (#766).
+	Listeners []string `json:"-"`
 	// Counts and what is recorded.
 	NewMessages   int        `json:"new_messages"`
 	TotalMessages int        `json:"total_messages"`

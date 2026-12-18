@@ -29,7 +29,7 @@ func boxExtensions(b Box) []string {
 	if b.ExtensionID != nil && b.AccountID == 0 {
 		out = append(out, idText(*b.ExtensionID))
 	}
-	for _, m := range b.Members {
+	for _, m := range b.Listeners {
 		if m != "" && !slices.Contains(out, m) {
 			out = append(out, m)
 		}

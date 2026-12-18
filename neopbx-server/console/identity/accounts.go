@@ -68,6 +68,10 @@ type Rules struct {
 	// identity source, provider the provider's name ("" for the
 	// directory).
 	Promoted func(ctx context.Context, tx *store.Tx, a authn.Account, source, provider string) error
+	// Moved runs in the transaction in which the group mapping changed an
+	// account's memberships or system role: in multi-company mode the
+	// extensions it held in a company it left stay there (#766).
+	Moved func(ctx context.Context, tx *store.Tx, account int64, actor auditlog.Actor) error
 }
 
 // Desired is the roles a person's groups give: department roles by
@@ -527,6 +531,11 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			had := a.SystemRole
 			if out.RolesChanged, err = apply(ctx, tx, proof, a, desired); err != nil {
 				return authn.Account{}, out, err
+			}
+			if out.RolesChanged && rules.Moved != nil {
+				if err := rules.Moved(ctx, tx, a.ID, syncActor(p, rules, actor)); err != nil {
+					return authn.Account{}, out, err
+				}
 			}
 			if out.RolesChanged {
 				// The sync changed the roles, not the account (P151f)

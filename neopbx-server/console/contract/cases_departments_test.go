@@ -46,7 +46,10 @@ func init() {
 		},
 		contract.Case{Name: "members", Path: "/api/departments/{department}/members"},
 		contract.Case{Name: "delete-with-members", Method: "DELETE", Path: "/api/departments/{department}", Roles: contract.Roles("owner")},
-		contract.Case{Name: "member-removed", Method: "DELETE", Path: "/api/departments/{department}/members/{member}"},
+		// The answer repeats the path's ids, which can share a number and
+		// then read back as the other capture (#2224)
+		contract.Case{Name: "member-removed", Method: "DELETE", Path: "/api/departments/{department}/members/{member}",
+			Volatile: []string{"data.user_id", "data.department_id"}},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/departments/{department}"},
 		contract.Case{Name: "read-deleted", Path: "/api/departments/{department}", Roles: contract.Roles("owner")},
 		contract.Case{Name: "member-left", Method: "DELETE", Path: "/api/departments/{department}/members/{member}", As: "owner"},

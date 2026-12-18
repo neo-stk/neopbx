@@ -60,7 +60,14 @@ import {
 	Participant
 } from '../../src/lib/api/conferences.ts';
 import { Bootstrap, NavArea, NavEntry, NavTab, PanelAccess } from '../../src/lib/api/console.ts';
-import { Department, DepartmentPage, Member, MemberPage, MemberSet } from '../../src/lib/api/departments.ts';
+import {
+	Department,
+	DepartmentPage,
+	Member,
+	MemberPage,
+	MemberRemoved,
+	MemberSet
+} from '../../src/lib/api/departments.ts';
 import {
 	Device,
 	DevicePage,
@@ -569,6 +576,7 @@ const PAIRS: [string, unknown, string][] = [
 	['Member', Member, 'Member'],
 	['MemberPage', MemberPage, 'MemberPage'],
 	['MemberSet', MemberSet, 'MemberSet'],
+	['MemberRemoved', MemberRemoved, 'MemberRemoved'],
 	['ImpersonationStatus', ImpersonationStatus, 'Impersonation'],
 	['Me', Me, 'Me'],
 	['PasswordChanged', PasswordChanged, 'PasswordChanged'],

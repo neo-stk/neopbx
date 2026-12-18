@@ -26,6 +26,10 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.department_id",
+    "data.user_id"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -57,6 +61,10 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.department_id",
+    "data.user_id"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -88,6 +96,10 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.department_id",
+    "data.user_id"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -119,9 +131,18 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.department_id",
+    "data.user_id"
+   ],
    "body": {
     "kind": "json",
     "json": {
+     "data": {
+      "department_id": "<volatile>",
+      "unassigned_extensions": [],
+      "user_id": "<volatile>"
+     },
      "success": true
     }
    }

@@ -581,7 +581,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 			}
 			if found {
 				handedOver = effect
-				if err := auditHandOver(r, tx, x, effect); err != nil {
+				if err := routeutil.AuditUnassigned(ctx, tx, authn.Actor(r), x, effect, "account_deleted"); err != nil {
 					return err
 				}
 			}
@@ -599,34 +599,8 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		h.d.Calling.DevicesRemoved(handedOver.Removed)
 		h.d.Calling.Changed()
 	}
+	h.d.AccessChanged()
 	kit.OK(w, r, nil)
-}
-
-// auditHandOver writes what the extension of a deleted account let go.
-func auditHandOver(r *http.Request, tx *store.Tx, x calling.Extension, effect calling.MoveEffect) error {
-	actor := authn.Actor(r)
-	ext := routeutil.IDText(x.ID)
-	for _, d := range effect.Removed {
-		if err := auditlog.Write(r.Context(), tx, actor, auditlog.Entry{Action: "device.deleted", TargetType: "device",
-			TargetID: routeutil.IDText(d.ID), DepartmentID: x.DepartmentID,
-			Details: map[string]any{"name": d.Name, "reason": "extension_reassigned", "extension_id": ext}}); err != nil {
-			return err
-		}
-	}
-	for _, id := range effect.Renewed {
-		if err := auditlog.Write(r.Context(), tx, actor, auditlog.Entry{Action: "device.password_regenerated", TargetType: "device",
-			TargetID: routeutil.IDText(id), DepartmentID: x.DepartmentID,
-			Details: map[string]any{"reason": "extension_reassigned", "extension_id": ext}}); err != nil {
-			return err
-		}
-	}
-	prev := ""
-	if effect.PreviousAccount != nil {
-		prev = routeutil.IDText(*effect.PreviousAccount)
-	}
-	return auditlog.Write(r.Context(), tx, actor, auditlog.Entry{Action: "extension.updated", TargetType: "extension", TargetID: ext,
-		DepartmentID: x.DepartmentID, Details: map[string]any{"number": x.Number, "previous_account_id": prev, "account_id": "",
-			"reason": "account_deleted"}})
 }
 
 func (h *handlers) disable(w http.ResponseWriter, r *http.Request) {
@@ -746,12 +720,20 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 	if !signinsettings.ChangeRoles(w, r) {
 		return
 	}
+	var released []calling.Unassigned
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := lifecycle.SetSystemRole(ctx, tx, signinsettings.ProofOf(r), a.ID, in.Role, h.a.Now()); err != nil {
 			return err
 		}
-		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.system_role_changed", TargetType: "account",
-			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"from": a.SystemRole, "to": in.Role}})
+		if err := auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.system_role_changed", TargetType: "account",
+			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"from": a.SystemRole, "to": in.Role}}); err != nil {
+			return err
+		}
+		// Without a system role the account belongs to its department's
+		// company alone: an extension it held elsewhere stays there (#766)
+		var err error
+		released, err = routeutil.ReleaseOutsideCompany(r, h.d, tx, a.ID)
+		return err
 	})
 	if err != nil {
 		if signin.AccountError(w, r, err) {
@@ -765,6 +747,7 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 	if a.SystemRole == "" && in.Role != "" && h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}
+	routeutil.Released(h.d, released)
 	h.answer(w, r, a.ID)
 }
 

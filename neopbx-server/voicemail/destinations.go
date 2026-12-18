@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -15,6 +16,35 @@ import (
 // them. A box's operator is a destination too, cleared when it goes.
 func init() {
 	calling.RegisterExtensionReassignment(reassignExtensionBox)
+	// A person who leaves the company leaves the extension's box with the
+	// extension, messages and all: they are the company's (#766). The PIN
+	// was the person's
+	calling.RegisterCompanyLeaving(func(ctx context.Context, tx *store.Tx, extension int64, now time.Time) error {
+		_, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET account_id = NULL, pin_hash = '', pin_failures = 0, locked_until = NULL,
+			updated_at = ? WHERE kind = 'extension' AND extension_id = ?`, store.TimeValue(now), extension)
+		return err
+	})
+	// An extension moved to another company leaves its box behind, with the
+	// messages its old company's callers left (#766). A person who stays in
+	// the old company keeps the box without the extension, as an unassign
+	// leaves it; a box whose person goes along or had none loses both and
+	// is handled as a deleted account's box. The extension gets a new box
+	// in the new company
+	calling.RegisterCompanyMove(func(ctx context.Context, tx *store.Tx, extension, department int64, now time.Time) error {
+		stamp := store.TimeValue(now)
+		if _, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET extension_id = NULL, updated_at = ?
+			WHERE kind = 'extension' AND extension_id = ? AND account_id IS NOT NULL
+			AND `+access.AccountInCompanySQL("voicemail_boxes.account_id", "voicemail_boxes.department_id")+`
+			AND NOT `+access.AccountInCompanySQL("voicemail_boxes.account_id", "?"), stamp, extension, department); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET extension_id = NULL, account_id = NULL, pin_hash = '', pin_failures = 0,
+			locked_until = NULL, updated_at = ? WHERE kind = 'extension' AND extension_id = ?`, stamp, extension)
+		return err
+	})
+	calling.RegisterAccountsLeaving(func(ctx context.Context, tx *store.Tx, account int64) error {
+		return releaseLeftBoxes(ctx, tx, account)
+	})
 	lifecycle.RegisterDeleteCleanup(func(ctx context.Context, tx *store.Tx, accountID int64) error {
 		var boxID, department, messages int64
 		var extension *int64
@@ -72,6 +102,11 @@ func reassignExtensionBox(ctx context.Context, tx *store.Tx, extension calling.E
 		return err
 	}
 	stamp := store.TimeValue(now)
+	if extension.AccountID != nil {
+		if err := releaseLeftBoxes(ctx, tx, *extension.AccountID); err != nil {
+			return err
+		}
+	}
 	err = tx.QueryRow(ctx, `INSERT INTO voicemail_boxes (kind, department_id, extension_id, account_id, delivery, created_at, updated_at)
 		VALUES ('extension', ?, ?, ?, ?, ?, ?) ON CONFLICT (account_id) WHERE account_id IS NOT NULL DO UPDATE SET
 		extension_id = excluded.extension_id, department_id = excluded.department_id, updated_at = excluded.updated_at RETURNING id`,

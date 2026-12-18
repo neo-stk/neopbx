@@ -174,17 +174,17 @@ func (h *handlers) queueMissedHandled(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, map[string]string{"call_id": callID, "how": how})
 }
 
-// queueTeam are the extensions of a queue's agents and supervisors.
+// queueTeam are the extensions of a queue's agents and supervisors, in
+// multi-company mode those of the queue's company (#766).
 func (h *handlers) queueTeam(ctx context.Context, q queuestore.Queue) ([]string, error) {
-	var exts []string
-	for _, a := range q.Agents {
-		exts = append(exts, idText(a.ExtensionID))
-	}
-	rows, err := h.d.Store.Query(ctx, `SELECT extension_id FROM queue_supervisors WHERE queue_id = ?`, q.ID)
+	rows, err := h.d.Store.Query(ctx, `SELECT m.extension_id FROM (SELECT extension_id FROM queue_agents WHERE queue_id = ?
+		UNION SELECT extension_id FROM queue_supervisors WHERE queue_id = ?) m
+		WHERE `+access.ExtensionInCompanySQL("m.extension_id", "?")+` ORDER BY m.extension_id`, q.ID, q.ID, q.DepartmentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	var exts []string
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {

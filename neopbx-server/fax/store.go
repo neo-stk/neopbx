@@ -94,12 +94,14 @@ func checkMail(list []string) ([]string, error) {
 // readable is the condition on fax_boxes b for the boxes an account reads
 // itself: its own boxes of the kind user (the box belongs to the person,
 // not to the extension, decision P108), the department boxes of its
-// departments and the shared boxes it is a member of.
+// departments and the shared boxes it is a member of, in multi-company
+// mode only those of its company (#766).
 func readable(accountID int64) (string, []any) {
 	return `((b.kind = 'user' AND b.account_id = ?)
 		OR (b.kind = 'department' AND b.department_id IN (SELECT department_id FROM memberships WHERE account_id = ?))
-		OR (b.kind = 'shared' AND b.id IN (SELECT box_id FROM fax_box_members WHERE account_id = ?)))`,
-		[]any{accountID, accountID, accountID}
+		OR (b.kind = 'shared' AND b.id IN (SELECT box_id FROM fax_box_members WHERE account_id = ?)
+			AND ` + access.AccountInCompanySQL("?", "b.department_id") + `))`,
+		[]any{accountID, accountID, accountID, accountID}
 }
 
 // Readers are the accounts that read box b themselves: readable, asked

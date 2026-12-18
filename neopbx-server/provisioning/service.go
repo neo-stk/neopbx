@@ -298,6 +298,43 @@ func (s *Service) handsetLines(ctx context.Context, m *Model, ph Phone, departme
 	return lines, nil
 }
 
+// Companies is what a Store that knows multi-company mode also does
+// (#766): of the numbers, OtherCompany names those of extensions outside
+// the company of the department.
+type Companies interface {
+	OtherCompany(ctx context.Context, department int64, numbers []string) (map[string]bool, error)
+}
+
+// companyKeys empties the blf and intercom keys to extensions of another
+// company than the device's department, when the Store knows companies.
+// The key keeps its place, so the others stay where they are.
+func (s *Service) companyKeys(ctx context.Context, department int64, keys []Key) ([]Key, error) {
+	c, ok := s.Store.(Companies)
+	if !ok {
+		return keys, nil
+	}
+	var numbers []string
+	for _, k := range keys {
+		if (k.Kind == KeyBLF || k.Kind == KeyIntercom) && k.Value != "" {
+			numbers = append(numbers, k.Value)
+		}
+	}
+	if len(numbers) == 0 {
+		return keys, nil
+	}
+	other, err := c.OtherCompany(ctx, department, numbers)
+	if err != nil || len(other) == 0 {
+		return keys, err
+	}
+	out := slices.Clone(keys)
+	for i, k := range out {
+		if (k.Kind == KeyBLF || k.Kind == KeyIntercom) && other[k.Value] {
+			out[i] = Key{Index: k.Index, Kind: KeyNone}
+		}
+	}
+	return out, nil
+}
+
 // sipHost is the host phones register to.
 func (set Settings) sipHost() string {
 	if set.SIPHost != "" {
@@ -369,6 +406,9 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 	// person may change) win over the phone's own when it has any (#293)
 	if len(dev.Keys) > 0 {
 		p.Keys = FitKeys(dev.Keys, m, len(p.Lines))
+	}
+	if p.Keys, err = s.companyKeys(ctx, dev.DepartmentID, p.Keys); err != nil {
+		return Profile{}, err
 	}
 	if ps.LLDP != nil {
 		p.Network.LLDP = *ps.LLDP

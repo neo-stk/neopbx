@@ -492,3 +492,70 @@ func TestTheFetchLogIsScopedNewestFirstAndKeptThirtyDays(t *testing.T) {
 		}
 	})
 }
+
+// In multi-company mode a phone's blf and intercom keys to an extension of
+// another company are left empty, also for an extension whose person moved
+// to another company since (#766).
+func TestAPhoneWatchesNoExtensionOfAnotherCompany(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		dev, _ := f.device("201", f.main, "de")
+		f.device("202", f.main, "de")
+		f.device("301", f.sales, "de")
+		// Each person is a member of their extension's department; the
+		// phone of 201 watches 202 and Sales' 301
+		f.tx(func(tx *store.Tx) error {
+			if _, err := tx.Exec(f.ctx, `INSERT INTO memberships (account_id, department_id, role, created_at)
+				SELECT account_id, department_id, 'user', ? FROM extensions`, store.TimeValue(time.Now())); err != nil {
+				return err
+			}
+			var keys []presence.Key
+			for _, n := range []string{"202", "301"} {
+				var id int64
+				if err := tx.QueryRow(f.ctx, `SELECT id FROM extensions WHERE number = ?`, n).Scan(&id); err != nil {
+					return err
+				}
+				keys = append(keys, presence.Key{Kind: presence.KeyBLF, ExtensionID: &id})
+			}
+			keys, err := presence.CheckKeys(keys, func(int64) bool { return true })
+			if err != nil {
+				return err
+			}
+			n, _ := strconv.ParseInt(dev, 10, 64)
+			return presence.SetKeys(f.ctx, tx, n, keys)
+		})
+		if err := db.SetConfig(f.ctx, access.MultiCompanyKey, "1"); err != nil {
+			t.Fatal(err)
+		}
+		set := prov.DefaultSettings()
+		set.SIPHost = "pbx.example"
+		svc, err := prov.NewService(f.s, prov.NewTokens(testSecret), func(context.Context) (prov.Settings, error) { return set, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		ph := f.phone("000413aabb01", dev)
+		keys := func() string {
+			p, err := svc.Profile(f.ctx, set, ph)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, k := range p.Keys {
+				out = append(out, string(k.Kind)+":"+k.Value)
+			}
+			return strings.Join(out, " ")
+		}
+		// Read: the key to Sales' 301 is empty, the one to 202 stays
+		if got := keys(); got != "blf:202 none:" {
+			t.Errorf("keys: %s", got)
+		}
+		// Moved: 202's person moves to Sales
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE memberships SET department_id = ? WHERE account_id = (SELECT account_id FROM extensions WHERE number = '202')`, f.sales)
+			return err
+		})
+		if got := keys(); got != "none: none:" {
+			t.Errorf("keys after the move: %s", got)
+		}
+	})
+}

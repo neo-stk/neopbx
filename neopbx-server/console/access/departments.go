@@ -73,34 +73,72 @@ func MultiCompany(ctx context.Context, q store.Querier) (bool, error) {
 	return v == "1", nil
 }
 
+// MultiCompanyRefusal is why SetMultiCompany does not switch the mode on:
+// ErrManyMemberships with the usernames of the accounts in more than one
+// department, or ErrRangesOverlap with each pair of departments whose
+// number ranges overlap ("Sales 100-199 / Support 150-249").
+type MultiCompanyRefusal struct {
+	Err   error
+	Names []string
+}
+
+func (e *MultiCompanyRefusal) Error() string {
+	return e.Err.Error() + ": " + strings.Join(e.Names, ", ")
+}
+
+func (e *MultiCompanyRefusal) Unwrap() error { return e.Err }
+
 // SetMultiCompany switches multi-company mode. Switching it on is refused
-// while an account belongs to more than one department or two departments'
-// number ranges overlap.
+// (MultiCompanyRefusal) while an account belongs to more than one
+// department or two departments' number ranges overlap.
 func SetMultiCompany(ctx context.Context, tx *store.Tx, on bool) error {
 	value := "0"
 	if on {
 		value = "1"
-		var n int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM (SELECT account_id FROM memberships GROUP BY account_id HAVING COUNT(*) > 1) m`).Scan(&n); err != nil {
+		rows, err := tx.Query(ctx, `SELECT a.username FROM accounts a WHERE a.id IN
+			(SELECT account_id FROM memberships GROUP BY account_id HAVING COUNT(*) > 1) ORDER BY lower(a.username), a.id`)
+		if err != nil {
 			return err
 		}
-		if n > 0 {
-			return ErrManyMemberships
+		var many []string
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				rows.Close()
+				return err
+			}
+			many = append(many, name)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(many) > 0 {
+			return &MultiCompanyRefusal{Err: ErrManyMemberships, Names: many}
 		}
 		all, err := listAll(ctx, tx)
 		if err != nil {
 			return err
 		}
+		var pairs []string
 		for i, a := range all {
 			for _, b := range all[i+1:] {
 				if rangesOverlap(a, b) {
-					return ErrRangesOverlap
+					pairs = append(pairs, numberRange(a)+" / "+numberRange(b))
 				}
 			}
+		}
+		if len(pairs) > 0 {
+			return &MultiCompanyRefusal{Err: ErrRangesOverlap, Names: pairs}
 		}
 	}
 	err := store.PutConfig(ctx, tx, MultiCompanyKey, value, time.Now())
 	return err
+}
+
+// numberRange names a department with its number range.
+func numberRange(d Department) string {
+	return d.Name + " " + d.NumberRangeStart + "-" + d.NumberRangeEnd
 }
 
 const departmentColumns = `d.id, d.name, d.is_default, d.language, d.time_zone, d.published,

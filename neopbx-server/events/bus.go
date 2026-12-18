@@ -33,6 +33,12 @@ const (
 	SettingsAccounts = "accounts"
 )
 
+// TypeAccessChanged says who belongs where changed: a membership, a
+// system role, an extension's person or multi-company mode (#766). What
+// keeps an account's grants, its extension or a company's view drops it:
+// the event sockets, the presence world and the voicemail lamps.
+const TypeAccessChanged Type = "access_changed"
+
 // Event is one notification.
 type Event struct {
 	Type Type `json:"type"`
@@ -128,6 +134,11 @@ func (b *Bus) Publish(evt Event) {
 // SettingsChanged publishes that the settings what names changed.
 func (b *Bus) SettingsChanged(what string) {
 	b.Publish(Event{Type: TypeSettingsChanged, Data: map[string]string{"what": what}})
+}
+
+// AccessChanged publishes TypeAccessChanged.
+func (b *Bus) AccessChanged() {
+	b.Publish(Event{Type: TypeAccessChanged})
 }
 
 // Count is the number of subscribers.

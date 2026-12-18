@@ -52,7 +52,7 @@ func loadSnapshot(ctx context.Context, q store.Querier, set Settings) (*snapshot
 			snap.byNumber[b.Number] = b.ID
 		}
 		if b.Kind == BoxShared {
-			for _, m := range b.Members {
+			for _, m := range b.Listeners {
 				if id, ok := parseID(m); ok {
 					snap.memberOf[id] = append(snap.memberOf[id], b.ID)
 				}

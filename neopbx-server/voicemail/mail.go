@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
@@ -80,7 +81,7 @@ func recipients(ctx context.Context, q store.Querier, b Box) ([]recipient, error
 	} else {
 		rows, err = q.Query(ctx, `SELECT a.id, a.email, a.first_name, a.language, a.time_zone FROM accounts a
 			JOIN extensions e ON e.account_id = a.id JOIN voicemail_box_members m ON m.extension_id = e.id
-			WHERE m.box_id = ? AND a.status = 'active' ORDER BY a.id`, b.ID)
+			WHERE m.box_id = ? AND a.status = 'active' AND `+access.ExtensionInCompanySQL("e.id", "?")+` ORDER BY a.id`, b.ID, b.DepartmentID)
 	}
 	if err != nil {
 		return nil, err

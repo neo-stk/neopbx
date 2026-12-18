@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -302,14 +303,16 @@ func (s *Service) stopRinging(ctx context.Context, active map[int64]waitingCall,
 
 // VoicemailAccounts are the accounts a new message in the box is for: the
 // person of a personal box and the people of the extensions a shared box
-// has as members. Phones and browsers are told the same people.
+// has as members in its company (access.ExtensionInCompanySQL). Phones
+// and browsers are told the same people.
 func VoicemailAccounts(ctx context.Context, db *store.DB, box int64) ([]int64, error) {
 	return voicemailAccounts(ctx, db, box)
 }
 
 func voicemailAccounts(ctx context.Context, db *store.DB, box int64) ([]int64, error) {
 	rows, err := db.Query(ctx, `SELECT account_id FROM voicemail_boxes WHERE id = ? AND account_id IS NOT NULL
-		UNION SELECT e.account_id FROM extensions e JOIN voicemail_box_members m ON m.extension_id = e.id WHERE m.box_id = ? AND e.account_id IS NOT NULL`, box, box)
+		UNION SELECT e.account_id FROM extensions e JOIN voicemail_box_members m ON m.extension_id = e.id JOIN voicemail_boxes b ON b.id = m.box_id
+		WHERE m.box_id = ? AND e.account_id IS NOT NULL AND `+access.ExtensionInCompanySQL("e.id", "b.department_id"), box, box)
 	if err != nil {
 		return nil, err
 	}

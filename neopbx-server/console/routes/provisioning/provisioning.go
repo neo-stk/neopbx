@@ -102,6 +102,7 @@ func auditFetch(ctx context.Context, d *kit.Deps, e prov.AuditEvent) {
 func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	h := &handlers{d: d, a: a, svc: svc, logins: siplogins.For(d)}
 	d.TellPhones = h.tellPhones
+	d.ResyncPhones = h.resyncPhones
 	d.Router.Get(prov.URLPrefix+"{id}/{token}/{file}", h.phoneFile)
 	d.Router.Get(prov.URLPrefix+prov.MACFolder+"/{file}", h.phoneFile)
 

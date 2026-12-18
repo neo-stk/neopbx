@@ -173,7 +173,7 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 	var accounts []recipientAccount
 	if run.Status == RunSent {
 		var err error
-		if accounts, err = s.recipients(ctx, sched.ID); err != nil {
+		if accounts, err = s.recipients(ctx, sched); err != nil {
 			return run, err
 		}
 		if len(accounts) == 0 {
@@ -245,10 +245,12 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 	return run, nil
 }
 
-// recipients reads the active accounts with an address a schedule goes to.
-func (s *Scheduler) recipients(ctx context.Context, id int64) ([]recipientAccount, error) {
+// recipients reads the active accounts with an address a schedule goes to,
+// in multi-company mode those of the schedule's company (#766).
+func (s *Scheduler) recipients(ctx context.Context, sched Schedule) ([]recipientAccount, error) {
 	rows, err := s.DB.Query(ctx, `SELECT a.id, a.email, a.language, a.time_zone, a.first_name, a.last_name, a.username, a.formats, a.clock, a.status
-		FROM report_schedule_recipients r JOIN accounts a ON a.id = r.account_id WHERE r.schedule_id = ? ORDER BY a.id`, id)
+		FROM report_schedule_recipients r JOIN accounts a ON a.id = r.account_id
+		WHERE r.schedule_id = ? AND `+access.AccountInCompanySQL("a.id", "?")+` ORDER BY a.id`, sched.ID, sched.DepartmentID)
 	if err != nil {
 		return nil, err
 	}

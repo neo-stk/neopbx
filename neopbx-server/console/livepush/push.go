@@ -550,6 +550,10 @@ func (s *Service) Run(ctx context.Context) {
 	defer s.o.Bus.Unsubscribe(sub)
 	settings := s.o.Bus.Subscribe(events.TypeSettingsChanged)
 	defer s.o.Bus.Unsubscribe(settings)
+	// A move between companies takes effect on open sockets at once
+	// (#766), not at their next check
+	moved := s.o.Bus.Subscribe(events.TypeAccessChanged)
+	defer s.o.Bus.Unsubscribe(moved)
 	tick := time.NewTicker(s.o.FlushEvery)
 	defer tick.Stop()
 	dropped := s.o.Dropped()
@@ -565,6 +569,8 @@ func (s *Service) Run(ctx context.Context) {
 				s.Handle(m)
 			}
 		case <-settings.Ch:
+			s.recheckAll(ctx)
+		case <-moved.Ch:
 			s.recheckAll(ctx)
 		case <-tick.C:
 			if now := s.o.Dropped(); now != dropped {

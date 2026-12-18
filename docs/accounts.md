@@ -73,7 +73,42 @@ Decision P14: a server is one company by default. Switching multi-company mode o
   changes.
   The department editor shows both read-only for everyone else. GET and PATCH on
   `/api/departments/{id}` return `can_edit_company_settings` for this decision;
-- a published department stays visible inside its own company only (`Grants.Directory`).
+- a published department stays visible inside its own company only (`Grants.Directory`);
+- a link across companies grants nothing while the mode is on (#766). An account belongs to the
+  company of its department, an account with a system role to every company; an extension belongs
+  to its department's company while its person, if any, belongs there too. A member of another
+  company gets nothing from a shared voicemail or fax box, a direct or group chat, a queue it
+  supervises or works in (its live numbers and follow-up events included), a report schedule or a
+  phone key that watches an extension. The rows stay and count again when the mode goes off.
+  Every area asks the SQL conditions of `console/access/company.go`, which read the memberships on
+  each request, so a move between departments counts at once;
+- a group chat's company is its department's. A group without a department keeps the company its
+  creator had when it was made in multi-company mode, or when the mode went on for older groups
+  (`chat_conversations.company_id`); nothing the creator does later moves it. A group a system role
+  made, or one whose creator was deleted before the mode went on, belongs to no single company: it
+  stays with a member only while all its other members without a system role share that member's
+  company. A direct chat whose other member was deleted is gone for the remaining member while the
+  mode is on;
+- an account that leaves a department in multi-company mode (taken out by an admin, by a group
+  mapping at sign-in, or a system role taken away) leaves the extensions it held in that company
+  there, unassigned, in the same transaction: the person's own devices go, the others get new SIP
+  passwords, the extension's voicemail box stays with it, messages and all, and its PIN is reset.
+  The answer of `DELETE /api/departments/{id}/members/{user_id}` names them
+  (`unassigned_extensions`); an admin of the company assigns them to someone there. A box the
+  person kept of an extension they held there earlier loses them too and goes as the box of a
+  deleted account does. An extension moved to another company arrives without its person and
+  leaves its voicemail box behind with the messages in it: a person who stays in the old company
+  keeps the box without the extension, any other box goes as the box of a deleted account does,
+  and the extension starts with a new empty box in the new company. Switching the mode on
+  unassigns every extension whose person is not in its company;
+- open console and API event sockets, the presence view and the message lamps follow a move or a
+  switch of the mode at once (`events.TypeAccessChanged`), and desk phones whose blf or intercom
+  keys the change turns on or off are told to fetch their files again (check-sync).
+
+The switch names what stands in its way: the usernames of accounts in more than one department
+(`many_memberships`) or the pairs of departments whose ranges overlap (`number_ranges_overlap`).
+Switching on writes the audit entry `settings.multi_company_links_inactive` with the number of links
+per area that stopped counting.
 
 The rest of the mode (number ranges enforced on extensions, trunk limits per company, prompt sets,
 phonebooks) comes with those features. They read `access.MultiCompany`.

@@ -18,6 +18,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -580,6 +581,28 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	}
 	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
 		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind, Keys: keysOf(keys, number)}, nil
+}
+
+// OtherCompany implements provisioning.Companies: the numbers of
+// extensions outside the company of the department (access.ExtensionInCompanySQL),
+// none with multi-company mode off.
+func (s *Store) OtherCompany(ctx context.Context, department int64, numbers []string) (map[string]bool, error) {
+	in, args := store.In(numbers)
+	rows, err := s.db.Query(ctx, `SELECT x.number FROM extensions x WHERE x.number IN `+in+`
+		AND NOT `+access.ExtensionInCompanySQL("x.id", "?"), append(args, department)...)
+	if err != nil {
+		return nil, fmt.Errorf("keys of another company: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out[n] = true
+	}
+	return out, rows.Err()
 }
 
 // keyKinds maps the presence part's key kinds to the profile's. A queue

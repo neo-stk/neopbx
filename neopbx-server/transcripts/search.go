@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
@@ -102,7 +103,8 @@ func (s *Service) Search(ctx context.Context, sc Scope, sq SearchQuery) ([]Hit, 
 			a = append(a, sc.OwnAccount)
 		}
 		if sc.OwnExtension != 0 {
-			vis += ` OR (b.account_id IS NULL AND b.extension_id = ?) OR EXISTS (SELECT 1 FROM voicemail_box_members mm WHERE mm.box_id = b.id AND mm.extension_id = ?)`
+			vis += ` OR (b.account_id IS NULL AND b.extension_id = ?) OR EXISTS (SELECT 1 FROM voicemail_box_members mm WHERE mm.box_id = b.id AND mm.extension_id = ?
+				AND ` + access.ExtensionInCompanySQL("mm.extension_id", "b.department_id") + `)`
 			a = append(a, sc.OwnExtension, sc.OwnExtension)
 		}
 		parts = append(parts, `SELECT 'voicemail' AS source, CAST(m.id AS TEXT) AS source_id, m.received_at AS at, m.caller_number AS from_number,
