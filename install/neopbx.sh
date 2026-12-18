@@ -1813,10 +1813,12 @@ renew_livekit() {
 # a running one only while no meeting is live, as for LiveKit.
 SIP_VERSION=1.25.0
 VALKEY_VERSION=9.1.4
-BUNDLED_SIP_AMD64=""
-BUNDLED_SIP_ARM64=""
-BUNDLED_VALKEY_AMD64=""
-BUNDLED_VALKEY_ARM64=""
+# ghcr.io/neodeskapp/neopbx-livekit-sip and neopbx-valkey,
+# <version>-5e01b02eed55-linux-<arch> (install/bundled/ref.sh)
+BUNDLED_SIP_AMD64="sha256:67deb8da144f7b39335286c067699189db705287c3b04abb6e23d671aa59d78e"
+BUNDLED_SIP_ARM64="sha256:995f1b3a70763ca134fa1e1ab12989bfbe6bd75ae5932a6a4df6462e1febbbde"
+BUNDLED_VALKEY_AMD64="sha256:8a33732a82ed43833398ad721fdb3fe3add27302b366807ff6618ebbfb5a9ea7"
+BUNDLED_VALKEY_ARM64="sha256:5f3c417c7e00822c85f9de3f2027dfd8e09a4beb73ed1337ae86a704502251a2"
 # Where the pinned builds are downloaded from
 SIP_REPO=neodeskapp/neopbx-livekit-sip
 VALKEY_REPO=neodeskapp/neopbx-valkey

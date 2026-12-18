@@ -869,8 +869,8 @@ unset -f getent id id_free groupadd useradd usermod userdel groupdel gpasswd
 
 kept_env=$(cat "$env_file")
 printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
-out=$( (check_meetings) 2>&1)
-check "dial-in by phone stops a native install and names Docker" "1 yes" \
+out=$( (BUNDLED_SIP_AMD64="" BUNDLED_SIP_ARM64="" BUNDLED_VALKEY_AMD64="" BUNDLED_VALKEY_ARM64="" check_meetings) 2>&1)
+check "dial-in by phone without its builds stops a native install and names Docker" "1 yes" \
 	"$? $(grep -q 'NEOPBX_MEETINGS_DIAL_IN is on' <<<"$out" && grep -q 'with Docker' <<<"$out" && echo yes || echo no)"
 printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_RECORDING=true\n' >"$env_file"
 out=$( (check_meetings) 2>&1)
@@ -1076,7 +1076,10 @@ out=$( (FROM="" check_meetings) 2>&1)
 check "with the pins, dial-in passes without --from" "0 " "$? $out"
 check "the versions are install/bundled's" "$(sed -n 's/^LIVEKIT_SIP_VERSION=//p' "$here/../bundled/pins.env") $(sed -n 's/^VALKEY_VERSION=//p' "$here/../bundled/pins.env")" \
 	"$SIP_VERSION $VALKEY_VERSION"
-# Two tarballs as install/bundled/build.sh makes them, beside the build
+# Two tarballs as install/bundled/build.sh makes them, beside the build;
+# the pins are set aside for these, which are no published build
+pinned=("$BUNDLED_SIP_AMD64" "$BUNDLED_SIP_ARM64" "$BUNDLED_VALKEY_AMD64" "$BUNDLED_VALKEY_ARM64")
+BUNDLED_SIP_AMD64="" BUNDLED_SIP_ARM64="" BUNDLED_VALKEY_AMD64="" BUNDLED_VALKEY_ARM64=""
 bd=$work/bundled-from
 mkdir -p "$bd/x/livekit-sip/bin" "$bd/x/valkey/bin"
 printf '#!/bin/sh\necho sip "$@"\n' >"$bd/x/livekit-sip/bin/livekit-sip"
@@ -1104,11 +1107,10 @@ printf 'cut' >>"$bd/$(bundled_file sip)"
 out=$( (get_bundled) 2>&1)
 check "a tarball that does not match its .sha256 is refused" "1 yes" "$? $(grep -q 'does not match its .sha256' <<<"$out" && echo yes || echo no)"
 cp "$work/sip.keep" "$bd/$(bundled_file sip)"
-saved=$BUNDLED_SIP_AMD64 saved_arm=$BUNDLED_SIP_ARM64
 BUNDLED_SIP_AMD64="sha256:$(printf '0%.0s' $(seq 64))" BUNDLED_SIP_ARM64=$BUNDLED_SIP_AMD64
 out=$( (get_bundled) 2>&1)
 check "once pinned, a tarball other than the pinned build is refused" "1 yes" "$? $(grep -q 'is not the build this script pins' <<<"$out" && echo yes || echo no)"
-BUNDLED_SIP_AMD64=$saved BUNDLED_SIP_ARM64=$saved_arm
+BUNDLED_SIP_AMD64=${pinned[0]} BUNDLED_SIP_ARM64=${pinned[1]} BUNDLED_VALKEY_AMD64=${pinned[2]} BUNDLED_VALKEY_ARM64=${pinned[3]}
 FROM=""
 # Without --from: each tarball from its own package, by the pinned digest
 got_from=$work/bundled-got
@@ -1173,12 +1175,12 @@ check "with none live it goes ahead" "0" "$?"
 b2_live=2 b2_force=true
 out=$(b2)
 check "with --force it goes ahead" "0" "$?"
-# A later update of a dial-in install without the builds says which two
-# files to give it
+# A later update of a dial-in install by a script without pins and
+# without the builds says which two files to give it
 printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
 mkdir -p "$ROOT$UNIT_DIR"
 : >"$ROOT$UNIT_DIR/$SIP_UNIT"
-out=$( (FROM="" check_meetings) 2>&1)
+out=$( (FROM="" BUNDLED_SIP_AMD64="" BUNDLED_SIP_ARM64="" BUNDLED_VALKEY_AMD64="" BUNDLED_VALKEY_ARM64="" check_meetings) 2>&1)
 check "a dial-in install updated without the builds names both files and --from" "1 yes yes" \
 	"$? $(grep -q "$(bundled_file sip) and $(bundled_file valkey) with their .sha256 beside the build" <<<"$out" && echo yes || echo no) $(grep -q -- '--from DIR' <<<"$out" && echo yes || echo no)"
 rm -f "$ROOT$UNIT_DIR/$SIP_UNIT"
