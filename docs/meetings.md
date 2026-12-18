@@ -312,20 +312,19 @@ Recordings (Egress) run in the Docker install only: the native install refuses
 `NEOPBX_MEETINGS_RECORDING` with an error that names Docker, and so does a native server started by
 hand. The Helm chart runs no SFU and leaves meetings off ([kubernetes.md](kubernetes.md)).
 
-Dial-in by phone runs natively with LiveKit SIP and Valkey as units of their own (#2257). It needs
-their builds: the two tarballs `neopbx-livekit-sip-1.25.0-linux-ARCH.tar.gz` and
-`neopbx-valkey-9.1.4-linux-ARCH.tar.gz`, each with its `.sha256`, beside the build with
-`--from DIR`. The script will also download them by the SHA-256 it pins, once the builds are
-published; until then it pins none. Without the tarballs the native install refuses
-`NEOPBX_MEETINGS_DIAL_IN` with an error that names Docker, and so does a native server started by
-hand. With them, `install` and `update` do the following:
+Dial-in by phone runs natively with LiveKit SIP and Valkey as units of their own (#2257), from
+NeoPBX's builds of them: the tarballs `neopbx-livekit-sip-1.25.0-linux-ARCH.tar.gz` and
+`neopbx-valkey-9.1.4-linux-ARCH.tar.gz`, published in the public packages
+`ghcr.io/neodeskapp/neopbx-livekit-sip` and `ghcr.io/neodeskapp/neopbx-valkey`. `neopbx.sh` pins each
+tarball's SHA-256. A native server started by hand without `neopbx.sh` refuses
+`NEOPBX_MEETINGS_DIAL_IN` with an error that names Docker. With dial-in on, `install` and `update`
+do the following:
 
-- They check each tarball against its `.sha256`, and against the pin once there is one, and put the
-  programs with their licences in `/opt/neopbx/livekit-sip` and `/opt/neopbx/valkey` (root's). The
-  distribution's libopus0, libopusfile0 and libsoxr0 are installed when missing. While no pin is
-  set, the `.sha256` beside a tarball only shows the copy is whole, not where it came from, and the
-  install says so. A later update of a dial-in install needs both tarballs again; without them it
-  stops before it changes anything and names the two files.
+- They download each tarball by the digest the script pins, which is its SHA-256, and check it.
+  With `--from DIR` a tarball beside the build, with its `.sha256`, is taken instead and checked
+  against both. They put the programs with their licences in `/opt/neopbx/livekit-sip` and
+  `/opt/neopbx/valkey` (root's). The distribution's libopus0, libopusfile0 and libsoxr0 are
+  installed when missing.
 - They run `neopbx-valkey.service`, then LiveKit, then `neopbx-livekit-sip.service`. LiveKit's
   configuration names Valkey while dial-in is on. The server's unit says
   `NEOPBX_MEETINGS_NATIVE_DIAL_IN=on` and names Valkey's socket, so the server takes dial-in.
@@ -375,9 +374,13 @@ The builds come from `install/bundled/`. Each is pinned in `install/bundled/pins
 
 Each tarball holds the program, the project's licence and notice, the licences of everything linked
 into it, and `SOURCE` with the commit and the command that builds it again. The workflow Native
-bundled builds builds and checks them for a pull request that changes `install/bundled/`, and keeps
-them as artifacts for a week; CI's native install builds them too, for its dial-in part. The check runs them on Debian 12 and 13 and Ubuntu 22.04 and 24.04,
-including Valkey on 127.0.0.1 with a password, no persistence and a memory limit.
+bundled builds builds and checks them for a pull request that changes `install/bundled/`. The check
+runs them on Debian 12 and 13 and Ubuntu 22.04 and 24.04, including Valkey on 127.0.0.1 with a
+password, no persistence and a memory limit. On main it publishes them as
+`ghcr.io/neodeskapp/neopbx-NAME:<version>-<recipe hash>-linux-ARCH` (`install/bundled/ref.sh`): one
+blob per tarball, so the digest is the tarball's SHA-256. A published tag never moves, and the pull
+request that changes the recipe pins the new digests in `install/neopbx.sh`. CI's native install
+downloads them by those pins for its dial-in part.
 
 `install/bundled/check-pins.sh` fails when a tag no longer names its pinned commit, or when the
 versions differ from `compose.yml`'s. A new upstream version therefore takes one pull request that
@@ -524,7 +527,7 @@ Each has an issue:
 
 - Dial-in with a real phone of the phone farm through Asterisk and LiveKit SIP in CI (the engine's
   side is tested against the fake Asterisk) (#505).
-- Recordings in the native install, and published, pinned builds of LiveKit SIP and Valkey for its dial-in (#2257).
+- Recordings in the native install (#2257).
 - Meeting recordings in the recording part's storage, archive targets and rights; a recording test
   through a real Egress in CI (#507).
 - Whiteboard, PDF and image sharing, files in the chat, Q&A, polls, YouTube streaming and playback,

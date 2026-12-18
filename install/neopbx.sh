@@ -1796,9 +1796,11 @@ renew_livekit() {
 # install runs LiveKit SIP (the meeting's side of a phone caller) and
 # Valkey (the bus LiveKit and LiveKit SIP talk over) as units of their own,
 # from the builds install/bundled/ makes. Each is a tarball with the
-# program, its licences and SOURCE, checked against its .sha256 beside it
-# (--from) and against the SHA-256 this script pins once the builds are
-# published. Without them the install refuses dial-in, as before.
+# program, its licences and SOURCE. Without --from it is downloaded from
+# the public package of its own on $REGISTRY by the digest this script
+# pins, which is its SHA-256 (.github/workflows/native-bundled.yml
+# publishes them); with --from it is checked against its .sha256 beside it
+# and against that pin.
 #
 # Both units work like LiveKit's: a user systemd makes for each start, no
 # capability (all their ports are above 1024), and the configuration the
@@ -1815,8 +1817,9 @@ BUNDLED_SIP_AMD64=""
 BUNDLED_SIP_ARM64=""
 BUNDLED_VALKEY_AMD64=""
 BUNDLED_VALKEY_ARM64=""
-# Where the pinned builds are downloaded from, NAME appended
-BUNDLED_URL=""
+# Where the pinned builds are downloaded from
+SIP_REPO=neodeskapp/neopbx-livekit-sip
+VALKEY_REPO=neodeskapp/neopbx-valkey
 SIP_DIR=$OPT/livekit-sip
 VALKEY_DIR=$OPT/valkey
 SIP_UNIT=neopbx-livekit-sip.service
@@ -1860,12 +1863,12 @@ bundled_pin() {
 }
 
 # bundled_ready: the builds dial-in needs are at hand: both tarballs in
-# --from, or pinned with a place to download them from
+# --from, or pinned to download
 bundled_ready() {
 	if [ -n "$FROM" ] && [ -f "$FROM/$(bundled_file sip)" ] && [ -f "$FROM/$(bundled_file valkey)" ]; then
 		return 0
 	fi
-	[ -n "$BUNDLED_URL" ] && [ -n "$(bundled_pin sip)" ] && [ -n "$(bundled_pin valkey)" ]
+	[ -n "$(bundled_pin sip)" ] && [ -n "$(bundled_pin valkey)" ]
 }
 
 # bundled_get sip|valkey DIR: the tarball into DIR, checked; prints the
@@ -1884,11 +1887,13 @@ bundled_get() {
 			die "$file is not the build this script pins. Nothing was installed." \
 				"Take the one from the same release as this script, or let it download it: no --from."
 	else
-		curl -fsSL --proto '=https' --tlsv1.2 -o "$dir/$file" "$BUNDLED_URL$file" ||
-			die "$file could not be downloaded from $BUNDLED_URL."
-		[ "sha256:$(sha256sum "$dir/$file" | cut -d' ' -f1)" = "$want" ] ||
-			die "$file does not match the SHA-256 this script names. Nothing was installed." \
-				"Someone may have changed it; report it at github.com/neodeskapp/neopbx/issues."
+		[ -n "$want" ] || die "This copy of neopbx.sh pins no build of $file to download." \
+			"Put it with its .sha256 beside the build and run with --from DIR."
+		case "$1" in sip) name=$SIP_REPO ;; valkey) name=$VALKEY_REPO ;; esac
+		# stdout carries the folder, so the step goes to stderr
+		step "Downloading $file from $REGISTRY/$name" >&2
+		# registry_get checks the file against the pin
+		registry_get "$name" "$want" "$dir/$file"
 	fi
 	case "$1" in sip) inner=livekit-sip ;; valkey) inner=valkey ;; esac
 	tar -xzf "$dir/$file" -C "$dir" --no-same-owner --no-same-permissions "$inner" || die "$file could not be unpacked."

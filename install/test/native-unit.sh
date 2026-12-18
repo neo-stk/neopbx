@@ -1067,11 +1067,13 @@ printf '%s\n' "$kept_env" >"$env_file"
 
 kept_env=$(cat "$env_file")
 printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
-out=$( (FROM="" check_meetings) 2>&1)
+out=$( (FROM="" BUNDLED_SIP_AMD64="" BUNDLED_SIP_ARM64="" BUNDLED_VALKEY_AMD64="" BUNDLED_VALKEY_ARM64="" check_meetings) 2>&1)
 check "without the builds, dial-in is refused as before: no pin, no --from" "1 yes" \
 	"$? $(grep -q 'NEOPBX_MEETINGS_DIAL_IN is on.*for now (#2257)' <<<"$out" && echo yes || echo no)"
-check "the pins are empty until the builds are published" "|||||" \
-	"$BUNDLED_SIP_AMD64|$BUNDLED_SIP_ARM64|$BUNDLED_VALKEY_AMD64|$BUNDLED_VALKEY_ARM64|$BUNDLED_URL|"
+check "each build is pinned by its SHA-256" "yes yes yes yes" \
+	"$(for p in "$BUNDLED_SIP_AMD64" "$BUNDLED_SIP_ARM64" "$BUNDLED_VALKEY_AMD64" "$BUNDLED_VALKEY_ARM64"; do [[ $p =~ ^sha256:[0-9a-f]{64}$ ]] && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
+out=$( (FROM="" check_meetings) 2>&1)
+check "with the pins, dial-in passes without --from" "0 " "$? $out"
 check "the versions are install/bundled's" "$(sed -n 's/^LIVEKIT_SIP_VERSION=//p' "$here/../bundled/pins.env") $(sed -n 's/^VALKEY_VERSION=//p' "$here/../bundled/pins.env")" \
 	"$SIP_VERSION $VALKEY_VERSION"
 # Two tarballs as install/bundled/build.sh makes them, beside the build
@@ -1108,6 +1110,17 @@ out=$( (get_bundled) 2>&1)
 check "once pinned, a tarball other than the pinned build is refused" "1 yes" "$? $(grep -q 'is not the build this script pins' <<<"$out" && echo yes || echo no)"
 BUNDLED_SIP_AMD64=$saved BUNDLED_SIP_ARM64=$saved_arm
 FROM=""
+# Without --from: each tarball from its own package, by the pinned digest
+got_from=$work/bundled-got
+registry_get() {
+	printf '%s %s\n' "$1" "$2" >>"$got_from"
+	cp "$bd/$(basename "$3")" "$3"
+}
+: >"$got_from"
+get_bundled >/dev/null
+check "without --from, each build comes from its package by the digest this script pins" \
+	"neodeskapp/neopbx-livekit-sip $(bundled_pin sip)|neodeskapp/neopbx-valkey $(bundled_pin valkey)" "$(paste -sd '|' "$got_from")"
+unset -f registry_get
 
 # The units: users of their own, no capability, the configuration copied
 # as root into a runtime folder only the unit's user enters

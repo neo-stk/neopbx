@@ -557,10 +557,6 @@ pass "no ERROR in the journal outside the allow list"
 
 step "meetings: turned on by an update, LiveKit as a unit of its own (#506)"
 cp -R "$work/a" "$work/m"
-# LiveKit SIP's and Valkey's tarballs, for the dial-in part below
-for f in "$first"/neopbx-livekit-sip-*-linux-*.tar.gz* "$first"/neopbx-valkey-*-linux-*.tar.gz*; do
-	[ ! -f "$f" ] || cp "$f" "$work/m/"
-done
 lk=livekit_1.13.11_linux_$(dpkg --print-architecture 2>/dev/null || echo amd64).tar.gz
 curl -fsSL -o "$work/m/$lk" "https://github.com/livekit/livekit/releases/download/v1.13.11/$lk" || fail "LiveKit's release tarball could not be downloaded"
 install -d -m 0750 /etc/neopbx
@@ -632,8 +628,10 @@ grep -qx 'tcp 127.0.0.1:7880' <<<"$socks" || fail "LiveKit's API is not on 127.0
 pass "LiveKit listens on its API on 127.0.0.1:7880, ICE on 7881 and UDP in the media range alone, and the server reaches it"
 
 step "dial-in by phone: LiveKit SIP and Valkey as units of their own (#2257)"
+# LiveKit SIP and Valkey are not in the build folder: the update downloads
+# them from their packages by the digests neopbx.sh pins
 for f in "neopbx-livekit-sip-1.25.0-linux-$(dpkg --print-architecture).tar.gz" "neopbx-valkey-9.1.4-linux-$(dpkg --print-architecture).tar.gz"; do
-	[ -f "$work/m/$f" ] && [ -f "$work/m/$f.sha256" ] || fail "the build folder has no $f with its .sha256 (install/bundled/build.sh makes them)"
+	[ ! -e "$work/m/$f" ] || fail "the build folder has $f; this part checks the download"
 done
 sed -i '/^NEOPBX_MEETINGS_DIAL_IN=/d' /etc/neopbx/neopbx.env
 printf 'NEOPBX_MEETINGS_DIAL_IN=on\n' >>/etc/neopbx/neopbx.env
@@ -641,8 +639,11 @@ bash "$manager" update --from "$work/m" >"$work/update-dial-in-on.out" 2>&1 || {
 	cat "$work/update-dial-in-on.out"
 	fail "the update that turns dial-in on failed"
 }
-grep -q 'LiveKit SIP 1.25.0 and Valkey 9.1.4 match the .sha256 beside them (no pin yet)' "$work/update-dial-in-on.out" ||
+if ! grep -q 'Downloading neopbx-livekit-sip-1.25.0-linux-.*from ghcr.io/neodeskapp/neopbx-livekit-sip' "$work/update-dial-in-on.out" ||
+	! grep -q 'Downloading neopbx-valkey-9.1.4-linux-.*from ghcr.io/neodeskapp/neopbx-valkey' "$work/update-dial-in-on.out" ||
+	! grep -q 'LiveKit SIP 1.25.0 and Valkey 9.1.4 checked against the SHA-256 this script pins' "$work/update-dial-in-on.out"; then
 	fail "the update did not check LiveKit SIP and Valkey: $(cat "$work/update-dial-in-on.out")"
+fi
 grep -q 'Dial-in ports free: LiveKit SIP TCP and UDP 5070 (loopback)' "$work/update-dial-in-on.out" || fail "the update did not check the dial-in ports: $(cat "$work/update-dial-in-on.out")"
 unit_pid() { systemctl show -p MainPID --value "$1"; }
 unit_runs() {
