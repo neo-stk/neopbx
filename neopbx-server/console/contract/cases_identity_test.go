@@ -32,6 +32,10 @@ func init() {
 		contract.Case{Name: "step-up-local-account", Path: "/api/auth/oidc/step-up"},
 
 		contract.Case{Name: "providers", Path: "/api/settings/oidc/providers", Volatile: providerAddresses},
+		// The callback address a new provider is registered with: the
+		// console address the stack sets (NEOPBX_PUBLIC_URL), for
+		// integration.view only
+		contract.Case{Name: "redirect-url", Path: "/api/settings/oidc/redirect-url"},
 		contract.Case{Name: "directory", Path: "/api/settings/ldap", Volatile: []string{"data.port"}},
 		contract.Case{
 			Name: "create-before-step-up", Method: "POST", Path: "/api/settings/oidc/providers",
