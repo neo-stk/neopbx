@@ -10,8 +10,10 @@
 set -euo pipefail
 
 version="${1:?version, such as 0.0.284}"
-if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "package_macos.sh: the version is X.Y.Z, not $version" >&2
+# X.Y.Z, or X.Y.Z-rc.N for a release candidate: the files carry it, each package format its own
+# form of it (base: X.Y.Z)
+if ! [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.([0-9]+))?$ ]]; then
+  echo "package_macos.sh: the version is X.Y.Z or X.Y.Z-rc.N, not $version" >&2
   exit 2
 fi
 cd "$(dirname "$0")/.."

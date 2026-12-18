@@ -4,7 +4,7 @@
 ; Apps & features lists. No administrator rights. /S installs and removes it
 ; without asking (as CI does).
 ;
-;   makensis /DVERSION=X.Y.Z /DBUILD=<release folder> /DOUT=<installer> neopbx.nsi
+;   makensis /DVERSION=X.Y.Z[-rc.N] /DNUMERIC=X.Y.Z /DBUILD=<release folder> /DOUT=<installer> neopbx.nsi
 
 Unicode true
 RequestExecutionLevel user
@@ -26,10 +26,10 @@ Name "NeoPBX"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\NeoPBX"
 BrandingText "NeoPBX ${VERSION}"
-VIProductVersion "${VERSION}.0"
+VIProductVersion "${NUMERIC}.0"
 VIAddVersionKey "ProductName" "NeoPBX"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${NUMERIC}"
 VIAddVersionKey "FileDescription" "NeoPBX installer"
 VIAddVersionKey "LegalCopyright" "NeoPBX contributors, AGPL-3.0-or-later"
 

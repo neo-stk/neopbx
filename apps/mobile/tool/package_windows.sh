@@ -11,10 +11,13 @@
 set -euo pipefail
 
 version="${1:?version, such as 0.0.284}"
-if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "package_windows.sh: the version is X.Y.Z, not $version" >&2
+# X.Y.Z, or X.Y.Z-rc.N for a release candidate: the files carry it, each package format its own
+# form of it (base: X.Y.Z)
+if ! [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.([0-9]+))?$ ]]; then
+  echo "package_windows.sh: the version is X.Y.Z or X.Y.Z-rc.N, not $version" >&2
   exit 2
 fi
+base="${BASH_REMATCH[1]}"
 cd "$(dirname "$0")/.."
 build="$PWD/build/windows/x64/runner/Release"
 if [ ! -f "$build/neopbx.exe" ]; then
@@ -40,13 +43,14 @@ fi
 win() { cygpath -w "$1"; }
 
 # The installer for one person. Options with - so Git Bash leaves them alone.
-(cd windows/packaging && "$makensis" -V2 -DVERSION="$version" -DBUILD="$(win "$build")" \
+(cd windows/packaging && "$makensis" -V2 -DVERSION="$version" -DNUMERIC="$base" -DBUILD="$(win "$build")" \
   -DOUT="$(win "$out/neopbx-desktop-$version-windows-x64.exe")" neopbx.nsi)
 
-# The MSI, with its package-kind file from a folder of its own.
+# The MSI, with its package-kind file from a folder of its own. Windows Installer takes numbers only: a
+# candidate is X.Y.Z too, and the release of the same X.Y.Z replaces it (AllowSameVersionUpgrades).
 mkdir -p "$work/kind"
 printf 'msi\r\n' >"$work/kind/package-kind"
-(cd windows/packaging && wix build -arch x64 -d Version="$version" -d Build="$(win "$build")" \
+(cd windows/packaging && wix build -arch x64 -d Version="$base" -d Build="$(win "$build")" \
   -d Kind="$(win "$work/kind")" -o "$(win "$out/neopbx-desktop-$version-windows-x64.msi")" neopbx.wxs)
 rm -f "$out"/*.wixpdb
 ls -l "$out"
