@@ -33,7 +33,13 @@ import {
 	OidcRedirectUrl,
 	SignInOptions
 } from '../../../src/lib/api/identity.ts';
-import { Department, DepartmentPage, MemberPage, MemberSet } from '../../../src/lib/api/departments.ts';
+import {
+	Department,
+	DepartmentPage,
+	MemberPage,
+	MemberRemoved,
+	MemberSet
+} from '../../../src/lib/api/departments.ts';
 import { MailSettings, OutboxPage } from '../../../src/lib/api/mail.ts';
 import { Me, StepUp, TotpStart } from '../../../src/lib/api/me.ts';
 import { PasskeyAdded, PasskeyPage } from '../../../src/lib/api/passkeys.ts';
@@ -80,6 +86,7 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['department', 'get', '/api/departments/{id}', Department],
 	['members', 'get', '/api/departments/{id}/members', MemberPage],
 	['member-set', 'put', '/api/departments/{id}/members/{user_id}', MemberSet],
+	['member-removed', 'delete', '/api/departments/{id}/members/{user_id}', MemberRemoved],
 	['roles', 'get', '/api/roles', RolePage],
 	['role', 'get', '/api/roles/{key}', Role],
 	['role-custom', 'get', '/api/roles/{key}', Role],

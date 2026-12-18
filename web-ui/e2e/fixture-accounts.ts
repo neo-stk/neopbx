@@ -65,7 +65,7 @@ const ROUTES: Route[] = [
 	['DELETE', /^\/api\/departments\/\d+$/, null],
 	['GET', /^\/api\/departments\/\d+\/members$/, 'members'],
 	['PUT', /^\/api\/departments\/\d+\/members\/\d+$/, 'member-set'],
-	['DELETE', /^\/api\/departments\/\d+\/members\/\d+$/, null],
+	['DELETE', /^\/api\/departments\/\d+\/members\/\d+$/, 'member-removed'],
 	// The presence rules on a department's page (tests/fixtures/presence)
 	['GET', /^\/api\/departments\/\d+\/presence$/, '../presence/presence-rules'],
 	['PATCH', /^\/api\/departments\/\d+\/presence$/, '../presence/presence-rules'],
