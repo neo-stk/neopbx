@@ -10961,6 +10961,7 @@
     "devices_saved": "Urządzenia zapisane.",
     "devices_title": "Urządzenia",
     "edit_title": "Edytuj lokalizację",
+    "emergency_by_assignment": "Telefon należy do lokalizacji, bo jest do niej przypisany, a nie dlatego, że tam jest: użyty gdzie indziej nadal dzwoni na numer alarmowy z numerem, linią i krajem swojej lokalizacji.",
     "emergency_caller_id": "Numer przy połączeniach alarmowych",
     "emergency_caller_id_hint": "Co pokazują połączenia alarmowe z telefonów w tej lokalizacji, aby służby ratunkowe wiedziały, skąd dzwoni; własny numer telefonu lub numeru wewnętrznego ma pierwszeństwo. Puste bierze numer działu, w przeciwnym razie serwera, a w lokalizacji z własnym krajem numer działu, w przeciwnym razie każdej linii.",
     "emergency_caller_id_none": "Brak własnego",

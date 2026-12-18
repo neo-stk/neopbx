@@ -232,6 +232,10 @@
 	{#each siteCallers as s (s.id)}
 		<li><p>{s.text}</p></li>
 	{/each}
+	<!-- A phone takes its site's caller ID, line and country wherever it is (#2284) -->
+	{#if siteRows.length || siteCallers.length}
+		<li><p class="more">{t('sites.emergency_by_assignment')}</p></li>
+	{/if}
 {/snippet}
 
 {#snippet numbersValue()}{(emergency?.numbers ?? []).join(', ')}{/snippet}

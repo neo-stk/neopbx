@@ -10959,6 +10959,7 @@
     "devices_saved": "Zařízení jsou uložena.",
     "devices_title": "Zařízení",
     "edit_title": "Upravit pobočku",
+    "emergency_by_assignment": "Telefon patří k pobočce, protože je k ní přiřazen, ne podle toho, kde je: použitý jinde stále volá tísňové linky s číslem, linkou a zemí své pobočky.",
     "emergency_caller_id": "Číslo volajícího pro tísňová volání",
     "emergency_caller_id_hint": "Co tísňová volání z telefonů na tomto místě zobrazují, aby tísňová služba viděla, odkud hovor přichází; vlastní číslo telefonu nebo linky má přednost. Prázdné převezme číslo oddělení, jinak serveru, a na místě s vlastní zemí číslo oddělení, jinak číslo každé linky.",
     "emergency_caller_id_none": "Žádné vlastní",

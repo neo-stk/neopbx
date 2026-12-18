@@ -10957,6 +10957,7 @@
     "devices_saved": "Enheterna är sparade.",
     "devices_title": "Enheter",
     "edit_title": "Redigera plats",
+    "emergency_by_assignment": "En telefon hör till en plats för att den är tilldelad den, inte efter var den är: används den någon annanstans ringer den fortfarande nödnumret med platsens nummer, linje och land.",
     "emergency_caller_id": "Nummer vid nödsamtal",
     "emergency_caller_id_hint": "Det nödsamtal från telefoner på den här platsen visar, så att larmcentralen ser var samtalet kommer ifrån; telefonens eller anknytningens eget nummer går först. Tomt tar avdelningens, annars serverns, och på en plats med eget land avdelningens, annars varje linjes eget.",
     "emergency_caller_id_none": "Inget eget",

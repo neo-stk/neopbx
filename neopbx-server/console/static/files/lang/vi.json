@@ -10957,6 +10957,7 @@
     "devices_saved": "Đã lưu thiết bị.",
     "devices_title": "Thiết bị",
     "edit_title": "Sửa chi nhánh",
+    "emergency_by_assignment": "Điện thoại thuộc về một địa điểm vì được gán cho địa điểm đó, không theo nơi nó đang ở: dùng ở nơi khác, nó vẫn gọi khẩn cấp bằng số, đường dây và quốc gia của địa điểm.",
     "emergency_caller_id": "Số người gọi khi gọi khẩn cấp",
     "emergency_caller_id_hint": "Số hiển thị khi gọi khẩn cấp từ điện thoại tại địa điểm này, để dịch vụ khẩn cấp biết cuộc gọi đến từ đâu; số riêng của điện thoại hoặc máy nhánh vẫn được ưu tiên. Để trống sẽ dùng số của phòng ban, nếu không có thì của máy chủ, và ở địa điểm có quốc gia riêng thì của phòng ban, nếu không có thì của từng đường dây.",
     "emergency_caller_id_none": "Không có số riêng",

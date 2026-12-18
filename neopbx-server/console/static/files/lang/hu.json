@@ -10957,6 +10957,7 @@
     "devices_saved": "Az eszközök mentve.",
     "devices_title": "Eszközök",
     "edit_title": "Telephely szerkesztése",
+    "emergency_by_assignment": "Egy telefon azért tartozik egy telephelyhez, mert hozzá van rendelve, nem a helye szerint: máshol használva is a telephelye számával, vonalával és országával hívja a segélyhívót.",
     "emergency_caller_id": "Segélyhívásnál kijelzett szám",
     "emergency_caller_id_hint": "Amit az erről a helyszínről indított segélyhívások kijeleznek, hogy a segélyhívó szolgálat lássa, honnan jön a hívás; a telefon vagy a mellék saját száma elsőbbséget élvez. Üresen az osztályé, különben a szerveré, saját országú helyszínen az osztályé, különben minden vonal sajátja.",
     "emergency_caller_id_none": "Nincs saját",

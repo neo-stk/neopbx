@@ -10959,6 +10959,7 @@
     "devices_saved": "Dispozitivele au fost salvate.",
     "devices_title": "Dispozitive",
     "edit_title": "Editează sediul",
+    "emergency_by_assignment": "Un telefon aparține unei locații pentru că îi este atribuit, nu după locul în care se află: folosit în altă parte, sună în continuare la urgențe cu numărul, linia și țara locației sale.",
     "emergency_caller_id": "Număr afișat la apeluri de urgență",
     "emergency_caller_id_hint": "Ce afișează apelurile de urgență de pe telefoanele din această locație, ca serviciul de urgență să vadă de unde vine apelul; numărul propriu al telefonului sau al interiorului are prioritate. Gol ia numărul departamentului, altfel al serverului, iar într-o locație cu țară proprie al departamentului, altfel al fiecărei linii.",
     "emergency_caller_id_none": "Fără număr propriu",

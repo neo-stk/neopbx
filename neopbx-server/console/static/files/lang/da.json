@@ -10957,6 +10957,7 @@
     "devices_saved": "Enhederne er gemt.",
     "devices_title": "Enheder",
     "edit_title": "Rediger lokation",
+    "emergency_by_assignment": "En telefon hører til et sted, fordi den er tildelt det, ikke ud fra hvor den er: bruges den et andet sted, ringer den stadig til alarmcentralen med stedets nummer, linje og land.",
     "emergency_caller_id": "Nummer ved nødopkald",
     "emergency_caller_id_hint": "Det nødopkald fra telefoner på denne lokation viser, så alarmcentralen ser, hvor opkaldet kommer fra; telefonens eller lokalnummerets eget nummer går forud. Tomt tager afdelingens, ellers serverens, og på en lokation med eget land afdelingens, ellers hver linjes eget.",
     "emergency_caller_id_none": "Intet eget",

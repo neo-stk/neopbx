@@ -10957,6 +10957,7 @@
     "devices_saved": "裝置已儲存。",
     "devices_title": "裝置",
     "edit_title": "編輯據點",
+    "emergency_by_assignment": "電話屬於某個據點，是因為它被指派給該據點，而不是看它實際在哪裡：在別處使用時，緊急通話仍使用其據點的號碼、線路和國家。",
     "emergency_caller_id": "緊急通話來電號碼",
     "emergency_caller_id_hint": "此據點電話撥打緊急電話時顯示的號碼，讓緊急服務知道來電地點；電話或分機自己的號碼仍優先。留空則使用部門的號碼，否則用伺服器的；在有自己國家的據點，使用部門的號碼，否則用各線路自己的。",
     "emergency_caller_id_none": "沒有自己的號碼",
