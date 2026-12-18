@@ -37,8 +37,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "token_invalid",
-     "error": "The API token is unknown, revoked or expired.",
+     "code": "refresh_reused",
+     "error": "An older copy of this sign-in was used, so it was ended for safety. Sign in again.",
      "success": false
     }
    }

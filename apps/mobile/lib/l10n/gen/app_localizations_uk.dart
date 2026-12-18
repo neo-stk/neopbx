@@ -3900,7 +3900,15 @@ class AppLocalizationsUk extends AppLocalizations {
   String get signInSessionMigrated => 'У застосунку оновлено спосіб входу, тому потрібно увійти ще раз.';
 
   @override
-  String get signInSessionNotSaved => 'Не вдалося зберегти оновлений сеанс. Увійдіть ще раз.';
+  String get signInSessionNotSaved =>
+      'Не вдалося зберегти новий вхід на цьому пристрої. Розблокуйте пристрій або його сховище ключів, перевірте вільне місце, а потім увійдіть знову.';
+
+  @override
+  String get signInSessionReused =>
+      'Було використано старішу копію цього входу, тому його завершено з міркувань безпеки. Увійдіть знову та перевірте в розділі Сеанси, чи немає незнайомих пристроїв.';
+
+  @override
+  String get signInSessionUnknown => 'Ця телефонна система більше не знає цього входу. Увійдіть знову.';
 
   @override
   String get signInSetupNewPassword => 'Новий пароль';
@@ -4587,6 +4595,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Спершу запиши або завантаж тимчасове привітання.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Налаштування скриньки тим часом змінено. Тепер показано поточний стан; зроби свою зміну ще раз.';
 
   @override
   String get voicemailSettingsSaved => 'Налаштування скриньки збережено.';

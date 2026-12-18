@@ -1162,6 +1162,8 @@
   "signInSessionEnded": "mobile.sign_in.session_ended",
   "signInSessionMigrated": "mobile.sign_in.session_migrated",
   "signInSessionNotSaved": "mobile.sign_in.session_not_saved",
+  "signInSessionReused": "mobile.sign_in.session_reused",
+  "signInSessionUnknown": "mobile.sign_in.session_unknown",
   "signInSetupNewPassword": "mobile.sign_in.setup_new_password",
   "signInSetupPasskey": "mobile.sign_in.setup_passkey",
   "signInSetupPasswordMismatch": "mobile.sign_in.setup_password_mismatch",
@@ -1382,5 +1384,6 @@
   "voicemailUnknownCaller": "voicemail.unknown_caller",
   "voicemailUnlock": "voicemail.unlock",
   "voicemailUnlocked": "voicemail.unlocked",
-  "yesterday": "reports.period_yesterday"
+  "yesterday": "reports.period_yesterday",
+  "voicemailSettingsChangedMeanwhile": "mobile.voicemail.settings_changed_meanwhile"
 }

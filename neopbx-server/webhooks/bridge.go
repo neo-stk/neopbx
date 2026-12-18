@@ -299,50 +299,112 @@ func detailTime(v any) httpx.Time {
 // each as audit.entry, and the account and security ones also as their
 // own type. The first call starts at the newest entry, so the history is
 // not sent.
+//
+// On PostgreSQL an entry's id comes from a sequence when it is written,
+// not when its transaction commits, so an entry can become visible after
+// one with a higher id was already handed out (#532). The feed keeps the
+// ids it passed by without seeing them (gaps) and reads them again on
+// every call until the entry shows up, or until every transaction that
+// was open when the gap was found has ended without it (a rollback). A
+// gap's entry is handed out once, late; nothing is handed out twice
+// unless the server stops between handing out a batch and saving the
+// cursor. SQLite has one writer at a time, so it has no such gaps.
 func (s *Service) FollowAudit(ctx context.Context) {
 	if s == nil || s.o.DB == nil {
 		return
 	}
-	raw, found, err := s.o.DB.GetConfig(ctx, auditCursorKey)
+	db := s.o.DB
+	raw, found, err := db.GetConfig(ctx, auditCursorKey)
 	if err != nil {
 		return
 	}
-	cursor, _ := strconv.ParseInt(raw, 10, 64)
 	if !found {
 		var max sql.NullInt64
-		if err := s.o.DB.QueryRow(ctx, `SELECT MAX(id) FROM audit_log`).Scan(&max); err != nil {
+		if err := db.QueryRow(ctx, `SELECT MAX(id) FROM audit_log`).Scan(&max); err != nil {
 			return
 		}
-		_ = s.o.DB.SetConfig(ctx, auditCursorKey, strconv.FormatInt(max.Int64, 10))
+		_ = db.SetConfig(ctx, auditCursorKey, auditCursor{After: max.Int64}.text())
 		return
 	}
-	for range 10 {
-		rows, last, err := auditAfter(ctx, s.o.DB, cursor, 200)
+	c := readAuditCursor(raw)
+	fail := func(err error) {
+		// a stop of the server is no error
+		if ctx.Err() == nil {
+			logging.Logf("webhooks", "ERROR: read the audit log: %v", err)
+		}
+	}
+	if len(c.Gaps) > 0 {
+		// The oldest open transaction is read before the gaps, so a gap
+		// whose writer had ended by then is either read now or never.
+		oldest, err := oldestOpenTransaction(ctx, db)
 		if err != nil {
-			// a stop of the server is no error
-			if ctx.Err() == nil {
-				logging.Logf("webhooks", "ERROR: read the audit log: %v", err)
+			fail(err)
+			return
+		}
+		ids := make([]int64, len(c.Gaps))
+		for i, g := range c.Gaps {
+			ids[i] = g.ID
+		}
+		rows, err := auditByID(ctx, db, ids)
+		if err != nil {
+			fail(err)
+			return
+		}
+		got := map[int64]bool{}
+		for _, r := range rows {
+			s.emitAudit(ctx, r)
+			got[mustAuditID(r)] = true
+		}
+		var open []auditGap
+		for _, g := range c.Gaps {
+			if !got[g.ID] && !oldest.IsZero() && !oldest.After(g.Found) {
+				open = append(open, g)
 			}
+		}
+		if len(open) != len(c.Gaps) {
+			c.Gaps = open
+			if err := db.SetConfig(ctx, auditCursorKey, c.text()); err != nil {
+				return
+			}
+		}
+	}
+	for range 10 {
+		rows, err := auditAfter(ctx, db, c.After, 200)
+		if err != nil {
+			fail(err)
 			return
 		}
 		if len(rows) == 0 {
 			return
 		}
+		var gaps []int64
+		next := c.After + 1
 		for _, r := range rows {
-			dept := ""
-			if r.DepartmentID != nil {
-				dept = *r.DepartmentID
+			id := mustAuditID(r)
+			for g := max(next, id-maxAuditGaps); g < id; g++ {
+				gaps = append(gaps, g)
 			}
-			s.Emit(ctx, TypeAuditEntry, dept, r)
-			if t := AuditType(r.Action); t != "" {
-				s.Emit(ctx, t, dept, r)
+			next = id + 1
+			s.emitAudit(ctx, r)
+		}
+		c.After = next - 1
+		if len(gaps) > 0 && db.IsPostgres() {
+			// Found after the read that passed the gaps by, so a
+			// transaction that wrote one began before it.
+			var now time.Time
+			if err := db.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now); err != nil {
+				fail(err)
+				return
 			}
-			if t, data := s.auditEvent(ctx, r); t != "" {
-				s.Emit(ctx, t, dept, data)
+			for _, g := range gaps {
+				c.Gaps = append(c.Gaps, auditGap{ID: g, Found: now})
+			}
+			if n := len(c.Gaps) - maxAuditGaps; n > 0 {
+				logging.Logf("webhooks", "WARN: the audit feed stops waiting for %d entries it passed by", n)
+				c.Gaps = c.Gaps[n:]
 			}
 		}
-		cursor = last
-		if err := s.o.DB.SetConfig(ctx, auditCursorKey, strconv.FormatInt(cursor, 10)); err != nil {
+		if err := db.SetConfig(ctx, auditCursorKey, c.text()); err != nil {
 			return
 		}
 		if len(rows) < 200 {
@@ -351,16 +413,95 @@ func (s *Service) FollowAudit(ctx context.Context) {
 	}
 }
 
+// maxAuditGaps is how many passed-by ids the audit feed waits for at most;
+// beyond it the oldest go.
+const maxAuditGaps = 1000
+
+// auditCursor is where the audit feed is: every entry up to After was
+// handed out, except the Gaps it waits for.
+type auditCursor struct {
+	After int64      `json:"after"`
+	Gaps  []auditGap `json:"gaps,omitempty"`
+}
+
+// auditGap is an id the feed passed by without its entry, and when (the
+// database's clock) it found it missing.
+type auditGap struct {
+	ID    int64     `json:"id"`
+	Found time.Time `json:"found"`
+}
+
+// readAuditCursor reads the saved cursor; a plain number is a cursor
+// without gaps.
+func readAuditCursor(raw string) auditCursor {
+	var c auditCursor
+	if json.Unmarshal([]byte(raw), &c) != nil {
+		c = auditCursor{}
+		c.After, _ = strconv.ParseInt(raw, 10, 64)
+	}
+	return c
+}
+
+func (c auditCursor) text() string {
+	b, _ := json.Marshal(c)
+	return string(b)
+}
+
+// oldestOpenTransaction is when the oldest transaction of another
+// connection to the database began, zero when none is open (always on
+// SQLite).
+func oldestOpenTransaction(ctx context.Context, db *store.DB) (time.Time, error) {
+	if !db.IsPostgres() {
+		return time.Time{}, nil
+	}
+	var t sql.NullTime
+	err := db.QueryRow(ctx, `SELECT MIN(xact_start) FROM pg_stat_activity WHERE datname = current_database()
+		AND backend_type = 'client backend' AND pid <> pg_backend_pid()`).Scan(&t)
+	return t.Time, err
+}
+
+// emitAudit hands out one audit entry.
+func (s *Service) emitAudit(ctx context.Context, r auditlog.Row) {
+	dept := ""
+	if r.DepartmentID != nil {
+		dept = *r.DepartmentID
+	}
+	s.Emit(ctx, TypeAuditEntry, dept, r)
+	if t := AuditType(r.Action); t != "" {
+		s.Emit(ctx, t, dept, r)
+	}
+	if t, data := s.auditEvent(ctx, r); t != "" {
+		s.Emit(ctx, t, dept, data)
+	}
+}
+
+func mustAuditID(r auditlog.Row) int64 {
+	id, _ := strconv.ParseInt(r.ID, 10, 64)
+	return id
+}
+
 // auditAfter reads the entries after an id, oldest first.
-func auditAfter(ctx context.Context, q store.Querier, after int64, limit int) ([]auditlog.Row, int64, error) {
+func auditAfter(ctx context.Context, q store.Querier, after int64, limit int) ([]auditlog.Row, error) {
+	return auditRows(ctx, q, `WHERE id > ? ORDER BY id LIMIT ?`, after, limit)
+}
+
+// auditByID reads the entries with the ids there are of these, oldest first.
+func auditByID(ctx context.Context, q store.Querier, ids []int64) ([]auditlog.Row, error) {
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return auditRows(ctx, q, `WHERE id IN (?`+strings.Repeat(", ?", len(ids)-1)+`) ORDER BY id`, args...)
+}
+
+func auditRows(ctx context.Context, q store.Querier, where string, args ...any) ([]auditlog.Row, error) {
 	rows, err := q.Query(ctx, `SELECT id, at, actor_id, actor_name, impersonator_id, impersonator_name, via, ip, action,
-		target_type, target_id, department_id, details FROM audit_log WHERE id > ? ORDER BY id LIMIT ?`, after, limit)
+		target_type, target_id, department_id, details FROM audit_log `+where, args...)
 	if err != nil {
-		return nil, after, err
+		return nil, err
 	}
 	defer rows.Close()
 	var out []auditlog.Row
-	last := after
 	for rows.Next() {
 		var r auditlog.Row
 		var id int64
@@ -368,16 +509,15 @@ func auditAfter(ctx context.Context, q store.Querier, after int64, limit int) ([
 		var details string
 		if err := rows.Scan(&id, &r.At, &actor, &r.ActorName, &imp, &r.ImpersonatorName, &r.Via, &r.IP, &r.Action,
 			&r.TargetType, &r.TargetID, &dept, &details); err != nil {
-			return nil, after, err
+			return nil, err
 		}
 		r.ID = strconv.FormatInt(id, 10)
 		r.ActorID, r.ImpersonatorID, r.DepartmentID = idText(actor), idText(imp), idText(dept)
 		r.Details = map[string]any{}
 		_ = json.Unmarshal([]byte(details), &r.Details)
 		out = append(out, r)
-		last = id
 	}
-	return out, last, rows.Err()
+	return out, rows.Err()
 }
 
 func idText(id *int64) *string {

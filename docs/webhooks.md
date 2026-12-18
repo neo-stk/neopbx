@@ -283,7 +283,10 @@ The account and security events come from the audit log: every entry is an `audi
 `auth.sign_in_failed` and `auth.provider_sign_in_failed` are `signin.failed`; `token.created` and
 `token.created_locally` are `token.created`; `token.revoked` and `token.revoked_locally` are
 `token.revoked`; `voicemail.message_received` (a new message, with its box and call) is
-`voicemail.received`. Entries written before the server started are not sent.
+`voicemail.received`. Entries written before the server started are not sent. An entry whose change
+commits after a later entry's is sent when it commits, so these events can come out of the entries'
+order. Each entry is sent once; only a server that stops between sending entries and saving how far
+it got sends them again on start, with the same `data.id`.
 
 Two more come from the audit log with a payload of their own. `report_schedule.sent` with the status
 `sent` is `report.sent`: the run of a schedule, at its time or by **Send now**, whose mails went to

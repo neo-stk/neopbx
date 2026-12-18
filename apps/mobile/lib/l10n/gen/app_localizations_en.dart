@@ -3887,7 +3887,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInSessionMigrated => 'This app updated how sign-in works, so you need to sign in again.';
 
   @override
-  String get signInSessionNotSaved => 'Your renewed session could not be saved. Please sign in again.';
+  String get signInSessionNotSaved =>
+      'The new sign-in couldn\'t be stored on this device. Unlock the device or its keyring, check its storage, then sign in again.';
+
+  @override
+  String get signInSessionReused =>
+      'An older copy of this sign-in was used, so it was ended for safety. Sign in again, and check Sessions for devices you don\'t know.';
+
+  @override
+  String get signInSessionUnknown => 'This phone system no longer knows this sign-in. Sign in again.';
 
   @override
   String get signInSetupNewPassword => 'New password';
@@ -4574,6 +4582,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Record or upload a temporary greeting first.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'The mailbox settings were changed meanwhile. The screen now shows what holds; make your change again.';
 
   @override
   String get voicemailSettingsSaved => 'Mailbox settings saved.';

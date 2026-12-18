@@ -3929,7 +3929,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get signInSessionMigrated => 'L’application a mis à jour sa connexion, vous devez donc vous reconnecter.';
 
   @override
-  String get signInSessionNotSaved => 'Votre session renouvelée n\'a pas pu être enregistrée. Reconnectez-vous.';
+  String get signInSessionNotSaved =>
+      'La nouvelle connexion n\'a pas pu être enregistrée sur cet appareil. Déverrouillez l\'appareil ou son trousseau, vérifiez son stockage, puis reconnectez-vous.';
+
+  @override
+  String get signInSessionReused =>
+      'Une ancienne copie de cette connexion a été utilisée, elle a donc été fermée par sécurité. Reconnectez-vous et vérifiez dans Sessions les appareils que vous ne connaissez pas.';
+
+  @override
+  String get signInSessionUnknown => 'Ce système téléphonique ne connaît plus cette connexion. Reconnectez-vous.';
 
   @override
   String get signInSetupNewPassword => 'Nouveau mot de passe';
@@ -4622,6 +4630,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Enregistre ou téléverse d\'abord une annonce temporaire.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Les paramètres de la messagerie ont été modifiés entre-temps. L\'état actuel est maintenant affiché ; refais ta modification.';
 
   @override
   String get voicemailSettingsSaved => 'Paramètres de la messagerie enregistrés.';

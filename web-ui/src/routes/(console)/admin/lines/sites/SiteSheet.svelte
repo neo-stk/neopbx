@@ -274,7 +274,7 @@
 		{/if}
 		<Field
 			label={t('sites.emergency_caller_id')}
-			hint={t('sites.emergency_caller_id_hint')}
+			hint={`${t('sites.emergency_caller_id_hint')} ${t('sites.emergency_by_assignment')}`}
 			error={form.errors.emergency_caller_id}
 			width="medium"
 		>

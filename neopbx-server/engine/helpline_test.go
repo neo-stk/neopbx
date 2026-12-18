@@ -342,3 +342,28 @@ func TestEachKindOfNumberPerCountry(t *testing.T) {
 		}
 	}
 }
+
+// A help line of the country of the site a phone is at keeps its number
+// out of the record like one of the server's country, and the call still
+// goes where it went before (#2477): a phone at a French site of a
+// German server dialling 3919.
+func TestAHelpLineOfASitesCountryKeepsTheNumberOutOfTheRecord(t *testing.T) {
+	s := newHelpLineHarness(t, "DE", func(r *Routing) {
+		r.AreaCode = "30"
+		r.DepartmentCountry = map[string]string{"d1": "FR"}
+	})
+	s.dir.AddDevice(Device{ID: "a1", ExtensionID: "alice", Name: "a1", Country: "FR", EmergencyDepartment: "d1"})
+	s.carrier.SetNumber("0303919", fake.Behaviour{AnswerAfter: time.Second})
+	s.a1.Dial("3919")
+	s.advance(2 * time.Second)
+	if dials := s.carrier.Dials(); len(dials) != 1 || dials[0].Number != "0303919" {
+		t.Fatalf("the trunk was dialled with %+v, want 0303919 as before", dials)
+	}
+	s.advance(5 * time.Second)
+	s.a1.HangUp()
+	s.settle()
+	rec := s.call("c1")
+	if !rec.HelpLine || rec.To.Number != "" || rec.OutsideNumber != "" || rec.TrunkID != "1" {
+		t.Errorf("record %+v", rec)
+	}
+}

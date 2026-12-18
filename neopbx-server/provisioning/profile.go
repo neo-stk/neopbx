@@ -362,12 +362,13 @@ func (p *Profile) Validate() error {
 	}
 	switch s.SRTP {
 	case SRTPOff:
-	case SRTPOptional, SRTPRequired:
+	case SRTPOptional:
 		if s.Transport != TransportTLS {
 			return invalid("server.srtp", "needs TLS, the keys travel in the SDP")
 		}
 	default:
-		return invalid("server.srtp", "is not off, optional or required")
+		// "required" waits until the device endpoints follow it (#436)
+		return invalid("server.srtp", "is not off or optional")
 	}
 	if s.TLSMinVersion != "1.2" && s.TLSMinVersion != "1.3" {
 		return invalid("server.tls_min_version", "is not 1.2 or 1.3")

@@ -2020,7 +2020,7 @@
           "apps"
         ],
         "summary": "Rotate the app tokens",
-        "description": "Send the refresh token in the body and its SHA-256 digest in the DPoP proof ath claim. A fresh proof with a spent token ends the install.",
+        "description": "Send the refresh token in the body and its SHA-256 digest in the DPoP proof ath claim. The current token rotates. The token before it gets a fresh pair again while the pair it got is unused, at most ten times; any other spent token with the install's proof ends the install.",
         "security": [],
         "parameters": [
           {
@@ -2090,7 +2090,12 @@
             "$ref": "#/components/responses/Error"
           },
           "401": {
-            "$ref": "#/components/responses/SignInRequired"
+            "description": "The install's sign-in ended or is unknown. The codes: token_invalid (an unknown token, a proof from another key, an ended session; nothing changes), refresh_reused (a replaced or older token with the install's proof: the session ended), session_not_kept (the token was answered again more than ten times and none of its pairs was used: the session ended).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -7842,7 +7847,7 @@
         "operationId": "deleteDepartment",
         "tags": ["departments"],
         "summary": "Delete an empty department",
-        "description": "The default department stays. 409 `department_not_empty` while it has members, `department_has_faxes` while its own fax box holds faxes.",
+        "description": "The default department stays. 409 `department_not_empty` while it has members, `department_has_faxes` while its own fax box holds faxes, `department_in_use` while it still owns extensions, numbers or other parts.",
         "x-permission": "department.delete",
         "security": [
           { "session": [] },
@@ -17020,7 +17025,7 @@
                     "description": "The name phones register to; empty takes base_url's host."
                   },
                   "transport": { "enum": ["udp", "tcp", "tls"] },
-                  "srtp": { "enum": ["off", "optional", "required"] },
+                  "srtp": { "enum": ["off", "optional"] },
                   "tls_min_version": { "enum": ["1.2", "1.3"] },
                   "register_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
                   "country": { "type": "string" },
@@ -72372,7 +72377,7 @@
             "description": "The name phones register to; empty takes base_url's host."
           },
           "transport": { "enum": ["udp", "tcp", "tls"] },
-          "srtp": { "enum": ["off", "optional", "required"] },
+          "srtp": { "enum": ["off", "optional"] },
           "tls_min_version": { "enum": ["1.2", "1.3"] },
           "register_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
           "country": { "type": "string" },

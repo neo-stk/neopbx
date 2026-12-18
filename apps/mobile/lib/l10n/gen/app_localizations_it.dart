@@ -3915,7 +3915,15 @@ class AppLocalizationsIt extends AppLocalizations {
   String get signInSessionMigrated => 'L’app ha aggiornato il metodo di accesso, quindi devi accedere di nuovo.';
 
   @override
-  String get signInSessionNotSaved => 'Non è stato possibile salvare la sessione rinnovata. Accedi di nuovo.';
+  String get signInSessionNotSaved =>
+      'Non è stato possibile salvare il nuovo accesso su questo dispositivo. Sblocca il dispositivo o il suo portachiavi, controlla lo spazio di archiviazione, poi accedi di nuovo.';
+
+  @override
+  String get signInSessionReused =>
+      'È stata usata una copia precedente di questo accesso, quindi è stato chiuso per sicurezza. Accedi di nuovo e controlla in Sessioni i dispositivi che non conosci.';
+
+  @override
+  String get signInSessionUnknown => 'Questo centralino non riconosce più questo accesso. Accedi di nuovo.';
 
   @override
   String get signInSetupNewPassword => 'Nuova password';
@@ -4603,6 +4611,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Prima registra o carica un annuncio temporaneo.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Le impostazioni della segreteria sono state modificate nel frattempo. Ora è mostrato lo stato attuale; rifai la tua modifica.';
 
   @override
   String get voicemailSettingsSaved => 'Impostazioni della segreteria salvate.';

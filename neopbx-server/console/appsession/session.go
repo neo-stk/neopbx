@@ -20,15 +20,26 @@ import (
 )
 
 const (
-	AccessLifetime     = 10 * time.Minute
-	RefreshLifetime    = 90 * 24 * time.Hour
-	RefreshGraceWindow = 20 * time.Second
-	SessionLifetime    = 365 * 24 * time.Hour
-	EnrolLifetime      = 5 * time.Minute
-	MaxSessions        = 10
+	AccessLifetime  = 10 * time.Minute
+	RefreshLifetime = 90 * 24 * time.Hour
+	SessionLifetime = 365 * 24 * time.Hour
+	EnrolLifetime   = 5 * time.Minute
+	MaxSessions     = 10
+	// MaxReissues is how often one refresh token gets a fresh pair again
+	// while none of the pairs it got was used (#1832).
+	MaxReissues = 10
 	// SetupLifetime is how long a session an invitation made may wait for
 	// the person's own password or passkey (SignIn.Setup).
 	SetupLifetime = time.Hour
+)
+
+var (
+	// ErrReused: a replaced or older refresh token came with the install's
+	// own proof. The session has ended.
+	ErrReused = errors.New("app session: refresh token reused")
+	// ErrNotKept: a refresh token came again more than MaxReissues times
+	// and none of the pairs it got was used. The session has ended.
+	ErrNotKept = errors.New("app session: renewed pairs not kept")
 )
 
 type Store struct {
@@ -350,30 +361,35 @@ func (s *Store) Verify(ctx context.Context, token, proof, method, target string)
 	return sess, nil
 }
 
-// Refresh consumes one refresh token. When the immediately previous token is
-// retried with a valid proof from the same install key within
-// RefreshGraceWindow and the pair it produced has never been used, a fresh
-// pair replaces the unused one and the session stays live. Any other reuse
-// revokes the whole install in the same transaction.
+// Refresh consumes one refresh token (#1832). The current token rotates.
+// The token before it, whose answer was lost, gets a fresh pair again while
+// the pair it got was never used (its access token unused, its refresh
+// token unspent): that pair stays known as superseded. After MaxReissues
+// such answers the session ends with ErrNotKept. Any other known token with
+// the install's proof ends the session with ErrReused. A proof from another
+// key, an unknown token or an ended session is ErrInvalid and changes
+// nothing.
 func (s *Store) Refresh(ctx context.Context, token, proof, method, target, ip string) (Pair, error) {
 	if len(token) != 68 || !strings.HasPrefix(token, "npr_") {
 		return Pair{}, ErrInvalid
 	}
+	// The proof first: without the key, an unknown token and a known one
+	// take the same path.
+	key, err := s.Prove(ctx, proof, method, target, token)
+	if err != nil {
+		return Pair{}, err
+	}
 	hash := digest(token)
 	var id string
-	err := s.db.QueryRow(ctx, `SELECT session_id FROM app_refresh_tokens WHERE hash = ?`, hash).Scan(&id)
+	err = s.db.QueryRow(ctx, `SELECT session_id FROM app_refresh_tokens WHERE hash = ?`, hash).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Pair{}, ErrInvalid
 	}
 	if err != nil {
 		return Pair{}, err
 	}
-	key, err := s.Prove(ctx, proof, method, target, token)
-	if err != nil {
-		return Pair{}, err
-	}
 	var pair Pair
-	reused := false
+	var ended error
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		now := s.now()
 		// Serialize concurrent refreshes for this session: BEGIN IMMEDIATE on
@@ -386,11 +402,10 @@ func (s *Store) Refresh(ctx context.Context, token, proof, method, target, ip st
 		if !equal(key, sess.key) {
 			return ErrInvalid
 		}
-		var spent int
-		var spentAt httpx.Time
+		var spent, superseded, reissues int
 		var replacedBy sql.NullString
-		err = tx.QueryRow(ctx, `SELECT spent, spent_at, replaced_by FROM app_refresh_tokens WHERE hash = ? AND session_id = ?`,
-			hash, id).Scan(&spent, &spentAt, &replacedBy)
+		err = tx.QueryRow(ctx, `SELECT spent, superseded, reissues, replaced_by FROM app_refresh_tokens WHERE hash = ? AND session_id = ?`,
+			hash, id).Scan(&spent, &superseded, &reissues, &replacedBy)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrInvalid
 		}
@@ -405,6 +420,33 @@ func (s *Store) Refresh(ctx context.Context, token, proof, method, target, ip st
 		if err != nil {
 			return err
 		}
+		actor := auditlog.Actor{ID: sess.AccountID, Name: username, Via: auditlog.ViaApp, IP: ip}
+		current := spent == 0 && superseded == 0
+		if !current {
+			// Answered again only while the pair it got is the current one
+			// and unused.
+			again := false
+			if superseded == 0 && !sess.accessUsed && replacedBy.Valid {
+				var childSpent, childSuperseded int
+				err = tx.QueryRow(ctx, `SELECT spent, superseded FROM app_refresh_tokens WHERE hash = ? AND session_id = ?`,
+					replacedBy.String, id).Scan(&childSpent, &childSuperseded)
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+					return err
+				}
+				again = err == nil && childSpent == 0 && childSuperseded == 0
+			}
+			if !again || reissues >= MaxReissues {
+				if _, err := tx.Exec(ctx, `DELETE FROM app_sessions WHERE id = ?`, id); err != nil {
+					return err
+				}
+				if !again {
+					ended = ErrReused
+					return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "app_session.refresh_reused", TargetType: "app_session", TargetID: id})
+				}
+				ended = ErrNotKept
+				return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "app_session.not_kept", TargetType: "app_session", TargetID: id})
+			}
+		}
 		end := now.Add(RefreshLifetime)
 		if absolute := sess.CreatedAt.Add(SessionLifetime); end.After(absolute) {
 			end = absolute
@@ -413,58 +455,39 @@ func (s *Store) Refresh(ctx context.Context, token, proof, method, target, ip st
 			// A refresh never stretches the time to finish the setup.
 			end = sess.ExpiresAt.Time
 		}
-		if spent != 0 {
-			grace := false
-			if !spentAt.IsZero() && now.Before(spentAt.Add(RefreshGraceWindow)) && !sess.accessUsed && replacedBy.Valid && replacedBy.String != "" {
-				var childSpent int
-				err = tx.QueryRow(ctx, `SELECT spent FROM app_refresh_tokens WHERE hash = ? AND session_id = ?`,
-					replacedBy.String, id).Scan(&childSpent)
-				if err != nil && !errors.Is(err, sql.ErrNoRows) {
-					return err
-				}
-				grace = err == nil && childSpent == 0
-			}
-			if !grace {
-				reused = true
-				if _, err := tx.Exec(ctx, `DELETE FROM app_sessions WHERE id = ?`, id); err != nil {
-					return err
-				}
-				return auditlog.Write(ctx, tx, auditlog.Actor{ID: sess.AccountID, Name: username, Via: auditlog.ViaApp, IP: ip},
-					auditlog.Entry{Action: "app_session.refresh_reused", TargetType: "app_session", TargetID: id})
-			}
-			if pair, err = newPair(id, now, end); err != nil {
-				return err
-			}
-			newHash := digest(pair.RefreshToken)
-			if _, err := tx.Exec(ctx, `DELETE FROM app_refresh_tokens WHERE hash = ? AND session_id = ?`, replacedBy.String, id); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `UPDATE app_refresh_tokens SET replaced_by = ? WHERE hash = ?`, newHash, hash); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `UPDATE app_sessions SET access_hash = ?, access_used = 0, last_used_at = ?, access_expires_at = ?, expires_at = ? WHERE id = ?`,
-				digest(pair.AccessToken), store.TimeValue(now), store.TimeValue(pair.AccessExpiresAt.Time), store.TimeValue(end), id); err != nil {
-				return err
-			}
-			return saveRefresh(ctx, tx, pair)
-		}
 		if pair, err = newPair(id, now, end); err != nil {
 			return err
 		}
 		newHash := digest(pair.RefreshToken)
-		if _, err := tx.Exec(ctx, `UPDATE app_refresh_tokens SET spent = 1, spent_at = ?, replaced_by = ? WHERE hash = ?`,
-			store.TimeValue(now), newHash, hash); err != nil {
-			return err
+		if current {
+			if _, err := tx.Exec(ctx, `UPDATE app_refresh_tokens SET spent = 1, replaced_by = ? WHERE hash = ?`,
+				newHash, hash); err != nil {
+				return err
+			}
+		} else {
+			if _, err := tx.Exec(ctx, `UPDATE app_refresh_tokens SET superseded = 1 WHERE hash = ?`, replacedBy.String); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE app_refresh_tokens SET replaced_by = ?, reissues = reissues + 1 WHERE hash = ?`,
+				newHash, hash); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE app_sessions SET access_hash = ?, access_used = 0, last_used_at = ?, access_expires_at = ?, expires_at = ? WHERE id = ?`,
 			digest(pair.AccessToken), store.TimeValue(now), store.TimeValue(pair.AccessExpiresAt.Time), store.TimeValue(end), id); err != nil {
 			return err
 		}
-		return saveRefresh(ctx, tx, pair)
+		if err := saveRefresh(ctx, tx, pair); err != nil {
+			return err
+		}
+		if current {
+			return nil
+		}
+		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "app_session.refresh_reissued", TargetType: "app_session", TargetID: id})
 	})
-	if err == nil && reused {
+	if err == nil && ended != nil {
 		s.notifyRevoked()
-		err = ErrInvalid
+		return Pair{}, ended
 	}
 	return pair, err
 }

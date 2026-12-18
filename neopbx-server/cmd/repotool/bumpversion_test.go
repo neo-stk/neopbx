@@ -4,9 +4,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
 
 // versionTree is a repository whose files all name version v.
@@ -74,9 +77,9 @@ func TestBumpVersionVerify(t *testing.T) {
 func TestBumpVersionPatch(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("1.0.4"))
-	runBump(root, nil, "--patch").want(t, 0, "Version 1.0.4 → 1.0.5\nUpdated files:\n"+
+	runBump(root, nil, "--patch").want(t, 0, "Version 1.0.4 → 1.0.5-dev.1\nUpdated files:\n"+
 		"  - VERSION\n  - neopbx-server/internal/productversion/VERSION\n  - docker/Dockerfile\n  - install/compose.yml\n  - install/install.sh\n  - install/neopbx-docker.sh\n  - install/neopbx.sh\n  - deploy/helm/neopbx/Chart.yaml\n", "")
-	want := versionTree("1.0.5")
+	want := versionTree("1.0.5-dev.1")
 	want["CHANGELOG.md"] = versionTree("1.0.4")["CHANGELOG.md"]
 	got := readTree(t, root)
 	for name, content := range want {
@@ -89,7 +92,7 @@ func TestBumpVersionPatch(t *testing.T) {
 func TestBumpVersionDryRunWritesNothing(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("1.0.4"))
-	runBump(root, nil, "--patch", "--dry-run").want(t, 0, "[dry-run] Version 1.0.4 → 1.0.5\n[dry-run] Updated files:\n"+
+	runBump(root, nil, "--patch", "--dry-run").want(t, 0, "[dry-run] Version 1.0.4 → 1.0.5-dev.1\n[dry-run] Updated files:\n"+
 		"  - VERSION\n  - neopbx-server/internal/productversion/VERSION\n  - docker/Dockerfile\n  - install/compose.yml\n  - install/install.sh\n  - install/neopbx-docker.sh\n  - install/neopbx.sh\n  - deploy/helm/neopbx/Chart.yaml\n", "")
 	if got := readTree(t, root)["VERSION"]; got != "1.0.4\n" {
 		t.Errorf("a dry run wrote VERSION: %q", got)
@@ -105,20 +108,20 @@ func TestBumpVersionMinorOpensItsChangelogSection(t *testing.T) {
 	want := "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" +
 		"## [1.1.0] — 2026-12-05\n\n### Added\n- Something new.\n\n---\n\n## [1.0.4] — 2026-12-01\n\n### Changed\n- Older.\n\n" +
 		"[1.0.4]: https://github.com/neodeskapp/neopbx/compare/v0.9.0...v1.0.4\n" +
-		"[1.1.0]: https://github.com/neodeskapp/neopbx/compare/v1.0.4...v1.1.0\n"
+		"[1.1.0]: https://github.com/neodeskapp/neopbx/releases/tag/v1.1.0\n"
 	if got := readTree(t, root)["CHANGELOG.md"]; got != want {
 		t.Errorf("CHANGELOG.md:\n%s\nwant:\n%s", got, want)
 	}
 }
 
-// In a fork the compare link points at the fork
-func TestBumpVersionCompareLinkFollowsTheRepository(t *testing.T) {
+// In a fork the release link points at the fork
+func TestBumpVersionReleaseLinkFollowsTheRepository(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("1.0.4"))
 	if r := runBump(root, map[string]string{"GITHUB_REPOSITORY": "someone/fork"}, "--minor"); r.code != 0 {
 		t.Fatalf("exit code %d: %s", r.code, r.stderr)
 	}
-	if got := readTree(t, root)["CHANGELOG.md"]; !strings.HasSuffix(got, "[1.1.0]: https://github.com/someone/fork/compare/v1.0.4...v1.1.0\n") {
+	if got := readTree(t, root)["CHANGELOG.md"]; !strings.HasSuffix(got, "[1.1.0]: https://github.com/someone/fork/releases/tag/v1.1.0\n") {
 		t.Errorf("CHANGELOG.md ends in:\n%s", got[max(0, len(got)-120):])
 	}
 }
@@ -135,7 +138,8 @@ func TestBumpVersionSync(t *testing.T) {
 	}
 }
 
-// A release candidate keeps its suffix; the next patch bump drops it
+// A release candidate keeps its suffix; the builds after it count below
+// the next release
 func TestBumpVersionReleaseCandidate(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("1.0.4"))
@@ -147,7 +151,7 @@ func TestBumpVersionReleaseCandidate(t *testing.T) {
 		t.Errorf("VERSION %q, CHANGELOG.md:\n%s", got["VERSION"], got["CHANGELOG.md"])
 	}
 	runBump(root, nil, "--verify").want(t, 0, "All version files match VERSION (1.1.0-rc.1).\n", "")
-	runBump(root, nil, "--patch").want(t, 0, "Version 1.1.0-rc.1 → 1.1.1\nUpdated files:\n"+
+	runBump(root, nil, "--patch").want(t, 0, "Version 1.1.0-rc.1 → 1.1.0-rc.1.dev.1\nUpdated files:\n"+
 		"  - VERSION\n  - neopbx-server/internal/productversion/VERSION\n  - docker/Dockerfile\n  - install/compose.yml\n  - install/install.sh\n  - install/neopbx-docker.sh\n  - install/neopbx.sh\n  - deploy/helm/neopbx/Chart.yaml\n", "")
 }
 
@@ -195,12 +199,12 @@ func TestBumpVersionInstallFiles(t *testing.T) {
 		"  - install/neopbx.sh: expected 1.0.4, got 1.0.1\n")
 
 	writeTree(t, root, versionTree("1.0.4"))
-	runBump(root, nil, "--patch").want(t, 0, "Version 1.0.4 → 1.0.5\nUpdated files:\n"+
+	runBump(root, nil, "--patch").want(t, 0, "Version 1.0.4 → 1.0.5-dev.1\nUpdated files:\n"+
 		"  - VERSION\n  - neopbx-server/internal/productversion/VERSION\n  - docker/Dockerfile\n  - install/compose.yml\n"+
 		"  - install/install.sh\n  - install/neopbx-docker.sh\n  - install/neopbx.sh\n  - deploy/helm/neopbx/Chart.yaml\n", "")
 	got := readTree(t, root)
 	for _, name := range []string{"docker/Dockerfile", "install/compose.yml", "install/install.sh", "install/neopbx-docker.sh", "install/neopbx.sh"} {
-		if want := versionTree("1.0.5")[name]; got[name] != want {
+		if want := versionTree("1.0.5-dev.1")[name]; got[name] != want {
 			t.Errorf("%s:\n%s\nwant:\n%s", name, got[name], want)
 		}
 	}
@@ -209,7 +213,7 @@ func TestBumpVersionInstallFiles(t *testing.T) {
 		!strings.Contains(got["install/neopbx-docker.sh"], `# the VERSION="0.0.0" in this comment`) {
 		t.Errorf("the bump changed more than the version:\n%s\n%s", got["install/compose.yml"], got["install/neopbx-docker.sh"])
 	}
-	runBump(root, nil, "--verify").want(t, 0, "All version files match VERSION (1.0.5).\n", "")
+	runBump(root, nil, "--verify").want(t, 0, "All version files match VERSION (1.0.5-dev.1).\n", "")
 }
 
 // The version bump writes the server's tag in install/compose.yml on one
@@ -229,5 +233,40 @@ func TestTheComposeFileHoldsTheServersTagOnItsOwnTopLevelLine(t *testing.T) {
 	}
 	if len(lines) != 1 || !strings.HasPrefix(lines[0], "x-server-image: &server-image ") {
 		t.Errorf("the server's tag should be on the one line x-server-image: &server-image ...; it is on %q", lines)
+	}
+}
+
+// The builds on main after a release or a release candidate count below
+// the next release, so an install of a build is offered that release, and
+// the release's tags are not a build's (1.0.0-rc.1)
+func TestBuildsAfterAReleaseStayBelowTheNextOne(t *testing.T) {
+	for _, c := range []struct{ from, want string }{
+		{"1.0.0-rc.1", "1.0.0-rc.1.dev.1"},
+		{"1.0.0-rc.1.dev.1", "1.0.0-rc.1.dev.2"},
+		{"1.0.0-rc.1.dev.9", "1.0.0-rc.1.dev.10"},
+		{"1.0.0", "1.0.1-dev.1"},
+		{"1.0.1-dev.1", "1.0.1-dev.2"},
+		{"0.0.665", "0.0.666-dev.1"},
+	} {
+		m := reSemver.FindStringSubmatch(c.from)
+		major, _ := strconv.Atoi(m[1])
+		minor, _ := strconv.Atoi(m[2])
+		patch, _ := strconv.Atoi(m[3])
+		if got := devBuild(major, minor, patch, strings.TrimPrefix(m[4], "-")); got != c.want {
+			t.Errorf("after %s: %s, want %s", c.from, got, c.want)
+		}
+		if !reSemver.MatchString(c.want) {
+			t.Errorf("%s is not a version the tools take", c.want)
+		}
+	}
+	for _, c := range []struct{ build, release string }{
+		{"1.0.0-rc.1.dev.3", "1.0.0-rc.2"},
+		{"1.0.0-rc.1.dev.3", "1.0.0"},
+		{"1.0.1-dev.4", "1.0.1"},
+		{"1.0.0-rc.1", "1.0.0-rc.1.dev.1"},
+	} {
+		if n, ok := updater.Compare(c.build, c.release); !ok || n >= 0 {
+			t.Errorf("Compare(%s, %s) = %d, %v: the update service would not offer the release", c.build, c.release, n, ok)
+		}
 	}
 }

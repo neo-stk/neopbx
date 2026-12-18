@@ -3918,7 +3918,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta app atualizou o início de sessão, por isso tens de iniciar sessão novamente.';
 
   @override
-  String get signInSessionNotSaved => 'Não foi possível guardar a sessão renovada. Inicie sessão novamente.';
+  String get signInSessionNotSaved =>
+      'Não foi possível guardar o novo início de sessão neste dispositivo. Desbloqueie o dispositivo ou o seu porta-chaves, verifique o armazenamento e inicie sessão novamente.';
+
+  @override
+  String get signInSessionReused =>
+      'Uma cópia antiga deste início de sessão foi usada, por isso foi encerrada por segurança. Inicie sessão novamente e verifique em Sessões se há dispositivos que não conhece.';
+
+  @override
+  String get signInSessionUnknown =>
+      'Este sistema telefónico já não reconhece este início de sessão. Inicie sessão novamente.';
 
   @override
   String get signInSetupNewPassword => 'Nova senha';
@@ -4606,6 +4615,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Primeiro grave ou envie uma saudação temporária.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'As definições da caixa foram alteradas entretanto. Mostra-se agora o estado atual; faz a tua alteração de novo.';
 
   @override
   String get voicemailSettingsSaved => 'Definições da caixa guardadas.';

@@ -3926,7 +3926,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get signInSessionNotSaved =>
-      'Deine erneuerte Sitzung konnte nicht gespeichert werden. Melde dich bitte neu an.';
+      'Die neue Anmeldung konnte auf diesem Gerät nicht gespeichert werden. Entsperre das Gerät oder seinen Schlüsselbund, prüfe seinen Speicher und melde dich dann neu an.';
+
+  @override
+  String get signInSessionReused =>
+      'Eine ältere Kopie dieser Anmeldung wurde benutzt, deshalb wurde sie zur Sicherheit beendet. Melde dich neu an und sieh unter Sitzungen nach Geräten, die du nicht kennst.';
+
+  @override
+  String get signInSessionUnknown => 'Diese Telefonanlage kennt diese Anmeldung nicht mehr. Melde dich neu an.';
 
   @override
   String get signInSetupNewPassword => 'Neues Passwort';
@@ -4615,6 +4622,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Nimm zuerst eine vorübergehende Ansage auf oder lade sie hoch.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Die Einstellungen der Mailbox wurden inzwischen geändert. Hier steht jetzt der aktuelle Stand; nimm deine Änderung noch einmal vor.';
 
   @override
   String get voicemailSettingsSaved => 'Einstellungen der Mailbox gespeichert.';

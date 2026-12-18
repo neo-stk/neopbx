@@ -3828,7 +3828,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get signInSessionMigrated => 'アプリのサインイン方式が更新されたため、もう一度サインインする必要があります。';
 
   @override
-  String get signInSessionNotSaved => '更新されたセッションを保存できませんでした。もう一度サインインしてください。';
+  String get signInSessionNotSaved => '新しいサインインをこのデバイスに保存できませんでした。デバイスまたはキーリングのロックを解除し、ストレージを確認してから、もう一度サインインしてください。';
+
+  @override
+  String get signInSessionReused => 'このサインインの古いコピーが使われたため、安全のため終了しました。もう一度サインインし、セッションで見覚えのないデバイスがないか確認してください。';
+
+  @override
+  String get signInSessionUnknown => 'この電話システムはこのサインインをもう認識していません。もう一度サインインしてください。';
 
   @override
   String get signInSetupNewPassword => '新しいパスワード';
@@ -4510,6 +4516,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => '先に一時的な挨拶を録音またはアップロードしてください。';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile => 'その間にボイスメールの設定が変更されました。現在の状態が表示されています。変更をもう一度行ってください。';
 
   @override
   String get voicemailSettingsSaved => 'ボイスメールの設定を保存しました。';

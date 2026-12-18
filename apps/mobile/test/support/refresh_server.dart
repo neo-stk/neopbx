@@ -5,15 +5,15 @@ import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/app_session.dart';
 
 /// The server's side of `POST /api/app/refresh`, as `appsession.Refresh` in
-/// neopbx-server/console/appsession/session.go decides it:
+/// neopbx-server/console/appsession/session.go decides it (#1832):
 /// - the current refresh token renews once: it is spent, and the pair after
 ///   it is given;
-/// - a spent token is taken again only inside its grace window of 20
-///   seconds from when it was spent, while the access token of the pair
-///   after it is unused and the refresh token after it is unspent; it gets
-///   a new pair then;
-/// - any other spent token is reuse: the session ends, every later refresh
-///   is refused.
+/// - the token before the current one gets a new pair again while the
+///   access token of the pair after it is unused and its refresh token
+///   unspent, at most [maxReissues] times; the replaced pair is superseded;
+///   once more ends the session with `session_not_kept`;
+/// - any other known token is reuse: the session ends with
+///   `refresh_reused`, every later refresh gets `token_invalid`.
 class RefreshServer {
   RefreshServer(this.clock, {this.sessionId = 'app-sess-1', this.keyId = 'key-1'});
 
@@ -22,13 +22,20 @@ class RefreshServer {
   final String sessionId;
   final String keyId;
 
-  static const graceWindow = Duration(seconds: 20);
+  static const maxReissues = 10;
 
   var _n = 0;
   String current = '';
 
-  /// Spent tokens: when they were spent and the token that replaced them.
-  final _spent = <String, (DateTime, String)>{};
+  /// Spent tokens: the token that replaced them, and how often they got a
+  /// new pair again.
+  final _spent = <String, (String, int)>{};
+
+  /// Tokens of pairs that a new pair replaced before they were used.
+  final _superseded = <String>{};
+
+  /// How the session ended: `refresh_reused` or `session_not_kept`.
+  String? endedWith;
 
   /// Whether the access token of the newest pair was used for a request.
   bool accessUsed = false;
@@ -70,13 +77,14 @@ class RefreshServer {
 
   AppSessionCredentials pair() {
     _n++;
-    current = 'npr_${'$_n' * 64}'.substring(0, 68);
+    // Distinct for every pair: 'npr_' and 64 digits.
+    current = 'npr_${'$_n'.padLeft(64, '0')}';
     accessUsed = false;
     final now = clock().toUtc();
     return AppSessionCredentials(
       sessionId: sessionId,
       keyId: keyId,
-      accessToken: 'npa_${'$_n' * 64}'.substring(0, 68),
+      accessToken: 'npa_${'$_n'.padLeft(64, '0')}',
       refreshToken: current,
       accessExpiresAt: now.add(const Duration(minutes: 10)),
       refreshExpiresAt: now.add(const Duration(days: 90)),
@@ -103,25 +111,24 @@ class RefreshServer {
       throw const ApiException(ApiFailure.network, message: 'timeout');
     }
     refreshes++;
-    final at = clock().toUtc().add(arrival);
     final token = (jsonDecode(utf8.decode(body!.bytes)) as Map<String, Object?>)['refresh_token'] as String;
-    if (ended) return _refused();
+    if (ended) return _refused('token_invalid');
     AppSessionCredentials next;
     if (token == current) {
       next = pair();
-      _spent[token] = (at, current);
+      _spent[token] = (current, 0);
     } else {
       final spent = _spent[token];
-      if (spent == null) return _refused();
-      final (spentAt, child) = spent;
-      final grace = at.isBefore(spentAt.add(graceWindow)) && !accessUsed && child == current;
-      if (!grace) {
+      if (spent == null && !_superseded.contains(token)) return _refused('token_invalid');
+      final again = spent != null && !accessUsed && spent.$1 == current;
+      if (!again || spent.$2 >= maxReissues) {
         ended = true;
-        return _refused();
+        endedWith = again ? 'session_not_kept' : 'refresh_reused';
+        return _refused(endedWith!);
       }
+      _superseded.add(current);
       next = pair();
-      _spent[token] = (spentAt, current);
-      _spent.remove(child);
+      _spent[token] = (current, spent.$2 + 1);
     }
     onRefresh?.call();
     if (loseAnswers > 0) {
@@ -145,8 +152,8 @@ class RefreshServer {
     });
   }
 
-  static ApiResponse _refused() =>
-      _json(401, {'success': false, 'code': 'token_invalid', 'error': 'Refresh token is not valid.'});
+  static ApiResponse _refused(String code) =>
+      _json(401, {'success': false, 'code': code, 'error': 'Refresh token is not valid.'});
 
   static ApiResponse _json(int status, Object body) => ApiResponse(
     status: status,
@@ -154,3 +161,15 @@ class RefreshServer {
     body: Uint8List.fromList(utf8.encode(jsonEncode(body))),
   );
 }
+
+/// Spent-token note lines ([SpentNote.line]) as if their last request went
+/// out [by] earlier: a test with the real clock that lets that time pass.
+String ageSpentNoteLines(String text, Duration by) => text
+    .split('\n')
+    .map((line) {
+      final parsed = SpentNote.parse(line);
+      if (parsed == null) return line;
+      final (hash, note) = parsed;
+      return note.copyWith(sentAt: note.sentAt.subtract(by)).line(hash);
+    })
+    .join('\n');

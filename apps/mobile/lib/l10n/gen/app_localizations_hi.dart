@@ -3893,7 +3893,15 @@ class AppLocalizationsHi extends AppLocalizations {
   String get signInSessionMigrated => 'इस ऐप में साइन-इन का तरीका अपडेट हुआ है, इसलिए आपको फिर से साइन इन करना होगा.';
 
   @override
-  String get signInSessionNotSaved => 'आपका नवीनीकृत सत्र सहेजा नहीं जा सका। कृपया फिर से साइन इन करें।';
+  String get signInSessionNotSaved =>
+      'नया साइन-इन इस डिवाइस पर सेव नहीं हो सका। डिवाइस या उसका कीरिंग अनलॉक करें, स्टोरेज जाँचें, फिर से साइन इन करें।';
+
+  @override
+  String get signInSessionReused =>
+      'इस साइन-इन की एक पुरानी कॉपी इस्तेमाल हुई, इसलिए सुरक्षा के लिए इसे बंद कर दिया गया। फिर से साइन इन करें और सेशन में ऐसे डिवाइस देखें जिन्हें आप नहीं जानते।';
+
+  @override
+  String get signInSessionUnknown => 'यह फ़ोन सिस्टम अब इस साइन-इन को नहीं पहचानता। फिर से साइन इन करें।';
 
   @override
   String get signInSetupNewPassword => 'नया पासवर्ड';
@@ -4578,6 +4586,10 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'पहले एक अस्थायी अभिवादन रिकॉर्ड या अपलोड करो।';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'इस बीच वॉइसमेल बॉक्स की सेटिंग्स बदल दी गईं। अब मौजूदा स्थिति दिख रही है; अपना बदलाव फिर से करें।';
 
   @override
   String get voicemailSettingsSaved => 'वॉइसमेल बॉक्स की सेटिंग्स सहेजी गईं।';

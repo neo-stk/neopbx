@@ -426,6 +426,18 @@ healthy again once there is space.
 
 ## Update
 
+To a new release, the installed manager fetches that release's `SHA256SUMS` and checks its
+signature with the release key the install holds, checks the release's `neopbx-docker.sh` and
+`compose.yml` against it, and hands the update to them. The Updates page shows the command for the
+release it offers. A release older than the install gets a warning. A native install takes a release
+from the Updates page, where the server checks it with its own key.
+
+```sh
+sudo bash /opt/neopbx/neopbx-docker.sh update --release X.Y.Z
+```
+
+Without a new release:
+
 ```sh
 sudo bash /opt/neopbx/neopbx-docker.sh update                     # pull the images again
 sudo bash /opt/neopbx/neopbx-docker.sh update --images-from DIR   # a release's tarballs and sums

@@ -3896,7 +3896,15 @@ class AppLocalizationsDa extends AppLocalizations {
   String get signInSessionMigrated => 'Appen har opdateret måden at logge ind på, så du skal logge ind igen.';
 
   @override
-  String get signInSessionNotSaved => 'Din fornyede session kunne ikke gemmes. Log ind igen.';
+  String get signInSessionNotSaved =>
+      'Det nye login kunne ikke gemmes på denne enhed. Lås enheden eller dens nøglering op, tjek dens lager, og log derefter ind igen.';
+
+  @override
+  String get signInSessionReused =>
+      'En ældre kopi af dette login blev brugt, så det blev afsluttet af sikkerhedshensyn. Log ind igen, og se under Sessioner efter enheder, du ikke kender.';
+
+  @override
+  String get signInSessionUnknown => 'Dette telefonsystem kender ikke længere dette login. Log ind igen.';
 
   @override
   String get signInSetupNewPassword => 'Ny adgangskode';
@@ -4585,6 +4593,10 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Indtal eller upload først en midlertidig hilsen.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Indstillingerne for telefonsvareren er blevet ændret i mellemtiden. Her vises nu, hvad der gælder; foretag din ændring igen.';
 
   @override
   String get voicemailSettingsSaved => 'Indstillinger for telefonsvareren er gemt.';

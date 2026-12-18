@@ -26,6 +26,7 @@ import 'package:neopbx/features/voicemail/voicemail_providers.dart';
 
 import '../support/harness.dart';
 import '../support/memory_install_key.dart';
+import '../support/refresh_server.dart';
 
 class _SlowChatCleanup extends FakeChatPlatform {
   final started = Completer<void>();
@@ -587,7 +588,11 @@ void main() {
     );
     expect(noted(), isTrue);
 
-    // 4. Returning to 200 rotates tokens and clears activeReachabilityBlockProvider.
+    // 4. Two minutes later (#1832), returning to 200 rotates tokens and
+    // clears activeReachabilityBlockProvider.
+    for (final key in prefs.values.keys.where((k) => k.startsWith('spent_notes.')).toList()) {
+      prefs.values[key] = ageSpentNoteLines(prefs.values[key]!, const Duration(minutes: 2));
+    }
     refreshStatus = 200;
     await conn.caller.json('GET', '/api/me');
     expect(container.read(activeReachabilityBlockProvider), isNull);
@@ -617,7 +622,7 @@ void main() {
 
     final kanzleiAfter = (await container.read(phoneSystemsProvider.future)).byId('kanzlei')!;
     expect(kanzleiAfter.signedIn, isFalse);
-    expect(kanzleiAfter.signedOutReason, AppSignOutReason.refreshRefused);
+    expect(kanzleiAfter.signedOutReason, AppSignOutReason.signInUnknown);
     expect(container.read(activeReachabilityBlockProvider), isNull);
     expect(await keys.hasKey('key-kanzlei'), isFalse);
     expect(await secrets.read(kanzlei.sessionKey), isNull);

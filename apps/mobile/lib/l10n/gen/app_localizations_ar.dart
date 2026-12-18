@@ -3870,7 +3870,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get signInSessionMigrated => 'حدّث التطبيق طريقة تسجيل الدخول، لذا تحتاج إلى تسجيل الدخول مجددًا.';
 
   @override
-  String get signInSessionNotSaved => 'تعذّر حفظ جلستك المجددة. يُرجى تسجيل الدخول مرة أخرى.';
+  String get signInSessionNotSaved =>
+      'تعذّر حفظ تسجيل الدخول الجديد على هذا الجهاز. ألغِ قفل الجهاز أو سلسلة مفاتيحه، وتحقق من مساحة التخزين، ثم سجّل الدخول مرة أخرى.';
+
+  @override
+  String get signInSessionReused =>
+      'استُخدمت نسخة أقدم من تسجيل الدخول هذا، لذلك أُنهي حفاظًا على الأمان. سجّل الدخول مرة أخرى، وتحقق في الجلسات من الأجهزة التي لا تعرفها.';
+
+  @override
+  String get signInSessionUnknown => 'لم يعد نظام الهاتف هذا يعرف تسجيل الدخول هذا. سجّل الدخول مرة أخرى.';
 
   @override
   String get signInSetupNewPassword => 'كلمة المرور الجديدة';
@@ -4556,6 +4564,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'سجّل أو ارفع تحية مؤقتة أولًا.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'تم تغيير إعدادات صندوق البريد الصوتي في الأثناء. يُعرض الآن ما هو سارٍ؛ أجرِ تغييرك مرة أخرى.';
 
   @override
   String get voicemailSettingsSaved => 'تم حفظ إعدادات صندوق البريد الصوتي.';

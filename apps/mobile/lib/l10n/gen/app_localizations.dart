@@ -7114,8 +7114,20 @@ abstract class AppLocalizations {
   /// Product key mobile.sign_in.session_not_saved
   ///
   /// In en, this message translates to:
-  /// **'Your renewed session could not be saved. Please sign in again.'**
+  /// **'The new sign-in couldn\'t be stored on this device. Unlock the device or its keyring, check its storage, then sign in again.'**
   String get signInSessionNotSaved;
+
+  /// Product key mobile.sign_in.session_reused
+  ///
+  /// In en, this message translates to:
+  /// **'An older copy of this sign-in was used, so it was ended for safety. Sign in again, and check Sessions for devices you don\'t know.'**
+  String get signInSessionReused;
+
+  /// Product key mobile.sign_in.session_unknown
+  ///
+  /// In en, this message translates to:
+  /// **'This phone system no longer knows this sign-in. Sign in again.'**
+  String get signInSessionUnknown;
 
   /// Product key mobile.sign_in.setup_new_password
   ///
@@ -8382,6 +8394,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Record or upload a temporary greeting first.'**
   String get voicemailSetTemporaryMissing;
+
+  /// Product key mobile.voicemail.settings_changed_meanwhile
+  ///
+  /// In en, this message translates to:
+  /// **'The mailbox settings were changed meanwhile. The screen now shows what holds; make your change again.'**
+  String get voicemailSettingsChangedMeanwhile;
 
   /// Product key mobile.voicemail.settings_saved
   ///

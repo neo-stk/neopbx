@@ -3829,7 +3829,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get signInSessionMigrated => '앱의 로그인 방식이 업데이트되어 다시 로그인해야 합니다.';
 
   @override
-  String get signInSessionNotSaved => '갱신된 세션을 저장하지 못했습니다. 다시 로그인하세요.';
+  String get signInSessionNotSaved => '새 로그인을 이 기기에 저장하지 못했습니다. 기기나 키링의 잠금을 풀고 저장 공간을 확인한 다음 다시 로그인하세요.';
+
+  @override
+  String get signInSessionReused => '이 로그인의 이전 사본이 사용되어 안전을 위해 종료했습니다. 다시 로그인하고 세션에서 모르는 기기가 있는지 확인하세요.';
+
+  @override
+  String get signInSessionUnknown => '이 전화 시스템은 더 이상 이 로그인을 알지 못합니다. 다시 로그인하세요.';
 
   @override
   String get signInSetupNewPassword => '새 비밀번호';
@@ -4511,6 +4517,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => '먼저 임시 인사말을 녹음하거나 업로드하세요.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile => '그사이 음성 사서함 설정이 변경되었습니다. 이제 현재 상태가 표시됩니다. 변경을 다시 하세요.';
 
   @override
   String get voicemailSettingsSaved => '음성 사서함 설정이 저장되었습니다.';

@@ -110,6 +110,10 @@ func (f *Fake) dialLocked(c *channel, timeout time.Duration) {
 	case b.Redirect != "":
 		f.afterLocked(c, b.RespondAfter, func() {
 			c.dialing = false
+			if b.RedirectHangupFirst {
+				f.emitLocked(asterisk.ChannelHangupRequest{At: f.at(), Channel: c.Channel, Cause: asterisk.CauseRedirected})
+				c.hangupSent = true
+			}
 			f.emitLocked(asterisk.Dial{At: f.at(), Caller: f.snapshotLocked(c.caller), Peer: c.Channel, Status: asterisk.DialCancel, Forward: b.Redirect})
 			f.hangupLocked(c, asterisk.CauseRedirected, false)
 		})

@@ -3913,7 +3913,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get signInSessionMigrated => 'Esta app actualizó el inicio de sesión, así que debes iniciar sesión de nuevo.';
 
   @override
-  String get signInSessionNotSaved => 'No se pudo guardar tu sesión renovada. Vuelve a iniciar sesión.';
+  String get signInSessionNotSaved =>
+      'No se pudo guardar el nuevo inicio de sesión en este dispositivo. Desbloquea el dispositivo o su llavero, revisa su almacenamiento y vuelve a iniciar sesión.';
+
+  @override
+  String get signInSessionReused =>
+      'Se usó una copia anterior de este inicio de sesión, así que se cerró por seguridad. Vuelve a iniciar sesión y revisa en Sesiones si hay dispositivos que no conoces.';
+
+  @override
+  String get signInSessionUnknown => 'Esta centralita ya no reconoce este inicio de sesión. Vuelve a iniciar sesión.';
 
   @override
   String get signInSetupNewPassword => 'Contraseña nueva';
@@ -4601,6 +4609,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Primero graba o sube un saludo temporal.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Los ajustes del buzón han cambiado mientras tanto. Ahora se muestra lo vigente; vuelve a hacer tu cambio.';
 
   @override
   String get voicemailSettingsSaved => 'Ajustes del buzón guardados.';

@@ -37,7 +37,10 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    the phone's own tones, and the phone's page names it among the warnings of its files), the
    phone's admin password, the programmable keys, the remote phone book, firmware, syslog, VLAN and
    LLDP, multicast paging, the phone's own URL and the resync interval. `Profile.Validate` checks every field; every value that reaches a file passes
-   through it.
+   through it. The phones' SRTP is off or optional: a phone made to require SRTP offers
+   only encrypted audio, and Asterisk's side of a device follows the media settings
+   ([media.md](media.md)), not provisioning, so such a phone would get 488 on every call while those
+   do not require SRTP too (#436).
 2. **Build** (`Service.Profile` in `service.go`) makes a profile from a phone, its device and the
    settings: the phone's own settings first, then the user's language, then the server's. The
    keys are the device's keys (the presence part's `device_keys`, which the device's own person may

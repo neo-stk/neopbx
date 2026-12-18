@@ -187,7 +187,14 @@ func (h *handlers) refresh(w http.ResponseWriter, r *http.Request) {
 	scheme, _, _ := strings.Cut(origin, ":")
 	pair, err := h.s.Refresh(r.Context(), in.RefreshToken, r.Header.Get("DPoP"), r.Method,
 		appsession.Target(r, scheme, kit.Host(r)), kit.ClientIP(r))
-	if errors.Is(err, appsession.ErrInvalid) {
+	switch {
+	case errors.Is(err, appsession.ErrReused):
+		fail(w, r, http.StatusUnauthorized, "refresh_reused")
+		return
+	case errors.Is(err, appsession.ErrNotKept):
+		fail(w, r, http.StatusUnauthorized, "session_not_kept")
+		return
+	case errors.Is(err, appsession.ErrInvalid):
 		fail(w, r, http.StatusUnauthorized, "token_invalid")
 		return
 	}

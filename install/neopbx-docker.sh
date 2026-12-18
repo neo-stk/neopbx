@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.670"
+VERSION="0.0.675-dev.5"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -49,6 +49,7 @@ REALNET_TIMER=neopbx-realnet.timer
 RELEASE_KEY="-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAQFt6U8jEDRTL3/8aPE20bzftW8H5i4O0rSdeSU2tsaY=
 -----END PUBLIC KEY-----"
+RELEASES_URL=${RELEASES_URL:-https://github.com/neodeskapp/neopbx/releases/download}
 
 DIR=/opt/neopbx
 COMMAND=""
@@ -60,6 +61,10 @@ PURGE=false
 # empty keeps what the install has (sip_firewall_wanted)
 SIP_FIREWALL=
 IMAGES_FROM=""
+# RELEASE: update --release VERSION; ARGS: the arguments, for the
+# release's own manager
+RELEASE=""
+ARGS=()
 LOAD_UNCHECKED=false
 PULL=false
 SETUP=true
@@ -134,6 +139,8 @@ Commands:
 
 Options:
   --dir DIR               Install folder (default /opt/neopbx)
+  --release VERSION       update: to that release, its files checked with the release key
+                          this script holds
   --images-from DIR       Load the images from tarballs made by docker save (*.tar, *.tar.gz),
                           checked first against a release's SHA256SUMS(.sig) in DIR
   --load-unchecked-images With --images-from: load tarballs without a release's SHA256SUMS,
@@ -177,6 +184,7 @@ parse_args() {
 			;;
 		--dir) DIR=${2:?--dir needs a folder}; shift ;;
 		--images-from) IMAGES_FROM=${2:?--images-from needs a folder}; shift ;;
+		--release) RELEASE=${2:?--release needs a version}; shift ;;
 		--load-unchecked-images) LOAD_UNCHECKED=true ;;
 		--pull) PULL=true ;;
 		--no-setup) SETUP=false ;;
@@ -198,6 +206,10 @@ parse_args() {
 		shift
 	done
 	[ -n "$COMMAND" ] || COMMAND=help
+	if [ -n "$RELEASE" ]; then
+		[ "$COMMAND" = update ] || die "--release goes with update."
+		[[ $RELEASE =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "--release takes a version such as 1.0.0, not \"$RELEASE\"."
+	fi
 	if [ -n "$IMAGES_FROM" ] && [ "$PULL" = true ]; then
 		die "Use --images-from or --pull, not both."
 	fi
@@ -2064,9 +2076,95 @@ cmd_rollback() {
 	ok "Back on the version from before the update, with the data of $file. The next update installs the new version again."
 }
 
+# version_older A B: version A comes before B, as SemVer orders them (a
+# pre-release before its release, numeric identifiers as numbers)
+version_older() {
+	local va=$1 vb=$2 ca cb pa="" pb="" i x y
+	ca=${va%%-*} cb=${vb%%-*}
+	[ "$ca" = "$va" ] || pa=${va#*-}
+	[ "$cb" = "$vb" ] || pb=${vb#*-}
+	local IFS=.
+	# shellcheck disable=SC2206
+	local na=($ca) nb=($cb)
+	for i in 0 1 2; do
+		x=${na[i]:-0} y=${nb[i]:-0}
+		[ "$x" -eq "$y" ] || { [ "$x" -lt "$y" ]; return; }
+	done
+	[ -n "$pa" ] || return 1
+	[ -n "$pb" ] || return 0
+	# shellcheck disable=SC2206
+	local ia=($pa) ib=($pb)
+	for ((i = 0; i < ${#ia[@]} && i < ${#ib[@]}; i++)); do
+		x=${ia[i]} y=${ib[i]}
+		[ "$x" != "$y" ] || continue
+		if [[ $x =~ ^[0-9]+$ ]] && [[ $y =~ ^[0-9]+$ ]]; then
+			[ "$x" -lt "$y" ]
+			return
+		fi
+		[[ $x =~ ^[0-9]+$ ]] && return 0
+		[[ $y =~ ^[0-9]+$ ]] && return 1
+		[[ $x < $y ]]
+		return
+	done
+	[ ${#ia[@]} -lt ${#ib[@]} ]
+}
+
+# fetch_release VERSION DIR: the release's SHA256SUMS, checked with the
+# release key this script holds, then its neopbx-docker.sh and
+# compose.yml, each checked against it, into DIR
+fetch_release() {
+	local version=$1 dir=$2 base name want got
+	base="$RELEASES_URL/v$version"
+	command -v openssl >/dev/null 2>&1 || die "openssl is missing; it checks the release's signature." "Install it: apt-get install openssl"
+	if ! curl -fsSL --proto '=https' --tlsv1.2 -o "$dir/SHA256SUMS" "$base/SHA256SUMS" ||
+		! curl -fsSL --proto '=https' --tlsv1.2 -o "$dir/SHA256SUMS.sig" "$base/SHA256SUMS.sig"; then
+		die "The release $version could not be downloaded from $base. Nothing was changed." \
+			"Check the version on github.com/neodeskapp/neopbx/releases and this machine's connection."
+	fi
+	openssl pkeyutl -verify -pubin -inkey <(printf '%s\n' "$RELEASE_KEY") -rawin -in "$dir/SHA256SUMS" -sigfile "$dir/SHA256SUMS.sig" >/dev/null 2>&1 ||
+		die "The signature of the release $version does not check with the release key of this install. Nothing was changed." \
+			"Someone may have changed its files; report it at github.com/neodeskapp/neopbx/issues."
+	for name in neopbx-docker.sh compose.yml; do
+		curl -fsSL --proto '=https' --tlsv1.2 -o "$dir/$name" "$base/$name" ||
+			die "$name of the release $version could not be downloaded. Nothing was changed."
+		want=$(awk -v n="$name" '$2 == n {print $1}' "$dir/SHA256SUMS")
+		got=$(sha256sum "$dir/$name" | cut -d' ' -f1)
+		[ -n "$want" ] && [ "$want" = "$got" ] ||
+			die "$name of the release $version does not match its signed checksum. Nothing was changed." \
+				"Someone may have changed its files; report it at github.com/neodeskapp/neopbx/issues."
+	done
+	# Signed files are a release of ours; the asked one names its version
+	[ "$(sed -n 's/^VERSION="\(.*\)"$/\1/p' "$dir/neopbx-docker.sh" | head -n 1)" = "$version" ] ||
+		die "The files at v$version are those of another release. Nothing was changed." \
+			"Report it at github.com/neodeskapp/neopbx/issues."
+	ok "Release $version: signature and checksums check with this install's release key"
+}
+
+# update_to_release: update --release VERSION hands the update to that
+# release's own manager and compose.yml, once they check
+update_to_release() {
+	if version_older "$RELEASE" "$VERSION"; then
+		warn "$RELEASE is older than this install's $VERSION. A server older than the one that last ran refuses its database; the way back from an update is neopbx-docker.sh rollback."
+	fi
+	local dir arg skip=false args=()
+	dir=$(mktemp -d)
+	fetch_release "$RELEASE" "$dir"
+	# The same options, but the release named again and the images pulled
+	# by the digests its compose.yml names
+	for arg in "${ARGS[@]}"; do
+		if [ "$skip" = true ]; then skip=false && continue; fi
+		case "$arg" in --release) skip=true && continue ;; esac
+		args+=("$arg")
+	done
+	[ -n "$IMAGES_FROM" ] || [ "$PULL" = true ] || args+=(--pull)
+	step "Updating to the release $RELEASE with its own manager"
+	exec bash "$dir/neopbx-docker.sh" "${args[@]}" --dir "$DIR"
+}
+
 cmd_update() {
 	need_root
 	need_docker
+	[ -z "$RELEASE" ] || update_to_release
 	[ -f "$DIR/compose.yml" ] || [ -f "$SCRIPT_DIR/compose.yml" ] || die "NeoPBX is not installed in $DIR."
 	[ -f "$DIR/.env" ] || die "NeoPBX is not installed in $DIR: .env is missing." "Install it: neopbx-docker.sh install"
 	check_image_tarballs
@@ -2210,8 +2308,11 @@ cmd_status() {
 		if running "$c"; then
 			if n=$(keeper_held "$service"); then
 				say "Keeper:   running, $n connection(s) of signed-in apps and web callers held  $c"
+			elif [ "$(cat "$DIR/$KEEPER_DRAINED_FILE" 2>/dev/null)" = "$service" ]; then
+				# An update drained it; it waits without its socket by design
+				say "Keeper:   drained, idle until the next update replaces it  $c"
 			else
-				say "Keeper:   running, drained or not answering  $c"
+				say "Keeper:   running, not answering  $c"
 			fi
 		elif [ "$c" = "$KEEPER_CONTAINER" ] || docker inspect "$c" >/dev/null 2>&1; then
 			say "Keeper:   $(health_of "$c")  $c"
@@ -2501,6 +2602,7 @@ realnet_timer_off() {
 }
 
 main() {
+	ARGS=("$@")
 	parse_args "$@"
 	case "$COMMAND" in
 	install) cmd_install ;;

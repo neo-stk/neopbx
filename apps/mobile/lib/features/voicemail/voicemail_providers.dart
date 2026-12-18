@@ -756,6 +756,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
             totalMessages: updated.totalMessages,
             sizeBytes: updated.sizeBytes,
             greetings: updated.greetings,
+            updatedAt: updated.updatedAt,
           )
         else
           b,
@@ -771,8 +772,11 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
   }
 
   /// Saves self-service mailbox settings for [boxId].
-  Future<VoicemailBox> saveBoxSettings(String boxId, VoicemailBoxPatch patch) async {
-    final saved = await _repo.updateBox(boxId, patch);
+  ///
+  /// With [version] (the settings' `updated_at` as loaded), a save on settings
+  /// someone changed since is refused with 412 `changed_meanwhile` (#2440).
+  Future<VoicemailBox> saveBoxSettings(String boxId, VoicemailBoxPatch patch, {String? version}) async {
+    final saved = await _repo.updateBox(boxId, patch, version: version);
     applyUpdatedBox(saved);
     return saved;
   }

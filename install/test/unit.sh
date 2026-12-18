@@ -135,6 +135,61 @@ for c in "meetings,meetings-dial-in yes" "meetings, meetings-dial-in yes" "meeti
 done
 printf '%s\n' "$kept_env" >"$DIR/.env"
 
+# --- update --release: the release checked with the install's key ---
+
+rel=$work/release
+mkdir -p "$rel"
+openssl genpkey -algorithm ed25519 -out "$work/k.pem" 2>/dev/null
+openssl genpkey -algorithm ed25519 -out "$work/other.pem" 2>/dev/null
+printf 'VERSION="9.9.9"\n' >"$rel/neopbx-docker.sh"
+printf 'services: {}\n' >"$rel/compose.yml"
+(cd "$rel" && sha256sum neopbx-docker.sh compose.yml >SHA256SUMS)
+sign() { openssl pkeyutl -sign -inkey "$1" -rawin -in "$rel/SHA256SUMS" -out "$rel/SHA256SUMS.sig"; }
+sign "$work/k.pem"
+real_key=$RELEASE_KEY
+RELEASE_KEY=$(openssl pkey -in "$work/k.pem" -pubout)
+# curl -fsSL ... -o OUT URL: the file of that name from the fake release
+curl() {
+	local out="" url=""
+	while [ $# -gt 0 ]; do
+		case "$1" in -o) out=$2 && shift ;; https://*) url=$1 ;; esac
+		shift
+	done
+	[ "${url%/*}" = "$RELEASES_URL/v9.9.9" ] && cp "$rel/${url##*/}" "$out"
+}
+got=$work/got
+mkdir -p "$got"
+out=$( (fetch_release 9.9.9 "$got") 2>&1)
+check "a release signed with the install's key and matching its sums is taken" "0 yes" \
+	"$? $(cmp -s "$rel/compose.yml" "$got/compose.yml" && cmp -s "$rel/neopbx-docker.sh" "$got/neopbx-docker.sh" && echo yes || echo no)"
+sign "$work/other.pem"
+out=$( (fetch_release 9.9.9 "$got") 2>&1)
+check "a release signed with another key is refused, nothing changed" "1 yes" \
+	"$? $(grep -q 'does not check with the release key of this install. Nothing was changed.' <<<"$out" && echo yes || echo no)"
+sign "$work/k.pem"
+printf 'services: {x: 1}\n' >"$rel/compose.yml"
+out=$( (fetch_release 9.9.9 "$got") 2>&1)
+check "a release file that does not match its signed sum is refused" "1 yes" \
+	"$? $(grep -q 'compose.yml of the release 9.9.9 does not match its signed checksum' <<<"$out" && echo yes || echo no)"
+# Another release's files, signed rightly, under the asked version's name
+printf 'services: {}\n' >"$rel/compose.yml"
+printf 'VERSION="9.9.7"\n' >"$rel/neopbx-docker.sh"
+(cd "$rel" && sha256sum neopbx-docker.sh compose.yml >SHA256SUMS)
+sign "$work/k.pem"
+out=$( (fetch_release 9.9.9 "$got") 2>&1)
+check "a rightly signed release of another version under the asked one's name is refused" "1 yes" \
+	"$? $(grep -q 'The files at v9.9.9 are those of another release. Nothing was changed.' <<<"$out" && echo yes || echo no)"
+out=$( (fetch_release 9.9.8 "$got") 2>&1)
+check "a release that is not there is refused" "1 yes" "$? $(grep -q 'could not be downloaded' <<<"$out" && echo yes || echo no)"
+unset -f curl
+RELEASE_KEY=$real_key
+for c in "1.0.0-rc.1 1.0.0 yes" "1.0.0 1.0.0-rc.1 no" "1.0.0-rc.9 1.0.0-rc.10 yes" \
+	"1.0.0-rc.1.dev.2 1.0.0-rc.1.dev.10 yes" "1.0.0-rc.1 1.0.0-rc.1.dev.1 yes" "1.0.1 1.0.0 no" "1.0.0 1.0.0 no" "0.0.669 1.0.0-rc.1 yes"; do
+	read -r va vb want <<<"$c"
+	check "$va is older than $vb: $want" "$want" "$(version_older "$va" "$vb" && echo yes || echo no)"
+done
+check "update --release takes a version only" "1" "$( (parse_args update --release '1.0.0;id') >/dev/null 2>&1; echo $?)"
+
 # --- Versions ---
 
 version_at_least 2.24.0 2.24.0
@@ -474,6 +529,15 @@ for run in "" "--release" "--release 1.0.0" "--yes"; do
 done
 out=$(RELEASE_KEY="" main --release 1.0.0 2>&1)
 check "the refusal names the release asked for" yes "$(grep -q 'cannot install 1.0.0' <<<"$out" && echo yes || echo no)"
+
+# A release over a Docker install in --dir updates it instead (the
+# release's manager runs update)
+mkdir -p "$work/existing"
+NATIVE=false PASS=(--dir "$work/existing")
+check "an empty --dir is no install" no "$(already_installed && echo yes || echo no)"
+: >"$work/existing/compose.yml"
+check "a --dir with compose.yml is an install, which a release updates" yes "$(already_installed && echo yes || echo no)"
+PASS=()
 
 # A refused port names the program that holds it (#1172)
 ss() {

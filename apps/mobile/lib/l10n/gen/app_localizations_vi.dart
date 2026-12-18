@@ -3895,7 +3895,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get signInSessionMigrated => 'Ứng dụng đã cập nhật cách đăng nhập nên bạn cần đăng nhập lại.';
 
   @override
-  String get signInSessionNotSaved => 'Không thể lưu phiên đã gia hạn. Vui lòng đăng nhập lại.';
+  String get signInSessionNotSaved =>
+      'Không thể lưu lần đăng nhập mới trên thiết bị này. Hãy mở khóa thiết bị hoặc chùm khóa của nó, kiểm tra bộ nhớ, rồi đăng nhập lại.';
+
+  @override
+  String get signInSessionReused =>
+      'Một bản sao cũ của lần đăng nhập này đã được dùng, nên nó đã bị kết thúc để đảm bảo an toàn. Hãy đăng nhập lại và kiểm tra trong Phiên các thiết bị bạn không biết.';
+
+  @override
+  String get signInSessionUnknown => 'Hệ thống điện thoại này không còn nhận ra lần đăng nhập này. Hãy đăng nhập lại.';
 
   @override
   String get signInSetupNewPassword => 'Mật khẩu mới';
@@ -4581,6 +4589,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Hãy ghi âm hoặc tải lên lời chào tạm thời trước.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Cài đặt hộp thư thoại đã được thay đổi trong lúc đó. Hiện đang hiển thị trạng thái hiện tại; hãy thực hiện lại thay đổi của bạn.';
 
   @override
   String get voicemailSettingsSaved => 'Đã lưu cài đặt hộp thư thoại.';

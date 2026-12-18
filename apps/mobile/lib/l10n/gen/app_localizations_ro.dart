@@ -3913,7 +3913,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Aplicația a actualizat modul de conectare, așa că trebuie să te conectezi din nou.';
 
   @override
-  String get signInSessionNotSaved => 'Sesiunea reînnoită nu a putut fi salvată. Conectează-te din nou.';
+  String get signInSessionNotSaved =>
+      'Noua autentificare nu a putut fi salvată pe acest dispozitiv. Deblochează dispozitivul sau breloul lui de chei, verifică spațiul de stocare, apoi autentifică-te din nou.';
+
+  @override
+  String get signInSessionReused =>
+      'A fost folosită o copie mai veche a acestei autentificări, așa că a fost închisă din motive de siguranță. Autentifică-te din nou și verifică în Sesiuni dacă există dispozitive pe care nu le cunoști.';
+
+  @override
+  String get signInSessionUnknown =>
+      'Această centrală telefonică nu mai recunoaște această autentificare. Autentifică-te din nou.';
 
   @override
   String get signInSetupNewPassword => 'Parolă nouă';
@@ -4600,6 +4609,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get voicemailSetTemporaryMissing => 'Înregistrează sau încarcă mai întâi un salut temporar.';
+
+  @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Setările căsuței vocale au fost modificate între timp. Acum se vede starea actuală; fă din nou modificarea.';
 
   @override
   String get voicemailSettingsSaved => 'Setările căsuței vocale au fost salvate.';

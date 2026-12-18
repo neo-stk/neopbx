@@ -972,5 +972,60 @@ class Verdict(unittest.TestCase):
         self.assertEqual(passed.verdict(n), [])
 
 
+class ReleaseCommitTest(unittest.TestCase):
+    """.github/release-commit.sh: Version bump starts Docker publish for a
+    commit only when it is a release commit whose image is not published."""
+
+    def run_check(self, subject, version="1.0.0-rc.1", tag_code="404", changelog=None):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "VERSION"), "w") as f:
+                f.write(version + "\n")
+            if changelog is None:
+                changelog = "## [Unreleased]\n\n---\n\n## [%s] — 2026-12-18\n\n### Added\n- A thing.\n\n---\n" % version
+            with open(os.path.join(d, "CHANGELOG.md"), "w") as f:
+                f.write(changelog)
+            shims = os.path.join(d, "bin")
+            os.mkdir(shims)
+            # The registry: a token, and the tag's manifest answering tag_code
+            with open(os.path.join(shims, "curl"), "w") as f:
+                f.write('#!/bin/sh\ncase "$*" in *token*) echo \'{"token":"t"}\' ;; *manifests*) printf %%s "%s" ;; esac\n' % tag_code)
+            os.chmod(os.path.join(shims, "curl"), 0o755)
+            env = dict(os.environ, PATH=shims + os.pathsep + os.environ["PATH"])
+            return subprocess.run(
+                [os.path.join(ROOT, ".github", "release-commit.sh"), subject],
+                cwd=d, env=env, capture_output=True, text=True,
+            )
+
+    def test_a_release_commit_goes_on(self):
+        r = self.run_check("chore: release 1.0.0-rc.1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.run_check("chore: release 1.0.0", version="1.0.0").returncode, 0)
+
+    def test_a_subject_that_does_not_name_this_version_is_refused(self):
+        for subject in ("chore: release notes for 1.0.0-rc.1", "chore: release 1.0.0-rc.2", "chore: release 1.0.0-rc.1 "):
+            r = self.run_check(subject)
+            self.assertEqual(r.returncode, 1, subject)
+            self.assertIn("not \"chore: release 1.0.0-rc.1\"", r.stderr)
+
+    def test_a_build_or_another_pre_release_is_refused(self):
+        for version in ("1.0.0-rc.1.dev.3", "1.0.1-dev.2", "1.0.0-beta.1"):
+            r = self.run_check("chore: release " + version, version=version)
+            self.assertEqual(r.returncode, 1, version)
+            self.assertIn("is not a release", r.stderr)
+
+    def test_a_published_version_is_not_built_again(self):
+        for code in ("200", "500", "000"):
+            r = self.run_check("chore: release 1.0.0-rc.1", tag_code=code)
+            self.assertEqual(r.returncode, 1, code)
+            self.assertIn("are not built again", r.stderr)
+
+    def test_an_empty_changelog_section_is_refused(self):
+        r = self.run_check("chore: release 1.0.0-rc.1", changelog="## [1.0.0-rc.1] — 2026-12-18\n\n---\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no section for 1.0.0-rc.1 with text", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
