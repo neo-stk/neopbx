@@ -218,6 +218,11 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		// not name can still reach a help line.
 		_, d.HelpLine = r.Plan.HelpLine(e164)
 	}
+	if !d.HelpLine && r.siteCountry(dev) {
+		// A help line of the device's site country keeps its number
+		// nowhere either; where the call goes stays as it is (#2477).
+		d.HelpLine = r.helpLineAhead(d.Dialled, dev, u.DepartmentID)
+	}
 	// Rules are written in the form people dial. A number given in E.164
 	// (from the API, or dialled with a plus) also matches in the form
 	// it is dialled in the server's country: nationally for its own
