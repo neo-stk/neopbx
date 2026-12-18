@@ -8,7 +8,6 @@ import (
 	"os"
 	"regexp"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -169,24 +168,15 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 }
 
 // dockerUpdateCommand is how a Docker install takes the release offered:
-// the release's install.sh, which checks the release's signature and lets
-// its own neopbx-docker.sh and compose.yml update the install. Without a
-// release on offer, the update that pulls the images compose.yml names
-// again.
+// the installed manager's update --release, which checks the release's
+// files with the release key it holds. Without a release on offer, the
+// update that pulls the images compose.yml names again.
 func dockerUpdateCommand(rel *AvailableRelease) string {
-	const tagPath = "/releases/tag/"
-	if rel == nil || !strings.Contains(rel.PageURL, tagPath) || !safeVersion.MatchString(rel.Version) {
+	if rel == nil || !safeVersion.MatchString(rel.Version) {
 		return "sudo /opt/neopbx/neopbx-docker.sh update"
 	}
-	base := strings.Replace(rel.PageURL, tagPath, "/releases/download/", 1)
-	if !safeURL.MatchString(base) {
-		return "sudo /opt/neopbx/neopbx-docker.sh update"
-	}
-	return "curl -fsSLO " + base + "/install.sh && sudo bash install.sh --release " + rel.Version
+	return "sudo /opt/neopbx/neopbx-docker.sh update --release " + rel.Version
 }
-
-// safeURL is an address that goes into a shell command as it is
-var safeURL = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._-]+)+$`)
 
 // safeVersion is a version that goes into a shell command as it is
 var safeVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)

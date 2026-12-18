@@ -109,8 +109,8 @@ func TestADockerInstallNamesTheCommandAndNeverInstalls(t *testing.T) {
 		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neodeskapp/neopbx", "NEOPBX_INSTALL_KIND": "docker"})
 		owner := s.setup()
 		st := owner.do("POST", "/api/system/updates/check", nil).want(t, 200, "check").data()
-		// The release's install.sh, which updates the install to that release
-		if st["command"] != "curl -fsSLO https://github.com/neodeskapp/neopbx/releases/download/v9.10.0/install.sh && sudo bash install.sh --release 9.10.0" ||
+		// The installed manager takes the release, checked with its key
+		if st["command"] != "sudo /opt/neopbx/neopbx-docker.sh update --release 9.10.0" ||
 			st["can_install"] != false || st["available"] == nil {
 			t.Fatalf("docker status: %v", st)
 		}
