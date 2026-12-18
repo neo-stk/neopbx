@@ -37,8 +37,9 @@ sudo bash install.sh --release 1.0.0-rc.1            # Docker Compose
 sudo bash install.sh --native --release 1.0.0-rc.1   # systemd units, without Docker
 ```
 
-The installer checks the release's signature and every file it uses. The same command with a newer
-release updates the install. The [releases](https://github.com/neodeskapp/neopbx/releases) also
+The installer checks the release's signature and every file it uses. A Docker install updates to a
+newer release with `sudo /opt/neopbx/neopbx-docker.sh update --release X.Y.Z`, which the Updates
+page shows; a native install takes it from the Updates page. The [releases](https://github.com/neodeskapp/neopbx/releases) also
 have VM images for Proxmox VE, VMware, Hyper-V and VirtualBox ([docs/vm-image.md](docs/vm-image.md)).
 To run a build of main or your own instead, see [docs/install.md](docs/install.md).
 
