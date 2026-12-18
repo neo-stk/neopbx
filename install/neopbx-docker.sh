@@ -2140,8 +2140,11 @@ cmd_status() {
 		if running "$c"; then
 			if n=$(keeper_held "$service"); then
 				say "Keeper:   running, $n connection(s) of signed-in apps and web callers held  $c"
+			elif [ "$(cat "$DIR/$KEEPER_DRAINED_FILE" 2>/dev/null)" = "$service" ]; then
+				# An update drained it; it waits without its socket by design
+				say "Keeper:   drained, idle until the next update replaces it  $c"
 			else
-				say "Keeper:   running, drained or not answering  $c"
+				say "Keeper:   running, not answering  $c"
 			fi
 		elif [ "$c" = "$KEEPER_CONTAINER" ] || docker inspect "$c" >/dev/null 2>&1; then
 			say "Keeper:   $(health_of "$c")  $c"
