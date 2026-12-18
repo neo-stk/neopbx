@@ -110,6 +110,12 @@ func TestCompareOrdersVersionsAndPrereleases(t *testing.T) {
 	}{
 		{"1.0.0", "1.0.1", -1}, {"1.10.0", "1.9.9", 1}, {"2.0.0", "2.0.0", 0},
 		{"2.0.0-rc.1", "2.0.0", -1}, {"2.0.0-rc.2", "2.0.0-rc.1", 1},
+		// Pre-releases by SemVer's identifiers: numbers as numbers, a
+		// number before a word, the shorter first when the rest is equal
+		{"2.0.0-rc.10", "2.0.0-rc.9", 1}, {"2.0.0-rc.1.dev.10", "2.0.0-rc.1.dev.2", 1},
+		{"2.0.1-dev.10", "2.0.1-dev.9", 1}, {"2.0.0-rc.1", "2.0.0-rc.1.dev.1", -1},
+		{"2.0.0-rc.1.dev.3", "2.0.0-rc.2", -1}, {"2.0.0-1", "2.0.0-alpha", -1},
+		{"2.0.0-alpha", "2.0.0-beta", -1}, {"2.0.0-rc.1.dev.2", "2.0.0-rc.1.dev.2", 0},
 	} {
 		if got, ok := updater.Compare(c.a, c.b); !ok || got != c.want {
 			t.Errorf("Compare(%s, %s) = %d, %v; want %d", c.a, c.b, got, ok, c.want)
