@@ -54,6 +54,12 @@ type CallSnapshot struct {
 	// Parties are who talk in the answered call now: two, or three in a
 	// conference of three. A transfer changes them.
 	Parties []Party
+	// Adding is the number being added to the answered call while it
+	// rings (AddParty): its call and whom it rings; nil when none.
+	Adding *Adding
+	// AddsTo is, on the call that rings an added number, the call it
+	// adds to.
+	AddsTo string
 	// Held is set while a party holds the call, from its phone or through
 	// the API; HeldBy names that party.
 	Held       bool

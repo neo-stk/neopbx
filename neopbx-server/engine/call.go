@@ -426,6 +426,10 @@ type Call struct {
 	// leave, the other two stay connected only as a transfer of theirs
 	// would leave them (#283).
 	builder *Leg
+	// adding is the call that rings a number added to this one while it
+	// rings (AddParty); addFor is set on that call.
+	adding *Call
+	addFor *addTarget
 	// afterGiveUp is asked when an application gives up after a blind
 	// transfer, before the call ends: it rings the transferrer again.
 	afterGiveUp func(outcome Outcome) Application
@@ -1710,6 +1714,7 @@ func (c *Call) publish(t LiveEventType) {
 
 func (c *Call) snapshot() CallSnapshot {
 	s := CallSnapshot{
+		Adding: c.addingSnapshot(), AddsTo: c.addsTo(),
 		ID: c.ID, State: c.state, From: c.rec.From, To: c.rec.To, Direction: c.rec.Direction,
 		DepartmentID: c.rec.DepartmentID, TrunkID: c.rec.TrunkID, Emergency: c.rec.Emergency, HelpLine: c.helpLine,
 		StartedAt: c.rec.StartedAt, AnsweredAt: c.rec.AnsweredAt, EndedAt: c.rec.EndedAt, Outcome: c.rec.Outcome,
