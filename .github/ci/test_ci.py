@@ -843,6 +843,10 @@ class DesktopRelease(unittest.TestCase):
             broken.append("the desktop release made the repo's latest")
         if "git merge-base --is-ancestor" not in jobs.get("check", "") or "fetch-depth: 0" not in jobs.get("check", ""):
             broken.append("a tag not checked against main")
+        # What ships: Windows and Linux; macOS is built and checked, not signed or published
+        moved = " ".join(re.findall(r"^\s*mv (parts/.*) dist/\s*$", jobs.get("sign", ""), re.M))
+        if "parts/macos" in moved or "parts/linux" not in moved or "parts/windows" not in moved:
+            broken.append("macOS in what is signed, or Windows or Linux missing")
         return broken
 
     def test_the_workflow_keeps_its_rules(self):
@@ -870,6 +874,8 @@ class DesktopRelease(unittest.TestCase):
                           'go run ./cmd/releasesign desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"\n          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key updater', 1), b),
             "the desktop release made the repo's latest": lambda t, b: (t.replace(" --latest=false", "", 1), b),
             "a tag not checked against main": lambda t, b: (t.replace("git merge-base --is-ancestor", "true", 1), b),
+            "macOS in what is signed, or Windows or Linux missing": lambda t, b: (
+                t.replace("mv parts/linux/* parts/windows/* dist/", "mv parts/linux/* parts/windows/* parts/macos/* dist/", 1), b),
             "a trigger other than a tag push or a dry run by hand": lambda t, b: (t.replace("on:\n", "on:\n  pull_request:\n", 1), b),
         }
         for reason, mutate in mutations.items():
