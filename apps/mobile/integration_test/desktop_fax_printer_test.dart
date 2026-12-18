@@ -113,14 +113,16 @@ void main() {
     await window.hide();
     final untilNextSecond = Duration.millisecondsPerSecond - DateTime.now().millisecond;
     await Future<void>.delayed(Duration(milliseconds: untilNextSecond));
+    // How long from the print command until its first page is in the fax window, said in the log beside
+    // the lab's numbers (#2401). Out-Printer returns only once the spooler has printed the job.
+    final printing = DateTime.now();
     await _print();
-    // The print is in the queue: how long until its first page is in the fax window, said in the log
-    // beside the lab's numbers (#2401)
-    final queued = DateTime.now();
+    final printed = DateTime.now().difference(printing).inMilliseconds;
     await waitFor('the first page', () => faxWindows.lastOrNull?.state['image'] != null, hidden: true);
     debugPrint(
       'desktop fax: ${Platform.operatingSystem} first page in the fax window '
-      '${DateTime.now().difference(queued).inMilliseconds} ms after the print was in the queue',
+      '${DateTime.now().difference(printing).inMilliseconds} ms after the print command '
+      '(the command took $printed ms)',
     );
     // The fax window shows the printout's first page, ready to send; the main window stays in the tray
     bool ready() => faxWindows.lastOrNull?.shown == true && faxWindows.last.state['ready'] == true;
