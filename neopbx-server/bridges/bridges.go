@@ -47,6 +47,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // The modes of a bridge.
@@ -439,13 +440,27 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
 	// start numbers of the outside world, and emergency numbers must never
 	// reach another server. A country without a national prefix (Italy,
 	// Luxembourg) has none to compare.
-	for _, pre := range slices.Concat([]string{plan.NationalPrefix, plan.InternationalPrefix}, plan.EmergencyPlan.DialledPrefixes) {
+	for _, pre := range []string{plan.NationalPrefix, plan.InternationalPrefix} {
 		if pre != "" && strings.HasPrefix(b.Prefix, pre) {
 			return ErrPrefixOutsideLine
 		}
 	}
-	for _, e := range plan.EmergencyPlan.Numbers {
-		if strings.HasPrefix(e, b.Prefix) {
+	// Nor may a prefix take an emergency number or a help line of the
+	// server's country or of a site's own (#1827): the engine routes a
+	// bridge's prefix before it looks at help lines, so 116 would send
+	// 116 117 to the other server.
+	plans := []*numbering.Plan{plan}
+	sites, err := calling.SiteCountries(ctx, q)
+	if err != nil {
+		return err
+	}
+	for _, c := range sites {
+		if p, err := numbering.Get(c); err == nil {
+			plans = append(plans, p)
+		}
+	}
+	for _, p := range plans {
+		if takesEmergencyOrHelpLine(p, b.Prefix) {
 			return ErrPrefixOutsideLine
 		}
 	}
@@ -481,6 +496,28 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
 		return ErrPrefixNumber
 	}
 	return nil
+}
+
+// takesEmergencyOrHelpLine reports whether a bridge prefix would take an
+// emergency number or a help line of the plan, in a form people dial, or
+// starts with a prefix dialled before an emergency number.
+func takesEmergencyOrHelpLine(p *numbering.Plan, prefix string) bool {
+	for _, pre := range p.EmergencyPlan.DialledPrefixes {
+		if pre != "" && strings.HasPrefix(prefix, pre) {
+			return true
+		}
+	}
+	for _, e := range p.EmergencyPlan.Numbers {
+		if strings.HasPrefix(e, prefix) {
+			return true
+		}
+	}
+	for f := range p.HelpLineForms() {
+		if strings.HasPrefix(f, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // Create stores a new bridge. An accept bridge gets a password of its own;

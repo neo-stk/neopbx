@@ -320,3 +320,39 @@ func TestDeletingTheDepartmentRemovesItsBridge(t *testing.T) {
 		}
 	})
 }
+
+// A prefix may not take a help line or an emergency number of the
+// server's country or of a site's own (#1827): in Germany 116 would take
+// 116 117, in Italy 152 would take 1522, and with a site in France 39
+// would take 3919.
+func TestBridgePrefixLeavesHelpLinesOfEveryCountryAlone(t *testing.T) {
+	refused := func(f *fixture, prefixes ...string) {
+		t.Helper()
+		for _, p := range prefixes {
+			b := Bridge{Name: "Other " + p, Mode: ModeAddress, Host: "198.51.100.20", Prefix: p}
+			if _, err := f.create(b, ""); !errors.Is(err, ErrPrefixOutsideLine) {
+				t.Errorf("prefix %s: %v, want it refused", p, err)
+			}
+		}
+	}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		refused(f, "116", "1161")
+		if _, err := f.db.Exec(f.ctx, `INSERT INTO sites (name, country, created_at, updated_at) VALUES ('Lyon', 'FR', ?, ?)`, "2026-12-18T00:00:00Z", "2026-12-18T00:00:00Z"); err != nil {
+			t.Fatal(err)
+		}
+		refused(f, "39", "391", "31", "311", "3133")
+		b := berlin()
+		b.Prefix = "7"
+		f.mustCreate(b, "")
+	})
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		if err := f.db.InTx(f.ctx, func(tx *store.Tx) error {
+			return f.s.SetServerEmergency(f.ctx, tx, "IT", "", "", "")
+		}); err != nil {
+			t.Fatal(err)
+		}
+		refused(f, "15", "152", "1522")
+	})
+}
