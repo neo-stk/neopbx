@@ -10957,7 +10957,7 @@
     "devices_saved": "Laitteet on tallennettu.",
     "devices_title": "Laitteet",
     "edit_title": "Muokkaa toimipistettä",
-    "emergency_by_assignment": "Puhelin kuuluu toimipaikkaan, koska se on liitetty siihen, ei sijaintinsa perusteella: muualla käytettynä se soittaa hätäpuhelut edelleen toimipaikkansa numerolla, linjalla ja maalla.",
+    "emergency_by_assignment": "Puhelin lasketaan siihen toimipaikkaan, johon se on liitetty, missä sitä käytetäänkin.",
     "emergency_caller_id": "Hätäpuhelujen soittajan numero",
     "emergency_caller_id_hint": "Mitä tämän toimipaikan puhelimista soitetut hätäpuhelut näyttävät, jotta hätäkeskus näkee, mistä puhelu tulee; puhelimen tai alanumeron oma numero menee edelle. Tyhjä käyttää osaston numeroa, muuten palvelimen, ja omassa maassaan olevassa toimipaikassa osaston, muuten kunkin linjan omaa.",
     "emergency_caller_id_none": "Ei omaa",

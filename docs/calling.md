@@ -611,9 +611,9 @@ A number of the emergency list, dialled from any device in any state:
   a country of its own the extension's counts only when the extension belongs to the site's
   department, and the server's never; a visitor from a department that calls from elsewhere
   shows the site's number before the site department's. Nothing checks that a site's number, or a
-  department's, is one its line may send: both are only checked for E.164 form. A phone is at a
-  site because it is assigned to it, not by where it registers from: taken elsewhere, it still
-  calls with the site's caller ID, line and country (#2284);
+  department's, is one its line may send: both are only checked for E.164 form. A phone counts
+  as at the site it is assigned to, wherever it is used, and calls with that site's caller ID,
+  line and country (#2284);
 - is never queued behind anything, and is journalled with `emergency: true` and the direction
   `emergency`. So is one the engine hands to the failsafe because it cannot read the store: it
   judges the number as the failsafe does (every company's outside lines, the countries of the

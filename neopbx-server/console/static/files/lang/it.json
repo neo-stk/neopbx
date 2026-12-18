@@ -10957,7 +10957,7 @@
     "devices_saved": "I dispositivi sono salvati.",
     "devices_title": "Dispositivi",
     "edit_title": "Modifica sede",
-    "emergency_by_assignment": "Un telefono appartiene a una sede perché vi è assegnato, non in base a dove si trova: usato altrove, chiama ancora i soccorsi con il numero, la linea e il paese della sua sede.",
+    "emergency_by_assignment": "Un telefono conta come presente nella sede a cui è assegnato, ovunque venga usato.",
     "emergency_caller_id": "Numero per le chiamate di emergenza",
     "emergency_caller_id_hint": "Ciò che mostrano le chiamate di emergenza dai telefoni di questa sede, così il servizio di emergenza vede da dove arriva la chiamata; il numero proprio del telefono o dell'interno viene prima. Vuoto usa quello del reparto, altrimenti quello del server, e in una sede con un paese proprio quello del reparto, altrimenti quello di ogni linea.",
     "emergency_caller_id_none": "Nessuno proprio",

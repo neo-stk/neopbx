@@ -10957,7 +10957,7 @@
     "devices_saved": "De apparaten zijn opgeslagen.",
     "devices_title": "Apparaten",
     "edit_title": "Locatie bewerken",
-    "emergency_by_assignment": "Een telefoon hoort bij een locatie omdat hij eraan is toegewezen, niet omdat hij daar staat: elders gebruikt belt hij de nooddiensten nog steeds met het nummer, de lijn en het land van zijn locatie.",
+    "emergency_by_assignment": "Een telefoon telt als op de locatie waaraan hij is toegewezen, waar hij ook wordt gebruikt.",
     "emergency_caller_id": "Nummer bij noodoproepen",
     "emergency_caller_id_hint": "Wat noodoproepen van toestellen op deze locatie tonen, zodat de meldkamer ziet waar de oproep vandaan komt; een eigen nummer van het toestel of de extensie gaat voor. Leeg neemt dat van de afdeling, anders dat van de server, en op een locatie met een eigen land dat van de afdeling, anders dat van elke lijn.",
     "emergency_caller_id_none": "Geen eigen",
