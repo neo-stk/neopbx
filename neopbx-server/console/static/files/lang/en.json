@@ -10959,6 +10959,7 @@
     "devices_saved": "The devices are saved.",
     "devices_title": "Devices",
     "edit_title": "Edit site",
+    "emergency_by_assignment": "A phone counts as at the site it is assigned to, wherever it is used.",
     "emergency_caller_id": "Emergency caller ID",
     "emergency_caller_id_hint": "What emergency calls from phones at this site show, so the emergency service sees where the call comes from; a phone's or its extension's own number still comes first. Empty takes the department's, else the server's, and at a site with a country of its own the department's, else each line's own.",
     "emergency_caller_id_none": "None of its own",

@@ -10959,6 +10959,7 @@
     "devices_saved": "Les appareils sont enregistrés.",
     "devices_title": "Appareils",
     "edit_title": "Modifier le site",
+    "emergency_by_assignment": "Un téléphone compte comme étant sur le site auquel il est attribué, où qu'il soit utilisé.",
     "emergency_caller_id": "Numéro présenté pour les appels d'urgence",
     "emergency_caller_id_hint": "Ce qu'affichent les appels d'urgence des téléphones de ce site, pour que le service d'urgence voie d'où vient l'appel ; le numéro propre du téléphone ou de son poste passe avant. Vide prend celui du service, sinon celui du serveur, et sur un site avec son propre pays celui du service, sinon celui de chaque ligne.",
     "emergency_caller_id_none": "Aucun numéro propre",

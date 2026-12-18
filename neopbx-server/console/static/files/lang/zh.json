@@ -10959,6 +10959,7 @@
     "devices_saved": "设备已保存。",
     "devices_title": "设备",
     "edit_title": "编辑站点",
+    "emergency_by_assignment": "无论在哪里使用，电话都算作位于其被分配到的站点。",
     "emergency_caller_id": "紧急呼叫主叫号码",
     "emergency_caller_id_hint": "此站点电话拨打紧急电话时显示的号码，让紧急服务知道来电地点；电话或分机自己的号码仍优先。留空则使用部门的号码，否则用服务器的；在有自己国家的站点，使用部门的号码，否则用各线路自己的。",
     "emergency_caller_id_none": "没有自己的号码",

@@ -10959,6 +10959,7 @@
     "devices_saved": "Die Geräte sind gespeichert.",
     "devices_title": "Geräte",
     "edit_title": "Standort bearbeiten",
+    "emergency_by_assignment": "Ein Telefon gilt als an dem Standort, dem es zugeordnet ist, egal wo es benutzt wird.",
     "emergency_caller_id": "Notruf-Rufnummer",
     "emergency_caller_id_hint": "Was Notrufe von Telefonen an diesem Standort anzeigen, damit die Notrufstelle sieht, woher der Anruf kommt; eine eigene Nummer des Telefons oder der Nebenstelle geht vor. Leer nimmt die der Abteilung, sonst die des Servers, und an einem Standort mit eigenem Land die der Abteilung, sonst die jeder Leitung.",
     "emergency_caller_id_none": "Keine eigene",

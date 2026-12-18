@@ -10959,6 +10959,7 @@
     "devices_saved": "Os dispositivos foram salvos.",
     "devices_title": "Dispositivos",
     "edit_title": "Editar site",
+    "emergency_by_assignment": "Um telefone conta como estando no local a que está atribuído, onde quer que seja usado.",
     "emergency_caller_id": "Número nas chamadas de emergência",
     "emergency_caller_id_hint": "O que as chamadas de emergência dos telefones deste local mostram, para que o serviço de emergência veja de onde vem a chamada; o número próprio do telefone ou do ramal vem primeiro. Vazio usa o do departamento, senão o do servidor, e num local com país próprio o do departamento, senão o de cada linha.",
     "emergency_caller_id_none": "Sem número próprio",

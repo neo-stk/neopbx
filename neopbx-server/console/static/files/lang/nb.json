@@ -10959,6 +10959,7 @@
     "devices_saved": "Enhetene er lagret.",
     "devices_title": "Enheter",
     "edit_title": "Rediger lokasjon",
+    "emergency_by_assignment": "En telefon regnes som på stedet den er tildelt, uansett hvor den brukes.",
     "emergency_caller_id": "Nummer ved nødanrop",
     "emergency_caller_id_hint": "Det nødanrop fra telefoner på dette stedet viser, så nødetaten ser hvor anropet kommer fra; telefonens eller internnummerets eget nummer går først. Tomt bruker avdelingens, ellers serverens, og på et sted med eget land avdelingens, ellers hver linjes eget.",
     "emergency_caller_id_none": "Ikke noe eget",

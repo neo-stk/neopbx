@@ -10959,6 +10959,7 @@
     "devices_saved": "Los dispositivos se han guardado.",
     "devices_title": "Dispositivos",
     "edit_title": "Editar sede",
+    "emergency_by_assignment": "Un teléfono cuenta como en la sede a la que está asignado, dondequiera que se use.",
     "emergency_caller_id": "Número para llamadas de emergencia",
     "emergency_caller_id_hint": "Lo que muestran las llamadas de emergencia desde teléfonos de esta sede, para que el servicio de emergencias vea de dónde viene la llamada; el número propio del teléfono o de su extensión va primero. Vacío toma el del departamento, si no el del servidor, y en una sede con país propio el del departamento, si no el de cada línea.",
     "emergency_caller_id_none": "Sin número propio",

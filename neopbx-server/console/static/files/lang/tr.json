@@ -10959,6 +10959,7 @@
     "devices_saved": "Cihazlar kaydedildi.",
     "devices_title": "Cihazlar",
     "edit_title": "Şubeyi düzenle",
+    "emergency_by_assignment": "Bir telefon, nerede kullanılırsa kullanılsın, atandığı konumda sayılır.",
     "emergency_caller_id": "Acil aramalarda gösterilen numara",
     "emergency_caller_id_hint": "Bu konumdaki telefonlardan yapılan acil aramaların gösterdiği numara; acil servis aramanın nereden geldiğini görür. Telefonun veya dahilinin kendi numarası önce gelir. Boşsa departmanınki, yoksa sunucununki; kendi ülkesi olan bir konumda departmanınki, yoksa her hattın kendi numarası kullanılır.",
     "emergency_caller_id_none": "Kendine ait yok",
