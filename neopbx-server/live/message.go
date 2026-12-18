@@ -298,6 +298,11 @@ type Call struct {
 	// call, HeldBy names it.
 	Parties []Party `json:"parties"`
 	HeldBy  *Party  `json:"held_by"`
+	// Adding is the number being added to the answered call while it
+	// rings (POST /api/calls/{id}/add, #283); absent when none. AddsTo
+	// is, on the call that rings it, the call it adds to.
+	Adding *CallAdding `json:"adding,omitempty"`
+	AddsTo string      `json:"adds_to,omitempty"`
 	// Kind is "fax" for a fax call (received, detected, taken as a fax or
 	// sent from a fax box) and "voice" for every other call; Fax then
 	// says which box, which way and how far the fax got.
@@ -308,6 +313,14 @@ type Call struct {
 	// (engine.CallSnapshot.OnCall and RingsFor): the call's audience and
 	// what the presence counts. They are not sent.
 	onCall, ringsFor []string
+}
+
+// CallAdding is a number being added to a call while it rings: the call
+// that rings it, the extension that adds it and whom it rings.
+type CallAdding struct {
+	CallID      string `json:"call_id"`
+	ExtensionID string `json:"extension_id"`
+	To          Party  `json:"to"`
 }
 
 // The kinds of a call.
@@ -504,6 +517,10 @@ func CallOf(s engine.CallSnapshot, trunkName func(id string) string) Call {
 	if c.TrunkID != "" && trunkName != nil {
 		c.TrunkName = trunkName(c.TrunkID)
 	}
+	if a := s.Adding; a != nil {
+		c.Adding = &CallAdding{CallID: a.CallID, ExtensionID: a.By, To: partyOf(a.To)}
+	}
+	c.AddsTo = s.AddsTo
 	return c
 }
 

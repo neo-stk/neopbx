@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -20,8 +19,9 @@ import (
 // and the person can cancel it (CancelAdd); the two keep talking and hear
 // no tone.
 
-// ErrOnHold is returned for a request a call on hold does not take.
-var ErrOnHold = errors.New("engine: the call is on hold")
+// ErrOnHold is returned for a request a call on hold does not take; it is
+// one of ErrNotPossibleForThisCall.
+var ErrOnHold = fmt.Errorf("%w: the call is on hold", ErrNotPossibleForThisCall)
 
 // AddParty dials number for extensionID's answered call of two and adds
 // the party who answers to it. It returns the id of the call that rings

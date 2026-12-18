@@ -25222,6 +25222,125 @@
         }
       }
     },
+    "/api/calls/{id}/add": {
+      "post": {
+        "operationId": "addPartyToCall",
+        "tags": ["calls"],
+        "summary": "Add a number to an answered call",
+        "description": "Dials number as the extension's own call (its outbound rules, caller ID and limits) and adds the party who answers to this call, which becomes a call of three. The two go on talking while it rings and hear no tone; the call names it in adding. 409 call_party_not_found when the extension takes no part in the call, call_not_answered, call_has_three_parties, not_possible_for_this_call (on hold, or a number is being added already), transfer_refused (an emergency number, or one the extension may not call), call_is_fax.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The call's id." }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["number"],
+                "additionalProperties": false,
+                "properties": {
+                  "extension_id": {
+                    "type": "string",
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                  },
+                  "number": { "type": "string", "description": "The number to add: digits, with a leading + at most." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["call_id"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "call_id": { "type": "string", "description": "The call that rings the number." }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "cancelAddToCall",
+        "tags": ["calls"],
+        "summary": "Cancel a number being added",
+        "description": "Ends the call that rings the number added to this call while it still rings. 409 not_possible_for_this_call when nothing is being added by the extension.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The call's id." }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "extension_id": {
+                    "type": "string",
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": { "success": { "const": true } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/me/status": {
       "get": {
         "operationId": "getMyStatus",
@@ -76503,6 +76622,17 @@
         },
         "unevaluatedProperties": false
       },
+      "CallAdding": {
+        "type": "object",
+        "description": "A number being added to the answered call while it rings (POST /api/calls/{id}/add). Absent when nothing is being added.",
+        "required": ["call_id", "extension_id", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "call_id": { "type": "string", "description": "The call that rings the number; DELETE /api/calls/{id}/add cancels it." },
+          "extension_id": { "type": "string", "description": "The extension that adds it." },
+          "to": { "$ref": "#/components/schemas/LiveParty" }
+        }
+      },
       "LiveParty": {
         "type": "object",
         "required": ["extension_id", "extension", "name", "device_id", "number", "trunk_id"],
@@ -76684,6 +76814,13 @@
                 "type": "null"
               }
             ]
+          },
+          "adding": {
+            "$ref": "#/components/schemas/CallAdding"
+          },
+          "adds_to": {
+            "type": "string",
+            "description": "On the call that rings a number added to another call (POST /api/calls/{id}/add): that call's id. Absent on every other call."
           },
           "trunk_name": {
             "type": "string",
@@ -96522,6 +96659,13 @@
                 "type": "null"
               }
             ]
+          },
+          "adding": {
+            "$ref": "#/components/schemas/CallAdding"
+          },
+          "adds_to": {
+            "type": "string",
+            "description": "On the call that rings a number added to another call (POST /api/calls/{id}/add): that call's id. Absent on every other call."
           },
           "queue": {
             "oneOf": [

@@ -24,6 +24,8 @@ func (h *handlers) registerControl() {
 	d.Router.Post("/api/calls/{id}/resume", h.resume, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/transfer", h.transfer, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/merge", h.merge, d.RequireAuth)
+	d.Router.Post("/api/calls/{id}/add", h.addParty, d.RequireAuth)
+	d.Router.Delete("/api/calls/{id}/add", h.cancelAdd, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/fax", h.takeAsFax, d.RequireAuth)
 	d.Router.Get("/api/calling/call-handling", h.getCallHandling, d.RequirePermission("server.config"))
 	d.Router.Patch("/api/calling/call-handling", h.setCallHandling, d.RequirePermission("server.config"))
@@ -160,6 +162,8 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 			return audit(r, tx, auditlog.Entry{Action: "call.joined", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
 		case "call.merged":
 			return audit(r, tx, auditlog.Entry{Action: "call.merged", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
+		case "call.add_cancelled":
+			return audit(r, tx, auditlog.Entry{Action: "call.add_cancelled", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
 		}
 		return nil
 	})
@@ -172,6 +176,54 @@ func (h *handlers) hold(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.control(w, r, in, "call.held", func(id, ext string) error { return h.d.PBX.Hold(r.Context(), id, ext) }, nil)
+}
+
+// addParty dials a number for the acting extension's answered call of
+// two and adds the party who answers (a call of three). It answers the id
+// of the call that rings the number; the call names it as adding while it
+// rings (#283).
+func (h *handlers) addParty(w http.ResponseWriter, r *http.Request) {
+	var in controlIn
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	if in.Number == "" || !numberFits(in.Number) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
+		return
+	}
+	call, ok := h.visibleCall(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	x, ok := h.actor(w, r, in.ExtensionID)
+	if !ok {
+		return
+	}
+	added, err := h.d.PBX.AddParty(r.Context(), call.ID, idText(x.ID), in.Number)
+	if err != nil {
+		controlFailed(w, r, err)
+		return
+	}
+	details := calling.AuditNumber(r.Context(), h.d.Store, map[string]any{"extension": x.Number, "added_call": added}, in.Number)
+	dept, _ := routeutil.ParseID(call.DepartmentID)
+	routeutil.AuditAfter(r, h.d, "call.party_added", call.ID, func(tx *store.Tx) error {
+		return audit(r, tx, auditlog.Entry{Action: "call.party_added", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
+	})
+	kit.OK(w, r, addedView{CallID: added})
+}
+
+// addedView answers an add: the call that rings the number.
+type addedView struct {
+	CallID string `json:"call_id"`
+}
+
+// cancelAdd ends the call addParty placed while it still rings.
+func (h *handlers) cancelAdd(w http.ResponseWriter, r *http.Request) {
+	var in controlIn
+	if !kit.BindOptional(w, r, &in) {
+		return
+	}
+	h.control(w, r, in, "call.add_cancelled", func(id, ext string) error { return h.d.PBX.CancelAdd(r.Context(), id, ext) }, nil)
 }
 
 func (h *handlers) resume(w http.ResponseWriter, r *http.Request) {

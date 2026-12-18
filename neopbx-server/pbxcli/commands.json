@@ -9865,6 +9865,63 @@
       ]
     },
     {
+      "name": "calls add",
+      "summary": "Add a number to the extension's answered call; it becomes a call of three once the number answers.",
+      "description": "The number is dialled as the extension's own call: its outbound rules, caller ID and limits apply, emergency numbers are refused. The two go on talking while it rings. Prints the id of the call that rings it; neopbx calls add-cancel ends it.",
+      "route": "POST /api/calls/{id}/add",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls live"
+        }
+      ],
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the number to add",
+          "required": true
+        },
+        {
+          "name": "extension",
+          "in": "body",
+          "type": "string",
+          "help": "the extension whose part of the call acts; your own when left out",
+          "field": "extension_id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx calls add 3f2a9c1e0b7d4a55 --number 203"
+      ]
+    },
+    {
+      "name": "calls add-cancel",
+      "summary": "Cancel a number being added to the extension's call while it rings.",
+      "route": "DELETE /api/calls/{id}/add",
+      "destructive": true,
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls live"
+        }
+      ],
+      "flags": [
+        {
+          "name": "extension",
+          "in": "body",
+          "type": "string",
+          "help": "the extension whose part of the call acts; your own when left out",
+          "field": "extension_id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx calls add-cancel 3f2a9c1e0b7d4a55"
+      ]
+    },
+    {
       "name": "calls handling",
       "summary": "Show the call handling settings: music on hold class, transfer ring time, ring back.",
       "route": "GET /api/calling/call-handling",

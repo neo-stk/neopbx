@@ -194,6 +194,9 @@ func init() {
 		contract.Case{Name: "call-transfer", Method: "POST", Path: "/api/calls/seed0001/transfer", Body: map[string]any{"number": "203"}},
 		contract.Case{Name: "call-transfer-attended", Method: "POST", Path: "/api/calls/seed0001/transfer", Body: map[string]any{"call_id": "seed0002"}},
 		contract.Case{Name: "call-merge", Method: "POST", Path: "/api/calls/seed0001/merge", Body: map[string]any{"call_id": "seed0002"}},
+		contract.Case{Name: "call-add", Method: "POST", Path: "/api/calls/seed0001/add", Body: map[string]any{"number": "203"}},
+		contract.Case{Name: "call-add-no-number", Method: "POST", Path: "/api/calls/seed0001/add", Body: map[string]any{}, Roles: contract.Roles("owner")},
+		contract.Case{Name: "call-add-cancel", Method: "DELETE", Path: "/api/calls/seed0001/add"},
 		contract.Case{Name: "call-fax", Method: "POST", Path: "/api/calls/seed0001/fax", Body: map[string]any{}},
 		contract.Case{Name: "call-handling", Path: "/api/calling/call-handling"},
 		contract.Case{

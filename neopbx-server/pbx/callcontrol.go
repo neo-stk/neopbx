@@ -46,6 +46,24 @@ func (s *Service) Merge(ctx context.Context, callID, otherID, extensionID string
 	return s.eng.Merge(ctx, callID, otherID, extensionID)
 }
 
+// AddParty dials number for an extension's answered call of two and adds
+// the party who answers to it (engine.AddParty); it returns the id of the
+// call that rings the number.
+func (s *Service) AddParty(ctx context.Context, callID, extensionID, number string) (string, error) {
+	if s == nil {
+		return "", ErrOff
+	}
+	return s.eng.AddParty(ctx, callID, extensionID, number)
+}
+
+// CancelAdd ends the call AddParty placed while it rings.
+func (s *Service) CancelAdd(ctx context.Context, callID, extensionID string) error {
+	if s == nil {
+		return ErrOff
+	}
+	return s.eng.CancelAdd(ctx, callID, extensionID)
+}
+
 // TakeAsFax receives a fax from the other party of an extension's call
 // into box and ends the extension's side (engine.TakeAsFax).
 func (s *Service) TakeAsFax(ctx context.Context, callID, extensionID string, box engine.Ref) error {
