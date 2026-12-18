@@ -4802,6 +4802,7 @@
     "caller_pattern": "Volající",
     "caller_pattern_hint": "Číslo, linka, anonymous nebo číslice s * na začátku či na konci. Prázdné pro všechny volající.",
     "callers_line": "Volající: {pattern}",
+    "changed_meanwhile": "Přesměrování bylo mezitím změněno. Teď vidíš aktuální stav; proveď svou změnu znovu.",
     "choose_box": "Vyber schránku",
     "choose_extension": "Vyberte linku",
     "col_days": "Dny",

@@ -4802,6 +4802,7 @@
     "caller_pattern": "Anrufer",
     "caller_pattern_hint": "Eine Rufnummer, eine Nebenstelle, anonymous, oder Ziffern mit * am Anfang oder Ende. Leer für alle Anrufer.",
     "callers_line": "Anrufer: {pattern}",
+    "changed_meanwhile": "Die Weiterleitung wurde inzwischen geändert. Hier steht jetzt der aktuelle Stand; nimm deine Änderung noch einmal vor.",
     "choose_box": "Mailbox wählen",
     "choose_extension": "Nebenstelle wählen",
     "col_days": "Tage",

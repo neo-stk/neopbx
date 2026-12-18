@@ -8,8 +8,10 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { ApiError } from '#lib/api/client.ts';
 	import {
 		STATUSES,
+		getForwarding,
 		updateForwarding,
 		type Forwarding,
 		type StatusNames,
@@ -44,6 +46,7 @@
 		/** The mailboxes a rule may name */
 		boxes?: readonly BoxChoice[];
 		writable: boolean;
+		/** With what is saved now: after this form's save, or when someone else changed it meanwhile */
 		onsaved: (f: Forwarding) => void;
 	}
 
@@ -82,13 +85,29 @@
 			return null;
 		},
 		submit: async (v) => {
-			const saved = await updateForwarding(forwarding.extension_id, {
-				mobile_number: v.mobile_number.trim(),
-				mobile_confirm: v.mobile_confirm,
-				custom_1_name: v.custom_1_name.trim(),
-				custom_2_name: v.custom_2_name.trim(),
-				profiles: v.profiles.map(profileOf)
-			}).catch((err: unknown) => {
+			const id = forwarding.extension_id;
+			// On the version it was loaded at: a change someone made since, an
+			// admin or the person in another tab, is not overwritten (#2440)
+			const saved = await updateForwarding(
+				id,
+				{
+					mobile_number: v.mobile_number.trim(),
+					mobile_confirm: v.mobile_confirm,
+					custom_1_name: v.custom_1_name.trim(),
+					custom_2_name: v.custom_2_name.trim(),
+					profiles: v.profiles.map(profileOf)
+				},
+				forwarding.updated_at
+			).catch(async (err: unknown) => {
+				if (err instanceof ApiError && err.code === 'changed_meanwhile') {
+					// Show what holds now, and say so; the next save is on that version
+					const now = await getForwarding(id).catch(() => null);
+					if (now) {
+						onsaved(now);
+						form.reset(valuesOf(now));
+					}
+					throw new FormError(t('forwarding.changed_meanwhile'));
+				}
 				throw err instanceof Error ? err : new FormError(t('forwarding.save_failed'));
 			});
 			onsaved(saved);

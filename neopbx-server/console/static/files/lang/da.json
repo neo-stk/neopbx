@@ -4802,6 +4802,7 @@
     "caller_pattern": "Opkaldere",
     "caller_pattern_hint": "Et nummer, et lokalnummer, anonymous eller cifre med * i starten eller slutningen. Tomt for alle opkaldere.",
     "callers_line": "Opkaldere: {pattern}",
+    "changed_meanwhile": "Viderestillingen er blevet ændret i mellemtiden. Her vises nu, hvad der gælder; foretag din ændring igen.",
     "choose_box": "Vælg en telefonsvarer",
     "choose_extension": "Vælg et lokalnummer",
     "col_days": "Dage",

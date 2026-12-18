@@ -4802,6 +4802,7 @@
     "caller_pattern": "Penelepon",
     "caller_pattern_hint": "Nomor, ekstensi, anonymous, atau angka dengan * di awal atau akhir. Kosongkan untuk semua penelepon.",
     "callers_line": "Penelepon: {pattern}",
+    "changed_meanwhile": "Penerusan telah diubah sementara itu. Kini ditampilkan keadaan terbaru; lakukan perubahan Anda lagi.",
     "choose_box": "Pilih kotak pesan suara",
     "choose_extension": "Pilih ekstensi",
     "col_days": "Hari",

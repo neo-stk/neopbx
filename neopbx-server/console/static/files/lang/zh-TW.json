@@ -4802,6 +4802,7 @@
     "caller_pattern": "來電者",
     "caller_pattern_hint": "號碼、分機、anonymous，或開頭或結尾帶 * 的數字。留空表示所有來電者。",
     "callers_line": "來電者：{pattern}",
+    "changed_meanwhile": "轉接在此期間已被變更。現在顯示目前的狀態；請再做一次你的變更。",
     "choose_box": "選擇語音信箱",
     "choose_extension": "選擇分機",
     "col_days": "日期",

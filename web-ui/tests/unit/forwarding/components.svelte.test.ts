@@ -7,7 +7,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setCsrfToken } from '../../../src/lib/api/client.ts';
-import type { ExtensionStatus } from '../../../src/lib/api/forwarding.ts';
+import { STATUSES, type ExtensionStatus, type Forwarding } from '../../../src/lib/api/forwarding.ts';
+import ForwardingForm from '../../../src/lib/forwarding/ForwardingForm.svelte';
 import StatusSection from '../../../src/lib/forwarding/StatusSection.svelte';
 import TargetPicker from '../../../src/lib/forwarding/TargetPicker.svelte';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
@@ -161,5 +162,57 @@ describe('StatusSection', () => {
 		expect(screen.getByText('Busy')).toBeTruthy();
 		expect(screen.getByText('On a call now. The status is At a customer.')).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Set status' })).toBeNull();
+	});
+});
+
+const rule = { internal: null, external: null };
+const forwarding = (mobile: string, updated: string): Forwarding => ({
+	extension_id: '7',
+	mobile_number: mobile,
+	mobile_confirm: false,
+	custom_1_name: '',
+	custom_2_name: '',
+	profiles: STATUSES.map((s) => ({
+		status: s,
+		no_answer_seconds: 20,
+		ring_devices: true,
+		ring_mobile: false,
+		accept_multiple_calls: true,
+		push: true,
+		ignore_ring_group_calls: false,
+		queues: 'keep' as const,
+		forward: { no_answer: rule, busy: rule, unregistered: rule }
+	})),
+	updated_at: updated
+});
+
+describe('ForwardingForm', () => {
+	test('saves on the version it loaded; a change someone made meanwhile shows and is not overwritten (#2440)', async () => {
+		const loaded = forwarding('+49 30 23125 001', '2026-12-18T09:00:00.000Z');
+		const theirs = forwarding('+49 30 23125 002', '2026-12-18T09:05:00.000Z');
+		const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+			init?.method === 'PATCH'
+				? json({ success: false, error: 'This changed after you loaded it.', code: 'changed_meanwhile' }, 412)
+				: json({ success: true, data: theirs })
+		);
+		vi.stubGlobal('fetch', fetchMock);
+		const saved = vi.fn();
+		render(ForwardingForm, {
+			forwarding: loaded,
+			serverNames: { custom_1: 'Custom 1', custom_2: 'Custom 2' },
+			extensions: [],
+			writable: true,
+			onsaved: saved
+		});
+		const mobile = screen.getByRole('textbox', { name: /Mobile number/ }) as HTMLInputElement;
+		await fireEvent.input(mobile, { target: { value: '+49 30 23125 003' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.forwarding.save }));
+		expect(await screen.findByText(en.forwarding.changed_meanwhile)).toBeTruthy();
+		const [url, init] = fetchMock.mock.calls[0]!;
+		expect(url).toBe('/api/extensions/7/forwarding');
+		expect(new Headers(init?.headers).get('If-Match')).toBe('"2026-12-18T09:00:00.000Z"');
+		// What holds now is on the page, and the next save goes on its version
+		await waitFor(() => expect(mobile.value).toBe('+49 30 23125 002'));
+		expect(saved).toHaveBeenCalledWith(theirs);
 	});
 });

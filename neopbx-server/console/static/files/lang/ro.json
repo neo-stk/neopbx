@@ -4802,6 +4802,7 @@
     "caller_pattern": "Apelanți",
     "caller_pattern_hint": "Un număr, un interior, anonymous sau cifre cu * la început sau la sfârșit. Gol pentru toți apelanții.",
     "callers_line": "Apelanți: {pattern}",
+    "changed_meanwhile": "Redirecționarea a fost modificată între timp. Acum se vede starea actuală; fă din nou modificarea.",
     "choose_box": "Alege o căsuță",
     "choose_extension": "Alege un interior",
     "col_days": "Zile",

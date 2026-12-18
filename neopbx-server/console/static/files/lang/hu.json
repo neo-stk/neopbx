@@ -4802,6 +4802,7 @@
     "caller_pattern": "Hívók",
     "caller_pattern_hint": "Egy szám, egy mellékállomás, anonymous, vagy számjegyek *-gal az elején vagy a végén. Üresen minden hívó.",
     "callers_line": "Hívók: {pattern}",
+    "changed_meanwhile": "Az átirányítást időközben módosították. Most az érvényes állapot látható; végezd el újra a módosítást.",
     "choose_box": "Válassz hangpostát",
     "choose_extension": "Válassz mellékállomást",
     "col_days": "Napok",
