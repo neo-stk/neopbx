@@ -7328,6 +7328,7 @@
       "recording": "Bezig met opnemen",
       "scrub_position": "Positie in bericht",
       "select_message": "Kies een bericht om te luisteren en het transcript te lezen.",
+      "settings_changed_meanwhile": "De instellingen van de voicemailbox zijn intussen gewijzigd. Nu zie je wat geldt; voer je wijziging opnieuw uit.",
       "settings_saved": "Instellingen van de voicemailbox opgeslagen.",
       "tab_new_label": "Voicemail, {count} nieuw"
     }

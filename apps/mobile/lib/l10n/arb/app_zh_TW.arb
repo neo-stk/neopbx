@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "播放暫時問候語",
   "voicemailSetTemporaryHelp": "來電者會聽到它，而不是其他問候語。",
   "voicemailSetTemporaryMissing": "請先錄製或上傳暫時問候語。",
+  "voicemailSettingsChangedMeanwhile": "語音信箱設定在此期間已被變更。現在顯示目前的狀態；請再做一次你的變更。",
   "voicemailSettingsSaved": "已儲存語音信箱設定。",
   "voicemailStateHeard": "已聽",
   "voicemailStateNew": "新留言",

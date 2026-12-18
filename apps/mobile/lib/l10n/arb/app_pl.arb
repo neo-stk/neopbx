@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Odtwarzaj powitanie tymczasowe",
   "voicemailSetTemporaryHelp": "Dzwoniący słyszą je zamiast pozostałych powitań.",
   "voicemailSetTemporaryMissing": "Najpierw nagraj lub prześlij powitanie tymczasowe.",
+  "voicemailSettingsChangedMeanwhile": "Ustawienia skrzynki zostały w międzyczasie zmienione. Widzisz teraz aktualny stan; wprowadź swoją zmianę ponownie.",
   "voicemailSettingsSaved": "Zapisano ustawienia skrzynki.",
   "voicemailStateHeard": "Odsłuchana",
   "voicemailStateNew": "Nowa",

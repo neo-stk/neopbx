@@ -7328,6 +7328,7 @@
       "recording": "正在录制",
       "scrub_position": "留言播放位置",
       "select_message": "选择一条留言以收听并阅读文字转写。",
+      "settings_changed_meanwhile": "语音信箱设置在此期间已被更改。现在显示当前状态；请再做一次你的更改。",
       "settings_saved": "语音信箱设置已保存。",
       "tab_new_label": "语音信箱，{count} 条新留言"
     }

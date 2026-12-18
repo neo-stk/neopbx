@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "เล่นคำทักทายชั่วคราว",
   "voicemailSetTemporaryHelp": "ผู้โทรจะได้ยินคำทักทายนี้แทนคำทักทายอื่น",
   "voicemailSetTemporaryMissing": "บันทึกหรืออัปโหลดคำทักทายชั่วคราวก่อน",
+  "voicemailSettingsChangedMeanwhile": "ระหว่างนี้การตั้งค่ากล่องข้อความเสียงถูกเปลี่ยน ตอนนี้แสดงสถานะปัจจุบันแล้ว โปรดทำการเปลี่ยนแปลงอีกครั้ง",
   "voicemailSettingsSaved": "บันทึกการตั้งค่ากล่องข้อความเสียงแล้ว",
   "voicemailStateHeard": "ฟังแล้ว",
   "voicemailStateNew": "ใหม่",

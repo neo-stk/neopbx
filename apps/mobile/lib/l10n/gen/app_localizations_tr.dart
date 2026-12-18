@@ -4587,6 +4587,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Önce geçici bir karşılama kaydet veya yükle.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Sesli mesaj kutusu ayarları bu arada değiştirildi. Artık geçerli durum gösteriliyor; değişikliğini yeniden yap.';
+
+  @override
   String get voicemailSettingsSaved => 'Sesli mesaj kutusu ayarları kaydedildi.';
 
   @override

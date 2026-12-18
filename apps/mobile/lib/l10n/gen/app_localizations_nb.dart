@@ -4586,6 +4586,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Spill inn eller last opp en midlertidig hilsen først.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Innstillingene for talepostkassen er endret i mellomtiden. Nå vises det som gjelder; gjør endringen din på nytt.';
+
+  @override
   String get voicemailSettingsSaved => 'Innstillinger for talepostkassen er lagret.';
 
   @override

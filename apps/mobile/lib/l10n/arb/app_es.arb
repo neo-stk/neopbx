@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Reproducir el saludo temporal",
   "voicemailSetTemporaryHelp": "Quien llama lo oye en lugar de los otros saludos.",
   "voicemailSetTemporaryMissing": "Primero graba o sube un saludo temporal.",
+  "voicemailSettingsChangedMeanwhile": "Los ajustes del buzón han cambiado mientras tanto. Ahora se muestra lo vigente; vuelve a hacer tu cambio.",
   "voicemailSettingsSaved": "Ajustes del buzón guardados.",
   "voicemailStateHeard": "Escuchado",
   "voicemailStateNew": "Nuevo",

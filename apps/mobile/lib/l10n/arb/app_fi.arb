@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Toista tilapäinen tervehdys",
   "voicemailSetTemporaryHelp": "Soittajat kuulevat sen muiden tervehdysten sijaan.",
   "voicemailSetTemporaryMissing": "Nauhoita tai lataa ensin tilapäinen tervehdys.",
+  "voicemailSettingsChangedMeanwhile": "Vastaajan asetuksia muutettiin sillä välin. Nyt näkyy voimassa oleva tila; tee muutoksesi uudelleen.",
   "voicemailSettingsSaved": "Vastaajan asetukset tallennettu.",
   "voicemailStateHeard": "Kuunneltu",
   "voicemailStateNew": "Uusi",

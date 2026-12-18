@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "अस्थायी अभिवादन चलाओ",
   "voicemailSetTemporaryHelp": "कॉल करने वाले इसे बाकी अभिवादनों की जगह सुनते हैं।",
   "voicemailSetTemporaryMissing": "पहले एक अस्थायी अभिवादन रिकॉर्ड या अपलोड करो।",
+  "voicemailSettingsChangedMeanwhile": "इस बीच वॉइसमेल बॉक्स की सेटिंग्स बदल दी गईं। अब मौजूदा स्थिति दिख रही है; अपना बदलाव फिर से करें।",
   "voicemailSettingsSaved": "वॉइसमेल बॉक्स की सेटिंग्स सहेजी गईं।",
   "voicemailStateHeard": "सुना गया",
   "voicemailStateNew": "नया",

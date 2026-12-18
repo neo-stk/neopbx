@@ -7328,6 +7328,7 @@
       "recording": "Spelar in",
       "scrub_position": "Position i meddelandet",
       "select_message": "Välj ett meddelande för att lyssna och läsa transkriberingen.",
+      "settings_changed_meanwhile": "Röstbrevlådans inställningar har ändrats under tiden. Nu visas det som gäller; gör din ändring igen.",
       "settings_saved": "Röstbrevlådans inställningar har sparats.",
       "tab_new_label": "Röstbrevlåda, {count} nya"
     }

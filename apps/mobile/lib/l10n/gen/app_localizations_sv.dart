@@ -4593,6 +4593,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Spela in eller ladda upp en tillfällig hälsning först.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Röstbrevlådans inställningar har ändrats under tiden. Nu visas det som gäller; gör din ändring igen.';
+
+  @override
   String get voicemailSettingsSaved => 'Röstbrevlådans inställningar har sparats.';
 
   @override

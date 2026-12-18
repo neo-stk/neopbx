@@ -7328,6 +7328,7 @@
       "recording": "A gravar",
       "scrub_position": "Posição na mensagem",
       "select_message": "Seleciona uma mensagem para ouvir e ler a transcrição.",
+      "settings_changed_meanwhile": "As definições da caixa foram alteradas entretanto. Mostra-se agora o estado atual; faz a tua alteração de novo.",
       "settings_saved": "Definições da caixa guardadas.",
       "tab_new_label": "Correio de voz, {count} novas"
     }

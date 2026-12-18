@@ -7328,6 +7328,7 @@
       "recording": "Optager",
       "scrub_position": "Position i beskeden",
       "select_message": "Vælg en besked for at lytte og læse udskriften.",
+      "settings_changed_meanwhile": "Indstillingerne for telefonsvareren er blevet ændret i mellemtiden. Her vises nu, hvad der gælder; foretag din ændring igen.",
       "settings_saved": "Indstillinger for telefonsvareren er gemt.",
       "tab_new_label": "Telefonsvarer, {count} nye"
     }

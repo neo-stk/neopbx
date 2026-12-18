@@ -7328,6 +7328,7 @@
       "recording": "Felvétel folyamatban",
       "scrub_position": "Pozíció az üzenetben",
       "select_message": "Válassz egy üzenetet a meghallgatáshoz és az átirat elolvasásához.",
+      "settings_changed_meanwhile": "A hangpostafiók beállításait időközben módosították. Most az érvényes állapot látható; végezd el újra a módosítást.",
       "settings_saved": "A hangpostafiók beállításai mentve.",
       "tab_new_label": "Hangposta, {count} új"
     }

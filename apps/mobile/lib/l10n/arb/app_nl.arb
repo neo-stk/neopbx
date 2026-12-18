@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "De tijdelijke begroeting afspelen",
   "voicemailSetTemporaryHelp": "Bellers horen hem in plaats van de andere begroetingen.",
   "voicemailSetTemporaryMissing": "Neem eerst een tijdelijke begroeting op of upload er een.",
+  "voicemailSettingsChangedMeanwhile": "De instellingen van de voicemailbox zijn intussen gewijzigd. Nu zie je wat geldt; voer je wijziging opnieuw uit.",
   "voicemailSettingsSaved": "Instellingen van de voicemailbox opgeslagen.",
   "voicemailStateHeard": "Beluisterd",
   "voicemailStateNew": "Nieuw",

@@ -4592,6 +4592,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Nauhoita tai lataa ensin tilapäinen tervehdys.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Vastaajan asetuksia muutettiin sillä välin. Nyt näkyy voimassa oleva tila; tee muutoksesi uudelleen.';
+
+  @override
   String get voicemailSettingsSaved => 'Vastaajan asetukset tallennettu.';
 
   @override

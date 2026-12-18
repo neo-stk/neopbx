@@ -7328,6 +7328,7 @@
       "recording": "Đang ghi âm",
       "scrub_position": "Vị trí trong tin nhắn",
       "select_message": "Chọn một tin nhắn để nghe và đọc bản chép lời.",
+      "settings_changed_meanwhile": "Cài đặt hộp thư thoại đã được thay đổi trong lúc đó. Hiện đang hiển thị trạng thái hiện tại; hãy thực hiện lại thay đổi của bạn.",
       "settings_saved": "Đã lưu cài đặt hộp thư thoại.",
       "tab_new_label": "Hộp thư thoại, {count} mới"
     }

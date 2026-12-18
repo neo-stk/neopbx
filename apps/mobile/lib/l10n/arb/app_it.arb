@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Riproduci l'annuncio temporaneo",
   "voicemailSetTemporaryHelp": "Chi chiama lo sente al posto degli altri annunci.",
   "voicemailSetTemporaryMissing": "Prima registra o carica un annuncio temporaneo.",
+  "voicemailSettingsChangedMeanwhile": "Le impostazioni della segreteria sono state modificate nel frattempo. Ora è mostrato lo stato attuale; rifai la tua modifica.",
   "voicemailSettingsSaved": "Impostazioni della segreteria salvate.",
   "voicemailStateHeard": "Ascoltato",
   "voicemailStateNew": "Nuovo",

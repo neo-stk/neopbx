@@ -4512,6 +4512,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voicemailSetTemporaryMissing => '先に一時的な挨拶を録音またはアップロードしてください。';
 
   @override
+  String get voicemailSettingsChangedMeanwhile => 'その間にボイスメールの設定が変更されました。現在の状態が表示されています。変更をもう一度行ってください。';
+
+  @override
   String get voicemailSettingsSaved => 'ボイスメールの設定を保存しました。';
 
   @override

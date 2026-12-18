@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Geçici karşılamayı çal",
   "voicemailSetTemporaryHelp": "Arayanlar onu diğer karşılamaların yerine duyar.",
   "voicemailSetTemporaryMissing": "Önce geçici bir karşılama kaydet veya yükle.",
+  "voicemailSettingsChangedMeanwhile": "Sesli mesaj kutusu ayarları bu arada değiştirildi. Artık geçerli durum gösteriliyor; değişikliğini yeniden yap.",
   "voicemailSettingsSaved": "Sesli mesaj kutusu ayarları kaydedildi.",
   "voicemailStateHeard": "Dinlendi",
   "voicemailStateNew": "Yeni",

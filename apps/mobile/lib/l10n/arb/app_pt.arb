@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Tocar a saudação temporária",
   "voicemailSetTemporaryHelp": "Quem liga a ouve no lugar das outras saudações.",
   "voicemailSetTemporaryMissing": "Primeiro grave ou envie uma saudação temporária.",
+  "voicemailSettingsChangedMeanwhile": "As definições da caixa foram alteradas entretanto. Mostra-se agora o estado atual; faz a tua alteração de novo.",
   "voicemailSettingsSaved": "Definições da caixa guardadas.",
   "voicemailStateHeard": "Ouvida",
   "voicemailStateNew": "Nova",

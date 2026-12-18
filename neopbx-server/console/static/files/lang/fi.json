@@ -7328,6 +7328,7 @@
       "recording": "Äänitetään",
       "scrub_position": "Sijainti viestissä",
       "select_message": "Valitse viesti kuunnellaksesi sen ja lukeaksesi tekstityksen.",
+      "settings_changed_meanwhile": "Vastaajan asetuksia muutettiin sillä välin. Nyt näkyy voimassa oleva tila; tee muutoksesi uudelleen.",
       "settings_saved": "Vastaajan asetukset tallennettu.",
       "tab_new_label": "Vastaaja, {count} uutta"
     }

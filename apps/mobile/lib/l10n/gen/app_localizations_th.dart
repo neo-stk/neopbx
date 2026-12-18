@@ -4556,6 +4556,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'บันทึกหรืออัปโหลดคำทักทายชั่วคราวก่อน';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'ระหว่างนี้การตั้งค่ากล่องข้อความเสียงถูกเปลี่ยน ตอนนี้แสดงสถานะปัจจุบันแล้ว โปรดทำการเปลี่ยนแปลงอีกครั้ง';
+
+  @override
   String get voicemailSettingsSaved => 'บันทึกการตั้งค่ากล่องข้อความเสียงแล้ว';
 
   @override

@@ -7328,6 +7328,7 @@
       "recording": "Recording",
       "scrub_position": "Position in message",
       "select_message": "Select a message to listen and read the transcript.",
+      "settings_changed_meanwhile": "The mailbox settings were changed meanwhile. The screen now shows what holds; make your change again.",
       "settings_saved": "Mailbox settings saved.",
       "tab_new_label": "Voicemail, {count} new"
     }

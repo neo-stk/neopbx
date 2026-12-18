@@ -4600,6 +4600,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Najpierw nagraj lub prześlij powitanie tymczasowe.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Ustawienia skrzynki zostały w międzyczasie zmienione. Widzisz teraz aktualny stan; wprowadź swoją zmianę ponownie.';
+
+  @override
   String get voicemailSettingsSaved => 'Zapisano ustawienia skrzynki.';
 
   @override

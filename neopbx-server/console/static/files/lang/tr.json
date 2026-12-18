@@ -7328,6 +7328,7 @@
       "recording": "Kaydediliyor",
       "scrub_position": "Mesajdaki konum",
       "select_message": "Dinlemek ve dökümü okumak için bir mesaj seç.",
+      "settings_changed_meanwhile": "Sesli mesaj kutusu ayarları bu arada değiştirildi. Artık geçerli durum gösteriliyor; değişikliğini yeniden yap.",
       "settings_saved": "Sesli mesaj kutusu ayarları kaydedildi.",
       "tab_new_label": "Sesli mesaj, {count} yeni"
     }

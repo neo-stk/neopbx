@@ -7328,6 +7328,7 @@
       "recording": "正在錄製",
       "scrub_position": "留言播放位置",
       "select_message": "選擇一則留言以收聽並閱讀逐字稿。",
+      "settings_changed_meanwhile": "語音信箱設定在此期間已被變更。現在顯示目前的狀態；請再做一次你的變更。",
       "settings_saved": "已儲存語音信箱設定。",
       "tab_new_label": "語音信箱，{count} 則新留言"
     }

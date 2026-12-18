@@ -4617,6 +4617,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get voicemailSetTemporaryMissing => 'Nimm zuerst eine vorübergehende Ansage auf oder lade sie hoch.';
 
   @override
+  String get voicemailSettingsChangedMeanwhile =>
+      'Die Einstellungen der Mailbox wurden inzwischen geändert. Hier steht jetzt der aktuelle Stand; nimm deine Änderung noch einmal vor.';
+
+  @override
   String get voicemailSettingsSaved => 'Einstellungen der Mailbox gespeichert.';
 
   @override

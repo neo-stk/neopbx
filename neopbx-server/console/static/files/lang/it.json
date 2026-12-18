@@ -7328,6 +7328,7 @@
       "recording": "Registrazione in corso",
       "scrub_position": "Posizione nel messaggio",
       "select_message": "Seleziona un messaggio per ascoltarlo e leggere la trascrizione.",
+      "settings_changed_meanwhile": "Le impostazioni della segreteria sono state modificate nel frattempo. Ora è mostrato lo stato attuale; rifai la tua modifica.",
       "settings_saved": "Impostazioni della segreteria salvate.",
       "tab_new_label": "Segreteria, {count} nuovi"
     }

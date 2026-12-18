@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Putar salam sementara",
   "voicemailSetTemporaryHelp": "Penelepon mendengarnya sebagai ganti salam lain.",
   "voicemailSetTemporaryMissing": "Rekam atau unggah salam sementara terlebih dahulu.",
+  "voicemailSettingsChangedMeanwhile": "Pengaturan kotak pesan telah diubah sementara itu. Kini ditampilkan keadaan terbaru; lakukan perubahan Anda lagi.",
   "voicemailSettingsSaved": "Pengaturan kotak pesan disimpan.",
   "voicemailStateHeard": "Sudah didengar",
   "voicemailStateNew": "Baru",

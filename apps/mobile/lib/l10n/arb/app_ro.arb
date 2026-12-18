@@ -1374,6 +1374,7 @@
   "voicemailSetTemporary": "Redă salutul temporar",
   "voicemailSetTemporaryHelp": "Apelanții îl aud în locul celorlalte saluturi.",
   "voicemailSetTemporaryMissing": "Înregistrează sau încarcă mai întâi un salut temporar.",
+  "voicemailSettingsChangedMeanwhile": "Setările căsuței vocale au fost modificate între timp. Acum se vede starea actuală; fă din nou modificarea.",
   "voicemailSettingsSaved": "Setările căsuței vocale au fost salvate.",
   "voicemailStateHeard": "Ascultat",
   "voicemailStateNew": "Nou",

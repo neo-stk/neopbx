@@ -7328,6 +7328,7 @@
       "recording": "Grabando",
       "scrub_position": "Posición en el mensaje",
       "select_message": "Selecciona un mensaje para escucharlo y leer la transcripción.",
+      "settings_changed_meanwhile": "Los ajustes del buzón han cambiado mientras tanto. Ahora se muestra lo vigente; vuelve a hacer tu cambio.",
       "settings_saved": "Ajustes del buzón guardados.",
       "tab_new_label": "Buzón de voz, {count} nuevas"
     }

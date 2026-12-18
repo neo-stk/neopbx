@@ -7328,6 +7328,7 @@
       "recording": "Enregistrement",
       "scrub_position": "Position dans le message",
       "select_message": "Sélectionnez un message pour l’écouter et lire sa transcription.",
+      "settings_changed_meanwhile": "Les paramètres de la messagerie ont été modifiés entre-temps. L'état actuel est maintenant affiché ; refais ta modification.",
       "settings_saved": "Paramètres de la messagerie enregistrés.",
       "tab_new_label": "Messagerie vocale, {count} nouveaux"
     }

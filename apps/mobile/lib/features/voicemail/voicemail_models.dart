@@ -73,6 +73,7 @@ class VoicemailBox {
     this.extensionId,
     this.lockedUntil,
     this.temporaryUntil,
+    this.updatedAt = '',
   });
 
   factory VoicemailBox.fromMyBox(api.VoicemailMyBox raw) => VoicemailBox(
@@ -99,6 +100,7 @@ class VoicemailBox {
     totalMessages: raw.totalMessages,
     sizeBytes: raw.sizeBytes,
     greetings: [for (final g in raw.greetings) ?VoicemailGreetingKind.tryParse(g)],
+    updatedAt: raw.updatedAt,
   );
 
   final String id;
@@ -126,6 +128,11 @@ class VoicemailBox {
   final int totalMessages;
   final int sizeBytes;
   final List<VoicemailGreetingKind> greetings;
+
+  /// The settings' `updated_at` as loaded: a save on it is refused with 412
+  /// `changed_meanwhile` when someone saved them since (#2440). Empty when
+  /// unknown.
+  final String updatedAt;
 
   bool get isShared => kind == 'shared';
 
@@ -174,6 +181,7 @@ class VoicemailBox {
     totalMessages: raw.totalMessages,
     sizeBytes: raw.sizeBytes,
     greetings: [for (final g in raw.greetings) ?VoicemailGreetingKind.tryParse(g)],
+    updatedAt: raw.updatedAt,
   );
 
   VoicemailBox copyWith({
@@ -195,6 +203,7 @@ class VoicemailBox {
     int? totalMessages,
     int? sizeBytes,
     List<VoicemailGreetingKind>? greetings,
+    String? updatedAt,
   }) => VoicemailBox(
     id: id,
     kind: kind,
@@ -219,6 +228,7 @@ class VoicemailBox {
     totalMessages: totalMessages ?? this.totalMessages,
     sizeBytes: sizeBytes ?? this.sizeBytes,
     greetings: greetings ?? this.greetings,
+    updatedAt: updatedAt ?? this.updatedAt,
   );
 }
 

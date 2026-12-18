@@ -40,7 +40,11 @@ abstract interface class VoicemailRepository {
   Future<Uint8List> downloadGreetingAudio(String boxId, VoicemailGreetingKind kind);
   Future<VoicemailGreetingItem> uploadGreeting(String boxId, VoicemailGreetingKind kind, Uint8List wavBytes);
   Future<void> deleteGreeting(String boxId, VoicemailGreetingKind kind);
-  Future<VoicemailBox> updateBox(String boxId, VoicemailBoxPatch patch);
+
+  /// Saves [patch] on the box's settings as they were at [version] (their
+  /// `updated_at` when loaded). When someone saved them since, the server
+  /// refuses it with 412 `changed_meanwhile`.
+  Future<VoicemailBox> updateBox(String boxId, VoicemailBoxPatch patch, {String? version});
   Future<VoicemailBox> setPin(String boxId, String pin);
   Future<VoicemailBox> unlockBox(String boxId);
 
@@ -242,8 +246,12 @@ class ServerVoicemailRepository implements VoicemailRepository {
       _api.deleteVoicemailGreeting(id: boxId, kind: kind.wire);
 
   @override
-  Future<VoicemailBox> updateBox(String boxId, VoicemailBoxPatch patch) async {
-    final updated = await _api.updateVoicemailBox(id: boxId, body: patch.toApiBody());
+  Future<VoicemailBox> updateBox(String boxId, VoicemailBoxPatch patch, {String? version}) async {
+    final updated = await _api.updateVoicemailBox(
+      id: boxId,
+      ifMatch: version == null || version.isEmpty ? null : '"$version"',
+      body: patch.toApiBody(),
+    );
     return VoicemailBox(
       id: updated.id,
       kind: updated.kind,
@@ -268,6 +276,7 @@ class ServerVoicemailRepository implements VoicemailRepository {
       totalMessages: updated.totalMessages,
       sizeBytes: updated.sizeBytes,
       greetings: [for (final g in updated.greetings) ?VoicemailGreetingKind.tryParse(g)],
+      updatedAt: updated.updatedAt,
     );
   }
 
@@ -301,6 +310,7 @@ class ServerVoicemailRepository implements VoicemailRepository {
       totalMessages: updated.totalMessages,
       sizeBytes: updated.sizeBytes,
       greetings: [for (final g in updated.greetings) ?VoicemailGreetingKind.tryParse(g)],
+      updatedAt: updated.updatedAt,
     );
   }
 
@@ -331,6 +341,7 @@ class ServerVoicemailRepository implements VoicemailRepository {
       totalMessages: updated.totalMessages,
       sizeBytes: updated.sizeBytes,
       greetings: [for (final g in updated.greetings) ?VoicemailGreetingKind.tryParse(g)],
+      updatedAt: updated.updatedAt,
     );
   }
 
@@ -450,6 +461,7 @@ class FakeVoicemailRepository implements VoicemailRepository {
       totalMessages: 3,
       sizeBytes: 1180000,
       greetings: const [VoicemailGreetingKind.unavailable, VoicemailGreetingKind.name],
+      updatedAt: '2026-12-07T08:00:00.000Z',
     );
     final supportBox = VoicemailBox(
       id: 'box-700',
@@ -472,6 +484,7 @@ class FakeVoicemailRepository implements VoicemailRepository {
       totalMessages: 1,
       sizeBytes: 340000,
       greetings: const [VoicemailGreetingKind.unavailable],
+      updatedAt: '2026-12-07T08:00:00.000Z',
     );
     final ownMessages = <VoicemailEntry>[
       VoicemailEntry(
@@ -778,11 +791,15 @@ class FakeVoicemailRepository implements VoicemailRepository {
   }
 
   @override
-  Future<VoicemailBox> updateBox(String boxId, VoicemailBoxPatch patch) async {
+  Future<VoicemailBox> updateBox(String boxId, VoicemailBoxPatch patch, {String? version}) async {
     if (writeError != null) throw writeError!;
     final idx = _boxes.indexWhere((b) => b.id == boxId);
     if (idx < 0) throw const ApiException(ApiFailure.refused, status: 404, code: 'voicemail_box_not_found');
+    if (version != null && version.isNotEmpty && version != _boxes[idx].updatedAt) {
+      throw const ApiException(ApiFailure.refused, status: 412, code: 'changed_meanwhile');
+    }
     final updated = _boxes[idx].copyWith(
+      updatedAt: DateTime.now().toUtc().toIso8601String(),
       enabled: patch.enabled,
       takeUnanswered: patch.takeUnanswered,
       skipPinOwnDevice: patch.skipPinOwnDevice,

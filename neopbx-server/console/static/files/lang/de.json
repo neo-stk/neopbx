@@ -7328,6 +7328,7 @@
       "recording": "Aufnahme läuft",
       "scrub_position": "Position in der Nachricht",
       "select_message": "Wähle eine Nachricht aus, um zuzuhören und die Abschrift zu lesen.",
+      "settings_changed_meanwhile": "Die Einstellungen der Mailbox wurden inzwischen geändert. Hier steht jetzt der aktuelle Stand; nimm deine Änderung noch einmal vor.",
       "settings_saved": "Einstellungen der Mailbox gespeichert.",
       "tab_new_label": "Mailbox, {count} neu"
     }

@@ -7328,6 +7328,7 @@
       "recording": "Nahrávání",
       "scrub_position": "Pozice ve zprávě",
       "select_message": "Vyber zprávu pro poslech a čtení přepisu.",
+      "settings_changed_meanwhile": "Nastavení schránky bylo mezitím změněno. Teď vidíš aktuální stav; proveď svou změnu znovu.",
       "settings_saved": "Nastavení schránky bylo uloženo.",
       "tab_new_label": "Hlasová schránka, {count} nové"
     }
