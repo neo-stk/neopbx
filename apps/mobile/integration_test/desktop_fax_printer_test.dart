@@ -114,6 +114,14 @@ void main() {
     final untilNextSecond = Duration.millisecondsPerSecond - DateTime.now().millisecond;
     await Future<void>.delayed(Duration(milliseconds: untilNextSecond));
     await _print();
+    // The print is in the queue: how long until its first page is in the fax window, said in the log
+    // beside the lab's numbers (#2401)
+    final queued = DateTime.now();
+    await waitFor('the first page', () => faxWindows.lastOrNull?.state['image'] != null, hidden: true);
+    debugPrint(
+      'desktop fax: ${Platform.operatingSystem} first page in the fax window '
+      '${DateTime.now().difference(queued).inMilliseconds} ms after the print was in the queue',
+    );
     // The fax window shows the printout's first page, ready to send; the main window stays in the tray
     bool ready() => faxWindows.lastOrNull?.shown == true && faxWindows.last.state['ready'] == true;
     await waitFor('the fax window with its pages', ready, hidden: true);
