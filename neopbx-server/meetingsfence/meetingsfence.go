@@ -4,33 +4,46 @@
 // machines away from them. The fence is its own container with
 // CAP_NET_ADMIN and nothing else. It writes one table, named after its
 // instance, with one rule: UDP to those ports that does not come in on
-// the loopback interface is dropped. Its only input is the meetings' media
-// range, two integers, from which it works out the ports as the server
-// does. It keeps the table when it stops, as at an update; the installer
-// removes it with dial-in or at the uninstall.
+// the loopback interface is dropped. Its only input is the rtp_port line
+// of the sip.yaml the server writes for LiveKit SIP, read as two integers:
+// the ports LiveKit SIP itself runs on. It keeps the table when it stops,
+// as at an update; the installer removes it with dial-in or at the
+// uninstall.
 //
-// Once the table is in, the fence writes a mark into a folder in memory
-// that LiveKit SIP's container and the server share: LiveKit SIP starts
-// only after it, also after a reboot, and the server offers dial-in only
-// while it is there.
+// While the table is in, the fence keeps a mark in a folder in memory that
+// LiveKit SIP's container and the server share, naming the rule and
+// touched every second. A mark that is older than MarkMaxAge, or names
+// other ports, counts as no mark: LiveKit SIP starts only behind a fresh
+// one for its own ports, also after a reboot, and the server offers
+// dial-in only while there is one.
 package meetingsfence
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"time"
 )
 
-// Mark is the file the fence writes once its table is in.
+// Mark is the file the fence keeps while its table is in.
 const Mark = "/run/neopbx-meetings-fence/ready"
+
+// SIPConfig is the sip.yaml the server writes for LiveKit SIP, as the
+// fence's container mounts it.
+const SIPConfig = "/var/lib/neopbx/meetings/sip.yaml"
+
+// MarkMaxAge is how old a mark may be before it counts as none: the fence
+// touches it every second while it runs.
+const MarkMaxAge = 30 * time.Second
 
 // TablePrefix starts the table's name; the instance's name ends it.
 const TablePrefix = "neopbx_meetings_"
@@ -46,41 +59,49 @@ func TableName(instance string) (string, bool) {
 	return TablePrefix + instance, true
 }
 
-// Ports reads the meetings' media range as two integers (empty takes the
-// server's defaults, 50000 and 50999) and gives LiveKit SIP's RTP ports
-// for it. Anything but digits, a port outside 1024-65535, a start not
-// below the end, or RTP ports below 1024 is an error.
-func Ports(getenv func(string) string) (start, end int, err error) {
-	num := func(key, def string) (int, error) {
-		v := strings.TrimSpace(getenv(key))
-		if v == "" {
-			v = def
+var rtpPortLine = regexp.MustCompile(`^rtp_port: ([0-9]{4,5})-([0-9]{4,5})$`)
+
+// Ports reads LiveKit SIP's RTP ports from its sip.yaml: the one rtp_port
+// line, two ports from 1024 to 65535, the first not above the second.
+// Anything else is an error.
+func Ports(r io.Reader) (start, end int, err error) {
+	found := 0
+	sc := bufio.NewScanner(io.LimitReader(r, 1<<16))
+	for sc.Scan() {
+		line := strings.TrimRight(sc.Text(), " \r")
+		if !strings.HasPrefix(line, "rtp_port:") {
+			continue
 		}
-		if strings.Trim(v, "0123456789") != "" || len(v) > 5 {
-			return 0, fmt.Errorf("%s is not a port: %q", key, v)
+		found++
+		m := rtpPortLine.FindStringSubmatch(line)
+		if m == nil {
+			return 0, 0, fmt.Errorf("sip.yaml's rtp_port is not <port>-<port>: %q", line)
 		}
-		n, _ := strconv.Atoi(v)
-		if n < 1024 || n > 65535 {
-			return 0, fmt.Errorf("%s is %d, not from 1024 to 65535", key, n)
-		}
-		return n, nil
+		start, _ = strconv.Atoi(m[1])
+		end, _ = strconv.Atoi(m[2])
 	}
-	rtcStart, err := num("NEOPBX_MEETINGS_RTC_PORT_START", "50000")
-	if err != nil {
+	if err := sc.Err(); err != nil {
 		return 0, 0, err
 	}
-	rtcEnd, err := num("NEOPBX_MEETINGS_RTC_PORT_END", "50999")
-	if err != nil {
-		return 0, 0, err
-	}
-	if rtcStart >= rtcEnd {
-		return 0, 0, fmt.Errorf("NEOPBX_MEETINGS_RTC_PORT_START (%d) is not below NEOPBX_MEETINGS_RTC_PORT_END (%d)", rtcStart, rtcEnd)
-	}
-	start, end = config.SIPRTPRange(rtcStart, rtcEnd)
-	if start < 1024 {
-		return 0, 0, fmt.Errorf("LiveKit SIP's RTP ports would be %d-%d, below 1024", start, end)
+	switch {
+	case found == 0:
+		return 0, 0, errors.New("sip.yaml has no rtp_port")
+	case found > 1:
+		return 0, 0, errors.New("sip.yaml has more than one rtp_port")
+	case start < 1024 || end > 65535 || start > end:
+		return 0, 0, fmt.Errorf("sip.yaml's rtp_port %d-%d is not within 1024-65535", start, end)
 	}
 	return start, end, nil
+}
+
+// PortsOf reads the ports from the file at path.
+func PortsOf(path string) (start, end int, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer f.Close()
+	return Ports(f)
 }
 
 // Rule is the table's one rule, as nft lists it.
@@ -98,16 +119,39 @@ func Script(table string, start, end int) string {
 		table, Rule(start, end))
 }
 
+// Marked reports whether the mark at path is fresh at now and names the
+// rule for start-end: the fence holds those ports.
+func Marked(path string, start, end int, now time.Time) bool {
+	fi, err := os.Stat(path)
+	if err != nil || !fi.Mode().IsRegular() || now.Sub(fi.ModTime()) > MarkMaxAge {
+		return false
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	want := []byte(Rule(start, end))
+	for _, line := range bytes.Split(b, []byte("\n")) {
+		if bytes.Equal(bytes.TrimSpace(line), want) {
+			return true
+		}
+	}
+	return false
+}
+
 // Fence writes and checks the table.
 type Fence struct {
-	Table      string
-	Start, End int
-	// Mark is the file written once the table is in
+	Table string
+	// SIPConfig is LiveKit SIP's sip.yaml, the ports' source
+	SIPConfig string
+	// Mark is the file kept while the table is in
 	Mark string
 	// Run runs nft with the script on its standard input (check only with
 	// dry), List lists the table; nil runs the nft on the path
 	Run  func(ctx context.Context, script string, dry bool) error
 	List func(ctx context.Context, table string) (string, error)
+	// Now is the time the mark is touched with; nil is time.Now
+	Now func() time.Time
 }
 
 func (f *Fence) run(ctx context.Context, script string, dry bool) error {
@@ -137,18 +181,26 @@ func (f *Fence) list(ctx context.Context) (string, error) {
 	return string(out), err
 }
 
-// Try checks that nftables takes the table, without writing it.
-func (f *Fence) Try(ctx context.Context) error {
-	return f.run(ctx, Script(f.Table, f.Start, f.End), true)
+func (f *Fence) now() time.Time {
+	if f.Now != nil {
+		return f.Now()
+	}
+	return time.Now()
 }
 
-// Holds reports whether the table is in with its rule.
-func (f *Fence) Holds(ctx context.Context) bool {
+// Try checks that nftables takes such a table, without writing it. The
+// ports do not matter for that: it takes the default ones.
+func (f *Fence) Try(ctx context.Context) error {
+	return f.run(ctx, Script(f.Table, 51000, 51199), true)
+}
+
+// Holds reports whether the table is in with the rule for start-end.
+func (f *Fence) Holds(ctx context.Context, start, end int) bool {
 	out, err := f.list(ctx)
 	if err != nil {
 		return false
 	}
-	want := Rule(f.Start, f.End)
+	want := Rule(start, end)
 	for _, line := range strings.Split(out, "\n") {
 		if strings.TrimSpace(line) == want {
 			return true
@@ -157,31 +209,41 @@ func (f *Fence) Holds(ctx context.Context) bool {
 	return false
 }
 
-// Keep writes the table unless it holds already, then the mark. When the
-// table cannot be written the mark goes, so that nothing waiting for it
-// starts.
-func (f *Fence) Keep(ctx context.Context) error {
-	if !f.Holds(ctx) {
-		if err := f.run(ctx, Script(f.Table, f.Start, f.End), false); err != nil {
+// Keep reads the ports from sip.yaml, writes the table for them unless
+// it holds them already, and then writes or touches the mark. When the
+// ports cannot be read or the table cannot be written, the mark goes, so
+// that nothing waiting for it starts. It returns the ports it fenced.
+func (f *Fence) Keep(ctx context.Context) (start, end int, err error) {
+	start, end, err = PortsOf(f.SIPConfig)
+	if err != nil {
+		f.Unmark()
+		return 0, 0, err
+	}
+	if !f.Holds(ctx, start, end) {
+		if err := f.run(ctx, Script(f.Table, start, end), false); err != nil {
 			f.Unmark()
-			return err
+			return 0, 0, err
 		}
 	}
-	return f.mark()
+	return start, end, f.mark(start, end)
 }
 
-func (f *Fence) mark() error {
+func (f *Fence) mark(start, end int) error {
 	if f.Mark == "" {
 		return nil
 	}
-	if _, err := os.Stat(f.Mark); err == nil {
-		return nil
+	body := []byte(f.Table + "\n" + Rule(start, end) + "\n")
+	if b, err := os.ReadFile(f.Mark); err != nil || !bytes.Equal(b, body) {
+		tmp := filepath.Join(filepath.Dir(f.Mark), "."+filepath.Base(f.Mark)+".tmp")
+		if err := os.WriteFile(tmp, body, 0o644); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, f.Mark); err != nil {
+			return err
+		}
 	}
-	tmp := filepath.Join(filepath.Dir(f.Mark), "."+filepath.Base(f.Mark)+".tmp")
-	if err := os.WriteFile(tmp, []byte(f.Table+"\n"+Rule(f.Start, f.End)+"\n"), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, f.Mark)
+	now := f.now()
+	return os.Chtimes(f.Mark, now, now)
 }
 
 // Unmark removes the mark.
@@ -189,4 +251,10 @@ func (f *Fence) Unmark() {
 	if f.Mark != "" {
 		_ = os.Remove(f.Mark)
 	}
+}
+
+// Remove removes the table; a table that is not there is no error.
+func (f *Fence) Remove(ctx context.Context) error {
+	// "add" first, as in Script: the delete then always finds it
+	return f.run(ctx, fmt.Sprintf("add table inet %[1]s\ndelete table inet %[1]s\n", f.Table), false)
 }

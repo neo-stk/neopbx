@@ -214,24 +214,29 @@ services:
   # on every address, so under the host network a firewall table keeps its
   # RTP ports to this machine: UDP to them that does not come in on the
   # loopback is dropped. The server's image runs it as root with
-  # NET_ADMIN alone, and it takes only the two media ports from .env. It
-  # writes a mark once the table is in; LiveKit SIP starts only after the
-  # mark, also after a reboot, and the server offers dial-in only while it
-  # is there. The table stays when the fence stops; neopbx-docker.sh
-  # removes it with dial-in.
+  # NET_ADMIN alone. Its only input is the rtp_port line of the sip.yaml
+  # LiveKit SIP runs on, two integers, checked every second. While the
+  # table holds them it keeps a mark fresh; LiveKit SIP starts only behind
+  # a fresh mark for its ports, and the server offers dial-in only while
+  # there is one. The table stays when the fence stops; neopbx-docker.sh
+  # removes it, and the mark, with dial-in.
   meetings-fence:
     image: *server-image
     container_name: neopbx-meetings-fence
     profiles: [meetings-dial-in]
     network_mode: host
     restart: unless-stopped
-    user: "0:0"
+    # Root for the firewall, in the server's group to read sip.yaml
+    user: "0:5061"
+    depends_on:
+      server:
+        condition: service_healthy
+        restart: false
     entrypoint: [/usr/local/bin/neopbx-server, meetings-fence, --instance, neopbx]
-    environment:
-      NEOPBX_MEETINGS_RTC_PORT_START: ${NEOPBX_MEETINGS_RTC_PORT_START:-}
-      NEOPBX_MEETINGS_RTC_PORT_END: ${NEOPBX_MEETINGS_RTC_PORT_END:-}
     volumes:
       - meetings-fence:/run/neopbx-meetings-fence
+      # The folder, not the file: the server replaces sip.yaml by a rename
+      - ${DATA_ROOT:-./data}/neopbx/meetings:/var/lib/neopbx/meetings:ro
     cap_drop: [ALL]
     cap_add: [NET_ADMIN]
     security_opt: [no-new-privileges:true]
@@ -260,22 +265,42 @@ services:
         condition: service_started
       meetings-fence:
         condition: service_healthy
-    # The image's own command, once the fence's mark is there: Docker
-    # starts containers after a reboot in no order
+    # LiveKit SIP behind the fence: it starts once the fence's mark is
+    # fresh and names the RTP ports in sip.yaml, also after a reboot, when
+    # Docker starts containers in no order. When the server writes other
+    # ports into sip.yaml, it ends LiveKit SIP, and the container starts
+    # again behind the fence for them. (The image's own command names a
+    # config file that does not exist; --config takes the server's.)
     entrypoint:
       - /bin/sh
       - -c
       - |
-        if [ ! -f /run/neopbx-meetings-fence/ready ]; then
-          echo "Waiting for the meetings fence (neopbx-meetings-fence) to keep the RTP ports to this machine"
-          until [ -f /run/neopbx-meetings-fence/ready ]; do sleep 1; done
+        mark=/run/neopbx-meetings-fence/ready
+        conf=/var/lib/neopbx/meetings/sip.yaml
+        ports() { sed -n 's/^rtp_port: \([0-9]*-[0-9]*\)$$/\1/p' "$$conf" 2>/dev/null | head -n 1; }
+        fenced() {
+          [ -n "$$1" ] && [ -f "$$mark" ] && grep -qxF "iifname != \"lo\" udp dport $$1 drop" "$$mark" &&
+            [ $$(( $$(date +%s) - $$(stat -c %Y "$$mark") )) -le 30 ]
+        }
+        trap 'exit 143' TERM INT
+        p=$$(ports)
+        if ! fenced "$$p"; then
+          echo "Waiting for the meetings fence (neopbx-meetings-fence) to keep the RTP ports $${p:-of sip.yaml} to this machine"
+          until fenced "$$p"; do sleep 1; p=$$(ports); done
         fi
-        exec "$$@"
-      - livekit-sip
-      - livekit-sip
-      - --config=/sip/config.yaml
-    environment:
-      SIP_CONFIG_FILE: /var/lib/neopbx/meetings/sip.yaml
+        livekit-sip --config="$$conf" &
+        pid=$$!
+        trap 'kill -TERM "$$pid" 2>/dev/null; wait "$$pid"; exit 143' TERM INT
+        while kill -0 "$$pid" 2>/dev/null; do
+          sleep 2
+          if [ "$$(ports)" != "$$p" ]; then
+            echo "The RTP ports in sip.yaml changed from $$p to $$(ports): LiveKit SIP starts again behind the fence"
+            kill -TERM "$$pid" 2>/dev/null
+            wait "$$pid"
+            exit 75
+          fi
+        done
+        wait "$$pid"
     volumes:
       - ${DATA_ROOT:-./data}/neopbx/meetings:/var/lib/neopbx/meetings:ro
       - meetings-fence:/run/neopbx-meetings-fence:ro

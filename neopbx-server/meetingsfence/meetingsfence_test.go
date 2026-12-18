@@ -7,17 +7,16 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
-func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
-
-// The table drops UDP to LiveKit SIP's RTP ports, the 200 after the media
-// range, unless it comes in on the loopback: Asterisk reaches them, other
+// The table drops UDP to LiveKit SIP's RTP ports, as its sip.yaml names
+// them, unless it comes in on the loopback: Asterisk reaches them, other
 // machines don't (#2407).
 func TestTheFenceDropsUDPToLiveKitSIPsRTPPortsFromOtherInterfaces(t *testing.T) {
-	start, end, err := Ports(env(nil))
+	start, end, err := Ports(strings.NewReader("log_level: info\nsip_port: 5070\nrtp_port: 51000-51199\nredis:\n  address: 127.0.0.1:6390\n"))
 	if err != nil || start != 51000 || end != 51199 {
-		t.Fatalf("the default range: %d-%d %v", start, end, err)
+		t.Fatalf("the ports: %d-%d %v", start, end, err)
 	}
 	want := `add table inet neopbx_meetings_neopbx
 delete table inet neopbx_meetings_neopbx
@@ -31,36 +30,43 @@ table inet neopbx_meetings_neopbx {
 	if got := Script("neopbx_meetings_neopbx", start, end); got != want {
 		t.Errorf("the script:\n%s\nwant:\n%s", got, want)
 	}
-	start, end, err = Ports(env(map[string]string{"NEOPBX_MEETINGS_RTC_PORT_START": "65000", "NEOPBX_MEETINGS_RTC_PORT_END": "65400"}))
-	if err != nil || start != 64800 || end != 64999 {
-		t.Errorf("a range near the top takes the 200 before it: %d-%d %v", start, end, err)
-	}
 }
 
-// The fence runs as root with NET_ADMIN: from .env it takes two integers
-// and nothing else reaches the script.
+// The fence runs as root with NET_ADMIN: from sip.yaml it takes the one
+// rtp_port line as two integers, and nothing else reaches the script.
 func TestTheFenceTakesTwoNumbersAndNothingElse(t *testing.T) {
-	for _, v := range []string{"50000; drop", "50000\nflush ruleset", "0x1000", "-1", "+50000", "+5000", "99999", "1023", "500000", "5e4"} {
-		if s, e, err := Ports(env(map[string]string{"NEOPBX_MEETINGS_RTC_PORT_START": v})); err == nil {
-			t.Errorf("%q is taken: %d-%d", v, s, e)
+	for _, body := range []string{
+		"", "rtp_port: 51000-51199; flush ruleset\n", "rtp_port: 51000-51199\nrtp_port: 52000-52199\n",
+		"rtp_port: +5100-51199\n", "rtp_port: 0x100-51199\n", "rtp_port: 1023-1100\n", "rtp_port: 51000-65536\n",
+		"rtp_port: 51199-51000\n", "rtp_port: 510000-510199\n", "rtp_port: 51000\n",
+	} {
+		if s, e, err := Ports(strings.NewReader(body)); err == nil {
+			t.Errorf("%q is taken: %d-%d", body, s, e)
 		}
-	}
-	if _, _, err := Ports(env(map[string]string{"NEOPBX_MEETINGS_RTC_PORT_START": "51000", "NEOPBX_MEETINGS_RTC_PORT_END": "51000"})); err == nil {
-		t.Error("a start not below the end is taken")
 	}
 	if _, ok := TableName("neopbx; flush ruleset"); ok {
 		t.Error("an instance that is not letters and digits is taken")
 	}
 }
 
-// The mark says the table is in: it is written after the table, and it
-// goes when the table cannot be written again, so LiveKit SIP does not
-// start without it.
-func TestTheMarkIsThereOnlyWhileTheTableIsIn(t *testing.T) {
-	mark := filepath.Join(t.TempDir(), "ready")
+// The mark says the table holds LiveKit SIP's ports: it is written after
+// the table and touched on every pass, it goes when the table cannot be
+// written again, and a mark that is old or names other ports counts as
+// none (#2407).
+func TestTheMarkIsThereOnlyWhileTheTableHoldsThesePorts(t *testing.T) {
+	dir := t.TempDir()
+	conf := filepath.Join(dir, "sip.yaml")
+	mark := filepath.Join(dir, "ready")
+	write := func(ports string) {
+		if err := os.WriteFile(conf, []byte("rtp_port: "+ports+"\n"), 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("51000-51199")
 	listed, runs := "", 0
 	var fail error
-	f := &Fence{Table: "neopbx_meetings_neopbx", Start: 51000, End: 51199, Mark: mark,
+	now := time.Now()
+	f := &Fence{Table: "neopbx_meetings_neopbx", SIPConfig: conf, Mark: mark, Now: func() time.Time { return now },
 		Run: func(_ context.Context, script string, dry bool) error {
 			if fail != nil {
 				return fail
@@ -72,28 +78,45 @@ func TestTheMarkIsThereOnlyWhileTheTableIsIn(t *testing.T) {
 		List: func(context.Context, string) (string, error) { return listed, nil },
 	}
 	ctx := context.Background()
-	if err := f.Keep(ctx); err != nil || runs != 1 {
+	if _, _, err := f.Keep(ctx); err != nil || runs != 1 {
 		t.Fatalf("the first keep: %v, %d runs", err, runs)
 	}
-	if _, err := os.Stat(mark); err != nil {
-		t.Fatalf("no mark after the table: %v", err)
+	if !Marked(mark, 51000, 51199, now) {
+		t.Fatal("no mark for 51000-51199 after the table")
 	}
-	if err := f.Keep(ctx); err != nil || runs != 1 {
-		t.Errorf("a table that holds is written again: %v, %d runs", err, runs)
+	if Marked(mark, 52000, 52199, now) {
+		t.Error("the mark counts for other ports")
+	}
+	if Marked(mark, 51000, 51199, now.Add(MarkMaxAge+time.Second)) {
+		t.Error("an old mark counts")
+	}
+	now = now.Add(time.Minute)
+	if _, _, err := f.Keep(ctx); err != nil || runs != 1 || !Marked(mark, 51000, 51199, now) {
+		t.Errorf("a table that holds is written again, or the mark is not touched: %v, %d runs", err, runs)
+	}
+	// New ports in sip.yaml: the table follows them
+	write("52000-52199")
+	if _, _, err := f.Keep(ctx); err != nil || runs != 2 || !f.Holds(ctx, 52000, 52199) || !Marked(mark, 52000, 52199, now) {
+		t.Errorf("the table does not follow sip.yaml: %v, %d runs", err, runs)
 	}
 	// Someone's ruleset flush takes the table; nft is refused from now on
 	listed, fail = "", errors.New("Operation not permitted")
-	if err := f.Keep(ctx); err == nil || !strings.Contains(err.Error(), "not permitted") {
+	if _, _, err := f.Keep(ctx); err == nil || !strings.Contains(err.Error(), "not permitted") {
 		t.Errorf("the refusal: %v", err)
 	}
 	if _, err := os.Stat(mark); err == nil {
 		t.Error("the mark stays without the table")
 	}
 	fail = nil
-	if err := f.Keep(ctx); err != nil || runs != 2 || !f.Holds(ctx) {
-		t.Errorf("the table is not written again: %v, %d runs", err, runs)
+	if _, _, err := f.Keep(ctx); err != nil || !f.Holds(ctx, 52000, 52199) || !Marked(mark, 52000, 52199, now) {
+		t.Errorf("the table and mark do not come back: %v", err)
 	}
-	if _, err := os.Stat(mark); err != nil {
-		t.Error("the mark is not back with the table")
+	// A sip.yaml the fence cannot read takes the mark too
+	write("nonsense")
+	if _, _, err := f.Keep(ctx); err == nil {
+		t.Error("an unreadable rtp_port is taken")
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("the mark stays with an unreadable sip.yaml")
 	}
 }

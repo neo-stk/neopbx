@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/meetingsfence"
 )
 
 // TokenTTL is how long a token for the SFU works. A browser needs it only
@@ -1450,13 +1450,13 @@ type Status struct {
 	Live        int    `json:"live_meetings"`
 }
 
-// fenced: the meetings fence's mark is there, where the install has one
+// fenced: where the install has a meetings fence, its mark is fresh and
+// names LiveKit SIP's RTP ports
 func (s *Service) fenced() bool {
 	if s.settings.FenceMark == "" {
 		return true
 	}
-	_, err := os.Stat(s.settings.FenceMark)
-	return err == nil
+	return meetingsfence.Marked(s.settings.FenceMark, s.settings.SIPRTPStart, s.settings.SIPRTPEnd, time.Now())
 }
 
 // The answers of DialInState.

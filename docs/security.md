@@ -165,7 +165,7 @@ without a restart of the server.
 | The server | no capability to change the firewall (`CAP_NET_BIND_SERVICE` for ports below 1024 only) as user `neopbx` |
 | The firewall helper | `CAP_NET_ADMIN` alone, only where `--sip-firewall` turned it on; changes only `inet neopbx_sip_<instance>` |
 | `nft -f -` | started by the helper with the rules it built, inherits that capability |
-| The meetings fence (Docker, with dial-in by phone) | `NET_ADMIN` alone; changes only `inet neopbx_meetings_<instance>`, built from the two media ports ([meetings.md](meetings.md#the-compose-install)) |
+| The meetings fence (Docker, with dial-in by phone) | `NET_ADMIN` alone; changes only `inet neopbx_meetings_<instance>`, built from the `rtp_port` line of LiveKit SIP's `sip.yaml` ([meetings.md](meetings.md#the-compose-install)) |
 | Asterisk | unchanged: no capability, and its ACL as before |
 
 ### Without the firewall
