@@ -1,8 +1,12 @@
-# Every push to main (except the bump itself and a release commit) raises
-# the patch number of the product version in every file that names it,
-# through repotool bump-version. Releases come from v* tags, not from here.
-# After the bump it starts Docker publish, which builds the server image of
-# the bumped commit (a push with the workflow token starts no workflow).
+# Every push to main (except the bump itself and a release commit) moves
+# the product version to the next build below the next release (1.0.0-rc.1
+# becomes 1.0.0-rc.1.dev.1, 1.0.0 becomes 1.0.1-dev.1) in every file that
+# names it, through repotool bump-version. Releases come from v* tags, not
+# from here. After the bump it starts Docker publish, which builds the
+# server image of the bumped commit (a push with the workflow token starts
+# no workflow). A release commit ("chore: release X.Y.Z") keeps its
+# version, and Docker publish builds that commit's image, which the
+# release's tag needs (docs/updates.md, Making a release).
 name: Version Bump
 
 on:
@@ -73,3 +77,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run docker-publish.yml --ref main
+
+  release-image:
+    if: |
+      startsWith(github.event.head_commit.message, 'chore: release ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      # The subject names this commit's VERSION, a release or release
+      # candidate with its CHANGELOG section, whose image is not published
+      # yet (.github/release-commit.sh)
+      - name: This is a release commit
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: .github/release-commit.sh "${MESSAGE%%$'\n'*}"
+
+      - name: Publish the server image of the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Docker publish builds main's head: only while that is the
+          # release commit
+          head=$(gh api "repos/$GH_REPO/commits/main" -q .sha)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::main is at $head, past the release commit $GITHUB_SHA: its image comes only from a Docker publish while it is main's head (docs/updates.md)"
+            exit 1
+          fi
+          gh workflow run docker-publish.yml --ref main
+          echo "Docker publish started for the release commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

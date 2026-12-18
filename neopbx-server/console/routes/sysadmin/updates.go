@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"regexp"
 	"runtime"
 	"time"
 
@@ -155,7 +156,7 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 	}
 	switch st.Kind {
 	case updater.KindDocker:
-		out.Command = "sudo /opt/neopbx/neopbx-docker.sh update"
+		out.Command = dockerUpdateCommand(out.Available)
 	case updater.KindBinary:
 		if !st.Writable {
 			out.Command = "sudo neopbx-server update install"
@@ -165,6 +166,20 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 		st.Kind != updater.KindDocker
 	return out
 }
+
+// dockerUpdateCommand is how a Docker install takes the release offered:
+// the installed manager's update --release, which checks the release's
+// files with the release key it holds. Without a release on offer, the
+// update that pulls the images compose.yml names again.
+func dockerUpdateCommand(rel *AvailableRelease) string {
+	if rel == nil || !safeVersion.MatchString(rel.Version) {
+		return "sudo /opt/neopbx/neopbx-docker.sh update"
+	}
+	return "sudo /opt/neopbx/neopbx-docker.sh update --release " + rel.Version
+}
+
+// safeVersion is a version that goes into a shell command as it is
+var safeVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
 
 // updateErrorCode is the API's code of an updater error.
 func updateErrorCode(err error) string {

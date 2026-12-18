@@ -15,7 +15,8 @@
 #
 # A release (--release VERSION) is downloaded from GitHub and checked: the
 # signature of its SHA256SUMS with the public key below, then each file it
-# uses against SHA256SUMS (docs/updates.md).
+# uses against SHA256SUMS (docs/updates.md). Where NeoPBX is installed
+# already, the release's manager updates it to that release instead.
 
 if [ -z "${BASH_VERSION:-}" ]; then
 	echo "Run this script with bash: sudo bash $0" >&2
@@ -324,6 +325,70 @@ check_native() {
 	ok "systemd $(systemctl --version | awk 'NR == 1 {print $2}')"
 }
 
+# already_installed: NeoPBX is in the folder this install would take (the
+# Docker install's, or the native install's fixed one)
+already_installed() {
+	if [ "$NATIVE" = true ]; then
+		[ -f /opt/neopbx/bin/neopbx-server ] || [ -f /etc/systemd/system/neopbx.service ]
+		return
+	fi
+	local dir=/opt/neopbx a prev=""
+	for a in "${PASS[@]}"; do
+		[ "$prev" != --dir ] || dir=$a
+		prev=$a
+	done
+	[ -f "$dir/compose.yml" ]
+}
+
+# version_older A B: version A comes before B, as SemVer orders them (a
+# pre-release before its release, numeric identifiers as numbers)
+version_older() {
+	local va=$1 vb=$2 ca cb pa="" pb="" i x y
+	ca=${va%%-*} cb=${vb%%-*}
+	[ "$ca" = "$va" ] || pa=${va#*-}
+	[ "$cb" = "$vb" ] || pb=${vb#*-}
+	local IFS=.
+	# shellcheck disable=SC2206
+	local na=($ca) nb=($cb)
+	for i in 0 1 2; do
+		x=${na[i]:-0} y=${nb[i]:-0}
+		[ "$x" -eq "$y" ] || { [ "$x" -lt "$y" ]; return; }
+	done
+	[ -n "$pa" ] || return 1
+	[ -n "$pb" ] || return 0
+	# shellcheck disable=SC2206
+	local ia=($pa) ib=($pb)
+	for ((i = 0; i < ${#ia[@]} && i < ${#ib[@]}; i++)); do
+		x=${ia[i]} y=${ib[i]}
+		[ "$x" != "$y" ] || continue
+		if [[ $x =~ ^[0-9]+$ ]] && [[ $y =~ ^[0-9]+$ ]]; then
+			[ "$x" -lt "$y" ]
+			return
+		fi
+		[[ $x =~ ^[0-9]+$ ]] && return 0
+		[[ $y =~ ^[0-9]+$ ]] && return 1
+		[[ $x < $y ]]
+		return
+	done
+	[ ${#ia[@]} -lt ${#ib[@]} ]
+}
+
+# installed_version: the version of the manager the install runs
+installed_version() {
+	local file
+	if [ "$NATIVE" = true ]; then
+		file=/opt/neopbx/neopbx.sh
+	else
+		local dir=/opt/neopbx a prev=""
+		for a in "${PASS[@]}"; do
+			[ "$prev" != --dir ] || dir=$a
+			prev=$a
+		done
+		file=$dir/neopbx-docker.sh
+	fi
+	sed -n 's/^VERSION="\(.*\)"$/\1/p' "$file" 2>/dev/null | head -n 1
+}
+
 main() {
 	parse_args "$@"
 	say "${BOLD}NeoPBX installer $VERSION${NC}"
@@ -336,11 +401,22 @@ main() {
 	if [ "$MODE" = release ]; then
 		install_release
 	fi
+	# A release over an install: the release's manager updates it
+	local verb=install
+	if [ "$MODE" = release ] && already_installed; then
+		verb=update
+		say "NeoPBX is installed here already: updating it to the release $RELEASE."
+		local have
+		have=$(installed_version)
+		if [ -n "$have" ] && version_older "$RELEASE" "$have"; then
+			warn "$RELEASE is older than the installed $have. A server older than the one that last ran refuses its database; the way back from an update is rollback."
+		fi
+	fi
 	if [ "$NATIVE" = true ]; then
 		[ -f "$SCRIPT_DIR/neopbx.sh" ] || die "neopbx.sh is not next to this script." \
 			"Run it from a checkout of github.com/neodeskapp/neopbx: sudo bash install/install.sh --native ..."
 		check_native
-		exec bash "$SCRIPT_DIR/neopbx.sh" install "${PASS[@]}"
+		exec bash "$SCRIPT_DIR/neopbx.sh" "$verb" "${PASS[@]}"
 	fi
 	check_docker
 	local manager="$SCRIPT_DIR/neopbx-docker.sh"
@@ -348,7 +424,7 @@ main() {
 		die "neopbx-docker.sh and compose.yml are not next to this script." \
 			"Run it from a checkout of github.com/neodeskapp/neopbx: sudo bash install/install.sh ..."
 	fi
-	exec bash "$manager" install "${PASS[@]}"
+	exec bash "$manager" "$verb" "${PASS[@]}"
 }
 
 # trap_faults: a command that fails where no check expects it ends the

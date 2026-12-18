@@ -165,7 +165,8 @@ func ParseSums(text []byte) (map[string]string, error) {
 
 // Compare compares two versions X.Y.Z with an optional pre-release after
 // a hyphen: -1, 0 or 1. A pre-release comes before its release; two
-// pre-releases compare as text. ok is false when either does not read.
+// pre-releases compare as SemVer says (comparePre). ok is false when
+// either does not read.
 func Compare(a, b string) (cmp int, ok bool) {
 	pa, ra, okA := split(a)
 	pb, rb, okB := split(b)
@@ -187,10 +188,46 @@ func Compare(a, b string) (cmp int, ok bool) {
 		return 1, true
 	case rb == "":
 		return -1, true
-	case ra < rb:
-		return -1, true
 	}
-	return 1, true
+	return comparePre(ra, rb), true
+}
+
+// comparePre compares two pre-releases identifier by identifier, split at
+// the dots: two numbers as numbers (rc.9 before rc.10), a number before a
+// word, two words as text; when one runs out first it comes first
+// (rc.1 before rc.1.dev.1).
+func comparePre(a, b string) int {
+	ia, ib := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(ia) && i < len(ib); i++ {
+		na, errA := strconv.ParseUint(ia[i], 10, 64)
+		nb, errB := strconv.ParseUint(ib[i], 10, 64)
+		switch {
+		case errA == nil && errB == nil:
+			if na != nb {
+				return cmpOf(na < nb)
+			}
+		case errA == nil:
+			return -1
+		case errB == nil:
+			return 1
+		case ia[i] != ib[i]:
+			return cmpOf(ia[i] < ib[i])
+		}
+	}
+	switch {
+	case len(ia) == len(ib):
+		return 0
+	case len(ia) < len(ib):
+		return -1
+	}
+	return 1
+}
+
+func cmpOf(less bool) int {
+	if less {
+		return -1
+	}
+	return 1
 }
 
 func split(v string) ([3]int, string, bool) {
