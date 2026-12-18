@@ -18,6 +18,9 @@
 set -euo pipefail
 
 version="${1:?version}"
+# A build between releases (X.Y.Z-dev.N, X.Y.Z-rc.N.dev.M) is packaged under the release it leads
+# to: the package scripts take release versions only
+version="${version%[-.]dev.*}"
 cd "$(dirname "$0")/.."
 case "$(uname -s)" in
   Linux) system=linux ;;
