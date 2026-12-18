@@ -19,7 +19,6 @@ typedef _Page = ({int status, String type, String body});
 /// answers with its own page; the server's rule is [RefreshServer]'s.
 void main() {
   late DateTime serverNow;
-  late Duration mono;
   late RefreshServer server;
   late MemorySpentTokenNotes notes;
   late MemoryInstallKeyStore keys;
@@ -33,7 +32,6 @@ void main() {
     // The real HTTP client, not flutter_test's stand-in.
     HttpOverrides.global = null;
     serverNow = DateTime.utc(2026, 12, 12, 9);
-    mono = const Duration(hours: 1);
     server = RefreshServer(() => serverNow);
     notes = MemorySpentTokenNotes();
     keys = MemoryInstallKeyStore();
@@ -67,10 +65,7 @@ void main() {
   });
   tearDown(() => proxy.close(force: true));
 
-  void pass(Duration d) {
-    serverNow = serverNow.add(d);
-    mono += d;
-  }
+  void pass(Duration d) => serverNow = serverNow.add(d);
 
   AppSessionManager start() {
     final address = ServerAddress.stored('http://127.0.0.1:${proxy.port}', allowPlainHttp: true)!;
@@ -97,7 +92,6 @@ void main() {
         timeout: timeout ?? const Duration(seconds: 8),
       ),
       clock: () => serverNow,
-      monotonic: () => mono,
       spentNotes: notes,
     );
     addTearDown(m.dispose);
@@ -154,23 +148,30 @@ void main() {
     );
   }
 
-  test('an HTML 504 for 60 s may have reached the server: no retry at once, past the window nothing is sent and the person signs in', () async {
-    final app = start();
-    pass(const Duration(minutes: 11));
-    down = html504;
-    await expectLater(app.refresh(), throwsA(isA<ApiException>().having((e) => e.status, 'status', 504)));
-    expect(proxied, 1, reason: 'no retry at once');
-    expect(notes.notes, isNotEmpty, reason: 'the note stays');
-    // The proxy keeps answering 504 for the rest of the minute.
-    for (var i = 0; i < 5; i++) {
-      pass(const Duration(seconds: 10));
-      await expectLater(app.refresh(), throwsA(anything));
-      if (reasons.isNotEmpty) break;
-    }
-    down = null;
-    expect(reasons, [AppSignOutReason.renewalNotSaved]);
-    expect(proxied, lessThanOrEqualTo(2), reason: 'the first request and at most its one retry inside the window');
-    expect(server.refreshes, 0);
-    expect(server.reuse, isFalse);
-  });
+  test(
+    'an HTML 504 for 60 s may have reached the server: nobody signs out, the token renews once it is back (#1832)',
+    () async {
+      final app = start();
+      pass(const Duration(minutes: 11));
+      down = html504;
+      await expectLater(app.refresh(), throwsA(isA<ApiException>().having((e) => e.status, 'status', 504)));
+      expect(proxied, 1, reason: 'no retry at once');
+      expect(notes.notes, isNotEmpty, reason: 'the note stays');
+      // The proxy keeps answering 504 for the rest of the minute; nothing
+      // goes out while the first request's proof may still be taken.
+      for (var i = 0; i < 5; i++) {
+        pass(const Duration(seconds: 10));
+        await expectLater(app.refresh(), throwsA(isA<ApiException>()));
+      }
+      expect(proxied, 1);
+      down = null;
+      pass(const Duration(seconds: 30));
+      final renewed = await app.refresh();
+      expect(renewed.refreshToken, server.current);
+      expect(stored.refreshToken, server.current);
+      expect(reasons, isEmpty);
+      expect(server.reuse, isFalse);
+      expect(notes.notes, isEmpty);
+    },
+  );
 }

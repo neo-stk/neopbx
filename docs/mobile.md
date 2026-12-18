@@ -200,10 +200,11 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
   DPoP tokens (`Authorization: DPoP <access>` plus a fresh `DPoP` proof per request), without
   cookies, CSRF tokens or an `Origin` header (`docs/app-sign-in.md`). Refreshes are serialised per
   phone system inside an isolate and across isolates (`FileSessionRefreshLock`), the new pair is
-  stored before it is used, a lost network answer retries once with the previous refresh token
-  while it can still arrive inside the 20-second grace window (see notes of spent tokens below), and clock skew is calibrated from the server's `Date` header.
-  A refresh refused with `401 token_invalid` (or `400 app_update_required`) signs only that phone
-  system out with one sentence explaining why and deletes its tokens and install key; `403
+  stored before it is used, a lost network answer sends the previous refresh token again once its
+  proof is stale, then with backoff (see notes of spent tokens below), and clock skew is calibrated from
+  the server's `Date` header. A refresh refused with `401` (`token_invalid`, `refresh_reused`,
+  `session_not_kept`) or `400 app_update_required` signs only that phone system out with one
+  sentence for its code and deletes its tokens and install key; `403
   address_not_allowed`, `429` rate limits and `5xx` server errors keep the key and tokens intact
   and show one sentence explaining why the phone system cannot be reached from here. When app
   lock is enabled, `AppLockGuard` gates refresh token use after the chosen timeout with biometrics
@@ -1018,7 +1019,9 @@ Who else can use the install key and the session on the same computer:
   property, `SecretStoreLock`), so a dismissed unlock prompt comes up again only with the next
   refresh, not on the timer (#1190). A refresh waits at most five seconds for the store in all, and an unlock
   prompt nobody answers is dismissed after two minutes. If the app quits before the keyring
-  opens, the next start has only the spent token, and the person signs in again.
+  opens, the next start has only the spent token and sends it: the server answers it again while the
+  renewed pair was never used, and ends the session when it was (after one renewal already); then
+  the person signs in again, told that the device couldn't store the sign-in.
 - **Writes and deletes of a sign-in** (`PhoneSystemsRepository`, #1191): each phone system has one
   queue of keyring writes and deletes, run in the order they came, so a write that waits for the
   unlock prompt can't land after the sign-out, and a sign-out's delete can't land after the next
@@ -1048,8 +1051,8 @@ Who else can use the install key and the session on the same computer:
   calling device sign-in) are deleted the same way. An install key made for a sign-in the person
   left meanwhile is deleted once it exists.
 - **Notes of spent tokens** (#1189): before a refresh token goes to the server, the app notes its
-  SHA-256 (no secret) with the time and two marks: whether its one retry went out, and whether the
-  server answered with the pair after it. Each session has notes of its own: on a computer a file
+  SHA-256 (no secret) with the time of the last request with it (on the server's clock), how many
+  requests went out with it, and whether the server answered with the pair after it. Each session has notes of its own: on a computer a file
   per session in `session-notes` in the app's folder (`FileSpentTokenNotes`, replaced as a whole; on
   Linux and macOS the folder is 700 and each file 600), on a phone a preference per session
   (`PreferencesSpentTokenNotes`). A note stays until the pair after its token is stored; a renewed
@@ -1057,24 +1060,29 @@ Who else can use the install key and the session on the same computer:
   after a delete that went through, under the refresh lock. A new sign-in drops the notes of the
   sessions it replaces. Only a request that may have reached the server counts as sent: one that
   provably never left (no connection, the name not found, a refused connection or TLS handshake, a
-  proof the key store would not sign, a refused keyring read) gives its note back. The server takes
-  a token again only inside its 20-second grace window after the first request with it, so a token
-  whose answer was lost (a timeout or a broken connection after the request went out, a non-JSON
-  answer, a success without a pair), or whose sender ended before the answer, goes out once more
-  only while that retry can still arrive: it leaves by 15 seconds after the first request and gives
-  up 1 second before the window ends. In one run the monotonic clock counts, and the wall clock when
-  it says more (a phone's monotonic clock stops while it sleeps); after a restart the wall clock,
-  and a time behind the note's (a clock stepped back) is outside the window. A gateway's answer is
+  proof the key store would not sign, a refused keyring read) gives its note back. A token whose
+  answer was lost (a timeout or a broken connection after the request went out, a non-JSON answer,
+  a success without a pair), or whose sender ended before the answer, goes out again, never at once:
+  only once the proof of its last request is stale (70 seconds after it; the server takes a proof
+  for 60), so a late first request can't arrive after its retry, then after 2, 4 and 8 minutes and
+  every 10 minutes from then on. The note keeps that count and time, so a restart doesn't start
+  over; a refresh that has to wait fails like a lost connection. Ten lost answers in a row take
+  about an hour. The server answers the token again with a fresh pair while the pair it got is
+  unused (#1832, `docs/app-sign-in.md`). Meanwhile
+  the person stays signed in, the app says nothing and shows no sign-in page. A gateway's answer is
   told by its status before its body (a proxy writes the body as it likes). A 504 (it had the server
-  on the line) keeps the note: the next renewal is the retry. A 502 or 503 (the server restarting
-  behind its proxy, for an update) counts as not arrived: the note goes back and the next renewal
-  renews as usual. A renewed pair held in memory while a new sign-in's write waits at the keyring is
-  not stored, so its notes stay. The token never goes out a second time, never after the window, and
-  never once the server answered with the pair after it; then the app asks to sign in again ("Your
-  renewed session could not be saved."), since sending it would read as a stolen token and end the
-  session with a reuse entry in the audit log. Notes it can't make sense of are put aside
-  (`.damaged-<time>`) and the session starts with none; notes that can't be read or written sign
-  nobody out: the renewal goes without them and a lost answer is not tried again. Both go to the log
+  on the line) keeps the note: the next renewal sends the token again. A 502 or 503 (the server
+  restarting behind its proxy, for an update) counts as not arrived: the note goes back. A renewed
+  pair held in memory while a new sign-in's write waits at the keyring is not stored, so its notes
+  stay. Only a `401` signs out, with one sentence per code: `refresh_reused` "An older copy of this
+  sign-in was used, so it was ended for safety. Sign in again, and check Sessions for devices you
+  don't know.", `token_invalid` "This phone system no longer knows this sign-in. Sign in again.",
+  `session_not_kept` "The new sign-in couldn't be stored on this device. Unlock the device or its
+  keyring, check its storage, then sign in again." A `refresh_reused` for a token whose note says
+  the server had answered it (the keyring refused the pair, then it was lost) gets that last
+  sentence too: the device lost the pair, nobody stole it. Notes it can't make sense of are put
+  aside (`.damaged-<time>`) and the session starts with none; notes that can't be read or written
+  sign nobody out: the renewal goes without them. Both go to the log
   (`session_notes`) and to the diagnostics, in words. The refresh keeps the per-system refresh lock
   until the new pair is stored, and the sign-out's cleanup takes the same lock, so neither reads a
   pair whose token is spent while its successor is on its way. A refresh while that write still

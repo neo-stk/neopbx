@@ -3906,7 +3906,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get signInSessionMigrated => 'Aplikasi ini memperbarui cara masuk, sehingga Anda perlu masuk lagi.';
 
   @override
-  String get signInSessionNotSaved => 'Sesi yang diperbarui tidak dapat disimpan. Silakan masuk lagi.';
+  String get signInSessionNotSaved =>
+      'Masuk yang baru tidak dapat disimpan di perangkat ini. Buka kunci perangkat atau gantungan kuncinya, periksa penyimpanannya, lalu masuk lagi.';
+
+  @override
+  String get signInSessionReused =>
+      'Salinan lama dari masuk ini digunakan, jadi masuk ini diakhiri demi keamanan. Masuk lagi, lalu periksa Sesi untuk perangkat yang tidak Anda kenal.';
+
+  @override
+  String get signInSessionUnknown => 'Sistem telepon ini tidak lagi mengenali masuk ini. Masuk lagi.';
 
   @override
   String get signInSetupNewPassword => 'Kata sandi baru';

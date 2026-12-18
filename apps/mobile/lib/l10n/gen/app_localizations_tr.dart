@@ -3898,7 +3898,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get signInSessionMigrated => 'Uygulama oturum açma yöntemini güncellediği için tekrar oturum açman gerekiyor.';
 
   @override
-  String get signInSessionNotSaved => 'Yenilenen oturumun kaydedilemedi. Lütfen yeniden oturum aç.';
+  String get signInSessionNotSaved =>
+      'Yeni oturum açma bu cihaza kaydedilemedi. Cihazın veya anahtar zincirinin kilidini aç, depolama alanını kontrol et, sonra yeniden oturum aç.';
+
+  @override
+  String get signInSessionReused =>
+      'Bu oturum açmanın eski bir kopyası kullanıldı, bu yüzden güvenlik için sonlandırıldı. Yeniden oturum aç ve Oturumlar bölümünde tanımadığın cihaz olup olmadığına bak.';
+
+  @override
+  String get signInSessionUnknown => 'Bu telefon sistemi artık bu oturum açmayı tanımıyor. Yeniden oturum aç.';
 
   @override
   String get signInSetupNewPassword => 'Yeni parola';

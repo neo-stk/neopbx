@@ -3903,7 +3903,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get signInSessionMigrated => 'Appen har uppdaterat inloggningen, så du behöver logga in igen.';
 
   @override
-  String get signInSessionNotSaved => 'Din förnyade session kunde inte sparas. Logga in igen.';
+  String get signInSessionNotSaved =>
+      'Den nya inloggningen kunde inte sparas på den här enheten. Lås upp enheten eller dess nyckelring, kontrollera lagringsutrymmet och logga sedan in igen.';
+
+  @override
+  String get signInSessionReused =>
+      'En äldre kopia av den här inloggningen användes, så den avslutades av säkerhetsskäl. Logga in igen och se under Sessioner efter enheter du inte känner igen.';
+
+  @override
+  String get signInSessionUnknown =>
+      'Det här telefonsystemet känner inte längre till den här inloggningen. Logga in igen.';
 
   @override
   String get signInSetupNewPassword => 'Nytt lösenord';

@@ -3908,7 +3908,15 @@ class AppLocalizationsPl extends AppLocalizations {
   String get signInSessionMigrated => 'Aplikacja zaktualizowała sposób logowania, więc musisz zalogować się ponownie.';
 
   @override
-  String get signInSessionNotSaved => 'Nie udało się zapisać odnowionej sesji. Zaloguj się ponownie.';
+  String get signInSessionNotSaved =>
+      'Nie udało się zapisać nowego logowania na tym urządzeniu. Odblokuj urządzenie lub jego pęk kluczy, sprawdź pamięć, a potem zaloguj się ponownie.';
+
+  @override
+  String get signInSessionReused =>
+      'Użyto starszej kopii tego logowania, więc ze względów bezpieczeństwa zostało zakończone. Zaloguj się ponownie i sprawdź w Sesjach, czy nie ma urządzeń, których nie znasz.';
+
+  @override
+  String get signInSessionUnknown => 'Ta centrala nie zna już tego logowania. Zaloguj się ponownie.';
 
   @override
   String get signInSetupNewPassword => 'Nowe hasło';

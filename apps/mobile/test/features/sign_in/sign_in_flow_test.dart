@@ -31,6 +31,7 @@ import '../../../tool/src/fake_server.dart';
 import '../../../tool/src/paths.dart';
 import '../../support/harness.dart';
 import '../../support/memory_install_key.dart';
+import '../../support/refresh_server.dart';
 
 /// Plays the system browser by following the fake server's redirect to the
 /// custom-scheme return URL (preserving its `#fragment`).
@@ -1067,8 +1068,9 @@ void main() {
     int refreshes() => server.requests.where((r) => r == 'POST /api/app/refresh').length;
 
     /// Signs in to the fake server and adds a second account; renews the
-    /// first while the keyring refuses the new pair; the app ends.
-    Future<(PhoneSystem, AppSessionCredentials, String?)> renewThenEnd() async {
+    /// first while the keyring refuses the new pair, uses the new pair when
+    /// [used]; the app ends.
+    Future<(PhoneSystem, AppSessionCredentials, String?)> renewThenEnd({bool used = false}) async {
       final c = start();
       await c.read(signInProvider.notifier).checkAddress(url);
       await c.read(signInProvider.notifier).signIn('e2e_owner', server.password);
@@ -1096,10 +1098,15 @@ void main() {
       final files = notesDir().listSync().whereType<File>().toList();
       expect(files, hasLength(1));
       final bytes = files.single.readAsStringSync();
-      // The hash, when it went out, no retry, renewed: `<hash> <ms> -s`.
-      expect(bytes, matches(RegExp('^${spentTokenHash(onDisk.refreshToken)} \\d+ -s\n\$')));
+      // The hash, when it went out, one request, renewed: `<hash> <ms> 1 s`.
+      expect(bytes, matches(RegExp('^${spentTokenHash(onDisk.refreshToken)} \\d+ 1 s\n\$')));
       expect(bytes, isNot(contains(onDisk.refreshToken)));
+      if (used) await connection.caller.json('GET', '/api/me/app-sessions');
       c.dispose(); // the app quits before the keyring opens
+      // It starts again two minutes later, once the proof sent is stale.
+      for (final f in notesDir().listSync().whereType<File>()) {
+        f.writeAsStringSync(ageSpentNoteLines(f.readAsStringSync(), const Duration(minutes: 2)));
+      }
       return (first, onDisk, labStored);
     }
 
@@ -1109,25 +1116,44 @@ void main() {
       }
     }
 
-    test('the next start sends no spent token, signs out with the reason and cleans up', () async {
-      final (first, _, labStored) = await renewThenEnd();
+    test(
+      'the next start sends the noted token again: the unused pair is replaced and the note dropped (#1832)',
+      () async {
+        final (first, onDisk, _) = await renewThenEnd();
+        secrets.refuseWrites = false;
+        final sent = refreshes();
+
+        final c = start();
+        final connection = (await c.read(connectionProvider(first.id).future))!;
+        final renewed = await (connection.caller as AppApiCaller).sessionManager.refresh();
+
+        expect(refreshes(), sent + 1, reason: 'the noted token went out again');
+        expect(renewed.refreshToken, isNot(onDisk.refreshToken));
+        expect(AppSessionCredentials.decode(await secrets.read(first.sessionKey))!.refreshToken, renewed.refreshToken);
+        expect(c.read(phoneSystemsProvider).value!.byId(first.id)!.signedIn, isTrue);
+        expect(notesDir().listSync().whereType<File>(), isEmpty, reason: 'the pair is stored, the note dropped');
+      },
+    );
+
+    test('the lost pair was used: the next start signs out with the storage reason and cleans up', () async {
+      final (first, _, labStored) = await renewThenEnd(used: true);
       secrets.refuseWrites = false;
-      final sent = refreshes();
-      final sessions = server.activeAppSessionIds.toSet();
 
       final c = start();
       final connection = (await c.read(connectionProvider(first.id).future))!;
       await expectLater((connection.caller as AppApiCaller).sessionManager.refresh(), throwsA(isA<ApiException>()));
       await untilSignedOut(c, first.id);
 
-      expect(refreshes(), sent, reason: 'the spent token was not sent');
-      expect(server.activeAppSessionIds.toSet(), sessions, reason: 'no reuse ended the session on the server');
       final now = c.read(phoneSystemsProvider).value!.byId(first.id)!;
       expect(now.signedIn, isFalse);
-      expect(now.signedOutReason, AppSignOutReason.renewalNotSaved);
+      expect(
+        now.signedOutReason,
+        AppSignOutReason.renewalNotSaved,
+        reason: 'the device lost the pair, nobody stole it',
+      );
       expect(
         phoneSystemSignedOutReason(lookupAppLocalizations(const Locale('en')), now.signedOutReason),
-        'Your renewed session could not be saved. Please sign in again.',
+        "The new sign-in couldn't be stored on this device. Unlock the device or its keyring, check its storage, then sign in again.",
       );
       expect(await secrets.read(first.sessionKey), isNull);
       expect(notesDir().listSync(), isEmpty, reason: 'cleaned up with the sign-out');
@@ -1136,7 +1162,7 @@ void main() {
     });
 
     test('a note stays while the cleanup fails, and goes once the delete goes through on its retry', () async {
-      final (first, _, _) = await renewThenEnd();
+      final (first, _, _) = await renewThenEnd(used: true);
       secrets
         ..refuseWrites = false
         ..refuseDeletes = true;
@@ -1154,7 +1180,7 @@ void main() {
     });
 
     test('a note stays while the cleanup fails, and goes with the next sign-in', () async {
-      final (first, _, _) = await renewThenEnd();
+      final (first, _, _) = await renewThenEnd(used: true);
       secrets
         ..refuseWrites = false
         ..refuseDeletes = true;

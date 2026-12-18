@@ -3897,7 +3897,15 @@ class AppLocalizationsNb extends AppLocalizations {
   String get signInSessionMigrated => 'Appen har oppdatert hvordan innlogging fungerer, så du må logge inn igjen.';
 
   @override
-  String get signInSessionNotSaved => 'Den fornyede økten kunne ikke lagres. Logg på igjen.';
+  String get signInSessionNotSaved =>
+      'Den nye påloggingen kunne ikke lagres på denne enheten. Lås opp enheten eller nøkkelringen, sjekk lagringsplassen, og logg deretter på igjen.';
+
+  @override
+  String get signInSessionReused =>
+      'En eldre kopi av denne påloggingen ble brukt, så den ble avsluttet av sikkerhetshensyn. Logg på igjen, og se under Økter etter enheter du ikke kjenner.';
+
+  @override
+  String get signInSessionUnknown => 'Dette telefonsystemet kjenner ikke lenger denne påloggingen. Logg på igjen.';
 
   @override
   String get signInSetupNewPassword => 'Nytt passord';

@@ -34,9 +34,8 @@ class _AppSessionServer {
   DateTime accessExpiresAt = DateTime.utc(2026, 12, 7, 15, 10);
   DateTime refreshExpiresAt = DateTime.utc(2027, 3, 7, 15, 0);
 
-  // Previous spent refresh token state (grace window).
+  // The token before the current one, answered again while its pair is unused.
   String? previousRefresh;
-  DateTime? previousSpentAt;
   final Set<String> ancientRefreshes = {};
 
   int refreshHits = 0;
@@ -171,18 +170,14 @@ class _AppSessionServer {
         // First spend of currentRefresh.
         if (previousRefresh != null) ancientRefreshes.add(previousRefresh!);
         previousRefresh = currentRefresh;
-        previousSpentAt = now;
         _issueNextPair(now);
-      } else if (token == previousRefresh &&
-          previousSpentAt != null &&
-          now.isBefore(previousSpentAt!.add(const Duration(seconds: 20))) &&
-          !accessUsed) {
-        // Grace-window retry of unused pair: replace unused pair without extending grace window.
+      } else if (token == previousRefresh && !accessUsed) {
+        // A retry while the pair after it is unused: a new pair replaces it (#1832).
         _issueNextPair(now);
       } else if (token == previousRefresh || ancientRefreshes.contains(token)) {
-        // Reuse outside grace window or after pair was used -> revoke whole session!
+        // Reuse after the pair was used, or an older token -> revoke whole session!
         revoked = true;
-        return _reply(r, 401, {'success': false, 'code': 'token_invalid', 'error': 'Refresh reuse detected.'}, now);
+        return _reply(r, 401, {'success': false, 'code': 'refresh_reused', 'error': 'Refresh reuse detected.'}, now);
       } else {
         return _reply(r, 401, {'success': false, 'code': 'token_invalid', 'error': 'Unknown token.'}, now);
       }
@@ -436,7 +431,7 @@ void main() {
     expect(await conn.caller.json('GET', '/api/me'), {'id': '1', 'username': 'e2e_owner'});
     expect(stored.refreshToken, firstRefresh, reason: 'the store has not taken the new pair');
 
-    // Long past the grace window the next refresh must send the new token,
+    // Later the next refresh must send the new token,
     // not the spent stored one (that would end the session as reuse). The
     // store still refuses once before it, then takes the newest pair.
     now = now.add(const Duration(minutes: 11));
@@ -450,7 +445,7 @@ void main() {
     expect(stored.refreshToken, server.currentRefresh, reason: 'stored once the store took it');
   });
 
-  test('lost answer during refresh retries once with the old refresh token inside the 20s grace window', () async {
+  test('lost answer during refresh: the old refresh token goes out again once its proof is stale', () async {
     var now = DateTime.utc(2026, 12, 7, 15, 0);
     final server = await _AppSessionServer.start(() => now);
     addTearDown(server.close);
@@ -482,51 +477,60 @@ void main() {
 
     // Expire access token to trigger refresh; first response drops on the wire.
     now = now.add(const Duration(minutes: 11));
+    await expectLater(conn.caller.json('GET', '/api/me'), throwsA(isA<ApiException>()));
+    expect(server.refreshHits, 1, reason: 'no retry at once (#1832)');
+    // A request at once waits too; after the proof window it renews.
+    await expectLater(conn.caller.json('GET', '/api/me'), throwsA(isA<ApiException>()));
+    expect(server.refreshHits, 1);
+    now = now.add(const Duration(seconds: 71));
     final data = await conn.caller.json('GET', '/api/me');
     expect(data, {'id': '1', 'username': 'e2e_owner'});
-    expect(server.refreshHits, 2, reason: 'initial dropped refresh + single grace-window retry');
+    expect(server.refreshHits, 2);
     expect(revoked, isFalse);
     expect(stored.refreshToken, isNot(oldRefresh));
     expect(stored.refreshToken, server.currentRefresh);
   });
 
-  test('notes that can\'t be written: a lost answer over HTTP is not tried again and signs nobody out', () async {
-    var now = DateTime.utc(2026, 12, 7, 15, 0);
-    final server = await _AppSessionServer.start(() => now);
-    addTearDown(server.close);
-    server.dropNextRefreshResponses = 5;
+  test(
+    'notes that can\'t be written: a lost answer over HTTP is not sent again at once and signs nobody out',
+    () async {
+      var now = DateTime.utc(2026, 12, 7, 15, 0);
+      final server = await _AppSessionServer.start(() => now);
+      addTearDown(server.close);
+      server.dropNextRefreshResponses = 5;
 
-    final keys = MemoryInstallKeyStore();
-    await keys.ensureKey('key-1');
-    var stored = server.initialCredentials();
-    var revoked = false;
+      final keys = MemoryInstallKeyStore();
+      await keys.ensureKey('key-1');
+      var stored = server.initialCredentials();
+      var revoked = false;
 
-    final factory = HttpConnectionFactory(client: HttpClient.new);
-    final conn = factory.connectApp(
-      systemId: 'sys-1',
-      address: server.address,
-      session: stored,
-      keyStore: keys,
-      readStored: () async => stored,
-      writeStored: (next) async {
-        stored = next;
-        return true;
-      },
-      onRevoked: (_, _) async => revoked = true,
-      lock: MemorySessionRefreshLock(),
-      clock: () => now,
-      spentNotes: MemorySpentTokenNotes()..refuseWrites = true,
-    );
-    addTearDown(() => conn.close(force: true));
+      final factory = HttpConnectionFactory(client: HttpClient.new);
+      final conn = factory.connectApp(
+        systemId: 'sys-1',
+        address: server.address,
+        session: stored,
+        keyStore: keys,
+        readStored: () async => stored,
+        writeStored: (next) async {
+          stored = next;
+          return true;
+        },
+        onRevoked: (_, _) async => revoked = true,
+        lock: MemorySessionRefreshLock(),
+        clock: () => now,
+        spentNotes: MemorySpentTokenNotes()..refuseWrites = true,
+      );
+      addTearDown(() => conn.close(force: true));
 
-    now = now.add(const Duration(minutes: 11));
-    await expectLater(
-      conn.caller.json('GET', '/api/me'),
-      throwsA(isA<ApiException>().having((e) => e.failure, 'failure', ApiFailure.network)),
-    );
-    expect(server.refreshHits, 1, reason: 'without a note the token is not sent again');
-    expect(revoked, isFalse, reason: 'notes that can\'t be written sign nobody out');
-  });
+      now = now.add(const Duration(minutes: 11));
+      await expectLater(
+        conn.caller.json('GET', '/api/me'),
+        throwsA(isA<ApiException>().having((e) => e.failure, 'failure', ApiFailure.network)),
+      );
+      expect(server.refreshHits, 1, reason: 'no retry at once, also without notes (#1832)');
+      expect(revoked, isFalse, reason: 'notes that can\'t be written sign nobody out');
+    },
+  );
 
   test('concurrent API calls trigger only a single serialized refresh', () async {
     var now = DateTime.utc(2026, 12, 7, 15, 0);
@@ -657,7 +661,7 @@ void main() {
     expect(server.refreshHits, 1, reason: 'second manager must read rotated tokens from storage under lock');
   });
 
-  test('reused or revoked refresh token triggers sign-out callback with refreshRefused reason', () async {
+  test('a reused refresh token triggers sign-out callback with refreshReused reason', () async {
     var now = DateTime.utc(2026, 12, 7, 15, 0);
     final server = await _AppSessionServer.start(() => now);
     addTearDown(server.close);
@@ -698,7 +702,7 @@ void main() {
       throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)),
     );
     expect(server.revoked, isTrue);
-    expect(revokedReason, AppSignOutReason.refreshRefused);
+    expect(revokedReason, AppSignOutReason.refreshReused);
   });
 
   test('clock skew (fast or slow phone clock) calibrates from Date header on both API calls and refresh', () async {

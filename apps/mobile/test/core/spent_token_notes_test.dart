@@ -14,27 +14,34 @@ void main() {
   String folder() => '${dir.path}/session-notes';
   List<File> files() => Directory(folder()).listSync().whereType<File>().toList();
 
-  test('notes on disk: hash, when it went out, its retry and its rotation, kept across a new start (#1189)', () async {
-    final notes = FileSpentTokenNotes(folder());
-    await notes.put('sys-1', 'sess-1', a, SpentNote(at, rotated: true));
-    await notes.put('sys-1', 'sess-1', b, SpentNote(at, retried: true));
-    expect(await notes.read('sys-1', 'sess-1'), {a: SpentNote(at, rotated: true), b: SpentNote(at, retried: true)});
-    expect(await notes.read('sys-2', 'sess-1'), isEmpty);
-    expect(files(), hasLength(1));
-    expect(files().single.path, isNot(contains('sys-1')), reason: 'no phone system id in the name either');
-    expect(files().single.path, isNot(contains('sess-1')), reason: 'nor the session id');
-    final ms = at.millisecondsSinceEpoch;
-    expect(files().single.readAsStringSync(), '${(['$a $ms -s', '$b $ms r-']..sort()).join('\n')}\n');
+  test(
+    'notes on disk: hash, the last request and its count, the rotation, kept across a new start (#1189, #1832)',
+    () async {
+      final notes = FileSpentTokenNotes(folder());
+      await notes.put('sys-1', 'sess-1', a, SpentNote(at, rotated: true));
+      await notes.put('sys-1', 'sess-1', b, SpentNote(at, sends: 3));
+      expect(await notes.read('sys-1', 'sess-1'), {a: SpentNote(at, rotated: true), b: SpentNote(at, sends: 3)});
+      expect(await notes.read('sys-2', 'sess-1'), isEmpty);
+      expect(files(), hasLength(1));
+      expect(files().single.path, isNot(contains('sys-1')), reason: 'no phone system id in the name either');
+      expect(files().single.path, isNot(contains('sess-1')), reason: 'nor the session id');
+      final ms = at.millisecondsSinceEpoch;
+      expect(files().single.readAsStringSync(), '${(['$a $ms 1 s', '$b $ms 3 -']..sort()).join('\n')}\n');
 
-    // A new run of the app reads what the last one left.
-    final again = FileSpentTokenNotes(folder());
-    expect((await again.read('sys-1', 'sess-1')).keys, unorderedEquals([a, b]));
-    await again.remove('sys-1', 'sess-1', a);
-    expect((await notes.read('sys-1', 'sess-1')).keys, [b]);
-    await again.drop('sys-1', 'sess-1');
-    expect(await notes.read('sys-1', 'sess-1'), isEmpty);
-    expect(files(), isEmpty, reason: 'no file without notes');
-  });
+      // A line written before #1832 reads as one request.
+      expect(SpentNote.parse('$a $ms r-'), (a, SpentNote(at)));
+      expect(SpentNote.parse('$a $ms -s'), (a, SpentNote(at, rotated: true)));
+
+      // A new run of the app reads what the last one left.
+      final again = FileSpentTokenNotes(folder());
+      expect((await again.read('sys-1', 'sess-1')).keys, unorderedEquals([a, b]));
+      await again.remove('sys-1', 'sess-1', a);
+      expect((await notes.read('sys-1', 'sess-1')).keys, [b]);
+      await again.drop('sys-1', 'sess-1');
+      expect(await notes.read('sys-1', 'sess-1'), isEmpty);
+      expect(files(), isEmpty, reason: 'no file without notes');
+    },
+  );
 
   test('each session has notes of its own: dropping one leaves the other\'s', () async {
     final notes = FileSpentTokenNotes(folder());

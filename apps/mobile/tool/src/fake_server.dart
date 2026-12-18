@@ -116,8 +116,11 @@ class _FakeAppSession {
   final String kind;
   String accessToken;
   String refreshToken;
-  String? graceRefreshToken;
-  DateTime? graceUntil;
+
+  /// The token before [refreshToken]: answered again while [accessToken]
+  /// is unused (#1832).
+  String? previousRefreshToken;
+  bool accessUsed = false;
   DateTime createdAt;
   DateTime lastUsedAt;
   DateTime accessExpiresAt;
@@ -551,7 +554,9 @@ class FakeNeoPbx {
       if (session.accessToken == accessToken &&
           session.thumbprint == thumbprint &&
           now.isBefore(session.accessExpiresAt)) {
-        session.lastUsedAt = now;
+        session
+          ..lastUsedAt = now
+          ..accessUsed = true;
         return session;
       }
     }
@@ -1123,31 +1128,22 @@ class FakeNeoPbx {
         if (thumbprint == null) return;
         final now = _clock().toUtc();
         _FakeAppSession? matched;
-        var inGrace = false;
         for (final s in _appSessions.values) {
-          if (s.refreshToken == refreshToken) {
+          if (s.refreshToken == refreshToken || s.previousRefreshToken == refreshToken) {
             matched = s;
-            break;
-          }
-          if (s.graceRefreshToken == refreshToken) {
-            matched = s;
-            inGrace = s.graceUntil != null && now.isBefore(s.graceUntil!);
             break;
           }
         }
         if (matched == null || matched.thumbprint != thumbprint || !now.isBefore(matched.refreshExpiresAt)) {
           return _fail(r, 401, 'token_invalid', 'Invalid refresh token.');
         }
-        if (matched.graceRefreshToken == refreshToken) {
-          if (inGrace) {
-            return _send(r, 200, {'success': true, 'data': matched.toPairJson()});
-          }
+        if (matched.previousRefreshToken == refreshToken && matched.accessUsed) {
           _appSessions.remove(matched.id);
-          return _fail(r, 401, 'token_invalid', 'Refresh reuse detected.');
+          return _fail(r, 401, 'refresh_reused', 'An older copy of this sign-in was used.');
         }
+        if (matched.refreshToken == refreshToken) matched.previousRefreshToken = refreshToken;
         matched
-          ..graceRefreshToken = matched.refreshToken
-          ..graceUntil = now.add(const Duration(seconds: 20))
+          ..accessUsed = false
           ..accessToken = 'at_${_token(24)}'
           ..refreshToken = 'rt_${_token(24)}'
           ..lastUsedAt = now

@@ -19,9 +19,17 @@ enum AppSignOutReason {
   /// Signed in, or signed out manually by the person.
   none(''),
 
-  /// The server refused to renew the session (revoked, expired, password
-  /// changed, account disabled, evicted or refresh token reuse detected).
+  /// The session ended on the server (revoked, expired, password changed,
+  /// account disabled, evicted) or its install key is gone here.
   refreshRefused('refresh_refused'),
+
+  /// The server no longer knows the refresh token or its session (401
+  /// `token_invalid` on a renewal, #1832).
+  signInUnknown('sign_in_unknown'),
+
+  /// The server saw an older token of this session with this install's
+  /// proof and ended the session (401 `refresh_reused`, #1832).
+  refreshReused('refresh_reused'),
 
   /// The server requires a newer version of the app.
   updateRequired('update_required'),
@@ -29,9 +37,10 @@ enum AppSignOutReason {
   /// An older cookie session could not be carried over to app sessions.
   sessionMigrated('session_migrated'),
 
-  /// A renewed token pair could not be saved (the keyring did not take it
-  /// before the app ended, or the answer with it was lost): the stored
-  /// refresh token may be spent, so it is not sent (#1189).
+  /// The device did not store renewed pairs: the server ended the session
+  /// after answering the same token too often (401 `session_not_kept`), or
+  /// a pair the keyring refused was lost and then reported as reused
+  /// (#1189, #1832).
   renewalNotSaved('renewal_not_saved');
 
   const AppSignOutReason(this.code);
@@ -312,42 +321,44 @@ class AppSessionCredentials {
 }
 
 /// What the app knows of a refresh token it sent while the pair after it is
-/// not stored yet (#1189).
+/// not stored yet (#1189, #1832).
 @immutable
 class SpentNote {
-  const SpentNote(this.sentAt, {this.retried = false, this.rotated = false});
+  const SpentNote(this.sentAt, {this.sends = 1, this.rotated = false});
 
-  /// When the first request with the token went out.
+  /// When the last request with the token went out, on the server's clock.
   final DateTime sentAt;
 
-  /// Whether its one retry inside the server's grace window went out too.
-  final bool retried;
+  /// How many requests with the token may have reached the server.
+  final int sends;
 
   /// Whether the server answered with the pair after it: the token is spent
   /// for good, and only that pair (in memory, not stored) works.
   final bool rotated;
 
-  SpentNote copyWith({bool? retried, bool? rotated}) =>
-      SpentNote(sentAt, retried: retried ?? this.retried, rotated: rotated ?? this.rotated);
+  SpentNote copyWith({DateTime? sentAt, int? sends, bool? rotated}) =>
+      SpentNote(sentAt ?? this.sentAt, sends: sends ?? this.sends, rotated: rotated ?? this.rotated);
 
   @override
   bool operator ==(Object other) =>
-      other is SpentNote && other.sentAt == sentAt && other.retried == retried && other.rotated == rotated;
+      other is SpentNote && other.sentAt == sentAt && other.sends == sends && other.rotated == rotated;
 
   @override
-  int get hashCode => Object.hash(sentAt, retried, rotated);
+  int get hashCode => Object.hash(sentAt, sends, rotated);
 
   @override
-  String toString() => 'SpentNote(${sentAt.toIso8601String()}, retried: $retried, rotated: $rotated)';
+  String toString() => 'SpentNote(${sentAt.toIso8601String()}, sends: $sends, rotated: $rotated)';
 
-  /// One line: `<hash> <ms since 1970> <r|-><s|->`.
-  String line(String hash) => '$hash ${sentAt.millisecondsSinceEpoch} ${retried ? 'r' : '-'}${rotated ? 's' : '-'}';
+  /// One line: `<hash> <ms since 1970> <sends> <s|->`. A line of the form
+  /// before #1832 (`<hash> <ms> <r|-><s|->`) reads as one send.
+  String line(String hash) => '$hash ${sentAt.millisecondsSinceEpoch} $sends ${rotated ? 's' : '-'}';
 
   static (String, SpentNote)? parse(String line) {
-    final m = RegExp(r'^([0-9a-f]{64}) (\d{1,16}) ([r-])([s-])$').firstMatch(line.trim());
+    final m = RegExp(r'^([0-9a-f]{64}) (\d{1,16}) (?:(\d{1,6}) ([s-])|[r-]([s-]))$').firstMatch(line.trim());
     if (m == null) return null;
     final at = DateTime.fromMillisecondsSinceEpoch(int.parse(m[2]!), isUtc: true);
-    return (m[1]!, SpentNote(at, retried: m[3] == 'r', rotated: m[4] == 's'));
+    final sends = m[3] == null ? 1 : int.parse(m[3]!);
+    return (m[1]!, SpentNote(at, sends: max(sends, 1), rotated: (m[4] ?? m[5]) == 's'));
   }
 }
 
@@ -822,9 +833,10 @@ typedef RawTransport = Future<ApiResponse> Function(
 /// Manages one phone system's DPoP app session: proof signing, clock-skew
 /// calibration, serialized token rotation (in-isolate and across isolates),
 /// persisting each new token pair before use (kept in memory and stored again
-/// when the store refuses it for a while), single lost-answer retry inside
-/// the server's 20-second grace window, app-lock gating of refresh token use,
-/// and credential wipe only on explicit token invalidation or required update.
+/// when the store refuses it for a while), a lost answer's token sent again
+/// once its proof is stale and with backoff (#1832),
+/// app-lock gating of refresh token use, and credential wipe only on the
+/// server's 401 or a required update.
 class AppSessionManager {
   AppSessionManager({
     required this.systemId,
@@ -841,10 +853,6 @@ class AppSessionManager {
     DateTime Function()? clock,
     Random? random,
     this.proactiveRefreshMargin = const Duration(seconds: 60),
-    this.graceWindow = const Duration(seconds: 20),
-    this.retryLeaveBy = const Duration(seconds: 15),
-    this.retryMargin = const Duration(seconds: 1),
-    Duration Function()? monotonic,
     this.storeWait = const Duration(seconds: 5),
     this.storeRetry = const Duration(seconds: 30),
     this.storeUnlocked,
@@ -852,7 +860,6 @@ class AppSessionManager {
   }) : _session = initialSession,
        _lock = lock ?? MemorySessionRefreshLock(),
        _clock = clock ?? DateTime.now,
-       _monotonic = monotonic ?? _runClock,
        _proofBuilder = DpopProofBuilder(keyStore: keyStore, keyId: initialSession.keyId, clock: clock, random: random);
 
   final String systemId;
@@ -870,19 +877,6 @@ class AppSessionManager {
   final RefreshGate? refreshGate;
   final DateTime Function() _clock;
   final Duration proactiveRefreshMargin;
-  final Duration graceWindow;
-
-  /// A retry after a lost answer leaves at most this long after the first
-  /// request with its token, and gives up [retryMargin] before
-  /// [graceWindow] ends, so it arrives while the server still takes it.
-  final Duration retryLeaveBy;
-  final Duration retryMargin;
-
-  /// Time on the monotonic clock (a stopwatch); a step of the wall clock
-  /// leaves it alone.
-  final Duration Function() _monotonic;
-  static final Stopwatch _run = Stopwatch()..start();
-  static Duration _runClock() => _run.elapsed;
 
   /// How long a refresh waits for the store (a keyring's unlock prompt)
   /// before it goes on with the new pair in memory.
@@ -900,11 +894,10 @@ class AppSessionManager {
   final Future<bool> Function()? storeUnlocked;
 
   /// Notes each refresh token before it is sent and keeps the note until
-  /// the pair after it is stored (#1189): a token goes out once more only
-  /// inside [graceWindow] after its first request, also after a restart,
-  /// and never once the server answered with the pair after it. Null: no
-  /// notes (tests), and the one retry inside [graceWindow] within this
-  /// refresh only.
+  /// the pair after it is stored (#1189). A noted token goes out again
+  /// (the server answers it again while the pair it got is unused, #1832);
+  /// the note tells a reuse answer caused by a lost pair from any other.
+  /// Null: no notes (tests).
   final SpentTokenNotes? spentNotes;
   final DpopProofBuilder _proofBuilder;
 
@@ -1034,8 +1027,9 @@ class AppSessionManager {
   /// Serialized per phone system in-isolate and across isolates. Re-reads
   /// secure storage inside the lock so a concurrent isolate's already-stored
   /// rotation is reused without replaying a spent refresh token. Persists the
-  /// new pair before updating in-memory state or returning it. Retries once
-  /// with the old refresh token inside [graceWindow] when a response is lost.
+  /// new pair before updating in-memory state or returning it. When an
+  /// answer is lost, the old refresh token goes out again on a later call,
+  /// after [_resendWait].
   Future<AppSessionCredentials> refresh({String? failedAccessToken}) {
     if (_revoked) {
       return Future.error(const ApiException(ApiFailure.refused, status: 401, code: 'token_invalid'));
@@ -1122,13 +1116,6 @@ class AppSessionManager {
     return answer.future;
   }
 
-  /// Ends this session here without sending [token]: it may be spent.
-  Future<Never> _renewalNotSaved() async {
-    clearReachabilityBlock();
-    await _triggerRevoked(AppSignOutReason.renewalNotSaved, null);
-    throw const ApiException(ApiFailure.refused, status: 401, code: 'token_invalid');
-  }
-
   Future<AppSessionCredentials> _refreshLocked(String? failedAccessToken) async {
     if (_revoked) {
       throw const ApiException(ApiFailure.refused, status: 401, code: 'token_invalid');
@@ -1181,35 +1168,32 @@ class AppSessionManager {
     final oldRefreshToken = _session.refreshToken;
     final sessionId = _session.sessionId;
 
-    // Each refresh token is noted before it goes out, and the note stays
-    // until the pair after it is stored (#1189). The server takes a token
-    // again only inside its grace window after the first request with it,
-    // so a token whose answer was lost (or whose sender ended) goes out once
-    // more while that retry can still arrive inside the window, counted from
-    // that first request and also after a restart; never after it, never a
-    // second time, and never once the server is known to have answered with
-    // the pair after it. Then the person signs in again: sending it would
-    // read as a stolen token and end the session with a reuse entry in the
-    // audit log. Only a request that may have reached the server counts:
-    // one that provably never left gives its note back.
-    //
-    // Notes that can't be read or written sign nobody out: the renewal goes
-    // without them, as before notes, and a lost answer is not tried again.
+    // Each request with a refresh token is noted before it goes out, and
+    // the note stays until the pair after it is stored (#1189). A token
+    // whose answer was lost goes out again: the server answers it again
+    // while the pair it got is unused (#1832). It goes only once every
+    // proof sent with it is stale, so an earlier request that arrives late
+    // can't be taken after a later one, and then with backoff, so lost
+    // answers don't use up the server's ten answers again ([_resendWait]).
+    // The note keeps the count and the time of the last request, also
+    // across a restart, and says whether the server had answered with a
+    // pair the keyring then lost, so a reuse answer after it reads as a
+    // storage problem, not a stolen token. Only a request that may have
+    // reached the server counts: one that provably never left gives its
+    // note back. Notes that can't be read or written sign nobody out: the
+    // renewal goes on with what this run remembers.
     var notes = spentNotes;
     final hash = spentTokenHash(oldRefreshToken);
-    // The note as it is now, as it was before this refresh, and as it was
-    // before the attempt under way.
-    SpentNote? note;
-    SpentNote? before;
+    // The note as it is now, and as it was before the attempt under way.
+    SpentNote? note = _sends[hash];
     SpentNote? attemptStart;
-    // Whether a request with this token may have reached the server already.
-    var outcomeUnknown = false;
     Future<bool> write(SpentNote next) async {
+      _sends[hash] = next;
+      note = next;
       final n = notes;
       if (n == null) return true;
       try {
         await n.put(systemId, sessionId, hash, next);
-        note = next;
         return true;
       } on Object {
         return false;
@@ -1219,61 +1203,36 @@ class AppSessionManager {
     // The attempt under way never left, or the server answered that it did
     // not rotate: the note is as it was before the attempt.
     Future<void> giveBack() async {
+      final previous = attemptStart;
+      if (previous == null) {
+        _sends.remove(hash);
+      } else {
+        _sends[hash] = previous;
+      }
+      note = previous;
       final n = notes;
       if (n == null) return;
-      final previous = attemptStart;
       try {
         if (previous == null) {
           await n.remove(systemId, sessionId, hash);
         } else {
           await n.put(systemId, sessionId, hash, previous);
         }
-        note = previous;
       } on Object {
-        // A note that stays only asks for a sign-in later.
+        // A note that stays only makes the next renewal wait.
       }
     }
 
     if (notes != null) {
       try {
-        before = (await notes.read(systemId, sessionId))[hash];
+        note = (await notes.read(systemId, sessionId))[hash] ?? note;
       } on Object {
         notes = null;
       }
     }
-    if (notes != null) {
-      note = before;
-      attemptStart = before;
-      if (before != null) {
-        // Sent before and no pair after it stored: the server may have it.
-        outcomeUnknown = true;
-        if (before.retried || before.rotated || _windowLeft(hash, before.sentAt) == null) {
-          return _renewalNotSaved();
-        }
-        if (!await write(before.copyWith(retried: true))) notes = null;
-      } else {
-        _firstSent[hash] = _monotonic();
-        if (!await write(SpentNote(_clock().toUtc()))) notes = null;
-      }
-    }
 
-    final attemptTimeout = Duration(milliseconds: (graceWindow.inMilliseconds * 2 ~/ 5).clamp(1000, 8000));
+    const attemptTimeout = Duration(seconds: 8);
     var clockSkewRetried = false;
-
-    // A request that may have reached the server got no usable answer: its
-    // one retry while it can still arrive inside the window, else a sign-in.
-    // Without notes it is not tried again and nobody is signed out.
-    Future<bool> lostAnswer() async {
-      outcomeUnknown = true;
-      final n = note;
-      if (notes == null || n == null) return false;
-      if (n.retried || n.rotated || _windowLeft(hash, n.sentAt) == null) {
-        await _renewalNotSaved();
-      }
-      attemptStart = n;
-      if (!await write(n.copyWith(retried: true))) await _renewalNotSaved();
-      return true;
-    }
 
     while (true) {
       // Everything up to the request: a failure here sent nothing.
@@ -1299,6 +1258,27 @@ class AppSessionManager {
       }
 
       final sentAt = serverNow;
+      final before = note;
+      if (before != null) {
+        final wait = _resendWait(before);
+        final since = sentAt.difference(before.sentAt);
+        if (since.isNegative) {
+          // A clock stepped back: count the wait from now.
+          await write(before.copyWith(sentAt: sentAt));
+        }
+        if (since.isNegative || since < wait) {
+          throw ApiException(
+            ApiFailure.network,
+            message: 'an earlier renewal may still arrive',
+            retryAfter: since.isNegative ? wait : wait - since,
+            maybeArrived: false,
+          );
+        }
+      }
+      attemptStart = before;
+      if (!await write(SpentNote(sentAt, sends: (before?.sends ?? 0) + 1, rotated: before?.rotated ?? false))) {
+        notes = null;
+      }
       final String proof;
       try {
         proof = await _buildProofOrRevoke(
@@ -1318,29 +1298,15 @@ class AppSessionManager {
       };
       final body = ApiBody.json({'refresh_token': oldRefreshToken});
 
-      // A retry leaves only while it can still arrive inside the window,
-      // and gives up before the window ends.
-      var timeout = attemptTimeout;
-      if (outcomeUnknown) {
-        final first = note?.sentAt ?? before?.sentAt;
-        final left = first == null ? null : _windowLeft(hash, first);
-        if (left == null) return _renewalNotSaved();
-        if (left < timeout) timeout = left;
-      }
-
       ApiResponse response;
       try {
-        response = await _sendRaw('POST', '/api/app/refresh', headers: headers, body: body, timeout: timeout);
+        response = await _sendRaw('POST', '/api/app/refresh', headers: headers, body: body, timeout: attemptTimeout);
       } on ApiException catch (e) {
         if (e.failure != ApiFailure.badAnswer && !e.maybeArrived) {
           // Never left: this attempt spent nothing.
           await giveBack();
-          rethrow;
         }
-        if (await lostAnswer()) continue;
-        rethrow;
-      } on Object {
-        if (await lostAnswer()) continue;
+        // May have arrived: the note stays, the next renewal waits.
         rethrow;
       }
 
@@ -1349,17 +1315,12 @@ class AppSessionManager {
       // 502 or 503: the server is down behind its proxy (restarting for an
       // update), so nothing reached it: the note goes back and the next
       // refresh renews as usual. A rotation in the very moment the
-      // connection broke then costs one sign-in. 504: the proxy had the
-      // server on the line and gave up waiting, so it may have rotated: the
-      // note stays, nothing goes out again now, and the next refresh is the
-      // token's one retry inside the window, or asks to sign in after it.
+      // connection broke is answered again. 504: the proxy had the server
+      // on the line and gave up waiting, so it may have rotated: the note
+      // stays, and the token goes out again once its wait is over.
       if (const {502, 503, 504}.contains(response.status)) {
         final error = readEnvelope(response) ?? ApiException(ApiFailure.refused, status: response.status);
-        if (response.status == 504) {
-          outcomeUnknown = true;
-        } else {
-          await giveBack();
-        }
+        if (response.status != 504) await giveBack();
         final block = AppReachabilityBlock.fromRefreshError(error);
         if (block != null) recordReachabilityBlock(block);
         throw error;
@@ -1371,7 +1332,7 @@ class AppSessionManager {
         final decoded = response.body.isEmpty ? null : jsonDecode(response.text);
         final data = decoded is Map<String, Object?> ? decoded['data'] : null;
         if (data is! Map<String, Object?>) {
-          if (await lostAnswer()) continue;
+          // The answer is lost: the note stays.
           throw ApiException(ApiFailure.badAnswer, status: response.status, message: 'missing token pair');
         }
         final next = AppSessionCredentials.fromPair(AppTokenPair.fromJson(data), keyId: _session.keyId);
@@ -1393,7 +1354,6 @@ class AppSessionManager {
       // be lost. Never trust Date headers here, and classify 403/429/5xx
       // gateway responses without wiping credentials.
       if (error.failure == ApiFailure.badAnswer) {
-        if (await lostAnswer()) continue;
         final block = AppReachabilityBlock.fromRefreshError(error);
         if (block != null) recordReachabilityBlock(block);
         throw error;
@@ -1406,6 +1366,8 @@ class AppSessionManager {
           error.code == 'token_invalid' &&
           !clockSkewRetried &&
           adjustClockIfSkewed(response.headers['date'], sentAt)) {
+        // The server refused the proof before it looked at the token.
+        await giveBack();
         clockSkewRetried = true;
         continue;
       }
@@ -1413,19 +1375,31 @@ class AppSessionManager {
       observeServerDate(response.headers['date']);
 
       if (error.status == 400 && error.code == 'app_update_required') {
-        if (!outcomeUnknown) await giveBack();
+        await giveBack();
         clearReachabilityBlock();
         await _triggerRevoked(AppSignOutReason.updateRequired, error);
         throw error;
       }
 
-      // Wipe credentials ONLY on the server's explicit invalid/reused/expired
-      // token answer (401 token_invalid). Never wipe on 403 address_not_allowed,
-      // 403 address_blocked, 429 rate limits, or 5xx server errors.
-      if (error.status == 401 && error.code == 'token_invalid') {
+      // Wipe credentials ONLY on the server's answer that the session is
+      // gone (401 token_invalid, refresh_reused, session_not_kept). Never wipe
+      // on 403 address_not_allowed, 403 address_blocked, 429 rate limits, or
+      // 5xx server errors.
+      final ended = error.status != 401
+          ? null
+          : switch (error.code) {
+              'token_invalid' => AppSignOutReason.signInUnknown,
+              // A pair the server gave and the keyring lost was used: the
+              // device lost it, nobody stole it.
+              'refresh_reused' when note?.rotated ?? false => AppSignOutReason.renewalNotSaved,
+              'refresh_reused' => AppSignOutReason.refreshReused,
+              'session_not_kept' => AppSignOutReason.renewalNotSaved,
+              _ => null,
+            };
+      if (ended != null) {
         // The note stays until the sign-out's cleanup is done.
         clearReachabilityBlock();
-        await _triggerRevoked(AppSignOutReason.refreshRefused, error);
+        await _triggerRevoked(ended, error);
         throw error;
       }
 
@@ -1440,31 +1414,22 @@ class AppSessionManager {
     }
   }
 
-  /// When the first request with each token went out in this run, on the
-  /// monotonic clock.
-  final _firstSent = <String, Duration>{};
+  /// The notes of this run, also where [spentNotes] can't keep them.
+  final _sends = <String, SpentNote>{};
 
-  /// How long a retry of the token [hash], first sent at [sentAt], may take
-  /// to arrive inside the server's [graceWindow]; null when it may not go
-  /// out. It must leave by [retryLeaveBy] after the first request, and
-  /// gives up [retryMargin] before the window ends. In this run the
-  /// monotonic clock counts, and the wall clock when it says more (a
-  /// phone's monotonic clock stops while it sleeps); after a restart the
-  /// wall clock. A wall clock behind [sentAt] (stepped back, a note from the
-  /// future) is outside the window.
-  Duration? _windowLeft(String hash, DateTime sentAt) {
-    final wall = _clock().toUtc().difference(sentAt);
-    if (wall.isNegative) return null;
-    var elapsed = wall;
-    final first = _firstSent[hash];
-    if (first != null) {
-      final mono = _monotonic() - first;
-      if (mono.isNegative) return null;
-      if (mono > elapsed) elapsed = mono;
-    }
-    if (elapsed > retryLeaveBy) return null;
-    final left = graceWindow - retryMargin - elapsed;
-    return left > Duration.zero ? left : null;
+  /// How long the server takes a proof after its `iat`, and the margin the
+  /// app adds to it.
+  static const proofWindow = Duration(seconds: 60);
+  static const proofMargin = Duration(seconds: 10);
+
+  /// How long after its last request a noted token may go out again: once
+  /// the proof of that request is stale, then doubling from 2 minutes up
+  /// to 10 (#1832). Ten lost answers in a row take about an hour.
+  static Duration _resendWait(SpentNote note) {
+    final stale = proofWindow + proofMargin;
+    if (note.sends <= 1) return stale;
+    final backoff = Duration(minutes: 1 << min(note.sends - 1, 4));
+    return backoff > const Duration(minutes: 10) ? const Duration(minutes: 10) : backoff;
   }
 
   /// The stored pair, or the unsaved one while the store still refuses it:
@@ -1501,6 +1466,7 @@ class AppSessionManager {
         // is on disk. A pair of a session that ended here is not stored,
         // and its notes go with the sign-out's cleanup.
         if (stored) {
+          _sends.clear();
           try {
             await spentNotes?.drop(systemId, pending.sessionId);
           } on Object {

@@ -544,43 +544,54 @@ void main() {
         return m;
       }
 
-      test('two renewals while the keyring is locked, then the app ends: neither spent token is sent', () async {
-        final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
-        final first = await start();
-        server.onRefresh = () => fake
-          ..lockedItems = true
-          ..dismissPrompts = true;
-        now = now.add(const Duration(minutes: 11));
-        final second = await first.refresh();
-        // The next one within seconds: both inside one grace window.
-        now = now.add(const Duration(seconds: 2));
-        await first.refresh();
-        expect(first.hasUnsavedSession, isTrue);
-        // Both tokens before the newest are spent, and both are noted so.
-        final noted = notes.notes[('sys-1', 'app-sess-1')]!;
-        expect(noted.keys, unorderedEquals([spentTokenHash(onDisk.refreshToken), spentTokenHash(second.refreshToken)]));
-        expect(noted.values.every((n) => n.rotated), isTrue);
-        first.dispose(); // the app quits before the keyring opens
+      test(
+        'two renewals while the keyring is locked, then the app ends: the session ends, and the app names the keyring',
+        () async {
+          final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
+          final first = await start();
+          server.onRefresh = () => fake
+            ..lockedItems = true
+            ..dismissPrompts = true;
+          now = now.add(const Duration(minutes: 11));
+          final second = await first.refresh();
+          // The next one within seconds.
+          now = now.add(const Duration(seconds: 2));
+          await first.refresh();
+          expect(first.hasUnsavedSession, isTrue);
+          // Both tokens before the newest are spent, and both are noted so.
+          final noted = notes.notes[('sys-1', 'app-sess-1')]!;
+          expect(
+            noted.keys,
+            unorderedEquals([spentTokenHash(onDisk.refreshToken), spentTokenHash(second.refreshToken)]),
+          );
+          expect(noted.values.every((n) => n.rotated), isTrue);
+          first.dispose(); // the app quits before the keyring opens
+          // A write already on its way when it quit is refused too.
+          await Future<void>.delayed(const Duration(milliseconds: 100));
 
-        server.onRefresh = null;
-        fake
-          ..lockedItems = false
-          ..dismissPrompts = false;
-        final sent = server.refreshes;
-        // Right away, inside the first token's grace window: the server
-        // renewed it twice, and takes again only the token before the
-        // newest, so the stored one would read as stolen.
-        final next = await start();
-        await expectLater(next.refresh(), throwsA(isA<ApiException>()));
-        expect(server.refreshes, sent, reason: 'nothing was sent');
-        expect(server.reuse, isFalse);
-        expect(reasons, [AppSignOutReason.renewalNotSaved]);
-        expect(
-          notes.notes[('sys-1', 'app-sess-1')],
-          isNotEmpty,
-          reason: 'the note stays until the sign-out cleaned up',
-        );
-      });
+          server.onRefresh = null;
+          fake
+            ..lockedItems = false
+            ..dismissPrompts = false;
+          final sent = server.refreshes;
+          // Two minutes later, once the proof sent with it is stale.
+          now = now.add(const Duration(minutes: 2));
+          // The server renewed twice and answers again only the token before
+          // the newest: the stored one is older and ends the session. The
+          // note says the server had answered it, so the device lost the
+          // pair (#1832).
+          final next = await start();
+          await expectLater(next.refresh(), throwsA(isA<ApiException>()));
+          expect(server.refreshes, sent + 1);
+          expect(server.endedWith, 'refresh_reused');
+          expect(reasons, [AppSignOutReason.renewalNotSaved]);
+          expect(
+            notes.notes[('sys-1', 'app-sess-1')],
+            isNotEmpty,
+            reason: 'the note stays until the sign-out cleaned up',
+          );
+        },
+      );
 
       test('a renewed pair the keyring took leaves no note, and the next start renews as usual', () async {
         final first = await start();
@@ -597,39 +608,47 @@ void main() {
         expect(server.reuse, isFalse);
       });
 
-      test(
-        'a lost answer: the token was noted before it went out, and its one retry inside the window renews',
-        () async {
-          final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
-          final first = await start();
-          server.loseAnswers = 1;
-          server.onRefresh = () =>
-              expect(notes.notes[('sys-1', 'app-sess-1')]!.keys, [spentTokenHash(onDisk.refreshToken)]);
-          now = now.add(const Duration(minutes: 11));
-          final renewed = await first.refresh();
-          expect(server.refreshes, 2, reason: 'once more, inside the grace window');
-          expect(renewed.refreshToken, server.current);
-          expect(server.reuse, isFalse);
-          expect(reasons, isEmpty);
-          expect(notes.notes, isEmpty, reason: 'the keyring took the pair');
-        },
-      );
+      test('a lost answer: the token was noted before it went out, and goes again once its proof is stale', () async {
+        final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
+        final first = await start();
+        server.loseAnswers = 1;
+        server.onRefresh = () =>
+            expect(notes.notes[('sys-1', 'app-sess-1')]!.keys, [spentTokenHash(onDisk.refreshToken)]);
+        now = now.add(const Duration(minutes: 11));
+        await expectLater(first.refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshes, 1, reason: 'no retry at once');
+        now = now.add(const Duration(minutes: 2));
+        final renewed = await first.refresh();
+        expect(server.refreshes, 2);
+        expect(renewed.refreshToken, server.current);
+        expect(server.reuse, isFalse);
+        expect(reasons, isEmpty);
+        expect(notes.notes, isEmpty, reason: 'the keyring took the pair');
+      });
 
-      test('the retry\'s answer lost too: no third request, the person signs in, also after a restart', () async {
+      test('two lost answers: the note keeps the count across a restart, nobody signs out, then it renews', () async {
         final first = await start();
         server.loseAnswers = 2;
         now = now.add(const Duration(minutes: 11));
         await expectLater(first.refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshes, 1);
+        now = now.add(const Duration(minutes: 2));
+        await expectLater(first.refresh(), throwsA(isA<ApiException>()));
         expect(server.refreshes, 2);
-        expect(reasons, [AppSignOutReason.renewalNotSaved]);
-        expect(notes.notes[('sys-1', 'app-sess-1')]!.values.single.retried, isTrue);
+        expect(reasons, isEmpty);
+        expect(notes.notes[('sys-1', 'app-sess-1')]!.values.single.sends, 2);
         first.dispose();
 
-        reasons.clear();
+        // A restart 90 s later: after two requests the wait is 2 minutes.
+        now = now.add(const Duration(seconds: 90));
         final next = await start();
         await expectLater(next.refresh(), throwsA(isA<ApiException>()));
-        expect(server.refreshes, 2, reason: 'the retry is used up, across the restart');
-        expect(reasons, [AppSignOutReason.renewalNotSaved]);
+        expect(server.refreshes, 2, reason: 'the restart kept the wait');
+        now = now.add(const Duration(seconds: 40));
+        final renewed = await next.refresh();
+        expect(server.refreshes, 3);
+        expect(renewed.refreshToken, server.current);
+        expect(reasons, isEmpty);
         expect(server.reuse, isFalse);
       });
 
@@ -645,10 +664,13 @@ void main() {
         await notes.put('sys-1', 'app-sess-1', spentTokenHash(onDisk.refreshToken), SpentNote(now.subtract(ago)));
       }
 
-      test('a restart inside the grace window sends the token once more and renews', () async {
+      test('a restart sends the noted token once more once its proof is stale, and renews', () async {
         await endedAfterSending(const Duration(seconds: 5));
         final sent = server.refreshes;
         final next = await start();
+        await expectLater(next.refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshes, sent, reason: 'the first request may still arrive');
+        now = now.add(const Duration(minutes: 2));
         final renewed = await next.refresh();
         expect(server.refreshes, sent + 1);
         expect(renewed.refreshToken, server.current);
@@ -656,14 +678,15 @@ void main() {
         expect(reasons, isEmpty);
       });
 
-      test('a restart after the grace window sends nothing and asks to sign in', () async {
-        await endedAfterSending(const Duration(seconds: 25));
+      test('a restart days after a lost answer still sends the token and renews (#1832)', () async {
+        await endedAfterSending(const Duration(days: 3));
         final sent = server.refreshes;
         final next = await start();
-        await expectLater(next.refresh(), throwsA(isA<ApiException>()));
-        expect(server.refreshes, sent, reason: 'past the window the server would read it as stolen');
+        final renewed = await next.refresh();
+        expect(server.refreshes, sent + 1);
+        expect(renewed.refreshToken, server.current);
         expect(server.reuse, isFalse);
-        expect(reasons, [AppSignOutReason.renewalNotSaved]);
+        expect(reasons, isEmpty);
       });
 
       test('a request that never left spends nothing: no note, and the next try renews', () async {
@@ -681,7 +704,7 @@ void main() {
       });
 
       test(
-        'notes that can\'t be written sign nobody out: the renewal goes without them, a lost answer is not tried again',
+        'notes that can\'t be written sign nobody out: the renewal goes without them, a lost answer waits as well',
         () async {
           final first = await start();
           notes.refuseWrites = true;
@@ -696,8 +719,13 @@ void main() {
           server.loseAnswers = 1;
           now = now.add(const Duration(minutes: 11));
           await expectLater(first.refresh(), throwsA(isA<ApiException>()));
-          expect(server.refreshes, 4, reason: 'no retry without a note');
-          expect(reasons, isEmpty, reason: 'as before the notes: nobody is signed out for it');
+          await expectLater(first.refresh(), throwsA(isA<ApiException>()));
+          expect(server.refreshes, 4, reason: 'this run remembers the request');
+          now = now.add(const Duration(minutes: 2));
+          final renewed = await first.refresh();
+          expect(server.refreshes, 5, reason: 'the server answers the token again (#1832)');
+          expect(renewed.refreshToken, server.current);
+          expect(reasons, isEmpty);
         },
       );
 

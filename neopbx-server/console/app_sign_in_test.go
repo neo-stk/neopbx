@@ -173,9 +173,10 @@ func TestAppSessionConcurrentRotationAndLimit(t *testing.T) {
 		phone := newPhoneApp(s)
 		orig := passwordTokens(t, phone.password("olivia", ownerPassword))
 
-		// Fifty concurrent refreshes of one token must keep the session live
-		// and leave exactly one usable token pair.
-		const concurrent = 50
+		// Concurrent refreshes of one token, as many as the server answers
+		// one token, must keep the session live and leave exactly one usable
+		// token pair.
+		const concurrent = 1 + appsession.MaxReissues
 		start := make(chan struct{})
 		results := make(chan answer, concurrent)
 		var wg sync.WaitGroup
@@ -193,7 +194,7 @@ func TestAppSessionConcurrentRotationAndLimit(t *testing.T) {
 
 		pairs := make([]appsession.Pair, 0, concurrent)
 		for res := range results {
-			res.want(t, 200, "concurrent refresh inside grace window")
+			res.want(t, 200, "concurrent refresh of one token")
 			pairs = append(pairs, phoneTokens(t, res.data()))
 		}
 		var winners []appsession.Pair
@@ -209,11 +210,8 @@ func TestAppSessionConcurrentRotationAndLimit(t *testing.T) {
 				t.Fatalf("unexpected /api/me status after concurrent refresh: %d %s", res.status, res.raw)
 			}
 		}
-		if len(winners) != 1 {
+		if len(winners) != 1 || len(losers) != concurrent-1 {
 			t.Fatalf("usable pairs after %d concurrent refreshes = %d, want 1", concurrent, len(winners))
-		}
-		for _, p := range losers {
-			phone.refresh(p.RefreshToken).want(t, 401, "superseded unused refresh token")
 		}
 		next := phoneTokens(t, phone.refresh(winners[0].RefreshToken).want(t, 200, "winning pair still refreshes").data())
 		phone.request("GET", "/api/me", next.AccessToken, "", nil).want(t, 200, "session stays live after concurrent refreshes")
@@ -233,64 +231,142 @@ func TestAppSessionConcurrentRotationAndLimit(t *testing.T) {
 	})
 }
 
-func TestAppSessionRefreshGraceWindowAndReuse(t *testing.T) {
+// refreshRow is a refresh token's row as the server keeps it.
+type refreshRow struct {
+	Spent, Superseded, Reissues int
+	ReplacedBy                  string
+}
+
+// refreshRows reads every refresh token row of a session by its token.
+func refreshRows(t *testing.T, db *store.DB, session string, tokens ...string) map[string]refreshRow {
+	t.Helper()
+	rows := map[string]refreshRow{}
+	for _, tok := range tokens {
+		var row refreshRow
+		var replaced *string
+		err := db.QueryRow(context.Background(), `SELECT spent, superseded, reissues, replaced_by FROM app_refresh_tokens
+			WHERE hash = ? AND session_id = ?`, tokenHash(tok), session).
+			Scan(&row.Spent, &row.Superseded, &row.Reissues, &replaced)
+		if err != nil {
+			continue
+		}
+		if replaced != nil {
+			row.ReplacedBy = *replaced
+		}
+		rows[tok] = row
+	}
+	return rows
+}
+
+func tokenHash(tok string) string {
+	sum := sha256.Sum256([]byte(tok))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// TestAppSessionRefreshReissue covers the answers of #1832 to a refresh:
+// each answer and what it leaves in app_refresh_tokens.
+func TestAppSessionRefreshReissue(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
-
-		reuseEntries := func(sessionID string) []any {
-			return owner.do("GET", "/api/audit-log?action=app_session.refresh_reused&target_id="+sessionID, nil).
-				want(t, 200, "reuse audit").items()
+		entries := func(action, sessionID string) []any {
+			return owner.do("GET", "/api/audit-log?action="+action+"&target_id="+sessionID, nil).
+				want(t, 200, "audit").items()
+		}
+		live := func(sessionID string) bool {
+			var n int
+			if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM app_sessions WHERE id = ?`, sessionID).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n == 1
 		}
 
-		// 1. Retry inside the 20s window with an unused pair keeps the session
-		// and replaces the unused pair; superseded unused tokens do not revoke it.
+		// Never used: a normal rotation.
 		a := newPhoneApp(s)
-		p0 := passwordTokens(t, a.password("olivia", ownerPassword))
-		p1 := phoneTokens(t, a.refresh(p0.RefreshToken).want(t, 200, "first refresh").data())
-		s.clock.Add(5 * time.Second)
-		p2 := phoneTokens(t, a.refresh(p0.RefreshToken).want(t, 200, "retry inside window with unused pair").data())
-		if p2.AccessToken == p1.AccessToken || p2.RefreshToken == p1.RefreshToken || p2.SessionID != p0.SessionID {
-			t.Fatal("grace retry must mint a fresh pair for the same session")
-		}
-		a.request("GET", "/api/me", p1.AccessToken, "", nil).want(t, 401, "replaced unused access token")
-		a.refresh(p1.RefreshToken).want(t, 401, "replaced unused refresh token")
-		a.request("GET", "/api/me", p2.AccessToken, "", nil).want(t, 200, "replacement pair works")
-		p3 := phoneTokens(t, a.refresh(p2.RefreshToken).want(t, 200, "replacement pair rotates").data())
-		a.request("GET", "/api/me", p3.AccessToken, "", nil).want(t, 200, "rotated replacement works")
-		if got := reuseEntries(p0.SessionID); len(got) != 0 {
-			t.Fatalf("unexpected reuse audit entry after grace retry: %v", got)
+		a0 := passwordTokens(t, a.password("olivia", ownerPassword))
+		a1 := phoneTokens(t, a.refresh(a0.RefreshToken).want(t, 200, "rotation").data())
+		if got := refreshRows(t, db, a0.SessionID, a0.RefreshToken, a1.RefreshToken); got[a0.RefreshToken] != (refreshRow{Spent: 1, ReplacedBy: tokenHash(a1.RefreshToken)}) ||
+			got[a1.RefreshToken] != (refreshRow{}) {
+			t.Fatalf("rows after a rotation: %+v", got)
 		}
 
-		// 2. Retry after the 20s window ends the session even when the pair was never used,
-		// and a retry inside the window does not extend the window.
-		b := newPhoneApp(s)
-		b0 := passwordTokens(t, b.password("olivia", ownerPassword))
-		_ = phoneTokens(t, b.refresh(b0.RefreshToken).want(t, 200, "first refresh").data())
-		s.clock.Add(10 * time.Second)
-		b2 := phoneTokens(t, b.refresh(b0.RefreshToken).want(t, 200, "retry at 10s").data())
-		s.clock.Add(10 * time.Second) // 20s since first spend
-		b.refresh(b0.RefreshToken).want(t, 401, "retry after 20s window ends session")
-		b.request("GET", "/api/me", b2.AccessToken, "", nil).want(t, 401, "access ended after window expiry reuse")
-		b.refresh(b2.RefreshToken).want(t, 401, "refresh ended after window expiry reuse")
-		if got := reuseEntries(b0.SessionID); len(got) != 1 {
-			t.Fatalf("expected 1 reuse audit entry after window expiry, got %v", got)
+		// Rotated and re-issuable, a day later: a fresh pair, the unused one
+		// kept as superseded, an audit entry.
+		s.clock.Add(24 * time.Hour)
+		a2 := phoneTokens(t, a.refresh(a0.RefreshToken).want(t, 200, "re-issue a day later").data())
+		owner = s.login("olivia", ownerPassword, "198.51.100.10")
+		if a2.RefreshToken == a1.RefreshToken || a2.SessionID != a0.SessionID {
+			t.Fatal("a re-issue must mint a fresh pair for the same session")
+		}
+		if got := refreshRows(t, db, a0.SessionID, a0.RefreshToken, a1.RefreshToken, a2.RefreshToken); got[a0.RefreshToken] != (refreshRow{Spent: 1, Reissues: 1, ReplacedBy: tokenHash(a2.RefreshToken)}) ||
+			got[a1.RefreshToken] != (refreshRow{Superseded: 1}) || got[a2.RefreshToken] != (refreshRow{}) {
+			t.Fatalf("rows after a re-issue: %+v", got)
+		}
+		a.request("GET", "/api/me", a1.AccessToken, "", nil).want(t, 401, "superseded access token")
+		if got := entries("app_session.refresh_reissued", a0.SessionID); len(got) != 1 {
+			t.Fatalf("re-issue audit entries: %v", got)
 		}
 
-		// 3. Retry inside the window after the produced pair was used on an API call ends the session.
+		// A superseded token with the session's key: the session ends.
+		res := a.refresh(a1.RefreshToken).want(t, 401, "superseded token")
+		if res.code() != "refresh_reused" || live(a0.SessionID) || len(entries("app_session.refresh_reused", a0.SessionID)) != 1 {
+			t.Fatalf("superseded token: code %q, session live %v", res.code(), live(a0.SessionID))
+		}
+		a.request("GET", "/api/me", a2.AccessToken, "", nil).want(t, 401, "newest pair ended with the session")
+		if got := refreshRows(t, db, a0.SessionID, a0.RefreshToken, a1.RefreshToken, a2.RefreshToken); len(got) != 0 {
+			t.Fatalf("rows after the session ended: %+v", got)
+		}
+
+		// Ended: token_invalid, nothing more written.
+		res = a.refresh(a2.RefreshToken).want(t, 401, "token of an ended session")
+		if res.code() != "token_invalid" || len(entries("app_session.refresh_reused", a0.SessionID)) != 1 {
+			t.Fatalf("ended session: code %q", res.code())
+		}
+		// Unknown.
+		if res := a.refresh("npr_"+strings.Repeat("x", 64)).want(t, 401, "unknown token"); res.code() != "token_invalid" {
+			t.Fatalf("unknown token: code %q", res.code())
+		}
+
+		// Child used, then the parent: the session ends.
 		c := newPhoneApp(s)
 		c0 := passwordTokens(t, c.password("olivia", ownerPassword))
 		c1 := phoneTokens(t, c.refresh(c0.RefreshToken).want(t, 200, "first refresh").data())
 		c.request("GET", "/api/me", c1.AccessToken, "", nil).want(t, 200, "use produced pair on API call")
-		s.clock.Add(time.Second)
-		c.refresh(c0.RefreshToken).want(t, 401, "retry after API use ends session")
-		c.request("GET", "/api/me", c1.AccessToken, "", nil).want(t, 401, "access ended after API-use reuse")
-		c.refresh(c1.RefreshToken).want(t, 401, "refresh ended after API-use reuse")
-		if got := reuseEntries(c0.SessionID); len(got) != 1 {
-			t.Fatalf("expected 1 reuse audit entry after API use, got %v", got)
+		if res := c.refresh(c0.RefreshToken).want(t, 401, "parent after its child was used"); res.code() != "refresh_reused" {
+			t.Fatalf("parent after use: code %q", res.code())
+		}
+		if live(c0.SessionID) || len(entries("app_session.refresh_reused", c0.SessionID)) != 1 {
+			t.Fatal("a parent after its child was used must end the session with an audit entry")
 		}
 
-		// 4. Retry inside the window after the produced pair was used on a socket upgrade ends the session.
+		// An older ancestor while the newest pair is unused: the session ends.
+		e := newPhoneApp(s)
+		e0 := passwordTokens(t, e.password("olivia", ownerPassword))
+		e1 := phoneTokens(t, e.refresh(e0.RefreshToken).want(t, 200, "first refresh").data())
+		phoneTokens(t, e.refresh(e1.RefreshToken).want(t, 200, "second refresh").data())
+		if res := e.refresh(e0.RefreshToken).want(t, 401, "ancestor"); res.code() != "refresh_reused" || live(e0.SessionID) {
+			t.Fatalf("ancestor: code %q", res.code())
+		}
+
+		// Another install's key: token_invalid, nothing revoked, rows unchanged.
+		k := newPhoneApp(s)
+		k0 := passwordTokens(t, k.password("olivia", ownerPassword))
+		k1 := phoneTokens(t, k.refresh(k0.RefreshToken).want(t, 200, "first refresh").data())
+		before := refreshRows(t, db, k0.SessionID, k0.RefreshToken, k1.RefreshToken)
+		for _, tok := range []string{k0.RefreshToken, k1.RefreshToken} {
+			if res := newPhoneApp(s).refresh(tok).want(t, 401, "another key"); res.code() != "token_invalid" {
+				t.Fatalf("another key: code %q", res.code())
+			}
+		}
+		if after := refreshRows(t, db, k0.SessionID, k0.RefreshToken, k1.RefreshToken); fmt.Sprint(after) != fmt.Sprint(before) || !live(k0.SessionID) {
+			t.Fatalf("another key changed the rows: %+v, want %+v", after, before)
+		}
+		k.request("GET", "/api/me", k1.AccessToken, "", nil).want(t, 200, "session kept after another key")
+		if got := entries("app_session.refresh_reused", k0.SessionID); len(got) != 0 {
+			t.Fatalf("another key wrote a reuse entry: %v", got)
+		}
+
+		// The produced pair used on a socket upgrade counts as used.
 		d := newPhoneApp(s)
 		d0 := passwordTokens(t, d.password("olivia", ownerPassword))
 		d1 := phoneTokens(t, d.refresh(d0.RefreshToken).want(t, 200, "first refresh").data())
@@ -311,24 +387,11 @@ func TestAppSessionRefreshGraceWindowAndReuse(t *testing.T) {
 		s.clock.Add(time.Second)
 		d.refresh(d0.RefreshToken).want(t, 401, "retry after socket upgrade ends session")
 		d.request("GET", "/api/me", d1.AccessToken, "", nil).want(t, 401, "access ended after socket-use reuse")
-		if got := reuseEntries(d0.SessionID); len(got) != 1 {
+		if got := entries("app_session.refresh_reused", d0.SessionID); len(got) != 1 {
 			t.Fatalf("expected 1 reuse audit entry after socket upgrade, got %v", got)
 		}
 
-		// 5. An older ancestor ends the session even inside the window while the newest pair is unused.
-		e := newPhoneApp(s)
-		e0 := passwordTokens(t, e.password("olivia", ownerPassword))
-		e1 := phoneTokens(t, e.refresh(e0.RefreshToken).want(t, 200, "first refresh").data())
-		e2 := phoneTokens(t, e.refresh(e1.RefreshToken).want(t, 200, "second refresh").data())
-		s.clock.Add(time.Second)
-		e.refresh(e0.RefreshToken).want(t, 401, "ancestor refresh ends session")
-		e.request("GET", "/api/me", e2.AccessToken, "", nil).want(t, 401, "newest access ended by ancestor reuse")
-		e.refresh(e2.RefreshToken).want(t, 401, "newest refresh ended by ancestor reuse")
-		if got := reuseEntries(e0.SessionID); len(got) != 1 {
-			t.Fatalf("expected 1 reuse audit entry for ancestor, got %v", got)
-		}
-
-		// 6. A request without a valid proof never ends a session, even for a spent token past the window.
+		// A request without a valid proof never ends a session, even for a spent token whose child was used.
 		f := newPhoneApp(s)
 		f0 := passwordTokens(t, f.password("olivia", ownerPassword))
 		firstProof := f.dpop("POST", pbxOrigin+"/api/app/refresh", f0.RefreshToken)
@@ -355,8 +418,64 @@ func TestAppSessionRefreshGraceWindowAndReuse(t *testing.T) {
 		f.request("GET", "/api/me", f1.AccessToken, "", nil).want(t, 200, "session survived invalid proofs")
 		f2 := phoneTokens(t, f.refresh(f1.RefreshToken).want(t, 200, "session still refreshes after invalid proofs").data())
 		f.request("GET", "/api/me", f2.AccessToken, "", nil).want(t, 200, "rotated session alive")
-		if got := reuseEntries(f0.SessionID); len(got) != 0 {
+		if got := entries("app_session.refresh_reused", f0.SessionID); len(got) != 0 {
 			t.Fatalf("invalid proofs wrote reuse audit entry: %v", got)
+		}
+	})
+}
+
+// TestAppSessionRefreshLateFirstRequest: a request that arrives after its
+// own retry was answered and the new pair used ends the session as reuse,
+// while its proof is still inside the server's window. The app therefore
+// sends a token again only once every proof sent with it is stale (#1832).
+func TestAppSessionRefreshLateFirstRequest(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		s.setup()
+		a := newPhoneApp(s)
+		p0 := passwordTokens(t, a.password("olivia", ownerPassword))
+		s.clock.Add(time.Minute)
+		late := a.dpop("POST", pbxOrigin+"/api/app/refresh", p0.RefreshToken)
+		s.clock.Add(10 * time.Second)
+		p1 := phoneTokens(t, a.refresh(p0.RefreshToken).want(t, 200, "the retry, answered first").data())
+		a.request("GET", "/api/me", p1.AccessToken, "", nil).want(t, 200, "the new pair in use")
+		a.headers = map[string]string{"X-NeoPBX-App-Version": "1", "DPoP": late}
+		res := a.send("POST", "/api/app/refresh", map[string]string{"refresh_token": p0.RefreshToken}, "").
+			want(t, 401, "the first request, late")
+		if res.code() != "refresh_reused" {
+			t.Fatalf("late first request: code %q", res.code())
+		}
+		a.request("GET", "/api/me", p1.AccessToken, "", nil).want(t, 401, "the session ended")
+	})
+}
+
+// TestAppSessionRefreshReissueBound: a token is answered again at most
+// MaxReissues times while none of its pairs is used; once more ends the
+// session with its own code (#1832).
+func TestAppSessionRefreshReissueBound(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		a := newPhoneApp(s)
+		p0 := passwordTokens(t, a.password("olivia", ownerPassword))
+		phoneTokens(t, a.refresh(p0.RefreshToken).want(t, 200, "rotation").data())
+		for i := range appsession.MaxReissues {
+			s.clock.Add(time.Minute)
+			phoneTokens(t, a.refresh(p0.RefreshToken).want(t, 200, fmt.Sprintf("re-issue %d", i+1)).data())
+		}
+		s.clock.Add(time.Minute)
+		if res := a.refresh(p0.RefreshToken).want(t, 401, "one re-issue too many"); res.code() != "session_not_kept" {
+			t.Fatalf("one re-issue too many: code %q", res.code())
+		}
+		var n int
+		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM app_sessions WHERE id = ?`, p0.SessionID).Scan(&n); err != nil || n != 0 {
+			t.Fatalf("session after one re-issue too many: %d %v", n, err)
+		}
+		audit := func(action string) int {
+			return len(owner.do("GET", "/api/audit-log?action="+action+"&target_id="+p0.SessionID, nil).want(t, 200, "audit").items())
+		}
+		if audit("app_session.not_kept") != 1 || audit("app_session.refresh_reissued") != appsession.MaxReissues || audit("app_session.refresh_reused") != 0 {
+			t.Fatalf("audit: not_kept %d, reissued %d, reused %d", audit("app_session.not_kept"), audit("app_session.refresh_reissued"), audit("app_session.refresh_reused"))
 		}
 	})
 }

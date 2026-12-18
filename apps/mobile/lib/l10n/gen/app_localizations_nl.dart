@@ -3914,7 +3914,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get signInSessionMigrated => 'De app heeft het aanmelden vernieuwd, dus je moet je opnieuw aanmelden.';
 
   @override
-  String get signInSessionNotSaved => 'Je vernieuwde sessie kon niet worden opgeslagen. Meld je opnieuw aan.';
+  String get signInSessionNotSaved =>
+      'De nieuwe aanmelding kon niet op dit apparaat worden opgeslagen. Ontgrendel het apparaat of zijn sleutelhanger, controleer de opslag en meld je daarna opnieuw aan.';
+
+  @override
+  String get signInSessionReused =>
+      'Er is een oudere kopie van deze aanmelding gebruikt, daarom is ze voor de veiligheid beëindigd. Meld je opnieuw aan en kijk bij Sessies naar apparaten die je niet kent.';
+
+  @override
+  String get signInSessionUnknown => 'Deze telefooncentrale kent deze aanmelding niet meer. Meld je opnieuw aan.';
 
   @override
   String get signInSetupNewPassword => 'Nieuw wachtwoord';

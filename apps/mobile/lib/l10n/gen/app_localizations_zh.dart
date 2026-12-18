@@ -3826,7 +3826,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInSessionMigrated => '应用已更新登录方式，因此需要重新登录。';
 
   @override
-  String get signInSessionNotSaved => '无法保存续期后的会话。请重新登录。';
+  String get signInSessionNotSaved => '无法在此设备上保存新的登录。请解锁设备或其钥匙串，检查存储空间，然后重新登录。';
+
+  @override
+  String get signInSessionReused => '此登录的旧副本被使用了，为安全起见已将其结束。请重新登录，并在会话中检查是否有你不认识的设备。';
+
+  @override
+  String get signInSessionUnknown => '此电话系统已不再识别此登录。请重新登录。';
 
   @override
   String get signInSetupNewPassword => '新密码';
@@ -8363,7 +8369,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get signInSessionMigrated => 'App 已更新登入方式，因此需要重新登入。';
 
   @override
-  String get signInSessionNotSaved => '無法儲存續期後的工作階段。請重新登入。';
+  String get signInSessionNotSaved => '無法在此裝置上儲存新的登入。請解鎖裝置或其鑰匙圈，檢查儲存空間，然後重新登入。';
+
+  @override
+  String get signInSessionReused => '此登入的舊副本被使用了，為了安全已將其結束。請重新登入，並在會話中檢查是否有你不認識的裝置。';
+
+  @override
+  String get signInSessionUnknown => '此電話系統已不再識別此登入。請重新登入。';
 
   @override
   String get signInSetupNewPassword => '新密碼';

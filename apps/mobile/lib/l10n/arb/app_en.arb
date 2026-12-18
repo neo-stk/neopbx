@@ -5578,9 +5578,17 @@
   "@signInSessionMigrated": {
     "description": "Product key mobile.sign_in.session_migrated"
   },
-  "signInSessionNotSaved": "Your renewed session could not be saved. Please sign in again.",
+  "signInSessionNotSaved": "The new sign-in couldn't be stored on this device. Unlock the device or its keyring, check its storage, then sign in again.",
   "@signInSessionNotSaved": {
     "description": "Product key mobile.sign_in.session_not_saved"
+  },
+  "signInSessionReused": "An older copy of this sign-in was used, so it was ended for safety. Sign in again, and check Sessions for devices you don't know.",
+  "@signInSessionReused": {
+    "description": "Product key mobile.sign_in.session_reused"
+  },
+  "signInSessionUnknown": "This phone system no longer knows this sign-in. Sign in again.",
+  "@signInSessionUnknown": {
+    "description": "Product key mobile.sign_in.session_unknown"
   },
   "signInSetupNewPassword": "New password",
   "@signInSetupNewPassword": {

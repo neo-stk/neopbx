@@ -7114,8 +7114,20 @@ abstract class AppLocalizations {
   /// Product key mobile.sign_in.session_not_saved
   ///
   /// In en, this message translates to:
-  /// **'Your renewed session could not be saved. Please sign in again.'**
+  /// **'The new sign-in couldn\'t be stored on this device. Unlock the device or its keyring, check its storage, then sign in again.'**
   String get signInSessionNotSaved;
+
+  /// Product key mobile.sign_in.session_reused
+  ///
+  /// In en, this message translates to:
+  /// **'An older copy of this sign-in was used, so it was ended for safety. Sign in again, and check Sessions for devices you don\'t know.'**
+  String get signInSessionReused;
+
+  /// Product key mobile.sign_in.session_unknown
+  ///
+  /// In en, this message translates to:
+  /// **'This phone system no longer knows this sign-in. Sign in again.'**
+  String get signInSessionUnknown;
 
   /// Product key mobile.sign_in.setup_new_password
   ///
