@@ -723,6 +723,28 @@ func TestADevicesRedirectDivertsACallThatRingsTheExtensionAlone(t *testing.T) {
 	h.assertClean()
 }
 
+// The redirect of an extension's only device diverts the call also when
+// Asterisk sends the hang-up request (cause 23) before the Dial event that
+// names the number: the leg waits for its end (#282).
+func TestARedirectDivertsWhenTheHangupComesBeforeTheNumber(t *testing.T) {
+	h := newHarness(t)
+	erin := h.user("erin", "205", "Erin")
+	h.device(erin, "e1", fake.Behaviour{RespondAfter: time.Second, Redirect: "204", RedirectHangupFirst: true})
+	h.c1.Dial("205")
+	h.advance(2 * time.Second)
+	if !h.d1.Ringing() {
+		t.Fatal("dave does not ring after erin's redirect")
+	}
+	h.d1.Answer()
+	h.settle()
+	if !h.c1.TalksTo(h.d1) {
+		t.Fatal("the caller does not talk to dave")
+	}
+	h.c1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
 // A redirect the divert refuses (an emergency number, the extension
 // itself, a number nobody has) is the device's decline: declined on every
 // device, and the busy rule takes the call (#282).
