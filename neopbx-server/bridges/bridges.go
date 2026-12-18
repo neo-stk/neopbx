@@ -47,6 +47,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // The modes of a bridge.
@@ -411,8 +412,11 @@ func validHost(h string) bool {
 // checkStore refuses what clashes with the rest of the store: a name or a
 // prefix another bridge has, a prefix that overlaps another's, a prefix an
 // internal number starts with, a prefix that starts like a number of the
-// outside world, a department that does not exist.
-func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
+// outside world, a department that does not exist. The prefix is checked
+// only when it is new (prefix true): a bridge saved before a check got
+// stricter can still be renamed and switched off, and the engine never
+// sends a help line across a bridge anyway.
+func checkStore(ctx context.Context, q store.Querier, b Bridge, prefix bool) error {
 	var n int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM bridges WHERE lower(name) = lower(?) AND id <> ?`, b.Name, b.ID).Scan(&n); err != nil {
 		return err
@@ -428,7 +432,7 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
 			return ErrDepartment
 		}
 	}
-	if b.Prefix == "" {
+	if b.Prefix == "" || !prefix {
 		return nil
 	}
 	plan, err := calling.Plan(ctx, q)
@@ -439,13 +443,27 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
 	// start numbers of the outside world, and emergency numbers must never
 	// reach another server. A country without a national prefix (Italy,
 	// Luxembourg) has none to compare.
-	for _, pre := range slices.Concat([]string{plan.NationalPrefix, plan.InternationalPrefix}, plan.EmergencyPlan.DialledPrefixes) {
+	for _, pre := range []string{plan.NationalPrefix, plan.InternationalPrefix} {
 		if pre != "" && strings.HasPrefix(b.Prefix, pre) {
 			return ErrPrefixOutsideLine
 		}
 	}
-	for _, e := range plan.EmergencyPlan.Numbers {
-		if strings.HasPrefix(e, b.Prefix) {
+	// Nor may a prefix take an emergency number or a help line of the
+	// server's country or of a site's own (#1827): the engine routes a
+	// bridge's prefix before it looks at help lines, so 116 would send
+	// 116 117 to the other server.
+	plans := []*numbering.Plan{plan}
+	sites, err := calling.SiteCountries(ctx, q)
+	if err != nil {
+		return err
+	}
+	for _, c := range sites {
+		if p, err := numbering.Get(c); err == nil {
+			plans = append(plans, p)
+		}
+	}
+	for _, p := range plans {
+		if takesEmergencyOrHelpLine(p, b.Prefix) {
 			return ErrPrefixOutsideLine
 		}
 	}
@@ -483,6 +501,28 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
 	return nil
 }
 
+// takesEmergencyOrHelpLine reports whether a bridge prefix would take an
+// emergency number or a help line of the plan, in a form people dial, or
+// starts with a prefix dialled before an emergency number.
+func takesEmergencyOrHelpLine(p *numbering.Plan, prefix string) bool {
+	for _, pre := range p.EmergencyPlan.DialledPrefixes {
+		if pre != "" && strings.HasPrefix(prefix, pre) {
+			return true
+		}
+	}
+	for _, e := range p.EmergencyPlan.Numbers {
+		if strings.HasPrefix(e, prefix) {
+			return true
+		}
+	}
+	for f := range p.HelpLineForms() {
+		if strings.HasPrefix(f, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // Create stores a new bridge. An accept bridge gets a password of its own;
 // a register bridge takes the password of the pairing code.
 func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password string) (int64, error) {
@@ -491,7 +531,7 @@ func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password stri
 	if err := b.check(); err != nil {
 		return 0, err
 	}
-	if err := checkStore(ctx, tx, b); err != nil {
+	if err := checkStore(ctx, tx, b, true); err != nil {
 		return 0, err
 	}
 	if b.Mode == ModeAccept && password == "" {
@@ -533,7 +573,13 @@ func Update(ctx context.Context, tx *store.Tx, b Bridge) error {
 	if err := b.check(); err != nil {
 		return err
 	}
-	if err := checkStore(ctx, tx, b); err != nil {
+	var saved string
+	if err := tx.QueryRow(ctx, `SELECT prefix FROM bridges WHERE id = ?`, b.ID).Scan(&saved); errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	if err := checkStore(ctx, tx, b, b.Prefix != saved); err != nil {
 		return err
 	}
 	res, err := tx.Exec(ctx, `UPDATE bridges SET name = ?, prefix = ?, send_prepend = ?, exposed = ?, host = ?, port = ?, transport = ?,

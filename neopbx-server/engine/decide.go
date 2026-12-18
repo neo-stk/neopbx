@@ -195,8 +195,12 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		return d, err
 	}
 	// The other side of a bridge: its prefix and one of its numbers.
-	if bd, ok := decideBridge(r, u, d); ok {
-		return bd, nil
+	// A help line never goes across a bridge (#1827): of the server's
+	// country or the device's, also after an outside line.
+	if !d.HelpLine && !r.helpLineAhead(d.Dialled, dev, u.DepartmentID) {
+		if bd, ok := decideBridge(r, u, d); ok {
+			return bd, nil
+		}
 	}
 	if r == nil || r.Plan == nil {
 		d.Kind = DecideUnknown
@@ -640,4 +644,35 @@ func cannotHideOnly(trunks []TrunkChoice) bool {
 		}
 	}
 	return hide
+}
+
+// helpLineAhead reports whether a dialled number reads as a help line of
+// the server's country or of the device's, as dialled or after an outside
+// line's prefix.
+func (r *Routing) helpLineAhead(dialled string, dev Device, department string) bool {
+	if r == nil || r.Plan == nil {
+		return false
+	}
+	plans := []*numbering.Plan{r.Plan}
+	if r.siteCountry(dev) {
+		if p, err := numbering.Get(dev.Country); err == nil {
+			plans = append(plans, p)
+		}
+	}
+	keys := []string{dialled}
+	for _, l := range OutsideLines(r.Outbound, department) {
+		if l.Digits == 0 && l.Prefix != "" {
+			if rest, ok := strings.CutPrefix(dialled, l.Prefix); ok && rest != "" {
+				keys = append(keys, rest)
+			}
+		}
+	}
+	for _, p := range plans {
+		for _, k := range keys {
+			if _, ok := p.HelpLine(k); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
