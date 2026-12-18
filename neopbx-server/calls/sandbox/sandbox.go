@@ -491,6 +491,62 @@ func (s *Sandbox) ExtraNetwork(ctx context.Context, role string) (string, string
 	return name, n.IPAM.Config[0].Subnet, nil
 }
 
+// IPv6Network makes an internal network of the run with IPv6 on, for a
+// container that needs a global IPv6 address of its own, as a hosted
+// server has: Asterisk then sees an IPv6 host address. Like the run's
+// network it has no route out, and the run removes it at the end. It
+// returns the network's name and its IPv4 range, for fixed addresses
+// there (FixedIP).
+func (s *Sandbox) IPv6Network(ctx context.Context, role string) (string, string, error) {
+	name := s.Name(role)
+	labels := map[string]string{LabelRun: s.Run}
+	var err error
+	for range 5 {
+		b := make([]byte, 5)
+		if _, err = rand.Read(b); err != nil {
+			return "", "", err
+		}
+		subnet6 := fmt.Sprintf("fd%02x:%02x%02x:%02x%02x::/64", b[0], b[1], b[2], b[3], b[4])
+		// Docker picks the IPv4 range; made again with it, the network
+		// gives fixed IPv4 addresses (createNetwork)
+		if _, err = s.Docker.CreateIPv6Network(ctx, name, "", subnet6, labels); err != nil {
+			continue
+		}
+		n, ierr := s.Docker.InspectNetwork(ctx, name)
+		if rerr := s.Docker.RemoveNetwork(ctx, name); rerr != nil {
+			return "", "", rerr
+		}
+		if ierr != nil {
+			return "", "", ierr
+		}
+		subnet4 := ""
+		for _, c := range n.IPAM.Config {
+			if !strings.Contains(c.Subnet, ":") {
+				subnet4 = c.Subnet
+			}
+		}
+		if subnet4 == "" {
+			return "", "", fmt.Errorf("sandbox: network %s has no IPv4 range", name)
+		}
+		if _, err = s.Docker.CreateIPv6Network(ctx, name, subnet4, subnet6, labels); err != nil {
+			continue
+		}
+		n, err = s.Docker.InspectNetwork(ctx, name)
+		if err != nil {
+			return "", "", err
+		}
+		if !n.Internal {
+			_ = s.Docker.RemoveNetwork(ctx, name)
+			return "", "", fmt.Errorf("sandbox: network %s is not internal", name)
+		}
+		s.mu.Lock()
+		s.Docker = s.Docker.AlsoNetwork(name)
+		s.mu.Unlock()
+		return name, subnet4, nil
+	}
+	return "", "", err
+}
+
 // FixedIP returns the n-th address from the top of a range, as NewIP does
 // on the run's network, for a container on another network of the run.
 func FixedIP(cidr string, n int) (string, error) { return fixedIP(cidr, n) }

@@ -56,6 +56,11 @@ type AsteriskSpec struct {
 	// IP is the container's address, from Sandbox.NewIP, for a
 	// configuration that names it. Empty lets Docker choose.
 	IP string
+	// AlsoOn are more networks of the run the container joins before
+	// Asterisk starts (Sandbox.IPv6Network), each with a fixed IPv4
+	// address or none, so Asterisk sees their addresses as its own from
+	// the start.
+	AlsoOn map[string]string
 }
 
 // Asterisk is an Asterisk container on the sandbox network.
@@ -120,6 +125,11 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 		return nil, err
 	}
 	a := &Asterisk{s: s, ID: id, Name: name, Role: spec.Role, logFiles: spec.LogFiles}
+	for n, ip := range spec.AlsoOn {
+		if err := s.Docker.ConnectNetwork(ctx, n, id, ip); err != nil {
+			return a, err
+		}
+	}
 	for _, u := range spec.Uploads {
 		if err := a.Put(ctx, u); err != nil {
 			return a, err
