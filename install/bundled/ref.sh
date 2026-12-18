@@ -2,7 +2,7 @@
 # Prints the registry tag of a bundled build (#2257) for the recipe in this
 # checkout: "<version>-<first 12 hex digits of the recipe hash>", for
 # example 1.25.0-3f2a9c1d0b7e. .github/workflows/native-bundled.yml
-# publishes each tarball as ghcr.io/neodeskapp/neopbx-NAME:<tag>-linux-ARCH,
+# publishes, on main, each tarball as ghcr.io/neodeskapp/neopbx-NAME:<tag>-linux-ARCH,
 # one blob whose digest is the tarball's SHA-256, which install/neopbx.sh
 # pins. A changed recipe makes a new tag; a published tag never moves.
 #

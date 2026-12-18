@@ -378,8 +378,8 @@ bundled builds builds and checks them for a pull request that changes `install/b
 runs them on Debian 12 and 13 and Ubuntu 22.04 and 24.04, including Valkey on 127.0.0.1 with a
 password, no persistence and a memory limit. On main it publishes them as
 `ghcr.io/neodeskapp/neopbx-NAME:<version>-<recipe hash>-linux-ARCH` (`install/bundled/ref.sh`): one
-blob per tarball, so the digest is the tarball's SHA-256. A published tag never moves, and the pull
-request that changes the recipe pins the new digests in `install/neopbx.sh`. CI's native install
+blob per tarball, so the digest is the tarball's SHA-256. A published tag never moves, and a pull request
+after the recipe's pins the new digests in `install/neopbx.sh`. CI's native install
 downloads them by those pins for its dial-in part.
 
 `install/bundled/check-pins.sh` fails when a tag no longer names its pinned commit, or when the
