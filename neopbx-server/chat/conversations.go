@@ -103,33 +103,14 @@ func reachable(ctx context.Context, q store.Querier, v Viewer, account int64) er
 }
 
 // sameCompany refuses, in multi-company mode, a set of accounts from
-// more than one company. Accounts with a system role belong to the host
-// and count for none.
-func sameCompany(ctx context.Context, q store.Querier, multi bool, accounts []int64) error {
-	if !multi {
-		return nil
+// more than one company (access.OneCompany).
+func sameCompany(ctx context.Context, q store.Querier, accounts []int64) error {
+	one, err := access.OneCompany(ctx, q, accounts)
+	if err != nil {
+		return err
 	}
-	company := int64(0)
-	for _, id := range accounts {
-		var role string
-		if err := q.QueryRow(ctx, `SELECT system_role FROM accounts WHERE id = ?`, id).Scan(&role); err != nil {
-			return err
-		}
-		if role != "" {
-			continue
-		}
-		var dept int64
-		err := q.QueryRow(ctx, `SELECT department_id FROM memberships WHERE account_id = ? ORDER BY department_id LIMIT 1`, id).Scan(&dept)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if company != 0 && dept != company {
-			return ErrCrossesCompanies
-		}
-		company = dept
+	if !one {
+		return ErrCrossesCompanies
 	}
 	return nil
 }
@@ -445,7 +426,7 @@ func (s *Service) createDirect(ctx context.Context, v Viewer, act auditlog.Actor
 		if err := reachable(ctx, tx, v, other); err != nil {
 			return err
 		}
-		if err := sameCompany(ctx, tx, v.MultiCompany, []int64{v.AccountID, other}); err != nil {
+		if err := sameCompany(ctx, tx, []int64{v.AccountID, other}); err != nil {
 			return err
 		}
 		key := directKey(v.AccountID, other)
@@ -529,7 +510,7 @@ func (s *Service) createGroup(ctx context.Context, v Viewer, act auditlog.Actor,
 				return err
 			}
 		}
-		if err := sameCompany(ctx, tx, v.MultiCompany, append([]int64{v.AccountID}, ids...)); err != nil {
+		if err := sameCompany(ctx, tx, append([]int64{v.AccountID}, ids...)); err != nil {
 			return err
 		}
 		now := s.now()
@@ -537,6 +518,15 @@ func (s *Service) createGroup(ctx context.Context, v Viewer, act auditlog.Actor,
 		if id, err = tx.Insert(ctx, `INSERT INTO chat_conversations (kind, title, created_by, state, created_at, updated_at)
 			VALUES ('group', ?, ?, 'open', ?, ?)`, title, v.AccountID, store.TimeValue(now), store.TimeValue(now)); err != nil {
 			return err
+		}
+		// In multi-company mode the group keeps the company its creator
+		// has now (#766)
+		if multi, err := access.MultiCompany(ctx, tx); err != nil {
+			return err
+		} else if multi {
+			if _, err := tx.Exec(ctx, `UPDATE chat_conversations SET company_id = `+groupCompanySQL("?")+` WHERE id = ?`, v.AccountID, id); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO chat_members (conversation_id, account_id, role, joined_at) VALUES (?, ?, 'owner', ?)`,
 			id, v.AccountID, store.TimeValue(now)); err != nil {
@@ -761,7 +751,7 @@ func (s *Service) AddMember(ctx context.Context, v Viewer, act auditlog.Actor, i
 		if len(members)+1 > MaxGroupMembers {
 			return ErrTooManyMembers
 		}
-		if err := sameCompany(ctx, tx, v.MultiCompany, append(members, account)); err != nil {
+		if err := sameCompany(ctx, tx, append(members, account)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO chat_members (conversation_id, account_id, role, joined_at) VALUES (?, ?, 'member', ?)`,

@@ -272,8 +272,9 @@ func (s *Service) loadGrants(ctx context.Context, account int64) (*access.Grants
 }
 
 // worldMaxAge is how long World answers from its last reading. Changes
-// of extensions and devices empty it at once (Invalidate); changes of
-// departments, roles and memberships show after this time.
+// of extensions, devices, memberships and multi-company mode empty it at
+// once (Invalidate, events.TypeAccessChanged); changes of departments and
+// roles show after this time.
 const worldMaxAge = 5 * time.Second
 
 // World returns a recent reading of the store.
@@ -338,12 +339,21 @@ func (s *Service) port() asterisk.Port {
 func (s *Service) Run(ctx context.Context) error {
 	tick := time.NewTicker(s.o.Refresh)
 	defer tick.Stop()
+	// A move between companies reads the store again at once (#766)
+	var moved <-chan events.Event
+	if s.o.Bus != nil {
+		sub := s.o.Bus.Subscribe(events.TypeAccessChanged)
+		defer s.o.Bus.Unsubscribe(sub)
+		moved = sub.Ch
+	}
 	s.step(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-s.kick:
+		case <-moved:
+			s.refresh(ctx)
 		case <-tick.C:
 			s.refresh(ctx)
 		}

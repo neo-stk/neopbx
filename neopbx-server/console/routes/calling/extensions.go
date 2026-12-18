@@ -173,6 +173,9 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	if x.AccountID != nil {
+		h.d.AccessChanged()
+	}
 	h.answerExtension(w, r, id, http.StatusCreated)
 }
 
@@ -245,6 +248,7 @@ func (h *handlers) bulkExtensions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.s.Changed()
+	h.d.AccessChanged()
 	out := bulkResult{Items: []calling.Extension{}}
 	for _, id := range ids {
 		x, err := calling.GetExtension(r.Context(), h.d.Store, id)
@@ -331,10 +335,22 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var moved calling.MoveEffect
+	var keys routeutil.PhoneKeys
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := keys.Before(r.Context(), tx); err != nil {
+			return err
+		}
 		var err error
 		moved, err = h.s.UpdateExtension(r.Context(), tx, x)
 		if err != nil {
+			return err
+		}
+		// In multi-company mode a move to another company leaves the
+		// person behind (#766)
+		if x, err = calling.GetExtension(r.Context(), tx, x.ID); err != nil {
+			return err
+		}
+		if err := keys.After(r.Context(), tx); err != nil {
 			return err
 		}
 		// A device the move took off a DECT base of the department it
@@ -377,6 +393,10 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 	if len(moved.Phones) > 0 && h.d.TellPhones != nil {
 		h.d.TellPhones(r, moved.Phones)
 	}
+	if moved.Reassigned || x.DepartmentID != from {
+		h.d.AccessChanged()
+	}
+	keys.Resync(r, h.d, "extension_moved")
 	h.answerExtension(w, r, x.ID, http.StatusOK)
 }
 
@@ -395,6 +415,9 @@ func (h *handlers) deleteExtension(w http.ResponseWriter, r *http.Request) {
 				"references_cleared": rel.Cleared, "references_deleted": rel.Deleted}})
 	}) {
 		return
+	}
+	if x.AccountID != nil {
+		h.d.AccessChanged()
 	}
 	kit.OK(w, r, nil)
 }

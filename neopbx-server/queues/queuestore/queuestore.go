@@ -383,7 +383,8 @@ type Filter struct {
 	// Search matches the number or the name.
 	Search       string
 	DepartmentID int64
-	// ExtensionID keeps the queues the extension is an agent of.
+	// ExtensionID keeps the queues the extension is an agent of, in
+	// multi-company mode those of its company (#766).
 	ExtensionID int64
 	// IDs, when not empty, keeps only these queues.
 	IDs []int64
@@ -402,8 +403,8 @@ func List(ctx context.Context, q store.Querier, scope access.Scope, f Filter, li
 		args = append(args, f.DepartmentID)
 	}
 	if f.ExtensionID != 0 {
-		cond += ` AND q.id IN (SELECT queue_id FROM queue_agents WHERE extension_id = ?)`
-		args = append(args, f.ExtensionID)
+		cond += ` AND q.id IN (SELECT queue_id FROM queue_agents WHERE extension_id = ?) AND ` + access.ExtensionInCompanySQL("?", "q.department_id")
+		args = append(args, f.ExtensionID, f.ExtensionID)
 	}
 	if len(f.IDs) > 0 {
 		in, inArgs := store.In(f.IDs)

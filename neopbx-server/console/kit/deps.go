@@ -104,6 +104,11 @@ type Deps struct {
 	// routes, nil without them.
 	TellPhones func(r *http.Request, phones []calling.MovedPhone)
 
+	// ResyncPhones sends the phones, by id, the check-sync NOTIFY after a
+	// change of the keys their files hold (#766), and audits it with the
+	// reason; set by the provisioning routes, nil without them.
+	ResyncPhones func(r *http.Request, phones []string, reason string)
+
 	// Certs holds the server's certificate (package certs). nil in tests
 	// that do not need it.
 	Certs *certs.Manager
@@ -157,6 +162,18 @@ func (d *Deps) DefaultLanguage() string {
 		return d.Config.DefaultLanguage
 	}
 	return "en"
+}
+
+// AccessChanged says, after the commit, that who belongs where changed: a
+// membership, a system role, an extension's person or multi-company mode
+// (#766). The presence world goes at once, so the next read is current;
+// the event (events.TypeAccessChanged) makes the event sockets drop the
+// grants they hold and the voicemail service read its boxes again.
+func (d *Deps) AccessChanged() {
+	if d.Presence != nil {
+		d.Presence.Invalidate()
+	}
+	d.Bus.AccessChanged()
 }
 
 // Job adds background work that runs while the server does. run must

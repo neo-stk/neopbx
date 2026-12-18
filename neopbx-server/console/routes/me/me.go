@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -903,12 +905,45 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var released []calling.Unassigned
+	var keys routeutil.PhoneKeys
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if in.MultiCompany != nil {
+			was, err := access.MultiCompany(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if err := keys.Before(ctx, tx); err != nil {
+				return err
+			}
 			if err := access.SetMultiCompany(ctx, tx, *in.MultiCompany); err != nil {
 				return err
 			}
 			changed = append(changed, "multi_company")
+			if !was && *in.MultiCompany {
+				// Groups without a department keep their creator's
+				// company of now; an extension whose person is not in its
+				// company stays there without them (#766)
+				if err := chat.StoreGroupCompanies(ctx, tx); err != nil {
+					return err
+				}
+				if released, err = routeutil.ReleaseOutsideCompany(r, h.d, tx, 0); err != nil {
+					return err
+				}
+				// What stops counting the moment the mode goes on
+				links, err := inactiveLinks(ctx, tx)
+				if err != nil {
+					return err
+				}
+				if err := auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "settings.multi_company_links_inactive",
+					TargetType: "settings", TargetID: "accounts", Details: map[string]any{"links": links,
+						"unassigned_extensions": len(released)}}); err != nil {
+					return err
+				}
+			}
+			if err := keys.After(ctx, tx); err != nil {
+				return err
+			}
 		}
 		for k, v := range values {
 			if err := store.PutConfigProved(ctx, tx, signinsettings.ProofOf(r), k, v, h.a.Now()); err != nil {
@@ -924,12 +959,13 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "settings.accounts_changed", TargetType: "settings",
 			TargetID: "accounts", Details: map[string]any{"changed": changed}})
 	})
+	var refusal *access.MultiCompanyRefusal
 	switch {
-	case errors.Is(err, access.ErrManyMemberships):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.many_memberships", "many_memberships")
+	case errors.As(err, &refusal) && errors.Is(err, access.ErrManyMemberships):
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.many_memberships", kit.Vars{"accounts": firstNames(refusal.Names, ", ")}), "many_memberships")
 		return
-	case errors.Is(err, access.ErrRangesOverlap):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.number_ranges_overlap", "number_ranges_overlap")
+	case errors.As(err, &refusal) && errors.Is(err, access.ErrRangesOverlap):
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.multi_company_ranges_overlap", kit.Vars{"ranges": firstNames(refusal.Names, "; ")}), "number_ranges_overlap")
 		return
 	case err != nil:
 		routeutil.Internal(w, r, "settings", err)
@@ -945,6 +981,12 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if h.d.Bus != nil {
 		// Open sockets check the allow list again at once.
 		h.d.Bus.SettingsChanged(events.SettingsAccounts)
+	}
+	if in.MultiCompany != nil {
+		// Who belongs to which company changed; phones whose keys watch
+		// another company fetch their files again (#766)
+		routeutil.Released(h.d, released)
+		keys.Resync(r, h.d, "multi_company_changed")
 	}
 	h.settings(w, r)
 }

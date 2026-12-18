@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
@@ -52,7 +53,8 @@ func readers(ctx context.Context, q store.Querier, b Box) ([]recipient, error) {
 	case KindDepartment:
 		query, args = `SELECT a.id, a.email, a.language FROM accounts a JOIN memberships m ON m.account_id = a.id WHERE m.department_id = ?`, []any{b.DepartmentID}
 	default:
-		query, args = `SELECT a.id, a.email, a.language FROM accounts a JOIN fax_box_members m ON m.account_id = a.id WHERE m.box_id = ?`, []any{b.ID}
+		query, args = `SELECT a.id, a.email, a.language FROM accounts a JOIN fax_box_members m ON m.account_id = a.id WHERE m.box_id = ?
+			AND `+access.AccountInCompanySQL("a.id", "?"), []any{b.ID, b.DepartmentID}
 	}
 	rows, err := q.Query(ctx, query+` AND a.status = 'active' ORDER BY a.id`, args...)
 	if err != nil {

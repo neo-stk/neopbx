@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
@@ -39,11 +40,12 @@ type supervisor struct {
 }
 
 // supervisors lists the active accounts of the queue's supervisors with a
-// usable address, each once. One without an address gets none.
+// usable address, each once, in multi-company mode those of the queue's
+// company (#766). One without an address gets none.
 func supervisors(ctx context.Context, q store.Querier, queueID int64) ([]supervisor, error) {
 	rows, err := q.Query(ctx, `SELECT DISTINCT a.id, a.email, a.first_name, a.language, a.time_zone FROM queue_supervisors s
-		JOIN extensions e ON e.id = s.extension_id JOIN accounts a ON a.id = e.account_id
-		WHERE s.queue_id = ? AND a.status = 'active' ORDER BY a.id`, queueID)
+		JOIN queues x ON x.id = s.queue_id JOIN extensions e ON e.id = s.extension_id JOIN accounts a ON a.id = e.account_id
+		WHERE s.queue_id = ? AND a.status = 'active' AND `+access.ExtensionInCompanySQL("e.id", "x.department_id")+` ORDER BY a.id`, queueID)
 	if err != nil {
 		return nil, err
 	}

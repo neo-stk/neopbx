@@ -298,12 +298,48 @@ func (s *Store) leaving(ctx context.Context, tx *store.Tx, query string, args ..
 // never does would go on registering with it (#1246). UpdateExtension
 // returns those devices, and the phones to tell to fetch their files
 // again once the transaction is committed (#1382).
+//
+// In multi-company mode an extension moved to another department leaves
+// what it held of the old company there (CompanyMove: its voicemail box
+// and messages stay behind, and it gets a new box in the new company),
+// and leaves its person behind when the person does not belong to the new
+// department's company (#766): it arrives unassigned, as if its person
+// had left the company (CompanyLeaving).
 func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) (MoveEffect, error) {
-	if err := checkExtension(ctx, tx, x); err != nil {
+	var prevAccount *int64
+	var prevDept int64
+	if err := tx.QueryRow(ctx, `SELECT account_id, department_id FROM extensions WHERE id = ?`, x.ID).Scan(&prevAccount, &prevDept); err != nil && !isNoRows(err) {
 		return MoveEffect{}, err
 	}
-	var prevAccount *int64
-	if err := tx.QueryRow(ctx, `SELECT account_id FROM extensions WHERE id = ?`, x.ID).Scan(&prevAccount); err != nil && !isNoRows(err) {
+	if prevDept != 0 && x.DepartmentID != prevDept {
+		// Each department is a company in multi-company mode
+		multi, err := access.MultiCompany(ctx, tx)
+		if err != nil {
+			return MoveEffect{}, err
+		}
+		if multi {
+			for _, fn := range companyMoving {
+				if err := fn(ctx, tx, x.ID, x.DepartmentID, s.now()); err != nil {
+					return MoveEffect{}, err
+				}
+			}
+		}
+	}
+	if prevAccount != nil && x.AccountID != nil && *x.AccountID == *prevAccount && x.DepartmentID != prevDept {
+		in, err := access.AccountInCompany(ctx, tx, *x.AccountID, x.DepartmentID)
+		if err != nil {
+			return MoveEffect{}, err
+		}
+		if !in {
+			for _, fn := range companyLeaving {
+				if err := fn(ctx, tx, x.ID, s.now()); err != nil {
+					return MoveEffect{}, err
+				}
+			}
+			x.AccountID = nil
+		}
+	}
+	if err := checkExtension(ctx, tx, x); err != nil {
 		return MoveEffect{}, err
 	}
 	moved, err := move(ctx, tx, KindExtension, x.ID, x.Number, x.DepartmentID)

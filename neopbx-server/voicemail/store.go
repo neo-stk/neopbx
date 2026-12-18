@@ -13,6 +13,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -83,6 +84,9 @@ func SaveSettings(ctx context.Context, tx *store.Tx, s Settings, now time.Time) 
 // box the extension's. It reports whether it changed anything.
 func EnsureBoxes(ctx context.Context, q store.Querier, delivery string, now time.Time) (bool, error) {
 	ts := store.TimeValue(now)
+	if err := releaseLeftBoxes(ctx, q, 0); err != nil {
+		return false, err
+	}
 	res, err := q.Exec(ctx, `UPDATE voicemail_boxes SET extension_id = NULL
 		WHERE extension_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM extensions e
 			WHERE e.id = voicemail_boxes.extension_id AND e.account_id IS NOT DISTINCT FROM voicemail_boxes.account_id)`)
@@ -161,17 +165,23 @@ func fillBoxes(ctx context.Context, q store.Querier, boxes []Box) error {
 		ids = append(ids, idText(b.ID))
 	}
 	in := strings.Join(ids, ",")
-	rows, err := q.Query(ctx, `SELECT box_id, extension_id FROM voicemail_box_members WHERE box_id IN (`+in+`) ORDER BY box_id, extension_id`)
+	rows, err := q.Query(ctx, `SELECT m.box_id, m.extension_id, CASE WHEN `+access.ExtensionInCompanySQL("m.extension_id", "b.department_id")+` THEN 1 ELSE 0 END
+		FROM voicemail_box_members m JOIN voicemail_boxes b ON b.id = m.box_id WHERE m.box_id IN (`+in+`) ORDER BY m.box_id, m.extension_id`)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
 		var box, ext int64
-		if err := rows.Scan(&box, &ext); err != nil {
+		var listens int
+		if err := rows.Scan(&box, &ext, &listens); err != nil {
 			rows.Close()
 			return err
 		}
-		boxes[at[box]].Members = append(boxes[at[box]].Members, idText(ext))
+		b := &boxes[at[box]]
+		b.Members = append(b.Members, idText(ext))
+		if listens == 1 {
+			b.Listeners = append(b.Listeners, idText(ext))
+		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -226,7 +236,8 @@ func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFi
 	cond := "(b.extension_id IS NOT NULL OR b.account_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
 	if f.AccountID != 0 {
 		cond = scoped + ` AND (b.account_id = ? OR (b.kind = 'shared' AND EXISTS (SELECT 1 FROM voicemail_box_members x
-			JOIN extensions member ON member.id = x.extension_id WHERE x.box_id = b.id AND member.account_id = ?)))`
+			JOIN extensions member ON member.id = x.extension_id WHERE x.box_id = b.id AND member.account_id = ?
+			AND ` + access.ExtensionInCompanySQL("x.extension_id", "b.department_id") + `)))`
 		args = append(args, f.AccountID, f.AccountID)
 	}
 	if f.Kind != "" {
@@ -649,6 +660,52 @@ func deleteBox(ctx context.Context, tx *store.Tx, id int64) ([]string, calling.R
 		return nil, rel, ErrBoxNotFound
 	}
 	return files, rel, nil
+}
+
+// releaseLeftBoxes lets go, in multi-company mode, of the box a person
+// kept of an extension they held in a company they no longer belong to
+// (#766): the box and its messages are the old company's and do not follow
+// them. It loses its person, so housekeeping deletes it as an orphan, as
+// it does the box of a deleted account. account limits it to one person, 0
+// is everyone.
+func releaseLeftBoxes(ctx context.Context, q store.Querier, account int64) error {
+	query := `SELECT b.id, b.department_id, b.account_id FROM voicemail_boxes b
+		WHERE b.kind = 'extension' AND b.extension_id IS NULL AND b.account_id IS NOT NULL
+		AND NOT ` + access.AccountInCompanySQL("b.account_id", "b.department_id")
+	var args []any
+	if account != 0 {
+		query += ` AND b.account_id = ?`
+		args = append(args, account)
+	}
+	rows, err := q.Query(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	type left struct{ id, dept, account int64 }
+	var list []left
+	for rows.Next() {
+		var l left
+		if err := rows.Scan(&l.id, &l.dept, &l.account); err != nil {
+			rows.Close()
+			return err
+		}
+		list = append(list, l)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, l := range list {
+		if _, err := q.Exec(ctx, `UPDATE voicemail_boxes SET account_id = NULL WHERE id = ?`, l.id); err != nil {
+			return err
+		}
+		if err := auditlog.Write(ctx, q, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "voicemail.box_released",
+			TargetType: "voicemail_box", TargetID: idText(l.id), DepartmentID: l.dept,
+			Details: map[string]any{"reason": "left_company", "account_id": idText(l.account)}}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // orphanBoxes lists extension boxes with neither an extension nor an account.

@@ -8018,7 +8018,7 @@
         "operationId": "removeMember",
         "tags": ["departments"],
         "summary": "Take a member out",
-        "description": "",
+        "description": "In multi-company mode the account's extensions in the company it leaves stay there without it: the answer names them.",
         "x-permission": "department.members",
         "security": [
           { "session": [] },
@@ -8047,10 +8047,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["success"],
+                  "required": ["success", "data"],
                   "additionalProperties": false,
                   "properties": {
-                    "success": { "const": true }
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/MemberRemoved" }
                   }
                 }
               }
@@ -68776,6 +68777,28 @@
           "user_id": { "type": "string", "description": "An id: digits as text." },
           "department_id": { "type": "string", "description": "An id: digits as text." },
           "role": { "type": "string" }
+        }
+      },
+      "MemberRemoved": {
+        "type": "object",
+        "required": ["user_id", "department_id", "unassigned_extensions"],
+        "additionalProperties": false,
+        "properties": {
+          "user_id": { "type": "string", "description": "An id: digits as text." },
+          "department_id": { "type": "string", "description": "An id: digits as text." },
+          "unassigned_extensions": {
+            "type": "array",
+            "description": "The account's extensions the change left without a person (multi-company mode, #766); empty otherwise.",
+            "items": {
+              "type": "object",
+              "required": ["id", "number"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "description": "An id: digits as text." },
+                "number": { "type": "string" }
+              }
+            }
+          }
         }
       },
       "Role": {

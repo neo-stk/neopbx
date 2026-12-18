@@ -328,7 +328,7 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		var err error
 		f.Account, f.Outcome, err = Account(ctx, tx, signinproof.Server(signinproof.ProviderSignIn), person,
-			Rules{Create: p.AutoProvision, LinkByEmail: p.LinkByEmail, Mapping: p.Mapping, Linked: s.linked, ProviderName: p.Name, Promoted: s.promoted},
+			Rules{Create: p.AutoProvision, LinkByEmail: p.LinkByEmail, Mapping: p.Mapping, Linked: s.linked, ProviderName: p.Name, Promoted: s.promoted, Moved: s.moved},
 			auditlog.Actor{Via: via, IP: ip}, s.now())
 		return err
 	})

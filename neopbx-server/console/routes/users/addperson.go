@@ -186,6 +186,7 @@ func (h *handlers) makePerson(w http.ResponseWriter, r *http.Request, n newAccou
 		if h.d.Voicemail != nil {
 			h.d.Voicemail.Changed()
 		}
+		h.d.AccessChanged()
 	}
 	u, ok := h.userAnswer(w, r, id)
 	if !ok {

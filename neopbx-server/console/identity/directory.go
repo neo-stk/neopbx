@@ -322,7 +322,7 @@ func (d directory) SignIn(ctx context.Context, username, password, ip string) (a
 	actor := auditlog.Actor{Via: auditlog.ViaSession, IP: ip}
 	err = d.s.db.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		a, out, err = Account(ctx, tx, directoryProof(), p, Rules{Create: set.AutoCreate, Mapping: set.Mapping(), Promoted: d.s.promoted}, actor, d.s.now())
+		a, out, err = Account(ctx, tx, directoryProof(), p, Rules{Create: set.AutoCreate, Mapping: set.Mapping(), Promoted: d.s.promoted, Moved: d.s.moved}, actor, d.s.now())
 		return err
 	})
 	if err == nil {

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
@@ -13,14 +14,14 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
 )
 
-// queueAudience is how long PushQueues keeps a queue's department and
-// supervisors before it reads them again.
+// queueAudience is how long PushQueues keeps a queue's department before
+// it reads it again. The supervisors it reads for every event, so one who
+// left the queue's company gets nothing from the moment of the move (#766).
 const queueAudience = 5 * time.Second
 
 type audience struct {
-	department  string
-	supervisors []string
-	at          time.Time
+	department string
+	at         time.Time
 }
 
 // PushQueues turns the queue engine's queue_changed events into live
@@ -54,7 +55,7 @@ func PushQueues(ctx context.Context, db *store.DB, bus *events.Bus) {
 				continue
 			}
 			agents := readQueueAgents(ctx, db, q.ID, ev.Payload)
-			live.PublishQueue(bus, q, httpx.TimeOf(time.Now()), a.supervisors, agents)
+			live.PublishQueue(bus, q, httpx.TimeOf(time.Now()), readSupervisors(ctx, db, q.ID), agents)
 		}
 	}
 }
@@ -70,11 +71,23 @@ func readAudience(ctx context.Context, db *store.DB, queueID string) audience {
 		return a
 	}
 	a.department = strconv.FormatInt(dept, 10)
-	sup, _ := ids(ctx, db, `SELECT extension_id FROM queue_supervisors WHERE queue_id = ?`, id)
-	for _, s := range sup {
-		a.supervisors = append(a.supervisors, strconv.FormatInt(s, 10))
-	}
 	return a
+}
+
+// readSupervisors are the extensions of the queue's supervisors, in
+// multi-company mode those of its company.
+func readSupervisors(ctx context.Context, db *store.DB, queueID string) []string {
+	id, err := strconv.ParseInt(queueID, 10, 64)
+	if err != nil {
+		return nil
+	}
+	sup, _ := ids(ctx, db, `SELECT s.extension_id FROM queue_supervisors s JOIN queues x ON x.id = s.queue_id
+		WHERE s.queue_id = ? AND `+access.ExtensionInCompanySQL("s.extension_id", "x.department_id"), id)
+	var out []string
+	for _, s := range sup {
+		out = append(out, strconv.FormatInt(s, 10))
+	}
+	return out
 }
 
 // readQueueAgents returns each current queue_agents member's own live state
@@ -92,9 +105,9 @@ func readQueueAgents(ctx context.Context, db *store.DB, queueID string, payload 
 	}
 	rows, err := db.Query(ctx, `
 		SELECT a.extension_id, a.logged_in, b.extension_id IS NOT NULL
-		FROM queue_agents a
+		FROM queue_agents a JOIN queues x ON x.id = a.queue_id
 		LEFT JOIN queue_breaks b ON b.extension_id = a.extension_id
-		WHERE a.queue_id = ?`, id)
+		WHERE a.queue_id = ? AND `+access.ExtensionInCompanySQL("a.extension_id", "x.department_id"), id)
 	if err != nil {
 		return nil
 	}

@@ -89,6 +89,8 @@ type Service struct {
 	o       Options
 	mu      sync.Mutex
 	clients map[*client]struct{}
+	// recheck asks every socket's watch to check now.
+	recheck chan struct{}
 }
 
 // New makes the service. Register adds the socket, Run reads the bus.
@@ -99,7 +101,7 @@ func New(o Options) *Service {
 	if o.Extension == nil {
 		o.Extension = func(context.Context, int64) (string, error) { return "", nil }
 	}
-	return &Service{o: o, clients: map[*client]struct{}{}}
+	return &Service{o: o, clients: map[*client]struct{}{}, recheck: make(chan struct{})}
 }
 
 type client struct {
@@ -212,8 +214,25 @@ func (s *Service) write(conn *ws.Conn, c *client) {
 	}
 }
 
-// watch checks the token every CheckEvery and takes the account's current
-// grants and extension.
+// recheckAll wakes every socket's watch, without waiting for one that is
+// busy checking.
+func (s *Service) recheckAll(ctx context.Context) {
+	s.mu.Lock()
+	n := len(s.clients)
+	s.mu.Unlock()
+	for range n {
+		select {
+		case s.recheck <- struct{}{}:
+		case <-ctx.Done():
+			return
+		case <-time.After(100 * time.Millisecond):
+			return
+		}
+	}
+}
+
+// watch checks the token every CheckEvery and when asked (recheckAll), and
+// takes the account's current grants and extension.
 func (s *Service) watch(conn *ws.Conn, c *client, ts authn.TokenSocket) {
 	tick := time.NewTicker(s.o.CheckEvery)
 	defer tick.Stop()
@@ -222,6 +241,7 @@ func (s *Service) watch(conn *ws.Conn, c *client, ts authn.TokenSocket) {
 		case <-conn.Context().Done():
 			return
 		case <-tick.C:
+		case <-s.recheck:
 		}
 		ctx, cancel := context.WithTimeout(conn.Context(), 5*time.Second)
 		now, reason, ok := s.o.Auth.CheckTokenSocket(ctx, ts)
@@ -264,10 +284,20 @@ func (s *Service) Run(ctx context.Context) {
 	defer s.o.Bus.Unsubscribe(liveSub)
 	offers := s.o.Bus.SubscribeBuffered(routepoints.BusType, 256)
 	defer s.o.Bus.Unsubscribe(offers)
+	// A move between companies or a settings change takes effect on open
+	// sockets at once (#766), not at their next check
+	moved := s.o.Bus.Subscribe(events.TypeAccessChanged)
+	defer s.o.Bus.Unsubscribe(moved)
+	settings := s.o.Bus.Subscribe(events.TypeSettingsChanged)
+	defer s.o.Bus.Unsubscribe(settings)
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-moved.Ch:
+			s.recheckAll(ctx)
+		case <-settings.Ch:
+			s.recheckAll(ctx)
 		case ev, ok := <-liveSub.Ch:
 			if !ok {
 				return

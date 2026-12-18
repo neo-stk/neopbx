@@ -1,6 +1,7 @@
 /**
  * /api/departments: departments, their settings and their members. Shapes
- * as in openapi.json (Department, DepartmentPage, MemberPage, MemberSet).
+ * as in openapi.json (Department, DepartmentPage, MemberPage, MemberSet,
+ * MemberRemoved).
  * In multi-company mode a department is a company and its number range may
  * not overlap another's (docs/accounts.md).
  */
@@ -56,6 +57,14 @@ export const MemberPage = pageOf(Member);
 export type MemberPage = v.InferOutput<typeof MemberPage>;
 
 export const MemberSet = v.object({ user_id: v.string(), department_id: v.string(), role: v.string() });
+
+/** In multi-company mode the account's extensions in the company it left stay there without it */
+export const MemberRemoved = v.object({
+	user_id: v.string(),
+	department_id: v.string(),
+	unassigned_extensions: v.array(v.object({ id: v.string(), number: v.string() }))
+});
+export type MemberRemoved = v.InferOutput<typeof MemberRemoved>;
 
 export function listDepartments(
 	query: { limit: number; offset: number },
@@ -126,8 +135,10 @@ export function setMember(
 	);
 }
 
-export function removeMember(id: string, userId: string): Promise<unknown> {
-	return api(Ok, `/api/departments/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`, {
-		method: 'DELETE'
-	});
+export function removeMember(id: string, userId: string): Promise<MemberRemoved> {
+	return api(
+		wrapped(MemberRemoved),
+		`/api/departments/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`,
+		{ method: 'DELETE' }
+	);
 }

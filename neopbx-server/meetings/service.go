@@ -638,20 +638,6 @@ func (s *Service) roleOf(ctx context.Context, m *Meeting, accountID int64, g *ac
 	return RoleParticipant, nil
 }
 
-// sameCompany reports whether an account belongs to the company of a
-// department: in multi-company mode a member of it or a system role,
-// otherwise every account.
-func sameCompany(ctx context.Context, q store.Querier, g *access.Grants, department int64) (bool, error) {
-	multi, err := access.MultiCompany(ctx, q)
-	if err != nil {
-		return false, err
-	}
-	if !multi {
-		return true, nil
-	}
-	return g != nil && (g.Owner || g.SystemRole != "" || g.Member(department)), nil
-}
-
 // JoinRequest is someone asking to join a meeting through its link.
 type JoinRequest struct {
 	Name     string
@@ -709,7 +695,7 @@ func (s *Service) Join(ctx context.Context, link string, req JoinRequest) (*Join
 			// Only people of the meeting's company may come in.
 			same := false
 			if req.AccountID != 0 {
-				if same, err = sameCompany(ctx, s.db, req.Grants, m.department); err != nil {
+				if same, err = access.AccountInCompany(ctx, s.db, req.AccountID, m.department); err != nil {
 					return nil, err
 				}
 			}

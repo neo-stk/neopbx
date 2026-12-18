@@ -25,6 +25,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/auth/oidc"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
@@ -60,6 +61,11 @@ type Service struct {
 	// first system role (Rules.Promoted); set by the routes, which have
 	// the mail
 	promoted func(ctx context.Context, tx *store.Tx, a authn.Account, source, provider string) error
+	// moved runs in the transaction of a sign-in whose group mapping
+	// changed the account's roles (Rules.Moved), and accessChanged after
+	// its commit; set by the routes, which have calling (#766)
+	moved         func(ctx context.Context, tx *store.Tx, account int64, actor auditlog.Actor) error
+	accessChanged func()
 	// endedApps runs after the commit of a sign-in whose group mapping
 	// gave the account its first system role: its app sign-ins ended, and
 	// calling lets their devices go
@@ -74,6 +80,16 @@ func (s *Service) appsEnded(out Outcome) {
 	if out.Promoted && s.endedApps != nil {
 		s.endedApps()
 	}
+	if out.RolesChanged && s.accessChanged != nil {
+		s.accessChanged()
+	}
+}
+
+// SetMoved sets what a sign-in whose group mapping changed the account's
+// roles does in its transaction (Rules.Moved), and what runs after its
+// commit.
+func (s *Service) SetMoved(moved func(ctx context.Context, tx *store.Tx, account int64, actor auditlog.Actor) error, after func()) {
+	s.moved, s.accessChanged = moved, after
 }
 
 // SetPromoted sets what tells the owners that a group mapping gave an

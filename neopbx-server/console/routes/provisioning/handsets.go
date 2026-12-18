@@ -385,6 +385,23 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 	h.answerHandsetChange(w, r, updated, slot)
 }
 
+// resyncPhones sends each phone the check-sync NOTIFY after a change of
+// the keys its file holds made outside the phone routes
+// (kit.Deps.ResyncPhones): a move between companies or the switch of
+// multi-company mode (#766). A phone that cannot be told takes the change
+// at its next own fetch.
+func (h *handlers) resyncPhones(r *http.Request, phones []string, reason string) {
+	for _, id := range phones {
+		ph, err := h.svc.Store.Phone(r.Context(), id)
+		if err != nil {
+			logging.Logf("provisioning", "WARN: phone %s: resync skipped: %v", id, err)
+			continue
+		}
+		told, code := h.tellBase(r, ph)
+		h.audit(r, "phone.resynced", told, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": reason, "resync": resyncResult(code)})
+	}
+}
+
 // tellPhones sends each phone the check-sync NOTIFY, for a change made
 // outside the phone routes (kit.Deps.TellPhones): an extension move that
 // took handsets off a base (#1382). A phone that cannot be told takes the

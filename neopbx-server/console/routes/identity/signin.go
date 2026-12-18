@@ -59,6 +59,17 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	if d.Calling != nil {
 		id.SetEndedApps(d.Calling.Changed)
 	}
+	// A mapping that moves an account between companies leaves its
+	// extensions there (#766)
+	id.SetMoved(func(ctx context.Context, tx *store.Tx, account int64, actor auditlog.Actor) error {
+		_, err := routeutil.ReleaseUnassigned(ctx, tx, d.Calling, actor, account)
+		return err
+	}, func() {
+		if d.Calling != nil {
+			d.Calling.Changed()
+		}
+		d.AccessChanged()
+	})
 	login := d.Limits.Login.Middleware
 	d.Router.Get("/api/auth/sign-in-options", h.options)
 	d.Router.Get("/api/auth/oidc/{id}/icon", h.getIcon(true))

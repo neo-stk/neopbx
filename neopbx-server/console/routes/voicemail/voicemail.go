@@ -772,7 +772,7 @@ func (h *handlers) mayRemove(w http.ResponseWriter, r *http.Request, b vm.Box) b
 }
 
 // member reports whether the account's extension is a member of a shared
-// box (or owns the box).
+// box that counts it (Box.Listeners), or owns the box.
 func (h *handlers) member(r *http.Request, b vm.Box) bool {
 	if b.Kind == vm.BoxExtension {
 		return b.AccountID != 0 && b.AccountID == ownAccount(r)
@@ -781,7 +781,7 @@ func (h *handlers) member(r *http.Request, b vm.Box) bool {
 	if ext == 0 {
 		return false
 	}
-	for _, m := range b.Members {
+	for _, m := range b.Listeners {
 		if m == routeutil.IDText(ext) {
 			return true
 		}

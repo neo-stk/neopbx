@@ -237,8 +237,9 @@ func (s *Service) noticeAccounts(ctx context.Context, w waiting) ([]NoticeAccoun
 	if err != nil {
 		return chatSupervisors, nil
 	}
-	qrows, err := s.o.DB.Query(ctx, `SELECT DISTINCT e.account_id FROM queue_supervisors s JOIN extensions e ON e.id = s.extension_id
-		WHERE s.queue_id = ? AND e.account_id IS NOT NULL`, queue)
+	qrows, err := s.o.DB.Query(ctx, `SELECT DISTINCT e.account_id FROM queue_supervisors s JOIN queues x ON x.id = s.queue_id
+		JOIN extensions e ON e.id = s.extension_id
+		WHERE s.queue_id = ? AND e.account_id IS NOT NULL AND `+access.ExtensionInCompanySQL("e.id", "x.department_id"), queue)
 	if err != nil {
 		return nil, err
 	}

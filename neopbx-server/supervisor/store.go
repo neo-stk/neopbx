@@ -112,22 +112,28 @@ func SetSupervisors(ctx context.Context, tx *store.Tx, queueID, departmentID int
 	return true, nil
 }
 
-// SupervisedQueues lists the queues an extension supervises.
+// SupervisedQueues lists the queues an extension supervises, in
+// multi-company mode those of its company (#766).
 func SupervisedQueues(ctx context.Context, q store.Querier, extensionID int64) ([]int64, error) {
-	return ids(ctx, q, `SELECT queue_id FROM queue_supervisors WHERE extension_id = ? ORDER BY queue_id`, extensionID)
+	return ids(ctx, q, `SELECT s.queue_id FROM queue_supervisors s JOIN queues x ON x.id = s.queue_id
+		WHERE s.extension_id = ? AND `+access.ExtensionInCompanySQL("s.extension_id", "x.department_id")+` ORDER BY s.queue_id`, extensionID)
 }
 
-// Supervises reports whether an extension supervises a queue.
+// Supervises reports whether an extension supervises a queue, in
+// multi-company mode one of its company (#766).
 func Supervises(ctx context.Context, q store.Querier, extensionID, queueID int64) (bool, error) {
 	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM queue_supervisors WHERE extension_id = ? AND queue_id = ?`, extensionID, queueID).Scan(&n)
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM queue_supervisors s JOIN queues x ON x.id = s.queue_id
+		WHERE s.extension_id = ? AND s.queue_id = ? AND `+access.ExtensionInCompanySQL("s.extension_id", "x.department_id"), extensionID, queueID).Scan(&n)
 	return n > 0, err
 }
 
-// IsAgent reports whether an extension is an agent of a queue.
+// IsAgent reports whether an extension is an agent of a queue, in
+// multi-company mode one of its company (#766).
 func IsAgent(ctx context.Context, q store.Querier, extensionID, queueID int64) (bool, error) {
 	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM queue_agents WHERE extension_id = ? AND queue_id = ?`, extensionID, queueID).Scan(&n)
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM queue_agents a JOIN queues x ON x.id = a.queue_id
+		WHERE a.extension_id = ? AND a.queue_id = ? AND `+access.ExtensionInCompanySQL("a.extension_id", "x.department_id"), extensionID, queueID).Scan(&n)
 	return n > 0, err
 }
 
