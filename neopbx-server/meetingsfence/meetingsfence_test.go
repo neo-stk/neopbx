@@ -63,6 +63,7 @@ func TestTheMarkIsThereOnlyWhileTheTableHoldsThesePorts(t *testing.T) {
 		}
 	}
 	write("51000-51199")
+	const f0 = "neopbx_meetings_neopbx"
 	listed, runs := "", 0
 	var fail error
 	now := time.Now()
@@ -71,8 +72,15 @@ func TestTheMarkIsThereOnlyWhileTheTableHoldsThesePorts(t *testing.T) {
 			if fail != nil {
 				return fail
 			}
+			// The mark never names ports before their table is in
+			for _, p := range [][2]int{{51000, 51199}, {52000, 52199}} {
+				if strings.Contains(script, Rule(p[0], p[1])) && Marked(mark, p[0], p[1], now) {
+					t.Errorf("the mark for %d-%d is there before its table", p[0], p[1])
+				}
+			}
 			runs++
-			listed = script
+			// nft lists the table without the script's first two lines
+			listed = script[strings.Index(script, "table inet "+f0+" {"):]
 			return nil
 		},
 		List: func(context.Context, string) (string, error) { return listed, nil },
@@ -94,9 +102,14 @@ func TestTheMarkIsThereOnlyWhileTheTableHoldsThesePorts(t *testing.T) {
 	if _, _, err := f.Keep(ctx); err != nil || runs != 1 || !Marked(mark, 51000, 51199, now) {
 		t.Errorf("a table that holds is written again, or the mark is not touched: %v, %d runs", err, runs)
 	}
+	// A rule someone added to the table: the fence writes it again
+	listed = strings.Replace(listed, "\t\tiifname", "\t\tudp dport 51000-51199 accept\n\t\tiifname", 1)
+	if _, _, err := f.Keep(ctx); err != nil || runs != 2 || strings.Contains(listed, "accept\n") {
+		t.Errorf("a changed table is kept: %v, %d runs", err, runs)
+	}
 	// New ports in sip.yaml: the table follows them
 	write("52000-52199")
-	if _, _, err := f.Keep(ctx); err != nil || runs != 2 || !f.Holds(ctx, 52000, 52199) || !Marked(mark, 52000, 52199, now) {
+	if _, _, err := f.Keep(ctx); err != nil || runs != 3 || !f.Holds(ctx, 52000, 52199) || !Marked(mark, 52000, 52199, now) {
 		t.Errorf("the table does not follow sip.yaml: %v, %d runs", err, runs)
 	}
 	// Someone's ruleset flush takes the table; nft is refused from now on

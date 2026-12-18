@@ -125,6 +125,16 @@ check "data_root is under the install folder by default" "$DIR/data" "$(data_roo
 echo 'DATA_ROOT=/srv/pbx' >>"$DIR/.env"
 check "data_root takes an absolute DATA_ROOT" /srv/pbx "$(data_root)"
 
+# --- The meetings fence goes with the profile meetings-dial-in (#2407) ---
+
+kept_env=$(cat "$DIR/.env")
+for c in "meetings,meetings-dial-in yes" "meetings, meetings-dial-in yes" "meetings-dial-in yes" "meetings no" \
+	"meetings-dial-in-x no" "x-meetings-dial-in no" ", no"; do
+	printf 'COMPOSE_PROFILES=%s\n' "${c% *}" >"$DIR/.env"
+	check "COMPOSE_PROFILES=${c% *} turns the fence ${c##* }" "${c##* }" "$(dial_in_profile && echo yes || echo no)"
+done
+printf '%s\n' "$kept_env" >"$DIR/.env"
+
 # --- Versions ---
 
 version_at_least 2.24.0 2.24.0

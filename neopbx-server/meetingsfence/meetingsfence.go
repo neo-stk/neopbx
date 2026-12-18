@@ -109,14 +109,18 @@ func Rule(start, end int) string {
 	return fmt.Sprintf(`iifname != "lo" udp dport %d-%d drop`, start, end)
 }
 
+// Listing is the table as nft lists it: one input chain with the rule.
+func Listing(table string, start, end int) string {
+	return fmt.Sprintf("table inet %s {\n\tchain input {\n\t\ttype filter hook input priority filter - 10; policy accept;\n\t\t%s\n\t}\n}\n",
+		table, Rule(start, end))
+}
+
 // Script replaces the table in one transaction. The name comes from
 // TableName and the ports are numbers: nothing else reaches it.
 func Script(table string, start, end int) string {
 	// "add" before "delete" makes the delete succeed when the table is not
 	// there yet; the whole script applies or nothing does
-	return fmt.Sprintf("add table inet %[1]s\ndelete table inet %[1]s\n"+
-		"table inet %[1]s {\n\tchain input {\n\t\ttype filter hook input priority filter - 10; policy accept;\n\t\t%[2]s\n\t}\n}\n",
-		table, Rule(start, end))
+	return fmt.Sprintf("add table inet %[1]s\ndelete table inet %[1]s\n", table) + Listing(table, start, end)
 }
 
 // Marked reports whether the mark at path is fresh at now and names the
@@ -194,25 +198,34 @@ func (f *Fence) Try(ctx context.Context) error {
 	return f.run(ctx, Script(f.Table, 51000, 51199), true)
 }
 
-// Holds reports whether the table is in with the rule for start-end.
+// Holds reports whether the table is exactly the one the fence writes for
+// start-end: a chain or rule added to it, or any other change, counts as
+// not holding, so the fence writes it again.
 func (f *Fence) Holds(ctx context.Context, start, end int) bool {
 	out, err := f.list(ctx)
 	if err != nil {
 		return false
 	}
-	want := Rule(start, end)
-	for _, line := range strings.Split(out, "\n") {
-		if strings.TrimSpace(line) == want {
-			return true
+	return lines(out) == lines(Listing(f.Table, start, end))
+}
+
+// lines: the text's lines without the indentation and empty lines
+func lines(s string) string {
+	var b strings.Builder
+	for _, line := range strings.Split(s, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			b.WriteString(line)
+			b.WriteByte('\n')
 		}
 	}
-	return false
+	return b.String()
 }
 
 // Keep reads the ports from sip.yaml, writes the table for them unless
-// it holds them already, and then writes or touches the mark. When the
-// ports cannot be read or the table cannot be written, the mark goes, so
-// that nothing waiting for it starts. It returns the ports it fenced.
+// it holds them already, and then writes or touches the mark. The mark
+// goes before the table is written, and stays away when the ports cannot
+// be read or the table cannot be written, so that nothing waiting for it
+// starts. It returns the ports it fenced.
 func (f *Fence) Keep(ctx context.Context) (start, end int, err error) {
 	start, end, err = PortsOf(f.SIPConfig)
 	if err != nil {
@@ -220,6 +233,8 @@ func (f *Fence) Keep(ctx context.Context) (start, end int, err error) {
 		return 0, 0, err
 	}
 	if !f.Holds(ctx, start, end) {
+		// No mark while the table does not hold the ports
+		f.Unmark()
 		if err := f.run(ctx, Script(f.Table, start, end), false); err != nil {
 			f.Unmark()
 			return 0, 0, err

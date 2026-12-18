@@ -286,9 +286,9 @@ range. With `meetings-dial-in` the service `meetings-fence` keeps those ports to
   network, in the server's group to read the meetings folder. Its only input is the `rtp_port` line
   of the `sip.yaml` LiveKit SIP runs on, read as two numbers.
 - It writes the table `inet neopbx_meetings_neopbx` with one rule: UDP to those ports that does not
-  come in on the loopback is dropped. Every second it checks the table still holds the ports in
-  `sip.yaml` and writes it again if not, as after a firewall reload that flushed the ruleset or a
-  change of the media ports.
+  come in on the loopback is dropped. Every second it checks the table is exactly its own for the
+  ports in `sip.yaml`, and writes it again if not: after a firewall reload that flushed the ruleset,
+  the ports are open for up to a second. A change of the media ports moves the table the same way.
 - While the table holds them, it keeps a mark in a folder in memory and touches it every second. A
   mark older than 30 seconds, or for other ports, counts as none.
 - LiveKit SIP's container starts its program only behind a fresh mark for the ports in `sip.yaml`,
