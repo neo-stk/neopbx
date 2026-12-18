@@ -240,7 +240,7 @@ configuration files (mode 0640, through a temporary file, only when their conten
 - `valkey.conf`: bound to 127.0.0.1 with the password.
 
 With meetings off the files are removed. A change of these settings takes a restart of the SFU's
-processes; the Compose install recreates them with `neopbx-docker.sh update`.
+processes; `neopbx-docker.sh update` does that in the Compose install (below).
 
 ### The signalling socket and the webhooks
 
@@ -277,6 +277,22 @@ COMPOSE_PROFILES=meetings
 
 in `.env` and `neopbx-docker.sh update`. Open the media ports (UDP 50000 to 50999, TCP 7881) in the
 firewall. The installer checks that they are free when meetings are on.
+
+An update brings the meetings' containers in line with `compose.yml` and `.env` (#2449), after the
+server is healthy:
+
+- It starts the services of the profiles that are on, and makes a container again when its image or
+  its part of `compose.yml` changed.
+- It starts a running service again when the server wrote a new configuration file for it, such as
+  `livekit.yaml` after a change of the media ports.
+- It removes the containers of the profiles that are off: LiveKit SIP and Egress before LiveKit and
+  Valkey.
+- Making LiveKit, LiveKit SIP, Egress or Valkey again ends live meetings, dial-in calls or
+  recordings. So the update first asks the server how many meetings are live.
+  - When some are, or the server doesn't say, it stops before any container changes.
+  - When the change is only a new configuration file and the server is already updated, it warns
+    and keeps the running container on its old configuration.
+  - Run it again once the meetings have ended, or end them with `--force`.
 
 LiveKit SIP opens each call's RTP socket on every address, on the 200 UDP ports after the media
 range. With `meetings-dial-in` the service `meetings-fence` keeps those ports to this machine

@@ -500,13 +500,23 @@ mounts=$(docker inspect -f '{{range .Mounts}}{{.Destination}}:{{.RW}}{{"\n"}}{{e
 [ "$mounts" = "/meetings:false /run/neopbx-meetings-fence:true" ] || fail "the fence mounts $mounts"
 fence_rule 51000-51199 || fail "the fence's table: $(fence_table 2>&1)"
 pass "an update with dial-in starts the fence, which holds NET_ADMIN alone, reads the meetings folder only and drops UDP to 51000-51199 that does not come in on the loopback"
-# As an admin starts the services of the profiles: the manager's start,
-# which keeps the firewall helper's file in the project
-bash "$manager" start >"$work/start-dial-in.out" 2>&1 || {
-	cat "$work/start-dial-in.out"
-	meetings_logs
-	fail "start with dial-in failed"
+# The update started the meetings' services of the profiles that are on
+# (#2449), each from the image compose.yml and .env name
+# compose_image SERVICE: the image compose takes for the service
+compose_image() {
+	(cd "$DIR" && docker compose -f compose.yml --env-file .env config --format json 2>/dev/null) |
+		python3 -c 'import json, sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["image"])' "$1"
 }
+runs_image() { [ "$(docker inspect -f '{{.State.Running}} {{.Config.Image}}' "neopbx-$1" 2>/dev/null)" = "true $(compose_image "$1")" ]; }
+for svc in valkey livekit livekit-sip; do
+	runs_image "$svc" || {
+		cat "$work/update-dial-in.out"
+		meetings_logs
+		fail "after the update neopbx-$svc does not run $(compose_image "$svc"): $(docker inspect -f '{{.State.Status}} {{.Config.Image}}' "neopbx-$svc" 2>&1)"
+	}
+done
+docker inspect neopbx-egress >/dev/null 2>&1 && fail "the update started Egress, whose profile is off"
+pass "the update started Valkey, LiveKit and LiveKit SIP from compose.yml's images, and not Egress"
 sip_runs() { grep -qx livekit-sip <<<"$(docker exec $SIP sh -c 'cat /proc/[0-9]*/comm 2>/dev/null')"; }
 sip_waits() { [ "$(docker inspect -f '{{.State.Running}}' $SIP 2>/dev/null)" = true ] && ! sip_runs; }
 until_or_logs "LiveKit SIP runs" 120 sip_runs
@@ -549,22 +559,29 @@ pass "UDP from Docker's bridge reaches port 51200 but not 51150, among LiveKit S
 # Other media ports, so other RTP ports for LiveKit SIP: the server writes
 # them into sip.yaml, the fence follows, and LiveKit SIP starts again
 # behind it for them
-restarts_before=$(restarts $SIP)
+# and, in the same update, another image for Valkey (the same version by
+# tag alone): the update makes Valkey again from it, and starts LiveKit
+# again for its new configuration
+sip_started=$(started $SIP)
+livekit_started=$(started neopbx-livekit)
+valkey_id=$(cid neopbx-valkey)
 set_env NEOPBX_MEETINGS_RTC_PORT_START 40000
 set_env NEOPBX_MEETINGS_RTC_PORT_END 40999
+set_env VALKEY_TAG 9.1.4-alpine
 bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-dial-in-ports.out" 2>&1 || {
 	cat "$work/update-dial-in-ports.out"
 	meetings_logs
 	fail "the update with other media ports failed"
 }
 until_or_logs "the fence on 41000-41199" 60 fence_rule 41000-41199
-sip_restarted() { [ "$(restarts $SIP)" -gt "$restarts_before" ] && sip_runs; }
+sip_restarted() { [ "$(started $SIP)" != "$sip_started" ] && sip_runs; }
 until_or_logs "LiveKit SIP started again for the new ports" 60 sip_restarted
-grep -q "The RTP ports in sip.yaml changed from 51000-51199 to 41000-41199" <<<"$(docker logs $SIP 2>&1)" ||
-	fail "LiveKit SIP does not say why it started again"
+[ "$(cid neopbx-valkey)" != "$valkey_id" ] && runs_image valkey && [ "$(compose_image valkey)" = valkey/valkey:9.1.4-alpine ] ||
+	fail "the update did not make Valkey again from valkey/valkey:9.1.4-alpine: $(docker inspect -f '{{.Config.Image}}' neopbx-valkey 2>&1)"
+[ "$(started neopbx-livekit)" != "$livekit_started" ] || fail "LiveKit did not start again for its new configuration: $(cat "$work/update-dial-in-ports.out")"
 until_or_logs "dial-in offered on the new ports" 60 dial_in_is ok
 [ "$(fence_got 41150)" = "loopback" ] || fail "the fence let UDP from $gw reach LiveKit SIP's new RTP ports: $(fence_got 41150)"
-pass "with other media ports the fence drops UDP to 41000-41199 from Docker's bridge, and LiveKit SIP started again for them"
+pass "with other media ports the fence drops UDP to 41000-41199 from Docker's bridge, LiveKit SIP and LiveKit started again for them, and Valkey runs its new image"
 # As after a reboot: no mark and no fence. LiveKit SIP waits for it, and
 # the server says why dial-in is not offered
 docker stop $FENCE >/dev/null
@@ -594,11 +611,15 @@ set_env NEOPBX_MEETINGS off
 set_env COMPOSE_PROFILES ""
 set_env NEOPBX_MEETINGS_RTC_PORT_START 50000
 set_env NEOPBX_MEETINGS_RTC_PORT_END 50999
-docker rm -f neopbx-livekit neopbx-valkey >/dev/null
+sed -i '/^VALKEY_TAG=/d' "$DIR/.env"
 bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-meetings-off.out" 2>&1 || {
 	cat "$work/update-meetings-off.out"
 	fail "the update that turns meetings off failed"
 }
+for c in neopbx-livekit neopbx-valkey; do
+	docker inspect "$c" >/dev/null 2>&1 && fail "an update with meetings off left $c"
+done
+pass "an update with meetings off removes LiveKit and Valkey"
 wait_for "the link after meetings went" 60 connected
 
 step "the way back from the last update that replaced the server (#123)"

@@ -422,6 +422,135 @@ remove_fence_table() {
 		--entrypoint /usr/local/bin/neopbx-server "$image" meetings-fence --remove >/dev/null 2>&1 || true
 }
 
+# The meetings' services (#2449), in the order they start; the fence has
+# its own step (apply_meetings_fence). An update brings each service of a
+# profile that is on to what compose.yml and .env say, and removes those
+# of profiles that are off. Replacing or removing a running one ends live
+# meetings (LiveKit), dial-in calls (LiveKit SIP) or recordings (Egress),
+# so it waits for none to be live, as the native install does; --force
+# goes ahead.
+MEETINGS_SERVICES="valkey livekit livekit-sip egress"
+MEETINGS_UP=()
+MEETINGS_GONE=()
+
+# meetings_container SERVICE: its container's name
+meetings_container() { printf 'neopbx-%s\n' "$1"; }
+
+# meetings_plan sets MEETINGS_UP, the services of profiles that are on
+# whose container is missing, stopped or made from another configuration
+# or image than compose.yml and .env name, and MEETINGS_GONE, the
+# containers of services whose profile is off
+meetings_plan() {
+	MEETINGS_UP=()
+	MEETINGS_GONE=()
+	local active svc c want have
+	active=$(compose config --services 2>/dev/null) || die "docker compose config fails." "Check it: cd $DIR && docker compose config"
+	for svc in $MEETINGS_SERVICES; do
+		c=$(meetings_container "$svc")
+		if grep -qx "$svc" <<<"$active"; then
+			want=$(compose config --hash "$svc" 2>/dev/null | awk '{print $2}')
+			have=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$c" 2>/dev/null || true)
+			if [ -z "$want" ] || [ "$want" != "$have" ] || ! running "$c"; then
+				MEETINGS_UP+=("$svc")
+			fi
+		elif docker inspect "$c" >/dev/null 2>&1; then
+			MEETINGS_GONE+=("$c")
+		fi
+	done
+}
+
+# meetings_live: how many meetings the server has live; fails when it
+# does not say
+meetings_live() {
+	local n
+	n=$(docker exec -u "$SERVER_ID:$SERVER_ID" "$SERVER_CONTAINER" /usr/local/bin/neopbx-server meetings live 2>/dev/null) || return 1
+	n=$(tr -d '[:space:]' <<<"$n")
+	[[ $n =~ ^[0-9]+$ ]] || return 1
+	echo "$n"
+}
+
+# check_meetings_update, before a container changes: replacing or
+# removing a running meetings container waits for no meeting to be live
+check_meetings_update() {
+	meetings_plan
+	local svc touched=()
+	for svc in "${MEETINGS_UP[@]}"; do
+		running "$(meetings_container "$svc")" && touched+=("$svc")
+	done
+	for svc in "${MEETINGS_GONE[@]}"; do
+		running "$svc" && touched+=("${svc#neopbx-}")
+	done
+	[ ${#touched[@]} -gt 0 ] || return 0
+	[ "$FORCE" = true ] && return 0
+	local live
+	live=$(meetings_live) || live=""
+	[ "$live" = 0 ] || die "The update replaces ${touched[*]}, but ${live:-an unknown number of} meeting(s) are live, so nothing changed." \
+		"Run the update again when they have ended, or end them now: neopbx-docker.sh update --force"
+}
+
+# apply_meetings, after the server and the fence: the containers of
+# profiles that are off go (LiveKit SIP and Egress before LiveKit and
+# Valkey), and the others start or are made again from compose.yml
+apply_meetings() {
+	local c gone
+	for c in neopbx-livekit-sip neopbx-egress neopbx-livekit neopbx-valkey; do
+		for gone in "${MEETINGS_GONE[@]}"; do
+			[ "$gone" = "$c" ] || continue
+			step "Removing $c: its profile is off"
+			docker rm -f "$c" >/dev/null 2>&1 || true
+		done
+	done
+	[ ${#MEETINGS_UP[@]} -gt 0 ] || return 0
+	step "Updating the meetings: ${MEETINGS_UP[*]}"
+	compose up -d --no-deps "${MEETINGS_UP[@]}"
+	local svc
+	for svc in "${MEETINGS_UP[@]}"; do
+		running "$(meetings_container "$svc")" || die "$(meetings_container "$svc") does not run after the update." \
+			"Its log: neopbx-docker.sh logs ${svc}"
+	done
+	ok "Meetings: ${MEETINGS_UP[*]} run what compose.yml names"
+}
+
+# meetings_config SERVICE: the configuration file the server writes for it
+meetings_config() {
+	case "$1" in
+	valkey) echo valkey.conf ;;
+	livekit) echo livekit.yaml ;;
+	livekit-sip) echo sip.yaml ;;
+	egress) echo egress.yaml ;;
+	esac
+}
+
+# restart_meetings_configs, after the server is healthy: a running
+# meetings container whose configuration file the server wrote after the
+# container started reads the new one only when it starts again. That
+# waits for no meeting to be live, as replacing it does; --force goes
+# ahead.
+restart_meetings_configs() {
+	local svc c file started stale_c=() up
+	for svc in $MEETINGS_SERVICES; do
+		c=$(meetings_container "$svc")
+		running "$c" || continue
+		for up in "${MEETINGS_UP[@]}"; do [ "$up" = "$svc" ] && continue 2; done
+		file="$(data_root)/neopbx/meetings/$(meetings_config "$svc")"
+		[ -f "$file" ] || continue
+		started=$(date -d "$(docker inspect -f '{{.State.StartedAt}}' "$c")" +%s 2>/dev/null) || continue
+		[ "$(stat -c %Y "$file")" -gt "$started" ] && stale_c+=("$c")
+	done
+	[ ${#stale_c[@]} -gt 0 ] || return 0
+	if [ "$FORCE" != true ]; then
+		local live
+		live=$(meetings_live) || live=""
+		if [ "$live" != 0 ]; then
+			warn "The meetings settings changed, but ${live:-an unknown number of} meeting(s) are live, so ${stale_c[*]} keep the configuration from before."
+			say "  Run the update again once they have ended, or end them now: neopbx-docker.sh update --force"
+			return 0
+		fi
+	fi
+	step "Starting ${stale_c[*]} again with the new configuration"
+	docker restart "${stale_c[@]}" >/dev/null
+}
+
 need_docker() {
 	command -v docker >/dev/null 2>&1 || die "Docker is not installed." "install.sh installs it from Docker's repository."
 	command -v setpriv >/dev/null 2>&1 || die "setpriv is missing." "Install the package util-linux."
@@ -2190,6 +2319,7 @@ cmd_update() {
 	pin_loaded_others
 	digest_notes
 	check_meetings_fence
+	check_meetings_update
 	local old_server
 	old_server=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
 	if [ -n "$old_server" ] && [ "$old_server" != "$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null)" ]; then
@@ -2212,6 +2342,8 @@ cmd_update() {
 	wait_healthy "$SERVER_CONTAINER"
 	WAIT_HINT=""
 	apply_meetings_fence
+	apply_meetings
+	restart_meetings_configs
 
 	local want have is_running=false calls=0 shown
 	want=$(docker image inspect -f '{{.Id}}' "$(image_of asterisk)")

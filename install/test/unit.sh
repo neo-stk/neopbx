@@ -190,6 +190,47 @@ for c in "1.0.0-rc.1 1.0.0 yes" "1.0.0 1.0.0-rc.1 no" "1.0.0-rc.9 1.0.0-rc.10 ye
 done
 check "update --release takes a version only" "1" "$( (parse_args update --release '1.0.0;id') >/dev/null 2>&1; echo $?)"
 
+# --- An update and the meetings' containers (#2449) ---
+
+# LiveKit runs from an older configuration, Valkey from the current one,
+# and Egress's profile is off while its container is still there
+real_fns=$(declare -f compose running meetings_live)
+compose() {
+	case "$*" in
+	"config --services") printf 'server\nasterisk\nvalkey\nlivekit\n' ;;
+	"config --hash livekit") echo "livekit new" ;;
+	"config --hash valkey") echo "valkey same" ;;
+	esac
+}
+docker() {
+	case "$*" in
+	*config-hash*neopbx-livekit) echo old ;;
+	*config-hash*neopbx-valkey) echo same ;;
+	"inspect neopbx-egress") return 0 ;;
+	*) return 1 ;;
+	esac
+}
+running() { return 0; }
+meetings_live() { [ -n "$stub_live" ] && echo "$stub_live"; }
+meetings_plan
+check "the plan makes LiveKit again and removes Egress, whose profile is off" "livekit|neopbx-egress" "${MEETINGS_UP[*]}|${MEETINGS_GONE[*]}"
+stub_live=2 FORCE=false
+out=$( (check_meetings_update) 2>&1)
+check "with 2 meetings live the update stops before a container changes, naming them and --force" "1 yes" \
+	"$? $(grep -q 'replaces livekit egress, but 2 meeting(s) are live, so nothing changed' <<<"$out" && grep -q 'update --force' <<<"$out" && echo yes || echo no)"
+stub_live=""
+out=$( (check_meetings_update) 2>&1)
+check "when the server does not say how many are live it stops too" "1" "$?"
+stub_live=0
+out=$( (check_meetings_update) 2>&1)
+check "with none live it goes ahead" "0" "$?"
+stub_live=2 FORCE=true
+out=$( (check_meetings_update) 2>&1)
+check "with --force it goes ahead" "0" "$?"
+FORCE=false
+unset -f compose docker running meetings_live
+eval "$real_fns"
+
 # --- Versions ---
 
 version_at_least 2.24.0 2.24.0
