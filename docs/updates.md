@@ -245,8 +245,16 @@ push. `.github/ci/test_ci.py` keeps these rules.
 
 Each installer writes the package's kind next to the program (`package-kind`, `appimage` inside the
 AppImage), which tells the app which package of the release to take. An AppImage replaces its own file
-(`APPIMAGE`) only while the program runs from that image. The deb, rpm and MSI take no pre-release
-versions, so there are no pre-release desktop releases yet; the manifest says `prerelease: false`.
+(`APPIMAGE`) only while the program runs from that image.
+
+The desktop release has the server's version: `desktop-v1.0.0-rc.1` goes with `v1.0.0-rc.1`, and
+`desktop-v1.0.0` with `v1.0.0`. A release candidate (`desktop-vX.Y.Z-rc.N`) is a pre-release: its
+GitHub release and its signed manifest say so, and only the updater's pre-release channel offers it, so
+a stable install never gets one. An installed candidate on the stable channel takes the release of the
+same version once it is out. The files carry the whole version; each package format has its own form of
+it: deb and rpm `X.Y.Z~rc.N`, which sorts before `X.Y.Z`. Windows Installer takes numbers only, so the
+MSI and the installer's file version say `X.Y.Z`, and the MSI of the release replaces the candidate's
+of the same `X.Y.Z`. The app itself shows the whole version.
 
 Started by hand (Run workflow, a version to try), the same workflow is a dry run: the same build,
 signed with a key made for the run and checked with it, kept as the artifact `desktop-release`.

@@ -17,10 +17,14 @@ version="${1:?version, such as 0.0.284}"
 shift
 kinds=("$@")
 [ ${#kinds[@]} -gt 0 ] || kinds=(deb rpm appimage)
-if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "package_linux.sh: the version is X.Y.Z, not $version" >&2
+# X.Y.Z, or X.Y.Z-rc.N for a release candidate: the files carry it, each package format its own
+# form of it (base: X.Y.Z)
+if ! [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.([0-9]+))?$ ]]; then
+  echo "package_linux.sh: the version is X.Y.Z or X.Y.Z-rc.N, not $version" >&2
   exit 2
 fi
+# deb and rpm sort X.Y.Z~rc.N before X.Y.Z: the release replaces its candidate
+pkgversion="${BASH_REMATCH[1]}${BASH_REMATCH[3]:+~rc.${BASH_REMATCH[3]}}"
 
 cd "$(dirname "$0")/.."
 case "$(uname -m)" in
@@ -116,7 +120,7 @@ make_deb() {
   size="$(du -sk "$root/opt" | cut -f1)"
   cat >"$root/DEBIAN/control" <<EOF
 Package: $name
-Version: $version
+Version: $pkgversion
 Architecture: $deb_arch
 Maintainer: NeoPBX <support@neode.sk>
 Installed-Size: $size
@@ -140,7 +144,7 @@ make_rpm() {
   tree "$root" rpm
   cat >"$top/SPECS/$name.spec" <<EOF
 Name: $name
-Version: $version
+Version: $pkgversion
 Release: 1
 Summary: $summary
 License: AGPL-3.0-or-later
@@ -162,7 +166,7 @@ $(after_remove)
 EOF
   rpmbuild --quiet --define "_topdir $top" --define "_build_id_links none" --target "$rpm_arch" \
     -bb "$top/SPECS/$name.spec"
-  cp "$top/RPMS/$rpm_arch/$name-$version-1.$rpm_arch.rpm" "$out/$name-$version-linux-$rpm_arch.rpm"
+  cp "$top/RPMS/$rpm_arch/$name-$pkgversion-1.$rpm_arch.rpm" "$out/$name-$version-linux-$rpm_arch.rpm"
 }
 
 make_appimage() {

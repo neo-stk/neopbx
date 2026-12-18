@@ -15,7 +15,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="NeoPBX" Manufacturer="NeoPBX" Version="$(var.Version)"
            UpgradeCode="D320C409-41FE-4589-B8C7-4AD282C32F97" Scope="perMachine" Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer NeoPBX is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer NeoPBX is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="NeoPBX.ico" SourceFile="..\runner\resources\app_icon.ico" />
     <Property Id="ARPPRODUCTICON" Value="NeoPBX.ico" />
