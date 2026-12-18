@@ -520,6 +520,12 @@ func (p *Phone) bind(req *sip.Request) {
 	if p.pconn != nil {
 		req.Laddr = sip.Addr{IP: p.ip, Port: p.port}
 	}
+	if p.cfg.Registrar != "" && (p.cfg.Transport == WS || p.cfg.Transport == WSS) {
+		// A browser or an app sends every request over its one socket to
+		// the server, the requests of a call too, whatever the far end's
+		// Contact names
+		req.SetDestination(p.cfg.Registrar)
+	}
 }
 
 func (p *Phone) notifyLocked() {
