@@ -32,7 +32,7 @@ class SecretStoreException implements Exception {
 /// missing keyring is an error the app can say in a sentence, where
 /// libsecret's C++ wrapper ends the whole process. Each secret is one item
 /// in the default collection with the attributes `application` and `key`.
-class LinuxSecretStore implements SecretStoreLock {
+class LinuxSecretStore implements SecretStoreLock, SecretStoreWaits {
   LinuxSecretStore({
     DBusClient Function()? client,
     this.application = 'org.neopbx.app',
@@ -52,6 +52,11 @@ class LinuxSecretStore implements SecretStoreLock {
   /// person's answer to a prompt. A service that does not answer in time
   /// counts as a refusal, so a queue of secret writes goes on.
   final Duration callDeadline;
+
+  /// A write on a keyring without a default collection: its password, the unlock, the item's own
+  /// prompt, and the calls around them (#1833).
+  @override
+  Duration get longestWait => promptTimeout * 3 + callDeadline * 10;
 
   Future<T> _call<T>(Future<T> call) => call.timeout(
     callDeadline,
@@ -129,10 +134,16 @@ class LinuxSecretStore implements SecretStoreLock {
       signature: DBusSignature('bv'),
     );
     final done = completed.first;
-    await _call(object.callMethod(_promptIface, 'Prompt', [const DBusString('')], replySignature: DBusSignature('')));
+    // Some services (KWallet, KeePassXC) answer the Prompt call itself only once the person answered:
+    // the call has the prompt's time, not a call's (#1833)
+    final until = DateTime.now().add(promptTimeout);
     final DBusSignal signal;
     try {
-      signal = await done.timeout(promptTimeout);
+      await object
+          .callMethod(_promptIface, 'Prompt', [const DBusString('')], replySignature: DBusSignature(''))
+          .timeout(promptTimeout);
+      final left = until.difference(DateTime.now());
+      signal = await done.timeout(left.isNegative ? Duration.zero : left);
     } on TimeoutException {
       unawaited(
         object

@@ -96,8 +96,14 @@ class PhoneSystemsRepository {
 
   /// [call] to the secret store within [storeDeadline]; past it, as if the
   /// store refused.
-  Future<T> _withDeadline<T>(Future<T> Function() call) =>
-      call().timeout(storeDeadline, onTimeout: () => throw TimeoutException('secret store', storeDeadline));
+  Future<T> _withDeadline<T>(Future<T> Function() call) {
+    // A store that may wait for the person gets at least its longest wait: two prompts answered in time
+    // are no refusal (#1833)
+    final store = secrets;
+    final longest = store is SecretStoreWaits ? store.longestWait : Duration.zero;
+    final deadline = longest > storeDeadline ? longest : storeDeadline;
+    return call().timeout(deadline, onTimeout: () => throw TimeoutException('secret store', deadline));
+  }
 
   Future<bool> hasLegacyCookieSession(PhoneSystem system) async =>
       AppSessionCredentials.isLegacyCookieSession(await _withDeadline(() => secrets.read(system.sessionKey)));
@@ -204,6 +210,53 @@ class PhoneSystemsRepository {
     }
   }
 
+  /// Lets go of the staged pair of a sign-in that failed after [stageAppSession]: readers keep the
+  /// session before, its renewals are stored again, and the store gets that pair back (or none) (#1833).
+  Future<void> dropStaged(PhoneSystem system, AppSessionCredentials session) async {
+    final key = system.sessionKey;
+    final account = _account(key);
+    if (!identical(account.staged, session)) return;
+    final before = account.before;
+    account
+      ..staged = null
+      ..before = null;
+    await _queue(
+      key,
+      before ?? const _Gone(),
+      () => before == null ? secrets.delete(key) : secrets.write(key, before.encode()),
+    );
+  }
+
+  /// The session [system] is signed in with as this process knows it, without asking the store: null
+  /// when it has not read it yet (#1833).
+  ({String sessionId, String keyId})? knownSession(PhoneSystem system) {
+    final account = _accounts[system.sessionKey];
+    if (account == null || !account.known) return null;
+    return (sessionId: account.sessionId ?? '', keyId: account.keyId ?? system.installKeyId);
+  }
+
+  /// The newest pair of [system] that this process holds, or the one in the store, also when its
+  /// session already ended here: for the sign-out's call to the server after the list shows it signed
+  /// out (#1833). Null when the store has none of [sessionId] (`''`: any).
+  Future<AppSessionCredentials?> pairToEnd(
+    PhoneSystem system, {
+    required String sessionId,
+    AppSessionCredentials? held,
+  }) async {
+    if (held != null && (sessionId.isEmpty || held.sessionId == sessionId)) return held;
+    final stored = AppSessionCredentials.decode(await _withDeadline(() => secrets.read(system.sessionKey)));
+    if (stored == null || sessionId.isNotEmpty && stored.sessionId != sessionId) return null;
+    return stored;
+  }
+
+  /// The pair this process holds for [system] and has not stored yet, without asking the store.
+  AppSessionCredentials? heldPair(PhoneSystem system) {
+    final account = _accounts[system.sessionKey];
+    final pending = account?.pending;
+    if (pending is AppSessionCredentials) return pending;
+    return account?.staged == null ? null : account?.before;
+  }
+
   /// [stageAppSession] and [commitAppSession] in one: for a phone system
   /// nobody else reads yet.
   Future<void> signInAppSession(PhoneSystem system, AppSessionCredentials session) async {
@@ -265,8 +318,11 @@ class PhoneSystemsRepository {
   /// session: when a newer sign-in replaced it, the account is left alone
   /// and the answer is false; `''` stands for a sign-out that found no
   /// pair. Remembered before anything is deleted ([deleteEnded] deletes).
-  Future<bool> endSession(PhoneSystem system, {String? sessionId}) async {
-    final account = await _bound(system.sessionKey);
+  Future<bool> endSession(PhoneSystem system, {String? sessionId, bool askStore = true}) async {
+    // Without the store: a session this process has not read yet is the one signed in here, since a
+    // sign-in in this process would have made it known (#1833)
+    final account = askStore ? await _bound(system.sessionKey) : _account(system.sessionKey);
+    if (!account.known) account.known = true;
     final ended = account.sessionId;
     if (sessionId != null && ended != null && ended != sessionId) return false;
     // A new sign-in on its way to the store stays; until it is committed,
