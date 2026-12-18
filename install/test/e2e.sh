@@ -497,7 +497,7 @@ grep -q "nftables takes the meetings fence's table" "$work/update-dial-in.out" |
 [ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}}' $FENCE)" = "true host" ] ||
 	fail "the fence's root or network: $(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}}' $FENCE)"
 mounts=$(docker inspect -f '{{range .Mounts}}{{.Destination}}:{{.RW}}{{"\n"}}{{end}}' $FENCE | sort | paste -sd ' ')
-[ "$mounts" = "/run/neopbx-meetings-fence:true /var/lib/neopbx/meetings:false" ] || fail "the fence mounts $mounts"
+[ "$mounts" = "/meetings:false /run/neopbx-meetings-fence:true" ] || fail "the fence mounts $mounts"
 fence_rule 51000-51199 || fail "the fence's table: $(fence_table 2>&1)"
 pass "an update with dial-in starts the fence, which holds NET_ADMIN alone, reads the meetings folder only and drops UDP to 51000-51199 that does not come in on the loopback"
 # As an admin starts the services of the profiles: the manager's start,

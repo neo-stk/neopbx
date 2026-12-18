@@ -38,8 +38,10 @@ import (
 const Mark = "/run/neopbx-meetings-fence/ready"
 
 // SIPConfig is the sip.yaml the server writes for LiveKit SIP, as the
-// fence's container mounts it.
-const SIPConfig = "/var/lib/neopbx/meetings/sip.yaml"
+// fence's container mounts its folder: not under /var/lib/neopbx, which
+// is the server's alone (0700) in the image, and which the fence, root
+// without DAC capabilities, cannot pass.
+const SIPConfig = "/meetings/sip.yaml"
 
 // MarkMaxAge is how old a mark may be before it counts as none: the fence
 // touches it every second while it runs.

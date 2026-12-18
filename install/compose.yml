@@ -233,10 +233,12 @@ services:
         condition: service_healthy
         restart: false
     entrypoint: [/usr/local/bin/neopbx-server, meetings-fence, --instance, neopbx]
+    # Not the image's /var/lib/neopbx, which is the server's alone
+    working_dir: /
     volumes:
       - meetings-fence:/run/neopbx-meetings-fence
       # The folder, not the file: the server replaces sip.yaml by a rename
-      - ${DATA_ROOT:-./data}/neopbx/meetings:/var/lib/neopbx/meetings:ro
+      - ${DATA_ROOT:-./data}/neopbx/meetings:/meetings:ro
     cap_drop: [ALL]
     cap_add: [NET_ADMIN]
     security_opt: [no-new-privileges:true]
