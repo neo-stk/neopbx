@@ -412,6 +412,7 @@
     "default_role_invalid": "Vyberte oddělení a roli oddělení pro lidi, na které neplatí žádné pravidlo.",
     "delivery_not_found": "Toto doručení neexistuje.",
     "department_has_faxes": "Jeho vlastní faxová schránka ještě obsahuje faxy. Nejdřív je smaž v části Dohled, Hovory, Faxy.",
+    "department_in_use": "Oddělení má stále své linky, čísla nebo jiné části. Nejdřív je přesuň do jiného oddělení nebo je smaž.",
     "department_invalid": "Toto oddělení neexistuje.",
     "department_name_invalid": "Oddělení potřebuje název o 1 až 80 znacích.",
     "department_name_taken": "Tento název má jiné oddělení.",

@@ -412,6 +412,7 @@
     "default_role_invalid": "どのルールにも当てはまらない人の部署と部署ロールを選んでください。",
     "delivery_not_found": "この配信は存在しません。",
     "department_has_faxes": "専用のファクスボックスにまだファクスがあります。先に［管理者］、［通話］、［FAX］で削除してください。",
+    "department_in_use": "この部署にはまだ内線、番号、その他の項目があります。先に別の部署へ移すか、削除してください。",
     "department_invalid": "この部署はありません。",
     "department_name_invalid": "部署名は1〜80文字で入力してください。",
     "department_name_taken": "この名前は別の部署が使っています。",

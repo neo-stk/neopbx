@@ -412,6 +412,7 @@
     "default_role_invalid": "Wähle eine Abteilung und eine Abteilungsrolle für Personen, auf die keine Regel passt.",
     "delivery_not_found": "Diese Zustellung gibt es nicht.",
     "department_has_faxes": "Sein eigenes Faxpostfach enthält noch Faxe. Lösche sie zuerst unter Supervisor, Anrufe, Faxe.",
+    "department_in_use": "Die Abteilung hat noch eigene Nebenstellen, Nummern oder andere Teile. Verschiebe sie zuerst in eine andere Abteilung oder lösche sie.",
     "department_invalid": "Diese Abteilung gibt es nicht.",
     "department_name_invalid": "Eine Abteilung braucht einen Namen mit 1 bis 80 Zeichen.",
     "department_name_taken": "Eine andere Abteilung hat diesen Namen.",

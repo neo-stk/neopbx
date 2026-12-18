@@ -412,6 +412,7 @@
     "default_role_invalid": "Velg en avdeling og en avdelingsrolle for personer ingen regel passer på.",
     "delivery_not_found": "Denne leveransen finnes ikke.",
     "department_has_faxes": "Den egne faksboksen har fortsatt faks. Slett dem først under Veileder, Samtaler, Fakser.",
+    "department_in_use": "Avdelingen har fremdeles egne internnumre, numre eller andre deler. Flytt dem til en annen avdeling eller slett dem først.",
     "department_invalid": "Denne avdelingen finnes ikke.",
     "department_name_invalid": "En avdeling trenger et navn på 1 til 80 tegn.",
     "department_name_taken": "En annen avdeling har dette navnet.",

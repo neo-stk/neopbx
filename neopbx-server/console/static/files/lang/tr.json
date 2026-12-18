@@ -412,6 +412,7 @@
     "default_role_invalid": "Hiçbir kuralın uymadığı kişiler için bir departman ve departman rolü seç.",
     "delivery_not_found": "Bu teslimat yok.",
     "department_has_faxes": "Kendi faks kutusunda hâlâ faks var. Önce Denetmen, Aramalar, Fakslar altında sil.",
+    "department_in_use": "Departmanın hâlâ kendi dahili numaraları, numaraları veya başka bölümleri var. Önce başka bir departmana taşı ya da sil.",
     "department_invalid": "Bu bölüm yok.",
     "department_name_invalid": "Bir departmanın 1 ile 80 karakter arasında bir adı olmalı.",
     "department_name_taken": "Bu ad başka bir departmanda var.",

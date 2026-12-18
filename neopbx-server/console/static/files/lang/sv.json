@@ -412,6 +412,7 @@
     "default_role_invalid": "Välj en avdelning och en avdelningsroll för personer som ingen regel passar på.",
     "delivery_not_found": "Den här leveransen finns inte.",
     "department_has_faxes": "Dess egen faxlåda har fortfarande fax. Ta bort dem först under Arbetsledare, Samtal, Fax.",
+    "department_in_use": "Avdelningen har fortfarande egna anknytningar, nummer eller andra delar. Flytta dem till en annan avdelning eller ta bort dem först.",
     "department_invalid": "Avdelningen finns inte.",
     "department_name_invalid": "En avdelning behöver ett namn på 1 till 80 tecken.",
     "department_name_taken": "En annan avdelning har det här namnet.",

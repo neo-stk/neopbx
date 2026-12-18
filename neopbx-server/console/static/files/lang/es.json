@@ -412,6 +412,7 @@
     "default_role_invalid": "Elige un departamento y un rol de departamento para las personas a las que no se aplica ninguna regla.",
     "delivery_not_found": "Esta entrega no existe.",
     "department_has_faxes": "Su buzón de fax propio aún tiene faxes. Elimínalos primero en Supervisor, Llamadas, Faxes.",
+    "department_in_use": "El departamento aún tiene extensiones, números u otras partes propias. Muévelas a otro departamento o elimínalas primero.",
     "department_invalid": "Este departamento no existe.",
     "department_name_invalid": "Un departamento necesita un nombre de 1 a 80 caracteres.",
     "department_name_taken": "Otro departamento ya tiene este nombre.",

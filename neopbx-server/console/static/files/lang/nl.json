@@ -412,6 +412,7 @@
     "default_role_invalid": "Kies een afdeling en een afdelingsrol voor mensen op wie geen regel past.",
     "delivery_not_found": "Deze aflevering bestaat niet.",
     "department_has_faxes": "De eigen faxbox bevat nog faxen. Verwijder ze eerst onder Supervisor, Gesprekken, Faxen.",
+    "department_in_use": "Deze afdeling heeft nog eigen toestellen, nummers of andere onderdelen. Verplaats ze eerst naar een andere afdeling of verwijder ze.",
     "department_invalid": "Deze afdeling bestaat niet.",
     "department_name_invalid": "Een afdeling heeft een naam van 1 tot 80 tekens nodig.",
     "department_name_taken": "Een andere afdeling heeft deze naam.",

@@ -412,6 +412,7 @@
     "default_role_invalid": "Valitse osasto ja osastorooli henkilöille, joihin mikään sääntö ei sovi.",
     "delivery_not_found": "Tätä toimitusta ei ole.",
     "department_has_faxes": "Sen oma faksilaatikko sisältää vielä fakseja. Poista ne ensin kohdassa Valvoja, Puhelut, Faksit.",
+    "department_in_use": "Osastolla on vielä omia alanumeroita, numeroita tai muita osia. Siirrä ne ensin toiselle osastolle tai poista ne.",
     "department_invalid": "Tätä osastoa ei ole.",
     "department_name_invalid": "Osasto tarvitsee 1–80 merkin nimen.",
     "department_name_taken": "Toisella osastolla on tämä nimi.",

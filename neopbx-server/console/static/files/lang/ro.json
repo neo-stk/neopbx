@@ -412,6 +412,7 @@
     "default_role_invalid": "Alege un departament și un rol de departament pentru persoanele cărora nu li se aplică nicio regulă.",
     "delivery_not_found": "Această livrare nu există.",
     "department_has_faxes": "Căsuța lui de fax încă are faxuri. Șterge-le mai întâi în Supraveghetor, Apeluri, Faxuri.",
+    "department_in_use": "Departamentul încă are interioare, numere sau alte părți proprii. Mută-le mai întâi în alt departament sau șterge-le.",
     "department_invalid": "Acest departament nu există.",
     "department_name_invalid": "Un departament are nevoie de un nume între 1 și 80 de caractere.",
     "department_name_taken": "Alt departament are deja acest nume.",

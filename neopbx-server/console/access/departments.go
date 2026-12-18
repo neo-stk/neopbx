@@ -49,6 +49,7 @@ var (
 	ErrDefaultDepartment   = errors.New("access: the default department cannot be deleted")
 	ErrDepartmentNotEmpty  = errors.New("access: the department still has members")
 	ErrDepartmentHasFaxes  = errors.New("access: the department's own fax box still holds faxes")
+	ErrDepartmentInUse     = errors.New("access: the department still owns extensions, numbers or other parts")
 	ErrNumberRange         = errors.New("access: a number range is two numbers of the same length, the first not above the second")
 	ErrRangesOverlap       = errors.New("access: the number range overlaps another department's")
 	ErrOneDepartment       = errors.New("access: in multi-company mode an account belongs to one department")
@@ -309,8 +310,29 @@ func DeleteDepartment(ctx context.Context, tx *store.Tx, id int64) error {
 			return err
 		}
 	}
+	// What the department still owns keeps it: the delete would fail on
+	// the foreign key (#366)
+	for _, table := range departmentParts {
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM `+table+` WHERE department_id = ?`, id).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return ErrDepartmentInUse
+		}
+	}
 	_, err = tx.Exec(ctx, `DELETE FROM departments WHERE id = ?`, id)
 	return err
+}
+
+// departmentParts are the tables whose rows keep their department: each
+// row must move to another department or go before the department can be
+// deleted. Memberships are counted apart; a test keeps the list equal to
+// the schema's foreign keys without ON DELETE.
+var departmentParts = []string{
+	"call_flows", "chat_sms_numbers", "conference_rooms", "dids", "discord_channels", "extensions", "fax_boxes",
+	"faxes", "inbound_rules", "ivr_menus", "numbers", "paging_groups", "park_slots", "queues", "report_schedules",
+	"ring_groups", "route_points", "schedules", "voicemail_boxes",
 }
 
 // Member is an account's membership as the department's member list
