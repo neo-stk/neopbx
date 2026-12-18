@@ -222,6 +222,9 @@ class FakeNeoPbx {
   /// simulate a hostile server attempting cross-origin passkey relay).
   String? passkeyRpIdOverride;
 
+  /// When true, `DELETE /api/me/app-sessions/<id>` answers 503, as a server that is down.
+  bool appSessionDeletesDown = false;
+
   /// Records whether any `/api/app/*` or DPoP request ever carried a Cookie header.
   bool sawCookieOnAppRequest = false;
 
@@ -1268,6 +1271,7 @@ class FakeNeoPbx {
     final removeAppSession = RegExp(r'^/api/me/app-sessions/([^/]+)$').firstMatch(path);
     if (r.method == 'DELETE' && removeAppSession != null) {
       await r.drain<void>();
+      if (appSessionDeletesDown) return _fail(r, 503, 'unavailable', 'Try again later.');
       if (who == null) return _fail(r, 401, 'unauthorized', 'Sign in first.');
       final sid = Uri.decodeComponent(removeAppSession.group(1)!);
       final target = _appSessions[sid];

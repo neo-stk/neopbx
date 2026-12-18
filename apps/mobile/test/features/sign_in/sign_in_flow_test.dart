@@ -14,6 +14,7 @@ import 'package:neopbx/core/api/generated/neopbx_api.g.dart' hide Provider;
 import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
+import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/platform/browser_sign_in.dart';
 import 'package:neopbx/core/platform/enrolment_platform.dart';
 import 'package:neopbx/core/platform/install_key.dart';
@@ -115,6 +116,21 @@ class _Keyring extends MemorySecretStore {
   bool refuseDeletes = false;
   bool refuseWrites = false;
   int heldWrites = 0;
+
+  /// Reads of a session wait for this: an unlock prompt nobody has answered yet.
+  Completer<void>? holdReads;
+
+  /// Reads of a session fail: a dismissed unlock prompt.
+  bool refuseReads = false;
+
+  @override
+  Future<String?> read(String key) async {
+    if (key.startsWith('session.')) {
+      if (refuseReads) throw StateError('unlock prompt dismissed');
+      await holdReads?.future;
+    }
+    return super.read(key);
+  }
 
   @override
   Future<void> write(String key, String value) async {
@@ -1171,6 +1187,118 @@ void main() {
       await c.read(signInProvider.notifier).signIn('e2e_owner', server.password);
       expect(c.read(phoneSystemsProvider).value!.byId(first.id)!.signedIn, isTrue);
       expect(notesDir().listSync(), isEmpty, reason: 'the new sign-in replaced the spent pair');
+    });
+  });
+
+  // #1833: a sign-out right after a start, of a session this run has not read yet
+  group('a sign-out after a start', () {
+    late MemoryPreferencesStore prefs;
+    setUp(() => prefs = MemoryPreferencesStore());
+
+    ProviderContainer start() {
+      final c = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
+          secretStoreProvider.overrideWithValue(secrets),
+          preferencesProvider.overrideWithValue(prefs),
+          installKeyStoreProvider.overrideWithValue(keys),
+          sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+          browserSignInProvider.overrideWithValue(browser),
+          passkeySignInProvider.overrideWithValue(passkey),
+          enrolmentPlatformProvider.overrideWithValue(enrolment),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(signInProvider, (_, _) {});
+      return c;
+    }
+
+    Future<(ProviderContainer, PhoneSystem, String)> signedInThenRestart() async {
+      final first = start();
+      await first.read(signInProvider.notifier).checkAddress(url);
+      await first.read(signInProvider.notifier).signIn('e2e_owner', server.password);
+      final system = first.read(phoneSystemsProvider).value!.active!;
+      final sid = server.activeAppSessionIds.single;
+      first.dispose();
+      final again = start();
+      await again.read(phoneSystemsProvider.future);
+      return (again, system, sid);
+    }
+
+    test('ends the session at the server once the keyring gives its pair', () async {
+      final (c, system, sid) = await signedInThenRestart();
+      final prompt = secrets.holdReads = Completer<void>();
+      final out = c.read(phoneSystemsProvider.notifier).signOut(system.id);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(c.read(phoneSystemsProvider).value!.byId(system.id)!.signedIn, isFalse);
+      prompt.complete();
+      await out;
+      expect(server.requests, contains('DELETE /api/me/app-sessions/$sid'));
+      expect(server.activeAppSessionIds, isEmpty);
+      expect(await prefs.getString(PhoneSystemsRepository.revokesOwedKey), isNull);
+      expect(await keys.hasKey(system.installKeyId), isFalse);
+    });
+
+    test('a sign-in again while the keyring waits ends the old session and keeps the new one', () async {
+      final (c, system, sid) = await signedInThenRestart();
+      final prompt = secrets.holdReads = Completer<void>();
+      final out = c.read(phoneSystemsProvider.notifier).signOut(system.id);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await c.read(signInProvider.notifier).checkAddress(url);
+      final signIn = c.read(signInProvider.notifier).signIn('e2e_owner', server.password);
+      await _until(() => server.activeAppSessionIds.length == 2);
+      // The sign-in's pair waits for the sign-out's read: it can't be stored before the prompt is answered
+      await Future.any([signIn, Future<void>.delayed(const Duration(seconds: 1))]);
+      prompt.complete();
+      await out;
+      await signIn;
+      final sid2 = server.activeAppSessionIds.firstWhere((s) => s != sid);
+      expect(server.requests, contains('DELETE /api/me/app-sessions/$sid'));
+      expect(server.requests, isNot(contains('DELETE /api/me/app-sessions/$sid2')));
+      expect(server.activeAppSessionIds, [sid2]);
+      expect(c.read(phoneSystemsProvider).value!.byId(system.id)!.signedIn, isTrue);
+    });
+
+    test('a dismissed unlock prompt leaves the revoke owed, sent at the next start', () async {
+      final (c, system, sid) = await signedInThenRestart();
+      secrets.refuseReads = true;
+      await c.read(phoneSystemsProvider.notifier).signOut(system.id);
+      expect(c.read(phoneSystemsProvider).value!.byId(system.id)!.signedIn, isFalse);
+      expect(server.activeAppSessionIds, [sid]);
+      secrets.refuseReads = false;
+      c.dispose();
+      final next = start();
+      await next.read(phoneSystemsProvider.future);
+      await _until(() => server.activeAppSessionIds.isEmpty);
+      await _until(() => secrets.values.isEmpty);
+      expect(next.read(phoneSystemsProvider).value!.byId(system.id)!.signedIn, isFalse);
+      for (var i = 0; i < 100 && await keys.hasKey(system.installKeyId); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await keys.hasKey(system.installKeyId), isFalse);
+      expect(await prefs.getString(PhoneSystemsRepository.revokesOwedKey), isNull);
+    });
+
+    test('a server that does not answer the sign-out gets it again with the next connection', () async {
+      final (c, system, sid) = await signedInThenRestart();
+      server.appSessionDeletesDown = true;
+      await c.read(phoneSystemsProvider.notifier).signOut(system.id);
+      expect(server.activeAppSessionIds, [sid]);
+      expect(secrets.values.keys, [
+        PhoneSystemsRepository.revokeItem(system.id, sid),
+      ], reason: 'only the pair to end it with');
+      expect(await keys.hasKey(system.installKeyId), isTrue);
+      server.appSessionDeletesDown = false;
+      c.dispose();
+      final next = start();
+      await next.read(phoneSystemsProvider.future);
+      await _until(() => server.activeAppSessionIds.isEmpty);
+      await _until(() => secrets.values.isEmpty);
+      for (var i = 0; i < 100 && await keys.hasKey(system.installKeyId); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await keys.hasKey(system.installKeyId), isFalse);
     });
   });
 }

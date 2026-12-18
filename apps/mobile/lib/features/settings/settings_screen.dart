@@ -336,9 +336,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (!(yes ?? false) || !mounted) return;
     final controller = ref.read(phoneSystemsProvider.notifier);
-    for (final s in systems) {
-      if (s.signedIn) await controller.signOut(s.id);
-    }
+    // All at once: a keyring that waits at its unlock prompt for one does not hold the others (#1833)
+    await Future.wait([
+      for (final s in systems)
+        if (s.signedIn) controller.signOut(s.id),
+    ]);
   }
 
   /// What happened to the last calls: why one had no sound or ended.

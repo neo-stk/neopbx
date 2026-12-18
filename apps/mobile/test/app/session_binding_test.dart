@@ -244,7 +244,8 @@ void _tests() {
     expect(AppSessionCredentials.decode(keyring.values[fernhill().sessionKey])?.refreshToken, renewed.refreshToken);
   });
 
-  test('a sign-out whose keyring read fails ends signed out all the same', () async {
+  // #1833: the pair the server's sign-out needs stays, never handed out, until the server had it
+  test('a sign-out whose keyring read fails ends signed out all the same, and owes the server its sign-out', () async {
     final c = containerWith([fernhill()]);
     await keys.ensureKey('key-fernhill');
     await c.read(phoneSystemsProvider.future);
@@ -252,12 +253,17 @@ void _tests() {
     keyring.refuseReads = true;
     await c.read(phoneSystemsProvider.notifier).signOut('fernhill');
     expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
-    expect(keyring.values.containsKey(fernhill().sessionKey), isFalse);
-    expect(await keys.hasKey('key-fernhill'), isFalse);
+    keyring.refuseReads = false;
+    final repo = c.read(phoneSystemsRepositoryProvider);
+    expect(await repo.appSession(fernhill()), isNull);
+    expect((await repo.revokesOwed()).single.system.id, 'fernhill');
+    expect(await keys.hasKey('key-fernhill'), isTrue, reason: 'it signs the sign-out still owed');
   });
 
   test('Remove, while the server answers, of a system the person signs in to again at the same address: the new sign-in stays', () async {
+    final overrides = HttpOverrides.current;
     HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = overrides);
     final server = _HeldServer();
     await server.start();
     addTearDown(server.close);

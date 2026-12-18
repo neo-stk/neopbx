@@ -18,7 +18,17 @@ class PhoneSystemsRepository {
     this.deleteRetry = const Duration(seconds: 30),
     this.storeDeadline = const Duration(minutes: 3),
     this.onEndedDeleted,
+    this.revokeOnServer,
+    this.onRevokePaid,
   });
+
+  /// Ends [pair]'s session at the server of [system]: true once the server answered that it ended or
+  /// was no longer valid, false when it could not be asked (unreachable, no answer). For the revokes
+  /// owed ([oweRevoke]).
+  final Future<bool> Function(PhoneSystem system, AppSessionCredentials pair)? revokeOnServer;
+
+  /// Called when an owed revoke is through or can no longer be made: its install key may go.
+  final Future<void> Function(OwedRevoke revoke)? onRevokePaid;
 
   /// Called when a delete of an ended session's pair that the store refused
   /// went through on a later try, with the session's id.
@@ -237,16 +247,40 @@ class PhoneSystemsRepository {
 
   /// The newest pair of [system] that this process holds, or the one in the store, also when its
   /// session already ended here: for the sign-out's call to the server after the list shows it signed
-  /// out (#1833). Null when the store has none of [sessionId] (`''`: any).
+  /// out (#1833). Null when the store has none of [sessionId] (`''`: any but the session signed in
+  /// here now or on its way to the store). The store is read in the account's queue, so no later
+  /// sign-in's pair is read in place of the ended one.
   Future<AppSessionCredentials?> pairToEnd(
     PhoneSystem system, {
     required String sessionId,
     AppSessionCredentials? held,
   }) async {
     if (held != null && (sessionId.isEmpty || held.sessionId == sessionId)) return held;
-    final stored = AppSessionCredentials.decode(await _withDeadline(() => secrets.read(system.sessionKey)));
-    if (stored == null || sessionId.isNotEmpty && stored.sessionId != sessionId) return null;
+    final account = _account(system.sessionKey);
+    final read = account.toEnd ?? _readQueued(system.sessionKey);
+    account.toEnd = null;
+    final stored = await read;
+    if (stored == null) return null;
+    if (sessionId.isNotEmpty) return stored.sessionId == sessionId ? stored : null;
+    if (stored.sessionId == account.sessionId || stored.sessionId == account.staged?.sessionId) return null;
     return stored;
+  }
+
+  /// The pair in the store under [key], read after every write and delete queued before.
+  Future<AppSessionCredentials?> _readQueued(String key) {
+    final result = Completer<AppSessionCredentials?>();
+    unawaited(
+      _account(key).serial.run(() async {
+        try {
+          result.complete(AppSessionCredentials.decode(await _withDeadline(() => secrets.read(key))));
+        } on Object catch (error, stack) {
+          result.completeError(error, stack);
+        }
+      }),
+    );
+    // Not every sign-out gets to ask for it (the app ends first)
+    unawaited(result.future.then((_) {}, onError: (Object _) {}));
+    return result.future;
   }
 
   /// The pair this process holds for [system] and has not stored yet, without asking the store.
@@ -318,7 +352,16 @@ class PhoneSystemsRepository {
   /// session: when a newer sign-in replaced it, the account is left alone
   /// and the answer is false; `''` stands for a sign-out that found no
   /// pair. Remembered before anything is deleted ([deleteEnded] deletes).
-  Future<bool> endSession(PhoneSystem system, {String? sessionId, bool askStore = true}) async {
+  ///
+  /// With [readPairToEnd], the stored pair is read for the server's sign-out ([pairToEnd]) in the
+  /// account's queue in the same step: a sign-in that comes after the sign-out writes its pair only after
+  /// that read (#1833).
+  Future<bool> endSession(
+    PhoneSystem system, {
+    String? sessionId,
+    bool askStore = true,
+    bool readPairToEnd = false,
+  }) async {
     // Without the store: a session this process has not read yet is the one signed in here, since a
     // sign-in in this process would have made it known (#1833)
     final account = askStore ? await _bound(system.sessionKey) : _account(system.sessionKey);
@@ -332,6 +375,7 @@ class PhoneSystemsRepository {
       ..keyId = null
       ..before = null
       ..pending = const _Gone();
+    if (readPairToEnd) account.toEnd = _readQueued(system.sessionKey);
     try {
       await _editPending((pending) {
         pending[system.sessionKey] = ended ?? sessionId ?? '';
@@ -358,6 +402,7 @@ class PhoneSystemsRepository {
       await _queue(system.sessionKey, const _Gone(), () async {
         // A new sign-in's pair stored meanwhile stays.
         if (account.sessionId == null && account.staged == null) {
+          await _keepOwedPair(system.sessionKey);
           await secrets.delete(system.sessionKey);
         } else if (account.staged != null) {
           heldBack = true;
@@ -464,6 +509,9 @@ class PhoneSystemsRepository {
   Timer? _retryTimer;
   int _retries = 0;
 
+  /// Tries the deletes and the revokes owed again later ([retryDeletes]).
+  void retryLater() => _scheduleRetry();
+
   void _scheduleRetry() {
     if (_retryTimer?.isActive ?? false) return;
     final wait = deleteRetry * (1 << _retries.clamp(0, 5));
@@ -479,7 +527,8 @@ class PhoneSystemsRepository {
   Future<void> retryDeletes() async {
     final ended = await _endedSessions();
     final secretsLeft = await _readMap(pendingSecretsKey);
-    if (ended.isEmpty && secretsLeft.isEmpty) return;
+    final owed = await revokesOwed();
+    if (ended.isEmpty && secretsLeft.isEmpty && owed.isEmpty) return;
     bool open;
     try {
       open = await secretsUnlocked();
@@ -506,7 +555,9 @@ class PhoneSystemsRepository {
             ..sessionId = null
             ..keyId = null;
           await _queue(key, const _Gone(), () async {
-            if (account.sessionId == null && account.staged == null) await secrets.delete(key);
+            if (account.sessionId != null || account.staged != null) return;
+            await _keepOwedPair(key);
+            await secrets.delete(key);
           });
           await _editPending((p) => p.remove(key) != null);
           if (sessionId.isNotEmpty) await onEndedDeleted?.call(id, sessionId);
@@ -525,11 +576,166 @@ class PhoneSystemsRepository {
         failed = true;
       }
     }
+    if (!await payRevokes()) failed = true;
     if (failed) {
       _scheduleRetry();
     } else {
       _retries = 0;
     }
+  }
+
+  /// The preference that holds the revokes owed: sign-outs whose session the server has not ended
+  /// yet ([OwedRevoke]). The pair to end each with stays in the secret store, never here: in the
+  /// session's item until it is deleted, then in an item of its own ([revokeItem]).
+  static const revokesOwedKey = 'phone_systems.revokes_owed';
+
+  /// The secret store item that keeps the pair of an owed revoke once the session's item is deleted.
+  static String revokeItem(String systemId, String sessionId) => 'revoke.$systemId.$sessionId';
+
+  /// The revokes owed, oldest first.
+  Future<List<OwedRevoke>> revokesOwed() async {
+    try {
+      final raw = await preferences.getString(revokesOwedKey);
+      if (raw == null || raw.isEmpty) return const [];
+      return [
+        for (final item in jsonDecode(raw) as List<Object?>) ?OwedRevoke.fromJson(item, allowPlainHttp: allowPlainHttp),
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+
+  Future<void> _editOwed(List<OwedRevoke> Function(List<OwedRevoke> owed) edit) => _pendingEdits.run(() async {
+    final next = edit([...await revokesOwed()]);
+    if (next.isEmpty) {
+      await preferences.remove(revokesOwedKey);
+    } else {
+      await preferences.setString(revokesOwedKey, jsonEncode([for (final r in next) r.toJson()]));
+    }
+  });
+
+  /// Records that the sign-out of [system]'s session [sessionId] (`''`: the one in its item) still has
+  /// to be sent to the server, before the pair for it is read: whatever comes between (a dismissed
+  /// unlock prompt, no server, the app ending), it is sent at the next start or retry until the server
+  /// answered ([payRevokes]).
+  Future<void> oweRevoke(PhoneSystem system, {required String sessionId, required String keyId}) => _editOwed(
+    (owed) => [
+      ...owed.where((r) => !(r.system.id == system.id && r.sessionId == sessionId)),
+      OwedRevoke(system: system, sessionId: sessionId, keyId: keyId),
+    ],
+  );
+
+  /// Keeps [pair] for its owed revoke in an item of its own, so the session's item can go.
+  Future<void> keepToRevoke(PhoneSystem system, AppSessionCredentials pair) async {
+    await _withDeadline(() => secrets.write(revokeItem(system.id, pair.sessionId), pair.encode()));
+    await _editOwed(
+      (owed) => [
+        ...owed.where((r) => !(r.system.id == system.id && (r.sessionId.isEmpty || r.sessionId == pair.sessionId))),
+        OwedRevoke(system: system, sessionId: pair.sessionId, keyId: pair.keyId, kept: true),
+      ],
+    );
+  }
+
+  /// The owed revoke of [system]'s session [sessionId] is through, or there is no pair left to make it
+  /// with: its record and kept pair go. [also] drops the record of a sign-out that had no session id
+  /// yet. [quiet]: the caller deletes the install key itself, after the session's item.
+  Future<void> revokePaid(PhoneSystem system, String sessionId, {bool also = false, bool quiet = false}) async {
+    final done = (await revokesOwed()).where(
+      (r) => r.system.id == system.id && (r.sessionId == sessionId || also && r.sessionId.isEmpty),
+    );
+    for (final r in done.toList()) {
+      if (r.kept) {
+        try {
+          await _withDeadline(() => secrets.delete(revokeItem(system.id, r.sessionId)));
+        } on Object {
+          // Unreadable for the app all the same; the record goes so it is not sent again
+        }
+      }
+    }
+    await _editOwed(
+      (owed) => owed
+          .where((r) => !(r.system.id == system.id && (r.sessionId == sessionId || also && r.sessionId.isEmpty)))
+          .toList(),
+    );
+    if (quiet) return;
+    for (final r in done) {
+      await onRevokePaid?.call(r);
+    }
+  }
+
+  /// Before the item [key] of an ended session is deleted: the pair of a revoke owed for it moves to
+  /// an item of its own. A read or write the store refuses keeps the item (the delete is tried again);
+  /// a record whose pair is not in the item has nothing left to end its session with and goes.
+  Future<void> _keepOwedPair(String key) async {
+    final id = key.startsWith('session.') ? key.substring('session.'.length) : key;
+    final waiting = (await revokesOwed()).where((r) => r.system.id == id && !r.kept).toList();
+    if (waiting.isEmpty) return;
+    final stored = AppSessionCredentials.decode(await secrets.read(key));
+    final match = stored == null
+        ? null
+        : waiting.where((r) => r.sessionId.isEmpty || r.sessionId == stored.sessionId).firstOrNull;
+    if (stored != null && match != null) {
+      await secrets.write(revokeItem(id, stored.sessionId), stored.encode());
+    }
+    await _editOwed(
+      (owed) => [
+        for (final r in owed)
+          if (r.system.id != id || r.kept && r.sessionId != stored?.sessionId) r,
+        if (stored != null && match != null)
+          OwedRevoke(system: match.system, sessionId: stored.sessionId, keyId: stored.keyId, kept: true),
+      ],
+    );
+    for (final r in waiting) {
+      if (!identical(r, match)) await onRevokePaid?.call(r);
+    }
+  }
+
+  /// Sends the revokes owed whose pair the store gives without asking the person: true when none is
+  /// left.
+  Future<bool> payRevokes() async {
+    final send = revokeOnServer;
+    final owed = await revokesOwed();
+    if (owed.isEmpty) return true;
+    if (send == null) return false;
+    var left = false;
+    for (final r in owed) {
+      try {
+        if (!await secretsUnlocked()) return false;
+        final pair = await _owedPair(r);
+        if (pair == null) {
+          await revokePaid(r.system, r.sessionId);
+          continue;
+        }
+        if (await send(r.system, pair)) {
+          await revokePaid(r.system, r.sessionId);
+        } else {
+          left = true;
+        }
+      } on Object {
+        left = true;
+      }
+    }
+    return !left;
+  }
+
+  /// The pair to end [r]'s session with: its own item, or the ended session's item it is still in;
+  /// null when neither has it (nothing to end it with).
+  Future<AppSessionCredentials?> _owedPair(OwedRevoke r) async {
+    if (r.kept) {
+      return AppSessionCredentials.decode(
+        await _withDeadline(() => secrets.read(revokeItem(r.system.id, r.sessionId))),
+      );
+    }
+    final key = r.system.sessionKey;
+    // The item is no longer the ended session's: deleted, or a new sign-in's
+    if ((await _endedSessions())[key] == null) return null;
+    final stored = await _readQueued(key);
+    if (stored == null || r.sessionId.isNotEmpty && stored.sessionId != r.sessionId) return null;
+    final account = _accounts[key];
+    if (account != null && (stored.sessionId == account.sessionId || stored.sessionId == account.staged?.sessionId)) {
+      return null;
+    }
+    return stored;
   }
 
   void dispose() {
@@ -572,9 +778,37 @@ class _Gone {
   const _Gone();
 }
 
+/// A sign-out whose session the server has not ended yet: the phone system as it was then, the
+/// session (`''` until its pair was read) and its install key. The pair to end it with is in the
+/// secret store; [kept] says it is in an item of its own.
+@immutable
+class OwedRevoke {
+  const OwedRevoke({required this.system, required this.sessionId, required this.keyId, this.kept = false});
+
+  final PhoneSystem system;
+  final String sessionId;
+  final String keyId;
+  final bool kept;
+
+  Map<String, Object?> toJson() => {'system': system.toJson(), 'session_id': sessionId, 'key_id': keyId, 'kept': kept};
+
+  static OwedRevoke? fromJson(Object? raw, {bool allowPlainHttp = false}) {
+    if (raw is! Map<String, Object?>) return null;
+    final system = raw['system'];
+    final parsed = system is Map<String, Object?> ? PhoneSystem.fromJson(system, allowPlainHttp: allowPlainHttp) : null;
+    final sessionId = raw['session_id'];
+    final keyId = raw['key_id'];
+    if (parsed == null || sessionId is! String || keyId is! String) return null;
+    return OwedRevoke(system: parsed, sessionId: sessionId, keyId: keyId, kept: raw['kept'] == true);
+  }
+}
+
 class _Account {
   /// Whether [sessionId] and [keyId] are known in this process.
   bool known = false;
+
+  /// The sign-out's read of the stored pair, queued when the session ended ([PhoneSystemsRepository.pairToEnd]).
+  Future<AppSessionCredentials?>? toEnd;
 
   /// The session this account is signed in with here; null when signed out.
   String? sessionId;

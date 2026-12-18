@@ -484,7 +484,7 @@ void main() {
         onRevoked: (_, _) async {},
         sendRaw: server.send,
         clock: () => now,
-        storeWait: const Duration(milliseconds: 300),
+        storeWait: const Duration(seconds: 2),
         storeRetry: const Duration(milliseconds: 20),
       );
       addTearDown(quiet.dispose);
@@ -615,7 +615,7 @@ void main() {
           onRevoked: (reason, _) async => reasons.add(reason),
           sendRaw: server.send,
           clock: () => now,
-          storeWait: const Duration(milliseconds: 300),
+          storeWait: const Duration(seconds: 2),
           spentNotes: notes,
         );
         addTearDown(m.dispose);
