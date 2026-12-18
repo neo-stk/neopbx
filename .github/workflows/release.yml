@@ -75,6 +75,26 @@ jobs:
             echo "neopbx-server/updater/release-key.pub has no public key: the build could not check its own updates."
             exit 1
           fi
+          # The secret signs what the builds' public key checks: found here,
+          # not after the VM images an hour later. Only the public half is
+          # printed or compared.
+          if ! pub=$(printf '%s\n' "$RELEASE_SIGNING_KEY" | openssl pkey -pubout 2>/dev/null); then
+            echo "The secret RELEASE_SIGNING_KEY is not a private key openssl reads (releasesign keygen writes it)."
+            exit 1
+          fi
+          if [ "$pub" != "$(cat neopbx-server/updater/release-key.pub)" ]; then
+            echo "The secret RELEASE_SIGNING_KEY is not the key of neopbx-server/updater/release-key.pub: the builds would refuse this release."
+            exit 1
+          fi
+
+      - name: CHANGELOG.md has the version's section
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          if ! grep -q "^## \[$VERSION\] " CHANGELOG.md; then
+            echo "CHANGELOG.md has no section for $VERSION: the release notes are that section (bump-version --set opens it)."
+            exit 1
+          fi
 
   # The VM image of the tag built from source with a key made for the run,
   # booted and updated as in CI: the update test (docs/vm-image.md).
@@ -188,6 +208,15 @@ jobs:
           name: vm-release
           path: vm-release
 
+      # install.sh --native --release runs the release's neopbx.sh with
+      # --download, which takes the build it pins: the release's own, not
+      # main's build before the release commit (release-native-pins.sh).
+      # Before Sign, so SHA256SUMS covers the pins.
+      - name: Pin the release's own build in its neopbx.sh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: install/release-native-pins.sh "$VERSION" "$(git rev-parse HEAD)"
+
       - name: Add the install files
         run: |
           cp install/install.sh install/neopbx-docker.sh install/neopbx.sh install/compose.yml dist/
@@ -285,6 +314,11 @@ jobs:
             echo "::error::The tag $TAG names ${now:-nothing} now; this run built $COMMIT."
             exit 1
           fi
-          flags=(--verify-tag --title "NeoPBX ${TAG#v}" --notes "See CHANGELOG.md for what changed.")
+          # The notes are the version's CHANGELOG.md section, up to the next
+          # section's rule
+          version=${TAG#v}
+          awk -v head="## [$version] " 'index($0, head) == 1 {on = 1; next} on && /^---$/ {exit} on' CHANGELOG.md >"$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
+          flags=(--verify-tag --title "NeoPBX $version" --notes-file "$RUNNER_TEMP/notes.md")
           if [ "$PRE" = true ]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" dist/*

@@ -178,14 +178,35 @@ the database.
    image's build, names the Docker images by digest in the release's `compose.yml`, signs with
    `releasesign sign`, checks with `releasesign verify` and publishes.
 
-How to cut a release: merge the pull request that sets `VERSION` to `X.Y.Z`, titled
-`chore: release X.Y.Z` (Version bump leaves such a commit as it is). While that commit is main's
-head, run Docker publish on main (`gh workflow run docker-publish.yml --ref main`) and wait until it
-has ended: it pushes `ghcr.io/neodeskapp/neopbx:X.Y.Z` for both platforms, built from that commit.
-Then tag that commit `vX.Y.Z` and push the tag. Release checks that the server's image carries the
-tag's commit as its revision on both platforms (`install/release-images.sh`), and that Asterisk's
-image for the recipe is there, within ten minutes; otherwise it stops and says which commit the
-image was built from. Asterisk's image follows the recipe, which Asterisk build publishes on main.
+How to cut a release:
+
+1. Merge nothing else until the tag is pushed. Merge the pull request that runs
+   `go -C neopbx-server run ./cmd/repotool bump-version --set X.Y.Z` (or `X.Y.Z-rc.N` for a
+   pre-release) and fills the version's section in `CHANGELOG.md`. Its squashed commit's subject is
+   `chore: release X.Y.Z`: Version bump keeps that commit's version, and starts Docker publish for
+   it while it is main's head.
+2. Wait until Docker publish has ended: it pushes `ghcr.io/neodeskapp/neopbx:X.Y.Z` and the native
+   install's `X.Y.Z-linux-amd64` and `-arm64` for that commit. Native pins then pushes
+   `chore: pin the native install to X.Y.Z` on top; that commit is not the release's.
+3. Tag the release commit, not main's head: `git tag vX.Y.Z <release commit>` and
+   `git push origin vX.Y.Z`.
+
+Release then checks:
+- the signing key against `release-key.pub`, and that `CHANGELOG.md` has the version's section, at
+  once;
+- that the server's image carries the tag's commit as its revision on both platforms
+  (`install/release-images.sh`), and that Asterisk's image for the recipe is there, within ten
+  minutes, otherwise it stops and says which commit the image was built from. Asterisk's image
+  follows the recipe, which Asterisk build publishes on main.
+
+The release's `neopbx.sh` pins the release's own server build (`install/release-native-pins.sh`),
+so `install.sh --native --release X.Y.Z` installs that version. The release notes are the version's
+section of `CHANGELOG.md`. A version with a suffix (`1.0.0-rc.1`) is published as a pre-release:
+only servers on the `prerelease` update channel are offered it.
+
+After the release, the next push to main moves `VERSION` to a build below the next release:
+`1.0.0-rc.1.dev.1` after `1.0.0-rc.1`, `1.0.1-dev.1` after `1.0.0`. So every release is newer than
+the builds before it, and a release's image tags are its own.
 
 `releasesign verify -dir DIST -key release-key.pub` checks a release folder the way the server and
 the installer do.

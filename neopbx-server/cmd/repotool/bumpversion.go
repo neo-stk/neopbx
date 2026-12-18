@@ -38,7 +38,9 @@ func bumpVersion(root string, args []string, stdout, stderr io.Writer) int {
 
 const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --minor | --set X.Y.Z[-suffix]] [--dry-run] [--verify] [--list-paths]
 
-  --patch       Bump patch (+0.0.1; 1.2.0-rc.1 becomes 1.2.1), CHANGELOG.md stays as it is
+  --patch       The bump after a push to main, a build below the next release; CHANGELOG.md
+                stays as it is: 1.2.0 becomes 1.2.1-dev.1, 1.2.1-dev.1 becomes 1.2.1-dev.2,
+                1.2.0-rc.1 becomes 1.2.0-rc.1.dev.1
   --minor       Bump minor (+0.1.0, reset patch) and open the version's CHANGELOG.md section
   --set X.Y.Z   Set explicit version, or X.Y.Z-suffix for a pre-release (1.2.0-rc.1), and open its CHANGELOG.md section
   --verify      Exit 1 if a version file disagrees with VERSION
@@ -50,6 +52,26 @@ const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --minor 
 // reSemver is a version: X.Y.Z, with a pre-release suffix of semver's
 // dot-separated identifiers (1.2.0-rc.1) or without.
 var reSemver = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
+
+// devSuffix is a build's counter at the end of a pre-release
+var devSuffix = regexp.MustCompile(`(^|\.)dev\.(\d+)$`)
+
+// devBuild is the version of the next build on main after
+// major.minor.patch with the pre-release pre: always below the next
+// release, so a release made later with --set or --minor is newer than
+// every build before it. After a release the next patch's first build
+// (1.2.1-dev.1), after a pre-release its first build (1.2.0-rc.1.dev.1),
+// after a build the next one.
+func devBuild(major, minor, patch int, pre string) string {
+	if pre == "" {
+		return fmt.Sprintf("%d.%d.%d-dev.1", major, minor, patch+1)
+	}
+	if m := devSuffix.FindStringSubmatchIndex(pre); m != nil {
+		n, _ := strconv.Atoi(pre[m[4]:m[5]])
+		return fmt.Sprintf("%d.%d.%d-%s%d", major, minor, patch, pre[:m[4]], n+1)
+	}
+	return fmt.Sprintf("%d.%d.%d-%s.dev.1", major, minor, patch, pre)
+}
 
 // versionRule is a file that carries the version: extract reads it (""
 // when the file names none), apply writes another.
@@ -172,11 +194,10 @@ func (b versionBump) run(args []string) (int, error) {
 		minor, _ := strconv.Atoi(m[2])
 		patch, _ := strconv.Atoi(m[3])
 		if slices.Contains(args, "--patch") {
-			patch++
+			next = devBuild(major, minor, patch, strings.TrimPrefix(m[4], "-"))
 		} else {
-			minor, patch = minor+1, 0
+			next = fmt.Sprintf("%d.%d.%d", major, minor+1, 0)
 		}
-		next = fmt.Sprintf("%d.%d.%d", major, minor, patch)
 	default:
 		if i := slices.Index(args, "--set"); i >= 0 && i+1 < len(args) && args[i+1] != "" {
 			next = strings.TrimSpace(args[i+1])
@@ -317,7 +338,7 @@ func (b versionBump) apply(next string, release, dryRun bool) (string, []string,
 }
 
 // updateChangelog turns the Unreleased section into the new version's
-// (or adds one), adds its compare link at the end and opens a new
+// (or adds one), adds its release link at the end and opens a new
 // Unreleased section. A changelog that has the version's section already
 // stays as it is.
 func (b versionBump) updateChangelog(old, next string, dryRun bool) (bool, error) {
@@ -341,13 +362,15 @@ func (b versionBump) updateChangelog(old, next string, dryRun bool) (bool, error
 	} else {
 		content = header + "\n\n### Changed\n- Version bump to " + next + ".\n\n---\n\n" + content
 	}
-	// The compare link points at the repository the workflow runs in
+	// The link points at the release in the repository the workflow runs
+	// in: the version before is a build on main, which has no tag to
+	// compare with
 	repository := b.getenv("GITHUB_REPOSITORY")
 	if repository == "" {
 		repository = "neodeskapp/neopbx"
 	}
 	if !strings.Contains(content, "["+next+"]:") {
-		content = strings.TrimRightFunc(content, unicode.IsSpace) + "\n[" + next + "]: https://github.com/" + repository + "/compare/v" + old + "...v" + next + "\n"
+		content = strings.TrimRightFunc(content, unicode.IsSpace) + "\n[" + next + "]: https://github.com/" + repository + "/releases/tag/v" + next + "\n"
 	}
 	content = "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" + content
 	if !dryRun {
