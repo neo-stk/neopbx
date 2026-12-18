@@ -465,6 +465,15 @@ done
 out=$(RELEASE_KEY="" main --release 1.0.0 2>&1)
 check "the refusal names the release asked for" yes "$(grep -q 'cannot install 1.0.0' <<<"$out" && echo yes || echo no)"
 
+# A release over a Docker install in --dir updates it instead (the
+# release's manager runs update)
+mkdir -p "$work/existing"
+NATIVE=false PASS=(--dir "$work/existing")
+check "an empty --dir is no install" no "$(already_installed && echo yes || echo no)"
+: >"$work/existing/compose.yml"
+check "a --dir with compose.yml is an install, which a release updates" yes "$(already_installed && echo yes || echo no)"
+PASS=()
+
 # A refused port names the program that holds it (#1172)
 ss() {
 	case "$*" in

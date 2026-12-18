@@ -425,6 +425,19 @@ healthy again once there is space.
 
 ## Update
 
+To a new release, run that release's `install.sh` with `--release`. Over an install it checks the
+release's signature as for an install, and its `neopbx-docker.sh` and `compose.yml` update the
+install (`--native`: its `neopbx.sh` with the build it pins). The Updates page shows the command for
+the release it offers.
+
+```sh
+curl -fsSLO https://github.com/neodeskapp/neopbx/releases/download/vX.Y.Z/install.sh
+sudo bash install.sh --release X.Y.Z                              # Docker
+sudo bash install.sh --native --release X.Y.Z                     # native
+```
+
+Without a new release:
+
 ```sh
 sudo bash /opt/neopbx/neopbx-docker.sh update                     # pull the images again
 sudo bash /opt/neopbx/neopbx-docker.sh update --images-from DIR   # a release's tarballs and sums

@@ -15,7 +15,8 @@
 #
 # A release (--release VERSION) is downloaded from GitHub and checked: the
 # signature of its SHA256SUMS with the public key below, then each file it
-# uses against SHA256SUMS (docs/updates.md).
+# uses against SHA256SUMS (docs/updates.md). Where NeoPBX is installed
+# already, the release's manager updates it to that release instead.
 
 if [ -z "${BASH_VERSION:-}" ]; then
 	echo "Run this script with bash: sudo bash $0" >&2
@@ -324,6 +325,21 @@ check_native() {
 	ok "systemd $(systemctl --version | awk 'NR == 1 {print $2}')"
 }
 
+# already_installed: NeoPBX is in the folder this install would take (the
+# Docker install's, or the native install's fixed one)
+already_installed() {
+	if [ "$NATIVE" = true ]; then
+		[ -f /opt/neopbx/bin/neopbx-server ] || [ -f /etc/systemd/system/neopbx.service ]
+		return
+	fi
+	local dir=/opt/neopbx a prev=""
+	for a in "${PASS[@]}"; do
+		[ "$prev" != --dir ] || dir=$a
+		prev=$a
+	done
+	[ -f "$dir/compose.yml" ]
+}
+
 main() {
 	parse_args "$@"
 	say "${BOLD}NeoPBX installer $VERSION${NC}"
@@ -336,11 +352,17 @@ main() {
 	if [ "$MODE" = release ]; then
 		install_release
 	fi
+	# A release over an install: the release's manager updates it
+	local verb=install
+	if [ "$MODE" = release ] && already_installed; then
+		verb=update
+		say "NeoPBX is installed here already: updating it to the release $RELEASE."
+	fi
 	if [ "$NATIVE" = true ]; then
 		[ -f "$SCRIPT_DIR/neopbx.sh" ] || die "neopbx.sh is not next to this script." \
 			"Run it from a checkout of github.com/neodeskapp/neopbx: sudo bash install/install.sh --native ..."
 		check_native
-		exec bash "$SCRIPT_DIR/neopbx.sh" install "${PASS[@]}"
+		exec bash "$SCRIPT_DIR/neopbx.sh" "$verb" "${PASS[@]}"
 	fi
 	check_docker
 	local manager="$SCRIPT_DIR/neopbx-docker.sh"
@@ -348,7 +370,7 @@ main() {
 		die "neopbx-docker.sh and compose.yml are not next to this script." \
 			"Run it from a checkout of github.com/neodeskapp/neopbx: sudo bash install/install.sh ..."
 	fi
-	exec bash "$manager" install "${PASS[@]}"
+	exec bash "$manager" "$verb" "${PASS[@]}"
 }
 
 # trap_faults: a command that fails where no check expects it ends the

@@ -52,7 +52,7 @@ How depends on the install (`NEOPBX_INSTALL_KIND`):
 
 | Kind | Who installs | What the Updates page does |
 |---|---|---|
-| `docker` | The manager pulls the new image: `sudo /opt/neopbx/neopbx-docker.sh update` | Shows what is available and the command |
+| `docker` | The release's `install.sh` updates the install to it: `curl -fsSLO https://github.com/neodeskapp/neopbx/releases/download/vX.Y.Z/install.sh && sudo bash install.sh --release X.Y.Z` | Shows what is available and that command |
 | `native` | The root unit `neopbx-update.service`, which `neopbx.sh` writes | Writes `DATA_DIR/updates/request.json`; the path unit `neopbx-update.path` starts the service |
 | `binary` | The server itself, when it may write its binary's folder | Installs and restarts |
 | `appliance` | The VM image's root unit, which installs the whole appliance bundle after a backup ([vm-image.md](vm-image.md#the-update-service)) | Writes the request as the native install does; also takes an update file and goes back to the version before |
