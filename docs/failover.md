@@ -33,7 +33,8 @@ The active server's backup schedule copies each backup to a target (folder, SFTP
 looks at it every `sync_minutes` (default 15). It takes a backup only when it is newer than the
 one it has and was not made by itself (the manifest's secret fingerprint tells), stages it to
 check the manifest, the version, every checksum, the passphrase and the database, then keeps it
-in its backup folder and deletes the one before.
+in its backup folder and deletes the one before. While the server is a standby, its target cannot
+be deleted (409 `backup_target_used_by_standby`).
 
 So the standby is as current as the active server's newest backup: with an hourly schedule, up to
 an hour behind, plus the sync interval. Calls of that last hour are in the active server's
@@ -119,7 +120,7 @@ the passphrase opens backups with keys, which hold the server secret.
 A standby with automatic take-over restores a backup by itself, and a take-over restores one at
 once, so both routes refuse API tokens and apps, even a full token, with 403
 `standby_needs_console`, as a restore does. The backup target such a standby restores from is a
-sign-in setting ([identity.md](identity.md#routes)): changing or deleting it needs a step-up in the
+sign-in setting ([identity.md](identity.md#routes)): changing it needs a step-up in the
 console, and an API token changes it only while **API tokens may change sign-in and mail server
 settings** is on, with the owners told afterwards (decisions P151a and P151b). The command line has `neopbx standby show|sync`. The audit log has
 `standby.changed` and `standby.take_over`; the event log has `failover.sync_failed`,

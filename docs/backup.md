@@ -159,6 +159,17 @@ archive in `chat-archive/<server id>/` ([chat.md](chat.md#archive)), which is en
 schedule's passphrase like the backups. An archive saved while the schedule had a passphrase stops
 when the passphrase is removed, until Chat settings is saved again.
 
+A target that something still uses is not deleted. The delete answers 409 with a code that says
+what uses it, and the console shows the sentence that says where to change that:
+
+| Code | Uses the target |
+|---|---|
+| `backup_target_in_use` | The schedule copies to it |
+| `backup_target_used_by_chat_archive` | The chat archive writes to it (Chat settings) |
+| `backup_target_used_by_recordings_archive` | The recordings archive writes to it (Settings > Recordings) |
+| `backup_target_holds_recordings` | Recordings moved to the archive are kept only there and would no longer play; copied recordings do not count, they are still on the server |
+| `backup_target_used_by_standby` | This server is a standby that reads the active server's backups from it ([failover.md](failover.md)) |
+
 ## On the server
 
 ```sh

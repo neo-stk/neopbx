@@ -16479,7 +16479,7 @@
         "operationId": "deleteBackupTarget",
         "tags": ["backups"],
         "summary": "Remove a backup target",
-        "description": "The files on it stay. A target the schedule copies to is refused (409 `backup_target_in_use`). Needs `backup.restore`.",
+        "description": "The files on it stay. A target still in use is refused with 409: the schedule copies to it (`backup_target_in_use`), the chat archive writes to it (`backup_target_used_by_chat_archive`), the recordings archive writes to it (`backup_target_used_by_recordings_archive`), recordings moved to the archive are kept only there (`backup_target_holds_recordings`), or a standby server reads backups from it (`backup_target_used_by_standby`). Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },

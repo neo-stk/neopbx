@@ -132,6 +132,11 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		routeutil.Refused(w, r)
 		return
 	}
+	var used *backup.TargetUsedError
+	if errors.As(err, &used) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors."+used.Code, used.Code)
+		return
+	}
 	var se *target.SettingsError
 	if errors.As(err, &se) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.backup_target_invalid", kit.Vars{"field": se.Field}), "backup_target_invalid")
@@ -867,15 +872,21 @@ func (h *handlers) deleteTarget(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// A target in use is refused before the sign-in settings check, which
+	// would ask for a step-up first
+	t, err := h.svc.Target(r.Context(), id)
+	if err == nil {
+		err = h.svc.TargetFree(r.Context(), id)
+	}
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
 	// Deleting the standby's target takes away what it restores from
 	if h.standbyTarget(r.Context(), id) && !signinsettings.Change(w, r) {
 		return
 	}
-	t, err := h.svc.Target(r.Context(), id)
-	if err == nil {
-		err = h.svc.DeleteTarget(r.Context(), signinsettings.ProofOf(r), id)
-	}
-	if err != nil {
+	if err := h.svc.DeleteTarget(r.Context(), signinsettings.ProofOf(r), id); err != nil {
 		fail(w, r, err)
 		return
 	}

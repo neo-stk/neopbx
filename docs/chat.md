@@ -455,7 +455,9 @@ targets can be picked; targets are made and changed under Backups. Each change w
 backup target that is on can be picked (`chat_archive_target_off` otherwise). The command line:
 `neopbx chat settings-set --archive-target 3`, `--archive-target ""` turns it off,
 `--archive-team-chats`; without a passphrase on the backup schedule the files are written
-unencrypted, which the command line does not ask about first.
+unencrypted, which the command line does not ask about first. The target the archive writes to
+cannot be deleted under Backups (409 `backup_target_used_by_chat_archive`) until the archive moves
+to another target or is turned off.
 
 **What goes.** Conversations with people outside (SMS, website visitors, every other channel)
 always; the chats of colleagues with each other (direct, group, department) only with
