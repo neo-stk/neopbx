@@ -84,6 +84,8 @@ func departmentError(w http.ResponseWriter, r *http.Request, err error) bool {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.department_not_empty", "department_not_empty")
 	case errors.Is(err, access.ErrDepartmentHasFaxes):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.department_has_faxes", "department_has_faxes")
+	case errors.Is(err, access.ErrDepartmentInUse):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.department_in_use", "department_in_use")
 	default:
 		return signin.AccountError(w, r, err)
 	}

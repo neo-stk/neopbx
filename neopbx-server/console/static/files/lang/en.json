@@ -412,6 +412,7 @@
     "default_role_invalid": "Pick a department and a department role for people no rule matches.",
     "delivery_not_found": "This delivery does not exist.",
     "department_has_faxes": "Its own fax box still holds faxes. Delete them under Supervisor, Calls, Faxes first.",
+    "department_in_use": "The department still has extensions, numbers or other parts of its own. Move them to another department or delete them first.",
     "department_invalid": "This department does not exist.",
     "department_name_invalid": "A department needs a name of 1 to 80 characters.",
     "department_name_taken": "Another department has this name.",

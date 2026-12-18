@@ -7842,7 +7842,7 @@
         "operationId": "deleteDepartment",
         "tags": ["departments"],
         "summary": "Delete an empty department",
-        "description": "The default department stays. 409 `department_not_empty` while it has members, `department_has_faxes` while its own fax box holds faxes.",
+        "description": "The default department stays. 409 `department_not_empty` while it has members, `department_has_faxes` while its own fax box holds faxes, `department_in_use` while it still owns extensions, numbers or other parts.",
         "x-permission": "department.delete",
         "security": [
           { "session": [] },

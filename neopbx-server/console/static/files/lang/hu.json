@@ -412,6 +412,7 @@
     "default_role_invalid": "Válassz osztályt és osztályszerepet azoknak, akikre egyik szabály sem illik.",
     "delivery_not_found": "Ez a kézbesítés nem létezik.",
     "department_has_faxes": "A saját faxdobozában még vannak faxok. Előbb töröld őket itt: Felügyelő, Hívások, Faxok.",
+    "department_in_use": "A részlegnek még vannak saját mellékei, számai vagy más részei. Előbb helyezd át őket egy másik részlegbe, vagy töröld őket.",
     "department_invalid": "Ez az osztály nem létezik.",
     "department_name_invalid": "Egy részlegnek 1–80 karakteres név kell.",
     "department_name_taken": "Egy másik részlegnek már ez a neve.",

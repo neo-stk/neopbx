@@ -412,6 +412,7 @@
     "default_role_invalid": "Vælg en afdeling og en afdelingsrolle til personer, som ingen regel passer på.",
     "delivery_not_found": "Denne levering findes ikke.",
     "department_has_faxes": "Dens egen faxboks indeholder stadig faxer. Slet dem først under Supervisor, Opkald, Faxer.",
+    "department_in_use": "Afdelingen har stadig lokalnumre, numre eller andre egne dele. Flyt dem til en anden afdeling, eller slet dem først.",
     "department_invalid": "Denne afdeling findes ikke.",
     "department_name_invalid": "En afdeling skal have et navn på 1 til 80 tegn.",
     "department_name_taken": "En anden afdeling har dette navn.",

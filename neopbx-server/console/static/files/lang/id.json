@@ -412,6 +412,7 @@
     "default_role_invalid": "Pilih departemen dan peran departemen untuk orang yang tidak cocok dengan aturan mana pun.",
     "delivery_not_found": "Pengiriman ini tidak ada.",
     "department_has_faxes": "Kotak faks miliknya masih berisi faks. Hapus dulu di Supervisor, Panggilan, Faks.",
+    "department_in_use": "Departemen ini masih memiliki ekstensi, nomor, atau bagian lain miliknya. Pindahkan ke departemen lain atau hapus dulu.",
     "department_invalid": "Departemen ini tidak ada.",
     "department_name_invalid": "Departemen memerlukan nama 1 sampai 80 karakter.",
     "department_name_taken": "Departemen lain sudah memakai nama ini.",

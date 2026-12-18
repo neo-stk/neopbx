@@ -412,6 +412,7 @@
     "default_role_invalid": "請為不符合任何規則的人選擇部門和部門角色。",
     "delivery_not_found": "此傳送不存在。",
     "department_has_faxes": "其自己的傳真箱中仍有傳真。請先在「主管」、「通話」、「傳真」中刪除。",
+    "department_in_use": "此部門仍有自己的分機、號碼或其他部分。請先將它們移到其他部門或刪除。",
     "department_invalid": "這個部門不存在。",
     "department_name_invalid": "部門名稱需要 1 到 80 個字元。",
     "department_name_taken": "其他部門已使用此名稱。",

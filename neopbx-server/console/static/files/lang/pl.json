@@ -412,6 +412,7 @@
     "default_role_invalid": "Wybierz dział i rolę działu dla osób, do których nie pasuje żadna reguła.",
     "delivery_not_found": "To doręczenie nie istnieje.",
     "department_has_faxes": "Jego własna skrzynka faksowa wciąż zawiera faksy. Najpierw usuń je w Nadzorca, Połączenia, Faksy.",
+    "department_in_use": "Dział nadal ma własne numery wewnętrzne, numery lub inne elementy. Najpierw przenieś je do innego działu albo je usuń.",
     "department_invalid": "Ten dział nie istnieje.",
     "department_name_invalid": "Dział potrzebuje nazwy od 1 do 80 znaków.",
     "department_name_taken": "Inny dział ma już tę nazwę.",

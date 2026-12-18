@@ -412,6 +412,7 @@
     "default_role_invalid": "Escolha um departamento e uma função de departamento para as pessoas a quem nenhuma regra se aplica.",
     "delivery_not_found": "Esta entrega não existe.",
     "department_has_faxes": "A caixa de fax do departamento ainda tem faxes. Exclua-os primeiro em Supervisor, Chamadas, Faxes.",
+    "department_in_use": "O departamento ainda tem extensões, números ou outras partes próprias. Mova-os primeiro para outro departamento ou exclua-os.",
     "department_invalid": "Este departamento não existe.",
     "department_name_invalid": "Um departamento precisa de um nome com 1 a 80 caracteres.",
     "department_name_taken": "Outro departamento já tem este nome.",

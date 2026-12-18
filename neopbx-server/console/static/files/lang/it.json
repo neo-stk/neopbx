@@ -412,6 +412,7 @@
     "default_role_invalid": "Scegli un reparto e un ruolo di reparto per le persone a cui non si applica nessuna regola.",
     "delivery_not_found": "Questa consegna non esiste.",
     "department_has_faxes": "La sua casella fax contiene ancora fax. Eliminali prima in Supervisore, Chiamate, Fax.",
+    "department_in_use": "Il reparto ha ancora interni, numeri o altre parti proprie. Spostali prima in un altro reparto o eliminali.",
     "department_invalid": "Questo reparto non esiste.",
     "department_name_invalid": "Un reparto ha bisogno di un nome da 1 a 80 caratteri.",
     "department_name_taken": "Un altro reparto ha questo nome.",

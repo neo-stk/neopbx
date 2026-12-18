@@ -412,6 +412,7 @@
     "default_role_invalid": "Chọn một phòng ban và một vai trò phòng ban cho những người không khớp quy tắc nào.",
     "delivery_not_found": "Lần gửi này không tồn tại.",
     "department_has_faxes": "Hộp fax riêng của phòng ban vẫn còn fax. Hãy xóa chúng trước trong Giám sát, Cuộc gọi, Fax.",
+    "department_in_use": "Phòng ban này vẫn còn số máy lẻ, số điện thoại hoặc phần khác của riêng nó. Hãy chuyển chúng sang phòng ban khác hoặc xóa trước.",
     "department_invalid": "Phòng ban này không tồn tại.",
     "department_name_invalid": "Phòng ban cần tên dài từ 1 đến 80 ký tự.",
     "department_name_taken": "Một phòng ban khác đã dùng tên này.",

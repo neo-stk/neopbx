@@ -412,6 +412,7 @@
     "default_role_invalid": "Choisissez un service et un rôle de service pour les personnes qu'aucune règle ne concerne.",
     "delivery_not_found": "Cette livraison n'existe pas.",
     "department_has_faxes": "Sa boîte de fax propre contient encore des fax. Supprimez-les d’abord dans Superviseur, Appels, Fax.",
+    "department_in_use": "Ce service a encore ses propres postes, numéros ou autres éléments. Déplacez-les d’abord vers un autre service ou supprimez-les.",
     "department_invalid": "Ce service n'existe pas.",
     "department_name_invalid": "Un service a besoin d'un nom de 1 à 80 caractères.",
     "department_name_taken": "Un autre service porte ce nom.",
