@@ -175,7 +175,7 @@ check "release-tarballs.sh writes one checked tarball per image and architecture
 	"exit 0|files: neopbx-asterisk-image-linux-amd64.tar.gz neopbx-asterisk-image-linux-arm64.tar.gz neopbx-image-linux-amd64.tar.gz neopbx-image-linux-arm64.tar.gz" \
 	"$(grep '^exit' <<<"$out")|$(grep '^files:' <<<"$out")"
 check "each is copied by the pinned digest for its architecture, under the image's tag" "1 1 1 1" \
-	"$(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx@$sd docker-archive:[^ ]*neopbx-image-linux-amd64.tar:ghcr.io/neodeskapp/neopbx:[0-9.]*\$" "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx@$sd .*:ghcr.io/neodeskapp/neopbx:[0-9.]*\$" "$work/skopeo.log") $(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log")"
+	"$(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx@$sd docker-archive:[^ ]*neopbx-image-linux-amd64.tar:ghcr.io/neodeskapp/neopbx:[0-9A-Za-z.-]*\$" "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx@$sd .*:ghcr.io/neodeskapp/neopbx:[0-9A-Za-z.-]*\$" "$work/skopeo.log") $(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log")"
 out=$(FAKE_CONFIG="arm64 docker://ghcr.io/neodeskapp/neopbx@" rt)
 check "a tarball holding another image than the index names stops the release, naming it" "exit 1 1" \
 	"$(grep '^exit' <<<"$out") $(grep -c 'neopbx-image-linux-arm64.tar holds sha256:.*, not sha256:' <<<"$out")"
