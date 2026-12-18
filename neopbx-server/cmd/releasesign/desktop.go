@@ -23,14 +23,17 @@ import (
 // release tagged desktop-vX.Y.Z (#1519).
 const desktopProduct = "neopbx-desktop"
 
-// desktopPackages is a desktop release's full set, per system: the processor and the kind after the
-// name's version and system, as the package scripts write them (apps/mobile/tool/package_*.sh). Each
-// one must be there, and nothing else.
+// desktopPackages is what the release builds per system: the processor and the kind after the name's
+// version and system, as the package scripts write them (apps/mobile/tool/package_*.sh).
 var desktopPackages = map[string][]string{
 	"linux":   {"amd64.deb", "x86_64.AppImage", "x86_64.rpm"},
 	"macos":   {"universal.dmg"},
 	"windows": {"x64.exe", "x64.msi"},
 }
+
+// desktopShipped are the systems a release signs and publishes: their packages are its full set, each
+// one there and nothing else. macOS is built and checked, and ships once its packages are signed.
+var desktopShipped = []string{"linux", "windows"}
 
 var (
 	desktopVersion = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)
@@ -38,11 +41,11 @@ var (
 	desktopCommit  = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
-// desktopNames is the full set's file names for version, of one system or of all ("").
+// desktopNames is the file names for version of what one system builds, or of the full set that ships ("").
 func desktopNames(version, system string) []string {
 	var names []string
 	for goos, packages := range desktopPackages {
-		if system != "" && goos != system {
+		if system != "" && goos != system || system == "" && !slices.Contains(desktopShipped, goos) {
 			continue
 		}
 		for _, p := range packages {
@@ -65,7 +68,7 @@ func desktopFile(name, version string) (goos, arch string, ok bool) {
 		return "", "", false
 	}
 	goos, rest, ok = strings.Cut(rest, "-")
-	if !ok || !slices.Contains(desktopPackages[goos], rest) {
+	if !ok || !slices.Contains(desktopShipped, goos) || !slices.Contains(desktopPackages[goos], rest) {
 		return "", "", false
 	}
 	arch, _, _ = strings.Cut(rest, ".")

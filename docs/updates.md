@@ -208,7 +208,9 @@ the installer do.
 
 ## The desktop app
 
-The desktop app (`apps/mobile` on Windows, macOS and Linux) checks its own releases the same way:
+The desktop app ships for Windows (an installer for one person and an MSI for every person on the
+computer) and Linux (deb, rpm and AppImage). macOS is built and checked in CI and ships once its
+packages are signed. The app checks its own releases the same way:
 a GitHub release tagged `desktop-vX.Y.Z` with `manifest.json` (product `neopbx-desktop`, one
 file per package with `os`, `arch`, `size_bytes` and `sha256`) and `manifest.json.sig`, signed
 with the same release key. The app carries a copy of `neopbx-server/updater/release-key.pub` in
@@ -220,12 +222,14 @@ not match, it installs nothing. It installs only when no call runs (docs/mobile.
 A tag `desktop-vX.Y.Z` on a commit of main starts the workflow Desktop release
 (`.github/workflows/desktop-release.yml`); a tag on any other commit is refused. Each system builds in
 a job of its own (`.github/workflows/desktop-release-build.yml`, no secrets): Windows (installer and
-MSI), macOS (disk image) and Linux (deb, rpm, AppImage), with that version as build name and
+MSI), macOS (disk image, built and checked, not published) and Linux (deb, rpm, AppImage), with that
+version as build name and
 `NEOPBX_VERSION` (`apps/mobile/tool/desktop_release_build.sh`). Each job prints its packages' SHA-256
 sums as its output. The sign job takes each system's artifact by its name and checks it with
 `apps/mobile/tool/desktop_release_check.sh`: exactly that system's packages (`releasesign
 desktop-names`), with the sums its job printed. Only then does it write and sign the manifest with
-`releasesign desktop`, which needs the full set of six packages and nothing else, check it with
+`releasesign desktop`, which needs the full set of the systems that ship (`desktopShipped`: the five
+Windows and Linux packages) and nothing else, check it with
 `releasesign desktop-verify` against the public key the app carries, and publish the release. The
 release is not marked as the repo's latest; that stays the server's. The workflow refuses to go on
 without the secret `RELEASE_SIGNING_KEY`, which only the key test and the signing step read, on a tag
@@ -242,3 +246,24 @@ Nothing is tagged, signed with the release key or published.
 
 `releasesign desktop-verify -dir DIST -key release-key.pub -version X.Y.Z` checks a desktop release
 folder the way the app does.
+
+### Installing an unsigned package
+
+The packages carry no code signature yet; the updater's manifest is signed, the files themselves are
+not. What that looks like:
+
+- Windows: the installer and the MSI start with "Windows protected your PC" (SmartScreen). **More
+  info**, then **Run anyway** installs it. The MSI's administrator prompt names an unknown publisher.
+- Linux: the deb and rpm are not signed by a repository key. `apt install ./neopbx-desktop-*.deb` and
+  `dnf install ./neopbx-desktop-*.rpm` install a downloaded file without asking for one. The AppImage
+  needs `chmod +x` before its first start.
+
+Each file's SHA-256 is beside it on the release page and in its `manifest.json`. To check a download:
+
+```sh
+sha256sum neopbx-desktop-1.0.0-linux-amd64.deb
+Get-FileHash .\neopbx-desktop-1.0.0-windows-x64.exe -Algorithm SHA256
+```
+
+The app's updater checks the same sums itself against the signed manifest before it installs an
+update.

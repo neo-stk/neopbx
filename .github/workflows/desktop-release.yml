@@ -4,7 +4,9 @@
 # that prints its packages' sums; the sign job takes each system's artifact by
 # its name, checks it holds that system's full set with those sums
 # (apps/mobile/tool/desktop_release_check.sh), and only then writes the
-# manifest.json and manifest.json.sig the app's updater reads, signed with the
+# manifest.json and manifest.json.sig the app's updater reads for the systems
+# that ship (Windows and Linux; macOS is built and checked, and ships once its
+# packages are signed), signed with the
 # release key (the secret RELEASE_SIGNING_KEY, in the signing step alone) and
 # checked against neopbx-server/updater/release-key.pub as the app checks them.
 # The release is published with all of it, not as the repo's latest release
@@ -160,7 +162,8 @@ jobs:
               bash apps/mobile/tool/desktop_release_check.sh "parts/$part" "$part"
           done
           mkdir dist
-          mv parts/linux/* parts/windows/* parts/macos/* dist/
+          # What ships: Windows and Linux (releasesign's desktopShipped); macOS stays out of the release
+          mv parts/linux/* parts/windows/* dist/
 
       - name: Signed with the release key, and checked as the app checks it
         if: needs.check.outputs.publish == 'true'
