@@ -113,6 +113,14 @@ A call ends at an update only when it is in a call flow at a step that does some
 request, a lookup, a mail or message, a recording, speech), in a flow another flow runs, in a test
 call of a draft, or in a flow whose variables hold more than 64 KB.
 
+Asterisk itself is replaced only while no call is up. The Docker manager recreates it only then
+(`update --force` does it anyway and ends the calls). The native install's update from the console
+swaps the server alone. The VM image keeps the Asterisk build before while calls are up and takes the
+new one with the next update (`asterisk_waits`). Web caller and app calls go on through the SIP keeper;
+a server binary run by hand without a keeper beside it ends them at its restart, while desk phone
+calls go on. The confirmation on the Updates page says this for the install it runs on
+(`system.updates.install_message`, `install_native_message`, `install_appliance_message`).
+
 An update that brings a new Asterisk installs it only while no call is up, and otherwise keeps the
 old one until the next update ([install.md](install.md#update)); `--force` installs it anyway and
 ends the calls. A restart of the machine ends every call, so leave operating system updates that
