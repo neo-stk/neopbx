@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -120,6 +121,9 @@ class _Keyring extends MemorySecretStore {
   /// Reads of a session wait for this: an unlock prompt nobody has answered yet.
   Completer<void>? holdReads;
 
+  /// Only the next read of a session waits for this.
+  Completer<void>? holdNextRead;
+
   /// Reads of a session fail: a dismissed unlock prompt.
   bool refuseReads = false;
 
@@ -127,6 +131,9 @@ class _Keyring extends MemorySecretStore {
   Future<String?> read(String key) async {
     if (key.startsWith('session.')) {
       if (refuseReads) throw StateError('unlock prompt dismissed');
+      final next = holdNextRead;
+      holdNextRead = null;
+      await next?.future;
       await holdReads?.future;
     }
     return super.read(key);
@@ -1242,7 +1249,8 @@ void main() {
 
     test('a sign-in again while the keyring waits ends the old session and keeps the new one', () async {
       final (c, system, sid) = await signedInThenRestart();
-      final prompt = secrets.holdReads = Completer<void>();
+      // Only the sign-out's read waits: the sign-in's write would land at once, but for the queue
+      final prompt = secrets.holdNextRead = Completer<void>();
       final out = c.read(phoneSystemsProvider.notifier).signOut(system.id);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       await c.read(signInProvider.notifier).checkAddress(url);
@@ -1278,6 +1286,73 @@ void main() {
       }
       expect(await keys.hasKey(system.installKeyId), isFalse);
       expect(await prefs.getString(PhoneSystemsRepository.revokesOwedKey), isNull);
+    });
+
+    /// [key]'s pair in the keyring with its access token run out, as after ten minutes.
+    void accessRunOut(String key) {
+      final json = jsonDecode(secrets.values[key]!) as Map<String, Object?>;
+      json['access_expires_at'] = DateTime.utc(2000).toIso8601String();
+      secrets.values[key] = jsonEncode(json);
+    }
+
+    test('a sign-out whose stored access token ran out renews it with that pair and ends the session', () async {
+      final (c, system, _) = await signedInThenRestart();
+      accessRunOut(system.sessionKey);
+      await c.read(phoneSystemsProvider.notifier).signOut(system.id);
+      expect(server.activeAppSessionIds, isEmpty);
+      expect(await prefs.getString(PhoneSystemsRepository.revokesOwedKey), isNull);
+      expect(secrets.values, isEmpty);
+    });
+
+    test('an owed sign-out sent after its access token ran out renews it and ends the session', () async {
+      final (c, system, sid) = await signedInThenRestart();
+      server.appSessionDeletesDown = true;
+      await c.read(phoneSystemsProvider.notifier).signOut(system.id);
+      expect(server.activeAppSessionIds, [sid]);
+      server.appSessionDeletesDown = false;
+      c.dispose();
+      accessRunOut(PhoneSystemsRepository.revokeItem(system.id, sid));
+      final next = start();
+      await next.read(phoneSystemsProvider.future);
+      await _until(() => server.activeAppSessionIds.isEmpty);
+      await _until(() => secrets.values.isEmpty);
+      expect(await prefs.getString(PhoneSystemsRepository.revokesOwedKey), isNull);
+    });
+
+    test('a dismissed prompt at the sign-out, then a sign-in again: the old session is still ended', () async {
+      final (c, system, sid) = await signedInThenRestart();
+      secrets.refuseReads = true;
+      await c.read(phoneSystemsProvider.notifier).signOut(system.id);
+      secrets.refuseReads = false;
+      await c.read(signInProvider.notifier).checkAddress(url);
+      await c.read(signInProvider.notifier).signIn('e2e_owner', server.password);
+      final sid2 = server.activeAppSessionIds.firstWhere((s) => s != sid);
+      await c.read(phoneSystemsRepositoryProvider).retryDeletes();
+      await _until(() => !server.activeAppSessionIds.contains(sid));
+      expect(server.activeAppSessionIds, [sid2]);
+      expect(c.read(phoneSystemsProvider).value!.byId(system.id)!.signedIn, isTrue);
+      expect(await prefs.getString(PhoneSystemsRepository.revokesOwedKey), isNull);
+    });
+
+    test('an owed sign-out whose refresh token ran out ends here with its pair and install key', () async {
+      final (c, system, sid) = await signedInThenRestart();
+      server.appSessionDeletesDown = true;
+      await c.read(phoneSystemsProvider.notifier).signOut(system.id);
+      c.dispose();
+      final item = PhoneSystemsRepository.revokeItem(system.id, sid);
+      final json = jsonDecode(secrets.values[item]!) as Map<String, Object?>;
+      json['refresh_expires_at'] = DateTime.utc(2000).toIso8601String();
+      secrets.values[item] = jsonEncode(json);
+      final sent = server.requests.length;
+      final next = start();
+      await next.read(phoneSystemsProvider.future);
+      await _until(() => secrets.values.isEmpty);
+      expect(await prefs.getString(PhoneSystemsRepository.revokesOwedKey), isNull);
+      for (var i = 0; i < 100 && await keys.hasKey(system.installKeyId); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await keys.hasKey(system.installKeyId), isFalse);
+      expect(server.requests.skip(sent).where((r) => r.startsWith('DELETE')), isEmpty);
     });
 
     test('a server that does not answer the sign-out gets it again with the next connection', () async {

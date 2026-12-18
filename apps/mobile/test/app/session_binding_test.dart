@@ -133,7 +133,12 @@ void _tests() {
   late MemoryPreferencesStore prefs;
   late MemoryInstallKeyStore keys;
 
-  ProviderContainer containerWith(List<PhoneSystem> systems, {List<Override> more = const []}) {
+  /// [serverAnswers]: each sign-out reaches the server, which ends the session.
+  ProviderContainer containerWith(
+    List<PhoneSystem> systems, {
+    List<Override> more = const [],
+    bool serverAnswers = true,
+  }) {
     final (p, s) = storesWith(systems);
     prefs = p;
     keyring = _Keyring(s.values);
@@ -145,6 +150,7 @@ void _tests() {
         secretStoreProvider.overrideWithValue(keyring),
         installKeyStoreProvider.overrideWithValue(keys),
         sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+        if (serverAnswers) sessionRevokerProvider.overrideWithValue((_, _, _) async => true),
         ...more,
       ],
     );
@@ -278,6 +284,7 @@ void _tests() {
     final c = containerWith(
       [system],
       more: [connectionFactoryProvider.overrideWithValue(HttpConnectionFactory(client: HttpClient.new))],
+      serverAnswers: false,
     );
     await keys.ensureKey('key-fernhill');
     await keys.ensureKey('key-new');

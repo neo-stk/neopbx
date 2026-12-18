@@ -179,7 +179,15 @@ class PhoneSystemsRepository {
       ..staged = session
       ..before = before;
     try {
-      await _queue(key, null, () => secrets.write(key, session.encode()));
+      await _queue(key, null, () async {
+        // A sign-out still owed to the server keeps its pair before this sign-in's replaces it
+        try {
+          await _keepOwedPair(key);
+        } on Object {
+          // The sign-in goes on; that sign-out ends with its refresh token
+        }
+        await secrets.write(key, session.encode());
+      });
     } on Object {
       if (identical(account.staged, session)) {
         final renewed = account.before;
@@ -670,7 +678,10 @@ class PhoneSystemsRepository {
     final id = key.startsWith('session.') ? key.substring('session.'.length) : key;
     final waiting = (await revokesOwed()).where((r) => r.system.id == id && !r.kept).toList();
     if (waiting.isEmpty) return;
+    // Only the item of an ended session: never the pair of the session signed in now
+    if ((await _endedSessions())[key] == null) return;
     final stored = AppSessionCredentials.decode(await secrets.read(key));
+    if (stored != null && stored.sessionId == _accounts[key]?.sessionId) return;
     final match = stored == null
         ? null
         : waiting.where((r) => r.sessionId.isEmpty || r.sessionId == stored.sessionId).firstOrNull;
@@ -692,7 +703,15 @@ class PhoneSystemsRepository {
 
   /// Sends the revokes owed whose pair the store gives without asking the person: true when none is
   /// left.
-  Future<bool> payRevokes() async {
+  ///
+  /// One run at a time: the start, the retries and new connections share it, and a sign-out's own
+  /// call waits for it ([revokeNow]), since two renewals of one refresh token read as its theft.
+  Future<bool> payRevokes() => _paying ??= _revokes.run(_payRevokes).whenComplete(() => _paying = null);
+
+  final _revokes = _Serial();
+  Future<bool>? _paying;
+
+  Future<bool> _payRevokes() async {
     final send = revokeOnServer;
     final owed = await revokesOwed();
     if (owed.isEmpty) return true;
@@ -702,12 +721,13 @@ class PhoneSystemsRepository {
       try {
         if (!await secretsUnlocked()) return false;
         final pair = await _owedPair(r);
-        if (pair == null) {
-          await revokePaid(r.system, r.sessionId);
+        // Nothing left to end it with, or ended by the server by now
+        if (pair == null || _expired(pair)) {
+          await revokePaid(r.system, r.sessionId, also: pair != null);
           continue;
         }
         if (await send(r.system, pair)) {
-          await revokePaid(r.system, r.sessionId);
+          await revokePaid(r.system, pair.sessionId, also: true);
         } else {
           left = true;
         }
@@ -717,6 +737,32 @@ class PhoneSystemsRepository {
     }
     return !left;
   }
+
+  /// Sends the sign-out of [pair]'s session now, after any run of [payRevokes]: true when it stays
+  /// owed, with [pair] kept for it. One such a run sent meanwhile is not sent again.
+  Future<bool> revokeNow(PhoneSystem system, AppSessionCredentials pair) => _revokes.run(() async {
+    final send = revokeOnServer;
+    final owed = (await revokesOwed()).any(
+      (r) => r.system.id == system.id && (r.sessionId.isEmpty || r.sessionId == pair.sessionId),
+    );
+    if (!owed) return false;
+    if (_expired(pair) || send != null && await send(system, pair)) {
+      await revokePaid(system, pair.sessionId, also: true, quiet: true);
+      return false;
+    }
+    try {
+      // The pair a renewal on the way kept is newer: it stays
+      if (!(await revokesOwed()).any((r) => r.system.id == system.id && r.sessionId == pair.sessionId && r.kept)) {
+        await keepToRevoke(system, pair);
+      }
+    } on Object {
+      // The record stays: the pair is kept from the session's item before that is deleted
+    }
+    return true;
+  });
+
+  /// Whether the server has ended [pair]'s session by itself: its refresh token ran out.
+  static bool _expired(AppSessionCredentials pair) => !pair.refreshExpiresAt.isAfter(DateTime.now());
 
   /// The pair to end [r]'s session with: its own item, or the ended session's item it is still in;
   /// null when neither has it (nothing to end it with).
@@ -830,7 +876,7 @@ class _Account {
 class _Serial {
   Future<void>? _tail;
 
-  Future<void> run(Future<void> Function() op) {
+  Future<T> run<T>(Future<T> Function() op) {
     final previous = _tail;
     final result = previous == null ? op() : previous.then((_) => op());
     late final Future<void> done;

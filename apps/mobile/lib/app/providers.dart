@@ -257,7 +257,7 @@ final phoneSystemsRepositoryProvider = Provider<PhoneSystemsRepository>((ref) {
       }
     },
     // A sign-out the server has not had yet, sent again at the next start and on the retries
-    revokeOnServer: (system, pair) => endSessionAtServer(ref, repo, system, pair),
+    revokeOnServer: (system, pair) => ref.read(sessionRevokerProvider)(repo, system, pair),
     // Its install key goes once no phone system here uses it
     onRevokePaid: (revoke) async {
       if (revoke.keyId.isEmpty) return;
@@ -274,10 +274,18 @@ final phoneSystemsRepositoryProvider = Provider<PhoneSystemsRepository>((ref) {
   return repo;
 });
 
+/// Ends a session at its server for a sign-out ([endSessionAtServer]); tests answer for the server.
+final sessionRevokerProvider =
+    Provider<Future<bool> Function(PhoneSystemsRepository repo, PhoneSystem system, AppSessionCredentials pair)>(
+      (ref) =>
+          (repo, system, pair) => endSessionAtServer(ref, repo, system, pair),
+    );
+
 /// Ends [pair]'s session at [system]'s server through a connection of its own (the shared one
 /// depends on the phone systems): true once the server answered that it ended, or that it was no
-/// longer valid, or refused it for good (4xx); false when it could not be asked in
-/// [PhoneSystemsController.serverSignOutDeadline] or answered with a server error.
+/// longer valid; false when it could not be asked in [PhoneSystemsController.serverSignOutDeadline]
+/// or answered anything else. A renewal on the way uses [pair] and keeps the renewed pair for the
+/// revoke ([PhoneSystemsRepository.keepToRevoke]).
 Future<bool> endSessionAtServer(
   Ref ref,
   PhoneSystemsRepository repo,
@@ -286,29 +294,49 @@ Future<bool> endSessionAtServer(
 ) async {
   final factory = ref.read(connectionFactoryProvider);
   if (factory is! HttpConnectionFactory) return false;
+  final keyStore = ref.read(installKeyStoreProvider);
+  // Without its install key no request of the session can be signed: owed until it expires
+  if (!await keyStore.hasKey(pair.keyId)) return false;
+  // The server refused the session's renewal: nothing of it is valid any more
   var refused = false;
+  // The renewal ended here without an answer from the server: the session may still be valid
+  var endedHere = false;
+  var latest = pair;
   ServerConnection? temp;
   try {
     temp = factory.connectApp(
       systemId: system.id,
       address: system.address,
       session: pair,
-      keyStore: ref.read(installKeyStoreProvider),
-      readStored: () => repo.appSession(system),
-      writeStored: (next) => repo.saveAppSession(system, next),
+      keyStore: keyStore,
+      // The renewal uses the pair being signed out; the repository hands out no ended session
+      readStored: () async => latest,
+      // A renewed pair is kept for the revoke before it is used: its refresh token replaces the spent one
+      writeStored: (next) async {
+        await repo.keepToRevoke(system, next);
+        latest = next;
+        return true;
+      },
       storeUnlocked: repo.secretsUnlocked,
       spentNotes: ref.read(spentTokenNotesProvider),
-      // The server refused the session's renewal: nothing of it is valid any more
-      onRevoked: (_, _) async => refused = true,
+      onRevoked: (reason, error) async {
+        if (reason == AppSignOutReason.refreshRefused && error != null) {
+          refused = true;
+        } else {
+          endedHere = true;
+        }
+      },
       lock: ref.read(sessionRefreshLockProvider),
     );
     await temp.api.removeMyAppSession(sessionId: pair.sessionId).timeout(PhoneSystemsController.serverSignOutDeadline);
     return true;
   } on ApiException catch (error) {
-    // A final answer (gone, not valid, refused): sending it again changes nothing. No answer, a server
-    // error or a server that asks to wait: owed
-    final status = error.status;
-    return refused || status >= 400 && status < 500 && status != 408 && status != 429;
+    // Final only as the server said it: the session is gone (404) or not valid (401 token_invalid). A
+    // refusal by the network (403 from an allow-list), a wait (408, 429), a server error or no answer:
+    // owed
+    if (refused) return true;
+    if (endedHere) return false;
+    return error.status == 404 || error.status == 401 && error.code == 'token_invalid';
   } on Object {
     return refused;
   } finally {
@@ -626,21 +654,12 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   /// Ends [pair]'s session at the server; one the server did not answer is owed and sent again at the
   /// next start and on the retries ([PhoneSystemsRepository.payRevokes]), with its pair kept in the
   /// secret store. True when it is owed: its install key stays until then.
-  Future<bool> _signOutOnServer(PhoneSystem system, AppSessionCredentials pair, {String owedAs = ''}) async {
-    if (await endSessionAtServer(ref, _repo, system, pair)) {
-      try {
-        await _repo.revokePaid(system, pair.sessionId, also: owedAs.isEmpty, quiet: true);
-      } on Object {
-        // Sent again and answered again: no harm
-      }
-      return false;
-    }
+  Future<bool> _signOutOnServer(PhoneSystem system, AppSessionCredentials pair) async {
     try {
-      await _repo.keepToRevoke(system, pair);
+      return await _repo.revokeNow(system, pair);
     } on Object {
-      // The record stays: the pair is kept from the session's item before that is deleted
+      return true;
     }
-    return true;
   }
 
   /// Signs out on the server (when it answers) and wipes the session, install
@@ -800,7 +819,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
         read = false;
       }
       if (pair != null) {
-        owed = await _signOutOnServer(system, pair, owedAs: endedId);
+        owed = await _signOutOnServer(system, pair);
       } else if (read) {
         // Nothing stored to end it with
         await _repo.revokePaid(system, endedId, quiet: true).catchError((Object _) {});
@@ -874,7 +893,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
       var owed = false;
       if (stored != null) {
         await _oweQuietly(system, sessionId: stored.sessionId, keyId: stored.keyId);
-        owed = await _signOutOnServer(system, stored, owedAs: stored.sessionId);
+        owed = await _signOutOnServer(system, stored);
       } else if (!read && ended != null) {
         // The pair stays in the store: kept from the session's item before that goes
         await _oweQuietly(system, sessionId: ended.sessionId, keyId: keyId);
