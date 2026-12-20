@@ -79,6 +79,18 @@ jobs:
           name: neopbx-server-linux-amd64
           path: release-bin
 
+      # Pin the release's own server build in install/neopbx.sh before the VM
+      # image is built, so /opt/neopbx/neopbx.sh in the image pins this release
+      # and not main's build before it (#2474)
+      - uses: ./.github/actions/go
+        if: inputs.binary-from == 'artifact'
+
+      - name: Pin the release's own build in its neopbx.sh
+        if: inputs.binary-from == 'artifact'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: install/release-native-pins.sh "$VERSION" "$(git rev-parse HEAD)"
+
       # Otherwise (a run by hand) the binary of the ref, built as the build job does
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
         if: inputs.binary-from != 'artifact'
