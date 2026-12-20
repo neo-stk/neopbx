@@ -150,20 +150,22 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 			out.AudioPortsShort = &AudioPortsShort{Calls: carried, Limits: limits}
 		}
 	}
-	if st.Kind == updater.KindAppliance {
+	switch st.Kind {
+	case updater.KindAppliance:
 		out.PreviousVersion = h.updates.Previous()
 		out.CanUpload = st.KeyConfigured && st.State == updater.StateIdle
-	}
-	switch st.Kind {
 	case updater.KindDocker:
-		out.Command = dockerUpdateCommand(out.Available)
+		if st.DockerHelper {
+			out.PreviousVersion = h.updates.Previous()
+		} else {
+			out.Command = dockerUpdateCommand(out.Available)
+		}
 	case updater.KindBinary:
 		if !st.Writable {
 			out.Command = "sudo neopbx-server update install"
 		}
 	}
-	out.CanInstall = st.KeyConfigured && out.Available != nil && st.State == updater.StateIdle && out.Command == "" &&
-		st.Kind != updater.KindDocker
+	out.CanInstall = st.KeyConfigured && out.Available != nil && st.State == updater.StateIdle && out.Command == ""
 	return out
 }
 
@@ -251,7 +253,7 @@ func (h *handlers) installUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := "update.installed"
-	if updater.ByRootUnit(before.Kind) {
+	if updater.ByRootUnit(before.Kind) || before.DockerHelper {
 		action = "update.requested"
 	}
 	if err := auditlog.Write(context.WithoutCancel(ctx), h.d.Store, actor, auditlog.Entry{Action: action, TargetType: "server",

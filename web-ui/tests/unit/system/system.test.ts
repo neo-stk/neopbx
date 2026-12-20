@@ -8,6 +8,7 @@ import { describe, expect, test } from 'vitest';
 import type { MailTemplateText, Standby, StorageArea, UpdateStatus } from '../../../src/lib/api/system.ts';
 import {
 	changedTexts,
+	installConfirmKey,
 	looksLikeAddress,
 	parseAddresses,
 	parseTab,
@@ -18,7 +19,8 @@ import {
 	textKind,
 	textName,
 	unknownVariables,
-	updateSummary
+	updateSummary,
+	usesUpdateService
 } from '../../../src/lib/system/system.ts';
 
 const status = (over: Partial<UpdateStatus> = {}): UpdateStatus => ({
@@ -115,6 +117,50 @@ describe('the update summary', () => {
 		});
 		expect(updateSummary(status({ checked_at: null })).key).toBe('system.updates.not_checked');
 		expect(updateSummary(status())).toMatchObject({ key: 'system.updates.up_to_date', tone: 'good' });
+	});
+
+	test('Docker with host update helper uses the update service confirmation and tracks live progress', () => {
+		const dockerWithHelper = status({
+			install_kind: 'docker',
+			can_install: true,
+			command: '',
+			available: release,
+			previous_version: '0.0.9'
+		});
+		const dockerManual = status({
+			install_kind: 'docker',
+			can_install: false,
+			command: 'sudo /opt/neopbx/neopbx-docker.sh update --release 0.2.0',
+			available: release
+		});
+		expect(usesUpdateService(dockerWithHelper)).toBe(true);
+		expect(usesUpdateService(dockerManual)).toBe(false);
+		expect(usesUpdateService(status({ install_kind: 'native' }))).toBe(true);
+		expect(usesUpdateService(status({ install_kind: 'appliance' }))).toBe(true);
+		expect(usesUpdateService(status({ install_kind: 'binary' }))).toBe(false);
+		expect(installConfirmKey(dockerWithHelper)).toBe('system.updates.install_appliance_message');
+		expect(installConfirmKey(status({ install_kind: 'native' }))).toBe(
+			'system.updates.install_native_message'
+		);
+		expect(installConfirmKey(status({ install_kind: 'binary' }))).toBe('system.updates.install_message');
+		expect(
+			updateSummary(
+				status({
+					install_kind: 'docker',
+					state: 'installing',
+					progress: {
+						action: 'install',
+						version: '0.2.0',
+						step: 'install',
+						started_at: '2026-12-20T09:00:00Z'
+					}
+				})
+			)
+		).toMatchObject({
+			key: 'system.updates.step_install',
+			vars: { version: '0.2.0' },
+			tone: 'waiting'
+		});
 	});
 });
 

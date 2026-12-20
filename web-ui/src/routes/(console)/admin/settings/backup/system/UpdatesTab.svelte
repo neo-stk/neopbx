@@ -31,7 +31,13 @@
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
-	import { KIND_KEY, OUTCOME_KEY, updateSummary } from '#lib/system/system.ts';
+	import {
+		installConfirmKey,
+		KIND_KEY,
+		OUTCOME_KEY,
+		updateSummary,
+		usesUpdateService
+	} from '#lib/system/system.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
@@ -97,16 +103,10 @@
 
 	async function install() {
 		if (!status?.available) return;
-		const native = status.install_kind === 'native' || status.install_kind === 'appliance';
+		const byService = usesUpdateService(status);
 		const ok = await confirm({
 			title: t('system.updates.install_title', { version: status.available.version }),
-			message: t(
-				status.install_kind === 'appliance'
-					? 'system.updates.install_appliance_message'
-					: native
-						? 'system.updates.install_native_message'
-						: 'system.updates.install_message'
-			),
+			message: t(installConfirmKey(status)),
 			confirmLabel: t('system.updates.install_confirm'),
 			confirmIcon: 'system_update'
 		});
@@ -116,7 +116,7 @@
 		try {
 			status = await withStepUp(() => installUpdate());
 			line = {
-				message: t(native ? 'system.updates.requested_line' : 'system.updates.installing'),
+				message: t(byService ? 'system.updates.requested_line' : 'system.updates.installing'),
 				tone: 'ok'
 			};
 		} catch (err) {

@@ -1210,6 +1210,237 @@ check "a server that does not run is not asked" "" "$(ap)"
 check "update and status say it" "2" "$(declare -f cmd_update cmd_status | grep -c '^ *audio_ports_note;\?$')"
 check "install says it" "1" "$(declare -f cmd_install | grep -c '^ *audio_ports_note;\?$')"
 
+# --- Browser updates without the Docker socket ---
+
+du_dir=$work/du-opt
+du_data=$work/du-data
+du_units=$work/du-units
+mkdir -p "$du_dir" "$du_data/neopbx/backups" "$du_units"
+printf 'DATA_ROOT=%s\n' "$du_data" >"$du_dir/.env"
+printf 'services: {}\n' >"$du_dir/compose.yml"
+DIR=$du_dir
+UNIT_DIR=$du_units
+
+# Non-systemd host: skipped cleanly, no unit files or docker-updater.json written
+(
+	# shellcheck disable=SC2329 # stubbed for setup_docker_updater
+	systemd_active() { return 1; }
+	# shellcheck disable=SC2329
+	systemctl() { echo "$*" >>"$work/du-nosys.log"; }
+	setup_docker_updater
+)
+check "without systemd setup_docker_updater writes no units and no docker-updater.json" "no no no" \
+	"$([ -e "$du_units/$DOCKER_UPDATE_PATH" ] && echo yes || echo no) $([ -e "$du_data/neopbx/updates/docker-updater.json" ] && echo yes || echo no) $([ -s "$work/du-nosys.log" ] && echo yes || echo no)"
+
+# Systemd active: writes path + service units, enables path unit, writes docker-updater.json
+: >"$work/du-systemctl.log"
+(
+	# shellcheck disable=SC2329 # stubs for setup_docker_updater
+	systemd_active() { return 0; }
+	# shellcheck disable=SC2329
+	systemctl() { printf '%s\n' "$*" >>"$work/du-systemctl.log"; }
+	setup_docker_updater
+)
+check "setup_docker_updater installs path unit watching request.json" \
+	"PathExists=$du_data/neopbx/updates/request.json Unit=neopbx-docker-update.service WantedBy=multi-user.target" \
+	"$(grep -E '^(PathExists|Unit|WantedBy)=' "$du_units/$DOCKER_UPDATE_PATH" | xargs)"
+check "setup_docker_updater installs service unit running run-update-request" \
+	"Type=oneshot ExecStart=$du_dir/neopbx-docker.sh run-update-request --dir $du_dir TimeoutStartSec=20min" \
+	"$(grep -E '^(Type|ExecStart|TimeoutStartSec)=' "$du_units/$DOCKER_UPDATE_SERVICE" | xargs)"
+check "setup_docker_updater reloads and enables path unit" \
+	"daemon-reload|enable --now neopbx-docker-update.path" \
+	"$(paste -sd '|' "$work/du-systemctl.log")"
+check "docker-updater.json has enabled=true, empty previous_version, mode 644" \
+	'{"enabled":true,"previous_version":""}|644' \
+	"$(cat "$du_data/neopbx/updates/docker-updater.json")|$(stat -c %a "$du_data/neopbx/updates/docker-updater.json")"
+
+# With rollback.env + backup + image label, docker-updater.json reports previous_version
+: >"$du_data/neopbx/backups/pre.tar"
+rollback_set ROLLBACK_SERVER=sha256:old-img UPDATE_BACKUP=pre.tar
+(
+	# shellcheck disable=SC2329 # stubs for write_docker_updater_status
+	docker() {
+		case "$*" in
+		"image inspect sha256:old-img") return 0 ;;
+		*"org.opencontainers.image.version"*sha256:old-img) echo "1.0.0" ;;
+		esac
+		return 1
+	}
+	write_docker_updater_status
+)
+check "docker-updater.json reads previous_version from rollback.env image label" \
+	'{"enabled":true,"previous_version":"1.0.0"}' \
+	"$(cat "$du_data/neopbx/updates/docker-updater.json")"
+
+# Uninstall removes both units and docker-updater.json
+: >"$work/du-systemctl.log"
+(
+	# shellcheck disable=SC2329 # stub for remove_docker_updater
+	systemctl() { printf '%s\n' "$*" >>"$work/du-systemctl.log"; }
+	remove_docker_updater
+)
+check "remove_docker_updater disables path unit and deletes units and docker-updater.json" \
+	"disable --now neopbx-docker-update.path|daemon-reload|no|no|no" \
+	"$(paste -sd '|' "$work/du-systemctl.log")|$([ -e "$du_units/$DOCKER_UPDATE_PATH" ] && echo yes || echo no)|$([ -e "$du_units/$DOCKER_UPDATE_SERVICE" ] && echo yes || echo no)|$([ -e "$du_data/neopbx/updates/docker-updater.json" ] && echo yes || echo no)"
+
+# Symlink safety: write_update_file refuses a symlink target without touching the victim
+du_victim=$work/du-victim
+printf 'untouched' >"$du_victim"
+ln -s "$du_victim" "$du_data/neopbx/updates/docker-updater.json"
+out=$( (printf '{"enabled":true}\n' | write_update_file docker-updater.json) 2>&1)
+check "write_update_file refuses a symlink and leaves its target untouched" "1 untouched" \
+	"$? $(cat "$du_victim")"
+rm -f "$du_data/neopbx/updates/docker-updater.json"
+
+# run-update-request helper: runs cmd_run_update_request with stubbed root/docker/manager
+du_run_req() {
+	local mode=$1
+	(
+		# shellcheck disable=SC2329 # stubs for cmd_run_update_request
+		need_root() { :; }
+		# shellcheck disable=SC2329
+		need_docker() { :; }
+		# shellcheck disable=SC2329
+		api() { return 1; }
+		# shellcheck disable=SC2329
+		docker() {
+			case "$*" in
+			"inspect -f {{.Image}} $SERVER_CONTAINER") cat "$work/du-cur-img" 2>/dev/null || echo sha256:v100 ;;
+			"image inspect sha256:v100") return 0 ;;
+			*"org.opencontainers.image.version"*sha256:v100) echo "1.0.0" ;;
+			"image inspect sha256:v110") return 0 ;;
+			*"org.opencontainers.image.version"*sha256:v110) echo "1.1.0" ;;
+			esac
+			return 1
+		}
+		# shellcheck disable=SC2329
+		run_manager() {
+			printf '%s\n' "$*" >>"$work/du-mgr.log"
+			case "$mode:$1" in
+			ok:update)
+				# Verify progress.json exists while update runs
+				[ -f "$du_data/neopbx/updates/progress.json" ] && cp "$du_data/neopbx/updates/progress.json" "$work/du-progress-seen.json"
+				: >"$du_data/neopbx/backups/b-ok.tar"
+				rollback_set ROLLBACK_SERVER=sha256:v100 UPDATE_BACKUP=b-ok.tar
+				echo sha256:v110 >"$work/du-cur-img"
+				return 0
+				;;
+			asterisk_waits:update)
+				: >"$du_data/neopbx/backups/b-ast.tar"
+				rollback_set ROLLBACK_SERVER=sha256:v100 UPDATE_BACKUP=b-ast.tar
+				echo sha256:v110 >"$work/du-cur-img"
+				note_docker_update asterisk_waits
+				echo "WARNING: Asterisk has a new image, but 2 call(s) are up, so it keeps running the old one."
+				return 0
+				;;
+			fail_before:update)
+				echo "ERROR: The signature of the release 1.1.0 does not check with the release key of this install. Nothing was changed." >&2
+				return 1
+				;;
+			fail_health:update)
+				: >"$du_data/neopbx/backups/b-fail.tar"
+				rollback_set ROLLBACK_SERVER=sha256:v100 UPDATE_BACKUP=b-fail.tar
+				note_docker_update server_replaced
+				echo sha256:v110 >"$work/du-cur-img"
+				echo "ERROR: neopbx-server is not healthy after 240 seconds (state: unhealthy)." >&2
+				return 1
+				;;
+			fail_health:rollback | goback_ok:rollback)
+				rollback_set ROLLBACK_SERVER= ROLLBACK_VERSION=
+				echo sha256:v100 >"$work/du-cur-img"
+				return 0
+				;;
+			esac
+			return 1
+		}
+		cmd_run_update_request
+	) >"$work/du-req.out" 2>&1
+}
+
+# Strict validation of request.json
+rm -f "$du_data/neopbx/updates/result.json" "$du_data/neopbx/updates/progress.json" "$work/du-mgr.log"
+for bad in \
+	'{"action":"install","version":"../1.1.0"}' \
+	'{"action":"install","version":"1.1.0;id"}' \
+	'{"action":"install","version":"--force"}' \
+	'{"action":"install","version":"1.1.0-.."}' \
+	'{"action":"uninstall","version":"1.1.0"}' \
+	'not-json'; do
+	printf '%s\n' "$bad" >"$du_data/neopbx/updates/request.json"
+	: >"$work/du-mgr.log"
+	du_run_req ok
+	rc=$?
+	check "bad request rejected and deleted without running manager: $bad" "1 no no" \
+		"$rc $([ -e "$du_data/neopbx/updates/request.json" ] && echo yes || echo no) $([ -s "$work/du-mgr.log" ] && echo yes || echo no)"
+done
+
+# Symlinked request.json is refused and unlinked without reading target
+printf '{"action":"install","version":"1.1.0"}\n' >"$du_victim"
+ln -s "$du_victim" "$du_data/neopbx/updates/request.json"
+: >"$work/du-mgr.log"
+du_run_req ok
+check "symlinked request.json is refused without running manager and target stays" "1 no no yes" \
+	"$? $([ -L "$du_data/neopbx/updates/request.json" ] && echo yes || echo no) $([ -s "$work/du-mgr.log" ] && echo yes || echo no) $([ -f "$du_victim" ] && echo yes || echo no)"
+
+# Oversized (>4096 bytes) request.json is refused and deleted
+python3 -c 'print("{\"action\":\"install\",\"version\":\"1.1.0\",\"pad\":\"" + "a"*5000 + "\"}")' >"$du_data/neopbx/updates/request.json"
+: >"$work/du-mgr.log"
+du_run_req ok
+check "request.json larger than 4096 bytes is refused and deleted" "1 no no" \
+	"$? $([ -e "$du_data/neopbx/updates/request.json" ] && echo yes || echo no) $([ -s "$work/du-mgr.log" ] && echo yes || echo no)"
+
+# Install success: records progress while running, writes installed result, refreshes docker-updater.json, removes progress
+echo sha256:v100 >"$work/du-cur-img"
+rm -f "$du_dir/rollback.env" "$work/du-progress-seen.json"
+printf '{"action":"install","version":"1.1.0","by":"admin","at":"2026-12-20T09:00:00Z"}\n' >"$du_data/neopbx/updates/request.json"
+: >"$work/du-mgr.log"
+du_run_req ok
+check "install success runs update --release, removes request and progress, writes installed result and previous_version" \
+	"0|update --release 1.1.0 --yes --dir $du_dir|no|no|download|1.0.0 1.1.0 installed |1.0.0" \
+	"$?|$(cat "$work/du-mgr.log")|$([ -e "$du_data/neopbx/updates/request.json" ] && echo yes || echo no)|$([ -e "$du_data/neopbx/updates/progress.json" ] && echo yes || echo no)|$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["step"])' "$work/du-progress-seen.json")|$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["from"], r["to"], r["outcome"], r.get("reason",""))' "$du_data/neopbx/updates/result.json")|$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["previous_version"])' "$du_data/neopbx/updates/docker-updater.json")"
+
+# Install with Asterisk waiting on active calls: no --force, records reason asterisk_waits
+echo sha256:v100 >"$work/du-cur-img"
+printf '{"action":"install","version":"1.1.0"}\n' >"$du_data/neopbx/updates/request.json"
+: >"$work/du-mgr.log"
+du_run_req asterisk_waits
+check "install with active calls does not pass --force and records reason asterisk_waits" \
+	"0|no|1.0.0 1.1.0 installed asterisk_waits" \
+	"$?|$(grep -q -- '--force' "$work/du-mgr.log" && echo yes || echo no)|$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["from"], r["to"], r["outcome"], r.get("reason",""))' "$du_data/neopbx/updates/result.json")"
+
+# Failure before replacing server: does NOT trigger rollback even when an older rollback.env exists
+echo sha256:v100 >"$work/du-cur-img"
+: >"$du_data/neopbx/backups/older.tar"
+rollback_set ROLLBACK_SERVER=sha256:v100 UPDATE_BACKUP=older.tar
+printf '{"action":"install","version":"1.1.0"}\n' >"$du_data/neopbx/updates/request.json"
+: >"$work/du-mgr.log"
+du_run_req fail_before
+check "failure before replacing server records failed and does not run rollback" \
+	"1|no|no|1.0.0 1.1.0 failed" \
+	"$?|$(grep -q '^rollback ' "$work/du-mgr.log" && echo yes || echo no)|$([ -e "$du_data/neopbx/updates/progress.json" ] && echo yes || echo no)|$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["from"], r["to"], r["outcome"])' "$du_data/neopbx/updates/result.json")"
+
+# Failure after replacing server: auto-rolls back and records outcome rolled_back
+echo sha256:v100 >"$work/du-cur-img"
+printf '{"action":"install","version":"1.1.0"}\n' >"$du_data/neopbx/updates/request.json"
+: >"$work/du-mgr.log"
+du_run_req fail_health
+check "health failure after replacing server auto-rolls back and records rolled_back" \
+	"1|update --release 1.1.0 --yes --dir $du_dir|rollback --yes --dir $du_dir|1.0.0 1.1.0 rolled_back||no" \
+	"$?|$(paste -sd '|' "$work/du-mgr.log")|$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["from"], r["to"], r["outcome"])' "$du_data/neopbx/updates/result.json")|$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["previous_version"])' "$du_data/neopbx/updates/docker-updater.json")|$([ -e "$du_data/neopbx/updates/progress.json" ] && echo yes || echo no)"
+
+# go_back: runs rollback --yes, records went_back, clears previous_version
+echo sha256:v110 >"$work/du-cur-img"
+: >"$du_data/neopbx/backups/b-ok.tar"
+rollback_set ROLLBACK_SERVER=sha256:v100 UPDATE_BACKUP=b-ok.tar
+printf '{"action":"go_back","version":"1.0.0","by":"admin","at":"2026-12-20T09:05:00Z"}\n' >"$du_data/neopbx/updates/request.json"
+: >"$work/du-mgr.log"
+du_run_req goback_ok
+check "go_back runs rollback --yes, records went_back and clears previous_version" \
+	"0|rollback --yes --dir $du_dir|1.1.0 1.0.0 went_back||no" \
+	"$?|$(cat "$work/du-mgr.log")|$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["from"], r["to"], r["outcome"])' "$du_data/neopbx/updates/result.json")|$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["previous_version"])' "$du_data/neopbx/updates/docker-updater.json")|$([ -e "$du_data/neopbx/updates/progress.json" ] && echo yes || echo no)"
+
+UNIT_DIR=/etc/systemd/system
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1

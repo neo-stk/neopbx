@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -132,9 +133,62 @@ type Status struct {
 	Requested string
 	// RequestedAction is the action of that request (install, go_back).
 	RequestedAction string
-	// Progress is the step the VM image's root unit is at, nil when it
-	// runs nothing.
+	// Progress is the step the root unit is at (VM image or Docker host
+	// updater), nil when it runs nothing.
 	Progress *Progress
+	// DockerHelper reports whether a Docker install's host path unit is
+	// active (DATA_DIR/updates/docker-updater.json).
+	DockerHelper bool
+}
+
+const (
+	dockerUpdaterFile     = "docker-updater.json"
+	maxDockerUpdaterBytes = 4096
+)
+
+// DockerHelperStatus reports whether the host's Docker update path unit
+// is installed for dataDir (DATA_DIR/updates/docker-updater.json) and,
+// when it is, the previous version Go back would put back. Symlinks and
+// oversized or malformed files are ignored.
+func DockerHelperStatus(dataDir string) (enabled bool, previousVersion string) {
+	if dataDir == "" {
+		return false, ""
+	}
+	file, err := openRegular(UpdatesDir(dataDir), dockerUpdaterFile)
+	if err != nil {
+		return false, ""
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || info.Size() > maxDockerUpdaterBytes {
+		return false, ""
+	}
+	var status struct {
+		Enabled         bool   `json:"enabled"`
+		PreviousVersion string `json:"previous_version"`
+	}
+	if err := json.NewDecoder(&limited{f: file, n: maxDockerUpdaterBytes + 1}).Decode(&status); err != nil {
+		return false, ""
+	}
+	if !status.Enabled {
+		return false, ""
+	}
+	prev := status.PreviousVersion
+	if prev != "" && (!versionPattern.MatchString(prev) || strings.Contains(prev, "..")) {
+		prev = ""
+	}
+	return true, prev
+}
+
+func (s *Service) byRootUnit() bool {
+	if ByRootUnit(s.o.Kind) {
+		return true
+	}
+	if s.o.Kind == KindDocker {
+		enabled, _ := DockerHelperStatus(s.o.DataDir)
+		return enabled
+	}
+	return false
 }
 
 // Status answers the state without asking the source.
@@ -150,6 +204,9 @@ func (s *Service) Status() Status {
 			}
 		}
 	}
+	if st.Kind == KindDocker {
+		st.DockerHelper, _ = DockerHelperStatus(s.o.DataDir)
+	}
 	st.Last = LastResult(s.o.DataDir)
 	if r, err := ReadRequest(s.o.DataDir); err == nil {
 		st.Requested, st.RequestedAction = r.Version, r.Action
@@ -157,7 +214,7 @@ func (s *Service) Status() Status {
 			st.State = StateRequested
 		}
 	}
-	if s.o.Kind == KindAppliance {
+	if s.o.Kind == KindAppliance || st.DockerHelper {
 		if p := ReadProgress(s.o.DataDir); p != nil {
 			st.Progress = p
 			st.State = StateInstalling
@@ -175,17 +232,28 @@ func (s *Service) RequestFile(by, version, file string) error {
 	return s.request(Request{Version: version, By: by, At: s.o.Now().UTC(), File: file})
 }
 
-// RequestGoBack asks the VM image's root unit to put the version before
-// the last update back.
+// RequestGoBack asks the host root unit (VM image or Docker helper) to
+// put the version before the last update back.
 func (s *Service) RequestGoBack(by string) error {
-	if s.o.Kind != KindAppliance {
+	switch s.o.Kind {
+	case KindAppliance:
+		prev := s.Previous()
+		if prev == "" {
+			return ErrNoPrevious
+		}
+		return s.request(Request{Version: prev, By: by, At: s.o.Now().UTC(), Action: ActionGoBack})
+	case KindDocker:
+		enabled, prev := DockerHelperStatus(s.o.DataDir)
+		if !enabled {
+			return ErrByManager
+		}
+		if prev == "" {
+			return ErrNoPrevious
+		}
+		return s.request(Request{Version: prev, By: by, At: s.o.Now().UTC(), Action: ActionGoBack})
+	default:
 		return ErrByManager
 	}
-	last := LastResult(s.o.DataDir)
-	if last == nil || last.Outcome != OutcomeInstalled || last.To != s.o.Version {
-		return ErrNoPrevious
-	}
-	return s.request(Request{Version: last.From, By: by, At: s.o.Now().UTC(), Action: ActionGoBack})
 }
 
 func (s *Service) request(r Request) error {
@@ -198,10 +266,16 @@ func (s *Service) request(r Request) error {
 	return WriteRequest(s.o.DataDir, r)
 }
 
-// Previous is the version Go back would put back on the VM image: the
-// one the last install replaced, while that install's version runs. ""
-// for none.
+// Previous is the version Go back would put back (VM image or Docker
+// with the host update unit), "" for none.
 func (s *Service) Previous() string {
+	if s.o.Kind == KindDocker {
+		enabled, prev := DockerHelperStatus(s.o.DataDir)
+		if !enabled {
+			return ""
+		}
+		return prev
+	}
 	if s.o.Kind != KindAppliance {
 		return ""
 	}
@@ -225,7 +299,8 @@ func (s *Service) Check(ctx context.Context) Status {
 // checks, swaps and asks for a restart; on a native install it writes the
 // request the root unit carries out. It answers the release it installs.
 func (s *Service) Install(ctx context.Context, by string) (*Release, error) {
-	if s.o.Kind == KindDocker {
+	byRoot := s.byRootUnit()
+	if s.o.Kind == KindDocker && !byRoot {
 		return nil, ErrByManager
 	}
 	if len(s.o.Source.Keys) == 0 {
@@ -238,12 +313,12 @@ func (s *Service) Install(ctx context.Context, by string) (*Release, error) {
 	}
 	s.state = StateDownloading
 	s.mu.Unlock()
-	rel, err := s.install(ctx, by)
+	rel, err := s.install(ctx, by, byRoot)
 	s.mu.Lock()
 	switch {
 	case err != nil:
 		s.state = StateIdle
-	case ByRootUnit(s.o.Kind):
+	case byRoot:
 		s.state = StateIdle
 	default:
 		s.state = StateRestarting
@@ -258,11 +333,11 @@ func (s *Service) Install(ctx context.Context, by string) (*Release, error) {
 	return rel, err
 }
 
-func (s *Service) install(ctx context.Context, by string) (*Release, error) {
+func (s *Service) install(ctx context.Context, by string, byRoot bool) (*Release, error) {
 	if _, err := ReadRequest(s.o.DataDir); err == nil {
 		return nil, ErrRequestExists
 	}
-	if s.o.Kind == KindAppliance && ReadProgress(s.o.DataDir) != nil {
+	if (s.o.Kind == KindAppliance || (s.o.Kind == KindDocker && byRoot)) && ReadProgress(s.o.DataDir) != nil {
 		return nil, ErrBusy
 	}
 	rel, err := s.o.Source.Newest(ctx, s.o.Channel, s.o.Version)
@@ -275,8 +350,12 @@ func (s *Service) install(ctx context.Context, by string) (*Release, error) {
 	if _, err := rel.Manifest.For(s.o.GOOS, s.o.GOARCH); err != nil {
 		return rel, err
 	}
-	if ByRootUnit(s.o.Kind) {
-		return rel, WriteRequest(s.o.DataDir, Request{Version: rel.Version, By: by, At: s.o.Now().UTC()})
+	if byRoot {
+		action := ""
+		if s.o.Kind == KindDocker {
+			action = ActionInstall
+		}
+		return rel, WriteRequest(s.o.DataDir, Request{Version: rel.Version, By: by, At: s.o.Now().UTC(), Action: action})
 	}
 	exe, err := s.o.Exe()
 	if err != nil {

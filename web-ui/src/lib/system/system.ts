@@ -61,6 +61,26 @@ export function updateSummary(s: UpdateStatus): Said {
 	return { key: 'system.updates.up_to_date', tone: 'good' };
 }
 
+/** Whether installs are handed to a host update service rather than swapped in-process */
+export function usesUpdateService(s: Pick<UpdateStatus, 'install_kind' | 'command'>): boolean {
+	return (
+		s.install_kind === 'native' ||
+		s.install_kind === 'appliance' ||
+		(s.install_kind === 'docker' && !s.command)
+	);
+}
+
+/** Confirmation message key before starting an install */
+export function installConfirmKey(s: Pick<UpdateStatus, 'install_kind' | 'command'>): string {
+	if (s.install_kind === 'appliance' || (s.install_kind === 'docker' && !s.command)) {
+		return 'system.updates.install_appliance_message';
+	}
+	if (s.install_kind === 'native') {
+		return 'system.updates.install_native_message';
+	}
+	return 'system.updates.install_message';
+}
+
 export const OUTCOME_KEY: Readonly<Record<'installed' | 'rolled_back' | 'failed' | 'went_back', string>> = {
 	installed: 'system.updates.outcome_installed',
 	rolled_back: 'system.updates.outcome_rolled_back',

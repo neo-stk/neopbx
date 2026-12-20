@@ -118,6 +118,96 @@ func TestADockerInstallNamesTheCommandAndNeverInstalls(t *testing.T) {
 		if a := owner.do("POST", "/api/system/updates/install", nil); a.status != 409 || a.code() != "update_by_manager" {
 			t.Fatalf("docker install: %d %s", a.status, a.raw)
 		}
+		if a := owner.do("POST", "/api/system/updates/go-back", nil); a.status != 409 || a.code() != "update_by_manager" {
+			t.Fatalf("docker go back without helper: %d %s", a.status, a.raw)
+		}
+	})
+}
+
+func TestADockerInstallWithHostHelperInstallsTracksProgressAndGoesBack(t *testing.T) {
+	trustTestKey(t)
+	src := updatertest.New(t)
+	src.Add("9.10.0", "", false, updatertest.Script("9.10.0", "", 0))
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		data := t.TempDir()
+		if err := os.MkdirAll(updater.UpdatesDir(data), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		helperPath := filepath.Join(updater.UpdatesDir(data), "docker-updater.json")
+		if err := os.WriteFile(helperPath, []byte(`{"enabled":true,"previous_version":"9.8.0"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s := newServer(t, db, map[string]string{
+			"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neodeskapp/neopbx",
+			"NEOPBX_INSTALL_KIND":  "docker",
+			"NEOPBX_DATA_DIR":      data,
+		})
+		owner := s.setup()
+		st := owner.do("POST", "/api/system/updates/check", nil).want(t, 200, "check").data()
+		if st["install_kind"] != "docker" || st["can_install"] != true || st["command"] != "" ||
+			st["previous_version"] != "9.8.0" || st["can_upload"] != false {
+			t.Fatalf("docker helper status: %v", st)
+		}
+
+		// Install requires step-up, writes request.json with action "install", and audits update.requested
+		if a := owner.do("POST", "/api/system/updates/install", nil); a.status != 403 || a.code() != "step_up_required" {
+			t.Fatalf("install without step-up: %d %s", a.status, a.raw)
+		}
+		owner.stepUp(ownerPassword)
+		st = owner.do("POST", "/api/system/updates/install", nil).want(t, 202, "install").data()
+		if st["state"] != "requested" || st["requested_version"] != "9.10.0" || st["can_install"] != false {
+			t.Fatalf("after install request: %v", st)
+		}
+		req, err := updater.ReadRequest(data)
+		if err != nil || req.Action != updater.ActionInstall || req.Version != "9.10.0" || req.By != "olivia" {
+			t.Fatalf("request.json: %+v, %v", req, err)
+		}
+
+		// Cancel clears the request
+		st = owner.do("DELETE", "/api/system/updates/request", nil).want(t, 200, "cancel").data()
+		if st["state"] != "idle" {
+			t.Fatalf("after cancel: %v", st)
+		}
+
+		// Go back writes request.json with action "go_back"
+		st = owner.do("POST", "/api/system/updates/go-back", nil).want(t, 202, "go back").data()
+		if st["state"] != "requested" || st["requested_version"] != "9.8.0" {
+			t.Fatalf("after go back request: %v", st)
+		}
+		req, err = updater.ReadRequest(data)
+		if err != nil || req.Action != updater.ActionGoBack || req.Version != "9.8.0" || req.By != "olivia" {
+			t.Fatalf("go back request.json: %+v, %v", req, err)
+		}
+		owner.do("DELETE", "/api/system/updates/request", nil).want(t, 200, "cancel go back")
+
+		// Progress and last_result are exposed via GET /api/system/updates
+		if err := updater.WriteProgress(data, updater.Progress{
+			Action:    updater.ActionInstall,
+			Version:   "9.10.0",
+			Step:      updater.StepInstall,
+			StartedAt: time.Now(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := updater.WriteResult(data, updater.Result{
+			From:    "9.8.0",
+			To:      "9.9.9",
+			Outcome: updater.OutcomeInstalled,
+			Reason:  updater.ReasonAsteriskWaits,
+			At:      time.Now(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		st = owner.do("GET", "/api/system/updates", nil).want(t, 200, "status with progress").data()
+		p, _ := st["progress"].(map[string]any)
+		lr, _ := st["last_result"].(map[string]any)
+		if st["state"] != "installing" || p["step"] != "install" || p["version"] != "9.10.0" ||
+			lr["outcome"] != "installed" || lr["reason"] != "asterisk_waits" {
+			t.Fatalf("progress/result status: %v", st)
+		}
+		if n := auditCount(t, db, "update.requested") + auditCount(t, db, "update.go_back_requested"); n != 2 {
+			t.Fatalf("audit entries: %d", n)
+		}
 	})
 }
 
