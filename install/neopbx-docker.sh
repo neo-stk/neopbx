@@ -42,6 +42,8 @@ FIRST_PASSWORD_FILE=first-owner-password
 UNIT_DIR=/etc/systemd/system
 REALNET_SERVICE=neopbx-realnet.service
 REALNET_TIMER=neopbx-realnet.timer
+DOCKER_UPDATE_SERVICE=neopbx-docker-update.service
+DOCKER_UPDATE_PATH=neopbx-docker-update.path
 
 # The same ed25519 public key as neopbx-server/updater/release-key.pub and
 # install.sh: it checks a release's SHA256SUMS next to --images-from's
@@ -167,7 +169,7 @@ EOF
 parse_args() {
 	while [ $# -gt 0 ]; do
 		case "$1" in
-		install | update | rollback | status | logs | stop | start | uninstall | owner-password | backup | restore | realnet-timer | version | help)
+		install | update | rollback | status | logs | stop | start | uninstall | owner-password | backup | restore | realnet-timer | run-update-request | version | help)
 			[ -z "$COMMAND" ] || die "Name one command, not \"$COMMAND\" and \"$1\"."
 			COMMAND=$1
 			if [ "$1" = restore ] && [ $# -gt 1 ] && [ "${2#-}" = "$2" ]; then
@@ -846,6 +848,7 @@ make_folders() {
 	chmod 0755 "$root/asterisk"
 	chown "$SERVER_ID:$SERVER_ID" "$root/neopbx"
 	chmod 0700 "$root/neopbx"
+	ensure_updates_dir
 	chown "$SERVER_ID:$ASTERISK_ID" "$root/neopbx/media"
 	chmod 2750 "$root/neopbx/media"
 	chown "$SERVER_ID:$ASTERISK_ID" "$root/asterisk/etc"
@@ -1601,6 +1604,7 @@ cmd_install() {
 	if [ "$SETUP" = true ]; then
 		make_owner
 	fi
+	setup_docker_updater
 	trap - EXIT
 	say ""
 	say "${BOLD}NeoPBX is running.${NC}"
@@ -1975,24 +1979,28 @@ update_backup() {
 # image, the backup and the note of the images it replaces. --no-backup
 # updates without them.
 keep_way_back() {
-	local old_server=$1 old_asterisk backup
+	local old_server=$1 old_asterisk backup old_version
 	if [ "$NO_BACKUP" = true ]; then
 		warn "No backup before this update (--no-backup): there is no way back from it."
-		rollback_set "PREVIOUS_BACKUP=$(rollback_get UPDATE_BACKUP)" ROLLBACK_SERVER= ROLLBACK_ASTERISK= UPDATE_BACKUP=
+		rollback_set "PREVIOUS_BACKUP=$(rollback_get UPDATE_BACKUP)" ROLLBACK_SERVER= ROLLBACK_ASTERISK= ROLLBACK_VERSION= UPDATE_BACKUP=
 		return 0
 	fi
 	running "$SERVER_CONTAINER" || die "The server does not run, so the update cannot make the backup it keeps as the way back." \
 		"Start it (neopbx-docker.sh start server), or update without a way back: --no-backup"
+	if [ -n "${DOCKER_UPDATE_PROGRESS_STARTED:-}" ]; then
+		write_progress install "${DOCKER_UPDATE_PROGRESS_VERSION:-$VERSION}" backup "$DOCKER_UPDATE_PROGRESS_STARTED"
+	fi
 	step "Backing up before the update (without keys, recordings, voicemail and faxes; this takes a while on a large install)"
 	local at
 	at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 	backup=$(update_backup)
 	old_asterisk=$(docker inspect -f '{{.Image}}' "$ASTERISK_CONTAINER" 2>/dev/null || true)
+	old_version=$(image_version "$old_server")
 	# A backup an update that did not end healthy kept as the one before
 	# is no way back any more
 	drop_update_backup "$(rollback_get PREVIOUS_BACKUP)"
 	rollback_set "PREVIOUS_BACKUP=$(rollback_get UPDATE_BACKUP)" "ROLLBACK_SERVER=$old_server" \
-		"ROLLBACK_ASTERISK=$old_asterisk" "UPDATE_BACKUP=$backup" "ROLLBACK_AT=$at"
+		"ROLLBACK_ASTERISK=$old_asterisk" "ROLLBACK_VERSION=$old_version" "UPDATE_BACKUP=$backup" "ROLLBACK_AT=$at"
 	ok "Backup $backup; the way back while this update is the last: neopbx-docker.sh rollback"
 }
 
@@ -2136,6 +2144,7 @@ cmd_rollback() {
 		rollback_asterisk "$asterisk"
 		wait_link
 		renew_keeper
+		refresh_docker_updater_status
 		return 0
 	fi
 	[ -n "$server" ] && [ -n "$file" ] || die "There is no way back: no update replaced the server since the last rollback, or it ran with --no-backup."
@@ -2194,7 +2203,7 @@ cmd_rollback() {
 	WAIT_HINT="Its data is the backup's and its image the one from before the update. To go forward again: neopbx-docker.sh update"
 	wait_healthy "$SERVER_CONTAINER"
 	WAIT_HINT=""
-	rollback_set ROLLBACK_SERVER=
+	rollback_set ROLLBACK_SERVER= ROLLBACK_VERSION=
 	rollback_asterisk "$asterisk"
 	wait_link
 	if [ "$one_slot" = true ]; then
@@ -2202,6 +2211,7 @@ cmd_rollback() {
 	else
 		renew_keeper
 	fi
+	refresh_docker_updater_status
 	ok "Back on the version from before the update, with the data of $file. The next update installs the new version again."
 }
 
@@ -2330,6 +2340,10 @@ cmd_update() {
 		step "Updating the firewall helper"
 		compose up -d --no-deps sip-firewall
 	fi
+	note_docker_update server_replaced
+	if [ -n "${DOCKER_UPDATE_PROGRESS_STARTED:-}" ]; then
+		write_progress install "${DOCKER_UPDATE_PROGRESS_VERSION:-$VERSION}" install "$DOCKER_UPDATE_PROGRESS_STARTED"
+	fi
 	step "Updating the server"
 	if [ "$FIREWALL_CHANGED" = true ]; then
 		compose up -d --no-deps --force-recreate server
@@ -2372,6 +2386,7 @@ cmd_update() {
 			warn "Asterisk has a new image, but $calls call(s) are up, so it keeps running the old one."
 		fi
 		say "  Update it once the calls are over, or end them now: neopbx-docker.sh update --force"
+		note_docker_update asterisk_waits
 		;;
 	keep)
 		ok "Asterisk's image is unchanged; it keeps running"
@@ -2385,6 +2400,7 @@ cmd_update() {
 	wait_link
 	renew_keeper
 	settle_way_back
+	setup_docker_updater
 	remove_old_images "$replaced" "$(way_back_images)"
 	warn_setup_open
 	audio_ports_note
@@ -2538,6 +2554,7 @@ cmd_uninstall() {
 		ask "Remove NeoPBX's containers? The data in $root and the settings in $DIR/.env stay." || die "Nothing removed."
 	fi
 	realnet_timer_off
+	remove_docker_updater
 	local server="" asterisk=""
 	if [ -f "$DIR/compose.yml" ]; then
 		server=$(image_of server)
@@ -2733,6 +2750,515 @@ realnet_timer_off() {
 	systemctl daemon-reload || true
 }
 
+# ---- Browser updates without the Docker socket ----
+
+# systemd_active: systemd runs PID 1 on this host and systemctl is available
+systemd_active() {
+	command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]
+}
+
+# ensure_updates_dir creates <data_root>/neopbx/updates owned by the
+# server's account, refusing symlinks.
+ensure_updates_dir() {
+	local root dir
+	root=$(data_root)
+	[ -d "$root/neopbx" ] && [ ! -L "$root/neopbx" ] || die "$root/neopbx is not a directory."
+	dir=$root/neopbx/updates
+	if [ -L "$dir" ]; then
+		die "$dir is a symbolic link, not a directory."
+	fi
+	if [ -e "$dir" ] && [ ! -d "$dir" ]; then
+		die "$dir is not a directory."
+	fi
+	if [ ! -d "$dir" ]; then
+		mkdir -m 0750 "$dir"
+	fi
+	if [ "$(id -u)" = 0 ]; then
+		chown "$SERVER_ID:$SERVER_ID" "$dir"
+	fi
+	chmod 0750 "$dir"
+}
+
+# json_str TEXT: prints TEXT as a valid JSON string literal.
+json_str() {
+	if command -v python3 >/dev/null 2>&1; then
+		python3 -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$1"
+	elif command -v jq >/dev/null 2>&1; then
+		jq -Rn --arg s "$1" '$s'
+	else
+		local s=$1
+		s=${s//\\/\\\\}
+		s=${s//\"/\\\"}
+		s=${s//$'\n'/\\n}
+		s=${s//$'\r'/\\r}
+		s=${s//$'\t'/\\t}
+		printf '"%s"\n' "$s"
+	fi
+}
+
+# write_update_file NAME: writes stdin atomically to <data_root>/neopbx/updates/NAME
+# as the server's account (mode 0644), refusing symlinks.
+write_update_file() {
+	local name=$1 root dir
+	root=$(data_root)
+	[ -d "$root/neopbx" ] && [ ! -L "$root/neopbx" ] || return 1
+	dir=$root/neopbx/updates
+	[ -d "$dir" ] && [ ! -L "$dir" ] || return 1
+	[ ! -L "$dir/$name" ] || return 1
+	# shellcheck disable=SC2016 # inner shell expands its arguments
+	as_server sh -c '
+		dir=$1 name=$2
+		[ ! -L "$dir" ] && [ -d "$dir" ] && [ ! -L "$dir/$name" ] || exit 1
+		tmp=$(mktemp "$dir/.$name.XXXXXX") || exit 1
+		chmod 0644 "$tmp" || { rm -f "$tmp"; exit 1; }
+		cat >"$tmp" || { rm -f "$tmp"; exit 1; }
+		mv -f "$tmp" "$dir/$name" || { rm -f "$tmp"; exit 1; }
+	' sh "$dir" "$name"
+}
+
+# remove_update_file NAME: removes <data_root>/neopbx/updates/NAME without
+# following symlinks.
+remove_update_file() {
+	local name=$1 root dir
+	root=$(data_root)
+	[ -d "$root/neopbx" ] && [ ! -L "$root/neopbx" ] || return 0
+	dir=$root/neopbx/updates
+	[ -d "$dir" ] && [ ! -L "$dir" ] || return 0
+	# shellcheck disable=SC2016 # inner shell expands its arguments
+	as_server sh -c '[ ! -L "$1" ] && [ -d "$1" ] && [ ! -L "$1/$2" ] && rm -f "$1/$2" || true' sh "$dir" "$name"
+}
+
+# image_version IMAGE: version from the image's OCI label or version tag,
+# empty when unknown.
+image_version() {
+	local img=$1 v=""
+	[ -n "$img" ] || return 0
+	v=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$img" 2>/dev/null || true)
+	if [ -z "$v" ] || [ "$v" = "<no value>" ]; then
+		v=$(docker image inspect -f '{{range .RepoTags}}{{.}}{{"\n"}}{{end}}' "$img" 2>/dev/null |
+			sed -n 's/^[^:]*:\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\(-[0-9A-Za-z.-]*\)\?\)$/\1/p' | head -n 1 || true)
+	fi
+	if [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] && [[ "$v" != *..* ]]; then
+		printf '%s\n' "$v"
+	fi
+}
+
+# running_server_version: the version of the running server container,
+# from its image label, /api/health, or the installed script's VERSION.
+running_server_version() {
+	local img v=""
+	img=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
+	[ -n "$img" ] && v=$(image_version "$img")
+	if [ -z "$v" ]; then
+		local health
+		health=$(api /api/health 2>/dev/null || true)
+		v=$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' <<<"$health" | head -n 1)
+		if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [[ "$v" == *..* ]]; then
+			v=""
+		fi
+	fi
+	if [ -z "$v" ]; then
+		v=$(sed -n 's/^VERSION="\(.*\)"$/\1/p' "$DIR/neopbx-docker.sh" 2>/dev/null | head -n 1)
+	fi
+	printf '%s\n' "${v:-$VERSION}"
+}
+
+# rollback_previous_version: the version rollback would put back, from
+# rollback.env and the image it names; empty when no rollback is ready.
+rollback_previous_version() {
+	local server file v=""
+	server=$(rollback_get ROLLBACK_SERVER)
+	file=$(rollback_get UPDATE_BACKUP)
+	[ -n "$server" ] && [ -n "$file" ] || return 0
+	[ -f "$(data_root)/neopbx/backups/$file" ] || return 0
+	docker image inspect "$server" >/dev/null 2>&1 || return 0
+	v=$(image_version "$server")
+	if [ -z "$v" ]; then
+		v=$(rollback_get ROLLBACK_VERSION)
+		if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [[ "$v" == *..* ]]; then
+			v=""
+		fi
+	fi
+	printf '%s\n' "$v"
+}
+
+# note_docker_update NOTE: records a milestone for run-update-request
+# when DOCKER_UPDATE_NOTES is set.
+note_docker_update() {
+	[ -n "${DOCKER_UPDATE_NOTES:-}" ] || return 0
+	printf '%s\n' "$1" >>"$DOCKER_UPDATE_NOTES"
+}
+
+# docker_update_path_unit prints neopbx-docker-update.path: it starts the
+# update service when the server writes a request into its updates folder.
+docker_update_path_unit() {
+	cat <<EOF
+# Written by neopbx-docker.sh $VERSION; an update writes it again, uninstall removes it.
+[Unit]
+Description=Install a NeoPBX Docker release the console asked for
+Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/updates.md
+
+[Path]
+PathExists=$(data_root)/neopbx/updates/request.json
+Unit=$DOCKER_UPDATE_SERVICE
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+# docker_update_service_unit prints neopbx-docker-update.service: runs on
+# the host as root so the container never holds /var/run/docker.sock.
+docker_update_service_unit() {
+	cat <<EOF
+# Written by neopbx-docker.sh $VERSION; an update writes it again, uninstall removes it.
+[Unit]
+Description=Install a NeoPBX Docker release the console asked for
+Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/updates.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=$DIR/neopbx-docker.sh run-update-request --dir $DIR
+TimeoutStartSec=20min
+EOF
+}
+
+# write_docker_updater_status writes docker-updater.json with enabled=true
+# and previous_version from rollback.env.
+write_docker_updater_status() {
+	local prev
+	prev=$(rollback_previous_version)
+	printf '{"enabled":true,"previous_version":%s}\n' "$(json_str "$prev")" |
+		write_update_file docker-updater.json
+}
+
+# setup_docker_updater installs and enables the host systemd path unit and
+# writes docker-updater.json. Skipped cleanly when systemd is not active.
+setup_docker_updater() {
+	if ! systemd_active; then
+		remove_update_file docker-updater.json
+		return 0
+	fi
+	ensure_updates_dir
+	mkdir -p "$UNIT_DIR"
+	local tmp
+	tmp=$(mktemp "$UNIT_DIR/.neopbx-unit.XXXXXX")
+	docker_update_path_unit >"$tmp"
+	chmod 0644 "$tmp"
+	mv -f "$tmp" "$UNIT_DIR/$DOCKER_UPDATE_PATH"
+	tmp=$(mktemp "$UNIT_DIR/.neopbx-unit.XXXXXX")
+	docker_update_service_unit >"$tmp"
+	chmod 0644 "$tmp"
+	mv -f "$tmp" "$UNIT_DIR/$DOCKER_UPDATE_SERVICE"
+	if ! systemctl daemon-reload || ! systemctl enable --now "$DOCKER_UPDATE_PATH" >/dev/null; then
+		warn "Could not enable $DOCKER_UPDATE_PATH; browser updates stay off."
+		remove_update_file docker-updater.json
+		return 0
+	fi
+	write_docker_updater_status
+}
+
+# refresh_docker_updater_status refreshes docker-updater.json when browser
+# updates are active.
+refresh_docker_updater_status() {
+	local udir
+	udir=$(data_root)/neopbx/updates
+	if { systemd_active && [ -f "$UNIT_DIR/$DOCKER_UPDATE_PATH" ]; } || [ -f "$udir/docker-updater.json" ]; then
+		ensure_updates_dir
+		write_docker_updater_status
+	fi
+}
+
+# remove_docker_updater disables and removes the update path unit, its
+# service unit and docker-updater.json.
+remove_docker_updater() {
+	if [ -f "$UNIT_DIR/$DOCKER_UPDATE_PATH" ] || [ -f "$UNIT_DIR/$DOCKER_UPDATE_SERVICE" ]; then
+		if command -v systemctl >/dev/null 2>&1; then
+			systemctl disable --now "$DOCKER_UPDATE_PATH" >/dev/null 2>&1 || true
+		fi
+		rm -f "$UNIT_DIR/$DOCKER_UPDATE_PATH" "$UNIT_DIR/$DOCKER_UPDATE_SERVICE"
+		if command -v systemctl >/dev/null 2>&1; then
+			systemctl daemon-reload >/dev/null 2>&1 || true
+		fi
+	fi
+	remove_update_file docker-updater.json
+}
+
+# write_progress ACTION VERSION STEP STARTED_AT: writes progress.json in
+# the schema updater.Progress reads.
+write_progress() {
+	local action=$1 ver=$2 step_name=$3 started=$4 at
+	at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	printf '{"action":%s,"version":%s,"step":%s,"started_at":%s,"at":%s}\n' \
+		"$(json_str "$action")" "$(json_str "$ver")" "$(json_str "$step_name")" \
+		"$(json_str "$started")" "$(json_str "$at")" | write_update_file progress.json || true
+}
+
+# write_result FROM TO OUTCOME [REASON] [ERROR]: writes result.json in the
+# schema updater.Result reads.
+write_result() {
+	local from=$1 to=$2 outcome=$3 reason=${4:-} err=${5:-} at json
+	at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	json="{\"from\":$(json_str "$from"),\"to\":$(json_str "$to"),\"outcome\":$(json_str "$outcome"),\"at\":$(json_str "$at")"
+	[ -z "$err" ] || json+=",\"error\":$(json_str "$err")"
+	[ -z "$reason" ] || json+=",\"reason\":$(json_str "$reason")"
+	json+="}"
+	printf '%s\n' "$json" | write_update_file result.json || true
+}
+
+# last_error_line LOG FALLBACK: extracts the last ERROR line (or last
+# non-empty line) from LOG, stripped of ANSI escapes and control bytes.
+last_error_line() {
+	local log=$1 fallback=$2 line=""
+	if [ -s "$log" ]; then
+		line=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | LC_ALL=C tr -d '\000-\010\013-\037\177' |
+			grep -E '^ERROR:' | tail -n 1 || true)
+		line=${line#ERROR: }
+		if [ -z "$line" ]; then
+			line=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | LC_ALL=C tr -d '\000-\010\013-\037\177' |
+				grep -v '^[[:space:]]*$' | tail -n 1 || true)
+		fi
+		line=${line:0:500}
+	fi
+	printf '%s\n' "${line:-$fallback}"
+}
+
+# read_update_request FILE: reads and parses a regular non-symlink
+# request.json (<= 4096 bytes), printing action on line 1 and version on
+# line 2. Never uses eval or source.
+read_update_request() {
+	local file=$1
+	if command -v python3 >/dev/null 2>&1; then
+		as_server python3 - "$file" <<'PY'
+import json, os, stat, sys
+
+path = sys.argv[1]
+flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+try:
+    fd = os.open(path, flags)
+except OSError as exc:
+    sys.stderr.write(f"cannot open request: {exc}\n")
+    sys.exit(1)
+f = None
+try:
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        sys.stderr.write("request is not a regular file\n")
+        sys.exit(1)
+    if st.st_size > 4096:
+        sys.stderr.write("request is larger than 4096 bytes\n")
+        sys.exit(1)
+    f = os.fdopen(fd, "rb")
+    raw = f.read(4097)
+finally:
+    if f is not None:
+        f.close()
+    else:
+        os.close(fd)
+if len(raw) > 4096:
+    sys.stderr.write("request is larger than 4096 bytes\n")
+    sys.exit(1)
+try:
+    obj = json.loads(raw.decode("utf-8"))
+except Exception as exc:
+    sys.stderr.write(f"invalid request JSON: {exc}\n")
+    sys.exit(1)
+if not isinstance(obj, dict):
+    sys.stderr.write("request must be a JSON object\n")
+    sys.exit(1)
+action = obj.get("action", "")
+version = obj.get("version", "")
+if action is None:
+    action = ""
+if version is None:
+    version = ""
+if not isinstance(action, str) or not isinstance(version, str):
+    sys.stderr.write("action and version must be strings\n")
+    sys.exit(1)
+if any(c in action or c in version for c in ("\n", "\r", "\x00")):
+    sys.stderr.write("control character in request\n")
+    sys.exit(1)
+print(action)
+print(version)
+PY
+		return
+	fi
+	if command -v jq >/dev/null 2>&1; then
+		local size raw
+		[ -f "$file" ] && [ ! -L "$file" ] || return 1
+		size=$(as_server stat -c %s "$file" 2>/dev/null) || return 1
+		[ "$size" -le 4096 ] || return 1
+		raw=$(as_server head -c 4097 "$file") || return 1
+		[ "${#raw}" -le 4096 ] || return 1
+		jq -er '
+			if type != "object" then error("not object") else . end
+			| (.action // "") as $a
+			| (.version // "") as $v
+			| if ($a | type) != "string" or ($v | type) != "string" then error("bad field") else . end
+			| if ($a | test("[\r\n]")) or ($v | test("[\r\n]")) then error("newline") else . end
+			| "\($a)\n\($v)"
+		' <<<"$raw"
+		return
+	fi
+	die "python3 or jq is needed to read $file."
+}
+
+# run_manager ARGS...: invokes the installed Docker manager script.
+run_manager() {
+	"$DIR/neopbx-docker.sh" "$@"
+}
+
+# cmd_run_update_request executes a request written to
+# <data_root>/neopbx/updates/request.json by the console.
+cmd_run_update_request() {
+	need_root
+	need_docker
+	[ -f "$DIR/compose.yml" ] || die "NeoPBX is not installed in $DIR."
+	ensure_updates_dir
+	local root udir req
+	root=$(data_root)
+	udir=$root/neopbx/updates
+	req=$udir/request.json
+	if [ ! -e "$req" ] && [ ! -L "$req" ]; then
+		return 0
+	fi
+	if [ -L "$req" ] || [ ! -f "$req" ]; then
+		[ -L "$req" ] && as_server rm -f "$req" 2>/dev/null || true
+		die "The update request $req is not a regular file."
+	fi
+	local parsed action="" req_version="" parse_ok=true
+	parsed=$(read_update_request "$req") || parse_ok=false
+	# Delete request.json immediately before executing so a crash cannot loop
+	as_server rm -f "$req" 2>/dev/null || true
+	[ "$parse_ok" = true ] || die "The update request $req could not be read."
+	{
+		IFS= read -r action || true
+		IFS= read -r req_version || true
+	} <<<"$parsed"
+	[ -n "$action" ] || action=install
+	case "$action" in
+	install | go_back) ;;
+	*) die "Unknown update request action: $action" ;;
+	esac
+	if [ "$action" = install ]; then
+		if ! [[ "$req_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [[ "$req_version" == *..* ]]; then
+			die "Invalid update request version: $req_version"
+		fi
+	elif [ -n "$req_version" ]; then
+		if ! [[ "$req_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [[ "$req_version" == *..* ]]; then
+			req_version=""
+		fi
+	fi
+
+	local started_at from_version req_work notes outlog
+	started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	from_version=$(running_server_version)
+	req_work=$(mktemp -d)
+	chmod 0700 "$req_work"
+	notes=$req_work/notes
+	outlog=$req_work/out.log
+	: >"$notes"
+	: >"$outlog"
+
+	if [ "$action" = go_back ]; then
+		local target_version to_version rc=0 err_msg=""
+		target_version=$(rollback_previous_version)
+		[ -n "$target_version" ] || target_version=$req_version
+		write_progress go_back "" go_back "$started_at"
+		if (set -o pipefail; run_manager rollback --yes --dir "$DIR" 2>&1 | tee "$outlog"); then
+			rc=0
+		else
+			rc=$?
+		fi
+		if [ "$rc" -eq 0 ]; then
+			to_version=$(running_server_version)
+			[ -n "$to_version" ] || to_version=$target_version
+			write_docker_updater_status || true
+			write_result "$from_version" "$to_version" went_back
+		else
+			err_msg=$(last_error_line "$outlog" "Rollback failed.")
+			write_docker_updater_status || true
+			write_result "$from_version" "$target_version" failed "" "$err_msg"
+		fi
+		remove_update_file progress.json
+		rm -rf "$req_work"
+		return "$rc"
+	fi
+
+	if [ -n "$from_version" ] && [[ "$from_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] &&
+		! version_older "$from_version" "$req_version"; then
+		write_result "$from_version" "$req_version" failed "" "$req_version is not newer than $from_version."
+		rm -rf "$req_work"
+		return 1
+	fi
+
+	local prev_server_id rc=0 err_msg="" reason=""
+	prev_server_id=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
+	write_progress install "$req_version" download "$started_at"
+	if (set -o pipefail; DOCKER_UPDATE_PROGRESS_STARTED=$started_at \
+		DOCKER_UPDATE_PROGRESS_VERSION=$req_version \
+		DOCKER_UPDATE_NOTES=$notes \
+		run_manager update --release "$req_version" --yes --dir "$DIR" 2>&1 | tee "$outlog"); then
+		rc=0
+	else
+		rc=$?
+	fi
+
+	if grep -qx asterisk_waits "$notes" 2>/dev/null ||
+		grep -q 'Asterisk has a new image, but .* keeps running the old one' "$outlog" 2>/dev/null; then
+		reason=asterisk_waits
+	fi
+
+	if [ "$rc" -eq 0 ]; then
+		write_docker_updater_status || true
+		write_result "$from_version" "$req_version" installed "$reason"
+		remove_update_file progress.json
+		rm -rf "$req_work"
+		return 0
+	fi
+
+	err_msg=$(last_error_line "$outlog" "Update to $req_version failed.")
+	local cur_server_id replaced=false rb_server rb_backup
+	cur_server_id=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
+	if grep -qx server_replaced "$notes" 2>/dev/null ||
+		{ [ -n "$prev_server_id" ] && [ -n "$cur_server_id" ] && [ "$cur_server_id" != "$prev_server_id" ]; }; then
+		replaced=true
+	fi
+	rb_server=$(rollback_get ROLLBACK_SERVER)
+	rb_backup=$(rollback_get UPDATE_BACKUP)
+	if [ "$replaced" = true ] && [ -n "$rb_server" ] && [ -n "$rb_backup" ] &&
+		[ -f "$root/neopbx/backups/$rb_backup" ]; then
+		warn "The new server did not become healthy; rolling back to the version before."
+		write_progress install "$req_version" go_back "$started_at"
+		local rb_rc=0 rb_log=$req_work/rollback.log
+		: >"$rb_log"
+		if (set -o pipefail; run_manager rollback --yes --dir "$DIR" 2>&1 | tee "$rb_log"); then
+			rb_rc=0
+		else
+			rb_rc=$?
+		fi
+		write_docker_updater_status || true
+		if [ "$rb_rc" -eq 0 ]; then
+			write_result "$from_version" "$req_version" rolled_back "" "$err_msg"
+		else
+			local rb_err
+			rb_err=$(last_error_line "$rb_log" "Automatic rollback failed.")
+			write_result "$from_version" "$req_version" failed "" "$err_msg; $rb_err"
+		fi
+		remove_update_file progress.json
+		rm -rf "$req_work"
+		return 1
+	fi
+
+	write_docker_updater_status || true
+	write_result "$from_version" "$req_version" failed "$reason" "$err_msg"
+	remove_update_file progress.json
+	rm -rf "$req_work"
+	return 1
+}
+
 main() {
 	ARGS=("$@")
 	parse_args "$@"
@@ -2749,6 +3275,7 @@ main() {
 	backup) cmd_backup ;;
 	restore) cmd_restore ;;
 	realnet-timer) cmd_realnet_timer ;;
+	run-update-request) cmd_run_update_request ;;
 	version) say "$VERSION" ;;
 	help) usage ;;
 	esac

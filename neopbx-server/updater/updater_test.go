@@ -474,3 +474,136 @@ func TestSumsRoundTrip(t *testing.T) {
 		t.Fatal("a bad line read")
 	}
 }
+
+func TestDockerHelperStatusValidatesFileAndRejectsSymlinksAndOversized(t *testing.T) {
+	data := t.TempDir()
+	if enabled, prev := updater.DockerHelperStatus(data); enabled || prev != "" {
+		t.Fatalf("missing file: %v %q", enabled, prev)
+	}
+	udir := updater.UpdatesDir(data)
+	if err := os.MkdirAll(udir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	helperPath := filepath.Join(udir, "docker-updater.json")
+
+	// Valid helper file with previous version
+	if err := os.WriteFile(helperPath, []byte(`{"enabled":true,"previous_version":"1.0.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if enabled, prev := updater.DockerHelperStatus(data); !enabled || prev != "1.0.0" {
+		t.Fatalf("valid helper: %v %q", enabled, prev)
+	}
+
+	// Invalid previous_version is stripped while keeping enabled=true
+	if err := os.WriteFile(helperPath, []byte(`{"enabled":true,"previous_version":"../evil"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if enabled, prev := updater.DockerHelperStatus(data); !enabled || prev != "" {
+		t.Fatalf("bad previous_version: %v %q", enabled, prev)
+	}
+
+	// Disabled helper
+	if err := os.WriteFile(helperPath, []byte(`{"enabled":false,"previous_version":"1.0.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if enabled, prev := updater.DockerHelperStatus(data); enabled || prev != "" {
+		t.Fatalf("disabled helper: %v %q", enabled, prev)
+	}
+
+	// Oversized file (>4096 bytes) is rejected
+	oversized := `{"enabled":true,"previous_version":"1.0.0","pad":"` + strings.Repeat("a", 5000) + `"}`
+	if err := os.WriteFile(helperPath, []byte(oversized), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if enabled, prev := updater.DockerHelperStatus(data); enabled || prev != "" {
+		t.Fatalf("oversized helper: %v %q", enabled, prev)
+	}
+
+	// Symlinked file is rejected
+	target := filepath.Join(t.TempDir(), "real.json")
+	if err := os.WriteFile(target, []byte(`{"enabled":true,"previous_version":"1.0.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Remove(helperPath)
+	if err := os.Symlink(target, helperPath); err != nil {
+		t.Fatal(err)
+	}
+	if enabled, prev := updater.DockerHelperStatus(data); enabled || prev != "" {
+		t.Fatalf("symlinked file: %v %q", enabled, prev)
+	}
+
+	// Symlinked updates directory is rejected
+	data2 := t.TempDir()
+	otherDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(otherDir, "docker-updater.json"), []byte(`{"enabled":true,"previous_version":"1.0.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(otherDir, updater.UpdatesDir(data2)); err != nil {
+		t.Fatal(err)
+	}
+	if enabled, prev := updater.DockerHelperStatus(data2); enabled || prev != "" {
+		t.Fatalf("symlinked folder: %v %q", enabled, prev)
+	}
+}
+
+func TestDockerServiceWithHostHelperWritesRequestsAndTracksProgress(t *testing.T) {
+	src := updatertest.New(t)
+	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+	data := t.TempDir()
+	if err := os.MkdirAll(updater.UpdatesDir(data), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	helperPath := filepath.Join(updater.UpdatesDir(data), "docker-updater.json")
+	if err := os.WriteFile(helperPath, []byte(`{"enabled":true,"previous_version":""}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := updater.New(updater.Options{Source: src.Source(), Kind: updater.KindDocker, DataDir: data, Version: "1.0.0"})
+	if st := s.Status(); !st.DockerHelper || st.State != updater.StateIdle {
+		t.Fatalf("initial status: %+v", st)
+	}
+	if err := s.RequestGoBack("ada"); !errors.Is(err, updater.ErrNoPrevious) {
+		t.Fatalf("go back without previous: %v, want ErrNoPrevious", err)
+	}
+
+	rel, err := s.Install(context.Background(), "ada")
+	if err != nil || rel == nil || rel.Version != "1.2.0" {
+		t.Fatalf("Install: %+v, %v", rel, err)
+	}
+	req, err := updater.ReadRequest(data)
+	if err != nil || req.Action != updater.ActionInstall || req.Version != "1.2.0" || req.By != "ada" {
+		t.Fatalf("install request: %+v, %v", req, err)
+	}
+	if st := s.Status(); st.State != updater.StateRequested || st.Requested != "1.2.0" {
+		t.Fatalf("requested status: %+v", st)
+	}
+	if err := updater.CancelRequest(data); err != nil {
+		t.Fatal(err)
+	}
+
+	// Progress puts Docker helper install in installing state and blocks concurrent requests
+	if err := updater.WriteProgress(data, updater.Progress{Action: updater.ActionInstall, Version: "1.2.0", Step: updater.StepDownload, StartedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Status(); st.State != updater.StateInstalling || st.Progress == nil || st.Progress.Step != updater.StepDownload {
+		t.Fatalf("progress status: %+v", st)
+	}
+	if _, err := s.Install(context.Background(), "ada"); !errors.Is(err, updater.ErrBusy) {
+		t.Fatalf("install while busy: %v, want ErrBusy", err)
+	}
+	_ = os.Remove(filepath.Join(updater.UpdatesDir(data), "progress.json"))
+
+	// With previous_version set, RequestGoBack writes a go_back request
+	if err := os.WriteFile(helperPath, []byte(`{"enabled":true,"previous_version":"0.9.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Previous(); got != "0.9.0" {
+		t.Fatalf("Previous = %q, want 0.9.0", got)
+	}
+	if err := s.RequestGoBack("ada"); err != nil {
+		t.Fatalf("RequestGoBack: %v", err)
+	}
+	req, err = updater.ReadRequest(data)
+	if err != nil || req.Action != updater.ActionGoBack || req.Version != "0.9.0" || req.By != "ada" {
+		t.Fatalf("go_back request: %+v, %v", req, err)
+	}
+}
