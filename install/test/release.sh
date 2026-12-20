@@ -266,5 +266,67 @@ check "the release's VM image: built on the release's binary without a secret, c
 check "vm-release tests the VHDX's zip and compares what it holds with the checked VHDX" "1 1" \
 	"$(grep -c 'unzip -tq "vm-release/neopbx-$VERSION-amd64.vhdx.zip"' "$install/../.github/workflows/vm-release.yml") $(grep -cF '[ "$(unzip -p "vm-release/neopbx-$VERSION-amd64.vhdx.zip" | sha256sum)" = "$(sha256sum < "vm-out/neopbx-$VERSION-amd64.vhdx")" ]' "$install/../.github/workflows/vm-release.yml")"
 
+# vm-release.yml pins install/neopbx.sh to the release's own build before
+# ./.github/actions/vm-image when binary-from == 'artifact', with no secrets (#2474)
+vmpin=$(python3 - "$install/../.github/workflows/vm-release.yml" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+body = text[text.index("\n  vm-release:\n"):]
+nxt = re.search(r"\n  [a-z-]+:\n", body[1:])
+body = body[:nxt.start() + 1] if nxt else body
+steps = re.split(r"\n      - ", body)[1:]
+def lines(step):
+    return [l.strip() for l in step.splitlines()]
+go = [i for i, s in enumerate(steps) if "uses: ./.github/actions/go" in lines(s) and "if: inputs.binary-from == 'artifact'" in lines(s)]
+pin = [i for i, s in enumerate(steps) if any("install/release-native-pins.sh" in l for l in lines(s)) and "if: inputs.binary-from == 'artifact'" in lines(s)]
+img = [i for i, s in enumerate(steps) if "uses: ./.github/actions/vm-image" in lines(s)]
+print(" ".join([
+    "order" if len(go) == 1 and len(pin) == 1 and len(img) == 1 and go[0] < pin[0] < img[0] else "no-order",
+    "nosecret" if "secrets." not in text else "secret",
+]))
+PY
+)
+check "vm-release.yml runs Go and release-native-pins.sh before vm-image for artifact builds without secrets" \
+	"order nosecret" "$vmpin"
+
+# Release notes (#2493): release.yml rewrites relative docs/ links to the tag's
+# GitHub blob URL without double-prefixing absolute links, and desktop-release.yml
+# writes notes describing the packages and linking to the matching server release
+notes_check=$(python3 - "$wf" "$install/../.github/workflows/desktop-release.yml" <<'PY'
+import re, sys
+rel = open(sys.argv[1]).read()
+desk = open(sys.argv[2]).read()
+pub = rel[rel.index("      - name: Publish the release\n"):]
+dpub = desk[desk.index("      - name: Publish the release\n"):]
+awk_pos = pub.find('>"$RUNNER_TEMP/notes.md"')
+sed_line = 'sed -i "s|](docs/|](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/|g" "$RUNNER_TEMP/notes.md"'
+sed_pos = pub.find(sed_line)
+gh_pos = pub.find('gh release create "$TAG"')
+rel_ok = 0 <= awk_pos < sed_pos < gh_pos
+desk_ok = (
+    '--notes "See CHANGELOG.md for what changed."' not in dpub
+    and '--notes-file "$RUNNER_TEMP/desktop-notes.md"' in dpub
+    and '>"$RUNNER_TEMP/desktop-notes.md"' in dpub
+    and 'https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}' in dpub
+    and 'https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md' in dpub
+)
+print(" ".join([
+    "rel-links" if rel_ok else "no-rel-links",
+    "desk-notes" if desk_ok else "no-desk-notes",
+]))
+PY
+)
+check "release.yml rewrites docs/ links to the tag blob URL and desktop-release.yml links to server release v\$VERSION" \
+	"rel-links desk-notes" "$notes_check"
+
+cat >"$work/notes.md" <<'EOF'
+- Relative ([install.md](docs/install.md)) and second ([updates.md](docs/updates.md#top)).
+- Already absolute ([accounts.md](https://github.com/neodeskapp/neopbx/blob/v1.0.0-rc.2/docs/accounts.md)).
+EOF
+GITHUB_REPOSITORY=neodeskapp/neopbx TAG=v1.0.0-rc.2 \
+	bash -c 'sed -i "s|](docs/|](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/|g" "$1"' _ "$work/notes.md"
+check "rewriting docs/ links leaves already-absolute links untouched" "0 3 0" \
+	"$(grep -c '](docs/' "$work/notes.md") $(grep -o '](https://github.com/neodeskapp/neopbx/blob/v1.0.0-rc.2/docs/' "$work/notes.md" | wc -l) $(grep -c 'blob/v1.0.0-rc.2/docs/https://' "$work/notes.md")"
+
 [ "$failures" -eq 0 ] || { printf '%d failed\n' "$failures"; exit 1; }
 printf 'all passed\n'

@@ -316,10 +316,11 @@ jobs:
             exit 1
           fi
           # The notes are the version's CHANGELOG.md section, up to the next
-          # section's rule
+          # section's rule, with relative docs/ links pointed at the tag (#2493)
           version=${TAG#v}
           awk -v head="## [$version] " 'index($0, head) == 1 {on = 1; next} on && /^---$/ {exit} on' CHANGELOG.md >"$RUNNER_TEMP/notes.md"
           grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no section for $version with text in it"; exit 1; }
+          sed -i "s|](docs/|](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/|g" "$RUNNER_TEMP/notes.md"
           flags=(--verify-tag --title "NeoPBX $version" --notes-file "$RUNNER_TEMP/notes.md")
           if [ "$PRE" = true ]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" dist/*

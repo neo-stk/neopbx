@@ -222,7 +222,17 @@ jobs:
             echo "::error::The tag $TAG names ${now:-nothing} now; this run built $COMMIT."
             exit 1
           fi
+          # Describe what this release holds and link to the matching server release and CHANGELOG.md (#2493)
+          {
+            echo "Unsigned desktop packages for NeoPBX ${VERSION}:"
+            echo ""
+            echo '- Windows: installer (`.exe`) and MSI (`.msi`)'
+            echo '- Linux: `.deb`, `.rpm`, and AppImage packages'
+            echo '- Update metadata: signed `manifest.json` and `manifest.json.sig`'
+            echo ""
+            echo "See the matching server release ([v${VERSION}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION})) and [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md) for what changed."
+          } >"$RUNNER_TEMP/desktop-notes.md"
           # Not the repo's latest release: that stays the server's, which servers look for among the newest
-          flags=(--verify-tag --latest=false --title "NeoPBX Desktop $VERSION" --notes "See CHANGELOG.md for what changed.")
+          flags=(--verify-tag --latest=false --title "NeoPBX Desktop $VERSION" --notes-file "$RUNNER_TEMP/desktop-notes.md")
           if [ "$PRE" = true ]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" dist/*
