@@ -254,15 +254,23 @@ func (winUpdate) noLinks(path string) error {
 	return nil
 }
 
-func (winUpdate) start(exe string, args []string) (int, error) {
+func startDetached(exe string, args []string, configure func(*exec.Cmd)) (int, error) {
 	cmd := exec.Command(exe, args...)
-	detach(cmd)
+	configure(cmd)
 	if err := cmd.Start(); err != nil {
 		return 0, err
 	}
 	pid := cmd.Process.Pid
 	_ = cmd.Process.Release()
 	return pid, nil
+}
+
+func (winUpdate) start(exe string, args []string) (int, error) {
+	return startDetached(exe, args, detach)
+}
+
+func (winUpdate) startGUI(exe string, args []string) (int, error) {
+	return startDetached(exe, args, detachGUI)
 }
 
 func (winUpdate) run(exe string, args []string) (int, error) {

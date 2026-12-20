@@ -14,6 +14,8 @@ import (
 // detach starts a program in a session of its own: it outlives the app.
 func detach(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
+func detachGUI(cmd *exec.Cmd) { detach(cmd) }
+
 func hideWindow(*exec.Cmd) {}
 
 func runKey() faxprinter.RunKey { return nil }

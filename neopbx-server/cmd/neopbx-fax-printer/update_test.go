@@ -18,20 +18,21 @@ import (
 
 // fakeUpdate is Windows for the update steps.
 type fakeUpdate struct {
-	mu       sync.Mutex
-	alivePid func(pid int) bool
-	here     map[string]int
-	others   map[string]int
-	code     int
-	err      error
-	runCode  int
-	prove    func(path string) error
-	links    func(path string) error
-	elevated [][]string
-	started  [][]string
-	ran      [][]string
-	startErr error
-	openErr  error
+	mu         sync.Mutex
+	alivePid   func(pid int) bool
+	here       map[string]int
+	others     map[string]int
+	code       int
+	err        error
+	runCode    int
+	prove      func(path string) error
+	links      func(path string) error
+	elevated   [][]string
+	started    [][]string
+	startedGUI [][]string
+	ran        [][]string
+	startErr   error
+	openErr    error
 	// folders: what was done to folders, in order ("private <path>", "readable <path>", "open <path>")
 	folders []string
 }
@@ -81,6 +82,11 @@ func (f *fakeUpdate) noLinks(path string) error {
 func (f *fakeUpdate) start(exe string, args []string) (int, error) {
 	f.started = append(f.started, append([]string{exe}, args...))
 	return 4242, f.startErr
+}
+
+func (f *fakeUpdate) startGUI(exe string, args []string) (int, error) {
+	f.startedGUI = append(f.startedGUI, append([]string{exe}, args...))
+	return 4243, f.startErr
 }
 
 func (f *fakeUpdate) run(exe string, args []string) (int, error) {
@@ -168,8 +174,8 @@ func TestTheRaisedStepWorksOnlyInAFolderItMadeAndProved(t *testing.T) {
 			t.Errorf("%s not in the raised step's folder", name)
 		}
 	}
-	if len(f.started) != 1 || f.started[0][0] != filepath.Join(work, "neopbx-update.exe") || f.started[0][2] != "finish" {
-		t.Fatalf("started %q", f.started)
+	if len(f.started) != 1 || len(f.startedGUI) != 0 || f.started[0][0] != filepath.Join(work, "neopbx-update.exe") || f.started[0][2] != "finish" {
+		t.Fatalf("started %q startedGUI %q", f.started, f.startedGUI)
 	}
 	if readPid(filepath.Join(work, "pid")) != 4242 {
 		t.Error("the finishing step's process is not written down")
@@ -186,8 +192,8 @@ func TestTheRaisedStepWorksOnlyInAFolderItMadeAndProved(t *testing.T) {
 		if code := runUpdate(args, f); code != want {
 			t.Errorf("%s: %d, want %d", why, code, want)
 		}
-		if len(f.started) != 0 {
-			t.Errorf("%s: started %q", why, f.started)
+		if len(f.started) != 0 || len(f.startedGUI) != 0 {
+			t.Errorf("%s: started %q startedGUI %q", why, f.started, f.startedGUI)
 		}
 		if exists(filepath.Join(dir, "updates", nonce, testMSI)) {
 			t.Errorf("%s: the package stayed", why)
@@ -278,8 +284,8 @@ func TestTheRaisedStepCopiesOnlyWhatTheSignedListNames(t *testing.T) {
 	if code := runUpdate(raisedArgs(closed), f); code != raisedFailed {
 		t.Fatalf("a folder that cannot be opened to the accounts: %d", code)
 	}
-	if len(f.started) != 0 || exists(filepath.Join(closed, "cancel")) {
-		t.Fatalf("started %q, cancel file written %v", f.started, exists(filepath.Join(closed, "cancel")))
+	if len(f.started) != 0 || len(f.startedGUI) != 0 || exists(filepath.Join(closed, "cancel")) {
+		t.Fatalf("started %q startedGUI %q, cancel file written %v", f.started, f.startedGUI, exists(filepath.Join(closed, "cancel")))
 	}
 	if entries, err := os.ReadDir(filepath.Join(closedDir, "updates")); err != nil || len(entries) != 0 {
 		t.Fatalf("the step's folder was left behind: %v", entries)
@@ -441,8 +447,8 @@ func TestTheAccountsHelperInstallsOnlyOnceTheAppEndedAndStartsItAgain(t *testing
 	if len(f.ran) != 1 || !slices.Equal(f.ran[0], []string{pkg, "/S"}) {
 		t.Fatalf("ran %q", f.ran)
 	}
-	if len(f.started) != 1 || !slices.Equal(f.started[0], []string{filepath.Join(dir, "neopbx.exe"), "--hidden"}) {
-		t.Fatalf("started %q", f.started)
+	if len(f.started) != 0 || len(f.startedGUI) != 1 || !slices.Equal(f.startedGUI[0], []string{filepath.Join(dir, "neopbx.exe"), "--hidden"}) {
+		t.Fatalf("started %q startedGUI %q", f.started, f.startedGUI)
 	}
 
 	// Cancelled while the app runs: nothing installed, the app is not started a second time
@@ -450,24 +456,24 @@ func TestTheAccountsHelperInstallsOnlyOnceTheAppEndedAndStartsItAgain(t *testing
 	_ = os.WriteFile(filepath.Join(folder, "cancel"), nil, 0o600)
 	f = &fakeUpdate{alivePid: func(int) bool { return true }}
 	_ = runUpdate(helperArgs("exe", dir, pkg, folder, false), f)
-	if len(f.ran) != 0 || len(f.started) != 0 {
-		t.Fatalf("after a cancel: ran %q started %q", f.ran, f.started)
+	if len(f.ran) != 0 || len(f.started) != 0 || len(f.startedGUI) != 0 {
+		t.Fatalf("after a cancel: ran %q started %q startedGUI %q", f.ran, f.started, f.startedGUI)
 	}
 
 	// A fax printer that does not end: nothing installed, the app back
 	folder = t.TempDir()
 	f = &fakeUpdate{here: map[string]int{"neopbx-fax-printer.exe": 1}}
 	_ = runUpdate(helperArgs("exe", dir, pkg, folder, false), f)
-	if len(f.ran) != 0 || len(f.started) != 1 || resultOf(t, filepath.Join(folder, "result")) != "failed fax_printer 1.1.0" {
-		t.Fatalf("a fax printer that stays: ran %q started %q", f.ran, f.started)
+	if len(f.ran) != 0 || len(f.started) != 0 || len(f.startedGUI) != 1 || !slices.Equal(f.startedGUI[0], []string{filepath.Join(dir, "neopbx.exe")}) || resultOf(t, filepath.Join(folder, "result")) != "failed fax_printer 1.1.0" {
+		t.Fatalf("a fax printer that stays: ran %q started %q startedGUI %q", f.ran, f.started, f.startedGUI)
 	}
 
 	// The installer fails: said, the app back
 	folder = t.TempDir()
 	f = &fakeUpdate{runCode: 2}
 	_ = runUpdate(helperArgs("exe", dir, pkg, folder, false), f)
-	if len(f.started) != 1 || resultOf(t, filepath.Join(folder, "result")) != "failed installer 1.1.0" {
-		t.Fatalf("a failed installer: started %q", f.started)
+	if len(f.started) != 0 || len(f.startedGUI) != 1 || !slices.Equal(f.startedGUI[0], []string{filepath.Join(dir, "neopbx.exe")}) || resultOf(t, filepath.Join(folder, "result")) != "failed installer 1.1.0" {
+		t.Fatalf("a failed installer: started %q startedGUI %q", f.started, f.startedGUI)
 	}
 }
 
@@ -491,8 +497,8 @@ func TestTheAccountsHelperForTheMSIRaisesTheStepAndSaysWhy(t *testing.T) {
 		folder := t.TempDir()
 		f := &fakeUpdate{code: c.code, err: c.err}
 		_ = runUpdate(helperArgs("msi", dir, filepath.Join(folder, testMSI), folder, false), f)
-		if got := resultOf(t, filepath.Join(folder, "status")); got != c.status || len(f.started) != 0 {
-			t.Errorf("%d %v: %q, started %q", c.code, c.err, got, f.started)
+		if got := resultOf(t, filepath.Join(folder, "status")); got != c.status || len(f.started) != 0 || len(f.startedGUI) != 0 {
+			t.Errorf("%d %v: %q, started %q startedGUI %q", c.code, c.err, got, f.started, f.startedGUI)
 		}
 	}
 	// The raised step went well but the account's waiting step does not start: nothing would start the app
@@ -511,9 +517,9 @@ func TestTheAccountsHelperForTheMSIRaisesTheStepAndSaysWhy(t *testing.T) {
 		t.Fatalf("elevated %q", f.elevated)
 	}
 	work := filepath.Join(dir, "updates", nonce)
-	if len(f.started) != 1 || f.started[0][0] != filepath.Join(work, "neopbx-update.exe") || f.started[0][2] != "wait" ||
+	if len(f.started) != 1 || len(f.startedGUI) != 0 || f.started[0][0] != filepath.Join(work, "neopbx-update.exe") || f.started[0][2] != "wait" ||
 		!slices.Contains(f.started[0], "--hidden") || resultOf(t, filepath.Join(folder, "status")) != "ready" {
-		t.Fatalf("started %q", f.started)
+		t.Fatalf("started %q startedGUI %q", f.started, f.startedGUI)
 	}
 }
 
@@ -531,16 +537,16 @@ func TestTheAccountsWaitStartsTheAppAgainOnlyOnceTheOldOneEnded(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(work, "result"), []byte("failed installer 1.1.0\n"), 0o644)
 	f := &fakeUpdate{}
 	_ = runUpdate(args, f)
-	if len(f.started) != 1 || resultOf(t, filepath.Join(folder, "result")) != "failed installer 1.1.0" {
-		t.Fatalf("started %q", f.started)
+	if len(f.started) != 0 || len(f.startedGUI) != 1 || !slices.Equal(f.startedGUI[0], []string{filepath.Join(dir, "neopbx.exe"), "--hidden"}) || resultOf(t, filepath.Join(folder, "result")) != "failed installer 1.1.0" {
+		t.Fatalf("started %q startedGUI %q", f.started, f.startedGUI)
 	}
 
 	// Cancelled while the app runs: the app is not started a second time
 	_ = os.WriteFile(filepath.Join(folder, "cancel"), nil, 0o600)
 	f = &fakeUpdate{alivePid: func(int) bool { return true }}
 	_ = runUpdate(args, f)
-	if len(f.started) != 0 {
-		t.Fatalf("after a cancel: started %q", f.started)
+	if len(f.started) != 0 || len(f.startedGUI) != 0 {
+		t.Fatalf("after a cancel: started %q startedGUI %q", f.started, f.startedGUI)
 	}
 	_ = os.Remove(filepath.Join(folder, "cancel"))
 
@@ -549,8 +555,8 @@ func TestTheAccountsWaitStartsTheAppAgainOnlyOnceTheOldOneEnded(t *testing.T) {
 	_ = os.Remove(filepath.Join(folder, "result"))
 	f = &fakeUpdate{}
 	_ = runUpdate(args, f)
-	if len(f.started) != 1 || resultOf(t, filepath.Join(folder, "result")) != "failed no_result 1.1.0" {
-		t.Fatalf("no result: started %q, %q", f.started, resultOf(t, filepath.Join(folder, "result")))
+	if len(f.started) != 0 || len(f.startedGUI) != 1 || !slices.Equal(f.startedGUI[0], []string{filepath.Join(dir, "neopbx.exe"), "--hidden"}) || resultOf(t, filepath.Join(folder, "result")) != "failed no_result 1.1.0" {
+		t.Fatalf("no result: started %q startedGUI %q, %q", f.started, f.startedGUI, resultOf(t, filepath.Join(folder, "result")))
 	}
 }
 
