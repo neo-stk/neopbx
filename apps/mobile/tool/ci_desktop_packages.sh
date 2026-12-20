@@ -434,9 +434,11 @@ windows() {
   echo "MSI: a normal account cannot make the raised step's folder"
 
   # The next version, with its list signed with this run's key (tool/fax_printer.sh), and a list signed
-  # with another key
-  local next next_msi source other_key
-  next="${version%.*}.$((${version##*.} + 1))"
+  # with another key. Windows Installer takes numeric X.Y.Z only (package_windows.sh), so for a release
+  # candidate the installed DisplayVersion is the numeric base and the test upgrade moves to the next patch.
+  local msi_version next next_msi source other_key
+  msi_version="${version%%-*}"
+  next="${msi_version%.*}.$((${msi_version##*.} + 1))"
   bash tool/package_windows.sh "$next" >/dev/null
   next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-x64.msi)"
   source="$(mktemp -d)"
@@ -506,13 +508,13 @@ windows() {
   installed() {
     ask_windows "@(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object { \$_.DisplayName -like 'NeoPBX*' } | ForEach-Object { \$_.DisplayVersion }) -join ','" | tr -d '\r\n '
   }
-  [[ "$(installed)" == "$version"* ]] || fail "Apps & features does not list the MSI's $version: $(installed)"
+  [[ "$(installed)" == "$msi_version"* ]] || fail "Apps & features does not list the MSI's $msi_version: $(installed)"
   sleep 5
-  [[ "$(installed)" == "$version"* ]] || fail "the MSI's update did not wait for the running app: $(installed)"
+  [[ "$(installed)" == "$msi_version"* ]] || fail "the MSI's update did not wait for the running app: $(installed)"
   # The app quits for the update itself; here it ends as it would
   taskkill //F //PID "$winpid" >/dev/null 2>&1 || true
   sleep 5
-  [[ "$(installed)" == "$version"* ]] || fail "the MSI's update did not wait for the fax printer program: $(installed)"
+  [[ "$(installed)" == "$msi_version"* ]] || fail "the MSI's update did not wait for the fax printer program: $(installed)"
   taskkill //F //IM neopbx-fax-printer.exe >/dev/null 2>&1 || true
   wait "$fax" 2>/dev/null || true
   for _ in $(seq 1 300); do [ -f "$work/result" ] && break; sleep 1; done

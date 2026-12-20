@@ -10,6 +10,8 @@ import '../../core/platform/app_permissions.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../desktop/strip/strip_state.dart';
+import '../desktop/window/desktop_window_chrome.dart';
 import '../push/phone_checks.dart';
 import '../shell/home_shell.dart';
 import 'audio_test_panel.dart';
@@ -71,50 +73,56 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
     final notifications = permissions?.notifications ?? PermissionState.notDetermined;
     final steps = _steps(systems);
     final step = _current(steps);
+    final firstRunPending = ref.watch(firstRunProvider).value?.pending ?? false;
+    final showChrome = isDesktopPlatform && (firstRunPending || !ref.watch(stripDockedProvider));
 
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const NeoTopBar(logoLabel: 'NeoPBX'),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, NeoSpace.s5, NeoSpace.s5, NeoSpace.s6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.setupStep('${steps.indexOf(step) + 1}', '${steps.length}'),
-                                style: NeoText.caption.copyWith(color: c.ink2, fontWeight: FontWeight.w500),
+    return DesktopWindowFrame(
+      enabled: showChrome,
+      child: Scaffold(
+        backgroundColor: c.bg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (showChrome) const DesktopWindowBar(),
+              const NeoTopBar(logoLabel: 'NeoPBX'),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, NeoSpace.s5, NeoSpace.s5, NeoSpace.s6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l10n.setupStep('${steps.indexOf(step) + 1}', '${steps.length}'),
+                                  style: NeoText.caption.copyWith(color: c.ink2, fontWeight: FontWeight.w500),
+                                ),
                               ),
-                            ),
-                            NeoTextButton(label: l10n.setupSkip, onPressed: () => unawaited(_finish())),
-                          ],
-                        ),
-                        const SizedBox(height: NeoSpace.s2),
-                        switch (step) {
-                          0 => _buildSystemStep(context, l10n, systems),
-                          1 => _buildMicrophoneStep(context, l10n, mic),
-                          2 => _buildNotificationStep(context, l10n, notifications),
-                          3 => _buildAudioStep(context, l10n),
-                          _ => _buildCallsStep(context, l10n),
-                        },
-                        const SizedBox(height: NeoSpace.s6),
-                        _buildFooter(context, l10n, steps, mic, notifications),
-                      ],
+                              NeoTextButton(label: l10n.setupSkip, onPressed: () => unawaited(_finish())),
+                            ],
+                          ),
+                          const SizedBox(height: NeoSpace.s2),
+                          switch (step) {
+                            0 => _buildSystemStep(context, l10n, systems),
+                            1 => _buildMicrophoneStep(context, l10n, mic),
+                            2 => _buildNotificationStep(context, l10n, notifications),
+                            3 => _buildAudioStep(context, l10n),
+                            _ => _buildCallsStep(context, l10n),
+                          },
+                          const SizedBox(height: NeoSpace.s6),
+                          _buildFooter(context, l10n, steps, mic, notifications),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

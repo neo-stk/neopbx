@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/phone_systems/phone_system.dart';
+import '../../../core/platform/desktop_platform.dart';
 import '../../../core/platform/desktop_window.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
@@ -35,6 +37,7 @@ import '../../team/team_providers.dart';
 import '../../voicemail/voicemail_providers.dart';
 import '../desktop_providers.dart';
 import '../fax_printer/printout_widgets.dart';
+import '../window/desktop_window_chrome.dart';
 import '../window/window_place.dart';
 import 'strip_state.dart';
 
@@ -177,54 +180,63 @@ class _StripShellState extends ConsumerState<StripShell> {
     }
     // A window has no strip to fold to: the content is always there.
     final wanted = strip.expanded || !docked;
-    final left = docked && settings.edge == DockEdge.left;
+    final left = !docked || settings.edge == DockEdge.left;
+    final showChrome = isDesktopPlatform && !docked;
     final windowWidth = MediaQuery.sizeOf(context).width;
     // The window grows a moment after the column is asked for, and a window
     // just undocked is a moment as narrow as the strip: until it has the
     // room, the strip alone.
     final expanded = wanted && windowWidth >= StripSize.strip + stripColumnMinimum;
     final bar = _Strip(expanded: wanted, docks: docked);
-    final children = <Widget>[
-      if (expanded)
+    final column = Column(
+      children: [
+        if (showChrome) const DesktopWindowBar(),
         Expanded(
           child: _Column(field: _field, shell: widget.shell, docks: docked, left: left),
         ),
+      ],
+    );
+    final children = <Widget>[
+      if (expanded) Expanded(child: column),
       if (expanded) VerticalDivider(width: 1, thickness: 1, color: context.neo.line),
       if (expanded) bar else _keepDraft(ref, widget.shell, bar),
     ];
-    return CallSessionHost(
-      child: ChatLifecycleObserver(
-        child: Scaffold(
-          backgroundColor: context.neo.bg,
-          body: Shortcuts(
-            shortcuts: const {
-              SingleActivator(LogicalKeyboardKey.escape): _FoldIntent(),
-              SingleActivator(LogicalKeyboardKey.enter): _AnswerIntent(),
-            },
-            child: Actions(
-              actions: {
-                // While a call rings, Esc declines it and Enter answers.
-                _FoldIntent: CallbackAction<_FoldIntent>(
-                  onInvoke: (_) {
-                    if (ref.read(currentCallProvider).value?.phase == CallPhase.incoming) {
-                      ref.read(callStateSourceProvider).actions.decline();
-                    } else {
-                      ref.read(stripProvider.notifier).fold();
-                    }
-                    return null;
-                  },
-                ),
-                _AnswerIntent: _AnswerAction(ref),
+    return DesktopWindowFrame(
+      enabled: showChrome,
+      child: CallSessionHost(
+        child: ChatLifecycleObserver(
+          child: Scaffold(
+            backgroundColor: context.neo.bg,
+            body: Shortcuts(
+              shortcuts: const {
+                SingleActivator(LogicalKeyboardKey.escape): _FoldIntent(),
+                SingleActivator(LogicalKeyboardKey.enter): _AnswerIntent(),
               },
-              // Esc reaches the shell also when nothing in it has the
-              // keyboard (the call screen).
-              child: Focus(
-                autofocus: true,
-                child: PrinterHost(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisAlignment: left ? MainAxisAlignment.start : MainAxisAlignment.end,
-                    children: left ? children.reversed.toList() : children,
+              child: Actions(
+                actions: {
+                  // While a call rings, Esc declines it and Enter answers.
+                  _FoldIntent: CallbackAction<_FoldIntent>(
+                    onInvoke: (_) {
+                      if (ref.read(currentCallProvider).value?.phase == CallPhase.incoming) {
+                        ref.read(callStateSourceProvider).actions.decline();
+                      } else {
+                        ref.read(stripProvider.notifier).fold();
+                      }
+                      return null;
+                    },
+                  ),
+                  _AnswerIntent: _AnswerAction(ref),
+                },
+                // Esc reaches the shell also when nothing in it has the
+                // keyboard (the call screen).
+                child: Focus(
+                  autofocus: true,
+                  child: PrinterHost(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisAlignment: left ? MainAxisAlignment.start : MainAxisAlignment.end,
+                      children: left ? children.reversed.toList() : children,
+                    ),
                   ),
                 ),
               ),
@@ -316,6 +328,8 @@ class _Strip extends ConsumerWidget {
       width: StripSize.strip.toDouble(),
       child: Column(
         children: [
+          if (!docks && defaultTargetPlatform == TargetPlatform.macOS)
+            const SizedBox(key: ValueKey('mac-traffic-light-clearance'), height: desktopMacTrafficLightHeight),
           _Mark(onPressed: docks ? controller.toggle : null, expanded: expanded),
           if (call != null)
             _LiveCall(
@@ -411,20 +425,26 @@ class _Mark extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = context.neo.brightness == Brightness.dark;
     final l10n = context.l10n;
+    final content = SizedBox(
+      height: 56,
+      child: Center(
+        child: Image.asset(
+          dark ? 'assets/logo/mark-on-dark-256.png' : 'assets/logo/mark-on-light-256.png',
+          width: 28,
+          height: 28,
+          filterQuality: FilterQuality.medium,
+        ),
+      ),
+    );
+    if (onPressed == null && isDesktopPlatform) {
+      return DesktopWindowDragArea(
+        child: Semantics(label: 'NeoPBX', image: true, child: content),
+      );
+    }
     return NeoPressable(
       onPressed: onPressed,
       semanticLabel: onPressed == null ? 'NeoPBX' : (expanded ? l10n.desktopStripFold : l10n.desktopStripOpen),
-      builder: (context, state) => SizedBox(
-        height: 56,
-        child: Center(
-          child: Image.asset(
-            dark ? 'assets/logo/mark-on-dark-256.png' : 'assets/logo/mark-on-light-256.png',
-            width: 28,
-            height: 28,
-            filterQuality: FilterQuality.medium,
-          ),
-        ),
-      ),
+      builder: (context, state) => content,
     );
   }
 }
@@ -865,7 +885,12 @@ class _Head extends ConsumerWidget {
         border: Border(bottom: BorderSide(color: c.line)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(NeoSpace.s3, NeoSpace.s3, NeoSpace.s2, NeoSpace.s3),
+        padding: EdgeInsets.fromLTRB(
+          left && fold != null ? NeoSpace.s2 : NeoSpace.s3,
+          docks ? NeoSpace.s3 : NeoSpace.s1,
+          !left && fold != null ? NeoSpace.s2 : NeoSpace.s3,
+          NeoSpace.s3,
+        ),
         child: Row(
           children: [
             if (left && fold != null) fold,

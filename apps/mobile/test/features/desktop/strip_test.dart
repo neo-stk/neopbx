@@ -463,6 +463,121 @@ void main() {
       await openSettingsTopic(tester, 'computer');
       expect(find.byKey(const ValueKey('desktop-dock'), skipOffstage: false), findsNothing);
     }, variant: _desktop);
+
+    testWidgets('undocked window puts the strip on the left and shows integrated window controls', (tester) async {
+      final (container, window) = await _pump(tester, docked: false);
+      final strip = tester.getRect(find.byKey(const ValueKey('strip')));
+      final field = tester.getRect(find.byKey(const ValueKey('strip-field')));
+      expect(strip.left, 0);
+      expect(strip.right, lessThan(field.left), reason: 'undocked sidebar sits on the left of the content column');
+
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('window-minimize')), findsOneWidget);
+      expect(find.byKey(const ValueKey('window-maximize')), findsOneWidget);
+      expect(find.byKey(const ValueKey('window-close')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('window-minimize')));
+      await tester.tap(find.byKey(const ValueKey('window-maximize')));
+      await _settle(tester);
+      expect(window.maximized, isTrue);
+      expect(find.bySemanticsLabel('Restore'), findsOneWidget);
+      await tester.drag(find.byKey(const ValueKey('desktop-window-drag')), const Offset(40, 0));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('window-close')));
+      await _settle(tester);
+      expect(window.events, containsAllInOrder(['minimize', 'toggleMaximize', 'startDrag', 'closeWindow']));
+
+      // Clear vertical separation between window close and Settings in-page close.
+      container.read(stripProvider.notifier).show(StripSection.settings);
+      await _settle(tester);
+      final windowClose = tester.getRect(find.byKey(const ValueKey('window-close')));
+      final settingsClose = tester.getRect(find.bySemanticsLabel('Close settings'));
+      expect(settingsClose.top, greaterThan(windowClose.bottom));
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.linux}));
+
+    testWidgets('Linux undocked window draws a 1 px hairline border when restored and removes it when maximized', (
+      tester,
+    ) async {
+      await _pump(tester, docked: false);
+      expect(find.byKey(const ValueKey('linux-window-border')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('window-maximize')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('linux-window-border')), findsNothing);
+    }, variant: _desktop);
+
+    testWidgets('macOS undocked window reserves traffic light clearance and hides Windows/Linux caption buttons', (
+      tester,
+    ) async {
+      final (container, _) = await _pump(tester, docked: false, mode: DockMode.floating);
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('mac-traffic-light-clearance')), findsOneWidget);
+      expect(find.byKey(const ValueKey('window-minimize')), findsNothing);
+      expect(find.byKey(const ValueKey('window-maximize')), findsNothing);
+      expect(find.byKey(const ValueKey('window-close')), findsNothing);
+
+      // Docked on macOS: borderless strip hides both drag bar and traffic light clearance.
+      await tester.runAsync(() => container.read(desktopSettingsProvider.notifier).setDock(true));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsNothing);
+      expect(find.byKey(const ValueKey('mac-traffic-light-clearance')), findsNothing);
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+    testWidgets('docked window respects DockEdge.right and DockEdge.left and hides integrated window controls', (
+      tester,
+    ) async {
+      final (container, _) = await _pump(tester, docked: true);
+      container.read(stripProvider.notifier).show(StripSection.recent);
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsNothing);
+      expect(find.byKey(const ValueKey('window-close')), findsNothing);
+
+      var strip = tester.getRect(find.byKey(const ValueKey('strip')));
+      var field = tester.getRect(find.byKey(const ValueKey('strip-field')));
+      expect(field.right, lessThan(strip.left), reason: 'docked right places strip on the right');
+
+      await container.read(desktopSettingsProvider.notifier).setEdge(DockEdge.left);
+      await _settle(tester);
+      strip = tester.getRect(find.byKey(const ValueKey('strip')));
+      field = tester.getRect(find.byKey(const ValueKey('strip-field')));
+      expect(strip.left, 0);
+      expect(strip.right, lessThan(field.left), reason: 'docked left places strip on the left');
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsNothing);
+    }, variant: _desktop);
+
+    testWidgets('pre-login sign-in and first-run screens show integrated window controls on desktop', (tester) async {
+      final window = FixedDesktopWindow(const DockCapabilities(DockMode.appBar));
+      await pumpApp(
+        tester,
+        systems: const [],
+        size: const Size(416, 720),
+        overrides: [
+          desktopWindowProvider.overrideWithValue(window),
+          desktopIntegrationProvider.overrideWithValue(
+            DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
+          ),
+        ],
+      );
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('window-close')), findsOneWidget);
+
+      await _pump(tester, docked: false, extraPrefs: {'first_run_pending': 'true'});
+      expect(find.byType(FirstRunScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('window-close')), findsOneWidget);
+    }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.linux}));
+
+    testWidgets('mobile never shows integrated desktop window controls', (tester) async {
+      await pumpApp(tester, systems: const []);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsNothing);
+      expect(find.byKey(const ValueKey('window-close')), findsNothing);
+
+      await pumpApp(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsNothing);
+      expect(find.byKey(const ValueKey('window-close')), findsNothing);
+    });
   });
 
   testWidgets('the edge in the settings moves the strip and the window', (tester) async {
@@ -788,6 +903,7 @@ void main() {
       expect(container.read(stripProvider).popup, isTrue);
       await _resize(tester, popupSize);
       expect(find.byKey(const ValueKey('incoming-popup')), findsOneWidget);
+      expect(find.byKey(const ValueKey('desktop-window-bar')), findsNothing);
       expect(find.text('Nordlicht Bäckerei'), findsOneWidget);
 
       calls.set(CallSamples.active);

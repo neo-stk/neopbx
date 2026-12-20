@@ -22,6 +22,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
 
+  InitDesktopWindowFrame(GetHandle());
   RECT frame = GetClientArea();
 
   // The size here must match the window dimensions to avoid unnecessary surface
@@ -42,6 +43,7 @@ bool FlutterWindow::OnCreate() {
   RegisterDesktopHeadsetChannel(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterFaxProcessChannel(flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  AttachDesktopWindowChild(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     // Started by a print: the fax window shows it, and the main window stays
@@ -64,6 +66,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  DetachDesktopWindowChild();
   // Create calls this before the window exists: the fax window a print's start opened then stays, and
   // only a window that had its engine ends it with the app. Ending it there held the app's start for 3 s
   // and closed the window (#2401)
@@ -86,6 +89,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // ask the app to quit, which lets the fax printer go, and then only hide
   // the window (#1978).
   if (auto handled = HandleDesktopCloseToTray(hwnd, message)) {
+    return *handled;
+  }
+  if (auto handled = HandleDesktopWindowFrameMessage(hwnd, message, wparam, lparam)) {
     return *handled;
   }
   // Give Flutter, including plugins, an opportunity to handle window messages.

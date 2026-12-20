@@ -16,6 +16,7 @@ enum Mode { kWindow, kX11Dock };
 struct State {
   GtkWindow* window = nullptr;
   FlMethodChannel* channel = nullptr;
+  GtkGesture* press_gesture = nullptr;
   Mode mode = kWindow;
   gboolean dock_type = FALSE;
   // The tray is there: closing the window hides it instead.
@@ -26,6 +27,12 @@ struct State {
   bool right = true;
   // The window is the incoming-call window.
   bool popped = false;
+  // Most recent pointer press in capture phase, for native move/resize drags.
+  gint last_button = 1;
+  gint last_root_x = 0;
+  gint last_root_y = 0;
+  guint32 last_press_time = GDK_CURRENT_TIME;
+  bool has_press = false;
 };
 
 State g_state;
@@ -158,8 +165,8 @@ void TakeFocusAgain(GtkWindow* window) {
   gtk_window_set_focus_on_map(window, TRUE);
   gtk_window_set_skip_taskbar_hint(window, FALSE);
   if (g_state.popped && g_state.mode == kWindow) {
-    // A window the system does not dock gets its frame and size back.
-    gtk_window_set_decorated(window, TRUE);
+    // A window the system does not dock keeps its undecorated integrated frame.
+    gtk_window_set_decorated(window, FALSE);
     gtk_window_set_keep_above(window, FALSE);
     gtk_window_unstick(window);
     gtk_widget_set_size_request(GTK_WIDGET(window), kMinWidth, kMinHeight);
@@ -172,6 +179,7 @@ void Dock(bool right, int width, int reserve, bool focus) {
   GtkWindow* window = g_state.window;
   g_state.right = right;
   TakeFocusAgain(window);
+  if (gtk_window_is_maximized(window)) gtk_window_unmaximize(window);
 #ifdef GDK_WINDOWING_X11
   if (g_state.mode == kX11Dock) {
     int scale = 1;
@@ -198,9 +206,10 @@ void Undock() {
   GtkWindow* window = g_state.window;
   SetDockType(window, FALSE);
   ClearStrut(window);
-  gtk_window_set_decorated(window, TRUE);
+  gtk_window_set_decorated(window, FALSE);
   gtk_window_set_keep_above(window, FALSE);
   gtk_window_unstick(window);
+  gtk_window_set_skip_pager_hint(window, FALSE);
   gtk_widget_set_size_request(GTK_WIDGET(window), kMinWidth, kMinHeight);
 #endif
 }
@@ -212,6 +221,7 @@ void Popup(int width, int height) {
   GtkWidget* widget = GTK_WIDGET(window);
   bool right = g_state.right;
   g_state.popped = true;
+  if (gtk_window_is_maximized(window)) gtk_window_unmaximize(window);
   gtk_window_deiconify(window);
 #ifdef GDK_WINDOWING_X11
   if (g_state.mode == kX11Dock) {
@@ -238,6 +248,84 @@ bool Visible() {
   if (!gtk_widget_get_visible(widget)) return false;
   GdkWindow* gdk_window = gtk_widget_get_window(widget);
   return gdk_window == nullptr || (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_ICONIFIED) == 0;
+}
+
+void OnPointerPressed(GtkGestureMultiPress* gesture, gint /*n_press*/, gdouble /*x*/, gdouble /*y*/, gpointer) {
+  GdkEvent* event = gtk_get_current_event();
+  if (event != nullptr) {
+    guint button = 1;
+    if (gdk_event_get_button(event, &button)) g_state.last_button = static_cast<gint>(button);
+    gdouble rx = 0, ry = 0;
+    if (gdk_event_get_root_coords(event, &rx, &ry)) {
+      g_state.last_root_x = static_cast<gint>(rx);
+      g_state.last_root_y = static_cast<gint>(ry);
+    }
+    g_state.last_press_time = gdk_event_get_time(event);
+    g_state.has_press = true;
+    gdk_event_free(event);
+  } else {
+    g_state.last_button = static_cast<gint>(gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture)));
+  }
+}
+
+void OnDestroy(GtkWidget*, gpointer) {
+  g_clear_object(&g_state.press_gesture);
+  g_state.window = nullptr;
+}
+
+void CurrentDragPoint(GtkWindow* window, gint* button, gint* root_x, gint* root_y, guint32* timestamp) {
+  if (g_state.has_press) {
+    *button = g_state.last_button;
+    *root_x = g_state.last_root_x;
+    *root_y = g_state.last_root_y;
+    *timestamp = g_state.last_press_time;
+    return;
+  }
+  *button = 1;
+  *root_x = 0;
+  *root_y = 0;
+  *timestamp = GDK_CURRENT_TIME;
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkSeat* seat = display != nullptr ? gdk_display_get_default_seat(display) : nullptr;
+  GdkDevice* pointer = seat != nullptr ? gdk_seat_get_pointer(seat) : nullptr;
+  if (pointer != nullptr) gdk_device_get_position(pointer, nullptr, root_x, root_y);
+}
+
+bool ParseResizeEdge(const char* name, GdkWindowEdge* edge) {
+  if (name == nullptr) return false;
+  if (strcmp(name, "topLeft") == 0) {
+    *edge = GDK_WINDOW_EDGE_NORTH_WEST;
+    return true;
+  }
+  if (strcmp(name, "top") == 0) {
+    *edge = GDK_WINDOW_EDGE_NORTH;
+    return true;
+  }
+  if (strcmp(name, "topRight") == 0) {
+    *edge = GDK_WINDOW_EDGE_NORTH_EAST;
+    return true;
+  }
+  if (strcmp(name, "left") == 0) {
+    *edge = GDK_WINDOW_EDGE_WEST;
+    return true;
+  }
+  if (strcmp(name, "right") == 0) {
+    *edge = GDK_WINDOW_EDGE_EAST;
+    return true;
+  }
+  if (strcmp(name, "bottomLeft") == 0) {
+    *edge = GDK_WINDOW_EDGE_SOUTH_WEST;
+    return true;
+  }
+  if (strcmp(name, "bottom") == 0) {
+    *edge = GDK_WINDOW_EDGE_SOUTH;
+    return true;
+  }
+  if (strcmp(name, "bottomRight") == 0) {
+    *edge = GDK_WINDOW_EDGE_SOUTH_EAST;
+    return true;
+  }
+  return false;
 }
 
 const char* ModeName() {
@@ -334,6 +422,44 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
     fl_method_call_respond(call, response, nullptr);
     g_application_quit(g_application_get_default());
     return;
+  } else if (strcmp(name, "startDrag") == 0) {
+    if (g_state.window != nullptr && !g_state.popped) {
+      gint button = 1, rx = 0, ry = 0;
+      guint32 ts = GDK_CURRENT_TIME;
+      CurrentDragPoint(g_state.window, &button, &rx, &ry, &ts);
+      gtk_window_begin_move_drag(g_state.window, button, rx, ry, ts);
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "startResize") == 0) {
+    if (g_state.window != nullptr && !g_state.popped && args != nullptr &&
+        fl_value_get_type(args) == FL_VALUE_TYPE_STRING) {
+      GdkWindowEdge edge = GDK_WINDOW_EDGE_SOUTH_EAST;
+      if (ParseResizeEdge(fl_value_get_string(args), &edge)) {
+        gint button = 1, rx = 0, ry = 0;
+        guint32 ts = GDK_CURRENT_TIME;
+        CurrentDragPoint(g_state.window, &button, &rx, &ry, &ts);
+        gtk_window_begin_resize_drag(g_state.window, edge, button, rx, ry, ts);
+      }
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "minimize") == 0) {
+    if (g_state.window != nullptr) gtk_window_iconify(g_state.window);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "toggleMaximize") == 0) {
+    if (g_state.window != nullptr) {
+      if (gtk_window_is_maximized(g_state.window)) {
+        gtk_window_unmaximize(g_state.window);
+      } else {
+        gtk_window_maximize(g_state.window);
+      }
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "closeWindow") == 0) {
+    if (g_state.window != nullptr) gtk_window_close(g_state.window);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "isMaximized") == 0) {
+    bool maximized = g_state.window != nullptr && gtk_window_is_maximized(g_state.window) != FALSE;
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(fl_value_new_bool(maximized)));
   } else {
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
   }
@@ -394,6 +520,7 @@ gboolean OnDelete(GtkWidget*, GdkEvent*, gpointer) {
 
 void desktop_window_prepare(GtkWindow* window) {
   g_state.window = window;
+  gtk_window_set_decorated(window, FALSE);
   gtk_widget_set_size_request(GTK_WIDGET(window), kMinWidth, kMinHeight);
   const char* off = getenv("NEOPBX_DOCK");
   if (off != nullptr && strcmp(off, "off") == 0) {
@@ -415,6 +542,12 @@ void desktop_window_prepare(GtkWindow* window) {
 
 void desktop_window_register(GtkWindow* window, FlBinaryMessenger* messenger) {
   g_state.window = window;
+  g_clear_object(&g_state.press_gesture);
+  g_state.press_gesture = gtk_gesture_multi_press_new(GTK_WIDGET(window));
+  gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(g_state.press_gesture), 0);
+  gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(g_state.press_gesture), GTK_PHASE_CAPTURE);
+  g_signal_connect(g_state.press_gesture, "pressed", G_CALLBACK(OnPointerPressed), nullptr);
+  g_signal_connect(window, "destroy", G_CALLBACK(OnDestroy), nullptr);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   g_state.channel = fl_method_channel_new(messenger, "org.neopbx.app/desktop_window",
                                           FL_METHOD_CODEC(codec));

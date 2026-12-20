@@ -11,6 +11,7 @@ import '../features/chat/chat_screen.dart';
 import '../features/contacts/contact_detail_screen.dart';
 import '../features/contacts/contacts_screen.dart';
 import '../features/desktop/strip/strip_shell.dart';
+import '../features/desktop/window/desktop_window_chrome.dart';
 import '../features/dialpad/dial_screen.dart';
 import '../features/fax/fax_reader.dart';
 import '../features/fax/fax_screen.dart';
@@ -69,7 +70,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const _Waiting()),
+      GoRoute(
+        path: '/',
+        builder: (context, state) => const DesktopWindowPage(forceChrome: true, child: _Waiting()),
+      ),
       GoRoute(
         path: '/add',
         builder: (context, state) => SignInScreen(systemId: state.uri.queryParameters['system']),
@@ -77,27 +81,38 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/setup', builder: (context, state) => const FirstRunScreen()),
       GoRoute(
         path: '/no-microphone',
-        builder: (context, state) => Scaffold(
-          backgroundColor: context.neo.bg,
-          body: SafeArea(
-            child: NoMicrophonePermissionView(
-              onOpenSettings: () => unawaited(ref.read(permissionsProvider.notifier).openAppSettings()),
+        builder: (context, state) => DesktopWindowPage(
+          child: Scaffold(
+            backgroundColor: context.neo.bg,
+            body: SafeArea(
+              child: NoMicrophonePermissionView(
+                onOpenSettings: () => unawaited(ref.read(permissionsProvider.notifier).openAppSettings()),
+              ),
             ),
           ),
         ),
       ),
-      GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const DesktopWindowPage(child: SettingsScreen()),
+      ),
       GoRoute(
         path: '/settings/forwarding',
-        builder: (context, state) => ForwardingScreen(reveal: state.extra as String?),
+        builder: (context, state) => DesktopWindowPage(child: ForwardingScreen(reveal: state.extra as String?)),
       ),
       GoRoute(
         path: '/settings/sessions',
-        builder: (context, state) => SessionsScreen(reveal: state.extra as String?),
+        builder: (context, state) => DesktopWindowPage(child: SessionsScreen(reveal: state.extra as String?)),
       ),
-      GoRoute(path: '/settings/licences', builder: (context, state) => const LicencesScreen()),
+      GoRoute(
+        path: '/settings/licences',
+        builder: (context, state) => const DesktopWindowPage(child: LicencesScreen()),
+      ),
       GoRoute(path: '/settings/calls-closed', builder: (context, state) => const PhoneChecksScreen()),
-      GoRoute(path: '/gallery', builder: (context, state) => const GalleryScreen()),
+      GoRoute(
+        path: '/gallery',
+        builder: (context, state) => const DesktopWindowPage(child: GalleryScreen()),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => isDesktopPlatform ? StripShell(shell: shell) : HomeShell(shell: shell),
         branches: [

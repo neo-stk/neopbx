@@ -12,6 +12,20 @@
 // strip's width of its screen edge free of other windows (maximised windows
 // stop at it). The open column is wider than what is kept free, over the
 // windows beside it.
+// Prepares the main window's integrated frame (DWM margins, rounded corners,
+// and initial WM_NCCALCSIZE recalculation). Must only be called on the main
+// FlutterWindow, never on the fax window.
+void InitDesktopWindowFrame(HWND window);
+
+// Subclasses the hosted Flutter child window so outer resize border hit tests
+// return HTTRANSPARENT and fall through to the top-level window.
+void AttachDesktopWindowChild(HWND child);
+void DetachDesktopWindowChild();
+
+// Handles WM_NCCALCSIZE, WM_NCHITTEST, and DWM composition updates for the
+// integrated frame when not docked and not showing the incoming-call popup.
+std::optional<LRESULT> HandleDesktopWindowFrameMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+
 void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND window);
 
 // The app bar's messages from the shell (another app bar moved, a

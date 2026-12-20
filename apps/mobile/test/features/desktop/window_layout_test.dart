@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/window/desktop_window_chrome.dart';
 import 'package:neopbx/features/desktop/window/window_layout.dart';
 
 /// A screen in Windows' virtual-screen pixels with a 48 logical px taskbar
@@ -99,6 +101,24 @@ void main() {
       // Different heights still border where they overlap.
       final tall = screen(2560, -200, 1080, 1920, 1.5);
       expect(edgeBordersScreen([primary, tall], primary, DockEdge.right), isTrue);
+    });
+  });
+
+  group('integrated frame dimensions', () {
+    test('minimum and first window sizes fit the left sidebar, content column, and top drag strip', () {
+      expect(windowMinimumSize.width, StripSize.strip + StripSize.column);
+      expect(windowFirstSize.width, greaterThanOrEqualTo(StripSize.strip + stripColumnMinimum));
+      // The grab band checked by bringOnScreen covers the integrated top drag strip.
+      expect(desktopWindowBarHeight, lessThanOrEqualTo(40));
+      expect(desktopMacTrafficLightHeight, lessThanOrEqualTo(40));
+      // A window whose top drag strip sits at the top of the work area stays on screen.
+      final atTop = Rect.fromLTWH(
+        100,
+        0,
+        windowFirstSize.width * primary.scale,
+        windowFirstSize.height * primary.scale,
+      );
+      expect(bringOnScreen(atTop, owner), atTop);
     });
   });
 }
