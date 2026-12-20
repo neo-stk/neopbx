@@ -5,6 +5,25 @@
 
 ---
 
+## [1.0.0-rc.2] — 2026-12-20
+
+### Added
+- Browser updates and Go back for Docker Compose installs through a host systemd path unit, without
+  exposing the Docker socket to the container ([updates.md](docs/updates.md), #2497).
+
+### Changed
+- The desktop app puts its navigation sidebar on the left in normal window mode and integrates the
+  top bar into a borderless window frame on Windows, Linux and macOS (#2498).
+
+### Fixed
+- Server release notes rewrite relative documentation links to absolute tag URLs, and desktop
+  releases list their packages and link to the matching server release and `CHANGELOG.md` (#2493,
+  #2496).
+- The VM image ships with a release-pinned `neopbx.sh` instead of the pre-release commit's pin
+  ([vm-image.md](docs/vm-image.md), #2474, #2496).
+
+---
+
 ## [1.0.0-rc.1] — 2026-12-18
 
 The first release candidate of NeoPBX 1.0: a phone system you run yourself, a Go server with a web
@@ -39,3 +58,4 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
 
 ---
 [1.0.0-rc.1]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0-rc.1
+[1.0.0-rc.2]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0-rc.2
