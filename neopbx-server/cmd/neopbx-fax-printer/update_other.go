@@ -19,5 +19,6 @@ func (noUpdate) letAccountsRead(string) error             { return errWindowsOnl
 func (noUpdate) proveAdminDir(string, bool) error         { return errWindowsOnly }
 func (noUpdate) noLinks(string) error                     { return errWindowsOnly }
 func (noUpdate) start(string, []string) (int, error)      { return 0, errWindowsOnly }
+func (noUpdate) startGUI(string, []string) (int, error)   { return 0, errWindowsOnly }
 func (noUpdate) run(string, []string) (int, error)        { return 0, errWindowsOnly }
 func (noUpdate) msiexec() string                          { return "" }

@@ -25,6 +25,13 @@ func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup, HideWindow: true}
 }
 
+// detachGUI starts a GUI program apart from the helper without HideWindow:
+// HideWindow sets STARTF_USESHOWWINDOW to SW_HIDE, which causes Windows to
+// hide the app on its first ShowWindow call.
+func detachGUI(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
+}
+
 func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow, HideWindow: true}
 }

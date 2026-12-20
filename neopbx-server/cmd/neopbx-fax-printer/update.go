@@ -67,6 +67,7 @@ type updateSystem interface {
 	// noLinks refuses a link or junction anywhere on path, from its volume.
 	noLinks(path string) error
 	start(exe string, args []string) (int, error)
+	startGUI(exe string, args []string) (int, error)
 	run(exe string, args []string) (int, error)
 	msiexec() string
 }
@@ -225,7 +226,7 @@ func startApp(sys updateSystem, dir string, hidden bool) {
 	if hidden {
 		args = []string{"--hidden"}
 	}
-	_, _ = sys.start(filepath.Join(dir, "neopbx.exe"), args)
+	_, _ = sys.startGUI(filepath.Join(dir, "neopbx.exe"), args)
 }
 
 // updateHelper is the account's side (see the top of this file).
