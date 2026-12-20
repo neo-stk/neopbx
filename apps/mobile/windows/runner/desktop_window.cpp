@@ -2,6 +2,7 @@
 
 #include "../../native/close_flow.h"
 
+#include <dwmapi.h>
 #include <flutter/dart_project.h>
 #include <flutter/method_channel.h>
 #include <flutter/method_result_functions.h>
@@ -9,6 +10,7 @@
 #include <flutter_windows.h>
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <windowsx.h>
 
 #include <algorithm>
 #include <memory>
@@ -27,9 +29,17 @@ constexpr UINT kAppBarMessage = WM_APP + 0x4E;
 constexpr UINT kPlaceMessage = WM_APP + 0x4D;
 // Closes the window if the app has not answered "beforeQuit" in time.
 constexpr UINT_PTR kQuitTimer = 0x4E51;
+// DWM corner preference attributes (Windows 11; safely ignored on Windows 10).
+constexpr DWORD kDwmwaWindowCornerPreference = 33;
+constexpr DWORD kDwmwcpDoNotRound = 1;
+constexpr DWORD kDwmwcpRound = 2;
+// Outer resize border width in logical pixels for restored integrated windows.
+constexpr int kResizeBorderLogical = 6;
 
 struct State {
   HWND window = nullptr;
+  HWND child_window = nullptr;
+  WNDPROC child_wndproc = nullptr;
   bool registered = false;
   bool right = true;
   int width = 76;    // logical pixels
@@ -49,9 +59,65 @@ struct State {
 State g_state;
 std::unique_ptr<flutter::MethodChannel<EncodableValue>> g_channel;
 
-int Scale(int logical) {
-  UINT dpi = GetDpiForWindow(g_state.window);
-  return MulDiv(logical, dpi == 0 ? 96 : dpi, 96);
+int ScaleForWindow(HWND hwnd, int logical) {
+  UINT dpi = hwnd != nullptr ? GetDpiForWindow(hwnd) : 96;
+  return MulDiv(logical, static_cast<int>(dpi == 0 ? 96u : dpi), 96);
+}
+
+int Scale(int logical) { return ScaleForWindow(g_state.window, logical); }
+
+bool IsIntegratedFrame(HWND hwnd) {
+  return hwnd != nullptr && !g_state.registered && !g_state.popup &&
+         (g_state.window == nullptr || g_state.window == hwnd);
+}
+
+void ApplyIntegratedFrame(HWND hwnd) {
+  if (hwnd == nullptr) return;
+  const MARGINS margins = {0, 0, 1, 0};
+  DwmExtendFrameIntoClientArea(hwnd, &margins);
+  const DWORD corner = kDwmwcpRound;
+  DwmSetWindowAttribute(hwnd, kDwmwaWindowCornerPreference, &corner, sizeof(corner));
+}
+
+void ClearIntegratedFrame(HWND hwnd) {
+  if (hwnd == nullptr) return;
+  const MARGINS margins = {0, 0, 0, 0};
+  DwmExtendFrameIntoClientArea(hwnd, &margins);
+  const DWORD corner = kDwmwcpDoNotRound;
+  DwmSetWindowAttribute(hwnd, kDwmwaWindowCornerPreference, &corner, sizeof(corner));
+}
+
+LRESULT DesktopWindowHitTest(HWND hwnd, LPARAM lparam) {
+  if (!IsIntegratedFrame(hwnd) || IsZoomed(hwnd)) return HTCLIENT;
+  RECT rect{};
+  if (!GetWindowRect(hwnd, &rect)) return HTCLIENT;
+  const int x = GET_X_LPARAM(lparam);
+  const int y = GET_Y_LPARAM(lparam);
+  const int border = ScaleForWindow(hwnd, kResizeBorderLogical);
+  const bool left = x >= rect.left && x < rect.left + border;
+  const bool right = x < rect.right && x >= rect.right - border;
+  const bool top = y >= rect.top && y < rect.top + border;
+  const bool bottom = y < rect.bottom && y >= rect.bottom - border;
+  if (top && left) return HTTOPLEFT;
+  if (top && right) return HTTOPRIGHT;
+  if (bottom && left) return HTBOTTOMLEFT;
+  if (bottom && right) return HTBOTTOMRIGHT;
+  if (top) return HTTOP;
+  if (bottom) return HTBOTTOM;
+  if (left) return HTLEFT;
+  if (right) return HTRIGHT;
+  return HTCLIENT;
+}
+
+LRESULT CALLBACK ChildWndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+  if (message == WM_NCHITTEST && g_state.window != nullptr &&
+      DesktopWindowHitTest(g_state.window, lparam) != HTCLIENT) {
+    return HTTRANSPARENT;
+  }
+  if (g_state.child_wndproc != nullptr) {
+    return CallWindowProc(g_state.child_wndproc, hwnd, message, wparam, lparam);
+  }
+  return DefWindowProc(hwnd, message, wparam, lparam);
 }
 
 APPBARDATA Data() {
@@ -98,6 +164,7 @@ void Place() {
 
 void Dock(bool right, int width, int reserve, bool focus) {
   HWND hwnd = g_state.window;
+  if (IsZoomed(hwnd)) ShowWindow(hwnd, SW_RESTORE);
   if (g_state.style == 0) {
     // The window's own frame, kept for undocking.
     g_state.style = GetWindowLongPtr(hwnd, GWL_STYLE);
@@ -105,6 +172,7 @@ void Dock(bool right, int width, int reserve, bool focus) {
   }
   // No frame: the strip and the column draw their own edge.
   SetWindowLongPtr(hwnd, GWL_STYLE, (g_state.style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+  ClearIntegratedFrame(hwnd);
   g_state.popup = false;
   g_state.hidden_docked = false;
   if (!g_state.registered) {
@@ -132,6 +200,7 @@ void Undock() {
   }
   g_state.hidden_docked = false;
   g_state.popup = false;
+  ApplyIntegratedFrame(hwnd);
   SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
 }
@@ -195,6 +264,7 @@ void Popup(int width, int height) {
     g_state.ex_style = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
   }
   SetWindowLongPtr(hwnd, GWL_STYLE, (g_state.style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+  ClearIntegratedFrame(hwnd);
   g_state.popup = true;
   if (IsIconic(hwnd)) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
   MONITORINFO info{};
@@ -251,6 +321,53 @@ int IntArg(const EncodableMap* args, const char* name, int fallback) {
 }
 
 }  // namespace
+
+void InitDesktopWindowFrame(HWND window) {
+  g_state.window = window;
+  ApplyIntegratedFrame(window);
+  SetWindowPos(window, nullptr, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
+void AttachDesktopWindowChild(HWND child) {
+  DetachDesktopWindowChild();
+  if (child == nullptr) return;
+  g_state.child_window = child;
+  g_state.child_wndproc = reinterpret_cast<WNDPROC>(
+      SetWindowLongPtr(child, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(ChildWndProc)));
+}
+
+void DetachDesktopWindowChild() {
+  if (g_state.child_window != nullptr && g_state.child_wndproc != nullptr && IsWindow(g_state.child_window)) {
+    SetWindowLongPtr(g_state.child_window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_state.child_wndproc));
+  }
+  g_state.child_window = nullptr;
+  g_state.child_wndproc = nullptr;
+}
+
+std::optional<LRESULT> HandleDesktopWindowFrameMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+  if (message == WM_NCCALCSIZE && wparam == TRUE && IsIntegratedFrame(window)) {
+    auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
+    if (IsZoomed(window)) {
+      UINT dpi = GetDpiForWindow(window);
+      if (dpi == 0) dpi = 96;
+      const int cx = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+      const int cy = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+      params->rgrc[0].left += cx;
+      params->rgrc[0].top += cy;
+      params->rgrc[0].right -= cx;
+      params->rgrc[0].bottom -= cy;
+    }
+    return 0;
+  }
+  if (message == WM_NCHITTEST && IsIntegratedFrame(window)) {
+    return DesktopWindowHitTest(window, lparam);
+  }
+  if (message == WM_DWMCOMPOSITIONCHANGED && IsIntegratedFrame(window)) {
+    ApplyIntegratedFrame(window);
+  }
+  return std::nullopt;
+}
 
 void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND window) {
   g_state.window = window;
@@ -367,6 +484,28 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       SetFrame(left, top, IntArg(args, "right", left + Scale(kMinWidth)),
                IntArg(args, "bottom", top + Scale(kMinHeight)));
       result->Success();
+    } else if (method == "startDrag") {
+      HWND hwnd = g_state.window;
+      result->Success();
+      if (hwnd != nullptr && !g_state.registered && !g_state.popup) {
+        ReleaseCapture();
+        SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+      }
+    } else if (method == "startResize") {
+      result->Success();
+    } else if (method == "minimize") {
+      if (g_state.window != nullptr) ShowWindow(g_state.window, SW_MINIMIZE);
+      result->Success();
+    } else if (method == "toggleMaximize") {
+      if (g_state.window != nullptr) {
+        ShowWindow(g_state.window, IsZoomed(g_state.window) ? SW_RESTORE : SW_MAXIMIZE);
+      }
+      result->Success();
+    } else if (method == "closeWindow") {
+      if (g_state.window != nullptr) PostMessage(g_state.window, WM_CLOSE, 0, 0);
+      result->Success();
+    } else if (method == "isMaximized") {
+      result->Success(EncodableValue(g_state.window != nullptr && IsZoomed(g_state.window) != FALSE));
     } else {
       result->NotImplemented();
     }

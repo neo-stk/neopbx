@@ -457,6 +457,8 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   static var closeToTray = false
   /// The main window was closed, not hidden (MainFlutterWindow.close).
   static var closed = false
+  /// Most recent left mouse-down on the main window, for performDrag(with:).
+  static var lastMouseDownEvent: NSEvent?
   private static var windowChannel: FlutterMethodChannel?
   /// The power assertion that keeps the Mac awake during a call.
   private var awake: IOPMAssertionID = 0
@@ -526,6 +528,8 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   private func undock() {
     guard let w = Self.window, let s = saved else { return }
     w.styleMask = s.style
+    w.titlebarAppearsTransparent = true
+    w.titleVisibility = .hidden
     w.level = s.level
     w.collectionBehavior = s.behavior
     w.hasShadow = true
@@ -625,6 +629,30 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
       Self.closeToTray = false
       result(nil)
       DispatchQueue.main.async { NSApp.terminate(nil) }
+    case "startDrag":
+      if let w = Self.window, saved == nil {
+        let current = NSApp.currentEvent
+        let event = (current?.type == .leftMouseDown || current?.type == .leftMouseDragged)
+          ? current
+          : Self.lastMouseDownEvent
+        if let event {
+          w.performDrag(with: event)
+        }
+      }
+      result(nil)
+    case "startResize":
+      result(nil)
+    case "minimize":
+      Self.window?.miniaturize(nil)
+      result(nil)
+    case "toggleMaximize":
+      Self.window?.performZoom(nil)
+      result(nil)
+    case "closeWindow":
+      Self.window?.performClose(nil)
+      result(nil)
+    case "isMaximized":
+      result(Self.window?.isZoomed ?? false)
     default:
       result(FlutterMethodNotImplemented)
     }

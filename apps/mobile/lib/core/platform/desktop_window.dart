@@ -60,6 +60,9 @@ class DockCapabilities {
 
 enum DockEdge { left, right }
 
+/// Window edges and corners for native resize drags on undecorated windows.
+enum WindowResizeEdge { topLeft, top, topRight, left, right, bottomLeft, bottom, bottomRight }
+
 /// One screen as the runner sees it, in the runner's units (Windows: the
 /// virtual screen's pixels; macOS and Linux: points), [scale] runner units
 /// per logical pixel of the app.
@@ -154,6 +157,24 @@ abstract interface class DesktopWindow {
 
   /// Whether the window is on the screen (not hidden in the tray).
   Future<bool> visible();
+
+  /// Begins an interactive move drag of the window.
+  Future<void> startDrag();
+
+  /// Begins an interactive resize drag from [edge] (Linux undecorated windows).
+  Future<void> startResize(WindowResizeEdge edge);
+
+  /// Minimizes the window.
+  Future<void> minimize();
+
+  /// Maximizes the window, or restores it if already maximized.
+  Future<void> toggleMaximize();
+
+  /// Requests that the window close, respecting close-to-tray and log flushing.
+  Future<void> closeWindow();
+
+  /// Whether the window is currently maximized.
+  Future<bool> isMaximized();
 }
 
 /// [DesktopWindow] over `org.neopbx.app/desktop_window`, in the runners
@@ -231,6 +252,32 @@ class PlatformDesktopWindow implements DesktopWindow {
       return await _channel.invokeMethod<bool>('visible') ?? true;
     } on MissingPluginException {
       return true;
+    }
+  }
+
+  @override
+  Future<void> startDrag() => _call('startDrag');
+
+  @override
+  Future<void> startResize(WindowResizeEdge edge) => _call('startResize', edge.name);
+
+  @override
+  Future<void> minimize() => _call('minimize');
+
+  @override
+  Future<void> toggleMaximize() => _call('toggleMaximize');
+
+  @override
+  Future<void> closeWindow() => _call('closeWindow');
+
+  @override
+  Future<bool> isMaximized() async {
+    try {
+      return await _channel.invokeMethod<bool>('isMaximized') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
     }
   }
 
@@ -375,4 +422,28 @@ class FixedDesktopWindow implements DesktopWindow {
 
   @override
   Future<bool> visible() async => shown;
+
+  /// Whether the window is maximized; toggled by [toggleMaximize].
+  bool maximized = false;
+
+  @override
+  Future<void> startDrag() async => events.add('startDrag');
+
+  @override
+  Future<void> startResize(WindowResizeEdge edge) async => events.add('startResize ${edge.name}');
+
+  @override
+  Future<void> minimize() async => events.add('minimize');
+
+  @override
+  Future<void> toggleMaximize() async {
+    maximized = !maximized;
+    events.add('toggleMaximize');
+  }
+
+  @override
+  Future<void> closeWindow() async => events.add('closeWindow');
+
+  @override
+  Future<bool> isMaximized() async => maximized;
 }

@@ -11,6 +11,8 @@ import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../desktop/policy.dart';
+import '../desktop/strip/strip_state.dart';
+import '../desktop/window/desktop_window_chrome.dart';
 import '../shell/home_shell.dart';
 import 'sign_in_controller.dart';
 
@@ -568,28 +570,33 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         ];
     }
 
-    return Scaffold(
-      backgroundColor: context.neo.bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            NeoTopBar(logoLabel: 'NeoPBX'),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: ListView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, 0, NeoSpace.s5, NeoSpace.s6),
-                    children: [
-                      if (hasSystems) PageBar(backLabel: l10n.commonBack, onBack: () => context.go('/dial')),
-                      if (!hasSystems) const SizedBox(height: NeoSpace.s6),
-                      ...body,
-                    ],
+    final showChrome = isDesktopPlatform && (!hasSystems || !ref.watch(stripDockedProvider));
+    return DesktopWindowFrame(
+      enabled: showChrome,
+      child: Scaffold(
+        backgroundColor: context.neo.bg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (showChrome) const DesktopWindowBar(),
+              const NeoTopBar(logoLabel: 'NeoPBX'),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: ListView(
+                      padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, 0, NeoSpace.s5, NeoSpace.s6),
+                      children: [
+                        if (hasSystems) PageBar(backLabel: l10n.commonBack, onBack: () => context.go('/dial')),
+                        if (!hasSystems) const SizedBox(height: NeoSpace.s6),
+                        ...body,
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

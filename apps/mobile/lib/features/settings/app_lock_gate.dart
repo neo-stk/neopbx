@@ -7,6 +7,8 @@ import '../../core/platform/app_security.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../desktop/strip/strip_state.dart';
+import '../desktop/window/desktop_window_chrome.dart';
 import 'app_lock_guard.dart';
 import 'settings_providers.dart';
 
@@ -242,49 +244,61 @@ class _AppSwitcherCover extends StatelessWidget {
   );
 }
 
-class _LockedOverlay extends StatelessWidget {
+class _LockedOverlay extends ConsumerWidget {
   const _LockedOverlay({required this.onUnlock});
 
   final VoidCallback onUnlock;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final c = context.neo;
-    return Material(
-      key: const Key('app-lock-screen'),
-      color: c.bg,
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: NeoSpace.s5, vertical: NeoSpace.s6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const StateMark(icon: NeoIcons.lock),
-                const SizedBox(height: NeoSpace.s4),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.settingsAppLockedTitle,
-                    textAlign: TextAlign.center,
-                    style: NeoText.pageTitle.copyWith(color: c.ink),
-                  ),
-                ),
-                const SizedBox(height: NeoSpace.s3),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
-                  child: Text(
-                    l10n.settingsAppLockedReason,
-                    textAlign: TextAlign.center,
-                    style: NeoText.body.copyWith(color: c.ink2),
-                  ),
-                ),
-                const SizedBox(height: NeoSpace.s5),
-                NeoButton(label: l10n.settingsAppUnlock, kind: NeoButtonKind.primary, onPressed: onUnlock),
-              ],
+    final showChrome = isDesktopPlatform && !ref.watch(stripDockedProvider);
+    final body = Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: NeoSpace.s5, vertical: NeoSpace.s6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const StateMark(icon: NeoIcons.lock),
+            const SizedBox(height: NeoSpace.s4),
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.settingsAppLockedTitle,
+                textAlign: TextAlign.center,
+                style: NeoText.pageTitle.copyWith(color: c.ink),
+              ),
             ),
-          ),
+            const SizedBox(height: NeoSpace.s3),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
+              child: Text(
+                l10n.settingsAppLockedReason,
+                textAlign: TextAlign.center,
+                style: NeoText.body.copyWith(color: c.ink2),
+              ),
+            ),
+            const SizedBox(height: NeoSpace.s5),
+            NeoButton(label: l10n.settingsAppUnlock, kind: NeoButtonKind.primary, onPressed: onUnlock),
+          ],
+        ),
+      ),
+    );
+    return DesktopWindowFrame(
+      enabled: showChrome,
+      child: Material(
+        key: const Key('app-lock-screen'),
+        color: c.bg,
+        child: SafeArea(
+          child: showChrome
+              ? Column(
+                  children: [
+                    const DesktopWindowBar(),
+                    Expanded(child: body),
+                  ],
+                )
+              : body,
         ),
       ),
     );

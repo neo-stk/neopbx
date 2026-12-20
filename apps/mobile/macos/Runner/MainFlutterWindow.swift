@@ -26,6 +26,13 @@ class MainFlutterWindow: NSWindow {
     super.close()
   }
 
+  override func sendEvent(_ event: NSEvent) {
+    if !FaxWindowPlugin.wanted && event.type == .leftMouseDown {
+      DesktopWindowPlugin.lastMouseDownEvent = event
+    }
+    super.sendEvent(event)
+  }
+
   override func awakeFromNib() {
     if FaxWindowPlugin.wanted {
       awakeAsFaxWindow()
@@ -33,6 +40,9 @@ class MainFlutterWindow: NSWindow {
     }
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
+    self.styleMask.insert(.fullSizeContentView)
+    self.titlebarAppearsTransparent = true
+    self.titleVisibility = .hidden
     // A narrow, tall window: the strip and the content beside it (P87).
     self.setContentSize(NSSize(width: 416, height: 720))
     self.contentMinSize = NSSize(width: 416, height: 560)
