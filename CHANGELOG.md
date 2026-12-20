@@ -5,6 +5,20 @@
 
 ---
 
+## [1.0.0] — 2026-12-20
+
+First stable release of NeoPBX: a self-hosted phone system built on a Go server and NeoPBX's own
+Asterisk build, with a web console, a web caller, and unsigned desktop packages for Windows and
+Linux with a left sidebar and an integrated borderless top bar. Install with Docker Compose,
+natively as systemd units, or as a VM appliance (qcow2, raw, OVA, VHDX), with signed releases and
+browser updates.
+
+### Fixed
+- On Windows, the desktop app now shows its window after relaunching from an `.exe` or `.msi`
+  self-update instead of staying hidden in the background (#2504).
+
+---
+
 ## [1.0.0-rc.2] — 2026-12-20
 
 ### Added
@@ -59,3 +73,4 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
 ---
 [1.0.0-rc.1]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0-rc.1
 [1.0.0-rc.2]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0-rc.2
+[1.0.0]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0
