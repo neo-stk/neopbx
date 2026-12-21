@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 389 |
-| done | 91 |
+| planned | 388 |
+| done | 92 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -21,7 +21,7 @@ it names exist and pass.
 | Phase | Name | Rows | Done |
 |---:|---|---:|---:|
 | 0 | Foundation | 20 | 0 |
-| 1 | Core calling | 78 | 21 |
+| 1 | Core calling | 78 | 22 |
 | 2 | Web caller | 22 | 1 |
 | 3 | Groups and call centre | 73 | 24 |
 | 4 | Voicemail, recording, fax | 31 | 1 |
