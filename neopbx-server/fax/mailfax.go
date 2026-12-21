@@ -215,7 +215,7 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 	if err != nil {
 		return ErrMailConnect
 	}
-	deleted := false
+	var deleted []uint32
 	for _, uid := range uids {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -233,14 +233,14 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 		flags := []string{`\Seen`}
 		if set.Delete {
 			flags = append(flags, `\Deleted`)
-			deleted = true
+			deleted = append(deleted, uid)
 		}
 		if err := c.Flag(uid, flags...); err != nil {
 			return ErrMailConnect
 		}
 	}
-	if deleted {
-		if err := c.Expunge(); err != nil {
+	if len(deleted) > 0 {
+		if err := c.Expunge(deleted); err != nil {
 			return ErrMailConnect
 		}
 	}
