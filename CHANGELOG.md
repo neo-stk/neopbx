@@ -1,6 +1,12 @@
 ## [Unreleased]
 
 ### Changed
+- The audit entry `extension.left_company` of a move to another company gives with each record it
+  names what it takes to set it up again: a forward's conditions and target, a recording rule's
+  mode, direction, announcement and retention, who was logged in at a shared phone. A server-wide
+  recording rule is named in an entry outside any department, which only readers of the whole log
+  see. The Hot desking page hears of the logins a move ends. A certificate pair is written whole:
+  a failed write keeps the old key and certificate (#2536).
 - A console built for a base path (`NEOPBX_UI_BASE`) is served under it, and every redirect of the
   sign-in stays there: a refused provider sign-in, the way back and its default, a step-up's way
   back, the provider's sign-out and the app sign-in's refusal. The server reads the base from the

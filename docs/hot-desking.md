@@ -70,9 +70,9 @@ changes is the mapping from device to extension:
   endpoint the person's caller ID name and number, message lamp and BLF scope, and moves the device
   from its home extension's hint into the person's.
 - **On the phone's keys.** After every login and logout the server publishes the bus event
-  `hotdesk_changed` (`device_id`, `extension_id`, `department_id`, `by`: phone, api, automatic or
-  roaming). Provisioning listens to it to push the logged-in person's keys (the seam; see "What is
-  not there yet"). The live event `hotdesk.changed` ([live-events.md](live-events.md)) carries the
+  `hotdesk_changed` (`device_id`, `extension_id`, `department_id`, `by`: phone, api, automatic,
+  roaming or company_move). Provisioning listens to it to push the logged-in person's keys (the
+  seam; see "What is not there yet"). The live event `hotdesk.changed` ([live-events.md](live-events.md)) carries the
   same to the console, and the Hot desking page loads again on it.
 
 ## The API

@@ -17,19 +17,26 @@ func init() { calling.RegisterCompanyMove(companyMove) }
 // DeleteRule leaves them.
 func companyMove(ctx context.Context, tx *store.Tx, extension, department int64, _ time.Time) (calling.CompanyLeft, error) {
 	const where = ` WHERE applies_to = 'extension' AND extension_id = ? AND (department_id IS NULL OR department_id <> ?)`
-	rows, err := tx.Query(ctx, `SELECT id, name FROM recording_rules`+where+` ORDER BY id`, extension, department)
+	rows, err := tx.Query(ctx, `SELECT id, name, department_id, enabled, direction, mode, announcement, objection_key, allow_control,
+		protect, retention_days FROM recording_rules`+where+` ORDER BY id`, extension, department)
 	if err != nil {
 		return calling.CompanyLeft{}, err
 	}
 	var left []calling.LeftMembership
 	for rows.Next() {
-		var id int64
-		var name string
-		if err := rows.Scan(&id, &name); err != nil {
+		var id, retention int64
+		var dept *int64
+		var enabled, control, protect int
+		var name, direction, mode, announcement, objection string
+		if err := rows.Scan(&id, &name, &dept, &enabled, &direction, &mode, &announcement, &objection, &control, &protect,
+			&retention); err != nil {
 			rows.Close()
 			return calling.CompanyLeft{}, err
 		}
-		left = append(left, calling.LeftMembership{Kind: "recording_rule", ID: idText(id), Name: name})
+		// What it takes to make the rule again (#2536)
+		left = append(left, calling.LeftMembership{Kind: "recording_rule", ID: idText(id), Name: name, ServerWide: dept == nil,
+			Details: map[string]any{"enabled": enabled == 1, "direction": direction, "mode": mode, "announcement": announcement,
+				"objection_key": objection, "allow_control": control == 1, "protect": protect == 1, "retention_days": retention}})
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil || len(left) == 0 {

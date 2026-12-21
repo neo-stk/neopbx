@@ -546,7 +546,13 @@ func TestAMovedExtensionLeavesTheOldCompanysRulesForwardsFavouritesAndDesks(t *t
 		now := store.TimeValue(time.Now())
 		w.exec(`INSERT INTO recording_rules (department_id, name, position, enabled, applies_to, extension_id, queue_id, direction, mode,
 			announcement, objection_key, allow_control, protect, retention_days, created_at, updated_at)
-			VALUES (?, 'Record 202', 1, 1, 'extension', ?, '', 'all', 'always', 'none', '', 0, 0, 0, ?, ?)`, w.a, w.beaExt, now, now)
+			VALUES (?, 'Record 202', 1, 1, 'extension', ?, '', 'all', 'always', 'none', '', 0, 0, 30, ?, ?)`, w.a, w.beaExt, now, now)
+		// A server-wide rule, which A's managers do not see (#2536)
+		w.exec(`INSERT INTO recording_rules (department_id, name, position, enabled, applies_to, extension_id, queue_id, direction, mode,
+			announcement, objection_key, allow_control, protect, retention_days, created_at, updated_at)
+			VALUES (NULL, 'Server rule for 202', 2, 1, 'extension', ?, '', 'all', 'always', 'none', '', 0, 0, 0, ?, ?)`, w.beaExt, now, now)
+		w.s.addUser(w.owner, "mona", w.a, "manager")
+		mona := w.s.login("mona", "mona-password", "192.0.2.77")
 		w.exec(`INSERT INTO status_forwards (extension_id, status, condition, caller, target_kind, target_id) VALUES (?, 'away', 'all', 'all', 'extension', ?)`,
 			w.beaExt, w.anaExt)
 		w.exec(`INSERT INTO status_forwards (extension_id, status, condition, caller, target_kind, target_id) VALUES (?, 'dnd', 'all', 'all', 'external_number', '+493023125100')`,
@@ -572,7 +578,24 @@ func TestAMovedExtensionLeavesTheOldCompanysRulesForwardsFavouritesAndDesks(t *t
 			return n
 		}
 
+		bus := w.s.srv.Deps().Bus.SubscribeBuffered(live.BusType, 256)
+		defer w.s.srv.Deps().Bus.Unsubscribe(bus)
 		w.owner.do("PATCH", "/api/extensions/"+w.beaExt, map[string]any{"department_id": w.b}).want(t, 200, "move 202 to B")
+		// The hot desking page of A hears of the ended login (#2536)
+		told := false
+		for wait := time.After(5 * time.Second); !told; {
+			select {
+			case ev := <-bus.Ch:
+				if m, ok := ev.Payload.(*live.Message); ok && m.Type == live.TypeHotDesk && m.HotDesk.DeviceID == strconv.FormatInt(shared, 10) {
+					told = m.HotDesk.DepartmentID == w.a && m.HotDesk.ExtensionID == "" && m.HotDesk.By == "company_move"
+					if !told {
+						t.Fatalf("the hall phone's message reads %+v", *m.HotDesk)
+					}
+				}
+			case <-wait:
+				t.Fatal("no live message says the move ended 202's login at A's hall phone")
+			}
+		}
 		if got := count(`SELECT COUNT(*) FROM recording_rules WHERE extension_id = ?`, w.beaExt); got != 0 {
 			t.Errorf("A's recording rules for 202 after the move: %d", got)
 		}
@@ -599,20 +622,46 @@ func TestAMovedExtensionLeavesTheOldCompanysRulesForwardsFavouritesAndDesks(t *t
 		if got := count(`SELECT COUNT(*) FROM hotdesk_devices WHERE device_id = ? AND extension_id IS NOT NULL`, shared); got != 0 {
 			t.Errorf("202 is still logged in at A's hall phone")
 		}
-		entries := w.owner.do("GET", "/api/audit-log?action=extension.left_company", nil).want(t, 200, "audit").items()
-		if len(entries) != 1 {
-			t.Fatalf("the log has %d entries of what 202 left, want 1", len(entries))
-		}
-		var names []string
-		for _, m := range entries[0].(map[string]any)["details"].(map[string]any)["memberships"].([]any) {
-			if k := m.(map[string]any)["kind"].(string); !strings.HasPrefix(k, "queue_") && !strings.HasPrefix(k, "voicemail_") {
-				names = append(names, k+" "+m.(map[string]any)["name"].(string))
+		// The old company's entry names what 202 left with what it takes to
+		// set it up again; a manager of A reads it without the server-wide
+		// rule, which has an entry of its own outside any department (#2536)
+		left := func(c *client) (names []string, details map[string]map[string]any) {
+			t.Helper()
+			details = map[string]map[string]any{}
+			for _, e := range c.do("GET", "/api/audit-log?action=extension.left_company", nil).want(t, 200, "audit").items() {
+				for _, m := range e.(map[string]any)["details"].(map[string]any)["memberships"].([]any) {
+					m := m.(map[string]any)
+					if k := m["kind"].(string); !strings.HasPrefix(k, "queue_") && !strings.HasPrefix(k, "voicemail_") {
+						names = append(names, k+" "+m["name"].(string))
+						d, _ := m["details"].(map[string]any)
+						details[k+" "+m["name"].(string)] = d
+					}
+				}
 			}
+			slices.Sort(names)
+			return names, details
 		}
-		slices.Sort(names)
-		want := []string{"favourite ana", "forward_exception Lunch", "hotdesk_login Hall phone", "recording_rule Record 202", "status_forward away all all"}
+		names, details := left(w.owner)
+		want := []string{"favourite ana", "forward_exception Lunch", "hotdesk_login Hall phone", "recording_rule Record 202",
+			"recording_rule Server rule for 202", "status_forward away all all"}
 		if !slices.Equal(names, want) {
 			t.Errorf("the log names %q, want %q", names, want)
+		}
+		if d := details["status_forward away all all"]; d["target_kind"] != "extension" || d["target_id"] != w.anaExt || d["status"] != "away" {
+			t.Errorf("the removed forward reads %v", d)
+		}
+		if d := details["forward_exception Lunch"]; d["target_kind"] != "queue" || d["target_id"] != w.queue {
+			t.Errorf("the removed exception reads %v", d)
+		}
+		if d := details["recording_rule Record 202"]; d["mode"] != "always" || d["retention_days"] != float64(30) || d["direction"] != "all" {
+			t.Errorf("the removed recording rule reads %v", d)
+		}
+		if d := details["hotdesk_login Hall phone"]; d["number"] != "202" || d["extension_id"] != w.beaExt {
+			t.Errorf("the ended hot desk login reads %v", d)
+		}
+		names, _ = left(mona)
+		if slices.Contains(names, "recording_rule Server rule for 202") || !slices.Contains(names, "recording_rule Record 202") {
+			t.Errorf("a manager of A reads %q", names)
 		}
 
 		// Carl's new web caller takes bea as a key, not A's ana

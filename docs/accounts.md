@@ -106,8 +106,13 @@ Decision P14: a server is one company by default. Switching multi-company mode o
   for the extension go, so only the new company's rules decide on its calls; its own forwards and
   exceptions to places of the old company go (outside numbers stay); people outside the new
   company lose it as a favourite; and its hot desk logins on shared phones of the old company
-  end, as do logins of the old company's extensions on its own shared phones. The audit entry
-  `extension.left_company` in the old company names those records and counts the keys. Switching
+  end, as do logins of the old company's extensions on its own shared phones; the Hot desking
+  page hears of each (`hotdesk.changed` with `by` `company_move`). The audit entry
+  `extension.left_company` in the old company names those records with what it takes to set them
+  up again (`details`: a forward's conditions and target, a recording rule's mode, direction,
+  announcement and retention, who was logged in at a shared phone) and counts the keys. A
+  server-wide recording rule is named in an entry of its own outside any department, which only
+  readers of the whole log see. Neither names anything of the new company. Switching
   the mode on unassigns every extension whose person is not in its company;
 - open console and API event sockets, the presence view and the message lamps follow a move or a
   switch of the mode at once (`events.TypeAccessChanged`), and desk phones whose blf or intercom
