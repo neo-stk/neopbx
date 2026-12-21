@@ -1247,7 +1247,7 @@
     "mcp": "MCP 端點",
     "open_spec": "OpenAPI 說明",
     "socket": "事件通訊端",
-    "token_note": "在每個要求中以及開啟事件通訊端時，以 Authorization: Bearer npt_… 傳送 API 權杖。權杖只能做其權限允許的事。",
+    "token_note": "在每個要求中以及開啟事件通訊端時，以 {header} 傳送 API 權杖。權杖只能做其權限允許的事。",
     "tokens_link": "建立 API 權杖"
   },
   "app_sign_in": {

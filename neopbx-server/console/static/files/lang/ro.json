@@ -1247,7 +1247,7 @@
     "mcp": "Punct final MCP",
     "open_spec": "Descriere OpenAPI",
     "socket": "Socket de evenimente",
-    "token_note": "Trimite un token API ca Authorization: Bearer npt_… cu fiecare cerere și când deschizi socket-ul de evenimente. Un token poate face ce permit permisiunile lui, nimic altceva.",
+    "token_note": "Trimite un token API ca {header} cu fiecare cerere și când deschizi socket-ul de evenimente. Un token poate face ce permit permisiunile lui, nimic altceva.",
     "tokens_link": "Creează un token API"
   },
   "app_sign_in": {

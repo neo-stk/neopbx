@@ -1247,7 +1247,7 @@
     "mcp": "MCP-Endpunkt",
     "open_spec": "OpenAPI-Beschreibung",
     "socket": "Ereignis-Socket",
-    "token_note": "Sende bei jeder Anfrage und beim Öffnen des Ereignis-Sockets ein API-Token als Authorization: Bearer npt_…. Ein Token darf, was seine Berechtigungen erlauben, und sonst nichts.",
+    "token_note": "Sende bei jeder Anfrage und beim Öffnen des Ereignis-Sockets ein API-Token als {header}. Ein Token darf, was seine Berechtigungen erlauben, und sonst nichts.",
     "tokens_link": "API-Token erstellen"
   },
   "app_sign_in": {

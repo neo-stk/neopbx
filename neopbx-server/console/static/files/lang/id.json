@@ -1247,7 +1247,7 @@
     "mcp": "Endpoint MCP",
     "open_spec": "Deskripsi OpenAPI",
     "socket": "Soket peristiwa",
-    "token_note": "Kirim token API sebagai Authorization: Bearer npt_… pada setiap permintaan dan saat membuka soket peristiwa. Token hanya bisa melakukan apa yang diizinkan haknya.",
+    "token_note": "Kirim token API sebagai {header} pada setiap permintaan dan saat membuka soket peristiwa. Token hanya bisa melakukan apa yang diizinkan haknya.",
     "tokens_link": "Buat token API"
   },
   "app_sign_in": {

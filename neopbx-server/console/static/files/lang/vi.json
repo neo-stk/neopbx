@@ -1247,7 +1247,7 @@
     "mcp": "Điểm cuối MCP",
     "open_spec": "Mô tả OpenAPI",
     "socket": "Socket sự kiện",
-    "token_note": "Gửi token API dưới dạng Authorization: Bearer npt_… với mọi yêu cầu và khi mở socket sự kiện. Token chỉ làm được những gì quyền của nó cho phép.",
+    "token_note": "Gửi token API dưới dạng {header} với mọi yêu cầu và khi mở socket sự kiện. Token chỉ làm được những gì quyền của nó cho phép.",
     "tokens_link": "Tạo token API"
   },
   "app_sign_in": {

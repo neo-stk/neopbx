@@ -1247,7 +1247,7 @@
     "mcp": "MCP uç noktası",
     "open_spec": "OpenAPI açıklaması",
     "socket": "Olay soketi",
-    "token_note": "Her istekte ve olay soketini açarken API anahtarını Authorization: Bearer npt_… olarak gönder. Bir anahtar yalnızca izinlerinin verdiği kadarını yapabilir.",
+    "token_note": "Her istekte ve olay soketini açarken API anahtarını {header} olarak gönder. Bir anahtar yalnızca izinlerinin verdiği kadarını yapabilir.",
     "tokens_link": "API anahtarı oluştur"
   },
   "app_sign_in": {

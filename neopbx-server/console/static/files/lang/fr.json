@@ -1247,7 +1247,7 @@
     "mcp": "Point d'accès MCP",
     "open_spec": "Description OpenAPI",
     "socket": "Socket d'événements",
-    "token_note": "Envoyez un jeton d'API sous la forme Authorization: Bearer npt_… avec chaque requête et à l'ouverture du socket d'événements. Un jeton peut faire ce que ses autorisations permettent, rien de plus.",
+    "token_note": "Envoyez un jeton d'API sous la forme {header} avec chaque requête et à l'ouverture du socket d'événements. Un jeton peut faire ce que ses autorisations permettent, rien de plus.",
     "tokens_link": "Créer un jeton d'API"
   },
   "app_sign_in": {

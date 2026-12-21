@@ -1247,7 +1247,7 @@
     "mcp": "Punkt końcowy MCP",
     "open_spec": "Opis OpenAPI",
     "socket": "Gniazdo zdarzeń",
-    "token_note": "Wysyłaj token API jako Authorization: Bearer npt_… z każdym żądaniem i przy otwieraniu gniazda zdarzeń. Token może tyle, ile pozwalają jego uprawnienia.",
+    "token_note": "Wysyłaj token API jako {header} z każdym żądaniem i przy otwieraniu gniazda zdarzeń. Token może tyle, ile pozwalają jego uprawnienia.",
     "tokens_link": "Utwórz token API"
   },
   "app_sign_in": {

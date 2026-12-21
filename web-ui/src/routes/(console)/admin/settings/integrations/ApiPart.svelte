@@ -51,6 +51,10 @@
 		void load();
 	});
 
+	/** The header people copy into their program, in the middle of the sentence that explains it */
+	const TOKEN_HEADER = 'Authorization: Bearer npt_…';
+	const tokenNote = $derived(t('api_page.token_note', { header: '\n' }).split('\n'));
+
 	const groups = $derived(groupEvents(types));
 </script>
 
@@ -79,7 +83,9 @@
 					{ label: t('api_page.mcp'), value: mcpValue }
 				]}
 			/>
-			<p class="section-note">{t('api_page.token_note')}</p>
+			<p class="section-note">
+				{tokenNote[0]}<code class="mono" dir="ltr">{TOKEN_HEADER}</code>{tokenNote[1]}
+			</p>
 			{#if can('token.create')}
 				<p class="section-note">
 					<a href={link('/admin/settings/integrations#api-tokens')}>{t('api_page.tokens_link')}</a>
@@ -116,6 +122,19 @@
 {/if}
 
 <style>
+	.mono {
+		font-family: var(--font-mono);
+	}
+	/* What an event says stands next to its name, not at the far end of the row */
+	.api-page :global(.event-type > summary) {
+		flex-wrap: wrap;
+		column-gap: var(--space-3);
+		row-gap: 0;
+	}
+	.api-page :global(.event-type .summary-meta) {
+		margin-inline-start: 0;
+		max-width: var(--measure);
+	}
 	.group-title {
 		margin: var(--space-5) 0 var(--space-2);
 		font-size: var(--text-md);

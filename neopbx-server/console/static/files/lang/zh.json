@@ -1247,7 +1247,7 @@
     "mcp": "MCP 端点",
     "open_spec": "OpenAPI 描述",
     "socket": "事件套接字",
-    "token_note": "在每个请求中以及打开事件套接字时，以 Authorization: Bearer npt_… 发送 API 令牌。令牌只能做其权限允许的事。",
+    "token_note": "在每个请求中以及打开事件套接字时，以 {header} 发送 API 令牌。令牌只能做其权限允许的事。",
     "tokens_link": "创建 API 令牌"
   },
   "app_sign_in": {

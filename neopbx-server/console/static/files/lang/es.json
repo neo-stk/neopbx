@@ -1247,7 +1247,7 @@
     "mcp": "Punto de acceso MCP",
     "open_spec": "Descripción OpenAPI",
     "socket": "Socket de eventos",
-    "token_note": "Envía un token de API como Authorization: Bearer npt_… con cada petición y al abrir el socket de eventos. Un token puede hacer lo que permiten sus permisos y nada más.",
+    "token_note": "Envía un token de API como {header} con cada petición y al abrir el socket de eventos. Un token puede hacer lo que permiten sus permisos y nada más.",
     "tokens_link": "Crear un token de API"
   },
   "app_sign_in": {

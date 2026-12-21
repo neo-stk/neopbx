@@ -1247,7 +1247,7 @@
     "mcp": "MCP-végpont",
     "open_spec": "OpenAPI-leírás",
     "socket": "Eseménysocket",
-    "token_note": "Küldj API-tokent Authorization: Bearer npt_… formában minden kéréssel és az eseménysocket megnyitásakor. Egy token azt teheti, amit az engedélyei megengednek, mást nem.",
+    "token_note": "Küldj API-tokent {header} formában minden kéréssel és az eseménysocket megnyitásakor. Egy token azt teheti, amit az engedélyei megengednek, mást nem.",
     "tokens_link": "API-token létrehozása"
   },
   "app_sign_in": {

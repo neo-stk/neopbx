@@ -1247,7 +1247,7 @@
     "mcp": "MCP-slutpunkt",
     "open_spec": "OpenAPI-beskrivning",
     "socket": "Händelsesocket",
-    "token_note": "Skicka en API-token som Authorization: Bearer npt_… med varje begäran och när du öppnar händelsesocketen. En token kan det som dess behörigheter tillåter, inget annat.",
+    "token_note": "Skicka en API-token som {header} med varje begäran och när du öppnar händelsesocketen. En token kan det som dess behörigheter tillåter, inget annat.",
     "tokens_link": "Skapa en API-token"
   },
   "app_sign_in": {

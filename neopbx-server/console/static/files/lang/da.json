@@ -1247,7 +1247,7 @@
     "mcp": "MCP-endepunkt",
     "open_spec": "OpenAPI-beskrivelse",
     "socket": "Hændelsessocket",
-    "token_note": "Send et API-token som Authorization: Bearer npt_… med hver anmodning og når du åbner hændelsessocket. Et token kan det, dets tilladelser giver lov til, og intet andet.",
+    "token_note": "Send et API-token som {header} med hver anmodning og når du åbner hændelsessocket. Et token kan det, dets tilladelser giver lov til, og intet andet.",
     "tokens_link": "Opret et API-token"
   },
   "app_sign_in": {

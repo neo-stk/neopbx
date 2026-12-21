@@ -1247,7 +1247,7 @@
     "mcp": "Koncový bod MCP",
     "open_spec": "Popis OpenAPI",
     "socket": "Soket událostí",
-    "token_note": "Posílejte token API jako Authorization: Bearer npt_… s každým požadavkem a při otevření soketu událostí. Token smí jen to, co dovolují jeho oprávnění.",
+    "token_note": "Posílejte token API jako {header} s každým požadavkem a při otevření soketu událostí. Token smí jen to, co dovolují jeho oprávnění.",
     "tokens_link": "Vytvořit token API"
   },
   "app_sign_in": {

@@ -1247,7 +1247,7 @@
     "mcp": "MCP エンドポイント",
     "open_spec": "OpenAPI の説明",
     "socket": "イベントソケット",
-    "token_note": "すべてのリクエストとイベントソケットを開くときに、API トークンを Authorization: Bearer npt_… として送ってください。トークンは権限で許されたことだけができます。",
+    "token_note": "すべてのリクエストとイベントソケットを開くときに、API トークンを {header} として送ってください。トークンは権限で許されたことだけができます。",
     "tokens_link": "API トークンを作成"
   },
   "app_sign_in": {

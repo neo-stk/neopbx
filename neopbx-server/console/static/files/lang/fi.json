@@ -1247,7 +1247,7 @@
     "mcp": "MCP-päätepiste",
     "open_spec": "OpenAPI-kuvaus",
     "socket": "Tapahtumasocket",
-    "token_note": "Lähetä API-tunnus muodossa Authorization: Bearer npt_… jokaisen pyynnön mukana ja kun avaat tapahtumasocketin. Tunnus voi tehdä sen, mitä sen oikeudet sallivat, eikä muuta.",
+    "token_note": "Lähetä API-tunnus muodossa {header} jokaisen pyynnön mukana ja kun avaat tapahtumasocketin. Tunnus voi tehdä sen, mitä sen oikeudet sallivat, eikä muuta.",
     "tokens_link": "Luo API-tunnus"
   },
   "app_sign_in": {
