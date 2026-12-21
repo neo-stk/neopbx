@@ -36,6 +36,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
@@ -441,7 +442,7 @@ func (s *Service) Probe(ctx context.Context) {
 		s.keep(ctx)
 	}
 	if now == ActiveDown && set.AutoTakeOver {
-		_ = s.TakeOver(ctx, "automatic")
+		_ = s.TakeOver(ctx, "automatic", auditlog.Actor{Via: auditlog.ViaSystem})
 	}
 }
 
@@ -466,7 +467,7 @@ func (s *Service) healthy(ctx context.Context, base string) bool {
 // arguments "take-over" and the backup's id; a failing hook stops the
 // takeover, so a floating address that did not move does not leave two
 // servers answering for it.
-func (s *Service) TakeOver(ctx context.Context, why string) error {
+func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) error {
 	set, err := Read(ctx, s.o.DB)
 	if err != nil {
 		return err
@@ -517,6 +518,7 @@ func (s *Service) TakeOver(ctx context.Context, why string) error {
 		return err
 	}
 	plan.RequestedBy = "failover (" + why + ")"
+	plan.TakeOver = &backup.TakeOverNote{Why: why, ActorID: by.ID, ActorName: by.Name, Via: by.Via, IP: by.IP}
 	if err := backup.SavePlan(s.o.Config.DataDir, plan); err != nil {
 		return err
 	}

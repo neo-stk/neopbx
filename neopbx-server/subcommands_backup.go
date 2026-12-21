@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
@@ -557,6 +558,21 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 	if err := auditlog.Write(ctx, db, actor, auditlog.Entry{Action: "backup.restored", TargetType: "backup", TargetID: res.Backup.ID,
 		Details: details}); err != nil {
 		log.Printf("WARN: audit entry of the restore: %v", err)
+	}
+	if t := res.TakeOver; t != nil {
+		// A standby's takeover: its entries went with the standby's
+		// database, so they go into the restored one
+		by := auditlog.Actor{ID: t.ActorID, Name: t.ActorName, Via: t.Via, IP: t.IP}
+		if by.Via == "" {
+			by.Via = auditlog.ViaSystem
+		}
+		if err := auditlog.Write(ctx, db, by, auditlog.Entry{Action: "standby.take_over", TargetType: "server",
+			Details: map[string]any{"backup_id": res.Backup.ID, "reason": t.Why, "outcome": "taken_over"}}); err != nil {
+			log.Printf("WARN: audit entry of the takeover: %v", err)
+		}
+		if err := eventlog.Write(ctx, db, eventlog.CodeFailoverTookOver, map[string]string{"reason": t.Why, "backup_id": res.Backup.ID}, time.Now()); err != nil {
+			log.Printf("WARN: event of the takeover: %v", err)
+		}
 	}
 	return res
 }

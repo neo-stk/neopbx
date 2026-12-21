@@ -14,6 +14,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
@@ -197,6 +198,11 @@ func TestAStandbyTakesOverWhenTheActiveServerStops(t *testing.T) {
 	if err != nil || res == nil {
 		t.Fatalf("apply: %v %+v", err, res)
 	}
+	// The takeover goes through the restart with the restore, for its
+	// audit entry in the restored database (#644)
+	if res.TakeOver == nil || res.TakeOver.Why != "automatic" {
+		t.Errorf("the restore does not carry the takeover: %+v", res.TakeOver)
+	}
 	b.open()
 	if got := b.config("fernhill.marker"); got != "made on the active server" {
 		t.Fatalf("the standby does not hold the active server's data: %q", got)
@@ -227,18 +233,22 @@ func TestAStandbyWithoutTheAutomaticRuleOnlyReports(t *testing.T) {
 	if restarts.Load() != 0 || svc.State().Active != ActiveDown {
 		t.Fatalf("without the rule: restarts %d, %+v", restarts.Load(), svc.State())
 	}
-	if err := svc.TakeOver(ctx, "manual"); !errors.Is(err, ErrNoBackup) {
+	if err := svc.TakeOver(ctx, "manual", auditlog.Actor{}); !errors.Is(err, ErrNoBackup) {
 		t.Fatalf("a takeover without a checked backup: %v", err)
 	}
 	pass = passphrase
 	if err := svc.Sync(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.TakeOver(ctx, "manual"); err != nil || restarts.Load() != 1 {
+	if err := svc.TakeOver(ctx, "manual", auditlog.Actor{ID: 7, Name: "olivia", Via: auditlog.ViaSession}); err != nil || restarts.Load() != 1 {
 		t.Fatalf("manual takeover: %v, restarts %d", err, restarts.Load())
 	}
-	if p, err := backup.Pending(b.cfg.DataDir); err != nil || p == nil {
+	p, err := backup.Pending(b.cfg.DataDir)
+	if err != nil || p == nil {
 		t.Fatalf("no restore waits for the restart: %v", err)
+	}
+	if n := p.TakeOver; n == nil || n.Why != "manual" || n.ActorID != 7 || n.ActorName != "olivia" {
+		t.Errorf("the restore does not carry who took over: %+v", n)
 	}
 }
 

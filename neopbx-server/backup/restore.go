@@ -277,6 +277,22 @@ type Plan struct {
 	// the audit entry the server writes once it is done.
 	RequestedBy   string `json:"requested_by"`
 	RequestedByID int64  `json:"requested_by_id"`
+	// TakeOver is the standby's takeover this restore carries out, nil
+	// for a plain restore.
+	TakeOver *TakeOverNote `json:"take_over,omitempty"`
+}
+
+// TakeOverNote is a standby's takeover that its restore carries through
+// the restart: the database it is written in is replaced, so the start
+// that swaps the backup in writes the takeover's audit entry into the
+// restored one.
+type TakeOverNote struct {
+	// Why is "manual" or "automatic".
+	Why       string `json:"why"`
+	ActorID   int64  `json:"actor_id"`
+	ActorName string `json:"actor_name"`
+	Via       string `json:"via"`
+	IP        string `json:"ip"`
 }
 
 type postgresRestore struct {
@@ -442,6 +458,7 @@ type Result struct {
 	RestoredAt    time.Time      `json:"restored_at"`
 	RequestedBy   string         `json:"requested_by"`
 	RequestedByID int64          `json:"requested_by_id"`
+	TakeOver      *TakeOverNote  `json:"take_over,omitempty"`
 }
 
 // Attempt is how the latest restore a start or the local command tried
@@ -616,7 +633,7 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 		return nil, err
 	}
 	res := &Result{Backup: p.Backup, SafetyBackup: p.SafetyBackup, RestoredAt: env.now().UTC(),
-		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID}
+		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID, TakeOver: p.TakeOver}
 	if raw, err := json.Marshal(res); err == nil {
 		_ = writeFileAtomic(filepath.Join(restoreDir(cfg.DataDir), lastFile+".pending"), raw)
 	}
