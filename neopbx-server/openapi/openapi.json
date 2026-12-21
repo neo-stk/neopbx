@@ -11211,7 +11211,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "An id: digits as text."
+                    "description": "An id: digits as text. Empty or missing: the default department, or the caller's only department where it may create accounts when the default is not one."
                   },
                   "role": {
                     "type": "string"
@@ -11476,7 +11476,7 @@
                 "properties": {
                   "username": { "type": "string" },
                   "password": { "type": "string" },
-                  "department_id": { "type": "string", "description": "An id: digits as text." },
+                  "department_id": { "type": "string", "description": "An id: digits as text. Empty or missing: the default department, or the caller's only department where it may create accounts when the default is not one." },
                   "role": { "type": "string" },
                   "email": { "type": "string" },
                   "first_name": { "type": "string" },

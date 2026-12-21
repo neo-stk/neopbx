@@ -50,7 +50,7 @@
 	import { roleList } from '#lib/people/roles-cache.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
-	import { canWrite, session } from '#lib/state/session.svelte.ts';
+	import { canWrite, departmentsWith, holdsIn, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -72,6 +72,15 @@
 
 	let { departments, onclose, onsaved }: Props = $props();
 
+	// The departments the person may add an account to: of the list when
+	// they may read it, else their own (the bootstrap's grants, #150). With
+	// account.create everywhere and no list the server takes the default one
+	const choices = $derived(
+		departments.length > 0
+			? departments.filter((d) => holdsIn('account.create', d.id))
+			: departmentsWith('account.create').map((d) => ({ ...d, is_default: false }))
+	);
+
 	type Devices = 'apps' | 'desk' | 'both';
 
 	const canExtension = canWrite('extension.edit');
@@ -88,7 +97,7 @@
 	const roleOptions = $derived(
 		roles.map((r) => ({ value: r.key, label: roleName(r.key, roleList.list, t) }))
 	);
-	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	const departmentOptions = $derived(choices.map((d) => ({ value: d.id, label: d.name })));
 
 	let addressSetting = $state('');
 	const form = createForm({
@@ -98,7 +107,7 @@
 			email: '',
 			mail: true,
 			username: '',
-			department_id: departments.find((d) => d.is_default)?.id ?? departments[0]?.id ?? '',
+			department_id: choices.find((d) => d.is_default)?.id ?? choices[0]?.id ?? '',
 			number: '',
 			role: 'user',
 			devices: 'apps' as Devices,
@@ -150,7 +159,7 @@
 				last_name: v.last_name.trim(),
 				email: v.email.trim(),
 				...(v.sign_in === 'link' && !v.mail ? { send_mail: false } : {}),
-				department_id: v.department_id || departments[0]?.id || '',
+				department_id: v.department_id || choices[0]?.id || '',
 				role: v.role,
 				...(v.sign_in === 'password' ? { password: v.password } : {}),
 				...(extension ? { extension } : {})
@@ -229,7 +238,7 @@
 		return () => ctrl.abort();
 	});
 
-	const departmentName = $derived(departments.find((d) => d.id === form.values.department_id)?.name ?? '');
+	const departmentName = $derived(choices.find((d) => d.id === form.values.department_id)?.name ?? '');
 
 	const deviceChoices = $derived([
 		{ value: 'apps' as Devices, title: t('people.devices_apps'), description: t('people.devices_apps_hint') },
