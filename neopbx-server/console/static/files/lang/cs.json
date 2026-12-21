@@ -9412,6 +9412,7 @@
     "filter_kind_all": "Všechny události",
     "filter_label": "Zobrazit",
     "inherits": "Limity serveru",
+    "internal_title": "Interní a příchozí hovory",
     "kind": {
       "blocked": "Blokováno",
       "expired": "Skončilo",
@@ -9426,6 +9427,8 @@
     "longest_call": "nejvýše {minutes} min",
     "max_call_minutes": "Nejdelší odchozí hovor v minutách",
     "max_call_minutes_help": "Delší hovor skončí. 0 znamená bez limitu.",
+    "max_internal_call_minutes": "Nejdelší interní nebo příchozí hovor v minutách",
+    "max_internal_call_minutes_help": "Delší hovor skončí. Tísňová volání nikdy. 0 znamená bez limitu.",
     "max_outbound_calls": "Současné odchozí hovory na linku",
     "max_outbound_calls_help": "0 znamená bez limitu.",
     "min_length": "Nejmenší počet znaků",

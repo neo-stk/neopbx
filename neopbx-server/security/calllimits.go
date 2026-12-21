@@ -28,6 +28,9 @@ import (
 //     at once; 0 is no limit.
 //   - MaxCallSeconds is how long an answered outside call may last; 0 is
 //     no limit.
+//   - MaxInternalCallSeconds is how long an answered call that is no
+//     outside call may last: internal calls and calls that came in from a
+//     trunk; 0 is no limit, the default.
 //   - The daily minutes are how many minutes of answered outside calls
 //     one extension may have per day (in the server's time zone) to
 //     national, mobile and international numbers; 0 is no limit. They
@@ -37,6 +40,7 @@ type Limits struct {
 	AllowedCountries          []string `json:"allowed_countries"`
 	MaxOutboundCalls          int      `json:"max_outbound_calls"`
 	MaxCallSeconds            int      `json:"max_call_seconds"`
+	MaxInternalCallSeconds    int      `json:"max_internal_call_seconds"`
 	DailyNationalMinutes      int      `json:"daily_national_minutes"`
 	DailyMobileMinutes        int      `json:"daily_mobile_minutes"`
 	DailyInternationalMinutes int      `json:"daily_international_minutes"`
@@ -56,6 +60,7 @@ type DepartmentLimits struct {
 	AllowedCountries          *[]string `json:"allowed_countries"`
 	MaxOutboundCalls          *int      `json:"max_outbound_calls"`
 	MaxCallSeconds            *int      `json:"max_call_seconds"`
+	MaxInternalCallSeconds    *int      `json:"max_internal_call_seconds"`
 	DailyNationalMinutes      *int      `json:"daily_national_minutes"`
 	DailyMobileMinutes        *int      `json:"daily_mobile_minutes"`
 	DailyInternationalMinutes *int      `json:"daily_international_minutes"`
@@ -110,6 +115,7 @@ func (l Limits) Check() error {
 	}{
 		{l.MaxOutboundCalls, MaxOutboundCallsLimit, "max_outbound_calls"},
 		{l.MaxCallSeconds, MaxCallSecondsLimit, "max_call_seconds"},
+		{l.MaxInternalCallSeconds, MaxCallSecondsLimit, "max_internal_call_seconds"},
 		{l.DailyNationalMinutes, MaxDailyMinutes, "daily_national_minutes"},
 		{l.DailyMobileMinutes, MaxDailyMinutes, "daily_mobile_minutes"},
 		{l.DailyInternationalMinutes, MaxDailyMinutes, "daily_international_minutes"},
@@ -135,6 +141,7 @@ func (d DepartmentLimits) Check() error {
 	}{
 		{d.MaxOutboundCalls, MaxOutboundCallsLimit, "max_outbound_calls"},
 		{d.MaxCallSeconds, MaxCallSecondsLimit, "max_call_seconds"},
+		{d.MaxInternalCallSeconds, MaxCallSecondsLimit, "max_internal_call_seconds"},
 		{d.DailyNationalMinutes, MaxDailyMinutes, "daily_national_minutes"},
 		{d.DailyMobileMinutes, MaxDailyMinutes, "daily_mobile_minutes"},
 		{d.DailyInternationalMinutes, MaxDailyMinutes, "daily_international_minutes"},
@@ -161,6 +168,7 @@ func (l Limits) Merge(d DepartmentLimits) Limits {
 	}
 	pick(&out.MaxOutboundCalls, d.MaxOutboundCalls)
 	pick(&out.MaxCallSeconds, d.MaxCallSeconds)
+	pick(&out.MaxInternalCallSeconds, d.MaxInternalCallSeconds)
 	pick(&out.DailyNationalMinutes, d.DailyNationalMinutes)
 	pick(&out.DailyMobileMinutes, d.DailyMobileMinutes)
 	pick(&out.DailyInternationalMinutes, d.DailyInternationalMinutes)
@@ -305,6 +313,11 @@ func (c *CallLimits) MaxDuration(u engine.Extension) time.Duration {
 	return time.Duration(c.limitsOf(c.snap.Load(), u.DepartmentID).MaxCallSeconds) * time.Second
 }
 
+// MaxInternalDuration implements engine.CallGuard.
+func (c *CallLimits) MaxInternalDuration(u engine.Extension) time.Duration {
+	return time.Duration(c.limitsOf(c.snap.Load(), u.DepartmentID).MaxInternalCallSeconds) * time.Second
+}
+
 func (c *CallLimits) zone() *time.Location {
 	if c.Zone != nil {
 		if z := c.Zone(); z != nil {
@@ -368,7 +381,7 @@ func intArg(v *int) any {
 // ListDepartmentLimits reads the departments that set limits of their
 // own. With ids, only those departments.
 func ListDepartmentLimits(ctx context.Context, q store.Querier) ([]DepartmentLimits, error) {
-	rows, err := q.Query(ctx, `SELECT department_id, allowed_countries, max_outbound_calls, max_call_seconds,
+	rows, err := q.Query(ctx, `SELECT department_id, allowed_countries, max_outbound_calls, max_call_seconds, max_internal_call_seconds,
 		daily_national_minutes, daily_mobile_minutes, daily_international_minutes FROM department_call_limits ORDER BY department_id`)
 	if err != nil {
 		return nil, err
@@ -378,12 +391,13 @@ func ListDepartmentLimits(ctx context.Context, q store.Querier) ([]DepartmentLim
 	for rows.Next() {
 		var id int64
 		var countries sql.NullString
-		var calls, secs, nat, mob, intl sql.NullInt64
-		if err := rows.Scan(&id, &countries, &calls, &secs, &nat, &mob, &intl); err != nil {
+		var calls, secs, internal, nat, mob, intl sql.NullInt64
+		if err := rows.Scan(&id, &countries, &calls, &secs, &internal, &nat, &mob, &intl); err != nil {
 			return nil, err
 		}
 		d := DepartmentLimits{DepartmentID: strconv.FormatInt(id, 10), MaxOutboundCalls: nullInt(calls), MaxCallSeconds: nullInt(secs),
-			DailyNationalMinutes: nullInt(nat), DailyMobileMinutes: nullInt(mob), DailyInternationalMinutes: nullInt(intl)}
+			MaxInternalCallSeconds: nullInt(internal),
+			DailyNationalMinutes:   nullInt(nat), DailyMobileMinutes: nullInt(mob), DailyInternationalMinutes: nullInt(intl)}
 		if countries.Valid {
 			list := []string{}
 			if s := strings.TrimSpace(countries.String); s != "" {
@@ -421,7 +435,7 @@ func SaveDepartmentLimits(ctx context.Context, tx *store.Tx, now time.Time, depa
 	if _, err := tx.Exec(ctx, `DELETE FROM department_call_limits WHERE department_id = ?`, departmentID); err != nil {
 		return err
 	}
-	if d.AllowedCountries == nil && d.MaxOutboundCalls == nil && d.MaxCallSeconds == nil && d.DailyNationalMinutes == nil &&
+	if d.AllowedCountries == nil && d.MaxOutboundCalls == nil && d.MaxCallSeconds == nil && d.MaxInternalCallSeconds == nil && d.DailyNationalMinutes == nil &&
 		d.DailyMobileMinutes == nil && d.DailyInternationalMinutes == nil {
 		return nil
 	}
@@ -432,8 +446,9 @@ func SaveDepartmentLimits(ctx context.Context, tx *store.Tx, now time.Time, depa
 		countries = strings.Join(list, ",")
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO department_call_limits (department_id, allowed_countries, max_outbound_calls, max_call_seconds,
-		daily_national_minutes, daily_mobile_minutes, daily_international_minutes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		departmentID, countries, intArg(d.MaxOutboundCalls), intArg(d.MaxCallSeconds), intArg(d.DailyNationalMinutes),
+		max_internal_call_seconds, daily_national_minutes, daily_mobile_minutes, daily_international_minutes, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		departmentID, countries, intArg(d.MaxOutboundCalls), intArg(d.MaxCallSeconds), intArg(d.MaxInternalCallSeconds), intArg(d.DailyNationalMinutes),
 		intArg(d.DailyMobileMinutes), intArg(d.DailyInternationalMinutes), store.TimeValue(now))
 	return err
 }

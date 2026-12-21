@@ -12793,6 +12793,13 @@
           "field": "max_call_seconds"
         },
         {
+          "name": "max-internal-call-seconds",
+          "in": "body",
+          "type": "int",
+          "help": "how long an answered internal or incoming call may last; 0 is no limit",
+          "field": "max_internal_call_seconds"
+        },
+        {
           "name": "daily-national-minutes",
           "in": "body",
           "type": "int",
@@ -12850,6 +12857,13 @@
           "type": "int",
           "help": "how long an answered outside call may last",
           "field": "max_call_seconds"
+        },
+        {
+          "name": "max-internal-call-seconds",
+          "in": "body",
+          "type": "int",
+          "help": "how long an answered internal or incoming call may last",
+          "field": "max_internal_call_seconds"
         },
         {
           "name": "daily-national-minutes",

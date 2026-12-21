@@ -44,6 +44,8 @@ func (g *limitGuard) spend(e164 string) {
 
 func (g *limitGuard) MaxDuration(engine.Extension) time.Duration { return 0 }
 
+func (g *limitGuard) MaxInternalDuration(engine.Extension) time.Duration { return 0 }
+
 // Bob talks to alice, holds her and calls an outside number at the
 // carrier simulator that rings. His phone then joins the two calls while
 // the outside number still rings (REFER with Replaces, the number in

@@ -9413,6 +9413,7 @@
     "filter_kind_all": "Wszystkie zdarzenia",
     "filter_label": "Pokaż",
     "inherits": "Limity serwera",
+    "internal_title": "Połączenia wewnętrzne i przychodzące",
     "kind": {
       "blocked": "Zablokowano",
       "expired": "Zakończono",
@@ -9427,6 +9428,8 @@
     "longest_call": "najwyżej {minutes} min",
     "max_call_minutes": "Najdłuższe połączenie zewnętrzne w minutach",
     "max_call_minutes_help": "Dłuższe połączenie zostaje zakończone. 0 oznacza brak limitu.",
+    "max_internal_call_minutes": "Najdłuższe połączenie wewnętrzne lub przychodzące w minutach",
+    "max_internal_call_minutes_help": "Dłuższe połączenie zostaje zakończone. Połączenia alarmowe nigdy. 0 oznacza brak limitu.",
     "max_outbound_calls": "Jednoczesne połączenia zewnętrzne na numer",
     "max_outbound_calls_help": "0 oznacza brak limitu.",
     "min_length": "Minimalna liczba znaków",

@@ -9414,6 +9414,7 @@
     "filter_kind_all": "كل الأحداث",
     "filter_label": "عرض",
     "inherits": "حدود الخادم",
+    "internal_title": "المكالمات الداخلية والواردة",
     "kind": {
       "blocked": "حُظر",
       "expired": "انتهى",
@@ -9428,6 +9429,8 @@
     "longest_call": "{minutes} دقيقة على الأكثر",
     "max_call_minutes": "أطول مكالمة خارجية بالدقائق",
     "max_call_minutes_help": "تنتهي المكالمة الأطول. القيمة 0 تعني بلا حد.",
+    "max_internal_call_minutes": "أطول مكالمة داخلية أو واردة بالدقائق",
+    "max_internal_call_minutes_help": "تنتهي المكالمة الأطول. مكالمات الطوارئ لا تنتهي أبدًا. القيمة 0 تعني بلا حد.",
     "max_outbound_calls": "المكالمات الخارجية المتزامنة لكل رقم داخلي",
     "max_outbound_calls_help": "القيمة 0 تعني بلا حد.",
     "min_length": "أقل عدد من الأحرف",

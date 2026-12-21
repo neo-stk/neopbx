@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Alle hendelser",
     "filter_label": "Vis",
     "inherits": "Serverens grenser",
+    "internal_title": "Interne og innkommende samtaler",
     "kind": {
       "blocked": "Blokkert",
       "expired": "Avsluttet",
@@ -9425,6 +9426,8 @@
     "longest_call": "høyst {minutes} minutter",
     "max_call_minutes": "Lengste eksterne samtale i minutter",
     "max_call_minutes_help": "En lengre samtale avsluttes. 0 betyr ingen grense.",
+    "max_internal_call_minutes": "Lengste interne eller innkommende samtale i minutter",
+    "max_internal_call_minutes_help": "En lengre samtale avsluttes. Nødanrop aldri. 0 betyr ingen grense.",
     "max_outbound_calls": "Samtidige eksterne samtaler per internnummer",
     "max_outbound_calls_help": "0 betyr ingen grense.",
     "min_length": "Minste antall tegn",

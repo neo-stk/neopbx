@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Alle Ereignisse",
     "filter_label": "Zeigen",
     "inherits": "Die Grenzen des Servers",
+    "internal_title": "Interne und eingehende Anrufe",
     "kind": {
       "blocked": "Gesperrt",
       "expired": "Beendet",
@@ -9425,6 +9426,8 @@
     "longest_call": "höchstens {minutes} Minuten",
     "max_call_minutes": "Längster externer Anruf in Minuten",
     "max_call_minutes_help": "Ein längerer Anruf endet. 0 heißt keine Grenze.",
+    "max_internal_call_minutes": "Längster interner oder eingehender Anruf in Minuten",
+    "max_internal_call_minutes_help": "Ein längerer Anruf endet. Notrufe nie. 0 heißt keine Grenze.",
     "max_outbound_calls": "Externe Anrufe gleichzeitig je Nebenstelle",
     "max_outbound_calls_help": "0 heißt keine Grenze.",
     "min_length": "Mindestanzahl Zeichen",

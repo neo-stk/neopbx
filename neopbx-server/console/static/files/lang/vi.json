@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Tất cả sự kiện",
     "filter_label": "Hiển thị",
     "inherits": "Giới hạn của máy chủ",
+    "internal_title": "Cuộc gọi nội bộ và cuộc gọi đến",
     "kind": {
       "blocked": "Đã chặn",
       "expired": "Đã kết thúc",
@@ -9425,6 +9426,8 @@
     "longest_call": "tối đa {minutes} phút",
     "max_call_minutes": "Cuộc gọi ra ngoài dài nhất tính bằng phút",
     "max_call_minutes_help": "Cuộc gọi dài hơn sẽ kết thúc. 0 là không giới hạn.",
+    "max_internal_call_minutes": "Cuộc gọi nội bộ hoặc gọi đến dài nhất tính bằng phút",
+    "max_internal_call_minutes_help": "Cuộc gọi dài hơn sẽ kết thúc. Cuộc gọi khẩn cấp thì không bao giờ. 0 là không giới hạn.",
     "max_outbound_calls": "Cuộc gọi ra ngoài cùng lúc mỗi máy nhánh",
     "max_outbound_calls_help": "0 là không giới hạn.",
     "min_length": "Số ký tự tối thiểu",

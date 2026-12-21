@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Todos los eventos",
     "filter_label": "Mostrar",
     "inherits": "Los límites del servidor",
+    "internal_title": "Llamadas internas y entrantes",
     "kind": {
       "blocked": "Bloqueada",
       "expired": "Terminado",
@@ -9425,6 +9426,8 @@
     "longest_call": "como mucho {minutes} minutos",
     "max_call_minutes": "Llamada externa más larga en minutos",
     "max_call_minutes_help": "Una llamada más larga termina. 0 es sin límite.",
+    "max_internal_call_minutes": "Llamada interna o entrante más larga en minutos",
+    "max_internal_call_minutes_help": "Una llamada más larga termina. Las de emergencia nunca. 0 es sin límite.",
     "max_outbound_calls": "Llamadas externas simultáneas por extensión",
     "max_outbound_calls_help": "0 es sin límite.",
     "min_length": "Mínimo de caracteres",

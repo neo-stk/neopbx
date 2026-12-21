@@ -9411,6 +9411,7 @@
     "filter_kind_all": "所有事件",
     "filter_label": "顯示",
     "inherits": "伺服器的限制",
+    "internal_title": "內部通話與來電",
     "kind": {
       "blocked": "已封鎖",
       "expired": "已結束",
@@ -9425,6 +9426,8 @@
     "longest_call": "最長 {minutes} 分鐘",
     "max_call_minutes": "最長外線通話（分鐘）",
     "max_call_minutes_help": "更長的通話會被結束。0 表示不限。",
+    "max_internal_call_minutes": "最長內部通話或來電（分鐘）",
+    "max_internal_call_minutes_help": "更長的通話會被結束。緊急電話不會。0 表示不限。",
     "max_outbound_calls": "每個分機的同時外線通話數",
     "max_outbound_calls_help": "0 表示不限。",
     "min_length": "最少字元數",

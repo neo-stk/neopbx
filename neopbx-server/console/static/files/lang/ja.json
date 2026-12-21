@@ -9411,6 +9411,7 @@
     "filter_kind_all": "すべてのイベント",
     "filter_label": "表示",
     "inherits": "サーバーの制限",
+    "internal_title": "内線通話と着信",
     "kind": {
       "blocked": "ブロック",
       "expired": "終了",
@@ -9425,6 +9426,8 @@
     "longest_call": "最長 {minutes} 分",
     "max_call_minutes": "最長の外線通話 (分)",
     "max_call_minutes_help": "これより長い通話は終了します。0 は無制限です。",
+    "max_internal_call_minutes": "最長の内線通話または着信 (分)",
+    "max_internal_call_minutes_help": "これより長い通話は終了します。緊急通報は終了しません。0 は無制限です。",
     "max_outbound_calls": "内線ごとの同時外線通話数",
     "max_outbound_calls_help": "0 は無制限です。",
     "min_length": "最小文字数",

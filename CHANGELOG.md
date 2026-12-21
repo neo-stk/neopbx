@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Added
+- A longest internal or incoming call (Settings › Security, **More call limits**;
+  `max_internal_call_seconds` in the call limits, for the server and each department): an answered
+  internal call, a call over a bridge or a call that came in from a trunk ends after it. It is off
+  by default, so nothing changes for an existing installation until it is set. Emergency calls never
+  end by it (#406).
+
 ### Changed
 - The audit entry `extension.left_company` of a move to another company gives with each record it
   names what it takes to set it up again: a forward's conditions and target, a recording rule's

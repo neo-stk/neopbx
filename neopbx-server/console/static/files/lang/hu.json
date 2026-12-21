@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Minden esemény",
     "filter_label": "Megjelenítés",
     "inherits": "A szerver korlátai",
+    "internal_title": "Belső és bejövő hívások",
     "kind": {
       "blocked": "Letiltva",
       "expired": "Lejárt",
@@ -9425,6 +9426,8 @@
     "longest_call": "legfeljebb {minutes} perc",
     "max_call_minutes": "Leghosszabb külső hívás percben",
     "max_call_minutes_help": "A hosszabb hívás véget ér. A 0 azt jelenti, nincs korlát.",
+    "max_internal_call_minutes": "Leghosszabb belső vagy bejövő hívás percben",
+    "max_internal_call_minutes_help": "A hosszabb hívás véget ér. A segélyhívás soha. A 0 azt jelenti, nincs korlát.",
     "max_outbound_calls": "Egyidejű külső hívások mellékenként",
     "max_outbound_calls_help": "A 0 azt jelenti, nincs korlát.",
     "min_length": "Karakterek legkisebb száma",

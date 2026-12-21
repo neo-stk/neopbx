@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Tüm olaylar",
     "filter_label": "Göster",
     "inherits": "Sunucunun sınırları",
+    "internal_title": "Dahili ve gelen aramalar",
     "kind": {
       "blocked": "Engellendi",
       "expired": "Sona erdi",
@@ -9425,6 +9426,8 @@
     "longest_call": "en fazla {minutes} dakika",
     "max_call_minutes": "Dakika olarak en uzun dış arama",
     "max_call_minutes_help": "Daha uzun bir arama sona erer. 0 sınır yok demektir.",
+    "max_internal_call_minutes": "Dakika olarak en uzun dahili veya gelen arama",
+    "max_internal_call_minutes_help": "Daha uzun bir arama sona erer. Acil aramalar asla. 0 sınır yok demektir.",
     "max_outbound_calls": "Dahili başına eş zamanlı dış arama",
     "max_outbound_calls_help": "0 sınır yok demektir.",
     "min_length": "En az karakter sayısı",

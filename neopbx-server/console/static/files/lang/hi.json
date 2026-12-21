@@ -9411,6 +9411,7 @@
     "filter_kind_all": "सभी घटनाएँ",
     "filter_label": "दिखाएँ",
     "inherits": "सर्वर की सीमाएँ",
+    "internal_title": "आंतरिक और आने वाली कॉल",
     "kind": {
       "blocked": "ब्लॉक",
       "expired": "समाप्त",
@@ -9425,6 +9426,8 @@
     "longest_call": "अधिकतम {minutes} मिनट",
     "max_call_minutes": "सबसे लंबी बाहरी कॉल मिनटों में",
     "max_call_minutes_help": "लंबी कॉल समाप्त हो जाती है। 0 का मतलब कोई सीमा नहीं।",
+    "max_internal_call_minutes": "सबसे लंबी आंतरिक या आने वाली कॉल मिनटों में",
+    "max_internal_call_minutes_help": "लंबी कॉल समाप्त हो जाती है। आपातकालीन कॉल कभी नहीं। 0 का मतलब कोई सीमा नहीं।",
     "max_outbound_calls": "प्रति एक्सटेंशन एक साथ बाहरी कॉल",
     "max_outbound_calls_help": "0 का मतलब कोई सीमा नहीं।",
     "min_length": "कम से कम अक्षर",

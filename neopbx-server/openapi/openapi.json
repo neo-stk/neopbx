@@ -38289,6 +38289,12 @@
                     "maximum": 604800,
                     "description": "How long an answered outside call may last; 0 is no limit."
                   },
+                  "max_internal_call_seconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 604800,
+                    "description": "How long an answered call that is no outside call may last: an internal call or one that came in from a trunk; 0 is no limit, the default. Emergency calls have no limit."
+                  },
                   "daily_national_minutes": {
                     "type": "integer",
                     "minimum": 0,
@@ -38399,6 +38405,11 @@
                     "description": "null takes the server's value."
                   },
                   "max_call_seconds": {
+                    "type": ["integer", "null"],
+                    "minimum": 0,
+                    "description": "null takes the server's value."
+                  },
+                  "max_internal_call_seconds": {
                     "type": ["integer", "null"],
                     "minimum": 0,
                     "description": "null takes the server's value."
@@ -80538,7 +80549,7 @@
       "SecurityCallLimits": {
         "type": "object",
         "description": "Limits of outside calls per extension; 0 is no limit.",
-        "required": ["allowed_countries", "max_outbound_calls", "max_call_seconds", "daily_national_minutes", "daily_mobile_minutes", "daily_international_minutes"],
+        "required": ["allowed_countries", "max_outbound_calls", "max_call_seconds", "max_internal_call_seconds", "daily_national_minutes", "daily_mobile_minutes", "daily_international_minutes"],
         "additionalProperties": false,
         "properties": {
           "allowed_countries": {
@@ -80560,6 +80571,12 @@
             "maximum": 604800,
             "description": "How long an answered outside call may last; 0 is no limit."
           },
+          "max_internal_call_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800,
+            "description": "How long an answered call that is no outside call may last: an internal call or one that came in from a trunk; 0 is no limit, the default. Emergency calls have no limit."
+          },
           "daily_national_minutes": {
             "type": "integer",
             "minimum": 0,
@@ -80580,7 +80597,7 @@
       "SecurityDepartmentLimits": {
         "type": "object",
         "description": "A department's own limits.",
-        "required": ["department_id", "allowed_countries", "max_outbound_calls", "max_call_seconds", "daily_national_minutes", "daily_mobile_minutes", "daily_international_minutes"],
+        "required": ["department_id", "allowed_countries", "max_outbound_calls", "max_call_seconds", "max_internal_call_seconds", "daily_national_minutes", "daily_mobile_minutes", "daily_international_minutes"],
         "additionalProperties": false,
         "properties": {
           "department_id": {
@@ -80599,6 +80616,11 @@
             "description": "null takes the server's value."
           },
           "max_call_seconds": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "null takes the server's value."
+          },
+          "max_internal_call_seconds": {
             "type": ["integer", "null"],
             "minimum": 0,
             "description": "null takes the server's value."

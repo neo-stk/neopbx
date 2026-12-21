@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Alla händelser",
     "filter_label": "Visa",
     "inherits": "Serverns gränser",
+    "internal_title": "Interna och inkommande samtal",
     "kind": {
       "blocked": "Blockerad",
       "expired": "Avslutad",
@@ -9425,6 +9426,8 @@
     "longest_call": "högst {minutes} minuter",
     "max_call_minutes": "Längsta externa samtal i minuter",
     "max_call_minutes_help": "Ett längre samtal avslutas. 0 betyder ingen gräns.",
+    "max_internal_call_minutes": "Längsta interna eller inkommande samtal i minuter",
+    "max_internal_call_minutes_help": "Ett längre samtal avslutas. Nödsamtal aldrig. 0 betyder ingen gräns.",
     "max_outbound_calls": "Samtidiga externa samtal per anknytning",
     "max_outbound_calls_help": "0 betyder ingen gräns.",
     "min_length": "Minsta antal tecken",

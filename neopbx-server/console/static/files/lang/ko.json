@@ -9411,6 +9411,7 @@
     "filter_kind_all": "모든 이벤트",
     "filter_label": "표시",
     "inherits": "서버 제한",
+    "internal_title": "내부 통화와 수신 통화",
     "kind": {
       "blocked": "차단",
       "expired": "종료",
@@ -9425,6 +9426,8 @@
     "longest_call": "최대 {minutes}분",
     "max_call_minutes": "가장 긴 외부 통화(분)",
     "max_call_minutes_help": "더 긴 통화는 끊깁니다. 0이면 제한이 없습니다.",
+    "max_internal_call_minutes": "가장 긴 내부 또는 수신 통화(분)",
+    "max_internal_call_minutes_help": "더 긴 통화는 끊깁니다. 긴급 통화는 끊기지 않습니다. 0이면 제한이 없습니다.",
     "max_outbound_calls": "내선별 동시 외부 통화",
     "max_outbound_calls_help": "0이면 제한이 없습니다.",
     "min_length": "최소 글자 수",

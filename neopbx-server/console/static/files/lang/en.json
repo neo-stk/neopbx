@@ -9411,6 +9411,7 @@
     "filter_kind_all": "All events",
     "filter_label": "Show",
     "inherits": "The server's limits",
+    "internal_title": "Internal and incoming calls",
     "kind": {
       "blocked": "Blocked",
       "expired": "Ended",
@@ -9425,6 +9426,8 @@
     "longest_call": "at most {minutes} minutes",
     "max_call_minutes": "Longest outside call in minutes",
     "max_call_minutes_help": "A longer call ends. 0 is no limit.",
+    "max_internal_call_minutes": "Longest internal or incoming call in minutes",
+    "max_internal_call_minutes_help": "A longer call ends. Emergency calls never do. 0 is no limit.",
     "max_outbound_calls": "Outside calls at once per extension",
     "max_outbound_calls_help": "0 is no limit.",
     "min_length": "Fewest characters",

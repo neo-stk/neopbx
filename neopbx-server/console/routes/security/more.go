@@ -371,7 +371,7 @@ func (h *handlers) saveLimits(w http.ResponseWriter, r *http.Request) {
 
 func limitDetails(l security.Limits) map[string]any {
 	return map[string]any{"allowed_countries": l.AllowedCountries, "max_outbound_calls": l.MaxOutboundCalls,
-		"max_call_seconds": l.MaxCallSeconds, "daily_national_minutes": l.DailyNationalMinutes,
+		"max_call_seconds": l.MaxCallSeconds, "max_internal_call_seconds": l.MaxInternalCallSeconds, "daily_national_minutes": l.DailyNationalMinutes,
 		"daily_mobile_minutes": l.DailyMobileMinutes, "daily_international_minutes": l.DailyInternationalMinutes}
 }
 

@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Alle hændelser",
     "filter_label": "Vis",
     "inherits": "Serverens grænser",
+    "internal_title": "Interne og indgående opkald",
     "kind": {
       "blocked": "Blokeret",
       "expired": "Udløbet",
@@ -9425,6 +9426,8 @@
     "longest_call": "højst {minutes} minutter",
     "max_call_minutes": "Længste eksterne opkald i minutter",
     "max_call_minutes_help": "Et længere opkald afsluttes. 0 betyder ingen grænse.",
+    "max_internal_call_minutes": "Længste interne eller indgående opkald i minutter",
+    "max_internal_call_minutes_help": "Et længere opkald afsluttes. Nødopkald aldrig. 0 betyder ingen grænse.",
     "max_outbound_calls": "Samtidige eksterne opkald pr. lokalnummer",
     "max_outbound_calls_help": "0 betyder ingen grænse.",
     "min_length": "Mindste antal tegn",

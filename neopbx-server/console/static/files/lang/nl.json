@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Alle gebeurtenissen",
     "filter_label": "Tonen",
     "inherits": "De limieten van de server",
+    "internal_title": "Interne en inkomende gesprekken",
     "kind": {
       "blocked": "Geblokkeerd",
       "expired": "Beëindigd",
@@ -9425,6 +9426,8 @@
     "longest_call": "hoogstens {minutes} minuten",
     "max_call_minutes": "Langste extern gesprek in minuten",
     "max_call_minutes_help": "Een langer gesprek eindigt. 0 is geen limiet.",
+    "max_internal_call_minutes": "Langste interne of inkomende gesprek in minuten",
+    "max_internal_call_minutes_help": "Een langer gesprek eindigt. Een noodoproep nooit. 0 is geen limiet.",
     "max_outbound_calls": "Externe gesprekken tegelijk per toestel",
     "max_outbound_calls_help": "0 is geen limiet.",
     "min_length": "Minimaal aantal tekens",

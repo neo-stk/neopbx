@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Kaikki tapahtumat",
     "filter_label": "Näytä",
     "inherits": "Palvelimen rajat",
+    "internal_title": "Sisäiset ja saapuvat puhelut",
     "kind": {
       "blocked": "Estetty",
       "expired": "Päättynyt",
@@ -9425,6 +9426,8 @@
     "longest_call": "enintään {minutes} min",
     "max_call_minutes": "Pisin ulkopuhelu minuutteina",
     "max_call_minutes_help": "Pidempi puhelu päättyy. 0 tarkoittaa, ettei rajaa ole.",
+    "max_internal_call_minutes": "Pisin sisäinen tai saapuva puhelu minuutteina",
+    "max_internal_call_minutes_help": "Pidempi puhelu päättyy. Hätäpuhelut eivät koskaan. 0 tarkoittaa, ettei rajaa ole.",
     "max_outbound_calls": "Samanaikaiset ulkopuhelut alanumeroa kohden",
     "max_outbound_calls_help": "0 tarkoittaa, ettei rajaa ole.",
     "min_length": "Merkkien vähimmäismäärä",

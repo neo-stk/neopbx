@@ -9412,6 +9412,7 @@
     "filter_kind_all": "Toate evenimentele",
     "filter_label": "Arată",
     "inherits": "Limitele serverului",
+    "internal_title": "Apeluri interne și primite",
     "kind": {
       "blocked": "Blocată",
       "expired": "Încheiată",
@@ -9426,6 +9427,8 @@
     "longest_call": "cel mult {minutes} min",
     "max_call_minutes": "Cel mai lung apel extern în minute",
     "max_call_minutes_help": "Un apel mai lung se încheie. 0 înseamnă fără limită.",
+    "max_internal_call_minutes": "Cel mai lung apel intern sau primit în minute",
+    "max_internal_call_minutes_help": "Un apel mai lung se încheie. Apelurile de urgență niciodată. 0 înseamnă fără limită.",
     "max_outbound_calls": "Apeluri externe simultane pe interior",
     "max_outbound_calls_help": "0 înseamnă fără limită.",
     "min_length": "Număr minim de caractere",

@@ -9411,6 +9411,7 @@
     "filter_kind_all": "Semua peristiwa",
     "filter_label": "Tampilkan",
     "inherits": "Batas server",
+    "internal_title": "Panggilan internal dan masuk",
     "kind": {
       "blocked": "Diblokir",
       "expired": "Berakhir",
@@ -9425,6 +9426,8 @@
     "longest_call": "paling lama {minutes} menit",
     "max_call_minutes": "Panggilan keluar terlama dalam menit",
     "max_call_minutes_help": "Panggilan yang lebih lama berakhir. 0 berarti tanpa batas.",
+    "max_internal_call_minutes": "Panggilan internal atau masuk terlama dalam menit",
+    "max_internal_call_minutes_help": "Panggilan yang lebih lama berakhir. Panggilan darurat tidak pernah. 0 berarti tanpa batas.",
     "max_outbound_calls": "Panggilan keluar bersamaan per ekstensi",
     "max_outbound_calls_help": "0 berarti tanpa batas.",
     "min_length": "Jumlah karakter minimum",
