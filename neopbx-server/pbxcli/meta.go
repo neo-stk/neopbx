@@ -47,11 +47,13 @@ type tokenInfo struct {
 		ExpiresAt any    `json:"expires_at"`
 	} `json:"api_token"`
 	Account struct {
-		Username    string `json:"username"`
-		SystemRole  string `json:"system_role"`
-		Memberships []struct {
+		Username        string `json:"username"`
+		SystemRole      string `json:"system_role"`
+		SystemRoleLabel string `json:"system_role_label"`
+		Memberships     []struct {
 			DepartmentName string `json:"department_name"`
 			Role           string `json:"role"`
+			RoleLabel      string `json:"role_label"`
 		} `json:"memberships"`
 	} `json:"account"`
 	Permissions []string `json:"permissions"`
@@ -61,19 +63,28 @@ type tokenInfo struct {
 func (t *tokenInfo) hint() string { return TokenPrefix + t.APIToken.ID + "_…" }
 
 // roles names the account's roles: the system role, then the role in each
-// department ("system_admin; manager in Sales").
+// department ("System admin; Manager in Sales"). A role shows by the name the
+// server gives it in the request's language; the key stands in when the
+// server sends no name.
 func (t *tokenInfo) roles() string {
 	var parts []string
 	if t.Account.SystemRole != "" {
-		parts = append(parts, t.Account.SystemRole)
+		parts = append(parts, nameOrKey(t.Account.SystemRoleLabel, t.Account.SystemRole))
 	}
 	for _, m := range t.Account.Memberships {
-		parts = append(parts, m.Role+" in "+m.DepartmentName)
+		parts = append(parts, nameOrKey(m.RoleLabel, m.Role)+" in "+m.DepartmentName)
 	}
 	if len(parts) == 0 {
 		return "no role"
 	}
 	return strings.Join(parts, "; ")
+}
+
+func nameOrKey(name, key string) string {
+	if name != "" {
+		return name
+	}
+	return key
 }
 
 // currentToken asks the server about the token in use. A refusal comes

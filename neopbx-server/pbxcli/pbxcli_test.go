@@ -539,7 +539,20 @@ func tokenAnswer(r *http.Request) (int, string) {
 	if r.Header.Get("Authorization") != "Bearer "+testToken {
 		return 401, `{"success":false,"error":"The API token is not valid.","code":"token_invalid"}`
 	}
-	return 200, `{"success":true,"data":{"api_token":{"id":"abcdef","name":"ci","full":false,"read_only":true,"expires_at":null},"account":{"username":"ann","system_role":"","memberships":[{"department_name":"Sales","role":"manager"}]},"permissions":["extension.view"]}}`
+	return 200, `{"success":true,"data":{"api_token":{"id":"abcdef","name":"ci","full":false,"read_only":true,"expires_at":null},"account":{"username":"ann","system_role":"","memberships":[{"department_name":"Sales","role":"manager","role_label":"Manager"}]},"permissions":["extension.view"]}}`
+}
+
+// A role shows by its name, the key only when the server sends no name
+// (#119).
+func TestRolesShowTheirNamesAndFallBackToTheKey(t *testing.T) {
+	var info tokenInfo
+	if err := json.Unmarshal([]byte(`{"account":{"system_role":"system_admin","system_role_label":"System admin","memberships":[`+
+		`{"department_name":"Sales","role":"manager","role_label":"Manager"},{"department_name":"Support","role":"night_shift","role_label":""}]}}`), &info); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := info.roles(), "System admin; Manager in Sales; night_shift in Support"; got != want {
+		t.Errorf("roles = %q, want %q", got, want)
+	}
 }
 
 func TestLoginChecksTheTokenAndSavesIt(t *testing.T) {
@@ -568,7 +581,7 @@ func TestLoginChecksTheTokenAndSavesIt(t *testing.T) {
 		t.Errorf("a certificate nobody trusts: %d %s", code, stderr)
 	}
 	code, stdout, stderr := runTest(t, env, testToken+"\n", "login", "--url", f.srv.URL+"/", "--insecure", "--ca-cert", ca)
-	if code != 0 || !strings.Contains(stdout, "Signed in to "+f.srv.URL+" as ann (manager in Sales) with the token \"ci\" (npt_abcdef_…)") || !strings.Contains(stderr, "--insecure is not saved") || strings.Contains(stdout+stderr, testSecret) {
+	if code != 0 || !strings.Contains(stdout, "Signed in to "+f.srv.URL+" as ann (Manager in Sales) with the token \"ci\" (npt_abcdef_…)") || !strings.Contains(stderr, "--insecure is not saved") || strings.Contains(stdout+stderr, testSecret) {
 		t.Fatalf("login: %d %s %s", code, stdout, stderr)
 	}
 	last := f.reqs[len(f.reqs)-1]
