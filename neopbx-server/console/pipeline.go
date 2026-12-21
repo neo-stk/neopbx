@@ -28,8 +28,8 @@ type step struct {
 //	sign-in            seam: Seams.Identify sets kit.Who
 //	CSRF token         GET, HEAD and OPTIONS get the token and its cookie
 //	access             seam: Seams.Access loads and checks what the identity may do
-//	rate limits        /api, per address or per person
 //	request language   account, cookie, Accept-Language, default
+//	rate limits        /api, per address or per person (refusals in the language)
 //	no-store           /api answers are not cached unless the route says so
 //	CSRF gate          writes need the token, unless a bearer token signs them
 //	                   or they come without cookies to a route another
@@ -58,8 +58,8 @@ func (s *Server) steps(o Options, protector *csrf.Protector) []step {
 		{"sign-in", seam(o.Seams.Identify)},
 		{"CSRF token", s.csrfProvider(protector)},
 		{"access", seam(o.Seams.Access)},
-		{"rate limits", s.deps.Limits.AppLevel},
 		{"request language", s.language},
+		{"rate limits", s.deps.Limits.AppLevel},
 		{"no-store", middleware.NoStore},
 		{"CSRF gate", s.csrfGate(protector)},
 		{"JSON bodies", middleware.RequireJSON(s.deps.Router.TakesUploadOf)},

@@ -125,7 +125,7 @@
         "changed": 0,
         "keys": 9,
         "name": "chat_waiting",
-        "subject": "An SMS waits for an answer: {destination}"
+        "subject": "An SMS waits for an answer: 600 Support line"
        },
        {
         "changed": 0,
@@ -143,13 +143,13 @@
         "changed": 0,
         "keys": 2,
         "name": "fax_failed",
-        "subject": "Your fax to {to} could not be sent"
+        "subject": "Your fax to +49 30 23125103 could not be sent"
        },
        {
         "changed": 0,
         "keys": 3,
         "name": "fax_forwarded",
-        "subject": "Fax from {from}"
+        "subject": "Fax from +49 30 23125102"
        },
        {
         "changed": 0,
@@ -161,19 +161,19 @@
         "changed": 0,
         "keys": 4,
         "name": "fax_received",
-        "subject": "Fax from {from}"
+        "subject": "Fax from +49 30 23125102"
        },
        {
         "changed": 0,
         "keys": 2,
         "name": "fax_sent",
-        "subject": "Your fax to {to} was sent"
+        "subject": "Your fax to +49 30 23125103 was sent"
        },
        {
         "changed": 0,
         "keys": 5,
         "name": "identity_linked",
-        "subject": "Your account now signs in through {provider}"
+        "subject": "Your account now signs in through Fernhill Login"
        },
        {
         "changed": 0,
@@ -209,25 +209,25 @@
         "changed": 0,
         "keys": 3,
         "name": "queue_agent_logout",
-        "subject": "{agent} was logged out of {queue}"
+        "subject": "Lukas Meyer (203) was logged out of 700 Support"
        },
        {
         "changed": 0,
         "keys": 3,
         "name": "queue_callback_booked",
-        "subject": "Callback booked in {queue}"
+        "subject": "Callback booked in 700 Support"
        },
        {
         "changed": 0,
         "keys": 3,
         "name": "queue_callback_failed",
-        "subject": "Callback to {caller} failed"
+        "subject": "Callback to +49 30 23125101 failed"
        },
        {
         "changed": 0,
         "keys": 6,
         "name": "queue_digest",
-        "subject": "Callers to look at in {queue}"
+        "subject": "Callers to look at in 700 Support"
        },
        {
         "changed": 0,
@@ -257,7 +257,7 @@
         "changed": 0,
         "keys": 7,
         "name": "security_blocked",
-        "subject": "Addresses blocked: {count}"
+        "subject": "Addresses blocked: 3"
        },
        {
         "changed": 0,
@@ -275,7 +275,7 @@
         "changed": 0,
         "keys": 8,
         "name": "system_alert",
-        "subject": "NeoPBX: {event}"
+        "subject": "NeoPBX: The trunk Fernhill SIP is down."
        },
        {
         "changed": 0,
@@ -293,13 +293,13 @@
         "changed": 0,
         "keys": 11,
         "name": "voicemail",
-        "subject": "New voicemail from {caller}"
+        "subject": "New voicemail from +49 30 23125101"
        },
        {
         "changed": 0,
         "keys": 3,
         "name": "voicemail_quota",
-        "subject": "Voicemail is {percent}% full"
+        "subject": "Voicemail is 82% full"
        },
        {
         "changed": 0,

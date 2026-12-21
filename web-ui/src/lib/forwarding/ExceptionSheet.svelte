@@ -129,7 +129,7 @@
 				{#each WEEKDAYS as d (d)}
 					<Checkbox
 						inline
-						label={formatWeekday(d % 7, { short: true })}
+						label={formatWeekday(d % 7, { short: true, words: true })}
 						checked={form.values.days.includes(d)}
 						onchange={(e) => toggleDay(d, e.currentTarget.checked)}
 					/>

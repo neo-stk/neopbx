@@ -10,6 +10,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	LOADING_CONSOLE,
 	RATE_LIMITED,
+	RATE_LIMITED_ADDRESS,
 	loadingConsoleText,
 	rateLimitedText
 } from '../../src/lib/i18n/loading.ts';
@@ -45,5 +46,20 @@ describe('Loading the console before the strings load', () => {
 			'Der Server lehnt Anfragen kurz ab: Von deinem Konto kamen zu viele. Nächster Versuch in 30 s.'
 		);
 		expect(rateLimitedText(null, ['xx'], 5)).toContain('Next try in 5 s.');
+	});
+
+	test('a refusal that counted a network address names the address, not the account (#893)', () => {
+		const files = fs.readdirSync(langDir).filter((f) => f.endsWith('.json'));
+		const want: Record<string, string> = {};
+		for (const f of files)
+			want[f.slice(0, -5)] = JSON.parse(
+				fs.readFileSync(path.join(langDir, f), 'utf8')
+			).shell.rate_limited_address;
+		expect(RATE_LIMITED_ADDRESS).toEqual(want);
+		expect(rateLimitedText(null, ['de-DE'], 30, true)).toContain('Netzwerkadresse');
+		expect(rateLimitedText(null, ['de-DE'], 30, true)).not.toContain('Konto');
+		expect(rateLimitedText(null, ['xx'], 5, true)).toBe(
+			'The server refuses requests for a moment: too many came from your network address, which other people may share. Next try in 5 s.'
+		);
 	});
 });

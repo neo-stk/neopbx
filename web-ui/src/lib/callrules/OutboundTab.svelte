@@ -18,7 +18,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -82,7 +82,7 @@
 			.filter((c) => c.key !== 'callrules.cond_prefix')
 			.map((c) => t(c.key, c.values));
 		const what = ruleChanges(r).map((c) => t(c.key, c.values));
-		return [...when, ...what].join(', ');
+		return formatWords([...when, ...what]);
 	}
 	const movable = (r: OutboundRule) => canEdit && (serverWide || r.department_id !== null);
 	/* A move shifts every rule between the two places; each of them must be one the person may change (#379) */

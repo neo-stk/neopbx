@@ -494,7 +494,9 @@
 			: [])
 	]);
 	const summary = $derived(
-		schedule ? weekSummary(schedule.hours, (i) => formatWeekday((i + 1) % 7, { short: true }), t) : ''
+		schedule
+			? weekSummary(schedule.hours, (i) => formatWeekday((i + 1) % 7, { short: true, words: true }), t)
+			: ''
 	);
 	/** The saved path's step after the first, for a person's forwarding */
 	const personNext = $derived(

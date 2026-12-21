@@ -94,7 +94,7 @@
     "kind": "json",
     "json": {
      "code": "permission_denied",
-     "error": "Your permission does not reach this record.",
+     "error": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
      "success": false
     }
    }

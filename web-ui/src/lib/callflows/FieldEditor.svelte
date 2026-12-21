@@ -518,7 +518,7 @@
 				<div class="days" role="group" aria-label={t('callflows.days_of', { n: String(i + 1) })}>
 					{#each DAYS as d (d)}
 						<Checkbox
-							label={formatWeekday(d % 7, { short: true })}
+							label={formatWeekday(d % 7, { short: true, words: true })}
 							inline
 							checked={(row.days ?? []).includes(d)}
 							{disabled}

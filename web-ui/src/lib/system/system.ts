@@ -199,6 +199,27 @@ export function textName(key: string): string {
 	return key.slice(key.lastIndexOf('.') + 1);
 }
 
+/**
+ * A text's label in the sheet: its kind ("Opening", "Button") when it is the
+ * only one of its kind in the mail, else the kind and the first words of its
+ * default text, so a person tells two openings apart by what they say and
+ * never by their key (#643). A {placeholder} in those words shows as "…".
+ */
+export function textLabel(
+	text: { key: string; default: string },
+	all: readonly { key: string }[],
+	t: (key: string, vars?: Record<string, string>) => string
+): string {
+	const kind = t(textKind(text.key));
+	if (all.filter((x) => textKind(x.key) === textKind(text.key)).length < 2) return kind;
+	const words = text.default
+		.replace(/\{[a-z_]+\}/g, '…')
+		.split(/\s+/)
+		.filter(Boolean);
+	const first = words.slice(0, 6).join(' ') + (words.length > 6 ? '…' : '');
+	return first ? t('system.mail.text_label', { kind, name: first }) : kind;
+}
+
 /** The kind of a text by its name, for its label: subject, lead, button, fact, greeting, footer or other */
 export function textKind(key: string): string {
 	const n = textName(key);

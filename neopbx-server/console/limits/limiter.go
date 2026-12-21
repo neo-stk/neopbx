@@ -207,7 +207,7 @@ func (l *Limiter) writeRefusal(w http.ResponseWriter, r *http.Request, resetSeco
 		message = l.cfg.MessageFor(r)
 	}
 	if message == nil {
-		message = refusal{Error: "Too many requests. Wait a moment and try again.", Code: "rate_limited"}
+		message = newRefusal(r, "rate_limited", "Too many requests. Wait a moment and try again.")
 	}
 	httpx.WriteJSON(w, r, http.StatusTooManyRequests, message)
 }

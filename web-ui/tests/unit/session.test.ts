@@ -9,6 +9,7 @@ import {
 	holdsIn,
 	sectionDenied,
 	session,
+	startRefusedByAddress,
 	startRefusedFor,
 	startSession
 } from '#lib/state/session.svelte.ts';
@@ -121,6 +122,29 @@ describe('startSession', () => {
 		expect(startRefusedFor(await startSession().catch((e: unknown) => e))).toBe(17);
 		expect(session.ready).toBe(false);
 		expect(startRefusedFor(new Error('x'))).toBeNull();
+		vi.unstubAllGlobals();
+	});
+
+	test('a start refused for the network address says so, a start refused for the person does not (#893)', async () => {
+		const refused = (limitedBy: string) =>
+			new Response(
+				JSON.stringify({ success: false, error: 'x', code: 'rate_limited', limited_by: limitedBy }),
+				{
+					status: 429,
+					headers: { 'Retry-After': '9' }
+				}
+			);
+		for (const [by, want] of [
+			['address', true],
+			['person', false]
+		] as const) {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn((url: string) => Promise.resolve(url.includes('strings') ? ok({}) : refused(by)))
+			);
+			expect(startRefusedByAddress(await startSession().catch((e: unknown) => e))).toBe(want);
+		}
+		expect(startRefusedByAddress(new Error('x'))).toBe(false);
 		vi.unstubAllGlobals();
 	});
 

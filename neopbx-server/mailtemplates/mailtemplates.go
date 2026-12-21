@@ -308,6 +308,12 @@ func Sample(name string) string {
 	return name
 }
 
+// FillSamples lays sample values into the {placeholders} of a text, as a
+// preview shows it ("Your fax to +49 30 23125 005 could not be sent").
+func FillSamples(s string) string {
+	return placeholder.ReplaceAllStringFunc(s, func(m string) string { return Sample(m[1 : len(m)-1]) })
+}
+
 // Preview is a template laid out with sample values.
 type Preview struct {
 	Subject, Text, HTML string
@@ -324,9 +330,7 @@ func Render(b *i18n.Bundle, t Template, lang string, texts map[string]string) (P
 		}
 		return b.T(lang, key, nil)
 	}
-	fill := func(s string) string {
-		return placeholder.ReplaceAllStringFunc(s, func(m string) string { return Sample(m[1 : len(m)-1]) })
-	}
+	fill := FillSamples
 	c := brandmail.Content{Lang: lang, RTL: lang == "ar",
 		Greeting: fill(text(Prefix + "greeting")),
 		Footer:   []string{fill(text(Prefix + "footer_auto"))}}

@@ -18,7 +18,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
-	import { changedTexts, textKind, textName, unknownVariables } from '#lib/system/system.ts';
+	import { changedTexts, textLabel, textName, unknownVariables } from '#lib/system/system.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
@@ -150,7 +150,7 @@
 		<form id={formId} class="texts" onsubmit={save} novalidate>
 			{#each tpl.texts as text (text.key)}
 				<Field
-					label={t('system.mail.text_label', { kind: t(textKind(text.key)), name: textName(text.key) })}
+					label={textLabel(text, tpl.texts, t)}
 					hint={text.variables.length
 						? t('system.mail.variables', { names: text.variables.map((v) => `{${v}}`).join(', ') })
 						: t('system.mail.no_variables')}
