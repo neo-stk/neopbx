@@ -128,6 +128,11 @@ asked again, and no new recording starts until it is answered. The recording kee
 of the rule that started it. What a caller said about recording in a call flow is in the call's
 snapshot from the moment they said it, so a "no" holds after a restart in every state of the call.
 
+A track asked for in the few milliseconds before a restart, whose start (`RecordingStarted`) the
+old server never heard of, starts when it was asked for: the snapshot keeps that time, and a span
+paused at the restart mutes the track then. A snoop channel of a stereo track that entered the
+application during the restart gets its recording from the new server.
+
 ### Pausing
 
 A pause mutes every track of the span (`POST /recordings/live/{name}/mute`). Asterisk's recorder
