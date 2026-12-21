@@ -7,10 +7,12 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeoidc"
 )
 
@@ -932,6 +934,72 @@ func TestTheClaimsParameterGetsAuthTimeWhereTheProviderTakesIt(t *testing.T) {
 		reqs := p.Requests()
 		if q := reqs[len(reqs)-1].Query; q.Get("claims") != `{"id_token":{"auth_time":{"essential":true}}}` {
 			t.Errorf("claims parameter: %q", q.Get("claims"))
+		}
+	})
+}
+
+// With a console built for a base path every redirect the sign-in sends
+// stays under it: a refused provider sign-in, the sign-in's way back and
+// its default, a step-up's way back, the provider's sign-out address and
+// the app sign-in's refusal. A way back outside the base, also one that
+// leaves it through dot segments, leads to the console's start (#2563).
+func TestProviderSignInRedirectsStayUnderTheConsolesBasePath(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		page := []byte(`<html><body>app<script>__sveltekit_x = { base: "/pbx", assets: "" };</script></body></html>`)
+		s := newServerWith(t, db, nil, func(o *Options) {
+			o.WebUI = webui.NewFS(fstest.MapFS{"index.html": {Data: page}}, false)
+		})
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, map[string]any{"sign_out_at_provider": true})
+		location := func(c *client, path string) string {
+			t.Helper()
+			a := c.do("GET", path, nil)
+			if a.status != http.StatusFound {
+				t.Fatalf("%s: %d %s", path, a.status, a.raw)
+			}
+			return a.header.Get("Location")
+		}
+		c := s.client("192.0.2.120")
+		// The sign-in page under the base asks for no session
+		if boot := string(c.do("GET", "/console-boot.js", nil).raw); !strings.Contains(boot, `"/pbx/login"`) {
+			t.Errorf("the boot script's public pages are not under the base: %s", boot[strings.LastIndex(boot, "})")+1:])
+		}
+		if got := location(c, "/api/auth/oidc/999/start"); got != "/pbx/login?error=provider_unavailable" {
+			t.Errorf("a provider that is not there sends the browser to %s", got)
+		}
+		if got := location(c, "/api/auth/oidc/callback?state=x&code=y"); got != "/pbx/login?error=sign_in_ended" {
+			t.Errorf("a refused callback sends the browser to %s", got)
+		}
+		if got := location(c, "/api/app/sign-in/provider/browser?ticket=none"); got != "/pbx/login?error=provider_refused" {
+			t.Errorf("a refused app sign-in sends the browser to %s", got)
+		}
+		signIn := func(returnTo string) string {
+			t.Helper()
+			c := s.client("192.0.2.121")
+			start := location(c, "/api/auth/oidc/"+id+"/start?"+url.Values{"return_to": {returnTo}}.Encode())
+			p.Next(mira)
+			back := browse(t, start)
+			return location(c, back.Path+"?"+back.RawQuery)
+		}
+		for returnTo, want := range map[string]string{"": "/pbx/", "/pbx/account?tab=1": "/pbx/account?tab=1", "/users": "/pbx/",
+			"/pbx/../api/auth/logout": "/pbx/", "/pbx/%2e%2e/users": "/pbx/", "/pbxother": "/pbx/", "//evil.example/pbx/": "/pbx/"} {
+			if got := signIn(returnTo); got != want {
+				t.Errorf("a sign-in with the way back %q sends the browser to %s, want %s", returnTo, got, want)
+			}
+		}
+		providerSignIn(t, c, p, id, mira)
+		step := location(c, "/api/auth/oidc/step-up?return_to=/account")
+		p.Next(mira)
+		back := browse(t, step)
+		if got := location(c, back.Path+"?"+back.RawQuery); got != "/pbx/?step_up=done" {
+			t.Errorf("a step-up with a way back outside the base sends the browser to %s", got)
+		}
+		out := c.do("POST", "/api/auth/logout", nil).want(t, 200, "logout").data()
+		u, _ := url.Parse(out["provider_sign_out_url"].(string))
+		if u == nil || u.Query().Get("post_logout_redirect_uri") != "http://example.com/pbx/login" {
+			t.Errorf("sign-out address: %v", out)
 		}
 	})
 }

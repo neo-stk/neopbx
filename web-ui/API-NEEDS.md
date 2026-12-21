@@ -83,8 +83,9 @@ Rules for all of them:
   uploaded logos with their version, `""` for the NeoPBX logo.
 - `signed_in`: the request came with a session cookie the server took. The error pages use it to
   decide whether to start the console.
-- `public_paths`: pages that work without a session. The script skips the bootstrap request on
-  them. Sign-in and first-run setup must be in the list.
+- `public_paths`: pages that work without a session, under the base path of a console built for
+  one (`/pbx/login`). The script skips the bootstrap request on them. Sign-in and first-run setup
+  must be in the list.
 
 The script sets `lang`, `dir`, `data-theme`, `data-theme-mode` and the accessibility attributes on
 `<html>`, keeps the object in `window.__NEOPBX_BOOT__`, and starts the strings request and, outside

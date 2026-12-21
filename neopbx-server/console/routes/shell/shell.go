@@ -36,6 +36,28 @@ var bootHead string
 // PublicPaths are the console pages that work without a session.
 var PublicPaths = []string{"/login", "/setup", "/error", "/set-password", "/confirm-email", "/invite", "/kiosk", "/meet", "/step-up"}
 
+// uiBase is the base path the web app is served under, "" at the root.
+func (h *handlers) uiBase() string {
+	if h.d.UIBase == nil {
+		return ""
+	}
+	return h.d.UIBase()
+}
+
+// publicPaths are PublicPaths as the browser reaches them, under the base
+// path the web app was built for: the boot script compares them with the
+// page's own path (#2563).
+func publicPaths(base string) []string {
+	if base == "" {
+		return PublicPaths
+	}
+	out := make([]string, len(PublicPaths))
+	for i, p := range PublicPaths {
+		out[i] = base + p
+	}
+	return out
+}
+
 type handlers struct {
 	d     *kit.Deps
 	a     *authn.Service
@@ -126,7 +148,7 @@ func (h *handlers) boot(w http.ResponseWriter, r *http.Request) {
 		Lang: lang, Dir: dir(lang), ThemeMode: h.themeMode(r, st.Settings), Palettes: st.Palettes, BrandingRevision: st.Revision,
 		AppName: st.Settings.ShownAppName(), ServerName: gen.ServerName, LogoURL: st.FileURL(branding.KindLogo),
 		LogoDarkURL: st.FileURL(branding.KindLogoDark), SignedIn: authn.CookieSession(r), StringsURL: h.stringsURL(lang),
-		PublicPaths: PublicPaths,
+		PublicPaths: publicPaths(h.uiBase()),
 	}
 	body, err := json.Marshal(obj)
 	if err != nil {
