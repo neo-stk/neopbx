@@ -287,7 +287,7 @@ KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" --load-unchec
 [ "$(cid $SERVER)" != "$server_before" ] || fail "the server was not recreated with its new image"
 [ "$(cid $ASTERISK)" = "$asterisk_before" ] || fail "Asterisk was recreated although its image did not change"
 [ "$(started $ASTERISK)" = "$asterisk_started" ] || fail "Asterisk was restarted by the server's update"
-grep -q "Asterisk's image is unchanged" "$work/update1.out" || fail "the update does not say Asterisk stays"
+grep -q "Asterisk's image and configuration are unchanged" "$work/update1.out" || fail "the update does not say Asterisk stays"
 wait_for "the link after the server's update" 60 connected
 pass "the server runs its new image, Asterisk ran on"
 # The backup before the update, kept as the way back with the images it
