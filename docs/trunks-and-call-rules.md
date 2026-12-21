@@ -140,9 +140,9 @@ number is that emergency call: `*67112` with an outside line `*` is 112, not the
 extension, and any code that starts with `*67` and goes on.
 
 The country is the server's: every company, department and site of one server takes its number
-plan. A site in another country can have that country's emergency numbers and tones, as the next
-section says; everything else about numbers (the area code, how numbers are written and sent, the
-outbound rules) stays the server's.
+plan. A site in another country can have that country's emergency numbers, help lines and tones,
+as the next section says; everything else about numbers (the area code, how numbers are written and
+sent, the outbound rules) stays the server's.
 
 ### A site in another country
 
@@ -176,6 +176,14 @@ setting it on one site sets it on all of them. Read this before you set one:
 - The server's own numbers dialled there go out over the department's line as they are: 110 from
   an Austrian site leaves over the Austrian line as 110 and reaches nobody there. Dial the
   country's own numbers there.
+- The country's help lines count as help lines for these phones, as the server's do: the number is
+  kept nowhere, the call is never recorded and nobody can listen in. Such a call goes out as a
+  number of that country over the department's line, the one its emergency calls take, because
+  only a line in that country reaches its short codes: 3919 from a French site on a German server
+  leaves the French line as 3919, never as a Berlin number. No outbound rule rewrites it and no
+  bridge takes it; barring and the block lists still apply. A number that is a help line in both
+  countries (116 006) goes to the site's country. If that line is off or has outgoing calls off,
+  the call has no route and is refused, still without its number.
 - The caller ID of these phones' emergency calls is the device's own emergency number, else its
   extension's when that extension belongs to the department, else the department's, else each
   line's own number; never the server's. Give the department an emergency number at the site's

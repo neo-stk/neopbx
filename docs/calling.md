@@ -529,7 +529,10 @@ that does not agree with its emergency numbers.
 emergency number (`numbering.Plan.HelpLineForms`, the twin of `EmergencyForms`): `+41 143`,
 `0033 3114`, `0800-111-0-111`, after an outside-line 0 or `#31#`.
 
-A call to a help line is an ordinary call by every rule: barring, block lists, outbound rules and
+A help line of a site's own country, dialled from a phone there, is a help line too, and goes out
+over the site department's line as a number of that country instead of through the outbound rules
+([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). Otherwise a
+call to a help line is an ordinary call by every rule: barring, block lists, outbound rules and
 call limits apply, and a short code goes out as it is (116 123 is no local number after the area
 code, 3114 and 1522 are no numbers the plan would refuse: `Plan.Dialled` and the national dial
 format keep a help line's short code bare). Short service numbers that are neither emergency
