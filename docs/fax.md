@@ -924,8 +924,8 @@ A received fax goes to the box's `mail_to` addresses and, with `mail_members`, t
 it, each in their own language (the server's default language for plain addresses). The PDF is
 attached up to 10 MiB; a larger fax says to open it in the console. The mail queue keeps a
 reference to the fax, not the PDF: each mail reads the PDF from the media folder when it goes out, so
-a fax mailed to many readers is stored once. A fax deleted before its mail goes out is mailed without
-the PDF. The same holds for delivery reports and forwards. Mails need the mail settings
+a fax mailed to many readers is stored once. A fax deleted before its mail goes out is not mailed:
+the mail's text says the PDF is attached, so it shows in the outbox as failed instead. The same holds for delivery reports and forwards. Mails need the mail settings
 ([mail.md](mail.md)); without them faxes are only in the console.
 
 ## Mail to fax
@@ -957,12 +957,15 @@ or after the name (`fax+k7m2q9xwab3d@...` with the number in the subject).
 A mail becomes a fax only when all of this holds, in this order:
 
 1. It has one sender in `From`, and the mail is proven to come from that address's domain:
-   - the receiving mail server's checks: the top `Authentication-Results` header written by the
-     trusted server (`authserv_id`) says `dmarc=pass` for the From domain, or `dkim=pass` with
-     `header.d` equal to it, or `spf=pass` with `smtp.mailfrom` in it. Headers of other servers
-     and every header below the trusted server's top one are ignored, since the receiving server
-     writes its header above the ones a mail arrives with. The mail server must write that header
-     on every mail and remove ones with its own name that a mail arrives with (RFC 8601);
+   - the receiving mail server's checks: the `Authentication-Results` headers written by the
+     trusted server (`authserv_id`) say `dmarc=pass` for the From domain, or `dkim=pass` with
+     `header.d` equal to it, or `spf=pass` with `smtp.mailfrom` in it. The trusted server's
+     headers count from its topmost one down to the first header of another server, so a server
+     that writes one header per filter is read whole; headers of other servers and everything
+     below them are ignored, since the receiving server writes its headers above the ones a mail
+     arrives with. A check that two of these headers report counts only when each of them passed
+     it. The mail server must write its headers on every mail and remove ones with its own name
+     that a mail arrives with (RFC 8601);
    - or the person's secret in the address (`secrets`), compared in constant time.
 
    A From line alone proves nothing. Turning the mailbox on needs at least one of the two.
@@ -1049,13 +1052,17 @@ upload limit in base64 plus 2 MiB is not fetched whole: its header is enough to 
 A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
 tried at the next reading, and the reading goes on with the next mail. After three failures it is
 set aside: marked read, not deleted, with an entry in the server's log, and the last reading's error
-is `fax_mail_skipped`. Mark it unread to have it tried again.
+is `fax_mail_skipped`. Mark it unread to have it tried again. A mail whose header alone is larger
+than that limit is set aside the same way at once, and the reading goes on. A refused mail's log
+line says which part of the proof was missing: no header of the trusted server, no check that
+passed, the trusted server's headers disagreeing, or the line a signature did not cover.
 
 Deleting removes only the mails the reading took when the mail server offers UIDPLUS (RFC 4315) or
 is IMAP4rev2 (`UID EXPUNGE`). Without it IMAP has only `EXPUNGE`, which removes every mail of the
 folder flagged as deleted, also ones another program flagged: give mail to fax a folder of its own,
 or turn `delete` off. Folder names outside ASCII are sent in modified UTF-7, as IMAP4rev1 names
-folders; enter them as the mail program shows them. Every mail taken is remembered for 30 days in `fax_mail_messages`: by a hash of
+folders; enter them as the mail program shows them. A name already in that form (`Eing&AOQ-nge`)
+is sent as it is. Every mail taken is remembered for 30 days in `fax_mail_messages`: by a hash of
 the mail itself while its sender is unproven, and once proven by its Message-ID with the sender and
 the number (the mail itself without a Message-ID). A mail fetched twice, because another program
 marked it unread or it arrived twice, is sent once; a mail to two fax addresses that arrives once

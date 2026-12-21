@@ -453,3 +453,50 @@ func TestTheMailStoreTakesARelayChangeOnlyWithAProof(t *testing.T) {
 		}
 	})
 }
+
+// A queued mail whose attached file was deleted before it went out is not
+// sent, since its text says the file is attached, and not tried again;
+// one whose file is there goes out with it (#2566).
+func TestAMailWhoseAttachmentIsGoneIsNotSent(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	sl := sealer(t)
+	dir := t.TempDir()
+	_ = mail.Store(ctx, db, signinproof.ForTest(), sl, mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}, time.Now())
+	svc := mail.New(mail.Options{Store: db, Sealer: sl, Transport: &mail.Sink{Dir: dir}})
+	svc.SetAttachmentSource("doc", func(ctx context.Context, id string) (mail.Attachment, bool, error) {
+		if id == "gone" {
+			return mail.Attachment{}, false, nil
+		}
+		return mail.Attachment{Data: []byte("%PDF-1.4 kept")}, true, nil
+	})
+	for _, id := range []string{"gone", "kept"} {
+		_ = svc.Enqueue(ctx, db, mail.Mail{Kind: "fax_received", To: id + "@fernhill-it.example", Subject: id, Text: "The fax is attached.",
+			Attachments: []mail.Attachment{{Name: "fax.pdf", ContentType: "application/pdf", Ref: "doc:" + id}}})
+	}
+	if _, err := svc.RunOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+	if len(files) != 1 {
+		t.Fatalf("%d mails went out, want the one with its file", len(files))
+	}
+	raw, _ := os.ReadFile(files[0])
+	var got mail.SinkMail
+	if err := json.Unmarshal(raw, &got); err != nil || got.To != "kept@fernhill-it.example" || len(got.Attachments) != 1 {
+		t.Fatalf("sent %s %v", raw, err)
+	}
+	list, _, _ := svc.Outbox(ctx, 10, 0)
+	failed := 0
+	for _, m := range list {
+		if m.Status == mail.StatusFailed {
+			failed++
+			if m.Subject != "gone" || !strings.Contains(m.LastError, "deleted") {
+				t.Fatalf("the failed mail: %+v", m)
+			}
+		}
+	}
+	if failed != 1 {
+		t.Fatalf("%d failed mails, want the one without its file: %+v", failed, list)
+	}
+}

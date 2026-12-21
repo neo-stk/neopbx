@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // The connection's security.
@@ -499,6 +500,26 @@ func (c *Client) Fetch(uid uint32, header bool) ([]byte, error) {
 	return nil, ErrProtocol
 }
 
+// FetchHeader returns at most max bytes of a mail's header without
+// setting \Seen, and whether the header is longer (cut): a header over
+// the limit is skipped by the caller instead of failing the connection
+// (#2566).
+func (c *Client) FetchHeader(uid uint32, max int) (data []byte, cut bool, err error) {
+	max = min(max, c.maxLit)
+	lines, err := c.cmd("UID FETCH " + strconv.FormatUint(uint64(uid), 10) + " (UID BODY.PEEK[HEADER]<0." + strconv.Itoa(max) + ">)")
+	if err != nil {
+		return nil, false, err
+	}
+	for _, l := range lines {
+		got, ok := fetchNumber(l.text, "UID")
+		if !ok || uint32(got) != uid || len(l.lits) != 1 {
+			continue
+		}
+		return l.lits[0], len(l.lits[0]) >= max, nil
+	}
+	return nil, false, ErrProtocol
+}
+
 // Flag adds flags to a mail: `\Seen`, `\Deleted`.
 func (c *Client) Flag(uid uint32, flags ...string) error {
 	_, err := c.cmd("UID STORE " + strconv.FormatUint(uint64(uid), 10) + " +FLAGS.SILENT (" + strings.Join(flags, " ") + ")")
@@ -536,8 +557,13 @@ func (c *Client) Expunge(uids []uint32) error {
 // EncodeFolder writes a folder name the way IMAP4rev1 names folders:
 // modified UTF-7 (RFC 3501, 5.1.3). Printable ASCII stays, "&" becomes
 // "&-", and every run of other characters is "&", its UTF-16 in base64
-// with "," for "/" and without padding, and "-".
+// with "," for "/" and without padding, and "-". A name that is already
+// in that form, as an admin may copy it from another mail program, is
+// left as it is (#2566).
 func EncodeFolder(name string) string {
+	if encodedFolder(name) {
+		return name
+	}
 	var b strings.Builder
 	var run []rune
 	flush := func() {
@@ -568,6 +594,47 @@ func EncodeFolder(name string) string {
 	}
 	flush()
 	return b.String()
+}
+
+// encodedFolder reports a name in modified UTF-7 with at least one
+// encoded run: only printable ASCII, and every "&" starts "&-" or a run of
+// modified base64 that decodes to UTF-16 of characters that are not
+// printable ASCII, ended by "-".
+func encodedFolder(name string) bool {
+	runs := 0
+	for i := 0; i < len(name); i++ {
+		ch := name[i]
+		if ch < 0x20 || ch > 0x7e {
+			return false
+		}
+		if ch != '&' {
+			continue
+		}
+		end := strings.IndexByte(name[i+1:], '-')
+		if end < 0 {
+			return false
+		}
+		run := name[i+1 : i+1+end]
+		i += end + 1
+		if run == "" {
+			continue
+		}
+		raw, err := base64.RawStdEncoding.Strict().DecodeString(strings.ReplaceAll(run, ",", "/"))
+		if err != nil || len(raw) == 0 || len(raw)%2 != 0 {
+			return false
+		}
+		units := make([]uint16, len(raw)/2)
+		for j := range units {
+			units[j] = uint16(raw[2*j])<<8 | uint16(raw[2*j+1])
+		}
+		for _, r := range utf16.Decode(units) {
+			if r == utf8.RuneError || (r >= 0x20 && r <= 0x7e) {
+				return false
+			}
+		}
+		runs++
+	}
+	return runs > 0
 }
 
 // fetchNumber reads "NAME n" from a FETCH answer.

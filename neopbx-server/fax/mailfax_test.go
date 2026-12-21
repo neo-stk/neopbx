@@ -335,8 +335,14 @@ func TestTheServersChecksProveOnlyTheFromDomain(t *testing.T) {
 			{"dkim of another domain", []string{"mx.fax.example.com; dkim=pass header.d=example.org"}, false},
 			{"dmarc of another domain", []string{"mx.fax.example.com; dmarc=pass header.from=example.org"}, false},
 			{"pass inside a quoted address", []string{`mx.fax.example.com; spf=pass smtp.mailfrom="a; dkim=pass header.d=example.com x"@attacker.example.org`}, false},
+			{"a pass below another server's header", []string{"mx.fax.example.com; spf=none smtp.mailfrom=bounce.example.net",
+				"mx.elsewhere.example.org; arc=none", "mx.fax.example.com; dkim=pass header.d=example.com"}, false},
+			// Proven mails last: the reading refuses unproven ones first.
 			{"dmarc", []string{"mx.fax.example.com; dmarc=pass (p=reject) header.from=example.com"}, true},
 			{"spf aligned", []string{"MX.Fax.Example.com; spf=pass smtp.mailfrom=jana@example.com"}, true},
+			// One header per filter of the trusted server (#2566).
+			{"dkim in the second header of the server", []string{"mx.fax.example.com; spf=none smtp.mailfrom=bounce.example.net",
+				"mx.fax.example.com; dkim=pass header.d=example.com"}, true},
 		}
 		for i, c := range cases {
 			m.add(msg{auth: c.auth, subject: c.name, atts: []att{{"a.png", "image/png", pngUpload(t)}}, to: fmt.Sprintf("fax+0302312541%d@fax.example.com", i)})
@@ -893,6 +899,42 @@ func TestTheReadingRemovesOnlyTheMailsItTook(t *testing.T) {
 		m.poll()
 		if left := srv.Mails(); len(left) != 1 || left[0].UID != other {
 			t.Fatalf("left %+v", left)
+		}
+	})
+}
+
+// A mail whose header is larger than a fax may be is set aside at once,
+// and the reading goes on with the mails behind it (#2566).
+func TestAMailWithAHugeHeaderIsSetAsideAndTheReadingGoesOn(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		set := DefaultSettings()
+		set.MaxUploadBytes = 1_000_000
+		if err := SaveSettings(m.ctx, db, set, m.now); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.s.Reload(m.ctx); err != nil {
+			t.Fatal(err)
+		}
+		var pad []string
+		for len(pad)*64<<10 <= maxMailBytes(set)+64<<10 {
+			pad = append(pad, "X-Pad: "+strings.Repeat("p", 64<<10-9))
+		}
+		huge := m.add(msg{auth: []string{dkimPass}, headers: pad, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		if err := m.s.PollMail(m.ctx); !errors.Is(err, ErrMailSkipped) {
+			t.Fatalf("reading: %v", err)
+		}
+		if n := len(m.faxesOut()); n != 1 {
+			t.Fatalf("%d faxes, want the mail behind the huge one", n)
+		}
+		for _, x := range m.srv.Mails() {
+			if x.UID == huge && (!x.Seen || x.Deleted) {
+				t.Fatalf("the huge mail %+v, want it read and kept", x.UID)
+			}
+		}
+		if err := m.s.PollMail(m.ctx); err != nil {
+			t.Fatalf("the reading after: %v", err)
 		}
 	})
 }

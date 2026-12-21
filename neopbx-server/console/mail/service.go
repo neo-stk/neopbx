@@ -67,8 +67,8 @@ type Service struct {
 }
 
 // AttachmentSource reads the file of an attachment's Ref, given the part
-// after "<source>:". ok false is a file that is gone: the mail goes out
-// without it.
+// after "<source>:". ok false is a file that is gone: its mail says it is
+// attached, so the mail does not go out (ErrAttachmentGone).
 type AttachmentSource func(ctx context.Context, id string) (a Attachment, ok bool, err error)
 
 // SetAttachmentSource registers where the files of refs "<name>:..." are
@@ -81,6 +81,11 @@ func (s *Service) SetAttachmentSource(name string, src AttachmentSource) {
 	}
 	s.sources[name] = src
 }
+
+// ErrAttachmentGone is a queued mail whose attached file was deleted
+// before the mail went out: the mail is not sent, since its text says the
+// file is attached (#2566).
+var ErrAttachmentGone = errors.New("the attached file was deleted before the mail went out")
 
 // resolve reads the files of the attachments that are refs.
 func (s *Service) resolve(ctx context.Context, list []Attachment) ([]Attachment, error) {
@@ -102,8 +107,7 @@ func (s *Service) resolve(ctx context.Context, list []Attachment) ([]Attachment,
 			return nil, err
 		}
 		if !ok {
-			logging.Logf("mail", "WARN: the attachment %s is gone; the mail goes without it", a.Ref)
-			continue
+			return nil, ErrAttachmentGone
 		}
 		got.Name, got.ContentType, got.Ref = a.Name, a.ContentType, ""
 		out = append(out, got)
@@ -299,6 +303,10 @@ func (s *Service) deliver(ctx context.Context, set Settings, d due) {
 		sendErr = ErrNotConfigured
 	} else if files, err := s.resolve(ctx, body.Attachments); err != nil {
 		sendErr = err
+		if errors.Is(err, ErrAttachmentGone) {
+			// Trying again cannot bring the file back.
+			d.attempts = MaxAttempts - 1
+		}
 	} else {
 		sendErr = s.SendNow(ctx, set, Mail{Kind: d.kind, To: d.to, Lang: d.lang, Subject: d.subject, Text: body.Text, HTML: body.HTML, Attachments: files})
 	}

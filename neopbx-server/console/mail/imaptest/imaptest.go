@@ -378,7 +378,15 @@ func (ss *session) run(tag, cmd string, args []string) bool {
 				if j := strings.Index(string(h), "\r\n\r\n"); j >= 0 {
 					h = h[:j+4]
 				}
-				fmt.Fprintf(ss.w, "* %d FETCH (UID %d BODY[HEADER] {%d}\r\n", i+1, m.UID, len(h))
+				name := "BODY[HEADER]"
+				// A partial fetch <0.n> answers at most n bytes.
+				if k := strings.Index(item, "]<0."); k >= 0 {
+					if n, err := strconv.Atoi(strings.TrimRight(item[k+4:], ">)")); err == nil && n < len(h) {
+						h = h[:n]
+					}
+					name += "<0>"
+				}
+				fmt.Fprintf(ss.w, "* %d FETCH (UID %d %s {%d}\r\n", i+1, m.UID, name, len(h))
 				ss.w.Write(h)
 				ss.send(")")
 			case strings.Contains(item, "BODY.PEEK[]"):

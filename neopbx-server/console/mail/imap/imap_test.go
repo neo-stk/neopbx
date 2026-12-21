@@ -158,6 +158,12 @@ func TestFolderNamesAreSentInModifiedUTF7(t *testing.T) {
 		"Faxe & Briefe":      "Faxe &- Briefe",
 		"Eingänge":           "Eing&AOQ-nge",
 		"~peter/mail/台北/日本語": "~peter/mail/&U,BTFw-/&ZeVnLIqe-",
+		// Already encoded, as copied from another mail program (#2566).
+		"Eing&AOQ-nge":                    "Eing&AOQ-nge",
+		"~peter/mail/&U,BTFw-/&ZeVnLIqe-": "~peter/mail/&U,BTFw-/&ZeVnLIqe-",
+		// Not a valid encoded run: a plain "&".
+		"Tom&Jerry-Show": "Tom&-Jerry-Show",
+		"A&AGE-":         "A&-AGE-",
 	} {
 		if got := imap.EncodeFolder(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
