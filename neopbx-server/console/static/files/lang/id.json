@@ -1097,6 +1097,7 @@
     "token_name_invalid": "Nama token harus terdiri dari 1 hingga 80 karakter.",
     "token_no_permissions": "Token dengan cakupan terbatas harus memiliki setidaknya satu izin.",
     "token_not_allowed": "Alamat ini tidak menerima token API. Masuk melalui browser.",
+    "token_not_for_self": "Token ini hanya bertindak melalui izinnya dan tidak punya ekstensi sendiri. Sebutkan ekstensinya dan beri token izin untuknya, atau gunakan token penuh.",
     "token_not_found": "Token ini tidak ada.",
     "token_permission": "Anda hanya dapat memberikan izin yang juga Anda miliki kepada token.",
     "token_purpose": "Token ini dibuat untuk satu tujuan dan tidak bisa memakai alamat ini.",

@@ -1097,6 +1097,7 @@
     "token_name_invalid": "Et tokennavn må ha 1 til 80 tegn.",
     "token_no_permissions": "Et token med begrenset tilgang må ha minst én tillatelse.",
     "token_not_allowed": "Denne adressen godtar ikke API-tokener. Logg inn i nettleseren.",
+    "token_not_for_self": "Dette tokenet handler bare gjennom tillatelsene sine og har ikke eget internnummer. Oppgi internnummeret og gi tokenet tillatelse til det, eller bruk et fullt token.",
     "token_not_found": "Dette tokenet finnes ikke.",
     "token_permission": "Du kan bare gi et token tillatelser du selv har.",
     "token_purpose": "Dette tokenet er laget for ett formål og kan ikke bruke denne adressen.",

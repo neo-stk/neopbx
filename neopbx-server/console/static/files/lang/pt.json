@@ -1097,6 +1097,7 @@
     "token_name_invalid": "O nome do token deve ter entre 1 e 80 caracteres.",
     "token_no_permissions": "Um token de âmbito limitado tem de ter pelo menos uma permissão.",
     "token_not_allowed": "Este endereço não aceita tokens de API. Inicie sessão no navegador.",
+    "token_not_for_self": "Este token age apenas por meio das suas permissões e não tem ramal próprio. Indique o ramal e dê ao token a permissão para ele, ou use um token completo.",
     "token_not_found": "Este token não existe.",
     "token_permission": "Só pode atribuir a um token permissões que também possui.",
     "token_purpose": "Este token serve um único fim e não pode usar este endereço.",

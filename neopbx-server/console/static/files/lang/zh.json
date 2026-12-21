@@ -1097,6 +1097,7 @@
     "token_name_invalid": "令牌名称必须包含 1 到 80 个字符。",
     "token_no_permissions": "限制访问范围的令牌至少需要一项权限。",
     "token_not_allowed": "此地址不接受 API 令牌。请在浏览器中登录。",
+    "token_not_for_self": "此令牌只通过自身的权限操作，没有自己的分机。请指定分机并授予令牌对它的权限，或使用完整令牌。",
     "token_not_found": "此令牌不存在。",
     "token_permission": "您只能将自己拥有的权限授予令牌。",
     "token_purpose": "此令牌只用于一个用途，不能使用此地址。",

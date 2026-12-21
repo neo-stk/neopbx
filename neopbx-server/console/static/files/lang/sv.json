@@ -1097,6 +1097,7 @@
     "token_name_invalid": "Ett tokennamn måste vara 1 till 80 tecken långt.",
     "token_no_permissions": "En token med begränsad åtkomst måste ha minst en behörighet.",
     "token_not_allowed": "Den här adressen godtar inte API-token. Logga in i webbläsaren.",
+    "token_not_for_self": "Den här token agerar bara genom sina behörigheter och har ingen egen anknytning. Ange anknytningen och ge token behörighet till den, eller använd en fullständig token.",
     "token_not_found": "Den här tokenen finns inte.",
     "token_permission": "Du kan bara ge en token behörigheter som du själv har.",
     "token_purpose": "Den här token är gjord för ett enda syfte och kan inte använda den här adressen.",

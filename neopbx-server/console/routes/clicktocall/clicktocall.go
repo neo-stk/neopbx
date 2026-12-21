@@ -276,6 +276,9 @@ func (h *handlers) me(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "extension", err)
 		return
 	}
+	if !found && routeutil.RefuseTokenNotForSelf(w, r) {
+		return
+	}
 	if found {
 		ans.Extension = &extensionView{ID: routeutil.IDText(x.ID), Number: x.Number, Name: x.Name}
 		if ans.Devices, err = h.devices(ctx, x.ID); err != nil {
@@ -462,7 +465,9 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_extension", "no_extension")
+		if !routeutil.RefuseTokenNotForSelf(w, r) {
+			routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_extension", "no_extension")
+		}
 		return
 	}
 	// Whatever the caller's plan and outside lines read as an emergency

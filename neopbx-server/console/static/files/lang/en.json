@@ -1097,6 +1097,7 @@
     "token_name_invalid": "A token needs a name of 1 to 80 characters.",
     "token_no_permissions": "A scoped token needs at least one permission.",
     "token_not_allowed": "API tokens cannot use this address. Sign in in the browser.",
+    "token_not_for_self": "This token acts only through its permissions and has no extension of its own. Name the extension and give the token the permission for it, or use a full token.",
     "token_not_found": "This token does not exist.",
     "token_permission": "A token can hold only permissions you hold.",
     "token_purpose": "This token is made for one purpose and cannot use this address.",

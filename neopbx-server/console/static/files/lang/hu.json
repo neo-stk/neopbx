@@ -1097,6 +1097,7 @@
     "token_name_invalid": "A token nevének 1–80 karakter hosszúnak kell lennie.",
     "token_no_permissions": "A korlátozott hatókörű tokenhez legalább egy jogosultság szükséges.",
     "token_not_allowed": "Ez a cím nem fogad el API-tokeneket. Jelentkezz be a böngészőből.",
+    "token_not_for_self": "Ez a token csak a jogosultságain keresztül működik, és nincs saját melléke. Add meg a melléket, és adj a tokennek jogosultságot hozzá, vagy használj teljes tokent.",
     "token_not_found": "Ez a token nem létezik.",
     "token_permission": "A tokennek csak olyan jogosultságot adhatsz, amellyel te is rendelkezel.",
     "token_purpose": "Ez a token egyetlen célra készült, és nem használhatja ezt a címet.",

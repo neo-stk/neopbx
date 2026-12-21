@@ -194,6 +194,9 @@ func (h *handlers) myStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	x, found, err := routeutil.OwnExtension(r, h.d.Store)
 	if err == nil && !found {
+		if routeutil.RefuseTokenNotForSelf(w, r) {
+			return
+		}
 		err = forwarding.ErrNoExtension
 	}
 	if err != nil {

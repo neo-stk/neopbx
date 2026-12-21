@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Changed
+- A scoped API token on a route of one's own extension (`POST /api/calls` without
+  `extension_id`, `/api/me/status`, `/api/me/calls`, `/api/me/devices`, the click-to-call routes,
+  queue log-ins and the other routes of Your devices) gets 403 `token_not_for_self`: such a token
+  acts only through the permissions it carries and has no extension of its own (#354), and was
+  told the account has no extension. Name the extension and give the token the permission, or use
+  a full token (#1051).
+
 ### Fixed
 - Images, server builds, sound packs, the speech engine and meeting dial-in download from
   `ghcr.io/neo-stk` again: the organisation is called neo-stk now, and the registry answers the

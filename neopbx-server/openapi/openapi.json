@@ -8995,7 +8995,7 @@
           "me"
         ],
         "summary": "List your live calls on all your devices",
-        "description": "The live calls your extension takes part in, with the device each is on, the devices that ring for it and whether you may move it now. The phone apps poll it; the web caller reads it after each call event. Needs no permission. 409 no_extension without an extension, and for a scoped API token.",
+        "description": "The live calls your extension takes part in, with the device each is on, the devices that ring for it and whether you may move it now. The phone apps poll it; the web caller reads it after each call event. Needs no permission. 409 no_extension without an extension; 403 token_not_for_self for a scoped API token.",
         "security": [
           {
             "session": []
@@ -9556,7 +9556,7 @@
           "me"
         ],
         "summary": "List your devices",
-        "description": "Every device of your extension, oldest first: desk phones and devices an admin made (own false), and the browsers, desktop apps and phone apps you use (own true). Needs no permission. 409 no_extension without an extension, and for a scoped API token.",
+        "description": "Every device of your extension, oldest first: desk phones and devices an admin made (own false), and the browsers, desktop apps and phone apps you use (own true). Needs no permission. 409 no_extension without an extension; 403 token_not_for_self for a scoped API token.",
         "security": [
           {
             "session": []
@@ -24531,7 +24531,7 @@
           "calls"
         ],
         "summary": "Make a call for an extension",
-        "description": "Rings the extension's device (or all of them); once one answers, the number is dialled from it with every rule of a dialled call. One's own extension needs no permission; another's needs call.control.",
+        "description": "Rings the extension's device (or all of them); once one answers, the number is dialled from it with every rule of a dialled call. One's own extension needs no permission; another's needs call.control. Without extension_id a scoped API token gets 403 token_not_for_self: it has no extension of its own.",
         "security": [
           {
             "session": []
@@ -25235,7 +25235,7 @@
           "statuses"
         ],
         "summary": "Read your own status",
-        "description": "The status of the extension of the signed-in account. 404 no_extension when it has none.",
+        "description": "The status of the extension of the signed-in account. 404 no_extension when it has none; 403 token_not_for_self for a scoped API token.",
         "security": [
           {
             "session": []
@@ -59760,7 +59760,7 @@
           "clicktocall"
         ],
         "summary": "Who the extension calls as",
-        "description": "The account, its extension and the extension's devices with their registration, for the extension's popup and its choice of the device that rings. Needs no permission; a scoped API token gets no extension.",
+        "description": "The account, its extension and the extension's devices with their registration, for the extension's popup and its choice of the device that rings. Needs no permission. 403 token_not_for_self for a scoped API token.",
         "security": [
           {
             "session": []
@@ -59894,7 +59894,7 @@
           "clicktocall"
         ],
         "summary": "Call a number from your own extension",
-        "description": "Rings the devices of the signed-in account's own extension (or the one named); once one answers, the number is dialled from there with every rule of a dialled call. A scoped API token has no own extension and gets 409 `no_extension`. The number may be written as people write it: spaces, dashes, dots, slashes, parentheses and a `tel:` in front are taken away; what is left must be digits with an optional `+`, `*` and `#`, at most 32. Needs no permission. Writes the audit entry `call.started`.",
+        "description": "Rings the devices of the signed-in account's own extension (or the one named); once one answers, the number is dialled from there with every rule of a dialled call. A scoped API token has no own extension and gets 403 `token_not_for_self`. The number may be written as people write it: spaces, dashes, dots, slashes, parentheses and a `tel:` in front are taken away; what is left must be digits with an optional `+`, `*` and `#`, at most 32. Needs no permission. Writes the audit entry `call.started`.",
         "security": [
           {
             "session": []

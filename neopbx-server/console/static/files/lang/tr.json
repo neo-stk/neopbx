@@ -1097,6 +1097,7 @@
     "token_name_invalid": "Belirteç adı 1 ila 80 karakter uzunluğunda olmalı.",
     "token_no_permissions": "Kapsamı sınırlı bir belirteç için en az bir izin gerekli.",
     "token_not_allowed": "Bu adres API belirteçlerini kabul etmiyor. Tarayıcıda oturum aç.",
+    "token_not_for_self": "Bu belirteç yalnızca izinleri üzerinden işlem yapar ve kendine ait dahili numarası yoktur. Dahili numarayı belirtip belirtece bunun için izin ver ya da tam bir belirteç kullan.",
     "token_not_found": "Bu belirteç mevcut değil.",
     "token_permission": "Bir belirtece yalnızca sende olan izinleri verebilirsin.",
     "token_purpose": "Bu token tek bir amaç için yapıldı ve bu adresi kullanamaz.",

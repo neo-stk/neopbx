@@ -576,7 +576,10 @@ the phone app and a full token do that, and the click-to-call token on its own r
 token does not: it reaches the account's extension only through the
 permissions it carries, as it would anyone's (call.control in the extension's department places
 and ends its calls, device.edit sets its keys). Code asks `routeutil.OwnExtension`, which finds no
-extension for a scoped token (`access.Grants.ActsForSelf`).
+extension for a scoped token (`access.Grants.ActsForSelf`). A route of one's own extension refuses
+a scoped token with 403 `token_not_for_self` ("This token acts only through its permissions and
+has no extension of its own"), not with the answer for an account without an extension
+(`routeutil.RefuseTokenNotForSelf`).
 
 A token can also be made for one purpose. The browser extension's token (purpose `click_to_call`,
 made by its pairing, [apps.md](apps.md)) holds no permission and reaches only the routes that place
