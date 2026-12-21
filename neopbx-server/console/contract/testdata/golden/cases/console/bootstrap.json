@@ -790,6 +790,14 @@
         "textSecondary": "#566064"
        }
       },
+      "password_policy": {
+       "min_length": 8,
+       "refuse_common": false,
+       "refuse_username": false,
+       "require_digit": false,
+       "require_mixed_case": false,
+       "require_symbol": false
+      },
       "permissions": [
        "chat.view",
        "discord.use",
@@ -1706,6 +1714,14 @@
         "textPrimary": "#1b1e1f",
         "textSecondary": "#566064"
        }
+      },
+      "password_policy": {
+       "min_length": 8,
+       "refuse_common": false,
+       "refuse_username": false,
+       "require_digit": false,
+       "require_mixed_case": false,
+       "require_symbol": false
       },
       "permissions": [
        "account.view",
@@ -2833,6 +2849,14 @@
         "textPrimary": "#1b1e1f",
         "textSecondary": "#566064"
        }
+      },
+      "password_policy": {
+       "min_length": 8,
+       "refuse_common": false,
+       "refuse_username": false,
+       "require_digit": false,
+       "require_mixed_case": false,
+       "require_symbol": false
       },
       "permissions": [
        "account.create",
@@ -4028,6 +4052,14 @@
         "textPrimary": "#1b1e1f",
         "textSecondary": "#566064"
        }
+      },
+      "password_policy": {
+       "min_length": 8,
+       "refuse_common": false,
+       "refuse_username": false,
+       "require_digit": false,
+       "require_mixed_case": false,
+       "require_symbol": false
       },
       "permissions": [
        "account.create",
@@ -5343,6 +5375,14 @@
         "textSecondary": "#566064"
        }
       },
+      "password_policy": {
+       "min_length": 8,
+       "refuse_common": false,
+       "refuse_username": false,
+       "require_digit": false,
+       "require_mixed_case": false,
+       "require_symbol": false
+      },
       "permissions": [
        "account.create",
        "account.delete",
@@ -6355,6 +6395,14 @@
         "textPrimary": "#1b1e1f",
         "textSecondary": "#566064"
        }
+      },
+      "password_policy": {
+       "min_length": 8,
+       "refuse_common": false,
+       "refuse_username": false,
+       "require_digit": false,
+       "require_mixed_case": false,
+       "require_symbol": false
       },
       "permissions": [
        "account.create",

@@ -138,7 +138,6 @@
     "password_current_required": "Anna nykyinen salasanasi.",
     "password_effect": "Muut istuntosi kirjataan ulos.",
     "password_external": "Tilisi kirjautuu toisen järjestelmän kautta. Vaihda salasana siellä.",
-    "password_long": "Käytä enintään 128 merkkiä.",
     "password_mismatch": "Salasanat eivät ole samat.",
     "password_new": "Uusi salasana",
     "password_save": "Vaihda salasana",
@@ -7894,11 +7893,15 @@
     "unusable": "Linkki on tuntematon, käytetty tai vanhentunut. Pyydä ylläpitäjältä uusi."
   },
   "password_rule": {
+    "common": "Ei mikään yleisimmistä salasanoista.",
     "differ": "Salasanat eivät täsmää.",
-    "hint": "Vähintään 8 merkkiä.",
+    "digit": "Numero.",
+    "hint": "Vähintään {count} merkkiä.",
+    "mixed_case": "Isoja ja pieniä kirjaimia.",
     "repeat": "Salasana uudelleen",
+    "symbol": "Merkki, joka ei ole kirjain eikä numero.",
     "too_long": "Salasanassa voi olla enintään 128 merkkiä.",
-    "too_short": "Salasanassa on oltava vähintään 8 merkkiä."
+    "username": "Ilman käyttäjänimeä."
   },
   "pbx": {
     "apply": "Ota käyttöön nyt",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Tiliä ei löytynyt",
     "pages": "Tilien sivut",
     "password": "Salasana",
-    "password_hint": "8–128 merkkiä.",
     "password_link_menu": "Salasanalinkki…",
     "password_link_title": "Salasanalinkki",
     "password_none": "Ei asetettu",
     "password_set": "Asetettu, viimeksi muutettu {date}",
-    "password_short": "Käytä vähintään 8 merkkiä.",
     "reason": "Syy",
     "reason_hint": "Kirjataan tarkastuslokiin.",
     "reason_required": "Kerro syy muutamalla sanalla.",

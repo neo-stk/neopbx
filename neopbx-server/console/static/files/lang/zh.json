@@ -138,7 +138,6 @@
     "password_current_required": "输入你的当前密码。",
     "password_effect": "你的其他会话将被注销。",
     "password_external": "你的账户通过其他系统登录。请在那里更改密码。",
-    "password_long": "最多使用 128 个字符。",
     "password_mismatch": "两次输入的密码不一致。",
     "password_new": "新密码",
     "password_save": "更改密码",
@@ -7894,11 +7893,15 @@
     "unusable": "链接未知、已使用或已过期。请向管理员索取新链接。"
   },
   "password_rule": {
+    "common": "不是最常见的密码。",
     "differ": "两次输入的密码不一致。",
-    "hint": "至少 8 个字符。",
+    "digit": "一个数字。",
+    "hint": "至少 {count} 个字符。",
+    "mixed_case": "大写和小写字母。",
     "repeat": "再次输入密码",
+    "symbol": "一个既不是字母也不是数字的字符。",
     "too_long": "密码最多 128 个字符。",
-    "too_short": "密码至少需要 8 个字符。"
+    "username": "不包含用户名。"
   },
   "pbx": {
     "apply": "立即应用",
@@ -12195,12 +12198,10 @@
     "not_found_title": "未找到账户",
     "pages": "账户页",
     "password": "密码",
-    "password_hint": "8 到 128 个字符。",
     "password_link_menu": "密码链接…",
     "password_link_title": "密码链接",
     "password_none": "未设置",
     "password_set": "已设置，上次更改于 {date}",
-    "password_short": "至少使用 8 个字符。",
     "reason": "原因",
     "reason_hint": "会写入审计日志。",
     "reason_required": "请简短说明原因。",

@@ -138,7 +138,6 @@
     "password_current_required": "Introduce tu contraseña actual.",
     "password_effect": "Tus otras sesiones se cierran.",
     "password_external": "Tu cuenta inicia sesión mediante otro sistema. Cambia allí tu contraseña.",
-    "password_long": "Usa como máximo 128 caracteres.",
     "password_mismatch": "Las dos contraseñas no coinciden.",
     "password_new": "Nueva contraseña",
     "password_save": "Cambiar contraseña",
@@ -7894,11 +7893,15 @@
     "unusable": "El enlace es desconocido, ya se usó o ha caducado. Pide uno nuevo a un administrador."
   },
   "password_rule": {
+    "common": "Ninguna de las contraseñas más comunes.",
     "differ": "Las dos contraseñas no coinciden.",
-    "hint": "Al menos 8 caracteres.",
+    "digit": "Un dígito.",
+    "hint": "Al menos {count} caracteres.",
+    "mixed_case": "Mayúsculas y minúsculas.",
     "repeat": "Repite la contraseña",
+    "symbol": "Un carácter que no sea letra ni dígito.",
     "too_long": "La contraseña puede tener como máximo 128 caracteres.",
-    "too_short": "La contraseña necesita al menos 8 caracteres."
+    "username": "Sin el nombre de usuario."
   },
   "pbx": {
     "apply": "Aplicar ahora",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Cuenta no encontrada",
     "pages": "Páginas de cuentas",
     "password": "Contraseña",
-    "password_hint": "De 8 a 128 caracteres.",
     "password_link_menu": "Enlace de contraseña…",
     "password_link_title": "Enlace de contraseña",
     "password_none": "Sin definir",
     "password_set": "Definida, último cambio {date}",
-    "password_short": "Usa al menos 8 caracteres.",
     "reason": "Motivo",
     "reason_hint": "Se guarda en el registro de auditoría.",
     "reason_required": "Di por qué, en pocas palabras.",

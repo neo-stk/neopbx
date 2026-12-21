@@ -138,7 +138,6 @@
     "password_current_required": "Introdu parola actuală.",
     "password_effect": "Celelalte sesiuni ale tale sunt deconectate.",
     "password_external": "Contul tău se conectează printr-un alt sistem. Schimbă parola acolo.",
-    "password_long": "Folosește cel mult 128 de caractere.",
     "password_mismatch": "Cele două parole nu sunt identice.",
     "password_new": "Parolă nouă",
     "password_save": "Schimbă parola",
@@ -7894,11 +7893,15 @@
     "unusable": "Linkul este necunoscut, folosit sau expirat. Cere unul nou unui administrator."
   },
   "password_rule": {
+    "common": "Niciuna dintre cele mai folosite parole.",
     "differ": "Cele două parole diferă.",
-    "hint": "Cel puțin 8 caractere.",
+    "digit": "O cifră.",
+    "hint": "Cel puțin {count} caractere.",
+    "mixed_case": "Litere mari și mici.",
     "repeat": "Repetă parola",
+    "symbol": "Un caracter care nu este literă sau cifră.",
     "too_long": "Parola poate avea cel mult 128 de caractere.",
-    "too_short": "Parola are nevoie de cel puțin 8 caractere."
+    "username": "Fără numele de utilizator."
   },
   "pbx": {
     "apply": "Aplică acum",
@@ -12198,12 +12201,10 @@
     "not_found_title": "Contul nu a fost găsit",
     "pages": "Paginile conturilor",
     "password": "Parolă",
-    "password_hint": "Între 8 și 128 de caractere.",
     "password_link_menu": "Link de parolă…",
     "password_link_title": "Link de parolă",
     "password_none": "Nesetată",
     "password_set": "Setată, schimbată ultima dată {date}",
-    "password_short": "Folosește cel puțin 8 caractere.",
     "reason": "Motiv",
     "reason_hint": "Ajunge în jurnalul de audit.",
     "reason_required": "Spune în câteva cuvinte de ce.",

@@ -138,7 +138,6 @@
     "password_current_required": "Ange ditt nuvarande lösenord.",
     "password_effect": "Dina andra sessioner loggas ut.",
     "password_external": "Ditt konto loggar in via ett annat system. Byt lösenord där.",
-    "password_long": "Använd högst 128 tecken.",
     "password_mismatch": "De två lösenorden är inte lika.",
     "password_new": "Nytt lösenord",
     "password_save": "Byt lösenord",
@@ -7894,11 +7893,15 @@
     "unusable": "Länken är okänd, använd eller har gått ut. Be en administratör om en ny."
   },
   "password_rule": {
+    "common": "Inte något av de vanligaste lösenorden.",
     "differ": "De två lösenorden skiljer sig.",
-    "hint": "Minst 8 tecken.",
+    "digit": "En siffra.",
+    "hint": "Minst {count} tecken.",
+    "mixed_case": "Stora och små bokstäver.",
     "repeat": "Upprepa lösenordet",
+    "symbol": "Ett tecken som varken är en bokstav eller en siffra.",
     "too_long": "Lösenordet får ha högst 128 tecken.",
-    "too_short": "Lösenordet behöver minst 8 tecken."
+    "username": "Utan användarnamnet."
   },
   "pbx": {
     "apply": "Tillämpa nu",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Kontot hittades inte",
     "pages": "Sidor med konton",
     "password": "Lösenord",
-    "password_hint": "8 till 128 tecken.",
     "password_link_menu": "Lösenordslänk…",
     "password_link_title": "Lösenordslänk",
     "password_none": "Inte angivet",
     "password_set": "Angivet, senast ändrat {date}",
-    "password_short": "Använd minst 8 tecken.",
     "reason": "Anledning",
     "reason_hint": "Hamnar i granskningsloggen.",
     "reason_required": "Säg varför med några ord.",

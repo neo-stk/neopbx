@@ -7,8 +7,10 @@
  */
 
 import * as v from 'valibot';
+import { DEFAULT_POLICY } from '#lib/account/password-rules.ts';
 import { fromWire } from '#lib/api/accessibility.ts';
 import { Bootstrap, saveLanguage, type NavArea, type PanelAccess } from '#lib/api/console.ts';
+import type { PasswordPolicy } from '#lib/api/password-policy.ts';
 import { wrapped } from '#lib/api/client.ts';
 import { ApiError, clientMessages, setCsrfToken, setViewingAs } from '#lib/api/client.ts';
 import { setStrings, savedLanguage, switchLanguage } from '#lib/i18n/i18n.svelte.ts';
@@ -34,6 +36,7 @@ class Session {
 	appName = $state('NeoPBX');
 	serverName = $state('');
 	mailReady = $state(false);
+	passwordPolicy = $state.raw<PasswordPolicy>(DEFAULT_POLICY);
 	appVersion = $state('');
 	/** The server's time zone (IANA name), for times the server schedules */
 	serverTimeZone = $state('UTC');
@@ -235,6 +238,7 @@ export function applyBootstrap(boot: Bootstrap): void {
 	session.appName = boot.branding.app_name;
 	session.serverName = boot.server_name;
 	session.mailReady = boot.mail_ready;
+	session.passwordPolicy = boot.password_policy;
 	session.appVersion = boot.app_version;
 	session.serverTimeZone = boot.server_time_zone;
 	setFormatPrefs({

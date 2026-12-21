@@ -138,7 +138,6 @@
     "password_current_required": "Introduza a palavra-passe atual.",
     "password_effect": "As suas outras sessões são terminadas.",
     "password_external": "A sua conta inicia sessão através de outro sistema. Altere lá a palavra-passe.",
-    "password_long": "Use no máximo 128 caracteres.",
     "password_mismatch": "As duas palavras-passe não são iguais.",
     "password_new": "Nova palavra-passe",
     "password_save": "Alterar palavra-passe",
@@ -7894,11 +7893,15 @@
     "unusable": "A ligação é desconhecida, já foi usada ou expirou. Peça uma nova a um administrador."
   },
   "password_rule": {
+    "common": "Nenhuma das palavras-passe mais comuns.",
     "differ": "As duas palavras-passe são diferentes.",
-    "hint": "Pelo menos 8 caracteres.",
+    "digit": "Um dígito.",
+    "hint": "Pelo menos {count} caracteres.",
+    "mixed_case": "Maiúsculas e minúsculas.",
     "repeat": "Repita a palavra-passe",
+    "symbol": "Um caractere que não seja letra nem dígito.",
     "too_long": "A palavra-passe pode ter no máximo 128 caracteres.",
-    "too_short": "A palavra-passe precisa de pelo menos 8 caracteres."
+    "username": "Sem o nome de utilizador."
   },
   "pbx": {
     "apply": "Aplicar agora",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Conta não encontrada",
     "pages": "Páginas de contas",
     "password": "Palavra-passe",
-    "password_hint": "De 8 a 128 caracteres.",
     "password_link_menu": "Ligação de palavra-passe…",
     "password_link_title": "Ligação de palavra-passe",
     "password_none": "Não definida",
     "password_set": "Definida, alterada em {date}",
-    "password_short": "Use pelo menos 8 caracteres.",
     "reason": "Motivo",
     "reason_hint": "Fica no registo de auditoria.",
     "reason_required": "Diga porquê, em poucas palavras.",

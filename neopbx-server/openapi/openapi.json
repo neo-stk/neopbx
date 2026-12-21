@@ -69430,7 +69430,7 @@
       },
       "LinkInfo": {
         "type": "object",
-        "required": ["username", "display_name", "expires_at"],
+        "required": ["username", "display_name", "expires_at", "password_policy"],
         "additionalProperties": false,
         "properties": {
           "username": { "type": "string" },
@@ -69439,7 +69439,8 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
-          }
+          },
+          "password_policy": { "$ref": "#/components/schemas/SecurityPasswordPolicy" }
         }
       },
       "EmailConfirmations": {
@@ -69852,6 +69853,7 @@
             ]
           },
           "mail_ready": { "type": "boolean", "description": "The server can send mail. The console offers to send links by mail only then." },
+          "password_policy": { "$ref": "#/components/schemas/SecurityPasswordPolicy" },
           "server_name": { "type": "string", "description": "Settings › General's server name, \"\" for none." },
           "default_formats": {
             "type": "string",

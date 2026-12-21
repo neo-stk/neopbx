@@ -4,6 +4,7 @@
  */
 
 import * as v from 'valibot';
+import { PasswordPolicy } from './password-policy.ts';
 import { Ok, api, wrapped, TimeMsSet } from './client.ts';
 import { AccessibilitySaved } from './accessibility.ts';
 
@@ -134,6 +135,8 @@ export const Bootstrap = v.object({
 	server_name: v.string(),
 	/** The server can send mail; links go by mail only then */
 	mail_ready: v.optional(v.boolean(), false),
+	/** The rules a new password must meet */
+	password_policy: PasswordPolicy,
 	default_formats: v.string(),
 	default_clock: v.string(),
 	/** The Formats locales Your account › Preferences offers */

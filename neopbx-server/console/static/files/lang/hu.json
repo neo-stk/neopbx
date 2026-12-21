@@ -138,7 +138,6 @@
     "password_current_required": "Add meg a jelenlegi jelszavadat.",
     "password_effect": "A többi munkameneted kijelentkezik.",
     "password_external": "A fiókod egy másik rendszeren keresztül jelentkezik be. Ott változtasd meg a jelszavad.",
-    "password_long": "Legfeljebb 128 karaktert használj.",
     "password_mismatch": "A két jelszó nem egyezik.",
     "password_new": "Új jelszó",
     "password_save": "Jelszó módosítása",
@@ -7894,11 +7893,15 @@
     "unusable": "A hivatkozás ismeretlen, már felhasznált vagy lejárt. Kérj újat egy rendszergazdától."
   },
   "password_rule": {
+    "common": "Nem a leggyakoribb jelszavak egyike.",
     "differ": "A két jelszó eltér.",
-    "hint": "Legalább 8 karakter.",
+    "digit": "Egy számjegy.",
+    "hint": "Legalább {count} karakter.",
+    "mixed_case": "Kis- és nagybetűk.",
     "repeat": "Jelszó újra",
+    "symbol": "Egy karakter, amely nem betű és nem számjegy.",
     "too_long": "A jelszó legfeljebb 128 karakter lehet.",
-    "too_short": "A jelszónak legalább 8 karakterből kell állnia."
+    "username": "A felhasználónév nélkül."
   },
   "pbx": {
     "apply": "Alkalmazás most",
@@ -12195,12 +12198,10 @@
     "not_found_title": "A fiók nem található",
     "pages": "A fiókok oldalai",
     "password": "Jelszó",
-    "password_hint": "8–128 karakter.",
     "password_link_menu": "Jelszóhivatkozás…",
     "password_link_title": "Jelszóhivatkozás",
     "password_none": "Nincs beállítva",
     "password_set": "Beállítva, utoljára módosítva: {date}",
-    "password_short": "Legalább 8 karaktert használj.",
     "reason": "Indok",
     "reason_hint": "Bekerül a naplóba.",
     "reason_required": "Írd le pár szóban, miért.",

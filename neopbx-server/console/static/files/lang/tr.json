@@ -138,7 +138,6 @@
     "password_current_required": "Mevcut parolanı gir.",
     "password_effect": "Diğer oturumların kapatılır.",
     "password_external": "Hesabın başka bir sistem üzerinden oturum açıyor. Parolanı orada değiştir.",
-    "password_long": "En fazla 128 karakter kullan.",
     "password_mismatch": "İki parola aynı değil.",
     "password_new": "Yeni parola",
     "password_save": "Parolayı değiştir",
@@ -7894,11 +7893,15 @@
     "unusable": "Bağlantı bilinmiyor, kullanılmış ya da süresi dolmuş. Bir yöneticiden yenisini iste."
   },
   "password_rule": {
+    "common": "En yaygın parolalardan biri olmamalı.",
     "differ": "İki parola farklı.",
-    "hint": "En az 8 karakter.",
+    "digit": "Bir rakam.",
+    "hint": "En az {count} karakter.",
+    "mixed_case": "Büyük ve küçük harf.",
     "repeat": "Parolayı tekrarla",
+    "symbol": "Harf ya da rakam olmayan bir karakter.",
     "too_long": "Parola en fazla 128 karakter olabilir.",
-    "too_short": "Parolanın en az 8 karakteri olmalı."
+    "username": "Kullanıcı adı olmadan."
   },
   "pbx": {
     "apply": "Şimdi uygula",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Hesap bulunamadı",
     "pages": "Hesapların sayfaları",
     "password": "Parola",
-    "password_hint": "8 ile 128 karakter arası.",
     "password_link_menu": "Parola bağlantısı…",
     "password_link_title": "Parola bağlantısı",
     "password_none": "Belirlenmedi",
     "password_set": "Belirlendi, son değişiklik {date}",
-    "password_short": "En az 8 karakter kullan.",
     "reason": "Neden",
     "reason_hint": "Denetim günlüğüne yazılır.",
     "reason_required": "Nedenini birkaç kelimeyle söyle.",

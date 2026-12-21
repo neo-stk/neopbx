@@ -138,7 +138,6 @@
     "password_current_required": "Saisissez votre mot de passe actuel.",
     "password_effect": "Vos autres sessions sont déconnectées.",
     "password_external": "Votre compte se connecte via un autre système. Changez votre mot de passe là-bas.",
-    "password_long": "Utilisez au plus 128 caractères.",
     "password_mismatch": "Les deux mots de passe ne sont pas identiques.",
     "password_new": "Nouveau mot de passe",
     "password_save": "Changer le mot de passe",
@@ -7894,11 +7893,15 @@
     "unusable": "Le lien est inconnu, déjà utilisé ou expiré. Demandez-en un nouveau à un administrateur."
   },
   "password_rule": {
+    "common": "Aucun des mots de passe les plus courants.",
     "differ": "Les deux mots de passe diffèrent.",
-    "hint": "Au moins 8 caractères.",
+    "digit": "Un chiffre.",
+    "hint": "Au moins {count} caractères.",
+    "mixed_case": "Des majuscules et des minuscules.",
     "repeat": "Répétez le mot de passe",
+    "symbol": "Un caractère qui n'est ni une lettre ni un chiffre.",
     "too_long": "Le mot de passe peut comporter au plus 128 caractères.",
-    "too_short": "Le mot de passe doit comporter au moins 8 caractères."
+    "username": "Sans le nom d'utilisateur."
   },
   "pbx": {
     "apply": "Appliquer maintenant",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Compte introuvable",
     "pages": "Pages des comptes",
     "password": "Mot de passe",
-    "password_hint": "8 à 128 caractères.",
     "password_link_menu": "Lien de mot de passe…",
     "password_link_title": "Lien de mot de passe",
     "password_none": "Non défini",
     "password_set": "Défini, modifié le {date}",
-    "password_short": "Utilisez au moins 8 caractères.",
     "reason": "Motif",
     "reason_hint": "Inscrit dans le journal d'audit.",
     "reason_required": "Dites pourquoi, en quelques mots.",

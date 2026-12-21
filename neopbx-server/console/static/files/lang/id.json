@@ -138,7 +138,6 @@
     "password_current_required": "Masukkan kata sandi kamu sekarang.",
     "password_effect": "Sesi kamu yang lain dikeluarkan.",
     "password_external": "Akun kamu masuk melalui sistem lain. Ubah kata sandi di sana.",
-    "password_long": "Gunakan paling banyak 128 karakter.",
     "password_mismatch": "Kedua kata sandi tidak sama.",
     "password_new": "Kata sandi baru",
     "password_save": "Ubah kata sandi",
@@ -7894,11 +7893,15 @@
     "unusable": "Tautan tidak dikenal, sudah dipakai, atau kedaluwarsa. Minta yang baru kepada administrator."
   },
   "password_rule": {
+    "common": "Bukan salah satu kata sandi yang paling umum.",
     "differ": "Kedua kata sandi berbeda.",
-    "hint": "Minimal 8 karakter.",
+    "digit": "Satu angka.",
+    "hint": "Minimal {count} karakter.",
+    "mixed_case": "Huruf besar dan kecil.",
     "repeat": "Ulangi kata sandi",
+    "symbol": "Satu karakter yang bukan huruf atau angka.",
     "too_long": "Kata sandi boleh berisi paling banyak 128 karakter.",
-    "too_short": "Kata sandi memerlukan minimal 8 karakter."
+    "username": "Tanpa nama pengguna."
   },
   "pbx": {
     "apply": "Terapkan sekarang",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Akun tidak ditemukan",
     "pages": "Halaman akun",
     "password": "Kata sandi",
-    "password_hint": "8 sampai 128 karakter.",
     "password_link_menu": "Tautan kata sandi…",
     "password_link_title": "Tautan kata sandi",
     "password_none": "Belum diatur",
     "password_set": "Diatur, terakhir diubah {date}",
-    "password_short": "Gunakan setidaknya 8 karakter.",
     "reason": "Alasan",
     "reason_hint": "Dicatat di log audit.",
     "reason_required": "Sebutkan alasannya dalam beberapa kata.",

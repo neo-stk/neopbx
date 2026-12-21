@@ -138,7 +138,6 @@
     "password_current_required": "Skriv inn det nåværende passordet ditt.",
     "password_effect": "De andre øktene dine logges ut.",
     "password_external": "Kontoen din logger inn via et annet system. Bytt passord der.",
-    "password_long": "Bruk høyst 128 tegn.",
     "password_mismatch": "De to passordene er ikke like.",
     "password_new": "Nytt passord",
     "password_save": "Bytt passord",
@@ -7894,11 +7893,15 @@
     "unusable": "Lenken er ukjent, brukt eller utløpt. Be en administrator om en ny."
   },
   "password_rule": {
+    "common": "Ikke et av de vanligste passordene.",
     "differ": "De to passordene er forskjellige.",
-    "hint": "Minst 8 tegn.",
+    "digit": "Et siffer.",
+    "hint": "Minst {count} tegn.",
+    "mixed_case": "Store og små bokstaver.",
     "repeat": "Gjenta passordet",
+    "symbol": "Et tegn som verken er en bokstav eller et siffer.",
     "too_long": "Passordet kan ha høyst 128 tegn.",
-    "too_short": "Passordet trenger minst 8 tegn."
+    "username": "Uten brukernavnet."
   },
   "pbx": {
     "apply": "Bruk nå",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Fant ikke kontoen",
     "pages": "Sider med kontoer",
     "password": "Passord",
-    "password_hint": "8 til 128 tegn.",
     "password_link_menu": "Passordlenke…",
     "password_link_title": "Passordlenke",
     "password_none": "Ikke satt",
     "password_set": "Satt, sist endret {date}",
-    "password_short": "Bruk minst 8 tegn.",
     "reason": "Grunn",
     "reason_hint": "Kommer i revisjonsloggen.",
     "reason_required": "Si med noen få ord hvorfor.",

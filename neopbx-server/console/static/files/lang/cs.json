@@ -138,7 +138,6 @@
     "password_current_required": "Zadej současné heslo.",
     "password_effect": "Tvé ostatní relace se odhlásí.",
     "password_external": "Tvůj účet se přihlašuje přes jiný systém. Změň heslo tam.",
-    "password_long": "Použij nejvýš 128 znaků.",
     "password_mismatch": "Hesla se neshodují.",
     "password_new": "Nové heslo",
     "password_save": "Změnit heslo",
@@ -7894,11 +7893,15 @@
     "unusable": "Odkaz je neznámý, použitý nebo jeho platnost vypršela. Požádejte správce o nový."
   },
   "password_rule": {
+    "common": "Žádné z nejběžnějších hesel.",
     "differ": "Hesla se liší.",
-    "hint": "Alespoň 8 znaků.",
+    "digit": "Číslice.",
+    "hint": "Alespoň {count} znaků.",
+    "mixed_case": "Velká i malá písmena.",
     "repeat": "Heslo znovu",
+    "symbol": "Znak, který není písmeno ani číslice.",
     "too_long": "Heslo může mít nejvýše 128 znaků.",
-    "too_short": "Heslo musí mít alespoň 8 znaků."
+    "username": "Bez uživatelského jména."
   },
   "pbx": {
     "apply": "Použít hned",
@@ -12198,12 +12201,10 @@
     "not_found_title": "Účet nenalezen",
     "pages": "Stránky účtů",
     "password": "Heslo",
-    "password_hint": "8 až 128 znaků.",
     "password_link_menu": "Odkaz na heslo…",
     "password_link_title": "Odkaz na heslo",
     "password_none": "Nenastaveno",
     "password_set": "Nastaveno, naposledy změněno {date}",
-    "password_short": "Použij alespoň 8 znaků.",
     "reason": "Důvod",
     "reason_hint": "Zapíše se do auditního protokolu.",
     "reason_required": "Napiš pár slovy proč.",

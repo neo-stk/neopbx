@@ -5,6 +5,8 @@
   single sign-on provider has no password here and gets one sentence.
 -->
 <script lang="ts">
+	import { passwordHint, passwordProblem } from './password-rules.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import { changePassword, type Me } from '#lib/api/me.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Field from '#lib/ui/Field.svelte';
@@ -23,12 +25,7 @@
 		initial: { current: '', next: '', confirm: '' },
 		validate: (v) => ({
 			current: v.current ? undefined : t('account.password_current_required'),
-			next:
-				v.next.length < 8
-					? t('users.password_short')
-					: v.next.length > 128
-						? t('account.password_long')
-						: undefined,
+			next: passwordProblem(v.next, session.passwordPolicy),
 			confirm: v.next !== v.confirm ? t('account.password_mismatch') : undefined
 		}),
 		submit: async (v) => {
@@ -65,7 +62,7 @@
 			<Field
 				id="new-password"
 				label={t('account.password_new')}
-				hint={t('users.password_hint')}
+				hint={passwordHint(session.passwordPolicy)}
 				error={form.errors.next}
 			>
 				{#snippet children(f)}<Input

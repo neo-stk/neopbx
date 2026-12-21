@@ -138,7 +138,6 @@
     "password_current_required": "現在のパスワードを入力してください。",
     "password_effect": "ほかのセッションはサインアウトされます。",
     "password_external": "このアカウントは別のシステムでサインインします。パスワードはそちらで変更してください。",
-    "password_long": "128 文字以内にしてください。",
     "password_mismatch": "2 つのパスワードが一致しません。",
     "password_new": "新しいパスワード",
     "password_save": "パスワードを変更",
@@ -7894,11 +7893,15 @@
     "unusable": "リンクが不明、使用済み、または期限切れです。管理者に新しいリンクを依頼してください。"
   },
   "password_rule": {
+    "common": "よく使われるパスワードは不可。",
     "differ": "2つのパスワードが一致しません。",
-    "hint": "8文字以上。",
+    "digit": "数字。",
+    "hint": "{count}文字以上。",
+    "mixed_case": "大文字と小文字。",
     "repeat": "パスワード（確認）",
+    "symbol": "英字でも数字でもない記号。",
     "too_long": "パスワードは128文字までです。",
-    "too_short": "パスワードは8文字以上必要です。"
+    "username": "ユーザー名を含めない。"
   },
   "pbx": {
     "apply": "今すぐ適用",
@@ -12195,12 +12198,10 @@
     "not_found_title": "アカウントが見つかりません",
     "pages": "アカウントのページ",
     "password": "パスワード",
-    "password_hint": "8〜128 文字。",
     "password_link_menu": "パスワードリンク…",
     "password_link_title": "パスワードリンク",
     "password_none": "未設定",
     "password_set": "設定済み、最終変更 {date}",
-    "password_short": "8 文字以上にしてください。",
     "reason": "理由",
     "reason_hint": "監査ログに記録されます。",
     "reason_required": "理由を短く書いてください。",

@@ -138,7 +138,6 @@
     "password_current_required": "Wpisz obecne hasło.",
     "password_effect": "Twoje pozostałe sesje zostaną wylogowane.",
     "password_external": "Twoje konto loguje się przez inny system. Zmień hasło tam.",
-    "password_long": "Użyj najwyżej 128 znaków.",
     "password_mismatch": "Hasła nie są takie same.",
     "password_new": "Nowe hasło",
     "password_save": "Zmień hasło",
@@ -7894,11 +7893,15 @@
     "unusable": "Link jest nieznany, użyty lub wygasł. Poproś administratora o nowy."
   },
   "password_rule": {
+    "common": "Żadne z najczęściej używanych haseł.",
     "differ": "Hasła się różnią.",
-    "hint": "Co najmniej 8 znaków.",
+    "digit": "Cyfra.",
+    "hint": "Co najmniej {count} znaków.",
+    "mixed_case": "Wielkie i małe litery.",
     "repeat": "Powtórz hasło",
+    "symbol": "Znak, który nie jest literą ani cyfrą.",
     "too_long": "Hasło może mieć najwyżej 128 znaków.",
-    "too_short": "Hasło musi mieć co najmniej 8 znaków."
+    "username": "Bez nazwy użytkownika."
   },
   "pbx": {
     "apply": "Zastosuj teraz",
@@ -12201,12 +12204,10 @@
     "not_found_title": "Nie znaleziono konta",
     "pages": "Strony kont",
     "password": "Hasło",
-    "password_hint": "Od 8 do 128 znaków.",
     "password_link_menu": "Link do hasła…",
     "password_link_title": "Link do hasła",
     "password_none": "Nie ustawiono",
     "password_set": "Ustawione, ostatnia zmiana {date}",
-    "password_short": "Użyj co najmniej 8 znaków.",
     "reason": "Powód",
     "reason_hint": "Trafia do dziennika audytu.",
     "reason_required": "Napisz krótko, dlaczego.",

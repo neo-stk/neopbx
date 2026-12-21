@@ -138,7 +138,6 @@
     "password_current_required": "輸入你的當前密碼。",
     "password_effect": "你的其他會話將被登出。",
     "password_external": "你的帳戶通過其他系統登入。請在那裡更改密碼。",
-    "password_long": "最多使用 128 個字符。",
     "password_mismatch": "兩次輸入的密碼不一致。",
     "password_new": "新密碼",
     "password_save": "更改密碼",
@@ -7894,11 +7893,15 @@
     "unusable": "連結不明、已使用或已過期。請向管理員索取新連結。"
   },
   "password_rule": {
+    "common": "不是最常見的密碼。",
     "differ": "兩次輸入的密碼不一致。",
-    "hint": "至少 8 個字元。",
+    "digit": "一個數字。",
+    "hint": "至少 {count} 個字元。",
+    "mixed_case": "大寫和小寫字母。",
     "repeat": "再次輸入密碼",
+    "symbol": "一個既不是字母也不是數字的字元。",
     "too_long": "密碼最多 128 個字元。",
-    "too_short": "密碼至少需要 8 個字元。"
+    "username": "不包含使用者名稱。"
   },
   "pbx": {
     "apply": "立即套用",
@@ -12195,12 +12198,10 @@
     "not_found_title": "未找到帳戶",
     "pages": "帳戶頁",
     "password": "密碼",
-    "password_hint": "8 到 128 個字符。",
     "password_link_menu": "密碼鏈接…",
     "password_link_title": "密碼鏈接",
     "password_none": "未設定",
     "password_set": "已設定，上次更改於 {date}",
-    "password_short": "至少使用 8 個字符。",
     "reason": "原因",
     "reason_hint": "會寫入審計日誌。",
     "reason_required": "請簡短說明原因。",

@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { DEFAULT_POLICY, passwordHint, passwordProblem } from '#lib/account/password-rules.ts';
 	import { ApiError, setCsrfToken } from '#lib/api/client.ts';
 	import { getAuthState, runSetup } from '#lib/api/signin.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
@@ -22,7 +23,7 @@
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import PasswordField from './PasswordField.svelte';
 	import PublicFrame from './PublicFrame.svelte';
-	import { passwordProblem, refusalText } from './login.ts';
+	import { refusalText } from './login.ts';
 
 	interface Props {
 		/** Leave the page (tests pass their own) */
@@ -87,7 +88,7 @@
 				setup_code: !codeRequired || v.setup_code.trim() ? undefined : t('setup.enter_code'),
 				department_name: v.department_name.trim() ? undefined : t('setup.enter_company'),
 				username: v.username.trim() ? undefined : t('setup.enter_username'),
-				password: problem ? t(problem) : undefined,
+				password: problem,
 				again: !problem && v.again !== v.password ? t('password_rule.differ') : undefined
 			};
 		},
@@ -199,7 +200,7 @@
 			</Field>
 			<PasswordField
 				label={t('auth.password')}
-				hint={t('password_rule.hint')}
+				hint={passwordHint(DEFAULT_POLICY)}
 				error={form.errors.password}
 				autocomplete="new-password"
 				required

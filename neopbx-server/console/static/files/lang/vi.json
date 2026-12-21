@@ -138,7 +138,6 @@
     "password_current_required": "Nhập mật khẩu hiện tại.",
     "password_effect": "Các phiên khác của bạn sẽ bị đăng xuất.",
     "password_external": "Tài khoản của bạn đăng nhập qua hệ thống khác. Hãy đổi mật khẩu ở đó.",
-    "password_long": "Dùng tối đa 128 ký tự.",
     "password_mismatch": "Hai mật khẩu không giống nhau.",
     "password_new": "Mật khẩu mới",
     "password_save": "Đổi mật khẩu",
@@ -7894,11 +7893,15 @@
     "unusable": "Liên kết không xác định, đã dùng hoặc đã hết hạn. Hãy xin quản trị viên một liên kết mới."
   },
   "password_rule": {
+    "common": "Không thuộc nhóm mật khẩu phổ biến nhất.",
     "differ": "Hai mật khẩu khác nhau.",
-    "hint": "Ít nhất 8 ký tự.",
+    "digit": "Một chữ số.",
+    "hint": "Ít nhất {count} ký tự.",
+    "mixed_case": "Chữ hoa và chữ thường.",
     "repeat": "Nhập lại mật khẩu",
+    "symbol": "Một ký tự không phải chữ cái hay chữ số.",
     "too_long": "Mật khẩu có thể dài tối đa 128 ký tự.",
-    "too_short": "Mật khẩu cần ít nhất 8 ký tự."
+    "username": "Không chứa tên người dùng."
   },
   "pbx": {
     "apply": "Áp dụng ngay",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Không tìm thấy tài khoản",
     "pages": "Các trang tài khoản",
     "password": "Mật khẩu",
-    "password_hint": "Từ 8 đến 128 ký tự.",
     "password_link_menu": "Liên kết mật khẩu…",
     "password_link_title": "Liên kết mật khẩu",
     "password_none": "Chưa đặt",
     "password_set": "Đã đặt, đổi lần cuối {date}",
-    "password_short": "Dùng ít nhất 8 ký tự.",
     "reason": "Lý do",
     "reason_hint": "Được ghi vào nhật ký kiểm tra.",
     "reason_required": "Nói lý do trong vài từ.",

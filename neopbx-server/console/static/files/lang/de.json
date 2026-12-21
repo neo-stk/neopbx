@@ -138,7 +138,6 @@
     "password_current_required": "Gib dein aktuelles Passwort ein.",
     "password_effect": "Deine anderen Sitzungen werden abgemeldet.",
     "password_external": "Dein Konto meldet sich über ein anderes System an. Ändere dein Passwort dort.",
-    "password_long": "Verwende höchstens 128 Zeichen.",
     "password_mismatch": "Die beiden Passwörter sind nicht gleich.",
     "password_new": "Neues Passwort",
     "password_save": "Passwort ändern",
@@ -7894,11 +7893,15 @@
     "unusable": "Der Link ist unbekannt, benutzt oder abgelaufen. Bitte einen Administrator um einen neuen."
   },
   "password_rule": {
+    "common": "Keines der häufigsten Passwörter.",
     "differ": "Die beiden Passwörter sind verschieden.",
-    "hint": "Mindestens 8 Zeichen.",
+    "digit": "Eine Ziffer.",
+    "hint": "Mindestens {count} Zeichen.",
+    "mixed_case": "Groß- und Kleinbuchstaben.",
     "repeat": "Passwort wiederholen",
+    "symbol": "Ein Zeichen, das kein Buchstabe und keine Ziffer ist.",
     "too_long": "Das Passwort darf höchstens 128 Zeichen haben.",
-    "too_short": "Das Passwort braucht mindestens 8 Zeichen."
+    "username": "Ohne den Benutzernamen."
   },
   "pbx": {
     "apply": "Jetzt anwenden",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Konto nicht gefunden",
     "pages": "Seiten der Konten",
     "password": "Passwort",
-    "password_hint": "8 bis 128 Zeichen.",
     "password_link_menu": "Passwortlink…",
     "password_link_title": "Passwortlink",
     "password_none": "Nicht gesetzt",
     "password_set": "Gesetzt, zuletzt geändert {date}",
-    "password_short": "Verwende mindestens 8 Zeichen.",
     "reason": "Grund",
     "reason_hint": "Kommt ins Prüfprotokoll.",
     "reason_required": "Sag in ein paar Worten, warum.",

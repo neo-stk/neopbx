@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { DEFAULT_POLICY } from '../../../src/lib/account/password-rules.ts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { appLink, secretFromHash } from '../../../src/lib/public/invite-token.ts';
 import { authState, fail, fakeServer, ok } from './fake-server.ts';
@@ -57,7 +58,12 @@ describe('the invitation page', () => {
 	test('a working invitation names the account, offers the app and sets the password once', async () => {
 		server.reply(
 			'POST /api/auth/invitation',
-			ok({ username: 'n.berg', display_name: 'Nora Berg', expires_at: '2026-12-09T10:00:00.000Z' })
+			ok({
+				username: 'n.berg',
+				display_name: 'Nora Berg',
+				expires_at: '2026-12-09T10:00:00.000Z',
+				password_policy: DEFAULT_POLICY
+			})
 		);
 		server.reply('POST /api/auth/invitation/password', ok());
 		const onspent = vi.fn();
@@ -92,7 +98,12 @@ describe('the invitation page', () => {
 	test('an invitation used in the app meanwhile says so on saving', async () => {
 		server.reply(
 			'POST /api/auth/invitation',
-			ok({ username: 'n.berg', display_name: 'Nora Berg', expires_at: '2026-12-09T10:00:00.000Z' })
+			ok({
+				username: 'n.berg',
+				display_name: 'Nora Berg',
+				expires_at: '2026-12-09T10:00:00.000Z',
+				password_policy: DEFAULT_POLICY
+			})
 		);
 		server.reply(
 			'POST /api/auth/invitation/password',

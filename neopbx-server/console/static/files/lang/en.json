@@ -138,7 +138,6 @@
     "password_current_required": "Enter your current password.",
     "password_effect": "Your other sessions are signed out.",
     "password_external": "Your account signs in through another system. Change your password there.",
-    "password_long": "Use at most 128 characters.",
     "password_mismatch": "The two passwords are not the same.",
     "password_new": "New password",
     "password_save": "Change password",
@@ -7894,11 +7893,15 @@
     "unusable": "The link is unknown, used or expired. Ask an administrator for a new one."
   },
   "password_rule": {
+    "common": "Not one of the most common passwords.",
     "differ": "The two passwords differ.",
-    "hint": "At least 8 characters.",
+    "digit": "A digit.",
+    "hint": "At least {count} characters.",
+    "mixed_case": "Upper and lower case letters.",
     "repeat": "Password again",
+    "symbol": "A character that is no letter or digit.",
     "too_long": "The password can have at most 128 characters.",
-    "too_short": "The password needs at least 8 characters."
+    "username": "Without the username."
   },
   "pbx": {
     "apply": "Apply now",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Account not found",
     "pages": "Pages of accounts",
     "password": "Password",
-    "password_hint": "8 to 128 characters.",
     "password_link_menu": "Password link…",
     "password_link_title": "Password link",
     "password_none": "Not set",
     "password_set": "Set, last changed {date}",
-    "password_short": "Use at least 8 characters.",
     "reason": "Reason",
     "reason_hint": "Goes into the audit log.",
     "reason_required": "Say why, in a few words.",

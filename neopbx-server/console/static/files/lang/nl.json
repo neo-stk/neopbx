@@ -138,7 +138,6 @@
     "password_current_required": "Voer je huidige wachtwoord in.",
     "password_effect": "Je andere sessies worden afgemeld.",
     "password_external": "Je account meldt zich aan via een ander systeem. Wijzig je wachtwoord daar.",
-    "password_long": "Gebruik hoogstens 128 tekens.",
     "password_mismatch": "De twee wachtwoorden zijn niet gelijk.",
     "password_new": "Nieuw wachtwoord",
     "password_save": "Wachtwoord wijzigen",
@@ -7894,11 +7893,15 @@
     "unusable": "De link is onbekend, gebruikt of verlopen. Vraag een beheerder om een nieuwe."
   },
   "password_rule": {
+    "common": "Niet een van de meest gebruikte wachtwoorden.",
     "differ": "De twee wachtwoorden verschillen.",
-    "hint": "Minstens 8 tekens.",
+    "digit": "Een cijfer.",
+    "hint": "Minstens {count} tekens.",
+    "mixed_case": "Hoofdletters en kleine letters.",
     "repeat": "Wachtwoord herhalen",
+    "symbol": "Een teken dat geen letter of cijfer is.",
     "too_long": "Het wachtwoord mag hoogstens 128 tekens hebben.",
-    "too_short": "Het wachtwoord heeft minstens 8 tekens nodig."
+    "username": "Zonder de gebruikersnaam."
   },
   "pbx": {
     "apply": "Nu toepassen",
@@ -12195,12 +12198,10 @@
     "not_found_title": "Account niet gevonden",
     "pages": "Pagina's met accounts",
     "password": "Wachtwoord",
-    "password_hint": "8 tot 128 tekens.",
     "password_link_menu": "Wachtwoordlink…",
     "password_link_title": "Wachtwoordlink",
     "password_none": "Niet ingesteld",
     "password_set": "Ingesteld, laatst gewijzigd {date}",
-    "password_short": "Gebruik minstens 8 tekens.",
     "reason": "Reden",
     "reason_hint": "Komt in het auditlogboek.",
     "reason_required": "Zeg in een paar woorden waarom.",
