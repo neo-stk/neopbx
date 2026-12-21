@@ -13,6 +13,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { DID, DIDPage } from './schedules.ts';
 import { pageOf } from './users.ts';
 
@@ -435,13 +436,13 @@ export interface DestinationQuery {
 	limit?: number;
 }
 
+/** Every destination that fits the query, or one page when the query sets a limit */
 export async function listDestinations(
 	query: DestinationQuery,
 	signal?: AbortSignal
 ): Promise<DestinationOption[]> {
-	const page = await api(wrapped(DestinationOptionPage), '/api/destinations', {
-		query: { limit: 500, ...query },
-		signal
-	});
-	return page.items;
+	const one = (limit: number, offset: number) =>
+		api(wrapped(DestinationOptionPage), '/api/destinations', { query: { limit, offset, ...query }, signal });
+	if (query.limit !== undefined) return (await one(query.limit, 0)).items;
+	return allItems(one);
 }

@@ -12,6 +12,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { Destination } from './trunks.ts';
 import { InboundRule, InboundRulePage } from './schedules.ts';
 import { pageOf } from './users.ts';
@@ -22,10 +23,9 @@ import { pageOf } from './users.ts';
 export { InboundRule, InboundRulePage } from './schedules.ts';
 
 export function listInboundRules(query: { did_id?: string }, signal?: AbortSignal): Promise<InboundRule[]> {
-	return api(wrapped(InboundRulePage), '/api/inbound-rules', {
-		query: { ...query, limit: 500 },
-		signal
-	}).then((p) => p.items);
+	return allItems((limit, offset) =>
+		api(wrapped(InboundRulePage), '/api/inbound-rules', { query: { ...query, limit, offset }, signal })
+	);
 }
 
 export interface InboundFields {
@@ -71,9 +71,10 @@ export type OutboundRule = v.InferOutput<typeof OutboundRule>;
 
 export const OutboundRulePage = pageOf(OutboundRule);
 
+/** Every outbound rule: the order route needs all of them (rule_order_stale otherwise) */
 export function listOutboundRules(signal?: AbortSignal): Promise<OutboundRule[]> {
-	return api(wrapped(OutboundRulePage), '/api/outbound-rules', { query: { limit: 500 }, signal }).then(
-		(p) => p.items
+	return allItems((limit, offset) =>
+		api(wrapped(OutboundRulePage), '/api/outbound-rules', { query: { limit, offset }, signal })
 	);
 }
 
@@ -191,8 +192,8 @@ export type BlockedNumber = v.InferOutput<typeof BlockedNumber>;
 export const BlockedNumberPage = pageOf(BlockedNumber);
 
 export function listBlockedNumbers(signal?: AbortSignal): Promise<BlockedNumber[]> {
-	return api(wrapped(BlockedNumberPage), '/api/blocked-numbers', { query: { limit: 500 }, signal }).then(
-		(p) => p.items
+	return allItems((limit, offset) =>
+		api(wrapped(BlockedNumberPage), '/api/blocked-numbers', { query: { limit, offset }, signal })
 	);
 }
 
@@ -220,8 +221,8 @@ export type RefusedRange = v.InferOutput<typeof RefusedRange>;
 export const RefusedRangePage = pageOf(RefusedRange);
 
 export function listRefusedRanges(signal?: AbortSignal): Promise<RefusedRange[]> {
-	return api(wrapped(RefusedRangePage), '/api/refused-ranges', { query: { limit: 500 }, signal }).then(
-		(p) => p.items
+	return allItems((limit, offset) =>
+		api(wrapped(RefusedRangePage), '/api/refused-ranges', { query: { limit, offset }, signal })
 	);
 }
 
