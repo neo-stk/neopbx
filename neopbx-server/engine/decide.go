@@ -708,7 +708,7 @@ func (r *Routing) outsideLineKeys(dialled, department string) []string {
 // its own, which then wins, as the server's area code and outbound rules
 // still apply at a site (P156 (1)). A help line in international form
 // (+33, 0033) is never ours. One in national form is ours when the server
-// reads it as one of its national or local numbers: 0561 777447 is a
+// reads it as another number, national, local or abroad: 0561 777447 is a
 // poison centre in France and a Kassel number on a German server, and
 // Luxembourg's 2060 1060 a Berlin number. A short code (3919, 116 006) is
 // ours only when it is a short service number of the server's country.
@@ -743,7 +743,10 @@ func (r *Routing) siteHelpLine(dialled string, dev Device, department string) (p
 		case own == e:
 			// The international form: the site's line
 			return p, e, false
-		case r.Plan.Domestic(own):
+		default:
+			// Any other number the server's plan reads in these digits,
+			// its own or one abroad (00241 482121 is Gabon on a German
+			// server)
 			ours = true
 		}
 	}
