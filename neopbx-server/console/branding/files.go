@@ -8,9 +8,11 @@ import (
 	"errors"
 	"image"
 	_ "image/jpeg" // DecodeConfig reads JPEG
-	_ "image/png"  // and PNG
+	_ "image/png"  // PNG
 	"time"
 	"unicode/utf8"
+
+	_ "golang.org/x/image/webp" // and WebP
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -142,14 +144,12 @@ func CheckPicture(kind, contentType string, data []byte) ([]byte, error) {
 	if sniff(data) != contentType {
 		return nil, &PictureError{Reason: RefusedMismatch}
 	}
-	if contentType == TypePNG || contentType == TypeJPEG {
-		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-		if err != nil {
-			return nil, &PictureError{Reason: RefusedMismatch}
-		}
-		if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > MaxPictureSide || cfg.Height > MaxPictureSide {
-			return nil, &PictureError{Reason: RefusedSize}
-		}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, &PictureError{Reason: RefusedMismatch}
+	}
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > MaxPictureSide || cfg.Height > MaxPictureSide {
+		return nil, &PictureError{Reason: RefusedSize}
 	}
 	return data, nil
 }
