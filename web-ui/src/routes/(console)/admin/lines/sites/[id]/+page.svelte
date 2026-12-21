@@ -514,7 +514,7 @@
 		font-size: var(--text-sm);
 	}
 	.mono {
-		font-family: var(--font-mono);
+		font-family: var(--mono);
 	}
 	.site-table :global(.cell-sub) {
 		display: block;

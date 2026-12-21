@@ -122,9 +122,6 @@
 {/if}
 
 <style>
-	.mono {
-		font-family: var(--font-mono);
-	}
 	/* What an event says stands next to its name, not at the far end of the row */
 	.api-page :global(.event-type > summary) {
 		flex-wrap: wrap;

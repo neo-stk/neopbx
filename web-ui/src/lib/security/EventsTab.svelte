@@ -140,7 +140,7 @@
 		margin-block-end: var(--space-3);
 	}
 	.mono {
-		font-family: var(--font-mono);
+		font-family: var(--mono);
 		overflow-wrap: anywhere;
 	}
 	.events-table :global(td.col-nowrap) {

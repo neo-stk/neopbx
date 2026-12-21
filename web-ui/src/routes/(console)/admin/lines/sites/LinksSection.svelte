@@ -279,6 +279,6 @@
 		white-space: nowrap;
 	}
 	.mono {
-		font-family: var(--font-mono);
+		font-family: var(--mono);
 	}
 </style>
