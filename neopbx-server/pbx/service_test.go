@@ -1572,3 +1572,36 @@ func TestAnApplyTheStoreFailedIsTriedAgain(t *testing.T) {
 		t.Errorf("last error after the retry: %+v", e)
 	}
 }
+
+// A line the provider refused signs in at once when an apply brings it a
+// new login, since Asterisk waits five minutes after a refusal (#922). A
+// change of anything else, or a new login of a line that is signed in,
+// sends nothing.
+func TestARefusedLineSignsInAtOnceWithANewPassword(t *testing.T) {
+	h := newHarness(t)
+	h.start()
+	h.connect(time.Now())
+	h.change(func(m *Model) {
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{
+			ID: "7", Mode: astconf.TrunkRegister, Host: "203.0.113.20", Transport: astconf.TransportUDP,
+			Username: "3023125", Password: "test-only-wrong-password", FromUser: "3023125", Codecs: []string{"alaw"},
+		}, astconf.Trunk{
+			ID: "8", Mode: astconf.TrunkRegister, Host: "203.0.113.21", Transport: astconf.TransportUDP,
+			Username: "3023126", Password: "test-only-trunk-password", FromUser: "3023126", Codecs: []string{"alaw"},
+		})
+	})
+	regs := map[string]string{"trk-7": "Rejected", "trk-8": "Registered"}
+	h.svc.regs.Store(&regs)
+	sent := func(name string) bool {
+		return slices.Contains(h.control.got(), "pjsip send register "+name)
+	}
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 11999 })
+	h.change(func(m *Model) { m.Asterisk.Trunks[len(m.Asterisk.Trunks)-1].Password = "test-only-new-password" })
+	time.Sleep(200 * time.Millisecond)
+	if sent("trk-7") || sent("trk-8") {
+		t.Fatalf("a sign-in without a new login of a refused line: %v", h.control.got())
+	}
+	h.change(func(m *Model) { m.Asterisk.Trunks[len(m.Asterisk.Trunks)-2].Password = "test-only-right-password" })
+	h.eventually("the refused line's sign-in", func() bool { return sent("trk-7") })
+}
+

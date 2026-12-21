@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -448,4 +449,60 @@ func (s *Service) watchRegistration(ctx context.Context, resource string, sleep 
 // use it; it runs no engine and applies no configuration.
 func NewControlOnly(c Controller, live LiveListener) *Service {
 	return &Service{o: Options{Control: c, Live: live}}
+}
+
+// trunkLogin is what a line that signs in sends for it: a change of any of
+// it can turn a refusal into a sign-in.
+func trunkLogin(t astconf.Trunk) string {
+	return strings.Join([]string{t.Username, t.AuthUsername, t.Password, t.Realm, t.ServerUser, t.ClientDomain}, "\x00")
+}
+
+// signInNewLogins signs in at once every line the provider refused whose
+// login the reload just brought to Asterisk. Asterisk tries a refused
+// sign-in again only after five minutes (#922) and does not try earlier
+// for a new password: it does that only for a sign-in it gave up on.
+// trunks are the lines of the apply.
+func (s *Service) signInNewLogins(trunks []astconf.Trunk) {
+	logins := map[string]string{}
+	var send []string
+	regs := map[string]string{}
+	if m := s.regs.Load(); m != nil {
+		regs = *m
+	}
+	for _, t := range trunks {
+		if t.Mode != astconf.TrunkRegister {
+			continue
+		}
+		login := trunkLogin(t)
+		logins[t.ID] = login
+		if old, known := s.logins[t.ID]; !known || old == login {
+			continue
+		}
+		names := []string{astconf.TrunkEndpoint(t.ID)}
+		if t.Second != nil && t.SecondRegisters {
+			names = append(names, astconf.SecondRegistration(t.ID))
+		}
+		for _, name := range names {
+			if regs[name] == "Rejected" {
+				send = append(send, name)
+			}
+		}
+	}
+	s.logins = logins
+	life := s.life
+	if life == nil {
+		life = context.Background()
+	}
+	for _, name := range send {
+		go func() {
+			ctx, cancel := context.WithTimeout(life, 30*time.Second)
+			defer cancel()
+			if err := s.RefreshRegistration(ctx, name); err != nil {
+				logging.Logf("pbx", "WARN: %s has a new login, its sign-in did not go out: %v", name, err)
+				return
+			}
+			logging.Logf("pbx", "%s has a new login after a refusal: signed in again", name)
+			s.WatchRegistration(name)
+		}()
+	}
 }

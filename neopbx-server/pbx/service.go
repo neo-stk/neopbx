@@ -314,6 +314,10 @@ type Service struct {
 	// numbers among it); reloadBackoff grows to a minute while it fails.
 	reloadRetry   time.Time
 	reloadBackoff time.Duration
+	// logins is what each registering line sends to sign in, by trunk
+	// id, as Asterisk has it since the last reload of res_pjsip.so
+	// (signInNewLogins). Only applies touch it, and they run one at a time.
+	logins map[string]string
 
 	// regMu serializes registration queries so an older background poll
 	// cannot overwrite a fresher on-demand status check.
@@ -1108,6 +1112,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	held := s.st.aclHeld
 	s.mu.Unlock()
+	if err == nil && slices.Contains(res.Reloaded, "res_pjsip.so") && !rl.held {
+		s.signInNewLogins(model.Asterisk.Trunks)
+	}
 	if held {
 		s.cmu.Lock()
 		s.aclRetry = s.clock.Now().Add(aclRecheck)
