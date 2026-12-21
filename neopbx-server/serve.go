@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/discord"
@@ -229,6 +230,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	restored := afterRestore(ctx, cfg, db)
+	// What a restore could not delete of the data it replaced (#2583);
+	// nothing waits for it
+	go backup.DropOldSchemas(ctx, cfg)
 	saved, err := db.AllConfig(ctx)
 	if err != nil {
 		log.Printf("FATAL: %v", err)

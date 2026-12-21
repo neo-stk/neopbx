@@ -181,7 +181,7 @@ func (in *install) read(rel string) string {
 // The tests run in parallel, but at most two of them use the test
 // PostgreSQL server at a time: each migrates and restores whole schemas,
 // and more at once ran it out of lock memory on CI ("out of shared memory",
-// SQLSTATE 53200). One restore alone holds over 6,000 locks, so even two
+// SQLSTATE 53200). One restore alone holds over 3,000 locks beside the migrations, so two
 // need a server started with -c max_locks_per_transaction=256 as CI's is.
 // A test takes its slot once, for all its schemas, and gives it back when
 // it ends.

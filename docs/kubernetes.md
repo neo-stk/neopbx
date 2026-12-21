@@ -97,6 +97,8 @@ SQLite is the default. For PostgreSQL, set `database.secretName` and, if needed,
 `database.secretKey` to an existing Secret with the database URL. The server reads it as
 `NEOPBX_DATABASE_URL`. Run and back up PostgreSQL separately so its credentials, maintenance
 and storage can be managed independently. It still needs the same claim for the other data.
+Its lock table has to hold a restore: `max_locks_per_transaction = 256` leaves room on a server that
+also runs other databases ([backup.md](backup.md#postgresql)).
 See [Server configuration](server.md).
 
 ## Install

@@ -97,6 +97,11 @@
   another is refused.
 
 ### Fixed
+- A PostgreSQL restore holds about half the locks at once (3,290 instead of 6,230), so it fits a
+  PostgreSQL server with default settings beside other work: the data it replaces is dropped in a
+  transaction of its own, after the restore is committed. A restore that fails still leaves the data
+  from before in place. When PostgreSQL's lock table is full all the same, the error says so and names
+  the setting, `max_locks_per_transaction = 256` (#2583).
 - After an update from the Updates page a native install also gets the release's own
   `/opt/neopbx/neopbx.sh`; it kept the one of the release before (#2596).
 - Images, server builds, sound packs, the speech engine and meeting dial-in download from
