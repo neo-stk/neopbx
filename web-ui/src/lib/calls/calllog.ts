@@ -129,7 +129,8 @@ export const OUTCOME_KEY: Readonly<Record<string, string>> = {
 	barred: 'calls.outcome_barred',
 	trunks_failed: 'calls.outcome_trunks_failed',
 	interrupted: 'calls.outcome_interrupted',
-	voicemail: 'calls.outcome_voicemail'
+	voicemail: 'calls.outcome_voicemail',
+	discord_refused: 'calls.outcome_discord_refused'
 };
 const OUTCOME_VALUES = Object.keys(OUTCOME_KEY);
 
@@ -192,7 +193,14 @@ export const RESULT_KEY: Readonly<Record<string, string>> = {
 	stopped: 'calls.result_rec_stopped',
 	resumed: 'calls.result_rec_resumed',
 	parties_changed: 'calls.result_rec_parties_changed',
-	call_ended: 'calls.result_rec_call_ended'
+	call_ended: 'calls.result_rec_call_ended',
+	// What a call into a Discord channel ended with; a conference has "left" too
+	left: 'calls.result_dc_left',
+	full: 'calls.result_dc_full',
+	removed: 'calls.result_dc_removed',
+	lost: 'calls.result_dc_lost',
+	time_up: 'calls.result_dc_time_up',
+	ended: 'calls.result_dc_ended'
 };
 
 /** What a segment was; a kind a later part adds shows as it is */
@@ -213,6 +221,7 @@ export const SEGMENT_KEY: Readonly<Record<string, string>> = {
 	hold: 'live_calls.state_on_hold',
 	park: 'calls.segment_park',
 	conference: 'audit.target_conference_room',
+	discord_channel: 'audit.target_discord_channel',
 	fax_detect: 'supervisor.path_fax_detect',
 	recording: 'calls.segment_recording',
 	recording_paused: 'calls.segment_recording_paused'

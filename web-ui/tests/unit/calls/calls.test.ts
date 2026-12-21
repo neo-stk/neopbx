@@ -111,6 +111,28 @@ describe('the words of a call', () => {
 			expect(text(RESULT_KEY[result])).toBeTruthy();
 	});
 
+	test('a call into a Discord channel has its outcome, segment and results in English', () => {
+		const en = JSON.parse(
+			fs.readFileSync(
+				path.resolve(__dirname, '../../../../neopbx-server/console/static/files/lang/en.json'),
+				'utf8'
+			)
+		) as Record<string, Record<string, string>>;
+		const text = (key: string | undefined) => {
+			const [group, name] = (key ?? '').split('.');
+			return en[group ?? '']?.[name ?? ''];
+		};
+		expect(text(OUTCOME_KEY.discord_refused)).toBe('Not let into Discord');
+		expect(text(SEGMENT_KEY.discord_channel)).toBe('Discord channel');
+		// engine/discord.go: discordReason and Leave
+		for (const result of ['left', 'busy', 'full', 'unavailable', 'removed', 'lost', 'time_up', 'ended'])
+			expect(text(RESULT_KEY[result]), result).toBeTruthy();
+		// The filter keeps the outcome from the address
+		expect(callLogViewFromParams(new URLSearchParams('outcome=discord_refused')).outcome).toBe(
+			'discord_refused'
+		);
+	});
+
 	test('names come from the filter choices and stay empty for the rest', () => {
 		const names = namesFrom(read('filters', CallFilters));
 		expect(names.extension('3')).toBe('202 Lea Brandt');

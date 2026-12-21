@@ -600,6 +600,13 @@ export function buildCallPath(
 				steps.push({ at: s.started_at, title, detail, kind: 'step' });
 				break;
 			}
+			case 'discord_channel': {
+				const title = s.target_name || kind('discord_channel');
+				const resLabel = s.result ? word(RESULT_KEY, s.result, t) : '';
+				const detail = [resLabel, clockText].filter(Boolean).join(', ');
+				steps.push({ at: s.started_at, title, detail, kind: 'step' });
+				break;
+			}
 			case 'fax_detect': {
 				// Listened for a fax machine next to the call (docs/fax.md)
 				const heard =
