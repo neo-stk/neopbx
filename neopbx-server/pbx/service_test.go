@@ -1540,3 +1540,35 @@ func TestAnApplyLeavesOutALineWhoseNameLeadsToTheServer(t *testing.T) {
 		t.Error("the line did not come back once its name was right")
 	}
 }
+
+// A change whose apply failed because the store did not answer reaches
+// Asterisk once the store answers again, with no further change (#287):
+// the service tries again after a second, then two, up to 30 seconds.
+func TestAnApplyTheStoreFailedIsTriedAgain(t *testing.T) {
+	h := newHarness(t)
+	h.start()
+	h.connect(time.Now())
+	h.src.mu.Lock()
+	h.src.err = errors.New("test: the store does not answer")
+	h.src.mu.Unlock()
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 11999 })
+	if e := h.status().Config.LastError; e == nil || e.Code != ErrCodeSource {
+		t.Fatalf("the apply while the store fails: %+v", e)
+	}
+	// Still failing at the first retry: the next waits longer
+	n := h.svc.applies.Load()
+	h.clk.Advance(time.Second)
+	h.waitApplies(n + 1)
+	h.src.mu.Lock()
+	h.src.err = nil
+	h.src.mu.Unlock()
+	n = h.svc.applies.Load()
+	h.clk.Advance(2 * time.Second)
+	h.waitApplies(n + 1)
+	if !strings.Contains(h.file(astconf.FileRTP), "rtpend = 11999") {
+		t.Errorf("the change did not reach Asterisk after the store came back:\n%s", h.file(astconf.FileRTP))
+	}
+	if e := h.status().Config.LastError; e != nil {
+		t.Errorf("last error after the retry: %+v", e)
+	}
+}
