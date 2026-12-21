@@ -484,7 +484,7 @@ func tx(t *testing.T, h *harness, fn func(tx txT) error) {
 // convertTone is a greeting upload of a tone, converted.
 func convertTone(t *testing.T) media.Converted {
 	t.Helper()
-	c, err := media.Convert(toneWAV(time.Second))
+	c, err := media.Convert(context.Background(), toneWAV(time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}

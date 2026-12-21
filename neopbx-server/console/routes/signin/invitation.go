@@ -1,6 +1,7 @@
 package signin
 
 import (
+	"context"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
@@ -89,7 +90,7 @@ func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {
 	}
 	var a authn.Account
 	sender := securitymail.New(h.d)
-	forget := func() {}
+	forget := func(context.Context) {}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		var err error
 		if _, a, err = invitations.Take(ctx, tx, in.Secret, invitations.Use{Via: invitations.ViaBrowser, IP: ip}, now); err != nil {
@@ -105,9 +106,7 @@ func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		actor := auditlog.Actor{ID: a.ID, Name: a.Username, Via: auditlog.ViaSession, IP: ip}
-		if forget, err = firstowner.Forget(ctx, tx, h.d.DataDir(), actor, a.ID, a.Username); err != nil {
-			return err
-		}
+		forget = firstowner.Forget(h.d.Store, h.d.DataDir(), actor, a.ID, a.Username)
 		_, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindAppInvitationUsed, Account: a,
 			Method: securitymail.InvitationInBrowser, IP: ip, At: now, BaseURL: h.a.MailURL(ctx)})
 		return err
@@ -120,7 +119,7 @@ func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "use the invitation", err)
 		return
 	}
-	forget()
+	forget(ctx)
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}

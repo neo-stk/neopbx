@@ -166,6 +166,29 @@ func TestAnAdminSeesNoMoreThroughAnotherPersonsPhone(t *testing.T) {
 		}
 		preview("owner's preview, one company", owner, true)
 		preview("gina's preview, one company", g, false)
+		// The phone's own keys follow the same rule, in its answer, its
+		// list and the answer to a save (#2544)
+		owner.do("PATCH", "/api/phones/"+phone, map[string]any{"keys": []any{map[string]any{"index": 1, "kind": "blf", "value": "301",
+			"label": "Sales desk"}}}).want(t, 200, "the phone's own key")
+		phoneKey := func(stage string, c *client, want bool) {
+			t.Helper()
+			for _, v := range []map[string]any{c.do("GET", "/api/phones/"+phone, nil).want(t, 200, stage).data(),
+				c.do("GET", "/api/phones", nil).want(t, 200, stage).items()[0].(map[string]any)} {
+				k := v["keys"].([]any)[0].(map[string]any)
+				if k["kind"] != "blf" || (k["value"] == "" && k["label"] == "") != want || (k["value"] == "301") == want {
+					t.Errorf("%s: the phone's Sales key reads %v", stage, k)
+				}
+			}
+		}
+		phoneKey("gina, one company", g, true)
+		phoneKey("owner, one company", owner, false)
+		g.stepUp("gina-password")
+		read := g.do("GET", "/api/phones/"+phone, nil).want(t, 200, "gina reads the phone").data()["keys"]
+		saved := g.do("PATCH", "/api/phones/"+phone, map[string]any{"keys": read}).want(t, 200, "gina saves the phone's keys").data()
+		if k := saved["keys"].([]any)[0].(map[string]any); k["value"] != "" {
+			t.Errorf("the answer to Gina's save of the phone names %v", k)
+		}
+		phoneKey("owner after gina saved the phone", owner, false)
 
 		// Reading the keys shows Gina neither the number nor the name of
 		// the Sales extension, in one company and in two (#351); the
@@ -187,6 +210,7 @@ func TestAnAdminSeesNoMoreThroughAnotherPersonsPhone(t *testing.T) {
 			t.Fatal(err)
 		}
 		hidden("gina, two companies", g, true)
+		phoneKey("gina, two companies", g, true)
 		// In two companies the phone itself gets no key into Sales
 		preview("owner's preview, two companies", owner, false)
 		preview("gina's preview, two companies", g, false)

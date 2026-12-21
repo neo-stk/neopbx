@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
@@ -40,7 +39,11 @@ func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r)
 		return
 	}
-	x, found, err := calling.ExtensionOfAccount(r.Context(), h.d.Store, p.Account.ID)
+	// A scoped token has no extension of its own to ring (#1051)
+	if routeutil.RefuseTokenNotForSelf(w, r) {
+		return
+	}
+	x, found, err := routeutil.OwnExtension(r, h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "extension", err)
 		return

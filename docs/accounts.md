@@ -102,7 +102,11 @@ Decision P14: a server is one company by default. Switching multi-company mode o
   and the extension starts with a new empty box in the new company. It also leaves the old
   company's ring and paging groups, queues (as agent and supervisor), shared voicemail boxes and
   conference rooms, and every blf or intercom key between it and an extension of the old company
-  becomes an empty key in its place, in the same transaction. The audit entry
+  becomes an empty key in its place, in the same transaction. The old company's recording rules
+  for the extension go, so only the new company's rules decide on its calls; its own forwards and
+  exceptions to places of the old company go (outside numbers stay); people outside the new
+  company lose it as a favourite; and its hot desk logins on shared phones of the old company
+  end, as do logins of the old company's extensions on its own shared phones. The audit entry
   `extension.left_company` in the old company names those records and counts the keys. Switching
   the mode on unassigns every extension whose person is not in its company;
 - open console and API event sockets, the presence view and the message lamps follow a move or a

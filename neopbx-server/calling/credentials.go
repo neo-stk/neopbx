@@ -136,11 +136,7 @@ func (s *Store) IssueWebCredential(ctx context.Context, accountID int64, client 
 		// A new web device gets the account's favourites as its keys; one
 		// the web caller made before clients had ids keeps the keys it has
 		if created && d.Kind == DeviceWeb {
-			if _, err := tx.Exec(ctx, `INSERT INTO device_keys (device_id, position, kind, label, extension_id, value, line)
-				SELECT ?, position, 'blf', label, extension_id, '', 1
-				FROM account_favourites
-				WHERE account_id = ? AND NOT EXISTS (SELECT 1 FROM device_keys WHERE device_id = ?)
-				ORDER BY position`, d.ID, accountID, d.ID); err != nil {
+			if err := copyFavourites(ctx, tx, accountID, x, d.ID); err != nil {
 				return err
 			}
 		}
@@ -502,4 +498,66 @@ func (s *Store) RunCredentialExpiry(ctx context.Context) {
 		case <-tick.C:
 		}
 	}
+}
+
+// FavouriteTargets answers which extensions the person of an extension
+// may have as keys: those the favourites list shows them (#2543).
+type FavouriteTargets func(ctx context.Context, q store.Querier, extensionID int64) (func(target int64) bool, error)
+
+var favouriteTargets FavouriteTargets
+
+// RegisterFavouriteTargets sets the FavouriteTargets. Presence calls it
+// from init.
+func RegisterFavouriteTargets(fn FavouriteTargets) { favouriteTargets = fn }
+
+// copyFavourites gives the new web device of extension x the account's
+// favourites as blf keys, at their positions, when it has no keys yet:
+// only those the person sees (FavouriteTargets), as the favourites list
+// shows them. Without a FavouriteTargets only the extension's own
+// department counts.
+func copyFavourites(ctx context.Context, tx *store.Tx, accountID int64, x Extension, device int64) error {
+	var keys int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM device_keys WHERE device_id = ?`, device).Scan(&keys); err != nil || keys > 0 {
+		return err
+	}
+	type favourite struct {
+		position, extension, department int64
+		label                           string
+	}
+	rows, err := tx.Query(ctx, `SELECT f.position, f.extension_id, e.department_id, f.label FROM account_favourites f
+		JOIN extensions e ON e.id = f.extension_id WHERE f.account_id = ? ORDER BY f.position`, accountID)
+	if err != nil {
+		return err
+	}
+	var list []favourite
+	for rows.Next() {
+		var f favourite
+		if err := rows.Scan(&f.position, &f.extension, &f.department, &f.label); err != nil {
+			rows.Close()
+			return err
+		}
+		list = append(list, f)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(list) == 0 {
+		return err
+	}
+	sees := func(f favourite) bool { return f.department == x.DepartmentID }
+	if favouriteTargets != nil {
+		seen, err := favouriteTargets(ctx, tx, x.ID)
+		if err != nil {
+			return err
+		}
+		sees = func(f favourite) bool { return seen(f.extension) }
+	}
+	for _, f := range list {
+		if !sees(f) {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO device_keys (device_id, position, kind, label, extension_id, value, line)
+			VALUES (?, ?, 'blf', ?, ?, '', 1)`, device, f.position, f.label, f.extension); err != nil {
+			return err
+		}
+	}
+	return nil
 }

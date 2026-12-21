@@ -93,6 +93,11 @@ The caller's number gets the prefix (`95` and `201` show as `95201`), so a phone
 pressing redial. A caller in E.164 form (a call the other side took from outside and forwarded) is
 shown in this country's national form instead, without the prefix.
 
+A caller who came over a bridge and reaches a menu with direct dialling dials there only the
+extensions the bridge reaches by the same rules: those in `exposed`, and of the bridge's department
+when it is limited to one. Any other number counts as a wrong key. Callers who did not come over a
+bridge dial every extension the menu offers.
+
 ## Loop protection
 
 Two servers that route to each other could send a call back and forth until both run out of

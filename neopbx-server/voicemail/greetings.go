@@ -115,7 +115,7 @@ func (s *Service) saveGreetingRecording(ctx context.Context, b Box, kind, name s
 	if err != nil {
 		return err
 	}
-	conv, err := media.Convert(data)
+	conv, err := media.Convert(ctx, data)
 	if err != nil {
 		return fmt.Errorf("the greeting does not convert: %w", err)
 	}

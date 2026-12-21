@@ -3,9 +3,12 @@ package identity_test
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"image"
+	"image/png"
 	"testing"
 	"time"
 
@@ -30,8 +33,9 @@ func TestProviderIconStore(t *testing.T) {
 		}
 
 		svg := []byte(`<?xml version="1.0"?><!-- icon --><s:svg xmlns:s="http://www.w3.org/2000/svg"><s:title><![CDATA[One & two]]></s:title><s:script type="text/plain">example</s:script></s:svg>`)
-		png := make([]byte, identity.MaxIconBytes)
-		copy(png, "\x89PNG\r\n\x1a\n")
+		// A real PNG header padded to the largest size, a lossless WebP
+		png := append(pngOf(t, 16, 16), make([]byte, identity.MaxIconBytes)...)[:identity.MaxIconBytes]
+		webp := webpOf(64, 64)
 		var lastHash string
 		set := func(data []byte) error {
 			return db.InTx(ctx, func(tx *store.Tx) error {
@@ -47,7 +51,7 @@ func TestProviderIconStore(t *testing.T) {
 			mime string
 		}{
 			{svg, "image/svg+xml"},
-			{[]byte("RIFF\x04\x00\x00\x00WEBP"), "image/webp"},
+			{webp, "image/webp"},
 			{png, "image/png"},
 		} {
 			if err := set(test.data); err != nil {
@@ -78,6 +82,24 @@ func TestProviderIconStore(t *testing.T) {
 				t.Errorf("accepted %q: %v", text, err)
 			}
 		}
+		// A PNG or WebP icon has a size in pixels of 1 to MaxIconSide on
+		// each side (#2531)
+		for name, data := range map[string][]byte{
+			"a PNG wider than an icon":   pngOf(t, identity.MaxIconSide+1, 1),
+			"a WebP taller than an icon": webpOf(1, identity.MaxIconSide+1),
+			"a PNG without its size":     []byte("\x89PNG\r\n\x1a\n"),
+			"a WebP without its size":    []byte("RIFF\x04\x00\x00\x00WEBP"),
+		} {
+			if err := set(data); !errors.Is(err, identity.ErrIconInvalid) {
+				t.Errorf("accepted %s: %v", name, err)
+			}
+		}
+		if err := set(pngOf(t, identity.MaxIconSide, identity.MaxIconSide)); err != nil {
+			t.Errorf("refused a PNG of the largest size: %v", err)
+		}
+		if err := set(png); err != nil {
+			t.Fatal(err)
+		}
 		if err := set(append(png, 0)); !errors.Is(err, identity.ErrIconTooLarge) {
 			t.Errorf("accepted oversize icon: %v", err)
 		}
@@ -94,4 +116,25 @@ func TestProviderIconStore(t *testing.T) {
 			t.Errorf("uploaded to a deleted provider: %v", err)
 		}
 	})
+}
+
+// pngOf is a PNG of w by h pixels.
+func pngOf(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// webpOf is the header of a lossless WebP of w by h pixels, as much as a
+// reader of its size needs.
+func webpOf(w, h int) []byte {
+	p := make([]byte, 10)
+	p[0] = 0x2f
+	binary.LittleEndian.PutUint32(p[1:5], uint32(w-1)&0x3fff|(uint32(h-1)&0x3fff)<<14)
+	out := binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(12+len(p)))
+	out = binary.LittleEndian.AppendUint32(append(out, "WEBPVP8L"...), uint32(len(p)))
+	return append(out, p...)
 }

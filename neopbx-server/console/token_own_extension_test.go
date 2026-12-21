@@ -166,3 +166,59 @@ func TestAScopedTokenDoesNotActForItsOwnExtension(t *testing.T) {
 		calls.do("POST", callPath+"/hangup", nil).want(t, 200, "the call token ends a call in Sales")
 	})
 }
+
+// Test a flow by calling me, the Discord channels one may dial and the
+// favourites follow one's own extension: a scoped token, which has none,
+// gets 403 token_not_for_self there, as on the other routes of one's own
+// extension (#1051, #2539). A browser session and a full token reach
+// them; another department's flow stays out of reach, in one company and
+// in two.
+func TestAScopedTokenHasNoOwnExtensionForFlowTrialsDiscordOrFavourites(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		sales := s.department(owner, "Sales")
+		mia := s.addUser(owner, "mia", sales, "manager")
+		uma := s.addUser(owner, "uma", main, "manager")
+		for _, x := range [][3]string{{"301", mia, sales}, {"201", uma, main}} {
+			owner.do("POST", "/api/extensions", map[string]any{"number": x[0], "name": "Person " + x[0], "account_id": x[1], "department_id": x[2]}).
+				want(t, 201, "extension "+x[0])
+		}
+		flow := owner.do("POST", "/api/call-flows", map[string]any{"number": "700", "name": "Sales line", "department_id": sales}).
+			want(t, 201, "flow").data()["id"].(string)
+		miaC, umaC := s.login("mia", "mia-password", "192.0.2.191"), s.login("uma", "uma-password", "192.0.2.192")
+		token := func(of *client, body map[string]any) *client {
+			c := s.client("192.0.2.193")
+			c.bearer = of.do("POST", "/api/tokens", body).want(t, 201, "token").data()["token"].(string)
+			return c
+		}
+		scoped := token(miaC, map[string]any{"name": "flows", "permissions": []string{"callflow.edit"}})
+		full := token(miaC, map[string]any{"name": "full", "full": true})
+		other := token(umaC, map[string]any{"name": "flows", "permissions": []string{"callflow.edit"}})
+		check := func(stage string) {
+			t.Helper()
+			for _, req := range []struct {
+				method, path string
+				body         any
+			}{{"POST", "/api/call-flows/" + flow + "/call-me", nil}, {"GET", "/api/me/discord-channels", nil},
+				{"GET", "/api/me/favourites", nil}, {"PUT", "/api/me/favourites", map[string]any{"items": []any{}}}} {
+				if a := scoped.do(req.method, req.path, req.body); a.status != 403 || a.code() != "token_not_for_self" {
+					t.Errorf("%s: a scoped token on %s %s: %d %s", stage, req.method, req.path, a.status, a.raw)
+				}
+				for name, c := range map[string]*client{"mia's session": miaC, "mia's full token": full} {
+					if a := c.do(req.method, req.path, req.body); a.status == 403 || a.code() == "no_extension" {
+						t.Errorf("%s: %s on %s %s: %d %s", stage, name, req.method, req.path, a.status, a.raw)
+					}
+				}
+			}
+			if a := other.do("POST", "/api/call-flows/"+flow+"/call-me", nil); a.status != 404 {
+				t.Errorf("%s: uma's token tries Sales's flow: %d %s", stage, a.status, a.raw)
+			}
+		}
+		check("one company")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company mode on")
+		check("two companies")
+	})
+}

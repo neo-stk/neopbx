@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
@@ -608,6 +609,8 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		h.d.Calling.Changed()
 	}
 	h.d.AccessChanged()
+	// The installer's password file of a deleted account goes (#2536)
+	firstowner.Forget(h.d.Store, h.d.DataDir(), authn.Actor(r), a.ID, a.Username)(ctx)
 	kit.OK(w, r, nil)
 }
 
@@ -630,6 +633,8 @@ func (h *handlers) disable(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "disable", err)
 		return
 	}
+	// and of a disabled one (#2536)
+	firstowner.Forget(h.d.Store, h.d.DataDir(), authn.Actor(r), a.ID, a.Username)(ctx)
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}
