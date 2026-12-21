@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -68,9 +69,51 @@ type lastFetchView struct {
 	Firmware  string     `json:"firmware"`
 }
 
+// keyHider reports the blf and intercom keys the reader may not see: those
+// to an extension outside the departments the reader sees in presence
+// (#1052). Without presence it hides nothing.
+func (h *handlers) keyHider(r *http.Request) (func(number string) bool, error) {
+	if h.d.Presence == nil {
+		return func(string) bool { return false }, nil
+	}
+	world, err := h.d.Presence.World(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	seen := world.SeenBy(authn.Grants(r))
+	return func(number string) bool {
+		id, ok := world.ByNumber[number]
+		return ok && !seen.Contains(world.Extensions[id].DepartmentID)
+	}, nil
+}
+
+// hiddenKey reports whether a phone's key names an extension the reader
+// may not see (keyHider).
+func hiddenKey(k prov.Key, hidden func(string) bool) bool {
+	return (k.Kind == prov.KeyBLF || k.Kind == prov.KeyIntercom) && k.Value != "" && hidden(k.Value)
+}
+
+// readerKeys are the phone's keys as the reader may see them: a key to an
+// extension they may not see keeps its place and kind without its number
+// and label, as the device key list answers it (#2544). When presence
+// cannot be read every blf and intercom key is answered so.
+func (h *handlers) readerKeys(r *http.Request, keys []prov.Key) []prov.Key {
+	hidden, err := h.keyHider(r)
+	if err != nil {
+		hidden = func(string) bool { return true }
+	}
+	out := slices.Clone(keys)
+	for i, k := range out {
+		if hiddenKey(k, hidden) {
+			out[i].Value, out[i].Label = "", ""
+		}
+	}
+	return out
+}
+
 func (h *handlers) viewOf(r *http.Request, ph prov.Phone) phoneView {
 	canEdit := reaches(r, "device.edit", ph)
-	v := phoneView{ID: ph.ID, MAC: prov.FormatMAC(ph.MAC), Model: ph.Model, Keys: ph.Keys, Settings: ph.Settings,
+	v := phoneView{ID: ph.ID, MAC: prov.FormatMAC(ph.MAC), Model: ph.Model, Keys: h.readerKeys(r, ph.Keys), Settings: ph.Settings,
 		CertificateBound:    ph.CertificateBound(),
 		CanEdit:             canEdit,
 		CanResetCertificate: canEdit && ph.CertificateBound() && authn.Grants(r).Has("server.config"),
@@ -238,7 +281,28 @@ func (h *handlers) apply(w http.ResponseWriter, r *http.Request, in phoneInput, 
 		ph.Model = *in.Model
 	}
 	if in.Keys != nil {
-		ph.Keys = *in.Keys
+		// A key answered without its number (readerKeys) comes back empty
+		// and keeps the number and label it has
+		hidden, err := h.keyHider(r)
+		if err != nil {
+			routeutil.Internal(w, r, "read", err)
+			return false
+		}
+		keys := slices.Clone(*in.Keys)
+		for i, k := range keys {
+			if (k.Kind != prov.KeyBLF && k.Kind != prov.KeyIntercom) || k.Value != "" {
+				continue
+			}
+			for _, old := range ph.Keys {
+				if old.Index == k.Index && old.Kind == k.Kind && hiddenKey(old, hidden) {
+					keys[i].Value = old.Value
+					if strings.TrimSpace(k.Label) == "" {
+						keys[i].Label = old.Label
+					}
+				}
+			}
+		}
+		ph.Keys = keys
 	}
 	if in.Settings != nil {
 		ph.Settings = *in.Settings
@@ -792,18 +856,10 @@ func (h *handlers) config(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Keys show only the extensions the reader may see (#1052)
-	var hidden func(string) bool
-	if h.d.Presence != nil {
-		world, err := h.d.Presence.World(r.Context())
-		if err != nil {
-			routeutil.Internal(w, r, "read", err)
-			return
-		}
-		seen := world.SeenBy(authn.Grants(r))
-		hidden = func(number string) bool {
-			id, ok := world.ByNumber[number]
-			return ok && !seen.Contains(world.Extensions[id].DepartmentID)
-		}
+	hidden, err := h.keyHider(r)
+	if err != nil {
+		routeutil.Internal(w, r, "read", err)
+		return
 	}
 	files, err := h.svc.PreviewFor(r.Context(), set, ph, hidden)
 	if err != nil {

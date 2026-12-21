@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Changed
+- A phone's own blf and intercom keys to an extension the reader may not see are answered without
+  their number and label, as the device key list and the preview show them; saved back so they
+  keep both (#2544).
 - In multi-company mode an extension moved to another company also leaves the old company's
   recording rules for it, its forwards and exceptions to places of the old company, the old
   company's favourites of it and its hot desk logins on the old company's shared phones; the
