@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Changed
+- A phone's own blf or intercom key is saved only to an extension the saver sees, in the phone's
+  company: any other number is refused with 400 `key_target_hidden`, the same answer as for a
+  number that is no extension. A key saved back unchanged stays. The audit entry `phone.updated`
+  names the key positions that changed, not their targets (#2557).
 - A new self-signed certificate is kept only once its audit entry is committed. The installer's
   first owner password file also goes when that account is disabled, deleted or moves to sign-in
   through a provider; a file that cannot be deleted gets the audit entry
