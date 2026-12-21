@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Ange brevlådans lösenord igen. Det går bara till den server det angavs för.",
     "fax_mail_proof_required": "Välj hur avsändare bevisas: en betrodd mejlserver, personliga hemligheter eller båda.",
     "fax_mail_settings_invalid": "Vissa inställningar för fax via mejl saknas eller ligger utanför intervallet. En påslagen brevlåda behöver en server, ett användarnamn, ett lösenord och en adress utan plustecken.",
+    "fax_mail_skipped": "Ett mejl misslyckades tre gånger och lades åt sidan. Det ligger kvar i brevlådan, markerat som läst.",
     "fax_members_invalid": "Medlemmarna i ett teams faxlåda måste vara konton på den här servern, högst 200.",
     "fax_no_direct_number": "Inget nummer går direkt till den här personen. Peka först ett nummer mot personens anknytning.",
     "fax_no_document": "Det här faxet har inga sidor att visa.",

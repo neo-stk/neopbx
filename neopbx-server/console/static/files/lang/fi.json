@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Anna postilaatikon salasana uudelleen. Se menee vain sille palvelimelle, jolle se annettiin.",
     "fax_mail_proof_required": "Valitse, miten lähettäjät todennetaan: luotettu sähköpostipalvelin, henkilökohtaiset salaisuudet tai molemmat.",
     "fax_mail_settings_invalid": "Osa sähköpostifaksin asetuksista puuttuu tai on sallitun alueen ulkopuolella. Käytössä oleva postilaatikko tarvitsee palvelimen, käyttäjätunnuksen, salasanan ja osoitteen ilman plusmerkkiä.",
+    "fax_mail_skipped": "Viesti epäonnistui kolme kertaa ja jätettiin sivuun. Se jää postilaatikkoon luettuna.",
     "fax_members_invalid": "Tiimin faksilaatikon jäsenten on oltava tämän palvelimen tilejä, enintään 200.",
     "fax_no_direct_number": "Mikään numero ei johda suoraan tälle henkilölle. Ohjaa ensin numero hänen alanumeroonsa.",
     "fax_no_document": "Tässä faksissa ei ole näytettäviä sivuja.",

@@ -19092,7 +19092,7 @@
           "name": "max-per-hour",
           "in": "body",
           "type": "int",
-          "help": "the most faxes a person sends by mail in an hour",
+          "help": "the most mails a person sends to the fax mailbox in an hour, refused ones included",
           "field": "max_per_hour"
         },
         {

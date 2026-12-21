@@ -51514,7 +51514,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 500,
-                    "description": "The most faxes a person sends by mail in an hour."
+                    "description": "The most mails a person sends to the fax mailbox in an hour, refused ones included."
                   },
                   "poll_seconds": {
                     "type": "integer",
@@ -88907,7 +88907,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 500,
-            "description": "The most faxes a person sends by mail in an hour."
+            "description": "The most mails a person sends to the fax mailbox in an hour, refused ones included."
           },
           "poll_seconds": {
             "type": "integer",
@@ -88934,7 +88934,8 @@
               "fax_mail_connect_failed",
               "fax_mail_login_failed",
               "fax_mail_folder_missing",
-              "fax_mail_off"
+              "fax_mail_off",
+              "fax_mail_skipped"
             ],
             "description": "Why the last reading failed; empty when it worked."
           }

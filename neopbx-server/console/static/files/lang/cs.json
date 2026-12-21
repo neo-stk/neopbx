@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Zadejte heslo schránky znovu. Jde jen na server, pro který bylo zadáno.",
     "fax_mail_proof_required": "Vyberte, jak se odesílatelé prokazují: důvěryhodný poštovní server, osobní tajemství nebo obojí.",
     "fax_mail_settings_invalid": "Některá nastavení faxu e-mailem chybí nebo jsou mimo rozsah. Zapnutá schránka potřebuje server, uživatelské jméno, heslo a adresu bez znaménka plus.",
+    "fax_mail_skipped": "E-mail třikrát selhal a byl odložen. Zůstává ve schránce označený jako přečtený.",
     "fax_members_invalid": "Členové faxové schránky týmu musí být účty tohoto serveru, nejvýše 200.",
     "fax_no_direct_number": "K této osobě nevede přímo žádné číslo. Nejdřív nasměrujte číslo na její linku.",
     "fax_no_document": "Tento fax nemá žádné strany k zobrazení.",

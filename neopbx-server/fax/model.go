@@ -265,6 +265,9 @@ var (
 	ErrMailConnect          = problem(http.StatusBadGateway, "fax_mail_connect_failed")
 	ErrMailLogin            = problem(http.StatusBadGateway, "fax_mail_login_failed")
 	ErrMailFolder           = problem(http.StatusBadGateway, "fax_mail_folder_missing")
+	// ErrMailSkipped is the last reading's error when a mail failed
+	// mailTries times and was set aside.
+	ErrMailSkipped = problem(http.StatusBadGateway, "fax_mail_skipped")
 )
 
 // Allowed is what a request may do with a box and its faxes. It is set

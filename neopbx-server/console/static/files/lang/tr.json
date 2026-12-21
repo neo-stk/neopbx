@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Posta kutusunun parolasını yeniden gir. Parola yalnızca girildiği sunucuya gider.",
     "fax_mail_proof_required": "Gönderenlerin nasıl kanıtlanacağını seç: güvenilen bir posta sunucusu, kişisel gizli anahtarlar ya da ikisi birden.",
     "fax_mail_settings_invalid": "E-postayla faks ayarlarından bazıları eksik ya da aralık dışında. Açık bir posta kutusu için sunucu, kullanıcı adı, parola ve artı işareti olmayan bir adres gerekir.",
+    "fax_mail_skipped": "Bir e-posta üç kez başarısız oldu ve kenara alındı. Okundu olarak posta kutusunda kalır.",
     "fax_members_invalid": "Bir ekibin faks kutusunun üyeleri bu sunucunun hesapları olmalı, en fazla 200.",
     "fax_no_direct_number": "Bu kişiye doğrudan giden bir numara yok. Önce bir numarayı dahili hattına yönlendirin.",
     "fax_no_document": "Bu faksta gösterilecek sayfa yok.",

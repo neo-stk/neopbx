@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,6 +28,10 @@ const imapPassword = "imap-test-only-password"
 type fakePDF struct{}
 
 func (fakePDF) Rasterize(ctx context.Context, pdf []byte, dpi, maxPages int, maxInches float64, each func(*document.Gray) error) error {
+	if bytes.Contains(pdf, []byte("%boom")) {
+		// The drawing program fails in a way that is no refusal.
+		return errors.New("the drawing program stopped")
+	}
 	_, rest, ok := bytes.Cut(pdf, []byte("%pages="))
 	if !ok {
 		return document.ErrCorrupt
@@ -111,7 +116,15 @@ type msg struct {
 	auth                        []string
 	headers                     []string
 	atts                        []att
+	// sig is the DKIM-Signature line: "" for one of example.com that
+	// covers From, To, Cc, Subject, Date and Message-ID, "-" for none.
+	sig string
+	// date is the Date line; "" is a minute before the fixture's clock.
+	date string
 }
+
+// defaultSig is a signature of example.com, folded as senders do.
+const defaultSig = "v=1; a=rsa-sha256; c=relaxed/relaxed; d=example.com; s=sel;\r\n\th=from:to:cc:subject:date:message-id; bh=AAAA; b=BBBB"
 
 // dkimPass is what the trusted server writes for a signed mail of
 // example.com.
@@ -135,8 +148,18 @@ func (m *mailFixture) raw(x msg) []byte {
 	for _, h := range x.headers {
 		b.WriteString(h + "\r\n")
 	}
+	switch x.sig {
+	case "":
+		b.WriteString("DKIM-Signature: " + defaultSig + "\r\n")
+	case "-":
+	default:
+		b.WriteString("DKIM-Signature: " + x.sig + "\r\n")
+	}
+	if x.date == "" {
+		x.date = m.now.Add(-time.Minute).Format(time.RFC1123Z)
+	}
 	b.WriteString("From: " + x.from + "\r\nTo: " + x.to + "\r\nSubject: " + x.subject + "\r\nMessage-ID: <" + x.id + ">\r\n")
-	b.WriteString("Date: Mon, 07 Dec 2026 09:00:00 +0000\r\nMIME-Version: 1.0\r\n")
+	b.WriteString("Date: " + x.date + "\r\nMIME-Version: 1.0\r\n")
 	b.WriteString("Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n")
 	b.WriteString("--b1\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + x.text + "\r\n")
 	for _, a := range x.atts {
@@ -568,9 +591,10 @@ func TestAStrangerCannotUseAMessageIDToStopAFax(t *testing.T) {
 			t.Fatalf("%d faxes, outcomes %v", n, m.outcomes())
 		}
 		// One mail to two numbers, delivered once to each, is two faxes.
-		m.add(msg{auth: []string{dkimPass}, id: "jana-2@example.com", headers: []string{"Delivered-To: fax+03023125418@fax.example.com"},
+		two := "fax+03023125418@fax.example.com, fax+03023125419@fax.example.com"
+		m.add(msg{auth: []string{dkimPass}, id: "jana-2@example.com", to: two, headers: []string{"Delivered-To: fax+03023125418@fax.example.com"},
 			atts: []att{{"a.png", "image/png", pngUpload(t)}}})
-		m.add(msg{auth: []string{dkimPass}, id: "jana-2@example.com", headers: []string{"Delivered-To: fax+03023125419@fax.example.com"},
+		m.add(msg{auth: []string{dkimPass}, id: "jana-2@example.com", to: two, headers: []string{"Delivered-To: fax+03023125419@fax.example.com"},
 			atts: []att{{"a.png", "image/png", pngUpload(t)}}})
 		m.poll()
 		if n := len(m.faxesOut()); n != 3 {
@@ -689,6 +713,180 @@ func TestStartTLSMailboxesWork(t *testing.T) {
 		m.poll()
 		if len(m.faxesOut()) != 1 {
 			t.Fatalf("outcomes %v", m.outcomes())
+		}
+	})
+}
+
+// A signature proves only the lines it covers (#788): a signed mail of a
+// person, sent again by someone else, goes to no number the person did
+// not write, and is not answered.
+func TestASignedMailGoesOnlyWhereItsSignatureSays(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		png := []att{{"a.png", "image/png", pngUpload(t)}}
+		old := m.now.Add(-29*24*time.Hour - time.Hour).Format(time.RFC1123Z)
+		cases := []struct {
+			name string
+			x    msg
+			ok   bool
+		}{
+			{"delivered to the address in To", msg{headers: []string{"Delivered-To: fax+03023125417@fax.example.com"}}, true},
+			{"in Cc", msg{to: "anna@example.org", headers: []string{"Cc: fax+03023125418@fax.example.com",
+				"Delivered-To: fax+03023125418@fax.example.com"}}, true},
+			{"delivered to another number", msg{headers: []string{"Delivered-To: fax+03023125999@fax.example.com"}}, false},
+			{"a mail to someone else", msg{to: "mallory@attacker.example.org", headers: []string{"X-Original-To: fax+03023125999@fax.example.com"}}, false},
+			{"To not signed", msg{sig: "v=1; d=example.com; s=sel; h=from:subject:date; b=x"}, false},
+			{"no signature line", msg{sig: "-"}, false},
+			{"signature of another domain", msg{sig: "v=1; d=example.org; s=sel; h=from:to:subject:date; b=x"}, false},
+			{"part of the body signed", msg{sig: "v=1; d=example.com; s=sel; l=10; h=from:to:subject:date; b=x"}, false},
+			{"Date not signed", msg{sig: "v=1; d=example.com; s=sel; h=from:to:subject; b=x"}, false},
+			{"too old", msg{date: old}, false},
+			{"a second To line", msg{headers: []string{"To: fax+03023125999@fax.example.com"}}, false},
+		}
+		for i, c := range cases {
+			x := c.x
+			x.auth, x.atts, x.subject = []string{dkimPass}, png, c.name
+			x.id = fmt.Sprintf("signed-%d@example.com", i)
+			m.add(x)
+			m.poll()
+			got := m.outcomes()
+			if o := got[len(got)-1]; len(got) != i+1 || (o == MailQueued) != c.ok || (!c.ok && o != MailUnproven) {
+				t.Errorf("%s: %v", c.name, got)
+			}
+		}
+		for _, f := range m.faxesOut() {
+			if f.RemoteNumber == "03023125999" {
+				t.Errorf("a fax went to a number the sender did not sign")
+			}
+		}
+		if n := len(refusals(m.sinkMails())); n != 0 {
+			t.Errorf("%d answers to mails the signature does not prove", n)
+		}
+		// In the subject form the subject must be signed too.
+		m.set.NumberIn = NumberInSubject
+		m.save()
+		m.add(msg{auth: []string{dkimPass}, to: "fax@fax.example.com", subject: "030 23125-420", atts: png,
+			sig: "v=1; d=example.com; s=sel; h=from:to:date; b=x"})
+		m.add(msg{auth: []string{dkimPass}, to: "fax@fax.example.com", subject: "030 23125-421", atts: png})
+		m.poll()
+		got := m.outcomes()
+		if got[len(got)-2] != MailUnproven || got[len(got)-1] != MailQueued {
+			t.Fatalf("subject form: %v", got[len(got)-2:])
+		}
+		// The person's secret proves a mail whatever the signature covers.
+		secret, _ := m.s.MailSecret(m.ctx, db, m.jana, false)
+		m.set.NumberIn = NumberInAddress
+		m.save()
+		m.add(msg{auth: []string{dkimPass}, sig: "-", to: "fax+03023125422+" + secret + "@fax.example.com", atts: png})
+		m.poll()
+		if got := m.outcomes(); got[len(got)-1] != MailQueued {
+			t.Fatalf("with the secret: %v", got[len(got)-1])
+		}
+	})
+}
+
+// Junk does not hold up a person's mail (#789): unproven mails are
+// refused on their header, all in one reading, and a proven mail behind
+// them goes out in the same reading.
+func TestJunkDoesNotHoldUpAPersonsMail(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		for i := 0; i < 120; i++ {
+			m.add(msg{from: fmt.Sprintf("x%d@example.org", i), sig: "-", subject: "junk"})
+		}
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		m.poll()
+		if n := len(m.faxesOut()); n != 1 {
+			t.Fatalf("%d faxes after one reading", n)
+		}
+		if left := len(m.srv.Mails()); left != 0 {
+			t.Fatalf("%d mails left", left)
+		}
+		for _, c := range m.srv.Commands() {
+			if strings.HasPrefix(c, "UID FETCH") && strings.Contains(c, "BODY.PEEK[]") && !strings.Contains(c, " 121 ") {
+				t.Fatalf("junk was fetched whole: %s", c)
+			}
+		}
+	})
+}
+
+// Refused mails count toward max_per_hour (#789): each may have cost a
+// conversion.
+func TestRefusedMailsCountTowardTheHourlyLimit(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		m.set.MaxPerHour = 3
+		m.save()
+		// Mails nobody proved, with Jana in From, do not use up her limit.
+		for i := 0; i < 3; i++ {
+			m.add(msg{sig: "-", atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		}
+		m.poll()
+		for i := 0; i < 2; i++ {
+			m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4 broken")}}})
+		}
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		m.poll()
+		got := m.outcomes()
+		if !slices.Equal(got[3:], []string{MailCorrupt, MailCorrupt, MailQueued, MailTooMany}) {
+			t.Fatalf("outcomes %v", got)
+		}
+		m.now = m.now.Add(61 * time.Minute)
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		m.poll()
+		if n := len(m.faxesOut()); n != 2 {
+			t.Fatalf("%d faxes an hour later", n)
+		}
+	})
+}
+
+// A mail that fails without a refusal does not stop the mails after it,
+// and after three failures it is set aside, read and kept (#789).
+func TestAFailingMailIsSetAsideAfterThreeTries(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		bad := m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4\n%boom")}}})
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		for i := 1; i <= 3; i++ {
+			err := m.s.PollMail(m.ctx)
+			if i < 3 && (err == nil || errors.Is(err, ErrMailSkipped)) {
+				t.Fatalf("reading %d: %v", i, err)
+			}
+			if i == 3 && !errors.Is(err, ErrMailSkipped) {
+				t.Fatalf("reading %d: %v", i, err)
+			}
+			if n := len(m.faxesOut()); n != 1 {
+				t.Fatalf("reading %d: %d faxes", i, n)
+			}
+		}
+		if st := m.s.MailStatus(); st.LastError != ErrMailSkipped.Code {
+			t.Fatalf("last error %q", st.LastError)
+		}
+		left := m.srv.Mails()
+		if len(left) != 1 || left[0].UID != bad || !left[0].Seen || left[0].Deleted {
+			t.Fatalf("left %+v", left)
+		}
+		if err := m.s.PollMail(m.ctx); err != nil {
+			t.Fatalf("the reading after: %v", err)
+		}
+	})
+}
+
+// With delete on and UIDPLUS, the reading removes only the mails it took
+// (#790).
+func TestTheReadingRemovesOnlyTheMailsItTook(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		srv := imaptest.Start(t, imaptest.Options{User: "fax@fax.example.com", Password: imapPassword, UIDPlus: true})
+		m.s.o.MailRootCAs, m.srv, m.set.Port = srv.Roots, srv, srv.Port
+		m.save()
+		other := m.add(msg{sig: "-", subject: "someone's"})
+		srv.MarkDeleted(other)
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		m.poll()
+		if left := srv.Mails(); len(left) != 1 || left[0].UID != other {
+			t.Fatalf("left %+v", left)
 		}
 	})
 }

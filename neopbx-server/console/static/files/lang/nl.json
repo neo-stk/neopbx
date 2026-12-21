@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Voer het wachtwoord van de mailbox opnieuw in. Het gaat alleen naar de server waarvoor het is ingevoerd.",
     "fax_mail_proof_required": "Kies hoe afzenders worden bewezen: een vertrouwde mailserver, persoonlijke geheimen of beide.",
     "fax_mail_settings_invalid": "Instellingen van fax per mail ontbreken of vallen buiten het bereik. Een ingeschakelde mailbox heeft een server, een gebruikersnaam, een wachtwoord en een adres zonder plusteken nodig.",
+    "fax_mail_skipped": "Een mail is drie keer mislukt en is opzijgezet. Hij blijft als gelezen in de mailbox.",
     "fax_members_invalid": "De leden van een teamfaxbox moeten accounts van deze server zijn, hoogstens 200.",
     "fax_no_direct_number": "Geen nummer leidt rechtstreeks naar deze persoon. Laat eerst een nummer naar hun toestel wijzen.",
     "fax_no_document": "Deze fax heeft geen pagina's om te tonen.",

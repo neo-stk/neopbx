@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Enter the mailbox password again. It only goes to the server it was entered for.",
     "fax_mail_proof_required": "Choose how senders are proven: a trusted mail server, personal secrets or both.",
     "fax_mail_settings_invalid": "Some settings of mail to fax are missing or out of range. A mailbox that is on needs a server, a user name, a password and an address without a plus sign.",
+    "fax_mail_skipped": "A mail failed three times and was set aside. It stays in the mailbox, marked as read.",
     "fax_members_invalid": "The members of a team's fax box must be accounts of this server, at most 200.",
     "fax_no_direct_number": "No number leads straight to this person. Point a number at their extension first.",
     "fax_no_document": "This fax has no pages to show.",
