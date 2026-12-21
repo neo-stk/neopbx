@@ -96,7 +96,7 @@ func TestTheNumberSpaceCountsAsAWalkThroughEveryNumberWould(t *testing.T) {
 		for _, n := range []string{"2000", "2001", "2003", "9999"} {
 			f.extension(n, f.main)
 		}
-		for _, r := range [][2]string{{"0000", "9999"}, {"100", "999"}, {"36500", "36599"}} {
+		for _, r := range [][2]string{{"0000", "9999"}, {"100", "999"}, {"36500", "36599"}, {"0", "9"}} {
 			f.tx(func(tx *store.Tx) error {
 				_, err := tx.Exec(f.ctx, `UPDATE departments SET number_range_start = ?, number_range_end = ? WHERE id = ?`, r[0], r[1], f.main)
 				return err

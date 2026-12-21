@@ -104,10 +104,8 @@ func FreeSpace(ctx context.Context, q store.Querier, departmentID int64, limit, 
 	// Numbers that start with 0 are one block at the start of the space.
 	zeroEnd := lo - 1
 	if strings.HasPrefix(sp.Start, "0") {
-		zeroEnd = hi
-		if width > 1 {
-			zeroEnd = min(hi, pow10(width-1)-1)
-		}
+		// pow10(0)-1 is 0: of one digit, only 0 itself.
+		zeroEnd = min(hi, pow10(width-1)-1)
 	}
 	reserve := func(s string) {
 		n, err := strconv.ParseInt(s, 10, 64)
