@@ -138,6 +138,9 @@ and 1.3 (`method = sslv23` and the Asterisk build's OpenSSL floor, decision P27)
 
 - Turning SIP over TLS on or off changes the transports, which Asterisk reads only at its start:
   the status of `GET /api/pbx/status` says a restart is needed.
+- While SIP over TLS is off, or Asterisk has no copy of the certificate yet, devices set to TLS run
+  on UDP and their phones are told so; Admin Home lists them under Needs attention
+  ([media.md](media.md)).
 - A new certificate keeps the file name and changes one comment in `pjsip.conf` (its SHA-256).
   That reloads `res_pjsip`, and Asterisk reads the certificate and the key again, because their
   file is newer than before. No restart, no dropped call.

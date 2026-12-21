@@ -75,6 +75,16 @@ that moves a phone's endpoint tells that phone to fetch its files again (the che
 audited as `phone.resynced` with the reason `media_changed`); a phone that cannot be told takes the
 change at its next fetch.
 
+A device is never left out of Asterisk because of its transport. A device set to TLS runs on TLS
+while the server offers SIP over TLS, which needs Asterisk's copy of the certificate
+([certificates.md](certificates.md)). While it does not, the device runs on UDP (TCP when only TCP
+is offered), its phone's file says the same, and its setting stays TLS. The rules above then apply
+to the transport it runs on: a device that requires TLS, or requires SRTP (the keys would travel in
+the clear), is held to emergency calls and appears in Held. Admin Home lists the devices set to TLS
+under Needs attention (`devices_without_tls`) until SIP over TLS is back. When SIP over TLS comes on
+or goes off, every provisioned phone whose endpoint moved is told to fetch its files (`phone.resynced`
+with the reason `endpoint_changed`), so it moves by itself; a call that is up stays.
+
 ## DTMF
 
 `rfc4733` (nearly every phone), `inband`, `info` (SIP INFO), `auto` and `auto_info`, Asterisk's
