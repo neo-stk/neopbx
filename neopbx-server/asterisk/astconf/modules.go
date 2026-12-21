@@ -54,6 +54,11 @@ func requiredModules(cfg Config) []string {
 		if t.T38 {
 			add("res_pjsip_t38")
 		}
+		if t.SendPPI {
+			// The failsafe's emergency route sets P-Preferred-Identity
+			// with PJSIP_HEADER (FailsafePPIContext).
+			add("res_pjsip_header_funcs")
+		}
 	}
 	if cfg.Fax.Enabled {
 		// ReceiveFAX and SendFAX, the result's Gosub and hangup handler.
