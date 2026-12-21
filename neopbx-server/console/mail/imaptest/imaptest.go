@@ -1,8 +1,8 @@
 // Package imaptest is an IMAP server inside the test process: one folder
 // of mails, with a certificate of its own, TLS from the first byte or
 // STARTTLS. It speaks what package imap sends (CAPABILITY, STARTTLS,
-// LOGIN, SELECT, UID SEARCH UNSEEN, UID FETCH, UID STORE, EXPUNGE, NOOP,
-// LOGOUT). Tests put mails in with Add and read the flags afterwards.
+// LOGIN, SELECT, UID SEARCH UNSEEN, UID FETCH, UID STORE, EXPUNGE, UID
+// EXPUNGE with UIDPlus, NOOP, LOGOUT). Tests put mails in with Add and read the flags afterwards.
 package imaptest
 
 import (
@@ -42,6 +42,9 @@ type Options struct {
 	StartTLS bool
 	// Folder is the one folder; "" is INBOX.
 	Folder string
+	// UIDPlus makes the server offer UIDPLUS (RFC 4315) and take UID
+	// EXPUNGE.
+	UIDPlus bool
 	// Flood makes the server answer UID SEARCH with that many untagged
 	// lines of a 1 KiB literal each first, as a hostile server could.
 	Flood int
@@ -100,6 +103,17 @@ func (s *Server) Mails() []Mail {
 		out[i] = *m
 	}
 	return out
+}
+
+// MarkDeleted flags a mail \Deleted, as another program could.
+func (s *Server) MarkDeleted(uid uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.mails {
+		if m.UID == uid {
+			m.Deleted = true
+		}
+	}
 }
 
 // Unsee takes \Seen off every mail, as if another program had.
@@ -282,6 +296,9 @@ func (ss *session) run(tag, cmd string, args []string) bool {
 		if !ss.tls && s.o.StartTLS {
 			caps += " STARTTLS LOGINDISABLED"
 		}
+		if s.o.UIDPlus {
+			caps += " UIDPLUS"
+		}
 		ss.send("* CAPABILITY %s", caps)
 		ss.send("%s OK done", tag)
 	case "STARTTLS":
@@ -388,11 +405,21 @@ func (ss *session) run(tag, cmd string, args []string) bool {
 		}
 		s.mu.Unlock()
 		ss.send("%s OK done", tag)
-	case "EXPUNGE":
+	case "EXPUNGE", "UID EXPUNGE":
+		if cmd == "UID EXPUNGE" && (!s.o.UIDPlus || len(args) != 1) {
+			ss.send("%s BAD unknown command", tag)
+			return true
+		}
 		s.mu.Lock()
+		only := map[*Mail]bool{}
+		if cmd == "UID EXPUNGE" {
+			for _, m := range s.pickLocked(args[0]) {
+				only[m] = true
+			}
+		}
 		kept := s.mails[:0]
 		for _, m := range s.mails {
-			if !m.Deleted {
+			if !m.Deleted || (cmd == "UID EXPUNGE" && !only[m]) {
 				kept = append(kept, m)
 			}
 		}

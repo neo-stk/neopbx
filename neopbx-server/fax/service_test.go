@@ -3,6 +3,7 @@ package fax
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
@@ -314,11 +315,33 @@ func TestAReceivedFaxBecomesAPDFAndGoesOutByMail(t *testing.T) {
 		if _, err := os.Stat(f.s.spoolFile(token)); !os.IsNotExist(err) {
 			t.Error("the TIFF is still in the spool")
 		}
+		// The queue keeps no copy of the PDF per mail (#491): it is read
+		// from the media folder when each mail goes out.
+		rows, err := db.Query(f.ctx, `SELECT body FROM mail_queue`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var bodies []string
+		for rows.Next() {
+			var b string
+			_ = rows.Scan(&b)
+			bodies = append(bodies, b)
+		}
+		rows.Close()
+		sl, _ := auth.NewSealer(testSecret)
+		head := base64.StdEncoding.EncodeToString(pdf[:48])
+		for _, b := range bodies {
+			plain, err := sl.Open(b)
+			if err != nil || strings.Contains(plain, head) {
+				t.Fatalf("a queued mail carries the PDF (%v)", err)
+			}
+		}
 		mails := f.sinkMails()
 		to := map[string]bool{}
 		for _, m := range mails {
 			to[m.To] = true
-			if m.Kind != "fax_received" || len(m.Attachments) != 1 || m.Attachments[0].Name != "fax-"+idText(got.ID)+".pdf" {
+			if m.Kind != "fax_received" || len(m.Attachments) != 1 || m.Attachments[0].Name != "fax-"+idText(got.ID)+".pdf" ||
+				m.Attachments[0].SizeBytes != len(pdf) {
 				t.Errorf("mail %+v", m)
 			}
 		}

@@ -496,6 +496,7 @@
     "fax_mail_password_required": "请再次输入邮箱密码。密码只会发送到输入时对应的服务器。",
     "fax_mail_proof_required": "选择如何证明发件人：受信任的邮件服务器、个人密钥，或两者都用。",
     "fax_mail_settings_invalid": "邮件传真的部分设置缺失或超出范围。已开启的邮箱需要服务器、用户名、密码和不含加号的地址。",
+    "fax_mail_skipped": "一封邮件三次处理失败，已被搁置。它仍留在邮箱中，标记为已读。",
     "fax_members_invalid": "团队传真箱的成员必须是本服务器的账户，最多 200 个。",
     "fax_no_direct_number": "没有号码直接通向此人。请先把一个号码指向其分机。",
     "fax_no_document": "此传真没有可显示的页面。",

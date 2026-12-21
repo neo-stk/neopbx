@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Add meg újra a postafiók jelszavát. Csak ahhoz a szerverhez kerül, amelyhez megadták.",
     "fax_mail_proof_required": "Válaszd ki, hogyan igazolódnak a feladók: megbízható levelezőszerver, személyes titkok vagy mindkettő.",
     "fax_mail_settings_invalid": "Az e-mailes fax néhány beállítása hiányzik vagy tartományon kívül esik. A bekapcsolt postafiókhoz szerver, felhasználónév, jelszó és pluszjel nélküli cím kell.",
+    "fax_mail_skipped": "Egy levél háromszor nem sikerült, ezért félretettük. A postafiókban marad olvasottként.",
     "fax_members_invalid": "Egy csapat faxdobozának tagjai csak e szerver fiókjai lehetnek, legfeljebb 200.",
     "fax_no_direct_number": "Egyetlen szám sem vezet közvetlenül ehhez a személyhez. Először irányíts egy számot a mellékére.",
     "fax_no_document": "Ennek a faxnak nincs megjeleníthető oldala.",
