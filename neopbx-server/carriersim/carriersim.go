@@ -170,6 +170,10 @@ type Options struct {
 	// caller gives up), so a test can check that NeoPBX leaves a line
 	// that only rings (#2264).
 	RingEmergency Trunk
+	// AnswerEmergencyAfter makes the sink answer the emergency calls it
+	// rings on RingEmergency after this long, in whole seconds, instead of
+	// never: a control room that answers late (#2264).
+	AnswerEmergencyAfter time.Duration
 	// EmergencyNumbers are the numbers the sink takes: Germany's 110 and
 	// 112 when empty.
 	EmergencyNumbers []string
@@ -247,6 +251,7 @@ type templateData struct {
 	RefuseEmergency      string
 	RefuseEmergencyCode  int
 	RingEmergency        string
+	AnswerEmergencyAfter int
 	EmergencyNumbers     []string
 	Tones                []int
 	Provider             *providerData
@@ -426,6 +431,12 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 			return nil, fmt.Errorf("carriersim: no trunk %q to ring emergency calls on", opts.RingEmergency)
 		}
 		s.data.RingEmergency = string(opts.RingEmergency)
+	}
+	if opts.AnswerEmergencyAfter != 0 {
+		if opts.RingEmergency == "" || opts.AnswerEmergencyAfter < time.Second {
+			return nil, fmt.Errorf("carriersim: answering emergency calls after %s needs RingEmergency and a second or more", opts.AnswerEmergencyAfter)
+		}
+		s.data.AnswerEmergencyAfter = int(opts.AnswerEmergencyAfter / time.Second)
 	}
 	if opts.Provider != nil {
 		if s.data.Provider, err = provider(*opts.Provider); err != nil {
