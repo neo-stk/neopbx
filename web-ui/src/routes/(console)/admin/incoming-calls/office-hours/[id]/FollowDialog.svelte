@@ -15,7 +15,7 @@
 		type InboundRule,
 		type Schedule
 	} from '#lib/api/schedules.ts';
-	import { allDIDs } from '#lib/api/trunks.ts';
+	import { allDIDs, listVoicemailTargets, type DestinationOption } from '#lib/api/trunks.ts';
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
@@ -36,6 +36,7 @@
 	let rules = $state.raw<InboundRule[]>([]);
 	let extensions = $state.raw<Extension[]>([]);
 	let menus = $state.raw<IVRMenu[]>([]);
+	let boxes = $state.raw<DestinationOption[]>([]);
 	let loading = $state(true);
 	let record = $state('');
 	let closed = $state('');
@@ -54,7 +55,10 @@
 			allExtensions(ctrl.signal).then((x) => (extensions = x)),
 			allMenus(ctrl.signal)
 				.then((m) => (menus = m))
-				.catch(() => (menus = []))
+				.catch(() => (menus = [])),
+			listVoicemailTargets(ctrl.signal)
+				.then((b) => (boxes = b))
+				.catch(() => (boxes = []))
 		]).then(
 			() => (loading = false),
 			(err) => {
@@ -100,7 +104,7 @@
 		holiday = x.schedule_id ? destValue(x.holiday_destination) : '';
 	});
 
-	const places = $derived(targets(extensions, menus));
+	const places = $derived(targets(extensions, menus, boxes));
 
 	async function save() {
 		tried = true;

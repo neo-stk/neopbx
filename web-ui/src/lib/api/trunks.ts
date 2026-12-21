@@ -453,3 +453,8 @@ export async function listDestinations(
 	if (query.limit !== undefined) return (await one(query.limit, 0)).items;
 	return allItems(one);
 }
+
+/** The voicemail boxes a call can go to: an extension's box by the extension's number, a shared box by its own if it has one */
+export function listVoicemailTargets(signal?: AbortSignal): Promise<DestinationOption[]> {
+	return listDestinations({ kind: 'voicemail' }, signal);
+}

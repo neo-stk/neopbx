@@ -2,6 +2,7 @@ package calling
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 
@@ -71,6 +72,35 @@ func RegisterNumberNameSQL(kind, subquery string) {
 	numberNames.Lock()
 	defer numberNames.Unlock()
 	numberNames.tables[kind] = subquery
+}
+
+// unnumbered are the subqueries of destinations that take no internal
+// number, by kind.
+var unnumbered = struct {
+	sync.RWMutex
+	queries map[string]string
+}{queries: map[string]string{}}
+
+// RegisterUnnumberedDestinations adds the destinations of a kind that have
+// no row in the number space to the ones people pick (ListDestinations):
+// a subquery with the columns kind, owner_id, number (what people know it
+// by, or ”) and department_id. A package calls it from init.
+func RegisterUnnumberedDestinations(kind, subquery string) {
+	unnumbered.Lock()
+	defer unnumbered.Unlock()
+	unnumbered.queries[kind] = subquery
+}
+
+// destinationsSQL is every destination people can pick: the number space
+// and the destinations without a number of their own.
+func destinationsSQL() string {
+	unnumbered.RLock()
+	defer unnumbered.RUnlock()
+	sql := `SELECT kind, owner_id, number, department_id FROM numbers`
+	for _, k := range slices.Sorted(maps.Keys(unnumbered.queries)) {
+		sql += ` UNION ALL ` + unnumbered.queries[k]
+	}
+	return sql
 }
 
 // numberNameSQL is the expression ListNumbers and Lookup use for the name

@@ -75287,7 +75287,7 @@
           },
           "number": {
             "type": "string",
-            "description": "The internal number it answers on."
+            "description": "The internal number it answers on. For the voicemail box of an extension the extension's number, for a shared box without a number empty."
           },
           "name": {
             "type": "string"
