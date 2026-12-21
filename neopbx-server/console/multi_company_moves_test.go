@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
@@ -383,6 +384,142 @@ func TestAHandledMissedCallReachesNoOtherCompany(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("no queue.missed_handled on the bus")
 			}
+		}
+	})
+}
+
+// An extension moved to another company leaves the old company's ring and
+// paging groups, queues, shared boxes and conference rooms, and the blf
+// and intercom keys between it and the old company go empty (#512), as
+// its box stays behind (#766). The old company's log names what it left.
+// Moved between two departments with the mode off, it keeps them.
+func TestAMovedExtensionLeavesTheOldCompanysGroups(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		w := newLinkedCompanies(t, newServer(t, db, nil), db)
+		record := func(path, number, name, dept string) string {
+			return w.owner.do("POST", path, map[string]any{"number": number, "name": name, "department_id": dept}).
+				want(t, 201, name).data()["id"].(string)
+		}
+		ringA, ringB := record("/api/ring-groups", "610", "Front desk", w.a), record("/api/ring-groups", "611", "B desk", w.b)
+		paging := record("/api/paging-groups", "650", "Shop floor", w.a)
+		room := record("/api/conference-rooms", "800", "Weekly call", w.a)
+		for _, row := range [][3]string{{"ring_group_members", "ring_group_id", ringA}, {"paging_group_members", "paging_group_id", paging},
+			{"paging_group_senders", "paging_group_id", paging}, {"conference_moderators", "room_id", room}} {
+			pos := ""
+			if row[0] == "ring_group_members" || row[0] == "paging_group_members" {
+				pos = ", position"
+			}
+			for i, ext := range []string{w.anaExt, w.beaExt} {
+				args := []any{row[2], ext}
+				vals := "?, ?"
+				if pos != "" {
+					args, vals = append(args, i+1), "?, ?, ?"
+				}
+				w.exec(`INSERT INTO `+row[0]+` (`+row[1]+`, extension_id`+pos+`) VALUES (`+vals+`)`, args...)
+			}
+		}
+		w.exec(`INSERT INTO ring_group_members (ring_group_id, extension_id, position) VALUES (?, ?, 1)`, ringB, w.carlExt)
+		now := store.TimeValue(time.Now())
+		device := func(ext, name string) int64 {
+			id, err := db.Insert(ctx, `INSERT INTO devices (extension_id, name, kind, transport, sip_password, created_at, updated_at)
+				VALUES (?, ?, 'sip', 'udp', 'x', ?, ?)`, ext, name, now, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		anaDev, beaDev := device(w.anaExt, "Ana desk"), device(w.beaExt, "Bea desk")
+		key := func(dev int64, pos int, kind, target, label string) {
+			w.exec(`INSERT INTO device_keys (device_id, position, kind, label, extension_id, value, line) VALUES (?, ?, ?, ?, ?, '', 1)`,
+				dev, pos, kind, label, target)
+		}
+		key(anaDev, 1, "blf", w.beaExt, "Bea")
+		key(anaDev, 2, "blf", w.anaExt, "Me")
+		key(beaDev, 1, "intercom", w.anaExt, "Ana")
+		key(beaDev, 2, "blf", w.beaExt, "Me")
+		count := func(query string, args ...any) int {
+			t.Helper()
+			var n int
+			if err := db.QueryRow(ctx, query, args...).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		memberships := func(ext string) int {
+			n := 0
+			for _, table := range []string{"ring_group_members", "paging_group_members", "paging_group_senders", "queue_agents",
+				"queue_supervisors", "voicemail_box_members", "conference_moderators"} {
+				n += count(`SELECT COUNT(*) FROM `+table+` WHERE extension_id = ?`, ext)
+			}
+			return n
+		}
+		if got := memberships(w.beaExt); got != 7 {
+			t.Fatalf("before the move 202 has %d memberships, want 7", got)
+		}
+
+		w.owner.do("PATCH", "/api/extensions/"+w.beaExt, map[string]any{"department_id": w.b}).want(t, 200, "move 202 to B")
+		if got := memberships(w.beaExt); got != 0 {
+			t.Errorf("after the move to B 202 is still in %d records of A", got)
+		}
+		if got := memberships(w.anaExt); got != 5 {
+			t.Errorf("ana's memberships in A: %d, want 5", got)
+		}
+		if got := count(`SELECT COUNT(*) FROM ring_group_members WHERE ring_group_id = ?`, ringB); got != 1 {
+			t.Errorf("B's ring group has %d members, want carl alone", got)
+		}
+		keys := func(dev int64) []string {
+			t.Helper()
+			var out []string
+			rows, err := db.Query(ctx, `SELECT position, kind, label, COALESCE(extension_id, 0) FROM device_keys WHERE device_id = ? ORDER BY position`, dev)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var pos, target int64
+				var kind, label string
+				if err := rows.Scan(&pos, &kind, &label, &target); err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, strconv.FormatInt(pos, 10)+" "+kind+" "+label+" "+strconv.FormatInt(target, 10))
+			}
+			return out
+		}
+		if got, want := keys(anaDev), []string{"1 none  0", "2 blf Me " + w.anaExt}; !slices.Equal(got, want) {
+			t.Errorf("ana's keys after the move: %q, want %q", got, want)
+		}
+		if got, want := keys(beaDev), []string{"1 none  0", "2 blf Me " + w.beaExt}; !slices.Equal(got, want) {
+			t.Errorf("202's keys after the move: %q, want %q", got, want)
+		}
+		entries := w.owner.do("GET", "/api/audit-log?action=extension.left_company", nil).want(t, 200, "audit").items()
+		if len(entries) != 1 {
+			t.Fatalf("the log has %d entries of what 202 left, want 1", len(entries))
+		}
+		e := entries[0].(map[string]any)
+		details, _ := e["details"].(map[string]any)
+		var names []string
+		for _, m := range details["memberships"].([]any) {
+			names = append(names, m.(map[string]any)["kind"].(string)+" "+m.(map[string]any)["name"].(string))
+		}
+		slices.Sort(names)
+		want := []string{"conference_moderator Weekly call", "paging_group_member Shop floor", "paging_group_sender Shop floor",
+			"queue_agent Support", "queue_supervisor Support", "ring_group_member Front desk", "voicemail_box_member Team messages"}
+		if e["department_id"] != w.a || !slices.Equal(names, want) || details["emptied_buttons"] != float64(2) {
+			t.Errorf("the log entry: department %v, memberships %q, keys %v", e["department_id"], names, details["emptied_buttons"])
+		}
+
+		// With the mode off departments are no companies: ana's extension
+		// moves to B with its groups and keys
+		if err := db.SetConfig(ctx, access.MultiCompanyKey, "0"); err != nil {
+			t.Fatal(err)
+		}
+		w.owner.do("PATCH", "/api/extensions/"+w.anaExt, map[string]any{"department_id": w.b, "account_id": ""}).want(t, 200, "move 201 to B")
+		if got := memberships(w.anaExt); got != 5 {
+			t.Errorf("with the mode off 201 keeps %d of its 5 memberships", got)
+		}
+		if got := keys(anaDev); len(got) != 2 || got[1] != "2 blf Me "+w.anaExt {
+			t.Errorf("with the mode off 201's keys: %q", got)
 		}
 	})
 }

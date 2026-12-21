@@ -301,13 +301,18 @@ func (s *Store) leaving(ctx context.Context, tx *store.Tx, query string, args ..
 //
 // In multi-company mode an extension moved to another department leaves
 // what it held of the old company there (CompanyMove: its voicemail box
-// and messages stay behind, and it gets a new box in the new company),
+// and messages stay behind, and it gets a new box in the new company; it
+// leaves the old company's groups, queues, shared boxes and conference
+// rooms, and blf and intercom keys between it and the old company empty,
+// #512),
 // and leaves its person behind when the person does not belong to the new
 // department's company (#766): it arrives unassigned, as if its person
 // had left the company (CompanyLeaving).
 func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) (MoveEffect, error) {
 	var prevAccount *int64
 	var prevDept int64
+	var left []LeftMembership
+	var leftKeys int
 	if err := tx.QueryRow(ctx, `SELECT account_id, department_id FROM extensions WHERE id = ?`, x.ID).Scan(&prevAccount, &prevDept); err != nil && !isNoRows(err) {
 		return MoveEffect{}, err
 	}
@@ -322,6 +327,9 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 				if err := fn(ctx, tx, x.ID, x.DepartmentID, s.now()); err != nil {
 					return MoveEffect{}, err
 				}
+			}
+			if left, leftKeys, err = leaveCompany(ctx, tx, x.ID, x.DepartmentID); err != nil {
+				return MoveEffect{}, err
 			}
 		}
 	}
@@ -433,7 +441,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 			}
 		}
 	}
-	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed}
+	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed, Left: left, LeftKeys: leftKeys}
 	if reassigned {
 		effect.PreviousAccount, effect.Reassigned = prevAccount, true
 	}

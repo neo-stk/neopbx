@@ -99,8 +99,12 @@ Decision P14: a server is one company by default. Switching multi-company mode o
   deleted account does. An extension moved to another company arrives without its person and
   leaves its voicemail box behind with the messages in it: a person who stays in the old company
   keeps the box without the extension, any other box goes as the box of a deleted account does,
-  and the extension starts with a new empty box in the new company. Switching the mode on
-  unassigns every extension whose person is not in its company;
+  and the extension starts with a new empty box in the new company. It also leaves the old
+  company's ring and paging groups, queues (as agent and supervisor), shared voicemail boxes and
+  conference rooms, and every blf or intercom key between it and an extension of the old company
+  becomes an empty key in its place, in the same transaction. The audit entry
+  `extension.left_company` in the old company names those records and counts the keys. Switching
+  the mode on unassigns every extension whose person is not in its company;
 - open console and API event sockets, the presence view and the message lamps follow a move or a
   switch of the mode at once (`events.TypeAccessChanged`), and desk phones whose blf or intercom
   keys the change turns on or off are told to fetch their files again (check-sync).
