@@ -6,7 +6,8 @@
 
 import * as v from 'valibot';
 import { SignedOut } from '#lib/api/identity.ts';
-import { Ok, api, wrapped, TimeMs } from '#lib/api/client.ts';
+import { Ok, api, wrapped, TimeMsSet } from '#lib/api/client.ts';
+import { parseDate } from '#lib/i18n/format.ts';
 import type { Bootstrap } from '#lib/api/console.ts';
 
 /* ── Notifications: GET /api/notifications, POST .../{id}/read, POST .../read-all ── */
@@ -31,6 +32,8 @@ export type Notification = v.InferOutput<typeof Notification>;
 export const NotificationList = v.object({
 	items: v.array(Notification),
 	total: v.number(),
+	limit: v.number(),
+	offset: v.number(),
 	/** Unread notifications of the person, all of them, not only the ones in items */
 	unread: v.number()
 });
@@ -63,14 +66,20 @@ export function logout(): Promise<SignedOut> {
 	return api(wrapped(SignedOut), '/api/auth/logout', { method: 'POST' });
 }
 
+/** A time the API sends as text or null, as milliseconds since 1970 (null: none) */
+const TimeMsOrNull = v.pipe(
+	v.nullable(v.string()),
+	v.transform((s) => (s === null ? null : (parseDate(s)?.getTime() ?? null)))
+);
+
 export const SessionInfo = v.object({
-	last_activity_at: TimeMs,
+	last_activity_at: TimeMsSet,
 	idle_timeout_ms: v.number(),
 	warn_before_ms: v.number(),
 	/** 0: no fixed end */
 	max_age_ms: v.number(),
-	absolute_expires_at: TimeMs,
-	server_now: TimeMs
+	absolute_expires_at: TimeMsOrNull,
+	server_now: TimeMsSet
 });
 export type SessionInfo = v.InferOutput<typeof SessionInfo>;
 
@@ -83,7 +92,9 @@ export function verifySession(activity = false): Promise<SessionInfo> {
 
 export const SearchRecordList = v.object({
 	items: v.array(v.object({ title: v.string(), sub: v.string(), href: v.string(), icon: v.string() })),
-	total: v.number()
+	total: v.number(),
+	limit: v.number(),
+	offset: v.number()
 });
 export type SearchRecordList = v.InferOutput<typeof SearchRecordList>;
 

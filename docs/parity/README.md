@@ -58,20 +58,27 @@ and fails when it finds nothing.
 | Go | `go:TestTrunkFailover` | A function `func TestTrunkFailover(t *testing.T)` in a `_test.go` file. |
 | Web (vitest) | `web:shows the queue's agents` | The title of an `it(...)` or `test(...)` call in a `*.test.ts` or `*.test.js` file outside any `e2e` folder. |
 | Playwright | `e2e:parks a call from the web caller` | The title of a `test(...)` call in a `*.spec.ts` or `*.spec.js` file inside a folder named `e2e`. |
+| Flutter | `flutter:the preset server: the file's, else --server=, and which of them` | The title of a `test(...)` or `testWidgets(...)` call in a `*_test.dart` file, for the phone and desktop apps in `apps/`. |
 
 Rules for the lookup:
 
-- A title is the test's own title, without the titles of the `describe` blocks around it, exactly
-  as written in the source.
+- A title is the test's own title, without the titles of the `describe` or `group` blocks around
+  it, exactly as written in the source.
 - The title must be one string literal: `'...'`, `"..."` or a template literal without `${}`.
-  Titles built from variables or with `+` are not found.
-- Skipped tests (`.skip`, `.todo`, `.fixme`) don't count. `.only`, `.concurrent` and `.sequential` do.
+  Titles built from variables or with `+` are not found. In Dart, literals standing next to each
+  other are joined, and a title with `$` interpolation is not found.
+- Skipped tests (`.skip`, `.todo`, `.fixme`, and `skip:` in Dart) don't count. `.only`, `.concurrent` and `.sequential` do.
 - Tests in comments or inside strings don't count. A Go test counts only as a function without a
   receiver whose one parameter is `*testing.T`, so `TestMain` is not one.
-- Folders named `node_modules`, `vendor`, `testdata`, `build`, `dist`, `test-results` and
-  `playwright-report`, and hidden folders, are not searched.
-- The lookup goes by name only. Pick a name no other test has, so the row points at the test that
-  proves it.
+- Folders named `node_modules`, `vendor` and `testdata`, and hidden folders, are not searched. Web,
+  Playwright and Flutter tests below a folder named `build`, `dist`, `test-results` or
+  `playwright-report` are not searched either; Go packages there are, so a package may be called
+  `build`.
+- A name that tests in two files share is refused. Write the file in front of the name, with
+  ` > ` between them: `go:neopbx-server/calls/transfer_test.go > TestHoldThroughTheAPI` or
+  `web:queues.test.ts > shows the agents`. The file is its path in the repository or the end of
+  it from a folder on, as much as makes it unique. A name that repeats inside one file counts as
+  one test.
 
 The check proves the tests exist. CI runs them, so a done row is only as good as its tests: each
 must fail when the feature breaks.

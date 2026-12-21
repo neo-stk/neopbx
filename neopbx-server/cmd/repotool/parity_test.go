@@ -19,7 +19,7 @@ func parityFixture() parityData {
 		Features: []parityFeature{
 			{ID: "AB-01", Section: "AB", Feature: "Make a call", Status: statusPlanned, Phase: intp(0), Tests: []string{}},
 			{ID: "AB-02", Section: "AB", Feature: "Hold a call", Status: statusDone, Phase: intp(1), Tests: []string{"go:TestHold"}},
-			{ID: "AB-03", Section: "AB", Feature: "List calls", Status: statusDone, Phase: intp(1), Tests: []string{"web:lists the calls", "e2e:shows the live calls"}},
+			{ID: "AB-03", Section: "AB", Feature: "List calls", Status: statusDone, Phase: intp(1), Tests: []string{"web:lists the calls", "e2e:shows the live calls", "flutter:reads the policy file"}},
 			{ID: "AB-04", Section: "AB", Feature: "Fax to a vendor service", Status: statusDeferred, Tests: []string{}, Note: "A generic part is built instead."},
 			{ID: "NA-01", Section: "NA", Feature: "Licence keys", Status: statusNotApplicable, Tests: []string{}, Note: "No licence."},
 		},
@@ -36,6 +36,19 @@ var parityTestFiles = map[string]string{
 	"web-ui/node_modules/pkg/dep.test.ts":     "it('from a dependency', () => {});\n",
 	"web-ui/e2e/helpers.test.ts":              "it('in the e2e folder', () => {});\n",
 	"web-ui/src/lib/outside.spec.ts":          "test('outside the e2e folder', () => {});\n",
+
+	// a Go package called build is searched; a copy of the web tests in build output is not
+	"neopbx-server/internal/build/info_test.go": "package build\n\nimport \"testing\"\n\nfunc TestBuildInfo(t *testing.T) {}\n",
+	"web-ui/build/calls.test.ts":                "it('lists the calls in a build folder', () => {});\n",
+	"apps/mobile/build/x_test.dart":             "void main() { test('a dart test in a build folder', () {}); }\n",
+
+	// the same name in two files
+	"neopbx-server/engine/same_test.go": "package engine\n\nimport \"testing\"\n\nfunc TestSame(t *testing.T) {}\n",
+	"neopbx-server/calls/same_test.go":  "package calls_test\n\nimport \"testing\"\n\nfunc TestSame(t *testing.T) {}\n",
+	"web-ui/tests/unit/a.test.ts":       "it('shows the agents', () => {});\nit('twice in this file', () => {});\nit('twice in this file', () => {});\n",
+	"web-ui/tests/unit/b.test.ts":       "it('shows the agents', () => {});\n",
+
+	"apps/mobile/test/features/desktop/policy_test.dart": "import 'package:flutter_test/flutter_test.dart';\n\nvoid main() {\n  group('policy', () {\n    test('reads the policy file', () {});\n    testWidgets('sign-in shows the server', (tester) async {});\n    test('is skipped', () {}, skip: true);\n  });\n}\n",
 }
 
 // writeParityRepo writes a repository with the fixture's files, the data as
@@ -153,13 +166,35 @@ func TestParityCheckFindsBadRows(t *testing.T) {
 		{"planned row naming a missing test", func(d *parityData) { d.Features[0].Tests = []string{"go:TestDial"} },
 			`AB-01: test "go:TestDial" does not exist in the repository`},
 		{"test without a kind", func(d *parityData) { d.Features[1].Tests = []string{"TestHold"} },
-			`AB-02: test "TestHold": must start with "go:", "web:" or "e2e:"`},
-		{"test of an unknown kind", func(d *parityData) { d.Features[1].Tests = []string{"dart:holds"} },
-			`AB-02: test "dart:holds": must start with "go:", "web:" or "e2e:"`},
+			`AB-02: test "TestHold": must start with "go:", "web:", "e2e:" or "flutter:"`},
+		{"test of an unknown kind", func(d *parityData) { d.Features[1].Tests = []string{"swift:holds"} },
+			`AB-02: test "swift:holds": must start with "go:", "web:", "e2e:" or "flutter:"`},
 		{"Go name that go test does not run", func(d *parityData) { d.Features[1].Tests = []string{"go:Testhelper"} },
 			`AB-02: test "go:Testhelper": go: must be followed by a Go test function name such as TestName`},
 		{"empty title", func(d *parityData) { d.Features[2].Tests = []string{"web:"} },
 			`AB-03: test "web:": the title must be one line without spaces at its ends`},
+		{"Flutter test that does not exist", func(d *parityData) { d.Features[2].Tests = []string{"flutter:reads nothing"} },
+			`AB-03: test "flutter:reads nothing" does not exist in the repository`},
+		{"skipped Flutter test", func(d *parityData) { d.Features[2].Tests = []string{"flutter:is skipped"} },
+			`AB-03: test "flutter:is skipped" does not exist in the repository`},
+		{"group title named as a Flutter test", func(d *parityData) { d.Features[2].Tests = []string{"flutter:policy"} },
+			`AB-03: test "flutter:policy" does not exist in the repository`},
+		{"Go test in a build folder is found by a wrong name", func(d *parityData) { d.Features[1].Tests = []string{"go:TestBuildInfos"} },
+			`AB-02: test "go:TestBuildInfos" does not exist in the repository`},
+		{"web test in build output", func(d *parityData) { d.Features[2].Tests = []string{"web:lists the calls in a build folder"} },
+			`AB-03: test "web:lists the calls in a build folder" does not exist in the repository`},
+		{"Flutter test in build output", func(d *parityData) { d.Features[2].Tests = []string{"flutter:a dart test in a build folder"} },
+			`AB-03: test "flutter:a dart test in a build folder" does not exist in the repository`},
+		{"Go name in two packages", func(d *parityData) { d.Features[1].Tests = []string{"go:TestSame"} },
+			`AB-02: test "go:TestSame" is in 2 files (neopbx-server/calls/same_test.go, neopbx-server/engine/same_test.go): write the file in front of the name, go:neopbx-server/calls/same_test.go > TestSame`},
+		{"title in two web files", func(d *parityData) { d.Features[2].Tests = []string{"web:shows the agents"} },
+			`AB-03: test "web:shows the agents" is in 2 files (web-ui/tests/unit/a.test.ts, web-ui/tests/unit/b.test.ts)`},
+		{"file that has no such test", func(d *parityData) { d.Features[2].Tests = []string{"web:b.test.ts > twice in this file"} },
+			`AB-03: test "web:b.test.ts > twice in this file" does not exist in the repository`},
+		{"file that does not exist", func(d *parityData) { d.Features[1].Tests = []string{"go:other/same_test.go > TestSame"} },
+			`AB-02: test "go:other/same_test.go > TestSame" does not exist in the repository`},
+		{"file part that is no file", func(d *parityData) { d.Features[1].Tests = []string{"go:engine > TestSame"} },
+			`AB-02: test "go:engine > TestSame": go: must be followed by a Go test function name such as TestName`},
 		{"test listed twice", func(d *parityData) { d.Features[1].Tests = []string{"go:TestHold", "go:TestHold"} },
 			`AB-02: test "go:TestHold" is listed twice`},
 		{"deferred without a note", func(d *parityData) { d.Features[3].Note = "" },
@@ -188,6 +223,17 @@ func TestParityCheckFindsBadRows(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestParityNameWithItsFile checks that a name with the file in front of it
+// is found in that file only, and that a title repeated inside one file
+// still counts as one test of that file.
+func TestParityNameWithItsFile(t *testing.T) {
+	data := parityFixture()
+	data.Features[1].Tests = []string{"go:TestHold", "go:engine/same_test.go > TestSame", "go:neopbx-server/calls/same_test.go > TestSame", "go:neopbx-server/internal/build/info_test.go > TestBuildInfo"}
+	data.Features[2].Tests = []string{"web:a.test.ts > shows the agents", "web:unit/b.test.ts > shows the agents", "web:a.test.ts > twice in this file",
+		"flutter:features/desktop/policy_test.dart > reads the policy file", "flutter:sign-in shows the server"}
+	runCommand(parity, writeParityRepo(t, data), "--check").want(t, 0, "Parity ledger is current: 5 rows, 2 done.\n", "")
 }
 
 func TestParityCheckFindsStaleFiles(t *testing.T) {
@@ -266,7 +312,7 @@ func TestParityWriteSortsAndGenerates(t *testing.T) {
 		"| planned | 1 |\n| done | 2 |\n| deferred by owner | 1 |\n| not applicable | 1 |\n| total | 5 |\n",
 		"| 0 | Foundation | 1 | 0 |\n| 1 | Core calling | 2 | 2 |\n| none | deferred or not applicable | 2 | |\n",
 		"## Alpha (AB)\n",
-		"| AB-03 | List calls | done | 1 | `web:lists the calls`<br>`e2e:shows the live calls` |  |\n",
+		"| AB-03 | List calls | done | 1 | `web:lists the calls`<br>`e2e:shows the live calls`<br>`flutter:reads the policy file` |  |\n",
 		"| AB-04 | Fax to a vendor service | deferred by owner | none |  | A generic part is built instead. |\n",
 	} {
 		if !strings.Contains(string(gotDoc), line) {
@@ -327,6 +373,40 @@ func TestJSTestTitles(t *testing.T) {
 	want := []string{"single quoted", "double quoted", "template", "only", "concurrent", "on the next line", "it's escaped",
 		"after a string with // in it"}
 	if got := jsTestTitles(src); !reflect.DeepEqual(got, want) {
+		t.Errorf("titles %q, want %q", got, want)
+	}
+}
+
+func TestDartTestTitles(t *testing.T) {
+	src := strings.Join([]string{
+		`test('single quoted', () {});`,
+		`testWidgets("double quoted", (tester) async {});`,
+		`  test(`,
+		`    'on the next line',`,
+		`    () {});`,
+		`test('it\'s escaped', () {});`,
+		`test("two " 'literals', () {});`,
+		`test(r'raw \n $x', () {});`,
+		`test('triple', () {});`,
+		`test("""triple quoted""", () {});`,
+		`test('with $name in it', () {});`,
+		`test('with ${name} in it', () {});`,
+		`test('dollar \$ escaped', () {});`,
+		`test('skipped', () {}, skip: true);`,
+		`test('skipped with a reason', () {}, skip: 'later');`,
+		`test('not skipped', () {}, skip: false);`,
+		`testWidgets('timeout and tags', (tester) async {}, tags: ['golden'], timeout: Timeout.none);`,
+		`group('a group', () {});`,
+		`testGolden('a helper', () {});`,
+		`test(name, () {});`,
+		`expect(x.test('regex input'), true);`,
+		`// test('commented out', () {});`,
+		`/* test('in a block comment', () {}); */`,
+		`const s = "test('in a string')";`,
+	}, "\n")
+	want := []string{"single quoted", "double quoted", "on the next line", "it's escaped", "two literals", `raw \n $x`, "triple",
+		"triple quoted", "dollar $ escaped", "not skipped", "timeout and tags"}
+	if got := dartTestTitles(src); !reflect.DeepEqual(got, want) {
 		t.Errorf("titles %q, want %q", got, want)
 	}
 }

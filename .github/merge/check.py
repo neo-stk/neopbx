@@ -45,9 +45,7 @@ def load(path, problems):
 
 # Duplicates on main when this check came; each names its issue. Remove an
 # entry with its fix.
-KNOWN_DUPLICATES = {
-    (OPENAPI, "system"),  # #914
-}
+KNOWN_DUPLICATES = {}
 
 
 def unique(path, items, field, what, problems):

@@ -17,6 +17,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/ari"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -607,9 +608,13 @@ func (l oldLink) Info(context.Context) (ari.Info, error) {
 
 // A save of the network settings applies Asterisk's configuration and says
 // that the SIP port needs a restart of Asterisk.
-func TestNetworkSaveAppliesAndAsksForARestart(t *testing.T) {
+// networkWithAsterisk is a console on a PBX service over a fake Asterisk
+// that has written every file once: the owner, signed in with a recent
+// step-up, and the folder of Asterisk's configuration.
+func networkWithAsterisk(t *testing.T) (owner *client, dir string) {
+	t.Helper()
 	db := storetest.Migrated(t)
-	dir := t.TempDir()
+	dir = t.TempDir()
 	env := map[string]string{"NEOPBX_DATA_DIR": "/srv/neopbx", "NEOPBX_ASTERISK_CONFIG_DIR": dir}
 	source := pbx.NewSettingsSource(func(ctx context.Context) (*config.Config, error) {
 		saved, err := db.AllConfig(ctx)
@@ -628,7 +633,7 @@ func TestNetworkSaveAppliesAndAsksForARestart(t *testing.T) {
 	svc.Start(context.Background())
 	t.Cleanup(svc.Stop)
 	s := newServerWith(t, db, nil, func(o *Options) { o.PBX = svc })
-	owner := s.setup()
+	owner = s.setup()
 	owner.stepUp(ownerPassword)
 	// The first apply at the start writes every file; take it as done
 	deadline := time.Now().Add(5 * time.Second)
@@ -642,6 +647,11 @@ func TestNetworkSaveAppliesAndAsksForARestart(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	return owner, dir
+}
+
+func TestNetworkSaveAppliesAndAsksForARestart(t *testing.T) {
+	owner, dir := networkWithAsterisk(t)
 	a := owner.do("PATCH", "/api/settings/network", map[string]any{"sip_port": 5070}).want(t, 200, "save").data()
 	apply, _ := a["apply"].(map[string]any)
 	if apply == nil || apply["restart_needed"] != true || apply["error"] != nil {
@@ -657,6 +667,35 @@ func TestNetworkSaveAppliesAndAsksForARestart(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(dir, "pjsip_transports.conf"))
 	if err != nil || !strings.Contains(string(raw), "5070") {
 		t.Errorf("the transports file does not carry the new port: %v", err)
+	}
+}
+
+// A save that only reloads (the RTP range, in rtp.conf) still says that a
+// restart is owed from an earlier save, when the transports file is newer
+// than Asterisk's start but the apply no longer lists it (the folder's
+// state file of what is owed is gone, as after a failed write of it).
+func TestNetworkSaveThatOnlyReloadsStillOwesTheEarlierRestart(t *testing.T) {
+	owner, dir := networkWithAsterisk(t)
+	owner.do("PATCH", "/api/settings/network", map[string]any{"sip_port": 5070}).want(t, 200, "first save")
+	if err := os.Remove(filepath.Join(dir, astconf.PendingFile)); err != nil {
+		t.Fatal(err)
+	}
+
+	a := owner.do("PATCH", "/api/settings/network", map[string]any{"rtp_port_end": 10600}).want(t, 200, "second save").data()
+	apply, _ := a["apply"].(map[string]any)
+	if apply == nil || apply["error"] != nil {
+		t.Fatalf("apply %v", a["apply"])
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "rtp.conf"))
+	if err != nil || !strings.Contains(string(raw), "10600") {
+		t.Fatalf("the second save did not write rtp.conf: %v\n%s", err, raw)
+	}
+	owed := false
+	for _, f := range apply["restart_files"].([]any) {
+		owed = owed || f == "pjsip_transports.conf"
+	}
+	if apply["restart_needed"] != true || !owed {
+		t.Errorf("the second save says restart_needed %v for %v, want true with the earlier save's pjsip_transports.conf", apply["restart_needed"], apply["restart_files"])
 	}
 }
 
