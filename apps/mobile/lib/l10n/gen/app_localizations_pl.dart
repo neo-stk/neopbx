@@ -4097,6 +4097,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name potwierdził, że to ty, ale nie podał, kiedy się zalogowałeś, więc NeoPBX nie może tego przyjąć. Administrator musi sprawić, by $name wysyłał czas logowania.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name nie poprosił cię o ponowne zalogowanie, więc nie mógł potwierdzić, że to ty. Wyloguj się z $name, zaloguj się tam ponownie i spróbuj jeszcze raz.';
   }

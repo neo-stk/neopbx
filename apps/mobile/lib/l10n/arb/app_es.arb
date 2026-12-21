@@ -1220,6 +1220,7 @@
   "stepUpProvider": "Confirma en {name} que eres tú. Se abre en tu navegador y después vuelves a la app.",
   "stepUpProviderContinue": "Continuar",
   "stepUpProviderNoBrowser": "Ningún navegador de este dispositivo pudo abrir {name}. Instala o activa un navegador y vuelve a intentarlo.",
+  "stepUpProviderNoSignInTime": "{name} confirmó que eres tú, pero no indicó cuándo iniciaste sesión, así que NeoPBX no puede aceptarlo. Un administrador tiene que hacer que {name} envíe la hora de inicio de sesión.",
   "stepUpProviderNotAgain": "{name} no te pidió que volvieras a iniciar sesión, así que no pudo confirmar que eres tú. Cierra la sesión en {name}, vuelve a iniciarla allí e inténtalo otra vez.",
   "stepUpProviderOtherPerson": "Iniciaste sesión en {name} como otra persona. Inicia sesión allí con tu cuenta e inténtalo de nuevo.",
   "stepUpProviderRefused": "{name} no confirmó que eres tú. El inicio de sesión allí se canceló o se rechazó.",

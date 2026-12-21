@@ -1220,6 +1220,7 @@
   "stepUpProvider": "請在 {name} 確認是你本人。這會在瀏覽器中開啟，之後你會回到 App。",
   "stepUpProviderContinue": "繼續",
   "stepUpProviderNoBrowser": "此裝置上沒有瀏覽器能開啟 {name}。請安裝或啟用瀏覽器後再試一次。",
+  "stepUpProviderNoSignInTime": "{name} 已確認是你本人，但沒有說明你何時登入，因此 NeoPBX 無法接受。需要管理員讓 {name} 傳送登入時間。",
   "stepUpProviderNotAgain": "{name} 沒有要求你重新登入，因此無法確認是你本人。請登出 {name}，再在那裡重新登入，然後再試一次。",
   "stepUpProviderOtherPerson": "你在 {name} 以其他人的身分登入。請在那裡用你自己的帳號登入，然後再試一次。",
   "stepUpProviderRefused": "{name} 沒有確認是你本人。那裡的登入已被取消或拒絕。",

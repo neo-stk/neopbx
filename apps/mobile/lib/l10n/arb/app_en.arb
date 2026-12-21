@@ -5840,6 +5840,15 @@
       }
     }
   },
+  "stepUpProviderNoSignInTime": "{name} confirmed it is you but did not say when you signed in, so NeoPBX cannot accept it. An administrator has to let {name} send the sign-in time.",
+  "@stepUpProviderNoSignInTime": {
+    "description": "Product key identity.step_up_no_sign_in_time",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "stepUpProviderNotAgain": "{name} did not ask you to sign in again, so it could not confirm it is you. Sign out at {name}, sign in there again and try once more.",
   "@stepUpProviderNotAgain": {
     "description": "Product key identity.step_up_not_again",

@@ -4104,6 +4104,11 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name heeft bevestigd dat jij het bent, maar niet gezegd wanneer je je hebt aangemeld, dus NeoPBX kan het niet accepteren. Een beheerder moet $name de aanmeldtijd laten meesturen.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name vroeg je niet om opnieuw aan te melden en kon dus niet bevestigen dat jij het bent. Meld je af bij $name, meld je daar opnieuw aan en probeer het nog een keer.';
   }

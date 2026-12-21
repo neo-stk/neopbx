@@ -4093,6 +4093,11 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name bekräftade att det är du men sa inte när du loggade in, så NeoPBX kan inte godta det. En administratör måste låta $name skicka inloggningstiden.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name bad dig inte logga in igen och kunde därför inte bekräfta att det är du. Logga ut hos $name, logga in där igen och försök en gång till.';
   }

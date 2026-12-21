@@ -162,6 +162,10 @@ class _StepUpSheetState extends State<_StepUpSheet> {
   /// again cannot work, the way on is the sign-in.
   bool _signedOut = false;
 
+  /// The provider does not send the sign-in time: another try fails the
+  /// same way until its administrator changes that.
+  bool _noSignInTime = false;
+
   @override
   void initState() {
     super.initState();
@@ -217,6 +221,7 @@ class _StepUpSheetState extends State<_StepUpSheet> {
       _busy = false;
       _problem = result.outcome == ProviderStepUpOutcome.cancelled ? null : _providerProblem(result.reason);
       _signedOut = result.reason == ProviderStepUpReason.signedOut;
+      _noSignInTime = result.reason == ProviderStepUpReason.noSignInTime;
     });
   }
 
@@ -232,6 +237,7 @@ class _StepUpSheetState extends State<_StepUpSheet> {
       ProviderStepUpReason.notSignedInAgain => l10n.stepUpProviderNotAgain(name),
       ProviderStepUpReason.otherPerson => l10n.stepUpProviderOtherPerson(name),
       ProviderStepUpReason.tooLate => l10n.stepUpProviderTooLate,
+      ProviderStepUpReason.noSignInTime => l10n.stepUpProviderNoSignInTime(name),
       ProviderStepUpReason.unavailable => l10n.stepUpProviderUnavailable(name),
       ProviderStepUpReason.signedOut => l10n.stepUpProviderSignedOut,
       ProviderStepUpReason.noBrowser => l10n.stepUpProviderNoBrowser(name),
@@ -332,7 +338,7 @@ class _StepUpSheetState extends State<_StepUpSheet> {
             height: height,
             onPressed: _signInAgain,
           )
-        else if (_needs.provider.isNotEmpty)
+        else if (_needs.provider.isNotEmpty && !_noSignInTime)
           NeoButton(
             key: const ValueKey('step-up-provider'),
             label: _problem != null ? l10n.errorTryAgain : l10n.stepUpProviderContinue,

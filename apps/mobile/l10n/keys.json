@@ -1220,6 +1220,7 @@
   "stepUpProviderContinue": "identity.step_up_continue",
   "stepUpProviderNotAgain": "identity.step_up_not_again",
   "stepUpProviderNoBrowser": "mobile.sign_in.step_up_no_browser",
+  "stepUpProviderNoSignInTime": "identity.step_up_no_sign_in_time",
   "stepUpProviderOtherPerson": "identity.step_up_other_person",
   "stepUpProviderRefused": "identity.step_up_refused",
   "stepUpProviderSignedOut": "identity.step_up_signed_out",

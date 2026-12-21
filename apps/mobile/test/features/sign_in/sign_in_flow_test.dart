@@ -893,6 +893,7 @@ void main() {
       ('not_signed_in_again', ProviderStepUpReason.notSignedInAgain),
       ('other_person', ProviderStepUpReason.otherPerson),
       ('too_late', ProviderStepUpReason.tooLate),
+      ('no_sign_in_time', ProviderStepUpReason.noSignInTime),
       ('unavailable', ProviderStepUpReason.unavailable),
       ('signed_out', ProviderStepUpReason.signedOut),
       ('refused', ProviderStepUpReason.refused),

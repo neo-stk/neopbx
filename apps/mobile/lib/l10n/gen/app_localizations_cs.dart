@@ -4079,6 +4079,11 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name potvrdil, že jste to vy, ale neuvedl, kdy jste se přihlásili, takže to NeoPBX nemůže přijmout. Správce musí u $name zapnout posílání času přihlášení.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name vás nepožádal o nové přihlášení, a proto nemohl potvrdit, že jste to vy. Odhlaste se u $name, znovu se tam přihlaste a zkuste to ještě jednou.';
   }

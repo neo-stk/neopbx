@@ -268,6 +268,37 @@ void main() {
     expect(server.endedSessionIds, isEmpty);
   });
 
+  testWidgets(
+    'a provider that does not say when the person signed in: the sheet says so and offers only Cancel (#1428)',
+    (tester) async {
+      final server = _StepUpServer(initial: _snapshot());
+      final stepUp = _FakeStepUp(
+        server,
+        provider: 'Fernhill Login',
+        providerResults: const [ProviderStepUpResult(ProviderStepUpOutcome.failed, ProviderStepUpReason.noSignInTime)],
+      );
+      await pumpApp(
+        tester,
+        accountSecurityRepository: server,
+        overrides: [appStepUpProvider.overrideWithValue(stepUp)],
+      );
+      await _openSessions(tester);
+      await _confirmEnd(tester, const ValueKey('end-browser-session-sess-desktop'));
+      await tester.tap(find.byKey(const ValueKey('step-up-provider')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Fernhill Login confirmed it is you but did not say when you signed in'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('step-up-provider')), findsNothing, reason: 'another try fails the same way');
+      expect(find.text('Try again'), findsNothing);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm it is you'), findsNothing);
+      expect(server.endedSessionIds, isEmpty);
+    },
+  );
+
   testWidgets('ending this phone needs no step-up', (tester) async {
     final server = _StepUpServer(initial: _snapshot());
     await pumpApp(

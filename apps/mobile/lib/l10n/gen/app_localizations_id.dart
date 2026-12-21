@@ -4095,6 +4095,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name mengonfirmasi bahwa ini kamu, tetapi tidak menyebutkan kapan kamu masuk, jadi NeoPBX tidak bisa menerimanya. Administrator harus membuat $name mengirim waktu masuk.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name tidak memintamu masuk lagi, jadi tidak bisa memastikan bahwa ini kamu. Keluar dari $name, masuk lagi di sana, lalu coba sekali lagi.';
   }

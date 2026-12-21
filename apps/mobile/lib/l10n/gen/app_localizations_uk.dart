@@ -4088,6 +4088,11 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name підтвердив, що це ви, але не вказав, коли ви увійшли, тому NeoPBX не може це прийняти. Адміністратор має налаштувати, щоб $name надсилав час входу.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name не попросив вас увійти знову, тому не зміг підтвердити, що це ви. Вийдіть із $name, увійдіть там знову і спробуйте ще раз.';
   }

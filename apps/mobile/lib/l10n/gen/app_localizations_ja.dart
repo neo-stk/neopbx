@@ -4014,6 +4014,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name は本人であることを確認しましたが、サインインした時刻を伝えなかったため、NeoPBX は受け入れられません。管理者が $name にサインイン時刻を送らせる必要があります。';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name が再サインインを求めなかったため、本人であることを確認できませんでした。$name からサインアウトし、もう一度サインインしてから再度お試しください。';
   }

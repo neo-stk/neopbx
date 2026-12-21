@@ -4086,6 +4086,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name sen olduğunu onayladı, ancak ne zaman giriş yaptığını söylemedi; bu yüzden NeoPBX bunu kabul edemiyor. Bir yöneticinin $name hizmetinin giriş zamanını göndermesini sağlaması gerekiyor.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name senden yeniden giriş yapmanı istemedi, bu yüzden sen olduğunu onaylayamadı. $name oturumunu kapat, orada yeniden giriş yap ve bir kez daha dene.';
   }

@@ -4083,6 +4083,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name đã xác nhận đó là bạn nhưng không cho biết bạn đăng nhập lúc nào, nên NeoPBX không thể chấp nhận. Quản trị viên cần để $name gửi thời điểm đăng nhập.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name không yêu cầu bạn đăng nhập lại nên không thể xác nhận đó là bạn. Hãy đăng xuất khỏi $name, đăng nhập lại ở đó rồi thử thêm lần nữa.';
   }

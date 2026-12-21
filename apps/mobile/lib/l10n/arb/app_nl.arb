@@ -1220,6 +1220,7 @@
   "stepUpProvider": "Bevestig bij {name} dat jij het bent. Dit opent in je browser, daarna kom je terug in de app.",
   "stepUpProviderContinue": "Doorgaan",
   "stepUpProviderNoBrowser": "Geen browser op dit apparaat kon {name} openen. Installeer of activeer een browser en probeer het opnieuw.",
+  "stepUpProviderNoSignInTime": "{name} heeft bevestigd dat jij het bent, maar niet gezegd wanneer je je hebt aangemeld, dus NeoPBX kan het niet accepteren. Een beheerder moet {name} de aanmeldtijd laten meesturen.",
   "stepUpProviderNotAgain": "{name} vroeg je niet om opnieuw aan te melden en kon dus niet bevestigen dat jij het bent. Meld je af bij {name}, meld je daar opnieuw aan en probeer het nog een keer.",
   "stepUpProviderOtherPerson": "Je hebt je bij {name} aangemeld als iemand anders. Meld je daar aan met je eigen account en probeer het opnieuw.",
   "stepUpProviderRefused": "{name} heeft niet bevestigd dat jij het bent. De aanmelding daar is geannuleerd of geweigerd.",

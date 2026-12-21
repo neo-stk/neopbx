@@ -7459,6 +7459,12 @@ abstract class AppLocalizations {
   /// **'No browser on this device could open {name}. Set up or turn on a browser and try again.'**
   String stepUpProviderNoBrowser(String name);
 
+  /// Product key identity.step_up_no_sign_in_time
+  ///
+  /// In en, this message translates to:
+  /// **'{name} confirmed it is you but did not say when you signed in, so NeoPBX cannot accept it. An administrator has to let {name} send the sign-in time.'**
+  String stepUpProviderNoSignInTime(String name);
+
   /// Product key identity.step_up_not_again
   ///
   /// In en, this message translates to:

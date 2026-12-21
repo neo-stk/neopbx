@@ -1220,6 +1220,7 @@
   "stepUpProvider": "Hãy xác nhận ở {name} rằng đó là bạn. Việc này mở trong trình duyệt, sau đó bạn quay lại ứng dụng.",
   "stepUpProviderContinue": "Tiếp tục",
   "stepUpProviderNoBrowser": "Không trình duyệt nào trên thiết bị này mở được {name}. Hãy cài đặt hoặc bật một trình duyệt rồi thử lại.",
+  "stepUpProviderNoSignInTime": "{name} đã xác nhận đó là bạn nhưng không cho biết bạn đăng nhập lúc nào, nên NeoPBX không thể chấp nhận. Quản trị viên cần để {name} gửi thời điểm đăng nhập.",
   "stepUpProviderNotAgain": "{name} không yêu cầu bạn đăng nhập lại nên không thể xác nhận đó là bạn. Hãy đăng xuất khỏi {name}, đăng nhập lại ở đó rồi thử thêm lần nữa.",
   "stepUpProviderOtherPerson": "Bạn đã đăng nhập vào {name} bằng tài khoản của người khác. Hãy đăng nhập ở đó bằng tài khoản của bạn rồi thử lại.",
   "stepUpProviderRefused": "{name} không xác nhận đó là bạn. Việc đăng nhập ở đó đã bị hủy hoặc bị từ chối.",
