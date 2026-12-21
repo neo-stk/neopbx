@@ -107,7 +107,9 @@ test.describe('Network', () => {
 				await openMore(page, 'More network settings');
 				await expect(page.getByLabel('External address')).toHaveValue('203.0.113.10');
 				await expect(page.getByRole('textbox', { name: 'Network 1' })).toHaveValue('192.168.10.0/24');
-				await expect(page.getByText('Takes effect after a restart of Asterisk.').first()).toBeVisible();
+				await expect(
+					page.getByText('Takes effect after a restart of Asterisk.', { exact: true }).first()
+				).toBeVisible();
 				await expectNoAxeViolations(page);
 
 				// The seed gives accounts without formats German ones (de-DE): 10082 to 11999
