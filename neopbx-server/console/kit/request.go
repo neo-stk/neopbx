@@ -12,6 +12,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
 )
 
+// The answers of the limiters and of the body steps come before a route or
+// know no request type, so they ask the kit for their texts.
+func init() {
+	middleware.Translate = func(r *http.Request, key string) string { return T(r, key, nil) }
+}
+
 type requestKey struct{}
 
 // requestInfo is what the pipeline worked out for one request. The steps
