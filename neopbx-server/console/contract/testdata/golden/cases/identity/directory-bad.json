@@ -38,7 +38,7 @@
     "kind": "json",
     "json": {
      "code": "directory_settings_invalid",
-     "error": "A directory setting does not read. Check host, port, security, the filters and the timeout.",
+     "error": "A directory setting is not valid. Check host, port, security, the filters and the timeout.",
      "success": false
     }
    }

@@ -377,6 +377,9 @@ func Validate(cfg Config) error {
 	}
 
 	e := cfg.Emergency
+	if r := e.RingSeconds; r != 0 && (r < MinEmergencyRingSeconds || r > MaxEmergencyRingSeconds) {
+		c.add("emergency.ring_seconds", "%d is not from %d to %d", r, MinEmergencyRingSeconds, MaxEmergencyRingSeconds)
+	}
 	for field, files := range map[string][]string{"emergency.sounds.refused": e.Sounds.Refused, "emergency.sounds.no_route": e.Sounds.NoRoute} {
 		if len(files) > MaxFailsafeSounds {
 			c.add(field, "names at most %d files", MaxFailsafeSounds)

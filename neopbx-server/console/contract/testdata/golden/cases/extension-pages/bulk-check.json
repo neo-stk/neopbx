@@ -115,28 +115,28 @@
       "items": [
        {
         "code": "permission_denied",
-        "error": "Your permission does not reach this record.",
+        "error": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
         "index": 0,
         "number": "260",
         "ok": false
        },
        {
         "code": "permission_denied",
-        "error": "Your permission does not reach this record.",
+        "error": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
         "index": 1,
         "number": "260",
         "ok": false
        },
        {
         "code": "permission_denied",
-        "error": "Your permission does not reach this record.",
+        "error": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
         "index": 2,
         "number": "200",
         "ok": false
        },
        {
         "code": "permission_denied",
-        "error": "Your permission does not reach this record.",
+        "error": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
         "index": 3,
         "number": "112",
         "ok": false

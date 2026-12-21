@@ -23,6 +23,12 @@ func TestAChangedMailTextGoesOutInItsLanguageOnly(t *testing.T) {
 		if items[0].(map[string]any)["name"] != "common" || list["total"].(float64) < 10 {
 			t.Fatalf("templates %v", list)
 		}
+		// The list names a mail by a subject with sample values, never a {placeholder}
+		for _, x := range items {
+			if subject := x.(map[string]any)["subject"].(string); strings.ContainsAny(subject, "{}") {
+				t.Errorf("subject with a placeholder: %q", subject)
+			}
+		}
 		tpl := owner.do("GET", "/api/mail-templates/welcome?lang=de", nil).want(t, 200, "welcome").data()
 		var lead map[string]any
 		for _, x := range tpl["texts"].([]any) {

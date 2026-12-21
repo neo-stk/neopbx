@@ -54,6 +54,10 @@ func TestRouterMatchesServeMuxPatterns(t *testing.T) {
 	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "DELETE, GET, HEAD" || envelope(t, rec)["code"] != "method_not_allowed" {
 		t.Errorf("PUT: %d Allow %q %s", rec.Code, rec.Header().Get("Allow"), rec.Body)
 	}
+	// The answer names the method and the ones the address takes (#159)
+	if got := envelope(t, rec)["error"]; got != "This address does not take PUT. It takes DELETE, GET, HEAD." {
+		t.Errorf("405 text: %v", got)
+	}
 	// DELETE takes /api/extensions/new through {id}, so Allow names it
 	rec = serve(rt, "PUT", "/api/extensions/new", nil)
 	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "DELETE, GET, HEAD" {

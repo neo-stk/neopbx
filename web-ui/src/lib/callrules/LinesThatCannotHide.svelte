@@ -6,12 +6,13 @@
 -->
 <script lang="ts">
 	import type { NamedLine } from '#lib/api/departments.ts';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 
 	let { lines }: { lines: readonly NamedLine[] } = $props();
 
 	const names = $derived(
-		lines.map((l) => l.name || t('incoming.step_hidden', { kind: t('numbers.trunk') })).join(', ')
+		formatWords(lines.map((l) => l.name || t('incoming.step_hidden', { kind: t('numbers.trunk') })))
 	);
 </script>
 

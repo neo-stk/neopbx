@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/envfile"
@@ -88,6 +89,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_ASTERISK_SIMULATED", Default: "off", About: "On runs the call engine against an Asterisk simulated in memory, for the test stack and demos; never for real calls."},
 	{Env: "NEOPBX_MEDIA_DIR", Default: "DATA_DIR/media", About: "Folder of sound packs, custom prompts and music on hold, which Asterisk reads."},
 	{Env: "NEOPBX_SOUND_PACKS_DIR", Default: "/usr/share/neopbx/sounds", About: "Folder of sound pack archives the server installs at the start."},
+	{Env: "NEOPBX_EMERGENCY_RING_SECONDS", Default: "30", About: "Seconds an emergency call rings on one line before it tries the next, 15 to 120; the last line rings on.", Saved: "calling.emergency_ring_seconds"},
 	{Env: "NEOPBX_SIP_PORT", Default: "5060", About: "Port of SIP over UDP and TCP.", Saved: "sip.port"},
 	{Env: "NEOPBX_SIP_TLS_PORT", Default: "5061", About: "Port of SIP over TLS.", Saved: "sip.tls_port"},
 	{Env: "NEOPBX_SIP_IPV6", Default: "off", About: "SIP and audio over IPv6 too: on, off, or auto (on when the machine has a public IPv6 address)."},
@@ -238,6 +240,11 @@ type Config struct {
 	AsteriskARIURL string
 	ARIHost        string
 	ARIPort        int
+
+	// EmergencyRingSeconds is how long an emergency call rings on one
+	// line before it tries the next (NEOPBX_EMERGENCY_RING_SECONDS, #2264).
+	// The Emergency calls page saves it, which wins without a restart.
+	EmergencyRingSeconds int
 
 	SIPPort    int
 	SIPTLSPort int
@@ -646,6 +653,8 @@ func Load(getenv func(string) string, saved map[string]string) (*Config, error) 
 		MediaDir:          r.text("NEOPBX_MEDIA_DIR"),
 		SoundPacksDir:     r.absPath("NEOPBX_SOUND_PACKS_DIR"),
 		SIPPort:           int(r.number("NEOPBX_SIP_PORT", 1, 65535)),
+		EmergencyRingSeconds: int(r.number("NEOPBX_EMERGENCY_RING_SECONDS",
+			astconf.MinEmergencyRingSeconds, astconf.MaxEmergencyRingSeconds)),
 		SIPTLSPort:        int(r.number("NEOPBX_SIP_TLS_PORT", 1, 65535)),
 		SIPIPv6:           r.oneOf("NEOPBX_SIP_IPV6", "on", "off", "auto"),
 		SIPFirewall:       r.oneOf("NEOPBX_SIP_FIREWALL", "auto", "off"),

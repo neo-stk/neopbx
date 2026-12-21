@@ -6,6 +6,7 @@
     "direction": "ltr"
   },
   "api_errors": {
+    "address_rate_limited": "Von deiner Netzwerkadresse, die sich andere teilen können, kamen zu viele Anfragen. Warte einen Moment und versuche es erneut.",
     "not_found": "Diese Adresse gibt es nicht.",
     "pbx_asterisk_not_running": "Asterisk antwortet nicht auf seinem Steuer-Socket. Prüfe, ob es läuft.",
     "pbx_asterisk_off": "Dieser Server läuft ohne Asterisk.",

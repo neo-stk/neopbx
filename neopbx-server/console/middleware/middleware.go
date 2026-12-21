@@ -42,7 +42,21 @@ type failure struct {
 	Code    string `json:"code"`
 }
 
-func fail(w http.ResponseWriter, r *http.Request, status int, message, code string) {
+// Translate makes the text of a language key in the request's language. The
+// kit sets it to kit.T (the kit imports this package, so it cannot be
+// called from here). Without it, and for a key no language file has, the
+// answers use their English text.
+var Translate func(r *http.Request, key string) string
+
+// fail ends the request with the answer envelope. key is the language key
+// of the sentence (api_errors.<code>), english its text when there is none.
+func fail(w http.ResponseWriter, r *http.Request, status int, key, english, code string) {
+	message := english
+	if Translate != nil {
+		if t := Translate(r, key); t != "" && t != key {
+			message = t
+		}
+	}
 	httpx.WriteJSON(w, r, status, failure{Error: message, Code: code})
 }
 
@@ -180,15 +194,15 @@ func BodiesWhen(limit int64, when func(r *http.Request) bool) Middleware {
 			}
 			raw, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 			if err != nil {
-				fail(w, r, http.StatusBadRequest, "The request body could not be read", "invalid_body")
+				fail(w, r, http.StatusBadRequest, "api_errors.body_unreadable", "The request body could not be read. Send the request again.", "invalid_body")
 				return
 			}
 			if int64(len(raw)) > limit {
-				fail(w, r, http.StatusRequestEntityTooLarge, "The request body is too large", "body_too_large")
+				fail(w, r, http.StatusRequestEntityTooLarge, "api_errors.body_too_large", "The request body is too large. Send less data in one request.", "body_too_large")
 				return
 			}
 			if len(bytes.TrimSpace(raw)) > 0 && !json.Valid(raw) {
-				fail(w, r, http.StatusBadRequest, "The request body is not valid JSON", "invalid_json")
+				fail(w, r, http.StatusBadRequest, "api_errors.invalid_json", "The request body is not valid JSON. Check it and send the request again.", "invalid_json")
 				return
 			}
 			r.Body = io.NopCloser(bytes.NewReader(raw))
@@ -232,7 +246,7 @@ func UploadLimit(limit int64) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.ContentLength > limit {
-				fail(w, r, http.StatusRequestEntityTooLarge, "The upload is too large", "body_too_large")
+				fail(w, r, http.StatusRequestEntityTooLarge, "api_errors.upload_too_large", "The upload is too large.", "body_too_large")
 				return
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
@@ -263,7 +277,7 @@ func RequireJSON(allowed func(r *http.Request) bool) Middleware {
 			hasBody := r.ContentLength > 0 || len(r.TransferEncoding) > 0
 			if isAPI(r.URL.Path) && isWrite(r.Method) && hasBody && !isJSON(r.Header.Get("Content-Type")) &&
 				(allowed == nil || !allowed(r)) {
-				fail(w, r, http.StatusUnsupportedMediaType, "The request body must be JSON (Content-Type: application/json)", "json_required")
+				fail(w, r, http.StatusUnsupportedMediaType, "api_errors.json_required", "The request body must be JSON. Send it with the header Content-Type: application/json.", "json_required")
 				return
 			}
 			next.ServeHTTP(w, r)

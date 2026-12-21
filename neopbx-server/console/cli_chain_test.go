@@ -45,7 +45,7 @@ func TestTheCommandLineWorksAgainstTheServer(t *testing.T) {
 		}
 
 		code, out, errOut := cli(token+"\n", "login", "--url", web.URL)
-		if code != 0 || !strings.Contains(out, "Signed in to "+web.URL+" as mia (manager in Sales) with the token \"laptop\"") {
+		if code != 0 || !strings.Contains(out, "Signed in to "+web.URL+" as mia (Manager in Sales) with the token \"laptop\"") {
 			t.Fatalf("login: %d %s %s", code, out, errOut)
 		}
 		if strings.Contains(out+errOut, token) {
@@ -53,7 +53,7 @@ func TestTheCommandLineWorksAgainstTheServer(t *testing.T) {
 		}
 
 		code, out, errOut = cli("", "whoami")
-		if code != 0 || !strings.Contains(out, "Account:     mia (manager in Sales)") ||
+		if code != 0 || !strings.Contains(out, "Account:     mia (Manager in Sales)") ||
 			!strings.Contains(out, "Access:      read and write, follows the account") || !strings.Contains(out, "account.edit") {
 			t.Errorf("whoami: %d %s %s", code, out, errOut)
 		}

@@ -285,6 +285,15 @@ export function startRefusedFor(err: unknown): number | null {
 	return typeof wait === 'number' && wait > 0 ? Math.min(Math.ceil(wait), 600) : 30;
 }
 
+/** The refusal counted the requests of a network address, which other people may share (#893) */
+export function startRefusedByAddress(err: unknown): boolean {
+	return (
+		err instanceof ApiError &&
+		err.status === 429 &&
+		(err.data as { limited_by?: unknown } | undefined)?.limited_by === 'address'
+	);
+}
+
 /**
  * Start the console: use the requests /console-boot.js already started (or
  * start them), load strings and session in parallel, apply both. The
@@ -316,8 +325,13 @@ export async function startSession(): Promise<void> {
 	}
 	// The rate limit refused the start (or its strings): say so and how long to wait (#802)
 	const limited = [sess, strings].find((r) => r.status === 429);
-	if (limited)
-		throw new ApiError('HTTP 429', 429, { code: 'rate_limited', data: { retry_after: limited.retryAfter } });
+	if (limited) {
+		const by = (limited.body as { limited_by?: unknown } | null)?.limited_by;
+		throw new ApiError('HTTP 429', 429, {
+			code: 'rate_limited',
+			data: { retry_after: limited.retryAfter, limited_by: by === 'address' ? 'address' : 'person' }
+		});
+	}
 	if (sess.status !== 200) throw new ApiError(`HTTP ${sess.status}`, sess.status);
 	const parsed = v.safeParse(wrapped(Bootstrap), sess.body);
 	if (!parsed.success) throw new ApiError(clientMessages.invalid, 200, { code: 'invalid_response' });

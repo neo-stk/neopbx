@@ -23770,8 +23770,8 @@
       "put": {
         "operationId": "setEmergency",
         "tags": ["call_rules"],
-        "summary": "Set the server's emergency trunk and caller ID",
-        "description": "Needs trunk.edit from a system role. A line that sets the user in From without P-Asserted-Identity cannot carry the emergency caller ID and is refused (emergency_line_hides_caller_id).",
+        "summary": "Set the server's emergency trunk, caller ID and ring time per line",
+        "description": "Needs trunk.edit from a system role. A line that sets the user in From without P-Asserted-Identity cannot carry the emergency caller ID and is refused (emergency_line_hides_caller_id). A ring time outside 15 to 120 seconds is refused (emergency_ring_invalid).",
         "x-permission": "trunk.edit",
         "security": [
           { "session": [] },
@@ -23787,7 +23787,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "trunk_id": { "type": "string" },
-                  "caller_id": { "type": "string", "description": "E.164; needed with a trunk." }
+                  "caller_id": { "type": "string", "description": "E.164; needed with a trunk." },
+                  "ring_seconds": { "type": "integer", "description": "Seconds an emergency call rings on one line before it tries the next, 15 to 120." }
                 }
               }
             }
@@ -66162,7 +66163,7 @@
         }
       },
       "RateLimited": {
-        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), and device_add_limited when it added its devices of the hour.",
+        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), and device_add_limited when it added its devices of the hour. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
         "headers": {
           "Retry-After": {
             "description": "Seconds until a request may be sent again.",
@@ -66184,7 +66185,7 @@
         },
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/Error" }
+            "schema": { "$ref": "#/components/schemas/RateLimitedError" }
           }
         }
       },
@@ -68059,6 +68060,24 @@
             "description": "What went wrong, for people, in the request language."
           },
           "code": { "type": "string", "description": "A stable word in lower case with underscores." }
+        }
+      },
+      "RateLimitedError": {
+        "type": "object",
+        "required": ["success", "error"],
+        "additionalProperties": false,
+        "properties": {
+          "success": { "const": false },
+          "error": {
+            "type": "string",
+            "description": "What went wrong, for people, in the request language."
+          },
+          "code": { "type": "string", "description": "A stable word in lower case with underscores." },
+          "limited_by": {
+            "type": "string",
+            "enum": ["address", "person"],
+            "description": "With the code rate_limited: whose requests the limit counts, one network address (other people may share it) or the signed-in person."
+          }
         }
       },
       "Health": {
@@ -75566,7 +75585,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites", "site_caller_ids"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "ring_seconds", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites", "site_caller_ids"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -75578,6 +75597,7 @@
           },
           "trunk_id": { "type": "string" },
           "caller_id": { "type": "string" },
+          "ring_seconds": { "type": "integer", "minimum": 15, "maximum": 120, "description": "How long an emergency call rings on one line before it tries the next line of its route, with the engine up and in the failsafe; the last line rings on. The saved value, else NEOPBX_EMERGENCY_RING_SECONDS (30)." },
           "departments": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/DepartmentEmergency" }
@@ -95404,7 +95424,7 @@
           },
           "subject": {
             "type": "string",
-            "description": "The mail's subject in the language, with its variables; empty for `common`."
+            "description": "The mail's subject in the language, with sample values in place of its variables; empty for `common`."
           },
           "keys": {
             "type": "integer",

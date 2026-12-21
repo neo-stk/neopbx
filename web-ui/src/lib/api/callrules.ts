@@ -302,6 +302,8 @@ export const Emergency = v.object({
 	numbers: v.array(v.string()),
 	trunk_id: v.string(),
 	caller_id: v.string(),
+	/** Seconds an emergency call rings on one line before it tries the next; the last line rings on */
+	ring_seconds: v.number(),
 	departments: v.array(DepartmentEmergency),
 	/** The route of calls without one of their own first, then each department's own the person sees */
 	routes: v.array(EmergencyRoute),
@@ -337,7 +339,11 @@ export function getEmergency(signal?: AbortSignal): Promise<Emergency> {
 	return api(wrapped(Emergency), '/api/emergency', { signal });
 }
 
-export function setEmergency(body: { trunk_id?: string; caller_id?: string }): Promise<Emergency> {
+export function setEmergency(body: {
+	trunk_id?: string;
+	caller_id?: string;
+	ring_seconds?: number;
+}): Promise<Emergency> {
 	return api(wrapped(Emergency), '/api/emergency', { method: 'PUT', body });
 }
 

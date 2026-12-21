@@ -833,8 +833,14 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.section(FailsafeEmergencyContext,
 			"Emergency calls try the trunks of the device's emergency route (set_var on",
 			"its endpoint) or else of the server's, in turn, the next one after any",
-			"failure. Each trunk carries its own caller ID, and they are never anonymous.",
+			"failure or after the ring time, then back to the trunks left at the ring",
+			"time ("+FailsafeEmergencyNextContext+"). Each trunk carries its own",
+			"caller ID, and they are never anonymous.",
 		)
+		ring := e.RingSeconds
+		if ring == 0 {
+			ring = DefaultEmergencyRingSeconds
+		}
 		var ppiTrunks []Trunk
 		for _, t := range cfg.Trunks {
 			if t.SendPPI {
@@ -853,29 +859,69 @@ func renderFailsafe(w *confWriter, cfg Config) {
 				}
 			}
 			w.dialplan(" same => n(route),Set(NPBX_HOP=1)")
-			w.dialplan(fmt.Sprintf(" same => n(next),Set(NPBX_TRUNK=${%s${NPBX_HOP}})", EmergencyTrunkVar))
+			w.dialplan(fmt.Sprintf(" same => n,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", EmergencyTrunkVar))
 			w.dialplan(` same => n,GotoIf($["${NPBX_TRUNK}" = ""]?none)`)
-			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s${NPBX_HOP}}" = ""]?dial)`, EmergencyCallerIDVar))
+			w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_RING=${IF($["${%s2}" = ""]?:%d)})`, EmergencyTrunkVar, ring))
+			w.dialplan(fmt.Sprintf(` same => n(hop),GotoIf($["${%s${NPBX_HOP}}" = ""]?dial)`, EmergencyCallerIDVar))
 			w.dialplan(fmt.Sprintf(" same => n,Set(CALLERID(num)=${%s${NPBX_HOP}})", EmergencyCallerIDVar))
 			w.dialplan(" same => n(dial),Set(CALLERID(num-pres)=allowed)")
+			// When the Dial starts, for FailsafeEmergencyNextContext to
+			// tell a line that rang out its ring time from one that
+			// refused (DIALEDTIME is empty after an unanswered Dial)
+			w.dialplan(" same => n,Set(NPBX_START=${EPOCH})")
 			if ppi {
 				// The emergency caller ID in P-Preferred-Identity on the
 				// trunks whose provider reads it there, as the engine
 				// sends it (P42a): the trunk's own extension of
 				// FailsafePPIContext adds it to the new channel
 				w.dialplan(fmt.Sprintf(" same => n,Set(_%s=${%s${NPBX_HOP}})", ppiVar, EmergencyCallerIDVar))
-				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,%sb(%s^${NPBX_TRUNK}^1))", dialOptions, FailsafePPIContext))
+				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},${NPBX_RING},%sb(%s^${NPBX_TRUNK}^1))", dialOptions, FailsafePPIContext))
 			} else {
-				w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},," + dialOptions + ")")
+				w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},${NPBX_RING}," + dialOptions + ")")
 			}
 			w.dialplan(` same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`)
-			w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
-			w.dialplan(" same => n,Goto(next)")
+			// The next hop, with its ring time (FailsafeEmergencyNextContext)
+			w.dialplan(" same => n,Gosub(" + FailsafeEmergencyNextContext + ",s,1)")
+			w.dialplan(` same => n,GotoIf($["${NPBX_TRUNK}" = ""]?none:hop)`)
 			// No line took the call: what the engine plays then, also to
 			// a device that may only make emergency calls
 			failsafePrompt(w, "none", e.Sounds.NoRoute, false)
 			w.dialplan(" same => n(done),Hangup()")
 		}
+		w.section(FailsafeEmergencyNextContext,
+			"The next trunk of an emergency call after one that did not answer, in",
+			"NPBX_TRUNK with its ring time in NPBX_RING; NPBX_TRUNK is empty when none",
+			"is left. Only a trunk that rang until its ring time ran out is left",
+			"(NPBX_LEFT): NOANSWER, and at least the ring time less a second of rounding",
+			"since the Dial began (NPBX_START). One that refused or failed, also with",
+			"NOANSWER (a 480, a hang-up before the answer), is not tried again. Once",
+			"the route is through the call goes back to the trunks left, in their",
+			"order, the last one without a ring time; a round over them leaves the",
+			"ones that rang again for the next round.",
+		)
+		// Each empty variable reads as 0 or "", so the expression stays
+		// valid; should it still fail, GotoIf falls through to next and
+		// the trunk is not dialled again.
+		w.dialplan(`exten => s,1,GotoIf($[("${DIALSTATUS}" = "NOANSWER") & ("${NPBX_RING}" != "") & ("${NPBX_START}" != "") & (0${EPOCH} - 0${NPBX_START} >= 0${NPBX_RING} - 1)]?left)`)
+		w.dialplan(` same => n(next),GotoIf($["${NPBX_PASS}" != ""]?again)`)
+		w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
+		w.dialplan(fmt.Sprintf(" same => n,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", EmergencyTrunkVar))
+		w.dialplan(` same => n,GotoIf($["${NPBX_TRUNK}" = ""]?again)`)
+		w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_RING=${IF($["${%s$[${NPBX_HOP} + 1]}${NPBX_LEFT}" = ""]?:%d)})`, EmergencyTrunkVar, ring))
+		w.dialplan(" same => n,Return()")
+		w.dialplan(` same => n(again),GotoIf($["${NPBX_AGAIN}" != ""]?shift)`)
+		w.dialplan(` same => n,GotoIf($["${NPBX_LEFT}" = ""]?end)`)
+		w.dialplan(" same => n,Set(NPBX_AGAIN=${NPBX_LEFT})")
+		w.dialplan(" same => n,Set(NPBX_LEFT=)")
+		w.dialplan(" same => n,Set(NPBX_PASS=1)")
+		w.dialplan(" same => n(shift),Set(NPBX_HOP=${SHIFT(NPBX_AGAIN)})")
+		w.dialplan(fmt.Sprintf(" same => n,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", EmergencyTrunkVar))
+		w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_RING=${IF($["${NPBX_AGAIN}" = ""]?:%d)})`, ring))
+		w.dialplan(" same => n,Return()")
+		w.dialplan(" same => n(end),Set(NPBX_TRUNK=)")
+		w.dialplan(" same => n,Return()")
+		w.dialplan(" same => n(left),Set(PUSH(NPBX_LEFT)=${NPBX_HOP})")
+		w.dialplan(" same => n,Goto(next)")
 		if ppi {
 			w.section(FailsafePPIContext, "Before an emergency call goes out on a trunk whose provider reads the caller ID",
 				"from P-Preferred-Identity, the header with the emergency caller ID.")

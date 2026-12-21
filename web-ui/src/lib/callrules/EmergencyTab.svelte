@@ -2,7 +2,8 @@
   Call rules › Emergency calls (route.view): the emergency numbers of the
   server's country (from its number plan, read-only), the server's
   emergency trunk and caller ID (trunk.edit, a system role), each
-  department's own (route.edit in that department), a plain warning when
+  department's own (route.edit in that department), the ring time per
+  line before an emergency call tries the next, a plain warning when
   emergency calls have no way out, and the emergency dry run. Emergency
   calls skip every rule, block and limit (docs/calling.md); the failsafe
   dialplan takes the same data.
@@ -19,7 +20,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
-	import { formatPhone, formatWords, regionName } from '#lib/i18n/format.ts';
+	import { formatNumber, formatPhone, formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencySiteCallerText, emergencyStatement } from '#lib/lines/lines.ts';
@@ -41,6 +42,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { changedRingSeconds } from './callrules.ts';
 	import TryNumber from './TryNumber.svelte';
 
 	// A dial code as people know it: with the console's word for its
@@ -58,7 +60,7 @@
 	async function load() {
 		try {
 			emergency = await getEmergency();
-			server.reset({ trunk_id: emergency.trunk_id, caller_id: emergency.caller_id });
+			server.reset(serverValues(emergency));
 			loadError = null;
 		} catch (err) {
 			loadError =
@@ -79,21 +81,37 @@
 		}))
 	]);
 
+	// The ring time per line of emergency calls (#2264), as the server
+	// bounds it (NEOPBX_EMERGENCY_RING_SECONDS)
+	const RING_MIN = 15;
+	const RING_MAX = 120;
+	const ringSeconds = (text: string) => {
+		const n = Number(text.trim());
+		return /^\d+$/.test(text.trim()) && n >= RING_MIN && n <= RING_MAX ? n : null;
+	};
+	const serverValues = (e: Emergency) => ({
+		trunk_id: e.trunk_id,
+		caller_id: e.caller_id,
+		ring_seconds: String(e.ring_seconds)
+	});
+
 	const server = createForm({
-		initial: { trunk_id: '', caller_id: '' },
+		initial: { trunk_id: '', caller_id: '', ring_seconds: '' },
 		validate: (v) => ({
 			caller_id:
 				(v.trunk_id && !v.caller_id.trim()) || (v.caller_id.trim() && !toE164(v.caller_id))
 					? t('callrules.caller_id_required')
-					: undefined
+					: undefined,
+			ring_seconds: ringSeconds(v.ring_seconds) === null ? t('callrules.emergency_ring_invalid') : undefined
 		}),
 		submit: async (v) => {
 			emergency = await setEmergency({
 				trunk_id: v.trunk_id,
-				caller_id: v.caller_id.trim() ? (toE164(v.caller_id) ?? '') : ''
+				caller_id: v.caller_id.trim() ? (toE164(v.caller_id) ?? '') : '',
+				ring_seconds: changedRingSeconds(v.ring_seconds, emergency?.ring_seconds)
 			});
 			toast.success(t('callrules.emergency_saved'));
-			return { trunk_id: emergency.trunk_id, caller_id: emergency.caller_id };
+			return serverValues(emergency);
 		}
 	});
 
@@ -106,7 +124,11 @@
 	const gap = $derived(serverRoute?.gap ?? '');
 	/** Up to ten items and how many more, for the grouped clash lines */
 	const firstTen = (items: string[]) =>
-		items.length > 10 ? `${items.slice(0, 10).join(', ')}, +${items.length - 10}` : items.join(', ');
+		formatWords(
+			items.length > 10
+				? [...items.slice(0, 10), t('callrules.more_items', { count: formatNumber(items.length - 10) })]
+				: items
+		);
 	const moreCallers = $derived(emergency ? emergency.callers_total - emergency.callers.length : 0);
 	// A site with its own country (P156): what its emergency numbers go
 	// out over, and which of them still reach someone when that line is
@@ -238,7 +260,7 @@
 	{/if}
 {/snippet}
 
-{#snippet numbersValue()}{(emergency?.numbers ?? []).join(', ')}{/snippet}
+{#snippet numbersValue()}{formatWords(emergency?.numbers ?? [])}{/snippet}
 {#snippet deptCell(r: Row)}{r.department.name}{/snippet}
 {#snippet trunkCell(r: Row)}{#if r.own?.trunk_id}{trunkName(r.own.trunk_id)}{:else}<Empty
 			word={t('callrules.emergency_server_value')}
@@ -376,6 +398,20 @@
 						inputmode="tel"
 						placeholder="+49 30 23125000"
 						bind:value={server.values.caller_id}
+					/>{/snippet}
+			</Field>
+			<Field
+				label={t('callrules.emergency_ring')}
+				hint={t('callrules.emergency_ring_hint')}
+				error={server.errors.ring_seconds}
+				width="short"
+			>
+				{#snippet children(f)}<Input
+						{...f}
+						readonly={!canServer}
+						inputmode="numeric"
+						placeholder="30"
+						bind:value={server.values.ring_seconds}
 					/>{/snippet}
 			</Field>
 			{#if canServer}

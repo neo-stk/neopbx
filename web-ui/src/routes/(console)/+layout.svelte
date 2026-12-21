@@ -16,7 +16,13 @@
 	import { savedLanguage, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { loadingConsoleText, rateLimitedText } from '#lib/i18n/loading.ts';
 	import { appPath } from '#lib/nav.ts';
-	import { session, sectionDenied, startRefusedFor, startSession } from '#lib/state/session.svelte.ts';
+	import {
+		session,
+		sectionDenied,
+		startRefusedByAddress,
+		startRefusedFor,
+		startSession
+	} from '#lib/state/session.svelte.ts';
 	import { initPresence } from '#lib/state/presence.svelte.ts';
 	import { initTheme } from '#lib/state/theme.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -47,9 +53,10 @@
 			}
 			const wait = startRefusedFor(err);
 			if (wait !== null) {
+				const byAddress = startRefusedByAddress(err);
 				session.error = tf(
-					'shell.rate_limited',
-					rateLimitedText(savedLanguage(), globalThis.navigator?.languages ?? [], wait),
+					byAddress ? 'shell.rate_limited_address' : 'shell.rate_limited',
+					rateLimitedText(savedLanguage(), globalThis.navigator?.languages ?? [], wait, byAddress),
 					{ seconds: wait }
 				);
 				again = setTimeout(() => void start(), wait * 1000);

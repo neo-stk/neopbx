@@ -214,7 +214,12 @@ func (rt *Router) Serve(w http.ResponseWriter, r *http.Request) bool {
 		w.WriteHeader(http.StatusNoContent)
 		return true
 	}
-	FailCode(w, r, http.StatusMethodNotAllowed, text(r, "api_errors.method_not_allowed", "This address does not take that method."), "method_not_allowed")
+	allowed := strings.Join(allow, ", ")
+	message := T(r, "api_errors.method_not_allowed", Vars{"method": r.Method, "allowed": allowed})
+	if message == "api_errors.method_not_allowed" {
+		message = "This address does not take " + r.Method + ". It takes " + allowed + "."
+	}
+	FailCode(w, r, http.StatusMethodNotAllowed, message, "method_not_allowed")
 	return true
 }
 
