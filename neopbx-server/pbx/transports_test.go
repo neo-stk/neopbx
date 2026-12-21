@@ -3,10 +3,14 @@ package pbx
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
 
 const transportsUDPTCP = `
@@ -134,5 +138,57 @@ func TestParseTransports(t *testing.T) {
 	}
 	if _, ok := ParseTransports("No such command 'pjsip show transports'\n"); ok {
 		t.Error("a text without transports was taken for a list")
+	}
+}
+
+// A transports file newer than Asterisk's start waits for a restart only
+// where the running Asterisk did not take it (#2587): a transport it runs
+// with another address or protocol, or one the file no longer has. A
+// transport new in the file, the WebSocket transport's address without a
+// port and a custom transport of custom/ count as taken; without the
+// list it cannot be told.
+func TestTransportsWaitOnlyForWhatAsteriskKeeps(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pjsip_transports.conf")
+	write := func(tls string) {
+		conf := "[transport-udp]\ntype = transport\nprotocol = udp\nbind = 0.0.0.0:5060\n" +
+			"[transport-ws]\ntype = transport\nprotocol = ws\nbind = 192.168.64.10\n"
+		if tls != "" {
+			conf += "[transport-tls]\ntype = transport\nprotocol = tls\nbind = 0.0.0.0:" + tls + "\n"
+		}
+		if err := os.WriteFile(file, []byte(conf), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func(extra string) map[string]astconf.TransportBind {
+		l, ok := parseTransportList(`
+Transport:  <TransportId........>  <Type>  <cos>  <tos>  <BindAddress....................>
+==========================================================================================
+
+Transport:  transport-udp             udp      0      0  0.0.0.0:5060
+Transport:  transport-ws               ws      0      0  192.168.64.10:5060
+Transport:  office-udp                udp      0      0  0.0.0.0:5090
+` + extra)
+		if !ok {
+			t.Fatal("the list does not read")
+		}
+		return l
+	}
+	tls := "Transport:  transport-tls             tls      0      0  0.0.0.0:5061\n"
+	for _, tc := range []struct {
+		name, file, extra string
+		want              bool
+	}{
+		{"TLS new in the file", "5061", "", false},
+		{"TLS taken", "5061", tls, false},
+		{"another TLS port", "5062", tls, true},
+		{"TLS gone from the file, still running", "", tls, true},
+	} {
+		write(tc.file)
+		if got := transportsWait(list(tc.extra), file); got != tc.want {
+			t.Errorf("%s: waits %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	if !transportsWait(nil, file) {
+		t.Error("without the list a newer file waits")
 	}
 }

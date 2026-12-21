@@ -3,6 +3,8 @@ package pbx
 import (
 	"context"
 	"errors"
+	"net"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -46,15 +48,69 @@ const listTransports = "pjsip show transports"
 // transports by name with their type, and false when the text lists none
 // (Asterisk always has at least one, so that is not its answer).
 func ParseTransports(text string) (map[string]string, bool) {
-	out := map[string]string{}
+	list, ok := parseTransportList(text)
+	out := make(map[string]string, len(list))
+	for name, t := range list {
+		out[name] = t.Protocol
+	}
+	return out, ok
+}
+
+// parseTransportList reads "pjsip show transports" with each transport's
+// protocol and address.
+func parseTransportList(text string) (map[string]astconf.TransportBind, bool) {
+	out := map[string]astconf.TransportBind{}
 	for _, line := range strings.Split(text, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 3 || f[0] != "Transport:" || strings.HasPrefix(f[1], "<") {
 			continue
 		}
-		out[f[1]] = f[2]
+		t := astconf.TransportBind{Protocol: f[2]}
+		if len(f) >= 6 {
+			t.Bind = f[5]
+		}
+		out[f[1]] = t
 	}
 	return out, len(out) > 0
+}
+
+// transportsWait reports whether the transports file at path holds a
+// change the running Asterisk did not take: one of NeoPBX's transports it
+// runs (transport-*) has another protocol or address in the file, or the
+// file no longer has it. Without the list (nil) it cannot tell: true.
+func transportsWait(running map[string]astconf.TransportBind, path string) bool {
+	if running == nil {
+		return true
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return true
+	}
+	want := astconf.TransportBinds(data)
+	for name, r := range running {
+		if !strings.HasPrefix(name, "transport-") {
+			continue
+		}
+		w, ok := want[name]
+		if !ok || w.Protocol != r.Protocol || !sameBind(r.Bind, w.Bind) {
+			return true
+		}
+	}
+	return false
+}
+
+// sameBind compares Asterisk's address of a transport with the file's; a
+// file's address without a port (the WebSocket transport's) compares by
+// its host.
+func sameBind(running, file string) bool {
+	if running == file {
+		return true
+	}
+	if _, _, err := net.SplitHostPort(file); err == nil {
+		return false
+	}
+	host, _, err := net.SplitHostPort(running)
+	return err == nil && strings.Trim(host, "[]") == strings.Trim(file, "[]")
 }
 
 // servesTLS reports whether the running Asterisk has the TLS transport
@@ -78,15 +134,22 @@ func (s *Service) servesTLS(ctx context.Context) bool {
 	defer cancel()
 	text, err := s.o.Control.Command(cctx, listTransports)
 	if errors.Is(err, ErrNotRunning) {
+		s.mu.Lock()
+		s.st.running = nil
+		s.mu.Unlock()
 		return true
 	}
 	if err == nil {
-		if list, ok := ParseTransports(text); ok {
-			return list[astconf.TransportName(astconf.TransportTLS)] == string(astconf.TransportTLS)
+		if list, ok := parseTransportList(text); ok {
+			s.mu.Lock()
+			s.st.running = list
+			s.mu.Unlock()
+			return list[astconf.TransportName(astconf.TransportTLS)].Protocol == string(astconf.TransportTLS)
 		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.st.running = nil
 	if s.st.info != nil && s.st.applied != nil && !slices.Contains(s.st.restartFiles, astconf.FilePJSIPTransport) {
 		return true
 	}

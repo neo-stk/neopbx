@@ -99,6 +99,29 @@ func transportsNeedRestart(old, data []byte) bool {
 	return false
 }
 
+// TransportBind is a transport of pjsip_transports.conf: its protocol and
+// the address it binds.
+type TransportBind struct{ Protocol, Bind string }
+
+// TransportBinds reads the transports of a pjsip_transports.conf by name.
+func TransportBinds(data []byte) map[string]TransportBind {
+	out := map[string]TransportBind{}
+	for name, opts := range confSections(data) {
+		if len(opts["type"]) == 0 || opts["type"][0] != "transport" {
+			continue
+		}
+		var t TransportBind
+		if v := opts["protocol"]; len(v) > 0 {
+			t.Protocol = v[len(v)-1]
+		}
+		if v := opts["bind"]; len(v) > 0 {
+			t.Bind = v[len(v)-1]
+		}
+		out[name] = t
+	}
+	return out
+}
+
 // confSections returns each section of a file in Asterisk's configuration
 // format with its options' values, in order.
 func confSections(data []byte) map[string]map[string][]string {
