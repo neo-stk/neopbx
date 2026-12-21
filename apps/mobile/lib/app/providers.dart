@@ -430,10 +430,14 @@ class PendingSignOuts extends Notifier<Map<String, PendingSignOut>> {
   Future<void> _save(Map<String, PendingSignOut> next) async {
     state = Map.unmodifiable(next);
     final prefs = ref.read(preferencesProvider);
-    if (next.isEmpty) {
-      await prefs.remove(key);
-    } else {
-      await prefs.setString(key, jsonEncode({for (final e in next.entries) e.key: e.value.toJson()}));
+    try {
+      if (next.isEmpty) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setString(key, jsonEncode({for (final e in next.entries) e.key: e.value.toJson()}));
+      }
+    } on Object {
+      // Only a restart needs the note: the sign-out goes on in this run without it (#2479)
     }
   }
 }
@@ -779,7 +783,11 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
         // Ignore corrupt index and still remove it.
       }
     }
-    await prefs.remove(indexKey);
+    try {
+      await prefs.remove(indexKey);
+    } on Object {
+      // What it names is deleted all the same
+    }
     return keys;
   }
 
@@ -1022,12 +1030,16 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     if (current == null || _repo.isBound(current)) return;
     ref.read(systemReachabilityProvider.notifier).setBlock(id, null);
     if (!current.signedIn && current.signedOutReason == reason && current.installKeyId.isEmpty) return;
-    await _set(
-      PhoneSystems([
-        for (final s in latest.systems)
-          s.id == id ? s.copyWith(signedIn: false, installKeyId: '', signedOutReason: reason) : s,
-      ], latest.activeId),
-    );
+    try {
+      await _set(
+        PhoneSystems([
+          for (final s in latest.systems)
+            s.id == id ? s.copyWith(signedIn: false, installKeyId: '', signedOutReason: reason) : s,
+        ], latest.activeId),
+      );
+    } on Object {
+      // Signed out in this run all the same; the server's sign-out and the deletes still have to go (#2479)
+    }
   }
 
   /// Signs out, clears per-system data and install key on this phone, and
@@ -1084,11 +1096,13 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   Future<void> _wipeSystemData(String id, {required bool clearPrefsAndSecrets, required bool stopActiveMedia}) async {
     if (clearPrefsAndSecrets) {
       final prefs = ref.read(preferencesProvider);
-      for (final key in await _readAndClearIndex(prefs, 'system_keys.$id')) {
-        await prefs.remove(key);
+      for (final key in [...await _readAndClearIndex(prefs, 'system_keys.$id'), 'recent_seen:$id', 'favourites:$id']) {
+        try {
+          await prefs.remove(key);
+        } on Object {
+          // The secrets, the chat cache and the media below go all the same (#2479)
+        }
       }
-      await prefs.remove('recent_seen:$id');
-      await prefs.remove('favourites:$id');
       // One the store refuses is tried again, also at the next start.
       for (final secretKey in await _readAndClearIndex(prefs, 'system_secret_keys.$id')) {
         await _repo.deleteSecret(id, secretKey);

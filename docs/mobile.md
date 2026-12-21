@@ -1095,6 +1095,9 @@ Who else can use the install key and the session on the same computer:
   (`PhoneSystemsController.markSignedOut`, `MobileCallService.systemsInCall`). On a computer that
   keeps an emergency call up. One the person asks for (Sign out, ending this device's session in
   Sessions and devices, Sign out everywhere) goes at once.
+- **A sign-out reaches the server** also when the preferences refuse the note of it
+  ([#2479](https://github.com/neo-stk/neopbx/issues/2479)): it is sent at once, and while the server
+  does not answer it is sent again as long as the app runs. The note is for a restart in between.
 - **Emergency numbers** go through the phone system on a computer, as in the web caller: a computer
   has no phone dialer and no mobile network that knows where it is
   (`MobileCallService.emergencyToPhoneDialer`, off on a computer, #1098). The phone system routes
