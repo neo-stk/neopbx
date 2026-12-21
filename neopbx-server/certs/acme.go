@@ -163,6 +163,7 @@ func (m *Manager) Order(force bool) error {
 		return err
 	}
 	m.mu.Lock()
+	m.dropForeignBackoff(s)
 	limited := m.acme.RateLimited && m.clock.Now().Before(m.acme.NotBefore)
 	retry := m.acme.NotBefore
 	m.mu.Unlock()
@@ -226,12 +227,14 @@ func (m *Manager) finishOrder(ctx context.Context, s Settings, b *Bundle, err er
 			}
 		}
 		m.acme.NotBefore = now.Add(wait)
+		m.acme.BackoffDirectory = s.ACMEDirectory
 	} else {
 		m.acme.Failures = 0
 		m.acme.LastErrorCode, m.acme.LastError = "", ""
 		m.acme.RateLimited = false
 		m.acme.LastSuccessAt = now
 		m.acme.NotBefore = time.Time{}
+		m.acme.BackoffDirectory = ""
 		m.acme.Directory = s.ACMEDirectory
 		m.stamps[SourceACME] = fileStamp{}
 	}
