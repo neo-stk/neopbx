@@ -186,7 +186,8 @@ token does not), saved as JSON under `voicemail.settings`:
 `retention_days` (0 keeps), `quota_bytes` (0 is no limit), `warn_percent` (80), `callback` (off),
 `callback_outside` (off),
 `attach_max_bytes` (10 MiB), `default_delivery` (notify). The job "voicemail housekeeping" runs
-every hour: it deletes messages past the retention with their files, removes abandoned boxes
+every hour: it deletes messages past the retention with their files (the audit entry
+`voicemail.messages_expired` names the box and how many went), removes abandoned boxes
 with neither an extension nor an account, removes unreferenced files older than an hour and
 sends the quota warning.
 
