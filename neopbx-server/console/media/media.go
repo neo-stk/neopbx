@@ -318,12 +318,22 @@ var (
 	ErrUploadSilent = errors.New("media: the recording is silent")
 )
 
+// convertRate is the highest rate Convert writes (G.722 and .sln16).
+const convertRate = 16000
+
+// converting lets one conversion run at a time: the longest upload holds
+// a few hundred MB while it is converted, and the server's calls must not
+// run out of memory because several arrive at once.
+var converting = make(chan struct{}, 1)
+
 // Convert reads an upload, WAV or MP3 by its content, trims the silence at
 // both ends, sets its loudness to the prompts' and encodes every format.
 // Everything happens in Go (package audio): the server needs no outside
 // tool, and a file that does not read is refused before anything is
-// written.
+// written. One conversion runs at a time; the others wait.
 func Convert(data []byte) (Converted, error) {
+	converting <- struct{}{}
+	defer func() { <-converting }()
 	var c Converted
 	switch {
 	case audio.IsWAV(data):
@@ -341,6 +351,11 @@ func Convert(data []byte) (Converted, error) {
 		return c, ErrUploadSilent
 	case err != nil:
 		return c, fmt.Errorf("%w: %v", ErrUploadFormat, err)
+	}
+	if sig.Rate > convertRate {
+		// Nothing above 16 kHz is written: the rest of the work runs on a
+		// third of a 48 kHz upload's samples.
+		sig = audio.Resample(sig, convertRate)
 	}
 	sig = audio.Trim(sig, -55, 50, 150)
 	if sig.DurationMS() < 40 {
