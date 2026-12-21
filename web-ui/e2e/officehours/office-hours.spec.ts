@@ -156,7 +156,7 @@ test.describe('Office hours as the owner', () => {
 		await page.getByRole('link', { name: /Support hotline/ }).click();
 		const row = page
 			.getByRole('table', { name: 'Calls that follow these office hours' })
-			.getByRole('row', { name: /23125 004/ });
+			.getByRole('row', { name: /Line of 301/ });
 		await row.getByRole('button', { name: /^Actions for/ }).click();
 		await page.getByRole('menuitem', { name: 'Stop following…' }).click();
 		const sent = nextRequest(page, 'PATCH', /^\/api\/dids\/\d+$/);
