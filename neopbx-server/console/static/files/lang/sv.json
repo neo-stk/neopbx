@@ -404,6 +404,7 @@
     "conference_size_invalid": "Ett rum rymmer 2 till 200 personer.",
     "console_address_mismatch": "Konsoladressen och certifikatets värdnamn måste ange samma värd så länge servern själv levererar HTTPS.",
     "contrast_too_low": "För låg kontrast ({theme}): {front} på {back} når {ratio}:1 och behöver {min}:1.",
+    "country_bridge_prefixes": "I det landet skulle de här bryggornas prefix ta externa nummer eller stödlinjer: {bridges}. Ge dem andra prefix och byt sedan land.",
     "country_feature_codes": "I det landet skulle en sparad kortkod ringa larmnumret. Ändra koden med neopbx dial-codes set och byt sedan land.",
     "country_numbers_taken": "I det landet ringer de här interna numren larmnumret: {numbers}. Ge dem andra nummer och byt sedan land.",
     "country_unknown": "Det finns ingen nummerplan för det landet.",

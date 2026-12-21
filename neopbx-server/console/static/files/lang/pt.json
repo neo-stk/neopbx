@@ -404,6 +404,7 @@
     "conference_size_invalid": "Uma sala recebe de 2 a 200 pessoas.",
     "console_address_mismatch": "O endereço da consola e o nome de anfitrião do certificado têm de indicar o mesmo anfitrião enquanto o servidor servir HTTPS por si.",
     "contrast_too_low": "Contraste insuficiente ({theme}): {front} sobre {back} atinge {ratio}:1 e precisa de {min}:1.",
+    "country_bridge_prefixes": "Nesse país, os prefixos destas pontes apanhariam números externos ou linhas de apoio: {bridges}. Dá-lhes outros prefixos e depois muda o país.",
     "country_feature_codes": "Nesse país, um código de marcação guardado ligaria para os serviços de emergência. Altere o código com neopbx dial-codes set e depois altere o país.",
     "country_numbers_taken": "Nesse país, estes números internos ligam para os serviços de emergência: {numbers}. Dê-lhes outros números e depois altere o país.",
     "country_unknown": "Não há plano de numeração para este país.",

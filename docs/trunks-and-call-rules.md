@@ -221,8 +221,10 @@ extension, a ring group, a queue, anything in the number space) is one of its em
 the engine sends an emergency number to the emergency services before it looks for an extension,
 so a colleague at 144 would become a call for an ambulance. Give those numbers others first. It is
 refused with `country_feature_codes` (409) when a saved dial code would clash with the new
-country's emergency numbers ([forwarding.md](forwarding.md#dial-codes)); a clash the server
-already holds does not block the change.
+country's emergency numbers ([forwarding.md](forwarding.md#dial-codes)), and with
+`country_bridge_prefixes` (409), naming the bridges, when a bridge's prefix would no longer fit the
+new country ([bridges.md](bridges.md)): from Germany to Italy a bridge at 3 would take every mobile
+number. A clash the server already holds does not block the change.
 Asterisk takes the new country at once; phones take its tones at their next fetch of their file.
 
 ## Command line and audit
