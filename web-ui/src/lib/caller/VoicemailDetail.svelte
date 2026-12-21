@@ -1,10 +1,11 @@
 <!--
   One voicemail message: who left it, when and from which number, the
   play bar (playing marks it heard), the transcript when the speech part
-  made one (#604), Call back, and Delete apart and confirmed.
+  made one (#604) with its summary, Call back, and Delete apart and confirmed.
 -->
 <script lang="ts">
 	import { deleteMessage, markMessage, messageAudioURL, type Message } from '#lib/api/voicemail.ts';
+	import { getTranscript } from '#lib/api/speech.ts';
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
@@ -42,6 +43,20 @@
 			: whenText(message.received_at)
 	);
 
+	/** What the speech part made of the message; a message without a transcript has none */
+	let summary = $state.raw<{ id: string; state: string; text: string } | null>(null);
+	$effect(() => {
+		const id = message.id;
+		if (!message.transcript) return;
+		const ctrl = new AbortController();
+		getTranscript('voicemail', id, ctrl.signal).then(
+			(r) => (summary = { id, state: r.summary_state, text: r.summary }),
+			// The message plays and reads without its summary
+			() => undefined
+		);
+		return () => ctrl.abort();
+	});
+
 	function heard() {
 		if (message.heard) return;
 		markMessage(message.id, true)
@@ -78,6 +93,12 @@
 	{#if message.transcript}
 		{#if !inline}<h3 class="group">{t('caller.voicemail.transcript')}</h3>{/if}
 		<p class="transcript">{message.transcript}</p>
+		{#if summary?.id === message.id && summary.state === 'done'}
+			<h3 class="group">{t('speech.summary_title')}</h3>
+			<p class="summary">{summary.text}</p>
+		{:else if summary?.id === message.id && summary.state === 'pending'}
+			<p class="quiet">{t('speech.summary_pending')}</p>
+		{/if}
 	{:else if message.transcript_status === 'pending'}
 		<p class="quiet">{t('caller.voicemail.transcript_pending')}</p>
 	{/if}
@@ -116,6 +137,11 @@
 		padding-inline-start: var(--np-space-3);
 		border-inline-start: 2px solid var(--np-line-strong);
 		unicode-bidi: plaintext;
+	}
+	.summary {
+		margin: var(--np-space-2) 0 0;
+		unicode-bidi: plaintext;
+		white-space: pre-line;
 	}
 	.quiet {
 		margin: var(--np-space-2) 0 0;
