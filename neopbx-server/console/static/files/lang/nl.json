@@ -6660,6 +6660,7 @@
     "live": "Nu bezig",
     "live_since": "Bezig sinds {time}",
     "loading": "Vergaderingen laden…",
+    "max_effect": "Geldt voor wie hierna deelneemt.",
     "new": "Nieuwe vergadering",
     "new_title": "Nieuwe vergadering",
     "no_passcode": "Geen",

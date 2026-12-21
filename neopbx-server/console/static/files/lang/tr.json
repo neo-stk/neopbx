@@ -6660,6 +6660,7 @@
     "live": "Şu an sürüyor",
     "live_since": "{time} zamanından beri sürüyor",
     "loading": "Toplantılar yükleniyor…",
+    "max_effect": "Bundan sonra katılanlar için geçerli.",
     "new": "Yeni toplantı",
     "new_title": "Yeni toplantı",
     "no_passcode": "Yok",

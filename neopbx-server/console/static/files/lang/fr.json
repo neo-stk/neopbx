@@ -6660,6 +6660,7 @@
     "live": "En cours",
     "live_since": "En cours depuis {time}",
     "loading": "Chargement des réunions…",
+    "max_effect": "S'applique aux prochaines personnes qui rejoignent.",
     "new": "Nouvelle réunion",
     "new_title": "Nouvelle réunion",
     "no_passcode": "Aucun",

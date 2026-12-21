@@ -6660,6 +6660,7 @@
     "live": "Đang diễn ra",
     "live_since": "Đang diễn ra từ {time}",
     "loading": "Đang tải các cuộc họp…",
+    "max_effect": "Áp dụng cho người tham gia tiếp theo.",
     "new": "Cuộc họp mới",
     "new_title": "Cuộc họp mới",
     "no_passcode": "Không có",

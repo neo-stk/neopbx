@@ -6660,6 +6660,7 @@
     "live": "진행 중",
     "live_since": "{time}부터 진행 중",
     "loading": "회의를 불러오는 중…",
+    "max_effect": "다음에 참가하는 사람부터 적용됩니다.",
     "new": "새 회의",
     "new_title": "새 회의",
     "no_passcode": "없음",

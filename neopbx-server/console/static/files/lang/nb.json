@@ -6660,6 +6660,7 @@
     "live": "Pågår",
     "live_since": "Pågår siden {time}",
     "loading": "Laster inn møter…",
+    "max_effect": "Gjelder for dem som blir med heretter.",
     "new": "Nytt møte",
     "new_title": "Nytt møte",
     "no_passcode": "Ingen",

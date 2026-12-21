@@ -6660,6 +6660,7 @@
     "live": "Käynnissä",
     "live_since": "Käynnissä klo {time} alkaen",
     "loading": "Ladataan kokouksia…",
+    "max_effect": "Koskee seuraavaksi liittyviä.",
     "new": "Uusi kokous",
     "new_title": "Uusi kokous",
     "no_passcode": "Ei mitään",

@@ -6660,6 +6660,7 @@
     "live": "Trwa",
     "live_since": "Trwa od {time}",
     "loading": "Wczytywanie spotkań…",
+    "max_effect": "Dotyczy osób, które dołączą później.",
     "new": "Nowe spotkanie",
     "new_title": "Nowe spotkanie",
     "no_passcode": "Brak",

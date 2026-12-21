@@ -6660,6 +6660,7 @@
     "live": "進行中",
     "live_since": "自 {time} 起進行中",
     "loading": "正在載入會議…",
+    "max_effect": "適用於之後加入的人。",
     "new": "新會議",
     "new_title": "新會議",
     "no_passcode": "無",

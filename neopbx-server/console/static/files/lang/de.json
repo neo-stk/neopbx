@@ -6660,6 +6660,7 @@
     "live": "Läuft gerade",
     "live_since": "Läuft seit {time}",
     "loading": "Meetings werden geladen…",
+    "max_effect": "Gilt für alle, die als Nächste beitreten.",
     "new": "Neues Meeting",
     "new_title": "Neues Meeting",
     "no_passcode": "Keiner",

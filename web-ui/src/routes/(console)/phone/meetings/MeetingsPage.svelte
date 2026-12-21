@@ -388,7 +388,7 @@
 				/>
 			{/if}
 			<form class="settings" onsubmit={saveSettings}>
-				<Field label={t('meetings.field_max_participants')} width="short">
+				<Field label={t('meetings.field_max_participants')} effect={t('meetings.max_effect')} width="short">
 					{#snippet children(f)}<Input
 							{...f}
 							class="set-max"
@@ -396,7 +396,12 @@
 							bind:value={maxParticipants}
 						/>{/snippet}
 				</Field>
-				<Field label={t('meetings.field_retention')} hint={t('meetings.field_retention_hint')} width="short">
+				<Field
+					label={t('meetings.field_retention')}
+					hint={t('meetings.field_retention_hint')}
+					effect={t('logs.retention_effect')}
+					width="short"
+				>
 					{#snippet children(f)}<Input
 							{...f}
 							class="set-retention"

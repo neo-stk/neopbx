@@ -6660,6 +6660,7 @@
     "live": "I gang",
     "live_since": "I gang siden {time}",
     "loading": "Indlæser møder…",
+    "max_effect": "Gælder for dem, der deltager herefter.",
     "new": "Nyt møde",
     "new_title": "Nyt møde",
     "no_passcode": "Ingen",

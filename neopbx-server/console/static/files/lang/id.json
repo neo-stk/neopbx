@@ -6660,6 +6660,7 @@
     "live": "Sedang berlangsung",
     "live_since": "Berlangsung sejak {time}",
     "loading": "Memuat rapat…",
+    "max_effect": "Berlaku untuk orang yang bergabung berikutnya.",
     "new": "Rapat baru",
     "new_title": "Rapat baru",
     "no_passcode": "Tidak ada",

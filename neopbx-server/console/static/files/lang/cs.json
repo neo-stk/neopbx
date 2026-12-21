@@ -6660,6 +6660,7 @@
     "live": "Probíhá",
     "live_since": "Probíhá od {time}",
     "loading": "Načítání schůzek…",
+    "max_effect": "Platí pro každého, kdo se připojí příště.",
     "new": "Nová schůzka",
     "new_title": "Nová schůzka",
     "no_passcode": "Žádný",

@@ -6660,6 +6660,7 @@
     "live": "Folyamatban",
     "live_since": "Folyamatban {time} óta",
     "loading": "Megbeszélések betöltése…",
+    "max_effect": "Azokra vonatkozik, akik ezután csatlakoznak.",
     "new": "Új megbeszélés",
     "new_title": "Új megbeszélés",
     "no_passcode": "Nincs",

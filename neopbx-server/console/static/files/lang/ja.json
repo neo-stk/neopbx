@@ -6660,6 +6660,7 @@
     "live": "進行中",
     "live_since": "{time} から進行中",
     "loading": "会議を読み込んでいます…",
+    "max_effect": "次に参加する人から適用されます。",
     "new": "新しい会議",
     "new_title": "新しい会議",
     "no_passcode": "なし",
