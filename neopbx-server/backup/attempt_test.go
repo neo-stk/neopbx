@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,5 +171,41 @@ func TestARestoreTheStartRolledBackIsReportedOnce(t *testing.T) {
 	newService(t, b, mc, again).Start(ctx)
 	if rows := entries(); len(rows) != 1 || len(again.ops) != 0 {
 		t.Errorf("a second start reported it again: %d entries, %d notifications", len(rows), len(again.ops))
+	}
+}
+
+// A restore that writes another server's secret keeps the one it
+// replaces: the safety backup without keys made before it, and the
+// server's other backups without keys, restore later without asking for
+// a secret nobody has any more (#265).
+func TestTheSecretARestoreReplacesOpensTheSafetyBackup(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	fromA, err := Create(ctx, a.env, CreateOptions{Kind: KindManual})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newInstall(t, "sqlite")
+	secretB := b.read("data/secret")
+	b.setConfig("timezone", "Europe/Berlin")
+	safety, err := Create(ctx, b.env, CreateOptions{Kind: KindSafety, Name: fromA.Manifest.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.restore(fromA.Path, StageOptions{Secret: a.read("data/secret")}); err != nil {
+		t.Fatal(err)
+	}
+	if b.read("data/secret") == secretB {
+		t.Fatal("the restore kept the install's secret")
+	}
+	info, err := os.Stat(filepath.Join(b.cfg().DataDir, KeptSecretsDir, Fingerprint(strings.TrimSpace(secretB))))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the replaced secret is not kept as a private file: %v", err)
+	}
+	if _, err := b.restore(safety.Path, StageOptions{}); err != nil {
+		t.Fatalf("the safety backup without a secret given: %v", err)
+	}
+	if b.read("data/secret") != secretB || b.config("timezone") != "Europe/Berlin" {
+		t.Errorf("after the safety backup: secret back %v, timezone %q", b.read("data/secret") == secretB, b.config("timezone"))
 	}
 }

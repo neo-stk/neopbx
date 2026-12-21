@@ -89,6 +89,42 @@ func installSecret(env Env) string {
 	return strings.TrimSpace(string(b))
 }
 
+// KeptSecretsDir is the folder in the data folder with the secrets that
+// restores replaced, one file per secret named by its fingerprint.
+const KeptSecretsDir = "kept-secrets"
+
+// keepSecret keeps secret under its fingerprint, mode 0600 in a folder
+// of mode 0700, as the data folder keeps its own secret.
+func keepSecret(dataDir, secret string) error {
+	if secret == "" {
+		return nil
+	}
+	dir := filepath.Join(dataDir, KeptSecretsDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(dir, Fingerprint(secret)), []byte(secret+"\n"))
+}
+
+// keptSecret is the kept secret with the fingerprint, "" for none.
+func keptSecret(dataDir, fingerprint string) string {
+	if fingerprint == "" || strings.ContainsAny(fingerprint, `/\.`) {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(dataDir, KeptSecretsDir, fingerprint))
+	if err != nil {
+		return ""
+	}
+	secret := strings.TrimSpace(string(b))
+	if Fingerprint(secret) != fingerprint {
+		return ""
+	}
+	return secret
+}
+
 // Stage checks a backup file and unpacks it into the restore folder: the
 // manifest and its version against this server, the checksums, the
 // passphrase, the database's kind and integrity, and the server secret.
@@ -188,6 +224,7 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 			return nil, ErrSecretEnv
 		}
 	} else {
+		kept := keptSecret(cfg.DataDir, m.SecretFingerprint)
 		switch {
 		case Fingerprint(have) == m.SecretFingerprint:
 		case o.Secret != "" && Fingerprint(strings.TrimSpace(o.Secret)) == m.SecretFingerprint:
@@ -195,6 +232,13 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 				return nil, ErrSecretEnv
 			}
 			s.secret = strings.TrimSpace(o.Secret)
+		case kept != "":
+			// A secret an earlier restore replaced: the safety backup
+			// it made, and this server's backups from before, need it
+			if cfg.Secret != "" {
+				return nil, ErrSecretEnv
+			}
+			s.secret = kept
 		default:
 			return nil, ErrSecret
 		}
@@ -299,6 +343,11 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 		p.Postgres = &postgresRestore{Dump: filepath.Join(s.Dir, filepath.FromSlash(m.Database.File)), Schema: s.schema}
 	}
 	if s.secret != "" {
+		// The secret this restore replaces opens this server's backups
+		// without keys, the safety backup among them: it is kept
+		if err := keepSecret(cfg.DataDir, installSecret(env)); err != nil {
+			return fail(err)
+		}
 		src := filepath.Join(s.Dir, "secret.given")
 		if err := os.WriteFile(src, []byte(s.secret+"\n"), 0o600); err != nil {
 			return fail(err)

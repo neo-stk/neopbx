@@ -86,6 +86,11 @@ The rules:
   put into `DATA_DIR/restored-settings.env` to compare with.
 - A backup without keys from another server needs that server's secret (the content of its
   `DATA_DIR/secret`). With `NEOPBX_SECRET` set to another secret the restore is refused.
+- A restore that writes another server's secret keeps the secret it replaces in
+  `DATA_DIR/kept-secrets/`, one file per secret named by its fingerprint (mode 0600, folder 0700).
+  The safety backup and this server's other backups without keys need it, and a later restore of
+  one of them takes it from there without asking. Nothing removes these files: delete one when no
+  backup without keys from before that restore is left, here or on a target.
 
 ## In the console
 
