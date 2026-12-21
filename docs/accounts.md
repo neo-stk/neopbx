@@ -578,7 +578,8 @@ tokens or change the account's own sign-in data.
 A person acts on their own extension without a permission: their calls (placing, the live list,
 hanging up, holding, transferring, parking), their phones and their keys, their status and
 forwarding, their favourites, voicemail, recordings and queue log-ins, Your devices with their
-live calls (`/api/me/devices`, `/api/me/calls`) and the click-to-call routes. A browser session,
+live calls (`/api/me/devices`, `/api/me/calls`), the lookup of a caller, the chats that wait for
+their extension, ring groups and queues, and the click-to-call routes. A browser session,
 the phone app and a full token do that, and the click-to-call token on its own routes. A scoped
 token does not: it reaches the account's extension only through the
 permissions it carries, as it would anyone's (call.control in the extension's department places
@@ -586,7 +587,8 @@ and ends its calls, device.edit sets its keys). Code asks `routeutil.OwnExtensio
 extension for a scoped token (`access.Grants.ActsForSelf`). A route of one's own extension refuses
 a scoped token with 403 `token_not_for_self` ("This token acts only through its permissions and
 has no extension of its own"), not with the answer for an account without an extension
-(`routeutil.RefuseTokenNotForSelf`).
+(`routeutil.RefuseTokenNotForSelf`). A route that also serves others, like the chat list, answers a
+scoped token without what reaches the account through its extension.
 
 A token can also be made for one purpose. The browser extension's token (purpose `click_to_call`,
 made by its pairing, [apps.md](apps.md)) holds no permission and reaches only the routes that place

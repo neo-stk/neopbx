@@ -36,7 +36,8 @@ Every change writes an audit entry: `phonebook.entry_created`, `phonebook.entry_
 ## The lookup of a caller
 
 `GET /api/phonebook/lookup?number=` names a number from one of the account's live calls or a call that ended in the last 24 hours.
-The number must match the other party. An unrelated number answers 404 `call_not_found`.
+The number must match the other party. An unrelated number answers 404 `call_not_found`. A scoped
+API token gets 403 `token_not_for_self`, as it does not act for the account's own extension.
 
 1. An internal number of the number space names its extension, when the account sees the
    extension's department in directories (`Grants.Directory`).

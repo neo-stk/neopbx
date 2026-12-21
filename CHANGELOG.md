@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Changed
+- A scoped API token gets 403 `token_not_for_self` from the lookup of a caller
+  (`GET /api/phonebook/lookup`), and the chat answers it without the chats that wait for its
+  account's extension, ring groups and queues (#2558).
 - A phone's own blf or intercom key is saved only to an extension the saver sees, in the phone's
   company: any other number is refused with 400 `key_target_hidden`, the same answer as for a
   number that is no extension. A key saved back unchanged stays. The audit entry `phone.updated`
