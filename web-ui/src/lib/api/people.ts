@@ -103,7 +103,20 @@ export function listPeople(query: PeopleQuery, signal?: AbortSignal): Promise<Pe
 }
 
 /** One person with engine as the list has it (PersonDetail) */
-export const PersonDetail = v.object({ ...Person.entries, engine: v.picklist(ENGINES) });
+export const PersonDetail = v.object({
+	...Person.entries,
+	engine: v.picklist(ENGINES),
+	/** What the caller may change of this person, as the server decides it for their departments */
+	may: v.object({
+		edit_account: v.boolean(),
+		delete_account: v.boolean(),
+		release_directory_entry: v.boolean(),
+		edit_extension: v.boolean(),
+		delete_extension: v.boolean(),
+		edit_forwarding: v.boolean(),
+		edit_voicemail: v.boolean()
+	})
+});
 export type PersonDetail = v.InferOutput<typeof PersonDetail>;
 
 export function getPerson(id: string, signal?: AbortSignal): Promise<PersonDetail> {

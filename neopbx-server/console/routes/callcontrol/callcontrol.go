@@ -464,7 +464,7 @@ func (h *handlers) actor(w http.ResponseWriter, r *http.Request, asked string) (
 	missing := func() { problem(w, r, "", calling.ErrExtensionNotFound) }
 	own, isOwn := h.ownExtension(r)
 	if asked == "" {
-		if !isOwn {
+		if !isOwn && !routeutil.RefuseTokenNotForSelf(w, r) {
 			missing()
 		}
 		return own, isOwn

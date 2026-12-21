@@ -488,9 +488,24 @@ func truncateUTF8(s string, n int) string {
 // Preview renders every file of a phone with its passwords and the token
 // of its URL replaced.
 func (s *Service) Preview(ctx context.Context, set Settings, ph Phone) ([]RenderedFile, error) {
+	return s.PreviewFor(ctx, set, ph, nil)
+}
+
+// PreviewFor is Preview for a reader who may not see every extension: a
+// blf or intercom key whose number hidden reports is shown as an empty
+// key, without its number and label (#1052). A nil hidden hides nothing.
+func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, hidden func(number string) bool) ([]RenderedFile, error) {
 	p, err := s.Profile(ctx, set, ph)
 	if err != nil {
 		return nil, err
+	}
+	if hidden != nil {
+		p.Keys = slices.Clone(p.Keys)
+		for i, k := range p.Keys {
+			if (k.Kind == KeyBLF || k.Kind == KeyIntercom) && k.Value != "" && hidden(k.Value) {
+				p.Keys[i] = Key{Index: k.Index, Kind: KeyNone}
+			}
+		}
 	}
 	d, err := s.driverOf(ph.Model)
 	if err != nil {

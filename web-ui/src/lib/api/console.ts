@@ -98,6 +98,11 @@ export const Bootstrap = v.object({
 		theme: v.string()
 	}),
 	permissions: v.array(v.string()),
+	/** Where the permissions hold: every department, or per department of a membership */
+	grants: v.object({
+		everywhere: v.array(v.string()),
+		departments: v.array(v.object({ id: v.string(), name: v.string(), permissions: v.array(v.string()) }))
+	}),
 	access: v.nullable(PanelAccess),
 	/** The owner: every permission, whatever the role table says */
 	is_owner: v.boolean(),
