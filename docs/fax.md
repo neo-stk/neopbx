@@ -1004,8 +1004,9 @@ A mail becomes a fax only when all of this holds, in this order:
    from their own box, else from the first box by id they read. `fax.send` alone, without a box
    one reads, does not send by mail.
 5. The person sent fewer mails to the fax mailbox in the last hour than `max_per_hour`. Every
-   proven mail counts, refused ones too, since each may have cost a conversion; mails that failed
-   1 do not, so nobody uses up a person's limit with their address in From.
+   proven mail counts, refused ones too, since each may have cost a conversion. Mails that failed
+   1 do not, so nobody uses up a person's limit with their address in From, and nor do automatic
+   mails, such as an out-of-office reply that anyone can have sent to the fax address.
 
 Mails that fail 1 or 2 are only logged by the server: anyone can send them, and an answer would mail
 strangers or start a loop. Every later refusal is answered by mail, in the person's language (the

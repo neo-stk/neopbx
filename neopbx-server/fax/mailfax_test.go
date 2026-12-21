@@ -823,6 +823,10 @@ func TestRefusedMailsCountTowardTheHourlyLimit(t *testing.T) {
 		for i := 0; i < 3; i++ {
 			m.add(msg{sig: "-", atts: []att{{"a.png", "image/png", pngUpload(t)}}})
 		}
+		// Nor do automatic mails from her, such as out-of-office replies.
+		for i := 0; i < 3; i++ {
+			m.add(msg{auth: []string{dkimPass}, headers: []string{"Auto-Submitted: auto-replied"}})
+		}
 		m.poll()
 		for i := 0; i < 2; i++ {
 			m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.pdf", "application/pdf", []byte("%PDF-1.4 broken")}}})
@@ -831,7 +835,7 @@ func TestRefusedMailsCountTowardTheHourlyLimit(t *testing.T) {
 		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
 		m.poll()
 		got := m.outcomes()
-		if !slices.Equal(got[3:], []string{MailCorrupt, MailCorrupt, MailQueued, MailTooMany}) {
+		if !slices.Equal(got[6:], []string{MailCorrupt, MailCorrupt, MailQueued, MailTooMany}) {
 			t.Fatalf("outcomes %v", got)
 		}
 		m.now = m.now.Add(61 * time.Minute)

@@ -839,11 +839,13 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	}
 	// Every proven mail of the last hour counts, refused ones too: each
 	// may have cost a conversion. Unproven mails do not count, or anyone
-	// could use up a person's limit with their address in From.
+	// could use up a person's limit with their address in From, and nor
+	// do automatic ones, which anyone can have the person's mail server
+	// send (an out-of-office reply to the fax address).
 	var n int
 	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM fax_mail_messages WHERE account_id = ? AND received_at > ?
-		AND outcome NOT IN (?, ?, ?, ?)`, acc.id, store.TimeValue(s.now().Add(-time.Hour)),
-		MailUnproven, MailMalformed, MailNoSender, MailTooMany).Scan(&n); err != nil {
+		AND outcome NOT IN (?, ?, ?, ?, ?)`, acc.id, store.TimeValue(s.now().Add(-time.Hour)),
+		MailUnproven, MailMalformed, MailNoSender, MailTooMany, MailAutomatic).Scan(&n); err != nil {
 		return false, err
 	}
 	if n >= set.MaxPerHour {
