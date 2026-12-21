@@ -19,6 +19,7 @@ vi.mock('#lib/webcaller/push.ts', () => ({
 const { request, setViewingAs } = await import('../../../src/lib/api/client.ts');
 const { loginUrl } = await import('../../../src/lib/shell/session-guard.svelte.ts');
 const { signOut } = await import('../../../src/lib/shell/sign-out.ts');
+const { safeReturnPath } = await import('../../../src/lib/public/returnUrl.ts');
 
 let assign: ReturnType<typeof vi.fn>;
 let reply: Response;
@@ -69,5 +70,21 @@ describe('a console under a base', () => {
 	test('sign-out goes to its own sign-in page', async () => {
 		await signOut();
 		expect(assign).toHaveBeenCalledWith('/pbx/login');
+	});
+
+	test('the sign-in page follows a way back only to its own pages', () => {
+		expect(safeReturnPath('/pbx/extensions?open=7')).toBe('/pbx/extensions?open=7');
+		expect(safeReturnPath('/pbx')).toBe('/pbx');
+		for (const p of [
+			'/',
+			'/other',
+			'/pbxother',
+			'/pbx/../other',
+			'/pbx/%2e%2e/other',
+			'/pbx/login',
+			'/pbx/setup',
+			'/api/users'
+		])
+			expect(safeReturnPath(p), p).toBeNull();
 	});
 });

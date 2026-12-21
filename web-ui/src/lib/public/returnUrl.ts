@@ -4,8 +4,11 @@
  * path on this console, after the browser's own normalisation still one
  * leading "/", no backslash or control character (typed or encoded), and
  * not the public pages (sign-in, setup, password link), sign-out, the API
- * or a socket.
+ * or a socket. A console built for a base (NEOPBX_UI_BASE) follows only
+ * paths under it, and checks the page's path without it.
  */
+
+import { appPath, base } from '#lib/nav.ts';
 
 const MAX_LENGTH = 2048;
 const ORIGIN = 'http://console.invalid';
@@ -27,6 +30,7 @@ export function safeReturnPath(raw: unknown): string | null {
 		return null;
 	}
 	if (url.origin !== ORIGIN || url.pathname.startsWith('//')) return null;
-	if (BLOCKED.test(url.pathname)) return null;
+	if (base && url.pathname !== base && !url.pathname.startsWith(base + '/')) return null;
+	if (BLOCKED.test(appPath(url.pathname))) return null;
 	return url.pathname + url.search + url.hash;
 }
