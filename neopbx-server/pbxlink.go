@@ -96,6 +96,17 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	}, password)
 	if tlsSource != nil {
 		source.Add(pbx.TLSPart{Source: tlsSource})
+		// A device set to TLS runs on UDP while Asterisk has no TLS
+		// transport, in Asterisk and in its phone's file (#2573). The
+		// store keeps the offer of the configuration Asterisk took
+		// (OnApplied below); this is what it says before the first.
+		calls.SetOffer(func() astconf.Offer {
+			o := astconf.Defaults().System.Offers()
+			_, _, o.TLS = tlsSource.AsteriskTLS()
+			return o
+		})
+	} else {
+		calls.SetOffer(func() astconf.Offer { return astconf.Defaults().System.Offers() })
 	}
 	// Core calling writes its devices, trunks and failsafe into the
 	// configuration and gives the engine its directory and journal.
@@ -211,6 +222,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// those restrictions and the bridges.
 	held := mediaconf.NewRestrictions(ctx, db, calls)
 	calls.OnChange(held.Reload)
+	// A device that needs TLS is held to emergency calls while it runs
+	// on another transport (#2573)
+	calls.OnOffer(func(astconf.Offer) { held.Reload() })
 	routing := bridges.NewRouting(ctx, held.Routing(calls.Directory()), db)
 	calls.OnChange(routing.Reload)
 	// Callers reach video meetings through a destination kind of their
@@ -285,6 +299,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		return nil, err
 	}
 	calls.OnChange(svc.Changed)
+	// The transports devices run on become the store's, and the phones
+	// hear of a change, only once Asterisk took the configuration
+	svc.OnApplied(calls.Applied)
 	// New packs or recordings change the failsafe's prompts (#232)
 	if voice != nil {
 		voice.OnChange(svc.Changed)

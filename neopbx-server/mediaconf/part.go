@@ -114,6 +114,56 @@ func ApplyTrunk(t *astconf.Trunk, p Profile, codecs bool) string {
 	return ""
 }
 
+// Endpoint is what a device's endpoint in Asterisk does, as the media
+// settings make it: provisioning writes the same into the files of the
+// phone that uses the device, so the two never disagree (#436).
+type Endpoint struct {
+	// Transport is the device's transport: udp, tcp, tls or ws.
+	Transport string
+	// SRTP is Off, Optional or Required: what the endpoint asks of the
+	// phone's audio.
+	SRTP string
+	// Held is why the device is held to emergency calls, "" when it is
+	// not. A held endpoint does not encrypt.
+	Held string
+}
+
+// DeviceEndpoint reads what a device's endpoint does from the store, by
+// the same rules the Part writes it with, under the transports the server
+// offers now (calling.Store.Offer): a device set to TLS runs on UDP while
+// SIP over TLS is off (#2573). ErrNotFound when there is no such device.
+func DeviceEndpoint(ctx context.Context, q store.Querier, offer astconf.Offer, id int64) (Endpoint, error) {
+	devices, err := readDevices(ctx, q, id)
+	if err != nil {
+		return Endpoint{}, err
+	}
+	row, ok := devices[strconv.FormatInt(id, 10)]
+	if !ok {
+		return Endpoint{}, ErrNotFound
+	}
+	kinds, err := loadKinds(ctx, q)
+	if err != nil {
+		return Endpoint{}, err
+	}
+	return endpointOf(row, Settings{Kinds: kinds, Offer: &offer}), nil
+}
+
+func endpointOf(row deviceRow, s Settings) Endpoint {
+	t := transport(row.transport, s.Offer)
+	d := astconf.Device{Transport: astconf.Transport(t), WebRTC: row.transport == string(astconf.TransportWS)}
+	out := Endpoint{Transport: t, SRTP: Off}
+	if out.Held = ApplyDevice(&d, s.Profile(row.kind).Over(row.override)); out.Held != "" {
+		return out
+	}
+	switch {
+	case d.SRTP:
+		out.SRTP = Required
+	case d.SRTPOptional:
+		out.SRTP = Optional
+	}
+	return out
+}
+
 // Held is a device or trunk held to emergency calls.
 type Held struct {
 	Target string `json:"target"`
@@ -135,10 +185,18 @@ type trunkRow struct {
 	override       Profile
 }
 
-func readDevices(ctx context.Context, q store.Querier) (map[string]deviceRow, error) {
-	rows, err := q.Query(ctx, `SELECT d.id, d.name, d.kind, d.transport,
+// readDevices reads every device, or only the devices of ids.
+func readDevices(ctx context.Context, q store.Querier, ids ...int64) (map[string]deviceRow, error) {
+	query := `SELECT d.id, d.name, d.kind, d.transport,
 		COALESCE(m.codecs, ''), COALESCE(m.srtp, ''), COALESCE(m.tls, ''), COALESCE(m.dtmf, ''), COALESCE(m.nat, '')
-		FROM devices d LEFT JOIN device_media m ON m.device_id = d.id`)
+		FROM devices d LEFT JOIN device_media m ON m.device_id = d.id`
+	var args []any
+	if len(ids) > 0 {
+		in, inArgs := store.In(ids)
+		query += ` WHERE d.id IN ` + in
+		args = inArgs
+	}
+	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +335,8 @@ func HeldNow(ctx context.Context, q store.Querier, s Settings) ([]Held, error) {
 	}
 	var cfg astconf.Config
 	for id, d := range devices {
-		cfg.Devices = append(cfg.Devices, astconf.Device{ID: id, Transport: astconf.Transport(d.transport),
+		// The transport the device runs on, as core calling writes it
+		cfg.Devices = append(cfg.Devices, astconf.Device{ID: id, Transport: astconf.Transport(transport(d.transport, s.Offer)),
 			WebRTC: d.transport == string(astconf.TransportWS)})
 	}
 	for id, t := range trunks {
@@ -441,4 +500,63 @@ func (rr *restrictedRouting) Routing(ctx context.Context) (*engine.Routing, erro
 	}
 	rr.base, rr.gen, rr.cached = base, gen, out
 	return out, nil
+}
+
+// PhoneEndpoints names, for each provisioned phone, or for the phones
+// given, what the endpoints of its devices (its own and its DECT
+// handsets') do under the offer: the transport and SRTP its files carry
+// (#436). Taken before and after a change, the phones whose entry differs
+// must fetch their files again (ChangedPhones). A phone stores the entry
+// its last fetched file was written for (served_endpoint), so one whose
+// entry differs from that has an old file (#2573).
+func PhoneEndpoints(ctx context.Context, q store.Querier, offer astconf.Offer, phones ...int64) (map[string]string, error) {
+	devices, err := readDevices(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	kinds, err := loadKinds(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	s := Settings{Kinds: kinds, Offer: &offer}
+	query := `SELECT id, device_id FROM phones WHERE device_id IS NOT NULL
+		UNION ALL SELECT phone_id, device_id FROM phone_handsets`
+	var args []any
+	if len(phones) > 0 {
+		in, inArgs := store.In(phones)
+		query = `SELECT id, device_id FROM phones WHERE device_id IS NOT NULL AND id IN ` + in + `
+		UNION ALL SELECT phone_id, device_id FROM phone_handsets WHERE phone_id IN ` + in
+		args = append(inArgs, inArgs...)
+	}
+	rows, err := q.Query(ctx, query+` ORDER BY 1, 2`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var phone, device int64
+		if err := rows.Scan(&phone, &device); err != nil {
+			return nil, err
+		}
+		row, ok := devices[strconv.FormatInt(device, 10)]
+		if !ok {
+			continue
+		}
+		ep := endpointOf(row, s)
+		out[strconv.FormatInt(phone, 10)] += strconv.FormatInt(device, 10) + ":" + ep.Transport + ":" + ep.SRTP + ";"
+	}
+	return out, rows.Err()
+}
+
+// ChangedPhones lists the phones whose entry of PhoneEndpoints differs.
+func ChangedPhones(before, after map[string]string) []string {
+	var out []string
+	for id, v := range after {
+		if before[id] != v {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

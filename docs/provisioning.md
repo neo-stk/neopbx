@@ -37,12 +37,20 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    the phone's own tones, and the phone's page names it among the warnings of its files), the
    phone's admin password, the programmable keys, the remote phone book, firmware, syslog, VLAN and
    LLDP, multicast paging, the phone's own URL and the resync interval. `Profile.Validate` checks every field; every value that reaches a file passes
-   through it. The phones' SRTP is off or optional: a phone made to require SRTP offers
-   only encrypted audio, and Asterisk's side of a device follows the media settings
-   ([media.md](media.md)), not provisioning, so such a phone would get 488 on every call while those
-   do not require SRTP too (#436).
+   through it.
 2. **Build** (`Service.Profile` in `service.go`) makes a profile from a phone, its device and the
    settings: the phone's own settings first, then the user's language, then the server's. The
+   transport and SRTP are the device's: the transport its endpoint in Asterisk uses, and SRTP as
+   the media settings make the endpoint ([media.md](media.md), `mediaconf.DeviceEndpoint`), so the
+   phone and its endpoint never disagree (#436). A device the media settings hold to emergency
+   calls does not encrypt, and its phone gets SRTP off. A device set to TLS while the server does
+   not offer SIP over TLS runs on UDP, and so does its phone's file (#2573, [media.md](media.md)).
+   The provisioning setting **Transport** is only the transport of the device made for a new phone
+   (a DECT handset's new device takes its base's). Each phone keeps what its last fetched file was
+   written for (`served_endpoint`); at the server's start and when SIP over TLS comes on or goes off,
+   a phone whose devices' endpoints differ from that is told to fetch its files (the check-sync
+   NOTIFY, `phone.resynced` with `endpoint_changed`). A phone that is not registered then is not
+   told and takes the change at its own next fetch. The
    keys are the device's keys (the presence part's `device_keys`, which the device's own person may
    change) when it has any, else the phone's own; `FitKeys` leaves out keys past the model's
    capacity and turns a key the profile cannot write (a line the phone does not have, DTMF letters,
@@ -1075,7 +1083,7 @@ hand. No new permission names were needed.
 |---|---|
 | `GET /provisioning/{id}/{token}/{file}`, `GET /provisioning/mac/{file}` | What phones fetch; no sign-in |
 | `GET /api/provisioning/vendors`, `/models`, `/models/{id}` | The catalog with capabilities |
-| `GET`, `PATCH /api/provisioning/settings` | Base URL, SIP host, transport, SRTP, TLS, codecs, first contact, window, certificates, resync, PnP, the Yealink RPS account |
+| `GET`, `PATCH /api/provisioning/settings` | Base URL, SIP host, the transport of new phones, TLS, codecs, first contact, window, certificates, resync, PnP, the Yealink RPS account |
 | `GET /api/desk-phones` | Every desk phone, provisioned or set up by hand, with its registration |
 | `GET /api/devices/{id}/sip` | What to type into a phone set up by hand, without the password |
 | `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings. `can_edit` says whether the person's `device.edit` permission covers this phone. |
@@ -1178,7 +1186,7 @@ roles reach it.
   tested on says Tested after its name.
 - **Fetch log**: every request with its answer and reason in words.
 - **Provisioning settings** (`server.config`): the address for phones and the DHCP option 66 address,
-  the SIP host, transport, SRTP and TLS, the first-contact rule and the window, device
+  the SIP host, the transport of new phones and TLS, the first-contact rule and the window, device
   certificates, the resync interval, SIP PnP and the Yealink RPS account; one save with a step-up, and
   a warning when phones came through an untrusted proxy.
 

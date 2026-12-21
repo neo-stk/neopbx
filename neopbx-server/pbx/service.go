@@ -297,6 +297,10 @@ type Service struct {
 	mu sync.Mutex
 	st state
 
+	// onApplied runs after each successful apply (OnApplied), under hmu.
+	hmu       sync.Mutex
+	onApplied []func(Model)
+
 	// The pending change: when the first and the last change since the
 	// last apply came. Changed sets them, the loop reads them, so the
 	// debounce depends only on when changes came.
@@ -408,8 +412,12 @@ type state struct {
 
 	restartFiles []string
 	restartSince time.Time
-	scheduled    RestartWhen
-	scheduledAt  time.Time
+	// servesTLS says the running Asterisk has the TLS transport
+	// (learnTransports, transports.go); writesTLS says the applied
+	// configuration writes it.
+	servesTLS, writesTLS bool
+	scheduled            RestartWhen
+	scheduledAt          time.Time
 
 	online map[string]bool
 	// trunkReach is whether Asterisk reaches each trunk's provider, by
@@ -812,6 +820,8 @@ func (s *Service) unlockFiles() { <-s.files }
 // handles each new connect.
 func (s *Service) loop(ctx context.Context) {
 	s.take()
+	// What the running Asterisk serves decides where devices on TLS run
+	s.learnTransports(ctx)
 	_, _ = s.apply(ctx, "start")
 	var timer clock.Timer
 	var fire <-chan time.Time
@@ -852,10 +862,13 @@ func (s *Service) loop(ctx context.Context) {
 			req.done <- applyOutcome{res, err}
 		case <-s.linkUp:
 			s.onConnect(ctx)
+			// A restart brings up the transports written since the last
+			// one: the TLS listener moves the devices set to TLS onto it
+			moved := s.learnTransports(ctx)
 			s.mu.Lock()
 			pending := s.st.loginPending > 0 || s.st.pending["res_pjsip.so"]
 			s.mu.Unlock()
-			if pending {
+			if pending || moved {
 				s.take()
 				_, _ = s.apply(ctx, "reconnect")
 			}
@@ -870,7 +883,10 @@ func (s *Service) loop(ctx context.Context) {
 func (s *Service) apply(ctx context.Context, why string) (ApplyResult, error) {
 	defer s.applies.Add(1)
 	for pass := 0; pass < 2; pass++ {
-		model, sourceErr := s.o.Source.Model(ctx)
+		s.mu.Lock()
+		served := s.st.servesTLS
+		s.mu.Unlock()
+		model, sourceErr := s.o.Source.Model(WithServesTLS(ctx, served))
 		s.mu.Lock()
 		pending := s.st.loginPending
 		s.mu.Unlock()
@@ -1089,6 +1105,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.st.emergency = emergencyStatus(model.Asterisk)
 	s.leftOut.Store(&leftOut)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
+	s.st.writesTLS = model.Asterisk.System.TLS.Enabled
 	s.st.natMediaWarning = model.Asterisk.System.NATMayAdvertisePrivateMedia()
 	if len(res.Changes) > 0 || s.st.appliedAt.IsZero() {
 		s.st.appliedAt = now
@@ -1140,6 +1157,13 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.st.lastError = nil
 	s.mu.Unlock()
 	s.o.Metrics.Applied(false)
+	// Asterisk runs this model now
+	s.applied(model)
+	// A reload of res_pjsip may bring up a transport: the next apply
+	// moves the devices onto it
+	if slices.Contains(res.Reloaded, "res_pjsip.so") && s.learnTransports(ctx) {
+		s.Changed()
+	}
 	return ApplyResult{Result: res, Revision: rev}, nil
 }
 

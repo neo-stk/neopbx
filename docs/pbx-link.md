@@ -193,6 +193,15 @@ The certificate is the first part the server adds: `pbx.TLSPart` with the certif
 (package `certs`) turns the TLS transport on with the file the manager wrote. A new certificate
 changes only its id in `pjsip.conf`, so `res_pjsip.so` reloads and reads the file again.
 
+What the running Asterisk serves is not always what is written. The service reads Asterisk's
+transports through the control socket (`pjsip show transports`) before its first apply, after every
+connect and after every reload of `res_pjsip.so`, and hands a part's `Fill` whether Asterisk has the
+TLS transport (`pbx.ServesTLS(ctx)`). When that changes, it applies again. `Service.OnApplied` runs a
+function after each apply that wrote the files and reloaded what they touch, with the model it
+applied; a failed apply does not run it. Core calling uses both: devices set to TLS run on TLS only
+while the configuration writes the listener and Asterisk has it, and the store takes the transports
+of a model (`Model.DeviceOffer`) only once it was applied (docs/media.md).
+
 Parts run in the order they were added and see what the earlier ones filled in, so the trunks part
 can set `m.Asterisk.Emergency.TrunkID` after the extensions part added the devices. A part must
 answer from the store's current state, quickly, and must not keep the model.

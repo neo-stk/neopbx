@@ -494,6 +494,32 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'devices_without_tls',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/network#certificate-in-use',
+				details: { cause: 'off' }
+			},
+			title: '2 devices set to TLS run without TLS',
+			detail:
+				'SIP over TLS is off or the server has no certificate for it, so these phones run without TLS. A device that requires TLS or encrypted audio takes emergency calls only.',
+			action: 'Open certificates'
+		},
+		{
+			item: {
+				kind: 'devices_without_tls',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/network#phone-engine',
+				details: { cause: 'restart' }
+			},
+			title: '1 device set to TLS runs without TLS',
+			detail:
+				'SIP over TLS takes effect after a restart of Asterisk. Until then these phones run without TLS, and a device that requires TLS or encrypted audio takes emergency calls only.',
+			action: 'Open phone engine'
+		},
+		{
+			item: {
 				kind: 'rtp_too_small',
 				severity: 'warning',
 				count: 1,

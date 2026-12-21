@@ -102,7 +102,7 @@ func startE2E(t *testing.T) *e2e {
 
 	env.set.BaseURL = srv.URL
 	env.set.SIPHost = pbx.Asterisk.IP
-	env.set.Transport, env.set.SRTP = TransportUDP, SRTPOff
+	env.set.Transport = TransportUDP
 	env.set.Codecs = []string{CodecPCMU, CodecPCMA}
 	return &e2e{t: t, pbx: pbx, env: env, srv: srv, ca: ca, roots: roots}
 }
