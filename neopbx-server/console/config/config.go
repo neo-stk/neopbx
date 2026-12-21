@@ -127,6 +127,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_LOGIN_LOCKOUT_SECONDS", Default: "900", About: "How long a lockout lasts, and the window failures count in.", Saved: "login.lockout_seconds"},
 	{Env: "NEOPBX_ADDRESS_MAX_FAILURES", Default: "30", About: "Failed sign-ins that block an address for every account.", Saved: "login.address_max_failures"},
 	{Env: "NEOPBX_OWN_DEVICES_MAX", Default: "10", About: "Browsers, desktop apps and phone apps one person may use at once; 0 for no limit."},
+	{Env: "NEOPBX_OWN_DEVICES_UNSEEN_DAYS", Default: "30", About: "Days after which a browser or app not seen stops counting towards the device limit; devices of browsers and desktop apps are then removed. 0 keeps them."},
 	{Env: "NEOPBX_REQUIRE_SECOND_FACTOR", Default: "off", About: "On makes a second factor mandatory for every local account.", Saved: "auth.require_second_factor"},
 	{Env: "NEOPBX_PUBLIC_URL", About: "The console's address as people reach it (https://pbx.example.com), for links in mails and passkeys behind a proxy.", Saved: "server.public_url"},
 	{Env: "NEOPBX_MAIL_SINK_DIR", About: "For tests: mails are written as files into this folder instead of going to the mail server."},
@@ -312,6 +313,10 @@ type Config struct {
 	// OwnDevicesMax is how many devices a person's clients (browsers,
 	// desktop apps, phone apps) may have; 0 for no limit.
 	OwnDevicesMax int
+	// OwnDevicesUnseenDays is after how many days unseen a client's
+	// device stops counting towards OwnDevicesMax and is removed; 0
+	// keeps them.
+	OwnDevicesUnseenDays int
 
 	// PublicURL is the console's address as people reach it: scheme, host
 	// and port, no path. "" uses the address of each request. Mails and
@@ -689,6 +694,7 @@ func Load(getenv func(string) string, saved map[string]string) (*Config, error) 
 		LoginLockoutSeconds:     r.number("NEOPBX_LOGIN_LOCKOUT_SECONDS", 1, 86400),
 		LoginAddressMaxFailures: r.number("NEOPBX_ADDRESS_MAX_FAILURES", 1, 100000),
 		OwnDevicesMax:           int(r.number("NEOPBX_OWN_DEVICES_MAX", 0, 1000)),
+		OwnDevicesUnseenDays:    int(r.number("NEOPBX_OWN_DEVICES_UNSEEN_DAYS", 0, 3650)),
 		MailSinkDir:             r.text("NEOPBX_MAIL_SINK_DIR"),
 
 		EnvFile:              r.text("NEOPBX_ENV_FILE"),

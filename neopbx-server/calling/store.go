@@ -39,6 +39,9 @@ type Store struct {
 	// onDevicesRemoved runs after a change of an extension's person
 	// removed devices (OnDevicesRemoved).
 	onDevicesRemoved []func(deviceID string)
+	// unseenAfter is how long a client's device may go unseen before it
+	// stops counting and is removed (SetUnseenAfter).
+	unseenAfter func() time.Duration
 	// onDIDsCreated runs in the transaction of the DIDs made (fax
 	// detection on new numbers), once for a range.
 	onDIDsCreated []func(ctx context.Context, tx *store.Tx, dids []DID, now time.Time) error

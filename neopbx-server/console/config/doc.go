@@ -202,6 +202,9 @@
 //	                                                 each a device of their extension (docs/own-devices.md); 0 for no
 //	                                                 limit. A client beyond it is refused until the person removes a
 //	                                                 device under Your devices.
+//	NEOPBX_OWN_DEVICES_UNSEEN_DAYS 30                Days after which a browser, desktop app or phone app that was not
+//	                                                 seen stops counting towards NEOPBX_OWN_DEVICES_MAX; the devices of
+//	                                                 browsers and desktop apps are then removed. 0 keeps them.
 //	NEOPBX_REQUIRE_SECOND_FACTOR off                 Saved auth.require_second_factor. On makes a second factor
 //	                                                 mandatory for every local account, so an install that faces the
 //	                                                 internet can ask for it before anyone signs in.

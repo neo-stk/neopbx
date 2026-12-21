@@ -228,8 +228,8 @@ func (s *Store) IssueAppCredential(ctx context.Context, sess appsession.Session,
 		created := errors.Is(err, sql.ErrNoRows)
 		if created {
 			if max > 0 {
-				var n int
-				if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM devices WHERE extension_id = ? AND client_id <> ''`, x.ID).Scan(&n); err != nil {
+				n, err := s.countClientDevices(ctx, tx, x.ID)
+				if err != nil {
 					return err
 				}
 				if n >= max {
@@ -349,8 +349,8 @@ func (s *Store) clientDevice(ctx context.Context, tx *store.Tx, x Extension, cli
 		return 0, false, err
 	}
 	if max > 0 {
-		var n int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM devices WHERE extension_id = ? AND client_id <> ''`, x.ID).Scan(&n); err != nil {
+		n, err := s.countClientDevices(ctx, tx, x.ID)
+		if err != nil {
 			return 0, false, err
 		}
 		if n >= max {

@@ -324,3 +324,55 @@ func TestCleanName(t *testing.T) {
 		}
 	}
 }
+
+// A client not seen for the unseen span stops counting towards the limit,
+// and the hourly job removes its device with an audit entry; a desk phone
+// and a client seen within the span stay (#700, decision P125).
+func TestUnseenClientDevicesStopCountingAndGo(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+		f.s.now = func() time.Time { return now }
+		f.s.SetUnseenAfter(func() time.Duration { return 30 * 24 * time.Hour })
+		clara, ext := personWithExtension(f)
+		f.tx(func(tx *store.Tx) error {
+			_, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: ext, Name: "Desk phone", Kind: DeviceDeskPhone, Enabled: true})
+			return err
+		})
+		a := Client{ID: "browser-a-0000000", Kind: ClientWeb, Name: "A"}
+		b := Client{ID: "browser-b-0000000", Kind: ClientWeb, Name: "B"}
+		c := Client{ID: "browser-c-0000000", Kind: ClientWeb, Name: "C"}
+		ca, err := f.s.IssueWebCredential(f.ctx, clara, a, 2, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.s.IssueWebCredential(f.ctx, clara, b, 2, nil); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(10 * 24 * time.Hour)
+		if _, err := f.s.IssueWebCredential(f.ctx, clara, b, 2, nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.s.IssueWebCredential(f.ctx, clara, c, 2, nil); !errors.Is(err, ErrDeviceLimit) {
+			t.Fatalf("a third client while both are seen: %v", err)
+		}
+		if removed, err := f.s.RemoveUnseenDevices(f.ctx); err != nil || len(removed) != 0 {
+			t.Fatalf("removed %v while all are seen: %v", removed, err)
+		}
+		// A was last seen 31 days ago, B 21 days ago.
+		now = now.Add(21 * 24 * time.Hour)
+		if _, err := f.s.IssueWebCredential(f.ctx, clara, c, 2, nil); err != nil {
+			t.Fatalf("a third client after A went unseen: %v", err)
+		}
+		removed, err := f.s.RemoveUnseenDevices(f.ctx)
+		if err != nil || len(removed) != 1 || idText(removed[0].ID) != ca.DeviceID {
+			t.Fatalf("removed %v, want only A's device %s: %v", removed, ca.DeviceID, err)
+		}
+		if n := countDevices(f, ext); n != 3 {
+			t.Fatalf("%d devices left, want the desk phone, B and C", n)
+		}
+		if n, _ := count(f.ctx, db, `SELECT COUNT(*) FROM audit_log WHERE action = 'device.removed_unseen' AND target_id = ?`, ca.DeviceID); n != 1 {
+			t.Fatalf("%d audit entries for the removed device", n)
+		}
+	})
+}

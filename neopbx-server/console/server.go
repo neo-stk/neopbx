@@ -409,6 +409,9 @@ func New(o Options) (*Server, error) {
 			auth.SetObservers(sec.HandleSignIn, secroutes.ObservePassword(o.Store))
 		}
 		o.Jobs.Add("device credentials", o.Calling.RunCredentialExpiry)
+		unseenDays := cfg.OwnDevicesUnseenDays
+		o.Calling.SetUnseenAfter(func() time.Duration { return time.Duration(unseenDays) * 24 * time.Hour })
+		o.Jobs.Add("unseen devices", o.Calling.RunUnseenDevices)
 		house.Register(o.Jobs)
 	}
 	if o.Metrics != nil {
