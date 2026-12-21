@@ -2,8 +2,11 @@ package voicemail
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	stdmail "net/mail"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -211,9 +214,57 @@ func (ms *MailSender) render(r recipient, b Box, m Message, wav []byte, base str
 	}
 	out := pbxmail.Mail{Kind: "voicemail", AccountID: r.accountID, To: r.address, Lang: lang, Subject: subject, Text: text, HTML: html}
 	if attach {
-		out.Attachments = []pbxmail.Attachment{{Name: fmt.Sprintf("voicemail-%d.wav", m.ID), ContentType: "audio/wav", Data: wav}}
+		a := pbxmail.Attachment{Name: fmt.Sprintf("voicemail-%d.wav", m.ID), ContentType: "audio/wav"}
+		if b.Delivery == DeliveryAttachDelete {
+			// The message is deleted once its mails are queued, so they
+			// carry the recording.
+			a.Data = wav
+		} else {
+			// A reference, read when each mail goes out (MailAttachment):
+			// a message of a shared box mailed to every member is kept
+			// once, not once per mail (#2552).
+			a.Ref = MailSource + ":" + strconv.FormatInt(m.ID, 10)
+		}
+		out.Attachments = []pbxmail.Attachment{a}
 	}
 	return out, nil
+}
+
+// MailSource is the name of the mail service's attachment source of
+// voicemail recordings (MailAttachment).
+const MailSource = "voicemail"
+
+// MailAttachment reads a message's recording for a mail going out: gone
+// when the message was deleted meanwhile or its recording has grown over
+// the attachment limit.
+func (s *Service) MailAttachment(ctx context.Context, id string) (pbxmail.Attachment, bool, error) {
+	msgID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return pbxmail.Attachment{}, false, nil
+	}
+	m, err := GetMessage(ctx, s.o.DB, msgID)
+	if errors.Is(err, ErrMessageNotFound) {
+		return pbxmail.Attachment{}, false, nil
+	}
+	if err != nil {
+		return pbxmail.Attachment{}, false, err
+	}
+	set, err := LoadSettings(ctx, s.o.DB)
+	if err != nil {
+		return pbxmail.Attachment{}, false, err
+	}
+	p, err := s.mediaPath(m.file)
+	if err != nil {
+		return pbxmail.Attachment{}, false, nil
+	}
+	wav, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && (len(wav) == 0 || int64(len(wav)) > set.AttachMaxBytes)) {
+		return pbxmail.Attachment{}, false, nil
+	}
+	if err != nil {
+		return pbxmail.Attachment{}, false, err
+	}
+	return pbxmail.Attachment{Data: wav}, true, nil
 }
 
 // formatLength writes a duration as minutes and seconds, "1:05".

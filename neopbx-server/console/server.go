@@ -359,7 +359,8 @@ func New(o Options) (*Server, error) {
 		o.Jobs.Add("status schedule", func(ctx context.Context) { fw.Run(ctx, 0) })
 		if o.Fax == nil {
 			o.Fax = fax.New(fax.Options{DB: o.Store, MediaDir: cfg.MediaDir, SpoolDir: cfg.AsteriskSpoolDir, I18n: o.I18n, Bus: o.Bus,
-				Zone: cfg.TimeZone, Now: o.Now, DefaultLanguage: func() string { return cfg.DefaultLanguage }})
+				Zone: cfg.TimeZone, Now: o.Now, DefaultLanguage: func() string { return cfg.DefaultLanguage },
+				MailAllAuthHeaders: cfg.FaxMailAllAuthHeaders})
 			if err := o.Fax.Reload(context.Background()); err != nil {
 				return nil, err
 			}
@@ -409,6 +410,14 @@ func New(o Options) (*Server, error) {
 			auth.SetObservers(sec.HandleSignIn, secroutes.ObservePassword(o.Store))
 		}
 		o.Jobs.Add("device credentials", o.Calling.RunCredentialExpiry)
+		unseenDays := cfg.OwnDevicesUnseenDays
+		o.Calling.SetUnseenAfter(func() time.Duration { return time.Duration(unseenDays) * 24 * time.Hour })
+		o.Jobs.Add("unseen devices", o.Calling.RunUnseenDevices)
+		if o.Sites != nil {
+			// A device or extension switched off on its own page leaves
+			// the sites' relay at once, not after its cache runs out (#642).
+			o.Calling.OnChange(o.Sites.Invalidate)
+		}
 		house.Register(o.Jobs)
 	}
 	if o.Metrics != nil {

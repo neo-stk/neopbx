@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/imaptest"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/inbound"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -335,11 +336,22 @@ func TestTheServersChecksProveOnlyTheFromDomain(t *testing.T) {
 			{"dkim of another domain", []string{"mx.fax.example.com; dkim=pass header.d=example.org"}, false},
 			{"dmarc of another domain", []string{"mx.fax.example.com; dmarc=pass header.from=example.org"}, false},
 			{"pass inside a quoted address", []string{`mx.fax.example.com; spf=pass smtp.mailfrom="a; dkim=pass header.d=example.com x"@attacker.example.org`}, false},
+			// Only the server's top header counts, whichever checks it reports.
+			{"dkim below a header with only spf", []string{"mx.fax.example.com; spf=none smtp.mailfrom=bounce.example.net", "mx.fax.example.com; dkim=pass header.d=example.com"}, false},
+			{"spf below a header with only dkim", []string{"mx.fax.example.com; dkim=none", "mx.fax.example.com; spf=pass smtp.mailfrom=example.com"}, false},
+			{"dmarc below two headers", []string{"mx.fax.example.com; dkim=none", "mx.fax.example.com; spf=none", "mx.fax.example.com; dmarc=pass header.from=example.com"}, false},
+			{"spf between two headers", []string{"mx.fax.example.com; dkim=none", "mx.fax.example.com; spf=pass smtp.mailfrom=example.com", "mx.fax.example.com; dmarc=none"}, false},
+			{"the name in another case below", []string{"mx.fax.example.com; dkim=none", "MX.Fax.Example.COM; spf=pass smtp.mailfrom=example.com"}, false},
+			{"a folded header below", []string{"mx.fax.example.com; dkim=none", "\r\n\tmx.fax.example.com;\r\n\tspf=pass\r\n\tsmtp.mailfrom=example.com"}, false},
+			{"the name with a trailing dot", []string{"mx.fax.example.com.; spf=pass smtp.mailfrom=example.com"}, false},
+			{"a name below the server's", []string{"a.mx.fax.example.com; spf=pass smtp.mailfrom=example.com"}, false},
+			{"the name as a second word", []string{"mx.elsewhere.example.org mx.fax.example.com; spf=pass smtp.mailfrom=example.com"}, false},
+			// Proven mails last: the reading refuses unproven ones first.
 			{"dmarc", []string{"mx.fax.example.com; dmarc=pass (p=reject) header.from=example.com"}, true},
 			{"spf aligned", []string{"MX.Fax.Example.com; spf=pass smtp.mailfrom=jana@example.com"}, true},
 		}
 		for i, c := range cases {
-			m.add(msg{auth: c.auth, subject: c.name, atts: []att{{"a.png", "image/png", pngUpload(t)}}, to: fmt.Sprintf("fax+0302312541%d@fax.example.com", i)})
+			m.add(msg{auth: c.auth, subject: c.name, atts: []att{{"a.png", "image/png", pngUpload(t)}}, to: fmt.Sprintf("fax+030231254%02d@fax.example.com", i)})
 		}
 		m.poll()
 		got := m.outcomes()
@@ -363,6 +375,36 @@ func TestTheServersChecksProveOnlyTheFromDomain(t *testing.T) {
 			t.Fatalf("outcome without a trusted server: %v", got)
 		}
 	})
+}
+
+// With NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS a server that writes one header
+// per filter is read whole, up to the first header of another server, and
+// a check counts only when every header that reports it passed it (#2566).
+func TestEveryHeaderOfTheTrustedServerCountsWithTheSetting(t *testing.T) {
+	const srv = "mx.fax.example.com; "
+	for _, c := range []struct {
+		name string
+		auth []string
+		want proof
+	}{
+		{"dkim in the second header", []string{srv + "spf=none smtp.mailfrom=bounce.example.net", srv + "dkim=pass header.d=example.com"}, bySignature},
+		{"spf in the third header", []string{srv + "dkim=none", srv + "dmarc=none", srv + "spf=pass smtp.mailfrom=example.com"}, byConnection},
+		{"two headers disagree", []string{srv + "dkim=fail header.d=example.com", srv + "dkim=pass header.d=example.com"}, unproven},
+		{"a disagreement ends another check's pass too", []string{srv + "spf=fail smtp.mailfrom=example.com", srv + "dkim=pass header.d=example.com", srv + "spf=pass smtp.mailfrom=example.com"}, unproven},
+		{"below another server's header", []string{srv + "spf=none", "mx.elsewhere.example.org; arc=none", srv + "dkim=pass header.d=example.com"}, unproven},
+	} {
+		m := &inbound.Message{From: "jana@example.com"}
+		for _, v := range c.auth {
+			h, _ := inbound.ParseAuthResults(v)
+			m.Auth = append(m.Auth, h)
+		}
+		if got, why := serverProof("mx.fax.example.com", true, m); got != c.want {
+			t.Errorf("%s: proof %v (%s), want %v", c.name, got, why, c.want)
+		}
+		if got, _ := serverProof("mx.fax.example.com", false, m); got != unproven {
+			t.Errorf("%s without the setting: proof %v", c.name, got)
+		}
+	}
 }
 
 // Each refusal: the mail is not sent, and a proven sender gets one
@@ -893,6 +935,42 @@ func TestTheReadingRemovesOnlyTheMailsItTook(t *testing.T) {
 		m.poll()
 		if left := srv.Mails(); len(left) != 1 || left[0].UID != other {
 			t.Fatalf("left %+v", left)
+		}
+	})
+}
+
+// A mail whose header is larger than a fax may be is set aside at once,
+// and the reading goes on with the mails behind it (#2566).
+func TestAMailWithAHugeHeaderIsSetAsideAndTheReadingGoesOn(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		m := newMailFixture(t, db)
+		set := DefaultSettings()
+		set.MaxUploadBytes = 1_000_000
+		if err := SaveSettings(m.ctx, db, set, m.now); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.s.Reload(m.ctx); err != nil {
+			t.Fatal(err)
+		}
+		var pad []string
+		for len(pad)*64<<10 <= maxMailBytes(set)+64<<10 {
+			pad = append(pad, "X-Pad: "+strings.Repeat("p", 64<<10-9))
+		}
+		huge := m.add(msg{auth: []string{dkimPass}, headers: pad, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
+		if err := m.s.PollMail(m.ctx); !errors.Is(err, ErrMailSkipped) {
+			t.Fatalf("reading: %v", err)
+		}
+		if n := len(m.faxesOut()); n != 1 {
+			t.Fatalf("%d faxes, want the mail behind the huge one", n)
+		}
+		for _, x := range m.srv.Mails() {
+			if x.UID == huge && (!x.Seen || x.Deleted) {
+				t.Fatalf("the huge mail %+v, want it read and kept", x.UID)
+			}
+		}
+		if err := m.s.PollMail(m.ctx); err != nil {
+			t.Fatalf("the reading after: %v", err)
 		}
 	})
 }

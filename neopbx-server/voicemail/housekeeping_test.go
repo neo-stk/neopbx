@@ -32,6 +32,15 @@ func TestHousekeepingDeletesOldMessagesAndBoxesOfDeletedExtensions(t *testing.T)
 	if res.Expired != 1 || res.Orphans != 1 || !res.Warned {
 		t.Fatalf("result %+v", res)
 	}
+	var expired []auditRow
+	for _, a := range h.audits {
+		if a.action == "voicemail.messages_expired" {
+			expired = append(expired, a)
+		}
+	}
+	if len(expired) != 1 || expired[0].box != h.box(bob).ID || expired[0].details["count"] != 1 {
+		t.Fatalf("expiry audit entries %+v, want one for bob's box with count 1", expired)
+	}
 	if h.fileExists(old.file) || h.fileExists(gone.file) || !h.fileExists(fresh.file) {
 		t.Fatal("the wrong files went")
 	}

@@ -354,7 +354,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		log.Printf("WARN: pdftoppm and pdfinfo (poppler-utils) are not installed: PDF files cannot be sent as faxes, images still can")
 	}
 	faxes := fax.New(fax.Options{DB: db, MediaDir: cfg.MediaDir, SpoolDir: cfg.AsteriskSpoolDir, I18n: bundle, Bus: bus,
-		Zone: cfg.TimeZone, DefaultLanguage: bundle.Default, Rasterizer: renderer})
+		Zone: cfg.TimeZone, DefaultLanguage: bundle.Default, Rasterizer: renderer, MailAllAuthHeaders: cfg.FaxMailAllAuthHeaders})
 	if err := faxes.Reload(ctx); err != nil {
 		log.Printf("WARN: fax: %v", err)
 	}

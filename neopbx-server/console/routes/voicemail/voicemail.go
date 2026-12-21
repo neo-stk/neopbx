@@ -67,6 +67,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	})
 	if d.Mail != nil {
 		h.s.SetMailer(&vm.MailSender{Mail: d.Mail, I18n: d.I18n, DefaultLanguage: d.DefaultLanguage, BaseURL: h.publicURL})
+		d.Mail.SetAttachmentSource(vm.MailSource, h.s.MailAttachment)
 	}
 	if d.Jobs != nil {
 		d.Job("voicemail housekeeping", h.housekeeping)

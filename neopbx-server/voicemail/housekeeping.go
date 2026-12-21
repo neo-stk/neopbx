@@ -64,16 +64,40 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 			if len(batch) == 0 {
 				break
 			}
+			var batchFiles []string
 			err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+				batchFiles = nil
+				// One audit entry per box and batch says how many of its
+				// messages went for their age (#486).
+				expired := map[int64]int{}
+				var boxes []int64
 				for _, m := range batch {
 					f, err := deleteMessage(ctx, tx, m.ID)
-					if err != nil && !errors.Is(err, ErrMessageNotFound) {
+					if errors.Is(err, ErrMessageNotFound) {
+						continue
+					}
+					if err != nil {
 						return err
 					}
-					files = append(files, f)
+					batchFiles = append(batchFiles, f)
+					if expired[m.BoxID] == 0 {
+						boxes = append(boxes, m.BoxID)
+					}
+					expired[m.BoxID]++
+				}
+				for _, id := range boxes {
+					b, err := GetBox(ctx, tx, id)
+					if err != nil {
+						return err
+					}
+					if err := s.writeAudit(ctx, tx, "voicemail.messages_expired", b,
+						map[string]any{"count": expired[id], "retention_days": set.RetentionDays}); err != nil {
+						return err
+					}
 				}
 				return nil
 			})
+			files = append(files, batchFiles...)
 			if err != nil {
 				return res, err
 			}
