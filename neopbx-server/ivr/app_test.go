@@ -68,6 +68,9 @@ type harness struct {
 	routing           *engine.Routing
 	dests             *engine.Destinations
 	cfg               engine.Config
+	// users are the extensions callers may dial in a menu; nil is
+	// alice, bob and carol of department 1.
+	users []engine.Extension
 	// down makes the menus unreadable, as a database that does not answer.
 	down atomic.Bool
 	stop context.CancelFunc
@@ -113,6 +116,9 @@ func newHarness(t *testing.T, ms ...Menu) *harness {
 	}, Language: true}
 	res := &Resolver{Menus: flakyMenus{h}, Speaker: h.speaker, Recordings: &Recordings{Dir: "/r"},
 		Extensions: func(context.Context) ([]engine.Extension, error) {
+			if h.users != nil {
+				return h.users, nil
+			}
 			return []engine.Extension{
 				{ID: "alice", Number: "201", DepartmentID: "1"},
 				{ID: "bob", Number: "202", DepartmentID: "1"},
@@ -667,4 +673,52 @@ func TestEveryMenuHandOverStaysInItsCompany(t *testing.T) {
 			h.clean()
 		})
 	}
+}
+
+// A caller who reaches a department's menu over a bridge limited to that
+// department reaches by direct dialling only what the bridge reaches: an
+// extension of its department, not one of another (#2529). Other callers
+// dial every extension, as before.
+func TestABridgeCallerDialsInAMenuOnlyWhatTheBridgeReaches(t *testing.T) {
+	m := mainMenu()
+	m.DirectDial = true
+	h := newHarness(t, m)
+	h.users = []engine.Extension{{ID: "alice", Number: "201", DepartmentID: "1"}, {ID: "bob", Number: "202", DepartmentID: "2"}}
+	h.routing.Departments = map[engine.Ref]string{{Kind: Kind, ID: "1"}: "1"}
+	h.routing.Trunks["b7"] = engine.Trunk{ID: "b7", Name: "Berlin office", Enabled: true, Inbound: true, Outbound: true,
+		Departments: map[string]int{"1": 0}, Bridge: &engine.BridgeLink{Prefix: "8", LocalID: "srvhere"}}
+	other := h.ast.AddPhone("trk-b7", asterisk.Party{}, fake.Behaviour{})
+	dial := func(from *fake.Phone, number string) {
+		t.Helper()
+		if from == other {
+			other.CallIn("500", asterisk.Party{Number: "301"}, nil)
+		} else {
+			from.Dial("500")
+		}
+		h.settle()
+		h.advance(time.Second)
+		from.SendDTMF(number)
+		h.settle()
+	}
+	dial(other, "202")
+	if h.bob.Ringing() {
+		t.Fatal("a caller over a bridge limited to department 1 reached 202 of department 2")
+	}
+	other.HangUp()
+	h.settle()
+	h.clean()
+	dial(other, "201")
+	if !h.alice.Ringing() {
+		t.Fatal("a caller over the bridge did not reach 201 of the menu's department")
+	}
+	other.HangUp()
+	h.settle()
+	h.clean()
+	dial(h.alice, "202")
+	if !h.bob.Ringing() {
+		t.Fatal("an internal caller did not reach 202 from the menu")
+	}
+	h.alice.HangUp()
+	h.settle()
+	h.clean()
 }

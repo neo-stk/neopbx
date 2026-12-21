@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Changed
+- A caller who came over a bridge and reaches a menu with direct dialling dials only the
+  extensions the bridge reaches: its exposed numbers, and those of its department when it is
+  limited to one. Other callers dial every extension the menu offers, as before (#2529).
 - Test a flow by calling me (`POST /api/call-flows/{id}/call-me`), the Discord channels one may
   dial (`GET /api/me/discord-channels`) and the favourites (`GET` and `PUT /api/me/favourites`)
   refuse a scoped API token with 403 `token_not_for_self`, as the other routes of one's own

@@ -78,15 +78,19 @@ func (r *Resolver) Resolve(c *engine.Call, ref engine.Ref) (engine.Application, 
 		users, err := r.Extensions(ctx)
 		if err == nil {
 			// In multi-company mode callers reach the menu's own company
-			// only.
+			// only, and a caller who came over a bridge only what the
+			// bridge reaches (#2529)
 			multi := false
-			if routing, err := c.Routing(); err == nil && routing != nil {
-				multi = routing.MultiCompany
+			var routing *engine.Routing
+			if c != nil {
+				if rt, err := c.Routing(); err == nil && rt != nil {
+					routing, multi = rt, rt.MultiCompany
+				}
 			}
 			dept := strconv.FormatInt(m.DepartmentID, 10)
 			app.extensions = map[string]engine.Extension{}
 			for _, u := range users {
-				if !multi || u.DepartmentID == dept {
+				if (!multi || u.DepartmentID == dept) && (c == nil || c.BridgeReaches(routing, u.Number, u.DepartmentID)) {
 					app.extensions[u.Number] = u
 				}
 			}
