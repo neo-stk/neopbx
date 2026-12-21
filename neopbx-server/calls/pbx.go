@@ -362,6 +362,11 @@ func Start(t *testing.T, s Setup) *PBX {
 		trace:     &trace{},
 		live:      newLiveLog(),
 	}
+	// The setup before Asterisk has a minute. StartAsterisk has a minute of
+	// its own, and what follows gets a fresh one below: on a loaded machine
+	// the starts alone can take most of a minute, and the check of
+	// Asterisk's console then failed on a deadline that was spent before it
+	// began (#1096).
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
@@ -451,6 +456,9 @@ func Start(t *testing.T, s Setup) *PBX {
 		IP:              p.ip,
 		AlsoOn:          alsoOn,
 	})
+	cancel()
+	ctx, stop := context.WithTimeout(context.Background(), time.Minute)
+	defer stop()
 	if problems, err := p.Asterisk.Problems(ctx); err != nil {
 		t.Fatal(err)
 	} else if len(problems) > 0 {
