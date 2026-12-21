@@ -13,7 +13,8 @@ import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI } from '../roles.ts';
 import { bodyOf, confirm, dialog, nextRequest, rowMenu } from '../people/actions.ts';
 import { expectToast } from '../ringgroups/actions.ts';
-import { keepSettings, ownerSteppedUp, saveChanges } from './actions.ts';
+import { keepSettings, owner, ownerSteppedUp, saveChanges } from './actions.ts';
+import { write } from '../stack.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -170,6 +171,33 @@ test('TURN over TLS: the ways to reach the relay and its TLS address save and st
 				'turn.example.net:443'
 			);
 			await expectNoAxeViolations(page);
+		}
+	);
+});
+
+test('a saved TURN shared secret can be removed, after asking (#475)', async ({ page, baseURL }) => {
+	await keepSettings(
+		baseURL!,
+		'/api/media/settings',
+		(s: Settings) => ({ turn_server: s.turn_server, turn_secret: '' }) as Partial<Settings>,
+		async () => {
+			const s = await owner(baseURL!);
+			await write(s, 'PATCH', '/api/media/settings', {
+				turn_server: 'turn.example.net:3478',
+				turn_secret: 'e2e-turn-secret'
+			});
+			await s.ctx.dispose();
+			await openMedia(page);
+			const row = page.locator('#media-turn-secret');
+			await expect(row.getByRole('textbox')).toHaveAttribute('placeholder', 'Saved, leave empty to keep');
+			const sent = nextRequest(page, 'PATCH', /^\/api\/media\/settings$/);
+			await row.getByRole('button', { name: 'Remove' }).click();
+			await confirm(page, 'TURN shared secret: remove the saved value?', 'Remove');
+			expect(bodyOf(await sent)).toEqual({ turn_secret: '' });
+			await expectToast(page, 'TURN shared secret: removed.');
+			await expect(row.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+			await page.reload();
+			await expect(row.getByRole('textbox')).not.toHaveAttribute('placeholder', 'Saved, leave empty to keep');
 		}
 	);
 });

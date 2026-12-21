@@ -146,6 +146,25 @@
 		});
 	}
 
+	/** Removes a saved secret at once, apart from the other changes: the field can only send a new one (#475) */
+	async function removeSecret(key: 'turn_secret' | 'turn_password') {
+		const name = t(key === 'turn_secret' ? 'media.turn_secret' : 'media.turn_password');
+		const ok = await confirm({
+			title: t('media.secret_remove_title', { name }),
+			confirmLabel: t('media.secret_remove'),
+			confirmIcon: ICONS.delete,
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			settings = await withStepUp(() => saveMediaSettings({ [key]: '' }));
+			toast.success(t('media.secret_removed', { name }));
+		} catch (err) {
+			const text = failureText(err, t('media.action_failed'));
+			if (text) toast.error(text);
+		}
+	}
+
 	async function removeOverride(o: MediaOverride) {
 		const ok = await confirm({
 			title: t('media.override_remove_title'),
@@ -356,16 +375,24 @@
 					help={t('media.turn_secret_help')}
 					changed={draft.isChanged('turn_secret')}
 				>
-					{#snippet control(c)}<Input
-							id={c.id}
-							describedby={c.describedby}
-							type="password"
-							autocomplete="new-password"
-							width="medium"
-							placeholder={settings?.has_turn_secret ? t('media.saved_unchanged') : ''}
-							value={String(draft.values.turn_secret)}
-							oninput={(e) => draft.set('turn_secret', e.currentTarget.value)}
-						/>{/snippet}
+					{#snippet control(c)}<span class="secret-field"
+							><Input
+								id={c.id}
+								describedby={c.describedby}
+								type="password"
+								autocomplete="new-password"
+								width="medium"
+								placeholder={settings?.has_turn_secret ? t('media.saved_unchanged') : ''}
+								value={String(draft.values.turn_secret)}
+								oninput={(e) => draft.set('turn_secret', e.currentTarget.value)}
+							/>{#if settings?.has_turn_secret}<Button
+									size="sm"
+									variant="danger-quiet"
+									icon={ICONS.delete}
+									aria-describedby={c.labelledby}
+									onclick={() => void removeSecret('turn_secret')}>{t('media.secret_remove')}</Button
+								>{/if}</span
+						>{/snippet}
 				</SettingRow>
 				<SettingRow
 					id="media-turn-transports"
@@ -431,16 +458,24 @@
 					label={t('media.turn_password')}
 					changed={draft.isChanged('turn_password')}
 				>
-					{#snippet control(c)}<Input
-							id={c.id}
-							describedby={c.describedby}
-							type="password"
-							autocomplete="new-password"
-							width="medium"
-							placeholder={settings?.has_turn_password ? t('media.saved_unchanged') : ''}
-							value={String(draft.values.turn_password)}
-							oninput={(e) => draft.set('turn_password', e.currentTarget.value)}
-						/>{/snippet}
+					{#snippet control(c)}<span class="secret-field"
+							><Input
+								id={c.id}
+								describedby={c.describedby}
+								type="password"
+								autocomplete="new-password"
+								width="medium"
+								placeholder={settings?.has_turn_password ? t('media.saved_unchanged') : ''}
+								value={String(draft.values.turn_password)}
+								oninput={(e) => draft.set('turn_password', e.currentTarget.value)}
+							/>{#if settings?.has_turn_password}<Button
+									size="sm"
+									variant="danger-quiet"
+									icon={ICONS.delete}
+									aria-describedby={c.labelledby}
+									onclick={() => void removeSecret('turn_password')}>{t('media.secret_remove')}</Button
+								>{/if}</span
+						>{/snippet}
 				</SettingRow>
 				<SettingRow
 					id="media-ice-hosts"
@@ -485,7 +520,7 @@
 					{#snippet control(c)}<Select
 							id={c.id}
 							describedby={c.describedby}
-							width="medium"
+							width="host"
 							options={zoneOptions}
 							value={String(draft.values.tone_zone)}
 							onchange={(e: Event) => draft.set('tone_zone', (e.currentTarget as HTMLSelectElement).value)}
@@ -536,6 +571,16 @@
 {/if}
 
 <style>
+	/* A saved secret's Remove sits beside its field, under it on a narrow screen */
+	.secret-field {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+	}
+	.secret-field > :global(.form-input) {
+		flex: 1 1 12rem;
+	}
 	.held {
 		margin: 0;
 		padding-inline-start: var(--space-4);
