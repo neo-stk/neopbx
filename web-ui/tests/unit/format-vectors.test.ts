@@ -93,7 +93,7 @@ describe.skipIf(!sameData)(`intl-vectors.json (ICU ${meta.icu})`, () => {
 			setFormatPrefs({ formats: v.l, clock: v.c ?? 'auto', timeZone: v.z ?? 'UTC' });
 			// The words of a duration follow the console language, the server's
 			// follow the Formats locale: the vectors are for a reader whose two
-			// speak the same language
+			// speak the same language (#2593)
 			i18n.lang = v.l.split('-')[0]!;
 			const got = format(v.a);
 			if (got !== v.w)
