@@ -1073,6 +1073,17 @@
         "value": "<volatile>"
        },
        {
+        "about": "Days after which a browser or app not seen stops counting towards the device limit; devices of browsers and desktop apps are then removed. 0 keeps them.",
+        "default": "30",
+        "name": "NEOPBX_OWN_DEVICES_UNSEEN_DAYS",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
         "about": "On makes a second factor mandatory for every local account.",
         "default": "off",
         "name": "NEOPBX_REQUIRE_SECOND_FACTOR",
@@ -1098,6 +1109,17 @@
         "about": "For tests: mails are written as files into this folder instead of going to the mail server.",
         "default": "",
         "name": "NEOPBX_MAIL_SINK_DIR",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
+        "about": "On makes mail to fax read every Authentication-Results header of the trusted mail server instead of its top one; only for a mail server that removes all headers with its own name from incoming mail.",
+        "default": "off",
+        "name": "NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS",
         "restart": true,
         "saved_key": "",
         "secret": false,

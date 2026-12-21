@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -225,9 +226,17 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 		if time.Since(start) > mailLookBudget {
 			break
 		}
-		head, err := c.Fetch(uid, true)
+		head, cut, err := c.FetchHeader(uid, limit)
 		if err != nil {
 			return ErrMailConnect
+		}
+		if cut {
+			// A header larger than a fax may be is no fax: the mail is
+			// set aside at once, and the reading goes on (#2566).
+			if err := r.setAside(uid, fmt.Errorf("its header is larger than %d bytes", limit)); err != nil {
+				return err
+			}
+			continue
 		}
 		keep, err := s.take(ctx, set, head, true, true)
 		if err != nil {
@@ -347,6 +356,18 @@ func (r *reading) failed(ctx context.Context, uid uint32, cause error) error {
 		return nil
 	}
 	logging.Logf("fax", "WARN: mail to fax: mail %s failed %d times and is set aside, marked read: %v", k, n, cause)
+	r.skipped = true
+	if err := r.c.Flag(uid, `\Seen`); err != nil {
+		return ErrMailConnect
+	}
+	return nil
+}
+
+// setAside marks a mail that can never be taken read, without deleting
+// it, so it no longer holds up the mails after it and an admin can still
+// look at it.
+func (r *reading) setAside(uid uint32, cause error) error {
+	logging.Logf("fax", "WARN: mail to fax: mail %s is set aside, marked read: %v", r.key(uid), cause)
 	r.skipped = true
 	if err := r.c.Flag(uid, `\Seen`); err != nil {
 		return ErrMailConnect
@@ -526,44 +547,77 @@ const (
 // serverProof reads what the receiving mail server's checks prove of the
 // domain of a mail's From address: SPF for exactly that domain, else DKIM
 // for it or DMARC for it. Only the top header written by the trusted
-// server counts: the receiving server writes its header above every one
+// server counts: the receiving server writes its headers above every one
 // the mail came with.
-func serverProof(servID string, m *inbound.Message) proof {
+//
+// With all (NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS, #2566) the trusted server's
+// headers below that one count too, one per filter, up to the first
+// header of another server. That relies on the server removing every
+// header with its own name that a mail arrives with, whatever checks the
+// header reports. A check that two of these headers report counts only
+// when every one of them passed it. why says what was missing when the
+// checks prove nothing, for the log.
+func serverProof(servID string, all bool, m *inbound.Message) (how proof, why string) {
 	if servID == "" {
-		return unproven
+		return unproven, "no trusted server is set (authserv_id)"
 	}
 	domain := inbound.Domain(m.From)
 	if domain == "" {
-		return unproven
+		return unproven, "the From address has no domain"
 	}
+	// By check (dmarc, dkim, spf): how many of the server's headers
+	// report it, and how many of them passed it for the From domain.
+	reported, passed := map[string]int{}, map[string]int{}
+	seen := false
 	for _, h := range m.Auth {
 		if h.ServID != servID {
+			if seen {
+				break
+			}
 			continue
 		}
-		got := unproven
+		seen = true
+		here, ok := map[string]bool{}, map[string]bool{}
 		for _, r := range h.Results {
+			here[r.Method] = true
 			if r.Result != "pass" {
 				continue
 			}
 			switch r.Method {
 			case "dmarc":
-				if r.Props["header.from"] == domain {
-					got = bySignature
-				}
+				ok["dmarc"] = ok["dmarc"] || r.Props["header.from"] == domain
 			case "dkim":
-				if r.Props["header.d"] == domain || inbound.Domain(r.Props["header.i"]) == domain {
-					got = bySignature
-				}
+				ok["dkim"] = ok["dkim"] || r.Props["header.d"] == domain || inbound.Domain(r.Props["header.i"]) == domain
 			case "spf":
 				mf := r.Props["smtp.mailfrom"]
-				if mf == domain || inbound.Domain(mf) == domain {
-					return byConnection
-				}
+				ok["spf"] = ok["spf"] || mf == domain || inbound.Domain(mf) == domain
 			}
 		}
-		return got
+		for method := range here {
+			reported[method]++
+			if ok[method] {
+				passed[method]++
+			}
+		}
+		if !all {
+			break
+		}
 	}
-	return unproven
+	if !seen {
+		return unproven, "no Authentication-Results header of the trusted server"
+	}
+	for _, method := range []string{"spf", "dkim", "dmarc"} {
+		if passed[method] > 0 && passed[method] < reported[method] {
+			return unproven, "the trusted server's headers disagree on " + method
+		}
+	}
+	switch {
+	case passed["spf"] > 0:
+		return byConnection, ""
+	case passed["dkim"] > 0 || passed["dmarc"] > 0:
+		return bySignature, ""
+	}
+	return unproven, "the trusted server's checks passed neither SPF, DKIM nor DMARC for the From domain"
 }
 
 // signedMailAge is how old the Date of a mail proven by its signature may
@@ -592,7 +646,9 @@ func sameOrganisation(signer, from string) bool {
 //     X-Original-To) is one the person wrote in To or Cc, and without
 //     such a line the first fax address in them is taken. A mail with the
 //     fax address only in Bcc is not taken.
-func signedAddress(set MailSettings, m *inbound.Message, now time.Time) (address, bool) {
+//
+// why says which part was missing when the mail is not taken, for the log.
+func signedAddress(set MailSettings, m *inbound.Message, now time.Time) (a address, ok bool, why string) {
 	from := inbound.Domain(m.From)
 	var sigs []inbound.Signature
 	for _, sg := range m.Signatures {
@@ -601,7 +657,7 @@ func signedAddress(set MailSettings, m *inbound.Message, now time.Time) (address
 		}
 	}
 	if len(sigs) == 0 {
-		return address{}, false
+		return address{}, false, "no DKIM signature of the From domain"
 	}
 	covered := func(field string) bool {
 		if m.Lines[field] != 1 {
@@ -614,16 +670,19 @@ func signedAddress(set MailSettings, m *inbound.Message, now time.Time) (address
 		}
 		return true
 	}
-	if !covered("date") || m.Date.IsZero() || m.Date.Before(now.Add(-signedMailAge)) || m.Date.After(now.Add(24*time.Hour)) {
-		return address{}, false
+	if !covered("date") {
+		return address{}, false, "the signatures do not cover one Date line"
+	}
+	if m.Date.IsZero() || m.Date.Before(now.Add(-signedMailAge)) || m.Date.After(now.Add(24*time.Hour)) {
+		return address{}, false, "the Date is too old or too far ahead"
 	}
 	// The Message-ID is what the server remembers a taken mail by: signed
 	// and once, a copy sent again is the same mail.
 	if m.MessageID == "" || !covered("message-id") {
-		return address{}, false
+		return address{}, false, "the signatures do not cover one Message-ID line"
 	}
 	if set.NumberIn == NumberInSubject && !covered("subject") {
-		return address{}, false
+		return address{}, false, "the signatures do not cover one Subject line"
 	}
 	var signed []string
 	if covered("to") {
@@ -635,23 +694,23 @@ func signedAddress(set MailSettings, m *inbound.Message, now time.Time) (address
 	for _, r := range m.Envelope {
 		if a := readAddress(set, []string{r}); a.matched {
 			if slices.Contains(signed, r) {
-				return a, true
+				return a, true, ""
 			}
-			return address{}, false
+			return address{}, false, "the address the server delivered to is not in a signed To or Cc line"
 		}
 	}
 	if a := readAddress(set, signed); a.matched {
-		return a, true
+		return a, true, ""
 	}
 	// A mail the person wrote to the mailbox without a number is theirs
 	// and is answered; one they wrote to someone else is not.
 	name, domain := set.mailbox()
 	for _, r := range signed {
 		if inbound.Domain(r) == domain && strings.Split(r[:strings.LastIndexByte(r, '@')], "+")[0] == name {
-			return address{}, true
+			return address{}, true, ""
 		}
 	}
-	return address{}, false
+	return address{}, false, "no fax address in a signed To or Cc line"
 }
 
 // faxNumber is the number a mail goes to: from its address, or from its
@@ -743,6 +802,9 @@ type taken struct {
 	// proven and the mail is no automatic one.
 	answer bool
 	faxID  int64
+	// why says which part of the proof was missing (MailUnproven), for
+	// the log only.
+	why string
 }
 
 // TakeMail turns one mail into a fax or refuses it. headerOnly says raw
@@ -793,12 +855,15 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	if set.Secrets && acc.id != 0 && s.secretMatches(ctx, acc.id, addr.secret) {
 		how = bySecret
 	} else {
-		how = serverProof(set.AuthServID, m)
+		how, t.why = serverProof(set.AuthServID, s.o.MailAllAuthHeaders, m)
+		if set.Secrets && how == unproven {
+			t.why += "; no matching secret"
+		}
 	}
 	if how == bySignature {
-		signed, ok := signedAddress(set, m, s.now())
+		signed, ok, why := signedAddress(set, m, s.now())
 		if !ok {
-			how = unproven
+			how, t.why = unproven, "the trusted server passed DKIM or DMARC, but "+why
 		} else if signed != addr {
 			addr = signed
 			number = faxNumber(set, m, addr)
@@ -1015,7 +1080,11 @@ func (s *Service) insertTaken(ctx context.Context, q store.Querier, t taken, rep
 // mail strangers.
 func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 	if !t.answer {
-		logging.Logf("fax", "mail to fax: mail from %q refused: %s", t.sender, t.outcome)
+		if t.why != "" {
+			logging.Logf("fax", "mail to fax: mail from %q refused: %s (%s)", t.sender, t.outcome, t.why)
+		} else {
+			logging.Logf("fax", "mail to fax: mail from %q refused: %s", t.sender, t.outcome)
+		}
 		return s.o.DB.InTx(ctx, func(tx *store.Tx) error { return s.insertTaken(ctx, tx, t, false) })
 	}
 	var recent int

@@ -158,21 +158,35 @@ func TestFolderNamesAreSentInModifiedUTF7(t *testing.T) {
 		"Faxe & Briefe":      "Faxe &- Briefe",
 		"Eingänge":           "Eing&AOQ-nge",
 		"~peter/mail/台北/日本語": "~peter/mail/&U,BTFw-/&ZeVnLIqe-",
+		"Sales&Ops-Fax":      "Sales&-Ops-Fax",
 	} {
 		if got := imap.EncodeFolder(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
-	srv := imaptest.Start(t, imaptest.Options{User: "u", Password: "p", Folder: "Eing&AOQ-nge"})
-	c, err := imap.Dial(context.Background(), imap.Options{Host: srv.Host, Port: srv.Port, Security: imap.SecurityTLS, RootCAs: srv.Roots})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	if err := c.Login("u", "p"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := c.Select("Eingänge"); err != nil {
-		t.Fatalf("select: %v", err)
+	// Each folder as the server names it, and how an admin may enter it:
+	// as a mail program shows it, or in the encoded form (#2566). The last
+	// name reads as modified UTF-7 too, and the server has it as it reads.
+	for _, x := range []struct{ folder, typed string }{
+		{"Eing&AOQ-nge", "Eingänge"},
+		{"Eing&AOQ-nge", "Eing&AOQ-nge"},
+		{"Faxe &- Briefe", "Faxe &- Briefe"},
+		{"Sales&-Ops-Fax", "Sales&Ops-Fax"},
+	} {
+		srv := imaptest.Start(t, imaptest.Options{User: "u", Password: "p", Folder: x.folder})
+		c, err := imap.Dial(context.Background(), imap.Options{Host: srv.Host, Port: srv.Port, Security: imap.SecurityTLS, RootCAs: srv.Roots})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		if err := c.Login("u", "p"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Select(x.typed); err != nil {
+			t.Errorf("select %q on a server with %q: %v", x.typed, x.folder, err)
+		}
+		if _, err := c.Select("Tom&Jerry-Show"); !errors.Is(err, imap.ErrFolder) {
+			t.Errorf("a folder the server does not have: %v", err)
+		}
 	}
 }

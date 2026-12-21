@@ -167,6 +167,27 @@ func DeleteSet(ctx context.Context, tx *store.Tx, s Set) ([]string, error) {
 	return folders, err
 }
 
+// DepartmentFolders returns the folders of every recording in the
+// department's sets, which go with the department; the caller removes
+// them after the commit.
+func DepartmentFolders(ctx context.Context, q store.Querier, department int64) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT r.folder FROM prompt_recordings r JOIN prompt_sets s ON s.id = r.set_id
+		WHERE s.department_id = ?`, department)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var folders []string
+	for rows.Next() {
+		var f string
+		if err := rows.Scan(&f); err != nil {
+			return nil, err
+		}
+		folders = append(folders, f)
+	}
+	return folders, rows.Err()
+}
+
 // Recording is an uploaded recording as the API answers it.
 type Recording struct {
 	ID            int64      `json:"id,string"`
@@ -231,7 +252,16 @@ func GetRecording(ctx context.Context, q store.Querier, set int64, lang, sound s
 // PutRecording stores a recording's row in place of the set's earlier one
 // for the sound, and returns the earlier one's folder ("" for none) for
 // the caller to remove after the commit.
+//
+// Two uploads to one set at once are one after the other: the set's row
+// is locked first (PostgreSQL; SQLite has one writer), so the later one
+// finds and replaces the earlier one's row (#260).
 func PutRecording(ctx context.Context, tx *store.Tx, set int64, r Recording, by int64, now time.Time) (int64, string, error) {
+	if tx.Dialect() == store.Postgres {
+		if _, err := tx.Exec(ctx, `SELECT id FROM prompt_sets WHERE id = ? FOR UPDATE`, set); err != nil {
+			return 0, "", err
+		}
+	}
 	old, err := GetRecording(ctx, tx, set, r.Language, r.SoundID)
 	switch {
 	case errors.Is(err, ErrRecordingNotFound):

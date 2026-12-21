@@ -79,19 +79,26 @@ func New(o Options) *Service {
 	return &Service{o: o, live: map[int64]*siteConn{}, fails: map[string][]time.Time{}}
 }
 
+// MaxSiteID is the highest site id that has addresses of its own
+// (SiteAddress, ProvisioningAddress); a server never makes more sites.
+const MaxSiteID = (0xff-0x53+1)<<16 - 1
+
 // SiteAddress is a site's address on the loopback interface: 127.77.x.y
-// from the site's id, so Asterisk's log and contacts name the site.
+// from the site's id, so Asterisk's log and contacts name the site. Ids
+// past 65535 go on in 127.78, 127.79 and so on (#642).
 func SiteAddress(id int64) netip.Addr {
-	return netip.AddrFrom4([4]byte{127, 77, byte(id >> 8), byte(id)})
+	return netip.AddrFrom4([4]byte{127, byte(77 + id>>16), byte(id >> 8), byte(id)})
 }
 
 // ProvisioningAddress is the address the phones of a site fetch their
 // files from, as the provisioning rules see it: one /64 per site in a
 // unique local range, so the first-contact rules treat a site like an
-// office behind one public address.
+// office behind one public address. The id's low 16 bits are the
+// subnet; ids past 65535 move the range's last byte on (#642).
 func ProvisioningAddress(id int64) netip.Addr {
 	var b [16]byte
 	copy(b[:], []byte{0xfd, 0x4e, 0x50, 0x42, 0x58, 0x53})
+	b[5] += byte(id >> 16)
 	binary.BigEndian.PutUint16(b[6:], uint16(id))
 	b[15] = 1
 	return netip.AddrFrom16(b)

@@ -924,8 +924,8 @@ A received fax goes to the box's `mail_to` addresses and, with `mail_members`, t
 it, each in their own language (the server's default language for plain addresses). The PDF is
 attached up to 10 MiB; a larger fax says to open it in the console. The mail queue keeps a
 reference to the fax, not the PDF: each mail reads the PDF from the media folder when it goes out, so
-a fax mailed to many readers is stored once. A fax deleted before its mail goes out is mailed without
-the PDF. The same holds for delivery reports and forwards. Mails need the mail settings
+a fax mailed to many readers is stored once. A fax deleted before its mail goes out is not mailed:
+the mail's text says the PDF is attached, so it shows in the outbox as failed instead. The same holds for delivery reports and forwards. Mails need the mail settings
 ([mail.md](mail.md)); without them faxes are only in the console.
 
 ## Mail to fax
@@ -962,7 +962,15 @@ A mail becomes a fax only when all of this holds, in this order:
      `header.d` equal to it, or `spf=pass` with `smtp.mailfrom` in it. Headers of other servers
      and every header below the trusted server's top one are ignored, since the receiving server
      writes its header above the ones a mail arrives with. The mail server must write that header
-     on every mail and remove ones with its own name that a mail arrives with (RFC 8601);
+     on every mail and remove ones with its own name that a mail arrives with (RFC 8601).
+
+     Some mail servers write one header per filter. Best have the last filter write one header with
+     every result. Where that is not possible, `NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS=on` (off by
+     default) reads the trusted server's headers from its top one down to the first header of
+     another server; a check that two of them report counts only when each of them passed it. Turn
+     it on only when the mail server removes every header with its own name from incoming mail,
+     whatever checks the header reports. Some filters by default remove only headers with the checks
+     they do themselves (OpenDKIM needs `RemoveARAll yes`);
    - or the person's secret in the address (`secrets`), compared in constant time.
 
    A From line alone proves nothing. Turning the mailbox on needs at least one of the two.
@@ -1049,13 +1057,18 @@ upload limit in base64 plus 2 MiB is not fetched whole: its header is enough to 
 A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
 tried at the next reading, and the reading goes on with the next mail. After three failures it is
 set aside: marked read, not deleted, with an entry in the server's log, and the last reading's error
-is `fax_mail_skipped`. Mark it unread to have it tried again.
+is `fax_mail_skipped`. Mark it unread to have it tried again. A mail whose header alone is larger
+than that limit is set aside the same way at once, and the reading goes on. A refused mail's log
+line says which part of the proof was missing: no header of the trusted server, no check that
+passed, the trusted server's headers disagreeing, or the line a signature did not cover.
 
 Deleting removes only the mails the reading took when the mail server offers UIDPLUS (RFC 4315) or
 is IMAP4rev2 (`UID EXPUNGE`). Without it IMAP has only `EXPUNGE`, which removes every mail of the
 folder flagged as deleted, also ones another program flagged: give mail to fax a folder of its own,
 or turn `delete` off. Folder names outside ASCII are sent in modified UTF-7, as IMAP4rev1 names
-folders; enter them as the mail program shows them. Every mail taken is remembered for 30 days in `fax_mail_messages`: by a hash of
+folders; enter them as the mail program shows them. When the
+mail server has no folder of that name, a name already in that form (`Eing&AOQ-nge`) is tried as
+it is. Every mail taken is remembered for 30 days in `fax_mail_messages`: by a hash of
 the mail itself while its sender is unproven, and once proven by its Message-ID with the sender and
 the number (the mail itself without a Message-ID). A mail fetched twice, because another program
 marked it unread or it arrived twice, is sent once; a mail to two fax addresses that arrives once

@@ -43,6 +43,12 @@ POST /api/webcaller/credentials
   may have. A client beyond it is refused with `device_limit` until the person removes one; a client
   that has its device keeps it at the limit. Desk phones and other devices an admin made do not
   count.
+- `NEOPBX_OWN_DEVICES_UNSEEN_DAYS` (30 by default, 0 keeps them) is how long a client may go unseen
+  (decision P125). A device whose client was not seen for that long (or, never seen, was made that
+  long ago) no longer counts towards the limit, so browsers that keep no client id do not fill it. An
+  hourly job removes such devices of browsers and desktop apps, each with the audit entry
+  `device.removed_unseen`, and closes their sockets; a phone app's device goes with the app's
+  sign-in.
 - Two requests at once of the same person are one after the other: the extension's row is locked
   (`SELECT ... FOR UPDATE` on PostgreSQL; SQLite has one writer) and the unique index holds the rest,
   so they make one device and hand out one password that works (#328).
