@@ -106,6 +106,7 @@ class _FullAppServer {
             'theme': '',
           },
           'permissions': ['chat.view', 'chat.edit', 'voicemail.view', 'voicemail.edit'],
+          'grants': {'everywhere': <Object?>[], 'departments': <Object?>[]},
           'is_owner': true,
           'nav': <Object?>[],
           'lang': {'code': 'en', 'dir': 'ltr', 'strings_url': '/lang/en.json', 'available': <Object?>[]},

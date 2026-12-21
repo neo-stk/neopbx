@@ -30,6 +30,9 @@ func (h *handlers) own(w http.ResponseWriter, r *http.Request) (calling.Extensio
 		if found {
 			return x, true
 		}
+		if routeutil.RefuseTokenNotForSelf(w, r) {
+			return x, false
+		}
 	}
 	fail(w, r, "", queuestore.ErrNoExtension)
 	return calling.Extension{}, false

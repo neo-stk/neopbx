@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -201,6 +202,10 @@ type Routing struct {
 	// department's own, whose empty fields take the server's.
 	Emergency           EmergencyRoute
 	DepartmentEmergency map[string]EmergencyRoute
+	// EmergencyRing is how long an emergency call rings on one line
+	// before it moves to the next line of its route (#2264); 0 is
+	// DefaultEmergencyRing. The last line is not cut by it.
+	EmergencyRing time.Duration
 	// DepartmentCountry is the country of each department whose sites
 	// have their own (P156a); its devices without a site take it too.
 	DepartmentCountry map[string]string
@@ -224,6 +229,18 @@ const (
 	HidePrivacy       = "privacy"
 	HideNone          = "none"
 )
+
+// DefaultEmergencyRing is the ring time per line of an emergency call
+// when the routing names none (NEOPBX_EMERGENCY_RING_SECONDS).
+const DefaultEmergencyRing = 30 * time.Second
+
+// emergencyRing is the routing's ring time per line of an emergency call.
+func (r *Routing) emergencyRing() time.Duration {
+	if r == nil || r.EmergencyRing <= 0 {
+		return DefaultEmergencyRing
+	}
+	return r.EmergencyRing
+}
 
 // RoutingSource gives the current Routing.
 type RoutingSource interface {

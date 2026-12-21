@@ -94,7 +94,9 @@ func (h *handlers) mustOwn(w http.ResponseWriter, r *http.Request) (calling.Exte
 		return x, false
 	}
 	if !found {
-		fail(w, r, "", queuestore.ErrNoExtension)
+		if !routeutil.RefuseTokenNotForSelf(w, r) {
+			fail(w, r, "", queuestore.ErrNoExtension)
+		}
 		return x, false
 	}
 	return x, true

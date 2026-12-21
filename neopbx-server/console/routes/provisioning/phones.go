@@ -791,7 +791,21 @@ func (h *handlers) config(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "provisioning settings", err)
 		return
 	}
-	files, err := h.svc.Preview(r.Context(), set, ph)
+	// Keys show only the extensions the reader may see (#1052)
+	var hidden func(string) bool
+	if h.d.Presence != nil {
+		world, err := h.d.Presence.World(r.Context())
+		if err != nil {
+			routeutil.Internal(w, r, "read", err)
+			return
+		}
+		seen := world.SeenBy(authn.Grants(r))
+		hidden = func(number string) bool {
+			id, ok := world.ByNumber[number]
+			return ok && !seen.Contains(world.Extensions[id].DepartmentID)
+		}
+	}
+	files, err := h.svc.PreviewFor(r.Context(), set, ph, hidden)
 	if err != nil {
 		engineError(w, r, "preview", err)
 		return

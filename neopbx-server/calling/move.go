@@ -62,6 +62,15 @@ type MoveEffect struct {
 	// PreviousAccount names the previous person (nil for none).
 	Reassigned      bool
 	PreviousAccount *int64
+	// Left are the records of the old company an extension that moved to
+	// another company was taken out of, and LeftKeys the number of blf
+	// and intercom keys between it and the old company that went empty
+	// (#512).
+	Left     []LeftMembership
+	LeftKeys int
+	// LeftKeyDevices are the devices those keys were on: their phones
+	// are told to fetch their files again.
+	LeftKeyDevices []int64
 }
 
 // RemovedDevice is a device UpdateExtension removed, for the audit.

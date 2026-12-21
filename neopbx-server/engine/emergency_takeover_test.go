@@ -517,16 +517,18 @@ func TestTakeoverRule4ALiveLegsRingTime(t *testing.T) {
 		h := newRoutingHarness(t)
 		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
 		h.restart(nil)
-		left := h.eng.cfg.OutboundRingTimeout - 2*time.Second
+		// Line 2 is still to go: the emergency ring time (#2264)
+		left := DefaultEmergencyRing - 2*time.Second
 		h.advance(left - time.Second)
-		if len(h.liveCalls()) != 1 || h.carrierA.Calls() != 1 {
-			t.Fatalf("a second before its ring time ran out: live %d, line 1 %d calls", len(h.liveCalls()), h.carrierA.Calls())
+		if len(h.liveCalls()) != 1 || h.carrierA.Calls() != 1 || h.carrierB.Calls() != 0 {
+			t.Fatalf("a second before its ring time ran out: live %d, line 1 %d calls, line 2 %d", len(h.liveCalls()), h.carrierA.Calls(), h.carrierB.Calls())
 		}
 		h.advance(2 * time.Second)
-		if h.carrierA.Calls() != 0 || len(h.liveCalls()) != 0 {
-			t.Fatalf("after its ring time: line 1 %d calls, live %d", h.carrierA.Calls(), len(h.liveCalls()))
+		if h.carrierA.Calls() != 0 {
+			t.Fatalf("after its ring time: line 1 %d calls", h.carrierA.Calls())
 		}
-		h.assertClean()
+		h.advance(2 * time.Second)
+		reachedLine2(t, h, "after line 1's ring time")
 	})
 	t.Run("the hop of an older snapshot rings from its own start", func(t *testing.T) {
 		h := newRoutingHarness(t)
@@ -546,15 +548,16 @@ func TestTakeoverRule4ALiveLegsRingTime(t *testing.T) {
 				}
 			})
 		})
-		ends := hopStart.Add(h.eng.cfg.OutboundRingTimeout)
+		ends := hopStart.Add(DefaultEmergencyRing)
 		h.advance(ends.Sub(h.clk.Now()) - time.Second)
-		if len(h.liveCalls()) != 1 || h.carrierA.Calls() == 0 {
-			t.Fatalf("a second before the hop's ring time ran out: live %d, line 1 %d calls", len(h.liveCalls()), h.carrierA.Calls())
+		if len(h.liveCalls()) != 1 || h.carrierA.Calls() == 0 || h.carrierB.Calls() != 0 {
+			t.Fatalf("a second before the hop's ring time ran out: live %d, line 1 %d calls, line 2 %d", len(h.liveCalls()), h.carrierA.Calls(), h.carrierB.Calls())
 		}
-		h.advance(2 * time.Second)
-		if n := len(h.liveCalls()); n != 0 {
-			t.Fatalf("the dial outlived the hop's ring time: live %d; %v", n, h.ast.Leftovers())
+		h.advance(3 * time.Second)
+		if h.carrierA.Calls() != 0 || !h.a1.TalksTo(h.carrierB) {
+			t.Fatalf("the dial did not move on after the hop's ring time: line 1 %d calls; %v", h.carrierA.Calls(), h.ast.Leftovers())
 		}
+		h.a1.HangUp()
 		h.assertClean()
 	})
 	t.Run("a hop the snapshot does not name rings from its own start", func(t *testing.T) {

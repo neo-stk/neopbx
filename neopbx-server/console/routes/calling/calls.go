@@ -373,6 +373,9 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	if in.ExtensionID == "" {
 		own, ok := h.ownExtension(r)
 		if !ok {
+			if routeutil.RefuseTokenNotForSelf(w, r) {
+				return
+			}
 			problem(w, r, calling.ErrExtensionNotFound)
 			return
 		}

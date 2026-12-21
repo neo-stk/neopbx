@@ -309,6 +309,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	calls.SetLookup(astconf.NetLookup)
+	calling.SetEmergencyRingDefault(cfg.EmergencyRingSeconds)
 	if err := calls.SeedRefusedRanges(ctx); err != nil {
 		log.Printf("WARN: the refused number ranges: %v", err)
 	}

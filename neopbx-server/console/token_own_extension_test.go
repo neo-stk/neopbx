@@ -16,7 +16,9 @@ import (
 
 // A scoped API token acts on its account's own extension only through the
 // permissions it carries: it does not place, see or end the account's
-// calls, read or set its phone's keys, or read or set its status (#354). A full
+// calls, read or set its phone's keys, or read or set its status (#354).
+// The routes of one's own extension refuse it with token_not_for_self,
+// not as if the account had no extension (#1051). A full
 // token follows the person, and a scoped token that carries call.control
 // reaches the extension through its department, never another
 // department's or company's.
@@ -87,7 +89,7 @@ func TestAScopedTokenDoesNotActForItsOwnExtension(t *testing.T) {
 			if got := liveIDs(phonebook); len(got) != 0 {
 				t.Errorf("%s: the phonebook token sees Mia's live call: %v", stage, got)
 			}
-			if a := phonebook.do("POST", "/api/calls", map[string]any{"number": "302"}); a.status != 404 || a.code() != "extension_not_found" {
+			if a := phonebook.do("POST", "/api/calls", map[string]any{"number": "302"}); a.status != 403 || a.code() != "token_not_for_self" {
 				t.Errorf("%s: the phonebook token places a call from Mia's extension: %d %s", stage, a.status, a.raw)
 			}
 			if a := phonebook.do("POST", "/api/calls", map[string]any{"extension_id": x301, "number": "302"}); a.status != 404 {
@@ -104,21 +106,21 @@ func TestAScopedTokenDoesNotActForItsOwnExtension(t *testing.T) {
 			}
 			// Nor through the paired browser's routes or the own devices
 			// and calls (Your devices)
-			if a := phonebook.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}); a.status != 409 || a.code() != "no_extension" {
+			if a := phonebook.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}); a.status != 403 || a.code() != "token_not_for_self" {
 				t.Errorf("%s: the phonebook token places a call from Mia's extension through click to call: %d %s", stage, a.status, a.raw)
 			}
-			if a := phonebook.do("GET", "/api/clicktocall/me", nil).want(t, 200, "click to call me"); a.data()["extension"] != nil {
+			if a := phonebook.do("GET", "/api/clicktocall/me", nil); a.status != 403 || a.code() != "token_not_for_self" {
 				t.Errorf("%s: the phonebook token reads Mia's extension and phones: %s", stage, a.raw)
 			}
 			for _, path := range []string{"/api/me/calls", "/api/me/devices"} {
-				if a := phonebook.do("GET", path, nil); a.status != 409 || a.code() != "no_extension" {
+				if a := phonebook.do("GET", path, nil); a.status != 403 || a.code() != "token_not_for_self" {
 					t.Errorf("%s: the phonebook token reads %s: %d %s", stage, path, a.status, a.raw)
 				}
 			}
 			if a := phonebook.do("PUT", "/api/me/favourites", map[string]any{"items": []any{}}); a.status != 403 {
 				t.Errorf("%s: the phonebook token sets Mia's favourites, the keys of her web caller: %d %s", stage, a.status, a.raw)
 			}
-			if a := phonebook.do("GET", "/api/me/status", nil); a.status == 200 {
+			if a := phonebook.do("GET", "/api/me/status", nil); a.status != 403 || a.code() != "token_not_for_self" {
 				t.Errorf("%s: the phonebook token reads Mia's status: %d %s", stage, a.status, a.raw)
 			}
 			if a := phonebook.do("PUT", "/api/extensions/"+x301+"/status", map[string]any{"status": "away"}); a.status != 403 {
@@ -133,7 +135,7 @@ func TestAScopedTokenDoesNotActForItsOwnExtension(t *testing.T) {
 			if a := calls.do("POST", "/api/calls", map[string]any{"extension_id": x201, "number": "302"}); a.status != 404 {
 				t.Errorf("%s: the call token places a call for Uma's extension: %d %s", stage, a.status, a.raw)
 			}
-			if a := calls.do("POST", "/api/calls", map[string]any{"number": "302"}); a.status != 404 || a.code() != "extension_not_found" {
+			if a := calls.do("POST", "/api/calls", map[string]any{"number": "302"}); a.status != 403 || a.code() != "token_not_for_self" {
 				t.Errorf("%s: a scoped token used the own extension without naming it: %d %s", stage, a.status, a.raw)
 			}
 		}

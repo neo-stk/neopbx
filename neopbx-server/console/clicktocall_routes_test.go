@@ -382,3 +382,25 @@ func TestAClientNameNeverStopsThePairing(t *testing.T) {
 		}
 	})
 }
+
+// The browser extension's token holds no permissions, but it is not a
+// scoped token (#1051): when the account loses its extension, me says so
+// with a null extension and a call is refused with no_extension.
+func TestClickToCallTokenWithoutAnExtensionIsToldSo(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		ben := s.addUser(owner, "ben", main, "user")
+		x := owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Ben Schulz", "account_id": ben}).want(t, 201, "extension").data()["id"].(string)
+		benC := s.login("ben", "ben-password", "192.0.2.64")
+		use := extensionClient(s, pair(t, s, benC))
+		owner.do("PATCH", "/api/extensions/"+x, map[string]any{"account_id": ""}).want(t, 200, "unassign 301")
+		if me := use.do("GET", "/api/clicktocall/me", nil).want(t, 200, "me without an extension").data(); me["extension"] != nil {
+			t.Fatalf("me without an extension: %v", me)
+		}
+		if a := use.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}); a.status != 409 || a.code() != "no_extension" {
+			t.Fatalf("call without an extension: %d %s", a.status, a.raw)
+		}
+	})
+}

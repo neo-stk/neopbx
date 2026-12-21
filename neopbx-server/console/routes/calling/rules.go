@@ -985,8 +985,9 @@ func emergencyCallers(ctx context.Context, q store.Querier, scope, devScope acce
 
 func (h *handlers) setEmergency(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		TrunkID  *string `json:"trunk_id"`
-		CallerID *string `json:"caller_id"`
+		TrunkID     *string `json:"trunk_id"`
+		CallerID    *string `json:"caller_id"`
+		RingSeconds *int    `json:"ring_seconds"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -1010,8 +1011,14 @@ func (h *handlers) setEmergency(w http.ResponseWriter, r *http.Request) {
 		if err := h.s.SetServerEmergency(r.Context(), tx, e.Country, e.AreaCode, e.TrunkID, e.CallerID); err != nil {
 			return err
 		}
-		return audit(r, tx, auditlog.Entry{Action: "emergency.updated", TargetType: "emergency",
-			Details: map[string]any{"trunk_id": e.TrunkID, "caller_id": e.CallerID}})
+		details := map[string]any{"trunk_id": e.TrunkID, "caller_id": e.CallerID}
+		if in.RingSeconds != nil {
+			if err := h.s.SetEmergencyRing(r.Context(), tx, *in.RingSeconds); err != nil {
+				return err
+			}
+			details["ring_seconds"] = *in.RingSeconds
+		}
+		return audit(r, tx, auditlog.Entry{Action: "emergency.updated", TargetType: "emergency", Details: details})
 	}) {
 		return
 	}

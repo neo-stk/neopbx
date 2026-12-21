@@ -16,6 +16,7 @@
 			"theme": ""
 		},
 		"permissions": ["server.config", "user.view", "audit.view"],
+		"grants": { "everywhere": ["audit.view", "server.config", "user.view"], "departments": [] },
 		"access": null,
 		"is_owner": true,
 		"nav": [

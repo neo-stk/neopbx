@@ -154,3 +154,16 @@ export function extensionsOk(s: string): boolean {
 		s.trim() === '' || /^[0-9]{1,8}(-[0-9]{1,8})?(,[0-9]{1,8}(-[0-9]{1,8})?)*$/.test(s.replace(/\s/g, ''))
 	);
 }
+
+/**
+ * The ring time per line of emergency calls to save (PUT /api/emergency,
+ * ring_seconds): the number in the field when the person changed it from
+ * the one loaded, else undefined, so saving the line or the caller ID
+ * never stores the environment's ring time as the server's own (#2264).
+ */
+export function changedRingSeconds(text: string, loaded: number | undefined): number | undefined {
+	const trimmed = text.trim();
+	if (!/^\d+$/.test(trimmed)) return undefined;
+	const n = Number(trimmed);
+	return n === loaded ? undefined : n;
+}

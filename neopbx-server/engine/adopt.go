@@ -152,6 +152,19 @@ type adoptDial struct {
 	Extension string `json:"extension,omitempty"`
 	Device    string `json:"device,omitempty"`
 	Number    string `json:"number,omitempty"`
+	// Left are the hops the dial left at the ring time, Again those of
+	// the round over them still to dial, and Pass the rounds after the
+	// first (#2264). A snapshot from before has none.
+	Left  []adoptHop `json:"left,omitempty"`
+	Again []adoptHop `json:"again,omitempty"`
+	Pass  int        `json:"pass,omitempty"`
+}
+
+// adoptHop is a hop of an emergency call's route: a line, at its second
+// server or its first.
+type adoptHop struct {
+	Line   string `json:"line"`
+	Second bool   `json:"second,omitempty"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on

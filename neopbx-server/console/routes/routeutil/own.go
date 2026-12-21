@@ -22,3 +22,15 @@ func OwnExtension(r *http.Request, q store.Querier) (calling.Extension, bool, er
 	}
 	return calling.ExtensionOfAccount(r.Context(), q, p.Account.ID)
 }
+
+// RefuseTokenNotForSelf answers 403 token_not_for_self and reports true
+// for a request that may not act for itself (a scoped API token), so a
+// route of the account's own extension tells such a token why it is
+// refused instead of saying the account has no extension (#1051).
+func RefuseTokenNotForSelf(w http.ResponseWriter, r *http.Request) bool {
+	if p := authn.From(r); p == nil || p.Grants.ActsForSelf() {
+		return false
+	}
+	Fail(w, r, http.StatusForbidden, "api_errors.token_not_for_self", "token_not_for_self")
+	return true
+}

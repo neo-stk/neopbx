@@ -426,11 +426,27 @@ adopts the calls it can rebuild instead of ending them (#2016):
   unless it may be a line leg of an emergency call the engine has (see the rules); the orphan
   check and the orphan scan leave marked channels to that.
 
+#### The lines of an emergency call
+
+An emergency dial (`OutboundDial`) tries the hops of its route in turn: each line, and a line's
+second server as a hop of its own. A hop with another to go rings for the emergency ring time per
+line (`Routing.EmergencyRing`) and is then left; the last one rings for the outbound ring time
+(#2264). Before it hangs up a line at the ring time, the engine asks Asterisk for the channel's
+state and keeps a line that is up, so an answer whose event is still on the way is never cut.
+A hop that was left is kept, and the call never ends while one exists: once the route is through,
+the dial goes back to the hops it left, in their order, the last of them with the outbound ring
+time, and those count as hops still to go for the ones before it. A hop that refused or failed is
+not dialled again. A hop left again in that round is kept for one more round only if the round's
+last hop fails, so each round is shorter than the one before. A hop with early media and no answer
+counts as ringing, so it is left and dialled again too. The failsafe does the same in
+`neopbx-failsafe-emergency-next` ([asterisk-config.md](asterisk-config.md)).
+
 #### An emergency call that rings at the start
 
 An emergency dial keeps its place in the call's snapshot: the lines it reached, whether the
 ringing hop is a line's second server and whether that line's other server is still to try, when
-the hop's ring time ends, and the extension, device and number its route was built for (who
+the hop's ring time ends, the hops it left at the ring time and those of the round over them still
+to dial (#2264; a snapshot from before has none), and the extension, device and number its route was built for (who
 dialled, or who transferred the call to the number; a help line's number stays out). A fresh
 engine takes such a call over by these rules, each pinned by the test named after it in
 engine/emergency_takeover_test.go:
@@ -440,9 +456,9 @@ engine/emergency_takeover_test.go:
 | 1. Resumes only an emergency dial (`TestTakeoverRule1ResumesOnlyAnEmergencyDial`) | Only a call whose own emergency dial wrote the place resumes as a dial; for one release also an older snapshot whose ringing callee is a line leg to the emergency number. Everything else keeps the plain ringing takeover (`adoptedRing`), which connects an answer and ends the call at the first failure: a phone, a mobile or an outside number the emergency service was handed on to, and channels paired without a snapshot. |
 | 2. The call's line legs (`TestTakeoverRule2TheCallsLineLegs`) | Every live channel Asterisk has that is marked as the call's callee on a line endpoint, named in the snapshot or not. A channel that cannot be read counts as alive. A channel whose mark cannot be read holds the next hop for the pair wait (10 s) at most; after that the next hop may go out, but the engine never hangs that channel up: once its mark can be read and it is the call's, it joins the dial, or is released as answered elsewhere if the caller already talks. |
 | 3. What happens to the line legs (`TestTakeoverRule3WhatHappensToTheLineLegs`) | All are taken over. An answer on any of them connects the caller, and the others are ended as answered elsewhere only after the caller is connected. Otherwise the engine hangs none up and dials none again. A leg that cannot be read is asked about every 3 s until a read works. |
-| 4. A live leg's ring time (`TestTakeoverRule4ALiveLegsRingTime`) | Its own start plus the ring time: the place's end for the hop it names, the start an older snapshot gives its hop, the channel's creation for a leg no snapshot names. When it runs out the call gives up, as without the restart (#2264). |
-| 5. The next hop (`TestTakeoverRule5TheNextHop`) | Dialled only when no line leg of the call is alive: the first hop of the route built again for the place's extension, device and number whose line neither the place nor a live leg has reached, the line's other server first when the place or a leg says it is still to try. An older snapshot counts the lines up to its ringing line in the route built again as reached, and reads which server rang from the channel. A line the engine learns only after the takeover (a leg read late, a channel whose mark is read late) stays in the hops to try, behind the lines nobody tried yet. A line removed meanwhile is not tried again. |
-| 6. Ending (`TestTakeoverRule6Ending`) | Only when no hop is left, or by the ring time of rule 4. |
+| 4. A live leg's ring time (`TestTakeoverRule4ALiveLegsRingTime`) | Its own start plus the ring time: the place's end for the hop it names, the start an older snapshot gives its hop, the channel's creation for a leg no snapshot names. The ring time is the emergency ring time per line while another hop is to go (a hop of the route, or a hop left at the ring time to go back to), else the outbound ring time. When it runs out the dial leaves the line, keeps it to go back to and tries the next hop, or on the last hop gives up, as without the restart (#2264). |
+| 5. The next hop (`TestTakeoverRule5TheNextHop`) | Dialled only when no line leg of the call is alive: the first hop of the route built again for the place's extension, device and number whose line neither the place nor a live leg has reached, the line's other server first when the place or a leg says it is still to try. An older snapshot counts the lines up to its ringing line in the route built again as reached, and reads which server rang from the channel. A line the engine learns only after the takeover (a leg read late, a channel whose mark is read late) stays in the hops to try, behind the lines nobody tried yet. A line removed meanwhile is not tried again. Once the route is through, the hops the snapshot names as left at the ring time, in their order (#2264). |
+| 6. Ending (`TestTakeoverRule6Ending`) | Only when no hop is left, neither of the route nor one left at the ring time, or by the last hop's ring time of rule 4. |
 
 The caller's phone stays unanswered with its own ringing tone throughout; no audio reaches it
 before an answer (measured in the farm test

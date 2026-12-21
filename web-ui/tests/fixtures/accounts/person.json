@@ -79,6 +79,15 @@
 		},
 		"voicemail_box_id": "202",
 		"reach": "reachable",
-		"engine": "connected"
+		"engine": "connected",
+		"may": {
+			"edit_account": true,
+			"delete_account": true,
+			"release_directory_entry": true,
+			"edit_extension": true,
+			"delete_extension": true,
+			"edit_forwarding": true,
+			"edit_voicemail": true
+		}
 	}
 }
