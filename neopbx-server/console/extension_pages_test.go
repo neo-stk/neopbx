@@ -165,8 +165,18 @@ func TestNumberSpaceShowsTheFreeRunsAndTheDepartmentsRange(t *testing.T) {
 
 		s.addUser(owner, "gina", sales, "group_admin")
 		gina := s.login("gina", "gina-password", "192.0.2.172")
-		if a := gina.do("GET", "/api/numbers/space?department_id="+defaultDepartment(t, owner), nil); a.status != 400 || a.code() != "department_invalid" {
+		// A department out of reach is not there (P23, #373).
+		if a := gina.do("GET", "/api/numbers/space?department_id="+defaultDepartment(t, owner), nil); a.status != 404 || a.code() != "department_not_found" {
 			t.Errorf("the space of a department the account cannot see: %d %s", a.status, a.raw)
+		}
+
+		// The runs are paged (#373).
+		sp = owner.do("GET", "/api/numbers/space?runs_limit=2&runs_offset=1", nil).want(t, 200, "a page of runs").data()
+		if runs := sp["ranges"].([]any); len(runs) != 2 || runs[0].(map[string]any)["start"] != "106" || sp["ranges_total"] != float64(5) {
+			t.Fatalf("a page of runs %v", sp)
+		}
+		if a := owner.do("GET", "/api/numbers/space?runs_limit=0", nil); a.status != 400 || a.code() != "invalid_page" {
+			t.Errorf("no runs: %d %s", a.status, a.raw)
 		}
 	})
 }

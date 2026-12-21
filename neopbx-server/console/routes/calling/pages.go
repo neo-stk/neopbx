@@ -239,11 +239,43 @@ func (h *handlers) numberSpace(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
+	// The runs of free numbers are paged within the answer (#373): the
+	// answer is a record, so its paging has names of its own.
+	limit, offset := 100, 0
+	q := r.URL.Query()
+	badPage := func() {
+		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_page", nil), "invalid_page")
+	}
+	if v := q.Get("runs_limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 1000 {
+			badPage()
+			return
+		}
+		limit = n
+	}
+	if v := q.Get("runs_offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			badPage()
+			return
+		}
+		offset = n
+	}
+	// A department the permission does not reach is not there (P23), as
+	// one that does not exist.
+	notFound := func() {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.department_not_found", "department_not_found")
+	}
 	if !authn.Grants(r).HasIn("extension.view", dept) {
-		problem(w, r, calling.ErrDepartmentInvalid)
+		notFound()
 		return
 	}
-	sp, err := calling.FreeSpace(r.Context(), h.d.Store, dept)
+	sp, err := calling.FreeSpace(r.Context(), h.d.Store, dept, limit, offset)
+	if errors.Is(err, calling.ErrDepartmentInvalid) {
+		notFound()
+		return
+	}
 	if err != nil {
 		fail(w, r, "space", err)
 		return

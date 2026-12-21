@@ -81,11 +81,14 @@
 	let space = $state.raw<NumberSpace | null>(null);
 	let spaceError = $state<string | null>(null);
 	let spaceGen = 0;
+	// The free runs come a page at a time: a large range has many (#373)
+	const RUN_PAGE = 100;
+	let runPage = $state(1);
 
 	async function loadSpace() {
 		const gen = ++spaceGen;
 		try {
-			const s = await numberSpace(view.department);
+			const s = await numberSpace(view.department, RUN_PAGE, (runPage - 1) * RUN_PAGE);
 			if (gen !== spaceGen) return;
 			space = s;
 			spaceError = null;
@@ -95,10 +98,22 @@
 		}
 	}
 
+	let runsOf = '';
 	$effect(() => {
 		if (!allowed) return;
-		void view.department;
-		untrack(() => void loadSpace());
+		const department = view.department;
+		const p = runPage;
+		untrack(() => {
+			// Another department starts at its first runs
+			if (department !== runsOf) {
+				runsOf = department;
+				if (p !== 1) {
+					runPage = 1;
+					return;
+				}
+			}
+			void loadSpace();
+		});
 	});
 
 	/* ── The taken numbers ── */
@@ -254,6 +269,15 @@
 								emptyText={t('extensions.plan_full')}
 							/>
 						</div>
+						{#if space.ranges_total > RUN_PAGE}
+							<Pagination
+								page={runPage}
+								total={space.ranges_total}
+								pageSize={RUN_PAGE}
+								label={t('extensions.plan_free_title')}
+								onchange={(p) => (runPage = p)}
+							/>
+						{/if}
 					{/if}
 				</section>
 			</aside>

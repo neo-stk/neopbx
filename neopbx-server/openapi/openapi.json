@@ -40855,7 +40855,7 @@
           "extensions"
         ],
         "summary": "Show a department's number space",
-        "description": "The department's number range, or 100 to 999 when it has none, with how many numbers are taken, free and reserved for emergency calls, and the free numbers in runs. A number taken by another department counts as taken.",
+        "description": "The department's number range, or 100 to 999 when it has none, with how many numbers are taken, free and reserved for emergency calls, and the free numbers in runs, paged with runs_limit and runs_offset. A number taken by another department counts as taken. A department that does not exist or that extension.view does not reach answers 404.",
         "x-permission": "extension.view",
         "security": [
           {
@@ -40874,6 +40874,20 @@
               "type": "string"
             },
             "description": "The department; the default one when missing."
+          },
+          {
+            "name": "runs_limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many runs of free numbers, 1 to 1000; 100 when missing."
+          },
+          {
+            "name": "runs_offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many runs to skip."
           }
         ],
         "responses": {
@@ -40908,6 +40922,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -81608,7 +81625,8 @@
           "taken",
           "free",
           "reserved",
-          "ranges"
+          "ranges",
+          "ranges_total"
         ],
         "additionalProperties": false,
         "properties": {
@@ -81662,7 +81680,11 @@
                 }
               }
             },
-            "description": "The free numbers in runs, both ends included."
+            "description": "The free numbers in runs, both ends included: runs_limit of them from runs_offset on."
+          },
+          "ranges_total": {
+            "type": "integer",
+            "description": "How many runs of free numbers the space has."
           }
         },
         "description": "A department's space of internal numbers."

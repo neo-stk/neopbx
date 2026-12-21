@@ -154,7 +154,10 @@ Provisioning of desk phones (templates, MAC addresses, provisioning URLs) is the
 - its space: the department's number range, or 100 to 999 when it has none, with how many numbers
   are free, taken and kept for emergency calls (`GET /api/numbers/space`). A number another
   department took counts as taken: the space is one for the whole server.
-- the free numbers in runs, both ends included.
+- the free numbers in runs, both ends included, a hundred runs a page (`runs_limit` up to 1000 and
+  `runs_offset`; `ranges_total` says how many there are). The counts come from the taken numbers
+  and the few numbers that can read as an emergency number or a help line, so a range of any length
+  answers at once. A department the account's `extension.view` does not reach answers 404.
 - every taken number with its kind and owner, searched by the start of the number or the owner's
   name (`GET /api/numbers?q=&kind=&department_id=`), each extension linked to its page.
 
@@ -168,7 +171,7 @@ In multi-company mode each company keeps to its range; a department's range is s
 | `GET /api/extensions?account_id=&enabled=&linked=` | More filters of the list; every extension now names its account (`account_name`). |
 | `POST /api/extensions/bulk/check` | What a bulk request would do with each item; changes nothing and writes no audit entry. |
 | `GET /api/devices/registrations?extension_id=` | Whether each device in scope is registered; `asterisk` says `off`, `connected` or `disconnected`. |
-| `GET /api/numbers/space?department_id=` | A department's number space with its free runs. |
+| `GET /api/numbers/space?department_id=&runs_limit=&runs_offset=` | A department's number space with a page of its free runs. |
 | `GET /api/numbers?q=&kind=&department_id=` | Filters of the number space. |
 | `GET /api/dids?destination_kind=&destination_id=` | The DIDs that lead to one destination. |
 

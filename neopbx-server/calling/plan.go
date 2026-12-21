@@ -3,11 +3,13 @@ package calling
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
@@ -31,8 +33,10 @@ type Space struct {
 	Free  int `json:"free"`
 	// Reserved counts the numbers of the space nobody can take: the
 	// country's emergency numbers.
-	Reserved int         `json:"reserved"`
-	Ranges   []FreeRange `json:"ranges"`
+	Reserved int `json:"reserved"`
+	// Ranges are the free runs asked for, RangesTotal how many there are.
+	Ranges      []FreeRange `json:"ranges"`
+	RangesTotal int         `json:"ranges_total"`
 }
 
 // FreeRange is a run of free numbers, both ends included.
@@ -42,14 +46,13 @@ type FreeRange struct {
 	Count int    `json:"count"`
 }
 
-// maxSpace is the largest space FreeSpace walks through number by
-// number: a range of eight digits holds a hundred million numbers.
-const maxSpace = 1_000_000
-
-// FreeSpace answers the department's space with its free runs. A number
-// in the space taken by another department counts as taken: the space is
-// one for the whole server.
-func FreeSpace(ctx context.Context, q store.Querier, departmentID int64) (Space, error) {
+// FreeSpace answers the department's space with its free runs, limit of
+// them from offset on, and how many there are. A number in the space taken
+// by another department counts as taken: the space is one for the whole
+// server. It counts from the taken numbers and the few numbers that can
+// read as an emergency number or a help line, so a space of any size
+// answers at once (#373).
+func FreeSpace(ctx context.Context, q store.Querier, departmentID int64, limit, offset int) (Space, error) {
 	d, found, err := access.GetDepartment(ctx, q, departmentID)
 	if err != nil {
 		return Space{}, err
@@ -62,23 +65,29 @@ func FreeSpace(ctx context.Context, q store.Querier, departmentID int64) (Space,
 	if !sp.OwnRange {
 		sp.Start, sp.End = DefaultSpaceStart, DefaultSpaceEnd
 	}
-	lo, err1 := strconv.Atoi(sp.Start)
-	hi, err2 := strconv.Atoi(sp.End)
-	if err1 != nil || err2 != nil || len(sp.Start) != len(sp.End) || hi < lo || hi-lo >= maxSpace {
+	width := len(sp.Start)
+	lo, err1 := strconv.ParseInt(sp.Start, 10, 64)
+	hi, err2 := strconv.ParseInt(sp.End, 10, 64)
+	if err1 != nil || err2 != nil || width != len(sp.End) || width > 18 || hi < lo {
 		return Space{}, ErrNumberInvalid
 	}
-	rows, err := q.Query(ctx, `SELECT number FROM numbers WHERE length(number) = ? AND number >= ? AND number <= ?`, len(sp.Start), sp.Start, sp.End)
+	format := func(n int64) string { return fmt.Sprintf("%0*d", width, n) }
+	// blocked are the numbers of the space that are not free, each once.
+	blocked := map[int64]bool{}
+	rows, err := q.Query(ctx, `SELECT number FROM numbers WHERE length(number) = ? AND number >= ? AND number <= ?`, width, sp.Start, sp.End)
 	if err != nil {
 		return Space{}, fmt.Errorf("numbers of the space: %w", err)
 	}
-	taken := map[string]bool{}
 	for rows.Next() {
 		var s string
 		if err := rows.Scan(&s); err != nil {
 			rows.Close()
 			return Space{}, err
 		}
-		taken[s] = true
+		if n, err := strconv.ParseInt(s, 10, 64); err == nil && len(s) == width && n >= lo && n <= hi && !blocked[n] {
+			blocked[n] = true
+			sp.Taken++
+		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -92,31 +101,75 @@ func FreeSpace(ctx context.Context, q store.Querier, departmentID int64) (Space,
 	if err != nil {
 		return Space{}, err
 	}
-	var run *FreeRange
-	for i := lo; i <= hi; i++ {
-		s := fmt.Sprintf("%0*d", len(sp.Start), i)
-		_, emergency := nr.emergency(s)
-		_, help := plan.HelpLine(s)
-		switch {
-		case taken[s]:
-			sp.Taken++
-		case emergency || help || strings.HasPrefix(s, "0"):
-			sp.Reserved++
-		default:
-			sp.Free++
-			// run is set only while the number before was free too.
-			if run != nil {
-				run.End = s
-				run.Count++
-				continue
-			}
-			sp.Ranges = append(sp.Ranges, FreeRange{Start: s, End: s, Count: 1})
-			run = &sp.Ranges[len(sp.Ranges)-1]
-			continue
+	// Numbers that start with 0 are one block at the start of the space.
+	zeroEnd := lo - 1
+	if strings.HasPrefix(sp.Start, "0") {
+		zeroEnd = hi
+		if width > 1 {
+			zeroEnd = min(hi, pow10(width-1)-1)
 		}
-		run = nil
 	}
+	reserve := func(s string) {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || len(s) != width || n < lo || n > hi || n <= zeroEnd || blocked[n] {
+			return
+		}
+		blocked[n] = true
+		sp.Reserved++
+	}
+	for _, s := range numbering.EmergencyCandidates(nr.plans, engine.AllOutsideLines(nr.rules), width) {
+		if _, ok := nr.emergency(s); ok {
+			reserve(s)
+		}
+	}
+	for form := range plan.HelpLineForms() {
+		if _, ok := plan.HelpLine(form); ok {
+			reserve(form)
+		}
+	}
+	zeroTaken := int64(0)
+	for n := range blocked {
+		if n <= zeroEnd {
+			zeroTaken++
+		}
+	}
+	if zeroEnd >= lo {
+		// Taken numbers in the block stay taken.
+		sp.Reserved += int(zeroEnd - lo + 1 - zeroTaken)
+	}
+	sp.Free = int(hi-lo+1) - sp.Taken - sp.Reserved
+	points := make([]int64, 0, len(blocked))
+	for n := range blocked {
+		if n > zeroEnd {
+			points = append(points, n)
+		}
+	}
+	slices.Sort(points)
+	// The free runs lie between the blocked numbers.
+	next := max(lo, zeroEnd+1)
+	add := func(from, to int64) {
+		if from > to {
+			return
+		}
+		if sp.RangesTotal >= offset && len(sp.Ranges) < limit {
+			sp.Ranges = append(sp.Ranges, FreeRange{Start: format(from), End: format(to), Count: int(to - from + 1)})
+		}
+		sp.RangesTotal++
+	}
+	for _, n := range points {
+		add(next, n-1)
+		next = n + 1
+	}
+	add(next, hi)
 	return sp, nil
+}
+
+func pow10(n int) int64 {
+	p := int64(1)
+	for range n {
+		p *= 10
+	}
+	return p
 }
 
 // ListDIDsTo lists the DIDs in scope whose destination is dest, by
