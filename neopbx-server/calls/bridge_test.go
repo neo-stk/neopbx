@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
 )
 
 // Two NeoPBX servers, each with its own Asterisk and engine in the
@@ -36,18 +37,28 @@ func bridgeRouting(b bridges.Bridge, serverID string) func(p *calls.PBX) *engine
 // Hamburg.
 func startBridged(t *testing.T) (hamburg, berlin *calls.PBX) {
 	t.Helper()
+	return startBridgedWith(t, nil)
+}
+
+// startBridgedWith is startBridged with more for Hamburg's setup.
+func startBridgedWith(t *testing.T, more func(*calls.Setup)) (hamburg, berlin *calls.PBX) {
+	t.Helper()
 	// Hamburg's bridge as its admin makes it: the other server registers
 	// here, people in Hamburg dial 8 before a Berlin number.
 	master := bridges.Bridge{ID: 1, Name: "Berlin office", Mode: bridges.ModeAccept, Prefix: "8", Transport: "udp",
 		Codecs: []string{"alaw", "ulaw"}, Enabled: true, Inbound: true, Outbound: true}
-	hamburg = calls.Start(t, calls.Setup{
+	setup := calls.Setup{
 		Extensions: []calls.Extension{{ID: "hanna", Number: "201", Name: "Hanna Hamburg", Devices: []calls.Device{{ID: "h1"}}}},
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
 			cfg.Trunks = append(cfg.Trunks, bridges.TrunkConfig(master, bridgePassword))
 			return nil
 		},
 		Routing: bridgeRouting(master, "hamburg"),
-	})
+	}
+	if more != nil {
+		more(&setup)
+	}
+	hamburg = calls.Start(t, setup)
 	// Berlin's bridge comes from Hamburg's pairing code.
 	code := bridges.Code{Mode: bridges.ModeRegister, Name: master.Name, Host: hamburg.Asterisk.IP, Port: 5060, Transport: "udp",
 		Username: astconf.TrunkEndpoint(master.TrunkID()), Password: bridgePassword, ServerID: "hamburg"}
@@ -142,6 +153,60 @@ func TestBridgeRefusesANumberTheOtherSideDoesNotExpose(t *testing.T) {
 	must(t, err)
 	if rec.Outcome != engine.OutcomeUnknownNumber {
 		t.Errorf("Hamburg's record %+v", rec)
+	}
+	hamburg.AssertIdle(ctx)
+	berlin.AssertIdle(ctx)
+}
+
+// A bridge without exposed numbers reaches Hamburg's extensions, not its
+// paging group: the page is refused and nobody's phone answers by itself;
+// a call to Hanna still rings (#2229).
+func TestBridgeWithoutExposedNumbersRefusesAPageAndRingsAnExtension(t *testing.T) {
+	t.Parallel()
+	hamburg, berlin := startBridgedWith(t, func(s *calls.Setup) {
+		s.Extensions = append(s.Extensions, calls.Extension{ID: "2", Number: "202", Name: "Paul Lager", Devices: []calls.Device{{ID: "p1"}}})
+		src := &ringgroups.MemorySource{Paging: map[string]ringgroups.PagingGroup{
+			"5": {ID: 5, Number: "240", Name: "Warehouse", Senders: ringgroups.SendersEveryone, Members: members(2)},
+		}}
+		s.Extend = func(_ *calls.PBX, dests *engine.Destinations, dir engine.Directory) engine.Directory {
+			rt := &ringgroups.Runtime{Source: src, PageAnswerTimeout: 10 * time.Second}
+			rt.Register(dests)
+			return rt.Directory(groupNumbers{Directory: dir, numbers: map[string]engine.Ref{"240": {Kind: ringgroups.KindPagingGroup, ID: "5"}}})
+		}
+	})
+	ctx := berlin.Context()
+
+	page, err := berlin.Phone("b1").Dial(ctx, "9240")
+	must(t, err)
+	code, err := page.WaitFailed(ctx)
+	must(t, err)
+	if code < 400 {
+		t.Errorf("status %d", code)
+	}
+	rec, err := hamburg.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rec.Outcome != engine.OutcomeUnknownNumber {
+		t.Errorf("Hamburg's record of the page %+v", rec)
+	}
+
+	out, err := berlin.Phone("b1").Dial(ctx, "9201")
+	must(t, err)
+	in, err := hamburg.Phone("h1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, hamburg.Phone("h1").Tone()))
+	must(t, out.Hangup(ctx))
+	rec, err = hamburg.WaitEnded(ctx, "c2")
+	must(t, err)
+	if rec.Outcome != engine.OutcomeAnswered || rec.To.ExtensionID != "hanna" {
+		t.Errorf("Hamburg's record of the call to Hanna %+v", rec)
+	}
+	// The page never reached Paul's phone, seconds after it was refused.
+	quick, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if c, err := hamburg.Phone("p1").WaitCall(quick); err == nil {
+		t.Errorf("Paul's phone got a call from %+v", c.Remote())
 	}
 	hamburg.AssertIdle(ctx)
 	berlin.AssertIdle(ctx)
