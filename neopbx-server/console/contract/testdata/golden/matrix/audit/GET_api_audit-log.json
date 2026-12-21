@@ -1279,7 +1279,7 @@
         "at": "<time>",
         "department_id": null,
         "details": {
-         "dial_prefix": "*9",
+         "dial_prefix": "*90",
          "scope": "department"
         },
         "id": "<id>",

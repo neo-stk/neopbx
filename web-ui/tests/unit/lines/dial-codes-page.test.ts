@@ -27,13 +27,14 @@ const code = (
 	id: string,
 	feature: string,
 	c: string,
-	over: { enabled?: boolean; emergency_clash?: boolean } = {}
+	over: { enabled?: boolean; emergency_clash?: boolean; overlaps?: string } = {}
 ) => ({
 	id,
 	feature,
 	code: c,
 	enabled: over.enabled ?? true,
 	emergency_clash: over.emergency_clash ?? false,
+	overlaps: over.overlaps ?? '',
 	updated_at: '2026-12-15T09:00:00Z'
 });
 
@@ -44,7 +45,10 @@ const CODES = [
 	code('4', 'monitor.barge', '*43', { enabled: false }),
 	code('5', 'voicemail.leave', '*4', { emergency_clash: true }),
 	code('6', 'park', '*00*'),
-	code('7', 'hotdesk', '*77*')
+	code('7', 'hotdesk', '*77*'),
+	code('8', 'intercom', '*9', { overlaps: 'voicemail.menu' }),
+	code('9', 'voicemail.menu', '*97', { overlaps: 'intercom' }),
+	code('10', 'officehours.open', '*51*')
 ];
 
 const page = (items: unknown[]) => ok({ items, total: items.length, limit: 200, offset: 0 });
@@ -97,6 +101,13 @@ describe('Dial codes page', () => {
 		const desk = await rowOf('*77*');
 		expect(desk).toHaveTextContent('Hot desking');
 		expect(desk).toHaveTextContent('At a shared phone, followed by an extension and then its PIN');
+		// Intercom and office hours are rows too; a pair saved before the one
+		// check shows its overlap on both rows (#395)
+		const intercom = await rowOf('*9');
+		expect(intercom).toHaveTextContent('Intercom');
+		expect(intercom).toHaveTextContent('Overlaps Voicemail, change one of the two');
+		expect(await rowOf('*97')).toHaveTextContent('Overlaps Intercom, change one of the two');
+		expect(await rowOf('*51*')).toHaveTextContent('Office hours open');
 	});
 
 	test('changes a code in the sheet and loads the list again', async () => {

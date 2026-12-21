@@ -98,10 +98,15 @@ func (c *Call) outsideRefusal(u Extension, e164 string, except *Call) string {
 	// outside call that is an emergency call now (transferred or merged
 	// to an emergency number, P138b) keeps its OutsideFor for the record,
 	// and counts again once the emergency service has left.
-	live := 0
+	var live []LiveOutside
+	now := c.e.now()
 	for _, o := range c.e.order {
 		if o != c && o != except && !o.ended && !o.rec.Emergency && o.rec.OutsideFor == key {
-			live++
+			l := LiveOutside{Number: o.rec.OutsideNumber, StartedAt: o.rec.StartedAt}
+			if a := o.rec.AnsweredAt; !a.IsZero() && now.After(a) {
+				l.Talk = max(now.Sub(a)-o.rec.EmergencyTime, 0)
+			}
+			live = append(live, l)
 		}
 	}
 	who := u

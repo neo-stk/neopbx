@@ -597,6 +597,49 @@ func TestOriginateDialsAgainUntilTheChannelIsInTheApplication(t *testing.T) {
 	}
 }
 
+// A channel that takes longer than a second to enter the application is
+// dialled once its StasisStart came, not given up (#1048).
+func TestOriginateWaitsForTheChannelToEnterTheApplication(t *testing.T) {
+	s := newARIServer(t)
+	c := s.client(t)
+	run(t, c)
+	conn := accept(t, s)
+	next(t, c) // ConnectionRestored
+	s.answer("POST", "/channels/create", 200, `{"id":"c1-1","name":"PJSIP/dev-b1-00000008","state":"Down"}`)
+	s.answer("POST", "/channels/c1-1/dial", 409, `{"message":"Channel not in Stasis application"}`)
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Originate(t.Context(), asterisk.OriginateRequest{ID: "c1-1", Endpoint: "PJSIP/dev-b1"})
+		done <- err
+	}()
+	time.Sleep(1500 * time.Millisecond)
+	s.answer("POST", "/channels/c1-1/dial", 204, "")
+	start := strings.Replace(string(sample(t, "StasisStart")), `"id":"1764928800.12"`, `"id":"c1-1"`, 1)
+	if err := conn.Write(t.Context(), websocket.MessageText, []byte(start)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("originate: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("originate did not return after StasisStart")
+	}
+	if ev := next(t, c); ev.Kind() != "StasisStart" {
+		t.Errorf("got %s, want the StasisStart passed on to the engine", ev.Kind())
+	}
+	dials := 0
+	for _, r := range s.recorded() {
+		if r.Path == "/channels/c1-1/dial" {
+			dials++
+		}
+	}
+	if dials != 1 {
+		t.Errorf("%d dials, want one after StasisStart", dials)
+	}
+}
+
 // Asterisk 24 answers 500 to a stop that comes right after
 // PlaybackStarted, before the playback can be controlled; the client tries
 // again (#162).

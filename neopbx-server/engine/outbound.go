@@ -246,6 +246,12 @@ func (o *OutboundDial) tryNext(c *Call) {
 		} else {
 			c.rec.CallerIDPresented = choice.CallerIDE164
 		}
+		if o.emergency {
+			// The emergency service may call back (#2581)
+			c.e.noteEmergency(c.rec.DepartmentID, choice.TrunkID, choice.CallerIDE164, c.e.now())
+			x := c.e.emergencies[len(c.e.emergencies)-1]
+			c.callBack = &x
+		}
 		c.dirty = true
 		return
 	}

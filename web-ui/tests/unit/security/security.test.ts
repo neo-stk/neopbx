@@ -163,6 +163,7 @@ describe('the call limits', () => {
 			allowed_countries: null,
 			max_outbound_calls: 2,
 			max_call_seconds: 900,
+			max_internal_call_seconds: null,
 			daily_national_minutes: null,
 			daily_mobile_minutes: 60,
 			daily_international_minutes: null

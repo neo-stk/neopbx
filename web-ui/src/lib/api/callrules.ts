@@ -157,7 +157,9 @@ export const DryRun = v.object({
 	/** An emergency call that goes out with the trunk's own number: no usable trunk carries the emergency caller ID */
 	caller_id_warning: v.boolean(),
 	/** Where an emergency call's caller ID comes from; '' when each line shows its own, and for other calls */
-	caller_id_source: v.picklist(['device', 'extension', 'site', 'department', 'server', ''])
+	caller_id_source: v.picklist(['device', 'extension', 'site', 'department', 'server', '']),
+	/** The number goes across a bridge to another phone system; the bridge is the one trunk */
+	bridge: v.boolean()
 });
 export type DryRun = v.InferOutput<typeof DryRun>;
 

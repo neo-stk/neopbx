@@ -159,6 +159,7 @@
 				{#if ruleName}<span>{t('callrules.try_rule', { name: ruleName })}</span>{/if}
 				{#if result.anonymous}<span>{t('callrules.try_hidden')}</span>{/if}
 			</p>
+			{#if result.bridge}<p>{t('callrules.try_bridge')}</p>{/if}
 			{#if result.destination}
 				<p>
 					{t('callrules.try_internal', { number: result.destination.number, name: result.destination.name })}

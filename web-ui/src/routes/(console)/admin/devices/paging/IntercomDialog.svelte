@@ -34,7 +34,12 @@
 	const form = createForm({
 		initial: untrack(() => ({ code: settings.code, scope: settings.scope as IntercomScope })),
 		validate: (v) => ({
-			code: /^[*#][0-9]{1,3}$/.test(v.code.trim()) ? undefined : t('api_errors.intercom_code_invalid')
+			// The saved code stays as it is, also one from the Dial codes page
+			// that this field would not take as new.
+			code:
+				v.code.trim() === settings.code || /^[*#][0-9]{1,3}$/.test(v.code.trim())
+					? undefined
+					: t('api_errors.intercom_code_invalid')
 		}),
 		submit: async (v) => {
 			const saved = await setIntercom({ code: v.code.trim(), scope: v.scope });

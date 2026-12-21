@@ -1,0 +1,141 @@
+package engine
+
+import (
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+)
+
+// The tests of #2581: the longest internal or incoming call leaves an
+// incoming outside call alone that may be the emergency service calling
+// back.
+
+// callBackHarness has a longest internal or incoming call of two minutes,
+// an emergency line and number of department d1 (line 2, a DID of d1) and
+// a DID of department d2 that rings Bob.
+func callBackHarness(t *testing.T) *routingHarness {
+	t.Helper()
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.Guard = &testGuard{internal: 2 * time.Minute}
+		r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2", CallerID: "+494066969002"}}
+		r.DIDs["+493023125003"] = DID{Number: "+493023125003", TrunkID: "1", DepartmentID: "d2", Destination: Ref{Kind: DestinationExtension, ID: "bob"}}
+	})
+	return h
+}
+
+// emergencyCall has Alice call 112 for a minute.
+func emergencyCall(t *testing.T, h *routingHarness) {
+	t.Helper()
+	h.a1.Dial("112")
+	h.advance(time.Minute)
+	if h.a1.Calls() != 1 {
+		t.Fatal("the emergency call did not go through")
+	}
+	h.a1.HangUp()
+	h.settle()
+}
+
+// callIn has an outside caller call did, Bob answer and talk for three
+// minutes; it reports whether the call is still up then.
+func callIn(t *testing.T, h *routingHarness, did string) bool {
+	t.Helper()
+	h.carrierA.CallIn(did, asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	if !h.b1.Ringing() {
+		t.Fatalf("a call to %s does not ring Bob", did)
+	}
+	h.b1.Answer()
+	h.advance(3 * time.Minute)
+	up := h.b1.Calls() == 1
+	if up {
+		h.b1.HangUp()
+		h.settle()
+	}
+	return up
+}
+
+// internalCallUp has Alice call Bob for three minutes; it reports whether
+// the call is still up then.
+func internalCallUp(t *testing.T, h *routingHarness) bool {
+	t.Helper()
+	h.a1.Dial("202")
+	h.settle()
+	h.b1.Answer()
+	h.advance(3 * time.Minute)
+	up := h.b1.Calls() == 1
+	if up {
+		h.b1.HangUp()
+		h.settle()
+	}
+	return up
+}
+
+func TestACallBackToTheDepartmentOfAnEmergencyCallHasNoLongestDuration(t *testing.T) {
+	h := callBackHarness(t)
+	emergencyCall(t, h)
+	h.advance(10 * time.Minute)
+	if !callIn(t, h, "03023125002") {
+		t.Error("an incoming call to the department 10 minutes after its emergency call ended at the limit")
+	}
+	if callIn(t, h, "03023125003") {
+		t.Error("an incoming call to a department without an emergency call has no limit")
+	}
+	if internalCallUp(t, h) {
+		t.Error("an internal call of the department has no limit")
+	}
+	// 61 minutes after the emergency call (10 + 3 x 3 + 42) the limit
+	// applies again.
+	h.advance(42 * time.Minute)
+	if callIn(t, h, "03023125002") {
+		t.Error("an incoming call 61 minutes after the emergency call has no limit")
+	}
+}
+
+// An emergency call that showed the server's emergency number may be
+// called back at any department.
+func TestACallBackAfterAnEmergencyCallWithTheServersNumberHasNoLongestDuration(t *testing.T) {
+	h := callBackHarness(t)
+	h.r.DepartmentEmergency = nil
+	emergencyCall(t, h)
+	h.advance(10 * time.Minute)
+	if !callIn(t, h, "03023125003") {
+		t.Error("an incoming call to another department after an emergency call with the server's number ended at the limit")
+	}
+	if internalCallUp(t, h) {
+		t.Error("an internal call has no limit")
+	}
+}
+
+func TestACallBackKeepsItsExemptionOverARestart(t *testing.T) {
+	h := callBackHarness(t)
+	emergencyCall(t, h)
+	h.advance(10 * time.Minute)
+	h.restart(nil)
+	if !callIn(t, h, "03023125002") {
+		t.Error("after a restart an incoming call to the department of the emergency call ended at the limit")
+	}
+	if callIn(t, h, "03023125003") {
+		t.Error("after a restart an incoming call to another department has no limit")
+	}
+}
+
+// A call-back stays exempt when it is transferred after the window.
+func TestACallBackStaysExemptWhenTransferredAfterTheWindow(t *testing.T) {
+	h := callBackHarness(t)
+	emergencyCall(t, h)
+	h.advance(58 * time.Minute)
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	h.b1.Answer()
+	h.advance(3 * time.Minute)
+	if !h.b1.Transfer("201") {
+		t.Fatal("Bob could not transfer the call")
+	}
+	h.settle()
+	h.a1.Answer()
+	h.advance(3 * time.Minute)
+	if h.a1.Calls() != 1 {
+		t.Fatal("the call-back ended at the limit after its transfer past the window")
+	}
+}

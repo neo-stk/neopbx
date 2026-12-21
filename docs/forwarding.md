@@ -153,8 +153,21 @@ number and a number with the anonymous prefix are never dial codes.
 | `*77*` | `hotdesk`: logs in at a shared phone or out ([hot-desking.md](hot-desking.md)) |
 | `*97` | `voicemail.menu`: the dial-in menu of voicemail ([voicemail.md](voicemail.md)) |
 | `*4` | `voicemail.leave`: followed by an extension's or a shared box's number, leaves a message there without ringing |
+| `*90` | `intercom`: followed by an extension's or a paging group's number, calls it over intercom ([ring-groups.md](ring-groups.md#intercom)) |
+| `*51*` | `officehours.open`: followed by a schedule's code, opens its office hours ([office-hours.md](office-hours.md)) |
+| `*52*` | `officehours.closed`: followed by a schedule's code, closes them |
+| `*53*` | `officehours.resume`: followed by a schedule's code, follows the schedule again |
 
-Parking and hot desking resolve their codes in the engine's directory instead of a handler, because a phone also transfers calls to them; their own settings change the same rows.
+Parking, hot desking, intercom and office hours resolve their codes in the engine's directory instead of a handler, because a phone also transfers calls to them; their own settings change the same rows.
+
+Intercom and office hours became rows of the table with migration 0104 (#395), so the one check
+below covers every code. A fresh installation gets the codes above. An installation from before
+keeps the intercom code people dialled, `*9` or the one saved, and its office hours codes move from
+`*31*`, `*32*` and `*33*`, which the status codes `*31` to `*33` start, to `*51*`, `*52*` and
+`*53*`; a code another feature already held goes in switched off. `*9` starts the voicemail menu's
+`*97`: the engine tells them apart as before (`*9` and an extension's or paging group's number is
+intercom, anything else goes on to the other codes), and `GET /api/feature-codes` names such a pair
+in `overlaps`, which the Dial codes page shows on both rows until one of them changes.
 
 The console lists them under Call rules, **Dial codes** (`/admin/lines/dial-codes`, route.view):
 each code with the feature's name, what dialling it does, and whether it is on, off or calls the
@@ -165,8 +178,9 @@ refusals.
 
 A status code answers, plays a short tone (1400 Hz) and hangs up; the call is journalled with the
 outcome `feature`. An admin changes a code or switches it off (`PATCH /api/feature-codes/{id}`,
-server.config); a code starts with `*` or `#`, has 2 to 8 characters, and no code may start
-another one. The engine reads emergency numbers and the codes that hide or show the caller's number
+server.config); a code starts with `*` or `#`, has 2 to 8 characters, and a new or changed code
+may not start another one or be started by one (`feature_code_invalid`). Switching a code that
+overlaps another on or off is not refused for the overlap. The engine reads emergency numbers and the codes that hide or show the caller's number
 (`#31#`, `*31#`) before any dial code, so a code is refused (`feature_code_invalid`) when it:
 
 - is an emergency number of the server's country in any of its forms (`*31#112`, for instance);

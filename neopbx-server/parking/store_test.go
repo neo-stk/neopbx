@@ -153,9 +153,9 @@ func TestTheSettingsKeepTheCodesApart(t *testing.T) {
 		}
 	}
 	f.tx(func(tx *store.Tx) error {
-		return f.s.SaveSettings(f.ctx, tx, Settings{ParkCode: "*5", RetrieveCode: "", MaxParkedCalls: 5})
+		return f.s.SaveSettings(f.ctx, tx, Settings{ParkCode: "*55", RetrieveCode: "", MaxParkedCalls: 5})
 	})
-	if got, _ := GetSettings(f.ctx, f.db); got.ParkCode != "*5" || got.RetrieveCode != "" || got.MaxParkedCalls != 5 {
+	if got, _ := GetSettings(f.ctx, f.db); got.ParkCode != "*55" || got.RetrieveCode != "" || got.MaxParkedCalls != 5 {
 		t.Errorf("saved %+v", got)
 	}
 	// The codes are rows of the feature code table: a retrieve code that is
@@ -164,7 +164,7 @@ func TestTheSettingsKeepTheCodesApart(t *testing.T) {
 	for _, r := range rows {
 		switch r.Feature {
 		case FeaturePark:
-			if r.Code != "*5" || !r.Enabled {
+			if r.Code != "*55" || !r.Enabled {
 				t.Errorf("park row %+v", r)
 			}
 		case FeatureRetrieve:
@@ -226,5 +226,36 @@ func TestTheEngineSeesSlotsAndCodesAfterEachWrite(t *testing.T) {
 	if len(m.Asterisk.Hints) != 1 || m.Asterisk.Hints[0].Extension != want.Extension || !m.Asterisk.Hints[0].CustomState ||
 		m.Asterisk.Hints[0].Department != want.Department {
 		t.Errorf("hints %+v", m.Asterisk.Hints)
+	}
+}
+
+// A slot without a class of its own plays its department's music (#455).
+func TestASlotWithoutAClassPlaysItsDepartmentsMusic(t *testing.T) {
+	f := newFixture(t, storetest.Migrated(t))
+	f.tx(func(tx *store.Tx) error {
+		_, err := tx.Exec(f.ctx, `INSERT INTO department_music (department_id, class, updated_at) VALUES (?, ?, ?)`,
+			f.sales, "fernhill-sales", store.TimeValue(f.s.now()))
+		return err
+	})
+	if _, err := f.slot(newSlot("701", f.sales)); err != nil {
+		t.Fatal(err)
+	}
+	own := newSlot("702", f.sales)
+	own.MusicClass = "jazz"
+	if _, err := f.slot(own); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.slot(newSlot("703", f.main)); err != nil {
+		t.Fatal(err)
+	}
+	slots, err := f.s.ParkSlots(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"701": "fernhill-sales", "702": "jazz", "703": ""}
+	for _, s := range slots {
+		if s.MusicClass != want[s.Number] {
+			t.Errorf("slot %s plays %q, want %q", s.Number, s.MusicClass, want[s.Number])
+		}
 	}
 }

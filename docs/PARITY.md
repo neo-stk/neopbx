@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 389 |
-| done | 91 |
+| planned | 388 |
+| done | 92 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -21,7 +21,7 @@ it names exist and pass.
 | Phase | Name | Rows | Done |
 |---:|---|---:|---:|
 | 0 | Foundation | 20 | 0 |
-| 1 | Core calling | 78 | 21 |
+| 1 | Core calling | 78 | 22 |
 | 2 | Web caller | 22 | 1 |
 | 3 | Groups and call centre | 73 | 24 |
 | 4 | Voicemail, recording, fax | 31 | 1 |
@@ -209,10 +209,10 @@ it names exist and pass.
 | CALL-07 | Park orbits | done | 3 | `e2e:adds a slot, changes how many calls it holds and deletes it`<br>`e2e:codes that start each other are refused; the limit is saved after the password again`<br>`go:TestParkNumbersAndCodesResolve`<br>`go:TestTheRetrieveCodeTakesTheCallOneExtensionParked`<br>`web:the park and retrieve codes may not start each other` | Slots with a capacity are park orbits; park by transfer to *00*&lt;slot>, take with *10*&lt;slot> or *10*&lt;slot>*&lt;extension>; console page Parking. |
 | CALL-08 | Shared parking | done | 3 | `e2e:lists the seeded slots, no parked calls and the dial codes, and axe finds nothing`<br>`e2e:shows with its slot and who parked it, and Take says why the phone does not ring`<br>`go:TestABlindTransferToASlotParksTheCallAndDiallingTheSlotTakesIt`<br>`go:TestAPhoneParksACallAndAnotherDialsTheSlot`<br>`go:TestTheLampsAreSetAgainAfterAReconnect`<br>`web:a new slot sends everything, an edit only what changed`<br>`web:the calls that wait come oldest first, with their slot` | Shared slots as internal numbers with a BLF hint and lamp; park by REFER or API, take by dialling or on the Parking page. |
 | CALL-09 | Park auto-pickup | done | 3 | `e2e:adds a slot, changes how many calls it holds and deletes it`<br>`go:TestAParkedCallComesBackToTheParkerWhenItsTimeIsUp`<br>`go:TestAParkedCallComesBackToTheParkersPhone` | A parked call comes back to the parker or the slot's return destination after its timeout; then Next (forwarding, voicemail). |
-| CALL-10 | Parking MOH per department | done | 3 | `go:TestASlotWithItsOwnMusicPlaysIt` | Each slot plays its own music on hold class (docs/parking.md), and each department has its class (docs/media.md). |
+| CALL-10 | Parking MOH per department | done | 3 | `go:TestASlotWithItsOwnMusicPlaysIt`<br>`go:TestASlotWithoutAClassPlaysItsDepartmentsMusic` | Each slot plays its own music on hold class, or its department's class (docs/parking.md, docs/media.md). |
 | CALL-11 | Max parked calls | done | 3 | `e2e:codes that start each other are refused; the limit is saved after the password again`<br>`go:TestAFullSlotRefusesTheTransferAndThePhoneKeepsItsCall`<br>`go:TestTheParkingSettingsRefuseCodesThatHideEachOther` | Slot capacity and the server-wide max_parked_calls setting. |
 | CALL-12 | Directed and group pickup | done | 3 | `go:TestDirectedPickupTakesTheCallThatRingsAtTheExtension`<br>`go:TestGroupPickupTakesTheCallThatRangLongest`<br>`go:TestDirectedPickupAcrossDepartmentsIsRefused`<br>`go:TestPickupFollowsTheDepartmentsRuleAndCallControl`<br>`go:TestDirectedPickupFromABLFKeyConnectsTheCaller`<br>`go:TestGroupPickupByCodeConnectsTheCaller`<br>`go:TestPickupFromAnotherDepartmentIsRefused`<br>`web:saves the pickup rule, and the shares only when they changed`<br>`e2e:Support’s pickup rule changes and goes back, and axe finds nothing` | *20*&lt;ext> and *20* in the engine; who may pick up is a rule per department (presence.md). |
-| CALL-13 | Intercom | planned | 3 | `go:TestIntercomCodeCallsTheExtensionWithAutoAnswerAndTalksBothWays`<br>`go:TestIntercomFollowsTheScope`<br>`go:TestIntercomToAnExtensionInAnEmergencyCallIsBusy`<br>`go:TestIntercomAsksThePhoneToAnswerAndTalksBothWays`<br>`e2e:changes the intercom code and who may call whom, then back` | Intercom code (*9 by default) and an extension, auto-answer headers per vendor from ringgroups/autoanswer.json, scope off, department or everyone; never reaches an emergency call. |
+| CALL-13 | Intercom | planned | 3 | `go:TestIntercomCodeCallsTheExtensionWithAutoAnswerAndTalksBothWays`<br>`go:TestIntercomFollowsTheScope`<br>`go:TestIntercomToAnExtensionInAnEmergencyCallIsBusy`<br>`go:TestIntercomAsksThePhoneToAnswerAndTalksBothWays`<br>`e2e:changes the intercom code and who may call whom, then back` | Intercom code (*90 on a fresh installation, a row of the dial code table) and an extension, auto-answer headers per vendor from ringgroups/autoanswer.json, scope off, department or everyone; never reaches an emergency call. |
 | CALL-14 | Paging group | planned | 3 | `go:TestPagePutsEveryDeviceIntoOneBridgeListenOnly`<br>`go:TestPageNeverReachesAMemberInAnEmergencyCall`<br>`go:TestPageRefusesCallersWhoMayNotPage`<br>`go:TestPageCarriesTheCallersVoiceOneWayToEveryPhone`<br>`e2e:adds a paging group that only listed people may page` | Paging groups: one-way audio to every member device through one bridge, senders everyone, department or listed, busy devices left out unless set, never an emergency call. |
 | CALL-15 | Multicast paging | planned | 3 |  | Multicast paging is configured on the phones by provisioning (PHN-33); the server side pages over SIP (CALL-14). |
 | CALL-16 | Ad hoc conference in call | planned | 2 | `go:TestMergeMakesAConferenceOfThree` | Merge of two calls into a call of three through the API and CLI; adding a party directly and the console are open. |
@@ -228,7 +228,7 @@ it names exist and pass.
 | CALL-26 | Operator extension | planned | 1 |  |  |
 | CALL-27 | Barge, listen, whisper | done | 3 | `go:TestListenHearsBothAndNobodyHearsTheSupervisor`<br>`go:TestWhisperReachesOnlyTheAgent`<br>`go:TestBargeJoinsAllThree`<br>`go:TestEmergencyCallIsNeverListenedTo`<br>`go:TestListenLetsTheSupervisorHearBothAndNobodyHearTheSupervisor`<br>`go:TestWhisperReachesTheAgentAndNotTheCaller`<br>`go:TestBargeLetsAllThreeHearEachOther`<br>`go:TestListenInNeedsTheEngineAnExtensionAndAMode`<br>`e2e:the owner listens in, switches to Join and stops on the live board` | Listen, whisper and barge by dial code, from the live calls and the queue monitor and through the API; never on emergency calls (docs/supervisor.md). |
 | CALL-28 | Call takeover | planned | 1 |  |  |
-| CALL-29 | Max call duration | planned | 1 | `go:TestTheCallGuardEndsAnOutsideCallAtItsMaximumDuration`<br>`go:TestCallLimitsHoldOnRealCalls` | Outside calls end after the call guard's maximum duration; internal calls open (#406). |
+| CALL-29 | Max call duration | done | 1 | `go:TestTheCallGuardEndsAnOutsideCallAtItsMaximumDuration`<br>`go:TestTheCallGuardEndsInternalAndIncomingCallsAtTheirMaximumDuration`<br>`go:TestCallLimitsHoldOnRealCalls` | Outside calls end after the call guard's longest outside call, internal and incoming calls after the longest internal or incoming call (off by default); emergency calls never (docs/security.md). |
 | CALL-30 | Loop protection | done | 1 | `go:TestForwardLoopsEnd`<br>`go:TestForwardChainsEndAfterTheLimit`<br>`go:TestForwardRefusesLoopsAndEndsAfterMaxForwards` | Forwards refuse a destination the call was at and end after 5 (engine.MaxForwards); queues use the same count later. |
 | CALL-31 | Codec priority for apps | planned | 12 |  | Apps have their own codec order on Settings › Media (docs/media.md); the app itself is a later phase. |
 | CALL-32 | Video calls | planned | 2 |  |  |
@@ -293,7 +293,7 @@ it names exist and pass.
 | IVR-11 | Office hours | planned | 3 | `go:TestStateFollowsHoursBreaksAndTheTimeZone`<br>`e2e:the week grid takes a break on Saturday and saves it with the holidays` | Schedules with weekly hours, breaks, time zone and department hours (docs/office-hours.md). |
 | IVR-12 | Hours applied at destination | planned | 3 | `go:TestOutsideItsHoursTheMenuSendsTheCallOnWithoutAGreeting` | Each DID, rule and menu follows its own schedule. |
 | IVR-13 | Holidays | planned | 3 | `go:TestHolidaysOfTheScheduleAndOfPublicSetsClose`<br>`go:TestPublicHolidaySetsFollowTheirRules`<br>`e2e:new office hours get a holiday of their own and are deleted again` | Own holidays (runs, yearly) and public sets for the German states and six more countries; a holiday prompt per holiday not yet. |
-| IVR-14 | Override office hours | planned | 3 | `go:TestFeatureCodesSwitchOfficeHoursForThoseWhoMay`<br>`go:TestAnOverrideHoldsUntilItEnds`<br>`e2e:closing by hand for an hour shows it, and the schedule takes over again` | Open, closed, break or holiday by hand for a while, by API, console and feature codes *31* to *33*. |
+| IVR-14 | Override office hours | planned | 3 | `go:TestFeatureCodesSwitchOfficeHoursForThoseWhoMay`<br>`go:TestAnOverrideHoldsUntilItEnds`<br>`e2e:closing by hand for an hour shows it, and the schedule takes over again` | Open, closed, break or holiday by hand for a while, by API, console and the dial codes of office hours (*51* to *53* by default). |
 | IVR-15 | Holiday call script | planned | 9 |  | Not built: a holiday script is a call flow behind office hours today (date and time component plus office hours component); no 3CX-style holiday script type yet. |
 | IVR-16 | Visual call flow designer | planned | 9 | `go:TestTheNewDocumentHasNoProblems`<br>`go:TestTheJSONSchemaTakesValidDocuments`<br>`e2e:the keyboard goes from step to step, opens one, and undo takes a change back`<br>`e2e:a step added after another is checked at the step, and removed again`<br>`web:names every node, describes its outputs and problems, and gives one tab stop` | Call flow designer page with an SVG canvas, outline, properties panel, keyboard use, live check, import and export (docs/call-flows.md); drafts with published versions and rollback. |
 | IVR-17 | Call flow call components | planned | 9 | `go:TestAMenuKeyFollowsItsPortAndKeepsTheKey`<br>`go:TestInputTakesDigitsUntilTheStopKeyAndChecksThem`<br>`go:TestARecordingRunsAfterThePromptAndCanBePlayedBack`<br>`go:TestATransferByNumberReachesAnExtensionOrAnOutsideNumber`<br>`go:TestCallFlowAsksTheShopAndTransfersTheCaller` | Play, menu, input, record, transfer, disconnect and speech input; speech input needs a speech engine, which is not built (it takes its error output). |

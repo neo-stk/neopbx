@@ -5,6 +5,7 @@
 			"allowed_countries": ["31", "41", "43"],
 			"max_outbound_calls": 3,
 			"max_call_seconds": 10800,
+			"max_internal_call_seconds": 0,
 			"daily_national_minutes": 0,
 			"daily_mobile_minutes": 0,
 			"daily_international_minutes": 120
@@ -18,6 +19,7 @@
 					"allowed_countries": null,
 					"max_outbound_calls": null,
 					"max_call_seconds": null,
+					"max_internal_call_seconds": null,
 					"daily_national_minutes": null,
 					"daily_mobile_minutes": null,
 					"daily_international_minutes": null
@@ -26,6 +28,7 @@
 					"allowed_countries": ["31", "41", "43"],
 					"max_outbound_calls": 3,
 					"max_call_seconds": 10800,
+					"max_internal_call_seconds": 0,
 					"daily_national_minutes": 0,
 					"daily_mobile_minutes": 0,
 					"daily_international_minutes": 120
@@ -39,6 +42,7 @@
 					"allowed_countries": null,
 					"max_outbound_calls": null,
 					"max_call_seconds": null,
+					"max_internal_call_seconds": null,
 					"daily_national_minutes": null,
 					"daily_mobile_minutes": null,
 					"daily_international_minutes": null
@@ -47,6 +51,7 @@
 					"allowed_countries": ["31", "41", "43"],
 					"max_outbound_calls": 3,
 					"max_call_seconds": 10800,
+					"max_internal_call_seconds": 0,
 					"daily_national_minutes": 0,
 					"daily_mobile_minutes": 0,
 					"daily_international_minutes": 120
@@ -60,6 +65,7 @@
 					"allowed_countries": null,
 					"max_outbound_calls": 2,
 					"max_call_seconds": null,
+					"max_internal_call_seconds": null,
 					"daily_national_minutes": null,
 					"daily_mobile_minutes": 60,
 					"daily_international_minutes": null
@@ -68,6 +74,7 @@
 					"allowed_countries": ["31", "41", "43"],
 					"max_outbound_calls": 2,
 					"max_call_seconds": 10800,
+					"max_internal_call_seconds": 0,
 					"daily_national_minutes": 0,
 					"daily_mobile_minutes": 60,
 					"daily_international_minutes": 120
@@ -81,6 +88,7 @@
 					"allowed_countries": null,
 					"max_outbound_calls": null,
 					"max_call_seconds": null,
+					"max_internal_call_seconds": null,
 					"daily_national_minutes": null,
 					"daily_mobile_minutes": null,
 					"daily_international_minutes": null
@@ -89,6 +97,7 @@
 					"allowed_countries": ["31", "41", "43"],
 					"max_outbound_calls": 3,
 					"max_call_seconds": 10800,
+					"max_internal_call_seconds": 0,
 					"daily_national_minutes": 0,
 					"daily_mobile_minutes": 0,
 					"daily_international_minutes": 120

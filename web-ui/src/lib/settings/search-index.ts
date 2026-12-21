@@ -1172,6 +1172,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'security',
+		'max-internal-call-minutes',
+		'security.max_internal_call_minutes',
+		'security.internal_title',
+		['security.max_internal_call_minutes_help'],
+		'server.config'
+	],
+	[
+		'security',
 		'department-limits',
 		'security.departments_title',
 		'security.limits_title',

@@ -360,6 +360,26 @@ func (s *Store) SaveSettings(ctx context.Context, tx *store.Tx, x Settings) erro
 	return s.calls.SetConfig(ctx, tx, KeyMaxParked, strconv.Itoa(x.MaxParkedCalls))
 }
 
+// departmentMusic is each department's music on hold class, by
+// department id; departments without one are left out.
+func departmentMusic(ctx context.Context, q store.Querier) (map[string]string, error) {
+	rows, err := q.Query(ctx, `SELECT department_id, class FROM department_music`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id int64
+		var class string
+		if err := rows.Scan(&id, &class); err != nil {
+			return nil, err
+		}
+		out[idText(id)] = class
+	}
+	return out, rows.Err()
+}
+
 // load reads what the engine needs, once per write.
 func (s *Store) load(ctx context.Context) ([]engine.ParkSlot, Settings, bool, error) {
 	s.mu.Lock()
@@ -379,10 +399,19 @@ func (s *Store) load(ctx context.Context) ([]engine.ParkSlot, Settings, bool, er
 	if err != nil {
 		return s.slots, s.settings, s.multi, err
 	}
+	music, err := departmentMusic(ctx, s.db)
+	if err != nil {
+		return s.slots, s.settings, s.multi, err
+	}
 	slots := make([]engine.ParkSlot, 0, len(list))
 	for _, x := range list {
 		es := engine.ParkSlot{ID: x.ID, Number: x.Number, Name: x.Name, DepartmentID: x.DepartmentID,
 			Timeout: time.Duration(x.TimeoutSeconds) * time.Second, Capacity: x.Capacity, MusicClass: x.MusicClass}
+		if es.MusicClass == "" {
+			// A slot without a class of its own plays its department's
+			// music, as its department's phones do (#455).
+			es.MusicClass = music[x.DepartmentID]
+		}
 		if d := x.ReturnDestination; d != nil {
 			es.Return = engine.Ref{Kind: engine.DestinationKind(d.Kind), ID: d.ID}
 		}

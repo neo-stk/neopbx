@@ -23,8 +23,8 @@ type limitGuard struct {
 
 func (g *limitGuard) CountryAllowed(engine.Extension, string) bool { return true }
 
-func (g *limitGuard) Admit(_ engine.Extension, e164 string, live int) string {
-	if g.max > 0 && live >= g.max {
+func (g *limitGuard) Admit(_ engine.Extension, e164 string, live []engine.LiveOutside) string {
+	if g.max > 0 && len(live) >= g.max {
 		return engine.GuardTooManyCalls
 	}
 	g.mu.Lock()
@@ -43,6 +43,8 @@ func (g *limitGuard) spend(e164 string) {
 }
 
 func (g *limitGuard) MaxDuration(engine.Extension) time.Duration { return 0 }
+
+func (g *limitGuard) MaxInternalDuration(engine.Extension) time.Duration { return 0 }
 
 // Bob talks to alice, holds her and calls an outside number at the
 // carrier simulator that rings. His phone then joins the two calls while
