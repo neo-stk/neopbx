@@ -1123,7 +1123,7 @@
     "transport_invalid": "Kuljetus on udp, tcp tai tls; ws vain verkko- ja sovelluslaitteille.",
     "trunk_fixed": "Runkolinjan malli ja osasto eivät vaihdu. Muuta sen numeroita kohdassa Saapuvat puhelut.",
     "trunk_host_is_local": "Palvelin tai operaattorin osoite johtaa tähän palvelimeen itseensä tai osoitteeseen, josta mikään operaattori ei soita, kuten 127.0.0.1. Anna operaattorin osoite.",
-    "trunk_in_use": "fi",
+    "trunk_in_use": "Runkolinjalla on vielä numeroita tai se on hätäpuhelujen runkolinja. Siirrä numerot tai hätäpuhelut ensin toiselle runkolinjalle.",
     "trunk_invalid": "Runkolinjan asetukset ovat puutteelliset tai virheelliset. Tarkista mallin kentät, palvelin ja salasana.",
     "trunk_name_taken": "Toisella runkolinjalla on jo tämä nimi.",
     "trunk_not_assigned": "Osasto ei voi käyttää tätä runkolinjaa. Määritä runkolinja ensin osastolle.",

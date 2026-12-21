@@ -1123,7 +1123,7 @@
     "transport_invalid": "El transporte es udp, tcp o tls; ws solo para dispositivos web y app.",
     "trunk_fixed": "La troncal conserva su plantilla y su departamento. Cambia sus números en Llamadas entrantes.",
     "trunk_host_is_local": "El servidor o una dirección del operador lleva a este mismo servidor o a una dirección desde la que no llama ningún operador, como 127.0.0.1. Introduce la dirección del operador.",
-    "trunk_in_use": "es",
+    "trunk_in_use": "Esta troncal aún tiene números asignados o es la troncal de emergencia. Reasigna primero los números o la ruta de emergencia.",
     "trunk_invalid": "Los ajustes de la troncal están incompletos o no son válidos. Revisa los campos de la plantilla, el host y la contraseña.",
     "trunk_name_taken": "Ya hay una troncal con ese nombre.",
     "trunk_not_assigned": "El departamento no puede usar esta troncal. Asígnasela primero.",
