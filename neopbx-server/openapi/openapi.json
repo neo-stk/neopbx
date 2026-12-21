@@ -69658,7 +69658,7 @@
           "csrf_token",
           "app_version",
           "server_time_zone",
-          "formats_locales",
+          "formats_locales", "password_policy",
           "impersonation",
           "server_name",
           "default_formats",
