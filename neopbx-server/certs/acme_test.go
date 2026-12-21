@@ -367,3 +367,27 @@ func TestANewDirectoryOrdersDespiteTheOldBackoff(t *testing.T) {
 		t.Errorf("next attempt %s, want %s", st.ACME.NextAttemptAt, want)
 	}
 }
+
+// A settings read that fails right after a start names no directory, so it
+// keeps the stored rate limit (#357).
+func TestASettingsReadFailureKeepsTheBackoff(t *testing.T) {
+	f := newACMEFixture(t)
+	f.dir.answer(http.StatusTooManyRequests, "urn:ietf:params:acme:error:rateLimited", "7200")
+	f.start(t, f.m)
+	if st := f.settle(t); !st.ACME.RateLimited {
+		t.Fatalf("after the first order: %+v", st.ACME)
+	}
+	failing := func(context.Context) (Settings, error) { return Settings{}, errors.New("the store does not answer") }
+	g, err := NewManager(Options{DataDir: f.data, Load: failing, Clock: f.clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.check(context.Background())
+	h, err := NewManager(Options{DataDir: f.data, Load: f.set.load, Clock: f.clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !h.acme.RateLimited || !h.acme.NotBefore.After(f.clock.Now()) {
+		t.Errorf("the rate limit is gone after a failed settings read: %+v", h.acme)
+	}
+}

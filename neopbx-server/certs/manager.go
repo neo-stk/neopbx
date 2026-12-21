@@ -740,10 +740,11 @@ func errText(err error) string {
 
 // dropForeignBackoff forgets a backoff or a rate limit that another
 // directory than the one in the settings caused, so the new directory
-// gets its order at once. m.mu is held.
+// gets its order at once. Settings that never read (a failed read right
+// after a start) name no directory and keep it. m.mu is held.
 func (m *Manager) dropForeignBackoff(s Settings) {
 	a := &m.acme
-	if a.BackoffDirectory == "" || a.BackoffDirectory == s.ACMEDirectory {
+	if a.BackoffDirectory == "" || s.ACMEDirectory == "" || a.BackoffDirectory == s.ACMEDirectory {
 		return
 	}
 	a.Failures, a.NotBefore, a.RateLimited, a.BackoffDirectory = 0, time.Time{}, false, ""
