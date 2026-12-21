@@ -533,9 +533,10 @@ class ChatController extends Notifier<ChatListState> {
       return;
     }
     _activeRepo = repo;
-    // The session the repository's connection is signed in with: a sign-out
-    // its live events report ends only that one.
-    final sessionId = ref.read(connectionProvider(systemId)).value?.appSessionId;
+    // The session the repository's own connection is signed in with: a
+    // sign-out its live events report ends only that one. The connection
+    // provider may already hold a newer sign-in's (#1834).
+    final sessionId = repo.appSessionId;
 
     _liveMessagesSub = repo.liveMessages.listen((msg) => _onLiveMessage(epoch, systemId, msg));
     _liveStatesSub = repo.liveStates.listen((conn) => _onLiveState(epoch, systemId, conn, sessionId));

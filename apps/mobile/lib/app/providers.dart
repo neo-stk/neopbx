@@ -481,7 +481,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final migrated = <PhoneSystem>[];
     for (final system in loaded.systems) {
       final pending = left[system.id];
-      if (system.signedIn && pending != null) {
+      if (system.signedIn && pending != null && !await _replaced(system, pending)) {
         migrated.add(system.copyWith(signedIn: false, installKeyId: '', signedOutReason: pending.reason));
         changed = true;
       } else if (system.signedIn && await _repo.hasLegacyCookieSession(system)) {
@@ -524,6 +524,15 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     return next;
   }
 
+  /// Whether a sign-in after [pending] was noted replaced the session it is for: that one stays signed
+  /// in. A store that can't be read leaves the sign-out standing.
+  Future<bool> _replaced(PhoneSystem system, PendingSignOut pending) async {
+    final ended = pending.session?.sessionId ?? '';
+    if (ended.isEmpty) return false;
+    final now = await _repo.sessionIdOf(system);
+    return now != null && now != ended;
+  }
+
   /// The pending sign-out of [id], once its last call ended.
   Future<void> _carryOut(String id, PendingSignOut pending) async {
     try {
@@ -534,7 +543,8 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
       }
     } finally {
       // Only now: until the sign-out is through, the call service keeps the system's phone away
-      if (identical(ref.read(pendingSignOutsProvider)[id], pending)) await _pending.remove(id);
+      // (an app that ended meanwhile keeps the note for its next start)
+      if (ref.mounted && identical(ref.read(pendingSignOutsProvider)[id], pending)) await _pending.remove(id);
     }
   }
 
@@ -683,6 +693,8 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     // The new pair and its install key become visible in one step: from
     // here a sign-out or a renewal of the session before passes it by.
     final committing = _repo.commitAppSession(stored, session);
+    // A sign-out that waits for a call's end was for the session before: signing in again takes it back
+    await _pending.remove(stored.id);
     await _set(PhoneSystems(List.unmodifiable(list), stored.id));
     await committing;
     // The sessions before are replaced in the keyring: their notes go, a
@@ -827,7 +839,11 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     if (ref.read(systemsInCallProvider).contains(id)) {
       final waiting = ref.read(pendingSignOutsProvider)[id];
       // One the server asked for goes all the same; the person's own adds nothing to it
-      if (waiting == null) await _pending.put(id, const PendingSignOut(reason: AppSignOutReason.none, byPerson: true));
+      if (waiting == null) {
+        final system = (await _current()).byId(id);
+        final known = system == null ? null : _repo.knownSession(system);
+        await _pending.put(id, PendingSignOut(reason: AppSignOutReason.none, session: known, byPerson: true));
+      }
       return;
     }
     await _signOutNow(id);

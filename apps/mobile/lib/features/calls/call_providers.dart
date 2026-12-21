@@ -234,6 +234,7 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     ..listen(phoneSystemsProvider, (_, next) => syncFromSystems(next.value))
     // A sign-out through or taken back: the system's phone may start again while it is signed in
     ..listen(pendingSignOutsProvider, (previous, next) {
+      service.watchHeldSignOuts();
       final done = (previous ?? const {}).keys.where((id) => !next.containsKey(id)).toList();
       if (done.isEmpty) return;
       done.forEach(service.reopenAfterSignOut);
