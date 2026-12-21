@@ -89,7 +89,7 @@ func init() {
 		},
 		contract.Case{
 			Name: "settings-transport-invalid", Method: "PATCH", Path: "/api/provisioning/settings",
-			Body: map[string]any{"transport": "ws"}, Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"transport": "ws"}, BadBody: `transport: "ws" is not one of ["udp","tcp","tls"]`, Roles: admin, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{
 			Name: "settings-rps-without-secret", Method: "PATCH", Path: "/api/provisioning/settings",

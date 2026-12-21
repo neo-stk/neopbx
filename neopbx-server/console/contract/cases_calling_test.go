@@ -65,6 +65,22 @@ func init() {
 			Capture:  map[string]string{"device": "data.id"},
 			Volatile: []string{"data.sip_password"},
 		},
+		// New passwords for every device of several extensions (#331),
+		// through the token, which needs no step-up: a session gets
+		// step_up_required as for one device
+		contract.Case{
+			Name: "devices-new-passwords", Method: "POST", Path: "/api/devices/passwords",
+			Body: map[string]any{"extension_ids": []string{"{ext}"}},
+			As:   owner, Headers: map[string]string{"Authorization": "Bearer {secret:device_token}"}, NoCookies: true,
+			Volatile: []string{"data.items[*].sip_password"},
+		},
+		contract.Case{
+			Name: "devices-new-passwords-unknown", Method: "POST", Path: "/api/devices/passwords",
+			Body: map[string]any{"extension_ids": []string{"{ext}", "999999999"}},
+			As:   owner, Headers: map[string]string{"Authorization": "Bearer {secret:device_token}"}, NoCookies: true,
+		},
+		contract.Case{Name: "devices-new-passwords-step-up", Method: "POST", Path: "/api/devices/passwords",
+			Body: map[string]any{"extension_ids": []string{"{ext}"}}, Roles: contract.Roles("owner")},
 		contract.Case{Name: "device-token-revoke", Method: "DELETE", Path: "/api/tokens/{device_token_id}", As: owner},
 		contract.Case{Name: "device-read", Path: "/api/devices/{device}"},
 		contract.Case{Name: "devices", Path: "/api/devices", Query: url.Values{"extension_id": {"{ext}"}}},
@@ -73,16 +89,6 @@ func init() {
 		contract.Case{
 			Name: "device-new-password", Method: "POST", Path: "/api/devices/{device}/password",
 			Volatile: []string{"data.sip_password"},
-		},
-		// New passwords for every device of several extensions (#331)
-		contract.Case{
-			Name: "devices-new-passwords", Method: "POST", Path: "/api/devices/passwords",
-			Body:     map[string]any{"extension_ids": []string{"{ext}"}},
-			Volatile: []string{"data.items[*].sip_password"},
-		},
-		contract.Case{
-			Name: "devices-new-passwords-unknown", Method: "POST", Path: "/api/devices/passwords",
-			Body: map[string]any{"extension_ids": []string{"{ext}", "999999999"}}, Roles: contract.Roles("owner"),
 		},
 		// The catalogue grows with every template: the page's items and
 		// total are held against openapi.json only
