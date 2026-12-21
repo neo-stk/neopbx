@@ -42,6 +42,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { changedRingSeconds } from './callrules.ts';
 	import TryNumber from './TryNumber.svelte';
 
 	// A dial code as people know it: with the console's word for its
@@ -107,7 +108,7 @@
 			emergency = await setEmergency({
 				trunk_id: v.trunk_id,
 				caller_id: v.caller_id.trim() ? (toE164(v.caller_id) ?? '') : '',
-				ring_seconds: ringSeconds(v.ring_seconds) ?? undefined
+				ring_seconds: changedRingSeconds(v.ring_seconds, emergency?.ring_seconds)
 			});
 			toast.success(t('callrules.emergency_saved'));
 			return serverValues(emergency);
