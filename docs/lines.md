@@ -273,6 +273,18 @@ Those last two groups are tried only when every other line failed (#1997); a lin
 carry the caller ID is never left out. Every line sends the emergency caller ID the rules give,
 also when it comes last.
 
+An emergency call rings on a line for the ring time per line before it tries the next line, or
+the line's second server, with the engine up and in the failsafe alike (#2264). It is **Ring time
+per line in seconds** on the Emergency calls page (`ring_seconds` of `PUT /api/emergency`,
+`neopbx emergency set --ring-seconds`), else `NEOPBX_EMERGENCY_RING_SECONDS`: 30 seconds by
+default, from 15 to 120. A line that sends early media, or 183 without an answer, counts as
+ringing; an answer is never cut. The last line rings on as an outside call does: with the engine
+up for the outbound ring time (two minutes), then the call ends; in the failsafe until the caller
+or the provider hangs up. So no ring time can leave every line. The call's journal shows the line
+it left with its leg not answered (`no_answer`, cause 19). Below 15 seconds a line that works
+could be left while the provider is still putting the call through to the control room; above
+120 the engine's outbound ring time ends the dial first.
+
 `GET /api/emergency` says what an emergency call does with the engine's own decision
 (`engine.Routing.EmergencyTrunks`, which `engine.Decide` and the emergency dry run use), worked out
 by `lines.Plan`:
