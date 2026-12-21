@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Changed
+- A bridge without exposed numbers now reaches only extensions, ring groups, queues, IVR menus and
+  call flows from the other side. Paging groups, intercom, voicemail, conference rooms, park slots,
+  fax numbers and every other kind of number need to be in the bridge's exposed numbers. To let
+  people on the other server page or leave voicemail here, add those numbers to the bridge
+  (#2229).
+
 ### Fixed
 - Images, server builds, sound packs, the speech engine and meeting dial-in download from
   `ghcr.io/neo-stk` again: the organisation is called neo-stk now, and the registry answers the

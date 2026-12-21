@@ -60,8 +60,10 @@ test.describe('Bridges', () => {
 		const munich = links(page).getByRole('row', { name: /Munich branch/ });
 		await expect(munich).toContainText('198.51.100.40');
 		await expect(munich).toContainText('Off');
-		// Limited to Sales, so it does not reach every number (#471)
-		await expect(munich).toContainText('Reaches the extensions of Sales');
+		// Limited to Sales, so it reaches only its numbers (#471)
+		await expect(munich).toContainText(
+			'Reaches extensions, ring groups, queues, IVR menus and call flows of Sales'
+		);
 		await expectNoAxeViolations(page);
 	});
 

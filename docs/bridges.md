@@ -62,8 +62,8 @@ answered by the API.
 |---|---|
 | `prefix` | One to four digits, not starting with 0, that people here dial before a number of the other side. It must not overlap another bridge's prefix or start a number of the number space, must not start like the country's national or international prefix, and no emergency number or help line may start with it, of the server's country or of a site's own (Germany: 116; with a site in France: 3 and 39 too). A help line never goes across a bridge whatever the prefix, also behind an outside line or after a change of country: it goes out through the outbound rules. The prefix is checked when it is set, so a bridge saved before can still be renamed and switched off. In a country without a national prefix (Italy, Luxembourg), where every national number is dialled as it is, it must not start or lie inside a range of the country's number plan either: its mobile and service ranges (Italy: 3, 800; Luxembourg: 621, 691, 800). Numbers the plan does not list, such as Luxembourg's landlines, are not checked: pick a prefix no number of the country starts with. |
 | `send_prepend` | Digits put before each number that goes across, for another side whose numbers need a lead digit. Usually empty. |
-| `exposed` | The internal numbers calls from the other side may reach: numbers and ranges such as `200-299,301`. Empty is every internal number. |
-| `department_id` | A bridge limited to a department: only its people may call across, and calls from there reach only its numbers. Without `exposed` that is its extensions, ring groups, queues, menus and call flows; anything else, such as its paging groups, intercom, voicemail menu and conference rooms, only when the number is in `exposed`. Null is every department. Deleting the department deletes the bridge. |
+| `exposed` | The internal numbers calls from the other side may reach: numbers and ranges such as `200-299,301`. Empty is the extensions, ring groups, queues, menus and call flows; every other kind (paging groups, intercom, voicemail boxes and the voicemail menu, conference rooms, meeting dial-in, park slots and codes, fax numbers, Discord channels, route points, queue and hot desk codes, office hours codes) is reached only when its number is in the list. A number in the list is reached whatever its kind. |
+| `department_id` | A bridge limited to a department: only its people may call across, and calls from there reach only its numbers, by the same rule as `exposed`. Null is every department. Deleting the department deletes the bridge. |
 | `call_limit` | Calls at once in both directions; 0 for no limit. A call over the limit is refused with a busy cause. |
 | `max_hops` | How many servers a call may have passed before it is refused; 0 for the default of 4. |
 | `inbound`, `outbound`, `enabled` | Take calls from the other side, send calls there, and the bridge as a whole. |
@@ -86,7 +86,7 @@ outside calls may still call across. Emergency calls never use a bridge.
 - the call is over the bridge's limit (busy),
 - the number is not in `exposed`, or not an internal number,
 - the bridge is limited to a department and the number belongs to another one,
-- the bridge is limited to a department, has no `exposed` list, and the number is not an extension, ring group, queue, menu or call flow,
+- the bridge has no `exposed` list and the number is not an extension, ring group, queue, menu or call flow,
 - the call went in a circle or passed too many servers (below).
 
 The caller's number gets the prefix (`95` and `201` show as `95201`), so a phone can call back by
@@ -142,14 +142,16 @@ makes a new password and deletes.
 ## Tests
 
 - `engine/bridge_test.go`: the longest prefix, the prefix off and `send_prepend` on, the caller ID,
-  the refusals in (not exposed, department, limit), the path header out, a call that comes back
-  and the hop limit, emergency calls that skip bridges.
+  the refusals in (not exposed, department, limit), every kind of number with and without
+  `exposed`, the path header out, a call that comes back and the hop limit, emergency calls that
+  skip bridges.
 - `bridges/bridges_test.go`: the checks, the code round trip, the own code, the number space check.
 - `asterisk/astconf`: the `peer` trunk in the sample configuration, checked against Asterisk 24.
 - `console/bridges_routes_test.go`: permissions, step-up, the audit entries, the answers.
 - `calls/bridge_test.go`: two sandboxed NeoPBX servers, each with its own Asterisk, paired
   through the API; a phone on each side calls the other across the bridge and both hear the other's
-  tone; a number the other side does not expose is refused ([call-tests.md](call-tests.md)).
+  tone; a number the other side does not expose is refused, and so is a paging group when the
+  bridge has no `exposed` list ([call-tests.md](call-tests.md)).
 - `web-ui/e2e/bridges/bridges.spec.ts`: the page against the seeded server.
 - The contract suite's group `bridges`.
 
