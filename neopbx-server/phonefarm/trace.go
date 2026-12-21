@@ -20,11 +20,28 @@ import (
 // address of the connection. Outgoing TCP and TLS connections have a local
 // port of their own; the tracer learns it from the top Via of the first
 // request a phone writes on it.
+//
+// UDP and TCP sockets have ports of their own: a UDP phone and a TCP, TLS
+// or WebSocket phone of a parallel test can hold the same address and
+// port. The table keys each address by the kind of socket, so neither
+// phone takes the other's messages or, when it closes, its entry (#589).
 
 var (
 	traceMu   sync.Mutex
-	traceAddr = map[string]*Phone{}
+	traceAddr = map[traceKey]*Phone{}
 )
+
+// traceKey is a local address with the kind of socket it belongs to.
+type traceKey struct {
+	udp  bool
+	addr string
+}
+
+// sipgo names the transport of a traced message UDP, TCP or WS; TLS and
+// WSS are carried over TCP like the others but UDP.
+func traceKeyOf(transport, addr string) traceKey {
+	return traceKey{udp: strings.EqualFold(transport, "udp"), addr: addr}
+}
 
 // init turns on sipgo's message tracing for the whole process and
 // silences its process-wide fallback logger; each phone passes its own
@@ -45,7 +62,7 @@ func init() {
 
 func registerTrace(addr string, p *Phone) {
 	traceMu.Lock()
-	traceAddr[addr] = p
+	traceAddr[traceKeyOf(p.network, addr)] = p
 	traceMu.Unlock()
 }
 
@@ -63,14 +80,14 @@ type farmTracer struct{}
 
 // The trace names the phone's own transport: sipgo reports TLS as TCP.
 
-func (farmTracer) SIPTraceRead(_, laddr, raddr string, msg []byte) {
-	if p := tracePhone(laddr, nil); p != nil {
+func (farmTracer) SIPTraceRead(transport, laddr, raddr string, msg []byte) {
+	if p := tracePhone(transport, laddr, nil); p != nil {
 		p.logf("sip: received over %s from %s\n%s", strings.ToUpper(p.network), raddr, indent(msg))
 	}
 }
 
-func (farmTracer) SIPTraceWrite(_, laddr, raddr string, msg []byte) {
-	if p := tracePhone(laddr, msg); p != nil {
+func (farmTracer) SIPTraceWrite(transport, laddr, raddr string, msg []byte) {
+	if p := tracePhone(transport, laddr, msg); p != nil {
 		p.logf("sip: sent over %s to %s\n%s", strings.ToUpper(p.network), raddr, indent(msg))
 	}
 }
@@ -78,16 +95,17 @@ func (farmTracer) SIPTraceWrite(_, laddr, raddr string, msg []byte) {
 // A request a phone writes names the phone in its top Via, and wins over
 // what the tracer knew of the local address: a closed connection's port
 // can come back as another phone's outgoing connection (#784).
-func tracePhone(laddr string, written []byte) *Phone {
+func tracePhone(transport, laddr string, written []byte) *Phone {
 	traceMu.Lock()
 	defer traceMu.Unlock()
+	local := traceKeyOf(transport, laddr)
 	if sentBy := topVia(written); sentBy != "" && sentBy != laddr {
-		if p, ok := traceAddr[sentBy]; ok {
-			traceAddr[laddr] = p
+		if p, ok := traceAddr[traceKeyOf(transport, sentBy)]; ok {
+			traceAddr[local] = p
 			return p
 		}
 	}
-	return traceAddr[laddr]
+	return traceAddr[local]
 }
 
 // topVia returns the sent-by host:port of the first Via header of a raw

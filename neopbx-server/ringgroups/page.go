@@ -135,6 +135,9 @@ func (p *pageApp) join(c *engine.Call, leg *engine.Leg) {
 	}
 	p.joined[leg] = true
 	if !p.started {
+		// A caller who is up already heard the ringing tone inside the
+		// call: it stops before the page starts (#2588)
+		c.StopRingingCaller()
 		if err := c.Join(c.Caller(), false); err != nil {
 			c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 			return
@@ -183,7 +186,7 @@ func (p *pageApp) Timer(c *engine.Call, name string) {
 	}
 }
 
-func (p *pageApp) Leave(c *engine.Call) {}
+func (p *pageApp) Leave(c *engine.Call) { c.StopRingingCaller() }
 
 func (p *pageApp) live(c *engine.Call, state string) {
 	p.rt.publish(EventPagingCall, map[string]string{"paging_group_id": idText(p.g.ID), "department_id": idText(p.g.DepartmentID),

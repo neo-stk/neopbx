@@ -442,6 +442,7 @@ func (a *ringGroupApp) noAnswer(c *engine.Call) {
 }
 
 func (a *ringGroupApp) Leave(c *engine.Call) {
+	c.StopRingingCaller()
 	cause, legResult := asterisk.CauseNormal, engine.LegCancelled
 	if a.winner != nil || c.PickedUp() {
 		cause, legResult = asterisk.CauseAnsweredElsewhere, engine.LegAnsweredElsewhere
