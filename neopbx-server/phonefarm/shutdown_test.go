@@ -169,3 +169,67 @@ func TestNoCallStartsWhileThePhoneStops(t *testing.T) {
 	}
 	alice.Close()
 }
+
+// A phone that closes while its own call still rings ends the call without
+// waiting for an answer to a CANCEL: the CANCEL's transaction ends with
+// the phone's transport, and sipgo then read the missing answer to it and
+// took the whole test binary down (#74). The far side here rings and
+// never answers the CANCEL, so the CANCEL is still open when the phone
+// closes.
+func TestClosingAPhoneWhileItsCallRingsEndsTheCall(t *testing.T) {
+	peer, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	caller, err := NewPhone(Config{User: "leaving"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer caller.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	out, err := caller.Dial(ctx, "sip:ringing@"+peer.LocalAddr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 65535)
+	if err := peer.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	n, from, err := peer.ReadFrom(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 180 Ringing with the INVITE's Via, From, To, Call-ID and CSeq
+	var ringing strings.Builder
+	ringing.WriteString("SIP/2.0 180 Ringing\r\n")
+	for _, line := range strings.Split(string(buf[:n]), "\r\n") {
+		name, _, _ := strings.Cut(line, ":")
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "via", "from", "call-id", "cseq":
+			ringing.WriteString(line + "\r\n")
+		case "to":
+			ringing.WriteString(line + ";tag=ringing\r\n")
+		}
+	}
+	ringing.WriteString("Content-Length: 0\r\n\r\n")
+	if _, err := peer.WriteTo([]byte(ringing.String()), from); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.WaitRinging(ctx); err != nil {
+		t.Fatal(err)
+	}
+	closed := make(chan struct{})
+	go func() { caller.Close(); close(closed) }()
+	select {
+	case <-closed:
+	case <-ctx.Done():
+		t.Fatal("the phone did not close")
+	}
+	select {
+	case <-out.inviteDone:
+	case <-ctx.Done():
+		t.Fatal("the call of a closed phone did not end")
+	}
+}

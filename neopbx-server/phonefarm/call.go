@@ -256,6 +256,31 @@ func (p *Phone) dial(ctx context.Context, target string, headers ...sip.Header) 
 	return c, nil
 }
 
+// sipgoWaitAnswer is sipgo's WaitAnswer, safe from one fault of sipgo
+// v1.7.4 and v1.7.5 (#74): when the phone closes while a CANCEL of the call
+// waits for its answer, closing the transport ends the CANCEL's transaction,
+// and ClientTx.Terminate marks it done before it sets the error. Do then
+// returns no answer and no error, and inviteCancel reads the answer's
+// status code. The panic is taken only while the phone is stopping, and the
+// call ends as it does when Do sees the error.
+func (c *Call) sipgoWaitAnswer(ctx context.Context, opts sipgo.AnswerOptions) (err error) {
+	defer func() {
+		r := recover()
+		if r == nil {
+			return
+		}
+		c.p.mu.Lock()
+		stopping := c.p.stopping
+		c.p.mu.Unlock()
+		if !stopping {
+			panic(r)
+		}
+		c.logf("sipgo lost the answer to the CANCEL while the phone closed: %v", r)
+		err = sip.ErrTransactionCanceled
+	}()
+	return c.cs.WaitAnswer(ctx, opts)
+}
+
 func (p *Phone) window() int {
 	return int(p.cfg.StableWindow / (20 * time.Millisecond))
 }
@@ -263,7 +288,7 @@ func (p *Phone) window() int {
 // waitAnswer follows an outgoing INVITE to its final response.
 func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 	defer close(c.inviteDone)
-	err := c.cs.WaitAnswer(ctx, sipgo.AnswerOptions{
+	err := c.sipgoWaitAnswer(ctx, sipgo.AnswerOptions{
 		Username: c.p.authUser(),
 		Password: c.p.cfg.Password,
 		OnResponse: func(res *sip.Response) error {
