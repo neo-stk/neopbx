@@ -1,6 +1,6 @@
 # Upstream
 
-server.go, pipeline.go and routes.go are written new after neodeskapp/neodesk `neodesk-server/console/server.go`, `pipeline.go` and `routes.go` at commit 48f6d3f3d.
+server.go, pipeline.go and routes.go are written new after neo-stk/neodesk `neodesk-server/console/server.go`, `pipeline.go` and `routes.go` at commit 48f6d3f3d.
 
 Kept: one handler with the steps in NeoDesk's order, sockets that skip the pipeline, the HTTP metrics labelled by the route that answered or would have, and the list of route groups in routes.go.
 

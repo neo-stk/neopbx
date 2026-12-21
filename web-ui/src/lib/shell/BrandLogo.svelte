@@ -1,6 +1,6 @@
 <!--
   The NeoPBX logo, from the files of the branding repository
-  (static/img/brand, copied unchanged from neodeskapp/branding neopbx/svg):
+  (static/img/brand, copied unchanged from neo-stk/branding neopbx/svg):
   the version for the background the console shows, light or dark.
 
   name: the app name. "NeoPBX" (or empty) draws the full logo; any other

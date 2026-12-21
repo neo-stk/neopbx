@@ -355,7 +355,7 @@ hand. The Helm chart runs no SFU and leaves meetings off ([kubernetes.md](kubern
 Dial-in by phone runs natively with LiveKit SIP and Valkey as units of their own (#2257), from
 NeoPBX's builds of them: the tarballs `neopbx-livekit-sip-1.25.0-linux-ARCH.tar.gz` and
 `neopbx-valkey-9.1.4-linux-ARCH.tar.gz`, published in the public packages
-`ghcr.io/neodeskapp/neopbx-livekit-sip` and `ghcr.io/neodeskapp/neopbx-valkey`. `neopbx.sh` pins each
+`ghcr.io/neo-stk/neopbx-livekit-sip` and `ghcr.io/neo-stk/neopbx-valkey`. `neopbx.sh` pins each
 tarball's SHA-256. A native server started by hand without `neopbx.sh` refuses
 `NEOPBX_MEETINGS_DIAL_IN` with an error that names Docker. With dial-in on, `install` and `update`
 do the following:
@@ -417,7 +417,7 @@ into it, and `SOURCE` with the commit and the command that builds it again. The 
 bundled builds builds and checks them for a pull request that changes `install/bundled/`. The check
 runs them on Debian 12 and 13 and Ubuntu 22.04 and 24.04, including Valkey on 127.0.0.1 with a
 password, no persistence and a memory limit. On main it publishes them as
-`ghcr.io/neodeskapp/neopbx-NAME:<version>-<recipe hash>-linux-ARCH` (`install/bundled/ref.sh`): one
+`ghcr.io/neo-stk/neopbx-NAME:<version>-<recipe hash>-linux-ARCH` (`install/bundled/ref.sh`): one
 blob per tarball, so the digest is the tarball's SHA-256. A published tag never moves, and a pull request
 after the recipe's pins the new digests in `install/neopbx.sh`. CI's native install
 downloads them by those pins for its dial-in part.

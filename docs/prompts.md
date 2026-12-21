@@ -174,7 +174,7 @@ licences. The archive is the same bytes for the same files: sorted entries, a fi
 gzip name.
 
 On main the workflow pushes a pack whose version the registry lacks as an OCI artifact into the
-server's package, `ghcr.io/neodeskapp/neopbx:sounds-<name>-<version>` (one blob, so the registry
+server's package, `ghcr.io/neo-stk/neopbx:sounds-<name>-<version>` (one blob, so the registry
 digest is the file's SHA-256), and commits the new digests into `prompts/packs.json`. The image
 build (`docker/Dockerfile`, stage `sounds`) fetches every pack the lock names by that digest with
 `docker/fetch-sounds.sh` and checks it; an install without Docker can run the same script. Packs

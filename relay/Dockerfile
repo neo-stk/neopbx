@@ -15,7 +15,7 @@ RUN apk add --no-cache ca-certificates \
     && addgroup -S -g 5062 relay && adduser -S -D -H -u 5062 -G relay relay
 COPY --from=build /out/neopbx-relay /usr/local/bin/neopbx-relay
 LABEL org.opencontainers.image.title="neopbx-relay" \
-    org.opencontainers.image.source="https://github.com/neodeskapp/neopbx" \
+    org.opencontainers.image.source="https://github.com/neo-stk/neopbx" \
     org.opencontainers.image.licenses="AGPL-3.0-or-later"
 USER relay
 ENV NEOPBX_RELAY_LISTEN=0.0.0.0:3379

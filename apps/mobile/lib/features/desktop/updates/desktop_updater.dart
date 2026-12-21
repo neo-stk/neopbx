@@ -291,7 +291,7 @@ class DesktopUpdater {
     required this._open,
     required this._key,
     this.packageDeadline = const Duration(minutes: 20),
-    this.source = 'https://api.github.com/repos/neodeskapp/neopbx/releases',
+    this.source = 'https://api.github.com/repos/neo-stk/neopbx/releases',
   });
 
   final AppVersion current;

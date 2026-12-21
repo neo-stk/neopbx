@@ -79,7 +79,7 @@ if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; 
 	out=$(refs)
 	check "compose takes the release's images by tag and digest" "yes yes" \
 		"$(grep -q "neopbx:[^@]*@$sd\$" <<<"$out" && echo yes || echo no) $(grep -q "neopbx-asterisk:[^@]*@$ad\$" <<<"$out" && echo yes || echo no)"
-	check "a tag set replaces the default whole, digest and all" "ghcr.io/neodeskapp/neopbx:dev" \
+	check "a tag set replaces the default whole, digest and all" "ghcr.io/neo-stk/neopbx:dev" \
 		"$(refs SERVER_TAG=dev | grep 'neopbx:')"
 fi
 out=$(PIN_SERVER_DIGEST=$sd PIN_ASTERISK_DIGEST=$ad bash "$install/pin-digests.sh" "$work/compose.yml" 2>&1)
@@ -175,16 +175,16 @@ check "release-tarballs.sh writes one checked tarball per image and architecture
 	"exit 0|files: neopbx-asterisk-image-linux-amd64.tar.gz neopbx-asterisk-image-linux-arm64.tar.gz neopbx-image-linux-amd64.tar.gz neopbx-image-linux-arm64.tar.gz" \
 	"$(grep '^exit' <<<"$out")|$(grep '^files:' <<<"$out")"
 check "each is copied by the pinned digest for its architecture, under the image's tag" "1 1 1 1" \
-	"$(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx@$sd docker-archive:[^ ]*neopbx-image-linux-amd64.tar:ghcr.io/neodeskapp/neopbx:[0-9A-Za-z.-]*\$" "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx@$sd .*:ghcr.io/neodeskapp/neopbx:[0-9A-Za-z.-]*\$" "$work/skopeo.log") $(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log")"
-out=$(FAKE_CONFIG="arm64 docker://ghcr.io/neodeskapp/neopbx@" rt)
+	"$(grep -c "override-arch amd64 docker://ghcr.io/neo-stk/neopbx@$sd docker-archive:[^ ]*neopbx-image-linux-amd64.tar:ghcr.io/neo-stk/neopbx:[0-9A-Za-z.-]*\$" "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neo-stk/neopbx@$sd .*:ghcr.io/neo-stk/neopbx:[0-9A-Za-z.-]*\$" "$work/skopeo.log") $(grep -c "override-arch amd64 docker://ghcr.io/neo-stk/neopbx-asterisk@$ad " "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neo-stk/neopbx-asterisk@$ad " "$work/skopeo.log")"
+out=$(FAKE_CONFIG="arm64 docker://ghcr.io/neo-stk/neopbx@" rt)
 check "a tarball holding another image than the index names stops the release, naming it" "exit 1 1" \
 	"$(grep '^exit' <<<"$out") $(grep -c 'neopbx-image-linux-arm64.tar holds sha256:.*, not sha256:' <<<"$out")"
-out=$(FAKE_TAG="amd64 docker://ghcr.io/neodeskapp/neopbx-asterisk" rt)
+out=$(FAKE_TAG="amd64 docker://ghcr.io/neo-stk/neopbx-asterisk" rt)
 check "a tarball under another tag stops the release" "exit 1 1" \
 	"$(grep '^exit' <<<"$out") $(grep -c 'neopbx-asterisk-image-linux-amd64.tar holds' <<<"$out")"
-out=$(FAKE_EMPTY="amd64 docker://ghcr.io/neodeskapp/neopbx@" rt)
+out=$(FAKE_EMPTY="amd64 docker://ghcr.io/neo-stk/neopbx@" rt)
 check "an empty tarball stops the release" "exit 1 1" "$(grep '^exit' <<<"$out") $(grep -c 'neopbx-image-linux-amd64.tar is empty' <<<"$out")"
-out=$(FAKE_FAIL="arm64 docker://ghcr.io/neodeskapp/neopbx-asterisk" rt)
+out=$(FAKE_FAIL="arm64 docker://ghcr.io/neo-stk/neopbx-asterisk" rt)
 check "a copy that fails stops the release and names the image" "exit 1 1" \
 	"$(grep '^exit' <<<"$out") $(grep -c "neopbx-asterisk@$ad for linux/arm64 could not be saved" <<<"$out")"
 out=$(FAKE_LOG=/dev/null SKOPEO=$work/skopeo IMAGETOOLS=$work/imagetools-raw bash "$install/release-tarballs.sh" "$install/compose.yml" "$work" 2>&1)
@@ -321,12 +321,12 @@ check "release.yml rewrites docs/ links to the tag blob URL and desktop-release.
 
 cat >"$work/notes.md" <<'EOF'
 - Relative ([install.md](docs/install.md)) and second ([updates.md](docs/updates.md#top)).
-- Already absolute ([accounts.md](https://github.com/neodeskapp/neopbx/blob/v1.0.0-rc.2/docs/accounts.md)).
+- Already absolute ([accounts.md](https://github.com/neo-stk/neopbx/blob/v1.0.0-rc.2/docs/accounts.md)).
 EOF
-GITHUB_REPOSITORY=neodeskapp/neopbx TAG=v1.0.0-rc.2 \
+GITHUB_REPOSITORY=neo-stk/neopbx TAG=v1.0.0-rc.2 \
 	bash -c 'sed -i "s|](docs/|](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/docs/|g" "$1"' _ "$work/notes.md"
 check "rewriting docs/ links leaves already-absolute links untouched" "0 3 0" \
-	"$(grep -c '](docs/' "$work/notes.md") $(grep -o '](https://github.com/neodeskapp/neopbx/blob/v1.0.0-rc.2/docs/' "$work/notes.md" | wc -l) $(grep -c 'blob/v1.0.0-rc.2/docs/https://' "$work/notes.md")"
+	"$(grep -c '](docs/' "$work/notes.md") $(grep -o '](https://github.com/neo-stk/neopbx/blob/v1.0.0-rc.2/docs/' "$work/notes.md" | wc -l) $(grep -c 'blob/v1.0.0-rc.2/docs/https://' "$work/notes.md")"
 
 [ "$failures" -eq 0 ] || { printf '%d failed\n' "$failures"; exit 1; }
 printf 'all passed\n'

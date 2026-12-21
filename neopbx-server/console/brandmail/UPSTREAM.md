@@ -14,4 +14,4 @@ What changed:
   configurable.
 
 `logo/logo-on-light-64h.png` is a copy of `neopbx/png/logo-on-light-64h.png` from
-neodeskapp/branding at commit a46653b, unchanged.
+neo-stk/branding at commit a46653b, unchanged.

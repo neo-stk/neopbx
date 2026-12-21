@@ -1,6 +1,6 @@
 # Upstream
 
-Written new for NeoPBX after neodeskapp/neodesk `neodesk-server/console/csrf` at commit 48f6d3f3d.
+Written new for NeoPBX after neo-stk/neodesk `neodesk-server/console/csrf` at commit 48f6d3f3d.
 
 NeoDesk's format (a plain SHA-256 of token and secret, cookie names __csrf and __csrf_h, the j: JSON cookie values, the _csrf body field) stays compatible with the Node console. NeoPBX starts clean: one cookie neopbx_csrf with the token and its HMAC-SHA256, the X-CSRF-Token header only, and a 403 in the answer envelope.
 

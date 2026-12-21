@@ -218,7 +218,7 @@ generic parts:
    and a "Remote session" link each. The link opens NeoDesk's console at `/remote/<device id>`: no
    credentials cross, the person signs in to NeoDesk as usual. The test dialog of the console page
    shows the same.
-4. **NeoDesk's side** is in neodeskapp/neodesk: a "NeoPBX" entry under integrations with the server
+4. **NeoDesk's side** is in neo-stk/neodesk: a "NeoPBX" entry under integrations with the server
    address and an API token, phone numbers as click to call, and a notice for an incoming call.
 5. **Sign-in.** Both products are OpenID Connect clients ([identity.md](identity.md)), so one
    identity provider signs people into both. Register two applications at the provider, one per

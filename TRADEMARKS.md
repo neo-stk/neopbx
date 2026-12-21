@@ -36,5 +36,5 @@ Ask at [support@neode.sk](mailto:support@neode.sk).
 ## Logo files
 
 The logo files and the rules for colours and spacing are in
-[neodeskapp/branding](https://github.com/neodeskapp/branding). Use them
+[neo-stk/branding](https://github.com/neo-stk/branding). Use them
 unchanged.

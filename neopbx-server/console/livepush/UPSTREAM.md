@@ -1,6 +1,6 @@
 # Upstream
 
-Follows the pattern of neodeskapp/neodesk, `neodesk-server/console/statuspush`, at commit 48f6d3f3d:
+Follows the pattern of neo-stk/neodesk, `neodesk-server/console/statuspush`, at commit 48f6d3f3d:
 a service that reads the event bus, keeps the open sockets with the account of each, sends a
 message only to the accounts that may see it, and checks every open socket's session again on a
 timer.

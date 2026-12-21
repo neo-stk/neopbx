@@ -1,6 +1,6 @@
 # Upstream
 
-Written after neodeskapp/neodesk `neodesk-server/console/routes/auth/oidc.go` (authorize,
+Written after neo-stk/neodesk `neodesk-server/console/routes/auth/oidc.go` (authorize,
 callback, session) and `console/routes/settings/routes.go` (the OIDC and directory settings) at
 commit 48f6d3f3d.
 

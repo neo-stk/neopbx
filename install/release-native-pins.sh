@@ -4,7 +4,7 @@
 # --download, which takes the pinned build. Main's pins name the build of
 # main before the release commit, since a commit cannot hold its own pins.
 #
-# The server's single-blob artifacts ghcr.io/neodeskapp/neopbx:VERSION-linux-
+# The server's single-blob artifacts ghcr.io/neo-stk/neopbx:VERSION-linux-
 # amd64 and -arm64, which Docker publish pushed for the release commit, are
 # read without signing in and must name COMMIT as their revision. Asterisk's
 # pins stay as main has them, and must belong to the recipe in this
@@ -18,7 +18,7 @@ commit=${2:?usage: release-native-pins.sh VERSION COMMIT}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 registry=${REGISTRY:-ghcr.io}
-server_repo=neodeskapp/neopbx
+server_repo=neo-stk/neopbx
 
 token=$(curl -fsS --retry 3 "https://$registry/token?scope=repository:$server_repo:pull" | jq -r .token)
 # blob ARCH: the one blob of the server's artifact for ARCH, after checking

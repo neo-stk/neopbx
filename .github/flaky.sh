@@ -19,7 +19,7 @@ if ! [[ "$days" =~ ^[0-9]+$ ]] || [ "$days" -lt 1 ] || [ "$days" -gt 30 ]; then
     echo "flaky.sh: days is a number from 1 to 30" >&2
     exit 2
 fi
-repo="${FLAKY_REPO:-neodeskapp/neopbx}"
+repo="${FLAKY_REPO:-neo-stk/neopbx}"
 cache="${FLAKY_CACHE:-${TMPDIR:-/tmp}/neopbx-flaky}"
 mkdir -p "$cache/jobs" "$cache/logs"
 since="$(date -u -d "$days days ago" +%Y-%m-%d 2>/dev/null || date -u -v-"$days"d +%Y-%m-%d)"

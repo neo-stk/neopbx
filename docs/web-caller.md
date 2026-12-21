@@ -102,7 +102,7 @@ reconnecting and connects again.
 | 4000 | server | replaced: a newer socket of the device took over | stop |
 | 4010 | client | coming back: the client gives up a socket that stalled and opens a new one at once | the server leaves the connection to Asterisk to the keeper, as at its own stop, for the new socket; without one within 30 seconds the keeper ends it |
 | 4012 | server | the server restarts and the SIP keeper holds this device's connection to Asterisk and its registration | reconnect every half second, keep the phone shown as ready for up to 30 seconds, calls stay as they are; a call placed meanwhile waits up to 5 seconds for the socket; an emergency call goes out on a system whose socket is up at once, else waits up to 20 seconds for the first system that can place it, this one included the moment its socket is back |
-| 4013 | server | moved: the device had no call, and the server moves it off a SIP keeper an update drains ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)) | reconnect at once and register; the keeper parks the old connection meanwhile. A client that takes it as a lost connection comes back later, which works too |
+| 4013 | server | moved: the device had no call, and the server moves it off a SIP keeper an update drains ([#2319](https://github.com/neo-stk/neopbx/issues/2319)) | reconnect at once and register; the keeper parks the old connection meanwhile. A client that takes it as a lost connection comes back later, which works too |
 | 4401 | server | signed out | stop, signed out |
 | 4403 | server | the device is disabled | stop |
 | 4404 | server | the device was removed | stop |
@@ -152,7 +152,7 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   A browser that does not come back within the 30 seconds ends as before.
 - `neopbx-server sip-keeper status` prints how many connections the keeper holds (`--json`: also
   its version, its start and whether it drains). An install has two keeper slots, `sock` and
-  `sock-b` in the same folder ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)). An
+  `sock-b` in the same folder ([#2319](https://github.com/neo-stk/neopbx/issues/2319)). An
   update restarts or recreates the server alone, then starts the new keeper in the free slot and,
   once it answers, drains the keeper in the other (`sip-keeper drain`): that one takes no new
   device and ends once it holds no connection (in Docker it closes its socket and waits idle
@@ -175,7 +175,7 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   ([install.md](install.md)).
 - The server moves idle devices off a keeper an update drains, and off a keeper from before the
   second slot while a newer one runs, so the old keeper empties without anyone signing out
-  ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)). It looks every 10 seconds and moves
+  ([#2319](https://github.com/neo-stk/neopbx/issues/2319)). It looks every 10 seconds and moves
   one device at a time, a second apart.
   - **Calm first:** nothing moves within an hour of the server's start, of the engine's last
     connect to Asterisk, or of a call seen in Asterisk's failsafe, nor while the engine is not
@@ -233,16 +233,16 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   half second, keep the phone shown as ready for up to 30 seconds (the keeper's time), and only
   then show it as reconnecting. A 1001 is a lost connection to them. A final close (4000, 4401,
   4403, 4404) or a refused sign-in during those seconds ends the wait at once. Their log says
-  `sip_step serverRestart` ([#2311](https://github.com/neodeskapp/neopbx/issues/2311)).
+  `sip_step serverRestart` ([#2311](https://github.com/neo-stk/neopbx/issues/2311)).
   They take 4013 (moved to a newer keeper) the same way, with the first new socket at once, so
-  the person sees nothing ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
+  the person sees nothing ([#2319](https://github.com/neo-stk/neopbx/issues/2319)).
 - An app whose new socket gets no answer to its first REGISTER within 6 seconds (12, 24, then 48
   after each such stall) gives it up with 4010 and opens another at once, so the keeper keeps the
   device's connection to Asterisk for it. It never does while a call is up.
 - In the desktop and phone apps, a call goes on while their socket is down in a restart, a
   ringing one too: its answer comes on the new socket. What the person does meanwhile waits for
   that socket and goes out on it, hang-ups first
-  ([#2324](https://github.com/neodeskapp/neopbx/issues/2324)):
+  ([#2324](https://github.com/neo-stk/neopbx/issues/2324)):
   - A hang-up ends the call in the app at once. Its BYE (a ringing call's CANCEL, a declined
     call's refusal) has no time limit while the app runs, and moves to any new socket, also one
     the app opens itself after a network change. When the restart's 30 seconds pass without a
@@ -264,7 +264,7 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   - A call that rings while the app gives up its socket itself (a network change) keeps its
     dialog: the app closes the old socket with 4010, so the keeper keeps Asterisk's side for the
     new one, and the answer comes there. With no answer at all for 3 minutes it ends with its
-    CANCEL ([#2370](https://github.com/neodeskapp/neopbx/issues/2370)).
+    CANCEL ([#2370](https://github.com/neo-stk/neopbx/issues/2370)).
   - An emergency number that rings while its socket is down says after 5 seconds that it may not
     have gone out and to use another phone if possible, until the socket is back or "not placed"
     replaces it. Emergency notices stay until closed; other notices wait behind them.
@@ -511,7 +511,7 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
 - **It gives up.** A call that has not recovered after 30 seconds is hung up and ends as `network`.
   The registration keeps trying, so the phone comes back by itself.
 - **The server restarts** (4012: the SIP keeper holds the connection to Asterisk,
-  [#2356](https://github.com/neodeskapp/neopbx/issues/2356)). The web caller's socket for JsSIP
+  [#2356](https://github.com/neo-stk/neopbx/issues/2356)). The web caller's socket for JsSIP
   (`keptsocket.ts`) keeps the change of WebSocket from JsSIP for up to 28 seconds: two less than
   the keeper's 30, which it counts from its own side's close, just before the 4012. JsSIP keeps
   every session and transaction, ringing calls both ways included. Calls stay as they are, with
@@ -536,7 +536,7 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
   cannot go out puts the call back as it was and says it did not go through. An answer that
   could not go out ends the call here only, never shown as connected. A transfer does not wait:
   it says the network error. The words are the apps'
-  ([#2324](https://github.com/neodeskapp/neopbx/issues/2324)).
+  ([#2324](https://github.com/neo-stk/neopbx/issues/2324)).
 - **An emergency call while the socket is down.** One still dialling or ringing out says after 5
   seconds that it may not have gone out and to use another phone if possible. The notice goes
   once the socket is back; when the 28 seconds end, "The emergency call did not go out" replaces
@@ -790,7 +790,7 @@ sandbox network (internal: no route out)
 | two browsers of one person (`devices.spec.ts`) | both ring; the one that answers takes the call and the other ends as answered elsewhere; a decline in one declines in both |
 | Move this call, Take it here (`devices.spec.ts`) | the browser's call moves to Ada's desk phone, and a call on the desk phone comes to the browser, which answers by itself; audio checked both ways. The page's own calls and devices are answered by the spec, because the harness's console has no store of Ada's devices; the moves go through the harness's engine |
 | (the first spec) | axe finds no violation on the test page during a call |
-| the server restarts during a call (`restart.spec.ts`, [#2356](https://github.com/neodeskapp/neopbx/issues/2356)) | a hold, a resume and a hang-up made while the console is down go out once it is back; a call that rang through the restart is answered in the browser; a call ringing out through it is answered by the phone or cancelled from the browser; after the restart the call stays as it is and the keeper keeps its connection to Asterisk |
+| the server restarts during a call (`restart.spec.ts`, [#2356](https://github.com/neo-stk/neopbx/issues/2356)) | a hold, a resume and a hang-up made while the console is down go out once it is back; a call that rang through the restart is answered in the browser; a call ringing out through it is answered by the phone or cancelled from the browser; after the restart the call stays as it is and the keeper keeps its connection to Asterisk |
 | the server is down longer than the keeper waits | a hang-up says nothing for the window's 28 seconds, then says the other side may still be connected, and the BYE ends the phone's call well before Asterisk's 45 second audio timeout would, which the web caller says once it went out; a call ringing out ends after the 28 seconds and its CANCEL stops the phone ringing once the server is back |
 | the web caller renews its socket | the old socket closes with 4010 and the keeper ends no connection to Asterisk; the call goes on and both hear each other |
 

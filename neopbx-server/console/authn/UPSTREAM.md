@@ -1,6 +1,6 @@
 # Upstream
 
-Written after neodeskapp/neodesk `neodesk-server/console/authn` and the password and second
+Written after neo-stk/neodesk `neodesk-server/console/authn` and the password and second
 factor parts of `neodesk-server/auth` at commit 48f6d3f3d.
 
 ## What changed

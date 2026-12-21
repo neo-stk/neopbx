@@ -525,7 +525,7 @@ NeoPBX's prompts in %s, spoken by the voice %s and made with
 - Engine: %s, %s. It ran at build time only; this pack holds its output.
 
 The texts are NeoPBX's prompt catalogue (AGPL-3.0, neopbx-server/prompts in
-https://github.com/neodeskapp/neopbx). manifest.json lists every sound with
+https://github.com/neo-stk/neopbx). manifest.json lists every sound with
 its text and checksums.
 `, m.Name, m.Version, m.Language, v.Name, e.Name, e.Version, v.Model, v.ModelURL, v.ModelSHA256,
 		v.Licence, v.Dataset, v.DatasetURL, v.DatasetLicence, e.Name, e.Licence)

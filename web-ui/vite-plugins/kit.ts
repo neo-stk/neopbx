@@ -1,5 +1,5 @@
 /**
- * The shared UI kit is the git submodule web-ui/kit (neodeskapp/ui). A
+ * The shared UI kit is the git submodule web-ui/kit (neo-stk/ui). A
  * checkout without it (git worktree add, a clone without
  * --recurse-submodules) gets it here, before Vite, vitest or svelte-kit
  * sync read a single import; when that fails, the one line says what to run.

@@ -5,7 +5,7 @@
 # it with a site made in the console (docs/sbc.md). The console shows the
 # whole line:
 #
-#   curl -fsSL https://raw.githubusercontent.com/neodeskapp/neopbx/main/install/sbc/install.sh |
+#   curl -fsSL https://raw.githubusercontent.com/neo-stk/neopbx/main/install/sbc/install.sh |
 #     sudo sh -s -- --version 0.0.80 --server https://pbx.example.com --code KQ7M-2XJD-...
 #
 # What it does: puts the binary for this machine (amd64, arm64 or armv7)
@@ -14,7 +14,7 @@
 # in a folder of 0700) and starts the gateway. Run again, it replaces the
 # binary and the unit and keeps the pairing.
 #
-# The binary comes from ghcr.io/neodeskapp/neopbx:<version>-sbc-linux-<arch>,
+# The binary comes from ghcr.io/neo-stk/neopbx:<version>-sbc-linux-<arch>,
 # where the publish workflow puts it, and is checked against the digest the
 # registry names for it. --from installs a binary you have instead.
 
@@ -25,7 +25,7 @@ UNIT=/etc/systemd/system/neopbx-sbc.service
 STATE=/var/lib/neopbx-sbc
 USER_NAME=neopbx-sbc
 REGISTRY=ghcr.io
-REPO=neodeskapp/neopbx
+REPO=neo-stk/neopbx
 
 usage() {
 	cat <<'EOF'
@@ -167,7 +167,7 @@ cat >"$UNIT.new" <<'UNIT'
 # script equal to this file.
 [Unit]
 Description=NeoPBX remote site gateway
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/sbc.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/sbc.md
 After=network-online.target
 Wants=network-online.target
 # Not paired yet: nothing to run. neopbx-sbc pair writes the file.

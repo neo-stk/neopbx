@@ -328,11 +328,16 @@ func TestServeAnswersAndStops(t *testing.T) {
 	if res, err := http.Get("http://" + addr + "/metrics"); err != nil || res.StatusCode != 404 {
 		t.Errorf("metrics with -metrics=off: %v %v", res, err)
 	}
+	// The page is the placeholder of a binary without the web app (it names
+	// the product) or the built app's index.html (its root element; the
+	// title is set at runtime).
 	page, err := http.Get("http://" + addr + "/")
-	if err == nil {
+	if err != nil {
+		t.Errorf("/: %v", err)
+	} else {
 		b, _ := io.ReadAll(page.Body)
 		page.Body.Close()
-		if page.StatusCode != 200 || !strings.Contains(string(b), "NeoPBX") {
+		if page.StatusCode != 200 || !(strings.Contains(string(b), "NeoPBX") || strings.Contains(string(b), `id="app-root"`)) {
 			t.Errorf("/: %d %q", page.StatusCode, b)
 		}
 	}

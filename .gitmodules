@@ -1,4 +1,4 @@
 [submodule "web-ui/kit"]
 	path = web-ui/kit
-	url = https://github.com/neodeskapp/ui
+	url = https://github.com/neo-stk/ui
 	branch = main

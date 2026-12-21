@@ -25,7 +25,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.0.1-dev.1"
+VERSION="1.0.1-dev.3"
 # The script's folder; the current one when it comes through a pipe
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || SCRIPT_DIR=$PWD
 
@@ -33,7 +33,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || SCRI
 RELEASE_KEY="-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAQFt6U8jEDRTL3/8aPE20bzftW8H5i4O0rSdeSU2tsaY=
 -----END PUBLIC KEY-----"
-RELEASES_URL=${RELEASES_URL:-https://github.com/neodeskapp/neopbx/releases/download}
+RELEASES_URL=${RELEASES_URL:-https://github.com/neo-stk/neopbx/releases/download}
 
 # The fingerprint of Docker's repository key (docs.docker.com/engine/install)
 DOCKER_KEY_FINGERPRINT=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
@@ -84,7 +84,7 @@ On Docker Compose, where the images come from:
                       release's SHA256SUMS and SHA256SUMS.sig there
   --load-unchecked-images  With --images-from: load tarballs without a release's
                       SHA256SUMS, images you built or trust yourself
-  --pull              Pull them from ghcr.io/neodeskapp
+  --pull              Pull them from ghcr.io/neo-stk
   --release VERSION   Check and install a signed release (also with --native).
 
 Without Docker, two systemd units (--native), where the build comes from:
@@ -219,7 +219,7 @@ fetch_release() {
 	fi
 	verify_sums "$dir" "$dir/release-key.pub" ||
 		die "The signature of the release $version does not check. Nothing was installed." \
-			"Someone may have changed its files; report it at github.com/neodeskapp/neopbx/issues."
+			"Someone may have changed its files; report it at github.com/neo-stk/neopbx/issues."
 	for name in "$@"; do
 		curl -fsSL --proto '=https' --tlsv1.2 -o "$dir/$name" "$base/$name" || die "$name of the release $version could not be downloaded."
 		check_sum "$dir" "$name" || die "$name of the release $version does not match its signed checksum. Nothing was installed."
@@ -414,7 +414,7 @@ main() {
 	fi
 	if [ "$NATIVE" = true ]; then
 		[ -f "$SCRIPT_DIR/neopbx.sh" ] || die "neopbx.sh is not next to this script." \
-			"Run it from a checkout of github.com/neodeskapp/neopbx: sudo bash install/install.sh --native ..."
+			"Run it from a checkout of github.com/neo-stk/neopbx: sudo bash install/install.sh --native ..."
 		check_native
 		exec bash "$SCRIPT_DIR/neopbx.sh" "$verb" "${PASS[@]}"
 	fi
@@ -422,7 +422,7 @@ main() {
 	local manager="$SCRIPT_DIR/neopbx-docker.sh"
 	if [ ! -f "$manager" ] || [ ! -f "$SCRIPT_DIR/compose.yml" ]; then
 		die "neopbx-docker.sh and compose.yml are not next to this script." \
-			"Run it from a checkout of github.com/neodeskapp/neopbx: sudo bash install/install.sh ..."
+			"Run it from a checkout of github.com/neo-stk/neopbx: sudo bash install/install.sh ..."
 	fi
 	exec bash "$manager" "$verb" "${PASS[@]}"
 }
@@ -446,7 +446,7 @@ installer_fault() {
 	fi
 	printf '%sERROR:%s %s stopped at line %s: %s failed (status %s).\n' "$RED" "$NC" \
 		"$(basename "${BASH_SOURCE[1]:-$0}")" "$1" "$2" "$3" >&2
-	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neodeskapp/neopbx/issues\n' >&2
+	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neo-stk/neopbx/issues\n' >&2
 }
 
 # Sourced by the tests: functions only

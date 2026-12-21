@@ -174,15 +174,15 @@ the self-tests five times in a row with the race detector.
 
 ## Not covered yet
 
-- SRTP with DTLS ([#5](https://github.com/neodeskapp/neopbx/issues/5)), with ICE, as WebRTC needs it. The option `Media` names it; a
+- SRTP with DTLS ([#5](https://github.com/neo-stk/neopbx/issues/5)), with ICE, as WebRTC needs it. The option `Media` names it; a
   phone configured with it fails to start.
-- Opus ([#7](https://github.com/neodeskapp/neopbx/issues/7)). The `Codec` name exists; a phone configured with it fails to start.
-- Refreshing a registration before it expires ([#8](https://github.com/neodeskapp/neopbx/issues/8)). Tests run shorter than the
+- Opus ([#7](https://github.com/neo-stk/neopbx/issues/7)). The `Codec` name exists; a phone configured with it fails to start.
+- Refreshing a registration before it expires ([#8](https://github.com/neo-stk/neopbx/issues/8)). Tests run shorter than the
   300 seconds the phones ask for. Subscriptions refresh by hand (`Subscription.Refresh`).
-- Digest challenges on requests inside a call (re-INVITE, REFER, BYE) ([#8](https://github.com/neodeskapp/neopbx/issues/8)). Asterisk does not
+- Digest challenges on requests inside a call (re-INVITE, REFER, BYE) ([#8](https://github.com/neo-stk/neopbx/issues/8)). Asterisk does not
   challenge them by default.
 
-The rest is collected in [#9](https://github.com/neodeskapp/neopbx/issues/9):
+The rest is collected in [#9](https://github.com/neo-stk/neopbx/issues/9):
 
 - Sending DTMF with SIP INFO (receiving works), PRACK and reliable provisional responses, session
   timers, retrying a re-INVITE after 491, more than one media stream, video.

@@ -181,7 +181,7 @@ TLS 1.2 and 1.3 and refuses 1.0 and 1.1. A transport without `method` still spea
 
 ## The image
 
-`ghcr.io/neodeskapp/neopbx-asterisk:<ref>`, locally `neopbx-asterisk:dev`.
+`ghcr.io/neo-stk/neopbx-asterisk:<ref>`, locally `neopbx-asterisk:dev`.
 
 - Base `debian:13-slim` with `ca-certificates` from the base image's Debian snapshot, and the
   tarball unpacked to `/opt/neopbx/asterisk`. `/usr/share/doc/neopbx-asterisk/debian-packages.txt`
@@ -253,7 +253,7 @@ tarball as workflow artifacts with the same retention. The publish job checks th
 name the same bundle, this commit and the reference it publishes the bundle under.
 
 Runs on main also push the images by digest, then push the bundle as the OCI artifact
-`ghcr.io/neodeskapp/neopbx-asterisk:<ref>-source` and check that its blob digest is the one the
+`ghcr.io/neo-stk/neopbx-asterisk:<ref>-source` and check that its blob digest is the one the
 tarballs name, and only then tag the multi-arch image with the ref and check that each
 platform's labels name that source. They write the layer cache in the same package under
 `buildcache-amd64` and `buildcache-arm64`. Runs on other refs can read those caches and write
@@ -267,7 +267,7 @@ A new GHCR package is private. Workflows of this repository can still pull it wi
 `GITHUB_TOKEN` (`packages: read`), because the package is created by this repository's workflow
 and linked to it through the `org.opencontainers.image.source` label. To let anyone pull it, an
 organisation owner opens the package settings
-(github.com/orgs/neodeskapp/packages/container/neopbx-asterisk/settings) and changes the
+(github.com/orgs/neo-stk/packages/container/neopbx-asterisk/settings) and changes the
 visibility to public. The visibility covers the whole package, so the `-source` artifacts become
 public together with the images.
 
@@ -282,8 +282,8 @@ Each tarball and image names its source in `share/neopbx/buildinfo.txt` (in the 
 ```
 recipe_ref=24.0.0-<hash>
 recipe_commit=<git commit>
-recipe_url=https://github.com/neodeskapp/neopbx/tree/<git commit>/docker/asterisk
-source_ref=ghcr.io/neodeskapp/neopbx-asterisk:24.0.0-<hash>-source
+recipe_url=https://github.com/neo-stk/neopbx/tree/<git commit>/docker/asterisk
+source_ref=ghcr.io/neo-stk/neopbx-asterisk:24.0.0-<hash>-source
 source_digest=sha256:<SHA-256 of the bundle>
 source_file=neopbx-asterisk-24.0.0-<hash>-source.tar
 ```
@@ -292,13 +292,13 @@ source_file=neopbx-asterisk-24.0.0-<hash>-source.tar
 The image carries the same values in its labels:
 
 ```sh
-docker image inspect ghcr.io/neodeskapp/neopbx-asterisk:<ref> --format '{{json .Config.Labels}}'
+docker image inspect ghcr.io/neo-stk/neopbx-asterisk:<ref> --format '{{json .Config.Labels}}'
 ```
 
 Download the bundle with [oras](https://oras.land), by tag:
 
 ```sh
-oras pull ghcr.io/neodeskapp/neopbx-asterisk:<ref>-source
+oras pull ghcr.io/neo-stk/neopbx-asterisk:<ref>-source
 sha256sum neopbx-asterisk-<ref>-source.tar    # must equal source_digest
 ```
 
@@ -306,9 +306,9 @@ or with curl, by the digest in `buildinfo.txt` (the package must be public, or u
 `read:packages`):
 
 ```sh
-token=$(curl -fsS "https://ghcr.io/token?scope=repository:neodeskapp/neopbx-asterisk:pull" | jq -r .token)
+token=$(curl -fsS "https://ghcr.io/token?scope=repository:neo-stk/neopbx-asterisk:pull" | jq -r .token)
 curl -fL -H "Authorization: Bearer $token" -o neopbx-asterisk-<ref>-source.tar \
-  https://ghcr.io/v2/neodeskapp/neopbx-asterisk/blobs/sha256:<SHA-256 of the bundle>
+  https://ghcr.io/v2/neo-stk/neopbx-asterisk/blobs/sha256:<SHA-256 of the bundle>
 ```
 
 A tarball from a workflow run has the bundle next to it, as the artifact
@@ -388,7 +388,7 @@ Whoever passes the tarball or the image on, changed or not, takes on the same du
   that holds both), or, when offering the binary for download,
   offer the bundle from the same place (GPL-2.0 section 3, last paragraph, LGPL-2.1 sections 4 and
   6(d), GPL-3.0 section 6(d)). For an image copied to another registry, copy the source artifact
-  along: `oras copy ghcr.io/neodeskapp/neopbx-asterisk:<ref>-source <registry>/<name>:<ref>-source`.
+  along: `oras copy ghcr.io/neo-stk/neopbx-asterisk:<ref>-source <registry>/<name>:<ref>-source`.
 - A link to NeoPBX's registry alone is not enough for the GPL-2.0 parts: GPL-2.0 has no option for
   a third party's server, and section 3(c) needs a written offer, which NeoPBX does not make.
 - A modified build is a new recipe with its own ref; its build makes its own bundle with

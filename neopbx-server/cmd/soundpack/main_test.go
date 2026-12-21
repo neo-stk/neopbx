@@ -127,7 +127,7 @@ func TestTheLockReads(t *testing.T) {
 	if err := dec.Decode(&lock); err != nil {
 		t.Fatal(err)
 	}
-	if lock.Registry != "ghcr.io/neodeskapp/neopbx" {
+	if lock.Registry != "ghcr.io/neo-stk/neopbx" {
 		t.Errorf("registry %q", lock.Registry)
 	}
 	digest := regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)

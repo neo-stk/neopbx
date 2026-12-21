@@ -60,7 +60,7 @@ func TestSettingsFillDefaultsAndRefuseWhatARunMayNotUse(t *testing.T) {
 		"a cap over the limit":     func(m map[string]any) { m["daily_call_cap"] = MaxDailyCap + 1 },
 		"a negative cap":           func(m map[string]any) { m["daily_call_cap"] = -1 },
 		"a broken SIP address":     func(m map[string]any) { m["sip_address"] = "127.0.0.1" },
-		"a GitHub without a token": func(m map[string]any) { m["github"] = map[string]any{"repo": "neodeskapp/neopbx"} },
+		"a GitHub without a token": func(m map[string]any) { m["github"] = map[string]any{"repo": "neo-stk/neopbx"} },
 	} {
 		m := goodSettings()
 		change(m)

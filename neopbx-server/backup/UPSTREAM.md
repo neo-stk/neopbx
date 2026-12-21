@@ -1,6 +1,6 @@
 # Upstream
 
-Taken from NeoDesk at commit 48f6d3f3d (neodeskapp/neodesk):
+Taken from NeoDesk at commit 48f6d3f3d (neo-stk/neodesk):
 
 - `neodesk-server/console/backup` (the full backup: archive, parts, restore, SQLite copy)
 - `neodesk-server/console/scheduledbackup` (the schedule and its retention)

@@ -1,6 +1,6 @@
 # Where the public page helpers comes from
 
-Copied from neodeskapp/neodesk, `web-ui/src/lib/public`, at commit 48f6d3f3d. Kept as NeoPBX's own code from here on: a fix
+Copied from neo-stk/neodesk, `web-ui/src/lib/public`, at commit 48f6d3f3d. Kept as NeoPBX's own code from here on: a fix
 that NeoDesk gets later is copied over by hand.
 
 Kept for the error pages and the public layout: `ErrorPage`, `ErrorView`, `boot.svelte.ts`,

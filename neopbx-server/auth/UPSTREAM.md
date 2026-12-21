@@ -1,6 +1,6 @@
 # Upstream
 
-Written after neodeskapp/neodesk `neodesk-server/auth` at commit 48f6d3f3d: `password.go`,
+Written after neo-stk/neodesk `neodesk-server/auth` at commit 48f6d3f3d: `password.go`,
 `password_rule.go`, `totp.go`, `recovery.go`, `permissions.go`, `roles.go` and `custom_roles.go`.
 
 ## What changed

@@ -575,7 +575,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.changed.outputs.ref }}
             ASTERISK_VERSION=${{ steps.changed.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Run the tarball on Debian 12 and 13, Ubuntu 22.04 and 24.04
         if: steps.changed.outputs.build == 'true'
@@ -593,7 +593,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.changed.outputs.ref }}
             ASTERISK_VERSION=${{ steps.changed.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Smoke-test the image
         if: steps.changed.outputs.build == 'true'
@@ -706,7 +706,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Tag the image for the tests
         run: docker/asterisk/get.sh
@@ -724,7 +724,7 @@ jobs:
         env:
           NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
           # The slow part runs the slow provider once more on stock 24.0.0
-          NEOPBX_ASTERISK_STOCK_IMAGE: ${{ matrix.part == 'slow' && 'ghcr.io/neodeskapp/neopbx-asterisk:24.0.0-c934711dd5b0' || '' }}
+          NEOPBX_ASTERISK_STOCK_IMAGE: ${{ matrix.part == 'slow' && 'ghcr.io/neo-stk/neopbx-asterisk:24.0.0-c934711dd5b0' || '' }}
           CALLS_PART: ${{ matrix.part }}
         timeout-minutes: 15
         run: .github/test-stack/run.sh
@@ -795,7 +795,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Tag the image for the tests
         run: docker/asterisk/get.sh
@@ -1080,7 +1080,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Get the Asterisk image
         id: asterisk
@@ -1089,7 +1089,7 @@ jobs:
       - name: Build the server image
         id: server
         run: |
-          image=ghcr.io/neodeskapp/neopbx:$(tr -d '[:space:]' < VERSION)
+          image=ghcr.io/neo-stk/neopbx:$(tr -d '[:space:]' < VERSION)
           docker build -f docker/Dockerfile --build-arg COMMIT="$(git rev-parse --short HEAD)" -t "$image" .
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
@@ -1230,7 +1230,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.meta.outputs.ref }}
             ASTERISK_VERSION=${{ steps.meta.outputs.asterisk }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Build the server binary
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -1243,7 +1243,7 @@ jobs:
           build-args: |
             COMMIT=${{ steps.meta.outputs.commit }}
             BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
 
       - name: Build a second server binary for the update
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -1256,7 +1256,7 @@ jobs:
           build-args: |
             COMMIT=${{ steps.meta.outputs.commit }}-second
             BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
 
       - name: Lay the builds out as the installer takes them
         env:
@@ -1358,7 +1358,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Get Asterisk and build the server for this checkout
         id: images
@@ -1940,7 +1940,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Tag the Asterisk image
         run: docker/asterisk/get.sh
@@ -2282,7 +2282,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Tag the image for the tests
         run: docker/asterisk/get.sh
@@ -2828,7 +2828,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Tag the Asterisk image
         run: docker/asterisk/get.sh
@@ -3123,7 +3123,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Tag the Asterisk image
         if: matrix.part == 'linux'
@@ -3405,9 +3405,9 @@ jobs:
         run: |
           bin="$RUNNER_TEMP/appimage"
           mkdir -p "$bin"
-          curl -fsSL -o "$bin/appimagetool" \
+          .github/retry.sh 3 120 curl -fsSL -o "$bin/appimagetool" \
             https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-          curl -fsSL -o "$bin/runtime" \
+          .github/retry.sh 3 120 curl -fsSL -o "$bin/runtime" \
             https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
           sha256sum -c - <<EOF
           ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $bin/appimagetool
@@ -3540,7 +3540,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Tag the Asterisk image
         run: docker/asterisk/get.sh
@@ -3793,7 +3793,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Tag the Asterisk image
         run: docker/asterisk/get.sh
@@ -4212,7 +4212,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.pull.outputs.ref }}
             ASTERISK_VERSION=${{ steps.pull.outputs.version }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: The Asterisk image of this checkout
         run: docker/asterisk/get.sh

@@ -187,7 +187,7 @@ Who may: accounts with the permission `server.config` (the owner and system admi
 a step-up. Every install, rollback and upload is in the audit log.
 
 **What the check sends.** With the daily check on (the default), the server asks GitHub's API for
-the releases of `neodeskapp/neopbx` once a day: one request for the list, and for a newer release
+the releases of `neo-stk/neopbx` once a day: one request for the list, and for a newer release
 its manifest and signature. Nothing else goes out: no instance id, no counts, no version in the
 request. Settings > Backup and updates switches the daily check off; the page then looks only when
 someone presses **Check now**. `NEOPBX_UPDATE_SOURCE` points the check at another server, such as
@@ -474,14 +474,14 @@ published. A run of 0.0.624 gave these files:
 | `neopbx-0.0.624-amd64.vhdx.zip` | 647 MB (the VHDX in it: 2.2 GB) |
 | `neopbx-0.0.624-amd64.raw.xz` | 564 MB |
 
-A download page on neopbx.org is a separate task (neodeskapp/neopbx-website#36).
+A download page on neopbx.org is a separate task (neo-stk/neopbx-website#36).
 
 Neither the image nor this repository holds a private signing key or a default password. The
 image sends nothing but the update check and the downloads described above.
 
 ### What NeoDesk can take
 
-NeoDesk's issue neodeskapp/neodesk#987 asks for the same appliance. The parts that carry over
+NeoDesk's issue neo-stk/neodesk#987 asks for the same appliance. The parts that carry over
 with little change: `build.sh`, `ova.sh`, `seed/`, the boot unit's disk growing, the network
 menu and its checks, the screen with address and setup code, the update window, and the boot
 test's way of reading the serial port. What differs: the installer `provision.sh` calls, the

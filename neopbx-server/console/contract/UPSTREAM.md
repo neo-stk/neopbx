@@ -1,6 +1,6 @@
 # Upstream
 
-Copied from neodeskapp/neodesk `neodesk-server/console/contract` at commit 48f6d3f3d and cleaned.
+Copied from neo-stk/neodesk `neodesk-server/console/contract` at commit 48f6d3f3d and cleaned.
 
 Taken over, with the names of NeoPBX: the matrix (one request per route per role), the hand-written
 cases per group with variables, captures, secrets and TOTP codes (`cases.go`, `secrets.go`,
