@@ -88,6 +88,18 @@ func (s *Server) Add(version, commit string, prerelease bool, binary []byte) []b
 	return data
 }
 
+// List changes how GitHub lists a release as a pre-release, not what its
+// signed manifest says.
+func (s *Server) List(version string, prerelease bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.releases {
+		if s.releases[i].tag == "v"+version {
+			s.releases[i].prerelease = prerelease
+		}
+	}
+}
+
 // AddAsset attaches one more file to a release that Add published.
 func (s *Server) AddAsset(version, name string, data []byte) {
 	s.mu.Lock()

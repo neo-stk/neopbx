@@ -13,7 +13,8 @@
 # that fails on main opens an issue named after it, "CI on main: <check>
 # fails" from the run of a merge and "Nightly CI: <check> fails" from the
 # nightly run, with the step that failed and the range since it last
-# passed, and closes it when it passes again (.github/ci/main_issues.py).
+# passed, and closes it when it passes again or the workflow no longer
+# has it (.github/ci/main_issues.py).
 #
 # Which jobs a pull request runs: the job "changes" asks .github/ci/jobs.py,
 # which holds the rules; its tests run in the repo checks, and a test there
@@ -4600,15 +4601,19 @@ jobs:
       contents: read
       issues: write
     steps:
-      # The script comes from the run's own commit
+      # The script comes from the run's own commit, with the workflows it
+      # reads the checks a run can have from
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
-          sparse-checkout: .github/ci
+          sparse-checkout: |
+            .github/ci
+            .github/workflows
 
       # The run of a merge and the nightly run: one issue per failing check,
       # named after it, with the step that failed and the range since the
-      # check last passed; a passing check closes its issue
+      # check last passed; a passing check closes its issue, and so does a
+      # check the workflow no longer has
       - name: Open, update or close the issues of failing checks on main
         if: (github.event_name == 'push' || github.event_name == 'schedule') && !cancelled()
         env:

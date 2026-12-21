@@ -583,6 +583,58 @@ class MainIssues(unittest.TestCase):
         self.assertIn("if: (github.event_name == 'push' || github.event_name == 'schedule') && !cancelled()", report)
         self.assertIn("EVENT: ${{ github.event_name }}", report)
 
+    def known(self, workflow):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, ".github", "workflows"))
+            for name, text in workflow.items():
+                with open(os.path.join(d, ".github", "workflows", name), "w") as f:
+                    f.write(text)
+            return main_issues.known_checks(os.path.join(d, ".github", "workflows", "ci.yml"))
+
+    def test_an_issue_whose_check_the_workflow_no_longer_has_closes_and_says_so(self):
+        # #2519: "calls through Asterisk (rest)" was split into rest-1 and rest-2
+        known = self.known({"ci.yml": (
+            "on: push\njobs:\n"
+            "  calls:\n    name: calls through Asterisk (${{ matrix.part }})\n"
+            "    strategy:\n      fail-fast: false\n      matrix:\n        part: [rest-1, rest-2, fax]\n"
+            "  native:\n    name: native install on ${{ matrix.system }}\n"
+            "    strategy:\n      matrix:\n        system: ${{ fromJSON(needs.changes.outputs.systems) }}\n"
+            "  web:\n    name: web ${{ matrix.check.name }}\n    strategy:\n      matrix:\n        check:\n"
+            "          - name: unit tests\n            run: npx vitest run\n"
+            "  static:\n    uses: ./.github/workflows/static.yml\n"
+            "  helm:\n    name: kubernetes chart and kind install\n"),
+            "static.yml": "on: workflow_call\njobs:\n  repo:\n    name: repo checks\n"})
+        open_issues = {"CI on main: calls through Asterisk (rest) fails": 2208,
+                       "CI on main: calls through Asterisk (fax) fails": 2209,
+                       "CI on main: native install on debian:12 fails": 2210,
+                       "CI on main: web unit tests fails": 2211,
+                       "CI on main: static / repo checks fails": 2212,
+                       "CI on main: kubernetes chart and kind install fails": 2213,
+                       "CI on main: helm install fails": 2214,
+                       "Nightly CI: go test (rest) fails": 2215}
+        acts = main_issues.plan({"calls through Asterisk (rest-1)": "success", "calls through Asterisk (rest-2)": "success",
+                                 "kubernetes chart and kind install": "skipped"},
+                                open_issues, lambda c: None, "neo-stk/neopbx", "bad1", "https://run/9", known=known)
+        self.assertEqual([(a[0], a[1]) for a in acts], [("close", 2208), ("close", 2214)])
+        self.assertIn('no longer has the check "calls through Asterisk (rest)" at bad1', acts[0][2])
+        self.assertIn("https://run/9", acts[0][2])
+        # Without the workflow, or without a job in the run, nothing closes for being gone
+        self.assertEqual(main_issues.plan({"x": "success"}, open_issues, lambda c: None, "r", "s", "u"), [])
+        self.assertEqual(main_issues.plan({}, open_issues, lambda c: None, "r", "s", "u", known=known), [])
+        self.assertIsNone(main_issues.known_checks("/nonexistent/ci.yml"))
+
+    def test_every_check_of_the_real_workflow_is_known(self):
+        known = main_issues.known_checks(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        for check in ("calls through Asterisk (rest-1)", "static / repo checks", "vm-image / VM image",
+                      "native install on debian:12", "web unit tests", "phone app (checks)", "gateway on arm64",
+                      "browser tests against a seeded server (3 of 3)", "repo tests"):
+            self.assertTrue(known(check), check)
+        for check in ("calls through Asterisk (rest)", "go test (rest-9)", "browser tests against a seeded server (4 of 3)"):
+            self.assertFalse(known(check), check)
+        report = ci_yml()[ci_yml().index("\n  report:\n"):]
+        self.assertIn("            .github/workflows\n", report, "the report job reads the workflows")
+
     def test_the_last_pass_is_the_newest_earlier_run_where_the_check_passed(self):
         jobs_by_run = {
             3: [{"name": "repo checks", "conclusion": "failure"}],
@@ -921,6 +973,110 @@ class DesktopRelease(unittest.TestCase):
             sums, saved = "", sums
             self.assertEqual(check(), 1, "no sums from the build job")
             sums = saved
+
+
+class ReleaseKey(unittest.TestCase):
+    """The release signing key (#2414): a secret of the environment release, which takes only tags. Only a
+    job that names that environment reads it, in a workflow no pull request, schedule or other workflow
+    starts, and no workflow hands secrets on as a whole."""
+
+    KEY = re.compile(r"secrets\s*\.\s*release_signing_key\b", re.I)
+    # The environment on a tag push; a desktop dry run by hand names none and does not read the key
+    ON_A_TAG = "${{ github.event_name == 'push' && 'release' || '' }}"
+
+    def workflows(self):
+        folder = os.path.join(ROOT, ".github", "workflows")
+        out = {}
+        for name in sorted(os.listdir(folder)):
+            if name.endswith((".yml", ".yaml")):
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    out[name] = f.read()
+        return out
+
+    def rules(self, workflows):
+        broken = []
+        for name, text in workflows.items():
+            # Expressions take names and functions in any case: secrets.release_signing_key, toJson(secrets)
+            if re.search(r"secrets\s*:\s*inherit|tojson\(\s*secrets\s*\)|secrets\s*\[", text, re.I):
+                broken.append("%s hands on every secret" % name)
+            total = len(self.KEY.findall(text))
+            if "\njobs:\n" not in text:
+                if total:
+                    broken.append("%s reads the key outside a job" % name)
+                continue
+            on, rest = text.split("\njobs:\n", 1)
+            # The jobs end at the next top-level key
+            end = re.search(r"^[A-Za-z]", rest, re.M)
+            jobs = _workflow_jobs("\njobs:\n" + (rest[:end.start()] if end else rest))
+            if total > sum(len(self.KEY.findall(body)) for body in jobs.values()):
+                broken.append("%s reads the key outside a job" % name)
+            keyed = False
+            for job, body in jobs.items():
+                env = re.search(r"^    environment: (.+)$", body, re.M)
+                env = env.group(1).strip() if env else ""
+                if env not in ("release", self.ON_A_TAG):
+                    if self.KEY.search(body):
+                        broken.append("%s: %s reads the key outside the environment release" % (name, job))
+                    continue
+                keyed = True
+                if env == self.ON_A_TAG:
+                    steps = _steps(body)
+                    for step in steps:
+                        if self.KEY.search(step) and "publish == 'true'" not in step:
+                            broken.append("%s: %s reads the key in a step that runs without a tag push" % (name, job))
+                    # A job-level env: reaches every step, a dry run's too
+                    if len(self.KEY.findall(body)) > sum(len(self.KEY.findall(step)) for step in steps):
+                        broken.append("%s: %s reads the key outside its steps" % (name, job))
+            if keyed and re.search(r"pull_request|schedule|workflow_run|workflow_call", on):
+                broken.append("%s: the environment release in a workflow that runs without a tag" % name)
+        return broken
+
+    def test_only_the_release_environment_s_jobs_read_the_key(self):
+        workflows = self.workflows()
+        self.assertEqual(self.rules(workflows), [])
+        # Both release workflows read it, in the environment
+        for name, jobs_with_key in (("release.yml", ["check", "publish"]), ("desktop-release.yml", ["check", "sign"])):
+            jobs = _workflow_jobs(workflows[name])
+            self.assertEqual(sorted(j for j, b in jobs.items() if self.KEY.search(b)), jobs_with_key, name)
+
+    def test_each_rule_fails_with_its_mutation(self):
+        workflows = self.workflows()
+        rel, desk = workflows["release.yml"], workflows["desktop-release.yml"]
+        # (reason, workflow, mutated text): one reason may have several mutations
+        mutations = [
+            ("release.yml: publish reads the key outside the environment release",
+             "release.yml", rel.replace("    timeout-minutes: 60\n    environment: release\n", "    timeout-minutes: 60\n", 1)),
+            ("desktop-release.yml: sign reads the key outside the environment release",
+             "desktop-release.yml", desk.replace("    timeout-minutes: 15\n    environment: " + self.ON_A_TAG + "\n",
+                                                  "    timeout-minutes: 15\n", 1)),
+            ("ci.yml: changes reads the key outside the environment release",
+             "ci.yml", workflows["ci.yml"].replace("    name: jobs for these changes\n",
+                                                    "    name: jobs for these changes\n    env:\n      K: ${{ secrets.RELEASE_SIGNING_KEY }}\n", 1)),
+            ("desktop-release.yml: sign reads the key in a step that runs without a tag push",
+             "desktop-release.yml", desk.replace("        if: needs.check.outputs.publish == 'true'\n        working-directory: neopbx-server",
+                                                  "        working-directory: neopbx-server", 1)),
+            ("release.yml: the environment release in a workflow that runs without a tag",
+             "release.yml", rel.replace("on:\n", "on:\n  pull_request:\n", 1)),
+            ("vm-image.yml hands on every secret",
+             "vm-image.yml", workflows["vm-image.yml"] + "\n    secrets: inherit\n"),
+            ("ci.yml hands on every secret",
+             "ci.yml", workflows["ci.yml"].replace("    name: jobs for these changes\n",
+                                                    "    name: jobs for these changes\n    env:\n      K: ${{ toJson(secrets) }}\n", 1)),
+            ("ci.yml reads the key outside a job",
+             "ci.yml", workflows["ci.yml"].replace("\njobs:\n", "\nenv:\n  K: ${{ secrets.RELEASE_SIGNING_KEY }}\n\njobs:\n", 1)),
+            ("release.yml reads the key outside a job",
+             "release.yml", rel + "\nenv:\n  K: ${{ secrets.RELEASE_SIGNING_KEY }}\n"),
+            ("ci.yml: changes reads the key outside the environment release",
+             "ci.yml", workflows["ci.yml"].replace("    name: jobs for these changes\n",
+                                                    "    name: jobs for these changes\n    env:\n      K: ${{ secrets.Release_Signing_Key }}\n", 1)),
+            ("desktop-release.yml: check reads the key outside its steps",
+             "desktop-release.yml", desk.replace("    name: the version and the keys\n",
+                                                  "    name: the version and the keys\n    env:\n      K: ${{ secrets.RELEASE_SIGNING_KEY }}\n", 1)),
+        ]
+        for reason, name, text in mutations:
+            with self.subTest(reason):
+                self.assertNotEqual(text, workflows[name], "the mutation changed nothing")
+                self.assertIn(reason, self.rules(dict(workflows, **{name: text})))
 
 
 class Verdict(unittest.TestCase):

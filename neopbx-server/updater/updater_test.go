@@ -150,6 +150,27 @@ func TestNewestPicksTheChannelsNewestSignedRelease(t *testing.T) {
 	}
 }
 
+func TestTheStableChannelTakesWhatTheSignedManifestCallsARelease(t *testing.T) {
+	src := updatertest.New(t)
+	src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+	ctx := context.Background()
+	// A candidate GitHub lists as a release is still a pre-release by its name
+	src.Add("1.3.0-rc.1", "", true, updatertest.Script("1.3.0-rc.1", "", 0))
+	src.List("1.3.0-rc.1", false)
+	if rel, err := src.Source().Newest(ctx, updater.ChannelStable, "1.0.0"); err != nil || rel == nil || rel.Version != "1.2.0" {
+		t.Fatalf("a candidate listed as a release: %+v, %v", rel, err)
+	}
+	// A release whose signed manifest says pre-release is not offered as one
+	src.Add("1.4.0", "", true, updatertest.Script("1.4.0", "", 0))
+	src.List("1.4.0", false)
+	if rel, err := src.Source().Newest(ctx, updater.ChannelStable, "1.0.0"); !errors.Is(err, updater.ErrBadManifest) {
+		t.Fatalf("signed as a pre-release, listed as a release: %+v, %v", rel, err)
+	}
+	if rel, err := src.Source().Newest(ctx, updater.ChannelPrerelease, "1.0.0"); err != nil || rel == nil || rel.Version != "1.4.0" {
+		t.Fatalf("prerelease channel: %+v, %v", rel, err)
+	}
+}
+
 func TestDownloadChecksSizeSumAndVersion(t *testing.T) {
 	skipWithoutShell(t)
 	src := updatertest.New(t)

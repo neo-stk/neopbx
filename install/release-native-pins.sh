@@ -8,15 +8,32 @@
 # amd64 and -arm64, which Docker publish pushed for the release commit, are
 # read without signing in and must name COMMIT as their revision. Asterisk's
 # pins stay as main has them, and must belong to the recipe in this
-# checkout.
+# checkout: Native pins must have run on main since the recipe last
+# changed. --check-asterisk checks that alone, without the registry, so a
+# release stops at once on a commit whose pins lag behind.
 #
 # Usage: install/release-native-pins.sh VERSION COMMIT
+#        install/release-native-pins.sh --check-asterisk
 set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/.." && pwd)
+
+pin() { sed -n "s/^$1=\"\\(.*\\)\"$/\\1/p" "$repo/install/neopbx.sh"; }
+ref=$(pin PIN_ASTERISK_REF)
+recipe=$("$repo/docker/asterisk/ref.sh")
+if [ "$ref" != "$recipe" ]; then
+	echo "install/neopbx.sh pins Asterisk ${ref:-nothing}, but this commit's recipe is $recipe: Native pins has not run on main since the recipe changed." >&2
+	echo "Run it with \"gh workflow run native-pins.yml --ref main\", wait for its commit \"chore: pin the native install to ...\", and release from a commit after it (docs/updates.md, Making a release)." >&2
+	exit 1
+fi
+if [ "${1:-}" = --check-asterisk ]; then
+	echo "install/neopbx.sh pins Asterisk $ref, this commit's recipe"
+	exit 0
+fi
 
 version=${1:?usage: release-native-pins.sh VERSION COMMIT}
 commit=${2:?usage: release-native-pins.sh VERSION COMMIT}
-here=$(cd "$(dirname "$0")" && pwd)
-repo=$(cd "$here/.." && pwd)
 registry=${REGISTRY:-ghcr.io}
 server_repo=neo-stk/neopbx
 
@@ -42,12 +59,6 @@ blob() {
 amd64=$(blob amd64)
 arm64=$(blob arm64)
 
-pin() { sed -n "s/^$1=\"\\(.*\\)\"$/\\1/p" "$repo/install/neopbx.sh"; }
-ref=$(pin PIN_ASTERISK_REF)
-if [ "$ref" != "$("$repo/docker/asterisk/ref.sh")" ]; then
-	echo "install/neopbx.sh pins Asterisk $ref, but this checkout's recipe is $("$repo/docker/asterisk/ref.sh"): let Native pins run on main first" >&2
-	exit 1
-fi
 go -C "$repo/neopbx-server" run ./cmd/repotool native-pins --set --version "$version" --commit "$commit" --asterisk-ref "$ref" \
 	--server-amd64 "$amd64" --server-arm64 "$arm64" \
 	--asterisk-amd64 "$(pin PIN_ASTERISK_AMD64)" --asterisk-arm64 "$(pin PIN_ASTERISK_ARM64)"

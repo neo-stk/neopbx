@@ -1,27 +1,26 @@
 # Builds a release of neopbx-server, signs it and publishes it on GitHub
 # (docs/updates.md). It runs only for a tag vX.Y.Z (or vX.Y.Z-pre) that
-# names the version in VERSION, or by hand with that tag:
+# names the version in VERSION, pushed or started by hand on that tag:
 #
-#   gh workflow run release.yml -f tag=v1.0.0
+#   gh workflow run release.yml --ref v1.0.0
 #
 # The release has the binaries neopbx-server-linux-amd64 and -arm64,
 # manifest.json and manifest.json.sig, which the server's updater checks,
 # and SHA256SUMS and SHA256SUMS.sig with the install files, which
 # install/install.sh checks. Everything is signed with the secret
 # RELEASE_SIGNING_KEY (an ed25519 key in PEM, made with
-# "go run ./cmd/releasesign keygen"). Without that secret, or without the
-# public key in neopbx-server/updater/release-key.pub, the workflow stops
-# before it publishes anything: a release is never published unsigned.
+# "go run ./cmd/releasesign keygen"), a secret of the environment release,
+# which takes only tags v* and desktop-v*. Only the jobs that name that
+# environment read it: check, which tests it, and publish, which signs.
+# Without that secret, or without the public key in
+# neopbx-server/updater/release-key.pub, the workflow stops before it
+# builds anything: a release is never published unsigned.
 name: Release
 
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "The tag to release, vX.Y.Z"
-        required: true
 
 permissions:
   contents: read
@@ -35,6 +34,8 @@ jobs:
     name: check the tag and the keys
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The signing key is a secret of this environment, which takes tags only
+    environment: release
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       commit: ${{ steps.tag.outputs.commit }}
@@ -43,14 +44,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ github.ref }}
           fetch-depth: 1
 
       - name: The tag names the version in VERSION
         id: tag
         env:
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
+          if [ "$REF_TYPE" != tag ]; then
+            echo "::error::Release runs on a tag only: gh workflow run release.yml --ref vX.Y.Z"
+            exit 1
+          fi
           version=$(tr -d '[:space:]' < VERSION)
           if [ "$TAG" != "v$version" ]; then
             echo "The tag $TAG does not name the version in VERSION ($version)."
@@ -63,12 +69,18 @@ jobs:
           # commits; publish checks the tag still names it
           { echo "tag=$TAG"; echo "commit=$(git rev-parse HEAD)"; echo "version=$version"; echo "prerelease=$pre"; } >> "$GITHUB_OUTPUT"
 
+      # The release's neopbx.sh keeps main's Asterisk pins, which must be
+      # this commit's recipe: Native pins ran on main since it changed.
+      # Checked here, not an hour later in publish.
+      - name: The native install pins this commit's Asterisk
+        run: install/release-native-pins.sh --check-asterisk
+
       - name: The signing key exists
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           if [ -z "$RELEASE_SIGNING_KEY" ]; then
-            echo "The secret RELEASE_SIGNING_KEY is not set: a release is never published unsigned."
+            echo "::error::The environment release has no secret RELEASE_SIGNING_KEY: a release is never published unsigned (docs/updates.md, Making a release)."
             exit 1
           fi
           if ! grep -q 'BEGIN PUBLIC KEY' neopbx-server/updater/release-key.pub; then
@@ -187,6 +199,7 @@ jobs:
     needs: [check, build, vm-image, vm-release]
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    environment: release
     permissions:
       contents: write
       packages: read
