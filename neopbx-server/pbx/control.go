@@ -55,7 +55,7 @@ func (c Control) Command(ctx context.Context, command string) (string, error) {
 	defer cancel()
 	defer conn.Close()
 	limit := int64(1 << 20)
-	if command == "database show registrar/contact" {
+	if command == "database show registrar/contact" || command == listEndpoints {
 		limit = 32 << 20
 	}
 	out, err := io.ReadAll(io.LimitReader(rd, limit+1))
@@ -66,6 +66,35 @@ func (c Control) Command(ctx context.Context, command string) (string, error) {
 		return string(out), fmt.Errorf("control socket %s: %w", c.Path, err)
 	}
 	return string(out), nil
+}
+
+// listEndpoints is the command that lists the PJSIP endpoints, one line
+// each.
+const listEndpoints = "pjsip list endpoints"
+
+// PJSIPEndpoints lists the PJSIP endpoints Asterisk runs, so an apply checks
+// that a reload of res_pjsip.so took effect (astconf.EndpointLister).
+func (c Control) PJSIPEndpoints(ctx context.Context) ([]string, error) {
+	out, err := c.Command(ctx, listEndpoints)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndpoints(out), nil
+}
+
+// ParseEndpoints reads the endpoint names from "pjsip list endpoints" or
+// "pjsip show endpoints": "Endpoint:  <name>[/<caller ID>]  <state> ...".
+func ParseEndpoints(text string) []string {
+	var out []string
+	for _, l := range strings.Split(text, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 2 || f[0] != "Endpoint:" || strings.HasPrefix(f[1], "<") {
+			continue
+		}
+		name, _, _ := strings.Cut(f[1], "/")
+		out = append(out, name)
+	}
+	return out
 }
 
 // sendWait is how long Send waits for Asterisk's first answer.

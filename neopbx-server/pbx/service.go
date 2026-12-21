@@ -314,6 +314,10 @@ type Service struct {
 	// numbers among it); reloadBackoff grows to a minute while it fails.
 	reloadRetry   time.Time
 	reloadBackoff time.Duration
+	// logins is what each registering line sends to sign in, by trunk
+	// id, as Asterisk has it since the last reload of res_pjsip.so
+	// (signInNewLogins). Only applies touch it, and they run one at a time.
+	logins map[string]string
 
 	// regMu serializes registration queries so an older background poll
 	// cannot overwrite a fresher on-demand status check.
@@ -411,6 +415,10 @@ type state struct {
 	// trunkReach is whether Asterisk reaches each trunk's provider, by
 	// endpoint name, from the endpoint events.
 	trunkReach map[string]bool
+	// trunkUnqualified names the trunks whose contacts Asterisk does not
+	// qualify (NonQual), from the last "pjsip show contacts": their
+	// endpoint state says nothing about the provider (#428, #510).
+	trunkUnqualified map[string]bool
 }
 
 type applyRequest struct {
@@ -1041,12 +1049,16 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		s.unlockFiles()
 		return ApplyResult{}, errGeneration
 	}
-	res, err := astconf.Apply(ctx, s.o.ConfigDir, files, rl, opts)
+	var reload astconf.Reloader = rl
+	if l, ok := s.o.Control.(astconf.EndpointLister); ok {
+		reload = listingReloader{reloader: rl, list: l, files: files}
+	}
+	res, err := astconf.Apply(ctx, s.o.ConfigDir, files, reload, opts)
 	s.unlockFiles()
 	if errors.Is(err, errGeneration) {
 		return ApplyResult{}, errGeneration
 	}
-	if err != nil && len(rl.failed) == 0 {
+	if err != nil && len(rl.failed) == 0 && !errors.Is(err, astconf.ErrEndpointCheck) {
 		return fail(ErrCodeWrite, err)
 	}
 
@@ -1104,6 +1116,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	held := s.st.aclHeld
 	s.mu.Unlock()
+	if err == nil && slices.Contains(res.Reloaded, "res_pjsip.so") && !rl.held {
+		s.signInNewLogins(model.Asterisk.Trunks)
+	}
 	if held {
 		s.cmu.Lock()
 		s.aclRetry = s.clock.Now().Add(aclRecheck)
@@ -1130,9 +1145,16 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 
 // recheckRestart compares the files Asterisk reads only at start with
 // Asterisk's start time: a file that changed after Asterisk started is
-// not in effect. It needs Asterisk's start time, so it does nothing
+// not in effect. It adds the restart astconf owes for an option read only
+// at start (#113). It needs Asterisk's start time, so it does nothing
 // before the first connect.
 func (s *Service) recheckRestart() {
+	// What astconf owes besides: a file Asterisk reloads, but with an
+	// option it reads only at start (pjsip.conf's endpoint_identifier_order)
+	owed, err := astconf.ReadPending(s.o.ConfigDir)
+	if err != nil {
+		owed = astconf.Pending{}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.st.info == nil || s.st.info.StartedAt.IsZero() || s.st.applied == nil {
@@ -1154,6 +1176,20 @@ func (s *Service) recheckRestart() {
 			since = fi.ModTime()
 		}
 	}
+	owedAt := owed.RestartWrittenAt
+	if owedAt.IsZero() {
+		owedAt = owed.WrittenAt
+	}
+	for _, name := range owed.RestartFiles {
+		if slices.Contains(files, name) {
+			continue
+		}
+		files = append(files, name)
+		if !owedAt.IsZero() && (since.IsZero() || owedAt.Before(since)) {
+			since = owedAt
+		}
+	}
+	sort.Strings(files)
 	s.st.restartFiles = files
 	s.st.restartSince = since.UTC()
 	if len(files) == 0 {
@@ -1258,6 +1294,7 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 	}
 	seen := false
 	s.mu.Lock()
+	s.st.trunkUnqualified = unqualifiedTrunks(ParseContacts(text))
 	for name, c := range ParseContactLines(text) {
 		if !strings.HasPrefix(name, engine.TrunkEndpointPrefix) || (c.Status != "Avail" && c.Status != "Unavail") {
 			continue
@@ -1272,6 +1309,26 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 	if seen {
 		s.liveTrunks()
 	}
+}
+
+// listingReloader is the reloader with the check that a reload of
+// res_pjsip.so took effect (astconf.EndpointLister, #113): Asterisk keeps
+// its old objects when it refuses pjsip.conf, for example for an object
+// defined twice, and still reports the reload as done. The control socket
+// lists the endpoints (Control.PJSIPEndpoints): ARI's GET /endpoints/PJSIP
+// still names an endpoint a reload removed.
+type listingReloader struct {
+	*reloader
+	list  astconf.EndpointLister
+	files astconf.Files
+}
+
+func (r listingReloader) PJSIPEndpoints(ctx context.Context) ([]string, error) {
+	if slices.Contains(r.skipped, "res_pjsip.so") {
+		// Asterisk does not run and reads the files when it starts
+		return astconf.RenderedEndpoints(r.files), nil
+	}
+	return r.list.PJSIPEndpoints(ctx)
 }
 
 // reloader reloads a module over ARI while the connection is up, else

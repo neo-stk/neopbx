@@ -53,10 +53,12 @@ func (s *Service) liveDevices(online map[string]bool) {
 }
 
 // liveTrunks passes on what is known of every trunk: the polled
-// registrations and the endpoints' reachability.
+// registrations and the endpoints' reachability, none for a trunk whose
+// contacts Asterisk does not qualify.
 func (s *Service) liveTrunks() {
 	s.mu.Lock()
 	reach := maps.Clone(s.st.trunkReach)
+	unqualified := maps.Clone(s.st.trunkUnqualified)
 	s.mu.Unlock()
 	s.followAddressLines(reach)
 	if s.o.Live == nil {
@@ -73,17 +75,23 @@ func (s *Service) liveTrunks() {
 		if _, second := secondOf(name); second {
 			continue
 		}
+		from := name
 		if s.onSecond(strings.TrimPrefix(name, engine.TrunkEndpointPrefix)) {
 			// A line on its second server reaches its provider as that
 			// server answers (#213)
 			if other, ok := reach[name+engine.SecondServerSuffix]; ok {
-				up = other
+				up, from = other, name+engine.SecondServerSuffix
 			} else {
 				up = true
 			}
 		}
 		reg := out[name]
 		reg.Reachable = &up
+		if unqualified[from] {
+			// Its endpoint's state says nothing about the provider: offline
+			// after Asterisk starts, online after a reload (#510)
+			reg.Reachable = nil
+		}
 		out[name] = reg
 	}
 	// A trunk under a connection test keeps the state it had: the test's
