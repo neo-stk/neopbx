@@ -43,7 +43,9 @@ const recheckEvery = 3 * time.Second
 //     line's other server first when the place or a leg says it is still
 //     to try.
 //  6. The call ends only when no hop is left, or by the last hop's ring
-//     time; a hop with another to go is left at its ring time (#2264).
+//     time; a hop with another to go is left at its ring time, and the
+//     hops left are dialled again once the route is through (#2264): the
+//     snapshot keeps them.
 func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app asterisk.Application) bool {
 	if !resumesAsDial(s) {
 		return false
@@ -165,6 +167,11 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	}
 	o := newEmergencyDial(Decision{Kind: DecideEmergency, Number: number, Trunks: rest}, built.ext, built.dev)
 	o.reached = order
+	if s.Dial != nil {
+		// The hops left at the ring time to go back to (#2264); a snapshot
+		// from before has none
+		o.left, o.again, o.pass = hopsAgain(s.Dial.Left, choices), hopsAgain(s.Dial.Again, choices), s.Dial.Pass
+	}
 	var choice TrunkChoice
 	inRoute := false
 	for _, ch := range choices {
@@ -195,7 +202,7 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 	// its next hop, at the latest
 	ring := e.cfg.OutboundRingTimeout
 	if r := o.lineRing(c); r > 0 {
-		ring = r
+		ring, o.limited = r, true
 	}
 	var ends time.Time
 	unread := false
@@ -243,6 +250,22 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		o.tryNext(c)
 	}
 	return true
+}
+
+// hopsAgain are a snapshot's hops left at the ring time as choices of the
+// route built again; a line no longer in the route is dropped.
+func hopsAgain(hops []adoptHop, choices []TrunkChoice) []TrunkChoice {
+	var out []TrunkChoice
+	for _, h := range hops {
+		i := slices.IndexFunc(choices, func(ch TrunkChoice) bool { return ch.TrunkID == h.Line })
+		if i < 0 {
+			continue
+		}
+		ch := choices[i]
+		ch.Second = h.Second
+		out = append(out, ch)
+	}
+	return out
 }
 
 // resumesAsDial is rule 1: a place the emergency dial wrote, or (an older

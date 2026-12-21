@@ -49,6 +49,17 @@ type OutboundDial struct {
 	doubtful  []asterisk.ChannelID
 	holdUntil time.Time
 	winner    *Leg
+	// left are the hops an emergency call left at the ring time without
+	// an answer, in order. Once the route is through, the dial goes back
+	// to them (again), the last one without the emergency ring time; a hop
+	// left again then goes into left for one more round only if the last
+	// one failed, so each round is shorter than the one before. pass
+	// counts the rounds after the first, and limited says the ringing hop
+	// rings for the emergency ring time only (#2264).
+	left    []TrunkChoice
+	again   []TrunkChoice
+	pass    int
+	limited bool
 }
 
 // lineLegs are the dial's live line legs: its hop and the others.
@@ -158,12 +169,23 @@ func (o *OutboundDial) tryNext(c *Call) {
 		c.After(recheckTimer, recheckEvery)
 		return
 	}
-	for o.next < len(o.d.Trunks) || o.second != nil {
+	for o.next < len(o.d.Trunks) || o.second != nil || len(o.again) > 0 || len(o.left) > 0 {
 		var choice TrunkChoice
 		if o.second != nil {
 			// The line's second server, after its first could not take
 			// the call
 			choice, o.second = *o.second, nil
+		} else if o.next >= len(o.d.Trunks) {
+			// The route is through: back to the hops left at the ring
+			// time, in their order (#2264). A hop that failed is not in
+			// them.
+			if len(o.again) == 0 {
+				o.again, o.left = o.left, nil
+				o.pass++
+			}
+			choice, o.again = o.again[0], o.again[1:]
+			c.Logger().Warn("an emergency call goes back to a line it left at the ring time", "trunk", choice.TrunkID,
+				"second_server", choice.Second, "round", o.pass+1)
 		} else {
 			choice = o.d.Trunks[o.next]
 			o.next++
@@ -206,11 +228,11 @@ func (o *OutboundDial) tryNext(c *Call) {
 		if choice.Second {
 			c.Logger().Info("outside call goes to the line's second server", "trunk", choice.TrunkID)
 		}
-		o.leg, o.ends = leg, c.e.now().Add(c.e.cfg.OutboundRingTimeout)
+		o.leg, o.ends, o.limited = leg, c.e.now().Add(c.e.cfg.OutboundRingTimeout), false
 		if ring := o.lineRing(c); ring > 0 {
 			// An emergency call with another hop to go rings here only for
 			// the emergency ring time, then moves on (#2264)
-			o.ends = c.e.now().Add(ring)
+			o.ends, o.limited = c.e.now().Add(ring), true
 			c.After("outbound", ring)
 		}
 		if c.caller == nil || c.caller.Trunk == "" {
@@ -242,9 +264,11 @@ func (o *OutboundDial) tryNext(c *Call) {
 }
 
 // hasNextHop reports whether the dial has another hop after the ringing
-// one: the line's other server, or a line of the route not yet tried.
+// one: the line's other server, a line of the route not yet tried, a hop
+// of this round over the hops left at the ring time, or, in the first
+// round, a hop left already, which the dial goes back to (#2264).
 func (o *OutboundDial) hasNextHop() bool {
-	if o.second != nil {
+	if o.second != nil || len(o.again) > 0 {
 		return true
 	}
 	for _, ch := range o.d.Trunks[min(o.next, len(o.d.Trunks)):] {
@@ -252,14 +276,15 @@ func (o *OutboundDial) hasNextHop() bool {
 			return true
 		}
 	}
-	return false
+	return o.pass == 0 && len(o.left) > 0
 }
 
 // lineRing is how long the hop just dialled may ring: the emergency ring
 // time for an emergency call with another hop to go, shorter than the
 // outbound ring time; 0 leaves the outbound ring time, as for any outside
-// call and for an emergency call's last hop, which rings as long as it
-// did before #2264, so no ring time can leave every line unanswered.
+// call and for the last hop of an emergency call. Which hop is last is
+// hasNextHop's: the dial goes back to the hops it left at the ring time,
+// and the last of those rings as long as the last line did before #2264.
 func (o *OutboundDial) lineRing(c *Call) time.Duration {
 	if !o.emergency || !o.hasNextHop() {
 		return 0
@@ -275,24 +300,31 @@ func (o *OutboundDial) lineRing(c *Call) time.Duration {
 }
 
 // leaveRinging leaves the hop of an emergency call whose ring time ran out
-// without an answer (a line that only rang, or sent early media), and
-// tries the next hop (#2264).
+// without an answer (a line that only rang, or sent early media), keeps it
+// to go back to, and tries the next hop (#2264). A line Asterisk has up is
+// kept, also when the engine has not yet handled its answer: the answer's
+// event connects it.
 func (o *OutboundDial) leaveRinging(c *Call) {
 	var trunk string
 	for _, l := range o.lineLegs() {
-		if l.State == LegUp {
+		if l.State == LegUp || c.e.channelUp(l.Channel) {
 			// An answer is never cut by the ring time
+			c.Logger().Info("an emergency call keeps a line that answered at its ring time", "trunk", l.Trunk)
 			return
 		}
 		trunk = l.Trunk
 	}
 	c.Logger().Warn("an emergency call left a line that only rang", "trunk", trunk, "second_server", o.choice.Second)
+	if o.choice.TrunkID != "" {
+		o.left = append(o.left, o.choice)
+	}
 	for _, l := range o.lineLegs() {
 		c.Hangup(l, asterisk.CauseNoAnswer, LegNoAnswer)
 	}
 	if trunk != "" {
 		c.e.noteTrunkFailure(trunk, "no_answer")
 	}
+	c.dirty = true
 	if len(o.lineLegs()) > 0 {
 		// A leg Asterisk could not hang up: the dial goes on when it is
 		// gone (Event)
@@ -300,6 +332,15 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 	}
 	o.leg, o.others = nil, nil
 	o.tryNext(c)
+}
+
+// channelUp reports whether Asterisk has a channel up; false when it
+// cannot say.
+func (e *Engine) channelUp(id asterisk.ChannelID) bool {
+	ctx, cancel := e.command()
+	ch, err := e.port.Channel(ctx, id)
+	cancel()
+	return err == nil && ch.State == asterisk.StateUp
 }
 
 // place is where an emergency call's dial is, for its snapshot. Only an
@@ -317,7 +358,17 @@ func (o *OutboundDial) place(c *Call) *adoptDial {
 			p.Other = "second"
 		}
 	}
+	p.Left, p.Again, p.Pass = hopsOf(o.left), hopsOf(o.again), o.pass
 	return p
+}
+
+// hopsOf is the snapshot's form of hops left at the ring time.
+func hopsOf(chs []TrunkChoice) []adoptHop {
+	var out []adoptHop
+	for _, ch := range chs {
+		out = append(out, adoptHop{Line: ch.TrunkID, Second: ch.Second})
+	}
+	return out
 }
 
 // Event follows the trunk's leg.
@@ -441,7 +492,7 @@ func (c *Call) sendTones(leg *Leg, tones string) {
 func (o *OutboundDial) Timer(c *Call, name string) {
 	switch name {
 	case "outbound":
-		if o.emergency && o.hasNextHop() {
+		if o.emergency && o.limited {
 			o.leaveRinging(c)
 			return
 		}
