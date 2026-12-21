@@ -1163,3 +1163,21 @@ func TestAnUnreadableSettingsFileIsLeftOutNotFatal(t *testing.T) {
 		}
 	}
 }
+
+// A restore stopped while it checks the staged database (the server
+// stopping) is not a damaged backup.
+func TestAStoppedStageDoesNotCallTheBackupDamaged(t *testing.T) {
+	t.Parallel()
+	a := newInstall(t, "sqlite")
+	info, err := Create(context.Background(), a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newInstall(t, "sqlite")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = Stage(ctx, b.env, info.Path, StageOptions{Passphrase: testPassphrase})
+	if errors.Is(err, ErrCorrupt) || !errors.Is(err, context.Canceled) {
+		t.Errorf("a stopped stage: %v", err)
+	}
+}

@@ -190,6 +190,9 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 	}
 	if m.Database.Dialect == "sqlite" {
 		v, err := checkSQLiteCopy(ctx, dbFile)
+		if err != nil && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
 		}
