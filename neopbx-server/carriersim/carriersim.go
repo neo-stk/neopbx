@@ -165,6 +165,11 @@ type Options struct {
 	// zero), so a test can check that NeoPBX tries the next trunk.
 	RefuseEmergency     Trunk
 	RefuseEmergencyCode int
+	// RingEmergency makes the sink ring without ever answering emergency
+	// calls that come in through this trunk (180, then nothing until the
+	// caller gives up), so a test can check that NeoPBX leaves a line
+	// that only rings (#2264).
+	RingEmergency Trunk
 	// EmergencyNumbers are the numbers the sink takes: Germany's 110 and
 	// 112 when empty.
 	EmergencyNumbers []string
@@ -241,6 +246,7 @@ type templateData struct {
 	EmergencyTone        int
 	RefuseEmergency      string
 	RefuseEmergencyCode  int
+	RingEmergency        string
 	EmergencyNumbers     []string
 	Tones                []int
 	Provider             *providerData
@@ -414,6 +420,12 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 		if s.data.RefuseEmergencyCode < 400 || s.data.RefuseEmergencyCode > 699 {
 			return nil, fmt.Errorf("carriersim: %d is no SIP failure code", s.data.RefuseEmergencyCode)
 		}
+	}
+	if opts.RingEmergency != "" {
+		if opts.RingEmergency != Address && opts.RingEmergency != Registration {
+			return nil, fmt.Errorf("carriersim: no trunk %q to ring emergency calls on", opts.RingEmergency)
+		}
+		s.data.RingEmergency = string(opts.RingEmergency)
 	}
 	if opts.Provider != nil {
 		if s.data.Provider, err = provider(*opts.Provider); err != nil {
