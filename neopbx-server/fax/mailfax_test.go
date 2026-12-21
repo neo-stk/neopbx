@@ -742,6 +742,8 @@ func TestASignedMailGoesOnlyWhereItsSignatureSays(t *testing.T) {
 			{"Date not signed", msg{sig: "v=1; d=example.com; s=sel; h=from:to:subject; b=x"}, false},
 			{"too old", msg{date: old}, false},
 			{"a second To line", msg{headers: []string{"To: fax+03023125999@fax.example.com"}}, false},
+			{"Message-ID not signed", msg{sig: "v=1; d=example.com; s=sel; h=from:to:subject:date; b=x"}, false},
+			{"a second Message-ID line", msg{headers: []string{"Message-ID: <another@example.org>"}}, false},
 		}
 		for i, c := range cases {
 			x := c.x

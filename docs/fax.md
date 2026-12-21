@@ -971,9 +971,9 @@ A mail becomes a fax only when all of this holds, in this order:
    sent again to another address. So when DKIM (or DMARC without an SPF pass) is the only proof,
    the mail must also show that the person wrote it to the fax address:
    - every DKIM signature of the From domain (the same domain, or one inside the other) covers the
-     Date line and the To or Cc line with the fax address, and the Subject when the number is
-     there; each of these lines is in the mail once, and no signature covers only part of the
-     body (`l=`);
+     Date and Message-ID lines and the To or Cc line with the fax address, and the Subject when
+     the number is there; each of these lines is in the mail once, and no signature covers only
+     part of the body (`l=`);
    - the Date is at most 29 days old and at most a day ahead, so with the 30 days the server
      remembers a mail, the same signed mail is taken once;
    - the fax address the receiving server delivered to (`Delivered-To`, `X-Original-To`) is one

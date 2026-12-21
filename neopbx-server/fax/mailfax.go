@@ -583,10 +583,10 @@ func sameOrganisation(signer, from string) bool {
 // write: whoever has a signed mail of a person can send it again to any
 // address. So:
 //
-//   - every signature of the From domain covers the Date line and the
-//     line the address is in (To or Cc), and the Subject when the number
-//     is there, each of them once in the mail, and none signs only part of
-//     the body (l=);
+//   - every signature of the From domain covers the Date and Message-ID
+//     lines and the line the address is in (To or Cc), and the Subject
+//     when the number is there, each of them once in the mail, and none
+//     signs only part of the body (l=);
 //   - the Date is at most signedMailAge old and at most a day ahead;
 //   - the fax address the receiving server delivered to (Delivered-To,
 //     X-Original-To) is one the person wrote in To or Cc, and without
@@ -615,6 +615,11 @@ func signedAddress(set MailSettings, m *inbound.Message, now time.Time) (address
 		return true
 	}
 	if !covered("date") || m.Date.IsZero() || m.Date.Before(now.Add(-signedMailAge)) || m.Date.After(now.Add(24*time.Hour)) {
+		return address{}, false
+	}
+	// The Message-ID is what the server remembers a taken mail by: signed
+	// and once, a copy sent again is the same mail.
+	if m.MessageID == "" || !covered("message-id") {
 		return address{}, false
 	}
 	if set.NumberIn == NumberInSubject && !covered("subject") {
