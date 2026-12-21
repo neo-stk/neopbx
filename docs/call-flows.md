@@ -494,6 +494,37 @@ lead to the same step head one branch together.
   published flow the draft calls.
 - Import takes a file exported from any server into the draft; export saves the canonical document.
 
+### A walk-through: the order line
+
+The sample company's order line (number 680, `devseed`) reads in the story as:
+
+```text
+When someone calls
+  Ask for 4 to 10 digits and keep them in order
+    If the entry fits
+      Say "One moment, please. I am looking that up."
+      Ask shop.example (GET)
+        If it answers
+          Check which of these is true
+            If state == 'shipped'
+              Hang up, saying "Your order has been shipped and is on its way to you."
+            Otherwise
+              Go on at: Put the call through to 200
+        If it fails
+          Go on at: Put the call through to 200
+    If a wrong key comes
+      Put the call through to 200
+    If no key comes
+      Hang up, saying "Goodbye."
+```
+
+To see it work without a call: Try it, keys `4711`, and the shop's answer with status 200 and the
+body `{"state":"shipped"}`. The caller hears the question, presses 4711, hears the wait sentence
+and the shipped sentence; the path lists the six steps and the variables `order`, `state` and
+`status` hold what was typed and answered. The pictures of each step of this walk-through are on
+the website's page for call flows (docs.neopbx.org, Phone system, Call flow designer); the
+pictures live there, not in this repository.
+
 ## Tests
 
 - `callflows/expr`: evaluation, errors with positions, short-circuiting, bounded strings, fuzzing.
