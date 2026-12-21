@@ -184,6 +184,13 @@ setting it on one site sets it on all of them. Read this before you set one:
   bridge takes it; barring and the block lists still apply. A number that is a help line in both
   countries (116 006) goes to the site's country. If that line is off or has outgoing calls off,
   the call has no route and is refused, still without its number.
+- The server's area code and outbound rules still apply there, so digits the server reads as one
+  of its own numbers reach that number: a national or local number of the server's country, or
+  one of its short service numbers. A long help line number of the site's country can be such a
+  number: 05 61 77 74 47, a French poison centre, is a Kassel number on a German server, and
+  Luxembourg's 2060 1060 a Berlin number. Dial such a help line in international form there
+  (+33 5 61 77 74 47, 0033 561 777447): in that form it always leaves over the site's line. The
+  number is kept nowhere either way.
 - The caller ID of these phones' emergency calls is the device's own emergency number, else its
   extension's when that extension belongs to the department, else the department's, else each
   line's own number; never the server's. Give the department an emergency number at the site's

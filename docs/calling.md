@@ -531,7 +531,9 @@ emergency number (`numbering.Plan.HelpLineForms`, the twin of `EmergencyForms`):
 
 A help line of a site's own country, dialled from a phone there, is a help line too, and goes out
 over the site department's line as a number of that country instead of through the outbound rules
-([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). Otherwise a
+([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)), unless the
+server reads the same digits as one of its own numbers: a long help line number that could be a
+number of the server's country is dialled there in international form. Otherwise a
 call to a help line is an ordinary call by every rule: barring, block lists, outbound rules and
 call limits apply, and a short code goes out as it is (116 123 is no local number after the area
 code, 3114 and 1522 are no numbers the plan would refuse: `Plan.Dialled` and the national dial

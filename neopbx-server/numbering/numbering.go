@@ -641,6 +641,16 @@ func (p *Plan) helpLineShortCode(e164 string) (string, bool) {
 	return "", false
 }
 
+// HelpLineShort reports whether a help line in E.164 is a short code of the
+// plan (116 123, France's 3919, Luxembourg's 12344): dialled without the
+// national prefix and at most six digits long, the length of the EU's
+// 116 numbers. Every other help line is a national number (0561 777447,
+// Luxembourg's 2060 1060).
+func (p *Plan) HelpLineShort(e164 string) bool {
+	code, ok := p.helpLineShortCode(e164)
+	return ok && len(code) <= 6
+}
+
 // EmergencyAliases maps every form of an emergency number that is no
 // emergency number itself to the number ("0110" to "110", "+49112" to
 // "112"), for the failsafe dialplan.

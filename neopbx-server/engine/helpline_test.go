@@ -354,7 +354,7 @@ func TestEachKindOfNumberPerCountry(t *testing.T) {
 func TestAHelpLineOfASitesCountryGoesOutInThatCountry(t *testing.T) {
 	for _, c := range []struct{ dialled, want string }{
 		{"3919", "3919"}, {"39 19", "3919"}, {"03919", "3919"}, {"+33 3919", "3919"}, {"00333919", "3919"},
-		{"#31#3919", "3919"}, {"36513919", "3919"}, {"116006", "116006"}, {"0 800 23 13 13", "0800231313"},
+		{"#31#3919", "3919"}, {"36513919", "3919"}, {"116006", "116006"}, {"+33 800 23 13 13", "0800231313"},
 	} {
 		t.Run(c.dialled, func(t *testing.T) {
 			s := newSiteHelpLineHarness(t, true)
@@ -419,6 +419,61 @@ func newSiteHelpLineHarness(t *testing.T, ownLine bool) *helpLineHarness {
 	s.dir.AddDevice(Device{ID: "a1", ExtensionID: "alice", Name: "a1", Country: "FR", EmergencyDepartment: "d1", AtSite: true})
 	s.carrier2 = s.ast.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
 	return s
+}
+
+// A help line of a site's country in national form that the server's plan
+// reads as one of its own numbers reaches that number over the server's
+// rules (P156 (1)): on a German server in Berlin, French poison centres
+// dialled at a French site are numbers in Kassel, Aachen and Leer, and
+// Luxembourg's 2060 1060 at a Luxembourg site is a Berlin number. The call
+// still keeps its number nowhere, as on main. In international form the
+// same help lines leave on the site's line.
+func TestAHelpLineOfASitesCountryThatIsANumberOfTheServersCountry(t *testing.T) {
+	for _, c := range []struct{ country, dialled, line, want string }{
+		{"FR", "0561 777447", "1", "0561777447"},
+		{"FR", "0241 482121", "1", "0241482121"},
+		{"FR", "0491 752525", "1", "0491752525"},
+		{"LU", "2060 1060", "1", "03020601060"},
+		{"FR", "+33 5 61 77 74 47", "2", "0561777447"},
+		{"FR", "0033 241 482121", "2", "0241482121"},
+		{"FR", "#31#+33491752525", "2", "0491752525"},
+		{"LU", "+352 2060 1060", "2", "20601060"},
+		{"LU", "00352 20601060", "2", "20601060"},
+	} {
+		t.Run(c.country+" "+c.dialled, func(t *testing.T) {
+			cc := map[string]string{"FR": "33", "LU": "352"}[c.country]
+			s := newHelpLineHarness(t, "DE", func(r *Routing) {
+				r.AreaCode = "30"
+				r.DepartmentCountry = map[string]string{"d1": c.country}
+				r.Trunks["2"] = Trunk{ID: "2", Name: "Carrier " + c.country, Enabled: true, Outbound: true, MainNumber: "+" + cc + "123456000",
+					CallerIDFormat: numbering.FormatNational, DialFormat: numbering.FormatNational}
+				r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2"}}
+			})
+			s.dir.AddDevice(Device{ID: "a1", ExtensionID: "alice", Name: "a1", Country: c.country, EmergencyDepartment: "d1", AtSite: true})
+			s.carrier2 = s.ast.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+			s.carrier.SetNumber(c.want, fake.Behaviour{AnswerAfter: time.Second})
+			s.a1.Dial(c.dialled)
+			s.advance(2 * time.Second)
+			line, other := s.carrier, s.carrier2
+			if c.line == "2" {
+				line, other = other, line
+			}
+			if dials := other.Dials(); len(dials) != 0 {
+				t.Fatalf("the other line was dialled with %+v", dials)
+			}
+			if dials := line.Dials(); len(dials) != 1 || dials[0].Number != c.want {
+				t.Fatalf("line %s was dialled with %+v, want %s", c.line, dials, c.want)
+			}
+			s.advance(5 * time.Second)
+			s.a1.HangUp()
+			s.settle()
+			rec := s.call("c1")
+			if !rec.HelpLine || rec.To.Number != "" || rec.OutsideNumber != "" || rec.TrunkID != c.line {
+				t.Errorf("record %+v", rec)
+			}
+			s.noLeak(c.want)
+		})
+	}
 }
 
 // A help line keeps its number out of the record also when the call is

@@ -173,8 +173,15 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		// Where the phone is decides (P156a): a help line of its site's
 		// country is one, also where the server's country has the same
 		// number
-		site, siteHelp = r.siteHelpLine(dialled, d.Dialled, dev, u.DepartmentID)
+		var ours bool
+		site, siteHelp, ours = r.siteHelpLine(d.Dialled, dev, u.DepartmentID)
 		d.HelpLine = d.HelpLine || site != nil
+		if ours {
+			// The server's area code and rules still apply at a site
+			// (P156 (1)): digits its plan reads as one of its own numbers
+			// reach that number, still kept nowhere as a help line
+			site = nil
+		}
 		// Emergency numbers come first: from any device, in any state,
 		// past every rule, block and barring, whatever follows them. The
 		// forms include those after a code that hides or shows the
@@ -691,29 +698,59 @@ func (r *Routing) outsideLineKeys(dialled, department string) []string {
 }
 
 // siteHelpLine reads a number dialled from dev as a help line of the
-// country of the device's site (#2477): as dialled, with a code that hides
-// or shows the number and the forms numbering.Plan.HelpLine knows, or
-// after an outside line's prefix (stripped is the number without the
-// code). It returns that country's plan and the help line in E.164; nil
-// when the device has no other country or the number is none of its help
-// lines.
-func (r *Routing) siteHelpLine(dialled, stripped string, dev Device, department string) (*numbering.Plan, string) {
+// country of the device's site (#2477): as dialled (without the code of the
+// server's plan that hides or shows the number, which the help line's forms
+// know too) or after an outside line's prefix. It returns that country's
+// plan and the help line in E.164; nil when the device has no other country
+// or the number is none of its help lines.
+//
+// ours reports that the server's plan reads the same digits as a number of
+// its own, which then wins, as the server's area code and outbound rules
+// still apply at a site (P156 (1)). A help line in international form
+// (+33, 0033) is never ours. One in national form is ours when the server
+// reads it as one of its national or local numbers: 0561 777447 is a
+// poison centre in France and a Kassel number on a German server, and
+// Luxembourg's 2060 1060 a Berlin number. A short code (3919, 116 006) is
+// ours only when it is a short service number of the server's country.
+func (r *Routing) siteHelpLine(dialled string, dev Device, department string) (p *numbering.Plan, e164 string, ours bool) {
 	if !r.siteCountry(dev) {
-		return nil, ""
+		return nil, "", false
 	}
 	p, err := numbering.Get(dev.Country)
 	if err != nil {
-		return nil, ""
+		return nil, "", false
 	}
-	if e, ok := p.HelpLine(dialled); ok {
-		return p, e
-	}
-	for _, k := range r.outsideLineKeys(stripped, department) {
-		if e, ok := p.HelpLine(k); ok {
-			return p, e
+	for _, k := range r.outsideLineKeys(dialled, department) {
+		e, ok := p.HelpLine(k)
+		if !ok {
+			continue
+		}
+		if e164 == "" {
+			e164 = e
+		}
+		// A code of the site's country that hides the number (3651 in
+		// France) is no digit of the number
+		if rest, _, ok := p.StripPresentation(k); ok {
+			k = rest
+		}
+		if p.HelpLineShort(e) {
+			ours = ours || r.Plan.ShortNumber(numbering.WithoutSeparators(k))
+			continue
+		}
+		own, err := r.Plan.Dialled(k, r.AreaCode)
+		switch {
+		case err != nil:
+		case own == e:
+			// The international form: the site's line
+			return p, e, false
+		case r.Plan.Domestic(own):
+			ours = true
 		}
 	}
-	return nil, ""
+	if e164 == "" {
+		return nil, "", false
+	}
+	return p, e164, ours
 }
 
 // siteHelpLineDecision sends a help line of the country of the device's
