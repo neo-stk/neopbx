@@ -2,6 +2,8 @@ package discord
 
 import (
 	"math"
+	"math/rand"
+	"slices"
 	"testing"
 )
 
@@ -102,5 +104,99 @@ func TestALostFrameIsSkipped(t *testing.T) {
 	c := flow.counts("alice")
 	if c.Late != 0 || c.Decoded != 59 {
 		t.Errorf("one lost frame: %s", flow)
+	}
+}
+
+// playout runs a mixer against frames that arrive at fixed times, one tick
+// per 20 ms, and returns each tick's delay from a frame's sending to its
+// playing in ms (-1 while nothing plays) and what the callers got. at is
+// when frame k arrives in ms; negative is lost. period is the sender's
+// time between frames in ms.
+func playout(t *testing.T, seconds int, period float64, at func(k int) float64) ([]float64, []int16, flowCounts) {
+	t.Helper()
+	flow := newFlowStats()
+	m := newMixer(flow)
+	tone := toneOpus(t, 700, 50) // whole periods in a frame: it loops
+	ticks := seconds * 50
+	arrive := make([][]int, ticks+1)
+	for k := 0; float64(k)*period < float64(ticks*FrameMillis); k++ {
+		if ms := at(k); ms >= 0 {
+			if tick := int(math.Ceil(ms / FrameMillis)); tick <= ticks {
+				arrive[tick] = append(arrive[tick], k)
+			}
+		}
+	}
+	var delay []float64
+	var pcm []int16
+	for tick := 0; tick < ticks; tick++ {
+		for _, k := range arrive[tick] {
+			m.push("alice", 1, uint16(k), tone[k%len(tone)])
+		}
+		out := m.next()
+		pcm = append(pcm, out...)
+		if s := m.speakers[1]; out != nil && s != nil {
+			delay = append(delay, float64(tick*FrameMillis)-float64(s.next-1)*period)
+		} else {
+			delay = append(delay, -1)
+		}
+	}
+	return delay, pcm, flow.counts("alice")
+}
+
+// median is the median of the delays between two seconds.
+func median(delay []float64, from, to int) float64 {
+	d := slices.Clone(delay[from*50 : to*50])
+	slices.Sort(d)
+	return d[len(d)/2]
+}
+
+// Delay a stall or a lost packet added is given back while the speaker
+// goes on talking for a minute without a pause (#1222).
+func TestAddedDelayGoesWhileTheSpeakerKeepsTalking(t *testing.T) {
+	clean := func(k int) float64 { return float64(k * 20) }
+	stall := func(k int) float64 { // 150 ms at 5 s
+		if ms := float64(k * 20); ms < 5000 || ms >= 5150 {
+			return ms
+		}
+		return 5150
+	}
+	rnd := rand.New(rand.NewSource(1))
+	lost, jitter := make([]bool, 4000), make([]float64, 4000)
+	for i := range lost {
+		lost[i], jitter[i] = rnd.Float64() < 0.2, rnd.Float64()*80
+	}
+	for _, tc := range []struct {
+		name   string
+		period float64
+		at     func(k int) float64
+		most   float64 // the median delay allowed in the last 40 s, ms
+		played int     // of the minute's 3000 frames, at least
+	}{
+		{"clean", 20, clean, 40, 2990},
+		{"one stall", 20, stall, 40, 2980},
+		{"20 % loss", 20, func(k int) float64 {
+			if lost[k] {
+				return -1
+			}
+			return clean(k)
+		}, 80, 2300},
+		{"jitter to 80 ms", 20, func(k int) float64 { return clean(k) + jitter[k] }, 120, 2950},
+		{"sender's clock 0.5 % fast", 19.9, func(k int) float64 { return float64(k) * 19.9 }, 80, 2980},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			delay, pcm, c := playout(t, 60, tc.period, tc.at)
+			t.Logf("median delay %v ms before 5 s, %v at 6 to 8 s, %v at 20 to 60 s; %+v", median(delay, 1, 5), median(delay, 6, 8), median(delay, 20, 60), c)
+			if d := median(delay, 20, 60); d > tc.most {
+				t.Errorf("the speaker is still %v ms behind at 20 to 60 s, want at most %v", d, tc.most)
+			}
+			if c.Decoded < tc.played {
+				t.Errorf("only %d frames were played", c.Decoded)
+			}
+			if tc.name == "one stall" {
+				if l := goertzel(pcm[8*SampleRate:12*SampleRate], 700); l < 0.95 {
+					t.Errorf("skipping frames damaged the tone: %.3f", l)
+				}
+			}
+		})
 	}
 }

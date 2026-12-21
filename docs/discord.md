@@ -55,6 +55,10 @@ phone ── Asterisk mixing bridge ── externalMedia (AudioSocket, 16 kHz) �
   the speakers are mixed and sent to Asterisk at 16 kHz. A frame that comes after its time is
   waited for and the speaker's delay grows by 20 ms (at most 200 ms), so a speaker whose packets
   come a little behind stays audible; a frame that is lost while later ones came is filled in.
+  Added delay goes again while the speaker keeps talking: what the buffer held beyond a fresh
+  start's 40 ms in all of the last three seconds is skipped, 20 ms at a time and at quiet moments
+  first. While nobody speaks the callers get silence every 20 ms, because a provider may end a
+  call that brings it no audio.
 - On every transition of the DAVE group the bot switches to the new key at once, as the
   protocol says: someone who left the channel cannot read the callers' voice after their
   removal. The DAVE library (dave-go) keeps the old key for ten seconds by default, so the server
@@ -102,6 +106,8 @@ phone ── Asterisk mixing bridge ── externalMedia (AudioSocket, 16 kHz) �
 - The bot is connected to the gateway as long as its token is saved. It joins a voice channel
   only for calls, follows Discord when the voice server moves, resumes dropped gateway and voice
   connections, and ends the calls when it is removed from the server or the channel.
+  Until a dropped voice connection is resumed the bot says nothing on the new one but its resume;
+  DAVE's messages wait and "speaking" goes out again before the next frame.
 - The server listens for Asterisk's audio on 127.0.0.1 on a port of the system's choosing; the
   installs put server and Asterisk on one host (Compose's host network, one pod in Helm), so
   nothing needs setting.
