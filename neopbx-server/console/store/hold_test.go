@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"bytes"
+	"database/sql"
 	"log"
 	"path/filepath"
 	"strings"
@@ -90,4 +91,59 @@ func TestALongHoldOfTheWriteConnectionIsLogged(t *testing.T) {
 		t.Fatalf("after the transaction, the log added %q", after)
 	}
 
+}
+
+// A statement that waits because another connection to the file holds its
+// write lock (another process, as the old server on its way out after an
+// update) is logged as waiting for the lock, not as holding the write
+// connection that long by itself (#2462).
+func TestAWaitForTheFilesLockIsToldApart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lock.sqlite3")
+	db, err := store.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := testContext(t)
+	if _, err := db.Exec(ctx, `CREATE TABLE t (n INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	other, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = other.Close() })
+	conn, err := other.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(store.SetHoldWarnAfter(100 * time.Millisecond))
+	logged := captureSharedLog(t)
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := db.Exec(ctx, `INSERT INTO t (n) VALUES (1)`)
+		done <- err
+	}()
+	for deadline := time.Now().Add(4 * time.Second); !strings.Contains(logged.String(), "has waited") && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	during := logged.String()
+	if _, err := conn.ExecContext(ctx, `COMMIT`); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(during, "a statement from console/store_test.TestAWaitForTheFilesLockIsToldApart") ||
+		!strings.Contains(during, "has waited 100ms for the database file's write lock") {
+		t.Fatalf("while the statement waited, the log was %q", during)
+	}
+	if after := strings.TrimPrefix(logged.String(), during); !strings.Contains(after, "waiting for the database file's write lock") {
+		t.Fatalf("after the statement, the log added %q", after)
+	}
 }

@@ -567,9 +567,14 @@ type timer struct {
 // after runs fn in the loop once d has passed, unless the timer is
 // cancelled first.
 func (e *Engine) after(d time.Duration, fn func()) *timer {
+	return e.timer(fn, func(f func()) clock.Timer { return e.clock.AfterFunc(d, f) })
+}
+
+// timer runs fn in the loop when the clock timer that start makes fires.
+func (e *Engine) timer(fn func(), start func(func()) clock.Timer) *timer {
 	tm := &timer{}
 	e.timers[tm] = struct{}{}
-	tm.t = e.clock.AfterFunc(d, func() {
+	tm.t = start(func() {
 		e.post(func() {
 			if tm.done {
 				return

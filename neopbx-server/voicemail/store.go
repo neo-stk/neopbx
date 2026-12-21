@@ -116,6 +116,24 @@ func EnsureBoxes(ctx context.Context, q store.Querier, delivery string, now time
 	return detached+attached+made+moved > 0, nil
 }
 
+// EnsureBox makes the box of one extension when it has none, as
+// EnsureBoxes would, and returns its id. It touches no other box, so a
+// transaction that adds an extension does not wait for, or run into, the
+// boxes another transaction makes for other extensions at the same moment
+// (#895).
+func EnsureBox(ctx context.Context, q store.Querier, extensionID int64, delivery string, now time.Time) (int64, error) {
+	ts := store.TimeValue(now)
+	if _, err := q.Exec(ctx, `INSERT INTO voicemail_boxes (kind, department_id, extension_id, account_id, delivery, created_at, updated_at)
+		SELECT 'extension', e.department_id, e.id, e.account_id, ?, ?, ? FROM extensions e
+		WHERE e.id = ? AND NOT EXISTS (SELECT 1 FROM voicemail_boxes b WHERE b.extension_id = e.id) ON CONFLICT DO NOTHING`,
+		delivery, ts, ts, extensionID); err != nil {
+		return 0, err
+	}
+	var id int64
+	err := q.QueryRow(ctx, `SELECT id FROM voicemail_boxes WHERE extension_id = ?`, extensionID).Scan(&id)
+	return id, err
+}
+
 const boxName = `CASE WHEN b.kind = 'extension' THEN COALESCE(e.name,
 	(SELECT COALESCE(NULLIF(TRIM(TRIM(a.first_name) || ' ' || TRIM(a.last_name)), ''), a.username)
 		FROM accounts a WHERE a.id = b.account_id), '') ELSE b.name END`

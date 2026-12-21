@@ -350,6 +350,16 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 	ch := forwarding.ForwardingChange{MobileNumber: in.MobileNumber, MobileConfirm: in.MobileConfirm,
 		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles}
 	if !h.write(w, r, "update forwarding", func(tx *store.Tx) error {
+		// Again inside the transaction, with the extension held: two
+		// saves on one copy that arrive together do not both pass (#892)
+		if err := routeutil.LockRow(r.Context(), tx, "extensions", x.ID); err != nil {
+			return err
+		}
+		if now, err := forwarding.GetForwarding(r.Context(), tx, x.ID); err != nil {
+			return err
+		} else if !routeutil.Matches(r, now.UpdatedAt) {
+			return routeutil.ErrChangedMeanwhile
+		}
 		if err := h.s.UpdateForwarding(r.Context(), tx, x.ID, ch); err != nil {
 			return err
 		}

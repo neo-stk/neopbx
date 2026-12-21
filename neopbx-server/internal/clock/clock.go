@@ -57,6 +57,18 @@ func NewTimerAt(c Clock, at time.Time) Timer {
 	return c.NewTimer(at.Sub(c.Now()))
 }
 
+// AfterFuncAt calls f at the time at on c, as NewTimerAt does for a timer:
+// the manual clock keeps the deadline itself, the real clock calls f after
+// the time from now to at.
+func AfterFuncAt(c Clock, at time.Time, f func()) Timer {
+	if a, ok := c.(interface {
+		AfterFuncAt(time.Time, func()) Timer
+	}); ok {
+		return a.AfterFuncAt(at, f)
+	}
+	return c.AfterFunc(at.Sub(c.Now()), f)
+}
+
 // Real returns the system clock.
 func Real() Clock { return realClock{} }
 

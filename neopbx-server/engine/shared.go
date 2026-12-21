@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 )
 
 // This file holds what features that work across calls need from the
@@ -42,6 +43,14 @@ func (e *Engine) Exec(ctx context.Context, fn func()) error {
 // or was cancelled.
 func (e *Engine) AfterFunc(d time.Duration, fn func()) (cancel func()) {
 	tm := e.after(d, fn)
+	return func() { e.cancel(tm) }
+}
+
+// AfterFuncAt runs fn in the loop at the time at, on the engine clock,
+// and returns a function that cancels it. Loop only. A deadline read from
+// Now stays the deadline when the clock moves before the timer is made.
+func (e *Engine) AfterFuncAt(at time.Time, fn func()) (cancel func()) {
+	tm := e.timer(fn, func(f func()) clock.Timer { return clock.AfterFuncAt(e.clock, at, f) })
 	return func() { e.cancel(tm) }
 }
 

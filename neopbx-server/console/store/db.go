@@ -244,8 +244,17 @@ func (d *DB) Exec(ctx context.Context, query string, args ...any) (sql.Result, e
 	if d.dialect != SQLite {
 		return d.write.ExecContext(ctx, d.rebind(query), args...)
 	}
-	defer d.watchHold("a statement")()
-	return d.write.ExecContext(ctx, query, args...)
+	if !isWrite(query) {
+		defer d.watchHold("a statement").end()
+		return d.write.ExecContext(ctx, query, args...)
+	}
+	var res sql.Result
+	err := d.inWrite(ctx, "a statement", func(tx *sql.Tx) error {
+		var err error
+		res, err = tx.ExecContext(ctx, query, args...)
+		return err
+	})
+	return res, err
 }
 
 // Query reads rows.
@@ -267,13 +276,13 @@ func (d *DB) Insert(ctx context.Context, query string, args ...any) (int64, erro
 	if d.dialect != SQLite {
 		return insert(ctx, d.write, d.dialect, query, args)
 	}
-	conn, err := d.write.Conn(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer conn.Close()
-	defer d.watchHold("an insert")()
-	return insert(ctx, conn, d.dialect, query, args)
+	var id int64
+	err := d.inWrite(ctx, "an insert", func(tx *sql.Tx) error {
+		var err error
+		id, err = insert(ctx, tx, d.dialect, query, args)
+		return err
+	})
+	return id, err
 }
 
 func (d *DB) rebind(query string) string {
@@ -293,13 +302,29 @@ type Tx struct {
 // InTx runs fn in a transaction: committed when fn returns nil, rolled back
 // when it returns an error or panics.
 func (d *DB) InTx(ctx context.Context, fn func(tx *Tx) error) (err error) {
-	sqlTx, err := d.write.BeginTx(ctx, nil)
+	var sqlTx *sql.Tx
+	var held *hold
+	if d.dialect == SQLite {
+		// The wait for the file's write lock counts in the hold, apart
+		// from the transaction's own time
+		conn, cerr := d.write.Conn(ctx)
+		if cerr != nil {
+			return fmt.Errorf("begin transaction: %w", cerr)
+		}
+		defer conn.Close()
+		held = d.watchHold("a transaction")
+		sqlTx, err = beginWrite(ctx, conn, held)
+		if err != nil {
+			held.end()
+		}
+	} else {
+		sqlTx, err = d.write.BeginTx(ctx, nil)
+	}
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
-	held := d.watchHold("a transaction")
 	defer func() {
-		defer held()
+		defer held.end()
 		if p := recover(); p != nil {
 			_ = sqlTx.Rollback()
 			panic(p)
