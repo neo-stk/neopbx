@@ -71,6 +71,23 @@ type Settings struct {
 	// ToneZone is the zone of the call progress tones; "" follows the
 	// server's country.
 	ToneZone string
+	// Offer is which SIP transports the server offers devices now
+	// (calling.Store.Offer); nil when Load's sealer does not say, and then
+	// each device runs on its own transport.
+	Offer *astconf.Offer
+}
+
+// Offerer says which SIP transports the server offers devices now
+// (*calling.Store is one).
+type Offerer interface{ Offer() astconf.Offer }
+
+// transport is the transport a device set to t runs on under the offer
+// (astconf.Offer.DeviceTransport); t itself without one.
+func transport(t string, o *astconf.Offer) string {
+	if o == nil {
+		return t
+	}
+	return string(o.DeviceTransport(astconf.Transport(t)))
 }
 
 // Profile returns the effective default of a target: the built-in one
@@ -151,26 +168,36 @@ func (s Settings) TURNURLs() []string {
 	return out
 }
 
-// Load reads the settings.
-func Load(ctx context.Context, q store.Querier, s Sealer) (Settings, error) {
-	out := Settings{Kinds: map[string]Profile{}}
+// loadKinds reads the saved profile of each target.
+func loadKinds(ctx context.Context, q store.Querier) (map[string]Profile, error) {
+	kinds := map[string]Profile{}
 	rows, err := q.Query(ctx, `SELECT target, codecs, srtp, tls, dtmf, nat FROM media_defaults`)
 	if err != nil {
-		return out, err
+		return kinds, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var target, codecs string
 		var p Profile
 		if err := rows.Scan(&target, &codecs, &p.SRTP, &p.TLS, &p.DTMF, &p.NAT); err != nil {
-			rows.Close()
-			return out, err
+			return kinds, err
 		}
 		p.Codecs = splitList(codecs)
-		out.Kinds[target] = p
+		kinds[target] = p
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	return kinds, rows.Err()
+}
+
+// Load reads the settings.
+func Load(ctx context.Context, q store.Querier, s Sealer) (Settings, error) {
+	out := Settings{}
+	var err error
+	if out.Kinds, err = loadKinds(ctx, q); err != nil {
 		return out, err
+	}
+	if o, ok := s.(Offerer); ok {
+		offer := o.Offer()
+		out.Offer = &offer
 	}
 	for key, dst := range map[string]*string{KeySTUN: &out.STUNServer, KeyTURN: &out.TURNServer, KeyTURNUser: &out.TURNUsername,
 		KeyToneZone: &out.ToneZone, KeyTURNTLS: &out.TURNTLSServer} {

@@ -4,7 +4,6 @@
 		"base_url": "https://pbx.fernhill.example",
 		"sip_host": "",
 		"transport": "tls",
-		"srtp": "optional",
 		"tls_min_version": "1.2",
 		"register_seconds": 600,
 		"country": "DE",

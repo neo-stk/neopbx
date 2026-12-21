@@ -54,7 +54,6 @@
       "register_seconds": 600,
       "resync_minutes": 0,
       "sip_host": "",
-      "srtp": "optional",
       "tls_min_version": "1.2",
       "transport": "tls",
       "untrusted_proxy_seen_at": "<time>",

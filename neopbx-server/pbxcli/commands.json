@@ -4775,22 +4775,11 @@
           "name": "transport",
           "in": "body",
           "type": "string",
-          "help": "the phones' SIP transport",
+          "help": "the transport of the device made for a new phone",
           "enum": [
             "udp",
             "tcp",
             "tls"
-          ]
-        },
-        {
-          "name": "srtp",
-          "in": "body",
-          "type": "string",
-          "help": "audio encryption, needs TLS",
-          "enum": [
-            "off",
-            "optional",
-            "required"
           ]
         },
         {
@@ -4882,7 +4871,7 @@
       ],
       "changes_access": true,
       "examples": [
-        "neopbx phones settings-set --base-url https://pbx.example.com --transport tls --srtp optional"
+        "neopbx phones settings-set --base-url https://pbx.example.com --transport tls"
       ]
     },
     {
@@ -5708,6 +5697,36 @@
       "destructive": true,
       "examples": [
         "neopbx devices delete 9 --yes"
+      ]
+    },
+    {
+      "name": "devices new-passwords",
+      "summary": "Give every device of several extensions a new SIP password and show them.",
+      "description": "Web callers and apps signed in through the server keep their short-lived credentials. One extension you may not change refuses the whole request. Each device counts against the same hourly limit as neopbx devices password, and a provisioned phone fetches its file with the new password.",
+      "route": "POST /api/devices/passwords",
+      "permission": "device.edit",
+      "rows": "items",
+      "columns": [
+        "id",
+        "extension_id",
+        "name",
+        "sip_username",
+        "sip_password"
+      ],
+      "flags": [
+        {
+          "name": "extensions",
+          "in": "body",
+          "type": "list",
+          "help": "the extensions' ids",
+          "field": "extension_ids",
+          "required": true
+        }
+      ],
+      "destructive": true,
+      "secrets": true,
+      "examples": [
+        "neopbx devices new-passwords --extensions 5,6,7 --yes"
       ]
     },
     {

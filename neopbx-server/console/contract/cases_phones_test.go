@@ -94,8 +94,8 @@ func init() {
 			Body: map[string]any{"base_url": "https://pbx.example.com", "first_contact": "window"}, Roles: admin, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{
-			Name: "settings-srtp-over-udp", Method: "PATCH", Path: "/api/provisioning/settings",
-			Body: map[string]any{"transport": "udp", "srtp": "optional"}, Roles: admin, Headers: bearer, NoCookies: true,
+			Name: "settings-transport-invalid", Method: "PATCH", Path: "/api/provisioning/settings",
+			Body: map[string]any{"transport": "ws"}, BadBody: `transport: "ws" is not one of ["udp","tcp","tls"]`, Roles: admin, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{
 			Name: "settings-rps-without-secret", Method: "PATCH", Path: "/api/provisioning/settings",

@@ -128,6 +128,13 @@ const (
 	// answers on the network, so a sign-in there goes without TLS (#857);
 	// details port.
 	AttentionPlainHTTPOpen = "plain_http_open"
+	// AttentionDevicesWithoutTLS: devices set to TLS run on UDP (or TCP)
+	// because the server does not offer SIP over TLS now (#2573); a
+	// device that requires TLS or SRTP takes emergency calls only until
+	// then. count is the devices, details cause "restart" (Asterisk has
+	// the TLS listener after its next restart) or "off" (SIP over TLS off
+	// or no certificate for it).
+	AttentionDevicesWithoutTLS = "devices_without_tls"
 	// The VM image's own items (#819), from what its root timer read
 	// (updater.OSStatus) and the update service's last result:
 	// security updates waiting longer than ApplianceSecurityGrace (details
@@ -414,6 +421,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, item)
 		}
 		if item, ok := h.plainHTTPAttention(); ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.tlsAttention(ctx); err != nil {
+			routeutil.Internal(w, r, "home devices without TLS", err)
+			return
+		} else if ok {
 			attention = append(attention, item)
 		}
 		if item, ok, err := h.mailAttention(ctx, now); err != nil {
@@ -832,7 +845,7 @@ func kindRank(kind string) int {
 		return 3
 	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind:
 		return 4
-	case AttentionCertificateExpired, AttentionCertificateExpiring:
+	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDevicesWithoutTLS:
 		return 5
 	case AttentionDiskFull, AttentionDiskLow:
 		return 6
@@ -992,6 +1005,35 @@ func (h *homeHandlers) rtpAttention(ctx context.Context) (AttentionItem, bool, e
 			"end":   strconv.Itoa(cfg.RTPPortEnd),
 		},
 	}, true, nil
+}
+
+// tlsAttention says when devices set to TLS run on another transport
+// because the server does not offer SIP over TLS now (#2573). Its cause
+// says why: "restart" while the configuration writes the TLS listener
+// and Asterisk does not have it before its next restart, the entry then
+// leading to the phone engine's restart; "off" while SIP over TLS is off
+// or the server has no certificate for it. Only devices that run count:
+// enabled, of an enabled extension.
+func (h *homeHandlers) tlsAttention(ctx context.Context) (AttentionItem, bool, error) {
+	if h.d.Calling == nil || h.d.Calling.Offer().TLS {
+		return AttentionItem{}, false, nil
+	}
+	var n int
+	if err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM devices d JOIN extensions e ON e.id = d.extension_id
+		WHERE d.transport = 'tls' AND d.enabled = 1 AND e.enabled = 1`).Scan(&n); err != nil {
+		return AttentionItem{}, false, err
+	}
+	if n == 0 {
+		return AttentionItem{}, false, nil
+	}
+	item := AttentionItem{
+		Kind: AttentionDevicesWithoutTLS, Severity: SeverityWarning, Count: n,
+		Href: "/admin/settings/network#certificate-in-use", Details: map[string]string{"cause": "off"},
+	}
+	if h.d.Calling.TLSWaitsForRestart() {
+		item.Href, item.Details["cause"] = "/admin/settings/network#phone-engine", "restart"
+	}
+	return item, true, nil
 }
 
 // plainHTTPAttention says when the server serves HTTPS and its plain HTTP

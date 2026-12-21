@@ -8,6 +8,24 @@
   end by it (#406).
 
 ### Changed
+- A provisioned phone's files take the transport and SRTP of its device's endpoint in Asterisk, so a
+  phone set to require SRTP no longer gets 488. Provisioning's own SRTP setting is gone: encrypted
+  audio is set in the media settings only, per device kind and device, and a saved provisioning
+  value is ignored. Provisioning's **Transport** now only sets the transport of the device made for
+  a new phone. At the update, migration 0102 moves the devices of provisioned phones and DECT
+  handsets to the transport provisioning gave the phones (TLS unless you saved UDP or TCP), and at
+  the first start every provisioned phone that fetched its files before is told once to fetch them
+  again; a call that is up stays. A phone that is not registered then takes them at its own next
+  fetch. With the media defaults (desk phones: SRTP off) a phone's audio stays as it was (#436).
+- A device set to TLS is no longer left out of Asterisk, emergency calls included, while the server
+  does not offer SIP over TLS (no certificate for Asterisk yet, SIP over TLS off, or a running
+  Asterisk without the TLS transport). It runs on UDP, its phone's file says the same, and Admin
+  Home lists such devices under Needs attention. A device that requires SRTP or TLS takes emergency
+  calls only until then. Devices move onto TLS only once Asterisk has the TLS transport, and their
+  phones are told after Asterisk took the configuration that moves them; an apply that fails leaves
+  phones and files as they were. If Asterisk does not bring the TLS transport up after SIP over TLS
+  is switched on, the phones stay on their old transport and Needs attention says to restart
+  Asterisk (#2573).
 - The audit entry `extension.left_company` of a move to another company gives with each record it
   names what it takes to set it up again: a forward's conditions and target, a recording rule's
   mode, direction, announcement and retention, who was logged in at a shared phone. A server-wide

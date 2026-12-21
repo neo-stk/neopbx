@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -45,9 +46,15 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 		}
 		return false
 	}
-	// A device or trunk on a transport the server does not offer (TLS
-	// before a certificate is there) stays out, so the rest still
-	// applies.
+	// A trunk on a transport the server does not offer (TLS before a
+	// certificate is there) stays out, so the rest still applies. A
+	// device runs on one the server offers instead (#2573): TLS only
+	// once the running Asterisk has the listener, which it builds when
+	// it starts. The offer becomes the store's when Asterisk took this
+	// configuration (Store.Applied).
+	offer := sys.Offers()
+	offer.TLS = offer.TLS && pbx.ServesTLS(ctx)
+	m.DeviceOffer = &offer
 	trunks := map[string]astconf.Trunk{}
 	for _, t := range pm.trunks {
 		if !offered(t.Transport) {
@@ -62,7 +69,17 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 		m.Asterisk.Trunks = append(m.Asterisk.Trunks, t)
 	}
 	devices := map[string]bool{}
+	var moved []string
 	for _, d := range pm.devices {
+		// A device is never left out for its transport: one set to TLS
+		// runs on UDP (else TCP) while SIP over TLS is not offered, and
+		// its phone's file says the same (mediaconf.DeviceEndpoint). The
+		// media part then holds it to emergency calls when it requires
+		// TLS or SRTP, as for any device on a transport without TLS.
+		if t := offer.DeviceTransport(d.Transport); t != d.Transport {
+			moved = append(moved, d.ID)
+			d.Transport = t
+		}
 		if !offered(d.Transport) {
 			logging.Logf("calling", "WARN: device %s is left out of Asterisk: the server does not offer %s", d.ID, d.Transport)
 			continue
@@ -77,6 +94,9 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 			}
 		}
 		m.Asterisk.Devices = append(m.Asterisk.Devices, d)
+	}
+	if len(moved) > 0 {
+		logging.Logf("calling", "WARN: %d devices set to TLS run on another transport until Asterisk has SIP over TLS: %s", len(moved), strings.Join(moved[:min(len(moved), 10)], ", "))
 	}
 	for _, h := range pm.hints {
 		var ids []string

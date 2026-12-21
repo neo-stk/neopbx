@@ -1187,16 +1187,22 @@ func (h *handlers) newDeviceExtension(w http.ResponseWriter, r *http.Request, in
 // makeDevice makes the desk phone device of a new phone. Its SIP
 // password goes to the phone by provisioning and is never answered.
 func (h *handlers) makeDevice(r *http.Request, x calling.Extension, name string) (int64, error) {
+	// The device gets the phones' transport; the phone's files then
+	// follow the device (#436)
+	set, err := h.svc.Settings(r.Context())
+	if err != nil {
+		return 0, err
+	}
 	var id int64
-	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		var err error
-		id, err = h.makeDeviceInTx(r, tx, x, name)
+		id, err = h.makeDeviceInTx(r, tx, x, name, set.Transport)
 		return err
 	})
 	return id, err
 }
 
-func (h *handlers) makeDeviceInTx(r *http.Request, tx *store.Tx, ext calling.Extension, name string) (int64, error) {
+func (h *handlers) makeDeviceInTx(r *http.Request, tx *store.Tx, ext calling.Extension, name, transport string) (int64, error) {
 	var department int64
 	err := tx.QueryRow(r.Context(), `SELECT department_id FROM extensions WHERE id = ?`+tx.Pick("", " FOR UPDATE"), ext.ID).Scan(&department)
 	if err != nil {
@@ -1206,7 +1212,7 @@ func (h *handlers) makeDeviceInTx(r *http.Request, tx *store.Tx, ext calling.Ext
 		return 0, prov.ErrPhoneChanged
 	}
 	id, _, err := h.d.Calling.CreateDevice(r.Context(), tx, calling.Device{ExtensionID: ext.ID, Name: name, Enabled: true,
-		Kind: calling.DeviceDeskPhone, Transport: "udp"})
+		Kind: calling.DeviceDeskPhone, Transport: transport})
 	if err != nil {
 		return 0, err
 	}
