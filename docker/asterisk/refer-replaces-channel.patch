@@ -1,0 +1,65 @@
+Keep a reference to the channel a REFER's Replaces names for as long as the
+transfer's notifications to ARI use it, in res_pjsip_refer.c of Asterisk
+24.0.0. Applies to the pristine release on its own.
+
+--- a/res/res_pjsip_refer.c
++++ b/res/res_pjsip_refer.c
+@@ -52,6 +52,8 @@
+ 	struct ast_channel *transferer_chan;
+ 
+ 	struct ast_sip_session *other_session;
++	/*! \brief The channel of other_session when the REFER arrived, with a reference */
++	struct ast_channel *other_chan;
+ 
+ 	char exten[AST_MAX_EXTENSION];
+ 	char *referred_by;
+@@ -116,6 +118,7 @@
+ 
+ 	ao2_cleanup(state->transferer);
+ 	ao2_cleanup(state->other_session);
++	ast_channel_cleanup(state->other_chan);
+ 	ast_channel_cleanup(state->transferer_chan);
+ 	ast_free(state->referred_by);
+ 	ast_free(state->protocol_id);
+@@ -153,11 +156,29 @@
+ 
+ 	res = ast_refer_notify_transfer_request(state->transferer_chan, state->referred_by,
+ 						 state->exten, state->protocol_id,
+-						 state->other_session ? state->other_session->channel : NULL,
++						 state->other_chan,
+ 						 state->params, state->last_response);
+ 	SCOPE_EXIT_RTN_VALUE(res, "%s: done: %d\n", ast_channel_name(state->transferer_chan), res);
+ }
+ 
++/*!
++ * \brief Take a reference to the channel of the session the REFER's Replaces names
++ *
++ * Runs on that session's serializer, where chan_pjsip clears session->channel
++ * when the channel hangs up, so the channel read here is still alive. The
++ * notifications use this reference later, from another serializer, when the
++ * session may have lost its channel and the channel may be gone.
++ */
++static int ari_state_ref_other_chan(void *data)
++{
++	struct transfer_ari_state *state = data;
++
++	if (state->other_session->channel) {
++		state->other_chan = ast_channel_ref(state->other_session->channel);
++	}
++	return 0;
++}
++
+ /*! \brief Allocator for REFER Progress notification structure */
+ static struct refer_progress_notification *refer_progress_notification_alloc(struct refer_progress *progress, int response,
+ 	pjsip_evsub_state state)
+@@ -1630,6 +1651,10 @@
+ 			state->other_session = ast_sip_dialog_get_session(dlg);
+ 			pjsip_dlg_dec_lock(dlg);
+ 		}
++		if (state->other_session) {
++			ast_sip_push_task_wait_serializer(state->other_session->serializer,
++				ari_state_ref_other_chan, state);
++		}
+ 
+ 		state->protocol_id = copy_string(&replaces->call_id);
+ 		if (!state->protocol_id) {

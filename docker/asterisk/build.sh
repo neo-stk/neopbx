@@ -88,6 +88,10 @@ apply lgpl-notices.patch
 # the patch: a clean apply is not enough.
 apply defer-register.patch
 
+# A transfer with Replaces keeps its own reference to the replaced call's
+# channel while it reports its progress to the application.
+apply refer-replaces-channel.patch
+
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes
 # write the same library (#1864).
