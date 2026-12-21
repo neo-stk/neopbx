@@ -143,16 +143,15 @@ func (h *handlers) makePerson(w http.ResponseWriter, r *http.Request, n newAccou
 			}
 		}
 		// The voicemail part makes a box for every extension; make this
-		// one now, so the answer names it and the switch below finds it
+		// one now, so the answer names it and the switch below finds it.
+		// Only this one: the boxes of other extensions are the voicemail
+		// part's, which may be making them at the same moment (#895)
 		set, err := voicemail.LoadSettings(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if _, err := voicemail.EnsureBoxes(ctx, tx, set.DefaultDelivery, h.a.Now()); err != nil {
-			return err
-		}
-		var box int64
-		if err := tx.QueryRow(ctx, `SELECT id FROM voicemail_boxes WHERE extension_id = ?`, extID).Scan(&box); err != nil {
+		box, err := voicemail.EnsureBox(ctx, tx, extID, set.DefaultDelivery, h.a.Now())
+		if err != nil {
 			return err
 		}
 		s := routeutil.IDText(box)
