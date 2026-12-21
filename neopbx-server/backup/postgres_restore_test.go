@@ -317,19 +317,22 @@ func TestPostgresRestoreKeepsInstalledExtensions(t *testing.T) {
 	options := StageOptions{Secret: source.read("data/secret")}
 	if _, err := target.restore(info.Path, options); err == nil || !strings.Contains(err.Error(), "hstore") ||
 		!strings.Contains(err.Error(), "another schema") || !strings.Contains(err.Error(), "a schema of its own") {
-		t.Error("restore must name the extension and explain how to keep it")
+		t.Errorf("restore must name the extension and explain how to keep it, got %v", err)
 	}
 	var kept bool
 	if err := target.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'hstore'
 		AND extnamespace = current_schema()::regnamespace)`).Scan(&kept); err != nil {
 		t.Fatal(err)
 	}
-	if !kept || target.config("timezone") != "UTC" || target.read("data/secret") != before {
-		t.Fatal("restore changed the extension, settings or files")
+	if zone := target.config("timezone"); !kept || zone != "UTC" || target.read("data/secret") != before {
+		t.Fatalf("restore changed the extension, settings or files: extension kept %v, time zone %q", kept, zone)
 	}
 	other := newInstall(t, "postgres")
-	if _, err := other.restore(info.Path, options); err != nil || other.config("timezone") != "Europe/Berlin" {
-		t.Fatal("an extension in another schema must not prevent a restore")
+	if _, err := other.restore(info.Path, options); err != nil {
+		t.Fatalf("an extension in another schema must not prevent a restore: %v", err)
+	}
+	if zone := other.config("timezone"); zone != "Europe/Berlin" {
+		t.Fatalf("the restore brought back time zone %q, want Europe/Berlin", zone)
 	}
 }
 

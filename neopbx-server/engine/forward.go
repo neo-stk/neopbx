@@ -131,7 +131,25 @@ func (c *Call) RingCaller() {
 		return
 	}
 	caller := c.caller.Channel
+	// A caller who is up already (a call the API made, one a menu
+	// answered) hears the tone inside the call: StopRingingCaller ends it.
+	c.ringingTone = c.caller.State == LegUp
 	c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
+}
+
+// StopRingingCaller ends the ringing tone RingCaller started inside the
+// call. An application that rang this way calls it when it leaves:
+// Asterisk would otherwise go on playing the tone over the talk (#2491).
+func (c *Call) StopRingingCaller() {
+	if !c.ringingTone {
+		return
+	}
+	c.ringingTone = false
+	if c.caller.Gone {
+		return
+	}
+	caller := c.caller.Channel
+	c.Do("stop ringing caller", func(ctx context.Context, p asterisk.Port) error { return p.StopRing(ctx, caller) })
 }
 
 // StartRinging marks the call as ringing an extension: it opens a ring
