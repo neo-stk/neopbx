@@ -513,6 +513,22 @@ func TestSiteAddressesDifferPerSite(t *testing.T) {
 	if !strings.HasPrefix(a.String(), "fd4e:5042:5853:1::") {
 		t.Fatal(a)
 	}
+	// Ids past 16 bits get addresses of their own too (#642).
+	seen4, seen6 := map[netip.Addr]int64{}, map[netip.Prefix]int64{}
+	for _, id := range []int64{1, 2, 65535, 65536, 65537, 131073, MaxSiteID} {
+		a4, a6 := SiteAddress(id), ProvisioningAddress(id)
+		p6 := netip.PrefixFrom(a6, 64).Masked()
+		if other, ok := seen4[a4]; ok || !a4.IsLoopback() {
+			t.Fatalf("site %d has %s, like site %d", id, a4, other)
+		}
+		if other, ok := seen6[p6]; ok || !a6.IsPrivate() {
+			t.Fatalf("site %d has %s, like site %d", id, p6, other)
+		}
+		seen4[a4], seen6[p6] = id, id
+	}
+	if SiteAddress(258).String() != "127.77.1.2" {
+		t.Fatal(SiteAddress(258))
+	}
 }
 
 func TestOnlyTheEndpointsOwnSpellingNamesADevice(t *testing.T) {

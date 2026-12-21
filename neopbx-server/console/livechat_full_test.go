@@ -18,7 +18,7 @@ type fullWorld struct {
 	*liveChat
 	head, sales string
 	ben         *client
-	rg          string
+	rg, benExt  string
 }
 
 func newFullWorld(t *testing.T, db *store.DB) *fullWorld {
@@ -31,6 +31,7 @@ func newFullWorld(t *testing.T, db *store.DB) *fullWorld {
 	benID := lc.addUser(lc.owner, "ben", f.head, "user")
 	ext := lc.owner.do("POST", "/api/extensions", map[string]any{"number": "205", "name": "Ben", "department_id": f.head, "account_id": benID}).
 		want(t, 201, "ben's extension").data()["id"].(string)
+	f.benExt = ext
 	f.rg = lc.owner.do("POST", "/api/ring-groups", map[string]any{"number": "600", "name": "Front desk", "department_id": f.head,
 		"member_ids": []string{ext}}).want(t, 201, "ring group").data()["id"].(string)
 	f.ben = lc.login("ben", "ben-password", "192.0.2.181")
@@ -49,6 +50,16 @@ func (f *fullWorld) widget(t *testing.T, name string, limits map[string]any) (st
 	t.Helper()
 	return f.liveChat.widget(t, map[string]any{"name": name, "destination": map[string]any{"kind": "ring_group", "id": f.rg},
 		"limits": limits})
+}
+
+// otherTeamWidget makes a widget named name for a ring group of its own
+// with Ben in it, so its waiting chats are apart from the front desk's
+// (P127).
+func (f *fullWorld) otherTeamWidget(t *testing.T, name, number string, limits map[string]any) (string, string) {
+	t.Helper()
+	rg := f.owner.do("POST", "/api/ring-groups", map[string]any{"number": number, "name": name + " desk", "department_id": f.head,
+		"member_ids": []string{f.benExt}}).want(t, 201, "ring group").data()["id"].(string)
+	return f.liveChat.widget(t, map[string]any{"name": name, "destination": map[string]any{"kind": "ring_group", "id": rg}, "limits": limits})
 }
 
 // chat starts a chat of a visitor from ip named name, with Ben there to
@@ -96,7 +107,7 @@ func TestLiveChatBlockWaitingVisitorsBlocksAFullWidgetsChatsAtOnce(t *testing.T)
 		f := newFullWorld(t, db)
 		ctx := context.Background()
 		wid, key := f.widget(t, "Website", fullLimits(5, 30, 500))
-		_, shopKey := f.widget(t, "Shop", fullLimits(5, 30, 500))
+		_, shopKey := f.otherTeamWidget(t, "Shop", "601", fullLimits(5, 30, 500))
 		for i, ip := range []string{"198.51.100.61", "2001:db8:1:1::10", "2001:db8:1:1::20", "198.51.100.62", "198.51.100.63"} {
 			f.chat(t, ip, key, fmt.Sprintf("V%d", i))
 		}
@@ -261,8 +272,9 @@ func TestLiveChatAWidgetFullForAWhileShowsUnderNeedsAttention(t *testing.T) {
 			t.Errorf("listed when full again after a while with room: %v", it)
 		}
 
-		// The day's chats of a widget used up.
-		_, shopKey := f.widget(t, "Shop", fullLimits(500, 30, 2))
+		// The day's chats of a widget used up. The shop goes to a team of
+		// its own: widgets of one team share their waiting chats (P127).
+		_, shopKey := f.otherTeamWidget(t, "Shop", "601", fullLimits(500, 30, 2))
 		f.chat(t, "198.51.100.71", shopKey, "SA")
 		f.chat(t, "198.51.100.72", shopKey, "SB")
 		f.clock.Add(15*time.Minute - time.Second)

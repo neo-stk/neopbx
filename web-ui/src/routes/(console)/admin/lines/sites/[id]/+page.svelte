@@ -295,8 +295,9 @@
 			label={t('sites.fact_prov')}
 		/>{/if}{/snippet}
 {#snippet seenValue()}<Time value={site?.last_seen_at ?? null} empty={t('phones.never')} />{/snippet}
-{#snippet codeValue()}{t('sites.code_open_until')}
-	<Time value={site?.code_expires_at ?? null} relative={false} />{/snippet}
+{#snippet codeValue()}<span
+		>{t('sites.code_open_until')} <Time value={site?.code_expires_at ?? null} relative={false} /></span
+	>{/snippet}
 {#snippet extCell(d: SiteDevice)}{d.extension_number}<span class="cell-sub">{d.extension_name}</span
 	>{/snippet}
 {#snippet deviceCell(d: SiteDevice)}{d.name}<span class="cell-sub"

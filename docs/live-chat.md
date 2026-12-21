@@ -300,8 +300,9 @@ not who may write:
 
 - **At most `waiting_chats` waiting.** A widget holds at most `waiting_chats` (20 by default) chats
   nobody answered yet: open conversations of its visitors in which no agent wrote and which no agent
-  took (a chat to one person's extension is theirs at once and still counts until they write). Over
-  it a new chat is refused with 429 `widget_busy`, the public config answers `busy: true`, and the
+  took (a chat to one person's extension is theirs at once and still counts until they write).
+  Widgets with the same destination (one team or ring group) share this count: the chats waiting on
+  all of them count towards each one's `waiting_chats` (decision P127). Over it a new chat is refused with 429 `widget_busy`, the public config answers `busy: true`, and the
   widget shows "Many people are writing to us right now. Please try again in a few minutes." with
   its offline form in place of the chat. Offline messages have as much room of their own, counted
   the same way: they cannot make the live chat busy, and over their own limit the offline form is
@@ -310,9 +311,9 @@ not who may write:
   "Website: 20 visitors are waiting. New visitors are asked to try later." (`GET
   /api/live-chat/busy`), and no notification for it. The room comes back when an agent takes or
   closes a chat, or one ends. The Live chat page shows the same lines.
-- **Slowly after a burst.** Each widget takes `waiting_chats` new chats at once, then that many
-  every ten minutes (two a minute by default), whatever the addresses; offline messages the same,
-  from a bucket of their own. While no new chat may come in, the config answers `busy: true` as
+- **Slowly after a burst.** Each destination takes `waiting_chats` new chats at once, then that many
+  every ten minutes (two a minute by default), whatever the addresses and widgets; offline messages
+  the same, from a bucket of their own per widget. While no new chat may come in, the config answers `busy: true` as
   well, so a script that ends its chats at once cannot make visitors type a message for nothing.
 - **Harder work.** The proof of work grows with the chats waiting (above).
 - **Few pushes.** New chats push each agent once in two minutes, whatever the widget, unless the
@@ -362,8 +363,8 @@ busy to honest visitors for as long as it keeps 20 chats waiting. Those visitors
 message with the offline form. The challenge costs it about a million hashes per chat while the
 widget is full, a fraction of a second for native code, so the limit does the work, not the
 challenge. Offline messages do not end by themselves: 20 of them keep the offline form refusing
-until an agent handles them, and the live chat goes on. Each widget has its own limits, so a
-company with several widgets for the same team holds `waiting_chats` for each of them.
+until an agent handles them, and the live chat goes on. Several widgets for the same team share
+its `waiting_chats`, so a company with many widgets holds no more waiting chats than one.
 
 ## What is kept, and for how long
 

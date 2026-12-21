@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // The connection's security.
@@ -409,8 +410,15 @@ type Mailbox struct {
 
 // Select opens a folder for reading and changing flags.
 func (c *Client) Select(folder string) (Mailbox, error) {
-	lines, err := c.cmdArgs("SELECT", astring(EncodeFolder(folder)))
+	name := EncodeFolder(folder)
+	lines, err := c.cmdArgs("SELECT", astring(name))
 	var se *statusError
+	if errors.As(err, &se) && name != folder && encodedFolder(folder) {
+		// A name can be both a folder's own name and one in modified
+		// UTF-7, as an admin may copy it from another mail program: the
+		// server says which folder there is (#2566).
+		lines, err = c.cmdArgs("SELECT", astring(folder))
+	}
 	if errors.As(err, &se) {
 		return Mailbox{}, ErrFolder
 	}
@@ -499,6 +507,26 @@ func (c *Client) Fetch(uid uint32, header bool) ([]byte, error) {
 	return nil, ErrProtocol
 }
 
+// FetchHeader returns at most max bytes of a mail's header without
+// setting \Seen, and whether the header is longer (cut): a header over
+// the limit is skipped by the caller instead of failing the connection
+// (#2566).
+func (c *Client) FetchHeader(uid uint32, max int) (data []byte, cut bool, err error) {
+	max = min(max, c.maxLit)
+	lines, err := c.cmd("UID FETCH " + strconv.FormatUint(uint64(uid), 10) + " (UID BODY.PEEK[HEADER]<0." + strconv.Itoa(max) + ">)")
+	if err != nil {
+		return nil, false, err
+	}
+	for _, l := range lines {
+		got, ok := fetchNumber(l.text, "UID")
+		if !ok || uint32(got) != uid || len(l.lits) != 1 {
+			continue
+		}
+		return l.lits[0], len(l.lits[0]) >= max, nil
+	}
+	return nil, false, ErrProtocol
+}
+
 // Flag adds flags to a mail: `\Seen`, `\Deleted`.
 func (c *Client) Flag(uid uint32, flags ...string) error {
 	_, err := c.cmd("UID STORE " + strconv.FormatUint(uint64(uid), 10) + " +FLAGS.SILENT (" + strings.Join(flags, " ") + ")")
@@ -568,6 +596,45 @@ func EncodeFolder(name string) string {
 	}
 	flush()
 	return b.String()
+}
+
+// encodedFolder reports a name that is valid modified UTF-7: only
+// printable ASCII, and every "&" starts "&-" or a run of modified base64
+// that decodes to UTF-16 of characters that are not printable ASCII, ended
+// by "-".
+func encodedFolder(name string) bool {
+	for i := 0; i < len(name); i++ {
+		ch := name[i]
+		if ch < 0x20 || ch > 0x7e {
+			return false
+		}
+		if ch != '&' {
+			continue
+		}
+		end := strings.IndexByte(name[i+1:], '-')
+		if end < 0 {
+			return false
+		}
+		run := name[i+1 : i+1+end]
+		i += end + 1
+		if run == "" {
+			continue
+		}
+		raw, err := base64.RawStdEncoding.Strict().DecodeString(strings.ReplaceAll(run, ",", "/"))
+		if err != nil || len(raw) == 0 || len(raw)%2 != 0 {
+			return false
+		}
+		units := make([]uint16, len(raw)/2)
+		for j := range units {
+			units[j] = uint16(raw[2*j])<<8 | uint16(raw[2*j+1])
+		}
+		for _, r := range utf16.Decode(units) {
+			if r == utf8.RuneError || (r >= 0x20 && r <= 0x7e) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // fetchNumber reads "NAME n" from a FETCH answer.

@@ -199,13 +199,13 @@ func TestSitesBelongToTheWholeServer(t *testing.T) {
 		main := defaultDepartment(t, owner)
 		head := owner.do("POST", "/api/sites", map[string]any{"name": "Head office", "department_id": main}).want(t, 201, "create").data()["id"].(string)
 		shared := owner.do("POST", "/api/sites", map[string]any{"name": "Shared"}).want(t, 201, "create").data()["id"].(string)
-		if r := gina.do("GET", "/api/sites/"+head, nil); r.status != 404 && r.status != 403 {
+		if r := gina.do("GET", "/api/sites/"+head, nil); r.status != 404 || r.code() != "site_not_found" {
 			t.Fatalf("another department's site: %d %s", r.status, r.raw)
 		}
-		if r := gina.do("GET", "/api/sites/"+shared, nil); r.status != 200 && r.status != 403 {
+		if r := gina.do("GET", "/api/sites/"+shared, nil); r.status != 200 {
 			t.Fatalf("a site of every department: %d %s", r.status, r.raw)
 		}
-		if r := gina.do("PATCH", "/api/sites/"+shared, map[string]any{"name": "Mine"}); r.status != 403 && r.status != 404 {
+		if r := gina.do("PATCH", "/api/sites/"+shared, map[string]any{"name": "Mine"}); r.status != 403 || r.code() != "permission_denied" {
 			t.Fatalf("a department role changed a site: %d %s", r.status, r.raw)
 		}
 		// A device of Sales does not go into a site of the main department.

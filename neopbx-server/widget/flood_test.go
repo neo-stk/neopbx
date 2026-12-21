@@ -48,6 +48,37 @@ func TestAWidgetsNewChatsComeInABurstThenSlowly(t *testing.T) {
 	}
 }
 
+// Widgets of one team share a bucket, each up to its own WaitingChats: a
+// small one is refused once the team took that many, and takes none of a
+// larger one's room (P127).
+func TestASmallWidgetLeavesALargerOneOfItsTeamItsRoom(t *testing.T) {
+	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	s := NewService(Options{Now: func() time.Time { return now }})
+	large, small := New(), New()
+	large.ID, large.Limits.WaitingChats = "1", 20
+	small.ID, small.Limits.WaitingChats = "2", 2
+	large.Destination = &calling.Destination{Kind: "ring_group", ID: "1"}
+	small.Destination = large.Destination
+	if !s.takeBucket(large, false) || !s.takeBucket(small, false) {
+		t.Fatal("the first two chats of the team were refused")
+	}
+	for i := 0; i < 5; i++ {
+		if s.takeBucket(small, false) {
+			t.Fatal("the small widget took more than its two")
+		}
+	}
+	if !s.bucketEmpty(small) || s.bucketEmpty(large) {
+		t.Fatal("want the small widget busy and the large one not")
+	}
+	n := 0
+	for s.takeBucket(large, false) {
+		n++
+	}
+	if n != 18 {
+		t.Fatalf("the large widget took %d more chats, want 18", n)
+	}
+}
+
 // A challenge costs more while chats wait, and one issued cheaper than
 // the widget now asks is refused.
 func TestAHarderChallengeIsRefusedWithLessWork(t *testing.T) {

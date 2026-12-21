@@ -108,6 +108,9 @@ type Options struct {
 	// MailRootCAs are the certificates the fax mailbox's must chain to;
 	// nil is the system's. Tests set their own.
 	MailRootCAs *x509.CertPool
+	// MailAllAuthHeaders reads every Authentication-Results header of the
+	// trusted mail server, not only its top one (serverProof).
+	MailAllAuthHeaders bool
 	// Sessions tells whether a fax runs in Asterisk after a restart; nil
 	// waits for such a fax up to StaleAfter.
 	Sessions SessionChecker
