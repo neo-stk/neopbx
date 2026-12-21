@@ -1,7 +1,7 @@
 <!--
   Provisioning settings (server.config): the address phones reach the
   server at (empty takes the phones' own HTTPS port on the public host),
-  the SIP host, transport, SRTP and lowest TLS version, the first-contact
+  the SIP host, the transport of new phones and the lowest TLS version, the first-contact
   rule and the window, device certificates, the resync interval, SIP PnP
   and the Yealink RPS account. One save (PATCH /api/provisioning/settings);
   a browser session proves the password first (decision P26). A warning
@@ -39,7 +39,6 @@
 		base_url: string;
 		sip_host: string;
 		transport: ProvisioningSettings['transport'];
-		srtp: ProvisioningSettings['srtp'];
 		tls_min_version: ProvisioningSettings['tls_min_version'];
 		first_contact: ProvisioningSettings['first_contact'];
 		window_hours: string;
@@ -55,7 +54,6 @@
 		base_url: '',
 		sip_host: '',
 		transport: 'tls',
-		srtp: 'optional',
 		tls_min_version: '1.2',
 		first_contact: 'window',
 		window_hours: '24',
@@ -74,7 +72,6 @@
 			base_url: s.base_url,
 			sip_host: s.sip_host,
 			transport: s.transport,
-			srtp: s.srtp,
 			tls_min_version: s.tls_min_version,
 			first_contact: s.first_contact,
 			window_hours: String(Math.round((s.window_seconds / 3600) * 100) / 100),
@@ -122,7 +119,6 @@
 			base_url: v.base_url.trim(),
 			sip_host: v.sip_host.trim(),
 			transport: v.transport,
-			srtp: v.srtp,
 			tls_min_version: v.tls_min_version,
 			first_contact: v.first_contact,
 			window_seconds: Math.round(Number(v.window_hours) * 3600),
@@ -151,10 +147,6 @@
 		{ value: 'tls', label: t('phones.transport_tls') },
 		{ value: 'tcp', label: t('phones.transport_tcp') },
 		{ value: 'udp', label: t('phones.transport_udp') }
-	]);
-	const srtpOptions = $derived([
-		{ value: 'optional', label: t('phones.srtp_optional') },
-		{ value: 'off', label: t('phones.srtp_off') }
 	]);
 	const tlsOptions = [
 		{ value: '1.2', label: 'TLS 1.2' },
@@ -223,20 +215,12 @@
 				</Field>
 			</FormSection>
 			<FormSection title={t('phones.section_sip')}>
-				<Field label={t('phones.transport')} width="medium">
+				<Field label={t('phones.transport')} hint={t('phones.transport_hint')} width="medium">
 					{#snippet children(f)}<Select
 							{...f}
 							options={transportOptions}
 							disabled={!writable}
 							bind:value={values.transport}
-						/>{/snippet}
-				</Field>
-				<Field label={t('phones.srtp')} hint={t('phones.srtp_hint')} width="medium">
-					{#snippet children(f)}<Select
-							{...f}
-							options={srtpOptions}
-							disabled={!writable}
-							bind:value={values.srtp}
 						/>{/snippet}
 				</Field>
 				<Field label={t('phones.tls_min')} width="medium">

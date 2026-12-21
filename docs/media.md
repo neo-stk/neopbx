@@ -68,6 +68,31 @@ without refusing them: Opus first on desk phones or adapters, no G.711 at all, G
 conversion), an adapter that does not start with G.711 (fax), SRTP required with TLS only
 optional, TLS required for a device kind, ICE on desk phones.
 
+Provisioned desk phones follow their device: the phone's files take the device's transport and
+the SRTP its endpoint gets from these settings, so a phone is told to require SRTP exactly when its
+endpoint requires it ([provisioning.md](provisioning.md)). A change here or of a device's transport
+that moves a phone's endpoint tells that phone to fetch its files again (the check-sync NOTIFY,
+audited as `phone.resynced` with the reason `media_changed`); a phone that cannot be told takes the
+change at its next fetch.
+
+A device is never left out of Asterisk because of its transport. A device set to TLS runs on TLS
+while the server offers SIP over TLS: the configuration writes the TLS listener, which needs
+Asterisk's copy of the certificate, and the running Asterisk has that transport
+([certificates.md](certificates.md)). While it does not, the device runs on UDP (TCP when only TCP
+is offered), its phone's file says the same, and its setting stays TLS. The rules above then apply
+to the transport it runs on: a device that requires TLS, or requires SRTP (the keys would travel in
+the clear), is held to emergency calls and appears in Held.
+
+The server keeps one answer to "is TLS offered": that of the last configuration Asterisk took. The
+phones' files, Held, the engine's restrictions and Admin Home all read it, so a configuration that
+fails to apply changes none of them. Admin Home lists the enabled devices set to TLS under Needs
+attention (`devices_without_tls`) until SIP over TLS is back: while the configuration writes the
+listener and Asterisk does not have it, it says that SIP over TLS takes effect after a restart of
+Asterisk and leads to the phone engine; otherwise it leads to the certificates. When the transports
+that devices run on change, every provisioned phone whose endpoint moved is told to fetch its files
+(`phone.resynced` with the reason `endpoint_changed`) once Asterisk took the configuration that moved
+it, so it moves by itself; a call that is up stays.
+
 ## DTMF
 
 `rfc4733` (nearly every phone), `inband`, `info` (SIP INFO), `auto` and `auto_info`, Asterisk's

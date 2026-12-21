@@ -137,7 +137,22 @@ ring together.
   (provisioning.md, "SIP logins from the console"); past it the console says what the person can do
   and in how many minutes, and the refusal goes into the audit log (`device.password_reveal_refused`).
   Adding a device has its own limit of 100 an hour (`device_add_limited`).
+- **New SIP passwords** on Devices › Rooms and doors (`device.edit`): select extensions in the list
+  and every device of them gets a new password at once, as New password does for one (EXT-37,
+  `POST /api/devices/passwords` with `extension_ids`, `neopbx devices new-passwords --extensions
+  5,6 --yes`). Web callers and apps signed in through the server are left out: they get
+  short-lived credentials from the server and fetch new ones by themselves. It is all or nothing:
+  an extension the caller may not change refuses the whole request, one they cannot see answers
+  as one that does not exist, without saying which, and nothing changes. Each device asks for the
+  same step-up, counts against the same hourly limit and gets its own audit entry
+  (`device.password_regenerated` with `bulk`, without the password). The answer and the dialog
+  after it show each new login once. A provisioned phone, and the DECT base of a handset, is told
+  to fetch its file with the new password (the check-sync NOTIFY, audited as `phone.resynced` with
+  the reason `password_changed`), as after New password on one device; a device set up by hand
+  needs the new password typed in.
 - **Edit** changes the name, the transport, the device's emergency caller ID and whether it is on.
+  A new transport on a provisioned phone's device goes into its files, and the phone is told to
+  fetch them.
   The kind stays; a device of another kind is a new device.
 - **Registration** comes from Asterisk's endpoint events, which the link to Asterisk follows
   (pbx-link.md). The page asks `GET /api/devices/registrations?extension_id=` once and then follows the `device.registration` events (a change of the link to Asterisk or a resync asks again):
@@ -167,12 +182,13 @@ In multi-company mode each company keeps to its range; a department's range is s
 |---|---|
 | `GET /api/extensions?account_id=&enabled=&linked=` | More filters of the list; every extension now names its account (`account_name`). |
 | `POST /api/extensions/bulk/check` | What a bulk request would do with each item; changes nothing and writes no audit entry. |
+| `POST /api/devices/passwords` | New SIP passwords for every device of several extensions, all or nothing, each answered once. |
 | `GET /api/devices/registrations?extension_id=` | Whether each device in scope is registered; `asterisk` says `off`, `connected` or `disconnected`. |
 | `GET /api/numbers/space?department_id=` | A department's number space with its free runs. |
 | `GET /api/numbers?q=&kind=&department_id=` | Filters of the number space. |
 | `GET /api/dids?destination_kind=&destination_id=` | The DIDs that lead to one destination. |
 
-The answers that carry a device's password (create, new password, reveal) also carry `sip_server`
+The answers that carry a device's password (create, new password, new passwords, reveal) also carry `sip_server`
 and `sip_port`. The command line has `neopbx extensions check-many`, `neopbx devices registrations`,
 `neopbx numbers space` and the new flags of `extensions list`, `numbers list` and `dids list`
 ([command reference](https://docs.neopbx.org/command-line/reference)).

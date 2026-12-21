@@ -13,7 +13,9 @@
   sheet; Add several and Import CSV open their sheets, which check every
   row with the server before anything is made; Export CSV writes the list
   as it is filtered, in 3CX's column layout. The row menu edits, switches
-  on or off and deletes. The number plan (/admin/devices/rooms/plan) shows
+  on or off and deletes. With device.edit the rows can be selected, and New
+  SIP passwords gives every device of the selected extensions a new one
+  (POST /api/devices/passwords) and shows each login once. The number plan (/admin/devices/rooms/plan) shows
   what is free.
 -->
 <script lang="ts">
@@ -29,10 +31,14 @@
 		allExtensions,
 		deleteExtension,
 		listExtensions,
+		newDevicePasswords,
 		updateExtension,
+		type DeviceSecret,
 		type DID,
 		type Extension
 	} from '#lib/api/extensions.ts';
+	import NewPasswordsDialog from '#lib/extensions/NewPasswordsDialog.svelte';
+	import { withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { allUsers } from '#lib/extensions/accounts.ts';
 	import { extensionsCsv } from '#lib/extensions/csv.ts';
 	import { OUTBOUND_KEY } from '#lib/extensions/labels.ts';
@@ -74,6 +80,7 @@
 	const allowed = can('extension.view');
 	const canEdit = canWrite('extension.edit');
 	const canDelete = canWrite('extension.delete');
+	const canDevices = canWrite('device.edit');
 
 	/* ── The view, from the address ── */
 
@@ -112,6 +119,7 @@
 	async function load() {
 		const gen = ++generation;
 		loading = true;
+		selection = new Set();
 		try {
 			const result = await listExtensions(extensionQuery(view, PAGE_SIZE));
 			if (gen !== generation) return;
@@ -214,6 +222,46 @@
 			await deleteExtension(x.id);
 			toast.success(t('extensions.deleted_done', { number: x.number }));
 			void load();
+		} catch (err) {
+			failed(err);
+		}
+	}
+
+	/* ── New SIP passwords for the selected extensions (#331) ── */
+
+	let selection = $state(new Set<string>());
+	let passwords = $state.raw<{ secrets: DeviceSecret[]; numbers: Map<string, string> } | null>(null);
+
+	async function newPasswords() {
+		const ids = [...selection];
+		const count = ids.length;
+		const ok = await confirm({
+			title: t('extensions.passwords_title'),
+			message: t(pluralKey('extensions.passwords_confirm_one', 'extensions.passwords_confirm_other', count), {
+				count: formatNumber(count)
+			}),
+			confirmLabel: t('extensions.passwords_make'),
+			confirmIcon: ICONS.password,
+			danger: true
+		});
+		if (!ok) return;
+		const numbers = new Map(rows.filter((x) => selection.has(x.id)).map((x) => [x.id, x.number]));
+		try {
+			const result = await withStepUp(() => newDevicePasswords(ids));
+			selection = new Set();
+			if (result.items.length === 0) {
+				toast.success(t('extensions.passwords_none'));
+				return;
+			}
+			passwords = { secrets: result.items, numbers };
+			toast.success(
+				t(
+					pluralKey('extensions.passwords_done_one', 'extensions.passwords_done_other', result.items.length),
+					{
+						count: formatNumber(result.items.length)
+					}
+				)
+			);
 		} catch (err) {
 			failed(err);
 		}
@@ -408,7 +456,20 @@
 					>
 				{/if}
 			</Toolbar>
-			{#if !loading && !loadError && (filtered || total > PAGE_SIZE)}
+			{#if selection.size > 0}
+				<div class="selection-bar" aria-live="polite">
+					<CountLine
+						text={t(pluralKey('extensions.selected_one', 'extensions.selected_other', selection.size))}
+						values={{ count: selection.size }}
+					/>
+					<Button class="act-new-passwords" icon={ICONS.password} onclick={() => void newPasswords()}
+						>{t('extensions.passwords_menu')}</Button
+					>
+					<Button size="sm" variant="ghost" onclick={() => (selection = new Set())}
+						>{t('extensions.selection_clear')}</Button
+					>
+				</div>
+			{:else if !loading && !loadError && (filtered || total > PAGE_SIZE)}
 				<div class="list-count" aria-live="polite">
 					<CountLine
 						text={t(pluralKey('extensions.count_one', 'extensions.count_other', total))}
@@ -423,6 +484,10 @@
 					key={(x) => x.id}
 					label={t('server.nav.extensions')}
 					onrowclick={openRow}
+					selectable={canDevices}
+					bind:selection
+					selectLabel={(x) => t('extensions.select_row', { number: x.number })}
+					selectAllLabel={t('extensions.select_all')}
 					loading={loading && !rows.length}
 					loadingText={t('extensions.loading')}
 					error={loadError}
@@ -454,11 +519,25 @@
 	{:else if sheet?.kind === 'import'}
 		<ImportSheet {departments} onclose={() => (sheet = null)} onsaved={() => void load()} />
 	{/if}
+	{#if passwords}
+		{@const numbers = passwords.numbers}
+		<NewPasswordsDialog
+			secrets={passwords.secrets}
+			number={(id) => numbers.get(id) ?? ''}
+			onclose={() => (passwords = null)}
+		/>
+	{/if}
 {/if}
 
 <style>
 	.list-count {
 		margin: 0;
+	}
+	.selection-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
 	}
 	.extensions-table :global(.ext-number) {
 		font-weight: 600;

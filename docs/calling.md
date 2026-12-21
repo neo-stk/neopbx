@@ -56,7 +56,8 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
 - The server makes every device's SIP password: 40 hex digits (160 random bits). It is sealed with
   a key made from the server secret (`calling.SealPurpose`), because the configuration writer and
   provisioning need the plain value. The API shows it on creation, after `POST
-  /api/devices/{id}/password` made a new one, and on `POST /api/devices/{id}/password/reveal`.
+  /api/devices/{id}/password` or `POST /api/devices/passwords` made a new one, and on `POST
+  /api/devices/{id}/password/reveal`.
   A browser session needs a step-up for all three, since each hands out a working SIP login; an
   API token with `device.edit` does not (the pattern of decision P26, #372). Lists, logs and audit
   details never hold it.

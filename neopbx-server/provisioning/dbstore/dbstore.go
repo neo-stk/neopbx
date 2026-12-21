@@ -16,12 +16,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
@@ -490,12 +492,49 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 		if last.Certified {
 			certified = 1
 		}
+		// What the endpoints of the phone's devices do as the file is
+		// written: a phone whose endpoints move later without being told
+		// is told at the next start or change of SIP over TLS (#2573)
+		served, err := mediaconf.PhoneEndpoints(ctx, tx, s.calling.Offer(), n)
+		if err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `UPDATE phones SET known_addresses = ?, last_fetch_at = ?, last_fetch_address = ?,
-			last_fetch_user_agent = ?, last_fetch_firmware = ?, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END
-			WHERE id = ?`,
-			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, certified, n)
+			last_fetch_user_agent = ?, last_fetch_firmware = ?, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
+			served_endpoint = ? WHERE id = ?`,
+			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, certified, served[strconv.FormatInt(n, 10)], n)
 		return err
 	})
+}
+
+// OldFiles names the phones whose last fetched file was written for
+// other endpoints than their devices have under the offer: the devices'
+// transport or SRTP moved without the phone being told, at an update
+// (migration 0102) or while SIP over TLS came on or went off (#2573). A
+// phone that has not fetched a file yet is not one. A phone that has
+// fetched, but before the server noted what for, is one.
+func (s *Store) OldFiles(ctx context.Context, offer astconf.Offer) ([]string, error) {
+	now, err := mediaconf.PhoneEndpoints(ctx, s.db, offer)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Query(ctx, `SELECT id, served_endpoint FROM phones WHERE last_fetch_at IS NOT NULL AND device_id IS NOT NULL ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id int64
+		var served string
+		if err := rows.Scan(&id, &served); err != nil {
+			return nil, err
+		}
+		if key := strconv.FormatInt(id, 10); now[key] != served {
+			out = append(out, key)
+		}
+	}
+	return out, rows.Err()
 }
 
 func ResetCertificate(ctx context.Context, tx *store.Tx, phone *prov.Phone, now time.Time) error {
@@ -579,8 +618,14 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 		(SELECT MAX(country) FROM sites WHERE department_id = ?), '')`, n, d.DepartmentID).Scan(&country); err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: site: %w", n, err)
 	}
+	// The phone's files do what the device's endpoint does (#436)
+	ep, err := mediaconf.DeviceEndpoint(ctx, s.db, s.calling.Offer(), n)
+	if err != nil {
+		return prov.Device{}, fmt.Errorf("device %d: media: %w", n, err)
+	}
 	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
-		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind, Keys: keysOf(keys, number)}, nil
+		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind,
+		Transport: ep.Transport, SRTP: ep.SRTP, Keys: keysOf(keys, number)}, nil
 }
 
 // OtherCompany implements provisioning.Companies: the numbers of

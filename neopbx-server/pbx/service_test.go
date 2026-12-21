@@ -162,6 +162,8 @@ type testSource struct {
 	mu    sync.Mutex
 	model Model
 	err   error
+	// fill, when set, runs on each model handed out, as a Part's Fill
+	fill func(ctx context.Context, m *Model)
 }
 
 func (s *testSource) Model(ctx context.Context) (Model, error) {
@@ -172,6 +174,9 @@ func (s *testSource) Model(ctx context.Context) (Model, error) {
 	}
 	m := s.model
 	m.Asterisk.System.LocalNetworks = append([]string(nil), m.Asterisk.System.LocalNetworks...)
+	if s.fill != nil {
+		s.fill(ctx, &m)
+	}
 	return m, nil
 }
 

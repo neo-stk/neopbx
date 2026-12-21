@@ -57,6 +57,10 @@ type Store struct {
 	// reading of the directory carries it in Routing.Guard.
 	guard atomic.Pointer[guardBox]
 
+	// offer is which SIP transports the server offers devices (SetOffer,
+	// OnOffer).
+	offer transports
+
 	// apply brings a change into Asterisk and waits for it (SetApply).
 	apply func(ctx context.Context) error
 

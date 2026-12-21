@@ -86,7 +86,7 @@ func ciscoProfile(t *testing.T, change func(*Profile)) (map[string][]string, []s
 // admin login.
 func TestCiscoATAProfile(t *testing.T) {
 	s, warnings := ciscoProfile(t, func(p *Profile) {
-		p.Server.Transport, p.Server.Port, p.Server.SRTP = TransportTLS, 5061, SRTPOptional
+		p.Server.Transport, p.Server.Port, p.Server.SRTP = TransportTLS, 5061, SRTPRequired
 		p.Codecs = []string{CodecOpus, CodecG722, CodecPCMA, CodecPCMU, CodecG729}
 		p.Keys = nil
 	})
@@ -102,7 +102,7 @@ func TestCiscoATAProfile(t *testing.T) {
 		"Preferred_Codec_1_":        "G722",
 		"Second_Preferred_Codec_1_": "G711a",
 		"Third_Preferred_Codec_1_":  "G711u",
-		"Secure_Call_Setting_1_":    "No",
+		"Secure_Call_Setting_1_":    "Yes",
 		"User_ID_2_":                "dev-18",
 		"Time_Zone":                 "+01 2 2",
 		"Time_Server":               "ntp1.example.com",

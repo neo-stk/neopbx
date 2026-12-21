@@ -148,8 +148,14 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		if name == "" {
 			name = "Handset " + strconv.Itoa(slot)
 		}
+		// A handset registers the way its base does
+		transport, err := h.baseTransport(r, ph)
+		if err != nil {
+			engineError(w, r, "set handset", err)
+			return
+		}
 		create = func(tx *store.Tx) error {
-			id, err := h.makeDeviceInTx(r, tx, ext, name)
+			id, err := h.makeDeviceInTx(r, tx, ext, name, transport)
 			if err != nil {
 				return err
 			}
@@ -416,4 +422,20 @@ func (h *handlers) tellPhones(r *http.Request, phones []calling.MovedPhone) {
 		told, code := h.tellBase(r, ph)
 		h.audit(r, "phone.handset_removed", told, map[string]any{"reason": "extension_moved", "resync": resyncResult(code)})
 	}
+}
+
+// baseTransport is the transport of a DECT base's own device, which its
+// handsets share; the phones' transport when the base has none.
+func (h *handlers) baseTransport(r *http.Request, ph prov.Phone) (string, error) {
+	if n, err := strconv.ParseInt(ph.DeviceID, 10, 64); err == nil {
+		d, err := calling.GetDevice(r.Context(), h.d.Store, n)
+		if err == nil {
+			return d.Transport, nil
+		}
+		if !errors.Is(err, calling.ErrDeviceNotFound) {
+			return "", err
+		}
+	}
+	set, err := h.svc.Settings(r.Context())
+	return set.Transport, err
 }

@@ -142,8 +142,8 @@ func TestPartWritesWhatAsteriskNeeds(t *testing.T) {
 			if salesDev, _, err = f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: x, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true}); err != nil {
 				return err
 			}
-			// A TLS phone while the server offers no TLS stays out, and
-			// the rest still applies.
+			// A TLS phone while the server offers no TLS runs on UDP
+			// (#2573).
 			if _, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: x, Name: "Secure", Kind: DeviceDeskPhone, Transport: "tls", Enabled: true}); err != nil {
 				return err
 			}
@@ -211,7 +211,7 @@ func TestPartWritesWhatAsteriskNeeds(t *testing.T) {
 		if strings.Contains(devices, "transport-tls") {
 			t.Error("a TLS device went into the configuration without TLS")
 		}
-		if len(m.Extensions) != 2 || len(m.Devices) != 4 || len(m.Asterisk.Devices) != 3 {
+		if len(m.Extensions) != 2 || len(m.Devices) != 4 || len(m.Asterisk.Devices) != 4 {
 			t.Errorf("model extensions %d devices %d", len(m.Extensions), len(m.Devices))
 		}
 	})

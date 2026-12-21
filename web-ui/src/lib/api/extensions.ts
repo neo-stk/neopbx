@@ -271,6 +271,21 @@ export function newDevicePassword(id: string): Promise<DeviceSecret> {
 	return api(wrapped(DeviceSecret), `/api/devices/${encodeURIComponent(id)}/password`, { method: 'POST' });
 }
 
+export const DevicePasswords = v.object({ items: v.array(DeviceSecret) });
+export type DevicePasswords = v.InferOutput<typeof DevicePasswords>;
+
+/**
+ * New SIP passwords for every device of the extensions, except web callers
+ * and apps on WebSocket; all or nothing. Each password is in the answer
+ * this once.
+ */
+export function newDevicePasswords(extensionIds: string[]): Promise<DevicePasswords> {
+	return api(wrapped(DevicePasswords), '/api/devices/passwords', {
+		method: 'POST',
+		body: { extension_ids: extensionIds }
+	});
+}
+
 /** Needs a step-up within five minutes from a browser session */
 export function revealDevicePassword(id: string): Promise<DeviceSecret> {
 	return api(wrapped(DeviceSecret), `/api/devices/${encodeURIComponent(id)}/password/reveal`, {
