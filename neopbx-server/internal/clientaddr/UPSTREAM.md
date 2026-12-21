@@ -1,6 +1,6 @@
 # Upstream
 
-Copied from neodeskapp/neodesk, `neodesk-server/internal/clientaddr`, at commit 48f6d3f3d.
+Copied from neo-stk/neodesk, `neodesk-server/internal/clientaddr`, at commit 48f6d3f3d.
 
 ## What changed
 

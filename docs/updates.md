@@ -9,7 +9,7 @@ The code: `neopbx-server/updater` (manifest, signatures, download, swap, rollbac
 
 ## A release
 
-A release is a GitHub release of neodeskapp/neopbx with the tag `vX.Y.Z` (or `vX.Y.Z-rc.N`), made
+A release is a GitHub release of neo-stk/neopbx with the tag `vX.Y.Z` (or `vX.Y.Z-rc.N`), made
 by the workflow Release. What an admin has to do after an update is in
 [upgrade-notes.md](upgrade-notes.md), and the release notes repeat it. It holds:
 
@@ -188,7 +188,7 @@ How to cut a release:
    `VERSION`, that is a release or a release candidate (`X.Y.Z` or `X.Y.Z-rc.N`), `CHANGELOG.md` has
    text in its section, and the registry has no image of that version yet
    (`.github/release-commit.sh`).
-2. Wait until Docker publish has ended: it pushes `ghcr.io/neodeskapp/neopbx:X.Y.Z` and the native
+2. Wait until Docker publish has ended: it pushes `ghcr.io/neo-stk/neopbx:X.Y.Z` and the native
    install's `X.Y.Z-linux-amd64` and `-arm64` for that commit. Native pins then pushes
    `chore: pin the native install to X.Y.Z` on top; that commit is not the release's.
 3. Tag the release commit, not main's head: `git tag vX.Y.Z <release commit>` and

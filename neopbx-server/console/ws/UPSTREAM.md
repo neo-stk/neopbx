@@ -1,6 +1,6 @@
 # Upstream
 
-conn.go is copied from neodeskapp/neodesk `neodesk-server/console/ws/conn.go` at commit 48f6d3f3d: the queued writer, Read with its size and UTF-8 checks, KeepAlive, Heartbeat, Wait and ProtocolError.
+conn.go is copied from neo-stk/neodesk `neodesk-server/console/ws/conn.go` at commit 48f6d3f3d: the queued writer, Read with its size and UTF-8 checks, KeepAlive, Heartbeat, Wait and ProtocolError.
 
 ## What changed
 

@@ -1,6 +1,6 @@
 # Upstream
 
-Written new for NeoPBX after neodeskapp/neodesk `neodesk-server/console/kit` at commit 48f6d3f3d.
+Written new for NeoPBX after neo-stk/neodesk `neodesk-server/console/kit` at commit 48f6d3f3d.
 
 NeoDesk's kit matches routes the way Express did (any letter case, first match wins, mounts, PassOn, OnMount), carries a Deps bundle of some sixty NeoDesk services and answers guard refusals in the Node console's words. NeoPBX keeps the shape: a Router with Get, Post, Put, Patch and Delete, guards as Deps methods that go first in a route's list and whose permission the table records, kit.OK, kit.Fail, kit.FailCode, kit.T, kit.Bind, the request accessors (ClientIP, Secure, Lang, CSRFToken) and Begin for tests.
 

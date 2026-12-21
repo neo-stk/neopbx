@@ -1,6 +1,6 @@
 # Upstream
 
-Written after neodeskapp/neodesk `neodesk-server/auth/ldap.go` and its fake directory
+Written after neo-stk/neodesk `neodesk-server/auth/ldap.go` and its fake directory
 (`ldap_fake_test.go`) at commit 48f6d3f3d.
 
 ## What changed

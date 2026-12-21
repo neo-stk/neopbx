@@ -1,6 +1,6 @@
 # Upstream
 
-The files of package main at this folder's top follow neodeskapp/neodesk
+The files of package main at this folder's top follow neo-stk/neodesk
 `neodesk-server/` at commit 48f6d3f3d.
 
 ## What changed

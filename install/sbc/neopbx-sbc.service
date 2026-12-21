@@ -3,7 +3,7 @@
 # script equal to this file.
 [Unit]
 Description=NeoPBX remote site gateway
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/sbc.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/sbc.md
 After=network-online.target
 Wants=network-online.target
 # Not paired yet: nothing to run. neopbx-sbc pair writes the file.

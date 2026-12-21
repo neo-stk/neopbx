@@ -1,6 +1,6 @@
 # Upstream
 
-Written new for NeoPBX after neodeskapp/neodesk `neodesk-server/console/i18n` at commit 48f6d3f3d.
+Written new for NeoPBX after neo-stk/neodesk `neodesk-server/console/i18n` at commit 48f6d3f3d.
 
 NeoDesk's package emulates JavaScript values so its answers match the Node console byte for byte, and serves the translations page with uploads. Kept: the language files' shape (nested objects, a meta object, {name} placeholders, plural forms after #), the order account, cookie, Accept-Language with the regional mapping of zh and no, the strings endpoint's revision, and English as the fallback.
 

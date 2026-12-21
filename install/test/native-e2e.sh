@@ -639,8 +639,8 @@ bash "$manager" update --from "$work/m" >"$work/update-dial-in-on.out" 2>&1 || {
 	cat "$work/update-dial-in-on.out"
 	fail "the update that turns dial-in on failed"
 }
-if ! grep -q 'Downloading neopbx-livekit-sip-1.25.0-linux-.*from ghcr.io/neodeskapp/neopbx-livekit-sip' "$work/update-dial-in-on.out" ||
-	! grep -q 'Downloading neopbx-valkey-9.1.4-linux-.*from ghcr.io/neodeskapp/neopbx-valkey' "$work/update-dial-in-on.out" ||
+if ! grep -q 'Downloading neopbx-livekit-sip-1.25.0-linux-.*from ghcr.io/neo-stk/neopbx-livekit-sip' "$work/update-dial-in-on.out" ||
+	! grep -q 'Downloading neopbx-valkey-9.1.4-linux-.*from ghcr.io/neo-stk/neopbx-valkey' "$work/update-dial-in-on.out" ||
 	! grep -q 'LiveKit SIP 1.25.0 and Valkey 9.1.4 checked against the SHA-256 this script pins' "$work/update-dial-in-on.out"; then
 	fail "the update did not check LiveKit SIP and Valkey: $(cat "$work/update-dial-in-on.out")"
 fi

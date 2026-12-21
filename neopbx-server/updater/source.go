@@ -15,7 +15,7 @@ import (
 )
 
 // DefaultSource is the GitHub API address of the product's repository.
-const DefaultSource = "https://api.github.com/repos/neodeskapp/neopbx"
+const DefaultSource = "https://api.github.com/repos/neo-stk/neopbx"
 
 // The channels.
 const (

@@ -109,7 +109,7 @@ with `pullPolicy: Never`.
 
 ```sh
 version=$(cat VERSION)
-docker build -f docker/Dockerfile -t "ghcr.io/neodeskapp/neopbx:$version" .
+docker build -f docker/Dockerfile -t "ghcr.io/neo-stk/neopbx:$version" .
 docker/asterisk/get.sh
 kubectl get nodes -L kubernetes.io/hostname
 ```
@@ -177,7 +177,7 @@ the image tag.
 ```sh
 tag=$(cat VERSION) # from the new checkout
 helm upgrade neopbx ./deploy/helm/neopbx -n neopbx -f pbx-values.yaml --set-string "serverImage.tag=$tag"
-kubectl -n neopbx set image pod/neopbx-0 "server=ghcr.io/neodeskapp/neopbx:$tag"
+kubectl -n neopbx set image pod/neopbx-0 "server=ghcr.io/neo-stk/neopbx:$tag"
 kubectl -n neopbx get pod neopbx-0 -w
 ```
 

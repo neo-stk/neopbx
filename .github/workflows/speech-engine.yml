@@ -11,7 +11,7 @@
 #   workflow artifacts.
 # - On main, a build whose tag is not in the registry yet is pushed as an
 #   OCI artifact into the server's package,
-#   ghcr.io/neodeskapp/neopbx:speech-whisper-<tag>-<arch>; a tag that is
+#   ghcr.io/neo-stk/neopbx:speech-whisper-<tag>-<arch>; a tag that is
 #   there is never pushed again. Then neopbx-server/speech/whisper/engines.json
 #   gets the new builds' digests, committed to main, so the next server
 #   build offers the install.
@@ -43,7 +43,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  IMAGE: ghcr.io/neodeskapp/neopbx
+  IMAGE: ghcr.io/neo-stk/neopbx
 
 jobs:
   build:
@@ -154,7 +154,7 @@ jobs:
             if ! oras manifest fetch "$IMAGE:$base" > /dev/null 2>&1; then
               (cd "$(dirname "$f")" && oras push "$IMAGE:$base" \
                 --artifact-type application/vnd.neopbx.speechengine.v1 \
-                --annotation "org.opencontainers.image.source=https://github.com/neodeskapp/neopbx" \
+                --annotation "org.opencontainers.image.source=https://github.com/neo-stk/neopbx" \
                 --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
                 --annotation "org.opencontainers.image.description=NeoPBX local speech engine $base" \
                 "$(basename "$f"):application/gzip")

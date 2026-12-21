@@ -58,7 +58,7 @@ func TestTheUpdatesPageFindsARequestsAndCancelsAnInstall(t *testing.T) {
 	src.Add("9.10.0", "", false, updatertest.Script("9.10.0", "", 0))
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		data := t.TempDir()
-		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neodeskapp/neopbx",
+		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neo-stk/neopbx",
 			"NEOPBX_INSTALL_KIND": "native", "NEOPBX_DATA_DIR": data})
 		owner := s.setup()
 		st := owner.do("GET", "/api/system/updates", nil).want(t, 200, "status").data()
@@ -106,7 +106,7 @@ func TestADockerInstallNamesTheCommandAndNeverInstalls(t *testing.T) {
 	src := updatertest.New(t)
 	src.Add("9.10.0", "", false, updatertest.Script("9.10.0", "", 0))
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neodeskapp/neopbx", "NEOPBX_INSTALL_KIND": "docker"})
+		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neo-stk/neopbx", "NEOPBX_INSTALL_KIND": "docker"})
 		owner := s.setup()
 		st := owner.do("POST", "/api/system/updates/check", nil).want(t, 200, "check").data()
 		// The installed manager takes the release, checked with its key
@@ -138,7 +138,7 @@ func TestADockerInstallWithHostHelperInstallsTracksProgressAndGoesBack(t *testin
 			t.Fatal(err)
 		}
 		s := newServer(t, db, map[string]string{
-			"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neodeskapp/neopbx",
+			"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neo-stk/neopbx",
 			"NEOPBX_INSTALL_KIND":  "docker",
 			"NEOPBX_DATA_DIR":      data,
 		})
@@ -217,7 +217,7 @@ func TestARefusedSignatureIsAnErrorAndOnlyServerAdminsSeeUpdates(t *testing.T) {
 	src.Add("9.10.0", "", false, updatertest.Script("9.10.0", "", 0))
 	src.Replace("9.10.0", updater.ManifestSigName, make([]byte, ed25519.SignatureSize))
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neodeskapp/neopbx", "NEOPBX_INSTALL_KIND": "native"})
+		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neo-stk/neopbx", "NEOPBX_INSTALL_KIND": "native"})
 		owner := s.setup()
 		st := owner.do("POST", "/api/system/updates/check", nil).want(t, 200, "check").data()
 		if st["check_error"] != "update_bad_signature" || st["available"] != nil || st["can_install"] != false {
@@ -236,7 +236,7 @@ func TestUpdateSettingsSaveTheChannel(t *testing.T) {
 	src.Add("9.10.0", "", false, updatertest.Script("9.10.0", "", 0))
 	src.Add("9.11.0-rc.1", "", true, updatertest.Script("9.11.0-rc.1", "", 0))
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neodeskapp/neopbx", "NEOPBX_INSTALL_KIND": "native"})
+		s := newServer(t, db, map[string]string{"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neo-stk/neopbx", "NEOPBX_INSTALL_KIND": "native"})
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
 		if a := owner.do("PUT", "/api/settings/updates", map[string]any{"channel": "nightly"}); a.status != 400 || a.code() != "update_channel_invalid" {

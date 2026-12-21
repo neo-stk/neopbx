@@ -1,6 +1,6 @@
 # Where these files come from
 
-The logo files are copies from neodeskapp/branding, folder `neopbx/svg`, at commit a46653b. They are
+The logo files are copies from neo-stk/branding, folder `neopbx/svg`, at commit a46653b. They are
 used unchanged. To change the logo, change it in the branding repository and copy the files again.
 
 The app icons of the installable web caller (`app-icon.svg`, `app-icon-180.png`, `app-icon-192.png`,

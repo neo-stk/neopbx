@@ -16,7 +16,7 @@ FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License in
 ## Code taken from NeoDesk
 
 Parts of NeoPBX are copies of code from NeoDesk
-(https://github.com/neodeskapp/neodesk), which is under the AGPL-3.0 too.
+(https://github.com/neo-stk/neodesk), which is under the AGPL-3.0 too.
 NeoDesk is a modified version of BetterDesk by UNITRONIX
 (Krzysztof Nienartowicz), Copyright (c) 2025-2026 UNITRONIX.
 
@@ -26,7 +26,7 @@ commit it was copied from and what was changed.
 ## Contributions
 
 Contributors keep the copyright in what they contribute and sign the
-[Contributor License Agreement](https://github.com/neodeskapp/cla/blob/main/CLA.md);
+[Contributor License Agreement](https://github.com/neo-stk/cla/blob/main/CLA.md);
 see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Enterprise features and licence keys
@@ -75,7 +75,7 @@ The image adds the packages of its Debian 13 base, under their own licences
 
 The complete corresponding source of each tarball and image is one source
 bundle per recipe ref, published next to the image as
-`ghcr.io/neodeskapp/neopbx-asterisk:<ref>-source` and next to the tarballs in
+`ghcr.io/neo-stk/neopbx-asterisk:<ref>-source` and next to the tarballs in
 the workflow run that built them. It holds the build recipe, the upstream
 sources, and the Ubuntu and Debian source packages of every bundled library
 and of the image's base. `share/neopbx/buildinfo.txt` and `SOURCE.txt` in the

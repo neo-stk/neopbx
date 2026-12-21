@@ -1,6 +1,6 @@
 # Upstream
 
-Written after neodeskapp/neodesk `neodesk-server/console/access` at commit 48f6d3f3d (`policy.go`,
+Written after neo-stk/neodesk `neodesk-server/console/access` at commit 48f6d3f3d (`policy.go`,
 `policy_resolve.go`, `scope.go`, `nav.go`, `catalog.go`).
 
 ## What changed

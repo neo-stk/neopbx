@@ -4,7 +4,7 @@ The web console's frontend: Svelte 5 (runes), SvelteKit 3 as a single-page app (
 `ssr = false`), Vite 8, TypeScript (strict). The Go server (`neopbx-server`) carries the build in
 its binary and serves it with the JSON API. The components, the styles, the i18n runtime and the
 console's frame (rail, entry list, tabs, top bars, phone layout) come from the UI that NeoDesk and
-NeoPBX share, [neodeskapp/ui](https://github.com/neodeskapp/ui), loaded as the git submodule
+NeoPBX share, [neo-stk/ui](https://github.com/neo-stk/ui), loaded as the git submodule
 `web-ui/kit` (see [The shared UI kit](#the-shared-ui-kit)).
 
 The app lives at the root: its pages have per-area console addresses (`/admin/people`,
@@ -71,7 +71,7 @@ src/
     settings/            the frame of settings pages, SettingsPage and the settings search
     public/              the error pages and the start of public pages
     util/                links.ts, lazy.ts, picture.ts
-kit/                     the shared UI kit (submodule neodeskapp/ui): kit/src/lib holds ui/,
+kit/                     the shared UI kit (submodule neo-stk/ui): kit/src/lib holds ui/,
                          styles/, i18n, the frame in shell/, theme and presence state, nav.ts
 static/                  fonts (IBM Plex, Material Symbols subset), flags, the NeoPBX logo files
 tests/unit/              Vitest; tests/fixtures holds the server's answers
@@ -85,11 +85,11 @@ in the other folders point into `kit/src/lib` through the `imports` map of `pack
 
 ## The shared UI kit
 
-`web-ui/kit` is a git submodule of [neodeskapp/ui](https://github.com/neodeskapp/ui), pinned to a
+`web-ui/kit` is a git submodule of [neo-stk/ui](https://github.com/neo-stk/ui), pinned to a
 commit. The console compiles its source with its own Svelte and Vite; the kit has no packages of its
 own here.
 
-- A component, a token, the frame or a string the kit names changes in neodeskapp/ui first, in a
+- A component, a token, the frame or a string the kit names changes in neo-stk/ui first, in a
   pull request there with its tests and screenshots. Then a pull request here moves the submodule
   (Dependabot opens one each day the kit moved). A change to a file under `web-ui/kit` in this
   repository is a change to the submodule's commit, nothing else.
@@ -124,7 +124,7 @@ own here.
    missing a key, an empty text, a key nothing uses and a German "Sie".
 5. Settings go through `SettingsPageFrame` or `settings/SettingsPage`, and each setting gets a
    row in `src/lib/settings/search-index.ts` so the searches find it.
-6. A component that more than this page needs goes into neodeskapp/ui with its playground page; a
+6. A component that more than this page needs goes into neo-stk/ui with its playground page; a
    component of NeoPBX's own lives in its feature folder and shows in `/kit`
    (`src/routes/(console)/kit/+page.svelte`) in every state.
 7. Write unit tests in `tests/unit/` that fail when the behaviour breaks; check that they do.

@@ -12,7 +12,7 @@ set -euo pipefail
 
 subject=${1:?usage: release-commit.sh SUBJECT}
 registry=${REGISTRY:-ghcr.io}
-repo=${IMAGE_REPO:-neodeskapp/neopbx}
+repo=${IMAGE_REPO:-neo-stk/neopbx}
 
 refuse() {
 	echo "Not a release commit to publish: $*" >&2

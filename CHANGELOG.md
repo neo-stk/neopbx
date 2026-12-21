@@ -1,7 +1,9 @@
 ## [Unreleased]
 
-### Changed
-- _(none yet)_
+### Fixed
+- Images, server builds, sound packs, the speech engine and meeting dial-in download from
+  `ghcr.io/neo-stk` again: the organisation is called neo-stk now, and the registry answers the
+  old paths with 403 (#2505).
 
 ---
 
@@ -71,6 +73,6 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
   the box stays only if its person stays in the old company ([accounts.md](docs/accounts.md)).
 
 ---
-[1.0.0-rc.1]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0-rc.1
-[1.0.0-rc.2]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0-rc.2
-[1.0.0]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0
+[1.0.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.1
+[1.0.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.2
+[1.0.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0
