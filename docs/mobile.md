@@ -858,7 +858,7 @@ The fonts are under the SIL Open Font License 1.1; their notices are in `assets/
 the app's licence page. The icons are Flutter's Material icons (Apache-2.0).
 
 The app icon and the small icon of every notification on Android come unchanged from
-neodeskapp/branding (`neopbx/android/`, written by `neopbx/make_logo.py`). Android draws a
+neo-stk/branding (`neopbx/android/`, written by `neopbx/make_logo.py`). Android draws a
 notification's small icon from its alpha only, so it is the one-colour mark
 (`res/drawable/ic_stat_neopbx.xml`); the accent is the call button's lime from the tokens
 (`res/values*/colors.xml`). `packages/telecom` uses them for the call notifications through
@@ -872,7 +872,7 @@ CallKit on iOS takes no picture for a call, and the app writes no colleagues int
 address book: those contacts are the person's own, and other apps read them.
 
 The desktop app's icon on Windows is the mark alone on a transparent ground, with no tile behind
-it: `desktop-icon.ico` (16 to 256 px) from neodeskapp/branding (`neopbx/png/`, made by
+it: `desktop-icon.ico` (16 to 256 px) from neo-stk/branding (`neopbx/png/`, made by
 `tools/make_png.mjs` and `tools/make_icons.py`), unchanged, as
 `windows/runner/resources/app_icon.ico`. The receiver is cut out, so it takes the colour of the
 taskbar behind it. macOS 26 draws its own light tile behind such an icon in the Dock, so the Mac
@@ -1582,7 +1582,7 @@ turn the printer off in Settings.
   so its exit code reaches whoever started it: 0 removed, 4 the fax printer could not be removed,
   5 the app stayed (nothing removed; it says why unless `/S`), 6 files in use stayed (Apps &
   features keeps the entry). A copy NSIS starts from the temp folder always ends with 0
-  ([#2351](https://github.com/neodeskapp/neopbx/issues/2351)).
+  ([#2351](https://github.com/neo-stk/neopbx/issues/2351)).
   `msiexec /i neopbx-desktop-<version>-windows-x64.msi
   /qn SERVER=https://pbx.example.com` keeps that phone system under `HKLM\SOFTWARE\NeoPBX`
   (`Server`), which only administrators can write. The app reads it at every start through the

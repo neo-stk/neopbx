@@ -8,7 +8,7 @@
 #   per language, as workflow artifacts.
 # - On main, a pack whose version is not in the registry yet is built and
 #   pushed as an OCI artifact into the server's package,
-#   ghcr.io/neodeskapp/neopbx:sounds-<name>-<version>; a version that is
+#   ghcr.io/neo-stk/neopbx:sounds-<name>-<version>; a version that is
 #   there is never pushed again. Then neopbx-server/prompts/packs.json gets
 #   the new packs' file digests, committed to main, so the next image build
 #   and the installers fetch them.
@@ -44,7 +44,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  IMAGE: ghcr.io/neodeskapp/neopbx
+  IMAGE: ghcr.io/neo-stk/neopbx
 
 jobs:
   build:
@@ -225,7 +225,7 @@ jobs:
             digest="sha256:$(sha256sum < "$f" | cut -d' ' -f1)"
             (cd "$(dirname "$f")" && oras push "$IMAGE:$tag" \
               --artifact-type application/vnd.neopbx.soundpack.v1 \
-              --annotation "org.opencontainers.image.source=https://github.com/neodeskapp/neopbx" \
+              --annotation "org.opencontainers.image.source=https://github.com/neo-stk/neopbx" \
               --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
               --annotation "org.opencontainers.image.description=NeoPBX sound pack $base" \
               "$(basename "$f"):application/gzip")

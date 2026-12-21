@@ -1,5 +1,5 @@
 /**
- * NeoPBX hands its data to the shared UI kit (web-ui/kit, neodeskapp/ui):
+ * NeoPBX hands its data to the shared UI kit (web-ui/kit, neo-stk/ui):
  * the signed-in person, the navigation, NeoPBX's logo and links, and what
  * saving a language, a theme or the accessibility settings means here.
  * The root layout calls setupNeoPBXKit() before anything draws; the unit

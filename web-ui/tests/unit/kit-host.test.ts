@@ -79,7 +79,7 @@ describe('what the kit reads', () => {
 				.map((l) => l.href)
 		).toEqual([DOCS_URL, REPO_URL, `${DOCS_URL}/project/accessibility`]);
 		expect(DOCS_URL).toMatch(/^https:\/\/neopbx\.org\//);
-		expect(REPO_URL).toBe('https://github.com/neodeskapp/neopbx');
+		expect(REPO_URL).toBe('https://github.com/neo-stk/neopbx');
 	});
 
 	test("an API error's message and field reach the form", () => {

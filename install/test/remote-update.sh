@@ -128,7 +128,7 @@ copy() {
 		docker() { echo sha256:aaa; }
 		on_host() { echo "$fake_there"; }
 		fake_there=$1
-		needs_copy ghcr.io/neodeskapp/neopbx-asterisk:x && echo copy || echo skip
+		needs_copy ghcr.io/neo-stk/neopbx-asterisk:x && echo copy || echo skip
 	) 2>&1
 }
 check "the host has the same Asterisk build: skip it" skip "$(copy sha256:aaa)"
@@ -187,7 +187,7 @@ check "a dry run ends well" 0 "$code"
 check "a dry run calls no ssh, scp, docker or gzip" "" "$(cat "$work/called" 2>/dev/null)"
 version=$(tr -d '[:space:]' <"$install/../VERSION")
 check "it builds the server image with the checkout's version" yes \
-	"$(grep -qF "+ docker build -f $(cd "$install/.." && pwd)/docker/Dockerfile -t ghcr.io/neodeskapp/neopbx:$version" <<<"$out" && echo yes || echo no)"
+	"$(grep -qF "+ docker build -f $(cd "$install/.." && pwd)/docker/Dockerfile -t ghcr.io/neo-stk/neopbx:$version" <<<"$out" && echo yes || echo no)"
 check "it makes the upload folder its own before copying" yes \
 	"$(grep -qF "+ on pbx1: sh -c $(printf '%q' "$PREPARE_REMOTE_DIR") sh /var/tmp/neopbx-update" <<<"$out" && echo yes || echo no)"
 check "it copies both images and the install files" 2 "$(grep -c '^+ scp -q -o BatchMode=yes' <<<"$out")"

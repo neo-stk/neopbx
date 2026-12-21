@@ -446,7 +446,7 @@ class Rules(unittest.TestCase):
         self.assertNotIn("vm-image", run(event="push"))
 
     def test_a_bump_of_the_ui_kit_runs_what_a_console_change_runs(self):
-        # web-ui/kit is the submodule of neodeskapp/ui: a bump changes that one path
+        # web-ui/kit is the submodule of neo-stk/ui: a bump changes that one path
         self.assertEqual(run("web-ui/kit"), run("web-ui/src/routes/people/+page.svelte"))
 
     def test_a_phone_model_runs_what_reads_provisioning_and_installs_after_the_merge(self):
@@ -506,13 +506,13 @@ class MainIssues(unittest.TestCase):
     def plan(self, results, open_issues=None, passes=None):
         passes = passes or {}
         return main_issues.plan(results, open_issues or {}, lambda c: passes.get(c),
-                                "neodeskapp/neopbx", "bad1", "https://run/9")
+                                "neo-stk/neopbx", "bad1", "https://run/9")
 
     def test_a_failing_check_opens_its_issue_with_the_first_bad_commit_s_range(self):
         acts = self.plan({"phone app (checks)": "failure", "repo checks": "success"},
                          passes={"phone app (checks)": "good0"})
         self.assertEqual([(a[0], a[1]) for a in acts], [("create", "CI on main: phone app (checks) fails")])
-        self.assertIn("https://github.com/neodeskapp/neopbx/compare/good0...bad1", acts[0][2])
+        self.assertIn("https://github.com/neo-stk/neopbx/compare/good0...bad1", acts[0][2])
         self.assertIn("https://run/9", acts[0][2])
 
     def test_the_issue_names_the_pull_requests_merged_in_the_range(self):
@@ -522,7 +522,7 @@ class MainIssues(unittest.TestCase):
             "fix: place emergency calls from the desktop app with the microphone off (#1239)",
         ]}
         acts = main_issues.plan({"phone app (checks)": "failure"}, {}, lambda c: "good0",
-                                "neodeskapp/neopbx", "bad1", "https://run/9", lambda a, b: subjects[(a, b)])
+                                "neo-stk/neopbx", "bad1", "https://run/9", lambda a, b: subjects[(a, b)])
         body = acts[0][2]
         self.assertIn("- #1265 feat: let a server be in France, Italy or Luxembourg", body)
         self.assertIn("- #1239 fix: place emergency calls from the desktop app with the microphone off", body)
@@ -550,21 +550,21 @@ class MainIssues(unittest.TestCase):
 
     def test_a_failing_nightly_check_opens_an_issue_named_after_it_with_its_step_and_job(self):
         details = {"sip core on iOS": {"steps": ["The example app's call in the simulator"],
-                                       "url": "https://github.com/neodeskapp/neopbx/actions/runs/9/job/5"}}
+                                       "url": "https://github.com/neo-stk/neopbx/actions/runs/9/job/5"}}
         acts = main_issues.plan({"sip core on iOS": "failure", "repo checks": "success"}, {},
-                                lambda c: "good0", "neodeskapp/neopbx", "bad1", "https://run/9",
+                                lambda c: "good0", "neo-stk/neopbx", "bad1", "https://run/9",
                                 mode="schedule", details=details)
         self.assertEqual([(a[0], a[1]) for a in acts], [("create", "Nightly CI: sip core on iOS fails")])
         body = acts[0][2]
         self.assertIn("failed in the nightly run of CI on main at bad1", body)
         self.assertIn('Failed step: "The example app\'s call in the simulator"', body)
-        self.assertIn("[job log](https://github.com/neodeskapp/neopbx/actions/runs/9/job/5)", body)
+        self.assertIn("[job log](https://github.com/neo-stk/neopbx/actions/runs/9/job/5)", body)
         self.assertIn("the last nightly run where it passed was at good0", body)
 
     def test_nightly_and_merge_issues_are_kept_apart(self):
         open_issues = {"CI on main: web unit tests fails": 77, "Nightly CI: web unit tests fails": 88}
         nightly = main_issues.plan({"web unit tests": "success"}, open_issues, lambda c: None,
-                                   "neodeskapp/neopbx", "bad1", "https://run/9", mode="schedule")
+                                   "neo-stk/neopbx", "bad1", "https://run/9", mode="schedule")
         self.assertEqual(nightly, [("close", 88, "Green again at bad1: https://run/9")])
         self.assertEqual(main_issues.check_of("Nightly CI: web unit tests fails", "schedule"), "web unit tests")
         self.assertIsNone(main_issues.check_of("Nightly CI: web unit tests fails"))
@@ -572,7 +572,7 @@ class MainIssues(unittest.TestCase):
 
     def test_a_check_that_fails_again_names_its_failed_step_in_the_comment(self):
         acts = main_issues.plan({"web unit tests": "timed_out"}, {"Nightly CI: web unit tests fails": 88},
-                                lambda c: None, "neodeskapp/neopbx", "bad1", "https://run/9", mode="schedule",
+                                lambda c: None, "neo-stk/neopbx", "bad1", "https://run/9", mode="schedule",
                                 details={"web unit tests": {"steps": [], "url": "https://job/1"}})
         self.assertEqual(acts[0][:2], ("comment", 88))
         self.assertIn("No step failed (a time limit or a cancel), [job log](https://job/1).", acts[0][2])
@@ -1025,6 +1025,50 @@ class ReleaseCommitTest(unittest.TestCase):
         r = self.run_check("chore: release 1.0.0-rc.1", changelog="## [1.0.0-rc.1] — 2026-12-18\n\n---\n")
         self.assertEqual(r.returncode, 1)
         self.assertIn("no section for 1.0.0-rc.1 with text", r.stderr)
+
+
+class Owner(unittest.TestCase):
+    """The organisation was renamed from its first name to neo-stk on 20
+    December 2026. GitHub redirects git and the API, the registry does not:
+    an image, sound pack or download path of the old name answers 403. Every
+    registry path and every address the installers, the server and the
+    workflows fetch from names the repository's own organisation. The Go
+    module path is a name and no address, so it keeps the first name."""
+
+    OWNER = "neo-stk"
+    # Made-up owners of the install scripts' tests
+    FIXTURES = ("x",)
+    PATTERNS = [
+        re.compile(r"ghcr\.io/(?:v2/)?([\w.-]+)/neopbx"),
+        re.compile(r"/v2/([\w.-]+)/neopbx[\w-]*/blobs/"),
+        re.compile(r"repository:([\w.-]+)/neopbx"),
+        re.compile(r"(?i)(?:\b|_)repo(?:sitory)?[\"']?\s*(?:=|:-|:)\s*[\"']?([\w.-]+)/neopbx"),
+        re.compile(r"(?:https?://(?:www\.)?github\.com|raw\.githubusercontent\.com|api\.github\.com/repos)"
+                   r"/([\w.-]+)/(?:neopbx|ui|branding|cla|\.github)\b"),
+        re.compile(r"remote-organization-name:\s*([\w.-]+)"),
+    ]
+
+    def test_registry_paths_and_addresses_name_the_repository_s_organisation(self):
+        lines = subprocess.run(["git", "grep", "-I", "-n", "-e", "neopbx", "-e", "remote-organization-name"],
+                               cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        bad = []
+        for entry in lines.splitlines():
+            for pattern in self.PATTERNS:
+                for m in pattern.finditer(entry.split(":", 2)[2]):
+                    if m.group(1) not in (self.OWNER, *self.FIXTURES):
+                        bad.append(entry.split(":", 2)[0] + ":" + entry.split(":", 2)[1] + ": " + m.group(0))
+        self.assertEqual(bad, [], "these name another organisation than %s" % self.OWNER)
+
+    def test_the_patterns_find_the_old_name(self):
+        old = "neodesk" + "app"
+        for text in ("image: ghcr.io/%s/neopbx-asterisk:24" % old, "SERVER_REPO=%s/neopbx" % old,
+                     "https://raw.githubusercontent.com/%s/neopbx/main/x" % old,
+                     "https://api.github.com/repos/%s/neopbx" % old, "scope=repository:%s/neopbx:pull" % old,
+                     "remote-organization-name: %s" % old, "url = https://github.com/%s/ui" % old):
+            with self.subTest(text=text):
+                self.assertTrue(any(p.search(text) and p.search(text).group(1) == old for p in self.PATTERNS))
+        # The Go module path is no address
+        self.assertFalse(any(p.search("module github.com/%s/neopbx/relay" % old) for p in self.PATTERNS))
 
 
 if __name__ == "__main__":

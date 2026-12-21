@@ -939,7 +939,7 @@ check "a tag in .env says the server is taken by it, at install, update and stat
 	"$(grep -q "The server's image is taken by tag (SERVER_TAG=dev), not by the release's digest" <<<"$out" && echo yes || echo no)"
 if [ "$has_compose" = true ]; then
 	check "and a plain docker compose takes that tag alone" "yes" \
-		"$(grep -qx 'ghcr.io/neodeskapp/neopbx:dev' <<<"$(rendered)" && echo yes || echo no)"
+		"$(grep -qx 'ghcr.io/neo-stk/neopbx:dev' <<<"$(rendered)" && echo yes || echo no)"
 fi
 printf 'NEOPBX_PORT=3376\nSERVER_TAG=\n' >"$DIR/.env"
 check "an empty tag is no tag: the release's image, no note" "" "$(digest_notes 2>&1)"

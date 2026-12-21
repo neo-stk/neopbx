@@ -32,14 +32,14 @@ NeoPBX runs on Debian 12 and 13 and Ubuntu 22.04 and 24.04, with Docker Compose 
 two systemd units. Install a release on a machine whose SIP, RTP and console ports are free:
 
 ```sh
-curl -fsSLO https://github.com/neodeskapp/neopbx/releases/download/v1.0.0-rc.1/install.sh
+curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/v1.0.0-rc.1/install.sh
 sudo bash install.sh --release 1.0.0-rc.1            # Docker Compose
 sudo bash install.sh --native --release 1.0.0-rc.1   # systemd units, without Docker
 ```
 
 The installer checks the release's signature and every file it uses. A Docker install updates to a
 newer release with `sudo /opt/neopbx/neopbx-docker.sh update --release X.Y.Z`, which the Updates
-page shows; a native install takes it from the Updates page. The [releases](https://github.com/neodeskapp/neopbx/releases) also
+page shows; a native install takes it from the Updates page. The [releases](https://github.com/neo-stk/neopbx/releases) also
 have VM images for Proxmox VE, VMware, Hyper-V and VirtualBox ([docs/vm-image.md](docs/vm-image.md)).
 To run a build of main or your own instead, see [docs/install.md](docs/install.md).
 

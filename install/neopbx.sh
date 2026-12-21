@@ -38,10 +38,10 @@ PIN_ASTERISK_ARM64="sha256:694f39159a2da8d843bd902853f789dc90c593c5481e4283d99c4
 # ---- End of the pinned build ----
 
 REGISTRY=ghcr.io
-SERVER_REPO=neodeskapp/neopbx
+SERVER_REPO=neo-stk/neopbx
 # Where --download reads the sound pack lock of the pinned commit
-SOURCE_RAW=https://raw.githubusercontent.com/neodeskapp/neopbx
-ASTERISK_REPO=neodeskapp/neopbx-asterisk
+SOURCE_RAW=https://raw.githubusercontent.com/neo-stk/neopbx
+ASTERISK_REPO=neo-stk/neopbx-asterisk
 
 # Where everything lives. The folders the server and Asterisk share are the
 # ones docs/pbx-link.md names; they are fixed in the native install.
@@ -1052,7 +1052,7 @@ firewall_unit() {
 # Written by neopbx.sh $VERSION; an update writes it again, --no-sip-firewall removes it.
 [Unit]
 Description=NeoPBX firewall helper for blocked SIP addresses
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/security.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/security.md
 Before=$SERVER_UNIT
 
 [Service]
@@ -1126,7 +1126,7 @@ CapabilityBoundingSet=$list"
 # Settings belong in $ENV_FILE. docs/install.md describes the unit.
 [Unit]
 Description=NeoPBX server
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/install.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/install.md
 After=network-online.target $FIREWALL_UNIT
 Wants=$wants
 
@@ -1190,7 +1190,7 @@ keeper_unit() {
 # docs/install.md describes the unit.
 [Unit]
 Description=NeoPBX SIP keeper (the web caller's calls across a server restart$slot)
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/web-caller.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/web-caller.md
 After=network-online.target
 Wants=network-online.target
 
@@ -1605,7 +1605,7 @@ get_livekit() {
 	fi
 	got="sha256:$(sha256sum "$dir/$name" | cut -d' ' -f1)"
 	[ "$got" = "$want" ] || die "$name does not match the SHA-256 this script names. Nothing was installed." \
-		"Someone may have changed it; report it at github.com/neodeskapp/neopbx/issues."
+		"Someone may have changed it; report it at github.com/neo-stk/neopbx/issues."
 	tar -xzf "$dir/$name" -C "$dir" --no-same-owner --no-same-permissions livekit-server || die "$name holds no livekit-server."
 	NEW_LIVEKIT=$dir/livekit-server
 	ok "LiveKit $LIVEKIT_VERSION checked against its SHA-256"
@@ -1633,7 +1633,7 @@ livekit_unit() {
 # docs/meetings.md describes the unit.
 [Unit]
 Description=NeoPBX meetings (LiveKit)
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/meetings.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/meetings.md
 After=network-online.target $SERVER_UNIT $VALKEY_UNIT
 Wants=network-online.target
 
@@ -1813,15 +1813,15 @@ renew_livekit() {
 # a running one only while no meeting is live, as for LiveKit.
 SIP_VERSION=1.25.0
 VALKEY_VERSION=9.1.4
-# ghcr.io/neodeskapp/neopbx-livekit-sip and neopbx-valkey,
+# ghcr.io/neo-stk/neopbx-livekit-sip and neopbx-valkey,
 # <version>-5e01b02eed55-linux-<arch> (install/bundled/ref.sh)
 BUNDLED_SIP_AMD64="sha256:67deb8da144f7b39335286c067699189db705287c3b04abb6e23d671aa59d78e"
 BUNDLED_SIP_ARM64="sha256:995f1b3a70763ca134fa1e1ab12989bfbe6bd75ae5932a6a4df6462e1febbbde"
 BUNDLED_VALKEY_AMD64="sha256:8a33732a82ed43833398ad721fdb3fe3add27302b366807ff6618ebbfb5a9ea7"
 BUNDLED_VALKEY_ARM64="sha256:5f3c417c7e00822c85f9de3f2027dfd8e09a4beb73ed1337ae86a704502251a2"
 # Where the pinned builds are downloaded from
-SIP_REPO=neodeskapp/neopbx-livekit-sip
-VALKEY_REPO=neodeskapp/neopbx-valkey
+SIP_REPO=neo-stk/neopbx-livekit-sip
+VALKEY_REPO=neo-stk/neopbx-valkey
 SIP_DIR=$OPT/livekit-sip
 VALKEY_DIR=$OPT/valkey
 SIP_UNIT=neopbx-livekit-sip.service
@@ -2000,7 +2000,7 @@ bundled_unit() {
 # docs/meetings.md describes the unit.
 [Unit]
 Description=$1
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/meetings.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/meetings.md
 After=network-online.target $SERVER_UNIT $6
 Wants=network-online.target $7
 
@@ -2209,7 +2209,7 @@ asterisk_unit() {
 # Asterisk's configuration is written by the NeoPBX server into $AST_ETC.
 [Unit]
 Description=Asterisk for NeoPBX
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/install.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/install.md
 After=network-online.target
 Wants=network-online.target
 AssertPathExists=$AST_ETC/asterisk.conf
@@ -2297,7 +2297,7 @@ logrotate_service_unit() {
 # Written by neopbx.sh $VERSION; an update writes it again.
 [Unit]
 Description=Rotate Asterisk's log files for NeoPBX
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/install.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/install.md
 ConditionPathExistsGlob=$AST_LOG/*.log
 ConditionFileIsExecutable=/usr/sbin/logrotate
 
@@ -2314,7 +2314,7 @@ logrotate_timer_unit() {
 # Written by neopbx.sh $VERSION; an update writes it again.
 [Unit]
 Description=Rotate Asterisk's log files for NeoPBX every 15 minutes
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/install.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/install.md
 
 [Timer]
 OnCalendar=*:0/15
@@ -2332,7 +2332,7 @@ update_path_unit() {
 # Written by neopbx.sh $VERSION; an update writes it again.
 [Unit]
 Description=Install a NeoPBX release the console asked for
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/updates.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/updates.md
 
 [Path]
 PathExists=$DATA/updates/request.json
@@ -2351,7 +2351,7 @@ update_service_unit() {
 # Written by neopbx.sh $VERSION; an update writes it again.
 [Unit]
 Description=Install a NeoPBX release the console asked for
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/updates.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/updates.md
 
 [Service]
 Type=oneshot
@@ -2390,7 +2390,7 @@ realnet_service_unit() {
 # docs/real-network-test.md describes the test.
 [Unit]
 Description=NeoPBX real-network smoke test
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/real-network-test.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/real-network-test.md
 After=$SERVER_UNIT $ASTERISK_UNIT
 
 [Service]
@@ -2432,7 +2432,7 @@ realnet_timer_unit() {
 # Written by realnet-timer on; realnet-timer off removes it.
 [Unit]
 Description=Run the NeoPBX real-network smoke test every night
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/real-network-test.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/real-network-test.md
 
 [Timer]
 OnCalendar=*-*-* 03:40:00
@@ -3656,7 +3656,7 @@ installer_fault() {
 	fi
 	printf '%sERROR:%s %s stopped at line %s: %s failed (status %s).\n' "$RED" "$NC" \
 		"$(basename "${BASH_SOURCE[1]:-$0}")" "$1" "$2" "$3" >&2
-	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neodeskapp/neopbx/issues\n' >&2
+	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neo-stk/neopbx/issues\n' >&2
 }
 
 # Sourced by the tests: functions only

@@ -1,6 +1,6 @@
 # Upstream
 
-Copied from neodeskapp/neodesk, `neodesk-server/pdfdoc` (with `pdftest` and the gzipped fonts and
+Copied from neo-stk/neodesk, `neodesk-server/pdfdoc` (with `pdftest` and the gzipped fonts and
 their licence texts in `fonts/`), at commit 48f6d3f3d.
 
 ## What changed

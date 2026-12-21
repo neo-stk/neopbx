@@ -83,7 +83,7 @@ neopbx-asterisk-$ref-linux-<arch>.tar.gz and of the image
 $("$recipe/ref.sh" --dir "$recipe" --image), for amd64 and arm64.
 
 recipe/     The build recipe, docker/asterisk of the NeoPBX repository
-            (https://github.com/neodeskapp/neopbx): the Dockerfile, every
+            (https://github.com/neo-stk/neopbx): the Dockerfile, every
             script, patch, pin and config the build uses. Its files hash to
             the ref $ref (recipe/ref.sh --dir recipe).
 upstream/   The Asterisk, pjproject and libsrtp release tarballs and the

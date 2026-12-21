@@ -7,7 +7,7 @@ imagePullSecrets: []
 # The NeoPBX server image and pull policy.
 serverImage:
   # Repository holding the server image.
-  repository: ghcr.io/neodeskapp/neopbx
+  repository: ghcr.io/neo-stk/neopbx
   # Empty uses the product version in Chart.yaml.
   tag: ""
   # Use Never when you have loaded the image on the node yourself.
@@ -16,9 +16,9 @@ serverImage:
 # The separate Asterisk image and pull policy.
 asteriskImage:
   # Repository holding NeoPBX's Asterisk build.
-  repository: ghcr.io/neodeskapp/neopbx-asterisk
+  repository: ghcr.io/neo-stk/neopbx-asterisk
   # The recipe tag from docker/asterisk/ref.sh.
-  tag: "24.0.0-4b9ae9a1162c"
+  tag: "24.0.0-a1741218deb9"
   # Use Never when you have loaded the image on the node yourself.
   pullPolicy: IfNotPresent
 

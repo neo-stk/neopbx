@@ -3,7 +3,7 @@
 //
 // # A release
 //
-// A release on GitHub (neodeskapp/neopbx, NEOPBX_UPDATE_SOURCE) carries
+// A release on GitHub (neo-stk/neopbx, NEOPBX_UPDATE_SOURCE) carries
 // one binary per platform (neopbx-server-linux-amd64,
 // neopbx-server-linux-arm64), manifest.json with each file's size and
 // SHA-256, and manifest.json.sig, an ed25519 signature over the bytes of

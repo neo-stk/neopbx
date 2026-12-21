@@ -1,6 +1,6 @@
 {
  "about": "The sound packs the server image and the installers fetch: each a published archive in the registry package, pinned by the SHA-256 of the file. The Sound packs workflow writes this file on main after it published a pack (soundpack pin); docs/prompts.md describes it.",
- "registry": "ghcr.io/neodeskapp/neopbx",
+ "registry": "ghcr.io/neo-stk/neopbx",
  "packs": [
   {
    "name": "de-thorsten",

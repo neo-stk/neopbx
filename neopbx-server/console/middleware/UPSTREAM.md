@@ -1,6 +1,6 @@
 # Upstream
 
-Written new for NeoPBX after neodeskapp/neodesk `neodesk-server/console/middleware` at commit 48f6d3f3d.
+Written new for NeoPBX after neo-stk/neodesk `neodesk-server/console/middleware` at commit 48f6d3f3d.
 
 NeoDesk's package reads bodies as JavaScript values (jsonvalue.go, jsnumber.go, querystring.go) so handlers see what Express saw, serves the static folders like send, and marks compression per mount. None of that is taken.
 

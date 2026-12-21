@@ -1,6 +1,6 @@
 # Upstream
 
-The scripts and the compose file here follow the patterns of neodeskapp/neodesk `install/install.sh`,
+The scripts and the compose file here follow the patterns of neo-stk/neodesk `install/install.sh`,
 `install/neodesk-docker.sh` and `install/docker-compose.quick.single.yml` at commit 48f6d3f3d.
 They are written new for NeoPBX's two containers; no function is copied as it was.
 

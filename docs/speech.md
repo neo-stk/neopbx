@@ -46,7 +46,7 @@ The helper and the models are optional downloads; the server image ships neither
   whisper.cpp's MIT licence and a notice into `speech-whisper-<tag>-<arch>.tar.gz`. The workflow
   "Speech engine" (`.github/workflows/speech-engine.yml`) builds amd64 and arm64, tests each build
   on real speech, and on main publishes new builds into the server's package
-  (`ghcr.io/neodeskapp/neopbx:speech-whisper-<tag>-<arch>`) and pins their SHA-256 in
+  (`ghcr.io/neo-stk/neopbx:speech-whisper-<tag>-<arch>`) and pins their SHA-256 in
   `neopbx-server/speech/whisper/engines.json`. The server installs only a pinned build.
 - **The models.** OpenAI's Whisper weights (MIT licence) in whisper.cpp's ggml format, from
   whisper.cpp's model repository at a fixed revision, each pinned by size and SHA-256

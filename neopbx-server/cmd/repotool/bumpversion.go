@@ -367,7 +367,7 @@ func (b versionBump) updateChangelog(old, next string, dryRun bool) (bool, error
 	// compare with
 	repository := b.getenv("GITHUB_REPOSITORY")
 	if repository == "" {
-		repository = "neodeskapp/neopbx"
+		repository = "neo-stk/neopbx"
 	}
 	if !strings.Contains(content, "["+next+"]:") {
 		content = strings.TrimRightFunc(content, unicode.IsSpace) + "\n[" + next + "]: https://github.com/" + repository + "/releases/tag/v" + next + "\n"

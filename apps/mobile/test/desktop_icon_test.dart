@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The desktop app's icon on Windows is the mark alone on a transparent
 /// ground, with no tile behind it (P88): `desktop-icon.ico` from
-/// neodeskapp/branding (neopbx/png), unchanged. macOS 26 puts its own tile
+/// neo-stk/branding (neopbx/png), unchanged. macOS 26 puts its own tile
 /// behind an icon like that in the Dock, so the Mac keeps the dark tile until
 /// the owner decides.
 void main() {

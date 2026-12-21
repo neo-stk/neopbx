@@ -66,7 +66,7 @@ func New(t testing.TB) *Server {
 
 // Source is an updater.Source on this server that trusts the test key.
 func (s *Server) Source() updater.Source {
-	return updater.Source{Base: s.URL + "/repos/neodeskapp/neopbx", Keys: []ed25519.PublicKey{s.Key.Public().(ed25519.PublicKey)}}
+	return updater.Source{Base: s.URL + "/repos/neo-stk/neopbx", Keys: []ed25519.PublicKey{s.Key.Public().(ed25519.PublicKey)}}
 }
 
 // Add publishes a release with the binary for the running platform,
@@ -126,7 +126,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Requests[r.URL.Path]++
-	const base = "/repos/neodeskapp/neopbx/releases"
+	const base = "/repos/neo-stk/neopbx/releases"
 	type asset struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
@@ -140,7 +140,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		Assets     []asset `json:"assets"`
 	}
 	view := func(x release) rel {
-		out := rel{Tag: x.tag, Prerelease: x.prerelease, HTMLURL: "https://github.com/neodeskapp/neopbx/releases/tag/" + x.tag}
+		out := rel{Tag: x.tag, Prerelease: x.prerelease, HTMLURL: "https://github.com/neo-stk/neopbx/releases/tag/" + x.tag}
 		for _, n := range x.names {
 			out.Assets = append(out.Assets, asset{Name: n, URL: s.URL + "/download/" + x.tag + "/" + n, Size: len(s.files[x.tag+"/"+n])})
 		}

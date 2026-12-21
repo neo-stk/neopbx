@@ -18,14 +18,14 @@ func versionTree(v string) map[string]string {
 		"VERSION": v + "\n",
 		"neopbx-server/internal/productversion/VERSION": v + "\n",
 		"docker/Dockerfile":                             "FROM scratch\nLABEL org.opencontainers.image.title=\"neopbx\" \\\n\torg.opencontainers.image.version=\"" + v + "\"\n",
-		"install/compose.yml": "services:\n  server:\n    image: ${SERVER_IMAGE:-ghcr.io/neodeskapp/neopbx}:${SERVER_TAG:-" + v + "}\n" +
-			"  asterisk:\n    image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-6f9858e2db1c}\n",
+		"install/compose.yml": "services:\n  server:\n    image: ${SERVER_IMAGE:-ghcr.io/neo-stk/neopbx}:${SERVER_TAG:-" + v + "}\n" +
+			"  asterisk:\n    image: ${ASTERISK_IMAGE:-ghcr.io/neo-stk/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-6f9858e2db1c}\n",
 		"install/install.sh":            "#!/bin/bash\nset -eu\n\nVERSION=\"" + v + "\"\necho \"$VERSION\"\n",
 		"install/neopbx-docker.sh":      "#!/bin/bash\n# the VERSION=\"0.0.0\" in this comment is not the version\nVERSION=\"" + v + "\"\n",
 		"install/neopbx.sh":             "#!/bin/bash\nVERSION=\"" + v + "\"\nPIN_VERSION=\"0.0.1\"\n",
 		"deploy/helm/neopbx/Chart.yaml": "apiVersion: v2\nversion: 0.1.0\nappVersion: \"" + v + "\"\n",
 		"CHANGELOG.md": "## [Unreleased]\n\n### Added\n- Something new.\n\n---\n\n## [" + v + "] — 2026-12-01\n\n### Changed\n- Older.\n\n" +
-			"[" + v + "]: https://github.com/neodeskapp/neopbx/compare/v0.9.0...v" + v + "\n",
+			"[" + v + "]: https://github.com/neo-stk/neopbx/compare/v0.9.0...v" + v + "\n",
 	}
 }
 
@@ -107,8 +107,8 @@ func TestBumpVersionMinorOpensItsChangelogSection(t *testing.T) {
 		"  - VERSION\n  - neopbx-server/internal/productversion/VERSION\n  - docker/Dockerfile\n  - install/compose.yml\n  - install/install.sh\n  - install/neopbx-docker.sh\n  - install/neopbx.sh\n  - deploy/helm/neopbx/Chart.yaml\n  - CHANGELOG.md\n", "")
 	want := "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" +
 		"## [1.1.0] — 2026-12-05\n\n### Added\n- Something new.\n\n---\n\n## [1.0.4] — 2026-12-01\n\n### Changed\n- Older.\n\n" +
-		"[1.0.4]: https://github.com/neodeskapp/neopbx/compare/v0.9.0...v1.0.4\n" +
-		"[1.1.0]: https://github.com/neodeskapp/neopbx/releases/tag/v1.1.0\n"
+		"[1.0.4]: https://github.com/neo-stk/neopbx/compare/v0.9.0...v1.0.4\n" +
+		"[1.1.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0\n"
 	if got := readTree(t, root)["CHANGELOG.md"]; got != want {
 		t.Errorf("CHANGELOG.md:\n%s\nwant:\n%s", got, want)
 	}

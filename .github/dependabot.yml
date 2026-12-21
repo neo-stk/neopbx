@@ -26,7 +26,7 @@ updates:
         patterns:
           - "*"
 
-  # The shared UI kit (web-ui/kit, neodeskapp/ui): a pull request moves the
+  # The shared UI kit (web-ui/kit, neo-stk/ui): a pull request moves the
   # submodule to the kit's newest main; CI tests the console with it
   - package-ecosystem: "gitsubmodule"
     directory: "/"

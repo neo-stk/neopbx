@@ -804,7 +804,11 @@ func (a *adminClient) waitDeviceOnline(ctx context.Context, deviceID string) err
 				} `json:"items"`
 			} `json:"data"`
 		}
-		if err := a.getJSON("/api/devices/registrations", &regs); err == nil {
+		if err := a.getJSON("/api/devices/registrations", &regs); err != nil {
+			// A failing request says so, not "unknown"
+			lastState = "no answer: " + err.Error()
+		} else {
+			lastState = "not listed, asterisk " + regs.Data.Asterisk
 			for _, item := range regs.Data.Items {
 				if item.DeviceID == deviceID {
 					lastState = item.State

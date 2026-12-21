@@ -65,7 +65,7 @@ host). The run refuses a file that others may read or write, or that another use
   "call_number": "+49...",
   "present_number": "+49...",
   "daily_call_cap": 4,
-  "github": {"repo": "neodeskapp/neopbx", "token_file": "/var/lib/neopbx/realnet/github-token"}
+  "github": {"repo": "neo-stk/neopbx", "token_file": "/var/lib/neopbx/realnet/github-token"}
 }
 ```
 

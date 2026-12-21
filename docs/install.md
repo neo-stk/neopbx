@@ -82,10 +82,10 @@ From a checkout of this repository, on the machine NeoPBX is to run on:
 
 ```sh
 version=$(cat VERSION)
-docker build -f docker/Dockerfile -t ghcr.io/neodeskapp/neopbx:$version .
+docker build -f docker/Dockerfile -t ghcr.io/neo-stk/neopbx:$version .
 asterisk=$(docker/asterisk/get.sh)          # pulls or builds the Asterisk image of this checkout
 mkdir -p images
-docker save -o images/server.tar ghcr.io/neodeskapp/neopbx:$version
+docker save -o images/server.tar ghcr.io/neo-stk/neopbx:$version
 docker save -o images/asterisk.tar "$asterisk"
 sudo install/install.sh --images-from images --load-unchecked-images
 ```
@@ -285,8 +285,8 @@ change touches.
 
 | Key | Default | What it does |
 |---|---|---|
-| `SERVER_IMAGE`, `SERVER_TAG` | `ghcr.io/neodeskapp/neopbx`, the version of `compose.yml` | The server image. `SERVER_TAG=dev` follows main; set `ASTERISK_TAG` to the ref main's `compose.yml` names along with it. A tag set here takes the image by tag, not by a release's digest ([Images and tags](#images-and-tags)). |
-| `ASTERISK_IMAGE`, `ASTERISK_TAG` | `ghcr.io/neodeskapp/neopbx-asterisk`, the recipe of `compose.yml` | The Asterisk image. |
+| `SERVER_IMAGE`, `SERVER_TAG` | `ghcr.io/neo-stk/neopbx`, the version of `compose.yml` | The server image. `SERVER_TAG=dev` follows main; set `ASTERISK_TAG` to the ref main's `compose.yml` names along with it. A tag set here takes the image by tag, not by a release's digest ([Images and tags](#images-and-tags)). |
+| `ASTERISK_IMAGE`, `ASTERISK_TAG` | `ghcr.io/neo-stk/neopbx-asterisk`, the recipe of `compose.yml` | The Asterisk image. |
 | `DATA_ROOT` | `./data` | The data folders, relative to `/opt/neopbx` or absolute. |
 | `NEOPBX_PORT` | `3376` | The server's plain HTTP port. |
 | `NEOPBX_HTTPS` | `on` | HTTPS with the server's certificate; `off` behind your own proxy. |
@@ -475,7 +475,7 @@ checks the folders, loads or pulls the images, and:
    not answer leaves the one before taking connections, and
    the update says so. When both slots hold connections it waits up to a minute for one to hold
    none; otherwise both keep the old image and the next update tries again. `--force` does not
-   change this ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
+   change this ([#2319](https://github.com/neo-stk/neopbx/issues/2319)).
 5. Once all of that is healthy, removes the server's and Asterisk's images that are older than
    the ones the update replaced, and the backup of the update before. The replaced images, the
    way back's images and an image a container still runs (an Asterisk or a SIP keeper that waits
@@ -810,7 +810,7 @@ settings the file lacks, checks the folders and:
    none; otherwise both keep running the binary before and the next update tries again. The
    update from the console does the same once `neopbx.sh update` has written the second slot's
    unit; before that it renews the one keeper as earlier releases did
-   ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
+   ([#2319](https://github.com/neo-stk/neopbx/issues/2319)).
 
 With PostgreSQL there is no database copy: the update says so, and a rollback works only while
 the new binary added no migration. Take a backup with `pg_dump` first.
@@ -862,14 +862,14 @@ and says so.
 
 ## Images and tags
 
-- `ghcr.io/neodeskapp/neopbx`: the server, built from `docker/Dockerfile` for amd64 and arm64.
+- `ghcr.io/neo-stk/neopbx`: the server, built from `docker/Dockerfile` for amd64 and arm64.
   `.github/workflows/docker-publish.yml` publishes it after each version bump on main with the
   tags `dev`, the version (such as `1.0.0-rc.1` or a build's `1.0.0-rc.1.dev.3`) and `sha-<commit>`.
   There is no `latest`: a release's `compose.yml` names its images by digest. Only main writes to the registry; a run by hand on another branch only builds.
-- `ghcr.io/neodeskapp/neopbx-asterisk`: Asterisk, tagged with its recipe's ref
+- `ghcr.io/neo-stk/neopbx-asterisk`: Asterisk, tagged with its recipe's ref
   ([asterisk-build.md](asterisk-build.md)).
-- For the native install, next to the images: `ghcr.io/neodeskapp/neopbx:<version>-linux-<arch>`,
-  the server binary of that version, and `ghcr.io/neodeskapp/neopbx-asterisk:<ref>-linux-<arch>`,
+- For the native install, next to the images: `ghcr.io/neo-stk/neopbx:<version>-linux-<arch>`,
+  the server binary of that version, and `ghcr.io/neo-stk/neopbx-asterisk:<ref>-linux-<arch>`,
   the Asterisk tarball, each an OCI artifact with one blob whose digest is the file's SHA-256.
   Docker publish and Asterisk build push them on main, after the image's source for Asterisk,
   and then start Native pins (`.github/workflows/native-pins.yml`). That workflow looks up the

@@ -7,13 +7,13 @@
 #   to them the source bundle neopbx-asterisk-<ref>-source.tar, the complete
 #   corresponding source of the tarballs and the image
 # - the source bundle as an OCI artifact
-#   ghcr.io/neodeskapp/neopbx-asterisk:<ref>-source
+#   ghcr.io/neo-stk/neopbx-asterisk:<ref>-source
 # - the tarballs as OCI artifacts
-#   ghcr.io/neodeskapp/neopbx-asterisk:<ref>-linux-<arch> (one blob each,
+#   ghcr.io/neo-stk/neopbx-asterisk:<ref>-linux-<arch> (one blob each,
 #   whose digest is the tarball's SHA-256) for the native install, pushed
 #   after their source; then Native pins writes the digests into
 #   install/neopbx.sh
-# - the multi-arch image ghcr.io/neodeskapp/neopbx-asterisk:<ref>, tagged only
+# - the multi-arch image ghcr.io/neo-stk/neopbx-asterisk:<ref>, tagged only
 #   after its source is in the registry
 #
 # <ref> is what docker/asterisk/ref.sh prints: "<asterisk version>-<hash of the
@@ -42,7 +42,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/neodeskapp/neopbx-asterisk
+  IMAGE: ghcr.io/neo-stk/neopbx-asterisk
   # No build record artifacts next to the tarballs
   DOCKER_BUILD_RECORD_UPLOAD: false
 
@@ -350,7 +350,7 @@ jobs:
           cd source
           oras push "$SOURCE" \
             --artifact-type application/vnd.neopbx.asterisk.source.v1 \
-            --annotation "org.opencontainers.image.source=https://github.com/neodeskapp/neopbx" \
+            --annotation "org.opencontainers.image.source=https://github.com/neo-stk/neopbx" \
             --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
             --annotation "org.opencontainers.image.description=Complete corresponding source of $IMAGE:${{ steps.ref.outputs.ref }}" \
             "$BUNDLE:application/x-tar"
@@ -409,7 +409,7 @@ jobs:
             sha256sum -c "$f.sha256"
             oras push "$IMAGE:$REF-linux-$arch" \
               --artifact-type application/vnd.neopbx.asterisk.tarball.v1 \
-              --annotation "org.opencontainers.image.source=https://github.com/neodeskapp/neopbx" \
+              --annotation "org.opencontainers.image.source=https://github.com/neo-stk/neopbx" \
               --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
               --annotation "org.opencontainers.image.description=Asterisk as NeoPBX builds it, for linux/$arch; its source is $SOURCE" \
               "$f:application/gzip"

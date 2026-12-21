@@ -1,6 +1,6 @@
 # Upstream
 
-`Dockerfile`, `entrypoint.sh` and `healthcheck.sh` follow the patterns of neodeskapp/neodesk
+`Dockerfile`, `entrypoint.sh` and `healthcheck.sh` follow the patterns of neo-stk/neodesk
 `docker/Dockerfile.server`, `docker/server-entrypoint.sh`, `docker/ensure-app-user.sh` and
 `docker/healthcheck.sh` at commit 48f6d3f3d. They are written new; no line is copied as it was.
 `docker/asterisk/` has its own notes ([docs/asterisk-build.md](../docs/asterisk-build.md)).

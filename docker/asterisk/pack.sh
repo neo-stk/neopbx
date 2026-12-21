@@ -24,7 +24,7 @@ repo_image=${source_ref%:*}
 registry=${repo_image%%/*}
 repo_path=${repo_image#*/}
 if [ "$commit" != unknown ]; then
-	recipe_url=https://github.com/neodeskapp/neopbx/tree/$commit/docker/asterisk
+	recipe_url=https://github.com/neo-stk/neopbx/tree/$commit/docker/asterisk
 else
 	recipe_url=unknown
 fi
@@ -57,7 +57,7 @@ EOF
 
 cat > "$root/share/neopbx/SOURCE.txt" <<EOF
 NeoPBX's build of Asterisk $ASTERISK_VERSION, recipe $ref
-Built from commit $commit of https://github.com/neodeskapp/neopbx
+Built from commit $commit of https://github.com/neo-stk/neopbx
 (docker/asterisk: $recipe_url)
 
 The complete corresponding source of this tree, and of the container image

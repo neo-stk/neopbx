@@ -1,6 +1,6 @@
 # Upstream
 
-Package pbxcli is copied from neodeskapp/neodesk `neodesk-server/ndcli` at commit 48f6d3f3d.
+Package pbxcli is copied from neo-stk/neodesk `neodesk-server/ndcli` at commit 48f6d3f3d.
 
 ## What was kept
 

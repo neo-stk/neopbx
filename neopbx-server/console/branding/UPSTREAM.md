@@ -1,6 +1,6 @@
 # Where console/branding comes from
 
-Made after neodeskapp/neodesk, `neodesk-server/console/branding`, at commit 48f6d3f3d. Kept as
+Made after neo-stk/neodesk, `neodesk-server/console/branding`, at commit 48f6d3f3d. Kept as
 NeoPBX's own code from here on: a fix NeoDesk gets later is copied over by hand.
 
 Copied:
@@ -29,8 +29,8 @@ Written new for NeoPBX, after NeoDesk's model:
 Left out against NeoDesk:
 
 - The client-branding half (company name, phone, contact for the apps), the branding mode and the
-  "Powered by" badge: there is no "Powered by NeoPBX" art yet (neodeskapp/branding `neopbx/` has
-  none and `make_logo.py` makes no badge), see neodeskapp/neopbx#39.
+  "Powered by" badge: there is no "Powered by NeoPBX" art yet (neo-stk/branding `neopbx/` has
+  none and `make_logo.py` makes no badge), see neo-stk/neopbx#39.
 - Custom CSS. NeoDesk cleans it with patterns (tags, `@import`, `expression()`, `behavior`,
   `-moz-binding`, `javascript:` URLs). That keeps scripts out, but any rule can still hide
   controls, break the contrast rule or the layout of right-to-left pages, and the console's own

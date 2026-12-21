@@ -126,7 +126,7 @@ The console self-hosts these fonts in `web-ui/static/fonts/`:
   20 by `web-ui/scripts/build-material-symbols.py`; see
   `web-ui/static/fonts/MATERIAL_SYMBOLS_VERSION.txt`.
 - Funnel Display (variable weight), SIL Open Font License 1.1, copyright 2024 The Funnel Project
-  Authors (https://github.com/Dicotype/Funnel), taken unchanged from neodeskapp/branding
+  Authors (https://github.com/Dicotype/Funnel), taken unchanged from neo-stk/branding
   (`fonts/FunnelDisplay.ttf`). Only the web caller loads it. License text:
   `web-ui/static/fonts/FunnelDisplay-OFL.txt`.
 
@@ -158,7 +158,7 @@ the commit and how to build it again.
 
 Built with these tools, which do not ship in the installers: electron-builder (MIT), esbuild (MIT),
 TypeScript (Apache-2.0), Vitest (MIT), jsdom (MIT) and Playwright (Apache-2.0). The app's icons
-are NeoPBX's own (neodeskapp/branding).
+are NeoPBX's own (neo-stk/branding).
 
 ## Browser extension (apps/browser-extension)
 
@@ -209,10 +209,10 @@ Tested with `flutter_test`, `integration_test` and `flutter_driver` from the Flu
 
 | What | Licence | Where |
 |---|---|---|
-| Funnel Display (variable) | SIL Open Font License 1.1 | `apps/mobile/assets/fonts/FunnelDisplay.ttf`, notice `OFL-FunnelDisplay.txt`; from neodeskapp/branding |
+| Funnel Display (variable) | SIL Open Font License 1.1 | `apps/mobile/assets/fonts/FunnelDisplay.ttf`, notice `OFL-FunnelDisplay.txt`; from neo-stk/branding |
 | IBM Plex Sans Regular, Medium and SemiBold | SIL Open Font License 1.1 | `apps/mobile/assets/fonts/IBMPlexSans-*.ttf`, notice `OFL-IBMPlexSans.txt`; from IBM/plex |
 | Material icons | Apache-2.0 | The icon font of the Flutter SDK |
-| The NeoPBX logo and app icon | See [TRADEMARKS.md](TRADEMARKS.md) | `apps/mobile/assets/logo/`, the app icons; unchanged files from neodeskapp/branding |
+| The NeoPBX logo and app icon | See [TRADEMARKS.md](TRADEMARKS.md) | `apps/mobile/assets/logo/`, the app icons; unchanged files from neo-stk/branding |
 
 ## Mobile call engine (apps/mobile/packages/call_engine)
 

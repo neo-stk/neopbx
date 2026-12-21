@@ -63,11 +63,11 @@ jobs:
             oras manifest fetch "$1" 2>/dev/null |
               jq -r 'if (.layers | length) == 1 then .layers[0].digest else empty end' || true
           }
-          server_amd64=$(digest "ghcr.io/neodeskapp/neopbx:$version-linux-amd64")
-          server_arm64=$(digest "ghcr.io/neodeskapp/neopbx:$version-linux-arm64")
-          asterisk_amd64=$(digest "ghcr.io/neodeskapp/neopbx-asterisk:$ref-linux-amd64")
-          asterisk_arm64=$(digest "ghcr.io/neodeskapp/neopbx-asterisk:$ref-linux-arm64")
-          commit=$(oras manifest fetch "ghcr.io/neodeskapp/neopbx:$version-linux-amd64" 2>/dev/null |
+          server_amd64=$(digest "ghcr.io/neo-stk/neopbx:$version-linux-amd64")
+          server_arm64=$(digest "ghcr.io/neo-stk/neopbx:$version-linux-arm64")
+          asterisk_amd64=$(digest "ghcr.io/neo-stk/neopbx-asterisk:$ref-linux-amd64")
+          asterisk_arm64=$(digest "ghcr.io/neo-stk/neopbx-asterisk:$ref-linux-arm64")
+          commit=$(oras manifest fetch "ghcr.io/neo-stk/neopbx:$version-linux-amd64" 2>/dev/null |
             jq -r '.annotations["org.opencontainers.image.revision"] // empty' || true)
           missing=()
           [ -n "$server_amd64" ] || missing+=("neopbx:$version-linux-amd64")
