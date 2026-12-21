@@ -404,6 +404,7 @@
     "conference_size_invalid": "회의실 정원은 2~200명입니다.",
     "console_address_mismatch": "서버가 직접 HTTPS를 제공하는 동안에는 콘솔 주소와 인증서의 호스트 이름이 같은 호스트를 가리켜야 합니다.",
     "contrast_too_low": "대비가 부족합니다({theme}): {back} 위의 {front}는 {ratio}:1이며 {min}:1이 필요합니다.",
+    "country_bridge_prefixes": "그 국가에서는 이 브리지의 접두어가 외부 번호나 상담 전화를 가로챕니다: {bridges}. 다른 접두어를 지정한 다음 국가를 변경하세요.",
     "country_feature_codes": "그 국가에서는 저장된 다이얼 코드가 긴급 서비스로 전화를 겁니다. neopbx dial-codes set으로 코드를 바꾼 다음 국가를 바꾸세요.",
     "country_numbers_taken": "그 국가에서는 다음 내선 번호가 긴급 서비스로 전화를 겁니다: {numbers}. 다른 번호를 지정한 다음 국가를 바꾸세요.",
     "country_unknown": "이 국가의 번호 계획이 없습니다.",

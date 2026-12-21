@@ -404,6 +404,7 @@
     "conference_size_invalid": "O sală primește între 2 și 200 de persoane.",
     "console_address_mismatch": "Adresa consolei și numele de gazdă al certificatului trebuie să indice aceeași gazdă cât timp serverul servește singur HTTPS.",
     "contrast_too_low": "Contrast prea mic ({theme}): {front} pe {back} ajunge la {ratio}:1 și are nevoie de {min}:1.",
+    "country_bridge_prefixes": "În acea țară, prefixele acestor punți ar prelua numere externe sau linii de sprijin: {bridges}. Dă-le alte prefixe, apoi schimbă țara.",
     "country_feature_codes": "În acea țară, un cod de apelare salvat ar suna la serviciile de urgență. Schimbați codul cu neopbx dial-codes set, apoi schimbați țara.",
     "country_numbers_taken": "În acea țară, aceste numere interne sună la serviciile de urgență: {numbers}. Dați-le alte numere, apoi schimbați țara.",
     "country_unknown": "Nu există un plan de numerotare pentru această țară.",

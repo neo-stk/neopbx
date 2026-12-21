@@ -153,7 +153,7 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	// The call needs a caller leg before anything rings: the first
 	// device leg stands in until one answers.
 	c.shownNumber = req.Number
-	if e.isHelpLine(req.Number) {
+	if e.isHelpLine(req.Number, devices...) {
 		// The phone that rings first shows no number either.
 		c.markHelpLine()
 	}

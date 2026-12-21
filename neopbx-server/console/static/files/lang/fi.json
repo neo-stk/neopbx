@@ -404,6 +404,7 @@
     "conference_size_invalid": "Huoneeseen mahtuu 2–200 henkeä.",
     "console_address_mismatch": "Konsolin osoitteen ja varmenteen isäntänimen on osoitettava samaan isäntään, kun palvelin tarjoaa HTTPS:n itse.",
     "contrast_too_low": "Liian vähän kontrastia ({theme}): {front} taustalla {back} on {ratio}:1, tarvitaan {min}:1.",
+    "country_bridge_prefixes": "Siinä maassa näiden siltojen etuliitteet sieppaisivat ulkoisia numeroita tai auttavia puhelimia: {bridges}. Anna niille muut etuliitteet ja vaihda sitten maa.",
     "country_feature_codes": "Siinä maassa tallennettu valintakoodi soittaisi hätänumeroon. Vaihda koodi komennolla neopbx dial-codes set ja vaihda sitten maa.",
     "country_numbers_taken": "Siinä maassa nämä sisäiset numerot soittavat hätänumeroon: {numbers}. Anna niille muut numerot ja vaihda sitten maa.",
     "country_unknown": "Tälle maalle ei ole numerointisuunnitelmaa.",

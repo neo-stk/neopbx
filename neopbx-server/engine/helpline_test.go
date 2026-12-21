@@ -343,27 +343,188 @@ func TestEachKindOfNumberPerCountry(t *testing.T) {
 	}
 }
 
-// A help line of the country of the site a phone is at keeps its number
-// out of the record like one of the server's country, and the call still
-// goes where it went before (#2477): a phone at a French site of a
-// German server dialling 3919.
-func TestAHelpLineOfASitesCountryKeepsTheNumberOutOfTheRecord(t *testing.T) {
+// A help line of the country of the site a phone is at (#2477): a German
+// server, a site in France whose department d1 has its own French line
+// (trunk 2). 3919, dialled at the site in the forms France uses, goes out
+// as the French short code over the French line, never as a Berlin number
+// over the German one, and keeps its number nowhere. A number that is a
+// help line in both countries (116 006) goes to France's, where the phone
+// is. Without a line of its own the call is refused, still without its
+// number.
+func TestAHelpLineOfASitesCountryGoesOutInThatCountry(t *testing.T) {
+	for _, c := range []struct{ dialled, want string }{
+		{"3919", "3919"}, {"39 19", "3919"}, {"03919", "3919"}, {"+33 3919", "3919"}, {"00333919", "3919"},
+		{"#31#3919", "3919"}, {"36513919", "3919"}, {"116006", "116006"}, {"+33 800 23 13 13", "0800231313"},
+	} {
+		t.Run(c.dialled, func(t *testing.T) {
+			s := newSiteHelpLineHarness(t, true)
+			s.a1.Dial(c.dialled)
+			s.advance(2 * time.Second)
+			if dials := s.carrier.Dials(); len(dials) != 0 {
+				t.Fatalf("the German line was dialled with %+v", dials)
+			}
+			dials := s.carrier2.Dials()
+			if len(dials) != 1 || dials[0].Number != c.want {
+				t.Fatalf("the French line was dialled with %+v, want %s", dials, c.want)
+			}
+			if !s.a1.TalksTo(s.carrier2) {
+				t.Fatal("alice does not talk to the help line")
+			}
+			s.advance(5 * time.Second)
+			s.a1.HangUp()
+			s.settle()
+			rec := s.call("c1")
+			if !rec.HelpLine || rec.To.Number != "" || rec.OutsideNumber != "" || rec.TrunkID != "2" || rec.Outcome != OutcomeAnswered {
+				t.Errorf("record %+v", rec)
+			}
+			if s.companions != 0 {
+				t.Errorf("%d recording companions were asked for", s.companions)
+			}
+			s.noLeak(c.want, "+33"+strings.TrimPrefix(c.want, "0"), "0303919")
+		})
+	}
+	t.Run("no line of its own", func(t *testing.T) {
+		s := newSiteHelpLineHarness(t, false)
+		s.a1.Dial("3919")
+		s.advance(2 * time.Second)
+		if d1, d2 := s.carrier.Dials(), s.carrier2.Dials(); len(d1)+len(d2) != 0 {
+			t.Fatalf("a line was dialled: %+v %+v", d1, d2)
+		}
+		s.settle()
+		rec := s.call("c1")
+		if !rec.HelpLine || rec.To.Number != "" || rec.Outcome != OutcomeNoRoute {
+			t.Errorf("record %+v", rec)
+		}
+		s.noLeak("3919", "+333919")
+	})
+}
+
+// newSiteHelpLineHarness is the help line harness on a German server with
+// alice's phone a1 at a French site of department d1; with ownLine d1 has
+// a French line of its own (trunk 2, carrier2), as P156 asks of a site
+// with its own country.
+func newSiteHelpLineHarness(t *testing.T, ownLine bool) *helpLineHarness {
 	s := newHelpLineHarness(t, "DE", func(r *Routing) {
 		r.AreaCode = "30"
 		r.DepartmentCountry = map[string]string{"d1": "FR"}
+		// An outside-line 0 and a rule that would make anything a number
+		// of the server's country
+		r.Outbound = []OutboundRule{{ID: "r0", Prefix: "0", StripDigits: 1, TrunkIDs: []string{"1"}}, {ID: "r1", Prepend: "030", TrunkIDs: []string{"1"}}}
+		if ownLine {
+			r.Trunks["2"] = Trunk{ID: "2", Name: "Carrier FR", Enabled: true, Outbound: true, MainNumber: "+33123456000",
+				CallerIDFormat: numbering.FormatNational, DialFormat: numbering.FormatNational}
+			r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2"}}
+		}
 	})
-	s.dir.AddDevice(Device{ID: "a1", ExtensionID: "alice", Name: "a1", Country: "FR", EmergencyDepartment: "d1"})
-	s.carrier.SetNumber("0303919", fake.Behaviour{AnswerAfter: time.Second})
-	s.a1.Dial("3919")
+	s.dir.AddDevice(Device{ID: "a1", ExtensionID: "alice", Name: "a1", Country: "FR", EmergencyDepartment: "d1", AtSite: true})
+	s.carrier2 = s.ast.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+	return s
+}
+
+// A help line of a site's country in national form that the server's plan
+// reads as one of its own numbers reaches that number over the server's
+// rules (P156 (1)): on a German server in Berlin, French poison centres
+// dialled at a French site are numbers in Kassel, Aachen and Leer, and
+// Luxembourg's 2060 1060 at a Luxembourg site is a Berlin number. The call
+// still keeps its number nowhere, as on main. In international form the
+// same help lines leave on the site's line.
+func TestAHelpLineOfASitesCountryThatIsANumberOfTheServersCountry(t *testing.T) {
+	for _, c := range []struct{ country, dialled, line, want string }{
+		{"FR", "0561 777447", "1", "0561777447"},
+		{"FR", "0241 482121", "1", "0241482121"},
+		{"FR", "0491 752525", "1", "0491752525"},
+		{"LU", "2060 1060", "1", "03020601060"},
+		{"FR", "+33 5 61 77 74 47", "2", "0561777447"},
+		{"FR", "0033 241 482121", "2", "0241482121"},
+		{"FR", "#31#+33491752525", "2", "0491752525"},
+		{"LU", "+352 2060 1060", "2", "20601060"},
+		{"LU", "00352 20601060", "2", "20601060"},
+	} {
+		t.Run(c.country+" "+c.dialled, func(t *testing.T) {
+			cc := map[string]string{"FR": "33", "LU": "352"}[c.country]
+			s := newHelpLineHarness(t, "DE", func(r *Routing) {
+				r.AreaCode = "30"
+				r.DepartmentCountry = map[string]string{"d1": c.country}
+				r.Trunks["2"] = Trunk{ID: "2", Name: "Carrier " + c.country, Enabled: true, Outbound: true, MainNumber: "+" + cc + "123456000",
+					CallerIDFormat: numbering.FormatNational, DialFormat: numbering.FormatNational}
+				r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2"}}
+			})
+			s.dir.AddDevice(Device{ID: "a1", ExtensionID: "alice", Name: "a1", Country: c.country, EmergencyDepartment: "d1", AtSite: true})
+			s.carrier2 = s.ast.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+			s.carrier.SetNumber(c.want, fake.Behaviour{AnswerAfter: time.Second})
+			s.a1.Dial(c.dialled)
+			s.advance(2 * time.Second)
+			line, other := s.carrier, s.carrier2
+			if c.line == "2" {
+				line, other = other, line
+			}
+			if dials := other.Dials(); len(dials) != 0 {
+				t.Fatalf("the other line was dialled with %+v", dials)
+			}
+			if dials := line.Dials(); len(dials) != 1 || dials[0].Number != c.want {
+				t.Fatalf("line %s was dialled with %+v, want %s", c.line, dials, c.want)
+			}
+			s.advance(5 * time.Second)
+			s.a1.HangUp()
+			s.settle()
+			rec := s.call("c1")
+			if !rec.HelpLine || rec.To.Number != "" || rec.OutsideNumber != "" || rec.TrunkID != c.line {
+				t.Errorf("record %+v", rec)
+			}
+			s.noLeak(c.want)
+		})
+	}
+}
+
+// A help line keeps its number out of the record also when the call is
+// refused: barred, blocked, or without a route.
+func TestARefusedCallToAHelpLineKeepsTheNumberNowhere(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		change  func(*Routing)
+		outcome Outcome
+	}{
+		{"no route", func(r *Routing) { r.Outbound = nil }, OutcomeNoRoute},
+		{"blocked", func(r *Routing) { r.Blocked = []Block{{Pattern: "+49116123", Direction: "outbound"}} }, OutcomeBlocked},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newHelpLineHarness(t, "DE", c.change)
+			s.a1.Dial("116123")
+			s.advance(2 * time.Second)
+			s.settle()
+			rec := s.call("c1")
+			if !rec.HelpLine || rec.To.Number != "" || rec.Outcome != c.outcome {
+				t.Errorf("record %+v", rec)
+			}
+			s.noLeak("116123", "+49116123")
+		})
+	}
+}
+
+// A help line of a site's country that is also one of its emergency
+// numbers (Austria's 142, P92) takes the emergency route of the site and
+// keeps its number nowhere (#2477).
+func TestAnEmergencyHelpLineOfASitesCountryKeepsTheNumberNowhere(t *testing.T) {
+	s := newHelpLineHarness(t, "DE", func(r *Routing) {
+		r.AreaCode = "30"
+		r.DepartmentCountry = map[string]string{"d1": "AT"}
+		r.Trunks["2"] = Trunk{ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, MainNumber: "+43123456000",
+			CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational}
+		r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2"}}
+	})
+	s.dir.AddDevice(Device{ID: "a1", ExtensionID: "alice", Name: "a1", Country: "AT", EmergencyDepartment: "d1", AtSite: true})
+	s.carrier2 = s.ast.AddPhone("trk-2", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+	s.a1.Dial("142")
 	s.advance(2 * time.Second)
-	if dials := s.carrier.Dials(); len(dials) != 1 || dials[0].Number != "0303919" {
-		t.Fatalf("the trunk was dialled with %+v, want 0303919 as before", dials)
+	if dials := s.carrier2.Dials(); len(dials) != 1 || dials[0].Number != "142" {
+		t.Fatalf("the Austrian line was dialled with %+v, want 142", dials)
 	}
 	s.advance(5 * time.Second)
 	s.a1.HangUp()
 	s.settle()
 	rec := s.call("c1")
-	if !rec.HelpLine || rec.To.Number != "" || rec.OutsideNumber != "" || rec.TrunkID != "1" {
+	if !rec.Emergency || !rec.HelpLine || rec.To.Number != "" || rec.OutsideNumber != "" {
 		t.Errorf("record %+v", rec)
 	}
+	s.noLeak(`"142"`, "+43142", "number=142")
 }

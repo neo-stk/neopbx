@@ -404,6 +404,7 @@
     "conference_size_invalid": "Een ruimte biedt plaats aan 2 tot 200 mensen.",
     "console_address_mismatch": "Het consoleadres en de hostnaam van het certificaat moeten dezelfde host noemen zolang de server zelf HTTPS levert.",
     "contrast_too_low": "Te weinig contrast ({theme}): {front} op {back} haalt {ratio}:1 en moet {min}:1 zijn.",
+    "country_bridge_prefixes": "In dat land zouden de prefixen van deze bruggen externe nummers of hulplijnen opvangen: {bridges}. Geef ze andere prefixen en wijzig daarna het land.",
     "country_feature_codes": "In dat land zou een opgeslagen kiescode de hulpdiensten bellen. Wijzig de code met neopbx dial-codes set en wijzig daarna het land.",
     "country_numbers_taken": "In dat land bellen deze interne nummers de hulpdiensten: {numbers}. Geef ze andere nummers en wijzig daarna het land.",
     "country_unknown": "Er is geen nummerplan voor dit land.",

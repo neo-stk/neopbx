@@ -404,6 +404,7 @@
     "conference_size_invalid": "会議室の定員は 2～200 人です。",
     "console_address_mismatch": "サーバーが自身で HTTPS を提供している間は、コンソールのアドレスと証明書のホスト名が同じホストを指している必要があります。",
     "contrast_too_low": "コントラストが不足しています（{theme}）：{back} 上の {front} は {ratio}:1 で、{min}:1 が必要です。",
+    "country_bridge_prefixes": "その国では、これらのブリッジのプレフィックスが外線番号や相談窓口の番号を取ってしまいます: {bridges}。別のプレフィックスにしてから国を変更してください。",
     "country_feature_codes": "その国では、保存されたダイヤルコードが緊急通報先に発信されます。neopbx dial-codes set でコードを変更してから国を変更してください。",
     "country_numbers_taken": "その国では次の内線番号が緊急通報先に発信されます: {numbers}。別の番号にしてから国を変更してください。",
     "country_unknown": "この国の番号計画はありません。",

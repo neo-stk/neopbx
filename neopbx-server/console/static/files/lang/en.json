@@ -404,6 +404,7 @@
     "conference_size_invalid": "A room holds 2 to 200 people.",
     "console_address_mismatch": "The console address and the certificate's host name must name the same host while the server serves HTTPS itself.",
     "contrast_too_low": "Too little contrast ({theme}): {front} on {back} reaches {ratio}:1 and needs {min}:1.",
+    "country_bridge_prefixes": "In that country these bridges' prefixes would take outside numbers or help lines: {bridges}. Give them other prefixes, then change the country.",
     "country_feature_codes": "In that country a saved dial code would call the emergency services. Change the code with neopbx dial-codes set, then change the country.",
     "country_numbers_taken": "In that country these internal numbers call the emergency services: {numbers}. Give them other numbers, then change the country.",
     "country_unknown": "There is no number plan for this country.",

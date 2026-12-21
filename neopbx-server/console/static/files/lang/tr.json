@@ -404,6 +404,7 @@
     "conference_size_invalid": "Bir oda 2 ile 200 kişi alır.",
     "console_address_mismatch": "Sunucu HTTPS'i kendisi sunduğu sürece konsol adresi ile sertifikanın ana bilgisayar adı aynı sunucuyu göstermelidir.",
     "contrast_too_low": "Kontrast çok düşük ({theme}): {back} üzerinde {front} {ratio}:1, ama {min}:1 gerekiyor.",
+    "country_bridge_prefixes": "O ülkede bu köprülerin önekleri dış numaraları veya yardım hatlarını alır: {bridges}. Onlara başka önekler ver, sonra ülkeyi değiştir.",
     "country_feature_codes": "O ülkede kayıtlı bir arama kodu acil servisleri arar. Kodu neopbx dial-codes set ile değiştirin, ardından ülkeyi değiştirin.",
     "country_numbers_taken": "O ülkede şu dahili numaralar acil servisleri arar: {numbers}. Onlara başka numaralar verin, ardından ülkeyi değiştirin.",
     "country_unknown": "Bu ülke için numaralandırma planı yok.",

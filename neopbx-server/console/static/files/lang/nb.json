@@ -404,6 +404,7 @@
     "conference_size_invalid": "Et rom har plass til 2 til 200 personer.",
     "console_address_mismatch": "Konsolladressen og sertifikatets vertsnavn må peke på samme vert så lenge serveren selv leverer HTTPS.",
     "contrast_too_low": "For lite kontrast ({theme}): {front} på {back} når {ratio}:1 og trenger {min}:1.",
+    "country_bridge_prefixes": "I det landet ville prefiksene til disse broene ta eksterne numre eller hjelpetelefoner: {bridges}. Gi dem andre prefikser, og bytt deretter land.",
     "country_feature_codes": "I det landet ville en lagret ringekode ringe nødetatene. Endre koden med neopbx dial-codes set, og bytt deretter land.",
     "country_numbers_taken": "I det landet ringer disse interne numrene nødetatene: {numbers}. Gi dem andre numre, og bytt deretter land.",
     "country_unknown": "Det finnes ingen nummerplan for dette landet.",

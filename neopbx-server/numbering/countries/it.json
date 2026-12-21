@@ -28,7 +28,24 @@
     {"number": "116006", "note": "Helpline for victims of crime (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
     {"number": "116111", "note": "Helpline for children (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
     {"number": "116117", "note": "On-call medical service for non-urgent care (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
-    {"number": "116123", "note": "Emotional support helpline (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"}
+    {"number": "116123", "note": "Emotional support helpline (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
+    {"number": "0668593726", "note": "Poison centre Rome, Bambino Gesù (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "800183459", "note": "Poison centre Foggia (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "0815453333", "note": "Poison centre Naples, Cardarelli (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "0649978000", "note": "Poison centre Rome, Policlinico Umberto I (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "063054343", "note": "Poison centre Rome, Policlinico Gemelli (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "0557947819", "note": "Poison centre Florence, Careggi (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "038224444", "note": "Poison centre Pavia, Centro Nazionale di Informazione Tossicologica (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "0266101029", "note": "Poison centre Milan, Niguarda (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "800883300", "note": "Poison centre Bergamo, Papa Giovanni XXIII (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "800011858", "note": "Poison centre Verona, Centro antiveleni Veneto (Istituto Superiore di Sanità, Centri AntiVeleni)"},
+    {"number": "800940789", "note": "National addiction line (Istituto Superiore di Sanità, Telefoni Verde Dipendenze e Doping)"},
+    {"number": "800940717", "note": "Internet and new technologies (Istituto Superiore di Sanità, Telefoni Verde Dipendenze e Doping)"},
+    {"number": "800558822", "note": "Gambling (Istituto Superiore di Sanità, Telefoni Verde Dipendenze e Doping)"},
+    {"number": "800554088", "note": "Smoking (Istituto Superiore di Sanità, Telefoni Verde Dipendenze e Doping)"},
+    {"number": "800632000", "note": "Alcohol (Istituto Superiore di Sanità, Telefoni Verde Dipendenze e Doping)"},
+    {"number": "800186070", "note": "Drugs, Telefono Verde Droga (Istituto Superiore di Sanità, Telefoni Verde Dipendenze e Doping)"},
+    {"number": "800896970", "note": "Doping (Istituto Superiore di Sanità, Telefoni Verde Dipendenze e Doping)"}
   ],
   "short_numbers": [
     {"prefix": "117", "digits": 3, "note": "Guardia di Finanza (117)"},
@@ -53,6 +70,8 @@
   ],
   "sources": [
     {"url": "https://www.agcom.it/sites/default/files/migration/attachment/Allegato%2020-2-2015.pdf", "read_date": "2026-12-10"},
-    {"url": "https://www.agcom.it/competenze/comunicazioni-elettroniche/reti/numerazione/piano-di-numerazione", "read_date": "2026-12-10"}
+    {"url": "https://www.agcom.it/competenze/comunicazioni-elettroniche/reti/numerazione/piano-di-numerazione", "read_date": "2026-12-10"},
+    {"url": "https://www.iss.it/consigli-al-consumatore/-/asset_publisher/JHgxEFj4YPn0/content/id/5097617", "read_date": "2026-12-21"},
+    {"url": "https://www.iss.it/en/-/servizio-telefoni-verde-dipendenze-e-doping", "read_date": "2026-12-21"}
   ]
 }

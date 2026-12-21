@@ -404,6 +404,7 @@
     "conference_size_invalid": "Satu ruang menampung 2 sampai 200 orang.",
     "console_address_mismatch": "Alamat konsol dan nama host sertifikat harus menunjuk host yang sama selama server menyajikan HTTPS sendiri.",
     "contrast_too_low": "Kontras terlalu rendah ({theme}): {front} di atas {back} mencapai {ratio}:1 dan perlu {min}:1.",
+    "country_bridge_prefixes": "Di negara itu, prefiks jembatan ini akan mengambil nomor luar atau saluran bantuan: {bridges}. Beri prefiks lain, lalu ubah negaranya.",
     "country_feature_codes": "Di negara itu, kode panggil yang tersimpan akan menelepon layanan darurat. Ubah kode dengan neopbx dial-codes set, lalu ubah negaranya.",
     "country_numbers_taken": "Di negara itu, nomor internal berikut menelepon layanan darurat: {numbers}. Beri nomor lain, lalu ubah negaranya.",
     "country_unknown": "Tidak ada rencana penomoran untuk negara ini.",

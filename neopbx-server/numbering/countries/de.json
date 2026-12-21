@@ -26,7 +26,21 @@
     {"number": "08001110111", "note": "TelefonSeelsorge (its own page)"},
     {"number": "08001110222", "note": "TelefonSeelsorge (its own page)"},
     {"number": "08001110550", "note": "Parents' helpline of Nummer gegen Kummer (its own page)"},
-    {"number": "08002255530", "note": "Helpline on sexual abuse (its own page)"}
+    {"number": "08002255530", "note": "Helpline on sexual abuse (its own page)"},
+    {"number": "03019240", "note": "Poison centre Berlin (BVL, list of poison centres)"},
+    {"number": "022819240", "note": "Poison centre Bonn (BVL, list of poison centres)"},
+    {"number": "076119240", "note": "Poison centre Freiburg (BVL, list of poison centres)"},
+    {"number": "055119240", "note": "Poison centre Göttingen (BVL, list of poison centres)"},
+    {"number": "0613119240", "note": "Poison centre Mainz (BVL, list of poison centres)"},
+    {"number": "08919240", "note": "Poison centre Munich (BVL, list of poison centres)"},
+    {"number": "0361730730", "note": "Poison centre Erfurt (BVL, list of poison centres)"},
+    {"number": "08004040020", "note": "Schwangere in Not (BAFzA, Hilfetelefon Schwangere in Not)"},
+    {"number": "08000116016", "note": "Hilfetelefon Gewalt gegen Frauen, the 0800 form of 116 016 (Federal family ministry's Familienportal, crisis lines)"},
+    {"number": "08003344533", "note": "Info-Telefon Depression (Federal family ministry's Familienportal, crisis lines)"},
+    {"number": "08001921000", "note": "Medizinische Kinderschutzhotline (Federal family ministry's Familienportal, crisis lines)"},
+    {"number": "080088884711", "note": "Frag Oskar, Bundesverband Kinderhospiz (Federal family ministry's Familienportal, crisis lines)"},
+    {"number": "03020179131", "note": "Pflegetelefon (Federal family ministry's Familienportal, crisis lines)"},
+    {"number": "08004708090", "note": "Silbernetz, loneliness in old age (Federal family ministry's Familienportal, crisis lines)"}
   ],
   "short_numbers": [
     {"prefix": "115", "digits": 3, "note": "Public authorities' number (Behördennummer 115)"},
@@ -54,6 +68,9 @@
     {"url": "https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/116xyz/start.html", "read_date": "2026-12-10"},
     {"url": "https://www.telefonseelsorge.de/", "read_date": "2026-12-10"},
     {"url": "https://www.nummergegenkummer.de/", "read_date": "2026-12-10"},
-    {"url": "https://www.hilfe-portal-missbrauch.de/hilfe-telefon", "read_date": "2026-12-10"}
+    {"url": "https://www.hilfe-portal-missbrauch.de/hilfe-telefon", "read_date": "2026-12-10"},
+    {"url": "https://www.bvl.bund.de/DE/Arbeitsbereiche/01_Lebensmittel/03_Verbraucher/09_InfektionenIntoxikationen/02_Giftnotrufzentralen/lm_LMVergiftung_giftnotrufzentralen_node.html", "read_date": "2026-12-11"},
+    {"url": "https://www.bafza.de/rat-und-hilfe/hilfetelefon-schwangere-in-not", "read_date": "2026-12-11"},
+    {"url": "https://familienportal.de/familienportal/lebenslagen/krise-und-konflikt/krisetelefone-anlaufstellen/krisentelefone-und-anlaufstellen-in-notlagen-124544", "read_date": "2026-12-11"}
   ]
 }

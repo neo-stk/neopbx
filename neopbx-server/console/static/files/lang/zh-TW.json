@@ -404,6 +404,7 @@
     "conference_size_invalid": "一間會議室可容納 2 到 200 人。",
     "console_address_mismatch": "在伺服器自行提供 HTTPS 時，主控台位址與憑證的主機名稱必須指向同一台主機。",
     "contrast_too_low": "對比度不足（{theme}）：{back} 上的 {front} 為 {ratio}:1，需要 {min}:1。",
+    "country_bridge_prefixes": "在該國家，這些橋接的前綴會攔截外部號碼或求助專線：{bridges}。請先為它們設定其他前綴，再變更國家。",
     "country_feature_codes": "在該國家，一個已儲存的撥號代碼會撥打緊急服務。請先用 neopbx dial-codes set 變更該代碼，再變更國家。",
     "country_numbers_taken": "在該國家，這些內部號碼會撥給緊急服務：{numbers}。請先替它們換號碼，再變更國家。",
     "country_unknown": "這個國家沒有編號計畫。",
