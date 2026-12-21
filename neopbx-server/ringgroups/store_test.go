@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 )
 
 const testSecret = "test-only-server-secret-of-some-length"
@@ -298,6 +299,17 @@ func TestIntercomSettings(t *testing.T) {
 		}
 		if _, err := rt.Directory(f.calls.Directory()).ResolveNumber(f.ctx, "#77999"); !errors.Is(err, engine.ErrUnknown) {
 			t.Fatalf("an unknown extension behind the code: %v", err)
+		}
+		// A code saved on the Dial codes page that this page would not take
+		// as new still lets the scope change here.
+		f.tx(func(tx *store.Tx) error {
+			return forwarding.SetFeatureCodeOf(f.ctx, tx, FeatureIntercom, "#77#", f.s.now())
+		})
+		f.tx(func(tx *store.Tx) error {
+			return f.s.SetIntercom(f.ctx, tx, IntercomSettings{Code: "#77#", Scope: IntercomOff})
+		})
+		if set, _ := GetIntercom(f.ctx, db); set.Code != "#77#" || set.Scope != IntercomOff {
+			t.Fatalf("saved %+v", set)
 		}
 	})
 }

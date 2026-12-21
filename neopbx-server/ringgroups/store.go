@@ -694,7 +694,15 @@ func GetIntercom(ctx context.Context, q store.Querier) (IntercomSettings, error)
 
 // SetIntercom saves the intercom settings.
 func (s *Store) SetIntercom(ctx context.Context, tx *store.Tx, set IntercomSettings) error {
-	if !reCode.MatchString(set.Code) {
+	// A code that did not change keeps its row as it is, on or off, also
+	// one saved on the Dial codes page or by migration 0104 (#90#) that
+	// this page would not take as new.
+	code, _, found, err := forwarding.FeatureCodeOf(ctx, tx, FeatureIntercom)
+	if err != nil {
+		return err
+	}
+	same := found && code == set.Code
+	if !same && !reCode.MatchString(set.Code) {
 		return ErrIntercomCodeInvalid
 	}
 	if !slices.Contains(IntercomScopes, set.Scope) {
@@ -703,11 +711,9 @@ func (s *Store) SetIntercom(ctx context.Context, tx *store.Tx, set IntercomSetti
 	if err := store.PutConfig(ctx, tx, KeyIntercomScope, set.Scope, s.now()); err != nil {
 		return err
 	}
-	// The code is checked against every other dial code there (#395); a
-	// code that did not change keeps its row as it is, on or off.
-	code, _, found, err := forwarding.FeatureCodeOf(ctx, tx, FeatureIntercom)
-	if err != nil || (found && code == set.Code) {
-		return err
+	if same {
+		return nil
 	}
+	// A new code is checked against every other dial code there (#395).
 	return forwarding.SetFeatureCodeOf(ctx, tx, FeatureIntercom, set.Code, s.now())
 }
