@@ -326,14 +326,21 @@ const convertRate = 16000
 // run out of memory because several arrive at once.
 var converting = make(chan struct{}, 1)
 
+// OneConversion waits until no other upload is converted and returns the
+// function that ends this one. Every conversion of an upload takes it:
+// Convert, and hold music's own (package music).
+func OneConversion() (done func()) {
+	converting <- struct{}{}
+	return func() { <-converting }
+}
+
 // Convert reads an upload, WAV or MP3 by its content, trims the silence at
 // both ends, sets its loudness to the prompts' and encodes every format.
 // Everything happens in Go (package audio): the server needs no outside
 // tool, and a file that does not read is refused before anything is
 // written. One conversion runs at a time; the others wait.
 func Convert(data []byte) (Converted, error) {
-	converting <- struct{}{}
-	defer func() { <-converting }()
+	defer OneConversion()()
 	var c Converted
 	switch {
 	case audio.IsWAV(data):
