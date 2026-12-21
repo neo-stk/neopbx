@@ -67,7 +67,7 @@ func TestNoInternalNumberReadsAsAnEmergencyNumberBehindAnOutsideLine(t *testing.
 		if err != nil || slices.Contains(free, "9110") || slices.Contains(free, "9112") || !slices.Contains(free, "9111") {
 			t.Fatalf("free %v %v", free, err)
 		}
-		space, err := FreeSpace(f.ctx, db, f.main)
+		space, err := FreeSpace(f.ctx, db, f.main, 100, 0)
 		if err != nil || space.Reserved != 1 || space.Taken != 2 {
 			t.Fatalf("space %+v %v", space, err)
 		}

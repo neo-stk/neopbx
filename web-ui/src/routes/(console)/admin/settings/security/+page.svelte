@@ -170,6 +170,7 @@
 			lim_allowed_countries: { label: t('security.allowed_countries') },
 			lim_max_outbound_calls: { label: t('security.max_outbound_calls') },
 			lim_max_call_minutes: { label: t('security.max_call_minutes'), format: mins },
+			lim_max_internal_call_minutes: { label: t('security.max_internal_call_minutes'), format: mins },
 			lim_daily_national_minutes: { label: t('security.daily_national'), format: mins },
 			lim_daily_mobile_minutes: { label: t('security.daily_mobile'), format: mins },
 			lim_daily_international_minutes: { label: t('security.daily_international'), format: mins }
@@ -1510,6 +1511,23 @@
 								>
 									{#snippet control(f)}{@render numInput(
 											'lim_daily_international_minutes',
+											0,
+											undefined,
+											!canWriteConfig,
+											f
+										)}{/snippet}
+								</SettingRow>
+							</SettingsGroup>
+
+							<SettingsGroup id="internal-limits" title={t('security.internal_title')} level={3}>
+								<SettingRow
+									id="max-internal-call-minutes"
+									label={t('security.max_internal_call_minutes')}
+									help={t('security.max_internal_call_minutes_help')}
+									changed={draft.isChanged('lim_max_internal_call_minutes')}
+								>
+									{#snippet control(f)}{@render numInput(
+											'lim_max_internal_call_minutes',
 											0,
 											undefined,
 											!canWriteConfig,

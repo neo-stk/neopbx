@@ -122,7 +122,7 @@ test.describe('Paging groups and intercom', () => {
 		const row = page.getByRole('row', { name: /Workshop speakers/ });
 		await expect(row).toContainText('Only the people listed');
 		await expect(row).toContainText('Lea Brandt');
-		await expect(page.getByText(/Dial \*9 and an extension's number/)).toBeVisible();
+		await expect(page.getByText(/Dial \*90 and an extension's number/)).toBeVisible();
 		await expectNoAxeViolations(page);
 	});
 
@@ -158,7 +158,7 @@ test.describe('Paging groups and intercom', () => {
 		const d = dialog(page, 'Intercom');
 		await d.getByRole('textbox', { name: 'Intercom code' }).fill('9');
 		await d.getByRole('button', { name: 'Save' }).click();
-		await expect(d.getByText('The intercom code is * or # and one to three digits, like *9.')).toBeVisible();
+		await expect(d.getByText('The intercom code is * or # and one to three digits, like *90.')).toBeVisible();
 		await d.getByRole('textbox', { name: 'Intercom code' }).fill('#7');
 		await d.getByRole('combobox', { name: 'Who may call whom' }).selectOption({ label: 'Everyone' });
 		const sent = nextRequest(page, 'PATCH', /^\/api\/intercom\/settings$/);
@@ -168,12 +168,12 @@ test.describe('Paging groups and intercom', () => {
 		await expect(page.getByText(/Dial #7 and an extension's number/)).toBeVisible();
 		await expect(page.getByText('Who may call whom: Everyone')).toBeVisible();
 		await page.getByRole('button', { name: 'Change intercom…' }).click();
-		await d.getByRole('textbox', { name: 'Intercom code' }).fill('*9');
+		await d.getByRole('textbox', { name: 'Intercom code' }).fill('*90');
 		await d
 			.getByRole('combobox', { name: 'Who may call whom' })
 			.selectOption({ label: 'Within a department' });
 		await d.getByRole('button', { name: 'Save' }).click();
-		await expect(page.getByText(/Dial \*9 and an extension's number/)).toBeVisible();
+		await expect(page.getByText(/Dial \*90 and an extension's number/)).toBeVisible();
 	});
 });
 

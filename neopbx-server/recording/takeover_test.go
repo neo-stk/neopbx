@@ -258,3 +258,59 @@ func TestACallersNoHoldsAcrossARestart(t *testing.T) {
 		})
 	}
 }
+
+// A track whose RecordingStarted had not reached the server before a
+// restart starts when it was asked for, and a paused span mutes it, as
+// RecordingStarted would have (#2140): the file covers the whole call
+// with the pause in its place.
+func TestATrackWithoutItsStartAtARestartIsReadBack(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
+	a1 := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+	h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+	a1.Dial("202")
+	h.advance(5 * time.Second)
+	if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionPause, "1", 0); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(5 * time.Second)
+	// The old server never heard of the start, so it never muted the track
+	var track string
+	if err := h.eng.WithCall(t.Context(), "c1", func(c *engine.Call) error {
+		r := c.Companion(CompanionName).(*recorder)
+		for _, tr := range r.span.tracks {
+			tr.started, track = time.Time{}, tr.name
+		}
+		c.SnapshotChanged()
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.ast.UnmuteRecording(t.Context(), track); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Second) // the snapshot reaches Asterisk
+	mutes := h.ast.Count("mute-recording " + track)
+
+	h.restart()
+	if n := h.ast.Count("mute-recording " + track); n != mutes+1 {
+		t.Errorf("the paused span muted the track %d times after the restart, want once", n-mutes)
+	}
+	h.advance(4 * time.Second)
+	if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionResume, "1", 0); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(5 * time.Second)
+	a1.HangUp()
+	h.advance(5 * time.Second)
+	rows := h.recordings()
+	if len(rows) != 1 || rows[0].State != StateReady {
+		t.Fatalf("recordings %+v", rows)
+	}
+	if d := rows[0].DurationMS; d < 19000 {
+		t.Errorf("the file lasts %d ms, want the whole call", d)
+	}
+	if p := rows[0].PausedMS; p < 9000 || p > 11000 {
+		t.Errorf("paused %d ms, want the 10 s across the restart", p)
+	}
+	h.assertClean()
+}

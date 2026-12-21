@@ -153,6 +153,8 @@ test.describe('taking faxes as the owner', () => {
 		const off = nextRequest(page, 'DELETE', /^\/api\/users\/\d+\/fax$/);
 		await faxSwitch(page, 'Takes faxes on their number').box.click();
 		await off;
+		// The switch moves once the server took it; a reload before that would cut the request
+		await expect(faxSwitch(page, 'Takes faxes on their number').box).not.toBeChecked();
 		await page.reload();
 		await expect(faxSwitch(page, 'Takes faxes on their number').box).not.toBeChecked();
 	});

@@ -57,6 +57,11 @@
 	const numberFields: { field: NumberField; label: string; hint: string }[] = [
 		{ field: 'max_outbound_calls', label: 'security.max_outbound_calls', hint: 'security.zero_no_limit' },
 		{ field: 'max_call_minutes', label: 'security.max_call_minutes', hint: 'security.zero_no_limit' },
+		{
+			field: 'max_internal_call_minutes',
+			label: 'security.max_internal_call_minutes',
+			hint: 'security.zero_no_limit'
+		},
 		{ field: 'daily_national_minutes', label: 'security.daily_national', hint: 'security.zero_no_limit' },
 		{ field: 'daily_mobile_minutes', label: 'security.daily_mobile', hint: 'security.zero_no_limit' },
 		{

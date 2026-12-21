@@ -284,6 +284,10 @@ type Engine struct {
 	// emergencyWatchers run when a call becomes an emergency call
 	// (OnEmergency).
 	emergencyWatchers []func(*Call)
+	// emergencies are the emergency calls of the last
+	// emergencyCallBackWindow, whose call-backs no longest internal or
+	// incoming call ends (#2581).
+	emergencies []recentEmergency
 
 	// park holds the parked calls (park.go), conf the conference rooms
 	// that have people in them (conference.go). seq numbers playbacks
@@ -404,6 +408,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	e.runCtx = ctx
 	defer close(e.done)
 	defer e.stopTimers()
+	e.loadEmergencies(ctx)
 	e.scanBaseline()
 	e.scheduleOrphanScan()
 	events := e.port.Events()

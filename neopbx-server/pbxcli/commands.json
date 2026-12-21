@@ -5907,10 +5907,25 @@
           "type": "string",
           "help": "the department; the default one when left out",
           "field": "department_id"
+        },
+        {
+          "name": "runs",
+          "in": "query",
+          "type": "int",
+          "help": "how many runs of free numbers, 1 to 1000; 100 when left out",
+          "field": "runs_limit"
+        },
+        {
+          "name": "skip-runs",
+          "in": "query",
+          "type": "int",
+          "help": "how many runs of free numbers to skip",
+          "field": "runs_offset"
         }
       ],
       "examples": [
         "neopbx numbers space",
+        "neopbx numbers space --department 3 --runs 500 --skip-runs 100",
         "neopbx numbers space --department 3 --json"
       ]
     },
@@ -9222,7 +9237,7 @@
         }
       ],
       "examples": [
-        "neopbx intercom set --code '*9' --scope department"
+        "neopbx intercom set --code '*90' --scope department"
       ]
     },
     {
@@ -9997,7 +10012,7 @@
           "name": "code",
           "in": "body",
           "type": "string",
-          "help": "1 to 4 digits for the feature codes *31*, *32* and *33*; empty for none"
+          "help": "1 to 4 digits dialled after the office hours dial codes (*51*, *52* and *53* by default); empty for none"
         },
         {
           "name": "hours",
@@ -10087,7 +10102,7 @@
           "name": "code",
           "in": "body",
           "type": "string",
-          "help": "1 to 4 digits for the feature codes *31*, *32* and *33*; empty for none"
+          "help": "1 to 4 digits dialled after the office hours dial codes (*51*, *52* and *53* by default); empty for none"
         },
         {
           "name": "hours",
@@ -12812,6 +12827,13 @@
           "field": "max_call_seconds"
         },
         {
+          "name": "max-internal-call-seconds",
+          "in": "body",
+          "type": "int",
+          "help": "how long an answered internal or incoming call may last; 0 is no limit",
+          "field": "max_internal_call_seconds"
+        },
+        {
           "name": "daily-national-minutes",
           "in": "body",
           "type": "int",
@@ -12869,6 +12891,13 @@
           "type": "int",
           "help": "how long an answered outside call may last",
           "field": "max_call_seconds"
+        },
+        {
+          "name": "max-internal-call-seconds",
+          "in": "body",
+          "type": "int",
+          "help": "how long an answered internal or incoming call may last",
+          "field": "max_internal_call_seconds"
         },
         {
           "name": "daily-national-minutes",

@@ -17,6 +17,8 @@
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
+	import { listFeatureCodes } from '#lib/api/forwarding.ts';
+	import { hoursCodes } from '#lib/dialcodes/dialcodes.ts';
 	import {
 		clearOverride,
 		deleteSchedule,
@@ -69,6 +71,8 @@
 	const canFollow = canWrite('number.edit') || canWrite('route.edit');
 
 	let schedule = $state.raw<Schedule | null>(null);
+	// The office hours codes are rows of the dial code table (#395)
+	let codes = $state.raw({ open: '', closed: '', resume: '' });
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
 	let departments = $state.raw<Department[]>([]);
@@ -141,6 +145,10 @@
 				home = p.country;
 			},
 			() => (sets = [])
+		);
+		listFeatureCodes(ctrl.signal).then(
+			(list) => (codes = hoursCodes(list)),
+			() => {}
 		);
 		if (can('department.view'))
 			allDepartments(ctrl.signal).then(
@@ -285,13 +293,14 @@
 					},
 					{
 						label: t('officehours.code'),
-						value: schedule.code
-							? t('officehours.codes_text', {
-									open: `*31*${schedule.code}`,
-									closed: `*32*${schedule.code}`,
-									resume: `*33*${schedule.code}`
-								})
-							: '',
+						value:
+							schedule.code && codes.open && codes.closed && codes.resume
+								? t('officehours.codes_text', {
+										open: `${codes.open}${schedule.code}`,
+										closed: `${codes.closed}${schedule.code}`,
+										resume: `${codes.resume}${schedule.code}`
+									})
+								: schedule.code,
 						empty: t('officehours.code_none')
 					}
 				]

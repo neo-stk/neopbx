@@ -77,8 +77,12 @@ const (
 	MaxMembers         = 100
 	DefaultMaxSeconds  = 300
 	MaxPageSeconds     = 3600
-	// DefaultIntercomCode is 3CX's paging and intercom code.
-	DefaultIntercomCode = "*9"
+	// DefaultIntercomCode is the intercom code of a fresh installation.
+	// 3CX's *9 starts the voicemail menu's *97; an installation from
+	// before #395 keeps *9 (migration 0104).
+	DefaultIntercomCode = "*90"
+	// FeatureIntercom is intercom's row in the dial code table.
+	FeatureIntercom = "intercom"
 )
 
 // Member is an extension in a group, in the group's order.
@@ -130,18 +134,19 @@ type PagingGroup struct {
 
 // IntercomSettings are the server's intercom settings.
 type IntercomSettings struct {
-	// Code is dialled before an extension's number: "*9" and "201"
-	// calls 201 over intercom. It is * or # and one to three digits.
+	// Code is dialled before an extension's number: "*90" and "201"
+	// calls 201 over intercom. It is * or # and one to three digits, and
+	// a row of the dial code table (#395).
 	Code string `json:"code"`
+	// Off says the code is switched off in the dial code table.
+	Off bool `json:"-"`
 	// Scope says who may call whom: off, within a department, everyone.
 	Scope string `json:"scope"`
 }
 
-// The settings keys in server_config.
-const (
-	KeyIntercomCode  = "paging.intercom_code"
-	KeyIntercomScope = "paging.intercom_scope"
-)
+// KeyIntercomScope is the server_config key of intercom's scope; its
+// code is a row of the dial code table.
+const KeyIntercomScope = "paging.intercom_scope"
 
 func problem(status int, code string) error { return &calling.Problem{Status: status, Code: code} }
 

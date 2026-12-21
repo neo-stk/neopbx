@@ -67,6 +67,7 @@ type takeoverTrack struct {
 	Leg     string          `json:"leg,omitempty"` // the channel of the party a stereo track holds
 	Started time.Time       `json:"started,omitzero"`
 	Asked   bool            `json:"asked,omitempty"`
+	AskedAt time.Time       `json:"asked_at,omitzero"`
 	Done    bool            `json:"done,omitempty"`
 	Pieces  []takeoverPiece `json:"pieces,omitempty"`
 	Part    int             `json:"part,omitempty"`
@@ -105,7 +106,8 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 		ts := &takeoverSpan{ID: sp.id, Segment: sp.segment, PauseSeg: sp.pauseSeg, Paused: sp.paused, PausedAt: sp.pausedAt,
 			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention}
 		for _, t := range sp.tracks {
-			tt := takeoverTrack{Name: t.name, Snoop: string(t.snoop), Started: t.started, Asked: t.asked, Done: t.done, Part: t.part}
+			tt := takeoverTrack{Name: t.name, Snoop: string(t.snoop), Started: t.started, Asked: t.asked, AskedAt: t.askedAt,
+				Done: t.done, Part: t.part}
 			if t.leg != nil {
 				tt.Leg = string(t.leg.Channel)
 			}
@@ -162,7 +164,8 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention}
 	parties := c.Parties()
 	for _, tt := range ts.Tracks {
-		t := &trackState{name: tt.Name, snoop: asterisk.ChannelID(tt.Snoop), started: tt.Started, asked: tt.Asked, done: tt.Done, part: tt.Part}
+		t := &trackState{name: tt.Name, snoop: asterisk.ChannelID(tt.Snoop), started: tt.Started, asked: tt.Asked, askedAt: tt.AskedAt,
+			done: tt.Done, part: tt.Part}
 		for _, p := range tt.Pieces {
 			t.earlier = append(t.earlier, piece{name: p.Name, started: p.Started})
 		}
@@ -181,6 +184,25 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 			c.AdoptRecordingFor(r, t.name)
 		}
 		sp.tracks = append(sp.tracks, t)
+	}
+	// The window of a few milliseconds after a track was asked for, before
+	// its RecordingStarted reached the old server (#2140): the track starts
+	// when it was asked for, and a paused span mutes it as RecordingStarted
+	// would have. A snoop channel whose StasisStart fell into the restart
+	// gets its recording now.
+	for _, t := range sp.tracks {
+		switch {
+		case t.done:
+		case t.asked && t.started.IsZero() && !t.askedAt.IsZero():
+			t.started = t.askedAt
+			if sp.paused {
+				r.svc.mute(t.name, true)
+			}
+		case !t.asked && t.snoop != "":
+			// Its RecordingStarted comes to this server, which mutes it
+			// when the span is paused.
+			r.recordSnoop(c, t)
+		}
 	}
 	// The journal's segments of the span: open again, or new when the
 	// journal had no history of the call

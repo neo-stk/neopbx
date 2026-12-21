@@ -82,14 +82,17 @@ warning.
 is taken back (`DELETE /api/schedules/{id}/override`) or until `until`. The console offers an hour,
 four hours, until midnight in the schedule's zone, and until taken back.
 
-A schedule with a code also takes feature codes, dialled from a phone of an extension whose account
-holds `officehours.override` in the schedule's department:
+A schedule with a code also takes dial codes, dialled from a phone of an extension whose account
+holds `officehours.override` in the schedule's department. They are rows of the dial code table
+([forwarding.md](forwarding.md#dial-codes)), changed or switched off on the Dial codes page:
 
-| Code | What it does |
-|---|---|
-| `*31*<code>` | open until taken back |
-| `*32*<code>` | closed until taken back |
-| `*33*<code>` | follow the schedule again |
+| Code by default | Feature | What it does |
+|---|---|---|
+| `*51*<code>` | `officehours.open` | open until taken back |
+| `*52*<code>` | `officehours.closed` | closed until taken back |
+| `*53*<code>` | `officehours.resume` | follow the schedule again |
+
+Before #395 they were fixed at `*31*`, `*32*` and `*33*`; an update moves them to these.
 
 The codes act only for the extension whose own phone dials them, on a call that reaches them
 directly: a call that was transferred, diverted, forwarded, picked up or parked on the way changes nothing,

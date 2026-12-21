@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,9 @@ type testGuard struct {
 	maxCalls int
 	spent    map[string]bool
 	max      time.Duration
+	internal time.Duration
+	// live is what the last Admit got.
+	live []LiveOutside
 }
 
 func (g *testGuard) CountryAllowed(u Extension, e164 string) bool {
@@ -31,8 +35,9 @@ func (g *testGuard) CountryAllowed(u Extension, e164 string) bool {
 	return false
 }
 
-func (g *testGuard) Admit(u Extension, e164 string, live int) string {
-	if g.maxCalls > 0 && live >= g.maxCalls {
+func (g *testGuard) Admit(u Extension, e164 string, live []LiveOutside) string {
+	g.live = live
+	if g.maxCalls > 0 && len(live) >= g.maxCalls {
 		return GuardTooManyCalls
 	}
 	if g.spent[e164] {
@@ -42,6 +47,8 @@ func (g *testGuard) Admit(u Extension, e164 string, live int) string {
 }
 
 func (g *testGuard) MaxDuration(Extension) time.Duration { return g.max }
+
+func (g *testGuard) MaxInternalDuration(Extension) time.Duration { return g.internal }
 
 func TestTheCallGuardRefusesCountriesBeforeAnyTrunk(t *testing.T) {
 	g := &testGuard{allowed: []string{"+43"}}
@@ -266,4 +273,81 @@ func TestATransferredOutsideCallKeepsCountingForWhomItWentOut(t *testing.T) {
 	}
 	h.settle()
 	h.assertClean()
+}
+
+// The guard gets the talk so far of the extension's live outside calls, so
+// a long call that is still up counts against the minutes of the day
+// (#407).
+func TestTheCallGuardSeesTheTalkOfLiveCalls(t *testing.T) {
+	g := &testGuard{}
+	h := newRoutingHarness(t, func(r *Routing) { r.Guard = g })
+	h.carrierA.SetNumber("+494066969100", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("040 66969100")
+	h.advance(10 * time.Minute)
+	h.a2.Dial("040 66969101")
+	h.settle()
+	if len(g.live) != 1 || g.live[0].Number != "+494066969100" || g.live[0].Talk < 9*time.Minute || g.live[0].Talk > 10*time.Minute {
+		t.Fatalf("the guard got %+v", g.live)
+	}
+}
+
+// Internal calls and calls that come in from a trunk end at the guard's
+// longest internal call; an outside call keeps its own limit, and an
+// emergency call has none (#406).
+func TestTheCallGuardEndsInternalAndIncomingCallsAtTheirMaximumDuration(t *testing.T) {
+	g := &testGuard{max: time.Hour, internal: 2 * time.Minute}
+	h := newRoutingHarness(t, func(r *Routing) { r.Guard = g })
+	h.a1.Dial("202")
+	h.settle()
+	h.b1.Answer()
+	h.advance(110 * time.Second)
+	if h.b1.Calls() != 1 {
+		t.Fatal("the internal call ended before its maximum duration")
+	}
+	h.advance(15 * time.Second)
+	if h.b1.Calls() != 0 {
+		t.Fatal("the internal call outlived its maximum duration")
+	}
+	if rec := h.call("c1"); rec.EndedBy != EndedBySystem || rec.Segments[len(rec.Segments)-1].Result != SegmentMaxDuration {
+		t.Fatalf("internal call %+v", rec)
+	}
+
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	h.b1.Answer()
+	h.advance(3 * time.Minute)
+	if h.b1.Calls() != 0 || h.call("c2").EndedBy != EndedBySystem {
+		t.Fatalf("the incoming call outlived its maximum duration: %+v", h.call("c2"))
+	}
+
+	// An outside call has the outside call's limit.
+	h.a1.Dial("040 66969123")
+	h.advance(5 * time.Minute)
+	if h.a1.Calls() != 1 {
+		t.Fatal("an outside call ended at the internal limit")
+	}
+	h.a1.HangUp()
+	h.settle()
+
+	// An emergency call has no limit.
+	h.a1.Dial("112")
+	h.advance(2 * time.Hour)
+	if rec := h.call("c4"); !rec.Emergency || !rec.EndedAt.IsZero() || h.a1.Calls() != 1 {
+		t.Fatalf("emergency call %+v", rec)
+	}
+	h.a1.HangUp()
+	h.settle()
+
+	// Without a limit of outside calls, an outside call and a call to a
+	// help line have none: the internal one is not theirs.
+	g.max = 0
+	for i, number := range []string{"040 66969123", "08001110111"} {
+		h.a1.Dial(number)
+		h.advance(5 * time.Minute)
+		if rec := h.call(fmt.Sprintf("c%d", 5+i)); h.a1.Calls() != 1 || !rec.EndedAt.IsZero() {
+			t.Fatalf("%s ended at the internal limit: %+v", number, rec)
+		}
+		h.a1.HangUp()
+		h.settle()
+	}
 }

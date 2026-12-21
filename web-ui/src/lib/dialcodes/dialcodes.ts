@@ -17,8 +17,25 @@ export const FEATURE_KEYS: Record<string, { name: string; what: string }> = {
 	'monitor.listen': { name: 'dialcodes.f_listen', what: 'dialcodes.w_listen' },
 	'monitor.whisper': { name: 'dialcodes.f_whisper', what: 'dialcodes.w_whisper' },
 	'monitor.barge': { name: 'dialcodes.f_barge', what: 'dialcodes.w_barge' },
-	hotdesk: { name: 'server.nav.hot_desking', what: 'dialcodes.w_hotdesk' }
+	hotdesk: { name: 'server.nav.hot_desking', what: 'dialcodes.w_hotdesk' },
+	intercom: { name: 'paging.intercom_title', what: 'dialcodes.w_intercom' },
+	'officehours.open': { name: 'dialcodes.f_hours_open', what: 'dialcodes.w_hours_open' },
+	'officehours.closed': { name: 'dialcodes.f_hours_closed', what: 'dialcodes.w_hours_closed' },
+	'officehours.resume': { name: 'dialcodes.f_hours_resume', what: 'dialcodes.w_hours_resume' }
 };
+
+/** The office hours codes that are on, '' for one that is off (#395) */
+export function hoursCodes(codes: readonly { feature: string; code: string; enabled: boolean }[]): {
+	open: string;
+	closed: string;
+	resume: string;
+} {
+	const of = (feature: string) => {
+		const c = codes.find((x) => x.feature === feature);
+		return c?.enabled ? c.code : '';
+	};
+	return { open: of('officehours.open'), closed: of('officehours.closed'), resume: of('officehours.resume') };
+}
 
 function statusOf(feature: string): StatusValue | null {
 	const s = feature.startsWith('status.') ? feature.slice('status.'.length) : '';

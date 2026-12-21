@@ -228,6 +228,7 @@ export interface LimitValues {
 	allowed_countries: string[];
 	max_outbound_calls: number;
 	max_call_minutes: number;
+	max_internal_call_minutes: number;
 	daily_national_minutes: number;
 	daily_mobile_minutes: number;
 	daily_international_minutes: number;
@@ -238,6 +239,7 @@ export function toLimitValues(l: CallLimits | null): LimitValues {
 		allowed_countries: [...(l?.allowed_countries ?? [])],
 		max_outbound_calls: l?.max_outbound_calls ?? 3,
 		max_call_minutes: minutes(l?.max_call_seconds ?? 10800),
+		max_internal_call_minutes: minutes(l?.max_internal_call_seconds ?? 0),
 		daily_national_minutes: l?.daily_national_minutes ?? 0,
 		daily_mobile_minutes: l?.daily_mobile_minutes ?? 0,
 		daily_international_minutes: l?.daily_international_minutes ?? 0
@@ -251,6 +253,7 @@ export function toCallLimits(v: LimitValues): CallLimits {
 		allowed_countries: [...v.allowed_countries].sort(),
 		max_outbound_calls: whole(v.max_outbound_calls),
 		max_call_seconds: whole(v.max_call_minutes * 60),
+		max_internal_call_seconds: whole(v.max_internal_call_minutes * 60),
 		daily_national_minutes: whole(v.daily_national_minutes),
 		daily_mobile_minutes: whole(v.daily_mobile_minutes),
 		daily_international_minutes: whole(v.daily_international_minutes)
@@ -265,6 +268,7 @@ export interface DepartmentValues {
 	allowed_countries: string[] | null;
 	max_outbound_calls: number | null;
 	max_call_minutes: number | null;
+	max_internal_call_minutes: number | null;
 	daily_national_minutes: number | null;
 	daily_mobile_minutes: number | null;
 	daily_international_minutes: number | null;
@@ -275,6 +279,8 @@ export function toDepartmentValues(d: DepartmentLimits): DepartmentValues {
 		allowed_countries: d.allowed_countries ? [...d.allowed_countries] : null,
 		max_outbound_calls: d.max_outbound_calls,
 		max_call_minutes: d.max_call_seconds === null ? null : minutes(d.max_call_seconds),
+		max_internal_call_minutes:
+			d.max_internal_call_seconds === null ? null : minutes(d.max_internal_call_seconds),
 		daily_national_minutes: d.daily_national_minutes,
 		daily_mobile_minutes: d.daily_mobile_minutes,
 		daily_international_minutes: d.daily_international_minutes
@@ -287,6 +293,8 @@ export function toDepartmentLimits(v: DepartmentValues): Omit<DepartmentLimits, 
 		allowed_countries: v.allowed_countries ? [...v.allowed_countries].sort() : null,
 		max_outbound_calls: whole(v.max_outbound_calls),
 		max_call_seconds: v.max_call_minutes === null ? null : Math.max(0, Math.round(v.max_call_minutes * 60)),
+		max_internal_call_seconds:
+			v.max_internal_call_minutes === null ? null : Math.max(0, Math.round(v.max_internal_call_minutes * 60)),
 		daily_national_minutes: whole(v.daily_national_minutes),
 		daily_mobile_minutes: whole(v.daily_mobile_minutes),
 		daily_international_minutes: whole(v.daily_international_minutes)
@@ -299,6 +307,7 @@ export function hasOwnLimits(d: DepartmentLimits): boolean {
 		d.allowed_countries !== null ||
 		d.max_outbound_calls !== null ||
 		d.max_call_seconds !== null ||
+		d.max_internal_call_seconds !== null ||
 		d.daily_national_minutes !== null ||
 		d.daily_mobile_minutes !== null ||
 		d.daily_international_minutes !== null

@@ -81,6 +81,11 @@
 {#snippet stateCell(c: FeatureCode)}
 	{#if c.emergency_clash}
 		<Status tone="warning" label={t('dialcodes.clash')} />
+	{:else if c.overlaps}
+		<Status
+			tone="warning"
+			label={t('dialcodes.overlaps', { feature: featureName(c.overlaps, names, t) || c.overlaps })}
+		/>
 	{:else if c.enabled}
 		<Status tone="success" label={t('dialcodes.on')} />
 	{:else}
