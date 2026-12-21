@@ -341,3 +341,53 @@ func TestOrderRecordsItsDirectory(t *testing.T) {
 		t.Errorf("after a restart the directory is %q, want %q", g.acme.Directory, s.ACMEDirectory)
 	}
 }
+
+// A backoff or rate limit belongs to the directory that caused it: once
+// the setting names another directory, the next order starts at once and
+// counts its failures from one (#357).
+func TestANewDirectoryOrdersDespiteTheOldBackoff(t *testing.T) {
+	f := newACMEFixture(t)
+	f.dir.answer(http.StatusTooManyRequests, "urn:ietf:params:acme:error:rateLimited", "7200")
+	f.start(t, f.m)
+	if st := f.settle(t); !st.ACME.RateLimited || f.dir.orders.Load() != 1 {
+		t.Fatalf("after the first order: %d orders, %+v", f.dir.orders.Load(), st.ACME)
+	}
+	// The same server under another address stands for the new directory.
+	f.dir.answer(http.StatusForbidden, "urn:ietf:params:acme:error:unauthorized", "")
+	f.set.set(func(s *Settings) { s.ACMEDirectory = f.dir.srv.URL + "/dir?fixed" })
+	f.m.Refresh(context.Background())
+	st := f.settle(t)
+	if f.dir.orders.Load() != 2 {
+		t.Fatalf("the new directory waits for the old one's rate limit: %d orders, %+v", f.dir.orders.Load(), st.ACME)
+	}
+	if st.ACME.Failures != 1 || st.ACME.RateLimited {
+		t.Errorf("after the new directory's first failure: %+v", st.ACME)
+	}
+	if want := f.clock.Now().Add(firstBackoff); !st.ACME.NextAttemptAt.Equal(want) {
+		t.Errorf("next attempt %s, want %s", st.ACME.NextAttemptAt, want)
+	}
+}
+
+// A settings read that fails right after a start names no directory, so it
+// keeps the stored rate limit (#357).
+func TestASettingsReadFailureKeepsTheBackoff(t *testing.T) {
+	f := newACMEFixture(t)
+	f.dir.answer(http.StatusTooManyRequests, "urn:ietf:params:acme:error:rateLimited", "7200")
+	f.start(t, f.m)
+	if st := f.settle(t); !st.ACME.RateLimited {
+		t.Fatalf("after the first order: %+v", st.ACME)
+	}
+	failing := func(context.Context) (Settings, error) { return Settings{}, errors.New("the store does not answer") }
+	g, err := NewManager(Options{DataDir: f.data, Load: failing, Clock: f.clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.check(context.Background())
+	h, err := NewManager(Options{DataDir: f.data, Load: f.set.load, Clock: f.clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !h.acme.RateLimited || !h.acme.NotBefore.After(f.clock.Now()) {
+		t.Errorf("the rate limit is gone after a failed settings read: %+v", h.acme)
+	}
+}
