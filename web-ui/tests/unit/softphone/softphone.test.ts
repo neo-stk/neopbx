@@ -31,6 +31,41 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+describe('sign-out (#1834)', () => {
+	test('ends the calls and waits until their hang-ups are answered; a ringing call is left', async () => {
+		await registered();
+		const id = await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		const ringing = r.ua().ring('204');
+		r.ua().unsettled = true;
+		let done = false;
+		const ending = phone.endCalls().then(() => (done = true));
+		expect(s.did).toContain('hangup');
+		expect(ringing.did).toEqual([]);
+		expect(phone.snapshot().calls.find((c) => c.id === id)).toMatchObject({ state: 'ended', end: 'local' });
+		await settle();
+		expect(done).toBe(false);
+		r.ua().settle();
+		await ending;
+		expect(done).toBe(true);
+	});
+
+	test('waits at most the limit for the answers', async () => {
+		vi.useFakeTimers();
+		await registered();
+		await phone.call('202');
+		r.ua().sessions[0]!.emit('confirmed');
+		r.ua().unsettled = true;
+		let done = false;
+		void phone.endCalls(5000).then(() => (done = true));
+		await vi.advanceTimersByTimeAsync(4900);
+		expect(done).toBe(false);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(done).toBe(true);
+	});
+});
+
 describe('registration', () => {
 	test('fetches credentials, opens the socket of its device and registers', async () => {
 		const states: string[] = [];

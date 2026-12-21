@@ -44,6 +44,7 @@ import { OwnCalls, type OwnCallsSnapshot } from '#lib/softphone/owncalls.ts';
 import type { OwnCall } from '#lib/api/owndevices.ts';
 import { controlCallRecording } from '#lib/api/recordings.ts';
 import { onConsoleEvents, startLiveEvents } from '#lib/shell/live-events.svelte.ts';
+import { onSignOut } from '#lib/shell/sign-out.ts';
 import { poll } from '#lib/state/live.ts';
 import { browserSoftphoneDeps } from '#lib/softphone/browser.ts';
 import { setRingTone } from '#lib/softphone/media.ts';
@@ -143,6 +144,8 @@ class Caller {
 		this.stops.push(phone.phone.subscribe((s) => this.follow(s)));
 		// The person's choice of this browser; no microphone is open yet
 		if (readPref(CALLER_PREF.noise) === 'off') void phone.phone.setNoiseSuppression(false);
+		// A sign-out ends the calls before the server closes the socket (#1834)
+		this.stops.push(onSignOut(() => phone.phone.endCalls()));
 		phone.start();
 		void profileRead.then(() => this.ownCalls?.refresh());
 		// The server's emergency numbers, so an emergency call goes out

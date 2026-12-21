@@ -216,6 +216,18 @@ export class FakeUA implements SipUA {
 	waitingHangups() {
 		return this.hangupsWaiting;
 	}
+	/** Whether settled() waits: a CANCEL or BYE is still without its answer. */
+	unsettled = false;
+	private settledWaiters: (() => void)[] = [];
+	settled() {
+		if (!this.unsettled) return Promise.resolve();
+		return new Promise<void>((resolve) => this.settledWaiters.push(resolve));
+	}
+	/** The answers to what the UA sent came. */
+	settle() {
+		this.unsettled = false;
+		for (const fn of this.settledWaiters.splice(0)) fn();
+	}
 	/** The stream each call went out with */
 	streams: MediaStream[] = [];
 	/** The INVITE headers each call went out with */

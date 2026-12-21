@@ -428,6 +428,10 @@ What it does:
   transferred call before its NOTIFY of the success arrives, so a hang-up from the far end after
   it took the REFER (202) ends the calls as transferred too
   ([#2492](https://github.com/neo-stk/neopbx/issues/2492)).
+- Sign-out: the server closes the socket with the session, so the web caller first hangs up its
+  calls and waits until Asterisk answered the BYE or CANCEL, at most 5 seconds; a call ringing
+  here is left to ring on the person's other devices
+  ([#1834](https://github.com/neo-stk/neopbx/issues/1834)).
 - Decline answers a ringing call with 603 Decline, which declines it on every device of the person;
   a call another device answered or declined ends as answered_elsewhere, so it is no missed call.
 - A call that rings with the header `X-NeoPBX-Take` of a call this device asked to take

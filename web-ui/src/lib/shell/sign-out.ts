@@ -15,10 +15,25 @@ import { resetLiveEvents } from './live-events.svelte.ts';
 import { resetNotifications } from './notifications.svelte.ts';
 import { broadcastExpired, stopGuard } from './session-guard.svelte.ts';
 
+/** What runs before the session ends: the web caller ends its calls (#1834). */
+const beforeSignOut = new Set<() => Promise<void>>();
+
+/**
+ * Runs fn after the person confirmed the sign-out and before the session
+ * ends, and waits for it. Returns the function that takes it out again.
+ */
+export function onSignOut(fn: () => Promise<void>): () => void {
+	beforeSignOut.add(fn);
+	return () => beforeSignOut.delete(fn);
+}
+
 export async function signOut(): Promise<void> {
 	const label = t('user_menu.sign_out');
 	const ok = await confirm({ title: label, message: t('auth.logout_confirm'), confirmLabel: label });
 	if (!ok) return;
+	// The server closes the web caller's socket with the session: its
+	// calls end first, while their hang-ups can still go out
+	await Promise.allSettled([...beforeSignOut].map((fn) => fn()));
 	let next: string;
 	try {
 		// A session from a provider that signs out there too continues at the provider

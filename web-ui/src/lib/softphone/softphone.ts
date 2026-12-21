@@ -1464,6 +1464,23 @@ export class Softphone {
 		}
 	}
 
+	/**
+	 * Ends this tab's calls before the person signs out (#1834): the
+	 * server closes the SIP socket with the session, so a hang-up still on
+	 * its way would leave the far end connected. Resolves once the
+	 * hang-ups were answered, or after maxMs. A call that rings here is
+	 * left alone: it goes on ringing on the person's other devices.
+	 */
+	async endCalls(maxMs = 5000): Promise<void> {
+		const ua = this.ua;
+		const calls = this.liveCalls().filter((c) => c.state !== 'ringing_in');
+		if (!ua || calls.length === 0) return;
+		for (const c of calls) this.hangup(c.id);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		await Promise.race([ua.settled(), new Promise<void>((r) => (timer = setTimeout(r, maxMs)))]);
+		clearTimeout(timer);
+	}
+
 	hold(id: string): void {
 		const c = this.get(id);
 		if (c.localHold || !['active', 'remote_held', 'recovering'].includes(c.state) || c.answeredAt === null)

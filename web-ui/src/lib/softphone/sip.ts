@@ -65,6 +65,11 @@ export interface SipUA {
 	 */
 	waitingHangups(): number;
 	/**
+	 * Resolves once no request of the UA waits for its answer: a CANCEL
+	 * or BYE sent just before was answered (sign-out, #1834).
+	 */
+	settled(): Promise<void>;
+	/**
 	 * Places a call; headers go on the INVITE ("Name: value"), such as the
 	 * number to show. Every call offers a video line that only receives,
 	 * which Asterisk takes between web devices that may carry video and
