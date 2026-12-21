@@ -4,13 +4,11 @@
   does for one page what the Settings page does for its tabs: the title
   and its sentence, the check for the permission it needs (anyone else
   sees the no-access view; Your account needs none), a #<id> in the
-  address scrolls to that setting and marks it (lib/settings/reveal.ts,
-  also when the top bar search jumps here), and leaving with unsaved
+  address scrolls to that setting and marks it (RevealTarget.svelte), and leaving with unsaved
   changes asks first (lib/settings/dirty.ts).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { keepPage } from '#lib/state/keep-page.ts';
@@ -21,9 +19,7 @@
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { warnOnLeave } from '#lib/ui/form.svelte.ts';
 	import { anyDirty, mayLeave } from '#lib/settings/dirty.ts';
-	import { clearAllReveals, findTarget, highlight, onControlChange, whenPresent } from './reveal.ts';
-	import { REVEAL_EVENT } from './reveal-event.ts';
-	import { decodeHash } from './tabs.ts';
+	import RevealTarget from './RevealTarget.svelte';
 
 	interface Props {
 		title: string;
@@ -52,52 +48,6 @@
 	const allowed = $derived(allowedProp ?? (need === '' || can(need)));
 
 	$effect(() => setPageTitle(title));
-
-	/* ── #<id>: scroll to the setting and mark it ── */
-
-	let following: AbortController | null = null;
-
-	async function followHash(hash: string): Promise<void> {
-		following?.abort();
-		following = null;
-		if (!hash || hash === '#') return;
-		const ctrl = new AbortController();
-		following = ctrl;
-		// The forms draw parts of themselves when their data arrives
-		const target = await whenPresent(decodeHash(hash), ctrl.signal);
-		if (!target || ctrl.signal.aborted) return;
-		await tick();
-		highlight(target);
-	}
-
-	$effect(() => {
-		const hash = page.url.hash;
-		if (!allowed) return;
-		untrack(() => void followHash(hash));
-	});
-
-	$effect(() => () => {
-		following?.abort();
-		clearAllReveals();
-	});
-
-	// The search in the top bar found a setting this address shows already
-	$effect(() => {
-		const again = (e: Event) => {
-			const target = (e as CustomEvent<unknown>).detail;
-			const el = typeof target === 'string' ? findTarget(target) : null;
-			if (el) highlight(el);
-		};
-		window.addEventListener(REVEAL_EVENT, again);
-		return () => window.removeEventListener(REVEAL_EVENT, again);
-	});
-
-	// A switch that changes ends the "shown for the search" state of what it controls
-	$effect(() => {
-		const onChange = (e: Event) => onControlChange(e.target);
-		document.addEventListener('change', onChange);
-		return () => document.removeEventListener('change', onChange);
-	});
 
 	/* ── Unsaved changes ── */
 
@@ -141,6 +91,7 @@
 	});
 </script>
 
+<RevealTarget active={allowed} />
 {#if !allowed}
 	<NoAccess />
 {:else}
