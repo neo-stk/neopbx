@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -261,8 +262,10 @@ func (p *Phone) dial(ctx context.Context, target string, headers ...sip.Header) 
 // waits for its answer, closing the transport ends the CANCEL's transaction,
 // and ClientTx.Terminate marks it done before it sets the error. Do then
 // returns no answer and no error, and inviteCancel reads the answer's
-// status code. The panic is taken only while the phone is stopping, and the
-// call ends as it does when Do sees the error.
+// status code. Only that panic is taken (a runtime error raised in
+// inviteCancel itself) and only while the phone is stopping; the call ends
+// as it does when Do sees the error. Any other panic, also one in our own
+// OnResponse, goes on.
 func (c *Call) sipgoWaitAnswer(ctx context.Context, opts sipgo.AnswerOptions) (err error) {
 	defer func() {
 		r := recover()
@@ -272,13 +275,34 @@ func (c *Call) sipgoWaitAnswer(ctx context.Context, opts sipgo.AnswerOptions) (e
 		c.p.mu.Lock()
 		stopping := c.p.stopping
 		c.p.mu.Unlock()
-		if !stopping {
+		if !stopping || !sipgoCancelPanic(r) {
 			panic(r)
 		}
 		c.logf("sipgo lost the answer to the CANCEL while the phone closed: %v", r)
 		err = sip.ErrTransactionCanceled
 	}()
 	return c.cs.WaitAnswer(ctx, opts)
+}
+
+// sipgoCancelPanic tells whether the panic being recovered is a runtime
+// error raised in sipgo's inviteCancel itself, not in code it calls. It
+// must be called from the deferred function that recovers: the panicking
+// frames are still on the stack then.
+func sipgoCancelPanic(r any) bool {
+	if _, ok := r.(runtime.Error); !ok {
+		return false
+	}
+	pcs := make([]uintptr, 32)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)])
+	for {
+		f, more := frames.Next()
+		if !strings.HasPrefix(f.Function, "runtime.") {
+			return strings.HasSuffix(f.Function, "sipgo.(*DialogClientSession).inviteCancel")
+		}
+		if !more {
+			return false
+		}
+	}
 }
 
 func (p *Phone) window() int {

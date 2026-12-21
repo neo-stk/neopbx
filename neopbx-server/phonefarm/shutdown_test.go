@@ -233,3 +233,17 @@ func TestClosingAPhoneWhileItsCallRingsEndsTheCall(t *testing.T) {
 		t.Fatal("the call of a closed phone did not end")
 	}
 }
+
+// The farm takes sipgo's panic of #74 only: a runtime error anywhere else,
+// such as in our own code, is not taken.
+func TestTheFarmTakesOnlySipgosCancelPanic(t *testing.T) {
+	taken := func() (ok bool) {
+		defer func() { ok = sipgoCancelPanic(recover()) }()
+		var p *int
+		_ = *p
+		return false
+	}()
+	if taken {
+		t.Fatal("a nil dereference outside sipgo's inviteCancel was taken as sipgo's panic")
+	}
+}
