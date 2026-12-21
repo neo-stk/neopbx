@@ -1641,3 +1641,66 @@ func TestTheStatusShowsARestartOwedForPJSIPConf(t *testing.T) {
 	h.link.Reconnect()
 	h.eventually("the owed restart to be settled", func() bool { return !h.status().Restart.Needed })
 }
+
+// listingControl is a control socket that also lists the PJSIP endpoints
+// (astconf.EndpointLister): the ones in the files, or stale ones.
+type listingControl struct {
+	*testControl
+	dir   string
+	stale []string
+}
+
+func (c *listingControl) PJSIPEndpoints(context.Context) ([]string, error) {
+	c.mu.Lock()
+	stale := c.stale
+	c.mu.Unlock()
+	if stale != nil {
+		return stale, nil
+	}
+	files := astconf.Files{}
+	for _, name := range []string{astconf.FilePJSIPDevices, astconf.FilePJSIPTrunks} {
+		b, err := os.ReadFile(filepath.Join(c.dir, name))
+		if err != nil {
+			return nil, err
+		}
+		files[name] = b
+	}
+	return astconf.RenderedEndpoints(files), nil
+}
+
+// A reload of res_pjsip.so that Asterisk reports as done but that did not
+// take effect (it kept its old endpoints) fails the apply and stays owed,
+// and the retry settles it once Asterisk runs the endpoints of the files
+// (#113).
+func TestAReloadThatDidNotTakeEffectStaysOwed(t *testing.T) {
+	h := newHarness(t)
+	lc := &listingControl{testControl: h.control, dir: h.dir}
+	h.svc.o.Control = lc
+	h.start()
+	h.connect(time.Now())
+	lc.mu.Lock()
+	lc.stale = []string{}
+	lc.mu.Unlock()
+	h.change(func(m *Model) {
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{
+			ID: "7", Mode: astconf.TrunkRegister, Host: "203.0.113.20", Transport: astconf.TransportUDP,
+			Username: "3023125", Password: "test-only-trunk-password", FromUser: "3023125", Codecs: []string{"alaw"},
+		})
+	})
+	st := h.status()
+	if e := st.Config.LastError; e == nil || e.Code != ErrCodeReload || !strings.Contains(e.Detail, "missing trk-7") {
+		t.Fatalf("the reload that kept the old endpoints: %+v", e)
+	}
+	if p, err := astconf.ReadPending(h.dir); err != nil || !slices.Contains(p.Reload, "res_pjsip.so") {
+		t.Errorf("res_pjsip.so is not owed: %+v %v", p, err)
+	}
+	lc.mu.Lock()
+	lc.stale = nil
+	lc.mu.Unlock()
+	n := h.svc.applies.Load()
+	h.clk.Advance(2 * time.Second)
+	h.waitApplies(n + 1)
+	if e := h.status().Config.LastError; e != nil {
+		t.Errorf("after the retry: %+v", e)
+	}
+}

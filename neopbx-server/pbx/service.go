@@ -1049,12 +1049,16 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		s.unlockFiles()
 		return ApplyResult{}, errGeneration
 	}
-	res, err := astconf.Apply(ctx, s.o.ConfigDir, files, rl, opts)
+	var reload astconf.Reloader = rl
+	if l, ok := s.o.Control.(astconf.EndpointLister); ok {
+		reload = listingReloader{reloader: rl, list: l, files: files}
+	}
+	res, err := astconf.Apply(ctx, s.o.ConfigDir, files, reload, opts)
 	s.unlockFiles()
 	if errors.Is(err, errGeneration) {
 		return ApplyResult{}, errGeneration
 	}
-	if err != nil && len(rl.failed) == 0 {
+	if err != nil && len(rl.failed) == 0 && !errors.Is(err, astconf.ErrEndpointCheck) {
 		return fail(ErrCodeWrite, err)
 	}
 
@@ -1305,6 +1309,26 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 	if seen {
 		s.liveTrunks()
 	}
+}
+
+// listingReloader is the reloader with the check that a reload of
+// res_pjsip.so took effect (astconf.EndpointLister, #113): Asterisk keeps
+// its old objects when it refuses pjsip.conf, for example for an object
+// defined twice, and still reports the reload as done. The control socket
+// lists the endpoints (Control.PJSIPEndpoints): ARI's GET /endpoints/PJSIP
+// still names an endpoint a reload removed.
+type listingReloader struct {
+	*reloader
+	list  astconf.EndpointLister
+	files astconf.Files
+}
+
+func (r listingReloader) PJSIPEndpoints(ctx context.Context) ([]string, error) {
+	if slices.Contains(r.skipped, "res_pjsip.so") {
+		// Asterisk does not run and reads the files when it starts
+		return astconf.RenderedEndpoints(r.files), nil
+	}
+	return r.list.PJSIPEndpoints(ctx)
 }
 
 // reloader reloads a module over ARI while the connection is up, else
