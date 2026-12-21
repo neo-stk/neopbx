@@ -1651,7 +1651,7 @@ wait_link() {
 	warn "The server is not connected to Asterisk yet: ${health:-no answer}"
 }
 
-# keeper_held [SERVICE]: how many web caller connections the SIP keeper of
+# keeper_held [SERVICE]: how many connections of signed-in apps and web callers the SIP keeper of
 # SERVICE (sip-keeper or sip-keeper-b) holds. It fails when the keeper does
 # not say: callers must then assume some, or a drained keeper that waits
 # without its socket.
@@ -1831,7 +1831,7 @@ renew_keeper() {
 	deadline=$((SECONDS + KEEPER_ANSWER))
 	until n=$(keeper_held "${services[$target]}"); do
 		if [ "$SECONDS" -ge "$deadline" ]; then
-			warn "The new SIP keeper (${containers[$target]}) does not answer, so the one before keeps taking the web callers' connections. Its log: docker logs ${containers[$target]}"
+			warn "The new SIP keeper (${containers[$target]}) does not answer, so the one before keeps taking the connections of signed-in apps and web callers. Its log: docker logs ${containers[$target]}"
 			return
 		fi
 		sleep 1
@@ -1839,7 +1839,7 @@ renew_keeper() {
 	if [ -n "${held[$other]}" ]; then
 		n=$(keeper_drain "${services[$other]}") || n=""
 		if [ -z "$n" ]; then
-			warn "The SIP keeper before (${containers[$other]}) did not take the drain (a release before the second slot), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it."
+			warn "The SIP keeper before (${containers[$other]}) did not take the drain (a release before the second slot), so it keeps taking the connections of signed-in apps and web callers; the next update that finds it holding none replaces it."
 			return
 		fi
 		keeper_mark "${services[$other]}" "${containers[$other]}"

@@ -150,14 +150,14 @@ func (k keeperRenewal) Do(ctx context.Context) {
 		target = free()
 	}
 	if target < 0 {
-		k.Logf("Both SIP keepers hold web caller connections (%s), so they keep running the binary before; the next update replaces one.", heldText(slots))
+		k.Logf("Both SIP keepers hold connections of signed-in apps and web callers (%s), so they keep running the binary before; the next update replaces one.", heldText(slots))
 		return
 	}
 	other := slots[1-target]
 	t := slots[target]
 	_, _ = k.run(ctx, "systemctl", "enable", t.unit)
 	if _, err := k.run(ctx, "systemctl", "restart", t.unit); err != nil {
-		k.Logf("The new SIP keeper (%s) did not start, so the one before keeps taking the web callers' connections: %v", t.unit, err)
+		k.Logf("The new SIP keeper (%s) did not start, so the one before keeps taking the connections of signed-in apps and web callers: %v", t.unit, err)
 		return
 	}
 	answer := k.Answer
@@ -170,7 +170,7 @@ func (k keeperRenewal) Do(ctx context.Context) {
 		_, up = k.status(ctx, user, t.socket)
 	}
 	if !up {
-		k.Logf("WARN: The new SIP keeper (%s) does not answer, so the one before keeps taking the web callers' connections. Its log: journalctl -u %s", t.unit, t.unit)
+		k.Logf("WARN: The new SIP keeper (%s) does not answer, so the one before keeps taking the connections of signed-in apps and web callers. Its log: journalctl -u %s", t.unit, t.unit)
 		return
 	}
 	if !other.active {
@@ -181,13 +181,13 @@ func (k keeperRenewal) Do(ctx context.Context) {
 	// disabled, it does not come back at the next boot
 	st, err := k.run(ctx, "runuser", "-u", user, "--", k.Binary, "sip-keeper", "drain", "--socket", other.socket)
 	if err != nil {
-		k.Logf("WARN: The SIP keeper before (%s) did not take the drain (a release before the second slot, #2319), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it: %v", other.unit, err)
+		k.Logf("WARN: The SIP keeper before (%s) did not take the drain (a release before the second slot, #2319), so it keeps taking the connections of signed-in apps and web callers; the next update that finds it holding none replaces it: %v", other.unit, err)
 		return
 	}
 	_, _ = k.run(ctx, "systemctl", "disable", other.unit)
 	var n int
 	if _, err := fmt.Sscanf(strings.TrimSpace(string(st)), "%d", &n); err == nil && n > 0 {
-		k.Logf("The SIP keeper runs the new binary (%s); the one before (%s) ends once its %d web caller connection(s) are over.", t.unit, other.unit, n)
+		k.Logf("The SIP keeper runs the new binary (%s); the one before (%s) ends once its %d connection(s) of signed-in apps and web callers are over.", t.unit, other.unit, n)
 		return
 	}
 	k.Logf("The SIP keeper runs the new binary (%s).", t.unit)
@@ -242,11 +242,11 @@ func (k keeperRenewal) oneKeeper(ctx context.Context) {
 		n = held()
 	}
 	if n != 0 {
-		calls := "an unknown number of"
+		count := "an unknown number of"
 		if n > 0 {
-			calls = fmt.Sprint(n)
+			count = fmt.Sprint(n)
 		}
-		k.Logf("The SIP keeper holds %s web caller call(s), so it keeps running the binary before; the next update replaces it.", calls)
+		k.Logf("The SIP keeper holds %s connection(s) of signed-in apps and web callers, so it keeps running the binary before; the next update replaces it.", count)
 		return
 	}
 	if _, err := k.run(ctx, "systemctl", "restart", k.Unit); err != nil {

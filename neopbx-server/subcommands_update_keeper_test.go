@@ -10,7 +10,7 @@ import (
 )
 
 // The console's native update gives the SIP keeper the new binary only
-// while it holds no web caller call (#2016).
+// while it holds no connection of a signed-in app or web caller (#2016, #2319).
 func TestTheUpdateRestartsTheSIPKeeperOnlyWhileItHoldsNoCall(t *testing.T) {
 	type answer struct {
 		active bool
@@ -80,7 +80,7 @@ func TestTheUpdateRestartsTheSIPKeeperOnlyWhileItHoldsNoCall(t *testing.T) {
 	if restarted(commands) {
 		t.Error("a keeper that holds calls is restarted")
 	}
-	if !strings.Contains(log, "holds 2 web caller call(s)") {
+	if !strings.Contains(log, "holds 2 connection(s) of signed-in apps and web callers") {
 		t.Errorf("the log does not say the keeper stays: %q", log)
 	}
 
@@ -196,7 +196,7 @@ func TestTheUpdateStartsTheNewKeeperBesideTheBusyOneAndDrainsIt(t *testing.T) {
 	if !f.drained[unitA] || !f.ran("systemctl disable "+unitA) || !f.ran("systemctl enable "+unitB) {
 		t.Fatalf("the keeper before was not drained and disabled: %q", f.commands)
 	}
-	if log := strings.Join(f.logged, "\n"); !strings.Contains(log, "ends once its 2 web caller connection(s) are over") {
+	if log := strings.Join(f.logged, "\n"); !strings.Contains(log, "ends once its 2 connection(s) of signed-in apps and web callers are over") {
 		t.Errorf("log: %s", log)
 	}
 
@@ -236,7 +236,7 @@ func TestTwoBusyKeepersKeepTheBinaryBefore(t *testing.T) {
 	if f.ran("systemctl restart "+unitA) || f.ran("systemctl restart "+unitB) || f.drained[unitA] || f.drained[unitB] {
 		t.Fatalf("a busy keeper was touched: %q", f.commands)
 	}
-	if log := strings.Join(f.logged, "\n"); !strings.Contains(log, "Both SIP keepers hold web caller connections (neopbx-sip-keeper.service: 1, neopbx-sip-keeper-b.service: 2)") {
+	if log := strings.Join(f.logged, "\n"); !strings.Contains(log, "Both SIP keepers hold connections of signed-in apps and web callers (neopbx-sip-keeper.service: 1, neopbx-sip-keeper-b.service: 2)") {
 		t.Errorf("log: %s", log)
 	}
 
