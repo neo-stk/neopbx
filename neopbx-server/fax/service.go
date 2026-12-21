@@ -229,13 +229,19 @@ func New(o Options) *Service {
 		converting: make(chan struct{}, o.Conversions), converters: holderTurns{busy: ErrBusy, yours: ErrBusy}}
 	s.prog.init()
 	s.cache.Store(&cache{settings: DefaultSettings(), boxes: map[int64]Box{}, detect: map[string]int64{}, lines: map[string]int64{}})
+	s.SetMail(o.Mail)
 	return s
 }
 
 func (s *Service) now() time.Time { return s.o.Now().UTC() }
 
 // SetMail gives the service the mail service. Call it before Run.
-func (s *Service) SetMail(m *mail.Service) { s.o.Mail = m }
+func (s *Service) SetMail(m *mail.Service) {
+	s.o.Mail = m
+	if m != nil {
+		m.SetAttachmentSource("fax", s.attachment)
+	}
+}
 
 // PDFSupported reports whether uploaded PDFs can be drawn.
 func (s *Service) PDFSupported() bool {
