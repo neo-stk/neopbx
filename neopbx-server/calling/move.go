@@ -68,6 +68,9 @@ type MoveEffect struct {
 	// (#512).
 	Left     []LeftMembership
 	LeftKeys int
+	// LeftKeyDevices are the devices those keys were on: their phones
+	// are told to fetch their files again.
+	LeftKeyDevices []int64
 }
 
 // RemovedDevice is a device UpdateExtension removed, for the audit.

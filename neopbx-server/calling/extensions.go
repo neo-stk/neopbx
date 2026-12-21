@@ -313,6 +313,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	var prevDept int64
 	var left []LeftMembership
 	var leftKeys int
+	var leftKeyDevices []int64
 	if err := tx.QueryRow(ctx, `SELECT account_id, department_id FROM extensions WHERE id = ?`, x.ID).Scan(&prevAccount, &prevDept); err != nil && !isNoRows(err) {
 		return MoveEffect{}, err
 	}
@@ -328,7 +329,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 					return MoveEffect{}, err
 				}
 			}
-			if left, leftKeys, err = leaveCompany(ctx, tx, x.ID, x.DepartmentID); err != nil {
+			if left, leftKeys, leftKeyDevices, err = leaveCompany(ctx, tx, x.ID, x.DepartmentID); err != nil {
 				return MoveEffect{}, err
 			}
 		}
@@ -441,7 +442,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 			}
 		}
 	}
-	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed, Left: left, LeftKeys: leftKeys}
+	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed, Left: left, LeftKeys: leftKeys, LeftKeyDevices: leftKeyDevices}
 	if reassigned {
 		effect.PreviousAccount, effect.Reassigned = prevAccount, true
 	}

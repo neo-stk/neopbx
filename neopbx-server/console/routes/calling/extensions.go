@@ -353,6 +353,9 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		if err := keys.After(r.Context(), tx); err != nil {
 			return err
 		}
+		if err := keys.Emptied(r.Context(), tx, moved.LeftKeyDevices); err != nil {
+			return err
+		}
 		// A device the move took off a DECT base of the department it
 		// left, or off its own base, got a new SIP password (#1246). One
 		// left behind on a base stays in its own department

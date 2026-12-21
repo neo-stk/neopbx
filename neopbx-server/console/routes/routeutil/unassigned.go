@@ -2,6 +2,8 @@ package routeutil
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"slices"
 
@@ -105,6 +107,8 @@ func Released(d *kit.Deps, list []calling.Unassigned) []UnassignedExtension {
 // after the commit.
 type PhoneKeys struct {
 	before, after map[string]string
+	// also are phones whose keys the change emptied in the database
+	also []string
 }
 
 // crossKeysSQL lists per phone the positions of its device's keys that
@@ -143,9 +147,27 @@ func (p *PhoneKeys) After(ctx context.Context, q store.Querier) (err error) {
 	return err
 }
 
+// Emptied adds the phones of devices whose keys the change emptied in
+// the database (an extension that left the company, #512): their files
+// change as well, without a key across companies before or after.
+func (p *PhoneKeys) Emptied(ctx context.Context, q store.Querier, devices []int64) error {
+	for _, d := range devices {
+		var phone int64
+		err := q.QueryRow(ctx, `SELECT id FROM phones WHERE device_id = ?`, d).Scan(&phone)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		p.also = append(p.also, IDText(phone))
+	}
+	return nil
+}
+
 // Changed lists the phones whose keys the change turned on or off.
 func (p *PhoneKeys) Changed() []string {
-	var out []string
+	out := slices.Clone(p.also)
 	for id, keys := range p.before {
 		if p.after[id] != keys {
 			out = append(out, id)
@@ -157,7 +179,7 @@ func (p *PhoneKeys) Changed() []string {
 		}
 	}
 	slices.Sort(out)
-	return out
+	return slices.Compact(out)
 }
 
 // Resync tells those phones to fetch their files again (check-sync), with

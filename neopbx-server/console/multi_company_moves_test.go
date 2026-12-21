@@ -430,6 +430,9 @@ func TestAMovedExtensionLeavesTheOldCompanysGroups(t *testing.T) {
 			return id
 		}
 		anaDev, beaDev := device(w.anaExt, "Ana desk"), device(w.beaExt, "Bea desk")
+		// Ana's desk phone holds its keys until it fetches again: it is told
+		w.exec(`INSERT INTO phones (mac, model, device_id, created_at, updated_at) VALUES ('0015651234aa', 'yealink-t54w', ?, ?, ?)`,
+			anaDev, now, now)
 		key := func(dev int64, pos int, kind, target, label string) {
 			w.exec(`INSERT INTO device_keys (device_id, position, kind, label, extension_id, value, line) VALUES (?, ?, ?, ?, ?, '', 1)`,
 				dev, pos, kind, label, target)
@@ -491,6 +494,9 @@ func TestAMovedExtensionLeavesTheOldCompanysGroups(t *testing.T) {
 		}
 		if got, want := keys(beaDev), []string{"1 none  0", "2 blf Me " + w.beaExt}; !slices.Equal(got, want) {
 			t.Errorf("202's keys after the move: %q, want %q", got, want)
+		}
+		if got := count(`SELECT COUNT(*) FROM audit_log WHERE action = 'phone.resynced' AND details LIKE '%extension_moved%'`); got != 1 {
+			t.Errorf("phones told to fetch again after the move: %d, want ana's", got)
 		}
 		entries := w.owner.do("GET", "/api/audit-log?action=extension.left_company", nil).want(t, 200, "audit").items()
 		if len(entries) != 1 {
