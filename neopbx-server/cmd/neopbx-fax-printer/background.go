@@ -125,6 +125,72 @@ func appPath() string {
 	return self
 }
 
+// appKindFile notes how the app was installed: the package-kind file next
+// to its program (deb, rpm, appimage), empty for an app without one.
+func appKindFile(dir string) string { return filepath.Join(dir, "agent", "app-kind") }
+
+// appKind is how this program's app was installed.
+func appKind() string {
+	self, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	b, _ := os.ReadFile(filepath.Join(filepath.Dir(self), "package-kind"))
+	return strings.TrimSpace(string(b))
+}
+
+// desktopPackage is the desktop app's deb and rpm package.
+const desktopPackage = "neopbx-desktop"
+
+// packageInstalled says whether the system's package database has the
+// desktop app's package of that kind installed; known is false when it
+// cannot tell (no such database, another kind).
+var packageInstalled = func(kind string) (installed, known bool) {
+	switch kind {
+	case "deb":
+		out, err := exec.Command("dpkg-query", "-W", "-f=${db:Status-Status}", desktopPackage).Output()
+		var exit *exec.ExitError
+		switch {
+		case err == nil:
+			// config-files after a remove, not-installed after a purge
+			status := strings.TrimSpace(string(out))
+			return status != "config-files" && status != "not-installed", true
+		case errors.As(err, &exit):
+			// dpkg-query names no such package
+			return false, true
+		}
+	case "rpm":
+		err := exec.Command("rpm", "-q", "--quiet", desktopPackage).Run()
+		var exit *exec.ExitError
+		switch {
+		case err == nil:
+			return true, true
+		case errors.As(err, &exit):
+			return false, true
+		}
+	}
+	return false, false
+}
+
+// appUninstalled reports whether the app the printer at sign-in belongs to
+// was a deb or rpm package that the package manager removed: its program
+// is gone and the package database no longer has the package. That is an
+// uninstall, as on Windows and macOS, and the printer goes at once
+// (#2494); an update never leaves the program missing, and an AppImage or
+// an app moved by hand keeps the rule of 14 days (P149).
+func appUninstalled(dir string) bool {
+	if runtime.GOOS != "linux" || !appGone(dir) {
+		return false
+	}
+	b, _ := os.ReadFile(appKindFile(dir))
+	installed, known := packageInstalled(strings.TrimSpace(string(b)))
+	return known && !installed
+}
+
+// appCheckEvery is how often the program at sign-in looks whether its
+// package was removed while it runs.
+var appCheckEvery = 10 * time.Second
+
 // appGone reports whether the app the printer at sign-in belongs to is no
 // longer where it was.
 func appGone(dir string) bool {
@@ -181,7 +247,12 @@ func jobsWait(dir string, st faxprinter.State) bool {
 		ids, err := faxprinter.WindowsQueue(func() string { return cmp.Or(st.Queue, faxprinter.PrinterName) }).Waiting()
 		return err != nil || len(ids) > 0
 	}
-	w := control(dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret).Waiting()
+	c := control(dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret)
+	// A queue CUPS no longer has holds nothing: a package's removal takes it out with its prints
+	if c.QueueGone() {
+		return false
+	}
+	w := c.Waiting()
 	return w == nil || w.Count > 0
 }
 
@@ -716,8 +787,12 @@ func backgroundCmd(args []string) int {
 			return inUseElsewhere(host)
 		}
 	}
-	// Where the app is, so the program at sign-in knows when it went
+	// Where the app is and how it was installed, so the program at sign-in knows when it went
 	if err := faxprinter.WriteOwnFile(appFile(*dir), []byte(appPath())); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if err := faxprinter.WriteOwnFile(appKindFile(*dir), []byte(appKind())); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}

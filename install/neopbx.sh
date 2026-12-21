@@ -1345,13 +1345,13 @@ renew_keeper() {
 	local other=$((1 - target)) n=""
 	systemctl enable "${slot_units[$target]}" >/dev/null 2>&1 || true
 	if ! systemctl restart "${slot_units[$target]}" >/dev/null 2>&1; then
-		warn "The new SIP keeper (${slot_units[$target]}) did not start, so the one before keeps taking the web callers' connections. Its log: journalctl -u ${slot_units[$target]}"
+		warn "The new SIP keeper (${slot_units[$target]}) did not start, so the one before keeps taking the connections of signed-in apps and web callers. Its log: journalctl -u ${slot_units[$target]}"
 		return 0
 	fi
 	deadline=$((SECONDS + KEEPER_ANSWER))
 	until n=$(keeper_calls "${slot_socks[$target]}") && [ -n "$n" ]; do
 		if [ "$SECONDS" -ge "$deadline" ]; then
-			warn "The new SIP keeper (${slot_units[$target]}) does not answer, so the one before keeps taking the web callers' connections. Its log: journalctl -u ${slot_units[$target]}"
+			warn "The new SIP keeper (${slot_units[$target]}) does not answer, so the one before keeps taking the connections of signed-in apps and web callers. Its log: journalctl -u ${slot_units[$target]}"
 			return 0
 		fi
 		sleep 1
@@ -1359,7 +1359,7 @@ renew_keeper() {
 	if [ "${slot_on[$other]}" = true ]; then
 		n=$(keeper_drain "${slot_socks[$other]}") || n=""
 		if [ -z "$n" ]; then
-			warn "The SIP keeper before (${slot_units[$other]}) did not take the drain (a release before the second slot), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it."
+			warn "The SIP keeper before (${slot_units[$other]}) did not take the drain (a release before the second slot), so it keeps taking the connections of signed-in apps and web callers; the next update that finds it holding none replaces it."
 			return 0
 		fi
 		systemctl disable "${slot_units[$other]}" >/dev/null 2>&1 || true

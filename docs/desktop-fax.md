@@ -444,9 +444,13 @@ Windows. It runs a copy of the program in the printer's folder (`agent/`), so an
 app never finds it in use and the copy is still there when the app is gone; the new app replaces
 a program of an older build once it holds no printout, and a printout that arrives in between
 waits in the queue. It goes with the printer: turning the printer off, signing out of every phone
-system with nothing waiting, turning the setting off on Windows, and uninstalling (the Windows
-uninstaller and the deb's and rpm's removal) take the entry out and end it; the Windows
-uninstaller ends it also when it holds printouts, which go with the app. An app that went without
+system with nothing waiting, turning the setting off on Windows, and uninstalling take the entry
+out and end it; the Windows uninstaller ends it also when it holds printouts, which go with the
+app. The deb's and rpm's removal takes the queues out but cannot reach each account's home: the
+program notes how the app was installed (`agent/app-kind`, from the `package-kind` file next to
+the app's program) and, at its start and every 10 seconds while it runs, looks whether that
+program is gone and `dpkg-query` or `rpm -q` no longer has `neopbx-desktop`. Then it takes out
+its entry, its copy and the printer's state at once, unless prints still wait in a queue. An app that went without
 its uninstaller (a Mac app moved to the Bin, an AppImage deleted) is noticed by the program at its
 starts, from the app's place noted in `agent/app`: once starts on 14 different days found the app
 missing, with none finding it in between, and no print waits in the queue, the program takes the

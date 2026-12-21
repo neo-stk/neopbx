@@ -703,7 +703,7 @@ env_keys() {
 
 # env_has FILE KEY: the file names the key, set or commented out
 env_has() {
-	grep -Eq "^[[:space:]]*#?[[:space:]]*$2=" "$1"
+	grep -Eq "^[[:space:]]*#?[[:space:]]*(export[[:space:]]+)?$2=" "$1"
 }
 
 # env_get KEY [DEFAULT]: the key's value in the settings file (the last
@@ -711,7 +711,7 @@ env_has() {
 env_get() {
 	local file="$DIR/.env" value=""
 	if [ -f "$file" ]; then
-		value=$(sed -n "s/^[[:space:]]*$1=//p" "$file" | tail -n 1)
+		value=$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$1=//p" "$file" | tail -n 1)
 		value=${value%$'\r'}
 		case "$value" in
 		\"*\") value=${value#\"} value=${value%\"} ;;
@@ -743,6 +743,7 @@ write_env() {
 	fi
 	env_readable "$file"
 	move_old_rtp_range "$file"
+	move_old_registry "$file"
 	local key missing=()
 	while read -r key; do
 		env_has "$file" "$key" || missing+=("$key")
@@ -766,6 +767,20 @@ write_env() {
 		done
 	} >>"$file"
 	ok "Kept $file and added ${missing[*]}"
+}
+
+# The images' registry path before the organisation's rename, which
+# answers 403 since: lines of SERVER_IMAGE and ASTERISK_IMAGE that name it,
+# set or commented out, take the new one at an update.
+OLD_REGISTRY=ghcr.io/neodeskapp
+NEW_REGISTRY=ghcr.io/neo-stk
+
+move_old_registry() {
+	local file=$1 re
+	re="^([[:space:]]*#?[[:space:]]*(export[[:space:]]+)?(SERVER|ASTERISK)_IMAGE=[\"']?)${OLD_REGISTRY//./\\.}/"
+	grep -Eq "$re" "$file" || return 0
+	sed -i -E "s@$re@\\1$NEW_REGISTRY/@" "$file"
+	ok "Moved the images in $file to $NEW_REGISTRY: $OLD_REGISTRY is gone."
 }
 
 # Browsers never send to UDP port 10080, so a range that holds it leaves
@@ -1651,7 +1666,7 @@ wait_link() {
 	warn "The server is not connected to Asterisk yet: ${health:-no answer}"
 }
 
-# keeper_held [SERVICE]: how many web caller connections the SIP keeper of
+# keeper_held [SERVICE]: how many connections of signed-in apps and web callers the SIP keeper of
 # SERVICE (sip-keeper or sip-keeper-b) holds. It fails when the keeper does
 # not say: callers must then assume some, or a drained keeper that waits
 # without its socket.
@@ -1831,7 +1846,7 @@ renew_keeper() {
 	deadline=$((SECONDS + KEEPER_ANSWER))
 	until n=$(keeper_held "${services[$target]}"); do
 		if [ "$SECONDS" -ge "$deadline" ]; then
-			warn "The new SIP keeper (${containers[$target]}) does not answer, so the one before keeps taking the web callers' connections. Its log: docker logs ${containers[$target]}"
+			warn "The new SIP keeper (${containers[$target]}) does not answer, so the one before keeps taking the connections of signed-in apps and web callers. Its log: docker logs ${containers[$target]}"
 			return
 		fi
 		sleep 1
@@ -1839,7 +1854,7 @@ renew_keeper() {
 	if [ -n "${held[$other]}" ]; then
 		n=$(keeper_drain "${services[$other]}") || n=""
 		if [ -z "$n" ]; then
-			warn "The SIP keeper before (${containers[$other]}) did not take the drain (a release before the second slot), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it."
+			warn "The SIP keeper before (${containers[$other]}) did not take the drain (a release before the second slot), so it keeps taking the connections of signed-in apps and web callers; the next update that finds it holding none replaces it."
 			return
 		fi
 		keeper_mark "${services[$other]}" "${containers[$other]}"
@@ -1884,12 +1899,26 @@ renew_one_keeper() {
 	fi
 }
 
+# asterisk_want: the image and the configuration compose makes Asterisk
+# from; asterisk_have: those of the running container. The configuration
+# counts as well as the image: a release that only adds a mount (#229)
+# needs the container made again too (#259).
+asterisk_want() {
+	printf '%s %s\n' "$(docker image inspect -f '{{.Id}}' "$(image_of asterisk)" 2>/dev/null)" \
+		"$(compose config --hash asterisk 2>/dev/null | awk '{print $2}')"
+}
+
+asterisk_have() {
+	docker inspect -f '{{.Image}} {{index .Config.Labels "com.docker.compose.config-hash"}}' "$ASTERISK_CONTAINER" 2>/dev/null || true
+}
+
 # asterisk_plan WANT HAVE RUNNING CALLS FORCE: what an update does with
-# Asterisk, from the image compose names (WANT), the one the container runs
-# (HAVE), whether it runs, the calls it has up and --force: start (it does
-# not run), keep (same image), recreate (a new image and no call up, or
-# --force), wait (a new image but calls are up). A recreated Asterisk ends
-# every call; the server's update ends none.
+# Asterisk, from the image and configuration compose names (WANT), those
+# the container runs (HAVE), whether it runs, the calls it has up and
+# --force: start (it does not run), keep (same image and configuration),
+# recreate (a change and no call up, or --force), wait (a change but calls
+# are up). A recreated Asterisk ends every call; the server's update ends
+# none.
 asterisk_plan() {
 	if [ "$3" != true ]; then
 		echo start
@@ -2360,8 +2389,8 @@ cmd_update() {
 	restart_meetings_configs
 
 	local want have is_running=false calls=0 shown
-	want=$(docker image inspect -f '{{.Id}}' "$(image_of asterisk)")
-	have=$(docker inspect -f '{{.Image}}' "$ASTERISK_CONTAINER" 2>/dev/null || true)
+	want=$(asterisk_want)
+	have=$(asterisk_have)
 	if running "$ASTERISK_CONTAINER"; then
 		is_running=true
 		# Unknown counts as calls up: an update never ends calls it could not see
@@ -2381,15 +2410,15 @@ cmd_update() {
 		;;
 	wait)
 		if [ "$shown" = unknown ]; then
-			warn "Asterisk has a new image, but it does not say how many calls are up, so it keeps running the old one."
+			warn "Asterisk has a new image or configuration, but it does not say how many calls are up, so it keeps running the old one."
 		else
-			warn "Asterisk has a new image, but $calls call(s) are up, so it keeps running the old one."
+			warn "Asterisk has a new image or configuration, but $calls call(s) are up, so it keeps running the old one."
 		fi
 		say "  Update it once the calls are over, or end them now: neopbx-docker.sh update --force"
 		note_docker_update asterisk_waits
 		;;
 	keep)
-		ok "Asterisk's image is unchanged; it keeps running"
+		ok "Asterisk's image and configuration are unchanged; it keeps running"
 		;;
 	esac
 	if [ -n "$(rollback_get ROLLBACK_SERVER)" ]; then
@@ -2422,7 +2451,8 @@ running_images() {
 remove_old_images() {
 	local keep repo line ref id removed=0
 	keep=" $(printf '%s\n' "$@" | xargs) $(running_images | xargs) "
-	for repo in "$(image_tag_of server)" "$(image_tag_of asterisk)"; do
+	# The images under the registry path before the rename go the same way
+	for repo in "$(image_tag_of server)" "$(image_tag_of asterisk)" "$OLD_REGISTRY/neopbx" "$OLD_REGISTRY/neopbx-asterisk"; do
 		repo=${repo%:*}
 		[ -n "$repo" ] || continue
 		while read -r line; do
@@ -3207,7 +3237,7 @@ cmd_run_update_request() {
 	fi
 
 	if grep -qx asterisk_waits "$notes" 2>/dev/null ||
-		grep -q 'Asterisk has a new image, but .* keeps running the old one' "$outlog" 2>/dev/null; then
+		grep -q 'Asterisk has a new image\( or configuration\)\{0,1\}, but .* keeps running the old one' "$outlog" 2>/dev/null; then
 		reason=asterisk_waits
 	fi
 

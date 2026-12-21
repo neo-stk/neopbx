@@ -117,6 +117,41 @@
   handling settings' class only when the department has none (#455).
 - The daily minutes of the call limits count the talk of calls that are still up, so a long call
   holds back the next one of its kind while it lasts (#407).
+- A Docker update changes the `SERVER_IMAGE` and `ASTERISK_IMAGE` lines of `.env` that name
+  `ghcr.io/neodeskapp`, set or commented out, to `ghcr.io/neo-stk`, and removes the images under the
+  old path once the way back no longer needs them.
+- The Docker manager reads a setting that `.env` sets with `export` (`export NEOPBX_SIP_PORT=5070`)
+  and no longer adds the template's line for it again at every update (#208).
+- A Docker update recreates Asterisk when compose.yml changed its container, such as a new mount,
+  also when the image stayed the same. As with a new image, it waits while calls are up (#259).
+- Turning SIP over TLS on, or a new certificate under the same file, no longer asks for a restart of
+  Asterisk: the reload that the change starts brings the TLS transport up. Turning it off and a
+  changed SIP or TLS port still need the restart, because Asterisk keeps the old listener until then.
+  The phone engine's status and the setting's text say so (#2587).
+- An update's log says the SIP keeper holds connections of signed-in apps and web callers, not
+  calls (#2319).
+- Linux: removing the desktop app's deb or rpm package stops the fax printer's program at sign-in
+  and takes out its entry. Before, it went on running in each person's session and started again at
+  every sign-in (#2494).
+- The desktop app removes the download folders (`neopbx-update-*`) that earlier updates left in the
+  temp folder, on Windows about 30 MB each (#2503).
+
+### Upgrading from 1.0.0
+1.0.0 names the registry path from before the organisation's rename (`ghcr.io/neodeskapp`), which
+answers 403 now. GitHub forwards the old release and API addresses, so the update itself works.
+
+- Docker: update from the console's Updates page, or run
+  `sudo bash /opt/neopbx/neopbx-docker.sh update --release X.Y.Z`. The 1.0.0 manager downloads and
+  checks the release and hands over to the release's own manager, which puts its `compose.yml` and
+  itself into `/opt/neopbx`, pulls the images from `ghcr.io/neo-stk` and fixes `.env`. Only
+  `compose.yml.prev` keeps the old path, for the way back with `neopbx-docker.sh rollback`.
+- Native: run the release's `neopbx.sh` once, even after an update from the Updates page, which
+  replaces only the server binary and leaves the 1.0.0 copy of `neopbx.sh` that downloads from the
+  old path (#2596):
+  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/vX.Y.Z/neopbx.sh && sudo bash neopbx.sh update --download`.
+  It puts itself into `/opt/neopbx` and brings Asterisk to the release's build too.
+- Desktop app on Linux: nothing to do. Once the new app replaces the fax printer's program, the
+  program knows how the app was installed and goes with a removed deb or rpm.
 
 ---
 

@@ -1390,7 +1390,10 @@ Who else can use the install key and the session on the same computer:
     or cancelled, then until every fax printer program of the install folder has ended, runs the
     installer silently and starts the app again, in the tray when it was there, so calls ring
     again. When a fax printer program does not end, nothing is installed and the app comes back.
-    A failure is left in `%LOCALAPPDATA%\NeoPBX\update-result` for the next start.
+    A failure is left in `%LOCALAPPDATA%\NeoPBX\update-result` for the next start. The helper
+    runs from the download's folder (`%TEMP%\neopbx-update-*`) while it starts the new app, so
+    that folder stays; each start of the app takes out such folders whose files are an hour old or
+    older and that Windows lets go, on Linux and macOS too.
   - MSI (for the whole computer): not updated from a person's account. Without administrator
     rights Settings says that the version is out and that an administrator of this computer
     installs it, and nothing is downloaded. For an administrator the helper, from the install

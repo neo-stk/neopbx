@@ -23,6 +23,11 @@ import (
 // The test binary is the program too, for the tests that start it.
 func TestMain(m *testing.M) {
 	if os.Getenv("NEOPBX_FAX_PRINTER_AS_PROGRAM") == "1" {
+		// The package database of a computer whose deb or rpm of the app was removed
+		if os.Getenv("NEOPBX_FAX_PRINTER_TEST_PACKAGE") == "removed" {
+			packageInstalled = func(kind string) (bool, bool) { return false, kind == "deb" || kind == "rpm" }
+			appCheckEvery = 100 * time.Millisecond
+		}
 		os.Args = append([]string{"neopbx-fax-printer"}, os.Args[1:]...)
 		main()
 		return
@@ -626,6 +631,118 @@ func TestTheProgramAtSignInGoesWithItsApp(t *testing.T) {
 	log, _ := os.ReadFile(filepath.Join(dir, "agent.log"))
 	if !strings.Contains(string(log), "NeoPBX is gone: its fax printer was taken out") {
 		t.Fatalf("agent.log: %s", log)
+	}
+}
+
+// The deb or rpm of the app is removed while the program at sign-in runs
+// (#2494): the package's removal cannot reach the account's home, so the
+// program notices its app's program is gone and the package database no
+// longer has it, takes the printer out with its entry at sign-in and its
+// own copy, and ends, without waiting 14 days.
+func TestTheProgramAtSignInGoesWhenItsPackageIsRemoved(t *testing.T) {
+	if !canStartAgent() || runtime.GOOS != "linux" {
+		t.Skip("deb and rpm packages are Linux only")
+	}
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "NeoPBX", "fax-printer")
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: faxprinter.RandomPort()}); err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(home, "opt", "neopbx", "neopbx-fax-printer")
+	if err := os.MkdirAll(filepath.Dir(app), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(app, nil, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for file, content := range map[string]string{appFile(dir): app, appKindFile(dir): "deb"} {
+		if err := faxprinter.WriteOwnFile(file, []byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := &faxprinter.Autostart{Program: os.Args[0], Dir: dir, Home: home, GOOS: runtime.GOOS}
+	if err := a.Enable(); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "run", "--background", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1", "NEOPBX_FAX_PRINTER_TEST_PACKAGE=removed", "HOME="+home, "XDG_CONFIG_HOME=")
+	done := make(chan error, 1)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { done <- cmd.Wait() }()
+	t.Cleanup(func() { _ = cmd.Process.Kill(); <-done })
+	waitLive(t, dir)
+	// The program is still there: the printer stays
+	select {
+	case err := <-done:
+		t.Fatalf("the program ended with its app still there: %d", exitCode(err))
+	case <-time.After(500 * time.Millisecond):
+	}
+	if err := os.Remove(app); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		done <- err
+		if err != nil {
+			t.Fatalf("the program: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the program runs on after its package was removed")
+	}
+	if a.Enabled() {
+		t.Fatal("the entry at sign-in stayed")
+	}
+	for _, gone := range []string{"agent", "state.json", "agent.json"} {
+		if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
+			t.Fatalf("%s stayed: %v", gone, err)
+		}
+	}
+	log, _ := os.ReadFile(filepath.Join(dir, "agent.log"))
+	if !strings.Contains(string(log), "NeoPBX is gone: its fax printer was taken out") {
+		t.Fatalf("agent.log: %s", log)
+	}
+}
+
+// Only a deb or rpm that the package database no longer has counts as
+// removed: an AppImage, an app without a kind, a package still installed
+// and an app still there keep the rule of 14 days (P149).
+func TestOnlyARemovedPackageTakesThePrinterAtOnce(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("deb and rpm packages are Linux only")
+	}
+	installed := true
+	before := packageInstalled
+	t.Cleanup(func() { packageInstalled = before })
+	packageInstalled = func(kind string) (bool, bool) { return installed, kind == "deb" || kind == "rpm" }
+	dir := t.TempDir()
+	app := filepath.Join(dir, "app", "neopbx-fax-printer")
+	_ = os.MkdirAll(filepath.Dir(app), 0o700)
+	_ = os.WriteFile(app, nil, 0o700)
+	_ = faxprinter.WriteOwnFile(appFile(dir), []byte(app))
+	for _, tc := range []struct {
+		name, kind       string
+		there, installed bool
+		want             bool
+	}{
+		{"a removed deb", "deb", false, false, true},
+		{"a removed rpm", "rpm", false, false, true},
+		{"a deb still installed", "deb", false, true, false},
+		{"a deb whose program is there", "deb", true, false, false},
+		{"an AppImage", "appimage", false, false, false},
+		{"an app without a kind", "", false, false, false},
+	} {
+		_ = faxprinter.WriteOwnFile(appKindFile(dir), []byte(tc.kind))
+		if tc.there {
+			_ = os.WriteFile(app, nil, 0o700)
+		} else {
+			_ = os.Remove(app)
+		}
+		installed = tc.installed
+		if got := appUninstalled(dir); got != tc.want {
+			t.Errorf("%s: uninstalled %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 

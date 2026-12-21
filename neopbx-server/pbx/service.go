@@ -416,8 +416,11 @@ type state struct {
 	// (learnTransports, transports.go); writesTLS says the applied
 	// configuration writes it.
 	servesTLS, writesTLS bool
-	scheduled            RestartWhen
-	scheduledAt          time.Time
+	// running are the transports Asterisk said it runs, nil while that is
+	// not known (transports.go)
+	running     map[string]astconf.TransportBind
+	scheduled   RestartWhen
+	scheduledAt time.Time
 
 	online map[string]bool
 	// trunkReach is whether Asterisk reaches each trunk's provider, by
@@ -1198,6 +1201,18 @@ func (s *Service) recheckRestart() {
 		files = append(files, name)
 		if since.IsZero() || fi.ModTime().Before(since) {
 			since = fi.ModTime()
+		}
+	}
+	// The transports reload, but Asterisk keeps a running one as it was: a
+	// transport it runs with another protocol or address than the file, or
+	// one the file no longer has, waits for a restart. While its list is not
+	// known, a file newer than its start does (#2587).
+	if path := filepath.Join(s.o.ConfigDir, astconf.FilePJSIPTransport); !slices.Contains(files, astconf.FilePJSIPTransport) {
+		if fi, err := os.Stat(path); err == nil && fi.ModTime().After(started) && transportsWait(s.st.running, path) {
+			files = append(files, astconf.FilePJSIPTransport)
+			if since.IsZero() || fi.ModTime().Before(since) {
+				since = fi.ModTime()
+			}
 		}
 	}
 	owedAt := owed.RestartWrittenAt

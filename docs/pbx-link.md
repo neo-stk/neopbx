@@ -100,10 +100,15 @@ stream of them, and applies them together. One apply runs at a time.
 
 ### Restarts
 
-Some files take effect only when Asterisk starts: `asterisk.conf`, `modules.conf`, the transports
-in `pjsip_transports.conf` and the static files. The server compares their times with Asterisk's
-start time (ARI `GET /asterisk/info`) after every connect and every apply. A file newer than
-Asterisk's start means a restart is needed; the status names the files.
+Some files take effect only when Asterisk starts: `asterisk.conf`, `modules.conf` and the static
+files. The server compares their times with Asterisk's start time (ARI `GET /asterisk/info`) after
+every connect and every apply. A file newer than Asterisk's start means a restart is needed; the
+status names the files. `pjsip_transports.conf` reloads with `res_pjsip`, which brings up a
+transport new in the file, but keeps a changed transport as it was and leaves a removed one
+listening: such a change owes a restart for that file until Asterisk starts again. The server
+also compares the transports Asterisk lists (`pjsip show transports`) with the file: one it runs
+with another protocol or address, or one the file no longer has, owes the restart, even when the
+record of what is owed is lost.
 
 The server never restarts Asterisk by itself, because a restart drops calls. `POST
 /api/pbx/restart` does it on request:

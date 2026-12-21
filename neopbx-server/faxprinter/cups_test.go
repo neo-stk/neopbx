@@ -321,6 +321,30 @@ func TestAQueueNameAnotherAccountTookIsNeverChangedOrRemoved(t *testing.T) {
 	}
 }
 
+// A queue CUPS no longer has holds nothing (#2494): a package's removal
+// takes every NeoPBX queue out. While it is there, or while CUPS does not
+// answer, that cannot be said.
+func TestAQueueCUPSNoLongerHasIsGone(t *testing.T) {
+	f, sock := startCUPSD(t)
+	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true}
+	if st := c.Apply(true, false); st.State != StateReady {
+		t.Fatalf("in: %+v", st)
+	}
+	if c.QueueGone() {
+		t.Fatal("the queue is there")
+	}
+	f.mu.Lock()
+	delete(f.queues, c.Reg.Queue)
+	f.mu.Unlock()
+	if !c.QueueGone() {
+		t.Fatal("the queue was taken out")
+	}
+	gone := &Control{Setup: &CUPS{Socket: filepath.Join(t.TempDir(), "none.sock")}, Reg: c.Reg}
+	if gone.QueueGone() {
+		t.Fatal("CUPS does not answer, so it cannot be told")
+	}
+}
+
 func TestCUPSQueueNames(t *testing.T) {
 	if QueueName("jonas.weber@fernhill") != "NeoPBX_Fax_jonas_weber_fernhill" {
 		t.Error(QueueName("jonas.weber@fernhill"))

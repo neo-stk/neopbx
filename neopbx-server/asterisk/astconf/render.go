@@ -282,7 +282,9 @@ func renderPJSIP(cfg Config) *confWriter {
 
 func renderTransports(cfg Config) *confWriter {
 	w := newConfWriter(FilePJSIPTransport)
-	w.comment("", "Asterisk builds transports when it starts. A change here needs a restart.")
+	w.comment("", "A reload starts a new transport. A changed or removed transport keeps",
+		"running as before until a restart; a new certificate under the same file",
+		"name needs none.")
 	s := cfg.System
 	nat := func() {
 		nets := make([]string, 0, len(s.LocalNetworks))

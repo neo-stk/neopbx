@@ -136,10 +136,11 @@ every configuration file. While SIP over TLS is off the file is not there: the s
 when the setting goes off and at a start. The TLS transport listens on `NEOPBX_SIP_TLS_PORT` (5061) with TLS 1.2
 and 1.3 (`method = sslv23` and the Asterisk build's OpenSSL floor, decision P27).
 
-- Turning SIP over TLS on or off changes the transports, and the status of `GET /api/pbx/status`
-  says a restart is needed for `pjsip_transports.conf`. The Asterisk image adds or removes the TLS
-  transport already at the reload of `res_pjsip` that the same change starts (the certificate's id
-  in `pjsip.conf` comes or goes with it).
+- Turning SIP over TLS on adds the TLS transport to `pjsip_transports.conf`, and the reload of
+  `res_pjsip` that the same change starts brings it up: no restart. Turning it off takes the
+  transport out of the file and the devices off TLS, but Asterisk keeps the listener open, with the
+  certificate it had, until it restarts: the status of `GET /api/pbx/status` says a restart is
+  needed for `pjsip_transports.conf`. A changed `NEOPBX_SIP_TLS_PORT` needs the restart too.
 - Devices set to TLS run on TLS only once the running Asterisk has the TLS transport: the server
   reads Asterisk's transports before its first apply, after every connect and after each reload of
   `res_pjsip`, and the next apply moves them ([pbx-link.md](pbx-link.md)). Until then, and while SIP

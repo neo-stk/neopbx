@@ -598,7 +598,8 @@ func TestAConnectSettlesTheRestartTheFilesOwe(t *testing.T) {
 	}
 }
 
-// A transport change needs a restart: the service says so and why, does
+// A change of a running transport needs a restart: the reload of
+// res_pjsip.so does not take it (#2587). The service says so and why, does
 // not restart by itself, restarts through the control socket when asked,
 // and sees the restart happen at the next connect.
 func TestATransportChangeNeedsARestart(t *testing.T) {
@@ -627,10 +628,20 @@ func TestATransportChangeNeedsARestart(t *testing.T) {
 	if !st.Config.NATMediaWarning {
 		t.Error("no NAT media warning while Asterisk runs the old transport settings")
 	}
-	if got := h.link.Reloads(); len(got) != 0 {
-		t.Errorf("a transport change reloaded %v", got)
+	if got := h.link.Reloads(); !reflect.DeepEqual(got, []string{"res_pjsip.so"}) {
+		t.Errorf("a transport change reloaded %v, want res_pjsip.so", got)
 	}
-	if got := h.control.got()[mark:]; len(got) != 0 {
+	// After a reload of res_pjsip.so the service reads the transports
+	commands := func() []string {
+		var out []string
+		for _, c := range h.control.got()[mark:] {
+			if c != listTransports {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	if got := commands(); len(got) != 0 {
 		t.Errorf("the service restarted by itself: %v", got)
 	}
 	if err := h.svc.Restart(context.Background(), "later"); err == nil {
@@ -639,7 +650,7 @@ func TestATransportChangeNeedsARestart(t *testing.T) {
 	if err := h.svc.Restart(context.Background(), RestartWhenIdle); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.control.got()[mark:]; !reflect.DeepEqual(got, []string{"core restart when convenient"}) {
+	if got := commands(); !reflect.DeepEqual(got, []string{"core restart when convenient"}) {
 		t.Errorf("commands %v", got)
 	}
 	if st := h.status(); st.Restart.Scheduled != RestartWhenIdle {

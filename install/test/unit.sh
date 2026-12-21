@@ -77,6 +77,13 @@ check "a second run adds nothing" "$after" "$(cat "$DIR/.env")"
 check "env_get strips double quotes" 4000 "$(env_get NEOPBX_PORT)"
 check "env_get takes the last line and strips single quotes" pbx2.example.net "$(env_get NEOPBX_EXTERNAL_ADDRESS)"
 
+# A key set with export is the admin's: an update reads it and adds no
+# second line for it (#208)
+printf 'export NEOPBX_SIP_PORT=5070\n' >"$DIR/.env"
+write_env >/dev/null
+check "an update keeps a key set with export and adds no line for it" "1 5070" \
+	"$(grep -c 'NEOPBX_SIP_PORT=' "$DIR/.env") $(env_get NEOPBX_SIP_PORT)"
+
 # The audio ports leave out 10080, which browsers never send to (#1201)
 kept_env=$(cat "$DIR/.env")
 check "a new settings file starts the audio ports above 10080" "10082 10999" \
@@ -252,6 +259,28 @@ check "new image, no call up: recreate it" recreate "$(asterisk_plan new old tru
 check "new image, calls up: wait" wait "$(asterisk_plan new old true 2 false)"
 check "new image, calls up, --force: recreate it" recreate "$(asterisk_plan new old true 2 true)"
 check "same image, --force: hand it to compose" recreate "$(asterisk_plan same same true 0 true)"
+
+# The same image with a configuration compose.yml changed (a new mount)
+# is a change too (#259)
+real_fns=$(declare -f compose docker image_of)
+image_of() { echo asterisk-image; }
+compose() { [ "$*" = "config --hash asterisk" ] && echo "asterisk new-hash"; }
+docker() {
+	case "$*" in
+	"image inspect -f {{.Id}} asterisk-image") echo sha256:ast ;;
+	"inspect -f {{.Image}} {{index .Config.Labels \"com.docker.compose.config-hash\"}} $ASTERISK_CONTAINER") echo "sha256:ast old-hash" ;;
+	*) return 1 ;;
+	esac
+}
+check "same image, changed configuration, no call up: recreate it" recreate \
+	"$(asterisk_plan "$(asterisk_want)" "$(asterisk_have)" true 0 false)"
+check "same image, changed configuration, calls up: wait" wait \
+	"$(asterisk_plan "$(asterisk_want)" "$(asterisk_have)" true 1 false)"
+compose() { [ "$*" = "config --hash asterisk" ] && echo "asterisk old-hash"; }
+check "same image and configuration: keep it" keep \
+	"$(asterisk_plan "$(asterisk_want)" "$(asterisk_have)" true 0 false)"
+unset -f docker
+eval "$real_fns"
 
 # --- HTTPS ---
 
@@ -624,7 +653,49 @@ check "an update removes only the images older than the ones it replaced" "ghcr.
 remove_old_images "" >/dev/null
 check "without a replaced image nothing the containers run goes" "ghcr.io/x/neopbx:1 sha256:s0 ghcr.io/x/ast:a" \
 	"$(xargs <"$work/rm.log")"
+# A 1.0.0 install has its images under the registry path from before the
+# organisation's rename (ghcr.io/neodeskapp, 403 since): they go as the
+# older ones do, but the way back's stays
+docker() {
+	case "$1 $2" in
+	"inspect -f") echo sha256:s3 ;;
+	"image ls")
+		case "${*: -1}" in
+		"$OLD_REGISTRY/neopbx") echo "$OLD_REGISTRY/neopbx:1.0.0 sha256:o1" ;;
+		"$OLD_REGISTRY/neopbx-asterisk") echo "$OLD_REGISTRY/neopbx-asterisk:24.0.0-4b9ae9a1162c sha256:oa" ;;
+		esac
+		;;
+	"image rm") echo "$3" >>"$work/rm.log" ;;
+	esac
+}
+: >"$work/rm.log"
+remove_old_images sha256:o1 >/dev/null
+check "an update removes the old registry path's images but the way back's" "$OLD_REGISTRY/neopbx-asterisk:24.0.0-4b9ae9a1162c" \
+	"$(xargs <"$work/rm.log")"
 unset -f docker image_of
+
+# --- An update of a 1.0.0 install: no registry path from before the rename stays ---
+
+# The release's manager puts its compose.yml and itself into the install
+# folder; the settings file names the images in lines of its template
+DIR=$work/renamed
+SCRIPT_DIR=$work/renamed-release
+SCRIPT_PATH=$SCRIPT_DIR/neopbx-docker.sh
+mkdir -p "$DIR" "$SCRIPT_DIR"
+cp "$install/compose.yml" "$install/neopbx-docker.sh" "$SCRIPT_DIR/"
+sed "s|$NEW_REGISTRY/|$OLD_REGISTRY/|g" "$install/compose.yml" >"$DIR/compose.yml"
+sed "s|$NEW_REGISTRY/|$OLD_REGISTRY/|g" "$install/neopbx-docker.sh" >"$DIR/neopbx-docker.sh"
+env_template | sed "s|$NEW_REGISTRY/|$OLD_REGISTRY/|g" >"$DIR/.env"
+printf 'ASTERISK_IMAGE="%s/neopbx-asterisk"\n' "$OLD_REGISTRY" >>"$DIR/.env"
+chgrp() { :; }
+(copy_files && write_env) >/dev/null
+unset -f chgrp
+check "the update puts the release's manager and compose.yml in place" "yes" \
+	"$(cmp -s "$DIR/neopbx-docker.sh" "$install/neopbx-docker.sh" && cmp -s "$DIR/compose.yml" "$install/compose.yml" && echo yes)"
+check "after the update only the way back's compose.yml.prev names the old registry path" "compose.yml.prev" \
+	"$(grep -rlF "$OLD_REGISTRY/" "$DIR" --exclude=neopbx-docker.sh | xargs -n1 basename | sort | xargs)"
+check "a set image keeps its key and takes the new path" "ghcr.io/neo-stk/neopbx-asterisk" "$(env_get ASTERISK_IMAGE)"
+SCRIPT_DIR=$install SCRIPT_PATH=$install/neopbx-docker.sh
 
 # --- The first-run setup's code (#135) ---
 

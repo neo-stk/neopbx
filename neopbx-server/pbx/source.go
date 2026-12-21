@@ -191,9 +191,10 @@ type TLSSource interface {
 
 // TLSPart turns on Asterisk's TLS transport with the certificate of its
 // source. A new certificate under the same file changes the id in
-// pjsip.conf, so res_pjsip.so reloads and reads the file again; turning
-// the transport on or off changes pjsip_transports.conf and needs a
-// restart.
+// pjsip.conf, so res_pjsip.so reloads and reads the file again. Turning
+// the transport on changes pjsip_transports.conf, and the same reload
+// brings it up; turning it off needs a restart, because Asterisk keeps a
+// removed transport's listener until then (#2587).
 type TLSPart struct{ Source TLSSource }
 
 // Fill sets the TLS listener and its files.

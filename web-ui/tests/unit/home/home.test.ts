@@ -515,7 +515,7 @@ describe('attentionCopy describes each condition', () => {
 			},
 			title: '1 device set to TLS runs without TLS',
 			detail:
-				'SIP over TLS takes effect after a restart of Asterisk. Until then these phones run without TLS, and a device that requires TLS or encrypted audio takes emergency calls only.',
+				'Asterisk has not started SIP over TLS yet. Until it does, these phones run without TLS, and a device that requires TLS or encrypted audio takes emergency calls only.',
 			action: 'Open phone engine'
 		},
 		{

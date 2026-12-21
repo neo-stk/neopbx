@@ -362,6 +362,9 @@ func runCmd(args []string) int {
 		// The app went without its uninstaller (moved to the bin, deleted) and stayed away: the printer
 		// goes with it. Missing at one start (an update, a renamed AppImage, a disk not mounted yet) is
 		// not gone (P149)
+		if appUninstalled(*dir) && leaveWithApp(*dir) {
+			return 0
+		}
 		if days, gone := appMissingDays(*dir, time.Now()); gone && days >= appGoneDays && leaveWithApp(*dir) {
 			return 0
 		}
@@ -531,11 +534,40 @@ func runCmd(args []string) int {
 		s.Lost.Store(int64(lost))
 		fmt.Fprintf(os.Stderr, "%s the printer at sign-in takes printouts on port %d\n", time.Now().UTC().Format(time.RFC3339), port)
 		code := 0
+		// The app's package removed while this program runs: it goes after its cleanup (#2494)
+		uninstalled := make(chan struct{})
+		watchDone := make(chan struct{})
+		defer close(watchDone)
+		go func() {
+			t := time.NewTicker(appCheckEvery)
+			defer t.Stop()
+			for {
+				select {
+				case <-watchDone:
+					return
+				case <-t.C:
+					if !appUninstalled(*dir) {
+						continue
+					}
+					// Prints that wait stay with their printer: this program keeps them, and the next
+					// sign-in looks again
+					if st, err := faxprinter.LoadState(*dir); err == nil && jobsWait(*dir, st) {
+						fmt.Fprintln(os.Stderr, time.Now().UTC().Format(time.RFC3339), "NeoPBX was removed; its fax printer stays while prints wait in it")
+						return
+					}
+					close(uninstalled)
+					return
+				}
+			}
+		}()
+		leave := false
 		select {
 		case <-quit:
 		case <-sig:
 			// Ended from outside (sign-out, shutdown, a kill): the system starts it again unless the session ends
 			code = signalExit
+		case <-uninstalled:
+			leave = true
 		}
 		stopGate()
 		holdWaiting()
@@ -543,6 +575,13 @@ func runCmd(args []string) int {
 		s.Close()
 		_ = os.Remove(agentFile(*dir))
 		_ = os.Remove(mark)
+		if leave {
+			// systemd ends this program when leaveWithApp stops its service: the default action again
+			signal.Reset(endSignals(runtime.GOOS)...)
+			// False when only an administrator may take the queue out: the program ends anyway, and the
+			// next sign-in tries again
+			_ = leaveWithApp(*dir)
+		}
 		return code
 	}
 	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting(), lost))
