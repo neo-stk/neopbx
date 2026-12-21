@@ -8552,6 +8552,7 @@
     "target_col": "Mål",
     "target_deleted": "Internnummeret er slettet",
     "target_extension": "{number} {name}",
+    "target_hidden": "Skjult internnummer",
     "target_hint": "Bare internnumre som både du og personen på enheten får se.",
     "target_line": "Linje {line}",
     "target_pick": "Velg et internnummer",

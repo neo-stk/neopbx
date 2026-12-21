@@ -8552,6 +8552,7 @@
     "target_col": "Mål",
     "target_deleted": "Anknytningen är borttagen",
     "target_extension": "{number} {name}",
+    "target_hidden": "Dold anknytning",
     "target_hint": "Bara anknytningar som både du och enhetens person får se.",
     "target_line": "Linje {line}",
     "target_pick": "Välj en anknytning",

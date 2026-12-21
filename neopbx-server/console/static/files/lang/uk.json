@@ -8552,6 +8552,7 @@
     "target_col": "Ціль",
     "target_deleted": "Внутрішній номер видалено",
     "target_extension": "{number} {name}",
+    "target_hidden": "Прихований внутрішній номер",
     "target_hint": "Лише внутрішні номери, які видно і тобі, і особі цього пристрою.",
     "target_line": "Лінія {line}",
     "target_pick": "Виберіть внутрішній номер",

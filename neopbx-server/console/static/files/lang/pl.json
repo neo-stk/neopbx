@@ -8552,6 +8552,7 @@
     "target_col": "Cel",
     "target_deleted": "Numer wewnętrzny usunięty",
     "target_extension": "{number} {name}",
+    "target_hidden": "Ukryty numer wewnętrzny",
     "target_hint": "Tylko numery wewnętrzne widoczne dla ciebie i dla osoby tego urządzenia.",
     "target_line": "Linia {line}",
     "target_pick": "Wybierz numer wewnętrzny",

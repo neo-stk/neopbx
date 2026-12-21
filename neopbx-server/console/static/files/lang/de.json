@@ -8552,6 +8552,7 @@
     "target_col": "Ziel",
     "target_deleted": "Nebenstelle gelöscht",
     "target_extension": "{number} {name}",
+    "target_hidden": "Verborgene Nebenstelle",
     "target_hint": "Nur Nebenstellen, die du und die Person dieses Geräts sehen dürft.",
     "target_line": "Leitung {line}",
     "target_pick": "Nebenstelle wählen",

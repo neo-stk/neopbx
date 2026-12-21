@@ -8552,6 +8552,7 @@
     "target_col": "الهدف",
     "target_deleted": "حُذفت التحويلة",
     "target_extension": "{number} {name}",
+    "target_hidden": "رقم داخلي مخفي",
     "target_hint": "فقط التحويلات التي يُسمح لك ولصاحب هذا الجهاز برؤيتها.",
     "target_line": "الخط {line}",
     "target_pick": "اختر تحويلة",

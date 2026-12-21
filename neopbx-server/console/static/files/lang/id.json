@@ -8552,6 +8552,7 @@
     "target_col": "Tujuan",
     "target_deleted": "Ekstensi dihapus",
     "target_extension": "{number} {name}",
+    "target_hidden": "Ekstensi tersembunyi",
     "target_hint": "Hanya ekstensi yang boleh dilihat kamu dan orang pemilik perangkat ini.",
     "target_line": "Saluran {line}",
     "target_pick": "Pilih ekstensi",

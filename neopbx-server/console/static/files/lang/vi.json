@@ -8552,6 +8552,7 @@
     "target_col": "Đích",
     "target_deleted": "Số máy lẻ đã bị xóa",
     "target_extension": "{number} {name}",
+    "target_hidden": "Số máy lẻ ẩn",
     "target_hint": "Chỉ các số máy lẻ mà cả bạn và người dùng thiết bị này được xem.",
     "target_line": "Đường dây {line}",
     "target_pick": "Chọn một số máy lẻ",

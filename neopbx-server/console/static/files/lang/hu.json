@@ -8552,6 +8552,7 @@
     "target_col": "Cél",
     "target_deleted": "A mellék törölve",
     "target_extension": "{number} {name}",
+    "target_hidden": "Rejtett mellék",
     "target_hint": "Csak olyan mellékek, amelyek neked és az eszköz személyének is láthatók.",
     "target_line": "{line}. vonal",
     "target_pick": "Válassz mellékét",

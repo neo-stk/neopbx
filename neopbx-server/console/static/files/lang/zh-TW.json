@@ -8552,6 +8552,7 @@
     "target_col": "目標",
     "target_deleted": "分機已刪除",
     "target_extension": "{number} {name}",
+    "target_hidden": "隱藏的分機",
     "target_hint": "只顯示你和這部裝置的使用者都可以看到的分機。",
     "target_line": "線路 {line}",
     "target_pick": "選擇分機",

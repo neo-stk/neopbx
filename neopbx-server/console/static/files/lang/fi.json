@@ -8552,6 +8552,7 @@
     "target_col": "Kohde",
     "target_deleted": "Alanumero poistettu",
     "target_extension": "{number} {name}",
+    "target_hidden": "Piilotettu alanumero",
     "target_hint": "Vain alanumerot, jotka näkyvät sekä sinulle että laitteen henkilölle.",
     "target_line": "Linja {line}",
     "target_pick": "Valitse alanumero",

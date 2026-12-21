@@ -8552,6 +8552,7 @@
     "target_col": "लक्ष्य",
     "target_deleted": "एक्सटेंशन हटाया गया",
     "target_extension": "{number} {name}",
+    "target_hidden": "छिपा हुआ एक्सटेंशन",
     "target_hint": "केवल वे एक्सटेंशन जो आपको और इस डिवाइस के व्यक्ति दोनों को दिखते हैं।",
     "target_line": "लाइन {line}",
     "target_pick": "एक्सटेंशन चुनें",

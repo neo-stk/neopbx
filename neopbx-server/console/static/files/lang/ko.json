@@ -8552,6 +8552,7 @@
     "target_col": "대상",
     "target_deleted": "삭제된 내선",
     "target_extension": "{number} {name}",
+    "target_hidden": "숨겨진 내선",
     "target_hint": "본인과 이 장치의 사용자 모두 볼 수 있는 내선만 표시됩니다.",
     "target_line": "회선 {line}",
     "target_pick": "내선 선택",

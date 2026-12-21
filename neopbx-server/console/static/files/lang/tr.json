@@ -8552,6 +8552,7 @@
     "target_col": "Hedef",
     "target_deleted": "Dahili silindi",
     "target_extension": "{number} {name}",
+    "target_hidden": "Gizli dahili numara",
     "target_hint": "Yalnızca hem sana hem de bu cihazın kişisine görünen dahililer.",
     "target_line": "Hat {line}",
     "target_pick": "Bir dahili seç",

@@ -8552,6 +8552,7 @@
     "target_col": "Țintă",
     "target_deleted": "Interior șters",
     "target_extension": "{number} {name}",
+    "target_hidden": "Interior ascuns",
     "target_hint": "Doar interioarele vizibile atât pentru tine, cât și pentru persoana acestui dispozitiv.",
     "target_line": "Linia {line}",
     "target_pick": "Alege un interior",

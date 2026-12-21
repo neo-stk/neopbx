@@ -8552,6 +8552,7 @@
     "target_col": "対象",
     "target_deleted": "内線は削除されました",
     "target_extension": "{number} {name}",
+    "target_hidden": "非表示の内線",
     "target_hint": "あなたとこのデバイスの利用者の両方が見られる内線だけです。",
     "target_line": "回線 {line}",
     "target_pick": "内線を選ぶ",

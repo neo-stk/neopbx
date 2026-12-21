@@ -8552,6 +8552,7 @@
     "target_col": "ปลายทาง",
     "target_deleted": "เบอร์ภายในถูกลบแล้ว",
     "target_extension": "{number} {name}",
+    "target_hidden": "หมายเลขภายในที่ซ่อนอยู่",
     "target_hint": "เฉพาะเบอร์ภายในที่ทั้งคุณและผู้ใช้อุปกรณ์นี้มีสิทธิ์เห็น",
     "target_line": "สาย {line}",
     "target_pick": "เลือกเบอร์ภายใน",

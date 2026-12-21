@@ -8552,6 +8552,7 @@
     "target_col": "Target",
     "target_deleted": "Extension deleted",
     "target_extension": "{number} {name}",
+    "target_hidden": "Hidden extension",
     "target_hint": "Only extensions both you and the person of this device may see.",
     "target_line": "Line {line}",
     "target_pick": "Choose an extension",

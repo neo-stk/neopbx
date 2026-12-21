@@ -8552,6 +8552,7 @@
     "target_col": "Cible",
     "target_deleted": "Poste supprimé",
     "target_extension": "{number} {name}",
+    "target_hidden": "Poste masqué",
     "target_hint": "Seulement les postes visibles pour vous et pour la personne de cet appareil.",
     "target_line": "Ligne {line}",
     "target_pick": "Choisir un poste",

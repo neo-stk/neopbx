@@ -144,8 +144,11 @@ profile's, plus `queue_login` and `status`. Provisioning writes a `queue_login` 
 
 When someone other than the device's person lists the targets or saves the keys, a new target must
 be an extension both of them may see. A key the list already holds may stay. Reading the keys
-shows the number and name of a target only to someone who may see that extension; for anyone else
-the key keeps its `extension_id` (so saving the list keeps it) with an empty `number` and `name`.
+shows the number, name and label of a target only to someone who may see that extension; for
+anyone else the key keeps its `extension_id` (so saving the list keeps it) with an empty `number`,
+`name` and `label`, and the console shows it as "Hidden extension". Saved again with an empty
+label, such a key keeps the label it had. The preview of a phone's files
+(`GET /api/phones/{id}/config`) shows such a key as an empty key.
 
 ## Message lamps
 

@@ -8552,6 +8552,7 @@
     "target_col": "Destino",
     "target_deleted": "Ramal excluído",
     "target_extension": "{number} {name}",
+    "target_hidden": "Ramal oculto",
     "target_hint": "Somente ramais visíveis para você e para a pessoa deste dispositivo.",
     "target_line": "Linha {line}",
     "target_pick": "Escolha um ramal",

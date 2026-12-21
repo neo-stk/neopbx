@@ -8552,6 +8552,7 @@
     "target_col": "Doel",
     "target_deleted": "Toestel verwijderd",
     "target_extension": "{number} {name}",
+    "target_hidden": "Verborgen toestel",
     "target_hint": "Alleen toestellen die zichtbaar zijn voor jou en voor de persoon van dit apparaat.",
     "target_line": "Lijn {line}",
     "target_pick": "Kies een toestel",

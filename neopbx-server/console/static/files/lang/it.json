@@ -8552,6 +8552,7 @@
     "target_col": "Destinazione",
     "target_deleted": "Interno eliminato",
     "target_extension": "{number} {name}",
+    "target_hidden": "Interno nascosto",
     "target_hint": "Solo interni visibili sia a te sia alla persona di questo dispositivo.",
     "target_line": "Linea {line}",
     "target_pick": "Scegli un interno",

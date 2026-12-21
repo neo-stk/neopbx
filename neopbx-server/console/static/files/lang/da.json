@@ -8552,6 +8552,7 @@
     "target_col": "Mål",
     "target_deleted": "Lokalnummeret er slettet",
     "target_extension": "{number} {name}",
+    "target_hidden": "Skjult lokalnummer",
     "target_hint": "Kun lokalnumre, som både du og enhedens person må se.",
     "target_line": "Linje {line}",
     "target_pick": "Vælg et lokalnummer",
