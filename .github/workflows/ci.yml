@@ -430,7 +430,9 @@ jobs:
 
       # A test server: its data in memory and no fsync, which a service
       # container cannot be told. Each test copies a migrated template
-      # database (storetest), so the account may make databases.
+      # database (storetest), so the account may make databases. A backup
+      # restore holds over 6,000 locks in one transaction, about all the
+      # room a default server has, and the backup tests run two at once.
       - name: Start PostgreSQL
         run: |
           for i in 1 2 3; do
@@ -440,7 +442,8 @@ jobs:
           done
           docker run -d --name neopbx-test-pg -p 5432:5432 --tmpfs /var/lib/postgresql/data \
             -e POSTGRES_USER=neopbx -e POSTGRES_PASSWORD=neopbx -e POSTGRES_DB=neopbx_test \
-            mirror.gcr.io/library/postgres:17-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+            mirror.gcr.io/library/postgres:17-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off \
+            -c max_locks_per_transaction=256
           for _ in $(seq 1 60); do
             docker exec neopbx-test-pg pg_isready -U neopbx -d neopbx_test -h 127.0.0.1 >/dev/null 2>&1 && exit 0
             sleep 1
