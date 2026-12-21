@@ -258,12 +258,15 @@ JOBS = {
     "asterisk": [],
     # The web unit tests read the server's sources and data beside their own:
     # the audit actions of the console's Go code, the permissions, the
-    # provider templates, the phone catalog, the chat widget, and the texts
-    # the desktop app, the extension and the phone app take
+    # provider templates, the phone catalog, the chat widget, the formats
+    # and currencies the console is held to, and the texts the desktop app,
+    # the extension and the phone app take
     "web": [
         WEB,
         "neopbx-server/console/**",
         "neopbx-server/auth/permissions.go",
+        "neopbx-server/humanize/**",
+        "neopbx-server/money/iso4217.go",
         "neopbx-server/providers/templates/**",
         "neopbx-server/provisioning/catalog.go",
         "neopbx-server/widget/assets/**",
