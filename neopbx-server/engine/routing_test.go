@@ -36,6 +36,13 @@ func germany(t *testing.T) *numbering.Plan {
 
 func newRoutingHarness(t *testing.T, change ...func(*Routing)) *routingHarness {
 	t.Helper()
+	return newRoutingHarnessWith(t, nil, change...)
+}
+
+// newRoutingHarnessWith is newRoutingHarness with cfg adjusting the
+// engine's config first.
+func newRoutingHarnessWith(t *testing.T, cfg func(*Config), change ...func(*Routing)) *routingHarness {
+	t.Helper()
 	r := &Routing{
 		Plan: germany(t),
 		Trunks: map[string]Trunk{
@@ -58,7 +65,12 @@ func newRoutingHarness(t *testing.T, change ...func(*Routing)) *routingHarness {
 	for _, fn := range change {
 		fn(r)
 	}
-	h := &routingHarness{harness: newHarness(t, func(c *Config) { c.Routing = StaticRouting{R: r} }), r: r}
+	h := &routingHarness{harness: newHarness(t, func(c *Config) {
+		c.Routing = StaticRouting{R: r}
+		if cfg != nil {
+			cfg(c)
+		}
+	}), r: r}
 	h.alice = Extension{ID: "alice", Number: "201", Name: "Alice", DepartmentID: "d1", OutboundCallerID: "+493023125001"}
 	h.bob = Extension{ID: "bob", Number: "202", Name: "Bob", DepartmentID: "d1"}
 	h.dir.AddExtension(h.alice)

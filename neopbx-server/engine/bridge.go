@@ -27,7 +27,8 @@ type BridgeLink struct {
 	// side whose numbers need a lead digit.
 	SendPrepend string
 	// Exposed lists the internal numbers calls from the other side may
-	// reach ("200-299,301"); "" is every internal number.
+	// reach ("200-299,301"); "" is the numbers of the kinds in
+	// bridgeReaches.
 	Exposed string
 	// LocalID is this server's id. Every call across carries the ids of
 	// the servers it passed (BridgePathHeader), so a call that comes back
@@ -38,8 +39,10 @@ type BridgeLink struct {
 	MaxHops int
 }
 
-// bridgeReaches are the kinds a bridge limited to departments reaches
-// without a list of exposed numbers.
+// bridgeReaches are the kinds a bridge reaches without a list of
+// exposed numbers: the ones people are called at. Paging, intercom,
+// voicemail, conference rooms, parking, fax and every kind not listed
+// here, also one added later, need their number exposed (#472, #2229).
 var bridgeReaches = map[DestinationKind]bool{
 	DestinationExtension: true,
 	"ring_group":         true,
@@ -227,15 +230,12 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		dept = routing.Departments[Ref{Kind: dest.Kind, ID: dest.ID}]
 	}
 	// A bridge limited to departments reaches only their numbers, and
-	// without a list of exposed numbers only the kinds people are called
-	// at: paging, intercom, the voicemail menu and the rest need their
-	// number exposed.
-	if len(t.Departments) > 0 {
-		_, ok := t.Departments[dept]
-		if !ok || (b.Exposed == "" && !bridgeReaches[dest.Kind]) {
-			c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
-			return
-		}
+	// any bridge without a list of exposed numbers only the kinds people
+	// are called at.
+	_, inDept := t.Departments[dept]
+	if (len(t.Departments) > 0 && !inDept) || (b.Exposed == "" && !bridgeReaches[dest.Kind]) {
+		c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
+		return
 	}
 	c.rec.DepartmentID = dept
 	c.caller.countOnTrunk(dept)
