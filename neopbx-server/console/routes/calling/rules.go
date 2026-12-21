@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -474,6 +475,9 @@ type dryRunAnswer struct {
 	// device, extension, site, department or server; "" when each trunk
 	// shows its own number, and for other calls (#1859).
 	CallerIDSource string `json:"caller_id_source"`
+	// Bridge is true when the number goes across a bridge to another
+	// phone system: its prefix and one of the other side's numbers.
+	Bridge bool `json:"bridge"`
 }
 
 type dryRunPassedRule struct {
@@ -524,6 +528,10 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 		}
 	}
 	routing, err := dir.Routing(ctx)
+	if err == nil {
+		// The engine routes with the bridges too (#444).
+		routing, err = bridges.AddTo(ctx, h.d.Store, routing)
+	}
 	if err != nil {
 		routeutil.Internal(w, r, "routing", err)
 		return
@@ -539,6 +547,13 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 	}
 	out := dryRunAnswer{Kind: string(d.Kind), Dialled: d.Dialled, Number: d.Number, Emergency: d.Kind == engine.DecideEmergency,
 		Anonymous: d.Anonymous, RuleID: d.RuleID, Trunks: []dryRunTrunk{}, PassedRules: []dryRunPassedRule{}}
+	// Outbound rules cannot name a bridge: a bridge among the trunks
+	// means the number went to the bridge by its prefix.
+	for _, candidate := range d.Trunks {
+		if t, ok := routing.Trunks[candidate.TrunkID]; ok && t.Bridge != nil && !out.Emergency {
+			out.Bridge = true
+		}
+	}
 	if out.Emergency {
 		_, out.CallerIDSource = routing.EmergencyCallerIDSource(u, dev)
 	}

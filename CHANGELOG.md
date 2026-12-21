@@ -74,6 +74,9 @@
 - A call the server places (a ring of a phone, a meeting's dial-out) waits for its channel to enter
   the application before it dials, instead of trying the dial again for up to a second: on a slow
   machine such a dial no longer fails (#1048).
+- The dry run of call routing (**Try a number**) shows a number with a bridge's prefix going across
+  the bridge, as the engine sends it, with `bridge` true in the answer; it showed it as unknown
+  before (#444).
 
 ---
 

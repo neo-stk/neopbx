@@ -141,6 +141,10 @@ func init() {
 			Name: "dry-run-anonymous", Method: "POST", Path: "/api/outbound-rules/dry-run", Roles: contract.Roles("owner"),
 			Body: map[string]any{"extension_id": "{ext200}", "number": "#31#03023125999"},
 		},
+		contract.Case{
+			Name: "dry-run-bridge", Method: "POST", Path: "/api/outbound-rules/dry-run", Roles: contract.Roles("owner"),
+			Body: map[string]any{"extension_id": "{ext200}", "number": "95201"},
+		},
 		contract.Case{Name: "emergency", Path: "/api/emergency"},
 		contract.Case{Name: "emergency-numbers", Path: "/api/emergency/numbers"},
 		contract.Case{

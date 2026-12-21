@@ -3170,6 +3170,7 @@
     "trunks_required": "Ajoutez au moins un trunk.",
     "trunks_title": "Trunks",
     "try_anonymous": "Masquer le numéro de l'appelant",
+    "try_bridge": "Passe par un pont vers un autre système téléphonique.",
     "try_caller_id": "numéro présenté {number}",
     "try_caller_id_own_line": "numéro présenté : le numéro propre de la ligne, elle ne peut pas en envoyer un autre",
     "try_device": "Téléphone",

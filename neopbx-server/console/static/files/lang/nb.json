@@ -3170,6 +3170,7 @@
     "trunks_required": "Legg til minst én trunk.",
     "trunks_title": "Trunker",
     "try_anonymous": "Skjul innringerens nummer",
+    "try_bridge": "Går over en bro til et annet telefonsystem.",
     "try_caller_id": "vist nummer {number}",
     "try_caller_id_own_line": "vist nummer: linjens eget nummer, den kan ikke sende et annet",
     "try_device": "Telefon",

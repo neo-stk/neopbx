@@ -75451,7 +75451,7 @@
       },
       "DryRun": {
         "type": "object",
-        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning", "caller_id_source"],
+        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning", "caller_id_source", "bridge"],
         "additionalProperties": false,
         "properties": {
           "kind": {
@@ -75494,6 +75494,10 @@
             "type": "string",
             "enum": ["device", "extension", "site", "department", "server", ""],
             "description": "Where an emergency call's caller ID comes from; empty when each trunk shows its own number, and for other calls."
+          },
+          "bridge": {
+            "type": "boolean",
+            "description": "True when the number goes across a bridge to another phone system: a bridge's prefix and one of the other side's numbers. The bridge is the one trunk in trunks."
           }
         },
         "description": "What a number dialled by an extension would do. Nothing is dialled."

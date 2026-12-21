@@ -3170,6 +3170,7 @@
     "trunks_required": "Aggiungi almeno un trunk.",
     "trunks_title": "Trunk",
     "try_anonymous": "Nascondi il numero del chiamante",
+    "try_bridge": "Passa attraverso un ponte verso un altro centralino.",
     "try_caller_id": "numero chiamante {number}",
     "try_caller_id_own_line": "numero chiamante: il numero della linea, non può inviarne un altro",
     "try_device": "Telefono",

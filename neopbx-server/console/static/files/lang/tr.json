@@ -3170,6 +3170,7 @@
     "trunks_required": "En az bir trunk ekleyin.",
     "trunks_title": "Trunk'lar",
     "try_anonymous": "Arayanın numarasını gizle",
+    "try_bridge": "Bir köprü üzerinden başka bir telefon sistemine gider.",
     "try_caller_id": "gösterilen numara {number}",
     "try_caller_id_own_line": "gösterilen numara: hattın kendi numarası, başka numara gönderemez",
     "try_device": "Telefon",

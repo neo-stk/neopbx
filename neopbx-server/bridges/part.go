@@ -135,23 +135,56 @@ func (r *Routing) Reload() {
 }
 
 func (r *Routing) load(ctx context.Context) {
-	list, _, err := List(ctx, r.db, 1000000, 0)
+	trunks, err := engineTrunks(ctx, r.db)
 	if err != nil {
 		logging.Logf("bridges", "WARN: the bridges could not be read; calls keep the last reading: %v", err)
 		return
 	}
-	id, err := ServerID(ctx, r.db)
+	r.mu.Lock()
+	r.trunks, r.cached = trunks, nil
+	r.mu.Unlock()
+}
+
+// engineTrunks reads every bridge as the engine routes over it.
+func engineTrunks(ctx context.Context, db *store.DB) ([]engine.Trunk, error) {
+	list, _, err := List(ctx, db, 1000000, 0)
 	if err != nil {
-		logging.Logf("bridges", "WARN: this server's id could not be read: %v", err)
-		return
+		return nil, err
+	}
+	id, err := ServerID(ctx, db)
+	if err != nil {
+		return nil, err
 	}
 	trunks := make([]engine.Trunk, 0, len(list))
 	for _, b := range list {
 		trunks = append(trunks, EngineTrunk(b, id))
 	}
-	r.mu.Lock()
-	r.trunks, r.cached = trunks, nil
-	r.mu.Unlock()
+	return trunks, nil
+}
+
+// AddTo returns base with the bridges as they are stored now, for the
+// dry run of call routing, which must route as the engine does (#444).
+func AddTo(ctx context.Context, db *store.DB, base *engine.Routing) (*engine.Routing, error) {
+	if base == nil {
+		return nil, nil
+	}
+	trunks, err := engineTrunks(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return withTrunks(base, trunks), nil
+}
+
+func withTrunks(base *engine.Routing, trunks []engine.Trunk) *engine.Routing {
+	out := *base
+	out.Trunks = make(map[string]engine.Trunk, len(base.Trunks)+len(trunks))
+	for id, t := range base.Trunks {
+		out.Trunks[id] = t
+	}
+	for _, t := range trunks {
+		out.Trunks[t.ID] = t
+	}
+	return &out
 }
 
 // Routing returns the source's routing with the bridges added.
@@ -165,14 +198,6 @@ func (r *Routing) Routing(ctx context.Context) (*engine.Routing, error) {
 	if r.cached != nil && r.base == base {
 		return r.cached, nil
 	}
-	out := *base
-	out.Trunks = make(map[string]engine.Trunk, len(base.Trunks)+len(r.trunks))
-	for id, t := range base.Trunks {
-		out.Trunks[id] = t
-	}
-	for _, t := range r.trunks {
-		out.Trunks[t.ID] = t
-	}
-	r.base, r.cached = base, &out
+	r.base, r.cached = base, withTrunks(base, r.trunks)
 	return r.cached, nil
 }

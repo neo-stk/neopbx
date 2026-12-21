@@ -3170,6 +3170,7 @@
     "trunks_required": "请至少添加一条中继。",
     "trunks_title": "中继",
     "try_anonymous": "隐藏来电号码",
+    "try_bridge": "经由桥接到另一套电话系统。",
     "try_caller_id": "显示号码 {number}",
     "try_caller_id_own_line": "显示号码：线路自己的号码，无法发送其他号码",
     "try_device": "电话",

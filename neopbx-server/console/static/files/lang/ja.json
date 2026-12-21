@@ -3170,6 +3170,7 @@
     "trunks_required": "トランクを 1 本以上追加してください。",
     "trunks_title": "トランク",
     "try_anonymous": "発信者番号を非通知にする",
+    "try_bridge": "ブリッジを通って別の電話システムへ発信します。",
     "try_caller_id": "通知番号 {number}",
     "try_caller_id_own_line": "通知番号：回線自体の番号。別の番号は送れません",
     "try_device": "電話機",

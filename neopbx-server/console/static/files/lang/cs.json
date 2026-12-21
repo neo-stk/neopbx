@@ -3170,6 +3170,7 @@
     "trunks_required": "Přidejte alespoň jeden trunk.",
     "trunks_title": "Trunky",
     "try_anonymous": "Skrýt číslo volajícího",
+    "try_bridge": "Jde přes most do jiného telefonního systému.",
     "try_caller_id": "zobrazované číslo {number}",
     "try_caller_id_own_line": "zobrazované číslo: vlastní číslo linky, jiné poslat nemůže",
     "try_device": "Telefon",

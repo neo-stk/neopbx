@@ -3170,6 +3170,7 @@
     "trunks_required": "Lisää vähintään yksi trunk.",
     "trunks_title": "Trunkit",
     "try_anonymous": "Piilota soittajan numero",
+    "try_bridge": "Kulkee sillan kautta toiseen puhelinjärjestelmään.",
     "try_caller_id": "näytettävä numero {number}",
     "try_caller_id_own_line": "näytettävä numero: linjan oma numero, se ei voi lähettää muuta",
     "try_device": "Puhelin",

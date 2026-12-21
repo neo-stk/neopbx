@@ -80,6 +80,9 @@ the connected line. Outbound rules, number blocks on outside numbers and the cal
 trunks do not apply: a bridge call is an internal call to the other side. An extension barred from
 outside calls may still call across. Emergency calls never use a bridge.
 
+The dry run of call routing (**Try a number**, `POST /api/outbound-rules/dry-run`) decides the
+same way: such a number answers `outbound` with the bridge as its one trunk and `bridge` true.
+
 **In.** A call over a bridge goes to the number in the request URI. The engine refuses it when:
 
 - the bridge does not take calls (`inbound` off or the bridge off),
@@ -174,6 +177,5 @@ Sales only).
 ## What is not there yet
 
 - Outbound rules cannot name a bridge; a bridge is reached by its prefix only (#443).
-- The dry run of call routing does not show bridges (#444).
 - BLF and presence across a bridge (#445).
 - The bridge sheet has no codec list; the API and the command line set it (#446).

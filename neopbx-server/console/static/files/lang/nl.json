@@ -3170,6 +3170,7 @@
     "trunks_required": "Voeg minstens één trunk toe.",
     "trunks_title": "Trunks",
     "try_anonymous": "Nummer van de beller verbergen",
+    "try_bridge": "Gaat via een brug naar een ander telefoonsysteem.",
     "try_caller_id": "weergegeven nummer {number}",
     "try_caller_id_own_line": "weergegeven nummer: het eigen nummer van de lijn, een ander kan ze niet doorgeven",
     "try_device": "Toestel",

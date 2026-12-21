@@ -35,6 +35,7 @@
     "json": {
      "data": {
       "anonymous": true,
+      "bridge": false,
       "caller_id_source": "",
       "caller_id_warning": false,
       "destination": null,

@@ -3170,6 +3170,7 @@
     "trunks_required": "Add at least one trunk.",
     "trunks_title": "Trunks",
     "try_anonymous": "Hide the caller's number",
+    "try_bridge": "Goes across a bridge to another phone system.",
     "try_caller_id": "caller ID {number}",
     "try_caller_id_own_line": "caller ID: the line's own number, it cannot send another",
     "try_device": "Phone",

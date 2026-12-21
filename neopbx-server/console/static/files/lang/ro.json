@@ -3170,6 +3170,7 @@
     "trunks_required": "Adaugă cel puțin un trunk.",
     "trunks_title": "Trunkuri",
     "try_anonymous": "Ascunde numărul apelantului",
+    "try_bridge": "Trece printr-o punte către alt sistem telefonic.",
     "try_caller_id": "număr afișat {number}",
     "try_caller_id_own_line": "număr afișat: numărul propriu al liniei, nu poate trimite altul",
     "try_device": "Telefon",
