@@ -78,6 +78,10 @@ func (c *Client) Originate(ctx context.Context, req asterisk.OriginateRequest) (
 		}
 		return w.model(), nil
 	}
+	// Registered before the create request: StasisStart can come before
+	// its answer.
+	entered := c.awaitStart(req.ID)
+	defer c.forgetStart(req.ID)
 	var w wireChannel
 	if err := c.do(ctx, "create channel", http.MethodPost, "channels/create", q, body, &w, nil); err != nil {
 		if noAnswer(err) {
@@ -92,18 +96,80 @@ func (c *Client) Originate(ctx context.Context, req asterisk.OriginateRequest) (
 	if req.Timeout > 0 {
 		dq.Set("timeout", seconds(req.Timeout))
 	}
-	if err := c.dialChannel(ctx, req.ID, dq); err != nil {
+	var err error
+	if c.waitStart(ctx, entered) {
+		err = c.do(ctx, "dial channel", http.MethodPost, ch(req.ID)+"/dial", dq, nil, nil, nil)
+	} else {
+		err = c.dialChannel(ctx, req.ID, dq)
+	}
+	if err != nil {
 		c.hangUpLater(req.ID)
 		return asterisk.Channel{}, err
 	}
 	return w.model(), nil
 }
 
-// dialChannel dials a channel made with channels/create. Asterisk answers the
-// create request before the channel has entered the application, and a
-// dial in that moment fails with 409 "Channel not in Stasis application";
-// the call tests saw it on a busy machine. The dial is tried again with a
-// short, growing pause for up to a second, or until ctx ends.
+// awaitStart registers a channel whose StasisStart Originate waits for.
+// The returned channel closes when it arrives.
+func (c *Client) awaitStart(id asterisk.ChannelID) chan struct{} {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	if c.starting == nil {
+		c.starting = map[asterisk.ChannelID]chan struct{}{}
+	}
+	done := make(chan struct{})
+	c.starting[id] = done
+	return done
+}
+
+func (c *Client) forgetStart(id asterisk.ChannelID) {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	delete(c.starting, id)
+}
+
+// started is called by the event reader with every StasisStart.
+func (c *Client) started(id asterisk.ChannelID) {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	if done, ok := c.starting[id]; ok {
+		close(done)
+		delete(c.starting, id)
+	}
+}
+
+// waitStart waits for the StasisStart of a channel made with
+// channels/create. Asterisk answers the create request before the channel
+// has entered the application, and a dial in that moment fails with 409
+// "Channel not in Stasis application" (the call tests saw it on a busy
+// machine). It waits while the event connection is up, until ctx ends
+// or for Config.RequestTimeout, and reports whether StasisStart came.
+func (c *Client) waitStart(ctx context.Context, entered <-chan struct{}) bool {
+	select {
+	case <-entered:
+		return true
+	default:
+	}
+	if !c.eventsUp.Load() {
+		return false
+	}
+	t := c.clock.NewTimer(c.cfg.RequestTimeout)
+	defer t.Stop()
+	select {
+	case <-entered:
+		return true
+	case <-t.C():
+		return false
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// dialChannel dials a channel made with channels/create whose StasisStart
+// the client did not see: the event connection was down or the event got
+// lost. A dial that fails with 409 "Channel not in Stasis application" is
+// tried again with a short, growing pause for up to a second, or until ctx
+// ends.
 func (c *Client) dialChannel(ctx context.Context, id asterisk.ChannelID, q url.Values) error {
 	pause := 5 * time.Millisecond
 	deadline := c.clock.Now().Add(time.Second)

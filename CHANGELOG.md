@@ -64,6 +64,16 @@
 - Images, server builds, sound packs, the speech engine and meeting dial-in download from
   `ghcr.io/neo-stk` again: the organisation is called neo-stk now, and the registry answers the
   old paths with 403 (#2505).
+- The number plan answers for a department range of any length: a range of more than a million
+  numbers no longer shows an error, no request walks the whole space, and the free runs come a page
+  at a time (`runs_limit`, `runs_offset` and `ranges_total` on `GET /api/numbers/space`). A
+  department the account cannot see answers 404 there, as elsewhere (#373).
+- A recording track that started in the moment before a server restart is no longer left out of the
+  file: the new server starts it when it was asked for, mutes it when the recording is paused, and
+  asks for the recording of a stereo track whose channel came up during the restart (#2140).
+- A call the server places (a ring of a phone, a meeting's dial-out) waits for its channel to enter
+  the application before it dials, instead of trying the dial again for up to a second: on a slow
+  machine such a dial no longer fails (#1048).
 
 ---
 
