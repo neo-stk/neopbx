@@ -3109,6 +3109,7 @@
     "loading": "Načítání pravidel…",
     "max_length": "Nejvýše",
     "min_length": "Nejméně",
+    "more_items": "{count} dalších",
     "move_down": "Posunout {name} dolů",
     "move_failed": "Pořadí se nepodařilo uložit.",
     "move_up": "Posunout {name} nahoru",

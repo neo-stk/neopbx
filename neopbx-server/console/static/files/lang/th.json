@@ -3109,6 +3109,7 @@
     "loading": "กำลังโหลดกฎ…",
     "max_length": "ไม่เกิน",
     "min_length": "อย่างน้อย",
+    "more_items": "อีก {count} รายการ",
     "move_down": "เลื่อน {name} ลง",
     "move_failed": "บันทึกลำดับไม่ได้",
     "move_up": "เลื่อน {name} ขึ้น",

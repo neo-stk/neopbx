@@ -331,7 +331,7 @@ describe('EmergencyTab', () => {
 		);
 		render(EmergencyTab, { trunks: trunks.map((x) => ({ ...x, enabled: false })), departments: [] });
 		expect(await screen.findByText('Emergency calls cannot go out')).toBeInTheDocument();
-		expect(screen.getByText('110, 112')).toBeInTheDocument();
+		expect(screen.getByText('110 and 112')).toBeInTheDocument();
 		expect(screen.queryByText(/goes out over/)).toBeNull();
 	});
 
@@ -387,7 +387,7 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'Dialling these internal numbers calls the emergency services, so nobody reaches what has them: 9112 (112), 9110 (110). Give them other numbers.'
+				'Dialling these internal numbers calls the emergency services, so nobody reaches what has them: 9112 (112) and 9110 (110). Give them other numbers.'
 			)
 		).toBeInTheDocument();
 	});
@@ -511,7 +511,7 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'These dial codes call the emergency services, so their features never run: *31#5 (Away), *4 (Leave a message).',
+				'These dial codes call the emergency services, so their features never run: *31#5 (Away) and *4 (Leave a message).',
 				{ exact: false }
 			)
 		).toBeInTheDocument();

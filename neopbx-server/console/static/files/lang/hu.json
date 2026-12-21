@@ -3109,6 +3109,7 @@
     "loading": "Szabályok betöltése…",
     "max_length": "Legfeljebb",
     "min_length": "Legalább",
+    "more_items": "{count} további",
     "move_down": "{name} lejjebb",
     "move_failed": "A sorrendet nem sikerült menteni.",
     "move_up": "{name} feljebb",

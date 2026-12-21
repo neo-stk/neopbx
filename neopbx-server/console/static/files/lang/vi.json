@@ -3109,6 +3109,7 @@
     "loading": "Đang tải quy tắc…",
     "max_length": "Tối đa",
     "min_length": "Ít nhất",
+    "more_items": "{count} mục khác",
     "move_down": "Chuyển {name} xuống",
     "move_failed": "Không lưu được thứ tự.",
     "move_up": "Chuyển {name} lên",

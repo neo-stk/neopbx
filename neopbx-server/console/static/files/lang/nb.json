@@ -3109,6 +3109,7 @@
     "loading": "Laster inn regler…",
     "max_length": "Høyst",
     "min_length": "Minst",
+    "more_items": "{count} til",
     "move_down": "Flytt {name} ned",
     "move_failed": "Rekkefølgen kunne ikke lagres.",
     "move_up": "Flytt {name} opp",

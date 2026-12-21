@@ -3109,6 +3109,7 @@
     "loading": "Regels laden…",
     "max_length": "Hoogstens",
     "min_length": "Minstens",
+    "more_items": "{count} andere",
     "move_down": "{name} omlaag",
     "move_failed": "De volgorde kon niet worden opgeslagen.",
     "move_up": "{name} omhoog",

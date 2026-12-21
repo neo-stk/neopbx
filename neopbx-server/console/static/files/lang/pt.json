@@ -3109,6 +3109,7 @@
     "loading": "A carregar regras…",
     "max_length": "No máximo",
     "min_length": "Pelo menos",
+    "more_items": "mais {count}",
     "move_down": "Descer {name}",
     "move_failed": "Não foi possível guardar a ordem.",
     "move_up": "Subir {name}",

@@ -3109,6 +3109,7 @@
     "loading": "Memuat aturan…",
     "max_length": "Paling banyak",
     "min_length": "Paling sedikit",
+    "more_items": "{count} lainnya",
     "move_down": "Pindahkan {name} ke bawah",
     "move_failed": "Urutan tidak dapat disimpan.",
     "move_up": "Pindahkan {name} ke atas",

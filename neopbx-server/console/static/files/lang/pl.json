@@ -3109,6 +3109,7 @@
     "loading": "Wczytywanie reguł…",
     "max_length": "Najwyżej",
     "min_length": "Co najmniej",
+    "more_items": "{count} więcej",
     "move_down": "Przesuń {name} w dół",
     "move_failed": "Nie udało się zapisać kolejności.",
     "move_up": "Przesuń {name} w górę",

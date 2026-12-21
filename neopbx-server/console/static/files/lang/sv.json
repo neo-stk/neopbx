@@ -3109,6 +3109,7 @@
     "loading": "Läser in regler…",
     "max_length": "Högst",
     "min_length": "Minst",
+    "more_items": "{count} till",
     "move_down": "Flytta ned {name}",
     "move_failed": "Ordningen kunde inte sparas.",
     "move_up": "Flytta upp {name}",

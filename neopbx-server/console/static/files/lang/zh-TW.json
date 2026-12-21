@@ -3109,6 +3109,7 @@
     "loading": "正在載入規則…",
     "max_length": "最多",
     "min_length": "至少",
+    "more_items": "另外 {count} 項",
     "move_down": "將 {name} 下移",
     "move_failed": "無法儲存順序。",
     "move_up": "將 {name} 上移",

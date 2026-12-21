@@ -3109,6 +3109,7 @@
     "loading": "Kurallar yükleniyor…",
     "max_length": "En fazla",
     "min_length": "En az",
+    "more_items": "{count} tane daha",
     "move_down": "{name} aşağı taşı",
     "move_failed": "Sıra kaydedilemedi.",
     "move_up": "{name} yukarı taşı",

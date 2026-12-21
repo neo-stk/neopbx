@@ -3109,6 +3109,7 @@
     "loading": "Regeln werden geladen…",
     "max_length": "Höchstens",
     "min_length": "Mindestens",
+    "more_items": "{count} weitere",
     "move_down": "{name} nach unten",
     "move_failed": "Die Reihenfolge konnte nicht gespeichert werden.",
     "move_up": "{name} nach oben",

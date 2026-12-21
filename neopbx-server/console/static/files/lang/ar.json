@@ -3109,6 +3109,7 @@
     "loading": "جارٍ تحميل القواعد…",
     "max_length": "على الأكثر",
     "min_length": "على الأقل",
+    "more_items": "{count} أخرى",
     "move_down": "نقل {name} لأسفل",
     "move_failed": "تعذر حفظ الترتيب.",
     "move_up": "نقل {name} لأعلى",

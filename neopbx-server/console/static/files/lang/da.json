@@ -3109,6 +3109,7 @@
     "loading": "Indlæser regler…",
     "max_length": "Højst",
     "min_length": "Mindst",
+    "more_items": "{count} flere",
     "move_down": "Flyt {name} ned",
     "move_failed": "Rækkefølgen kunne ikke gemmes.",
     "move_up": "Flyt {name} op",

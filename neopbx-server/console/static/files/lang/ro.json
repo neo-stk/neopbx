@@ -3109,6 +3109,7 @@
     "loading": "Se încarcă regulile…",
     "max_length": "Cel mult",
     "min_length": "Cel puțin",
+    "more_items": "încă {count}",
     "move_down": "Mută {name} în jos",
     "move_failed": "Ordinea nu a putut fi salvată.",
     "move_up": "Mută {name} în sus",

@@ -10,6 +10,7 @@ import { setCsrfToken } from '../../../src/lib/api/client.ts';
 import { getDepartment } from '../../../src/lib/api/departments.ts';
 import { removeSecondFactor, type Session } from '../../../src/lib/api/users.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import LinesThatCannotHide from '../../../src/lib/callrules/LinesThatCannotHide.svelte';
 import PanelAccessEditor from '../../../src/lib/people/PanelAccessEditor.svelte';
 import PasswordLinkView from '../../../src/lib/people/PasswordLinkView.svelte';
 import SessionsList from '../../../src/lib/people/SessionsList.svelte';
@@ -35,6 +36,20 @@ afterEach(() => {
 
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+describe('LinesThatCannotHide', () => {
+	test("joins the line names with the console language's own separator and word (#349)", () => {
+		setStrings('ar', 'rtl', { callrules: { lines_cannot_hide: '{lines}' } } as unknown as Strings);
+		render(LinesThatCannotHide, {
+			lines: [
+				{ id: '1', name: 'Alpha' },
+				{ id: '2', name: 'Beta' }
+			]
+		});
+		expect(screen.getByText(/^Alpha\s\S+\s?Beta$/)).toBeInTheDocument();
+		expect(screen.queryByText(/,/)).not.toBeInTheDocument();
+	});
+});
 
 describe('DepartmentSheet', () => {
 	async function edit(canEdit: boolean, response: Response, lines: { id: string; name: string }[] = []) {
@@ -126,7 +141,7 @@ describe('DepartmentSheet', () => {
 			{ id: '7', name: 'No hiding line' },
 			{ id: '', name: '' }
 		]);
-		const named = en.callrules.lines_cannot_hide.replace('{lines}', 'No hiding line, ');
+		const named = en.callrules.lines_cannot_hide.replace('{lines}', 'No hiding line and ');
 		expect(screen.queryByText(named, { exact: false })).not.toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('checkbox', { name: /Hide the number on outside calls/ }));
 		expect(await screen.findByText(named, { exact: false })).toBeInTheDocument();

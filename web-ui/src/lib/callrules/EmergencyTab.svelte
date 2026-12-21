@@ -19,7 +19,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
-	import { formatPhone, formatWords, regionName } from '#lib/i18n/format.ts';
+	import { formatNumber, formatPhone, formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencySiteCallerText, emergencyStatement } from '#lib/lines/lines.ts';
@@ -106,7 +106,11 @@
 	const gap = $derived(serverRoute?.gap ?? '');
 	/** Up to ten items and how many more, for the grouped clash lines */
 	const firstTen = (items: string[]) =>
-		items.length > 10 ? `${items.slice(0, 10).join(', ')}, +${items.length - 10}` : items.join(', ');
+		formatWords(
+			items.length > 10
+				? [...items.slice(0, 10), t('callrules.more_items', { count: formatNumber(items.length - 10) })]
+				: items
+		);
 	const moreCallers = $derived(emergency ? emergency.callers_total - emergency.callers.length : 0);
 	// A site with its own country (P156): what its emergency numbers go
 	// out over, and which of them still reach someone when that line is
@@ -238,7 +242,7 @@
 	{/if}
 {/snippet}
 
-{#snippet numbersValue()}{(emergency?.numbers ?? []).join(', ')}{/snippet}
+{#snippet numbersValue()}{formatWords(emergency?.numbers ?? [])}{/snippet}
 {#snippet deptCell(r: Row)}{r.department.name}{/snippet}
 {#snippet trunkCell(r: Row)}{#if r.own?.trunk_id}{trunkName(r.own.trunk_id)}{:else}<Empty
 			word={t('callrules.emergency_server_value')}

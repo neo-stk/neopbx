@@ -3109,6 +3109,7 @@
     "loading": "Ladataan sääntöjä…",
     "max_length": "Enintään",
     "min_length": "Vähintään",
+    "more_items": "{count} muuta",
     "move_down": "Siirrä alas: {name}",
     "move_failed": "Järjestystä ei voitu tallentaa.",
     "move_up": "Siirrä ylös: {name}",

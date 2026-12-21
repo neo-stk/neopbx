@@ -3109,6 +3109,7 @@
     "loading": "Chargement des règles…",
     "max_length": "Au plus",
     "min_length": "Au moins",
+    "more_items": "{count} autres",
     "move_down": "Descendre {name}",
     "move_failed": "Impossible d'enregistrer l'ordre.",
     "move_up": "Monter {name}",

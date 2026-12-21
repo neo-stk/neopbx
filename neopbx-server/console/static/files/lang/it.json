@@ -3109,6 +3109,7 @@
     "loading": "Caricamento delle regole…",
     "max_length": "Al massimo",
     "min_length": "Almeno",
+    "more_items": "altri {count}",
     "move_down": "Sposta giù {name}",
     "move_failed": "Impossibile salvare l'ordine.",
     "move_up": "Sposta su {name}",

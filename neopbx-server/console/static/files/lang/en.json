@@ -3109,6 +3109,7 @@
     "loading": "Loading rules…",
     "max_length": "Longest",
     "min_length": "Shortest",
+    "more_items": "{count} more",
     "move_down": "Move {name} down",
     "move_failed": "The order could not be saved.",
     "move_up": "Move {name} up",

@@ -3109,6 +3109,7 @@
     "loading": "규칙을 불러오는 중…",
     "max_length": "최대",
     "min_length": "최소",
+    "more_items": "외 {count}개",
     "move_down": "{name} 아래로",
     "move_failed": "순서를 저장하지 못했습니다.",
     "move_up": "{name} 위로",
