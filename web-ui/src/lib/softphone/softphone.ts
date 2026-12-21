@@ -95,8 +95,14 @@ export interface SoftphoneDeps {
 	 * without one the softphone's own reading does (P84a).
 	 */
 	checkEmergency?: (number: string, deviceId: string | null, signal: AbortSignal) => Promise<boolean>;
-	/** Sends a call's quality summary when it ends (an answered call only). */
-	reportQuality?: (call: CallSnapshot, summary: QualitySummary, deviceId: string) => void;
+	/**
+	 * Sends a call's quality summary when it ends (an answered call only).
+	 * leaving: the page goes away with the call (#651), so the request has
+	 * to outlive it.
+	 */
+	reportQuality?: (call: CallSnapshot, summary: QualitySummary, deviceId: string, leaving: boolean) => void;
+	/** Calls fn when the page goes away (pagehide). Returns the unsubscribe. */
+	onPageHide?: (fn: () => void) => () => void;
 	now?: () => number;
 }
 
@@ -184,6 +190,8 @@ interface Call {
 	emergency: boolean;
 	/** The far end took the call's REFER (202): a hang-up from there now is the transfer's (#2492). */
 	referAccepted: boolean;
+	/** The quality summary went out already, as the page went away (#651). */
+	summarySent: boolean;
 }
 
 /**
@@ -435,6 +443,7 @@ export class Softphone {
 		this.cleanups.push(this.deps.owner.onChange((s) => this.ownerChanged(s)));
 		this.cleanups.push(this.deps.media.onDeviceChange(() => void this.loadDevices()));
 		if (this.deps.onNetworkChange) this.cleanups.push(this.deps.onNetworkChange(() => this.networkChanged()));
+		if (this.deps.onPageHide) this.cleanups.push(this.deps.onPageHide(() => this.pageHidden()));
 		void this.loadDevices();
 		void this.deps.media.permission().then((p) => {
 			if (this.microphone === 'unknown') {
@@ -986,7 +995,8 @@ export class Softphone {
 			quality: null,
 			moving: false,
 			emergency: false,
-			referAccepted: false
+			referAccepted: false,
+			summarySent: false
 		};
 		this.calls.set(c.id, c);
 		this.order.push(c.id);
@@ -1888,14 +1898,25 @@ export class Softphone {
 		return changed;
 	}
 
-	private sendSummary(c: Call) {
-		if (c.answeredAt === null || !this.deps.reportQuality || !this.creds) return;
+	private sendSummary(c: Call, leaving = false) {
+		if (c.summarySent || c.answeredAt === null || !this.deps.reportQuality || !this.creds) return;
 		const summary = c.tracker.summary((c.endedAt ?? this.now()) - c.answeredAt);
 		if (!summary) return;
+		c.summarySent = true;
 		try {
-			this.deps.reportQuality(this.callSnapshot(c), summary, this.creds.device_id);
+			this.deps.reportQuality(this.callSnapshot(c), summary, this.creds.device_id, leaving);
 		} catch {
 			// a summary that cannot be sent is no reason to break the call's end
 		}
+	}
+
+	/**
+	 * The page goes away (the tab or the browser closes, a reload) with
+	 * calls up: their summaries go now, as far as they got, since the
+	 * calls end with the page (#651). Once sent, a call sends none at its
+	 * end.
+	 */
+	private pageHidden() {
+		for (const c of this.liveCalls()) this.sendSummary(c, true);
 	}
 }

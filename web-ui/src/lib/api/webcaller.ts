@@ -52,12 +52,17 @@ export type CallQualityReport = QualitySummary & {
 	direction: 'incoming' | 'outgoing';
 };
 
-/** Stores a call's quality summary on the device's leg; 404 while the server has no answered call of the device that fits. */
-export function reportCallQuality(report: CallQualityReport): Promise<CallQuality> {
+/**
+ * Stores a call's quality summary on the device's leg; 404 while the
+ * server has no answered call of the device that fits. keepalive: the
+ * request outlives the page (#651).
+ */
+export function reportCallQuality(report: CallQualityReport, keepalive = false): Promise<CallQuality> {
 	return api(wrapped(CallQuality), '/api/webcaller/quality', {
 		method: 'POST',
 		body: report,
-		activity: false
+		activity: false,
+		keepalive
 	});
 }
 

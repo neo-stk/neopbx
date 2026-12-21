@@ -66,6 +66,29 @@ async function flowing(pc: FakePC, seconds: number) {
 
 const call = () => phone.snapshot().calls[0]!;
 
+describe('the page goes away during a call (#651)', () => {
+	test('sends the summary as far as the call got, as a request that outlives the page, and none again at the end', async () => {
+		let hide: (() => void) | null = null;
+		r.deps.onPageHide = (fn) => {
+			hide = fn;
+			return () => (hide = null);
+		};
+		const { s, pc } = await inCall();
+		const sent: boolean[] = [];
+		r.deps.reportQuality = (call, summary, device, leaving) => {
+			reports.push({ call, summary, device });
+			sent.push(leaving);
+		};
+		await flowing(pc, 10);
+		hide!();
+		expect(sent).toEqual([true]);
+		expect(reports[0]!.summary.duration_ms).toBeGreaterThanOrEqual(10_000);
+		expect(reports[0]!.call.state).not.toBe('ended');
+		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(sent).toEqual([true]);
+	});
+});
+
 describe('a socket that breaks during a call', () => {
 	test('says since when it reconnects, keeps the call and recovers it over the new socket', async () => {
 		const { s, pc } = await inCall();
