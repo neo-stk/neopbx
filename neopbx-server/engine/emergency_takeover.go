@@ -42,7 +42,8 @@ const recheckEvery = 3 * time.Second
 //     number whose line neither the place nor a live leg has reached, the
 //     line's other server first when the place or a leg says it is still
 //     to try.
-//  6. The call ends only when no hop is left, or by the hop's ring time.
+//  6. The call ends only when no hop is left, or by the last hop's ring
+//     time; a hop with another to go is left at its ring time (#2264).
 func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app asterisk.Application) bool {
 	if !resumesAsDial(s) {
 		return false
@@ -190,7 +191,12 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		"lines_left", len(rest), "other_server", o.second != nil, "line_legs", len(o.lineLegs()),
 		"not_in_snapshot", len(unnamed), "doubtful", len(doubtful))
 
-	// Rule 4: each live leg's ring time; the dial gives up at the latest
+	// Rule 4: each live leg's ring time; the dial gives up, or moves on to
+	// its next hop, at the latest
+	ring := e.cfg.OutboundRingTimeout
+	if r := o.lineRing(c); r > 0 {
+		ring = r
+	}
 	var ends time.Time
 	unread := false
 	for _, l := range o.lineLegs() {
@@ -200,9 +206,10 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 			end = s.Dial.Ends
 		default:
 			// A leg the snapshot does not name, or the hop of an older
-			// snapshot: its own start
+			// snapshot: its own start, with the emergency ring time while
+			// another hop is to go (#2264)
 			if !l.StartedAt.IsZero() {
-				end = l.StartedAt.Add(e.cfg.OutboundRingTimeout)
+				end = l.StartedAt.Add(ring)
 			}
 		}
 		if end.After(ends) {
@@ -341,7 +348,17 @@ func (e *Engine) legOnSecond(l *Leg) bool {
 	ctx, cancel := e.command()
 	ch, err := e.port.Channel(ctx, l.Channel)
 	cancel()
-	return err == nil && strings.HasSuffix(strings.TrimPrefix(ch.Endpoint(), "PJSIP/"), SecondServerSuffix)
+	if err != nil {
+		return false
+	}
+	// The suffix after the line's id: line 2's own endpoint, trk-2, is
+	// no second server
+	ep := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
+	if _, after, ok := strings.Cut(ep, "@"); ok {
+		ep = after
+	}
+	id, ok := strings.CutPrefix(ep, TrunkEndpointPrefix)
+	return ok && strings.HasSuffix(id, SecondServerSuffix)
 }
 
 // builtFor is whom an emergency route was built for.
