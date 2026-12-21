@@ -31,6 +31,41 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+describe('sign-out (#1834)', () => {
+	test('ends the calls and waits until their hang-ups are answered; a ringing call is left', async () => {
+		await registered();
+		const id = await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		const ringing = r.ua().ring('204');
+		r.ua().unsettled = true;
+		let done = false;
+		const ending = phone.endCalls().then(() => (done = true));
+		expect(s.did).toContain('hangup');
+		expect(ringing.did).toEqual([]);
+		expect(phone.snapshot().calls.find((c) => c.id === id)).toMatchObject({ state: 'ended', end: 'local' });
+		await settle();
+		expect(done).toBe(false);
+		r.ua().settle();
+		await ending;
+		expect(done).toBe(true);
+	});
+
+	test('waits at most the limit for the answers', async () => {
+		vi.useFakeTimers();
+		await registered();
+		await phone.call('202');
+		r.ua().sessions[0]!.emit('confirmed');
+		r.ua().unsettled = true;
+		let done = false;
+		void phone.endCalls(5000).then(() => (done = true));
+		await vi.advanceTimersByTimeAsync(4900);
+		expect(done).toBe(false);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(done).toBe(true);
+	});
+});
+
 describe('registration', () => {
 	test('fetches credentials, opens the socket of its device and registers', async () => {
 		const states: string[] = [];
@@ -776,6 +811,51 @@ describe('calls', () => {
 			['ended', 'transferred'],
 			['ended', 'transferred']
 		]);
+	});
+
+	test('a hang-up from the far end after it took the REFER ends the call as transferred, before the NOTIFY (#2492)', async () => {
+		await registered();
+		const first = await phone.call('202');
+		const s1 = r.ua().sessions[0]!;
+		s1.emit('confirmed');
+		const consult = await phone.call('203');
+		const s2 = r.ua().sessions[1]!;
+		s2.emit('confirmed');
+		phone.attendedTransfer(first, consult);
+		s1.emit('transferAccepted');
+		// Asterisk's BYE overtakes its NOTIFY of the transfer's success
+		s1.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().calls.map((c) => [c.state, c.end])).toEqual([
+			['ended', 'transferred'],
+			['ended', 'transferred']
+		]);
+		// The NOTIFY that comes after changes nothing
+		s1.emit('transferResult', true);
+		expect(phone.snapshot().calls.map((c) => c.end)).toEqual(['transferred', 'transferred']);
+	});
+
+	test('a hang-up from the far end before it took the REFER is the far end’s', async () => {
+		await registered();
+		const id = await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		phone.blindTransfer(id, '203');
+		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().calls[0]).toMatchObject({ state: 'ended', end: 'remote' });
+	});
+
+	test('noise suppression is on by default; turned off, the microphone opens again without it for every call (#671)', async () => {
+		await registered();
+		await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		expect(phone.snapshot().noise_suppression).toBe(true);
+		expect(r.media.opened[0]!.noiseSuppression).toBe(true);
+		await phone.setNoiseSuppression(false);
+		expect(phone.snapshot().noise_suppression).toBe(false);
+		expect(r.media.opened[1]!.noiseSuppression).toBe(false);
+		expect(s.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
+		expect(r.media.opened[0]!.stream.tracks[0]!.readyState).toBe('ended');
 	});
 
 	test('another microphone replaces the track of every call', async () => {

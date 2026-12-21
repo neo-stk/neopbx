@@ -109,7 +109,12 @@ the journal's. `GET /api/calls/{id}` answers it as `quality` on the leg (null on
 the call log's detail sheet shows it per leg: the level with its reason, the score, the means, the
 worst ten seconds and the share of each level.
 
-A report over many calls is not built yet (#650). A call that ends because its tab closes sends no summary (#651).
+A call still up when its page goes away (the tab or the browser closes, a reload) sends its
+summary as far as it got from the page's `pagehide`, as one request with `keepalive` that outlives
+the page; the server's leg is still open then and counts until now. The call sends no second one
+([#651](https://github.com/neo-stk/neopbx/issues/651)).
+
+A report over many calls is not built yet (#650).
 
 ## Tests
 

@@ -21,10 +21,11 @@ export interface Media {
 	/** What the browser says about the microphone before anyone asks. */
 	permission(): Promise<MicrophoneState>;
 	/**
-	 * Opens the microphone. Rejects with a DOMException: NotAllowedError
+	 * Opens the microphone, with the browser's noise suppression unless
+	 * turned off (#671). Rejects with a DOMException: NotAllowedError
 	 * (denied), NotFoundError or NotReadableError (unavailable).
 	 */
-	microphone(deviceId: string): Promise<MediaStream>;
+	microphone(deviceId: string, noiseSuppression?: boolean): Promise<MediaStream>;
 	devices(): Promise<{ microphones: AudioDevice[]; speakers: AudioDevice[] }>;
 	/** Calls fn when devices come or go. Returns the unsubscribe. */
 	onDeviceChange(fn: () => void): () => void;
@@ -139,12 +140,12 @@ export function browserMedia(): Media {
 			}
 			return 'unknown';
 		},
-		microphone(deviceId) {
+		microphone(deviceId, noiseSuppression = true) {
 			return navigator.mediaDevices.getUserMedia({
 				audio: {
 					...(deviceId ? { deviceId: { exact: deviceId } } : {}),
 					echoCancellation: true,
-					noiseSuppression: true,
+					noiseSuppression,
 					autoGainControl: true
 				},
 				video: false

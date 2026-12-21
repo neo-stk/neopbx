@@ -20,7 +20,7 @@ vi.mock('../../../src/lib/shell/notifications.svelte.ts', () => bell);
 const push = { forgetPush: vi.fn(async () => true), browserPushSubscription: vi.fn(async () => null) };
 vi.mock('#lib/webcaller/push.ts', () => push);
 
-const { signOut } = await import('../../../src/lib/shell/sign-out.ts');
+const { onSignOut, signOut } = await import('../../../src/lib/shell/sign-out.ts');
 
 describe('sign-out', () => {
 	beforeEach(() => {
@@ -40,6 +40,30 @@ describe('sign-out', () => {
 		// This browser gets no more push notifications of the person (#464)
 		expect(push.forgetPush).toHaveBeenCalledWith(push.browserPushSubscription);
 		expect(location.assign).toHaveBeenCalledWith('/login');
+	});
+
+	test('the web caller ends its calls before the session ends, which closes its socket (#1834)', async () => {
+		const order: string[] = [];
+		let hungUp: () => void = () => undefined;
+		const off = onSignOut(
+			() =>
+				new Promise<void>((resolve) => {
+					order.push('calls end');
+					hungUp = () => {
+						order.push('hang-ups answered');
+						resolve();
+					};
+				})
+		);
+		logout.mockImplementation(async () => {
+			order.push('logout');
+		});
+		const done = signOut();
+		await vi.waitFor(() => expect(order).toEqual(['calls end']));
+		hungUp();
+		await done;
+		off();
+		expect(order).toEqual(['calls end', 'hang-ups answered', 'logout']);
 	});
 
 	test('a session from a provider that signs out there too goes on to the provider', async () => {

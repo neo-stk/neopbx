@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Softphone } from '#lib/softphone/softphone.ts';
-import { SoftphoneError, type CallSnapshot, type QualitySummary } from '#lib/softphone/types.ts';
+import type { CallSnapshot, QualitySummary } from '#lib/softphone/types.ts';
 import { FakePC, rig, type FakeSession, type Rig } from './fakes.ts';
 
 /**
@@ -65,6 +65,29 @@ async function flowing(pc: FakePC, seconds: number) {
 }
 
 const call = () => phone.snapshot().calls[0]!;
+
+describe('the page goes away during a call (#651)', () => {
+	test('sends the summary as far as the call got, as a request that outlives the page, and none again at the end', async () => {
+		let hide: (() => void) | null = null;
+		r.deps.onPageHide = (fn) => {
+			hide = fn;
+			return () => (hide = null);
+		};
+		const { s, pc } = await inCall();
+		const sent: boolean[] = [];
+		r.deps.reportQuality = (call, summary, device, leaving) => {
+			reports.push({ call, summary, device });
+			sent.push(leaving);
+		};
+		await flowing(pc, 10);
+		hide!();
+		expect(sent).toEqual([true]);
+		expect(reports[0]!.summary.duration_ms).toBeGreaterThanOrEqual(10_000);
+		expect(reports[0]!.call.state).not.toBe('ended');
+		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(sent).toEqual([true]);
+	});
+});
 
 describe('a socket that breaks during a call', () => {
 	test('says since when it reconnects, keeps the call and recovers it over the new socket', async () => {
@@ -549,9 +572,42 @@ describe('a server restart the SIP keeper holds (4012, #2356)', () => {
 		expect(notices()).toBe('hangup_not_sent');
 	});
 
-	test('a transfer does not wait: it is refused with the network error', async () => {
-		await inCall();
+	test('a transfer waits for the new socket, as a hold does (#2381)', async () => {
+		const { s } = await inCall();
 		r.ua().emit('disconnected', 4012);
-		expect(() => phone.blindTransfer(call().id, '203')).toThrow(SoftphoneError);
+		phone.blindTransfer(call().id, '203');
+		expect(call().transferring).toBe(true);
+		expect(s.referred).toBeNull();
+		r.ua().up();
+		expect(s.referred?.target).toContain('203');
+	});
+
+	test('an attended transfer waits for its consultation call to be back too', async () => {
+		const { s } = await inCall();
+		await phone.call('203');
+		const s2 = r.ua().sessions[1]!;
+		s2.pc = new FakePC();
+		s2.emit('confirmed');
+		const [first, consult] = phone.snapshot().calls;
+		r.ua().emit('disconnected', 1006);
+		phone.attendedTransfer(first!.id, consult!.id);
+		r.ua().up();
+		// The first call is back; the consultation call still renegotiates
+		s.emit('renegotiated', true);
+		expect(s.referred).toBeNull();
+		s2.emit('renegotiated', true);
+		expect(s.referred).toEqual({ target: '203', replaces: s2 });
+	});
+
+	test('a transfer that cannot go out in 30 seconds leaves the call with the person and says so', async () => {
+		const { s, pc } = await inCall();
+		r.ua().emit('disconnected', 4012);
+		phone.blindTransfer(call().id, '203');
+		await flowing(pc, 30);
+		expect(call().transferring).toBe(false);
+		expect(call().state).toBe('active');
+		expect(notices()).toBe('action_not_sent');
+		r.ua().up();
+		expect(s.referred).toBeNull();
 	});
 });

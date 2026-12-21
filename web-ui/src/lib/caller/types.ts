@@ -75,8 +75,6 @@ export interface RingingView {
 export interface CallFeatures {
 	record: boolean;
 	join: boolean;
-	/** Noise suppression on the device: null hides the row (noise part) */
-	noise: { on: boolean } | null;
 	/** Move this call to another device: false hides the row (several devices part) */
 	move: boolean;
 	/** The mini window can open */

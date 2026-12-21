@@ -181,6 +181,7 @@ export class DemoUA implements SipUA {
 	waitingHangups() {
 		return 0;
 	}
+	async settled() {}
 	call(target: string): SipSession {
 		const s = new DemoSession('outgoing', { number: target, name: '' });
 		this.sessions.push(s);

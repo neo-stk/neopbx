@@ -216,6 +216,18 @@ export class FakeUA implements SipUA {
 	waitingHangups() {
 		return this.hangupsWaiting;
 	}
+	/** Whether settled() waits: a CANCEL or BYE is still without its answer. */
+	unsettled = false;
+	private settledWaiters: (() => void)[] = [];
+	settled() {
+		if (!this.unsettled) return Promise.resolve();
+		return new Promise<void>((resolve) => this.settledWaiters.push(resolve));
+	}
+	/** The answers to what the UA sent came. */
+	settle() {
+		this.unsettled = false;
+		for (const fn of this.settledWaiters.splice(0)) fn();
+	}
 	/** The stream each call went out with */
 	streams: MediaStream[] = [];
 	/** The INVITE headers each call went out with */
@@ -289,7 +301,7 @@ export class FakeMedia implements Media {
 		for (const w of this.waiting.splice(0))
 			w.reject(Object.assign(new Error('NotAllowedError'), { name: 'NotAllowedError' }));
 	}
-	opened: { deviceId: string; stream: FakeStream }[] = [];
+	opened: { deviceId: string; stream: FakeStream; noiseSuppression?: boolean }[] = [];
 	outputs: FakeOutput[] = [];
 	tones: { kind: ToneKind; deviceId: string; stopped: boolean }[] = [];
 	deviceListeners: (() => void)[] = [];
@@ -311,12 +323,12 @@ export class FakeMedia implements Media {
 		this.cameras.push(t);
 		return { getVideoTracks: () => [t], getTracks: () => [t] } as unknown as MediaStream;
 	}
-	async microphone(deviceId: string) {
+	async microphone(deviceId: string, noiseSuppression?: boolean) {
 		if (this.next === 'pending')
 			return new Promise<MediaStream>((resolve, reject) => this.waiting.push({ resolve, reject, deviceId }));
 		if (this.next !== 'ok') throw Object.assign(new Error(this.next), { name: this.next });
 		const stream = new FakeStream(deviceId || 'default');
-		this.opened.push({ deviceId, stream });
+		this.opened.push({ deviceId, stream, noiseSuppression });
 		return stream as unknown as MediaStream;
 	}
 	silences: { stream: FakeStream; stopped: boolean }[] = [];

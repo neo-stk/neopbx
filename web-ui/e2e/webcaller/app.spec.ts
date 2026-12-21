@@ -158,8 +158,25 @@ function demoSessions(page: Page): Promise<DemoSession[] | null> {
 
 async function openDemo(page: Page, scenario: string): Promise<void> {
 	await openCaller(page, `/phone?demo=${scenario}`);
-	const has = await page.evaluate(() => 'neopbxDemo' in window);
+	// The page shows before the demo line starts (after the session and its
+	// module): a first look could miss it and skip the test, and a test that
+	// acts before the softphone registered finds no line (#2272)
+	const has = await page
+		.waitForFunction(() => 'neopbxDemo' in window, undefined, { timeout: 15_000 })
+		.then(
+			() => true,
+			() => false
+		);
 	test.skip(!has, 'the demo line needs a build with the component kit (NEOPBX_KIT=1)');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { neopbxWebCaller?: { snapshot: { registration: string } } }).neopbxWebCaller
+						?.snapshot.registration
+			)
+		)
+		.toBe('registered');
 }
 
 test.describe('the recorded calls (#417)', () => {
@@ -687,6 +704,11 @@ test.describe('on a desktop', () => {
 			'aria-checked',
 			'true'
 		);
+		// The browser's noise suppression: on until the person turns it off (#671)
+		const noise = audio.getByRole('switch', { name: 'Noise suppression' });
+		await expect(noise).toHaveAttribute('aria-checked', 'true');
+		await noise.click();
+		await expect(noise).toHaveAttribute('aria-checked', 'false');
 		await audio.getByRole('button', { name: 'Done' }).click();
 		await expectNoAxeViolations(page);
 	});

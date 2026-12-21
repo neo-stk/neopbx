@@ -424,11 +424,21 @@ What it does:
   talks on another, and holding one call never silences another.
 - Keys go out as RFC 4733 events. A browser does not hand received RFC 4733 events to the page.
 - Blind transfer (REFER) and attended transfer (REFER with Replaces of the consultation call);
-  both calls end as transferred when the far end reports success.
+  both calls end as transferred when the far end reports success. Asterisk may hang up the
+  transferred call before its NOTIFY of the success arrives, so a hang-up from the far end after
+  it took the REFER (202) ends the calls as transferred too
+  ([#2492](https://github.com/neo-stk/neopbx/issues/2492)).
+- Sign-out: the server closes the socket with the session, so the web caller first hangs up its
+  calls and waits until Asterisk answered the BYE or CANCEL, at most 5 seconds; a call ringing
+  here is left to ring on the person's other devices
+  ([#1834](https://github.com/neo-stk/neopbx/issues/1834)).
 - Decline answers a ringing call with 603 Decline, which declines it on every device of the person;
   a call another device answered or declined ends as answered_elsewhere, so it is no missed call.
 - A call that rings with the header `X-NeoPBX-Take` of a call this device asked to take
   (`expectTake`) is answered at once; a call that moved to another device ends as moved.
+- Noise suppression: the browser's, on by default. The switch under the microphones in the call's
+  Audio sheet opens the microphone again with it off or on, also during calls, and the browser
+  keeps the choice ([#671](https://github.com/neo-stk/neopbx/issues/671)).
 - Audio devices: the microphone can change during a call (the track is replaced, no re-INVITE);
   the speaker and the ring tone's device change with `setSinkId` where the browser has it
   (`can_choose_speaker`).
@@ -531,11 +541,15 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
   side may still be connected, tries for a socket every two seconds, and says so once the
   hang-up went out. While a hang-up waits, the browser asks before the tab closes or reloads. A
   call ringing out when the 28 seconds run out ends as a lost connection, and its CANCEL goes out
-  on the next socket. An answer (shown as connecting), a hold (the microphone goes off at once)
+  on the next socket. JsSIP has dropped that INVITE by then, so an answer that still comes for it
+  gets its ACK from the web caller's socket, and a 200 also a BYE, so the far end does not stay
+  connected ([#2381](https://github.com/neo-stk/neopbx/issues/2381)). An answer (shown as connecting), a hold (the microphone goes off at once)
   and a resume (the microphone stays off until it went out) wait up to 30 seconds; one that
   cannot go out puts the call back as it was and says it did not go through. An answer that
-  could not go out ends the call here only, never shown as connected. A transfer does not wait:
-  it says the network error. The words are the apps'
+  could not go out ends the call here only, never shown as connected. A transfer, blind or
+  attended, waits the same way and goes out once the socket is back
+  ([#2381](https://github.com/neo-stk/neopbx/issues/2381)); one that cannot go out leaves the
+  call with the person and says so. The words are the apps'
   ([#2324](https://github.com/neo-stk/neopbx/issues/2324)).
 - **An emergency call while the socket is down.** One still dialling or ringing out says after 5
   seconds that it may not have gone out and to use another phone if possible. The notice goes

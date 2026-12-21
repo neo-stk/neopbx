@@ -95,8 +95,14 @@ export interface SoftphoneDeps {
 	 * without one the softphone's own reading does (P84a).
 	 */
 	checkEmergency?: (number: string, deviceId: string | null, signal: AbortSignal) => Promise<boolean>;
-	/** Sends a call's quality summary when it ends (an answered call only). */
-	reportQuality?: (call: CallSnapshot, summary: QualitySummary, deviceId: string) => void;
+	/**
+	 * Sends a call's quality summary when it ends (an answered call only).
+	 * leaving: the page goes away with the call (#651), so the request has
+	 * to outlive it.
+	 */
+	reportQuality?: (call: CallSnapshot, summary: QualitySummary, deviceId: string, leaving: boolean) => void;
+	/** Calls fn when the page goes away (pagehide). Returns the unsubscribe. */
+	onPageHide?: (fn: () => void) => () => void;
 	now?: () => number;
 }
 
@@ -182,6 +188,10 @@ interface Call {
 	moving: boolean;
 	/** An emergency number (#2356: told when its signalling waits). */
 	emergency: boolean;
+	/** The far end took the call's REFER (202): a hang-up from there now is the transfer's (#2492). */
+	referAccepted: boolean;
+	/** The quality summary went out already, as the page went away (#651). */
+	summarySent: boolean;
 }
 
 /**
@@ -190,9 +200,12 @@ interface Call {
  * actionWaitMs (#2356). The stream is the answer's.
  */
 interface Pending {
-	kind: 'hold' | 'resume' | 'answer';
+	kind: 'hold' | 'resume' | 'answer' | 'transfer';
 	timer: ReturnType<typeof setTimeout>;
 	stream: MediaStream | null;
+	/** A transfer's target: a number (blind), or the consultation call (attended) */
+	target?: string;
+	consult?: string;
 }
 
 const ERROR_OF_CLOSE: Record<number, ErrorCode> = {
@@ -253,6 +266,8 @@ export class Softphone {
 	private speakerId = '';
 	private ringerId = '';
 	private ringMuted = false;
+	/** The browser's noise suppression on the microphone (#671). */
+	private noise = true;
 	private microphones: AudioDevice[] = [];
 	private speakers: AudioDevice[] = [];
 	private listeners = new Set<(s: Snapshot) => void>();
@@ -323,6 +338,7 @@ export class Softphone {
 			microphone_id: this.micId,
 			speaker_id: this.speakerId,
 			ringer_id: this.ringerId,
+			noise_suppression: this.noise,
 			can_choose_speaker: this.deps.media.canChooseSpeaker(),
 			notice: this.notice,
 			emergency_notice: this.emergencyNotice,
@@ -430,6 +446,7 @@ export class Softphone {
 		this.cleanups.push(this.deps.owner.onChange((s) => this.ownerChanged(s)));
 		this.cleanups.push(this.deps.media.onDeviceChange(() => void this.loadDevices()));
 		if (this.deps.onNetworkChange) this.cleanups.push(this.deps.onNetworkChange(() => this.networkChanged()));
+		if (this.deps.onPageHide) this.cleanups.push(this.deps.onPageHide(() => this.pageHidden()));
 		void this.loadDevices();
 		void this.deps.media.permission().then((p) => {
 			if (this.microphone === 'unknown') {
@@ -799,7 +816,7 @@ export class Softphone {
 		this.microphone = 'asking';
 		this.emit();
 		try {
-			const stream = await this.deps.media.microphone(this.micId);
+			const stream = await this.deps.media.microphone(this.micId, this.noise);
 			this.micStream = stream;
 			this.microphone = 'granted';
 			for (const t of stream.getAudioTracks()) t.enabled = !this.muted;
@@ -844,6 +861,22 @@ export class Softphone {
 	async selectMicrophone(id: string): Promise<void> {
 		this.micId = id;
 		this.emit();
+		await this.reopenMicrophone();
+	}
+
+	/**
+	 * Turns the browser's noise suppression on or off, also during calls
+	 * (#671): the microphone opens again with it. On by default.
+	 */
+	async setNoiseSuppression(on: boolean): Promise<void> {
+		if (on === this.noise) return;
+		this.noise = on;
+		this.emit();
+		await this.reopenMicrophone();
+	}
+
+	/** Opens the microphone again as chosen, in place of the one the calls send. */
+	private async reopenMicrophone(): Promise<void> {
 		// A request under way opens the microphone chosen before: let it
 		// settle, then open this one in place of it
 		if (this.micOpening) await this.micOpening.catch(() => undefined);
@@ -980,7 +1013,9 @@ export class Softphone {
 			tone: null,
 			quality: null,
 			moving: false,
-			emergency: false
+			emergency: false,
+			referAccepted: false,
+			summarySent: false
 		};
 		this.calls.set(c.id, c);
 		this.order.push(c.id);
@@ -1014,7 +1049,17 @@ export class Softphone {
 			this.startStats();
 			this.emit();
 		});
-		session.on('ended', (e) => this.finish(c, endReason(e, c)));
+		session.on('ended', (e) => {
+			// Asterisk may hang up the transferred leg before its NOTIFY of
+			// the transfer's success reaches the browser (#2492): a hang-up
+			// from the far end once it took the REFER is the transfer's
+			if (e.by === 'remote' && c.transferring && c.referAccepted) {
+				this.log('transfer_ended_by_far_end', { call: c.id });
+				this.transferred(c);
+				return;
+			}
+			this.finish(c, endReason(e, c));
+		});
 		session.on('remoteHold', (held) => {
 			c.remoteHold = held;
 			if (held) this.stopCamera(c);
@@ -1027,21 +1072,36 @@ export class Softphone {
 			if ((st.ice === 'failed' || st.ice === 'disconnected') && c.answeredAt !== null && c.state !== 'ended')
 				void this.checkCall(c, st.ice);
 		});
+		session.on('transferAccepted', () => {
+			if (c.transferring) c.referAccepted = true;
+		});
 		session.on('transferResult', (ok) => {
-			c.transferring = false;
-			c.transferredOk = ok;
-			this.emit();
-			if (!ok) return;
-			// The far end now talks to the new party; our legs are done.
-			const partner = c.partner ? this.calls.get(c.partner) : undefined;
-			for (const leg of [c, partner]) {
-				if (!leg || leg.state === 'ended') continue;
-				leg.transferredOk = true;
-				leg.session.hangup();
-				this.finish(leg, 'transferred');
+			c.referAccepted = false;
+			if (!ok) {
+				c.transferring = false;
+				c.transferredOk = false;
+				this.emit();
+				return;
 			}
+			this.transferred(c);
 		});
 		return c;
+	}
+
+	/** The far end now talks to the new party: our legs are done. */
+	private transferred(c: Call) {
+		c.transferring = false;
+		c.referAccepted = false;
+		c.transferredOk = true;
+		const partner = c.partner ? this.calls.get(c.partner) : undefined;
+		for (const leg of [c, partner]) {
+			if (!leg || leg.state === 'ended') continue;
+			leg.transferredOk = true;
+			// Ended first: the SIP library reports its own hang-up at once, as a local end
+			this.finish(leg, 'transferred');
+			leg.session.hangup();
+		}
+		this.emit();
 	}
 
 	private talkingState(c: Call): CallState {
@@ -1404,6 +1464,23 @@ export class Softphone {
 		}
 	}
 
+	/**
+	 * Ends this tab's calls before the person signs out (#1834): the
+	 * server closes the SIP socket with the session, so a hang-up still on
+	 * its way would leave the far end connected. Resolves once the
+	 * hang-ups were answered, or after maxMs. A call that rings here is
+	 * left alone: it goes on ringing on the person's other devices.
+	 */
+	async endCalls(maxMs = 5000): Promise<void> {
+		const ua = this.ua;
+		const calls = this.liveCalls().filter((c) => c.state !== 'ringing_in');
+		if (!ua || calls.length === 0) return;
+		for (const c of calls) this.hangup(c.id);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		await Promise.race([ua.settled(), new Promise<void>((r) => (timer = setTimeout(r, maxMs)))]);
+		clearTimeout(timer);
+	}
+
 	hold(id: string): void {
 		const c = this.get(id);
 		if (c.localHold || !['active', 'remote_held', 'recovering'].includes(c.state) || c.answeredAt === null)
@@ -1448,7 +1525,12 @@ export class Softphone {
 	 * cancel each other. A waiting hold turns the call's microphone off at
 	 * once; the far end still hears music only once the re-INVITE is out.
 	 */
-	private wait(c: Call, kind: Pending['kind'], stream: MediaStream | null = null) {
+	private wait(
+		c: Call,
+		kind: Pending['kind'],
+		stream: MediaStream | null = null,
+		transfer: Pick<Pending, 'target' | 'consult'> = {}
+	) {
 		const before = this.pending.get(c.id);
 		if (before) {
 			clearTimeout(before.timer);
@@ -1459,7 +1541,7 @@ export class Softphone {
 			}
 		}
 		const timer = setTimeout(() => this.notSent(c), this.deps.actionWaitMs ?? 30_000);
-		this.pending.set(c.id, { kind, timer, stream });
+		this.pending.set(c.id, { kind, timer, stream, ...transfer });
 		this.log('action_waits', { call: c.id, action: kind });
 		this.syncMic(c);
 	}
@@ -1492,14 +1574,26 @@ export class Softphone {
 	private runPendingOf(c: Call) {
 		const p = this.pending.get(c.id);
 		if (!p) return;
-		// An answer needs the socket only; hold and resume wait for the call's recovery too
+		// An answer needs the socket only; the others wait for the call's recovery too,
+		// an attended transfer for its consultation call's as well
+		const consult = p.consult ? this.calls.get(p.consult) : undefined;
 		if (p.kind === 'answer' ? this.registration !== 'registered' : !this.canSignal(c)) return;
+		if (consult && consult.state !== 'ended' && !this.canSignal(consult)) return;
 		clearTimeout(p.timer);
 		this.pending.delete(c.id);
 		this.log('action_sent', { call: c.id, action: p.kind });
 		if (p.kind === 'hold') c.session.hold();
 		else if (p.kind === 'resume') c.session.unhold();
-		else if (p.stream) c.session.answer(p.stream);
+		else if (p.kind === 'transfer') {
+			if (consult && consult.state === 'ended') {
+				// The consultation call ended while the transfer waited: nothing to connect
+				c.transferring = false;
+				c.partner = null;
+				this.say('action_not_sent');
+				this.emit();
+			} else if (consult) c.session.refer(consult.remote.number, consult.session);
+			else if (p.target) c.session.refer(p.target);
+		} else if (p.stream) c.session.answer(p.stream);
 	}
 
 	private dropPending(c: Call) {
@@ -1524,6 +1618,11 @@ export class Softphone {
 			c.localHold = true;
 			if (c.state !== 'recovering') c.state = 'held';
 			this.syncMic(c);
+		} else if (p.kind === 'transfer') {
+			// The call stays as it was, with the person
+			c.transferring = false;
+			c.partner = null;
+			this.emit();
 		} else {
 			// Never shown as connected: the call ends here, and the refusal
 			// of this device (not of the person's other devices) waits
@@ -1558,10 +1657,10 @@ export class Softphone {
 		const target = this.dialTargetOf(input);
 		if (!target) throw new Error('softphone: not a number');
 		const c = this.get(id);
-		// A transfer does not wait for the socket: the person tries again
-		if (!this.canSignal(c)) throw new SoftphoneError('network');
 		c.transferring = true;
-		c.session.refer(target);
+		// While the socket is down the transfer waits for it, as a hold does (#2381)
+		if (!this.canSignal(c)) this.wait(c, 'transfer', null, { target });
+		else c.session.refer(target);
 		this.emit();
 	}
 
@@ -1569,10 +1668,11 @@ export class Softphone {
 	attendedTransfer(id: string, consultId: string): void {
 		const c = this.get(id);
 		const consult = this.get(consultId);
-		if (!this.canSignal(c) || !this.canSignal(consult)) throw new SoftphoneError('network');
 		c.transferring = true;
 		c.partner = consult.id;
-		c.session.refer(consult.remote.number, consult.session);
+		if (!this.canSignal(c) || !this.canSignal(consult))
+			this.wait(c, 'transfer', null, { consult: consult.id });
+		else c.session.refer(consult.remote.number, consult.session);
 		this.emit();
 	}
 
@@ -1669,7 +1769,9 @@ export class Softphone {
 		if (c.recoverTimer) clearTimeout(c.recoverTimer);
 		c.recoverTimer = null;
 		c.state = this.talkingState(c);
-		this.runPendingOf(c);
+		// Its own action, and an attended transfer that waited for it as
+		// the consultation call
+		this.runPending();
 		this.emit();
 	}
 
@@ -1832,14 +1934,25 @@ export class Softphone {
 		return changed;
 	}
 
-	private sendSummary(c: Call) {
-		if (c.answeredAt === null || !this.deps.reportQuality || !this.creds) return;
+	private sendSummary(c: Call, leaving = false) {
+		if (c.summarySent || c.answeredAt === null || !this.deps.reportQuality || !this.creds) return;
 		const summary = c.tracker.summary((c.endedAt ?? this.now()) - c.answeredAt);
 		if (!summary) return;
+		c.summarySent = true;
 		try {
-			this.deps.reportQuality(this.callSnapshot(c), summary, this.creds.device_id);
+			this.deps.reportQuality(this.callSnapshot(c), summary, this.creds.device_id, leaving);
 		} catch {
 			// a summary that cannot be sent is no reason to break the call's end
 		}
+	}
+
+	/**
+	 * The page goes away (the tab or the browser closes, a reload) with
+	 * calls up: their summaries go now, as far as they got, since the
+	 * calls end with the page (#651). Once sent, a call sends none at its
+	 * end.
+	 */
+	private pageHidden() {
+		for (const c of this.liveCalls()) this.sendSummary(c, true);
 	}
 }
