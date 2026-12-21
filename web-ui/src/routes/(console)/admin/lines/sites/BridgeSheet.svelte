@@ -14,7 +14,7 @@
 		type BridgeFields,
 		type BridgeWithCode
 	} from '#lib/api/bridges.ts';
-	import { BRIDGE_CODECS, exposedOk, hostOk, prefixOk } from '#lib/bridges/bridges.ts';
+	import { BRIDGE_CODECS, DEFAULT_BRIDGE_CODECS, exposedOk, hostOk, prefixOk } from '#lib/bridges/bridges.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import CodecOrder from '#lib/media/CodecOrder.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -57,7 +57,7 @@
 			exposed: initial?.exposed ?? '',
 			send_prepend: initial?.send_prepend ?? '',
 			call_limit: String(initial?.call_limit ?? 0),
-			codecs: [...(initial?.codecs ?? [])],
+			codecs: [...(initial?.codecs ?? DEFAULT_BRIDGE_CODECS)],
 			enabled: initial?.enabled ?? true,
 			inbound: initial?.inbound ?? true,
 			outbound: initial?.outbound ?? true
@@ -230,7 +230,6 @@
 				id="bridge-codecs"
 				value={form.values.codecs}
 				codecs={BRIDGE_CODECS}
-				allowEmpty
 				onchange={(next) => (form.values.codecs = next)}
 			/>
 		</Disclosure>

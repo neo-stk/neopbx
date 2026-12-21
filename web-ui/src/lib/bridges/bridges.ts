@@ -25,7 +25,10 @@ export const LINK_TONE: Readonly<Record<BridgeStatus['link'], 'good' | 'danger' 
 	unknown: 'neutral'
 };
 
-/** The codecs a bridge may name (bridges.Codecs), in the order it uses when none is chosen */
+/** The codecs a new bridge starts with, in order (bridges.DefaultCodecs) */
+export const DEFAULT_BRIDGE_CODECS: readonly string[] = ['opus', 'g722', 'alaw', 'ulaw'];
+
+/** The codecs a bridge may name (bridges.Codecs) */
 export const BRIDGE_CODECS: readonly MediaCodec[] = ['opus', 'g722', 'alaw', 'ulaw', 'gsm'].map((name) => ({
 	name,
 	transcoded: true,
