@@ -30,6 +30,9 @@ const (
 	keyResultLoggedAt  = "updates.result_logged_at"
 	updateCheckEvery   = 24 * time.Hour
 	firstUpdateCheckIn = 5 * time.Minute
+	// The update service of an earlier release waits up to two minutes for
+	// the new server to answer; a request before that waits for its end
+	firstManagerRequestIn = time.Minute
 )
 
 // UpdateStatus is GET /api/system/updates.
@@ -270,7 +273,7 @@ func (h *handlers) installUpdate(w http.ResponseWriter, r *http.Request) {
 // has not taken yet.
 func (h *handlers) cancelUpdate(w http.ResponseWriter, r *http.Request) {
 	req, err := updater.ReadRequest(h.d.Config.DataDir)
-	if err != nil {
+	if err != nil || req.Action == updater.ActionManager {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.update_no_request", "update_no_request")
 		return
 	}
@@ -405,6 +408,33 @@ func (h *handlers) runUpdateChecks(ctx context.Context) {
 			log.Printf("WARN: update: the daily look for a release: %v", st.CheckErr)
 		}
 		h.announce(ctx, st)
+	}
+}
+
+// runManagerRenewal has the update service of a native install put this
+// release's neopbx.sh in place of an earlier release's, which an update
+// from the console leaves (#2596). It asks soon after the start and again
+// each day until the script is this release's.
+func (h *handlers) runManagerRenewal(ctx context.Context) {
+	wait := firstManagerRequestIn
+	for asked := false; ; asked = true {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = updateCheckEvery
+		have, err := h.updates.RequestManager()
+		switch {
+		case err != nil && !errors.Is(err, updater.ErrRequestExists):
+			log.Printf("WARN: update: ask for the neopbx.sh of %s: %v", h.d.Version, err)
+		case have == "":
+			return
+		case asked:
+			log.Printf("WARN: update: the installed neopbx.sh is still of %s; journalctl -u neopbx-update says why. To replace it by hand, download neopbx.sh of the release %s and run: sudo bash neopbx.sh update --download", have, h.d.Version)
+		default:
+			log.Printf("The installed neopbx.sh is of %s; the update service replaces it with the one of %s", have, h.d.Version)
+		}
 	}
 }
 

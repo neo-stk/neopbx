@@ -97,6 +97,8 @@
   another is refused.
 
 ### Fixed
+- After an update from the Updates page a native install also gets the release's own
+  `/opt/neopbx/neopbx.sh`; it kept the one of the release before (#2596).
 - Images, server builds, sound packs, the speech engine and meeting dial-in download from
   `ghcr.io/neo-stk` again: the organisation is called neo-stk now, and the registry answers the
   old paths with 403 (#2505).
@@ -145,11 +147,13 @@ answers 403 now. GitHub forwards the old release and API addresses, so the updat
   checks the release and hands over to the release's own manager, which puts its `compose.yml` and
   itself into `/opt/neopbx`, pulls the images from `ghcr.io/neo-stk` and fixes `.env`. Only
   `compose.yml.prev` keeps the old path, for the way back with `neopbx-docker.sh rollback`.
-- Native: run the release's `neopbx.sh` once, even after an update from the Updates page, which
-  replaces only the server binary and leaves the 1.0.0 copy of `neopbx.sh` that downloads from the
-  old path (#2596):
+- Native: update from the console's Updates page. It replaces the server; about a minute after its
+  start the new server has the update service replace 1.0.0's copy of `/opt/neopbx/neopbx.sh`, which
+  downloads from the old path, with the release's own, checked against the release's signature
+  (#2596). Nothing restarts for it. For the release's Asterisk build run
+  `sudo bash /opt/neopbx/neopbx.sh update --download` afterwards; it changes Asterisk only while no
+  call is up. Without the Updates page:
   `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/vX.Y.Z/neopbx.sh && sudo bash neopbx.sh update --download`.
-  It puts itself into `/opt/neopbx` and brings Asterisk to the release's build too.
 - Desktop app on Linux: nothing to do. Once the new app replaces the fax printer's program, the
   program knows how the app was installed and goes with a removed deb or rpm.
 

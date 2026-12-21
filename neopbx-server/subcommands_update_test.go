@@ -43,3 +43,23 @@ func TestNativeInstallRequiresTheRollbackService(t *testing.T) {
 		t.Error("a standalone install must reach the release check without a unit")
 	}
 }
+
+// The server's own request for its release's neopbx.sh (#2596) installs no
+// release and is taken once, and only a native install takes it.
+func TestARequestForTheManagerScriptInstallsNoRelease(t *testing.T) {
+	for kind, want := range map[string]int{updater.KindNative: exitOK, updater.KindBinary: exitFailed} {
+		cfg := &config.Config{DataDir: t.TempDir(), InstallKind: kind}
+		if err := updater.WriteRequest(cfg.DataDir, updater.Request{Version: "9.9.9", Action: updater.ActionManager}); err != nil {
+			t.Fatal(err)
+		}
+		var out, stderr bytes.Buffer
+		// The source has no key: an install would fail with ErrNoKey
+		code := runUpdateInstall(t.Context(), cfg, updater.Source{}, []string{"--request", "--systemd-unit", "neopbx-server.service"}, &out, &stderr)
+		if code != want || strings.Contains(stderr.String(), updater.ErrNoKey.Error()) {
+			t.Errorf("%s: exit %d, %s", kind, code, stderr.String())
+		}
+		if _, err := updater.ReadRequest(cfg.DataDir); err == nil {
+			t.Errorf("%s: the request stayed", kind)
+		}
+	}
+}
