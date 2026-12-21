@@ -218,7 +218,7 @@ service fills it; `POST /api/speech/speak` speaks a text as a WAV file for the s
   A legacy transcript starting with the literal encryption marker is also unreadable. You can transcribe the audio again.
   A summary request for an unreadable result leaves the previous summary and the queue alone.
 - Reading a transcript checks the same rights as playing the audio, and writes
-  `speech.transcript_read`, as playing a recording does: once per person and transcript in
+  `speech.transcript_read`, as playing a recording does: once per person, session or token, address and transcript in
   10 minutes, so the console reading a result again while a summary is made adds no entries.
 - Nothing is sent anywhere by default: transcription is local, the other roles are off.
 

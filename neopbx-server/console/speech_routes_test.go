@@ -245,8 +245,8 @@ func TestTranscriptsFollowTheRightsOfTheirRecording(t *testing.T) {
 }
 
 // A transcript panel reads the result again every few seconds while a
-// summary is made: one person's reads of one transcript write one audit
-// entry per ten minutes, not one per read (#631).
+// summary is made: one person's reads of one transcript in one session
+// write one audit entry per ten minutes, not one per read (#631).
 func TestTranscriptReadsAreAuditedOncePerWindow(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -272,10 +272,16 @@ func TestTranscriptReadsAreAuditedOncePerWindow(t *testing.T) {
 		if n := reads(); n != 1 {
 			t.Fatalf("%d read entries for one person within the window, want 1", n)
 		}
+		// The same person in another session, from another address, is a read of its own
+		other := s.login("olivia", ownerPassword, "192.0.2.20")
+		other.do("GET", "/api/speech/recordings/00000000000000e1", nil).want(t, 200, "read in another session")
+		if n := reads(); n != 2 {
+			t.Fatalf("%d read entries after a read in another session, want 2", n)
+		}
 		s.clock.Add(10*time.Minute + time.Second)
 		owner.do("GET", "/api/speech/recordings/00000000000000e1", nil).want(t, 200, "read after the window")
-		if n := reads(); n != 2 {
-			t.Fatalf("%d read entries after the window, want 2", n)
+		if n := reads(); n != 3 {
+			t.Fatalf("%d read entries after the window, want 3", n)
 		}
 	})
 }
