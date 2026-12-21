@@ -1141,9 +1141,16 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 
 // recheckRestart compares the files Asterisk reads only at start with
 // Asterisk's start time: a file that changed after Asterisk started is
-// not in effect. It needs Asterisk's start time, so it does nothing
+// not in effect. It adds the restart astconf owes for an option read only
+// at start (#113). It needs Asterisk's start time, so it does nothing
 // before the first connect.
 func (s *Service) recheckRestart() {
+	// What astconf owes besides: a file Asterisk reloads, but with an
+	// option it reads only at start (pjsip.conf's endpoint_identifier_order)
+	owed, err := astconf.ReadPending(s.o.ConfigDir)
+	if err != nil {
+		owed = astconf.Pending{}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.st.info == nil || s.st.info.StartedAt.IsZero() || s.st.applied == nil {
@@ -1165,6 +1172,20 @@ func (s *Service) recheckRestart() {
 			since = fi.ModTime()
 		}
 	}
+	owedAt := owed.RestartWrittenAt
+	if owedAt.IsZero() {
+		owedAt = owed.WrittenAt
+	}
+	for _, name := range owed.RestartFiles {
+		if slices.Contains(files, name) {
+			continue
+		}
+		files = append(files, name)
+		if !owedAt.IsZero() && (since.IsZero() || owedAt.Before(since)) {
+			since = owedAt
+		}
+	}
+	sort.Strings(files)
 	s.st.restartFiles = files
 	s.st.restartSince = since.UTC()
 	if len(files) == 0 {

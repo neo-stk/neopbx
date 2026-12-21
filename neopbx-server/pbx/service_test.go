@@ -1605,3 +1605,39 @@ func TestARefusedLineSignsInAtOnceWithANewPassword(t *testing.T) {
 	h.eventually("the refused line's sign-in", func() bool { return sent("trk-7") })
 }
 
+// A restart astconf owes for pjsip.conf, whose endpoint_identifier_order
+// Asterisk reads only at start, shows in the status (#113) until a connect
+// to an Asterisk that started after the files were written settles it.
+func TestTheStatusShowsARestartOwedForPJSIPConf(t *testing.T) {
+	dir := t.TempDir()
+	first := newHarnessIn(t, dir)
+	first.start()
+	first.connect(time.Now())
+	first.svc.Stop()
+	// An older server wrote another order
+	path := filepath.Join(dir, astconf.FilePJSIP)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := strings.Replace(string(b), "endpoint_identifier_order = username,ip", "endpoint_identifier_order = ip,username", 1)
+	if old == string(b) {
+		t.Fatal("pjsip.conf has no endpoint_identifier_order to change")
+	}
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := newHarnessIn(t, dir)
+	h.start()
+	h.connect(time.Now().Add(-time.Hour))
+	if _, err := h.svc.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.status(); !st.Restart.Needed || !slices.Contains(st.Restart.Files, astconf.FilePJSIP) || st.Restart.Since.IsZero() {
+		t.Fatalf("the restart owed for pjsip.conf: %+v", st.Restart)
+	}
+	h.link.setStarted(time.Now().Add(time.Second))
+	h.link.Disconnect()
+	h.link.Reconnect()
+	h.eventually("the owed restart to be settled", func() bool { return !h.status().Restart.Needed })
+}

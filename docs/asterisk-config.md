@@ -43,7 +43,9 @@ reload succeeded, and removes the file when nothing is owed.
 - A list that does not read counts as owing every reload and a restart.
 
 `astconf.ReadPending` reads the list; `astconf.Plan` includes what is owed in `Reloaded` and
-`RestartNeeded`.
+`RestartNeeded`. The server's status (`GET /api/pbx/status`, `restart.files`) names the files from
+the list too, so a restart owed for an option Asterisk reads only at start shows there, such as
+`endpoint_identifier_order` in `pjsip.conf`, a file that otherwise reloads.
 
 When the `Reloader` can also list the PJSIP endpoints Asterisk runs (`astconf.EndpointLister`),
 Apply checks after reloading `res_pjsip.so` that the `dev-` and `trk-` endpoints are exactly the
