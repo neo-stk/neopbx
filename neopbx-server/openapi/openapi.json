@@ -27697,7 +27697,7 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "description": "* or # and one to three digits, *9 by default."
+                    "description": "* or # and one to three digits: the intercom row of the dial code table (/api/feature-codes). *90 on a fresh installation; an installation from before keeps *9 or its saved code."
                   },
                   "scope": {
                     "type": "string",
@@ -27881,7 +27881,7 @@
                   },
                   "code": {
                     "type": "string",
-                    "description": "The digits of the feature codes *31*, *32* and *33*; empty for none."
+                    "description": "The digits dialled after the office hours dial codes (features officehours.open, officehours.closed and officehours.resume in /api/feature-codes, *51*, *52* and *53* by default); empty for none."
                   },
                   "hours": {
                     "type": "array",
@@ -28073,7 +28073,7 @@
                   },
                   "code": {
                     "type": "string",
-                    "description": "The digits of the feature codes *31*, *32* and *33*; empty for none."
+                    "description": "The digits dialled after the office hours dial codes (features officehours.open, officehours.closed and officehours.resume in /api/feature-codes, *51*, *52* and *53* by default); empty for none."
                   },
                   "hours": {
                     "type": "array",
@@ -77346,7 +77346,8 @@
           "code",
           "enabled",
           "updated_at",
-          "emergency_clash"
+          "emergency_clash",
+          "overlaps"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77356,7 +77357,11 @@
           },
           "feature": {
             "type": "string",
-            "description": "What the code starts, such as status.dnd."
+            "description": "What the code starts, such as status.dnd, intercom or officehours.open."
+          },
+          "overlaps": {
+            "type": "string",
+            "description": "The feature of another code that this one starts or that starts it, saved before one check covered intercom and office hours; empty for none. A new or changed code that would overlap another is refused."
           },
           "emergency_clash": {
             "type": "boolean",
@@ -77888,7 +77893,7 @@
           },
           "code": {
             "type": "string",
-            "description": "The digits of the feature codes *31*, *32* and *33*; empty for none."
+            "description": "The digits dialled after the office hours dial codes (features officehours.open, officehours.closed and officehours.resume in /api/feature-codes, *51*, *52* and *53* by default); empty for none."
           },
           "hours": {
             "type": "array",

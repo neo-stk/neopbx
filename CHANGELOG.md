@@ -66,6 +66,16 @@
   of number need to be in the bridge's exposed numbers. A call to an extension still goes to that
   person's voicemail when nobody answers. To let people on the other server page here or reach a
   shared voicemail box, add those numbers to the bridge (#2229).
+- Intercom and the office hours codes are rows of the dial code table (Dial codes page,
+  `/api/feature-codes`), so one check keeps every code from starting another (#395). A fresh
+  installation gets `*90` for intercom and `*51*`, `*52*` and `*53*` for office hours (open, closed,
+  back to the schedule). An existing installation keeps its intercom code, `*9` or the one saved;
+  its office hours codes move from `*31*`, `*32*` and `*33*`, which the status codes `*31` to `*33`
+  start, to `*51*`, `*52*` and `*53*`, so tell the people who switch office hours by phone. A code
+  another feature already held goes in switched off. Codes saved before that overlap (`*9` and the
+  voicemail menu `*97`) keep working as before, and the Dial codes page shows the overlap on both
+  rows (`overlaps` in the API) until one of them changes; a new or changed code that would overlap
+  another is refused.
 
 ### Fixed
 - Images, server builds, sound packs, the speech engine and meeting dial-in download from

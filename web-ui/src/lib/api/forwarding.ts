@@ -117,7 +117,9 @@ export const FeatureCode = v.object({
 	enabled: v.boolean(),
 	updated_at: v.string(),
 	/** Dialling the code calls the emergency services, so it never runs */
-	emergency_clash: v.boolean()
+	emergency_clash: v.boolean(),
+	/** The feature of another code this one starts or that starts it, saved before the check covered it; '' for none */
+	overlaps: v.string()
 });
 export type FeatureCode = v.InferOutput<typeof FeatureCode>;
 export const FeatureCodePage = pageOf(FeatureCode);

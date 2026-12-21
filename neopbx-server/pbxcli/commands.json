@@ -9218,7 +9218,7 @@
         }
       ],
       "examples": [
-        "neopbx intercom set --code '*9' --scope department"
+        "neopbx intercom set --code '*90' --scope department"
       ]
     },
     {
@@ -9993,7 +9993,7 @@
           "name": "code",
           "in": "body",
           "type": "string",
-          "help": "1 to 4 digits for the feature codes *31*, *32* and *33*; empty for none"
+          "help": "1 to 4 digits dialled after the office hours dial codes (*51*, *52* and *53* by default); empty for none"
         },
         {
           "name": "hours",
@@ -10083,7 +10083,7 @@
           "name": "code",
           "in": "body",
           "type": "string",
-          "help": "1 to 4 digits for the feature codes *31*, *32* and *33*; empty for none"
+          "help": "1 to 4 digits dialled after the office hours dial codes (*51*, *52* and *53* by default); empty for none"
         },
         {
           "name": "hours",

@@ -108,9 +108,9 @@ type Schedule struct {
 	// DepartmentHours marks the department's own office hours; a
 	// department has at most one.
 	DepartmentHours bool `json:"department_hours"`
-	// Code is the digits of the schedule's feature codes ("" for none):
-	// *31*<code> opens it, *32*<code> closes it, *33*<code> follows the
-	// schedule again.
+	// Code is the digits after the dial codes of office hours ("" for
+	// none): by default *51*<code> opens it, *52*<code> closes it,
+	// *53*<code> follows the schedule again (OverrideCodes).
 	Code        string     `json:"code"`
 	Hours       []Range    `json:"hours"`
 	Breaks      []Range    `json:"breaks"`

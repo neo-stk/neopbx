@@ -15,14 +15,53 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
-// The feature codes of a schedule with a code: a person whose role may
+// The dial codes of a schedule with a code: a person whose role may
 // switch office hours by hand (officehours.override in the schedule's
-// department) dials them from their own phone.
+// department) dials one and the schedule's code from their own phone.
+// They are rows of the dial code table (#395, P121), with these features
+// and defaults.
 const (
-	CodeOpen   = "*31*" // open now, until taken back
-	CodeClosed = "*32*" // closed now, until taken back
-	CodeResume = "*33*" // follow the schedule again
+	FeatureOpen   = "officehours.open"   // open now, until taken back
+	FeatureClosed = "officehours.closed" // closed now, until taken back
+	FeatureResume = "officehours.resume" // follow the schedule again
+
+	DefaultCodeOpen   = "*51*"
+	DefaultCodeClosed = "*52*"
+	DefaultCodeResume = "*53*"
 )
+
+// OverrideCodes are the dial codes of office hours that are switched on;
+// "" is a code that is off.
+type OverrideCodes struct {
+	Open, Closed, Resume string
+}
+
+// ReadOverrideCodes reads the codes of office hours from the dial code
+// table.
+func ReadOverrideCodes(ctx context.Context, q store.Querier) (OverrideCodes, error) {
+	var out OverrideCodes
+	rows, err := q.Query(ctx, `SELECT feature, code FROM feature_codes WHERE enabled = 1 AND feature IN (?, ?, ?)`,
+		FeatureOpen, FeatureClosed, FeatureResume)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var feature, code string
+		if err := rows.Scan(&feature, &code); err != nil {
+			return out, err
+		}
+		switch feature {
+		case FeatureOpen:
+			out.Open = code
+		case FeatureClosed:
+			out.Closed = code
+		case FeatureResume:
+			out.Resume = code
+		}
+	}
+	return out, rows.Err()
+}
 
 // KindOverride is the destination kind of a feature code. Its id is
 // "<schedule id>:<open|closed|resume>".
@@ -32,18 +71,20 @@ const KindOverride engine.DestinationKind = "schedule_override"
 // is the schedule, its result what it did or "refused".
 const SegmentOverride = "schedule_override"
 
-// CodeNumbers returns the numbers of the feature codes of the schedules
-// that have a code, for the engine's directory.
-func CodeNumbers(list []Schedule) map[string]engine.Ref {
+// CodeNumbers returns the numbers of the dial codes of the schedules that
+// have a code, for the engine's directory.
+func CodeNumbers(list []Schedule, codes OverrideCodes) map[string]engine.Ref {
 	out := map[string]engine.Ref{}
 	for _, x := range list {
 		if x.Code == "" {
 			continue
 		}
 		id := strconv.FormatInt(x.ID, 10)
-		out[CodeOpen+x.Code] = engine.Ref{Kind: KindOverride, ID: id + ":open"}
-		out[CodeClosed+x.Code] = engine.Ref{Kind: KindOverride, ID: id + ":closed"}
-		out[CodeResume+x.Code] = engine.Ref{Kind: KindOverride, ID: id + ":resume"}
+		for _, c := range []struct{ code, action string }{{codes.Open, "open"}, {codes.Closed, "closed"}, {codes.Resume, "resume"}} {
+			if c.code != "" {
+				out[c.code+x.Code] = engine.Ref{Kind: KindOverride, ID: id + ":" + c.action}
+			}
+		}
 	}
 	return out
 }

@@ -322,13 +322,19 @@ func TestFeatureCodesAreDataAndStayUnique(t *testing.T) {
 		f := newFixture(t, db)
 		codes, err := f.s.FeatureCodes(f.ctx)
 		// The status codes, call pickup's (presence.md), parking's and hot
-		// desking's (parking.md, hot-desking.md), voicemail's (voicemail.md)
-		// and listen-in's (supervisor.md), by code.
-		if err != nil || len(codes) != 15 || codes[2].Code != "*20*" || codes[2].Feature != engine.FeaturePickup ||
+		// desking's (parking.md, hot-desking.md), voicemail's (voicemail.md),
+		// listen-in's (supervisor.md), office hours' and intercom's, by
+		// code. A fresh installation has no code that starts another (#395).
+		if err != nil || len(codes) != 19 || codes[2].Code != "*20*" || codes[2].Feature != engine.FeaturePickup ||
 			codes[3].Code != "*30" || codes[3].Feature != forwarding.FeatureAvailable {
 			t.Fatalf("codes %+v %v", codes, err)
 		}
 		rows, _ := forwarding.ListFeatureCodes(f.ctx, db)
+		for _, r := range rows {
+			if r.Overlaps != "" {
+				t.Errorf("%s %s overlaps %s on a fresh installation", r.Feature, r.Code, r.Overlaps)
+			}
+		}
 		row := rows[5] // *32, do not disturb
 		for code, want := range map[string]error{"*31": forwarding.ErrFeatureCodeTaken, "*3": forwarding.ErrFeatureCodeInvalid,
 			"30": forwarding.ErrFeatureCodeInvalid, "*301": forwarding.ErrFeatureCodeInvalid, "*2": forwarding.ErrFeatureCodeInvalid,
@@ -647,6 +653,40 @@ func TestTheStatusFilterGoesByTheShownStatus(t *testing.T) {
 		}
 		if got := list(forwarding.Available); len(got) != 2 {
 			t.Errorf("available lists %v, want alice and bob", got)
+		}
+	})
+}
+
+// An installation from before #395 keeps intercom's *9, which starts the
+// voicemail menu's *97 (migration 0104): the dial code page names the
+// overlap, switching either code off is not refused for it, and a new code
+// that would start another is.
+func TestAnOverlapFromBeforeShowsAndANewOneIsRefused(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		if _, err := db.Exec(f.ctx, `UPDATE feature_codes SET code = '*9' WHERE feature = 'intercom'`); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := forwarding.ListFeatureCodes(f.ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		byFeature := map[string]forwarding.FeatureCodeRow{}
+		for _, r := range rows {
+			byFeature[r.Feature] = r
+		}
+		intercom, menu := byFeature["intercom"], byFeature["voicemail.menu"]
+		if intercom.Overlaps != "voicemail.menu" || menu.Overlaps != "intercom" {
+			t.Fatalf("intercom %+v, voicemail menu %+v", intercom, menu)
+		}
+		menu.Enabled = false
+		if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, menu) }); err != nil {
+			t.Fatalf("switching an overlapping code off: %v", err)
+		}
+		pickup := byFeature["pickup"]
+		pickup.Code = "*5"
+		if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, pickup) }); !errors.Is(err, forwarding.ErrFeatureCodeInvalid) {
+			t.Fatalf("a new code that starts the office hours codes: %v", err)
 		}
 	})
 }

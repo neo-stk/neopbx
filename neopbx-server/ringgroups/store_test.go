@@ -273,7 +273,7 @@ func TestIntercomSettings(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		set, err := GetIntercom(f.ctx, db)
-		if err != nil || set.Code != "*9" || set.Scope != IntercomDepartment {
+		if err != nil || set.Code != "*90" || set.Scope != IntercomDepartment {
 			t.Fatalf("defaults %+v %v", set, err)
 		}
 		for _, bad := range []IntercomSettings{{Code: "9", Scope: IntercomOff}, {Code: "*12345", Scope: IntercomOff}, {Code: "*8", Scope: "all"}} {

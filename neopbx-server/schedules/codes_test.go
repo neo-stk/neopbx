@@ -21,8 +21,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
-// TestFeatureCodesSwitchOfficeHoursForThoseWhoMay dials *32*<code> and
-// *33*<code> from the phones of a receptionist and of a plain user, on
+// TestFeatureCodesSwitchOfficeHoursForThoseWhoMay dials *52*<code> and
+// *53*<code> from the phones of a receptionist and of a plain user, on
 // the real directory over SQLite and the fake Asterisk.
 func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 	ctx := context.Background()
@@ -100,7 +100,7 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 	}
 
 	// A plain user may not close the office.
-	usr.Dial("*32*7")
+	usr.Dial("*52*7")
 	settle()
 	if state() != engine.HoursOpen {
 		t.Fatal("a user closed the office")
@@ -109,7 +109,7 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 		t.Fatalf("user: %s %+v", r.Outcome, r.Segments)
 	}
 	// The receptionist may.
-	rec.Dial("*32*7")
+	rec.Dial("*52*7")
 	settle()
 	if state() != engine.HoursClosed {
 		t.Fatal("the receptionist's code did not close the office")
@@ -123,10 +123,10 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("%d audit entries", n)
 	}
-	rec.Dial("*33*7")
+	rec.Dial("*53*7")
 	settle()
 	if state() != engine.HoursOpen {
-		t.Fatal("*33* did not give the schedule back")
+		t.Fatal("*53* did not give the schedule back")
 	}
 	if r, _ := journal.Get("c3"); r.Outcome != engine.OutcomeAnswered || r.Segments[0].Result != "resume" {
 		t.Fatalf("resume: %s %+v", r.Outcome, r.Segments)
@@ -135,7 +135,7 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 
 // The office hours codes act only for the extension whose own phone
 // dialled them (P147a): a plain user calls the receptionist, who may
-// switch the hours, and transfers the receptionist blind to *32*7. The
+// switch the hours, and transfers the receptionist blind to *52*7. The
 // office stays open, and the transferred call ends refused.
 func TestAnOfficeHoursCodeReachedByAHandOverChangesNothing(t *testing.T) {
 	ctx := context.Background()
@@ -223,12 +223,12 @@ func TestAnOfficeHoursCodeReachedByAHandOverChangesNothing(t *testing.T) {
 		t.Fatal("the receptionist's phone did not ring")
 	}
 	settle()
-	if err := eng.Transfer(ctx, "c1", userExt, "*32*7"); err != nil {
+	if err := eng.Transfer(ctx, "c1", userExt, "*52*7"); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	settle()
 	if st := state(); st != engine.HoursOpen {
-		t.Errorf("office hours %s after the transfer to *32*7, want open", st)
+		t.Errorf("office hours %s after the transfer to *52*7, want open", st)
 	}
 	if x, _ := schedules.Get(ctx, db, sched); x.Override != nil {
 		t.Errorf("override %+v after the transfer", x.Override)
@@ -249,12 +249,12 @@ func TestAnOfficeHoursCodeReachedByAHandOverChangesNothing(t *testing.T) {
 	// to the code: the office stays open too.
 	rec.Dial("202")
 	settle()
-	if err := eng.Divert(ctx, "c2", "*32*7", userExt); err != nil {
+	if err := eng.Divert(ctx, "c2", "*52*7", userExt); err != nil {
 		t.Fatalf("divert: %v", err)
 	}
 	settle()
 	if st := state(); st != engine.HoursOpen {
-		t.Errorf("office hours %s after the divert to *32*7, want open", st)
+		t.Errorf("office hours %s after the divert to *52*7, want open", st)
 	}
 	if x, _ := schedules.Get(ctx, db, sched); x.Override != nil {
 		t.Errorf("override %+v after the divert", x.Override)

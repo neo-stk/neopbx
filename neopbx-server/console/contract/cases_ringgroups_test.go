@@ -69,14 +69,14 @@ func init() {
 		contract.Case{Name: "paging-group-delete-left", Method: "DELETE", Path: "/api/paging-groups/{pg}", As: owner},
 
 		contract.Case{Name: "intercom", Path: "/api/intercom/settings"},
-		contract.Case{Name: "intercom-set", Method: "PATCH", Path: "/api/intercom/settings", Body: map[string]any{"code": "*8", "scope": "everyone"}},
+		contract.Case{Name: "intercom-set", Method: "PATCH", Path: "/api/intercom/settings", Body: map[string]any{"code": "#8", "scope": "everyone"}},
 		contract.Case{
 			Name: "intercom-bad-code", Method: "PATCH", Path: "/api/intercom/settings", Roles: contract.Roles("owner"),
 			Body: map[string]any{"code": "8"},
 		},
 		contract.Case{
 			Name: "intercom-restore", Method: "PATCH", Path: "/api/intercom/settings", As: owner,
-			Body: map[string]any{"code": "*9", "scope": "department"},
+			Body: map[string]any{"code": "*90", "scope": "department"},
 		},
 	)
 }

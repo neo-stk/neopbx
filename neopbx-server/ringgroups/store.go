@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 )
 
@@ -669,27 +670,26 @@ func (s *Store) DeletePagingGroup(ctx context.Context, tx *store.Tx, id int64) e
 
 var reCode = regexp.MustCompile(`^[*#][0-9]{1,3}$`)
 
-// GetIntercom reads the intercom settings, with their defaults.
+// GetIntercom reads the intercom settings, with their defaults: the code
+// from the dial code table, the scope from the server's settings.
 func GetIntercom(ctx context.Context, q store.Querier) (IntercomSettings, error) {
 	out := IntercomSettings{Code: DefaultIntercomCode, Scope: IntercomDepartment}
-	rows, err := q.Query(ctx, `SELECT key, value FROM server_config WHERE key IN (?, ?)`, KeyIntercomCode, KeyIntercomScope)
+	code, on, found, err := forwarding.FeatureCodeOf(ctx, q, FeatureIntercom)
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var k, v string
-		if err := rows.Scan(&k, &v); err != nil {
-			return out, err
-		}
-		switch k {
-		case KeyIntercomCode:
-			out.Code = v
-		case KeyIntercomScope:
-			out.Scope = v
-		}
+	if found {
+		out.Code, out.Off = code, !on
 	}
-	return out, rows.Err()
+	var scope string
+	err = q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, KeyIntercomScope).Scan(&scope)
+	switch {
+	case err == nil:
+		out.Scope = scope
+	case !errors.Is(err, sql.ErrNoRows):
+		return out, err
+	}
+	return out, nil
 }
 
 // SetIntercom saves the intercom settings.
@@ -700,10 +700,14 @@ func (s *Store) SetIntercom(ctx context.Context, tx *store.Tx, set IntercomSetti
 	if !slices.Contains(IntercomScopes, set.Scope) {
 		return ErrIntercomScopeInvalid
 	}
-	for k, v := range map[string]string{KeyIntercomCode: set.Code, KeyIntercomScope: set.Scope} {
-		if err := store.PutConfig(ctx, tx, k, v, s.now()); err != nil {
-			return err
-		}
+	if err := store.PutConfig(ctx, tx, KeyIntercomScope, set.Scope, s.now()); err != nil {
+		return err
 	}
-	return nil
+	// The code is checked against every other dial code there (#395); a
+	// code that did not change keeps its row as it is, on or off.
+	code, _, found, err := forwarding.FeatureCodeOf(ctx, tx, FeatureIntercom)
+	if err != nil || (found && code == set.Code) {
+		return err
+	}
+	return forwarding.SetFeatureCodeOf(ctx, tx, FeatureIntercom, set.Code, s.now())
 }

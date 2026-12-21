@@ -662,6 +662,11 @@ func (h *handlers) updateCode(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	// Intercom's and office hours' codes live in the call directory and
+	// the paging part, which follow core calling's changes (#395).
+	if h.d.Calling != nil {
+		h.d.Calling.Changed()
+	}
 	saved, err := forwarding.GetFeatureCode(r.Context(), h.d.Store, id)
 	if err != nil {
 		fail(w, r, "read", err)

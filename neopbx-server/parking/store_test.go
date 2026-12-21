@@ -153,9 +153,9 @@ func TestTheSettingsKeepTheCodesApart(t *testing.T) {
 		}
 	}
 	f.tx(func(tx *store.Tx) error {
-		return f.s.SaveSettings(f.ctx, tx, Settings{ParkCode: "*5", RetrieveCode: "", MaxParkedCalls: 5})
+		return f.s.SaveSettings(f.ctx, tx, Settings{ParkCode: "*55", RetrieveCode: "", MaxParkedCalls: 5})
 	})
-	if got, _ := GetSettings(f.ctx, f.db); got.ParkCode != "*5" || got.RetrieveCode != "" || got.MaxParkedCalls != 5 {
+	if got, _ := GetSettings(f.ctx, f.db); got.ParkCode != "*55" || got.RetrieveCode != "" || got.MaxParkedCalls != 5 {
 		t.Errorf("saved %+v", got)
 	}
 	// The codes are rows of the feature code table: a retrieve code that is
@@ -164,7 +164,7 @@ func TestTheSettingsKeepTheCodesApart(t *testing.T) {
 	for _, r := range rows {
 		switch r.Feature {
 		case FeaturePark:
-			if r.Code != "*5" || !r.Enabled {
+			if r.Code != "*55" || !r.Enabled {
 				t.Errorf("park row %+v", r)
 			}
 		case FeatureRetrieve:

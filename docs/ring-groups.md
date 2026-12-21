@@ -87,10 +87,15 @@ provisioning's part: the phones are configured, not called.
 
 ## Intercom
 
-The intercom code, `*9` by default (3CX's), and an extension's number call that extension over
+The intercom code, `*90` on a fresh installation, and an extension's number call that extension over
 intercom: its registered devices that are not in a call get the auto-answer headers, and the first
 that answers talks with the caller both ways. The code and a paging group's number page that
 group, as dialling its number does.
+
+The code is the `intercom` row of the dial code table ([forwarding.md](forwarding.md#dial-codes)):
+the intercom settings and the Dial codes page change the same row, under the same check, and
+switching it off there turns intercom off. An installation from before #395 keeps `*9` (3CX's) or
+its saved code.
 
 `scope` says who may call whom: `off`, `department` (caller and extension of the same department,
 the default) or `everyone`. Calls from outside never reach intercom. An extension in an emergency
