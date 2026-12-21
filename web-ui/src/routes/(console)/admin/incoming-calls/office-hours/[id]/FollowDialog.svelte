@@ -8,7 +8,6 @@
 	import { untrack } from 'svelte';
 	import { allExtensions, allMenus, type Extension, type IVRMenu } from '#lib/api/ivr.ts';
 	import {
-		listDIDs,
 		listInboundRules,
 		setDIDHours,
 		setInboundRuleHours,
@@ -16,6 +15,7 @@
 		type InboundRule,
 		type Schedule
 	} from '#lib/api/schedules.ts';
+	import { allDIDs } from '#lib/api/trunks.ts';
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
@@ -49,8 +49,8 @@
 	$effect(() => {
 		const ctrl = new AbortController();
 		Promise.all([
-			canWrite('number.edit') ? listDIDs(ctrl.signal).then((p) => (dids = p.items)) : null,
-			canWrite('route.edit') ? listInboundRules(ctrl.signal).then((p) => (rules = p.items)) : null,
+			canWrite('number.edit') ? allDIDs(ctrl.signal).then((list) => (dids = list)) : null,
+			canWrite('route.edit') ? listInboundRules(ctrl.signal).then((list) => (rules = list)) : null,
 			allExtensions(ctrl.signal).then((x) => (extensions = x)),
 			allMenus(ctrl.signal)
 				.then((m) => (menus = m))

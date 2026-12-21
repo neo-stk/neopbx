@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
-	import { listQueues, type QueueListItem } from '#lib/api/queues.ts';
+	import { allQueues, type QueueListItem } from '#lib/api/queues.ts';
 	import { deleteWallboard, listMonitorQueues, listWallboards, type Wallboard } from '#lib/api/supervisor.ts';
 	import { formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -53,8 +53,8 @@
 
 	async function loadChoices() {
 		try {
-			const [q, d] = await Promise.all([listQueues({ limit: 500, offset: 0 }), allDepartments()]);
-			queues = q.items;
+			const [q, d] = await Promise.all([allQueues(), allDepartments()]);
+			queues = q;
 			departments = d;
 		} catch {
 			// Without them the names of queues show as their ids and the sheet says it cannot load

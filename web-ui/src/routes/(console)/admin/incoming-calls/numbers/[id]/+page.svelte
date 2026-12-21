@@ -471,7 +471,7 @@
 				);
 			if (can('trunk.view'))
 				listTrunks(ctrl.signal).then(
-					(p) => (trunks = p.items),
+					(list) => (trunks = list),
 					() => (trunks = [])
 				);
 			if (can('department.view'))

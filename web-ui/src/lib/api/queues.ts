@@ -9,6 +9,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { pageOf } from './users.ts';
 
 export const STRATEGIES = [
@@ -229,9 +230,9 @@ export type QueueBody = Partial<
 	}
 >;
 
-/** Every queue the account may see (up to 500), for pickers */
-export async function allQueues(signal?: AbortSignal): Promise<Queue[]> {
-	return (await listQueues({ limit: 500, offset: 0 }, signal)).items;
+/** Every queue the account may see, for pickers */
+export function allQueues(signal?: AbortSignal): Promise<QueueListItem[]> {
+	return allItems((limit, offset) => listQueues({ limit, offset }, signal));
 }
 
 export function listQueues(

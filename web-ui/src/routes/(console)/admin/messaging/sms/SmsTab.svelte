@@ -21,7 +21,7 @@
 		type ChatSMSSettings
 	} from '#lib/api/chat.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
-	import { listDIDs, type Destination } from '#lib/api/trunks.ts';
+	import { allDIDs, type Destination } from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { NOTICE_BOUNDS, noticeMinutesValue } from '#lib/chat/logic.ts';
 	import { formatDuration, formatPhone } from '#lib/i18n/format.ts';
@@ -183,9 +183,9 @@
 		addClosed = null;
 		addReply = '';
 		try {
-			const page = await listDIDs({ limit: 500, offset: 0 });
+			const all = await allDIDs();
 			const taken = new Set(numbers.map((n) => n.did_id));
-			dids = page.items
+			dids = all
 				.filter((d) => !taken.has(d.id))
 				.map((d) => ({
 					value: d.id,

@@ -184,7 +184,6 @@ export const Trunk = v.object({
 export type Trunk = v.InferOutput<typeof Trunk>;
 
 export const TrunkPage = pageOf(Trunk);
-export type TrunkPage = v.InferOutput<typeof TrunkPage>;
 
 export const TrunkStatus = v.object({
 	trunk_id: v.string(),
@@ -239,8 +238,8 @@ export type LineState = v.InferOutput<typeof LineState>;
 export const LineStatePage = pageOf(LineState);
 
 export function listLineStates(signal?: AbortSignal): Promise<LineState[]> {
-	return api(wrapped(LineStatePage), '/api/trunks/states', { query: { limit: 500 }, signal }).then(
-		(p) => p.items
+	return allItems((limit, offset) =>
+		api(wrapped(LineStatePage), '/api/trunks/states', { query: { limit, offset }, signal })
 	);
 }
 
@@ -304,8 +303,11 @@ export function listCalledPlaces(id: string, signal?: AbortSignal): Promise<Trun
 	}).then((p) => p.items);
 }
 
-export function listTrunks(signal?: AbortSignal): Promise<TrunkPage> {
-	return api(wrapped(TrunkPage), '/api/trunks', { query: { limit: 500 }, signal });
+/** Every trunk the account may see */
+export function listTrunks(signal?: AbortSignal): Promise<Trunk[]> {
+	return allItems((limit, offset) =>
+		api(wrapped(TrunkPage), '/api/trunks', { query: { limit, offset }, signal })
+	);
 }
 
 export function getTrunk(id: string, signal?: AbortSignal): Promise<Trunk> {
@@ -375,6 +377,11 @@ export interface DIDQuery {
 
 export function listDIDs(query: DIDQuery, signal?: AbortSignal): Promise<DIDPage> {
 	return api(wrapped(DIDPage), '/api/dids', { query: { ...query }, signal });
+}
+
+/** Every number the account may see, for pickers and names */
+export function allDIDs(signal?: AbortSignal): Promise<DID[]> {
+	return allItems((limit, offset) => listDIDs({ limit, offset }, signal));
 }
 
 export interface DIDFields {

@@ -7,7 +7,7 @@
 	import { untrack } from 'svelte';
 	import { deleteInboundRule, listInboundRules, type InboundRule } from '#lib/api/callrules.ts';
 	import { ApiError } from '#lib/api/client.ts';
-	import { listDIDs, listDestinations, type DID, type DestinationOption } from '#lib/api/trunks.ts';
+	import { allDIDs, listDestinations, type DID, type DestinationOption } from '#lib/api/trunks.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
@@ -53,8 +53,8 @@
 	$effect(() => {
 		const ctrl = new AbortController();
 		if (can('number.view'))
-			listDIDs({ limit: 500, offset: 0 }, ctrl.signal).then(
-				(p) => (dids = p.items),
+			allDIDs(ctrl.signal).then(
+				(list) => (dids = list),
 				() => (dids = [])
 			);
 		listDestinations({}, ctrl.signal).then(

@@ -57,9 +57,9 @@
 		const gen = ++generation;
 		loading = true;
 		try {
-			const [page, st] = await Promise.all([listTrunks(), listLineStates()]);
+			const [trunks, st] = await Promise.all([listTrunks(), listLineStates()]);
 			if (gen !== generation) return;
-			rows = page.items;
+			rows = trunks;
 			states = st;
 			loadError = null;
 		} catch (err) {

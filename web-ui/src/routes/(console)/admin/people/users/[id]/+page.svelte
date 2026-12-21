@@ -35,7 +35,7 @@
 	import { mailAddressSetting } from '#lib/people/mail-address.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { deleteExtension, getExtension, updateExtension } from '#lib/api/extensions.ts';
-	import { listDIDs, type DID } from '#lib/api/trunks.ts';
+	import { allDIDs, type DID } from '#lib/api/trunks.ts';
 	import { getForwarding, listStatuses, updateForwarding, type Forwarding } from '#lib/api/forwarding.ts';
 	import { getPerson, type Engine, type Person, type PersonDetail } from '#lib/api/people.ts';
 	import {
@@ -229,8 +229,8 @@
 					() => (departments = [])
 				);
 			if (can('number.view'))
-				listDIDs({ limit: 500, offset: 0 }, ctrl.signal).then(
-					(p) => (dids = p.items),
+				allDIDs(ctrl.signal).then(
+					(list) => (dids = list),
 					() => (dids = [])
 				);
 			// The targets a rule may name, as the status page offers them
