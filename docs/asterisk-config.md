@@ -274,9 +274,11 @@ where the dialplan sends it.
 - From a device (`neopbx-failsafe-devices`): an emergency number goes to
   `neopbx-failsafe-emergency`, which tries the trunks of an emergency route in turn and moves on
   to the next after any failure, busy and refused included, and after the emergency ring time per
-  line (`Emergency.RingSeconds`, 30 s by default) on a trunk that rings without an answer: each
-  `Dial` but the last one's has that time as its timeout, and the last one rings without a limit
-  (#2264). Each trunk of the route has the caller
+  line (`Emergency.RingSeconds`, 30 s by default) on a trunk that rings without an answer (#2264).
+  The subroutine `neopbx-failsafe-emergency-next` picks the next trunk: a trunk whose `Dial` ended
+  `NOANSWER` with a ring time is remembered in `NPBX_LEFT`, a failed one is not; once the route is
+  through it goes back to the trunks in `NPBX_LEFT`, in their order, and the last of them rings
+  without a timeout, as the last trunk of the route does. Each trunk of the route has the caller
   ID that goes out on it, in that trunk's format, made visible. A device with a route of its own
   (`Device.EmergencyRoute`: its department's emergency trunk first, in multi-company mode its
   company's own trunks before other companies', or its own emergency caller ID) names it on its

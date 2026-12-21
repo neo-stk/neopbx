@@ -277,13 +277,23 @@ An emergency call rings on a line for the ring time per line before it tries the
 the line's second server, with the engine up and in the failsafe alike (#2264). It is **Ring time
 per line in seconds** on the Emergency calls page (`ring_seconds` of `PUT /api/emergency`,
 `neopbx emergency set --ring-seconds`), else `NEOPBX_EMERGENCY_RING_SECONDS`: 30 seconds by
-default, from 15 to 120. A line that sends early media, or 183 without an answer, counts as
-ringing; an answer is never cut. The last line rings on as an outside call does: with the engine
-up for the outbound ring time (two minutes), then the call ends; in the failsafe until the caller
-or the provider hangs up. So no ring time can leave every line. The call's journal shows the line
-it left with its leg not answered (`no_answer`, cause 19). Below 15 seconds a line that works
-could be left while the provider is still putting the call through to the control room; above
-120 the engine's outbound ring time ends the dial first.
+default, from 15 to 120. An answer is never cut, also one that comes as the ring time runs out.
+The call's journal shows a line it left with its leg not answered (`no_answer`, cause 19).
+
+An emergency call never ends while a line that only rang could still be tried. A line that was
+left at the ring time is kept: once every line of the route has been tried, the call goes back to
+the lines it left, in their order, and the last of them rings without the ring time per line,
+as the last line of the route does: with the engine up for the outbound ring time (two minutes),
+in the failsafe until the caller or the provider hangs up. A line that refused the call or failed
+is not tried again. Each server of a line with a second server counts as a line of its own here.
+If the last line fails at once, the call goes round the lines it left in that round once more, so
+each round is shorter than the one before. The call ends only when no line is left that only rang,
+or when the last line rang for its full time without an answer. A line that sends early media
+(183 with audio) and never answers counts as ringing: it is left at the ring time and the call
+comes back to it.
+
+Below 15 seconds a line that works could be left while the provider is still putting the call
+through to the control room; above 120 the engine's outbound ring time ends the dial first.
 
 `GET /api/emergency` says what an emergency call does with the engine's own decision
 (`engine.Routing.EmergencyTrunks`, which `engine.Decide` and the emergency dry run use), worked out
