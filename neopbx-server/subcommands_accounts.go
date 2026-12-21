@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -46,22 +47,28 @@ func init() {
 
 // localStore opens and migrates the database the settings name.
 func localStore(ctx context.Context, stderr io.Writer) (*store.DB, bool) {
+	db, _, ok := localStoreAndConfig(ctx, stderr)
+	return db, ok
+}
+
+// localStoreAndConfig is localStore with the configuration it read.
+func localStoreAndConfig(ctx context.Context, stderr io.Writer) (*store.DB, *config.Config, bool) {
 	cfg, err := config.Load(os.Getenv, nil)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
-		return nil, false
+		return nil, nil, false
 	}
 	db, err := openStore(ctx, cfg)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
-		return nil, false
+		return nil, nil, false
 	}
 	if _, err := db.Migrate(ctx); err != nil {
 		db.Close()
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
-		return nil, false
+		return nil, nil, false
 	}
-	return db, true
+	return db, cfg, true
 }
 
 // localActor is who the audit log names for a local command: $USER, or
@@ -126,7 +133,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	db, ok := localStore(ctx, stderr)
+	db, cfg, ok := localStoreAndConfig(ctx, stderr)
 	if !ok {
 		return exitFailed
 	}
@@ -145,11 +152,16 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		return exitFailed
 	}
 	now := time.Now()
+	forget := func() {}
 	err = db.InTx(ctx, func(tx *store.Tx) error {
 		if err := authn.SetPassword(ctx, tx, signinproof.Server(signinproof.CommandLine), a.ID, hash, now); err != nil {
 			return err
 		}
 		if err := lifecycle.EndAccess(ctx, tx, signinproof.Server(signinproof.CommandLine), a.ID); err != nil {
+			return err
+		}
+		var err error
+		if forget, err = firstowner.Forget(ctx, tx, cfg.DataDir, localActor(), a.ID, a.Username); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM sign_in_attempts WHERE username = ? AND success = 0`, a.Username); err != nil {
@@ -170,6 +182,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
+	forget()
 	if *fromStdin {
 		fmt.Fprintf(stdout, "The password of %s is set and its sessions have ended.\n", a.Username)
 	} else {

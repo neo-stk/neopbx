@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/branding"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/emailconfirm"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
@@ -445,11 +446,15 @@ func (h *handlers) password(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	forget := func() {}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := authn.SetPassword(ctx, tx, proof, p.Account.ID, hash, h.a.Now()); err != nil {
 			return err
 		}
 		var err error
+		if forget, err = firstowner.Forget(ctx, tx, h.d.DataDir(), authn.Actor(r), p.Account.ID, p.Account.Username); err != nil {
+			return err
+		}
 		if ended, err = h.a.Sessions().DeleteAccount(ctx, tx, proof, p.Account.ID, p.Session.ID); err != nil {
 			return err
 		}
@@ -464,6 +469,7 @@ func (h *handlers) password(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "password", err)
 		return
 	}
+	forget()
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}

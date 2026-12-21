@@ -38,6 +38,11 @@ func ReadMP3(data []byte, maxDuration time.Duration) (Signal, error) {
 		limit = int64(maxDuration/time.Millisecond) * int64(rate) / 1000 * 4
 	}
 	var out []float64
+	if n := d.Length(); n > 0 && (limit < 0 || n <= limit) {
+		// The decoder knows the length from the frames: one allocation
+		// instead of a slice that grows to twice what it holds
+		out = make([]float64, 0, n/4)
+	}
 	buf := make([]byte, 4*4096)
 	total := int64(0)
 	for {

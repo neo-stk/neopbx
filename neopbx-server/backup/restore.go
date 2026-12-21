@@ -89,6 +89,42 @@ func installSecret(env Env) string {
 	return strings.TrimSpace(string(b))
 }
 
+// KeptSecretsDir is the folder in the data folder with the secrets that
+// restores replaced, one file per secret named by its fingerprint.
+const KeptSecretsDir = "kept-secrets"
+
+// keepSecret keeps secret under its fingerprint, mode 0600 in a folder
+// of mode 0700, as the data folder keeps its own secret.
+func keepSecret(dataDir, secret string) error {
+	if secret == "" {
+		return nil
+	}
+	dir := filepath.Join(dataDir, KeptSecretsDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(dir, Fingerprint(secret)), []byte(secret+"\n"))
+}
+
+// keptSecret is the kept secret with the fingerprint, "" for none.
+func keptSecret(dataDir, fingerprint string) string {
+	if fingerprint == "" || strings.ContainsAny(fingerprint, `/\.`) {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(dataDir, KeptSecretsDir, fingerprint))
+	if err != nil {
+		return ""
+	}
+	secret := strings.TrimSpace(string(b))
+	if Fingerprint(secret) != fingerprint {
+		return ""
+	}
+	return secret
+}
+
 // Stage checks a backup file and unpacks it into the restore folder: the
 // manifest and its version against this server, the checksums, the
 // passphrase, the database's kind and integrity, and the server secret.
@@ -188,6 +224,7 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 			return nil, ErrSecretEnv
 		}
 	} else {
+		kept := keptSecret(cfg.DataDir, m.SecretFingerprint)
 		switch {
 		case Fingerprint(have) == m.SecretFingerprint:
 		case o.Secret != "" && Fingerprint(strings.TrimSpace(o.Secret)) == m.SecretFingerprint:
@@ -195,6 +232,13 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 				return nil, ErrSecretEnv
 			}
 			s.secret = strings.TrimSpace(o.Secret)
+		case kept != "":
+			// A secret an earlier restore replaced: the safety backup
+			// it made, and this server's backups from before, need it
+			if cfg.Secret != "" {
+				return nil, ErrSecretEnv
+			}
+			s.secret = kept
 		default:
 			return nil, ErrSecret
 		}
@@ -233,6 +277,22 @@ type Plan struct {
 	// the audit entry the server writes once it is done.
 	RequestedBy   string `json:"requested_by"`
 	RequestedByID int64  `json:"requested_by_id"`
+	// TakeOver is the standby's takeover this restore carries out, nil
+	// for a plain restore.
+	TakeOver *TakeOverNote `json:"take_over,omitempty"`
+}
+
+// TakeOverNote is a standby's takeover that its restore carries through
+// the restart: the database it is written in is replaced, so the start
+// that swaps the backup in writes the takeover's audit entry into the
+// restored one.
+type TakeOverNote struct {
+	// Why is "manual" or "automatic". Who asked is kept by name: the
+	// account's id belongs to the standby's database, not the restored one.
+	Why       string `json:"why"`
+	ActorName string `json:"actor_name"`
+	Via       string `json:"via"`
+	IP        string `json:"ip"`
 }
 
 type postgresRestore struct {
@@ -299,6 +359,11 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 		p.Postgres = &postgresRestore{Dump: filepath.Join(s.Dir, filepath.FromSlash(m.Database.File)), Schema: s.schema}
 	}
 	if s.secret != "" {
+		// The secret this restore replaces opens this server's backups
+		// without keys, the safety backup among them: it is kept
+		if err := keepSecret(cfg.DataDir, installSecret(env)); err != nil {
+			return fail(err)
+		}
 		src := filepath.Join(s.Dir, "secret.given")
 		if err := os.WriteFile(src, []byte(s.secret+"\n"), 0o600); err != nil {
 			return fail(err)
@@ -393,6 +458,7 @@ type Result struct {
 	RestoredAt    time.Time      `json:"restored_at"`
 	RequestedBy   string         `json:"requested_by"`
 	RequestedByID int64          `json:"requested_by_id"`
+	TakeOver      *TakeOverNote  `json:"take_over,omitempty"`
 }
 
 // Attempt is how the latest restore a start or the local command tried
@@ -403,6 +469,7 @@ type Attempt struct {
 	BackupCreatedAt time.Time `json:"backup_created_at"`
 	At              time.Time `json:"at"`
 	RequestedBy     string    `json:"requested_by"`
+	RequestedByID   int64     `json:"requested_by_id"`
 	// Outcome is "restored"; "rolled_back" when the server runs on its
 	// data from before; "stopped" when the plan and both sets of files are
 	// kept and the server does not start until the cause is fixed.
@@ -431,7 +498,8 @@ func LastAttempt(dataDir string) *Attempt {
 
 // recordAttempt keeps how the swap of p ended.
 func recordAttempt(env Env, p *Plan, res *Result, err error) {
-	a := Attempt{BackupID: p.Backup.ID, BackupCreatedAt: p.Backup.CreatedAt, At: env.now().UTC(), RequestedBy: p.RequestedBy}
+	a := Attempt{BackupID: p.Backup.ID, BackupCreatedAt: p.Backup.CreatedAt, At: env.now().UTC(), RequestedBy: p.RequestedBy,
+		RequestedByID: p.RequestedByID}
 	pending, _ := readPlan(env.Config.DataDir)
 	switch {
 	case err == nil:
@@ -454,7 +522,34 @@ func recordAttempt(env Env, p *Plan, res *Result, err error) {
 	}
 	if err := os.MkdirAll(restoreDir(env.Config.DataDir), 0o700); err == nil {
 		_ = writeFileAtomic(filepath.Join(restoreDir(env.Config.DataDir), attemptFile), raw)
+		if a.Outcome == "rolled_back" {
+			// The server starts on its data from before: it reports the
+			// failure once its store is open (TakeFailedAttempt)
+			_ = writeFileAtomic(filepath.Join(restoreDir(env.Config.DataDir), attemptFile+".pending"), raw)
+		}
 	}
+}
+
+// TakeFailedAttempt returns a restore that a start rolled back and that
+// the server has not reported yet, and forgets it, so the audit entry and
+// the notification come once. nil when there is none.
+func TakeFailedAttempt(dataDir string) (*Attempt, error) {
+	path := filepath.Join(restoreDir(dataDir), attemptFile+".pending")
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Remove(path); err != nil {
+		return nil, err
+	}
+	var a Attempt
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return nil, err
+	}
+	return &a, nil
 }
 
 // Apply runs the plan's swap: it must run while no server uses the data
@@ -538,7 +633,7 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 		return nil, err
 	}
 	res := &Result{Backup: p.Backup, SafetyBackup: p.SafetyBackup, RestoredAt: env.now().UTC(),
-		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID}
+		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID, TakeOver: p.TakeOver}
 	if raw, err := json.Marshal(res); err == nil {
 		_ = writeFileAtomic(filepath.Join(restoreDir(cfg.DataDir), lastFile+".pending"), raw)
 	}

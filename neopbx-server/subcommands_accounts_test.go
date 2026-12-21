@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
@@ -349,5 +351,28 @@ func TestForgetDirectoryEntryReleasesADisabledAccountsEntry(t *testing.T) {
 	_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'account.directory_entry_released' AND via = 'local'`).Scan(&audit)
 	if dn != "" || maxDN == "" || audit != 1 {
 		t.Errorf("after the release: lea %q, max %q, %d audit entries", dn, maxDN, audit)
+	}
+}
+
+// reset-password of the account the installer's file names deletes the
+// file and writes the audit entry.
+func TestResetPasswordDeletesTheFirstOwnerPasswordFile(t *testing.T) {
+	dir := isolate(t)
+	db := account(t)
+	path := filepath.Join(dir, firstowner.File)
+	if err := os.WriteFile(path, []byte("User name: olivia\nPassword:  "+strings.Repeat("p", 20)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := resetPassword([]string{"olivia", "--password-stdin"}, strings.NewReader("chosen-by-hand\n"), &out, &errOut); code != 0 {
+		t.Fatalf("%d %s", code, errOut.String())
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("the file stays after the reset: %v", err)
+	}
+	var n int
+	_ = db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action = ?`, firstowner.Action).Scan(&n)
+	if n != 1 {
+		t.Errorf("%d audit entries, want 1", n)
 	}
 }
