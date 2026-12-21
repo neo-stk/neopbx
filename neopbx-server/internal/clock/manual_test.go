@@ -38,3 +38,23 @@ func TestATimerAtADeadlineFiresThere(t *testing.T) {
 		t.Fatal("a timer at a past time did not fire at the next step")
 	}
 }
+
+// AfterFuncAt keeps its deadline the same way when the clock moved between
+// its owner's reading and the call, as the backup schedule and the queue
+// statistics reset make theirs (#2360).
+func TestAFunctionAtADeadlineRunsThere(t *testing.T) {
+	start := time.Date(2027, 3, 3, 10, 0, 0, 0, time.UTC)
+	m := NewManual(start)
+	at := start.Add(5 * time.Second)
+	m.Advance(3 * time.Second)
+	var ran time.Time
+	AfterFuncAt(m, at, func() { ran = m.Now() })
+	m.Advance(time.Second)
+	if !ran.IsZero() {
+		t.Fatal("ran a second early")
+	}
+	m.Advance(time.Second)
+	if !ran.Equal(at) {
+		t.Fatalf("ran at %s, want %s", ran, at)
+	}
+}

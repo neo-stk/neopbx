@@ -653,7 +653,7 @@ func (s *Service) Rearm(ctx context.Context) {
 	now := s.clock.Now()
 	next := sch.Next(now, serverzone.Location())
 	s.nextRun = next.UTC()
-	s.timer = s.clock.AfterFunc(next.Sub(now), func() {
+	s.timer = clock.AfterFuncAt(s.clock, next, func() {
 		if s.env.Config != nil && s.env.Config.BackupScheduleOff {
 			log.Printf("backup: the schedule is off (NEOPBX_BACKUP_SCHEDULE=off); no backup at %s", next.UTC().Format(time.RFC3339))
 		} else {

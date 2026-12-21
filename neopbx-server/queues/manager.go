@@ -1016,7 +1016,7 @@ func (m *Manager) scheduleReset(q *queueState) {
 	if !ok {
 		return
 	}
-	q.resetCancel = m.eng.AfterFunc(next.Sub(now), func() {
+	q.resetCancel = m.eng.AfterFuncAt(next, func() {
 		q.resetCancel = nil
 		m.resetCounters(q)
 		m.scheduleReset(q)
