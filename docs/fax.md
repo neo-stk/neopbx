@@ -957,15 +957,20 @@ or after the name (`fax+k7m2q9xwab3d@...` with the number in the subject).
 A mail becomes a fax only when all of this holds, in this order:
 
 1. It has one sender in `From`, and the mail is proven to come from that address's domain:
-   - the receiving mail server's checks: the `Authentication-Results` headers written by the
-     trusted server (`authserv_id`) say `dmarc=pass` for the From domain, or `dkim=pass` with
-     `header.d` equal to it, or `spf=pass` with `smtp.mailfrom` in it. The trusted server's
-     headers count from its topmost one down to the first header of another server, so a server
-     that writes one header per filter is read whole; headers of other servers and everything
-     below them are ignored, since the receiving server writes its headers above the ones a mail
-     arrives with. A check that two of these headers report counts only when each of them passed
-     it. The mail server must write its headers on every mail and remove ones with its own name
-     that a mail arrives with (RFC 8601);
+   - the receiving mail server's checks: the top `Authentication-Results` header written by the
+     trusted server (`authserv_id`) says `dmarc=pass` for the From domain, or `dkim=pass` with
+     `header.d` equal to it, or `spf=pass` with `smtp.mailfrom` in it. Headers of other servers
+     and every header below the trusted server's top one are ignored, since the receiving server
+     writes its header above the ones a mail arrives with. The mail server must write that header
+     on every mail and remove ones with its own name that a mail arrives with (RFC 8601).
+
+     Some mail servers write one header per filter. Best have the last filter write one header with
+     every result. Where that is not possible, `NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS=on` (off by
+     default) reads the trusted server's headers from its top one down to the first header of
+     another server; a check that two of them report counts only when each of them passed it. Turn
+     it on only when the mail server removes every header with its own name from incoming mail,
+     whatever checks the header reports. Some filters by default remove only headers with the checks
+     they do themselves (OpenDKIM needs `RemoveARAll yes`);
    - or the person's secret in the address (`secrets`), compared in constant time.
 
    A From line alone proves nothing. Turning the mailbox on needs at least one of the two.

@@ -546,16 +546,18 @@ const (
 
 // serverProof reads what the receiving mail server's checks prove of the
 // domain of a mail's From address: SPF for exactly that domain, else DKIM
-// for it or DMARC for it. Only the headers the trusted server wrote count
-// (#2566): its topmost one and those right below it, one per filter, up
-// to the first header of another server. The receiving server writes
-// its headers above every one the mail came with, and removes those with
-// its name that a mail arrives with. A check that two of these headers
-// report counts only when every one of them passed it: a filter writes
-// its own checks once, so a second word on the same check is not the
-// server's. why says what was missing when the checks prove nothing,
-// for the log.
-func serverProof(servID string, m *inbound.Message) (how proof, why string) {
+// for it or DMARC for it. Only the top header written by the trusted
+// server counts: the receiving server writes its headers above every one
+// the mail came with.
+//
+// With all (NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS, #2566) the trusted server's
+// headers below that one count too, one per filter, up to the first
+// header of another server. That relies on the server removing every
+// header with its own name that a mail arrives with, whatever checks the
+// header reports. A check that two of these headers report counts only
+// when every one of them passed it. why says what was missing when the
+// checks prove nothing, for the log.
+func serverProof(servID string, all bool, m *inbound.Message) (how proof, why string) {
 	if servID == "" {
 		return unproven, "no trusted server is set (authserv_id)"
 	}
@@ -597,6 +599,9 @@ func serverProof(servID string, m *inbound.Message) (how proof, why string) {
 				passed[method]++
 			}
 		}
+		if !all {
+			break
+		}
 	}
 	if !seen {
 		return unproven, "no Authentication-Results header of the trusted server"
@@ -612,7 +617,7 @@ func serverProof(servID string, m *inbound.Message) (how proof, why string) {
 	case passed["dkim"] > 0 || passed["dmarc"] > 0:
 		return bySignature, ""
 	}
-	return unproven, "the trusted server's checks passed neither SPF, DKIM nor DMARC for " + domain
+	return unproven, "the trusted server's checks passed neither SPF, DKIM nor DMARC for the From domain"
 }
 
 // signedMailAge is how old the Date of a mail proven by its signature may
@@ -850,7 +855,7 @@ func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, header
 	if set.Secrets && acc.id != 0 && s.secretMatches(ctx, acc.id, addr.secret) {
 		how = bySecret
 	} else {
-		how, t.why = serverProof(set.AuthServID, m)
+		how, t.why = serverProof(set.AuthServID, s.o.MailAllAuthHeaders, m)
 		if set.Secrets && how == unproven {
 			t.why += "; no matching secret"
 		}

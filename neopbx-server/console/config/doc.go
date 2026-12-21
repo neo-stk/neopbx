@@ -216,6 +216,11 @@
 //	                                                 and an https:// address must name that host.
 //	NEOPBX_MAIL_SINK_DIR         (none)              For tests only: every mail is written as a JSON file into this
 //	                                                 folder instead of going to the mail server.
+//	NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS off             On makes mail to fax read every Authentication-Results header
+//	                                                 of the trusted mail server instead of its top one, for a
+//	                                                 server that writes one header per filter. Only for a mail
+//	                                                 server that removes all headers with its own name from
+//	                                                 incoming mail (docs/fax.md, Who may send).
 //	NEOPBX_BACKUP_DIR            DATA_DIR/backups    Folder of the server's backups: the ones made in the console, by
 //	                                                 the schedule and by "neopbx-server backup", and uploads. An
 //	                                                 absolute path.

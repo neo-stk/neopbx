@@ -1117,6 +1117,17 @@
         "value": "<volatile>"
        },
        {
+        "about": "On makes mail to fax read every Authentication-Results header of the trusted mail server instead of its top one; only for a mail server that removes all headers with its own name from incoming mail.",
+        "default": "off",
+        "name": "NEOPBX_FAX_MAIL_ALL_AUTH_HEADERS",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
         "about": "Folder of the server's backups (default DATA_DIR/backups).",
         "default": "",
         "name": "NEOPBX_BACKUP_DIR",
