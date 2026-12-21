@@ -7351,7 +7351,7 @@
     },
     {
       "name": "emergency set",
-      "summary": "Set the server's emergency trunk and caller ID.",
+      "summary": "Set the server's emergency trunk, caller ID and ring time per line.",
       "route": "PUT /api/emergency",
       "permission": "trunk.edit",
       "flags": [
@@ -7368,10 +7368,18 @@
           "type": "string",
           "help": "the number (E.164) emergency calls carry",
           "field": "caller_id"
+        },
+        {
+          "name": "ring-seconds",
+          "in": "body",
+          "type": "int",
+          "help": "seconds an emergency call rings on one line before it tries the next, 15 to 120",
+          "field": "ring_seconds"
         }
       ],
       "examples": [
-        "neopbx emergency set --trunk 2 --caller-id +493023125000"
+        "neopbx emergency set --trunk 2 --caller-id +493023125000",
+        "neopbx emergency set --ring-seconds 30"
       ]
     },
     {

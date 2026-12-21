@@ -6,6 +6,7 @@
 		"numbers": ["110", "112"],
 		"trunk_id": "1",
 		"caller_id": "+493023125000",
+		"ring_seconds": 30,
 		"departments": [
 			{
 				"department_id": "3",

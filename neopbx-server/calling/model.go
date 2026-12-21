@@ -62,6 +62,7 @@ var (
 	ErrDeviceKindInvalid    = invalid("device_kind_invalid")
 	ErrTransportInvalid     = invalid("transport_invalid")
 	ErrPhoneNumberInvalid   = invalid("phone_number_invalid")
+	ErrEmergencyRingInvalid = invalid("emergency_ring_invalid")
 	ErrOutboundCallsInvalid = invalid("outbound_calls_invalid")
 	ErrShowNumberInvalid    = invalid("show_number_invalid")
 	ErrTrunkNotFound        = notFound("trunk_not_found")
@@ -453,6 +454,10 @@ type EmergencySettings struct {
 	TrunkID     string                `json:"trunk_id"`
 	CallerID    string                `json:"caller_id"`
 	Departments []DepartmentEmergency `json:"departments"`
+	// RingSeconds is how long an emergency call rings on one line before
+	// it tries the next (#2264): the saved value, else
+	// NEOPBX_EMERGENCY_RING_SECONDS.
+	RingSeconds int `json:"ring_seconds"`
 }
 
 // DepartmentEmergency is a department's own emergency trunk and caller ID;

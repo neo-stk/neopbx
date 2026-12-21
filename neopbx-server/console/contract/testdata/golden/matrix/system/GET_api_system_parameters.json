@@ -655,6 +655,17 @@
         "value": "<volatile>"
        },
        {
+        "about": "Seconds an emergency call rings on one line before it tries the next, 15 to 120; the last line rings on.",
+        "default": "30",
+        "name": "NEOPBX_EMERGENCY_RING_SECONDS",
+        "restart": false,
+        "saved_key": "calling.emergency_ring_seconds",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
         "about": "Port of SIP over UDP and TCP.",
         "default": "5060",
         "name": "NEOPBX_SIP_PORT",

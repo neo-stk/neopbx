@@ -113,6 +113,7 @@
        "110",
        "112"
       ],
+      "ring_seconds": 30,
       "routes": [
        {
         "caller_id": "<id>",

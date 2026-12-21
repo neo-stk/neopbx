@@ -190,6 +190,8 @@ const (
 	KeyAreaCode          = "calling.area_code"
 	KeyEmergencyTrunk    = "calling.emergency_trunk_id"
 	KeyEmergencyCallerID = "calling.emergency_caller_id"
+	// KeyEmergencyRing is NEOPBX_EMERGENCY_RING_SECONDS saved.
+	KeyEmergencyRing     = "calling.emergency_ring_seconds"
 	KeyRangesSeeded      = "calling.refused_ranges_seeded"
 	KeyRetentionDays     = "calling.journal_retention_days"
 	KeyFallbackExtension = "calling.inbound_fallback_extension_id"

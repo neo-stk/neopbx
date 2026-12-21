@@ -105,6 +105,10 @@
 //	NEOPBX_SOUND_PACKS_DIR       /usr/share/...      Folder of sound pack archives (*.tar.gz). At the start the server
 //	                                                 installs each into the media folder and removes older versions.
 //	                                                 Default /usr/share/neopbx/sounds, where the image keeps them.
+//	NEOPBX_EMERGENCY_RING_SECONDS 30                 Seconds an emergency call rings on one line before it tries the
+//	                                                 next line of its route, with the engine up and in the failsafe,
+//	                                                 from 15 to 120. The last line rings on as any outside call. Saved:
+//	                                                 calling.emergency_ring_seconds (the Emergency calls page).
 //	NEOPBX_SIP_PORT              5060                Port of SIP over UDP and TCP. Saved: sip.port.
 //	NEOPBX_SIP_TLS_PORT          5061                Port of SIP over TLS. Saved: sip.tls_port.
 //	NEOPBX_SIP_IPV6              off                 SIP and audio over IPv6 next to IPv4: on, off, or auto, which is
