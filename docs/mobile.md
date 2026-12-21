@@ -1161,8 +1161,12 @@ Who else can use the install key and the session on the same computer:
   A time zone fixed by hand keeps the country it names, wherever the phone is. The table of zones
   and countries (`time_zone_countries.dart`) is written by `dart run tool/gen_time_zones.dart` from
   the tz database's `zone.tab`, which gives each zone the one country it lies in (`zone1970.tab`
-  joins countries in one zone, Germany and Denmark in Europe/Berlin); a test fails when the
-  machine's own tz database has a zone the table lacks.
+  joins countries in one zone, Germany and Denmark in Europe/Berlin), and the link lines of
+  `tzdata.zi`, which give the older names phones still report (`Europe/Kiev`, `Asia/Calcutta`)
+  their zone's country ([#1443](https://github.com/neo-stk/neopbx/issues/1443)). A tz database
+  built without its older data links some of them to another country (`Iceland` to Abidjan): the
+  tool refuses it. Names of no place (`CET`, `UTC`) stay out. The nightly run fails when its tz
+  database has a zone the table lacks (`--check`).
 - A window without the keyboard focus is on screen: on a computer `inactive` is not leaving the
   app (`appOnScreen`). There is no app switcher cover, App lock counts only from minimised or
   hidden, and chat stays in front while the window is visible.

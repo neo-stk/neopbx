@@ -66,7 +66,7 @@ Underwood, public domain, based on the CMU G.722 codec by Chengxiang Lu and Alex
 | Data | Licence | Where |
 |---|---|---|
 | G.722 tables and algorithm, after Steve Underwood's spandsp code, based on the CMU G.722 codec (Chengxiang Lu and Alex Hauptmann) | Public domain; the CMU code may be used freely with its notice kept | `neopbx-server/audio/g722.go` |
-| Time zones and their countries from `zone.tab` of the tz database 2026f (IANA) | Public domain | `apps/mobile/lib/core/platform/time_zone_countries.dart`, written by `apps/mobile/tool/gen_time_zones.dart` |
+| Time zones and their countries from `zone.tab` and the links in `tzdata.zi` of the tz database 2026f (IANA) | Public domain | `apps/mobile/lib/core/platform/time_zone_countries.dart`, written by `apps/mobile/tool/gen_time_zones.dart` |
 | Unicode CLDR 48.2 (number, date and plural data) | Unicode License v3 | `neopbx-server/humanize/cldr.json`, `locales.json` |
 | Noto Sans, Noto Sans Arabic, Noto Sans Devanagari and Noto Sans Thai (Regular), copyright 2022 The Noto Project Authors | SIL Open Font License 1.1, text in `Noto-OFL.txt` | `neopbx-server/pdfdoc/fonts/`, the glyphs a report PDF uses are embedded in it |
 | Nanum Gothic (Regular), copyright 2010 NHN Corporation | SIL Open Font License 1.1, text in `NanumGothic-OFL.txt` | `neopbx-server/pdfdoc/fonts/` |
