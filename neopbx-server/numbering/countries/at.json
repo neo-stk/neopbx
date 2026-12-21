@@ -32,7 +32,8 @@
     {"number": "116123", "note": "Emotional support helpline (KEM-V 2009 section 31 no. 3)"},
     {"number": "116006", "note": "Helpline for victims of crime (KEM-V 2009 section 31 no. 4)"},
     {"number": "116117", "note": "On-call medical service (KEM-V 2009 section 31 no. 5)"},
-    {"number": "116016", "note": "Helpline for women affected by violence (KEM-V 2009 section 31 no. 6)"}
+    {"number": "116016", "note": "Helpline for women affected by violence (KEM-V 2009 section 31 no. 6)"},
+    {"number": "014064343", "note": "Vergiftungsinformationszentrale (BVL, list of poison centres)"}
   ],
   "anonymous_prefixes": [],
   "refused_by_default": [
@@ -55,6 +56,7 @@
   "sources": [
     {"url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20006383", "read_date": "2026-12-10"},
     {"url": "https://ris.bka.gv.at/eli/bgbl/ii/2009/212/P18/NOR40108221", "read_date": "2026-12-10"},
-    {"url": "https://ris.bka.gv.at/eli/bgbl/ii/2009/212/P31/NOR40255703", "read_date": "2026-12-10"}
+    {"url": "https://ris.bka.gv.at/eli/bgbl/ii/2009/212/P31/NOR40255703", "read_date": "2026-12-10"},
+    {"url": "https://www.bvl.bund.de/DE/Arbeitsbereiche/01_Lebensmittel/03_Verbraucher/09_InfektionenIntoxikationen/02_Giftnotrufzentralen/lm_LMVergiftung_giftnotrufzentralen_node.html", "read_date": "2026-12-11"}
   ]
 }
