@@ -141,8 +141,10 @@ The installer:
    the server's container mounts it read-only for its backups ([backup.md](backup.md)).
 4. Checks the ports, copies `compose.yml` and `neopbx-docker.sh` into `/opt/neopbx`, and makes the
    data folders with their owners (see [Folders and owners](#folders-and-owners)).
-5. Loads or pulls the images, starts the stack, and waits until both containers are healthy and
-   the server is connected to Asterisk.
+5. Loads or pulls the images, starts the stack, and waits until both containers are healthy. It
+   then waits up to 30 seconds for the server to connect to Asterisk. When that does not happen
+   it prints a warning and goes on, so a finished install does not prove the connection:
+   `GET /api/health` shows it in `asterisk`.
 6. Makes the owner account (see below) and says where the console is.
 
 When a step after the port check fails, the installer says so and how to start again:

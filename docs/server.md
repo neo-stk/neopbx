@@ -226,8 +226,9 @@ A setting people change in the console is a row of `server_config`. Give it a ke
 with dots (`timesync.servers`), read it with `d.Store.GetConfig` and save it with
 `d.Store.SetConfig`. When the setting also has a variable, name the key in the variable's row of
 `config.Settings` (`Saved:`): the saved value then wins over the variable after the next start.
-SIGHUP reads the settings again but applies only the log settings and the time zone; it
-publishes a settings event on the bus for the parts that apply the rest.
+SIGHUP reads the settings again and applies the log settings, the time zone and the default
+language; it publishes a settings event on the bus for the parts that apply the rest. It also
+refreshes the certificate and loads the language files again.
 
 ## How to add an environment variable
 

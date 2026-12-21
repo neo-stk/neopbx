@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 392 |
-| done | 88 |
+| planned | 390 |
+| done | 90 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -26,13 +26,13 @@ it names exist and pass.
 | 3 | Groups and call centre | 73 | 24 |
 | 4 | Voicemail, recording, fax | 31 | 1 |
 | 5 | Desk phones | 34 | 1 |
-| 6 | Reports and logs | 29 | 20 |
+| 6 | Reports and logs | 29 | 21 |
 | 7 | Security and system | 40 | 5 |
 | 8 | Chat and messaging | 26 | 0 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 5 |
 | 11 | Video meetings | 26 | 5 |
-| 12 | Apps | 19 | 1 |
+| 12 | Apps | 19 | 2 |
 | 13 | Integration and switching | 8 | 1 |
 | 14 | Remote sites and operations | 14 | 3 |
 | 15 | Release readiness | 1 | 0 |
@@ -366,7 +366,7 @@ it names exist and pass.
 | CLI-18 | Desktop app | planned | 12 | `e2e:the first start checks the address and opens the server’s web caller`<br>`e2e:the incoming call window answers through the bridge`<br>`e2e:the server gets the microphone and camera while other permissions are denied`<br>`e2e:other sites open in the browser, never in the app`<br>`e2e:the mini window stays on top at the corner of the screen and opens where it was moved to`<br>`e2e:adds two phone systems with isolated partitions and switches without reloading`<br>`e2e:places a real call through Asterisk between two desktop apps with two-way audio, mute and hangup`<br>`web:dials at once for the shortcut and fills the field for a phone link` | Electron app around the web caller (apps/desktop, docs/apps.md): multiple phone systems in isolated partitions, mini window, tray with status and redial, badges, native notifications, tel:/callto:/sip: confirmation, HID and screen pickers, offline backoff, redacted diagnostics, AppImage/deb/rpm/NSIS/dmg (arm64+x64); signed installers and updates open (#525). |
 | CLI-19 | Desktop app hot keys and themes | planned | 12 | `web:needs a modifier and one key` | Desktop app: configurable global shortcuts for dial selection, answer and hang up with conflict reporting; the theme follows the system and the web caller. |
 | CLI-20 | Desktop app opens a page with the caller's number | planned | 12 | `web:is a web address that holds {number} once`<br>`web:waits until the call is answered when configured for answered` | Desktop app: a web address with {number} opens in the browser when a call rings or once it is answered (#528). |
-| CLI-21 | Desktop app deployment | planned | 12 | `e2e:a tel: link puts its number on the dial pad` | Desktop app: --server, --hidden and --profile on the command line; an MSI for group policies is open (#529). |
+| CLI-21 | Desktop app deployment | done | 12 | `e2e:a tel: link puts its number on the dial pad` | Desktop app: --server, --hidden and --profile on the command line, a policy file and a Windows MSI with SERVER= (docs/mobile.md); the Flutter test apps/mobile/test/features/desktop/policy_test.dart covers the policy file and the MSI's server. |
 | CLI-22 | Desktop app setup through single sign-on | planned | 12 | `web:lets a sign-in through an identity provider leave the server for a while` | Desktop app: the person signs in in the window, also through an identity provider; the server's address is typed once. |
 | CLI-23 | Set up the phone apps from the desktop app | done | 12 | `e2e:sets up the phone app by QR code, supports hide and replace, and clears on redeem` | The desktop app uses the web caller setup section (#530, #397). |
 | CLI-24 | iOS app | planned | 12 |  |  |
@@ -502,7 +502,7 @@ it names exist and pass.
 | REP-26 | Export | done | 6 | `go:TestTheExportHoldsWhatTheListShowsAndIsAudited`<br>`e2e:the export writes the filtered calls into a CSV file and says how many`<br>`go:TestReportExportsAreFilesInTheReadersLanguageAndAudited`<br>`e2e:the export downloads the report as a CSV file with the column names`<br>`go:TestTableRepeatsItsHeadersOnEveryPage` | Every report exports as CSV or PDF (GET /api/reports/{id}/export, neopbx reports export), audited; the call log has its CSV export. |
 | REP-27 | Call cost rates | planned | 6 |  | Not built; the reports count started minutes in the meantime. |
 | REP-28 | Call record output | planned | 6 |  | Not built. |
-| REP-29 | Event log | planned | 6 | `go:TestTheWatcherWritesLinkAndTrunkChangesOnce`<br>`go:TestTheWatcherWritesTheStartAndTheStop`<br>`go:TestTheEventLogIsForSystemRolesAndItsPurgeNeedsAStepUp`<br>`e2e:the event log filters by level and source and searches the values` | The event log with levels, codes, filters, CSV download, purge and retention is built (docs/reports.md); mail alerts on events are missing. |
+| REP-29 | Event log | done | 6 | `go:TestSystemNotificationsMailEachTopicOncePerInterval`<br>`go:TestTheWatcherWritesLinkAndTrunkChangesOnce`<br>`go:TestTheWatcherWritesTheStartAndTheStop`<br>`go:TestTheEventLogIsForSystemRolesAndItsPurgeNeedsAStepUp`<br>`e2e:the event log filters by level and source and searches the values` | The event log with levels, codes, filters, CSV download, purge, retention and mail alerts on events are built (docs/reports.md, docs/system.md). |
 | REP-30 | Activity log | planned | 6 |  | Not built; the call log's timeline shows a call's legs and segments. |
 | REP-31 | Recordings management | planned | 6 | `go:TestRecordingsAreSeenByTheirPartiesAndTheirDepartment`<br>`e2e:filters recorded calls by direction and searches by number, kept in the address`<br>`e2e:deletes the failed recording from Call detail after asking` | List with filters, ranged play, download and delete, each audited, are built; bulk actions and transcribing on demand are missing. |
 

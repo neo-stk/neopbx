@@ -51,7 +51,7 @@ Rules:
   account or holds its own permissions, whether it only reads, when it expires and the
   permissions it may use now. `neopbx config` shows where the address and the token come from,
   never the token.
-- Tokens are made in the console (Your account, API tokens), or for automation on the server
+- Tokens are made in the console (Admin › Settings › Integrations and API, API tokens), or for automation on the server
   machine with `neopbx local api-token create` ([accounts.md](accounts.md)): a token never makes
   another one.
   `neopbx api-tokens list` and `neopbx api-tokens revoke` handle the account's own tokens without
