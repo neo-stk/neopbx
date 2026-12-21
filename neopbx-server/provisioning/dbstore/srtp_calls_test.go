@@ -174,8 +174,8 @@ func TestAPhoneOnTLSWithoutTheServersCertificateCallsTheEmergencyServices(t *tes
 	const callerID = "+493023125201"
 	p := calls.Start(t, calls.Setup{
 		Extensions: []calls.Extension{
-			{ID: "alice", Number: "201", Name: "Alice Example", EmergencyCallerID: callerID,
-				Devices: []calls.Device{{ID: dev, Offline: true, Password: password}}},
+			{ID: "alice", Number: "201", Name: "Alice Example",
+				Devices: []calls.Device{{ID: dev, Offline: true, Password: password, EmergencyCallerID: callerID}}},
 			{ID: "bob", Number: "202", Name: "Bob Example", Devices: []calls.Device{{ID: "b1"}}},
 		},
 		Carrier: &carriersim.Options{},
