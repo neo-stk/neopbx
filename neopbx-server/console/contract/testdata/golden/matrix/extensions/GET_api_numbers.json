@@ -205,7 +205,7 @@
         "created_at": "<time>",
         "department_id": "<id>",
         "kind": "voicemail",
-        "name": "",
+        "name": "Support mailbox",
         "number": "690",
         "owner_id": "<id>"
        },
@@ -443,7 +443,7 @@
         "created_at": "<time>",
         "department_id": "<id>",
         "kind": "voicemail",
-        "name": "",
+        "name": "Support mailbox",
         "number": "690",
         "owner_id": "<id>"
        },

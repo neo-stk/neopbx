@@ -102,6 +102,13 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Tobias Lang",
+        "number": "400"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "queue",
         "name": "Sales",
         "number": "710"
@@ -109,7 +116,7 @@
       ],
       "limit": 50,
       "offset": 0,
-      "total": 2
+      "total": 3
      },
      "success": true
     }
@@ -122,6 +129,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -133,6 +141,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -158,7 +167,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Mira Novak",
+        "number": "300"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
+        "name": "Ben Schulz",
+        "number": "301"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "voicemail",
         "name": "Ben Schulz",
         "number": "301"
        },
@@ -172,7 +195,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Ada Kim",
+        "number": "302"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
+        "name": "Support hotline desk",
+        "number": "310"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "voicemail",
         "name": "Support hotline desk",
         "number": "310"
        },
@@ -194,7 +231,7 @@
         "department_id": "<id>",
         "id": "<id>",
         "kind": "voicemail",
-        "name": "",
+        "name": "Support mailbox",
         "number": "690"
        },
        {
@@ -207,7 +244,7 @@
       ],
       "limit": 50,
       "offset": 0,
-      "total": 9
+      "total": 13
      },
      "success": true
     }
@@ -252,7 +289,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Clara Fernhill",
+        "number": "200"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
+        "name": "Jonas Weber",
+        "number": "201"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "voicemail",
         "name": "Jonas Weber",
         "number": "201"
        },
@@ -266,7 +317,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Lea Brandt",
+        "number": "202"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
+        "name": "Lukas Meyer",
+        "number": "203"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "voicemail",
         "name": "Lukas Meyer",
         "number": "203"
        },
@@ -280,6 +345,13 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Meeting room",
+        "number": "210"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
         "name": "Door phone",
         "number": "211"
@@ -287,7 +359,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Door phone",
+        "number": "211"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
+        "name": "Warehouse",
+        "number": "212"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "voicemail",
         "name": "Warehouse",
         "number": "212"
        },
@@ -315,7 +401,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Hot desk",
+        "number": "290"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
+        "name": "Mira Novak",
+        "number": "300"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "voicemail",
         "name": "Mira Novak",
         "number": "300"
        },
@@ -329,7 +429,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Ben Schulz",
+        "number": "301"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
+        "name": "Ada Kim",
+        "number": "302"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "voicemail",
         "name": "Ada Kim",
         "number": "302"
        },
@@ -343,6 +457,13 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Support hotline desk",
+        "number": "310"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
         "name": "Tobias Lang",
         "number": "400"
@@ -350,7 +471,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Tobias Lang",
+        "number": "400"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "extension",
+        "name": "Nora Wagner",
+        "number": "500"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "voicemail",
         "name": "Nora Wagner",
         "number": "500"
        },
@@ -400,7 +535,7 @@
         "department_id": "<id>",
         "id": "<id>",
         "kind": "voicemail",
-        "name": "",
+        "name": "Support mailbox",
         "number": "690"
        },
        {
@@ -483,7 +618,7 @@
       ],
       "limit": 50,
       "offset": 0,
-      "total": 34
+      "total": 48
      },
      "success": true
     }
