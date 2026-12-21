@@ -273,11 +273,17 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	bus := events.NewBus()
 	mc := newMetrics(cfg, db, bus)
 	registry := jobs.New()
+	// The clock check's settings; SIGHUP gives it the saved ones again
+	clockConfig := func(c *config.Config) timesync.Config {
+		return timesync.Config{
+			Servers: c.NTPServers, Interval: time.Hour,
+			MaxSkew: time.Duration(c.NTPMaxSkewMS) * time.Millisecond, TrustOSNTP: true,
+		}
+	}
+	var clockCheck *timesync.Service
 	if cfg.TimeSync {
-		clock := timesync.NewService(timesync.Config{
-			Servers: cfg.NTPServers, Interval: time.Hour,
-			MaxSkew: time.Duration(cfg.NTPMaxSkewMS) * time.Millisecond, TrustOSNTP: true,
-		})
+		clock := timesync.NewService(clockConfig(cfg))
+		clockCheck = clock
 		registry.Add("clock check", func(ctx context.Context) {
 			clock.Start(ctx)
 			<-ctx.Done()
@@ -573,6 +579,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		logging.Setup(next.LogFormat, next.LogLevel)
 		serverzone.Set(next.TimeZone)
 		bundle.SetDefault(next.DefaultLanguage)
+		if clockCheck != nil {
+			clockCheck.ApplyConfig(clockConfig(next))
+		}
 		bus.SettingsChanged(events.SettingsConfig)
 		return nil
 	})
