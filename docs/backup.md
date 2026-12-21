@@ -116,7 +116,10 @@ waits for the restart, `restored`, or `rolled_back` (the server runs on its data
 `stopped` (the plan and both sets of files are kept and the server does not start). For one that did
 not go through, `error_code` (`restore_interrupted`, `restore_failed`, `restore_commit_unknown`,
 `restore_stopped`) and `error` say why and what to do next, never the backup's data or the database's
-address. For a PostgreSQL restore, `skipped_postgres_lines` counts what it left out by kind and
+address. A restore the start rolled back also ends the operation that waited for the restart as
+`failed` with that code, writes `backup.restore_failed` naming who asked for it, and is told like a
+failed backup: the `backup_failed` event and the mail to the owners and system admins. For a
+PostgreSQL restore, `skipped_postgres_lines` counts what it left out by kind and
 `adjusted_postgres_sequences` names the sequences it moved, as the audit entry does.
 
 ## Schedule and retention

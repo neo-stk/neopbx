@@ -403,6 +403,7 @@ type Attempt struct {
 	BackupCreatedAt time.Time `json:"backup_created_at"`
 	At              time.Time `json:"at"`
 	RequestedBy     string    `json:"requested_by"`
+	RequestedByID   int64     `json:"requested_by_id"`
 	// Outcome is "restored"; "rolled_back" when the server runs on its
 	// data from before; "stopped" when the plan and both sets of files are
 	// kept and the server does not start until the cause is fixed.
@@ -431,7 +432,8 @@ func LastAttempt(dataDir string) *Attempt {
 
 // recordAttempt keeps how the swap of p ended.
 func recordAttempt(env Env, p *Plan, res *Result, err error) {
-	a := Attempt{BackupID: p.Backup.ID, BackupCreatedAt: p.Backup.CreatedAt, At: env.now().UTC(), RequestedBy: p.RequestedBy}
+	a := Attempt{BackupID: p.Backup.ID, BackupCreatedAt: p.Backup.CreatedAt, At: env.now().UTC(), RequestedBy: p.RequestedBy,
+		RequestedByID: p.RequestedByID}
 	pending, _ := readPlan(env.Config.DataDir)
 	switch {
 	case err == nil:
@@ -454,7 +456,34 @@ func recordAttempt(env Env, p *Plan, res *Result, err error) {
 	}
 	if err := os.MkdirAll(restoreDir(env.Config.DataDir), 0o700); err == nil {
 		_ = writeFileAtomic(filepath.Join(restoreDir(env.Config.DataDir), attemptFile), raw)
+		if a.Outcome == "rolled_back" {
+			// The server starts on its data from before: it reports the
+			// failure once its store is open (TakeFailedAttempt)
+			_ = writeFileAtomic(filepath.Join(restoreDir(env.Config.DataDir), attemptFile+".pending"), raw)
+		}
 	}
+}
+
+// TakeFailedAttempt returns a restore that a start rolled back and that
+// the server has not reported yet, and forgets it, so the audit entry and
+// the notification come once. nil when there is none.
+func TakeFailedAttempt(dataDir string) (*Attempt, error) {
+	path := filepath.Join(restoreDir(dataDir), attemptFile+".pending")
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Remove(path); err != nil {
+		return nil, err
+	}
+	var a Attempt
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return nil, err
+	}
+	return &a, nil
 }
 
 // Apply runs the plan's swap: it must run while no server uses the data
