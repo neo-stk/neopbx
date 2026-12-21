@@ -48,7 +48,7 @@ export function promptText(p: Prompt): string {
 }
 
 /** The weekday of a time rule, 1 for Monday, as the console writes it short */
-const weekday = (d: number) => formatWeekday(d % 7, { short: true });
+const weekday = (d: number) => formatWeekday(d % 7, { short: true, words: true });
 
 export interface NameSources {
 	prompts: readonly Prompt[];

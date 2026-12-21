@@ -443,7 +443,9 @@
 	const frequencies = $derived(
 		(['hourly', 'daily', 'weekly'] as const).map((f) => ({ value: f, label: t(FREQUENCY_KEY[f]) }))
 	);
-	const weekdays = $derived([1, 2, 3, 4, 5, 6, 0].map((d) => ({ value: d, label: formatWeekday(d) })));
+	const weekdays = $derived(
+		[1, 2, 3, 4, 5, 6, 0].map((d) => ({ value: d, label: formatWeekday(d, { words: true }) }))
+	);
 	const targetOptions = $derived(targets.map((x) => ({ value: x.id, label: x.name })));
 	const standbySaid = $derived(standby ? standbySummary(standby) : null);
 

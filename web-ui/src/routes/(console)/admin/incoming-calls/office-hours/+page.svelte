@@ -96,7 +96,8 @@
 		void goto(dest, { reset: false });
 	}
 
-	const week = (s: Schedule) => weekSummary(s.hours, (i) => formatWeekday((i + 1) % 7, { short: true }), t);
+	const week = (s: Schedule) =>
+		weekSummary(s.hours, (i) => formatWeekday((i + 1) % 7, { short: true, words: true }), t);
 </script>
 
 {#if !allowed}

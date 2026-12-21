@@ -155,7 +155,7 @@
 				: x.destination.kind === 'voicemail'
 					? boxName(x.destination.id)
 					: t(TARGET_KEY[x.destination.kind as TargetKind] ?? 'forwarding.target_none');
-	const dayName = (iso: number) => formatWeekday(iso % 7, { short: true });
+	const dayName = (iso: number) => formatWeekday(iso % 7, { short: true, words: true });
 
 	/* ── Exceptions ── */
 
