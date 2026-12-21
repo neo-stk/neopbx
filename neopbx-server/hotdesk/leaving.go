@@ -39,19 +39,30 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 		WHERE (h.extension_id = ? OR d.extension_id = ?)
 		AND CASE WHEN d.extension_id = ? THEN ? ELSE home.department_id END <> CASE WHEN h.extension_id = ? THEN ? ELSE x.department_id END`
 	args := []any{extension, extension, extension, department, extension, department}
-	rows, err := tx.Query(ctx, `SELECT h.device_id, d.name`+where+` ORDER BY h.device_id`, args...)
+	rows, err := tx.Query(ctx, `SELECT h.device_id, d.name, d.extension_id = ?, x.id, x.number,
+		CASE WHEN d.extension_id = ? THEN ? ELSE home.department_id END`+where+` ORDER BY h.device_id`,
+		append([]any{extension, extension, department}, args...)...)
 	if err != nil {
 		return calling.CompanyLeft{}, err
 	}
 	var left calling.CompanyLeft
 	for rows.Next() {
-		var id int64
-		var name string
-		if err := rows.Scan(&id, &name); err != nil {
+		var id, who, phoneDept int64
+		var name, number string
+		var moves bool
+		if err := rows.Scan(&id, &name, &moves, &who, &number, &phoneDept); err != nil {
 			rows.Close()
 			return calling.CompanyLeft{}, err
 		}
-		left.Left = append(left.Left, calling.LeftMembership{Kind: "hotdesk_login", ID: idText(id), Name: name})
+		// Who was logged in, to log them in again (#2536). A shared phone
+		// of the moving extension goes to the new company with it: the
+		// old company's entry names the login, not the phone
+		m := calling.LeftMembership{Kind: "hotdesk_login", ID: idText(id), Name: name,
+			Details: map[string]any{"extension_id": idText(who), "number": number}, Device: id, DeviceDepartment: phoneDept}
+		if moves {
+			m.ID, m.Name = "", ""
+		}
+		left.Left = append(left.Left, m)
 		left.Devices = append(left.Devices, id)
 	}
 	rows.Close()

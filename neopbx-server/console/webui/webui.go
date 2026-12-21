@@ -13,6 +13,10 @@
 //     index.html, never cached. The page's Content-Security-Policy comes
 //     from the <meta> tag SvelteKit writes, plus what a tag cannot set.
 //   - /api/, /ws/ and /metrics never get the page.
+//   - A build made for a base path (NEOPBX_UI_BASE=/pbx) is answered under
+//     it too: /pbx/_ui/... is the file _ui/..., /pbx/phone the page. Its
+//     base (Base) is read from the page SvelteKit wrote, so the server's
+//     redirects stay under it without a setting of their own (#2563).
 //
 // The build is the one in the binary, which cmd/embed-webui copies into
 // dist/ before go build, or a build folder on disk (NEOPBX_WEB_UI_DIR).
@@ -77,6 +81,7 @@ type Host struct {
 type page struct {
 	html    []byte
 	csp     string
+	base    string
 	modTime time.Time
 }
 
@@ -201,6 +206,16 @@ func (h *Host) Handle(w http.ResponseWriter, r *http.Request) bool {
 		w.Header().Set("Cache-Control", "no-store")
 		httpx.WriteBody(w, r, http.StatusOK, "text/html; charset=utf-8", []byte(NoBuildText))
 		return true
+	}
+	// A build for a base path answers under it, and a proxy that takes
+	// the base off before the server still reaches the same files
+	if base := h.Base(); base != "" && (p == base || strings.HasPrefix(p, base+"/")) {
+		if p = strings.TrimPrefix(p, base); p == "" {
+			p = "/"
+		}
+		if serverPath(p) {
+			return false
+		}
 	}
 	rel := strings.TrimPrefix(path.Clean(p), "/")
 	if rel != "" && rel != "." && !strings.HasSuffix(rel, ".html") {
@@ -331,8 +346,40 @@ func (h *Host) currentPage() (*page, error) {
 		return nil, err
 	}
 	csp, _ := readCSP(string(html))
-	h.page = &page{html: html, csp: csp, modTime: info.ModTime()}
+	h.page = &page{html: html, csp: csp, base: readBase(string(html)), modTime: info.ModTime()}
 	return h.page, nil
+}
+
+// Base is the path the build was made for (NEOPBX_UI_BASE), such as
+// "/pbx": the console's pages are under it. It is "" for a build at the
+// root, a binary without a build, and a page whose base this cannot read.
+func (h *Host) Base() string {
+	if h == nil || h.files == nil {
+		return ""
+	}
+	p, err := h.currentPage()
+	if err != nil {
+		return ""
+	}
+	return p.base
+}
+
+// baseOf finds the base SvelteKit writes into the page's start script
+// (base: "/pbx"). Only plain path segments count, so a page cannot make
+// the server's redirects lead elsewhere.
+var baseOf = regexp.MustCompile(`\bbase:\s*"((?:/[A-Za-z0-9._~-]+)+)"`)
+
+func readBase(html string) string {
+	m := baseOf.FindStringSubmatch(html)
+	if m == nil {
+		return ""
+	}
+	for _, seg := range strings.Split(m[1][1:], "/") {
+		if seg == "." || seg == ".." {
+			return ""
+		}
+	}
+	return m[1]
 }
 
 var (

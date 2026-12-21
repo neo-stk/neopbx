@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
@@ -387,13 +388,25 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		// What it left of the old company, in the old company's log (#512)
-		if len(moved.Left) > 0 || moved.LeftKeys > 0 {
-			left := moved.Left
-			if left == nil {
-				left = []calling.LeftMembership{}
+		// What only readers of the whole log may see (a server-wide
+		// recording rule) goes into an entry outside any department (#2536)
+		left, serverWide := []calling.LeftMembership{}, []calling.LeftMembership{}
+		for _, m := range moved.Left {
+			if m.ServerWide {
+				serverWide = append(serverWide, m)
+			} else {
+				left = append(left, m)
 			}
+		}
+		if len(left) > 0 || moved.LeftKeys > 0 {
 			if err := audit(r, tx, auditlog.Entry{Action: "extension.left_company", TargetType: "extension", TargetID: idText(x.ID),
 				DepartmentID: from, Details: map[string]any{"number": x.Number, "memberships": left, "emptied_buttons": moved.LeftKeys}}); err != nil {
+				return err
+			}
+		}
+		if len(serverWide) > 0 {
+			if err := audit(r, tx, auditlog.Entry{Action: "extension.left_company", TargetType: "extension", TargetID: idText(x.ID),
+				Details: map[string]any{"number": x.Number, "memberships": serverWide, "emptied_buttons": 0}}); err != nil {
 				return err
 			}
 		}
@@ -407,6 +420,12 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.s.DevicesRemoved(moved.Removed)
+	// The hot desking pages hear of the logins the move ended (#2536)
+	for _, m := range moved.Left {
+		if m.Kind == "hotdesk_login" {
+			hotdesk.PublishOn(h.d.Bus, idText(m.Device), "", idText(m.DeviceDepartment), hotdesk.ByCompanyMove)
+		}
+	}
 	if len(moved.Phones) > 0 && h.d.TellPhones != nil {
 		h.d.TellPhones(r, moved.Phones)
 	}

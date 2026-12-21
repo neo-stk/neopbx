@@ -98,6 +98,13 @@ extensions the bridge reaches by the same rules: those in `exposed`, and of the 
 when it is limited to one. Any other number counts as a wrong key. Callers who did not come over a
 bridge dial every extension the menu offers.
 
+The same holds in a call flow whose `transfer` step takes its number from what happened on the call
+(a template with a name in it, such as the digits of an `input` step): the number must be one the
+bridge exposes, or an extension, ring group, queue, menu or flow of the bridge's department, and
+never an outside number. Otherwise the call goes to the flow's fallback, or the caller hears that the
+service is not available. A number the admin wrote into the step, and the step's fixed destination,
+are not limited. A call taken over after a restart knows its bridge by its caller's trunk.
+
 ## Loop protection
 
 Two servers that route to each other could send a call back and forth until both run out of

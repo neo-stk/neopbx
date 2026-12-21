@@ -27,7 +27,8 @@ type Viewer struct {
 	Username  string
 	Name      string
 	Grants    *access.Grants
-	// ExtensionID is the account's extension, 0 for none.
+	// ExtensionID is the account's extension, 0 for none and for a
+	// request that does not act for itself (a scoped token).
 	ExtensionID int64
 	// Published and MultiCompany decide whom the account may chat with
 	// (Grants.Directory).
@@ -50,12 +51,17 @@ func ViewerOf(ctx context.Context, q store.Querier, accountID int64, g *access.G
 		return v, err
 	}
 	v.Name = displayName(v.Username, first, last)
-	x, found, err := calling.ExtensionOfAccount(ctx, q, accountID)
-	if err != nil {
-		return v, err
-	}
-	if found {
-		v.ExtensionID = x.ID
+	// The chats of the account's own extension, ring groups and queues
+	// reach a request that acts for itself only: a scoped token reads
+	// what its permissions reach in their departments (#2558)
+	if g.ActsForSelf() {
+		x, found, err := calling.ExtensionOfAccount(ctx, q, accountID)
+		if err != nil {
+			return v, err
+		}
+		if found {
+			v.ExtensionID = x.ID
+		}
 	}
 	if v.MultiCompany, err = access.MultiCompany(ctx, q); err != nil {
 		return v, err

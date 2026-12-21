@@ -156,7 +156,7 @@ func providerErrorCode(err error) string {
 func (h *handlers) providerFailed(w http.ResponseWriter, r *http.Request) {
 	_ = auditlog.Write(r.Context(), h.d.Store, auditlog.Actor{Via: auditlog.ViaApp, IP: kit.ClientIP(r)}, auditlog.Entry{
 		Action: "app_session.sign_in_failed", TargetType: "account", Details: map[string]any{"method": "provider", "reason": "provider_refused"}})
-	appRedirect(w, "/login?error=provider_refused")
+	appRedirect(w, identityroutes.ConsolePath(h.d, "/login?error=provider_refused"))
 }
 
 func (h *handlers) providerReturnError(w http.ResponseWriter, r *http.Request, flow providerFlow, code string) {
@@ -166,7 +166,7 @@ func (h *handlers) providerReturnError(w http.ResponseWriter, r *http.Request, f
 	s, err := h.settings(ctx)
 	returnURL, ok := normalizeReturn(flow.ReturnURL)
 	if err != nil || !ok || !slices.Contains(s.ReturnURLs, returnURL) {
-		appRedirect(w, "/login?error="+url.QueryEscape(code))
+		appRedirect(w, identityroutes.ConsolePath(h.d, "/login?error="+url.QueryEscape(code)))
 		return
 	}
 	params := url.Values{"error": {code}, "state": {flow.State}}

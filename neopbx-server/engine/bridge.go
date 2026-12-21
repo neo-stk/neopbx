@@ -279,6 +279,15 @@ func (t Trunk) reaches(kind DestinationKind, number, dept string) bool {
 // reaches it. A bridge gone from routing reaches nothing. A call taken
 // over after a restart knows its bridge by its caller's trunk.
 func (c *Call) BridgeReaches(routing *Routing, number, dept string) bool {
+	return c.BridgeReachesKind(routing, DestinationExtension, number, dept)
+}
+
+// BridgeReachesKind is BridgeReaches for a number that leads to a
+// destination of any kind, such as a call flow's transfer to a number the
+// caller typed (#2559): the number must be one the bridge exposes, or of a
+// kind people are called at, in a department the bridge is limited to. An
+// outside number is no such kind.
+func (c *Call) BridgeReachesKind(routing *Routing, kind DestinationKind, number, dept string) bool {
 	id := c.bridgeTrunk
 	if id == "" && c.caller != nil && c.caller.Trunk != "" && routing != nil {
 		if t, ok := routing.Trunks[c.caller.Trunk]; ok && t.Bridge != nil {
@@ -295,5 +304,5 @@ func (c *Call) BridgeReaches(routing *Routing, number, dept string) bool {
 	if !ok {
 		return false
 	}
-	return t.reaches(DestinationExtension, number, dept)
+	return t.reaches(kind, number, dept)
 }
