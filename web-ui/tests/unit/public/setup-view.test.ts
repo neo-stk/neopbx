@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { fixtureOf, type Schema } from '../helpers/openapi.ts';
 import { authState, fail, fakeServer, ok } from './fake-server.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
@@ -22,7 +23,15 @@ afterEach(() => {
 });
 
 const field = (key: string) => screen.getByLabelText(new RegExp('^' + key.replaceAll('.', '\\.')));
-const owner = ok({ user: { id: '1', username: 'clara', display_name: 'Clara Fernhill' } });
+/** The answer of POST /api/setup: the whole account, as the server's recorded user answer has it */
+const owner = ok({
+	user: {
+		...((fixtureOf('accounts')('user') as Schema).data as Schema),
+		id: '1',
+		username: 'clara',
+		display_name: 'Clara Fernhill'
+	}
+});
 
 async function form() {
 	const go = vi.fn();

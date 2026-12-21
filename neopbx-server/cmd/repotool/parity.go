@@ -327,38 +327,71 @@ func mdCode(s string) string {
 //	               *.test.ts or *.test.js file outside any e2e folder
 //	e2e:<title>    a Playwright test: the title of test(...) in a *.spec.ts
 //	               or *.spec.js file inside a folder named e2e
+//	flutter:<title>  a Flutter test of the phone and desktop apps: the title
+//	               of test(...) or testWidgets(...) in a *_test.dart file
 //
-// A title is the test's own title, without the titles of the describe
-// blocks around it, and must be written as one string literal ('...',
-// "..." or `...` without ${}). Skipped tests (.skip, .todo, .fixme) do not
-// count. The lookup is by name only: pick a title no other test has.
+// A title is the test's own title, without the titles of the describe or
+// group blocks around it, and must be written as one string literal
+// ('...', "..." or `...` without ${}; in Dart without $ interpolation).
+// Skipped tests (.skip, .todo, .fixme, skip: in Dart) do not count.
+//
+// A name that two files share is refused. Such a row writes the file in
+// front of the name, "<kind>:<path of the file> > <name>", where the path
+// is the file's path in the repository or its end from a folder on
+// (queues.test.ts > shows the agents).
 const (
-	testKindGo  = "go"
-	testKindWeb = "web"
-	testKindE2E = "e2e"
+	testKindGo      = "go"
+	testKindWeb     = "web"
+	testKindE2E     = "e2e"
+	testKindFlutter = "flutter"
 )
 
-// parityTests are the tests found in the repository by kind.
-type parityTests map[string]map[string]bool
+const parityKindsHint = `must start with "go:", "web:", "e2e:" or "flutter:"`
 
-func parseParityTestName(name string) (kind, title string, err error) {
+// parityTests are the tests found in the repository: by kind, then by
+// title, the files (paths from the root, in order) that declare a test of
+// that title.
+type parityTests map[string]map[string][]string
+
+// reParityFile is the path in front of " > " in a test name: no spaces and
+// the end of a test file's name.
+var reParityFile = regexp.MustCompile(`^[^\s>]+(?:_test\.go|_test\.dart|\.(?:test|spec)\.(?:ts|js))$`)
+
+// parseParityTestName splits a test name into its kind, the file it is
+// limited to (empty when it names none) and the test's title.
+func parseParityTestName(name string) (kind, file, title string, err error) {
 	kind, title, ok := strings.Cut(name, ":")
 	if !ok {
-		return "", "", errors.New(`must start with "go:", "web:" or "e2e:"`)
+		return "", "", "", errors.New(parityKindsHint)
+	}
+	if f, t, found := strings.Cut(title, " > "); found && reParityFile.MatchString(f) {
+		file, title = f, t
 	}
 	switch kind {
 	case testKindGo:
 		if !isGoTestName(title) {
-			return "", "", errors.New("go: must be followed by a Go test function name such as TestName")
+			return "", "", "", errors.New("go: must be followed by a Go test function name such as TestName")
 		}
-	case testKindWeb, testKindE2E:
+	case testKindWeb, testKindE2E, testKindFlutter:
 		if title == "" || title != strings.TrimSpace(title) || strings.ContainsAny(title, "\n\r") {
-			return "", "", errors.New("the title must be one line without spaces at its ends")
+			return "", "", "", errors.New("the title must be one line without spaces at its ends")
 		}
 	default:
-		return "", "", errors.New(`must start with "go:", "web:" or "e2e:"`)
+		return "", "", "", errors.New(parityKindsHint)
 	}
-	return kind, title, nil
+	return kind, file, title, nil
+}
+
+// testsIn are the files from files that the path file names: the file
+// itself or the end of its path from a folder on.
+func testsIn(files []string, file string) []string {
+	var out []string
+	for _, f := range files {
+		if f == file || strings.HasSuffix(f, "/"+file) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // isGoTestName says whether go test runs a function of this name: Test,
@@ -383,7 +416,7 @@ func isGoTestName(name string) bool {
 // scanParityTests finds the tests in the repository. It reads no file
 // when no row names a test.
 func scanParityTests(root string, data parityData) (parityTests, error) {
-	tests := parityTests{testKindGo: {}, testKindWeb: {}, testKindE2E: {}}
+	tests := parityTests{testKindGo: {}, testKindWeb: {}, testKindE2E: {}, testKindFlutter: {}}
 	named := false
 	for _, f := range data.Features {
 		named = named || len(f.Tests) > 0
@@ -408,6 +441,8 @@ func scanParityTests(root string, data parityData) (parityTests, error) {
 		switch {
 		case strings.HasSuffix(name, "_test.go"):
 			kind = testKindGo
+		case strings.HasSuffix(name, "_test.dart"):
+			kind = testKindFlutter
 		case strings.HasSuffix(name, ".spec.ts") || strings.HasSuffix(name, ".spec.js"):
 			if inE2EFolder(rel) {
 				kind = testKindE2E
@@ -417,7 +452,7 @@ func scanParityTests(root string, data parityData) (parityTests, error) {
 				kind = testKindWeb
 			}
 		}
-		if kind == "" {
+		if kind == "" || (kind != testKindGo && inBuildOutput(rel)) {
 			return nil
 		}
 		src, err := os.ReadFile(path)
@@ -425,13 +460,18 @@ func scanParityTests(root string, data parityData) (parityTests, error) {
 			return err
 		}
 		var names []string
-		if kind == testKindGo {
+		switch kind {
+		case testKindGo:
 			names = goTestFuncs(string(src))
-		} else {
+		case testKindFlutter:
+			names = dartTestTitles(string(src))
+		default:
 			names = jsTestTitles(string(src))
 		}
 		for _, n := range names {
-			tests[kind][n] = true
+			if files := tests[kind][n]; len(files) == 0 || files[len(files)-1] != rel {
+				tests[kind][n] = append(files, rel)
+			}
 		}
 		return nil
 	})
@@ -439,13 +479,29 @@ func scanParityTests(root string, data parityData) (parityTests, error) {
 }
 
 // skipTestScanDir is a folder that holds no tests of the repository's own:
-// dependencies, build output, testdata and hidden folders.
+// dependencies, testdata and hidden folders. Build output is no such
+// folder: a Go package may be called build.
 func skipTestScanDir(name string) bool {
 	switch name {
-	case "node_modules", "vendor", "testdata", "build", "dist", "test-results", "playwright-report":
+	case "node_modules", "vendor", "testdata":
 		return true
 	}
 	return strings.HasPrefix(name, ".")
+}
+
+// inBuildOutput says whether a file is in a folder that holds the output of
+// a build or a test run. The tests of the web, e2e and flutter kinds are not
+// searched there (copies of the sources, reports); Go packages are, because
+// a Go package may be called build or dist.
+func inBuildOutput(rel string) bool {
+	parts := strings.Split(rel, "/")
+	for _, p := range parts[:len(parts)-1] {
+		switch p {
+		case "build", "dist", "test-results", "playwright-report":
+			return true
+		}
+	}
+	return false
 }
 
 func inE2EFolder(rel string) bool {
@@ -592,6 +648,104 @@ func jsStringLiteral(s string) (string, bool) {
 	return "", false
 }
 
+// reDartTestCall is the start of a test(...) or testWidgets(...) call. A dot
+// before it (expect.test(...)) or a longer name (latestTest(...)) does not
+// count.
+var reDartTestCall = regexp.MustCompile(`(?:^|[^\w$.])(?:test|testWidgets)\s*\(\s*`)
+
+// reDartSkip is a skip: argument that skips the test.
+var (
+	reDartSkip    = regexp.MustCompile(`\bskip\s*:`)
+	reDartSkipNot = regexp.MustCompile(`\bskip\s*:\s*(?:false|null)\b`)
+)
+
+// dartTestTitles are the titles of the tests declared in a Dart file, where
+// the title is one string literal (or several next to each other) without
+// interpolation. Calls in comments and strings, and tests with a skip:
+// argument, do not count.
+func dartTestTitles(src string) []string {
+	code := jsCodeOnly(src)
+	var titles []string
+	for _, m := range reDartTestCall.FindAllStringIndex(code, -1) {
+		title, ok := dartStringLiterals(src[m[1]:])
+		if !ok {
+			continue
+		}
+		end, depth := m[1], 1
+		for ; end < len(code) && depth > 0; end++ {
+			switch code[end] {
+			case '(':
+				depth++
+			case ')':
+				depth--
+			}
+		}
+		if call := code[m[1]:end]; reDartSkip.MatchString(call) && !reDartSkipNot.MatchString(call) {
+			continue
+		}
+		titles = append(titles, title)
+	}
+	return titles
+}
+
+// dartStringLiterals reads the string literals at the start of s and joins
+// them (Dart joins literals that stand next to each other). A literal with
+// $ interpolation is not a fixed title and does not count.
+func dartStringLiterals(s string) (string, bool) {
+	var b strings.Builder
+	for n := 0; ; n++ {
+		s = strings.TrimLeft(s, " \t\r\n")
+		part, rest, ok := dartStringLiteral(s)
+		if !ok {
+			return b.String(), n > 0
+		}
+		b.WriteString(part)
+		s = rest
+	}
+}
+
+// dartStringLiteral reads one string literal ('...', "...", r'...', and the
+// triple forms) at the start of s and gives the text after it.
+func dartStringLiteral(s string) (text, rest string, ok bool) {
+	raw := false
+	if strings.HasPrefix(s, "r'") || strings.HasPrefix(s, `r"`) {
+		raw, s = true, s[1:]
+	}
+	if s == "" || (s[0] != '\'' && s[0] != '"') {
+		return "", "", false
+	}
+	quote := s[0]
+	delim := string(quote)
+	if strings.HasPrefix(s, strings.Repeat(delim, 3)) {
+		delim = strings.Repeat(delim, 3)
+	}
+	var b strings.Builder
+	for i := len(delim); i < len(s); i++ {
+		c := s[i]
+		switch {
+		case strings.HasPrefix(s[i:], delim):
+			return b.String(), s[i+len(delim):], true
+		case c == '\\' && !raw && i+1 < len(s):
+			i++
+			switch s[i] {
+			case 'n':
+				b.WriteByte('\n')
+			case 't':
+				b.WriteByte('\t')
+			default:
+				b.WriteByte(s[i])
+			}
+		case c == '$' && !raw && i+1 < len(s) && (s[i+1] == '{' || s[i+1] == '_' || unicode.IsLetter(rune(s[i+1]))):
+			return "", "", false
+		case c == '\n' && len(delim) == 1:
+			return "", "", false
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return "", "", false
+}
+
 // checkParity lists what is wrong with the rows:
 //   - a section or phase that is malformed or listed twice
 //   - an ID that is malformed, listed twice, outside its section's rows or
@@ -602,8 +756,9 @@ func jsStringLiteral(s string) (string, bool) {
 //   - a planned or done row without a phase of the phase list, and a
 //     deferred or not applicable row with a phase
 //   - a done row without a test
-//   - a test name that is malformed, listed twice in a row or not found
-//     in the repository (for every row, not only done ones)
+//   - a test name that is malformed, listed twice in a row, not found in
+//     the repository or shared by tests in several files without the file
+//     in front of it (for every row, not only done ones)
 //   - a deferred or not applicable row without a note
 func checkParity(data parityData, tests parityTests) []string {
 	var problems []string
@@ -690,14 +845,20 @@ func checkParity(data parityData, tests parityTests) []string {
 
 		named := map[string]bool{}
 		for _, t := range f.Tests {
-			kind, title, err := parseParityTestName(t)
+			kind, file, title, err := parseParityTestName(t)
+			files := tests[kind][title]
+			if file != "" {
+				files = testsIn(files, file)
+			}
 			switch {
 			case err != nil:
 				add(id, "test %q: %v", t, err)
 			case named[t]:
 				add(id, "test %q is listed twice", t)
-			case !tests[kind][title]:
+			case len(files) == 0:
 				add(id, "test %q does not exist in the repository", t)
+			case len(files) > 1:
+				add(id, "test %q is in %d files (%s): write the file in front of the name, %s:%s > %s", t, len(files), strings.Join(files, ", "), kind, files[0], title)
 			}
 			named[t] = true
 		}
