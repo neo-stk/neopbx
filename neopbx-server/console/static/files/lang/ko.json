@@ -11035,6 +11035,8 @@
     "fact_address": "연결 위치",
     "fact_country": "국가",
     "fact_gateway": "게이트웨이 장비",
+    "fact_lan": "전화기 연결 주소",
+    "fact_prov": "프로비저닝 주소",
     "fact_rtt": "왕복 시간",
     "fact_seen": "마지막 확인",
     "fact_since": "연결 시작",

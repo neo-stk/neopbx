@@ -11037,6 +11037,8 @@
     "fact_address": "Se conectează de la",
     "fact_country": "Țară",
     "fact_gateway": "Calculatorul gateway-ului",
+    "fact_lan": "Telefoanele se conectează la",
+    "fact_prov": "Adresa de configurare",
     "fact_rtt": "Dus-întors",
     "fact_seen": "Văzut ultima dată",
     "fact_since": "Conectat din",

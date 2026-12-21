@@ -11035,6 +11035,8 @@
     "fact_address": "Se conecta desde",
     "fact_country": "País",
     "fact_gateway": "Equipo de la pasarela",
+    "fact_lan": "Los teléfonos se conectan a",
+    "fact_prov": "Dirección de aprovisionamiento",
     "fact_rtt": "Ida y vuelta",
     "fact_seen": "Visto por última vez",
     "fact_since": "Conectada desde",

@@ -11035,6 +11035,8 @@
     "fact_address": "Connects from",
     "fact_country": "Country",
     "fact_gateway": "Gateway machine",
+    "fact_lan": "Phones connect to",
+    "fact_prov": "Provisioning address",
     "fact_rtt": "Round trip",
     "fact_seen": "Last seen",
     "fact_since": "Connected since",

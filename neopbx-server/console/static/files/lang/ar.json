@@ -11041,6 +11041,8 @@
     "fact_address": "يتصل من",
     "fact_country": "البلد",
     "fact_gateway": "جهاز البوابة",
+    "fact_lan": "تتصل الهواتف بـ",
+    "fact_prov": "عنوان التهيئة",
     "fact_rtt": "زمن الذهاب والإياب",
     "fact_seen": "آخر ظهور",
     "fact_since": "متصل منذ",

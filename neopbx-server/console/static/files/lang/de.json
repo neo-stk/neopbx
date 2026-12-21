@@ -11035,6 +11035,8 @@
     "fact_address": "Verbindet von",
     "fact_country": "Land",
     "fact_gateway": "Gateway-Rechner",
+    "fact_lan": "Telefone verbinden sich mit",
+    "fact_prov": "Provisionierungsadresse",
     "fact_rtt": "Umlaufzeit",
     "fact_seen": "Zuletzt gesehen",
     "fact_since": "Verbunden seit",

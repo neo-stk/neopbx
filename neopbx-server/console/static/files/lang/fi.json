@@ -11035,6 +11035,8 @@
     "fact_address": "Yhdistää osoitteesta",
     "fact_country": "Maa",
     "fact_gateway": "Yhdyskäytävän kone",
+    "fact_lan": "Puhelimet yhdistävät osoitteeseen",
+    "fact_prov": "Provisiointiosoite",
     "fact_rtt": "Kiertoaika",
     "fact_seen": "Viimeksi nähty",
     "fact_since": "Yhdistetty alkaen",

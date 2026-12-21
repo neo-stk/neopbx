@@ -11035,6 +11035,8 @@
     "fact_address": "连接来源",
     "fact_country": "国家",
     "fact_gateway": "网关主机",
+    "fact_lan": "电话连接到",
+    "fact_prov": "配置地址",
     "fact_rtt": "往返时间",
     "fact_seen": "最后出现",
     "fact_since": "连接开始于",

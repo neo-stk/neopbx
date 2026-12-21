@@ -11035,6 +11035,8 @@
     "fact_address": "接続元",
     "fact_country": "国",
     "fact_gateway": "ゲートウェイのマシン",
+    "fact_lan": "電話機の接続先",
+    "fact_prov": "プロビジョニングのアドレス",
     "fact_rtt": "往復時間",
     "fact_seen": "最終確認",
     "fact_since": "接続開始",

@@ -11035,6 +11035,8 @@
     "fact_address": "Si collega da",
     "fact_country": "Paese",
     "fact_gateway": "Macchina del gateway",
+    "fact_lan": "I telefoni si collegano a",
+    "fact_prov": "Indirizzo di provisioning",
     "fact_rtt": "Andata e ritorno",
     "fact_seen": "Visto l'ultima volta",
     "fact_since": "Collegato dal",

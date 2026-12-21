@@ -11035,6 +11035,8 @@
     "fact_address": "Terhubung dari",
     "fact_country": "Negara",
     "fact_gateway": "Mesin gateway",
+    "fact_lan": "Telepon terhubung ke",
+    "fact_prov": "Alamat penyediaan",
     "fact_rtt": "Waktu pulang-pergi",
     "fact_seen": "Terakhir terlihat",
     "fact_since": "Terhubung sejak",

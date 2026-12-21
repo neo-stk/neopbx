@@ -11035,6 +11035,8 @@
     "fact_address": "Conecta de",
     "fact_country": "País",
     "fact_gateway": "Máquina do gateway",
+    "fact_lan": "Os telefones ligam-se a",
+    "fact_prov": "Endereço de provisionamento",
     "fact_rtt": "Ida e volta",
     "fact_seen": "Visto pela última vez",
     "fact_since": "Conectado desde",

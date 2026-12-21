@@ -11035,6 +11035,8 @@
     "fact_address": "連線來源",
     "fact_country": "國家",
     "fact_gateway": "閘道主機",
+    "fact_lan": "電話連線到",
+    "fact_prov": "配置位址",
     "fact_rtt": "往返時間",
     "fact_seen": "最後出現",
     "fact_since": "連線開始於",

@@ -38,6 +38,8 @@
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import {
 		gatewayParts,
+		phonesConnectTo,
+		provisioningURL,
 		KIND_KEY,
 		REASON_KEY,
 		STATE_KEY,
@@ -55,6 +57,7 @@
 	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import Time from '#lib/ui/Time.svelte';
+	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -241,6 +244,12 @@
 				value: s.emergency_caller_id ? formatPhone(s.emergency_caller_id) : '',
 				empty: t('sites.emergency_caller_id_none')
 			},
+			...(s.paired && s.gateway_lan_address
+				? [
+						{ label: t('sites.fact_lan'), value: lanValue },
+						...(s.settings.provisioning_port ? [{ label: t('sites.fact_prov'), value: provValue }] : [])
+					]
+				: []),
 			{ label: t('sites.fact_gateway'), value: gatewayParts(s).join(', '), empty: t('common.none') },
 			{ label: t('sites.fact_seen'), value: seenValue },
 			{ label: t('sites.code_label'), value: s.code_expires_at ? codeValue : '', empty: t('common.none') }
@@ -275,6 +284,14 @@
 			<span class="sub">{t(TRANSPORT_KEY[site.transport])}</span>{/if}{/if}{/snippet}
 {#snippet sinceValue()}<Time value={site?.connected_since ?? null} />{/snippet}
 {#snippet addressValue()}<span class="mono" dir="ltr">{status?.remote_address}</span>{/snippet}
+{#snippet lanValue()}{#if site}<ValueCopy
+			value={phonesConnectTo(site)}
+			label={t('sites.fact_lan')}
+		/>{/if}{/snippet}
+{#snippet provValue()}{#if site}<ValueCopy
+			value={provisioningURL(site)}
+			label={t('sites.fact_prov')}
+		/>{/if}{/snippet}
 {#snippet seenValue()}<Time value={site?.last_seen_at ?? null} empty={t('phones.never')} />{/snippet}
 {#snippet codeValue()}{t('sites.code_open_until')}
 	<Time value={site?.code_expires_at ?? null} relative={false} />{/snippet}

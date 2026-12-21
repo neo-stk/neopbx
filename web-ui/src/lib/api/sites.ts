@@ -59,6 +59,8 @@ export const Site = v.object({
 	gateway_host: v.string(),
 	gateway_version: v.string(),
 	gateway_arch: v.string(),
+	/** Where phones at the site connect to; '' until the gateway connected */
+	gateway_lan_address: v.string(),
 	paired_at: v.nullable(v.string()),
 	last_seen_at: v.nullable(v.string()),
 	last_address: v.string(),

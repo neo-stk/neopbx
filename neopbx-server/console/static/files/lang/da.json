@@ -11035,6 +11035,8 @@
     "fact_address": "Forbinder fra",
     "fact_country": "Land",
     "fact_gateway": "Gateway-maskine",
+    "fact_lan": "Telefoner forbinder til",
+    "fact_prov": "Provisioneringsadresse",
     "fact_rtt": "Rundtur",
     "fact_seen": "Sidst set",
     "fact_since": "Forbundet siden",

@@ -11035,6 +11035,8 @@
     "fact_address": "Kobler til fra",
     "fact_country": "Land",
     "fact_gateway": "Gateway-maskin",
+    "fact_lan": "Telefonene kobler til",
+    "fact_prov": "Provisjoneringsadresse",
     "fact_rtt": "Tur-retur",
     "fact_seen": "Sist sett",
     "fact_since": "Tilkoblet siden",

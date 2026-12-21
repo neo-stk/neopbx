@@ -381,7 +381,7 @@ func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 		pending.Close("site_off")
 		return
 	}
-	g := Gateway{Host: hello.Host, Version: hello.Version, Arch: hello.Arch, Address: remote}
+	g := Gateway{Host: hello.Host, Version: hello.Version, Arch: hello.Arch, Address: remote, LANAddress: hello.LANAddress}
 	if err := Seen(ctx, s.o.DB, site.ID, g, s.o.Now()); err != nil {
 		log.Printf("WARN: sites: note the gateway of site %d: %v", site.ID, err)
 	}

@@ -11039,6 +11039,8 @@
     "fact_address": "Łączy się z",
     "fact_country": "Kraj",
     "fact_gateway": "Komputer bramki",
+    "fact_lan": "Telefony łączą się z",
+    "fact_prov": "Adres konfiguracji",
     "fact_rtt": "Czas w obie strony",
     "fact_seen": "Ostatnio widziany",
     "fact_since": "Połączona od",

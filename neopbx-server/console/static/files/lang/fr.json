@@ -11035,6 +11035,8 @@
     "fact_address": "Se connecte depuis",
     "fact_country": "Pays",
     "fact_gateway": "Machine de la passerelle",
+    "fact_lan": "Les téléphones se connectent à",
+    "fact_prov": "Adresse de provisionnement",
     "fact_rtt": "Aller-retour",
     "fact_seen": "Vu la dernière fois",
     "fact_since": "Connectée depuis",

@@ -11035,6 +11035,8 @@
     "fact_address": "Bağlandığı adres",
     "fact_country": "Ülke",
     "fact_gateway": "Ağ geçidi makinesi",
+    "fact_lan": "Telefonların bağlandığı adres",
+    "fact_prov": "Yapılandırma adresi",
     "fact_rtt": "Gidiş dönüş süresi",
     "fact_seen": "Son görülme",
     "fact_since": "Bağlı olduğu zaman",

@@ -11035,6 +11035,8 @@
     "fact_address": "Ansluter från",
     "fact_country": "Land",
     "fact_gateway": "Gatewaydator",
+    "fact_lan": "Telefonerna ansluter till",
+    "fact_prov": "Provisioneringsadress",
     "fact_rtt": "Tur och retur",
     "fact_seen": "Senast sedd",
     "fact_since": "Ansluten sedan",

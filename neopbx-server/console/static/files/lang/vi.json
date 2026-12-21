@@ -11035,6 +11035,8 @@
     "fact_address": "Kết nối từ",
     "fact_country": "Quốc gia",
     "fact_gateway": "Máy chạy cổng",
+    "fact_lan": "Điện thoại kết nối tới",
+    "fact_prov": "Địa chỉ cấu hình",
     "fact_rtt": "Thời gian khứ hồi",
     "fact_seen": "Thấy lần cuối",
     "fact_since": "Kết nối từ lúc",

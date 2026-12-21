@@ -11035,6 +11035,8 @@
     "fact_address": "Innen csatlakozik",
     "fact_country": "Ország",
     "fact_gateway": "Az átjáró gépe",
+    "fact_lan": "A telefonok ide csatlakoznak",
+    "fact_prov": "Beállítási cím",
     "fact_rtt": "Körbejárási idő",
     "fact_seen": "Utoljára látva",
     "fact_since": "Csatlakozva ekkor óta",

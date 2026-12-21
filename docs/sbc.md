@@ -244,7 +244,8 @@ holds: tokens, User-Agent, MAC, device certificates, first-contact window, fetch
 - **The name.** The phone checks the server's certificate against the host name in its URL. Either
   the office's DNS answers the server's name with the gateway's LAN address (split DNS, HOST-11),
   or the phones' URL names the gateway's address and the phone does not compare the name (Yealink
-  does not by default). The site page says which address phones should use.
+  does not by default). The site page shows the gateway's address with the SIP port and the
+  provisioning URL, once a gateway connected.
 - **Plain HTTP** (`provisioning_http_port`, off by default) is passed the same way to the server's
   plain listener, which hands out only the vendors' empty probe files.
 - **Firmware.** Phones fetch firmware from the URL in their file. Firmware from the server comes
@@ -270,7 +271,7 @@ under the site.
 
 | Table | Columns |
 |---|---|
-| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the country of the site's department for emergency numbers and tones, the same on every site of that department, empty for the server's), `emergency_caller_id` (E.164, what emergency calls from phones at the site show, empty for none), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `paired_at`, `last_seen_at`, `last_address`, timestamps |
+| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the country of the site's department for emergency numbers and tones, the same on every site of that department, empty for the server's), `emergency_caller_id` (E.164, what emergency calls from phones at the site show, empty for none), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `gateway_lan_address` (from the hello, null until the gateway connected), `paired_at`, `last_seen_at`, `last_address`, timestamps |
 | `site_devices` | `site_id`, `device_id` (unique, on delete cascade) |
 | `site_phones` | `site_id`, `device_id`, `lan_address`, `user_agent`, `last_seen_at`: who registered through the gateway |
 | `site_discovered` | `site_id`, `mac`, `vendor`, `model`, `firmware`, `lan_address`, `last_seen_at`: plug and play |

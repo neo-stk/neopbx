@@ -11035,6 +11035,8 @@
     "fact_address": "Verbindt vanaf",
     "fact_country": "Land",
     "fact_gateway": "Gatewaycomputer",
+    "fact_lan": "Telefoons verbinden met",
+    "fact_prov": "Provisioningadres",
     "fact_rtt": "Rondetijd",
     "fact_seen": "Laatst gezien",
     "fact_since": "Verbonden sinds",

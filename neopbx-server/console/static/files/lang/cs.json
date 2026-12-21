@@ -11037,6 +11037,8 @@
     "fact_address": "Připojuje se z",
     "fact_country": "Země",
     "fact_gateway": "Počítač brány",
+    "fact_lan": "Telefony se připojují k",
+    "fact_prov": "Adresa zřizování",
     "fact_rtt": "Doba odezvy",
     "fact_seen": "Naposledy viděno",
     "fact_since": "Připojena od",
