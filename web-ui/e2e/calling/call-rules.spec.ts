@@ -183,7 +183,8 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		await d.getByRole('button', { name: 'Block a number' }).click();
 		try {
 			await expect(toast(page, '+4930231258* is blocked.')).toBeVisible();
-			await page.getByRole('button', { name: 'Unblock +4930231258*' }).click();
+			await page.getByRole('button', { name: 'Actions for +4930231258*' }).click();
+			await page.getByRole('menuitem', { name: 'Unblock…' }).click();
 			await confirm(page, 'Unblock this number?', 'Unblock');
 			await expect(toast(page, '+4930231258* is no longer blocked.')).toBeVisible();
 		} finally {

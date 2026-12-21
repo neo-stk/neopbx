@@ -26,8 +26,9 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Field from '#lib/ui/Field.svelte';
-	import IconButton from '#lib/ui/IconButton.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import MenuButton from '#lib/ui/MenuButton.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import Time from '#lib/ui/Time.svelte';
@@ -185,18 +186,19 @@
 {#snippet scopeCell(b: BlockedNumber)}{deptName(b.department_id)}{/snippet}
 {#snippet noteCell(b: BlockedNumber)}{#if b.note}{b.note}{:else}<Empty />{/if}{/snippet}
 {#snippet addedCell(b: BlockedNumber)}<Time value={b.created_at} />{/snippet}
-{#snippet unblockCell(b: BlockedNumber)}{#if serverWide || b.department_id !== null}<IconButton
-			icon="close"
-			label={t('callrules.unblock_for', { pattern: patternText(b.pattern) })}
-			onclick={() => void unblock(b)}
-		/>{/if}{/snippet}
+{#snippet unblockCell(b: BlockedNumber)}{#if serverWide || b.department_id !== null}<MenuButton
+			kebab
+			label={t('callrules.actions_for', { name: patternText(b.pattern) })}
+			><MenuItem icon={ICONS.delete} danger onselect={() => void unblock(b)}
+				>{t('callrules.unblock_menu')}</MenuItem
+			></MenuButton
+		>{/if}{/snippet}
 {#snippet prefixCell(r: RefusedRange)}{r.prefix}{/snippet}
 {#snippet rangeNoteCell(r: RefusedRange)}{#if r.note}{r.note}{:else}<Empty />{/if}{/snippet}
-{#snippet allowCell(r: RefusedRange)}<IconButton
-		icon="close"
-		label={t('callrules.allow_for', { prefix: r.prefix })}
-		onclick={() => void allow(r)}
-	/>{/snippet}
+{#snippet allowCell(r: RefusedRange)}<MenuButton kebab label={t('callrules.actions_for', { name: r.prefix })}
+		><MenuItem icon={ICONS.delete} danger onselect={() => void allow(r)}>{t('callrules.allow_menu')}</MenuItem
+		></MenuButton
+	>{/snippet}
 
 <section class="section" aria-labelledby="blocked-title">
 	<div class="section-head">
