@@ -1187,10 +1187,10 @@ function coverage(
 }
 
 const FILE_ROWS = Object.entries(FILE_PAIRS).flatMap(([file, names]) =>
-	names.map((e): [string, string, string] => [
-		file,
-		...(e.includes('=') ? (e.split('=') as [string, string]) : [e, e])
-	])
+	names.map((e): [string, string, string] => {
+		const [name = e, schemaName = name] = e.split('=');
+		return [file, name, schemaName];
+	})
 );
 
 describe('the console schemas against openapi.json', () => {
