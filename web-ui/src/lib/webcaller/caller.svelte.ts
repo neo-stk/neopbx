@@ -44,6 +44,7 @@ import { OwnCalls, type OwnCallsSnapshot } from '#lib/softphone/owncalls.ts';
 import type { OwnCall } from '#lib/api/owndevices.ts';
 import { controlCallRecording } from '#lib/api/recordings.ts';
 import { onConsoleEvents, startLiveEvents } from '#lib/shell/live-events.svelte.ts';
+import { onSignOut } from '#lib/shell/sign-out.ts';
 import { poll } from '#lib/state/live.ts';
 import { browserSoftphoneDeps } from '#lib/softphone/browser.ts';
 import { setRingTone } from '#lib/softphone/media.ts';
@@ -58,7 +59,9 @@ import { afterProfile } from './profile-gate.ts';
 
 /** Per-browser preferences of the web caller. */
 export const CALLER_PREF = {
-	ringTone: 'neopbx_ring_tone'
+	ringTone: 'neopbx_ring_tone',
+	/** 'off' once the person turned the browser's noise suppression off (#671) */
+	noise: 'neopbx_noise_suppression'
 } as const;
 
 export interface IncomingHooks {
@@ -139,6 +142,10 @@ class Caller {
 		this.ownCalls = own;
 		this.stops.push(own.subscribe((s) => (this.own = s)));
 		this.stops.push(phone.phone.subscribe((s) => this.follow(s)));
+		// The person's choice of this browser; no microphone is open yet
+		if (readPref(CALLER_PREF.noise) === 'off') void phone.phone.setNoiseSuppression(false);
+		// A sign-out ends the calls before the server closes the socket (#1834)
+		this.stops.push(onSignOut(() => phone.phone.endCalls()));
 		phone.start();
 		void profileRead.then(() => this.ownCalls?.refresh());
 		// The server's emergency numbers, so an emergency call goes out
@@ -543,6 +550,12 @@ class Caller {
 		const id = engineCallFor(call, (await liveCalls()).items, device);
 		if (!id) throw new ApiError('', 404, { code: 'call_not_found' });
 		return parkCall(id);
+	}
+
+	/** Remembers the person's noise suppression choice and applies it now, also to the calls (#671). */
+	async setNoiseSuppression(on: boolean): Promise<void> {
+		writePref(CALLER_PREF.noise, on ? null : 'off');
+		await this.phone?.phone.setNoiseSuppression(on);
 	}
 
 	/** Remembers the ring tone and plays it from the next call on. */

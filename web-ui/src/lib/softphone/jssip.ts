@@ -76,6 +76,13 @@ export function pcConfig(relay = relayOnly): RTCConfiguration {
 /** How long a connect attempt may take before connectNow() drops it. */
 const CONNECT_ATTEMPT_MS = 4000;
 
+/** JsSIP's transaction states that still wait for a final answer (Transactions.Status). */
+const TX_TRYING = 1;
+const TX_PROCEEDING = 2;
+const TX_CALLING = 3;
+/** How often settled() looks at JsSIP's transactions. */
+const SETTLED_CHECK_MS = 100;
+
 /** A JsSIP request or response, as far as the adapter reads one. */
 interface Message {
 	status_code?: number;
@@ -285,6 +292,7 @@ class JsSIPSession implements SipSession {
 		this.rtc.refer(target, {
 			replaces: other,
 			eventHandlers: {
+				requestSucceeded: () => this.on_.get('transferAccepted')?.(),
 				accepted: () => this.on_.get('transferResult')?.(true),
 				failed: () => this.on_.get('transferResult')?.(false),
 				requestFailed: () => this.on_.get('transferResult')?.(false)
@@ -451,6 +459,26 @@ class JsSIPUA implements SipUA {
 
 	waitingHangups(): number {
 		return this.socket.waitingHangups + this.afterRegister.length;
+	}
+
+	settled(): Promise<void> {
+		// JsSIP's open transactions: an INVITE without a final answer (its
+		// CANCEL goes on it), a BYE or another request without one
+		const tx = (this.ua as unknown as { _transactions?: Record<string, Record<string, { state?: number }>> })
+			._transactions;
+		const open = () =>
+			[...Object.values(tx?.ict ?? {}), ...Object.values(tx?.nict ?? {})].some(
+				(t) => t.state === TX_TRYING || t.state === TX_PROCEEDING || t.state === TX_CALLING
+			);
+		return new Promise((resolve) => {
+			const check = () => {
+				if (open()) return;
+				clearInterval(timer);
+				resolve();
+			};
+			const timer = setInterval(check, SETTLED_CHECK_MS);
+			check();
+		});
 	}
 
 	private sendWaitingHangups() {

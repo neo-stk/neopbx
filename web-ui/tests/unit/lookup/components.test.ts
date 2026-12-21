@@ -97,7 +97,6 @@ describe('the call screen with a contact', () => {
 	const features = {
 		record: false,
 		join: false,
-		noise: null,
 		move: false,
 		mini: false,
 		tips: false,
@@ -118,7 +117,6 @@ describe('the call screen with a contact', () => {
 		completeTransfer: noop,
 		answerWaiting: noop,
 		declineWaiting: noop,
-		noise: noop,
 		move: noop,
 		moveBack: noop,
 		mini: noop

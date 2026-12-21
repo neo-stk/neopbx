@@ -31,6 +31,11 @@
  *   (32 seconds) still runs; at a real disconnect it is dropped, since
  *   JsSIP fails those transactions itself.
  * - Once the UA stops, no new socket opens (halt()).
+ * - An INVITE of ours that had no final answer when JsSIP was told the
+ *   socket went has lost its transaction there. A final answer that still
+ *   comes for it on a later socket gets its ACK here, and a 200 also a BYE,
+ *   so the far end does not stay connected to a call that ended here
+ *   (#2381).
  */
 
 import type { Socket } from 'jssip/lib/Socket';
@@ -57,6 +62,10 @@ const RETRY_MS = 500;
 const RELEASE_MS = 3000;
 /** At most this many waiting messages; the oldest that are no hang-up go first. */
 const MAX_WAITING = 500;
+/** How long an INVITE JsSIP dropped waits for a late answer. */
+const LATE_ANSWER_MS = 10 * 60_000;
+/** At most this many such INVITEs; the oldest go first. */
+const MAX_DROPPED = 50;
 
 type Kind = 'register' | 'hangup' | 'answer' | 'other';
 
@@ -131,6 +140,81 @@ function resent(text: string): boolean {
 /** The key of a refusal in `unanswered`: its ACK carries the INVITE's branch. */
 const ACKED = 'ack:';
 
+/** Compact header names (RFC 3261 7.3.3) as their full ones. */
+const COMPACT: Record<string, string> = { v: 'via', f: 'from', t: 'to', i: 'call-id', m: 'contact' };
+
+/** The values of a header, in order, by its lower-case full name. */
+function headerValues(text: string, name: string): string[] {
+	const end = text.indexOf('\r\n\r\n');
+	const out: string[] = [];
+	for (const line of (end < 0 ? text : text.slice(0, end)).split('\r\n').slice(1)) {
+		const i = line.indexOf(':');
+		if (i < 0) continue;
+		const n = line.slice(0, i).trim().toLowerCase();
+		if ((COMPACT[n] ?? n) === name) out.push(line.slice(i + 1).trim());
+	}
+	return out;
+}
+
+/** A new INVITE of ours, not one inside a call: its To has no tag. */
+function isNewInvite(text: string): boolean {
+	if (firstLine(text).split(' ')[0]?.toUpperCase() !== 'INVITE') return false;
+	return !/;\s*tag=/i.test(headerValues(text, 'to')[0] ?? '');
+}
+
+function newBranch(): string {
+	return 'z9hG4bK' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+}
+
+/**
+ * The ACK for a final answer to an INVITE whose transaction JsSIP dropped,
+ * and for a 200 the BYE after it (RFC 3261 13.2.2.4, 17.1.1.3).
+ */
+function lateAnswerRequests(invite: string, answer: string, status: number): string[] {
+	const via = headerValues(invite, 'via')[0] ?? '';
+	const from = headerValues(invite, 'from')[0] ?? '';
+	const callId = headerValues(invite, 'call-id')[0] ?? '';
+	const cseq = Number(/^\s*(\d+)/.exec(headerValues(invite, 'cseq')[0] ?? '')?.[1] ?? '1');
+	const to = headerValues(answer, 'to')[0] ?? headerValues(invite, 'to')[0] ?? '';
+	const build = (method: string, uri: string, branchVia: string, number: number, route: string[]) =>
+		[
+			`${method} ${uri} SIP/2.0`,
+			`Via: ${branchVia}`,
+			'Max-Forwards: 70',
+			...route.map((r) => `Route: ${r}`),
+			`To: ${to}`,
+			`From: ${from}`,
+			`Call-ID: ${callId}`,
+			`CSeq: ${number} ${method}`,
+			'Content-Length: 0',
+			'',
+			''
+		].join('\r\n');
+	if (status >= 300) {
+		// Part of the INVITE's transaction: its Request-URI, Via and Route
+		const uri = firstLine(invite).split(' ')[1] ?? '';
+		return [build('ACK', uri, via, cseq, headerValues(invite, 'route'))];
+	}
+	// A request of the dialog: to the far end's Contact, along its Record-Route
+	const contact = headerValues(answer, 'contact')[0] ?? '';
+	const uri = /<([^>]+)>/.exec(contact)?.[1] ?? contact.split(';')[0]?.trim() ?? '';
+	const route = headerValues(answer, 'record-route')
+		.flatMap((v) => v.split(/,(?![^<]*>)/))
+		.map((v) => v.trim())
+		.filter(Boolean)
+		.reverse();
+	const fresh = () => via.replace(/;\s*branch=[^;,\s]+/i, `;branch=${newBranch()}`);
+	return [build('ACK', uri, fresh(), cseq, route), build('BYE', uri, fresh(), cseq + 1, route)];
+}
+
+/** An INVITE whose transaction JsSIP dropped, waiting for an answer that may still come. */
+interface Dropped {
+	invite: string;
+	until: number;
+	/** The BYE after a 200 went out: a 200 that comes again gets its ACK only. */
+	bye: boolean;
+}
+
 export class KeptSocket implements Socket {
 	readonly url: string;
 	readonly sip_uri: string;
@@ -162,6 +246,12 @@ export class KeptSocket implements Socket {
 	 * so the INVITE arrived and is not sent again.
 	 */
 	private unanswered = new Map<string, string>();
+	/** New INVITEs written on a socket that have no final answer yet, by Via branch. */
+	private invites = new Map<string, string>();
+	/** INVITEs whose transaction JsSIP dropped, by Via branch (#2381). */
+	private dropped = new Map<string, Dropped>();
+	/** The branches of the BYEs this socket sent for a late answer: their answers are not JsSIP's. */
+	private ownByes = new Set<string>();
 	private windowTimer: ReturnType<typeof setTimeout> | null = null;
 	private retryTimer: ReturnType<typeof setTimeout> | null = null;
 	private releaseTimer: ReturnType<typeof setTimeout> | null = null;
@@ -227,6 +317,7 @@ export class KeptSocket implements Socket {
 		this.holding = false;
 		this.clearTimers();
 		this.keepHangups();
+		this.dropInvites();
 		this.drop(1000, '');
 	}
 
@@ -376,6 +467,13 @@ export class KeptSocket implements Socket {
 				this.waiting = this.waiting.filter(
 					(w) => isResponse(w.text) || !resent(w.text) || branchOf(w.text) !== branch || !answered(w.text)
 				);
+				if (status >= 200 && cseqMethod(data) === 'INVITE') {
+					this.invites.delete(branch);
+					// An answer to an INVITE JsSIP dropped: JsSIP has no
+					// transaction for it and would throw it away
+					if (this.lateAnswer(branch, data, status)) return;
+				}
+				if (status >= 200 && this.ownByes.delete(branch)) return;
 			} else if (line.toUpperCase().startsWith('ACK ')) {
 				// The ACK of a refusal carries the INVITE's branch
 				this.unanswered.delete(ACKED + branch);
@@ -383,6 +481,35 @@ export class KeptSocket implements Socket {
 			}
 		}
 		this.ondata(data);
+	}
+
+	/**
+	 * JsSIP was told the socket went: its INVITEs without a final answer
+	 * failed there, and an answer that still comes is this socket's to end.
+	 */
+	private dropInvites(): void {
+		const until = Date.now() + LATE_ANSWER_MS;
+		for (const [branch, invite] of this.invites) this.dropped.set(branch, { invite, until, bye: false });
+		this.invites.clear();
+		const now = Date.now();
+		for (const [branch, d] of this.dropped) if (d.until < now) this.dropped.delete(branch);
+		while (this.dropped.size > MAX_DROPPED) this.dropped.delete(this.dropped.keys().next().value as string);
+	}
+
+	/** Ends a late answer to a dropped INVITE: ACK, and for a 200 a BYE once. Whether it was one. */
+	private lateAnswer(branch: string, answer: string, status: number): boolean {
+		const d = this.dropped.get(branch);
+		if (!d) return false;
+		const ws = this.ws;
+		if (!ws || ws.readyState !== ws.OPEN) return true;
+		const [ack, bye] = lateAnswerRequests(d.invite, answer, status);
+		if (ack) this.write(ws, ack);
+		if (bye && !d.bye) {
+			d.bye = true;
+			this.ownByes.add(branchOf(bye));
+			this.write(ws, bye);
+		}
+		return true;
 	}
 
 	private closed(code: number): void {
@@ -452,6 +579,7 @@ export class KeptSocket implements Socket {
 		if (this.releaseTimer) clearTimeout(this.releaseTimer);
 		this.releaseTimer = null;
 		this.keepHangups();
+		this.dropInvites();
 		if (!this.up) return;
 		this.up = false;
 		this.ondisconnect(true, code, '');
@@ -471,6 +599,10 @@ export class KeptSocket implements Socket {
 
 	private write(ws: WebSocket, text: string): void {
 		ws.send(text);
+		if (isNewInvite(text)) {
+			const branch = branchOf(text);
+			if (branch) this.invites.set(branch, text);
+		}
 		if (resent(text)) {
 			const branch = branchOf(text);
 			if (branch) this.unanswered.set(isResponse(text) ? ACKED + branch : branch, text);

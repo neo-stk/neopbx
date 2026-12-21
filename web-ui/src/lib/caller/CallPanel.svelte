@@ -66,7 +66,6 @@
 			completeTransfer: () => void;
 			answerWaiting: () => void;
 			declineWaiting: () => void;
-			noise: () => void;
 			move: (anchor: HTMLElement) => void;
 			moveBack: () => void;
 			mini: () => void;
@@ -332,15 +331,6 @@
 					glyph="fax"
 					disabled={off || takingFax}
 					onclick={on.takeFax}
-				/>
-			{/if}
-			{#if features.noise}
-				<Control
-					label={t('caller.call.noise')}
-					glyph="noise"
-					pressed={features.noise.on}
-					disabled={reconnecting}
-					onclick={on.noise}
 				/>
 			{/if}
 		</div>

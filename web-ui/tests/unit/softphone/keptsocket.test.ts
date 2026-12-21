@@ -414,3 +414,98 @@ describe('a stopped UA', () => {
 		expect(FakeWS.all).toHaveLength(1);
 	});
 });
+
+describe('an answer that comes after JsSIP dropped its INVITE (#2381)', () => {
+	const invite = [
+		'INVITE sip:203@pbx.example.com SIP/2.0',
+		'Via: SIP/2.0/WSS x.invalid;branch=z9hG4bKcall1',
+		'Max-Forwards: 69',
+		'To: <sip:203@pbx.example.com>',
+		'From: "Ada Lang" <sip:dev-web1@pbx.example.com>;tag=ours1',
+		'Call-ID: call-1',
+		'CSeq: 7 INVITE',
+		'Content-Length: 0',
+		'',
+		''
+	].join('\r\n');
+	const answer = (status: number) =>
+		[
+			`SIP/2.0 ${status} Something`,
+			'Via: SIP/2.0/WSS x.invalid;branch=z9hG4bKcall1',
+			'Record-Route: <sip:10.0.0.1;lr>',
+			'To: <sip:203@pbx.example.com>;tag=far1',
+			'From: "Ada Lang" <sip:dev-web1@pbx.example.com>;tag=ours1',
+			'Call-ID: call-1',
+			'CSeq: 7 INVITE',
+			'Contact: <sip:asterisk@10.0.0.1:5060>',
+			'Content-Length: 0',
+			'',
+			''
+		].join('\r\n');
+
+	/** The INVITE rang out on a socket that went with a restart longer than the window; JsSIP connected again. */
+	async function droppedOnRestart(): Promise<KeptSocket> {
+		const s = up();
+		s.send(invite);
+		last().receive(response(180, 'z9hG4bKcall1', 'INVITE'));
+		last().gone(4012);
+		await vi.advanceTimersByTimeAsync(28_000);
+		expect(told.disconnects).toEqual([1006]);
+		s.disconnect();
+		s.connect();
+		last().open();
+		s.release();
+		told.data = [];
+		return s;
+	}
+
+	test('a 200 gets its ACK and a BYE from the socket, once each, and JsSIP does not see it', async () => {
+		await droppedOnRestart();
+		const ws = last();
+		ws.receive(answer(200));
+		expect(lines(ws)).toEqual([
+			'ACK sip:asterisk@10.0.0.1:5060 SIP/2.0',
+			'BYE sip:asterisk@10.0.0.1:5060 SIP/2.0'
+		]);
+		const [ack, bye] = ws.sent;
+		for (const m of [ack!, bye!]) {
+			expect(m).toContain('To: <sip:203@pbx.example.com>;tag=far1');
+			expect(m).toContain('From: "Ada Lang" <sip:dev-web1@pbx.example.com>;tag=ours1');
+			expect(m).toContain('Call-ID: call-1');
+			expect(m).toContain('Route: <sip:10.0.0.1;lr>');
+			expect(m).not.toContain('branch=z9hG4bKcall1');
+		}
+		expect(ack).toContain('CSeq: 7 ACK');
+		expect(bye).toContain('CSeq: 8 BYE');
+		// The 200 again, before the ACK arrived: an ACK only
+		ws.receive(answer(200));
+		expect(lines(ws).slice(2)).toEqual(['ACK sip:asterisk@10.0.0.1:5060 SIP/2.0']);
+		// The BYE's answer is the socket's own too
+		const byeBranch = /branch=([^;\r\n]+)/.exec(bye!)![1]!;
+		ws.receive(response(200, byeBranch, 'BYE'));
+		expect(told.data).toEqual([]);
+	});
+
+	test('a refusal (the CANCEL came first) gets its ACK on the INVITE’s branch, no BYE', async () => {
+		await droppedOnRestart();
+		const ws = last();
+		ws.receive(answer(487));
+		expect(lines(ws)).toEqual(['ACK sip:203@pbx.example.com SIP/2.0']);
+		expect(ws.sent[0]).toContain('branch=z9hG4bKcall1');
+		expect(ws.sent[0]).toContain('CSeq: 7 ACK');
+	});
+
+	test('an INVITE JsSIP still holds (a restart inside the window) is left to JsSIP', async () => {
+		const s = up();
+		s.send(invite);
+		last().gone(4012);
+		await vi.advanceTimersByTimeAsync(500);
+		last().open();
+		s.release();
+		const ws = last();
+		const sent = ws.sent.length;
+		ws.receive(answer(200));
+		expect(ws.sent.length).toBe(sent);
+		expect(told.data.at(-1)).toBe(answer(200));
+	});
+});

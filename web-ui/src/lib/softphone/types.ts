@@ -285,6 +285,8 @@ export interface Snapshot {
 	microphone_id: string;
 	speaker_id: string;
 	ringer_id: string;
+	/** The browser's noise suppression on the microphone; on unless the person turned it off (#671). */
+	noise_suppression: boolean;
 	/** The browser can choose the speaker (setSinkId). */
 	can_choose_speaker: boolean;
 	/** The last thing the call screen tells the person; seq grows with each. */

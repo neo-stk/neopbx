@@ -105,6 +105,21 @@ test('the app calls a phone from the dial pad; mute, hold and Hang up work from 
 	await expect(page.locator('.np-call-button')).toBeVisible();
 });
 
+test('signing out during a call ends it on the phone too, not only in the browser (#1834)', async ({
+	page
+}) => {
+	await openApp(page);
+	const { far } = await dialFromPad(page, '202', 'b1');
+	await page.getByRole('button', { name: 'More' }).click();
+	await page.getByRole('menuitem', { name: 'Sign out' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+	// The BYE went out before the server closed the socket with the session:
+	// the phone hangs up within the step's 20 s, not after Asterisk's 45 s
+	// of no audio
+	await far.do('wait-ended');
+	await expect(page).toHaveURL(/\/login/);
+});
+
 test('an incoming call shows Answer and Decline; Answer takes it, the keypad sends keys', async ({
 	page
 }) => {

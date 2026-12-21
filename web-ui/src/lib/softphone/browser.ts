@@ -60,10 +60,22 @@ const REPORT_PAUSE_MS = 2000;
  * device and the time it was answered; the call journal may write the
  * call a moment after it ended, so a 404 is tried again a few times.
  */
-export async function sendQualitySummary(call: CallSnapshot, summary: QualitySummary, deviceId: string) {
+export async function sendQualitySummary(
+	call: CallSnapshot,
+	summary: QualitySummary,
+	deviceId: string,
+	leaving = false
+) {
+	const report = { device_id: deviceId, direction: call.direction, ...summary };
+	// The page goes away with the call (#651): one request that outlives
+	// the page, while the call is still open on the server
+	if (leaving) {
+		await reportCallQuality(report, true).catch(() => undefined);
+		return;
+	}
 	for (let i = 0; i < REPORT_TRIES; i++) {
 		try {
-			await reportCallQuality({ device_id: deviceId, direction: call.direction, ...summary });
+			await reportCallQuality(report);
 			return;
 		} catch (err) {
 			if (!(err instanceof ApiError) || err.status !== 404) return;
@@ -114,7 +126,12 @@ export function browserSoftphoneDeps(): SoftphoneDeps {
 		supported: webCallerSupported,
 		relayAvailable: hasRelay,
 		log,
-		reportQuality: (call, summary, deviceId) => void sendQualitySummary(call, summary, deviceId),
+		reportQuality: (call, summary, deviceId, leaving) =>
+			void sendQualitySummary(call, summary, deviceId, leaving),
+		onPageHide: (fn) => {
+			window.addEventListener('pagehide', fn);
+			return () => window.removeEventListener('pagehide', fn);
+		},
 		checkEmergency
 	};
 }

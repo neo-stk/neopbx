@@ -114,7 +114,6 @@ const baseCall: CallView = {
 const baseFeatures: CallFeatures = {
 	record: false,
 	join: false,
-	noise: null,
 	move: true,
 	mini: false,
 	tips: false,
@@ -136,7 +135,6 @@ function callHandlers() {
 		completeTransfer: vi.fn(),
 		answerWaiting: vi.fn(),
 		declineWaiting: vi.fn(),
-		noise: vi.fn(),
 		move: vi.fn(),
 		moveBack: vi.fn(),
 		mini: vi.fn()
