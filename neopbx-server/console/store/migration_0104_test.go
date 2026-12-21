@@ -13,7 +13,7 @@ import (
 // rows of the dial code table (#395, P121). An installation keeps the
 // intercom code people dial today, *9 or the one saved; a fresh one gets
 // *90. Office hours move to *51*, *52* and *53* everywhere; a code another
-// feature holds already goes in switched off.
+// code equals, starts or is started by goes in switched off.
 func TestMigration0104KeepsTheIntercomCodeOfAnInstallation(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
@@ -37,12 +37,20 @@ func TestMigration0104KeepsTheIntercomCodeOfAnInstallation(t *testing.T) {
 		if _, err := db.Exec(ctx, `INSERT INTO accounts (username, created_at, updated_at) VALUES ('ada', ?, ?)`, now, now); err != nil {
 			t.Fatal(err)
 		}
-		// An admin moved a status code onto the new office hours code.
+		// An admin moved a status code onto the new office hours code, and
+		// pick-up onto *53, which *53*<code> would run as pick-up.
 		if _, err := db.Exec(ctx, `UPDATE feature_codes SET code = '*52*' WHERE feature = 'status.custom_2'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `UPDATE feature_codes SET code = '*53' WHERE feature = 'pickup'`); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.MigrateWith(ctx, all[:at+1]); err != nil {
 			t.Fatalf("migrate 0104: %v", err)
+		}
+		// Run again, it changes nothing and fails on nothing.
+		if _, err := db.Exec(ctx, all[at].SQL); err != nil {
+			t.Fatalf("0104 a second time: %v", err)
 		}
 		for feature, want := range map[string]struct {
 			code    string
@@ -51,8 +59,9 @@ func TestMigration0104KeepsTheIntercomCodeOfAnInstallation(t *testing.T) {
 			"intercom":           {"*9", true},
 			"officehours.open":   {"*51*", true},
 			"officehours.closed": {"#52#", false},
-			"officehours.resume": {"*53*", true},
+			"officehours.resume": {"#53#", false},
 			"status.custom_2":    {"*52*", true},
+			"pickup":             {"*53", true},
 		} {
 			var code string
 			var enabled int
