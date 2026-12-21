@@ -61,9 +61,12 @@ func TestAPhoneFromTheAPIToItsFiles(t *testing.T) {
 		if ph, err := phones.Phone(context.Background(), id); err != nil || ph.TokenGeneration != 0 {
 			t.Errorf("a refused rotation changed the URL: %+v %v", ph, err)
 		}
+		// Provisioning has no SRTP setting of its own since #436: encrypted
+		// audio is set in the media settings, and a body that still sends
+		// the member is refused
 		set := owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example/", "transport": "udp", "srtp": "optional"})
-		if set.status != 400 || set.code() != "settings_invalid" || !strings.Contains(set.body["error"].(string), "srtp") {
-			t.Errorf("SRTP over UDP: %d %s", set.status, set.raw)
+		if set.status != 400 || set.code() != "invalid_body" {
+			t.Errorf("the removed SRTP setting: %d %s", set.status, set.raw)
 		}
 		if a := owner.do("PATCH", "/api/provisioning/settings", map[string]any{"pnp": true, "pnp_interface": "eth0; rm"}); a.status != 400 || !strings.Contains(a.body["error"].(string), "pnp_interface") {
 			t.Errorf("a bad interface: %d %s", a.status, a.raw)

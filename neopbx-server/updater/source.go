@@ -128,7 +128,10 @@ func (s Source) Newest(ctx context.Context, channel, current string) (*Release, 
 	for i := range list {
 		r := &list[i]
 		v := strings.TrimPrefix(r.Tag, "v")
-		if r.Draft || (r.Prerelease && channel != ChannelPrerelease) || !versionPattern.MatchString(v) {
+		// The stable channel takes no pre-release, by GitHub's list or by
+		// its name, which the signed manifest must repeat
+		pre := r.Prerelease || strings.Contains(v, "-")
+		if r.Draft || (pre && channel != ChannelPrerelease) || !versionPattern.MatchString(v) {
 			continue
 		}
 		if bestVersion != "" {
@@ -162,6 +165,10 @@ func (s Source) Newest(ctx context.Context, channel, current string) (*Release, 
 	}
 	if m.Version != rel.Version {
 		return nil, fmt.Errorf("%w: the tag says %s, the manifest %s", ErrBadManifest, rel.Version, m.Version)
+	}
+	// What is signed decides, not how GitHub lists the release
+	if m.Prerelease && channel != ChannelPrerelease {
+		return nil, fmt.Errorf("%w: %s is listed as a release, its signed manifest says pre-release", ErrBadManifest, rel.Version)
 	}
 	rel.Manifest = m
 	return rel, nil

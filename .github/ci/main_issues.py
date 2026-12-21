@@ -9,7 +9,9 @@ names the step that failed, links the job, and gives the range of commits
 since the last run of the same kind in which that check passed, with the
 pull requests merged in it. A check that fails again comments on its open
 issue. A check that passed closes its open issue. A check the run skipped
-leaves its issue as it is.
+leaves its issue as it is. An open issue whose check the workflow can no
+longer have (its job renamed, split or removed, or its matrix part gone)
+closes with a line saying so; a check of a matrix built at run time stays.
 
   GH_REPO=owner/repo RUN_ID=123 SHA=abc RUN_URL=https://... EVENT=push|schedule main_issues.py
 
@@ -35,6 +37,7 @@ IGNORED = {"CI passed", "report CI issues on main"}
 FAILED = {"failure", "timed_out"}
 # How many earlier runs of the same kind to look through for a check's last pass
 LOOKBACK = 40
+WORKFLOW = ".github/workflows/ci.yml"
 
 
 def title(check, mode="push"):
@@ -84,12 +87,114 @@ def failed_at(detail):
     return where + "."
 
 
+def _blocks(text, indent):
+    """The keys at exactly indent spaces with the lines under them, in order."""
+    out, key = [], None
+    for line in text.split("\n"):
+        m = re.match(r"^ {%d}([A-Za-z0-9_-]+):(.*)$" % indent, line)
+        if m:
+            key = m.group(1)
+            out.append((key, m.group(2).strip(), []))
+        elif key is not None and (not line.strip() or line.startswith(" " * (indent + 1))):
+            out[-1][2].append(line)
+        elif line.strip():
+            key = None
+    return out
+
+
+def _scalar(v):
+    v = re.sub(r"\s+#.*$", "", v.strip())
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+        v = v[1:-1]
+    return v
+
+
+def _matrix(job_lines):
+    """{name: set of values, or None when the run makes it} of a job's
+    matrix; names of a list of mappings are name.key (matrix.check.name)."""
+    text = "\n".join(job_lines)
+    strategy = next((b for k, _, b in _blocks(text, 4) if k == "strategy"), None)
+    matrix = next(((v, b) for k, v, b in _blocks("\n".join(strategy or []), 6) if k == "matrix"), None)
+    if matrix is None:
+        return {}
+    if matrix[0]:
+        return None
+    values = {}
+    for key, value, lines in _blocks("\n".join(matrix[1]), 8):
+        if value.startswith("${{"):
+            if key == "include":
+                return None
+            values[key] = None
+        elif value.startswith("["):
+            values[key] = {_scalar(x) for x in value.strip("[]").split(",") if x.strip()}
+        elif value:
+            values[key] = {_scalar(value)}
+        else:
+            prefix = "" if key == "include" else key + "."
+            for line in lines:
+                m = re.match(r"^\s+(?:- )?([A-Za-z0-9_-]+):\s*(\S.*)$", line)
+                if m:
+                    name = prefix + m.group(1)
+                    if values.get(name, set()) is not None:
+                        values.setdefault(name, set()).add(_scalar(m.group(2)))
+    return values
+
+
+def _job_pattern(template, matrix):
+    """A regular expression for the names a job's name template can take."""
+    out, pos = "", 0
+    for m in re.finditer(r"\$\{\{\s*(.*?)\s*\}\}", template):
+        out += re.escape(template[pos:m.start()])
+        ref = re.fullmatch(r"matrix\.([A-Za-z0-9_.-]+)", m.group(1))
+        vals = matrix.get(ref.group(1)) if ref and matrix is not None else None
+        out += "(?:%s)" % "|".join(re.escape(v) for v in sorted(vals)) if vals else ".+"
+        pos = m.end()
+    return out + re.escape(template[pos:])
+
+
+def check_patterns(path):
+    """The regular expressions of every check name the workflow at path can
+    have; a job of a local reusable workflow is "<job> / <its job>"."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if "\njobs:\n" not in text:
+        return []
+    patterns = []
+    for key, _, lines in _blocks(text.split("\njobs:\n", 1)[1], 2):
+        fields = {k: _scalar(v) for k, v, _ in _blocks("\n".join(lines), 4)}
+        matrix = _matrix(lines)
+        name = _job_pattern(fields.get("name") or key, matrix)
+        uses = fields.get("uses", "")
+        patterns.append(name)
+        if uses.startswith("./"):
+            called = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path)))), uses[2:])
+            try:
+                inner = check_patterns(called)
+            except OSError:
+                inner = [".+"]
+            patterns += [name + re.escape(" / ") + p for p in inner or [".+"]]
+    return patterns
+
+
+def known_checks(path=WORKFLOW):
+    """check -> whether the workflow can still have it, or None when the
+    workflow cannot be read (then no issue closes for being gone)."""
+    try:
+        patterns = [re.compile(p) for p in check_patterns(path)]
+    except (OSError, re.error):
+        return None
+    if not patterns:
+        return None
+    return lambda check: any(p.fullmatch(check) for p in patterns)
+
+
 def plan(run_results, open_issues, find_last_pass, repo, sha, run_url, subjects_between=None,
-         mode="push", details=None):
+         mode="push", details=None, known=None):
     """What to do, as a list of ("create", title, body), ("comment", number,
     body) and ("close", number, body). open_issues is {title: number};
     subjects_between(good, sha) gives the subjects of the commits between;
-    details is {check: {"steps": [failed step names], "url": job link}}."""
+    details is {check: {"steps": [failed step names], "url": job link}};
+    known(check) says whether the workflow can still have a check."""
     m = MODES[mode]
     details = details or {}
     actions = []
@@ -120,6 +225,13 @@ def plan(run_results, open_issues, find_last_pass, repo, sha, run_url, subjects_
             actions.append(("create", title(check, mode), body))
         elif conclusion == "success" and number:
             actions.append(("close", number, "Green again at %s: %s" % (sha, run_url)))
+    # A check the workflow no longer has never passes again: its issue closes
+    if known is not None and run_results:
+        for issue_title, number in sorted(open_issues.items(), key=lambda i: i[1]):
+            check = check_of(issue_title, mode)
+            if check and check not in run_results and not known(check):
+                actions.append(("close", number, "%s no longer has the check \"%s\" at %s (its job was renamed, "
+                                "split or removed), so this issue closes: %s" % (WORKFLOW, check, sha, run_url)))
     return actions
 
 
@@ -176,7 +288,7 @@ def main():
             return []
 
     for kind, what, body in plan(run_results, open_issues, lambda c: last_pass(c, earlier, jobs_of),
-                                 repo, sha, run_url, subjects_between, mode, details):
+                                 repo, sha, run_url, subjects_between, mode, details, known_checks()):
         print(kind, what)
         if kind == "create":
             gh("issue", "create", "--title", what, "--body", body)
