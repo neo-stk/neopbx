@@ -1220,6 +1220,7 @@
   "stepUpProvider": "Bekreft hos {name} at det er deg. Det åpnes i nettleseren din, og etterpå kommer du tilbake til appen.",
   "stepUpProviderContinue": "Fortsett",
   "stepUpProviderNoBrowser": "Ingen nettleser på denne enheten kunne åpne {name}. Installer eller slå på en nettleser og prøv igjen.",
+  "stepUpProviderNoSignInTime": "{name} bekreftet at det er deg, men sa ikke når du logget inn, så NeoPBX kan ikke godta det. En administrator må la {name} sende innloggingstidspunktet.",
   "stepUpProviderNotAgain": "{name} ba deg ikke logge inn på nytt og kunne derfor ikke bekrefte at det er deg. Logg ut hos {name}, logg inn der igjen og prøv en gang til.",
   "stepUpProviderOtherPerson": "Du logget inn hos {name} som noen andre. Logg inn der som deg selv og prøv igjen.",
   "stepUpProviderRefused": "{name} bekreftet ikke at det er deg. Innloggingen der ble avbrutt eller avvist.",

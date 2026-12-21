@@ -1,0 +1,134 @@
+package sipws
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// hangUps records the devices whose calls the proxy ended.
+type hangUps struct {
+	mu  sync.Mutex
+	got []string
+}
+
+func (h *hangUps) HangUpDevice(_ context.Context, id string) (int, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.got = append(h.got, id)
+	return 1, nil
+}
+
+func (h *hangUps) count() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.got)
+}
+
+// A client that is gone for good leaves no call up; one that may come back
+// keeps it (#1834).
+func TestOnlyAClientGoneForGoodHasItsCallsHungUp(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		end  func(t *testing.T, r *rig, c *websocket.Conn)
+		want int
+	}{
+		{"the page unloaded", func(_ *testing.T, _ *rig, c *websocket.Conn) { _ = c.Close(CloseLeaving, "") }, 1},
+		{"the client went away", func(_ *testing.T, _ *rig, c *websocket.Conn) { _ = c.Close(websocket.StatusGoingAway, "") }, 1},
+		{"the session ended", func(_ *testing.T, r *rig, _ *websocket.Conn) { r.sessions.ended.Store(true) }, 1},
+		{"the device was disabled", func(_ *testing.T, r *rig, _ *websocket.Conn) { r.devices.SetDisabled(1, true) }, 1},
+		{"the device was removed", func(_ *testing.T, r *rig, _ *websocket.Conn) { r.proxy.Drop("web1") }, 1},
+		{"a refused message", func(t *testing.T, _ *rig, c *websocket.Conn) { send(t, c, "no SIP") }, 1},
+		{"the client renews its socket", func(_ *testing.T, _ *rig, c *websocket.Conn) { _ = c.Close(CloseComingBack, "") }, 0},
+		{"the client stops and hangs up itself", func(_ *testing.T, _ *rig, c *websocket.Conn) { _ = c.Close(websocket.StatusNormalClosure, "") }, 0},
+		{"the network went away", func(_ *testing.T, _ *rig, c *websocket.Conn) { _ = c.CloseNow() }, 0},
+		{"the server dropped it", func(_ *testing.T, r *rig, _ *websocket.Conn) { r.proxy.DropAll() }, 0},
+		{"Asterisk closed its side", func(_ *testing.T, r *rig, _ *websocket.Conn) {
+			_ = r.ast.last().Close(websocket.StatusNormalClosure, "")
+		}, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRig(t)
+			calls := &hangUps{}
+			r.proxy.EndCallsThrough(calls)
+			r.proxy.leavingWait, r.proxy.goingAwayWait = time.Millisecond, time.Millisecond
+			conn, _ := r.dial("account-1", "web1")
+			send(t, conn, register("dev-web1"))
+			r.waitArrived(register("dev-web1"))
+			// Answers the server's close
+			go func() { _, _, _ = conn.Read(context.Background()) }()
+			c.end(t, r, conn)
+			waitFor(t, func() bool { return r.proxy.Open() == 0 })
+			if c.want > 0 {
+				waitFor(t, func() bool { return calls.count() > 0 })
+			}
+			time.Sleep(20 * time.Millisecond)
+			if n := calls.count(); n != c.want {
+				t.Fatalf("hung up %d times, want %d", n, c.want)
+			}
+		})
+	}
+}
+
+// A newer socket of the device may carry the call already: the end of the
+// older one touches nothing.
+func TestAReplacedSocketLeavesTheCalls(t *testing.T) {
+	r := newRig(t)
+	calls := &hangUps{}
+	r.proxy.EndCallsThrough(calls)
+	first, _ := r.dial("account-1", "web1")
+	_, _ = r.dial("account-1", "web1")
+	if code := closeCode(t, first); code != CloseReplaced {
+		t.Fatalf("close %d", code)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if n := calls.count(); n != 0 {
+		t.Fatalf("hung up %d times", n)
+	}
+}
+
+// A reload closes with 4014 or 1001, and so does a page that stays: Firefox
+// sends 1001 when a link turns into a download, and Caddy for every socket
+// when it reloads. A device that is back in time keeps its calls, also when
+// its new socket then drops.
+func TestADeviceThatComesBackKeepsItsCalls(t *testing.T) {
+	for _, code := range []websocket.StatusCode{CloseLeaving, websocket.StatusGoingAway} {
+		r := newRig(t)
+		calls := &hangUps{}
+		r.proxy.EndCallsThrough(calls)
+		r.proxy.leavingWait, r.proxy.goingAwayWait = 300*time.Millisecond, 300*time.Millisecond
+		first, _ := r.dial("account-1", "web1")
+		_ = first.Close(code, "")
+		waitFor(t, func() bool { return r.proxy.Open() == 0 })
+		second, _ := r.dial("account-1", "web1")
+		_ = second.CloseNow()
+		time.Sleep(500 * time.Millisecond)
+		if n := calls.count(); n != 0 {
+			t.Errorf("close %d: hung up %d times", code, n)
+		}
+	}
+}
+
+// The web caller tries for 30 seconds to bring a call back; a page that
+// unloaded cannot. An app says itself when it ends a call.
+func TestHowLongACallWaitsForItsDevice(t *testing.T) {
+	p := newRig(t).proxy
+	for _, c := range []struct {
+		code websocket.StatusCode
+		app  bool
+		want time.Duration
+	}{
+		{CloseLeaving, false, 5 * time.Second},
+		{websocket.StatusGoingAway, false, 30 * time.Second},
+		{websocket.StatusGoingAway, true, 0},
+		{websocket.StatusNormalClosure, false, 0},
+		{-1, false, 0},
+	} {
+		if got := p.awayWait(c.code, c.app); got != c.want {
+			t.Errorf("close %d, app %v: waits %s, want %s", c.code, c.app, got, c.want)
+		}
+	}
+}

@@ -4058,6 +4058,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return 'أكّد $name أنك أنت، لكنه لم يذكر متى سجّلت الدخول، لذا لا يستطيع NeoPBX قبول التأكيد. يجب على المسؤول أن يجعل $name يرسل وقت تسجيل الدخول.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return 'لم يطلب منك $name تسجيل الدخول مرة أخرى، لذا لم يستطع التأكد من أنك أنت. سجّل الخروج من $name ثم سجّل الدخول هناك مجددًا وحاول مرة أخرى.';
   }

@@ -511,6 +511,10 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	notifier.SetConnected(srv.WebCaller().Connected)
+	// A closed tab or an ended session leaves no call up (#1834)
+	if link != nil {
+		srv.WebCaller().EndCallsThrough(link)
+	}
 	// Idle web callers and apps move off a SIP keeper an update drains (#2319)
 	go srv.WebCaller().MoveFromOldKeepers(ctx, sipws.PBXCalls(link))
 	siteSrv.setHandler(certManager, srv, srv.Phones())

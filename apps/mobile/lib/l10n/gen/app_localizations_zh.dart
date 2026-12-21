@@ -4012,6 +4012,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name 已确认是你本人，但没有说明你何时登录，因此 NeoPBX 无法接受。需要管理员让 $name 发送登录时间。';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name 没有要求你重新登录，因此无法确认是你本人。请退出 $name，再在那里重新登录，然后再试一次。';
   }
@@ -8561,6 +8566,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String stepUpProviderNoBrowser(String name) {
     return '此裝置上沒有瀏覽器能開啟 $name。請安裝或啟用瀏覽器後再試一次。';
+  }
+
+  @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name 已確認是你本人，但沒有說明你何時登入，因此 NeoPBX 無法接受。需要管理員讓 $name 傳送登入時間。';
   }
 
   @override

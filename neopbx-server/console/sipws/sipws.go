@@ -28,6 +28,9 @@
 //   - Every CheckEvery the session and the device are checked again; a
 //     sign-out, a disabled account or a disabled device close the socket
 //     (4401, 4403). An open socket keeps the session from going idle.
+//   - A client that is gone for good leaves no call behind: the server
+//     hangs up the calls the device placed or answered, emergency calls
+//     aside (goneForGood, awayWait).
 //
 // docs/web-caller.md describes the whole path.
 package sipws
@@ -124,6 +127,21 @@ const viaKeeper = "attached to the SIP keeper"
 // instead of ending it.
 const CloseComingBack = 4010
 
+// CloseLeaving is the close a web caller sends when its page unloads with
+// calls up (4014): a closed tab or window, or a reload.
+const CloseLeaving = 4014
+
+// How long the calls of a client that left wait for its device to come
+// back before the server hangs them up. A page that said it leaves may be
+// a reload. A bare 1001 says less: Firefox sends it for a page that stays,
+// when a link or a redirect turns into a download, and a reverse proxy for
+// every socket when it reloads (Caddy); such a page is back within
+// seconds, and the web caller gives its calls 30.
+const (
+	leavingWait   = 5 * time.Second
+	goingAwayWait = 30 * time.Second
+)
+
 // Sessions is the part of the sign-in service the socket uses.
 type Sessions interface {
 	SessionOfSocket(r *http.Request) (authn.SocketSession, string, bool)
@@ -187,9 +205,18 @@ type Proxy struct {
 	// failsafeSeen is when a call was last seen in Asterisk's failsafe
 	failsafeSeen time.Time
 
-	mu    sync.Mutex
-	open  map[string]*link
+	mu   sync.Mutex
+	open map[string]*link
+	// deviceCalls ends the calls of a client that is gone for good; nil
+	// leaves them to Asterisk's audio timeout
+	deviceCalls DeviceCalls
+	// away are the devices whose client left with 4014 or 1001 and is not
+	// back yet, with the number of the socket it left
+	away  map[string]int64
 	nextN int64
+	// leavingWait and goingAwayWait override the constants, for tests
+	leavingWait   time.Duration
+	goingAwayWait time.Duration
 	// refuseUntil: until then every upgrade is refused (RefuseFor).
 	refuseUntil time.Time
 }
@@ -235,10 +262,112 @@ func (l *link) setReason(reason string) {
 	l.once.Do(func() { l.reason = reason })
 }
 
+// DeviceCalls is the part of the call engine that ends a device's calls
+// (engine.HangUpDevice).
+type DeviceCalls interface {
+	HangUpDevice(ctx context.Context, deviceID string) (int, error)
+}
+
+// EndCallsThrough sets how the calls of a client that is gone for good end.
+func (p *Proxy) EndCallsThrough(calls DeviceCalls) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.deviceCalls = calls
+}
+
+// endCallsTimeout bounds the wait for the engine's hang-ups.
+const endCallsTimeout = 5 * time.Second
+
+// goneForGood reports whether the server closed the socket with a code every
+// client takes as final and ends its calls on: signed out, the device
+// disabled or removed, a broken rule.
+func (l *link) goneForGood() bool {
+	switch l.reason {
+	case "signed_out", "device", "rate", "refused_message", "too_big":
+		return !l.browser.ServerStopping() && !l.moved.Load()
+	}
+	return false
+}
+
+// awayWait is how long the calls of a client that closed its own socket with
+// code wait for its device; 0 leaves them alone. Everything but 4014 and
+// 1001 is, or may be, a lost connection, whose calls go on: a socket that
+// just dropped, one the client renews (4010), a server that stops, a move.
+// An app's 1001 is one too.
+func (p *Proxy) awayWait(code websocket.StatusCode, app bool) time.Duration {
+	switch {
+	case app:
+		return 0
+	case code == CloseLeaving:
+		return p.leavingWait
+	case code == websocket.StatusGoingAway:
+		return p.goingAwayWait
+	}
+	return 0
+}
+
+// endCallsUnlessBack hangs up the device's calls after wait, unless a new
+// socket of the device opened by then or the server stops.
+func (p *Proxy) endCallsUnlessBack(deviceID string, l *link, wait time.Duration) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.deviceCalls == nil || p.open[deviceID] != l || l.browser.ServerStopping() || l.moved.Load() {
+		return
+	}
+	p.away[deviceID] = l.n
+	time.AfterFunc(wait, func() {
+		p.mu.Lock()
+		gone := p.away[deviceID] == l.n
+		if gone {
+			delete(p.away, deviceID)
+		}
+		p.mu.Unlock()
+		if gone && !l.browser.ServerStopping() {
+			p.hangUp(deviceID, l)
+		}
+	})
+}
+
+// endCalls hangs up the calls of a client the server sent away for good.
+func (p *Proxy) endCalls(deviceID string, l *link) {
+	p.mu.Lock()
+	current := p.open[deviceID] == l
+	p.mu.Unlock()
+	// A newer socket of the device may carry the call already
+	if current {
+		p.hangUp(deviceID, l)
+	}
+}
+
+// hangUp ends what the device of a client that is gone placed or answered,
+// but no emergency call. The client cannot: its page or its socket is gone,
+// and Asterisk keeps a call whose transport closed until it heard no audio
+// for 45 seconds (#1834).
+func (p *Proxy) hangUp(deviceID string, l *link) {
+	p.mu.Lock()
+	calls := p.deviceCalls
+	p.mu.Unlock()
+	if calls == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), endCallsTimeout)
+	defer cancel()
+	n, err := calls.HangUpDevice(ctx, deviceID)
+	if err != nil {
+		logging.Logf("sipws", "WARN: device %s: its client is gone (#%d) and its calls could not be hung up; Asterisk ends them once it hears no audio: %v", deviceID, l.n, err)
+	}
+	if n > 0 {
+		logging.Logf("sipws", "device %s: its client is gone (%s, #%d); hung up %d of its calls", deviceID, l.reason, l.n, n)
+	}
+}
+
 // Register adds the credentials route and the socket. a is the sign-in
 // service (nil on a server without a store: nothing is registered).
 func Register(d *kit.Deps, a *authn.Service, o Options) *Proxy {
-	p := &Proxy{d: d, devices: o.Devices, sessions: o.Sessions, upstream: o.Upstream, keeper: o.Keeper, every: o.CheckEvery, now: o.Now, open: map[string]*link{}, moveEvery: o.MoveEvery}
+	p := &Proxy{d: d, devices: o.Devices, sessions: o.Sessions, upstream: o.Upstream, keeper: o.Keeper, every: o.CheckEvery, now: o.Now, open: map[string]*link{}, away: map[string]int64{}, moveEvery: o.MoveEvery, leavingWait: leavingWait, goingAwayWait: goingAwayWait}
 	if p.keeper == "" {
 		p.keeper = sipkeep.DefaultSocket
 	}
@@ -797,6 +926,7 @@ func (p *Proxy) add(deviceID string, browser *ws.Conn, ast *websocket.Conn, keep
 	l.heard.Store(p.now().UnixNano())
 	old := p.open[deviceID]
 	p.open[deviceID] = l
+	delete(p.away, deviceID)
 	p.mu.Unlock()
 	if old != nil {
 		old.setReason("replaced")
@@ -932,6 +1062,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	bucket := newBucket(p.now(), MessagesPerSecond, Burst)
 	sent := false
 	comingBack := false
+	var away time.Duration
 	for {
 		binary, data, err := l.browser.Read()
 		if err == nil {
@@ -940,6 +1071,9 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		if err != nil {
 			// Only a client's own close: never its answer to one of the server's
 			comingBack = websocket.CloseStatus(err) == CloseComingBack && !l.serverClosed.Load()
+			if !l.serverClosed.Load() {
+				away = p.awayWait(websocket.CloseStatus(err), ss.App != nil)
+			}
 			switch {
 			case errors.Is(err, ws.ErrTooBig):
 				l.setReason("too_big")
@@ -995,6 +1129,11 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	l.ending.Store(true)
 	l.over.Store(true)
 	cancel()
+	if l.goneForGood() {
+		p.endCalls(dev.ID, l)
+	} else if away > 0 {
+		p.endCallsUnlessBack(dev.ID, l, away)
+	}
 	// Close waits for Asterisk's answer (at most five seconds); the reader
 	// above takes it. When the server stops, the SIP keeper keeps the
 	// Asterisk side for the browser's reconnect: a normal close would

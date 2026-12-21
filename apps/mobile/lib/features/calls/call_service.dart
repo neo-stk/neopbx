@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:call_engine/flutter_webrtc.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, setEquals;
+import 'package:flutter/foundation.dart' show kDebugMode, setEquals, visibleForTesting;
 import 'package:telecom/telecom.dart' as tc;
 
 import '../../core/api/api_caller.dart';
@@ -429,7 +429,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   void _updateSystemsInCall() {
     final now = {
       for (final slot in _slots.values)
-        if (slot.engine.state.calls.any((c) => !c.isEnded)) slot.system.id,
+        if (slot.engine.state.calls.any((c) => !c.isEnded && !_isStuck(slot, c))) slot.system.id,
     };
     if (setEquals(now, _systemsInCall)) return;
     // The last call of a system with a sign-out waiting ended: its phone goes now, before anything
@@ -442,6 +442,60 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
     _systemsInCall = Set.unmodifiable(now);
     if (!_systemsInCallChanges.isClosed) _systemsInCallChanges.add(_systemsInCall);
+    watchHeldSignOuts();
+  }
+
+  /// How many minutes a call may show no sign of life before it no longer holds back a sign-out
+  /// (#1834): its audio packets stopped coming, or it never left ringing or connecting. No call is cut
+  /// while it is heard, and an emergency call never.
+  static const stuckAfterMinutes = 15;
+
+  /// The same for a call whose silence says little: on hold, one waiting with early sound, or one whose
+  /// packets the system does not count.
+  static const heldStuckAfterMinutes = 120;
+
+  Timer? _signOutWatch;
+  final _signOfLife = <String, (ce.CallState, int?)>{};
+  final _quietMinutes = <String, int>{};
+
+  /// Starts or stops the look at the calls that hold back a sign-out, once a minute while there are
+  /// any. It counts looks, not the clock: a computer that slept adds one.
+  void watchHeldSignOuts() {
+    if (!_disposed && _systemsInCall.any((id) => signOutPending?.call(id) ?? false)) {
+      _signOutWatch ??= Timer.periodic(const Duration(minutes: 1), (_) => lookForStuckCalls());
+      return;
+    }
+    _signOutWatch?.cancel();
+    _signOutWatch = null;
+    _signOfLife.clear();
+    _quietMinutes.clear();
+  }
+
+  /// One look at the calls that hold back a sign-out.
+  @visibleForTesting
+  void lookForStuckCalls() {
+    for (final slot in _slots.values) {
+      if (!(signOutPending?.call(slot.system.id) ?? false)) continue;
+      for (final call in slot.engine.state.calls.where((c) => !c.isEnded)) {
+        final key = _callKey(slot.system.id, call.id);
+        final sign = (call.state, call.statistics?.packetsReceived);
+        _quietMinutes[key] = _signOfLife[key] == sign ? (_quietMinutes[key] ?? 0) + 1 : 0;
+        _signOfLife[key] = sign;
+      }
+    }
+    _updateSystemsInCall();
+  }
+
+  bool _isStuck(_SystemSlot slot, ce.CallSnapshot call) {
+    final key = _callKey(slot.system.id, call.id);
+    final quiet = _quietMinutes[key] ?? 0;
+    if (quiet < stuckAfterMinutes || (_callMeta[key]?.emergency ?? false)) return false;
+    final silenceTells = switch (call.state) {
+      ce.CallState.dialing || ce.CallState.ringingOut || ce.CallState.ringingIn || ce.CallState.connecting => true,
+      ce.CallState.answered || ce.CallState.reconnecting => call.statistics?.packetsReceived != null,
+      _ => false,
+    };
+    return silenceTells || quiet >= heldStuckAfterMinutes;
   }
 
   @override
@@ -3735,6 +3789,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _ticker = null;
     _micRetry?.cancel();
     _micRetry = null;
+    _signOutWatch?.cancel();
+    _signOutWatch = null;
     for (final entry in _expectedTakes.values) {
       entry.timer.cancel();
     }

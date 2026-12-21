@@ -1220,6 +1220,7 @@
   "stepUpProvider": "Vahvista palvelussa {name}, että olet sinä. Se avautuu selaimeesi, ja sen jälkeen palaat sovellukseen.",
   "stepUpProviderContinue": "Jatka",
   "stepUpProviderNoBrowser": "Mikään tämän laitteen selain ei voinut avata palvelua {name}. Asenna tai ota käyttöön selain ja yritä uudelleen.",
+  "stepUpProviderNoSignInTime": "{name} vahvisti, että olet sinä, mutta ei kertonut, milloin kirjauduit, joten NeoPBX ei voi hyväksyä sitä. Ylläpitäjän on annettava palvelun {name} lähettää kirjautumisaika.",
   "stepUpProviderNotAgain": "{name} ei pyytänyt sinua kirjautumaan uudelleen, joten se ei voinut vahvistaa, että olet sinä. Kirjaudu ulos palvelusta {name}, kirjaudu sinne uudelleen ja yritä vielä kerran.",
   "stepUpProviderOtherPerson": "Kirjauduit palveluun {name} jonkun toisen tunnuksilla. Kirjaudu sinne omilla tunnuksillasi ja yritä uudelleen.",
   "stepUpProviderRefused": "{name} ei vahvistanut, että olet sinä. Kirjautuminen siellä peruttiin tai hylättiin.",

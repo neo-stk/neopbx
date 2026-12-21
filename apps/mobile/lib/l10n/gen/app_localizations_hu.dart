@@ -4100,6 +4100,11 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name megerősítette, hogy te vagy az, de nem közölte, mikor jelentkeztél be, ezért a NeoPBX nem fogadhatja el. Egy rendszergazdának be kell állítania, hogy $name elküldje a bejelentkezés idejét.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name nem kért újra bejelentkezést, ezért nem tudta megerősíteni, hogy te vagy az. Jelentkezz ki itt: $name, jelentkezz be újra, és próbáld meg még egyszer.';
   }

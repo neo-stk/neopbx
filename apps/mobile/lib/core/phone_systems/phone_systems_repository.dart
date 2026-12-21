@@ -600,8 +600,14 @@ class PhoneSystemsRepository {
   /// The secret store item that keeps the pair of an owed revoke once the session's item is deleted.
   static String revokeItem(String systemId, String sessionId) => 'revoke.$systemId.$sessionId';
 
+  /// The revokes owed as this process knows them while the preferences refuse to take them: a sign-out
+  /// goes to the server, and is sent again, also without its note (#2479).
+  List<OwedRevoke>? _owedNotSaved;
+
   /// The revokes owed, oldest first.
   Future<List<OwedRevoke>> revokesOwed() async {
+    final notSaved = _owedNotSaved;
+    if (notSaved != null) return notSaved;
     try {
       final raw = await preferences.getString(revokesOwedKey);
       if (raw == null || raw.isEmpty) return const [];
@@ -613,14 +619,23 @@ class PhoneSystemsRepository {
     }
   }
 
-  Future<void> _editOwed(List<OwedRevoke> Function(List<OwedRevoke> owed) edit) => _pendingEdits.run(() async {
-    final next = edit([...await revokesOwed()]);
-    if (next.isEmpty) {
-      await preferences.remove(revokesOwedKey);
-    } else {
-      await preferences.setString(revokesOwedKey, jsonEncode([for (final r in next) r.toJson()]));
-    }
-  });
+  /// Changes the revokes owed. A write the preferences refuse leaves the change in this process, and the
+  /// next change writes it with its own; with [mustSave] it throws and changes nothing.
+  Future<void> _editOwed(List<OwedRevoke> Function(List<OwedRevoke> owed) edit, {bool mustSave = false}) =>
+      _pendingEdits.run(() async {
+        final next = edit([...await revokesOwed()]);
+        try {
+          if (next.isEmpty) {
+            await preferences.remove(revokesOwedKey);
+          } else {
+            await preferences.setString(revokesOwedKey, jsonEncode([for (final r in next) r.toJson()]));
+          }
+          _owedNotSaved = null;
+        } on Object {
+          if (mustSave) rethrow;
+          _owedNotSaved = List.unmodifiable(next);
+        }
+      });
 
   /// Records that the sign-out of [system]'s session [sessionId] (`''`: the one in its item) still has
   /// to be sent to the server, before the pair for it is read: whatever comes between (a dismissed
@@ -695,6 +710,8 @@ class PhoneSystemsRepository {
         if (stored != null && match != null)
           OwedRevoke(system: match.system, sessionId: stored.sessionId, keyId: stored.keyId, kept: true),
       ],
+      // The item goes next: a note that still names it would find no pair after a restart
+      mustSave: true,
     );
     for (final r in waiting) {
       if (!identical(r, match)) await onRevokePaid?.call(r);

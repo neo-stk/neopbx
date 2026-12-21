@@ -37,10 +37,11 @@ import '../../support/refresh_server.dart';
 
 /// Plays the system browser by following the fake server's redirect to the
 /// custom-scheme return URL (preserving its `#fragment`).
-class _FakeBrowser implements BrowserSignIn {
+class _FakeBrowser implements BrowserSignInCancel {
   Uri? opened;
-  bool cancel = false;
+  bool cancels = false;
   bool hangForever = false;
+  Completer<Uri?>? _waiting;
   Uri? Function(Uri redirect)? tamper;
 
   /// Thrown instead of opening the page: no browser, or the computer's
@@ -51,8 +52,8 @@ class _FakeBrowser implements BrowserSignIn {
   Future<Uri?> authenticate(Uri start) async {
     opened = start;
     if (fails case final e?) throw e;
-    if (hangForever) return Completer<Uri?>().future;
-    if (cancel) return null;
+    if (hangForever) return (_waiting = Completer<Uri?>()).future;
+    if (cancels) return null;
     final client = HttpClient();
     try {
       final request = await client.getUrl(start);
@@ -67,6 +68,9 @@ class _FakeBrowser implements BrowserSignIn {
       client.close();
     }
   }
+
+  @override
+  void cancel() => _waiting?.complete(null);
 }
 
 class _FakePasskey implements PasskeySignIn {
@@ -468,9 +472,22 @@ void main() {
     expect(AppSessionCredentials.decode(await secrets.read(active.sessionKey)), isNotNull);
   });
 
+  test("a sign-in that waits in the computer's browser can be given up in the app (#779)", () async {
+    browser.hangForever = true;
+    await flow().checkAddress(url);
+    final waiting = flow().provider(state().providers.single);
+    await _until(() => browser.opened != null);
+    expect((state().busy, state().inBrowser), (true, true));
+    // The person closed the browser's window, which tells the app nothing
+    flow().cancelBrowser();
+    await waiting;
+    expect((state().step, state().busy, state().inBrowser, state().problem), (SignInStep.password, false, false, null));
+    expect(server.requests.where((r) => r.contains('/exchange')), isEmpty);
+  });
+
   test('identity provider cancel leaves the screen ready without an error or exchange call', () async {
     await flow().checkAddress(url);
-    browser.cancel = true;
+    browser.cancels = true;
     await flow().provider(state().providers.single);
     expect(state().step, SignInStep.password);
     expect(state().problem, isNull);
@@ -893,6 +910,7 @@ void main() {
       ('not_signed_in_again', ProviderStepUpReason.notSignedInAgain),
       ('other_person', ProviderStepUpReason.otherPerson),
       ('too_late', ProviderStepUpReason.tooLate),
+      ('no_sign_in_time', ProviderStepUpReason.noSignInTime),
       ('unavailable', ProviderStepUpReason.unavailable),
       ('signed_out', ProviderStepUpReason.signedOut),
       ('refused', ProviderStepUpReason.refused),
@@ -906,9 +924,9 @@ void main() {
     server.stepUpBrowserError = null;
     expect(server.steppedUpAppSessions, hasLength(1));
 
-    browser.cancel = true;
+    browser.cancels = true;
     expect((await stepUp.run(conn)).outcome, ProviderStepUpOutcome.cancelled);
-    browser.cancel = false;
+    browser.cancels = false;
 
     // No browser could open the page; the computer's browser wait ran out (#1422)
     browser.fails = const NoBrowserException();

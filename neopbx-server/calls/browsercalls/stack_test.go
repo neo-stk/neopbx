@@ -359,7 +359,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	ends := new(atomic.Int64)
 	live := &liveConsole{keeper: startKeeper(t, upstream, ends), keeperEnds: ends}
 	live.make = func() (*console.Server, error) {
-		return console.New(console.Options{
+		srv, err := console.New(console.Options{
 			Config: cfg, Store: db, Bus: events.NewBus(), I18n: bundle, WebUI: ui2, Jobs: jobs.New(),
 			Secret: consoleSecret, Version: "0.0.0",
 			WebCaller: sipws.Options{
@@ -369,6 +369,11 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 				CheckEvery: 500 * time.Millisecond,
 			},
 		})
+		if err == nil {
+			// As the server does with its link to the engine (serve.go)
+			srv.WebCaller().EndCallsThrough(pbx.Engine())
+		}
+		return srv, err
 	}
 	srv, err := live.make()
 	if err != nil {

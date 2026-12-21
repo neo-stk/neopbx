@@ -1220,6 +1220,7 @@
   "stepUpProvider": "Confirmez chez {name} que c'est bien vous. Cela s'ouvre dans votre navigateur, puis vous revenez dans l'application.",
   "stepUpProviderContinue": "Continuer",
   "stepUpProviderNoBrowser": "Aucun navigateur de cet appareil n'a pu ouvrir {name}. Installez ou activez un navigateur, puis réessayez.",
+  "stepUpProviderNoSignInTime": "{name} a confirmé que c'est bien vous, mais sans indiquer quand vous vous êtes connecté, donc NeoPBX ne peut pas l'accepter. Un administrateur doit faire envoyer l'heure de connexion par {name}.",
   "stepUpProviderNotAgain": "{name} ne vous a pas demandé de vous reconnecter et n'a donc pas pu confirmer que c'est bien vous. Déconnectez-vous de {name}, reconnectez-vous et réessayez.",
   "stepUpProviderOtherPerson": "Vous vous êtes connecté chez {name} en tant que quelqu'un d'autre. Connectez-vous avec votre compte et réessayez.",
   "stepUpProviderRefused": "{name} n'a pas confirmé que c'est bien vous. La connexion a été annulée ou refusée.",

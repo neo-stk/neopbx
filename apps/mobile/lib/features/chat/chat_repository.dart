@@ -16,6 +16,10 @@ import 'photo_metadata.dart';
 /// Everything chat reads from and writes to one phone system, plus its live
 /// event stream (`/ws/console-events`).
 abstract interface class ChatRepository {
+  /// The app session this repository's connection is signed in with; null
+  /// for a connection without one.
+  String? get appSessionId;
+
   Future<ChatViewer> viewer();
 
   Future<ChatConversationPage> listConversations({
@@ -92,6 +96,9 @@ class ServerChatRepository implements ChatRepository {
   StreamSubscription<LiveConnection>? _liveStateSub;
 
   NeoPbxApi get _api => _connection.api;
+
+  @override
+  String? get appSessionId => _connection.appSessionId;
 
   @override
   Future<ChatViewer> viewer() async {
@@ -553,6 +560,7 @@ class FakeChatRepository implements ChatRepository {
     this.failSend,
     this.failUpload,
     this.delay = Duration.zero,
+    this.appSessionId,
   }) : _viewer =
            viewer ??
            const ChatViewer(
@@ -1062,6 +1070,9 @@ class FakeChatRepository implements ChatRepository {
   ApiException? failSend;
   ApiException? failUpload;
   Duration delay;
+
+  @override
+  final String? appSessionId;
 
   final sentBodies = <String>[];
   final typingCalls = <String>[];

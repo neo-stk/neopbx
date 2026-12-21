@@ -11,14 +11,18 @@ import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/app_api_caller.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/server_address.dart';
+import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
+import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/platform/recording_audio.dart';
+import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/chat/chat_cache.dart';
 import 'package:neopbx/features/chat/chat_models.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_platform.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
+import 'package:neopbx/features/chat/chat_repository.dart';
 import 'package:neopbx/features/shell/home_shell.dart';
 import 'package:neopbx/features/voicemail/voicemail_audio_platform.dart';
 import 'package:neopbx/features/voicemail/voicemail_player.dart';
@@ -42,7 +46,100 @@ class _SlowChatCleanup extends FakeChatPlatform {
   }
 }
 
+/// Preferences that refuse to write the keys [refuse] names (a full disk, a damaged file).
+class _RefusingPreferences extends MemoryPreferencesStore {
+  _RefusingPreferences(super.values, this.refuse);
+
+  bool Function(String key) refuse;
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (refuse(key)) throw StateError('preferences refused $key');
+    await super.setString(key, value);
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    if (refuse(key)) throw StateError('preferences refused $key');
+    await super.remove(key);
+  }
+}
+
 void main() {
+  /// Runs what is due until [done] or nothing more happens.
+  Future<void> until(bool Function() done) async {
+    for (var i = 0; i < 200 && !done(); i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  // #2479: the sign-out goes to the server without the note of it, and is sent again in this run while
+  // the server did not answer
+  for (final (what, refuse) in <(String, bool Function(String))>[
+    ('the note of it', (key) => key == PhoneSystemsRepository.revokesOwedKey),
+    ('anything', (_) => true),
+  ]) {
+    test('a sign-out reaches the server when the preferences refuse $what', () async {
+      final (stored, secrets) = storesWith([fernhill()]);
+      final sent = <String>[];
+      final cleaned = <String>[];
+      var answers = false;
+      final c = ProviderContainer(
+        overrides: [
+          preferencesProvider.overrideWithValue(_RefusingPreferences(stored.values, refuse)),
+          secretStoreProvider.overrideWithValue(secrets),
+          installKeyStoreProvider.overrideWithValue(MemoryInstallKeyStore()),
+          sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+          sessionRevokerProvider.overrideWithValue((_, _, pair) async {
+            sent.add(pair.sessionId);
+            return answers;
+          }),
+          systemDataCleanersProvider.overrideWithValue([(id) async => cleaned.add(id)]),
+        ],
+      );
+      addTearDown(c.dispose);
+      await c.read(phoneSystemsProvider.future);
+      await c.read(phoneSystemsProvider.notifier).signOut('fernhill');
+      expect(sent, ['sess-1']);
+      expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+      expect(cleaned, ['fernhill'], reason: 'nothing of the person stays cached');
+      final repo = c.read(phoneSystemsRepositoryProvider);
+      expect(await repo.appSession(fernhill()), isNull);
+      // The server did not answer: sent again, once
+      answers = true;
+      expect(await repo.payRevokes(), isTrue);
+      expect(sent, ['sess-1', 'sess-1']);
+      expect(await repo.payRevokes(), isTrue);
+      expect(sent, hasLength(2));
+    });
+  }
+
+  test('a sign-out held for a call goes when the call ends, also when its note could not be written', () async {
+    final (stored, secrets) = storesWith([fernhill()]);
+    final sent = <String>[];
+    final c = ProviderContainer(
+      overrides: [
+        preferencesProvider.overrideWithValue(_RefusingPreferences(stored.values, (key) => key == PendingSignOuts.key)),
+        secretStoreProvider.overrideWithValue(secrets),
+        installKeyStoreProvider.overrideWithValue(MemoryInstallKeyStore()),
+        sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+        sessionRevokerProvider.overrideWithValue((_, _, pair) async {
+          sent.add(pair.sessionId);
+          return true;
+        }),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c.read(phoneSystemsProvider.future);
+    c.read(systemsInCallProvider.notifier).set({'fernhill'});
+    await c.read(phoneSystemsProvider.notifier).signOut('fernhill');
+    expect(sent, isEmpty);
+    c.read(systemsInCallProvider.notifier).set({});
+    await until(() => sent.isNotEmpty && c.read(pendingSignOutsProvider).isEmpty);
+    expect(sent, ['sess-1']);
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+  });
+
   (ProviderContainer, MemoryInstallKeyStore) containerWith(List<PhoneSystem> systems) {
     final (prefs, secrets) = storesWith(systems);
     final keys = MemoryInstallKeyStore();
@@ -204,6 +301,79 @@ void main() {
     final pending = c.read(pendingSignOutsProvider)['fernhill']!;
     expect(pending.reason, AppSignOutReason.refreshRefused);
     expect(pending.session?.sessionId, 'sess-1');
+  });
+
+  // #1834: the sign-out was for the session before; the newer one is not lost with it
+  test('a sign-out left by a restart ends only the session it was for', () async {
+    final (prefs, secrets) = storesWith([fernhill()]);
+    prefs.values[PendingSignOuts.key] = jsonEncode({
+      'fernhill': const PendingSignOut(
+        reason: AppSignOutReason.refreshRefused,
+        session: (sessionId: 'sess-0', keyId: 'key-old'),
+      ).toJson(),
+    });
+    final c = ProviderContainer(
+      overrides: [
+        preferencesProvider.overrideWithValue(prefs),
+        secretStoreProvider.overrideWithValue(secrets),
+        installKeyStoreProvider.overrideWithValue(MemoryInstallKeyStore()),
+        sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+      ],
+    );
+    addTearDown(c.dispose);
+    expect((await c.read(phoneSystemsProvider.future)).byId('fernhill')!.signedIn, isTrue);
+    await until(() => !prefs.values.containsKey(PendingSignOuts.key));
+    expect(prefs.values.containsKey(PendingSignOuts.key), isFalse);
+    expect((await c.read(connectionProvider('fernhill').future))?.appSessionId, 'sess-1');
+  });
+
+  test('signing in again during the call takes back the sign-out that waits for its end', () async {
+    final (c, keys) = containerWith([fernhill()]);
+    await keys.ensureKey('key-new');
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await c.read(phoneSystemsProvider.future);
+    c.read(systemsInCallProvider.notifier).set({'fernhill'});
+    await systems.signOut('fernhill');
+    await systems.addAppSession(fernhill(), testAppSession(sessionId: 'sess-new', keyId: 'key-new'));
+    c.read(systemsInCallProvider.notifier).set({});
+    for (var i = 0; i < 40; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+  });
+
+  // #1834: chat's live events end the session its repository is signed in with, whatever the
+  // connection provider holds by then
+  test("a sign-out chat's older connection reports leaves the newer sign-in", () async {
+    final (prefs, secrets) = storesWith([fernhill()]);
+    final notifier = FakeChatLocalNotifier();
+    addTearDown(notifier.dispose);
+    final repo = FakeChatRepository(appSessionId: 'sess-0');
+    addTearDown(repo.dispose);
+    final c = ProviderContainer(
+      overrides: [
+        preferencesProvider.overrideWithValue(prefs),
+        secretStoreProvider.overrideWithValue(secrets),
+        installKeyStoreProvider.overrideWithValue(MemoryInstallKeyStore()),
+        sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+        chatCacheStoreProvider.overrideWithValue(MemoryChatCacheStore()),
+        chatLocalNotifierProvider.overrideWithValue(notifier),
+        chatPlatformProvider.overrideWithValue(FakeChatPlatform()),
+        chatSystemRepositoryProvider.overrideWith((ref, id) async => repo),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c.read(phoneSystemsProvider.future);
+    // The provider holds the connection of the session signed in now
+    expect((await c.read(connectionProvider('fernhill').future))?.appSessionId, 'sess-1');
+    c.listen(chatControllerProvider, (_, _) {});
+    await until(() => repo.liveRunning);
+    expect(repo.liveRunning, isTrue);
+    repo.emitConnection(const LiveConnection(LiveStatus.signedOut));
+    for (var i = 0; i < 40; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
   });
 
   test('a sign-out held for a call, of a session a new sign-in replaced, leaves the new sign-in and no line after the call', () async {

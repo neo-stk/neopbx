@@ -1,12 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/core/platform/phone_country.dart';
 import 'package:neopbx/core/platform/phone_platform.dart';
-import 'package:neopbx/core/platform/time_zone_countries.dart';
 
-import '../../../tool/src/paths.dart';
 import '../../../tool/src/time_zones_gen.dart';
 
 void main() {
@@ -69,17 +65,79 @@ void main() {
       expect(tzdataVersion('# version 2026f\n# dataform main\n'), '2026f');
     });
 
-    // The platform's own tz database: a zone it reports that the app's
-    // table lacks would fall back to the region, so it fails here until
-    // tool/gen_time_zones.dart runs against a release that has it.
-    test('holds every zone of the tz database this machine has, with the same country', () {
-      final file = File('$tzdataDir/zone.tab');
-      expect(file.existsSync(), isTrue, reason: 'no tz database at $tzdataDir');
-      final missing = <String>[
-        for (final MapEntry(key: zone, value: country) in zoneCountries(file.readAsStringSync()).entries)
-          if (timeZoneCountries[zone] != country) '$zone ($country)',
-      ];
-      expect(missing, isEmpty, reason: 'run dart run tool/gen_time_zones.dart (table from $timeZoneTableVersion)');
+    test('an older name of a zone takes its zone\'s country, never another country\'s (#1443)', () {
+      const zones = {
+        'Europe/Kyiv': 'UA',
+        'Europe/Berlin': 'DE',
+        'Europe/Stockholm': 'SE',
+        'Europe/Brussels': 'BE',
+        'Asia/Kolkata': 'IN',
+      };
+      const zi =
+          '# version 2026f\n'
+          'R d 1916 o - Jun 14 23s 1 S\n'
+          'Z Europe/Kyiv 2:2:4 - LMT 1880\n'
+          'L Europe/Kyiv Europe/Kiev\n'
+          'L Asia/Kolkata Asia/Calcutta\n'
+          // A link of a link
+          'L Asia/Calcutta Asia/Old_Calcutta\n'
+          // Its own zone with its own country, linked to another country's
+          'L Europe/Berlin Europe/Stockholm\n'
+          // No place, and no country
+          'L Europe/Brussels CET\n'
+          'L Etc/UTC Zulu\n';
+      expect(withOlderNames(zones, zi), {
+        ...zones,
+        'Europe/Kiev': 'UA',
+        'Asia/Calcutta': 'IN',
+        'Asia/Old_Calcutta': 'IN',
+      });
+      // A tz database that merges Iceland into Abidjan would give a phone there Ivory Coast's numbers
+      expect(
+        () => withOlderNames({'Africa/Abidjan': 'CI', 'Atlantic/Reykjavik': 'IS'}, 'L Africa/Abidjan Iceland\n'),
+        throwsFormatException,
+      );
+      expect(zonesMissing(const {'Europe/Kyiv': 'UA'}, const {'Europe/Kyiv': 'UA'}), isEmpty);
+      expect(zonesMissing(const {'Europe/Kyiv': 'UA'}, const {'Europe/Kyiv': 'RU', 'Europe/New': 'DE'}), [
+        'Europe/Kyiv (RU)',
+        'Europe/New (DE)',
+      ]);
+    });
+
+    test('a phone that reports an older name is in that zone\'s country, not in its region (#1443)', () {
+      for (final (zone, country) in const [
+        ('Europe/Kiev', 'UA'),
+        ('Asia/Calcutta', 'IN'),
+        ('Asia/Saigon', 'VN'),
+        ('Asia/Katmandu', 'NP'),
+        ('Asia/Rangoon', 'MM'),
+        ('America/Godthab', 'GL'),
+        ('America/Buenos_Aires', 'AR'),
+        ('Atlantic/Faeroe', 'FO'),
+        ('Europe/Belfast', 'GB'),
+        // Merged with another country's zone in some builds of the tz database
+        ('Africa/Asmera', 'ER'),
+        ('Africa/Timbuktu', 'ML'),
+        ('America/Coral_Harbour', 'CA'),
+        ('America/Virgin', 'VI'),
+        ('Iceland', 'IS'),
+        ('Pacific/Truk', 'FM'),
+        ('Europe/Stockholm', 'SE'),
+        ('Europe/Amsterdam', 'NL'),
+      ]) {
+        expect(
+          phoneCountry(timeZone: zone, region: 'DE'),
+          country,
+          reason: zone,
+        );
+      }
+      for (final zone in ['CET', 'EST', 'Zulu', 'Etc/GMT0']) {
+        expect(
+          phoneCountry(timeZone: zone, region: 'DE'),
+          'DE',
+          reason: '$zone names no place',
+        );
+      }
     });
   });
 }

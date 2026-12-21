@@ -20,6 +20,14 @@ abstract interface class BrowserSignIn {
   Future<Uri?> authenticate(Uri start);
 }
 
+/// A [BrowserSignIn] whose page is a window of its own, a computer's browser: closing it tells the app
+/// nothing, so the person gives the sign-in up in the app (#779). On a phone the system's own page has
+/// a way to close it.
+abstract interface class BrowserSignInCancel implements BrowserSignIn {
+  /// Ends the waiting [authenticate] as if the page had been closed.
+  void cancel();
+}
+
 /// No browser could open the sign-in page: none is installed or turned on
 /// (Android answers `no_browser`), or the computer has no default browser.
 class NoBrowserException implements Exception {

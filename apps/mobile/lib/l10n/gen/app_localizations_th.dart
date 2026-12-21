@@ -4057,6 +4057,11 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name ยืนยันว่าเป็นคุณ แต่ไม่ได้บอกว่าคุณลงชื่อเข้าใช้เมื่อใด NeoPBX จึงยอมรับไม่ได้ ผู้ดูแลระบบต้องตั้งให้ $name ส่งเวลาลงชื่อเข้าใช้';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name ไม่ได้ขอให้คุณลงชื่อเข้าใช้อีกครั้ง จึงยืนยันไม่ได้ว่าเป็นคุณ ออกจากระบบ $name แล้วลงชื่อเข้าใช้ที่นั่นอีกครั้ง จากนั้นลองใหม่';
   }

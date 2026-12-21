@@ -87,6 +87,20 @@ describe('the page goes away during a call (#651)', () => {
 		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
 		expect(sent).toEqual([true]);
 	});
+
+	test('tells the server that the page leaves only while a call is up (#1834)', async () => {
+		let hide: (() => void) | null = null;
+		r.deps.onPageHide = (fn) => {
+			hide = fn;
+			return () => (hide = null);
+		};
+		const { s } = await inCall();
+		hide!();
+		expect(r.ua().leaves).toBe(1);
+		s.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		hide!();
+		expect(r.ua().leaves).toBe(1);
+	});
 });
 
 describe('a socket that breaks during a call', () => {

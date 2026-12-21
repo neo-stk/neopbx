@@ -178,6 +178,7 @@ export class DemoUA implements SipUA {
 	setPassword() {}
 	reconnect() {}
 	connectNow() {}
+	leave() {}
 	waitingHangups() {
 		return 0;
 	}

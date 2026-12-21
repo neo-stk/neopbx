@@ -22,15 +22,26 @@ enum ProviderStepUpOutcome {
 
 /// The server's reasons, as in `docs/identity.md` ("Step-up"): the
 /// provider let the person through on an older sign-in, someone else signed
-/// in there, it took too long, the provider said no, it cannot be reached,
-/// or the app session ended meanwhile; or no browser on this device could
-/// open the provider's page.
-enum ProviderStepUpReason { notSignedInAgain, otherPerson, tooLate, refused, unavailable, signedOut, noBrowser }
+/// in there, it took too long, the provider said no, it did not say when the
+/// person signed in (only its administrator can change that), it cannot be
+/// reached, or the app session ended meanwhile; or no browser on this device
+/// could open the provider's page.
+enum ProviderStepUpReason {
+  notSignedInAgain,
+  otherPerson,
+  tooLate,
+  refused,
+  noSignInTime,
+  unavailable,
+  signedOut,
+  noBrowser,
+}
 
 ProviderStepUpReason _reasonOf(String? code) => switch (code) {
   'not_signed_in_again' => ProviderStepUpReason.notSignedInAgain,
   'other_person' => ProviderStepUpReason.otherPerson,
   'too_late' || 'sign_in_ended' => ProviderStepUpReason.tooLate,
+  'no_sign_in_time' => ProviderStepUpReason.noSignInTime,
   'unavailable' || 'provider_unavailable' => ProviderStepUpReason.unavailable,
   'signed_out' => ProviderStepUpReason.signedOut,
   _ => ProviderStepUpReason.refused,

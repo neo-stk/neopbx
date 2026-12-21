@@ -4092,6 +4092,11 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name vahvisti, että olet sinä, mutta ei kertonut, milloin kirjauduit, joten NeoPBX ei voi hyväksyä sitä. Ylläpitäjän on annettava palvelun $name lähettää kirjautumisaika.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name ei pyytänyt sinua kirjautumaan uudelleen, joten se ei voinut vahvistaa, että olet sinä. Kirjaudu ulos palvelusta $name, kirjaudu sinne uudelleen ja yritä vielä kerran.';
   }
