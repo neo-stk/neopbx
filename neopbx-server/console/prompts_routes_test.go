@@ -436,3 +436,27 @@ func TestMusicOnHoldLinksTheMusicPack(t *testing.T) {
 		_ = http.StatusOK
 	})
 }
+
+// Deleting a department removes the files of its prompt sets' recordings
+// with it, not only at the next start (#260).
+func TestDeletingADepartmentRemovesItsRecordings(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		dept := s.department(owner, "Support")
+		set := owner.do("POST", "/api/prompts/sets", map[string]any{"name": "Support", "department_id": dept}).want(t, 201, "create").data()["id"].(string)
+		owner.upload("/api/prompts/sets/"+set+"/sounds/general.goodbye?language=en", "file", "bye.wav", speechWAV(16000)).want(t, 200, "upload")
+		lib := s.srv.Deps().Media.Library()
+		path, src := lib.File(mustID(t, set), "en", "general.goodbye")
+		if src != prompts.SourceCustom {
+			t.Fatalf("the upload is not the set's recording: %s", src)
+		}
+		owner.do("DELETE", "/api/departments/"+dept, nil).want(t, 200, "delete department")
+		if _, err := os.Stat(filepath.Dir(path)); !os.IsNotExist(err) {
+			t.Error("the deleted department's recording is still there")
+		}
+		if _, src := lib.File(mustID(t, set), "en", "general.goodbye"); src != prompts.SourceMissing {
+			t.Error("the library still plays the deleted department's recording")
+		}
+	})
+}

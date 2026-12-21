@@ -14,9 +14,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 type handlers struct {
@@ -300,7 +302,14 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	// The department's prompt sets go with it by the foreign key; their
+	// recordings' folders are removed after the commit (#260).
+	var folders []string
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		var err error
+		if folders, err = media.DepartmentFolders(ctx, tx, d.ID); err != nil {
+			return err
+		}
 		if err := access.DeleteDepartment(ctx, tx, d.ID); err != nil {
 			return err
 		}
@@ -318,6 +327,14 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	// Asterisk read calling again (#473)
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
+	}
+	if h.d.Media != nil && len(folders) > 0 {
+		h.d.Media.Changed(ctx)
+		for _, f := range folders {
+			if err := h.d.Media.RemoveFolder(f); err != nil {
+				logging.Logf("departments", "WARN: remove %s: %v", f, err)
+			}
+		}
 	}
 	kit.OK(w, r, nil)
 }
