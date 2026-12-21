@@ -194,23 +194,33 @@ the database.
 
 How to cut a release:
 
-1. Merge nothing else until the tag is pushed. Merge the pull request that runs
+1. Check that Native pins has run on main since the Asterisk recipe last changed:
+   `install/release-native-pins.sh --check-asterisk` on main's head says
+   `install/neopbx.sh pins Asterisk ..., this commit's recipe`. If it does not, run
+   `gh workflow run native-pins.yml --ref main` and wait for its commit
+   `chore: pin the native install to ...`. The release's `neopbx.sh` keeps main's Asterisk pins,
+   so a release commit made before that commit is refused: Release stops in its first job with
+   the same message, and the version has to be released again from a newer release commit with
+   the next version (`.github/release-commit.sh` builds no version twice).
+2. Merge nothing else until the tag is pushed. Merge the pull request that runs
    `go -C neopbx-server run ./cmd/repotool bump-version --set X.Y.Z` (or `X.Y.Z-rc.N` for a
-   pre-release) and fills the version's section in `CHANGELOG.md`. Its squashed commit's subject is
+   pre-release) and fills the version's section in `CHANGELOG.md`. `--set` refuses any other
+   pre-release name: `beta` sorts below main's `dev` builds of the same version, so no server
+   would be offered it. Its squashed commit's subject is
    `chore: release X.Y.Z`: Version bump keeps that commit's version, and starts Docker publish for
    it while it is main's head. It does that only when the subject names exactly the commit's
    `VERSION`, that is a release or a release candidate (`X.Y.Z` or `X.Y.Z-rc.N`), `CHANGELOG.md` has
    text in its section, and the registry has no image of that version yet
    (`.github/release-commit.sh`).
-2. Wait until Docker publish has ended: it pushes `ghcr.io/neo-stk/neopbx:X.Y.Z` and the native
+3. Wait until Docker publish has ended: it pushes `ghcr.io/neo-stk/neopbx:X.Y.Z` and the native
    install's `X.Y.Z-linux-amd64` and `-arm64` for that commit. Native pins then pushes
    `chore: pin the native install to X.Y.Z` on top; that commit is not the release's.
-3. Tag the release commit, not main's head: `git tag vX.Y.Z <release commit>` and
+4. Tag the release commit, not main's head: `git tag vX.Y.Z <release commit>` and
    `git push origin vX.Y.Z`.
 
 Release then checks:
-- the signing key against `release-key.pub`, and that `CHANGELOG.md` has the version's section, at
-  once;
+- the signing key against `release-key.pub`, that `CHANGELOG.md` has the version's section, and
+  that `install/neopbx.sh` pins the Asterisk recipe of the tag's commit, at once;
 - that the server's image carries the tag's commit as its revision on both platforms
   (`install/release-images.sh`), and that Asterisk's image for the recipe is there, within ten
   minutes, otherwise it stops and says which commit the image was built from. Asterisk's image
@@ -219,7 +229,9 @@ Release then checks:
 The release's `neopbx.sh` pins the release's own server build (`install/release-native-pins.sh`),
 so `install.sh --native --release X.Y.Z` installs that version. The release notes are the version's
 section of `CHANGELOG.md`. A version with a suffix (`1.0.0-rc.1`) is published as a pre-release:
-only servers on the `prerelease` update channel are offered it.
+only servers on the `prerelease` update channel are offered it. A server on the stable channel
+goes by the signed manifest, not by how GitHub lists the release: a version with a suffix is never
+offered there, and a release whose manifest says pre-release is an error, as a changed manifest is.
 
 After the release, the next push to main moves `VERSION` to a build below the next release:
 `1.0.0-rc.1.dev.1` after `1.0.0-rc.1`, `1.0.1-dev.1` after `1.0.0`. So every release is newer than

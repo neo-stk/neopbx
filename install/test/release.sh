@@ -289,6 +289,92 @@ PY
 check "vm-release.yml runs Go and release-native-pins.sh before vm-image for artifact builds without secrets" \
 	"order nosecret" "$vmpin"
 
+# release-native-pins.sh against a fake registry (#2474): a copy of the
+# script in a tree of its own, with a fake curl for the registry, a fake
+# go that records what it would write, and a fake recipe
+np=$work/native-pins
+mkdir -p "$np/install" "$np/docker/asterisk" "$np/bin"
+cp "$install/release-native-pins.sh" "$np/install/"
+asd=sha256:$(printf asterisk-amd64 | sha256sum | cut -d' ' -f1)
+asr=sha256:$(printf asterisk-arm64 | sha256sum | cut -d' ' -f1)
+printf 'PIN_ASTERISK_REF="24.0.0-0123456789ab"\nPIN_ASTERISK_AMD64="%s"\nPIN_ASTERISK_ARM64="%s"\n' "$asd" "$asr" >"$np/install/neopbx.sh"
+# shellcheck disable=SC2016 # the fake's own text, not expansions
+printf '#!/bin/sh\necho "${FAKE_RECIPE:-24.0.0-0123456789ab}"\n' >"$np/docker/asterisk/ref.sh"
+# The manifest of VERSION-linux-ARCH: FAKE_REV_ARCH as its revision, one
+# blob (FAKE_LAYERS=2: two), none at all for FAKE_MISSING=ARCH
+cat >"$np/bin/curl" <<'EOF2'
+#!/bin/bash
+url=${*: -1}
+case "$url" in
+*/token*) echo '{"token":"t"}' ;;
+*/manifests/*)
+	arch=${url##*-linux-}
+	[ "${FAKE_MISSING:-}" != "$arch" ] || exit 22
+	rev=FAKE_REV_$arch
+	layers=$(printf '{"digest":"sha256:%s"}' "$(printf "server-$arch" | sha256sum | cut -d' ' -f1)")
+	[ "${FAKE_LAYERS:-1}" = 1 ] || layers="$layers,$layers"
+	printf '{"layers":[%s],"annotations":{"org.opencontainers.image.revision":"%s"}}\n' "$layers" "${!rev}"
+	;;
+*) exit 22 ;;
+esac
+EOF2
+# shellcheck disable=SC2016 # the fake's own text, not expansions
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"$FAKE_GO_LOG"\n' >"$np/bin/go"
+chmod +x "$np/install/release-native-pins.sh" "$np/docker/asterisk/ref.sh" "$np/bin/curl" "$np/bin/go"
+sd64=sha256:$(printf server-amd64 | sha256sum | cut -d' ' -f1)
+sr64=sha256:$(printf server-arm64 | sha256sum | cut -d' ' -f1)
+npins() {
+	: >"$work/go.log"
+	PATH=$np/bin:$PATH FAKE_GO_LOG=$work/go.log FAKE_REV_amd64=$c FAKE_REV_arm64=$c "$@" \
+		bash "$np/install/release-native-pins.sh" 1.2.0 "$c" 2>&1
+	echo "exit $?"
+}
+out=$(npins env)
+check "release-native-pins.sh pins both blobs of the release's commit, with main's Asterisk pins" "exit 0 1" \
+	"$(tail -1 <<<"$out") $(grep -c -- "native-pins --set --version 1.2.0 --commit $c --asterisk-ref 24.0.0-0123456789ab --server-amd64 $sd64 --server-arm64 $sr64 --asterisk-amd64 $asd --asterisk-arm64 $asr\$" "$work/go.log")"
+out=$(npins env FAKE_REV_arm64=fedcba9876)
+check "an arm64 build of another commit is refused and nothing is pinned" "exit 1 1 0" \
+	"$(tail -1 <<<"$out") $(grep -c "1.2.0-linux-arm64 holds 1 blob(s) built from fedcba9876, not one from $c" <<<"$out") $(grep -c -- --set "$work/go.log")"
+out=$(npins env FAKE_LAYERS=2)
+check "an artifact of two blobs is refused and nothing is pinned" "exit 1 1 0" \
+	"$(tail -1 <<<"$out") $(grep -c "1.2.0-linux-amd64 holds 2 blob(s)" <<<"$out") $(grep -c -- --set "$work/go.log")"
+out=$(npins env FAKE_MISSING=amd64)
+check "a build Docker publish has not pushed is refused and says so" "exit 1 1" \
+	"$(tail -1 <<<"$out") $(grep -c 'run Docker publish on the release commit first' <<<"$out")"
+out=$(npins env FAKE_RECIPE=24.0.0-ba9876543210)
+check "pins that lag behind the Asterisk recipe stop the release and say what to run" "exit 1 1 0" \
+	"$(tail -1 <<<"$out") $(grep -c 'gh workflow run native-pins.yml --ref main' <<<"$out") $(grep -c -- --set "$work/go.log")"
+out=$(PATH=$np/bin:$PATH FAKE_RECIPE=24.0.0-ba9876543210 bash "$np/install/release-native-pins.sh" --check-asterisk 2>&1)
+check "--check-asterisk alone refuses lagging pins" "1 1" "$? $(grep -c 'Native pins has not run on main since the recipe changed' <<<"$out")"
+out=$(PATH=$np/bin:$PATH bash "$np/install/release-native-pins.sh" --check-asterisk 2>&1)
+check "--check-asterisk passes pins of the recipe" 0 "$?"
+
+# The workflow: the key test in the check job, next to the Asterisk pins'
+# check; the publish job pins the release's own build before Sign
+order=$(python3 - "$wf" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+def job(name):
+    body = text[text.index("\n  %s:\n" % name):]
+    nxt = re.search(r"\n  [a-z-]+:\n", body[1:])
+    return body[:nxt.start() + 1] if nxt else body
+def steps(body):
+    return re.split(r"\n      - ", body)[1:]
+check, pub = steps(job("check")), steps(job("publish"))
+key = [i for i, s in enumerate(check) if s.startswith("name: The signing key exists\n") and "secrets.RELEASE_SIGNING_KEY" in s]
+ast = [i for i, s in enumerate(check) if "install/release-native-pins.sh --check-asterisk" in s and "if:" not in s]
+pins = [i for i, s in enumerate(pub) if 'install/release-native-pins.sh "$VERSION"' in s and "if:" not in s]
+sign = [i for i, s in enumerate(pub) if s.startswith("name: Sign\n")]
+print(" ".join([
+    "key-in-check" if len(key) == 1 else "no-key-check",
+    "asterisk-in-check" if len(ast) == 1 else "no-asterisk-check",
+    "pins-before-sign" if len(pins) == 1 and len(sign) == 1 and pins[0] < sign[0] else "no-pins-before-sign",
+]))
+PY
+)
+check "release.yml checks the key and the Asterisk pins in check, and pins the release's build before Sign" \
+	"key-in-check asterisk-in-check pins-before-sign" "$order"
+
 # Release notes (#2493): release.yml rewrites relative docs/ links to the tag's
 # GitHub blob URL without double-prefixing absolute links, and desktop-release.yml
 # writes notes describing the packages and linking to the matching server release

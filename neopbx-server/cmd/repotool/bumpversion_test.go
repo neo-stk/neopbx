@@ -161,7 +161,11 @@ func TestBumpVersionArguments(t *testing.T) {
 	runBump(root, nil, "--list-paths").want(t, 0, "VERSION\nneopbx-server/internal/productversion/VERSION\ndocker/Dockerfile\n"+
 		"install/compose.yml\ninstall/install.sh\ninstall/neopbx-docker.sh\ninstall/neopbx.sh\ndeploy/helm/neopbx/Chart.yaml\nCHANGELOG.md\n", "")
 	runBump(root, nil).want(t, 1, bumpUsage, "")
-	runBump(root, nil, "--set", "1.2").want(t, 1, "", "Invalid --set version (expected X.Y.Z or X.Y.Z-suffix): 1.2\n")
+	runBump(root, nil, "--set", "1.2").want(t, 1, "", "Invalid --set version (expected X.Y.Z or X.Y.Z-rc.N): 1.2\n")
+	// Another pre-release name could sort below main's builds of the same version
+	for _, v := range []string{"1.1.0-beta.1", "1.1.0-rc", "1.1.0-rc.0", "1.1.0-dev.3", "1.1.0-rc.1.dev.1"} {
+		runBump(root, nil, "--set", v).want(t, 1, "", "Invalid --set version (expected X.Y.Z or X.Y.Z-rc.N): "+v+"\n")
+	}
 	runBump(root, nil, "--set", "1.0.4").want(t, 0, "Version already 1.0.4; nothing to bump.\nVersion 1.0.4 → 1.0.4\nNo file changes required.\n", "")
 }
 

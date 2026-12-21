@@ -36,13 +36,13 @@ func bumpVersion(root string, args []string, stdout, stderr io.Writer) int {
 	return code
 }
 
-const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --minor | --set X.Y.Z[-suffix]] [--dry-run] [--verify] [--list-paths]
+const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --minor | --set X.Y.Z[-rc.N]] [--dry-run] [--verify] [--list-paths]
 
   --patch       The bump after a push to main, a build below the next release; CHANGELOG.md
                 stays as it is: 1.2.0 becomes 1.2.1-dev.1, 1.2.1-dev.1 becomes 1.2.1-dev.2,
                 1.2.0-rc.1 becomes 1.2.0-rc.1.dev.1
   --minor       Bump minor (+0.1.0, reset patch) and open the version's CHANGELOG.md section
-  --set X.Y.Z   Set explicit version, or X.Y.Z-suffix for a pre-release (1.2.0-rc.1), and open its CHANGELOG.md section
+  --set X.Y.Z   Set explicit version, or X.Y.Z-rc.N for a release candidate (1.2.0-rc.1), and open its CHANGELOG.md section
   --verify      Exit 1 if a version file disagrees with VERSION
   --sync        Write VERSION into the version files that drifted (no bump)
   --list-paths  Print managed file paths (one per line) for CI git add
@@ -52,6 +52,11 @@ const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --minor 
 // reSemver is a version: X.Y.Z, with a pre-release suffix of semver's
 // dot-separated identifiers (1.2.0-rc.1) or without.
 var reSemver = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
+
+// releaseVersion is what --set takes: a release, or a release candidate
+// rc.N. Another pre-release name could sort below the builds of the same
+// version (beta < dev.1), so the updater would never offer it.
+var releaseVersion = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-rc\.[1-9]\d*)?$`)
 
 // devSuffix is a build's counter at the end of a pre-release
 var devSuffix = regexp.MustCompile(`(^|\.)dev\.(\d+)$`)
@@ -201,8 +206,8 @@ func (b versionBump) run(args []string) (int, error) {
 	default:
 		if i := slices.Index(args, "--set"); i >= 0 && i+1 < len(args) && args[i+1] != "" {
 			next = strings.TrimSpace(args[i+1])
-			if !reSemver.MatchString(next) {
-				fmt.Fprintln(b.stderr, "Invalid --set version (expected X.Y.Z or X.Y.Z-suffix):", next)
+			if !releaseVersion.MatchString(next) {
+				fmt.Fprintln(b.stderr, "Invalid --set version (expected X.Y.Z or X.Y.Z-rc.N):", next)
 				return 1, nil
 			}
 		}

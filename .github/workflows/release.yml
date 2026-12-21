@@ -69,6 +69,12 @@ jobs:
           # commits; publish checks the tag still names it
           { echo "tag=$TAG"; echo "commit=$(git rev-parse HEAD)"; echo "version=$version"; echo "prerelease=$pre"; } >> "$GITHUB_OUTPUT"
 
+      # The release's neopbx.sh keeps main's Asterisk pins, which must be
+      # this commit's recipe: Native pins ran on main since it changed.
+      # Checked here, not an hour later in publish.
+      - name: The native install pins this commit's Asterisk
+        run: install/release-native-pins.sh --check-asterisk
+
       - name: The signing key exists
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
