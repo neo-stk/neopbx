@@ -41,7 +41,12 @@ type Message struct {
 type Attachment struct {
 	Name        string `json:"name"`
 	ContentType string `json:"content_type"`
-	Data        []byte `json:"data"`
+	Data        []byte `json:"data,omitempty"`
+	// Ref names a file the server keeps anyway, "<source>:<id>", in place
+	// of Data: the queue keeps the reference and the file is read when the
+	// mail goes out (SetAttachmentSource), so a file mailed to many
+	// readers is not stored once per mail.
+	Ref string `json:"ref,omitempty"`
 }
 
 // Inline is an image the HTML part refers to as cid:<ContentID>.

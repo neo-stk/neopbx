@@ -1,7 +1,7 @@
 // Package imap is the small IMAP4rev1 client the server reads a mailbox
 // with (RFC 3501): TLS from the first byte or STARTTLS, LOGIN, SELECT,
 // UID SEARCH, UID FETCH of sizes, headers and whole messages, UID STORE
-// of flags, EXPUNGE and LOGOUT. It is no general client: it speaks only
+// of flags, UID EXPUNGE (RFC 4315) or EXPUNGE, and LOGOUT. It is no general client: it speaks only
 // what reading a mailbox for new mails needs.
 //
 // The mail server is the admin's, but what it answers is read as hostile:
@@ -16,6 +16,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -24,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 )
 
 // The connection's security.
@@ -407,7 +409,7 @@ type Mailbox struct {
 
 // Select opens a folder for reading and changing flags.
 func (c *Client) Select(folder string) (Mailbox, error) {
-	lines, err := c.cmdArgs("SELECT", astring(folder))
+	lines, err := c.cmdArgs("SELECT", astring(EncodeFolder(folder)))
 	var se *statusError
 	if errors.As(err, &se) {
 		return Mailbox{}, ErrFolder
@@ -503,10 +505,69 @@ func (c *Client) Flag(uid uint32, flags ...string) error {
 	return err
 }
 
-// Expunge removes the mails flagged \Deleted.
-func (c *Client) Expunge() error {
-	_, err := c.cmd("EXPUNGE")
-	return err
+// Expunge removes the mails of uids, which the caller flagged \Deleted.
+// With UIDPLUS (RFC 4315) or IMAP4rev2 only those go; without it the
+// server has only EXPUNGE, which removes every mail of the folder flagged
+// \Deleted, also ones another program flagged.
+func (c *Client) Expunge(uids []uint32) error {
+	if len(uids) == 0 {
+		return nil
+	}
+	if c.caps == nil {
+		// The capabilities after the login: a server may offer more then.
+		if err := c.capability(); err != nil {
+			return err
+		}
+	}
+	if !c.caps["UIDPLUS"] && !c.caps["IMAP4REV2"] {
+		_, err := c.cmd("EXPUNGE")
+		return err
+	}
+	for len(uids) > 0 {
+		n := min(len(uids), 500)
+		if _, err := c.cmd("UID EXPUNGE " + uidSet(uids[:n])); err != nil {
+			return err
+		}
+		uids = uids[n:]
+	}
+	return nil
+}
+
+// EncodeFolder writes a folder name the way IMAP4rev1 names folders:
+// modified UTF-7 (RFC 3501, 5.1.3). Printable ASCII stays, "&" becomes
+// "&-", and every run of other characters is "&", its UTF-16 in base64
+// with "," for "/" and without padding, and "-".
+func EncodeFolder(name string) string {
+	var b strings.Builder
+	var run []rune
+	flush := func() {
+		if len(run) == 0 {
+			return
+		}
+		units := utf16.Encode(run)
+		raw := make([]byte, 0, 2*len(units))
+		for _, u := range units {
+			raw = append(raw, byte(u>>8), byte(u))
+		}
+		b.WriteByte('&')
+		b.WriteString(strings.ReplaceAll(base64.RawStdEncoding.EncodeToString(raw), "/", ","))
+		b.WriteByte('-')
+		run = run[:0]
+	}
+	for _, r := range name {
+		switch {
+		case r == '&':
+			flush()
+			b.WriteString("&-")
+		case r >= 0x20 && r <= 0x7e:
+			flush()
+			b.WriteRune(r)
+		default:
+			run = append(run, r)
+		}
+	}
+	flush()
+	return b.String()
 }
 
 // fetchNumber reads "NAME n" from a FETCH answer.

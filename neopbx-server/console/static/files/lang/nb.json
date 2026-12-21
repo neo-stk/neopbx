@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Skriv inn passordet til postkassen på nytt. Det går bare til serveren det ble skrevet inn for.",
     "fax_mail_proof_required": "Velg hvordan avsendere bevises: en klarert e-postserver, personlige hemmeligheter eller begge.",
     "fax_mail_settings_invalid": "Noen innstillinger for faks via e-post mangler eller er utenfor området. En påslått postkasse trenger en server, et brukernavn, et passord og en adresse uten plusstegn.",
+    "fax_mail_skipped": "En e-post mislyktes tre ganger og ble lagt til side. Den blir liggende i postboksen, merket som lest.",
     "fax_members_invalid": "Medlemmene av et teams faksboks må være kontoer på denne serveren, høyst 200.",
     "fax_no_direct_number": "Ingen nummer går direkte til denne personen. Pek først et nummer mot internnummeret deres.",
     "fax_no_document": "Dette fakset har ingen sider å vise.",

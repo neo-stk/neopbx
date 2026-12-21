@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Vuelve a escribir la contraseña del buzón. Solo va al servidor para el que se escribió.",
     "fax_mail_proof_required": "Elige cómo se prueban los remitentes: un servidor de correo de confianza, secretos personales o ambos.",
     "fax_mail_settings_invalid": "Faltan ajustes del fax por correo o están fuera de rango. Un buzón activado necesita un servidor, un nombre de usuario, una contraseña y una dirección sin signo más.",
+    "fax_mail_skipped": "Un correo falló tres veces y se dejó de lado. Sigue en el buzón, marcado como leído.",
     "fax_members_invalid": "Los miembros del buzón de fax de un equipo deben ser cuentas de este servidor, 200 como máximo.",
     "fax_no_direct_number": "Ningún número lleva directamente a esta persona. Primero dirige un número a su extensión.",
     "fax_no_document": "Este fax no tiene páginas que mostrar.",

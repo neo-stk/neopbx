@@ -55,7 +55,7 @@ func TestTheClientReadsAndFlagsMails(t *testing.T) {
 		if err := c.Flag(a, `\Seen`, `\Deleted`); err != nil {
 			t.Fatal(err)
 		}
-		if err := c.Expunge(); err != nil {
+		if err := c.Expunge([]uint32{a}); err != nil {
 			t.Fatal(err)
 		}
 		if err := c.Logout(); err != nil {
@@ -119,5 +119,60 @@ func TestAnAnswerOverItsRoomEndsTheConnection(t *testing.T) {
 	}
 	if _, err := c.SearchUnseen(); !errors.Is(err, imap.ErrTooLarge) {
 		t.Fatalf("an answer of 8 MiB: %v", err)
+	}
+}
+
+// With UIDPLUS only the mails the client took go: a mail another program
+// flagged \Deleted stays (#790).
+func TestExpungeRemovesOnlyTheGivenMails(t *testing.T) {
+	srv := imaptest.Start(t, imaptest.Options{User: "u", Password: "p", UIDPlus: true})
+	taken := srv.Add([]byte("Subject: fax\r\n\r\nx\r\n"))
+	other := srv.Add([]byte("Subject: someone's\r\n\r\nx\r\n"))
+	srv.MarkDeleted(other)
+	c, err := imap.Dial(context.Background(), imap.Options{Host: srv.Host, Port: srv.Port, Security: imap.SecurityTLS, RootCAs: srv.Roots})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if err := c.Login("u", "p"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Select("INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Flag(taken, `\Seen`, `\Deleted`); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Expunge([]uint32{taken}); err != nil {
+		t.Fatal(err)
+	}
+	if left := srv.Mails(); len(left) != 1 || left[0].UID != other {
+		t.Fatalf("left %+v", left)
+	}
+}
+
+// Folder names outside ASCII go in modified UTF-7 (RFC 3501, 5.1.3).
+func TestFolderNamesAreSentInModifiedUTF7(t *testing.T) {
+	for in, want := range map[string]string{
+		"INBOX":              "INBOX",
+		"Faxe & Briefe":      "Faxe &- Briefe",
+		"Eingänge":           "Eing&AOQ-nge",
+		"~peter/mail/台北/日本語": "~peter/mail/&U,BTFw-/&ZeVnLIqe-",
+	} {
+		if got := imap.EncodeFolder(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+	srv := imaptest.Start(t, imaptest.Options{User: "u", Password: "p", Folder: "Eing&AOQ-nge"})
+	c, err := imap.Dial(context.Background(), imap.Options{Host: srv.Host, Port: srv.Port, Security: imap.SecurityTLS, RootCAs: srv.Roots})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if err := c.Login("u", "p"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Select("Eingänge"); err != nil {
+		t.Fatalf("select: %v", err)
 	}
 }

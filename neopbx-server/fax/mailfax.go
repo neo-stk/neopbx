@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -70,6 +71,8 @@ type mailState struct {
 	mu  sync.Mutex
 	at  time.Time
 	err string
+	// fails counts the failures of mails by UIDVALIDITY and UID.
+	fails map[string]int
 }
 
 // MailStatus is the last reading of the mailbox.
@@ -129,35 +132,36 @@ func (s *Service) RunMail(ctx context.Context) {
 }
 
 // connect signs in to the mailbox and opens the folder.
-func (s *Service) connect(ctx context.Context, set MailSettings, maxLiteral int) (*imap.Client, error) {
+func (s *Service) connect(ctx context.Context, set MailSettings, maxLiteral int) (*imap.Client, imap.Mailbox, error) {
 	c, err := imap.Dial(ctx, imap.Options{Host: set.Host, Port: set.Port, Security: set.Security, RootCAs: s.o.MailRootCAs,
 		MaxLiteral: maxLiteral, Timeout: time.Minute})
 	if err != nil {
 		logging.Logf("fax", "WARN: mail to fax: connect to %s:%d: %v", set.Host, set.Port, err)
-		return nil, ErrMailConnect
+		return nil, imap.Mailbox{}, ErrMailConnect
 	}
 	if err := c.Login(set.Username, set.Password); err != nil {
 		c.Close()
 		if errors.Is(err, imap.ErrLogin) {
-			return nil, ErrMailLogin
+			return nil, imap.Mailbox{}, ErrMailLogin
 		}
 		logging.Logf("fax", "WARN: mail to fax: login: %v", err)
-		return nil, ErrMailConnect
+		return nil, imap.Mailbox{}, ErrMailConnect
 	}
-	if _, err := c.Select(set.Folder); err != nil {
+	box, err := c.Select(set.Folder)
+	if err != nil {
 		c.Close()
 		if errors.Is(err, imap.ErrFolder) {
-			return nil, ErrMailFolder
+			return nil, imap.Mailbox{}, ErrMailFolder
 		}
-		return nil, ErrMailConnect
+		return nil, imap.Mailbox{}, ErrMailConnect
 	}
-	return c, nil
+	return c, box, nil
 }
 
 // CheckMailbox signs in with set and opens the folder, then leaves: the
 // test of the settings page. It reads no mail.
 func (s *Service) CheckMailbox(ctx context.Context, set MailSettings) error {
-	c, err := s.connect(ctx, set, 1<<20)
+	c, _, err := s.connect(ctx, set, 1<<20)
 	if err != nil {
 		return err
 	}
@@ -181,7 +185,10 @@ func (s *Service) noteMail(err error) {
 // base64 and room for the rest of the mail.
 func maxMailBytes(set Settings) int { return set.MaxUploadBytes/3*4 + 2<<20 }
 
-// PollMail reads the new mails of the mailbox once and takes each.
+// PollMail reads the new mails of the mailbox once and takes each. It
+// looks at the headers first: a mail whose sender is not proven is
+// refused on its header alone, so a flood of them costs little and does
+// not hold up a person's mail, which is fetched whole after the look.
 func (s *Service) PollMail(ctx context.Context) (err error) {
 	defer func() { s.noteMail(err) }()
 	if s.o.Sealer == nil {
@@ -199,7 +206,7 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 		return err
 	}
 	limit := maxMailBytes(s.Settings())
-	c, err := s.connect(ctx, set, limit+64<<10)
+	c, box, err := s.connect(ctx, set, limit+64<<10)
 	if err != nil {
 		return err
 	}
@@ -208,15 +215,42 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 	if err != nil {
 		return ErrMailConnect
 	}
-	if len(uids) > mailPerPoll {
-		uids = uids[:mailPerPoll]
+	r := reading{s: s, c: c, set: set, validity: box.UIDValidity}
+	start := time.Now()
+	var pending []uint32
+	for _, uid := range uids {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if time.Since(start) > mailLookBudget {
+			break
+		}
+		head, err := c.Fetch(uid, true)
+		if err != nil {
+			return ErrMailConnect
+		}
+		keep, err := s.take(ctx, set, head, true, true)
+		if err != nil {
+			if err := r.failed(ctx, uid, err); err != nil {
+				return err
+			}
+			continue
+		}
+		if !keep {
+			if err := r.done(uid); err != nil {
+				return err
+			}
+			continue
+		}
+		if len(pending) < mailPerPoll {
+			pending = append(pending, uid)
+		}
 	}
-	sizes, err := c.Sizes(uids)
+	sizes, err := c.Sizes(pending)
 	if err != nil {
 		return ErrMailConnect
 	}
-	deleted := false
-	for _, uid := range uids {
+	for _, uid := range pending {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -226,25 +260,97 @@ func (s *Service) PollMail(ctx context.Context) (err error) {
 			return ErrMailConnect
 		}
 		if err := s.TakeMail(ctx, set, raw, header); err != nil {
-			// The mail stays new and is taken at the next reading; the
-			// table of taken mails keeps it from going out twice.
+			if err := r.failed(ctx, uid, err); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := r.done(uid); err != nil {
 			return err
 		}
-		flags := []string{`\Seen`}
-		if set.Delete {
-			flags = append(flags, `\Deleted`)
-			deleted = true
-		}
-		if err := c.Flag(uid, flags...); err != nil {
-			return ErrMailConnect
-		}
 	}
-	if deleted {
-		if err := c.Expunge(); err != nil {
+	if len(r.deleted) > 0 {
+		if err := c.Expunge(r.deleted); err != nil {
 			return ErrMailConnect
 		}
 	}
 	_ = c.Logout()
+	if r.skipped {
+		return ErrMailSkipped
+	}
+	return r.err
+}
+
+// mailLookBudget is how long one reading looks at the headers of new
+// mails; the rest wait for the next reading.
+const mailLookBudget = 30 * time.Second
+
+// mailTries is how often a mail may fail before it is set aside.
+const mailTries = 3
+
+// reading is one reading of the mailbox.
+type reading struct {
+	s        *Service
+	c        *imap.Client
+	set      MailSettings
+	validity uint32
+	deleted  []uint32
+	// err is the first failure of a mail that is tried again; skipped
+	// says a mail was set aside.
+	err     error
+	skipped bool
+}
+
+// done marks a handled mail read and, with delete on, deleted.
+func (r *reading) done(uid uint32) error {
+	r.s.mail.mu.Lock()
+	delete(r.s.mail.fails, r.key(uid))
+	r.s.mail.mu.Unlock()
+	flags := []string{`\Seen`}
+	if r.set.Delete {
+		flags = append(flags, `\Deleted`)
+		r.deleted = append(r.deleted, uid)
+	}
+	if err := r.c.Flag(uid, flags...); err != nil {
+		return ErrMailConnect
+	}
+	return nil
+}
+
+func (r *reading) key(uid uint32) string { return idText(int64(r.validity)) + "/" + idText(int64(uid)) }
+
+// failed notes a mail that could not be handled. It stays new and is
+// tried at the next reading (the table of taken mails keeps it from going
+// out twice), and the reading goes on with the next mail. After mailTries
+// failures it is marked read, not deleted, so it no longer holds up the
+// mails after it and an admin can still look at it.
+func (r *reading) failed(ctx context.Context, uid uint32, cause error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	k := r.key(uid)
+	r.s.mail.mu.Lock()
+	if r.s.mail.fails == nil {
+		r.s.mail.fails = map[string]int{}
+	}
+	r.s.mail.fails[k]++
+	n := r.s.mail.fails[k]
+	if n >= mailTries {
+		delete(r.s.mail.fails, k)
+	}
+	r.s.mail.mu.Unlock()
+	if n < mailTries {
+		logging.Logf("fax", "WARN: mail to fax: mail %s failed (try %d): %v", k, n, cause)
+		if r.err == nil {
+			r.err = cause
+		}
+		return nil
+	}
+	logging.Logf("fax", "WARN: mail to fax: mail %s failed %d times and is set aside, marked read: %v", k, n, cause)
+	r.skipped = true
+	if err := r.c.Flag(uid, `\Seen`); err != nil {
+		return ErrMailConnect
+	}
 	return nil
 }
 
@@ -401,23 +507,40 @@ func readAddress(set MailSettings, recipients []string) address {
 	return address{}
 }
 
-// provenByServer reports whether the receiving mail server's checks prove
-// that a mail comes from the domain of its From address: DMARC passed for
-// that domain, or DKIM or SPF passed for exactly that domain. Only the
-// top header written by the trusted server counts: the receiving server
-// writes its header above every one the mail came with.
-func provenByServer(servID string, m *inbound.Message) bool {
+// proof is what proves that a mail comes from its sender.
+type proof int
+
+const (
+	unproven proof = iota
+	// bySecret: the person's secret in the address.
+	bySecret
+	// byConnection: SPF passed for the From domain, so the server that
+	// handed the mail over may send for it, envelope included.
+	byConnection
+	// bySignature: DKIM, or DMARC through it, passed for the From domain.
+	// A signature stays valid when the mail is sent again to another
+	// address, so it proves only the header lines it covers.
+	bySignature
+)
+
+// serverProof reads what the receiving mail server's checks prove of the
+// domain of a mail's From address: SPF for exactly that domain, else DKIM
+// for it or DMARC for it. Only the top header written by the trusted
+// server counts: the receiving server writes its header above every one
+// the mail came with.
+func serverProof(servID string, m *inbound.Message) proof {
 	if servID == "" {
-		return false
+		return unproven
 	}
 	domain := inbound.Domain(m.From)
 	if domain == "" {
-		return false
+		return unproven
 	}
 	for _, h := range m.Auth {
 		if h.ServID != servID {
 			continue
 		}
+		got := unproven
 		for _, r := range h.Results {
 			if r.Result != "pass" {
 				continue
@@ -425,22 +548,119 @@ func provenByServer(servID string, m *inbound.Message) bool {
 			switch r.Method {
 			case "dmarc":
 				if r.Props["header.from"] == domain {
-					return true
+					got = bySignature
 				}
 			case "dkim":
 				if r.Props["header.d"] == domain || inbound.Domain(r.Props["header.i"]) == domain {
-					return true
+					got = bySignature
 				}
 			case "spf":
 				mf := r.Props["smtp.mailfrom"]
 				if mf == domain || inbound.Domain(mf) == domain {
-					return true
+					return byConnection
 				}
 			}
 		}
-		return false
+		return got
 	}
-	return false
+	return unproven
+}
+
+// signedMailAge is how old the Date of a mail proven by its signature may
+// be. Together with the 30 days the server remembers a mail it took, the
+// same signed mail goes out once: a copy sent again later is too old.
+const signedMailAge = (mailKeepDays - 1) * 24 * time.Hour
+
+// sameOrganisation reports whether a signing domain may speak for the
+// From domain: the same, or one inside the other (DMARC's relaxed
+// alignment without the public suffix list, so stricter).
+func sameOrganisation(signer, from string) bool {
+	return signer == from || strings.HasSuffix(signer, "."+from) || strings.HasSuffix(from, "."+signer)
+}
+
+// signedAddress reads the fax address of a mail that only a signature
+// proves (#788). What the signature does not cover, the person did not
+// write: whoever has a signed mail of a person can send it again to any
+// address. So:
+//
+//   - every signature of the From domain covers the Date and Message-ID
+//     lines and the line the address is in (To or Cc), and the Subject
+//     when the number is there, each of them once in the mail, and none
+//     signs only part of the body (l=);
+//   - the Date is at most signedMailAge old and at most a day ahead;
+//   - the fax address the receiving server delivered to (Delivered-To,
+//     X-Original-To) is one the person wrote in To or Cc, and without
+//     such a line the first fax address in them is taken. A mail with the
+//     fax address only in Bcc is not taken.
+func signedAddress(set MailSettings, m *inbound.Message, now time.Time) (address, bool) {
+	from := inbound.Domain(m.From)
+	var sigs []inbound.Signature
+	for _, sg := range m.Signatures {
+		if sameOrganisation(sg.Domain, from) {
+			sigs = append(sigs, sg)
+		}
+	}
+	if len(sigs) == 0 {
+		return address{}, false
+	}
+	covered := func(field string) bool {
+		if m.Lines[field] != 1 {
+			return false
+		}
+		for _, sg := range sigs {
+			if sg.BodyLength || !slices.Contains(sg.Fields, field) {
+				return false
+			}
+		}
+		return true
+	}
+	if !covered("date") || m.Date.IsZero() || m.Date.Before(now.Add(-signedMailAge)) || m.Date.After(now.Add(24*time.Hour)) {
+		return address{}, false
+	}
+	// The Message-ID is what the server remembers a taken mail by: signed
+	// and once, a copy sent again is the same mail.
+	if m.MessageID == "" || !covered("message-id") {
+		return address{}, false
+	}
+	if set.NumberIn == NumberInSubject && !covered("subject") {
+		return address{}, false
+	}
+	var signed []string
+	if covered("to") {
+		signed = append(signed, m.To...)
+	}
+	if covered("cc") {
+		signed = append(signed, m.Cc...)
+	}
+	for _, r := range m.Envelope {
+		if a := readAddress(set, []string{r}); a.matched {
+			if slices.Contains(signed, r) {
+				return a, true
+			}
+			return address{}, false
+		}
+	}
+	if a := readAddress(set, signed); a.matched {
+		return a, true
+	}
+	// A mail the person wrote to the mailbox without a number is theirs
+	// and is answered; one they wrote to someone else is not.
+	name, domain := set.mailbox()
+	for _, r := range signed {
+		if inbound.Domain(r) == domain && strings.Split(r[:strings.LastIndexByte(r, '@')], "+")[0] == name {
+			return address{}, true
+		}
+	}
+	return address{}, false
+}
+
+// faxNumber is the number a mail goes to: from its address, or from its
+// subject.
+func faxNumber(set MailSettings, m *inbound.Message, addr address) string {
+	if set.NumberIn == NumberInSubject {
+		return normalDial(m.Subject)
+	}
+	return addr.number
 }
 
 // readableChars leaves out letters and digits that look alike.
@@ -530,82 +750,111 @@ type taken struct {
 // be. An error means the mail could not be handled now and is tried
 // again; a refusal is no error.
 func (s *Service) TakeMail(ctx context.Context, set MailSettings, raw []byte, headerOnly bool) error {
+	_, err := s.take(ctx, set, raw, headerOnly, false)
+	return err
+}
+
+// take is TakeMail. With screen, raw is a mail's header and take stops
+// once the sender is proven: pending says the mail is to be fetched whole
+// and taken. Refusals up to there are recorded as by TakeMail.
+func (s *Service) take(ctx context.Context, set MailSettings, raw []byte, headerOnly, screen bool) (pending bool, err error) {
 	m, perr := inbound.Parse(raw, inbound.DefaultLimits)
 	var addr address
 	number := ""
 	if m != nil {
 		addr = readAddress(set, m.Recipients)
-		number = addr.number
-		if set.NumberIn == NumberInSubject {
-			number = normalDial(m.Subject)
-		}
+		number = faxNumber(set, m, addr)
 	}
 	// A mail is remembered by its bytes until its sender is proven, then
 	// by its Message-ID (sentKey).
 	t := taken{key: rawKey(raw)}
 	sent := sentKey(m, number, raw)
-	var n int
-	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM fax_mail_messages WHERE message_key IN (?, ?)`, t.key, sent).Scan(&n); err != nil {
-		return err
-	}
-	if n > 0 {
-		return nil
+	if done, err := s.takenBefore(ctx, t.key, sent); err != nil || done {
+		return false, err
 	}
 	if perr != nil {
 		t.outcome = MailMalformed
 		if errors.Is(perr, inbound.ErrTooComplex) && m != nil {
 			t.sender = m.From
 		}
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	t.sender, t.subject = m.From, m.Subject
 	if m.Froms != 1 || m.From == "" {
 		t.outcome = MailNoSender
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	acc, err := accountByMail(ctx, s.o.DB, m.From, s.now())
 	if err != nil {
-		return err
+		return false, err
 	}
 	t.account = acc
-	proven := provenByServer(set.AuthServID, m) || (set.Secrets && acc.id != 0 && s.secretMatches(ctx, acc.id, addr.secret))
-	if !proven {
+	how := unproven
+	if set.Secrets && acc.id != 0 && s.secretMatches(ctx, acc.id, addr.secret) {
+		how = bySecret
+	} else {
+		how = serverProof(set.AuthServID, m)
+	}
+	if how == bySignature {
+		signed, ok := signedAddress(set, m, s.now())
+		if !ok {
+			how = unproven
+		} else if signed != addr {
+			addr = signed
+			number = faxNumber(set, m, addr)
+			sent = sentKey(m, number, raw)
+			if done, err := s.takenBefore(ctx, sent); err != nil || done {
+				return false, err
+			}
+		}
+	}
+	if how == unproven {
 		t.outcome = MailUnproven
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
+	}
+	if screen {
+		return true, nil
 	}
 	t.key = sent
 	if m.Automatic {
 		t.outcome = MailAutomatic
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	t.answer = true
 	if acc.id == 0 {
 		t.outcome = MailUnknownSender
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	box, ok, err := MailSender(ctx, s.o.DB, acc.id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !ok {
 		t.outcome = MailNotAllowed
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	ext, err := senderExtension(ctx, s.o.DB, acc.id)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM fax_mail_messages WHERE account_id = ? AND outcome = ? AND received_at > ?`,
-		acc.id, MailQueued, store.TimeValue(s.now().Add(-time.Hour))).Scan(&n); err != nil {
-		return err
+	// Every proven mail of the last hour counts, refused ones too: each
+	// may have cost a conversion. Unproven mails do not count, or anyone
+	// could use up a person's limit with their address in From, and nor
+	// do automatic ones, which anyone can have the person's mail server
+	// send (an out-of-office reply to the fax address).
+	var n int
+	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM fax_mail_messages WHERE account_id = ? AND received_at > ?
+		AND outcome NOT IN (?, ?, ?, ?, ?)`, acc.id, store.TimeValue(s.now().Add(-time.Hour)),
+		MailUnproven, MailMalformed, MailNoSender, MailTooMany, MailAutomatic).Scan(&n); err != nil {
+		return false, err
 	}
 	if n >= set.MaxPerHour {
 		t.outcome = MailTooMany
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	if headerOnly {
 		t.outcome = MailTooLarge
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	subject := cleanLine(m.Subject, 120)
 	if set.NumberIn == NumberInSubject {
@@ -613,7 +862,7 @@ func (s *Service) TakeMail(ctx context.Context, set MailSettings, raw []byte, he
 	}
 	if !addr.matched || number == "" {
 		t.outcome = MailNumberMissing
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	// Every attachment must be a file the console takes (Submit refuses
 	// the rest): a mail is sent whole or not at all.
@@ -627,7 +876,7 @@ func (s *Service) TakeMail(ctx context.Context, set MailSettings, raw []byte, he
 	}
 	if len(uploads) == 0 && note == "" {
 		t.outcome = MailNoDocument
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	// The outbound rules, emergency numbers and the rest of the routing:
 	// a refused number is answered now instead of failing in the queue.
@@ -636,7 +885,7 @@ func (s *Service) TakeMail(ctx context.Context, set MailSettings, raw []byte, he
 			if c, ok := sb.s.(Checker); ok {
 				if code := routeRefusal(c.CheckFax(ctx, idText(ext.ID), normalDial(number))); code != "" {
 					t.outcome = code
-					return s.refuse(ctx, set, t)
+					return false, s.refuse(ctx, set, t)
 				}
 			}
 		}
@@ -660,13 +909,29 @@ func (s *Service) TakeMail(ctx context.Context, set MailSettings, raw []byte, he
 		t.faxID = 0
 		p, ok := AsProblem(err)
 		if !ok {
-			return err
+			return false, err
 		}
 		t.outcome = submitRefusal(p)
-		return s.refuse(ctx, set, t)
+		return false, s.refuse(ctx, set, t)
 	}
 	logging.Logf("fax", "mail to fax: fax %d from %s queued", f.ID, acc.name)
-	return nil
+	return false, nil
+}
+
+// takenBefore reports whether a mail with one of keys was taken before.
+func (s *Service) takenBefore(ctx context.Context, keys ...string) (bool, error) {
+	var n int
+	err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM fax_mail_messages WHERE message_key IN (?`+strings.Repeat(", ?", len(keys)-1)+`)`,
+		anys(keys)...).Scan(&n)
+	return n > 0, err
+}
+
+func anys(keys []string) []any {
+	out := make([]any, len(keys))
+	for i, k := range keys {
+		out[i] = k
+	}
+	return out
 }
 
 // routeRefusal is the outcome of a refused route, "" for none (or a check
@@ -796,9 +1061,10 @@ func (s *Service) refuse(ctx context.Context, set MailSettings, t taken) error {
 var MailAnswered = []string{MailUnknownSender, MailNotAllowed, MailTooMany, MailTooLarge, MailNumberMissing, MailNoDocument,
 	MailUnsupported, MailTooManyPages, MailCorrupt, MailPDFOff, MailRecipient, "barred", "blocked", "refused", "no_route", "unknown_number"}
 
-// MailErrors are the refusals of the routes of mail to fax.
+// MailErrors are the refusals of the routes of mail to fax and the errors
+// of the last reading.
 var MailErrors = []*Problem{ErrMailSettingsInvalid, ErrMailProofRequired, ErrMailPasswordRequired, ErrMailOff, ErrMailConnect,
-	ErrMailLogin, ErrMailFolder}
+	ErrMailLogin, ErrMailFolder, ErrMailSkipped}
 
 // MailReasonKey is the language key of a refusal's reason.
 func MailReasonKey(code string) string {

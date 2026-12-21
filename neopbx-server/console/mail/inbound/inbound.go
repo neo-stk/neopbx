@@ -18,6 +18,7 @@ import (
 	"mime/quotedprintable"
 	"net/mail"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/htmlindex"
@@ -66,6 +67,20 @@ type AuthHeader struct {
 	Results []AuthResult
 }
 
+// Signature is a DKIM-Signature header (RFC 6376) as far as the checks
+// need it: the domain that signed, the header fields it covers and
+// whether it covers only part of the body. Whether it is valid is the
+// receiving server's to say (Authentication-Results).
+type Signature struct {
+	// Domain is d= in lower case.
+	Domain string
+	// Fields are the names of h= in lower case.
+	Fields []string
+	// BodyLength says l= is set: text added after the signed part of the
+	// body keeps the signature valid.
+	BodyLength bool
+}
+
 // Message is a read mail.
 type Message struct {
 	// MessageID is the Message-ID without angle brackets, "" for none.
@@ -78,6 +93,16 @@ type Message struct {
 	// X-Original-To (written by the receiving server) first, then To and
 	// Cc, in lower case.
 	Recipients []string
+	// Envelope are the addresses of Delivered-To and X-Original-To; To and
+	// Cc those of the header lines the sender wrote. All in lower case.
+	Envelope []string
+	To, Cc   []string
+	// Lines counts the header lines by name in lower case.
+	Lines map[string]int
+	// Date is the Date line, zero when it is missing or unreadable.
+	Date time.Time
+	// Signatures are the DKIM-Signature lines, readable or not.
+	Signatures []Signature
 	Subject    string
 	// Text is the first text/plain part, as UTF-8.
 	Text string
@@ -100,8 +125,17 @@ func Parse(raw []byte, lim Limits) (*Message, error) {
 	if err != nil {
 		return nil, ErrMalformed
 	}
-	out := &Message{}
+	out := &Message{Lines: map[string]int{}}
 	h := m.Header
+	for k, v := range h {
+		out.Lines[strings.ToLower(k)] += len(v)
+	}
+	if d, err := h.Date(); err == nil {
+		out.Date = d
+	}
+	for _, v := range h["Dkim-Signature"] {
+		out.Signatures = append(out.Signatures, parseSignature(v))
+	}
 	dec := mime.WordDecoder{CharsetReader: charsetReader}
 	out.MessageID = strings.Trim(strings.TrimSpace(h.Get("Message-Id")), "<>")
 	if list, err := h.AddressList("From"); err == nil {
@@ -118,17 +152,23 @@ func Parse(raw []byte, lim Limits) (*Message, error) {
 	for _, key := range []string{"Delivered-To", "X-Original-To"} {
 		for _, v := range h[key] {
 			if a, err := mail.ParseAddress(strings.TrimSpace(v)); err == nil {
-				out.Recipients = append(out.Recipients, strings.ToLower(a.Address))
+				out.Envelope = append(out.Envelope, strings.ToLower(a.Address))
 			}
 		}
 	}
 	for _, key := range []string{"To", "Cc"} {
 		if list, err := h.AddressList(key); err == nil {
 			for _, a := range list {
-				out.Recipients = append(out.Recipients, strings.ToLower(a.Address))
+				addr := strings.ToLower(a.Address)
+				if key == "To" {
+					out.To = append(out.To, addr)
+				} else {
+					out.Cc = append(out.Cc, addr)
+				}
 			}
 		}
 	}
+	out.Recipients = append(append(append([]string{}, out.Envelope...), out.To...), out.Cc...)
 	if s, err := dec.DecodeHeader(h.Get("Subject")); err == nil {
 		out.Subject = strings.TrimSpace(s)
 	} else {
@@ -393,6 +433,33 @@ func authTokens(s string) [][]string {
 	}
 	endWord()
 	return append(parts, words)
+}
+
+// parseSignature reads the tags of a DKIM-Signature line that the checks
+// use (RFC 6376, 3.5): d=, h= and l=. White space inside a tag's value is
+// folding and is left out.
+func parseSignature(v string) Signature {
+	var sg Signature
+	for _, tag := range strings.Split(v, ";") {
+		name, val, ok := strings.Cut(tag, "=")
+		if !ok {
+			continue
+		}
+		val = strings.Join(strings.Fields(val), "")
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "d":
+			sg.Domain = strings.ToLower(val)
+		case "h":
+			for _, f := range strings.Split(val, ":") {
+				if f != "" {
+					sg.Fields = append(sg.Fields, strings.ToLower(f))
+				}
+			}
+		case "l":
+			sg.BodyLength = true
+		}
+	}
+	return sg
 }
 
 // Domain is the part of an address after the @, in lower case.
