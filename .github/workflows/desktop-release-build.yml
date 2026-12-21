@@ -66,9 +66,9 @@ jobs:
         run: |
           bin="$RUNNER_TEMP/appimage"
           mkdir -p "$bin"
-          curl -fsSL -o "$bin/appimagetool" \
+          .github/retry.sh 3 120 curl -fsSL -o "$bin/appimagetool" \
             https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-          curl -fsSL -o "$bin/runtime" \
+          .github/retry.sh 3 120 curl -fsSL -o "$bin/runtime" \
             https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
           sha256sum -c - <<EOF
           ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $bin/appimagetool
