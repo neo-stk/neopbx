@@ -34,3 +34,27 @@ func (p *PhoneEndpoints) Resync(r *http.Request, d *kit.Deps) {
 		d.ResyncPhones(r, phones, "media_changed")
 	}
 }
+
+// PhonesOfDevices lists the provisioned phones that use the devices: as
+// their own device or as a DECT handset's.
+func PhonesOfDevices(ctx context.Context, q store.Querier, devices []int64) ([]string, error) {
+	if len(devices) == 0 {
+		return nil, nil
+	}
+	in, args := store.In(devices)
+	rows, err := q.Query(ctx, `SELECT id FROM phones WHERE device_id IN `+in+`
+		UNION SELECT phone_id FROM phone_handsets WHERE device_id IN `+in+` ORDER BY 1`, append(args, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, IDText(id))
+	}
+	return out, rows.Err()
+}

@@ -19535,6 +19535,101 @@
         }
       }
     },
+    "/api/devices/passwords": {
+      "post": {
+        "operationId": "regenerateDevicePasswords",
+        "tags": [
+          "extensions"
+        ],
+        "summary": "Make new SIP passwords for the devices of several extensions",
+        "description": "Every device of the extensions gets a new password, except web callers and apps on the ws transport, which get short-lived credentials from the server. All or nothing: an extension the caller cannot see answers 404 `extension_not_found` without naming it, one it may not change 403, and nothing changes. Each device counts against the hourly SIP login limit of the acting account (429 `password_reveal_limited`), is audited as `device.password_regenerated` without the password, and a provisioned phone that uses it is told to fetch its file again. The answer carries each password this once. A browser session needs a step-up first (403 `step_up_required`). At most 100 extensions.",
+        "x-permission": "device.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "extension_ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "extension_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "items"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/DeviceSecret"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/devices/{id}/password": {
       "post": {
         "operationId": "regenerateDevicePassword",

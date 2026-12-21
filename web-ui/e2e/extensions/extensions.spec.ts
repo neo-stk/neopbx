@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { confirm, dialog, rowMenu, stepUp } from '../people/actions.ts';
 import { UI, e2ePassword } from '../roles.ts';
-import { deleteNumbers, makeExtension, more, openExtensions, sheet, toast } from './actions.ts';
+import { deleteNumbers, makeDevice, makeExtension, more, openExtensions, sheet, toast } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -152,6 +152,38 @@ test.describe('devices', () => {
 		await confirm(page, 'Delete this device?', 'Delete device');
 		await expect(page.locator('#devices').getByText('This extension has no devices yet.')).toBeVisible();
 		await deleteNumbers(baseURL!, ['261']);
+	});
+
+	test('makes new SIP passwords for the devices of the selected extensions and shows each once', async ({
+		page,
+		baseURL
+	}) => {
+		await deleteNumbers(baseURL!, ['263', '264']);
+		const ana = await makeExtension(baseURL!, '263', 'Passwords one', 'Support');
+		const ben = await makeExtension(baseURL!, '264', 'Passwords two', 'Support');
+		await makeDevice(baseURL!, ana, 'Desk 263', 'desk_phone');
+		await makeDevice(baseURL!, ben, 'Fax 264', 'adapter');
+		await makeDevice(baseURL!, ben, 'Browser 264', 'web');
+		await openExtensions(page, '?q=Passwords');
+		await page.getByRole('checkbox', { name: 'Select 263' }).check();
+		await page.getByRole('checkbox', { name: 'Select 264' }).check();
+		await expect(page.getByText('2 extensions selected')).toBeVisible();
+		await page.getByRole('button', { name: 'New SIP passwords' }).click();
+		await confirm(page, 'Make new SIP passwords?', 'Make new passwords');
+
+		const logins = dialog(page, 'New SIP logins');
+		const ask = dialog(page, 'Confirm it is you');
+		await expect(ask.or(logins)).toBeVisible();
+		if (await ask.isVisible()) await stepUp(page, e2ePassword());
+		await expect(logins.getByText(/Copy the passwords now/)).toBeVisible();
+		// The desk phone and the adapter; the web caller keeps its short-lived credentials
+		await expect(logins.getByRole('row', { name: /Desk 263/ }).getByText(/^[0-9a-f]{40}$/)).toBeVisible();
+		await expect(logins.getByRole('row', { name: /Fax 264/ }).getByText(/^[0-9a-f]{40}$/)).toBeVisible();
+		await expect(logins.getByRole('row', { name: /Browser 264/ })).toHaveCount(0);
+		await expectNoAxeViolations(page);
+		await logins.getByRole('button', { name: 'Done' }).click();
+		await expect(page.getByText('2 extensions selected')).toHaveCount(0);
+		await deleteNumbers(baseURL!, ['263', '264']);
 	});
 });
 

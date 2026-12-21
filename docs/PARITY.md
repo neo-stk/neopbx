@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 390 |
-| done | 90 |
+| planned | 389 |
+| done | 91 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -21,7 +21,7 @@ it names exist and pass.
 | Phase | Name | Rows | Done |
 |---:|---|---:|---:|
 | 0 | Foundation | 20 | 0 |
-| 1 | Core calling | 78 | 20 |
+| 1 | Core calling | 78 | 21 |
 | 2 | Web caller | 22 | 1 |
 | 3 | Groups and call centre | 73 | 24 |
 | 4 | Voicemail, recording, fax | 31 | 1 |
@@ -78,7 +78,7 @@ it names exist and pass.
 | EXT-34 | E911 location per user | planned | 1 |  |  |
 | EXT-35 | Allow hot desking | planned | 3 | `e2e:a simple PIN is refused before it is sent`<br>`e2e:sets her own PIN on My status`<br>`go:TestHotDeskingNeedsAnAllowedExtensionAndKeepsThePINToItsPerson`<br>`web:a PIN is 4 to 12 digits, not one digit repeated and not a run`<br>`web:a simple PIN is refused before it is sent, a good one is saved and said` | Per-extension permission and PIN for hot desking on the Hot desking page; people set their own PIN on My status. |
 | EXT-36 | SSO and 2FA per user | planned | 0 |  | Sign-in through any OIDC provider. |
-| EXT-37 | Credentials | planned | 1 | `go:TestDevicePasswordIsShownOnceAndRevealNeedsAStepUp`<br>`e2e:adds a device and shows its SIP login once, again after a step-up, and a new one`<br>`web:puts user, password, server and transport into the QR text` | Device logins shown once with Copy and a QR code, shown again after a step-up, made new per device; bulk resets and voicemail PINs come with their features. |
+| EXT-37 | Credentials | done | 1 | `go:TestDevicePasswordIsShownOnceAndRevealNeedsAStepUp`<br>`go:TestNewPasswordsForSeveralDevicesStayInTheCallersDepartment`<br>`e2e:adds a device and shows its SIP login once, again after a step-up, and a new one`<br>`e2e:makes new SIP passwords for the devices of the selected extensions and shows each once`<br>`web:puts user, password, server and transport into the QR text` | Device logins shown once with Copy and a QR code, shown again after a step-up, made new per device or for every device of several extensions at once; voicemail PINs are set with voicemail. |
 | EXT-38 | Personal call and meeting link name | planned | 11 |  |  |
 | EXT-39 | Calendar and contacts sync toggles | deferred by owner | none |  | Status and contacts can be set through the API and lookup providers instead. |
 | EXT-40 | User tags | planned | 1 |  |  |

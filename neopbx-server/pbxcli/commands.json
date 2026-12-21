@@ -5700,6 +5700,36 @@
       ]
     },
     {
+      "name": "devices new-passwords",
+      "summary": "Give every device of several extensions a new SIP password and show them.",
+      "description": "Web callers and apps signed in through the server keep their short-lived credentials. One extension you may not change refuses the whole request. Each device counts against the same hourly limit as neopbx devices password, and a provisioned phone fetches its file with the new password.",
+      "route": "POST /api/devices/passwords",
+      "permission": "device.edit",
+      "rows": "items",
+      "columns": [
+        "id",
+        "extension_id",
+        "name",
+        "sip_username",
+        "sip_password"
+      ],
+      "flags": [
+        {
+          "name": "extensions",
+          "in": "body",
+          "type": "list",
+          "help": "the extensions' ids",
+          "field": "extension_ids",
+          "required": true
+        }
+      ],
+      "destructive": true,
+      "secrets": true,
+      "examples": [
+        "neopbx devices new-passwords --extensions 5,6,7 --yes"
+      ]
+    },
+    {
       "name": "devices new-password",
       "summary": "Give a device a new SIP password and show it.",
       "description": "Counts against the same hourly limit as neopbx devices password.",

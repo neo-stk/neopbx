@@ -41,6 +41,7 @@ func (h *handlers) registerExtensions() {
 	d.Router.Delete("/api/devices/{id}", h.deleteDevice, d.RequirePermission("device.edit"),
 		signinsettings.ChangesPart(d, h.a, signinsettings.AreaRoles))
 	d.Router.Post("/api/devices/{id}/password", h.regenerateDevicePassword, d.RequirePermission("device.edit"), h.a.StepUpForSessions)
+	d.Router.Post("/api/devices/passwords", h.newDevicePasswords, d.RequirePermission("device.edit"), h.a.StepUpForSessions)
 	d.Router.Post("/api/devices/{id}/password/reveal", h.revealDevicePassword, d.RequirePermission("device.edit"))
 	// What to type into a phone set up by hand, without the password
 	d.Router.Get("/api/devices/{id}/sip", h.deviceSIP, d.RequirePermission("device.view"))
@@ -771,6 +772,8 @@ func (h *handlers) regenerateDevicePassword(w http.ResponseWriter, r *http.Reque
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
+	// A provisioned phone fetches its file with the new password
+	h.resyncPhonesOf(r, []calling.Device{dev})
 	kit.OK(w, r, h.secret(r, dev, password))
 }
 

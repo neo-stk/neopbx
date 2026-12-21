@@ -78,3 +78,23 @@ export async function makeExtension(
 		await s.ctx.dispose();
 	}
 }
+
+/** Adds a device to an extension as the owner; answers its id */
+export async function makeDevice(
+	baseURL: string,
+	extensionId: string,
+	name: string,
+	kind: string
+): Promise<string> {
+	const s = await ownerApi(baseURL);
+	try {
+		const d = await write<{ id: string }>(s, 'POST', '/api/devices', {
+			extension_id: extensionId,
+			name,
+			kind
+		});
+		return d.id;
+	} finally {
+		await s.ctx.dispose();
+	}
+}

@@ -74,6 +74,16 @@ func init() {
 			Name: "device-new-password", Method: "POST", Path: "/api/devices/{device}/password",
 			Volatile: []string{"data.sip_password"},
 		},
+		// New passwords for every device of several extensions (#331)
+		contract.Case{
+			Name: "devices-new-passwords", Method: "POST", Path: "/api/devices/passwords",
+			Body:     map[string]any{"extension_ids": []string{"{ext}"}},
+			Volatile: []string{"data.items[*].sip_password"},
+		},
+		contract.Case{
+			Name: "devices-new-passwords-unknown", Method: "POST", Path: "/api/devices/passwords",
+			Body: map[string]any{"extension_ids": []string{"{ext}", "999999999"}}, Roles: contract.Roles("owner"),
+		},
 		// The catalogue grows with every template: the page's items and
 		// total are held against openapi.json only
 		contract.Case{Name: "providers", Path: "/api/providers", Query: url.Values{"country": {"DE"}, "limit": {"2"}},
