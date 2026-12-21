@@ -135,24 +135,24 @@ test('a changed mail text shows in the preview, is saved and taken back', async 
 	test.setTimeout(90_000);
 	await openTab(page, 'mail', 'Mail texts');
 	const list = page.getByRole('list', { name: 'Texts of the mails' });
-	const quota = list.getByRole('listitem').filter({ hasText: /Voicemail is \{percent\}% full/ });
+	const quota = list.getByRole('listitem').filter({ hasText: 'Voicemail is 82% full' });
 	await expect(quota).toContainText('Default texts');
 	await expectNoAxeViolations(page);
 
 	// The seeded German change counts in the German list only
 	await page.getByLabel('Language').selectOption('de');
-	await expect(list.getByRole('listitem').filter({ hasText: /NeoPBX: \{event\}/ })).toContainText(
+	await expect(list.getByRole('listitem').filter({ hasText: 'NeoPBX: The trunk' })).toContainText(
 		/1 of \d+ changed/
 	);
 	await page.getByLabel('Language').selectOption('en');
-	await expect(list.getByRole('listitem').filter({ hasText: /NeoPBX: \{event\}/ })).toContainText(
+	await expect(list.getByRole('listitem').filter({ hasText: 'NeoPBX: The trunk' })).toContainText(
 		'Default texts'
 	);
 
 	await quota.getByRole('button').click();
-	const sheet = dialog(page, 'Voicemail is {percent}% full');
+	const sheet = dialog(page, 'Voicemail is 82% full');
 	await expect(sheet).toBeVisible();
-	const subject = sheet.getByLabel('Subject: subject');
+	const subject = sheet.getByLabel('Subject', { exact: true });
 	await expect(subject).toHaveValue('Voicemail is {percent}% full');
 	// A variable the default does not have is refused on the spot
 	await subject.fill('Mailbox nearly full for {name}');

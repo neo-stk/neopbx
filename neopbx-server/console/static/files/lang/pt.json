@@ -1123,7 +1123,7 @@
     "transport_invalid": "O transporte é udp, tcp ou tls; ws só para dispositivos web e app.",
     "trunk_fixed": "O tronco mantém o modelo e o departamento. Altere os respetivos números em Chamadas recebidas.",
     "trunk_host_is_local": "O servidor ou um endereço do operador leva a este próprio servidor ou a um endereço de onde nenhum operador liga, como 127.0.0.1. Insira o endereço do operador.",
-    "trunk_in_use": "pt",
+    "trunk_in_use": "O tronco ainda tem números atribuídos ou é o tronco de emergência. Reatribua primeiro os números ou a rota de emergência.",
     "trunk_invalid": "As definições do tronco estão incompletas ou são inválidas. Verifique os campos do modelo, o anfitrião e a palavra-passe.",
     "trunk_name_taken": "Já existe um tronco com esse nome.",
     "trunk_not_assigned": "O departamento não pode usar este tronco. Atribua-lhe primeiro o tronco.",

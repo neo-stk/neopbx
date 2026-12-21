@@ -708,7 +708,7 @@ func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {
 	now := h.a.Now()
 	var a authn.Account
 	sender := securitymail.New(h.d)
-	forget := func() {}
+	forget := func(context.Context) {}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		id, err := passwordlinks.Use(ctx, tx, r.PathValue("token"), now)
 		if err != nil {
@@ -728,9 +728,7 @@ func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		actor := auditlog.Actor{ID: id, Name: a.Username, Via: auditlog.ViaSession, IP: kit.ClientIP(r)}
-		if forget, err = firstowner.Forget(ctx, tx, h.d.DataDir(), actor, id, a.Username); err != nil {
-			return err
-		}
+		forget = firstowner.Forget(h.d.Store, h.d.DataDir(), actor, id, a.Username)
 		if a.PasswordHash != "" {
 			if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindPasswordChanged, Account: a,
 				Method: securitymail.PasswordByLink, BaseURL: h.a.MailURL(ctx), At: now}); err != nil {
@@ -748,7 +746,7 @@ func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "use the link", err)
 		return
 	}
-	forget()
+	forget(ctx)
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}

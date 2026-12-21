@@ -45,7 +45,9 @@ the caller's language and play the menu again in it, or send the call to the opt
    1."), then `ivr.dial_extension` when callers may dial an extension.
 5. A key stops the greeting. A key of an option is carried out at once, unless direct dialling is on
    and an extension number starts with the digits so far: then the menu waits three seconds for the
-   next digit (`#` ends the number). A whole extension number sends the call to the extension.
+   next digit (`#` ends the number). A whole extension number sends the call to the extension. A
+   caller who came over a bridge dials only the extensions the bridge reaches
+   ([bridges.md](bridges.md)).
 6. No key within `timeout_seconds` after the greeting: it plays again, `repeats` times, then the
    timeout destination takes the call, or `general.no_choice` plays and the call ends.
 7. A wrong key: `general.invalid_choice`, then the menu again, until `max_invalid` wrong keys; then

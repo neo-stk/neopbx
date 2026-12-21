@@ -1,6 +1,28 @@
 ## [Unreleased]
 
 ### Changed
+- A new self-signed certificate is kept only once its audit entry is committed. The installer's
+  first owner password file also goes when that account is disabled, deleted or moves to sign-in
+  through a provider; a file that cannot be deleted gets the audit entry
+  `account.first_password_file_not_deleted` with the error. An upload whose request is cancelled
+  while it waits to be converted is not converted (#2536).
+- A sign-in provider's PNG or WebP icon is refused with `icon_invalid` when a side is under 1 or
+  over 1024 pixels (#2531).
+- A caller who came over a bridge and reaches a menu with direct dialling dials only the
+  extensions the bridge reaches: its exposed numbers, and those of its department when it is
+  limited to one. Other callers dial every extension the menu offers, as before (#2529).
+- Test a flow by calling me (`POST /api/call-flows/{id}/call-me`), the Discord channels one may
+  dial (`GET /api/me/discord-channels`) and the favourites (`GET` and `PUT /api/me/favourites`)
+  refuse a scoped API token with 403 `token_not_for_self`, as the other routes of one's own
+  extension do (#2539).
+- A phone's own blf and intercom keys to an extension the reader may not see are answered without
+  their number and label, as the device key list and the preview show them; saved back so they
+  keep both (#2544).
+- In multi-company mode an extension moved to another company also leaves the old company's
+  recording rules for it, its forwards and exceptions to places of the old company, the old
+  company's favourites of it and its hot desk logins on the old company's shared phones; the
+  audit entry `extension.left_company` names them. A new web caller takes as keys only the
+  favourites its person may see (#2543).
 - A scoped API token on a route of one's own extension (`POST /api/calls` without
   `extension_id`, `/api/me/status`, `/api/me/calls`, `/api/me/devices`, the click-to-call routes,
   queue log-ins and the other routes of Your devices) gets 403 `token_not_for_self`: such a token

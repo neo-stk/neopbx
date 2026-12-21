@@ -148,7 +148,9 @@ shows the number, name and label of a target only to someone who may see that ex
 anyone else the key keeps its `extension_id` (so saving the list keeps it) with an empty `number`,
 `name` and `label`, and the console shows it as "Hidden extension". Saved again with an empty
 label, such a key keeps the label it had. The preview of a phone's files
-(`GET /api/phones/{id}/config`) shows such a key as an empty key.
+(`GET /api/phones/{id}/config`) shows such a key as an empty key. The phone's own keys in the
+phone's answer (`GET /api/phones/{id}`, the phone list and the answer to a save) keep their place
+and kind with an empty `value` and `label`; saved again so, such a key keeps its number and label.
 
 ## Message lamps
 

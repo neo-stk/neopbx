@@ -29,8 +29,18 @@ func RegisterCompanyLeaving(fn CompanyLeaving) {
 // extension moves to a department of another company (department),
 // whether it has a person or not, before it is moved (#766): what the
 // extension holds of its old company stays there (its voicemail box and
-// the messages in it).
-type CompanyMove func(ctx context.Context, tx *store.Tx, extensionID, department int64, now time.Time) error
+// the messages in it), and what ties it to the old company ends (#2543:
+// the old company's recording rules for it, its forwards to the old
+// company, the old company's favourites of it, its hot desk logins there).
+// It answers what it took away, for the old company's audit entry.
+type CompanyMove func(ctx context.Context, tx *store.Tx, extensionID, department int64, now time.Time) (CompanyLeft, error)
+
+// CompanyLeft is what a CompanyMove took away: the records it was taken
+// out of, and the devices whose phones are to fetch their files again.
+type CompanyLeft struct {
+	Left    []LeftMembership
+	Devices []int64
+}
 
 var companyMoving []CompanyMove
 
@@ -115,7 +125,10 @@ func (s *Store) ReleaseOutsideCompany(ctx context.Context, tx *store.Tx, account
 type LeftMembership struct {
 	// Kind is ring_group_member, paging_group_member,
 	// paging_group_sender, queue_agent, queue_supervisor,
-	// voicemail_box_member or conference_moderator.
+	// voicemail_box_member or conference_moderator, and from the parts'
+	// CompanyMove steps recording_rule, status_forward,
+	// forward_exception, favourite (ID the account's) or hotdesk_login
+	// (ID the shared phone's device).
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
 	Name string `json:"name"`

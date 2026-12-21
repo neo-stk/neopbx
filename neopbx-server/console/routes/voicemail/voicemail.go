@@ -960,7 +960,7 @@ func (h *handlers) uploadGreeting(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	conv, err := media.Convert(data)
+	conv, err := media.Convert(r.Context(), data)
 	switch {
 	case errors.Is(err, media.ErrUploadLong):
 		fail(w, r, "", vm.ErrRecordingTooLong)

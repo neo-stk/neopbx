@@ -143,7 +143,7 @@ func seedMusic(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 // seedMusicFile converts a sample and adds it to a class inside the step's
 // transaction.
 func seedMusicFile(ctx context.Context, s *seeder, tx *store.Tx, mediaDir, class, title string, data []byte) error {
-	enc, err := music.Convert(data)
+	enc, err := music.Convert(ctx, data)
 	if err != nil {
 		return err
 	}

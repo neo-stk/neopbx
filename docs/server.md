@@ -227,10 +227,10 @@ with dots (`timesync.servers`), read it with `d.Store.GetConfig` and save it wit
 `d.Store.SetConfig`. When the setting also has a variable, name the key in the variable's row of
 `config.Settings` (`Saved:`): the saved value then wins over the variable after the next start.
 SIGHUP reads the settings again and applies the log settings, the time zone, the default
-language and the clock check's NTP servers. It publishes a settings event on
-the bus, on which the phone system writes Asterisk's configuration again. `kit.Deps.Config`
-keeps the values of the start: a part that reads its setting from there needs a restart to see
-a new value.
+language and the clock check's NTP servers. It also refreshes the certificate and loads the
+language files again. It publishes a settings event on the bus, on which the phone system writes
+Asterisk's configuration again. `kit.Deps.Config` keeps the values of the start: a part that
+reads its setting from there needs a restart to see a new value.
 
 ## How to add an environment variable
 

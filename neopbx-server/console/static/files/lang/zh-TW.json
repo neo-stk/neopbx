@@ -1123,7 +1123,7 @@
     "transport_invalid": "傳輸方式為 udp、tcp 或 tls；ws 僅用於網頁和應用程式裝置。",
     "trunk_fixed": "中繼會保留其範本與部門。請在「來電」中修改其號碼。",
     "trunk_host_is_local": "伺服器或業者位址指向本伺服器本身，或指向沒有業者會從中撥打的位址，例如 127.0.0.1。請輸入業者的位址。",
-    "trunk_in_use": "zh-TW",
+    "trunk_in_use": "這條中繼仍有號碼，或是緊急中繼。請先移走它們。",
     "trunk_invalid": "中繼設定不完整或無效。請檢查範本欄位、主機和密碼。",
     "trunk_name_taken": "另一條中繼已使用此名稱。",
     "trunk_not_assigned": "這個部門不能使用此中繼。請先將中繼指派給它。",

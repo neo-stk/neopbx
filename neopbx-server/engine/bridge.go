@@ -189,6 +189,7 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		return err
 	})
 	c.bridgePath = parseBridgePath(raw)
+	c.bridgeTrunk = t.ID
 	c.publish(LiveCallStarted)
 
 	if !t.Enabled || !t.Inbound {
@@ -232,8 +233,7 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	// A bridge limited to departments reaches only their numbers, and
 	// any bridge without a list of exposed numbers only the kinds people
 	// are called at.
-	_, inDept := t.Departments[dept]
-	if (len(t.Departments) > 0 && !inDept) || (b.Exposed == "" && !bridgeReaches[dest.Kind]) {
+	if !t.reaches(dest.Kind, called, dept) {
 		c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}
@@ -252,4 +252,48 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		return
 	}
 	c.sendTo(Ref{Kind: dest.Kind, ID: dest.ID})
+}
+
+// reaches reports whether a call over the bridge t may reach the number
+// of a destination of the kind in the department: a number the bridge
+// exposes, or without such a list one of the kinds people are called at,
+// and in a department the bridge is limited to, when it is.
+func (t Trunk) reaches(kind DestinationKind, number, dept string) bool {
+	if t.Bridge == nil {
+		return true
+	}
+	if t.Bridge.Exposed != "" && !inExtensions(t.Bridge.Exposed, number) {
+		return false
+	}
+	if t.Bridge.Exposed == "" && !bridgeReaches[kind] {
+		return false
+	}
+	_, inDept := t.Departments[dept]
+	return len(t.Departments) == 0 || inDept
+}
+
+// BridgeReaches reports whether the call may reach the extension with the
+// number in the department by dialling it on its way, as in a menu's
+// direct dialling (#2529): a call that came in over a bridge reaches only
+// what the bridge reaches (routeBridgeCall). A call that came in otherwise
+// reaches it. A bridge gone from routing reaches nothing. A call taken
+// over after a restart knows its bridge by its caller's trunk.
+func (c *Call) BridgeReaches(routing *Routing, number, dept string) bool {
+	id := c.bridgeTrunk
+	if id == "" && c.caller != nil && c.caller.Trunk != "" && routing != nil {
+		if t, ok := routing.Trunks[c.caller.Trunk]; ok && t.Bridge != nil {
+			id = t.ID
+		}
+	}
+	if id == "" {
+		return true
+	}
+	if routing == nil {
+		return false
+	}
+	t, ok := routing.Trunks[id]
+	if !ok {
+		return false
+	}
+	return t.reaches(DestinationExtension, number, dept)
 }

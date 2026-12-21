@@ -389,15 +389,18 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 // selfSigned answers POST /api/certificates/self-signed: a new
 // self-signed certificate for the public host.
 func (h *handlers) selfSigned(w http.ResponseWriter, r *http.Request) {
-	// The entry goes in with the new key: the key is kept inside the
-	// transaction, after the entry, so neither is there without the other.
+	// The new key is kept once its audit entry is committed: a failed
+	// commit leaves the old key in use (#2536)
 	ctx := r.Context()
-	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		_, err := h.d.Certs.SaveSelfSigned(func(info certs.Info) error {
-			return h.audit(r, tx, "certificate.self_signed_requested", map[string]any{"names": info.Names, "fingerprint_sha256": info.Fingerprint})
+	b, err := h.d.Certs.MakeSelfSigned()
+	if err == nil {
+		err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+			return h.audit(r, tx, "certificate.self_signed_requested", map[string]any{"names": b.Info.Names, "fingerprint_sha256": b.Info.Fingerprint})
 		})
-		return err
-	})
+	}
+	if err == nil {
+		err = h.d.Certs.KeepSelfSigned(b)
+	}
 	h.d.Certs.Refresh(ctx)
 	if err != nil {
 		routeutil.Internal(w, r, "self-signed", err)

@@ -456,6 +456,10 @@ type Call struct {
 	// bridgePath holds the ids of the servers a call that came in over a
 	// bridge passed (bridge.go).
 	bridgePath []string
+	// bridgeTrunk is the bridge a call came in over, "" for none: what
+	// the call reaches on its way is held to what the bridge reaches
+	// (BridgeReaches).
+	bridgeTrunk string
 	// move is the move to another device of a party that rings (move.go).
 	move *moving
 	// listen is the call's listening for a fax machine, nil when its

@@ -141,8 +141,10 @@ The installer:
    the server's container mounts it read-only for its backups ([backup.md](backup.md)).
 4. Checks the ports, copies `compose.yml` and `neopbx-docker.sh` into `/opt/neopbx`, and makes the
    data folders with their owners (see [Folders and owners](#folders-and-owners)).
-5. Loads or pulls the images, starts the stack, and waits until both containers are healthy and
-   the server is connected to Asterisk.
+5. Loads or pulls the images, starts the stack, and waits until both containers are healthy. It
+   then waits up to 30 seconds for the server to connect to Asterisk. When that does not happen
+   it prints a warning and goes on, so a finished install does not prove the connection:
+   `GET /api/health` shows it in `asterisk`.
 6. Makes the owner account (see below) and says where the console is.
 
 When a step after the port check fails, the installer says so and how to start again:
@@ -185,9 +187,11 @@ after the first start:
   test checks both containers' logs and the installer's output for it.
 - `sudo bash /opt/neopbx/neopbx-docker.sh owner-password` prints the file.
 - Sign in and change the password. The server deletes the file when the account it names gets a
-  new password (its own change, a password link or `neopbx-server reset-password`) and writes
-  `account.first_password_file_deleted` into the audit log. `neopbx-docker.sh status` warns while
-  the file exists.
+  new password (its own change, a password link or `neopbx-server reset-password`), is disabled or
+  deleted, or moves to sign-in through an identity provider, and writes
+  `account.first_password_file_deleted` into the audit log. When the file cannot be deleted, the
+  entry is `account.first_password_file_not_deleted` with the error, and the server log says to
+  delete it by hand. `neopbx-docker.sh status` warns while the file exists.
 
 This is NeoDesk's rule for its first admin password: a random password in a file in the data
 folder, never in the log. With `--no-setup` the installer makes no account and keeps the code:

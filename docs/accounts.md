@@ -102,7 +102,11 @@ Decision P14: a server is one company by default. Switching multi-company mode o
   and the extension starts with a new empty box in the new company. It also leaves the old
   company's ring and paging groups, queues (as agent and supervisor), shared voicemail boxes and
   conference rooms, and every blf or intercom key between it and an extension of the old company
-  becomes an empty key in its place, in the same transaction. The audit entry
+  becomes an empty key in its place, in the same transaction. The old company's recording rules
+  for the extension go, so only the new company's rules decide on its calls; its own forwards and
+  exceptions to places of the old company go (outside numbers stay); people outside the new
+  company lose it as a favourite; and its hot desk logins on shared phones of the old company
+  end, as do logins of the old company's extensions on its own shared phones. The audit entry
   `extension.left_company` in the old company names those records and counts the keys. Switching
   the mode on unassigns every extension whose person is not in its company;
 - open console and API event sockets, the presence view and the message lamps follow a move or a
@@ -354,7 +358,10 @@ minutes.
 **Sign in as**: `POST /api/impersonation/start` (account.impersonate, a step-up, an account the
 admin may manage, a reason) makes the admin's session speak for the account for 30 minutes,
 extendable once by 15. The bootstrap carries the banner data; audit entries name the admin as
-impersonator. Session-only routes refuse while it lasts.
+impersonator. Session-only routes refuse while it lasts. The rule is the API's: while it lasts,
+every route checks the permissions of the account the admin signed in as, route by route, and
+not the admin's own. The console shows only the controls that account may use, because it takes
+its permissions from the same answer, but hiding a control is not the check.
 
 **Password links**: an account made without a password gets a one-time link
 (`/set-password#<token>`, 72 hours); `POST /api/users/{id}/password-link` makes a new one
@@ -495,8 +502,8 @@ The same happens when an admin gives a directory account another entry
 ([identity.md](identity.md)).
 
 **Network allow list**: with `console.allow_from` set, the console answers only those addresses
-(the health check and the metrics stay open). A list without the admin's own address is refused.
-On the server, `neopbx-server console-allow-from clear` empties it.
+(the health check, the OpenAPI description at `/api/openapi.json` and the metrics stay open). A
+list without the admin's own address is refused. On the server, `neopbx-server console-allow-from clear` empties it.
 
 ## Profile pictures
 
@@ -673,8 +680,8 @@ neopbx-server api-token revoke ID
   target, and the account, name, permissions and end in the details. The token itself is in no entry and no log.
 
 `api-token revoke ID` revokes a token by its id (the 12 characters after `npt_`), whoever made
-it. The account's owner sees both kinds of token under Your account, API tokens, and can revoke
-them there too.
+it. The account's owner sees both kinds of token under Admin › Settings › Integrations and API,
+API tokens, and can revoke them there too.
 
 ## Seams for the parts that follow
 

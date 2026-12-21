@@ -362,7 +362,8 @@ func TestAPersonListsTheDiscordChannelsTheyMayCall(t *testing.T) {
 		owner.do("POST", "/api/extensions", map[string]any{"number": "205", "name": "owner", "department_id": main, "account_id": ownerID}).
 			want(t, 201, "extension of the owner")
 		want(mine(owner, "the owner"), "850 Support on Discord")
-		// A token reaches only what its permissions allow.
+		// The list follows one's own extension, which a scoped token has
+		// not, whatever it carries (#2539)
 		owner.stepUp(ownerPassword)
 		token := func(perms ...string) *client {
 			tok := owner.do("POST", "/api/tokens", map[string]any{"name": "car " + strings.ReplaceAll(strings.Join(perms, " "), ".", " "), "permissions": perms}).
@@ -371,8 +372,11 @@ func TestAPersonListsTheDiscordChannelsTheyMayCall(t *testing.T) {
 			c.bearer = tok
 			return c
 		}
-		want(mine(token("presence.view"), "a token without discord.use"))
-		want(mine(token("discord.use"), "a token with discord.use"), "850 Support on Discord")
+		for _, perm := range []string{"presence.view", "discord.use"} {
+			if a := token(perm).do("GET", "/api/me/discord-channels", nil); a.status != 403 || a.code() != "token_not_for_self" {
+				t.Errorf("a token with %s: %d %s", perm, a.status, a.raw)
+			}
+		}
 		owner.do("PATCH", "/api/discord/channels/"+support, map[string]any{"inside_everyone": false}).want(t, 200, "not everyone")
 
 		// Multi-company mode: Support lets in its own company only.

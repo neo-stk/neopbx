@@ -1123,7 +1123,7 @@
     "transport_invalid": "Transporten er udp, tcp eller tls; ws kun til web- og app-enheder.",
     "trunk_fixed": "En trunk beholder sin skabelon og sin afdeling. Ændr dens numre under Indgående opkald.",
     "trunk_host_is_local": "Serveren eller en udbyderadresse fører til denne server selv eller til en adresse, ingen udbyder ringer fra, som 127.0.0.1. Indtast udbyderens adresse.",
-    "trunk_in_use": "da",
+    "trunk_in_use": "Trunken har stadig numre eller er nødtrunken. Flyt dem først.",
     "trunk_invalid": "Trunkens indstillinger er ufuldstændige eller ugyldige. Tjek skabelonens felter, værten og adgangskoden.",
     "trunk_name_taken": "En anden trunk har dette navn.",
     "trunk_not_assigned": "Afdelingen må ikke bruge denne trunk. Tildel den trunken først.",

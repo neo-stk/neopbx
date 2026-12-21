@@ -8407,7 +8407,7 @@
           "presence"
         ],
         "summary": "List your favourites",
-        "description": "Returns the signed-in account's favourite colleague extensions (works without a web device and stays in sync with the web device's BLF keys when one exists). Filters to extensions the account may see in presence. Needs no permission.",
+        "description": "Returns the signed-in account's favourite colleague extensions (works without a web device and stays in sync with the web device's BLF keys when one exists). Filters to extensions the account may see in presence. Needs no permission; a scoped API token gets 403 `token_not_for_self`.",
         "security": [
           {
             "session": []
@@ -8457,7 +8457,7 @@
           "presence"
         ],
         "summary": "Save your favourites",
-        "description": "Replaces the signed-in account's favourite colleague extensions in order, keeping any web device's BLF keys in sync while preserving non-BLF keys. Every target extension must be visible to the account in presence. Needs no permission.",
+        "description": "Replaces the signed-in account's favourite colleague extensions in order, keeping any web device's BLF keys in sync while preserving non-BLF keys. Every target extension must be visible to the account in presence. Needs no permission; a scoped API token gets 403 `token_not_for_self`.",
         "security": [
           {
             "session": []
@@ -15346,7 +15346,7 @@
         "operationId": "setOIDCProviderIcon",
         "tags": ["identity"],
         "summary": "Upload a sign-in button icon",
-        "description": "Send the image as the entire request body. The limit is 131072 bytes. The server checks the bytes for SVG, PNG or WebP regardless of the request Content-Type. A browser session needs a step-up. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
+        "description": "Send the image as the entire request body. The limit is 131072 bytes. The server checks the bytes for SVG, PNG or WebP regardless of the request Content-Type; a PNG or WebP icon must be 1 to 1024 pixels on each side (`icon_invalid` otherwise). A browser session needs a step-up. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -30619,7 +30619,7 @@
           "callFlows"
         ],
         "summary": "Call the draft from one's own phone",
-        "description": "Rings the person's own extension; when they answer, the call runs the flow's draft through the phone system as a call to the flow's number would. Everyone else's calls keep running the published version. Needs an extension of one's own (409 `no_extension`) with a device online (409 `no_device_online`) and the phone system on (409 `asterisk_off`). Writes `call_flow.tested` with the call's id.",
+        "description": "Rings the person's own extension; when they answer, the call runs the flow's draft through the phone system as a call to the flow's number would. Everyone else's calls keep running the published version. Needs an extension of one's own (409 `no_extension`) with a device online (409 `no_device_online`) and the phone system on (409 `asterisk_off`); a scoped API token has none and gets 403 `token_not_for_self`. Writes `call_flow.tested` with the call's id.",
         "x-permission": "callflow.edit",
         "security": [
           {
@@ -66007,7 +66007,7 @@
           "discord"
         ],
         "summary": "List the Discord channels one may call",
-        "description": "The Discord channels one may dial from one's own extension: those whose inside rules let the extension's department in, when one has discord.use there. Needs no discord.view; an account without an extension gets an empty list.",
+        "description": "The Discord channels one may dial from one's own extension: those whose inside rules let the extension's department in, when one has discord.use there. Needs no discord.view; an account without an extension gets an empty list, a scoped API token 403 `token_not_for_self`.",
         "security": [
           {
             "session": []
@@ -66065,6 +66065,9 @@
           },
           "401": {
             "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"

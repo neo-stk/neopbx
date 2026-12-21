@@ -3,6 +3,7 @@ package console
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"image"
 	"image/png"
 	"strings"
@@ -119,7 +120,9 @@ func TestProviderIconRoutes(t *testing.T) {
 			t.Fatalf("provider after removing icon: %v", v)
 		}
 		owner.do("GET", settings+"/icon", nil).want(t, 404, "removed icon")
-		webp := []byte("RIFF\x04\x00\x00\x00WEBP")
+		webp := binary.LittleEndian.AppendUint32([]byte("RIFF"), 22)
+		webp = binary.LittleEndian.AppendUint32(append(webp, "WEBPVP8L"...), 10)
+		webp = append(webp, 0x2f, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 		owner.do("PUT", settings+"/icon", webp).want(t, 200, "upload WebP")
 		checkImage(owner.do("GET", settings+"/icon", nil), webp, "image/webp", "provider-icon.webp")
 		owner.do("DELETE", settings, nil).want(t, 200, "remove provider")

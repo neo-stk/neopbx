@@ -152,7 +152,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		return exitFailed
 	}
 	now := time.Now()
-	forget := func() {}
+	forget := func(context.Context) {}
 	err = db.InTx(ctx, func(tx *store.Tx) error {
 		if err := authn.SetPassword(ctx, tx, signinproof.Server(signinproof.CommandLine), a.ID, hash, now); err != nil {
 			return err
@@ -160,10 +160,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		if err := lifecycle.EndAccess(ctx, tx, signinproof.Server(signinproof.CommandLine), a.ID); err != nil {
 			return err
 		}
-		var err error
-		if forget, err = firstowner.Forget(ctx, tx, cfg.DataDir, localActor(), a.ID, a.Username); err != nil {
-			return err
-		}
+		forget = firstowner.Forget(db, cfg.DataDir, localActor(), a.ID, a.Username)
 		if _, err := tx.Exec(ctx, `DELETE FROM sign_in_attempts WHERE username = ? AND success = 0`, a.Username); err != nil {
 			return err
 		}
@@ -182,7 +179,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
-	forget()
+	forget(ctx)
 	if *fromStdin {
 		fmt.Fprintf(stdout, "The password of %s is set and its sessions have ended.\n", a.Username)
 	} else {

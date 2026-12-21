@@ -650,41 +650,40 @@ func (m *Manager) SaveUploaded(ctx context.Context, certPEM, keyPEM []byte) (Inf
 	return info, nil
 }
 
-// SaveSelfSigned makes a new self-signed certificate and keeps it as the
-// self-signed source. record runs first with its details (the route
-// writes its audit entry there, in its transaction): when it fails,
-// nothing is kept. The certificate is used from the next check (Refresh),
-// so a caller inside a transaction refreshes after the commit.
-func (m *Manager) SaveSelfSigned(record func(Info) error) (Info, error) {
+// MakeSelfSigned makes a new self-signed certificate for the public host
+// without keeping it. A route that writes an audit entry for it keeps it
+// with KeepSelfSigned once its transaction is committed (#2536), so a
+// failed commit leaves the old certificate in use.
+func (m *Manager) MakeSelfSigned() (*Bundle, error) {
 	m.mu.Lock()
 	s := m.settings
 	m.mu.Unlock()
-	b, err := SelfSigned(s.PublicHost, m.clock.Now())
-	if err != nil {
-		return Info{}, err
-	}
-	if record != nil {
-		if err := record(b.Info); err != nil {
-			return Info{}, err
-		}
-	}
+	return SelfSigned(s.PublicHost, m.clock.Now())
+}
+
+// KeepSelfSigned keeps a certificate MakeSelfSigned made as the
+// self-signed source. It is used from the next check (Refresh).
+func (m *Manager) KeepSelfSigned(b *Bundle) error {
 	if err := m.store.Save(SourceSelfSigned, b); err != nil {
-		return Info{}, err
+		return err
 	}
 	m.mu.Lock()
 	m.stamps[SourceSelfSigned] = fileStamp{}
 	m.mu.Unlock()
-	return b.Info, nil
+	return nil
 }
 
 // NewSelfSigned replaces the self-signed certificate now.
 func (m *Manager) NewSelfSigned(ctx context.Context) (Info, error) {
-	info, err := m.SaveSelfSigned(nil)
+	b, err := m.MakeSelfSigned()
 	if err != nil {
 		return Info{}, err
 	}
+	if err := m.KeepSelfSigned(b); err != nil {
+		return Info{}, err
+	}
 	m.check(ctx)
-	return info, nil
+	return b.Info, nil
 }
 
 // CheckSource tells whether switching to src would give a usable
