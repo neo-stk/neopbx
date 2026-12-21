@@ -59,6 +59,11 @@
 	let listError = $state<string | null>(null);
 
 	async function loadBrowsers() {
+		// Viewing as someone: their tokens are not the admin's to list (#1045)
+		if (session.impersonation) {
+			listLoading = false;
+			return;
+		}
 		try {
 			const page = await listTokens({ limit: 200, offset: 0 });
 			browsers = pairedBrowsers(page.items, Date.now());
@@ -285,17 +290,21 @@
 		<svelte:element this={inSettings ? 'h4' : 'h2'} id="browsers-title"
 			>{t('clicktocall.browsers_title')}</svelte:element
 		>
-		<Table
-			rows={browsers}
-			{columns}
-			key={(tok) => tok.id}
-			label={t('clicktocall.browsers_title')}
-			loading={listLoading && !browsers.length}
-			loadingText={t('clicktocall.loading')}
-			error={listError}
-			onretry={() => void loadBrowsers()}
-			emptyText={t('clicktocall.empty')}
-		/>
+		{#if session.impersonation}
+			<Notice tone="info" message={t('api_errors.not_while_impersonating')} />
+		{:else}
+			<Table
+				rows={browsers}
+				{columns}
+				key={(tok) => tok.id}
+				label={t('clicktocall.browsers_title')}
+				loading={listLoading && !browsers.length}
+				loadingText={t('clicktocall.loading')}
+				error={listError}
+				onretry={() => void loadBrowsers()}
+				emptyText={t('clicktocall.empty')}
+			/>
+		{/if}
 	</section>
 </svelte:element>
 
