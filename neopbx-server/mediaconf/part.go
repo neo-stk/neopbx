@@ -144,10 +144,14 @@ func DeviceEndpoint(ctx context.Context, q store.Querier, id int64) (Endpoint, e
 	if err != nil {
 		return Endpoint{}, err
 	}
+	return endpointOf(row, Settings{Kinds: kinds}), nil
+}
+
+func endpointOf(row deviceRow, s Settings) Endpoint {
 	d := astconf.Device{Transport: astconf.Transport(row.transport), WebRTC: row.transport == string(astconf.TransportWS)}
 	out := Endpoint{Transport: row.transport, SRTP: Off}
-	if out.Held = ApplyDevice(&d, Settings{Kinds: kinds}.Profile(row.kind).Over(row.override)); out.Held != "" {
-		return out, nil
+	if out.Held = ApplyDevice(&d, s.Profile(row.kind).Over(row.override)); out.Held != "" {
+		return out
 	}
 	switch {
 	case d.SRTP:
@@ -155,7 +159,7 @@ func DeviceEndpoint(ctx context.Context, q store.Querier, id int64) (Endpoint, e
 	case d.SRTPOptional:
 		out.SRTP = Optional
 	}
-	return out, nil
+	return out
 }
 
 // Held is a device or trunk held to emergency calls.
@@ -493,4 +497,52 @@ func (rr *restrictedRouting) Routing(ctx context.Context) (*engine.Routing, erro
 	}
 	rr.base, rr.gen, rr.cached = base, gen, out
 	return out, nil
+}
+
+// PhoneEndpoints names, for each provisioned phone, what the endpoints of
+// its devices (its own and its DECT handsets') do: the transport and SRTP
+// its files carry (#436). Taken before and after a change, the phones whose
+// entry differs must fetch their files again (ChangedPhones).
+func PhoneEndpoints(ctx context.Context, q store.Querier) (map[string]string, error) {
+	devices, err := readDevices(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	kinds, err := loadKinds(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	s := Settings{Kinds: kinds}
+	rows, err := q.Query(ctx, `SELECT id, device_id FROM phones WHERE device_id IS NOT NULL
+		UNION ALL SELECT phone_id, device_id FROM phone_handsets ORDER BY 1, 2`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var phone, device int64
+		if err := rows.Scan(&phone, &device); err != nil {
+			return nil, err
+		}
+		row, ok := devices[strconv.FormatInt(device, 10)]
+		if !ok {
+			continue
+		}
+		ep := endpointOf(row, s)
+		out[strconv.FormatInt(phone, 10)] += strconv.FormatInt(device, 10) + ":" + ep.Transport + ":" + ep.SRTP + ";"
+	}
+	return out, rows.Err()
+}
+
+// ChangedPhones lists the phones whose entry of PhoneEndpoints differs.
+func ChangedPhones(before, after map[string]string) []string {
+	var out []string
+	for id, v := range after {
+		if before[id] != v {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

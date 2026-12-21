@@ -70,8 +70,10 @@ optional, TLS required for a device kind, ICE on desk phones.
 
 Provisioned desk phones follow their device: the phone's files take the device's transport and
 the SRTP its endpoint gets from these settings, so a phone is told to require SRTP exactly when its
-endpoint requires it ([provisioning.md](provisioning.md)). A phone picks up a change of these
-settings at its next fetch of its files.
+endpoint requires it ([provisioning.md](provisioning.md)). A change here or of a device's transport
+that moves a phone's endpoint tells that phone to fetch its files again (the check-sync NOTIFY,
+audited as `phone.resynced` with the reason `media_changed`); a phone that cannot be told takes the
+change at its next fetch.
 
 ## DTMF
 

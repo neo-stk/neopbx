@@ -53,9 +53,24 @@ func TestAPhoneFollowsItsDevicesEndpoint(t *testing.T) {
 		// The device is on UDP and desk phones do not encrypt; the
 		// phones' own TLS setting does not move the phone off its endpoint
 		want("udp device", "udp", prov.SRTPOff, 5060)
+		other, _ := f.device("202", f.main, "")
+		f.phone("000413aabb02", other)
+		before, err := mediaconf.PhoneEndpoints(f.ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
 		transport("tls")
 		deskPhones(mediaconf.Profile{SRTP: mediaconf.Required, TLS: mediaconf.Required})
 		want("desk phones require SRTP", "tls", prov.SRTPRequired, 5061)
+		// Only the phone whose endpoint moved is told to fetch its files:
+		// the other one, on UDP, is held and stays unencrypted
+		after, err := mediaconf.PhoneEndpoints(f.ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := mediaconf.ChangedPhones(before, after); len(got) != 1 || got[0] != ph.ID {
+			t.Errorf("phones to resync: %v, want only %s", got, ph.ID)
+		}
 		f.tx(func(tx *store.Tx) error {
 			return mediaconf.SetOverride(f.ctx, tx, mediaconf.OverrideDevice, n, mediaconf.Profile{SRTP: mediaconf.Optional})
 		})

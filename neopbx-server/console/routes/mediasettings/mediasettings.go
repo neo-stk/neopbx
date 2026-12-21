@@ -187,7 +187,11 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var saved mediaconf.Settings
+	var phones routeutil.PhoneEndpoints
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := phones.Before(ctx, tx); err != nil {
+			return err
+		}
 		s, err := mediaconf.Load(ctx, tx, h.d.Calling)
 		if err != nil {
 			return err
@@ -229,6 +233,9 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		saved = s
+		if err := phones.After(ctx, tx); err != nil {
+			return err
+		}
 		return audit(r, tx, auditlog.Entry{Action: "media.settings_updated", TargetType: "settings", TargetID: "media",
 			Details: map[string]any{"changed": changed}})
 	}); err != nil {
@@ -236,6 +243,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Calling.Changed()
+	phones.Resync(r, h.d)
 	a, err := h.answer(r, saved)
 	if err != nil {
 		routeutil.Internal(w, r, "answer", err)
@@ -286,8 +294,15 @@ func (h *handlers) setOverride(w http.ResponseWriter, r *http.Request, target st
 		return
 	}
 	ctx := r.Context()
+	var phones routeutil.PhoneEndpoints
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := phones.Before(ctx, tx); err != nil {
+			return err
+		}
 		if err := mediaconf.SetOverride(ctx, tx, target, id, in); err != nil {
+			return err
+		}
+		if err := phones.After(ctx, tx); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "media.override_set", TargetType: target, TargetID: strconv.FormatInt(id, 10),
@@ -297,6 +312,7 @@ func (h *handlers) setOverride(w http.ResponseWriter, r *http.Request, target st
 		return
 	}
 	h.d.Calling.Changed()
+	phones.Resync(r, h.d)
 	o, err := mediaconf.GetOverride(ctx, h.d.Store, target, id)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
@@ -311,8 +327,15 @@ func (h *handlers) removeOverride(w http.ResponseWriter, r *http.Request, target
 		return
 	}
 	ctx := r.Context()
+	var phones routeutil.PhoneEndpoints
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := phones.Before(ctx, tx); err != nil {
+			return err
+		}
 		if err := mediaconf.DeleteOverride(ctx, tx, target, id); err != nil {
+			return err
+		}
+		if err := phones.After(ctx, tx); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "media.override_removed", TargetType: target, TargetID: strconv.FormatInt(id, 10)})
@@ -321,6 +344,7 @@ func (h *handlers) removeOverride(w http.ResponseWriter, r *http.Request, target
 		return
 	}
 	h.d.Calling.Changed()
+	phones.Resync(r, h.d)
 	kit.OK(w, r, nil)
 }
 

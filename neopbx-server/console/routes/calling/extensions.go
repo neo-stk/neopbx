@@ -649,8 +649,15 @@ func (h *handlers) updateDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.apply(&dev)
+	var phones routeutil.PhoneEndpoints
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := phones.Before(r.Context(), tx); err != nil {
+			return err
+		}
 		if err := h.s.UpdateDevice(r.Context(), tx, dev); err != nil {
+			return err
+		}
+		if err := phones.After(r.Context(), tx); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "device.updated", TargetType: "device", TargetID: idText(dev.ID),
@@ -658,6 +665,8 @@ func (h *handlers) updateDevice(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	// A new transport goes into the files of the device's phone (#436)
+	phones.Resync(r, h.d)
 	dev, err := calling.GetDevice(r.Context(), h.d.Store, dev.ID)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
