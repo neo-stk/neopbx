@@ -23,7 +23,7 @@ func TestTheStartWritesTheTakeoverIntoTheRestoredDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(backup.Result{Backup: backup.RestoredBackup{ID: "neopbx-20261221-090000-scheduled-abcdef"},
-		RequestedBy: "failover (manual)", TakeOver: &backup.TakeOverNote{Why: "manual", ActorID: 7, ActorName: "olivia", Via: "session"}})
+		RequestedBy: "failover (manual)", TakeOver: &backup.TakeOverNote{Why: "manual", ActorName: "olivia", Via: "session"}})
 	if err := os.WriteFile(filepath.Join(dataDir, "restore", "last.json.pending"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -31,13 +31,18 @@ func TestTheStartWritesTheTakeoverIntoTheRestoredDatabase(t *testing.T) {
 		t.Fatal("no restore to finish")
 	}
 	var actor, details string
-	if err := db.QueryRow(ctx, `SELECT actor_name, details FROM audit_log WHERE action = 'standby.take_over'`).Scan(&actor, &details); err != nil {
+	var actorID *int64
+	if err := db.QueryRow(ctx, `SELECT actor_name, actor_id, details FROM audit_log WHERE action = 'standby.take_over'`).Scan(&actor, &actorID, &details); err != nil {
 		t.Fatalf("no audit entry of the takeover: %v", err)
 	}
 	var d map[string]any
 	_ = json.Unmarshal([]byte(details), &d)
 	if actor != "olivia" || d["outcome"] != "taken_over" || d["reason"] != "manual" {
 		t.Errorf("the entry: %s %s", actor, details)
+	}
+	if actorID != nil {
+		// The standby's account id names another account here
+		t.Errorf("the entry names account %d of the restored database", *actorID)
 	}
 	var events int
 	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM event_log WHERE code = 'failover.took_over'`).Scan(&events); err != nil || events != 1 {

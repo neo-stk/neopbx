@@ -562,7 +562,7 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 	if t := res.TakeOver; t != nil {
 		// A standby's takeover: its entries went with the standby's
 		// database, so they go into the restored one
-		by := auditlog.Actor{ID: t.ActorID, Name: t.ActorName, Via: t.Via, IP: t.IP}
+		by := auditlog.Actor{Name: t.ActorName, Via: t.Via, IP: t.IP}
 		if by.Via == "" {
 			by.Via = auditlog.ViaSystem
 		}

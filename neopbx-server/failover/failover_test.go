@@ -247,7 +247,7 @@ func TestAStandbyWithoutTheAutomaticRuleOnlyReports(t *testing.T) {
 	if err != nil || p == nil {
 		t.Fatalf("no restore waits for the restart: %v", err)
 	}
-	if n := p.TakeOver; n == nil || n.Why != "manual" || n.ActorID != 7 || n.ActorName != "olivia" {
+	if n := p.TakeOver; n == nil || n.Why != "manual" || n.ActorName != "olivia" {
 		t.Errorf("the restore does not carry who took over: %+v", n)
 	}
 }

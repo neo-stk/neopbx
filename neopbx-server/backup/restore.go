@@ -287,9 +287,9 @@ type Plan struct {
 // that swaps the backup in writes the takeover's audit entry into the
 // restored one.
 type TakeOverNote struct {
-	// Why is "manual" or "automatic".
+	// Why is "manual" or "automatic". Who asked is kept by name: the
+	// account's id belongs to the standby's database, not the restored one.
 	Why       string `json:"why"`
-	ActorID   int64  `json:"actor_id"`
 	ActorName string `json:"actor_name"`
 	Via       string `json:"via"`
 	IP        string `json:"ip"`

@@ -518,7 +518,7 @@ func (s *Service) TakeOver(ctx context.Context, why string, by auditlog.Actor) e
 		return err
 	}
 	plan.RequestedBy = "failover (" + why + ")"
-	plan.TakeOver = &backup.TakeOverNote{Why: why, ActorID: by.ID, ActorName: by.Name, Via: by.Via, IP: by.IP}
+	plan.TakeOver = &backup.TakeOverNote{Why: why, ActorName: by.Name, Via: by.Via, IP: by.IP}
 	if err := backup.SavePlan(s.o.Config.DataDir, plan); err != nil {
 		return err
 	}
