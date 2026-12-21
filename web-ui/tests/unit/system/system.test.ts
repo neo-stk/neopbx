@@ -252,23 +252,22 @@ describe('mail texts', () => {
 	test('a text is labelled by its kind, and by the first words of its default when its kind comes twice (#643)', () => {
 		const say = (key: string, vars?: Record<string, string>) =>
 			vars ? `${key}:${vars.kind}|${vars.name}` : `<${key}>`;
-		const two = [
-			{
-				key: 'server.mail.backup_failed.lead_manual',
-				default: 'Backup stopped on {host} today'
-			},
-			{ key: 'server.mail.backup_failed.lead_schedule', default: 'The scheduled backup did not run.' },
-			{ key: 'server.mail.backup_failed.action', default: 'Open the backups' },
-			{ key: 'server.mail.backup_failed.subject', default: 'Backup failed' }
-		];
-		expect(textLabel(two[0], two, say)).toBe(
+		const lead1 = { key: 'server.mail.backup_failed.lead_manual', default: 'Backup stopped on {host} today' };
+		const lead2 = {
+			key: 'server.mail.backup_failed.lead_schedule',
+			default: 'The scheduled backup did not run.'
+		};
+		const button = { key: 'server.mail.backup_failed.action', default: 'Open the backups' };
+		const subject = { key: 'server.mail.backup_failed.subject', default: 'Backup failed' };
+		const two = [lead1, lead2, button, subject];
+		expect(textLabel(lead1, two, say)).toBe(
 			'system.mail.text_label:<system.mail.text_lead>|Backup stopped on … today'
 		);
-		expect(textLabel(two[1], two, say)).toBe(
+		expect(textLabel(lead2, two, say)).toBe(
 			'system.mail.text_label:<system.mail.text_lead>|The scheduled backup did not run.'
 		);
-		expect(textLabel(two[2], two, say)).toBe('<system.mail.text_button>');
-		expect(textLabel(two[3], two, say)).toBe('<system.mail.text_subject>');
+		expect(textLabel(button, two, say)).toBe('<system.mail.text_button>');
+		expect(textLabel(subject, two, say)).toBe('<system.mail.text_subject>');
 		const long = { key: 'server.mail.x.lead', default: 'One two three four five six seven eight' };
 		expect(textLabel(long, [long, { key: 'server.mail.x.lead_b' }], say)).toContain(
 			'|One two three four five six…'
