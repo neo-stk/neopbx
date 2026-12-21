@@ -253,8 +253,10 @@ language of one set; reverting removes it and the pack's sound plays again.
 An upload is WAV (PCM of 8 to 32 bits, float, mu-law or A-law, 8 to 192 kHz, any number of
 channels) or MP3, up to 20 MiB and 10 minutes, recognised by its content and not by its name. The
 server converts it in Go (package `audio`, with `github.com/hajimehoshi/go-mp3` for MP3): silence
-at both ends trimmed, the same loudness as the packs, every format Asterisk plays. The original is
-kept next to the converted files and can be downloaded. No outside tool such as ffmpeg or sox is
+at both ends trimmed, the same loudness as the packs, every format Asterisk plays. An upload above
+16 kHz is brought down to 16 kHz first, the highest rate written, and one upload is converted at a
+time (the longest holds about 300 MB while it is converted). The original is kept next to the
+converted files and can be downloaded. No outside tool such as ffmpeg or sox is
 in the image: nothing to pin and patch, no process to start, and the same code the tests cover.
 
 ### In the engine

@@ -86,6 +86,11 @@ The rules:
   put into `DATA_DIR/restored-settings.env` to compare with.
 - A backup without keys from another server needs that server's secret (the content of its
   `DATA_DIR/secret`). With `NEOPBX_SECRET` set to another secret the restore is refused.
+- A restore that writes another server's secret keeps the secret it replaces in
+  `DATA_DIR/kept-secrets/`, one file per secret named by its fingerprint (mode 0600, folder 0700).
+  The safety backup and this server's other backups without keys need it, and a later restore of
+  one of them takes it from there without asking. Nothing removes these files: delete one when no
+  backup without keys from before that restore is left, here or on a target.
 
 ## In the console
 
@@ -116,7 +121,10 @@ waits for the restart, `restored`, or `rolled_back` (the server runs on its data
 `stopped` (the plan and both sets of files are kept and the server does not start). For one that did
 not go through, `error_code` (`restore_interrupted`, `restore_failed`, `restore_commit_unknown`,
 `restore_stopped`) and `error` say why and what to do next, never the backup's data or the database's
-address. For a PostgreSQL restore, `skipped_postgres_lines` counts what it left out by kind and
+address. A restore the start rolled back also ends the operation that waited for the restart as
+`failed` with that code, writes `backup.restore_failed` naming who asked for it, and is told like a
+failed backup: the `backup_failed` event and the mail to the owners and system admins. For a
+PostgreSQL restore, `skipped_postgres_lines` counts what it left out by kind and
 `adjusted_postgres_sequences` names the sequences it moved, as the audit entry does.
 
 ## Schedule and retention

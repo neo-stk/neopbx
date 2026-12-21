@@ -130,7 +130,8 @@ With `NEOPBX_SIP_TLS` on (the default, saved: `sip.tls`) the server writes the c
 Asterisk into its configuration folder, `NEOPBX_ASTERISK_CONFIG_DIR/keys/neopbx-tls.pem`: the key
 and the chain in one file, so Asterisk never reads a key with the wrong certificate. The file has
 mode 0640 and Asterisk's group (the folder's setgid bit gives it), the same way Asterisk reads
-every configuration file. The TLS transport listens on `NEOPBX_SIP_TLS_PORT` (5061) with TLS 1.2
+every configuration file. While SIP over TLS is off the file is not there: the server removes it
+when the setting goes off and at a start. The TLS transport listens on `NEOPBX_SIP_TLS_PORT` (5061) with TLS 1.2
 and 1.3 (`method = sslv23` and the Asterisk build's OpenSSL floor, decision P27).
 
 - Turning SIP over TLS on or off changes the transports, which Asterisk reads only at its start:

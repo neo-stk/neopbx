@@ -444,11 +444,13 @@ func (s *Service) RemoveFolder(id int64) error { return os.RemoveAll(s.classDir(
 
 // Convert reads an upload, WAV or MP3 by its content, trims the silence
 // at both ends, sets it to the music packs' loudness and encodes every
-// format Asterisk plays.
+// format Asterisk plays. It waits for any other upload's conversion, as
+// the prompts' does (consolemedia.OneConversion).
 func Convert(data []byte) (audio.Encoded, error) {
 	if !audio.IsWAV(data) && !audio.IsMP3(data) {
 		return audio.Encoded{}, consolemedia.ErrUploadFormat
 	}
+	defer consolemedia.OneConversion()()
 	sig, err := audio.Read(data, consolemedia.MaxUploadDuration)
 	switch {
 	case errors.Is(err, audio.ErrTooLong):

@@ -513,10 +513,17 @@ func (m *Manager) choose(ctx context.Context, s Settings, now time.Time) {
 		m.active.Store(b)
 		m.activeSource = src
 	}
-	needCopy := m.o.AsteriskConfigDir != "" && b != nil && m.asteriskID != b.Info.Fingerprint
+	// Asterisk gets the key only while SIP over TLS is on; when it is off
+	// its copy is removed, also one left from before a restart.
+	toAsterisk := m.o.AsteriskConfigDir != "" && s.SIPTLS
+	needCopy := toAsterisk && b != nil && m.asteriskID != b.Info.Fingerprint
+	needRemove := m.o.AsteriskConfigDir != "" && !s.SIPTLS
 	m.mu.Unlock()
 	if needCopy {
 		m.handToAsterisk(b)
+	}
+	if needRemove {
+		m.takeFromAsterisk()
 	}
 	if changed {
 		if old != nil {
@@ -554,6 +561,25 @@ func (m *Manager) handToAsterisk(b *Bundle) {
 	m.mu.Unlock()
 	if changed != nil {
 		changed()
+	}
+}
+
+// takeFromAsterisk removes Asterisk's copy of the key while SIP over TLS
+// is off. AsteriskTLS already leaves the transport out then, so no
+// reload is needed for it.
+func (m *Manager) takeFromAsterisk() {
+	err := os.Remove(filepath.Join(m.o.AsteriskConfigDir, AsteriskKeysDir, AsteriskFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	m.mu.Lock()
+	m.asteriskErr = err
+	if err == nil {
+		m.asteriskID = ""
+	}
+	m.mu.Unlock()
+	if err != nil {
+		log.Printf("ERROR: certificates: remove Asterisk's copy of the certificate: %v", err)
 	}
 }
 
@@ -624,8 +650,12 @@ func (m *Manager) SaveUploaded(ctx context.Context, certPEM, keyPEM []byte) (Inf
 	return info, nil
 }
 
-// NewSelfSigned replaces the self-signed certificate now.
-func (m *Manager) NewSelfSigned(ctx context.Context) (Info, error) {
+// SaveSelfSigned makes a new self-signed certificate and keeps it as the
+// self-signed source. record runs first with its details (the route
+// writes its audit entry there, in its transaction): when it fails,
+// nothing is kept. The certificate is used from the next check (Refresh),
+// so a caller inside a transaction refreshes after the commit.
+func (m *Manager) SaveSelfSigned(record func(Info) error) (Info, error) {
 	m.mu.Lock()
 	s := m.settings
 	m.mu.Unlock()
@@ -633,14 +663,28 @@ func (m *Manager) NewSelfSigned(ctx context.Context) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
+	if record != nil {
+		if err := record(b.Info); err != nil {
+			return Info{}, err
+		}
+	}
 	if err := m.store.Save(SourceSelfSigned, b); err != nil {
 		return Info{}, err
 	}
 	m.mu.Lock()
 	m.stamps[SourceSelfSigned] = fileStamp{}
 	m.mu.Unlock()
-	m.check(ctx)
 	return b.Info, nil
+}
+
+// NewSelfSigned replaces the self-signed certificate now.
+func (m *Manager) NewSelfSigned(ctx context.Context) (Info, error) {
+	info, err := m.SaveSelfSigned(nil)
+	if err != nil {
+		return Info{}, err
+	}
+	m.check(ctx)
+	return info, nil
 }
 
 // CheckSource tells whether switching to src would give a usable

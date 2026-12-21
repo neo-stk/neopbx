@@ -164,6 +164,14 @@ func (d *Deps) DefaultLanguage() string {
 	return "en"
 }
 
+// DataDir is the server's data folder, "" without a configuration.
+func (d *Deps) DataDir() string {
+	if d.Config == nil {
+		return ""
+	}
+	return d.Config.DataDir
+}
+
 // AccessChanged says, after the commit, that who belongs where changed: a
 // membership, a system role, an extension's person or multi-company mode
 // (#766). The presence world goes at once, so the next read is current;

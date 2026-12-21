@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
@@ -707,6 +708,7 @@ func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {
 	now := h.a.Now()
 	var a authn.Account
 	sender := securitymail.New(h.d)
+	forget := func() {}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		id, err := passwordlinks.Use(ctx, tx, r.PathValue("token"), now)
 		if err != nil {
@@ -725,13 +727,17 @@ func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {
 		if err := lifecycle.EndAccess(ctx, tx, signinproof.Server(signinproof.PasswordLink), id); err != nil {
 			return err
 		}
+		actor := auditlog.Actor{ID: id, Name: a.Username, Via: auditlog.ViaSession, IP: kit.ClientIP(r)}
+		if forget, err = firstowner.Forget(ctx, tx, h.d.DataDir(), actor, id, a.Username); err != nil {
+			return err
+		}
 		if a.PasswordHash != "" {
 			if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindPasswordChanged, Account: a,
 				Method: securitymail.PasswordByLink, BaseURL: h.a.MailURL(ctx), At: now}); err != nil {
 				return err
 			}
 		}
-		return auditlog.Write(ctx, tx, auditlog.Actor{ID: id, Name: a.Username, Via: auditlog.ViaSession, IP: kit.ClientIP(r)},
+		return auditlog.Write(ctx, tx, actor,
 			auditlog.Entry{Action: "account.password_set_by_link", TargetType: "account", TargetID: routeutil.IDText(id)})
 	})
 	if errors.Is(err, passwordlinks.ErrInvalid) {
@@ -742,6 +748,7 @@ func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "use the link", err)
 		return
 	}
+	forget()
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}

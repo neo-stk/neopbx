@@ -3,6 +3,7 @@ package sysadmin
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"time"
 
@@ -200,19 +201,28 @@ func (h *handlers) standbyTargets(ctx context.Context, id int64) (bool, error) {
 	return true, nil
 }
 
-func (h *handlers) standbyFail(w http.ResponseWriter, r *http.Request, err error) {
+// standbyCode is the code a sync or a takeover is refused with.
+func standbyCode(err error) string {
 	switch {
 	case errors.Is(err, failover.ErrNotStandby):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.standby_not_standby", "standby_not_standby")
+		return "standby_not_standby"
 	case errors.Is(err, failover.ErrNoBackup):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.standby_no_backup", "standby_no_backup")
+		return "standby_no_backup"
 	case errors.Is(err, failover.ErrBusy):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.standby_busy", "standby_busy")
+		return "standby_busy"
 	case errors.Is(err, failover.ErrNoneFound):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.standby_none_found", "standby_none_found")
-	default:
-		kit.FailCode(w, r, http.StatusBadGateway, kit.T(r, "api_errors.standby_failed", kit.Vars{"error": err.Error()}), "standby_failed")
+		return "standby_none_found"
 	}
+	return "standby_failed"
+}
+
+func (h *handlers) standbyFail(w http.ResponseWriter, r *http.Request, err error) {
+	code := standbyCode(err)
+	if code == "standby_failed" {
+		kit.FailCode(w, r, http.StatusBadGateway, kit.T(r, "api_errors.standby_failed", kit.Vars{"error": err.Error()}), code)
+		return
+	}
+	routeutil.Fail(w, r, http.StatusConflict, "api_errors."+code, code)
 }
 
 func (h *handlers) syncStandby(w http.ResponseWriter, r *http.Request) {
@@ -228,14 +238,15 @@ func (h *handlers) syncStandby(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) takeOver(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	st := h.standby.State()
-	// The audit entry goes first: the takeover ends with a restart that
-	// replaces this database.
-	if err := auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "standby.take_over", TargetType: "server",
-		Details: map[string]any{"backup_id": st.BackupID}}); err != nil {
-		routeutil.Internal(w, r, "audit", err)
-		return
-	}
-	if err := h.standby.TakeOver(ctx, "manual"); err != nil {
+	// A takeover that goes through restores the active server's backup
+	// at the restart, which replaces this database: the restore carries
+	// the takeover, and the start writes its entry into the restored
+	// database. A refused one is written here, with its code.
+	if err := h.standby.TakeOver(ctx, "manual", authn.Actor(r)); err != nil {
+		if aErr := auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "standby.take_over", TargetType: "server",
+			Details: map[string]any{"backup_id": st.BackupID, "outcome": "refused", "error": standbyCode(err)}}); aErr != nil {
+			log.Printf("WARN: standby: audit entry of the refused takeover: %v", aErr)
+		}
 		h.standbyFail(w, r, err)
 		return
 	}

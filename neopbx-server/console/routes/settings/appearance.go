@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -207,6 +208,8 @@ func (h *handlers) saveAppearance(w http.ResponseWriter, r *http.Request) {
 				routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
 				return
 			}
+			// Checked here for the contrast check below, and again in
+			// the transaction that saves it.
 			if _, found, err := branding.GetTheme(ctx, h.d.Store, id); err != nil {
 				routeutil.Internal(w, r, "appearance", err)
 				return
@@ -244,12 +247,24 @@ func (h *handlers) saveAppearance(w http.ResponseWriter, r *http.Request) {
 			changed["theme_id"] = routeutil.IDText(id)
 		}
 		err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+			// The picked theme is still there and stays until the commit.
+			if next.ThemeID != 0 {
+				if found, err := branding.HoldTheme(ctx, tx, next.ThemeID); err != nil {
+					return err
+				} else if !found {
+					return branding.ErrThemeNotFound
+				}
+			}
 			if err := branding.WriteSettings(ctx, tx, next, h.now()); err != nil {
 				return err
 			}
 			return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "settings.appearance_changed", TargetType: "settings",
 				TargetID: "appearance", Details: changed})
 		})
+		if errors.Is(err, branding.ErrThemeNotFound) {
+			routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+			return
+		}
 		if err != nil {
 			routeutil.Internal(w, r, "appearance", err)
 			return
@@ -413,6 +428,41 @@ func (h *handlers) readTheme(w http.ResponseWriter, r *http.Request, t *branding
 	return true
 }
 
+// errThemeInUse is a delete of the theme the appearance shows.
+var errThemeInUse = errors.New("theme in use")
+
+// errNameTaken is a theme name another theme has.
+var errNameTaken = errors.New("theme name taken")
+
+// nameFree checks in the transaction that no other theme has t's name.
+func nameFree(ctx context.Context, tx *store.Tx, t branding.Theme) error {
+	taken, err := branding.ThemeNameTaken(ctx, tx, t.Name, t.ID)
+	if err == nil && taken {
+		err = errNameTaken
+	}
+	return err
+}
+
+// themeSaveFailed answers a failed save of a theme and tells whether it
+// failed. Two saves with one name at the same time on PostgreSQL both
+// pass the check, and the unique index refuses the second: when the name
+// is taken after the failure, that is the answer.
+func (h *handlers) themeSaveFailed(w http.ResponseWriter, r *http.Request, t branding.Theme, err error) bool {
+	if err == nil {
+		return false
+	}
+	taken := errors.Is(err, errNameTaken)
+	if !taken {
+		taken, _ = branding.ThemeNameTaken(r.Context(), h.d.Store, t.Name, t.ID)
+	}
+	if taken {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.theme_name_taken", "theme_name_taken")
+	} else {
+		routeutil.Internal(w, r, "theme", err)
+	}
+	return true
+}
+
 func isEditable(k string) bool {
 	for _, e := range branding.EditableKeys {
 		if e == k {
@@ -429,6 +479,9 @@ func (h *handlers) createTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := nameFree(ctx, tx, t); err != nil {
+			return err
+		}
 		id, err := branding.SaveTheme(ctx, tx, t, h.now())
 		if err != nil {
 			return err
@@ -437,8 +490,7 @@ func (h *handlers) createTheme(w http.ResponseWriter, r *http.Request) {
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "settings.theme_created", TargetType: "theme",
 			TargetID: routeutil.IDText(id), Details: map[string]any{"name": t.Name}})
 	})
-	if err != nil {
-		routeutil.Internal(w, r, "theme", err)
+	if h.themeSaveFailed(w, r, t, err) {
 		return
 	}
 	saved, _, err := branding.GetTheme(ctx, h.d.Store, t.ID)
@@ -484,14 +536,20 @@ func (h *handlers) updateTheme(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := nameFree(ctx, tx, t); err != nil {
+			return err
+		}
 		if _, err := branding.SaveTheme(ctx, tx, t, h.now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "settings.theme_changed", TargetType: "theme",
 			TargetID: routeutil.IDText(t.ID), Details: map[string]any{"name": t.Name, "in_use": inUse}})
 	})
-	if err != nil {
-		routeutil.Internal(w, r, "theme", err)
+	if errors.Is(err, branding.ErrThemeNotFound) {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+		return
+	}
+	if h.themeSaveFailed(w, r, t, err) {
 		return
 	}
 	if inUse {
@@ -511,22 +569,31 @@ func (h *handlers) deleteTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	set, err := branding.ReadSettings(ctx, h.d.Store)
-	if err != nil {
-		routeutil.Internal(w, r, "theme", err)
-		return
-	}
-	if set.ThemeID == t.ID {
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.theme_in_use", "theme_in_use")
-		return
-	}
-	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+	// The delete comes first and holds the row: a save that picks the
+	// theme at the same time waits for it and then finds no theme, or
+	// it came first and the settings read after the delete show it.
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := branding.DeleteTheme(ctx, tx, t.ID); err != nil {
 			return err
+		}
+		set, err := branding.ReadSettings(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if set.ThemeID == t.ID {
+			return errThemeInUse
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "settings.theme_deleted", TargetType: "theme",
 			TargetID: routeutil.IDText(t.ID), Details: map[string]any{"name": t.Name}})
 	})
+	if errors.Is(err, errThemeInUse) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.theme_in_use", "theme_in_use")
+		return
+	}
+	if errors.Is(err, branding.ErrThemeNotFound) {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.theme_not_found", "theme_not_found")
+		return
+	}
 	if err != nil {
 		routeutil.Internal(w, r, "theme", fmt.Errorf("delete theme %d: %w", t.ID, err))
 		return

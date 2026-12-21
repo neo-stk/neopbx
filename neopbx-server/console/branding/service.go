@@ -123,6 +123,9 @@ type Service struct {
 
 	mu  sync.RWMutex
 	cur State
+	// loadMu makes one Load run at a time, so a Load that read an older
+	// state never stores it over one that read a newer state.
+	loadMu sync.Mutex
 }
 
 // New is a service over the store with the built-in palettes. Call Load.
@@ -146,6 +149,8 @@ func (s *Service) State() State {
 // Load reads the appearance from the store. A failure keeps what was
 // there.
 func (s *Service) Load(ctx context.Context) error {
+	s.loadMu.Lock()
+	defer s.loadMu.Unlock()
 	set, err := ReadSettings(ctx, s.db)
 	if err != nil {
 		return err
@@ -336,6 +341,19 @@ func DeleteTheme(ctx context.Context, q store.Querier, id int64) error {
 		return ErrThemeNotFound
 	}
 	return nil
+}
+
+// HoldTheme tells whether the theme exists and, inside a transaction,
+// holds its row until the commit, so a delete running at the same time
+// waits for it (and the transaction that picks the theme waits for a
+// delete that came first and then finds no theme).
+func HoldTheme(ctx context.Context, q store.Querier, id int64) (bool, error) {
+	res, err := q.Exec(ctx, `UPDATE branding_themes SET id = id WHERE id = ?`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // ThemeNameTaken reports whether another theme than id has the name, in

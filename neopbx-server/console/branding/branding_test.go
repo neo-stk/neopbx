@@ -3,6 +3,7 @@ package branding
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"image"
 	"image/png"
@@ -190,6 +191,27 @@ func pngOf(t *testing.T, w, h int) []byte {
 	return b.Bytes()
 }
 
+// webpOf is a WebP header whose one chunk is kind with the size w by h,
+// with as much of the chunk as a reader of the size needs.
+func webpOf(kind string, w, h int) []byte {
+	p := make([]byte, 10)
+	switch kind {
+	case "VP8X":
+		w, h = w-1, h-1
+		p[4], p[5], p[6], p[7], p[8], p[9] = byte(w), byte(w>>8), byte(w>>16), byte(h), byte(h>>8), byte(h>>16)
+	case "VP8L":
+		p[0] = 0x2f
+		binary.LittleEndian.PutUint32(p[1:5], uint32(w-1)&0x3fff|(uint32(h-1)&0x3fff)<<14)
+	case "VP8 ":
+		p[3], p[4], p[5] = 0x9d, 0x01, 0x2a
+		binary.LittleEndian.PutUint16(p[6:8], uint16(w))
+		binary.LittleEndian.PutUint16(p[8:10], uint16(h))
+	}
+	out := binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(12+len(p)))
+	out = binary.LittleEndian.AppendUint32(append(out, "WEBP"+kind...), uint32(len(p)))
+	return append(out, p...)
+}
+
 func TestCheckPicture(t *testing.T) {
 	small := pngOf(t, 32, 32)
 	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#1b62cf"/></svg>`
@@ -200,7 +222,13 @@ func TestCheckPicture(t *testing.T) {
 	}{
 		{"png logo", KindLogo, TypePNG, small, ""},
 		{"svg favicon", KindFavicon, TypeSVG, []byte(svg), ""},
-		{"webp logo", KindLogo, TypeWebP, []byte("RIFF\x10\x00\x00\x00WEBPVP8 "), ""},
+		{"webp logo", KindLogo, TypeWebP, webpOf("VP8 ", 320, 80), ""},
+		{"lossless webp logo", KindLogo, TypeWebP, webpOf("VP8L", 320, 80), ""},
+		{"extended webp logo", KindLogo, TypeWebP, webpOf("VP8X", MaxPictureSide, MaxPictureSide), ""},
+		{"webp without a size", KindLogo, TypeWebP, []byte("RIFF\x10\x00\x00\x00WEBPVP8 "), RefusedMismatch},
+		{"too wide webp", KindLogo, TypeWebP, webpOf("VP8 ", MaxPictureSide+1, 1), RefusedSize},
+		{"too wide lossless webp", KindLogo, TypeWebP, webpOf("VP8L", 1, MaxPictureSide+1), RefusedSize},
+		{"too wide extended webp", KindLogo, TypeWebP, webpOf("VP8X", 1, MaxPictureSide*4), RefusedSize},
 		{"jpeg favicon", KindFavicon, TypeJPEG, []byte{0xff, 0xd8, 0xff, 0xe0}, RefusedType},
 		{"gif logo", KindLogo, "image/gif", []byte("GIF89a"), RefusedType},
 		{"png named jpeg", KindLogo, TypeJPEG, small, RefusedMismatch},
