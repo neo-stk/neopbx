@@ -1316,7 +1316,8 @@ void main() {
       ('that is heard', '203', 0),
       ('on hold', '203', 120),
       ('without counted packets', '203', 120),
-      ('to an emergency number', '112', 120),
+      // Never counted as stuck, also without a sound
+      ('to an emergency number', '112', 0),
       ('that never stops ringing', '203', 15),
     ]) {
       test('a call $what holds a sign-out back ${looks == 0 ? 'until it ends' : 'for $looks quiet minutes'}', () async {
@@ -1353,7 +1354,7 @@ void main() {
         // The first look only sees where the call is
         service.lookForStuckCalls();
         for (var i = 1; i < (looks == 0 ? 130 : looks); i++) {
-          if (looks == 0) {
+          if (looks == 0 && number != '112') {
             packets += 50;
             await heard();
           }

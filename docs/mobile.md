@@ -1102,8 +1102,8 @@ Who else can use the install key and the session on the same computer:
     placed before the sign-out.
   - A call that never ends does not hold it for good. Once a minute the app looks at the calls that
     hold one back: a call counts no more when for 15 minutes no audio packet came, or it stayed
-    ringing or connecting that long. For a call on hold, an emergency call and one whose packets
-    the system does not count it is two hours. A call that is heard is never cut.
+    ringing or connecting that long. For a call on hold and one whose packets the system does not
+    count it is two hours. A call that is heard is never cut, and an emergency call never either.
 - **A sign-out reaches the server** also when the preferences refuse the note of it
   ([#2479](https://github.com/neo-stk/neopbx/issues/2479)): it is sent at once, and while the server
   does not answer it is sent again as long as the app runs. The note is for a restart in between.

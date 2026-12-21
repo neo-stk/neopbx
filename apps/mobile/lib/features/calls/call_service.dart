@@ -447,11 +447,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
   /// How many minutes a call may show no sign of life before it no longer holds back a sign-out
   /// (#1834): its audio packets stopped coming, or it never left ringing or connecting. No call is cut
-  /// while it is heard.
+  /// while it is heard, and an emergency call never.
   static const stuckAfterMinutes = 15;
 
-  /// The same for a call whose silence says little: on hold, an emergency call, one waiting with early
-  /// sound, or one whose packets the system does not count.
+  /// The same for a call whose silence says little: on hold, one waiting with early sound, or one whose
+  /// packets the system does not count.
   static const heldStuckAfterMinutes = 120;
 
   Timer? _signOutWatch;
@@ -489,14 +489,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   bool _isStuck(_SystemSlot slot, ce.CallSnapshot call) {
     final key = _callKey(slot.system.id, call.id);
     final quiet = _quietMinutes[key] ?? 0;
-    if (quiet < stuckAfterMinutes) return false;
+    if (quiet < stuckAfterMinutes || (_callMeta[key]?.emergency ?? false)) return false;
     final silenceTells = switch (call.state) {
       ce.CallState.dialing || ce.CallState.ringingOut || ce.CallState.ringingIn || ce.CallState.connecting => true,
       ce.CallState.answered || ce.CallState.reconnecting => call.statistics?.packetsReceived != null,
       _ => false,
     };
-    final emergency = _callMeta[key]?.emergency ?? false;
-    return silenceTells && !emergency || quiet >= heldStuckAfterMinutes;
+    return silenceTells || quiet >= heldStuckAfterMinutes;
   }
 
   @override
