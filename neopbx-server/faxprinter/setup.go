@@ -195,6 +195,30 @@ func (c *Control) Waiting() *Waiting {
 	return c.waiting()
 }
 
+// QueueGone reports whether CUPS answers that the account's queue is no
+// longer there (a package's removal took every NeoPBX queue out, #2494):
+// nothing can wait in it then. False where that cannot be told: no CUPS,
+// no queue name, or CUPS does not answer.
+func (c *Control) QueueGone() bool {
+	if c == nil {
+		return false
+	}
+	cups, ok := c.Setup.(*CUPS)
+	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
+		return false
+	}
+	qs, err := cups.Queues(c.Reg.User)
+	if err != nil {
+		return false
+	}
+	for _, q := range qs {
+		if q.Name == c.Reg.Queue {
+			return false
+		}
+	}
+	return true
+}
+
 func (c *Control) waiting() *Waiting {
 	if c.spool != nil {
 		return c.spoolWaiting()
