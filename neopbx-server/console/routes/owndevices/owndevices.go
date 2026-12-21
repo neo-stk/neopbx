@@ -129,6 +129,9 @@ func (h *handlers) view(d calling.Device) ownDevice {
 }
 
 func noExtension(w http.ResponseWriter, r *http.Request) {
+	if routeutil.RefuseTokenNotForSelf(w, r) {
+		return
+	}
 	routeutil.Fail(w, r, http.StatusConflict, "api_errors.webcaller_no_extension", "no_extension")
 }
 

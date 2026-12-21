@@ -64,6 +64,10 @@ const (
 	FailsafeOtherContext = "neopbx-failsafe-other"
 	// FailsafeEmergencyContext sends emergency calls to the emergency trunk.
 	FailsafeEmergencyContext = "neopbx-failsafe-emergency"
+	// FailsafeEmergencyNextContext is the subroutine that picks an
+	// emergency call's next trunk, and goes back to the trunks left at the
+	// ring time once the route is through (#2264).
+	FailsafeEmergencyNextContext = "neopbx-failsafe-emergency-next"
 	// FailsafeInboundContext rings the fallback destination for inbound
 	// calls when Stasis fails.
 	FailsafeInboundContext = "neopbx-failsafe-inbound"
@@ -632,6 +636,10 @@ type Emergency struct {
 	// reads the widest (P153a). An emergency number after any of them is
 	// an emergency number. At most MaxOutsideLines.
 	OutsideLines []numbering.OutsideLine
+	// RingSeconds is how long an emergency call rings on one hop of its
+	// route before the failsafe tries the next hop (#2264); 0 is
+	// DefaultEmergencyRingSeconds. The last hop rings without a limit.
+	RingSeconds int
 	// Sounds are what the failsafe plays (#232), each a list of sound
 	// files Asterisk plays one after the other: absolute paths without
 	// their extension, from the installed sound pack or a recording of
@@ -651,6 +659,17 @@ type FailsafeSounds struct {
 	// emergency.no_route.
 	NoRoute []string
 }
+
+// The ring time of an emergency call on one hop, in seconds
+// (Emergency.RingSeconds, NEOPBX_EMERGENCY_RING_SECONDS). The least leaves
+// a working line time to put the call through to the control room; the
+// most is the engine's outbound ring time, beyond which the setting would
+// change nothing.
+const (
+	DefaultEmergencyRingSeconds = 30
+	MinEmergencyRingSeconds     = 15
+	MaxEmergencyRingSeconds     = 120
+)
 
 // MaxOutsideLines caps the different outside lines (Emergency.OutsideLines:
 // a prefix, the digits it takes off and what a rule puts in front), so the

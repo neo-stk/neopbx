@@ -37,7 +37,7 @@
 	import { deleteExtension, getExtension, updateExtension } from '#lib/api/extensions.ts';
 	import { listDIDs, type DID } from '#lib/api/trunks.ts';
 	import { getForwarding, listStatuses, updateForwarding, type Forwarding } from '#lib/api/forwarding.ts';
-	import { getPerson, type Engine, type Person } from '#lib/api/people.ts';
+	import { getPerson, type Engine, type Person, type PersonDetail } from '#lib/api/people.ts';
 	import {
 		createPasswordLink,
 		deleteUser,
@@ -71,7 +71,7 @@
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { avatarDirectory, setDirectoryVersion } from '#lib/state/avatars.svelte.ts';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite, holdsIn, session } from '#lib/state/session.svelte.ts';
 	import AttentionRow from '#lib/ui/AttentionRow.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import DangerZone from '#lib/ui/DangerZone.svelte';
@@ -101,6 +101,16 @@
 
 	let person = $state.raw<Person | null>(null);
 	let engine = $state<Engine>('off');
+	/** What the server lets the caller change of this person, for its departments */
+	let may = $state.raw<PersonDetail['may']>({
+		edit_account: false,
+		delete_account: false,
+		release_directory_entry: false,
+		edit_extension: false,
+		delete_extension: false,
+		edit_forwarding: false,
+		edit_voicemail: false
+	});
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
 	let forwarding = $state.raw<Forwarding | null>(null);
@@ -116,9 +126,10 @@
 		const edits =
 			keep && dirty ? { mine: $state.snapshot(values) as Values, was: JSON.parse(initial) as Values } : null;
 		try {
-			const { engine: state, ...p } = await getPerson(id);
+			const { engine: state, may: mayHere, ...p } = await getPerson(id);
 			person = p;
 			engine = state;
+			may = mayHere;
 			loadError = null;
 			notFound = false;
 			await Promise.all([loadForwarding(p), loadBox(p), loadExtensionVersion(p)]);
@@ -236,17 +247,19 @@
 		return () => ctrl.abort();
 	});
 
-	/* ── What the person may do here; the server decides each request ── */
+	/* ── What the person may do here: the server says it for this person's departments (may) ── */
 
-	const canEditAccount = $derived(canWrite('account.edit') && !self);
-	const canEditExtension = canWrite('extension.edit');
-	const canDeleteExtension = canWrite('extension.delete');
-	const canDeleteAccount = $derived(canWrite('account.delete') && !self);
+	const canEditAccount = $derived(canWrite('account.edit') && !self && may.edit_account);
+	const canEditExtension = $derived(canWrite('extension.edit') && may.edit_extension);
+	const canDeleteExtension = $derived(canWrite('extension.delete') && may.delete_extension);
+	const canDeleteAccount = $derived(canWrite('account.delete') && !self && may.delete_account);
 	const canImpersonate = $derived(
 		canWrite('account.impersonate') && !self && person?.user.status === 'active'
 	);
-	const canEditForwarding = $derived(self || canWrite('status.edit') || canWrite('extension.edit'));
-	const canEditBox = canWrite('voicemail.edit');
+	const canEditForwarding = $derived(
+		may.edit_forwarding && (self || canWrite('status.edit') || canWrite('extension.edit'))
+	);
+	const canEditBox = $derived(canWrite('voicemail.edit') && may.edit_voicemail);
 	const canAudit = can('audit.view');
 
 	/* ── The one form ── */
@@ -721,7 +734,12 @@
 		}
 	});
 
-	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	// An extension moves only to a department where the caller may edit extensions
+	const departmentOptions = $derived(
+		departments
+			.filter((d) => d.id === person?.extension?.department_id || holdsIn('extension.edit', d.id))
+			.map((d) => ({ value: d.id, label: d.name }))
+	);
 	const languageOptions = $derived([
 		{ value: '', label: t('users.language_default') },
 		...(session.raw?.lang.available ?? []).map((l) => ({ value: l.code, label: l.native }))
@@ -799,7 +817,7 @@
 						>
 					{/if}
 				{/if}
-				{#if canEditAccount && p.user.identity_source === 'ldap' && p.user.status === 'disabled'}
+				{#if canEditAccount && may.release_directory_entry && p.user.identity_source === 'ldap' && p.user.status === 'disabled'}
 					<MenuItem class="act-release" icon={ICONS.unlink} onselect={() => void releaseEntry()}
 						>{t('users.release_entry_menu')}</MenuItem
 					>

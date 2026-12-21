@@ -176,7 +176,8 @@ func (h *handlers) keys(w http.ResponseWriter, r *http.Request) {
 
 // answerKeys answers the device's keys. A key whose target the reader may
 // not see (keyReach) keeps its extension id, so saving the list keeps it,
-// but shows neither number nor name (#351).
+// but shows neither number nor name (#351), nor its label, which people
+// fill with the target's name (#1052).
 func (h *handlers) answerKeys(w http.ResponseWriter, r *http.Request, dev calling.Device) {
 	keys, err := presence.Keys(r.Context(), h.d.Store, dev.ID)
 	if err != nil {
@@ -194,7 +195,7 @@ func (h *handlers) answerKeys(w http.ResponseWriter, r *http.Request, dev callin
 			continue
 		}
 		if x, ok := world.Extensions[*k.ExtensionID]; !ok || !reach(x.DepartmentID) {
-			keys[i].Number, keys[i].Name = "", ""
+			keys[i].Number, keys[i].Name, keys[i].Label = "", "", ""
 		}
 	}
 	x, err := calling.GetExtension(r.Context(), h.d.Store, dev.ExtensionID)
@@ -237,12 +238,21 @@ func (h *handlers) setKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kept := map[int64]bool{}
+	// The labels of the keys of each target, in their order: a key whose
+	// target the reader may not see was answered without its label, so it
+	// comes back with an empty one and keeps the label it had (#1052)
+	labels := map[int64][]string{}
 	for _, k := range old {
 		if k.ExtensionID != nil {
 			kept[*k.ExtensionID] = true
+			labels[*k.ExtensionID] = append(labels[*k.ExtensionID], k.Label)
 		}
 	}
 	reach := h.keyReach(r, world, dev)
+	hidden := func(id int64) bool {
+		x, ok := world.Extensions[id]
+		return !ok || !reach(x.DepartmentID)
+	}
 	keys := make([]presence.Key, len(in.Keys))
 	for i, k := range in.Keys {
 		keys[i] = presence.Key{Kind: presence.KeyKind(k.Kind), Label: k.Label, Value: k.Value, Line: k.Line}
@@ -253,6 +263,9 @@ func (h *handlers) setKeys(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			keys[i].ExtensionID = &id
+			if strings.TrimSpace(k.Label) == "" && hidden(id) && len(labels[id]) > 0 {
+				keys[i].Label, labels[id] = labels[id][0], labels[id][1:]
+			}
 		}
 	}
 	checked, err := presence.CheckKeys(keys, func(id int64) bool {

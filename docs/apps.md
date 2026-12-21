@@ -331,9 +331,9 @@ needs the owner's developer accounts.
 | `POST /api/clicktocall/pairings/check` | a browser session | The pairing that waits for a code. |
 | `POST /api/clicktocall/pairings/approve` | a browser session with an extension | Approves it. |
 | `POST /api/clicktocall/pairings/deny` | a browser session | Denies it. |
-| `GET /api/clicktocall/me` | the click-to-call token, a browser session, the app or a full token (a scoped token has no own extension) | The account, its extension and the extension's devices with their registration. |
-| `GET /api/clicktocall/calls` | the click-to-call token, a browser session, the app or a full token (a scoped token has no own extension) | The last calls of one's own extension. |
-| `POST /api/clicktocall/call` | the click-to-call token, a browser session, the app or a full token (a scoped token has no own extension) | Calls a number from one's own extension. |
+| `GET /api/clicktocall/me` | the click-to-call token, a browser session, the app or a full token (a scoped token gets 403 `token_not_for_self`) | The account, its extension and the extension's devices with their registration. |
+| `GET /api/clicktocall/calls` | the click-to-call token, a browser session, the app or a full token (a scoped token gets 403 `token_not_for_self`) | The last calls of one's own extension. |
+| `POST /api/clicktocall/call` | the click-to-call token, a browser session, the app or a full token (a scoped token gets 403 `token_not_for_self`) | Calls a number from one's own extension. |
 
 The code is checked like a sign-in: a person may send twice `NEOPBX_RATE_LIMIT_LOGIN` codes in 15
 minutes. The store keeps only the SHA-256 of the poll secret and of the code

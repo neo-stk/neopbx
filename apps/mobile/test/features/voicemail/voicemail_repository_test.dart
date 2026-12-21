@@ -176,6 +176,7 @@ class _FakeVoicemailServer {
             'theme': '',
           },
           'permissions': ['voicemail.view'],
+          'grants': {'everywhere': <Object?>[], 'departments': <Object?>[]},
           'is_owner': false,
           'nav': <Object?>[],
           'lang': {'code': 'en', 'dir': 'ltr', 'strings_url': '/lang/en.json', 'available': <Object?>[]},

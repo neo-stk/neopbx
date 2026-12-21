@@ -163,6 +163,15 @@
        "number": "301",
        "outbound_caller_id": ""
       },
+      "may": {
+       "delete_account": true,
+       "delete_extension": true,
+       "edit_account": true,
+       "edit_extension": true,
+       "edit_forwarding": true,
+       "edit_voicemail": true,
+       "release_directory_entry": false
+      },
       "presence": {
        "line": "offline",
        "status": "custom_1",
@@ -279,6 +288,15 @@
        "name": "Ben Schulz",
        "number": "301",
        "outbound_caller_id": ""
+      },
+      "may": {
+       "delete_account": true,
+       "delete_extension": true,
+       "edit_account": true,
+       "edit_extension": true,
+       "edit_forwarding": true,
+       "edit_voicemail": true,
+       "release_directory_entry": true
       },
       "presence": {
        "line": "offline",

@@ -151,6 +151,16 @@ func init() {
 			Name: "emergency-set-without-caller-id", Method: "PUT", Path: "/api/emergency",
 			Body: map[string]any{"caller_id": ""}, Roles: contract.Roles("system_admin"),
 		},
+		// The ring time per line (#2264): the default saved again, and a
+		// time too short to put a call through refused
+		contract.Case{
+			Name: "emergency-ring-time", Method: "PUT", Path: "/api/emergency",
+			Body: map[string]any{"ring_seconds": 30}, Roles: contract.Roles("system_admin"),
+		},
+		contract.Case{
+			Name: "emergency-ring-time-out-of-range", Method: "PUT", Path: "/api/emergency",
+			Body: map[string]any{"ring_seconds": 10}, Roles: contract.Roles("system_admin"),
+		},
 		contract.Case{Name: "emergency-department", Method: "PUT", Path: "/api/emergency/departments/999999999", Body: map[string]any{"caller_id": ""}},
 		contract.Case{
 			Name: "emergency-dry-run", Method: "POST", Path: "/api/emergency/dry-run",

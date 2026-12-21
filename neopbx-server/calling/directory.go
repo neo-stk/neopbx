@@ -488,6 +488,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		return nil, err
 	}
 	r.Emergency = engine.EmergencyRoute{TrunkID: emergency.TrunkID, CallerID: emergency.CallerID}
+	r.EmergencyRing = time.Duration(emergency.RingSeconds) * time.Second
 	for _, d := range emergency.Departments {
 		r.DepartmentEmergency[idText(d.DepartmentID)] = engine.EmergencyRoute{TrunkID: d.TrunkID, CallerID: d.CallerID}
 	}
@@ -695,7 +696,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	for _, id := range sortedIDs(stale) {
 		logging.Logf("calling", "WARN: the emergency line %q (%s) cannot carry the emergency caller ID: its emergency calls show the line's own number; choose another emergency line", r.Trunks[id].Name, id)
 	}
-	snap.model.emergency = astconf.Emergency{Countries: countries, Route: serverRoute}
+	snap.model.emergency = astconf.Emergency{Countries: countries, Route: serverRoute, RingSeconds: emergency.RingSeconds}
 	if fb, err := config(ctx, q, KeyFallbackExtension); err != nil {
 		return nil, err
 	} else if id, ok := parseID(fb); ok {

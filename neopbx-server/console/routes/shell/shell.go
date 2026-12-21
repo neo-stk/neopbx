@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -193,9 +194,25 @@ type impersonationBanner struct {
 	ServerNow        httpx.Time `json:"server_now"`
 }
 
+// bootGrants says where the account holds its permissions, so that a
+// page offers only what the server would allow there: the permissions
+// that reach every department, and per department of a membership the
+// ones held there.
+type bootGrants struct {
+	Everywhere  []string         `json:"everywhere"`
+	Departments []bootDepartment `json:"departments"`
+}
+
+type bootDepartment struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Permissions []string `json:"permissions"`
+}
+
 type bootstrap struct {
 	User           bootUser             `json:"user"`
 	Permissions    []string             `json:"permissions"`
+	Grants         bootGrants           `json:"grants"`
 	Access         *access.PanelPolicy  `json:"access"`
 	IsOwner        bool                 `json:"is_owner"`
 	Nav            []access.NavArea     `json:"nav"`
@@ -298,6 +315,21 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 	if out.Permissions == nil {
 		out.Permissions = []string{}
 	}
+	out.Grants = bootGrants{Everywhere: p.Grants.Everywhere(), Departments: []bootDepartment{}}
+	for d := range p.Grants.Memberships() {
+		dep, found, err := access.GetDepartment(ctx, h.d.Store, d)
+		if err != nil {
+			routeutil.Internal(w, r, "departments", err)
+			return
+		}
+		if found {
+			out.Grants.Departments = append(out.Grants.Departments,
+				bootDepartment{ID: routeutil.IDText(d), Name: dep.Name, Permissions: p.Grants.PermissionsIn(d)})
+		}
+	}
+	sort.Slice(out.Grants.Departments, func(i, j int) bool {
+		return out.Grants.Departments[i].Name < out.Grants.Departments[j].Name
+	})
 	if h.d.Mail != nil {
 		if _, ready, err := h.d.Mail.Ready(ctx, nil); err == nil {
 			out.MailReady = ready

@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -673,6 +675,9 @@ func GetEmergency(ctx context.Context, q store.Querier) (EmergencySettings, erro
 	if e.CallerID, err = config(ctx, q, KeyEmergencyCallerID); err != nil {
 		return e, err
 	}
+	if e.RingSeconds, err = emergencyRing(ctx, q); err != nil {
+		return e, err
+	}
 	rows, err := q.Query(ctx, `SELECT department_id, trunk_id, caller_id FROM department_emergency ORDER BY department_id`)
 	if err != nil {
 		return e, err
@@ -691,6 +696,46 @@ func GetEmergency(ctx context.Context, q store.Querier) (EmergencySettings, erro
 		e.Departments = append(e.Departments, d)
 	}
 	return e, rows.Err()
+}
+
+// emergencyRingDefault is NEOPBX_EMERGENCY_RING_SECONDS as the server
+// read it at the start (SetEmergencyRingDefault).
+var emergencyRingDefault atomic.Int64
+
+// SetEmergencyRingDefault sets the ring time per line of emergency calls
+// that holds while none is saved: NEOPBX_EMERGENCY_RING_SECONDS. A value
+// outside astconf's bounds leaves astconf's default.
+func SetEmergencyRingDefault(seconds int) {
+	if seconds < astconf.MinEmergencyRingSeconds || seconds > astconf.MaxEmergencyRingSeconds {
+		seconds = 0
+	}
+	emergencyRingDefault.Store(int64(seconds))
+}
+
+// emergencyRing is the ring time per line of emergency calls: the saved
+// value, else the server's setting, else astconf's default.
+func emergencyRing(ctx context.Context, q store.Querier) (int, error) {
+	v, err := config(ctx, q, KeyEmergencyRing)
+	if err != nil {
+		return 0, err
+	}
+	if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n >= astconf.MinEmergencyRingSeconds && n <= astconf.MaxEmergencyRingSeconds {
+		return n, nil
+	}
+	if n := int(emergencyRingDefault.Load()); n > 0 {
+		return n, nil
+	}
+	return astconf.DefaultEmergencyRingSeconds, nil
+}
+
+// SetEmergencyRing saves the ring time per line of emergency calls,
+// refused outside astconf's bounds: a time too short to put a call
+// through would leave lines that work (#2264).
+func (s *Store) SetEmergencyRing(ctx context.Context, tx *store.Tx, seconds int) error {
+	if seconds < astconf.MinEmergencyRingSeconds || seconds > astconf.MaxEmergencyRingSeconds {
+		return ErrEmergencyRingInvalid
+	}
+	return setConfig(ctx, tx, KeyEmergencyRing, strconv.Itoa(seconds), s.now())
 }
 
 // SetServerEmergency saves the server's country, area code, emergency

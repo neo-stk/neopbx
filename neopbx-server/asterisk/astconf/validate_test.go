@@ -140,7 +140,7 @@ func TestRequiredModulesFollowTheConfig(t *testing.T) {
 			t.Errorf("a config without trunks, SRTP, hints, presence or mailboxes requires %s", m)
 		}
 	}
-	for _, m := range []string{"res_pjsip_nat", "res_pjsip_caller_id", "bridge_simple", "func_strings"} {
+	for _, m := range []string{"res_pjsip_nat", "res_pjsip_caller_id", "bridge_simple", "func_strings", "app_stack", "func_logic"} {
 		if !has(base, m) {
 			t.Errorf("every config needs %s", m)
 		}
