@@ -110,3 +110,23 @@ func TestTheStoreKeepsNoNumberOfASitesHelpLine(t *testing.T) {
 		}
 	})
 }
+
+// An audit entry of a call started through the API or click to call keeps
+// no number of a help line of a site's own country either (#2477): the
+// entry does not know where the phone is, so any country in use counts.
+func TestAnAuditEntryKeepsNoNumberOfASitesHelpLine(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		if _, err := db.Exec(f.ctx, `INSERT INTO sites (name, country, created_at, updated_at) VALUES ('Lyon', 'FR', ?, ?)`, "2026-12-21T00:00:00Z", "2026-12-21T00:00:00Z"); err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []string{"3919", "39 19", "+333919", "116123"} {
+			if d := AuditNumber(f.ctx, db, nil, n); d["help_line"] != true || d["number"] != nil {
+				t.Errorf("%s: %v", n, d)
+			}
+		}
+		if d := AuditNumber(f.ctx, db, nil, "+493023125991"); d["number"] != "+493023125991" || d["help_line"] != nil {
+			t.Errorf("an ordinary number: %v", d)
+		}
+	})
+}

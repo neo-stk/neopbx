@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // The number plan as the console shows it: a department's space of
@@ -145,19 +146,36 @@ func ListDIDsTo(ctx context.Context, q store.Querier, scope access.Scope, dest D
 }
 
 // AuditNumber puts number into an audit entry's details under "number",
-// or, for a help line of the server's country, only "help_line": true: an
-// audit entry keeps a help line's number no more than the call journal
-// does (decision P86).
+// or, for a help line (IsHelpLine), only "help_line": true: an audit
+// entry keeps a help line's number no more than the call journal does
+// (decision P86).
 func AuditNumber(ctx context.Context, q store.Querier, details map[string]any, number string) map[string]any {
 	if details == nil {
 		details = map[string]any{}
 	}
-	if plan, err := Plan(ctx, q); err == nil && plan != nil {
-		if _, help := plan.HelpLine(number); help {
-			details["help_line"] = true
-			return details
-		}
+	if IsHelpLine(ctx, q, number) {
+		details["help_line"] = true
+		return details
 	}
 	details["number"] = number
 	return details
+}
+
+// IsHelpLine reports whether number, in any form, is a help line of the
+// server's country or of a site's own (#2477). What keeps a number
+// without knowing where the phone is (an audit entry, a forwarding
+// target, a fax) asks it, so a help line of any country in use counts.
+func IsHelpLine(ctx context.Context, q store.Querier, number string) bool {
+	countries, _ := SiteCountries(ctx, q)
+	if plan, err := Plan(ctx, q); err == nil && plan != nil {
+		countries = append([]string{plan.Country}, countries...)
+	}
+	for _, c := range countries {
+		if p, err := numbering.Get(c); err == nil {
+			if _, help := p.HelpLine(number); help {
+				return true
+			}
+		}
+	}
+	return false
 }

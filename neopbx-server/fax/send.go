@@ -235,9 +235,9 @@ func (s *Service) prepare(ctx context.Context, in SendInput) (prepared, error) {
 	if _, emergency := plan.Emergency(number); emergency {
 		return prepared{}, ErrRecipientEmergency
 	}
-	if _, help := plan.HelpLine(number); help {
-		// A fax keeps its recipient's number; a help line's is kept
-		// nowhere (decision P86).
+	if calling.IsHelpLine(ctx, s.o.DB, number) {
+		// A fax keeps its recipient's number; a help line's, also one of
+		// a site's own country, is kept nowhere (decision P86, #2477).
 		return prepared{}, ErrRecipientHelpLine
 	}
 	target, internal, department, err := internalNumber(ctx, s.o.DB, number)
