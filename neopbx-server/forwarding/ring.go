@@ -405,6 +405,7 @@ func (r *ringer) Timer(c *engine.Call, name string) {
 
 // Leave stops what still rings.
 func (r *ringer) Leave(c *engine.Call) {
+	c.StopRingingCaller()
 	r.stopAnnounce(c)
 	legs := append([]*engine.Leg(nil), r.legs...)
 	if r.mobileLeg != nil {

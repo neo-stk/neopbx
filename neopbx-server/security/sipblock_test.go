@@ -367,14 +367,15 @@ func TestTheServerHearsAtOnceThatTheHelperWentAndTakesItUpAgain(t *testing.T) {
 
 	before := fired.Load()
 	fw.stop()
-	// Far below the 30 seconds of the regular look
+	// Far below the 30 seconds of the regular look. The set is dropped
+	// first, then the listeners hear it, then the status changes: each is
+	// waited for, as a listener running on another goroutine would see them.
 	waitFor(t, time.Second, "the server to hear the helper went", func() bool { return !b.Covers(p) })
-	if fired.Load() == before {
-		t.Error("nobody heard that the firewall no longer drops the block")
-	}
-	if st := b.Status(); st.Mode != SIPBlockACL || st.Reason != FirewallHelperGone {
-		t.Errorf("with the helper gone: %+v", st)
-	}
+	waitFor(t, time.Second, "a listener to hear that the firewall no longer drops the block", func() bool { return fired.Load() != before })
+	waitFor(t, time.Second, "the status to say the helper went", func() bool {
+		st := b.Status()
+		return st.Mode == SIPBlockACL && st.Reason == FirewallHelperGone
+	})
 	if !fw.holds(p.Addr()) {
 		t.Error("the table went with the helper")
 	}

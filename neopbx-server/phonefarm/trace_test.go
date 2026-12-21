@@ -30,3 +30,24 @@ func TestTheTraceFollowsAReusedLocalPort(t *testing.T) {
 		t.Errorf("carol's log has dave's messages:\n%s", got)
 	}
 }
+
+// A UDP phone and a TCP-based phone may hold the same address and port:
+// the two kinds of socket have ports of their own. Each phone's messages
+// stay in its own log, also after the other phone closed (#589).
+func TestTheTraceKeepsAUDPAndAWSSPhoneOnOnePortApart(t *testing.T) {
+	erin, frank := &Phone{network: "udp"}, &Phone{network: "wss"}
+	registerTrace("192.0.2.3:5062", frank)
+	registerTrace("192.0.2.3:5062", erin)
+	t.Cleanup(func() { unregisterTrace(frank) })
+	invite := "INVITE sip:frank@192.0.2.3:5062 SIP/2.0\r\nVia: SIP/2.0/WSS 192.0.2.9:5061;branch=z9hG4bK.2\r\n\r\n"
+	farmTracer{}.SIPTraceRead("WS", "192.0.2.3:5062", "192.0.2.9:40001", []byte(invite))
+	farmTracer{}.SIPTraceRead("UDP", "192.0.2.3:5062", "192.0.2.9:5060", []byte("OPTIONS sip:erin@192.0.2.3 SIP/2.0\r\n\r\n"))
+	unregisterTrace(erin)
+	farmTracer{}.SIPTraceRead("WS", "192.0.2.3:5062", "192.0.2.9:40001", []byte("BYE sip:frank@192.0.2.3:5062 SIP/2.0\r\n\r\n"))
+	if got := frank.Log(); !strings.Contains(got, "INVITE") || !strings.Contains(got, "BYE") || strings.Contains(got, "OPTIONS") {
+		t.Errorf("frank's log:\n%s", got)
+	}
+	if got := erin.Log(); strings.Contains(got, "INVITE") || !strings.Contains(got, "OPTIONS") {
+		t.Errorf("erin's log:\n%s", got)
+	}
+}

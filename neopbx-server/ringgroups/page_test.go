@@ -77,6 +77,35 @@ func TestPagePutsEveryDeviceIntoOneBridgeListenOnly(t *testing.T) {
 	h.assertClean()
 }
 
+// A caller who is up already when the page dials (a call the API made)
+// hears the ringing tone inside the call. It stops when the page starts,
+// or it plays over the page (#2588).
+func TestTheRingingToneStopsWhenThePageStartsForACallerWhoIsUp(t *testing.T) {
+	h := newHarness(t)
+	caller := h.user("1", "201", fake.Behaviour{})[0]
+	h.user("2", "202", fake.Behaviour{AnswerAfter: 2 * time.Second})
+	h.pagingGroup(PagingGroup{ID: 5, DepartmentID: 1, Number: "650", Name: "Warehouse", Members: members(2)})
+	if _, err := h.eng.MakeCall(context.Background(), engine.CallRequest{ExtensionID: "1", DeviceID: "1a", Number: "650"}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Second)
+	caller.Answer()
+	h.advance(500 * time.Millisecond)
+	if !h.ast.Did("ring c1-") || h.ast.Did("stop-ring c1-") {
+		t.Fatalf("the caller does not hear the ringing tone while the page dials: %v", h.ast.Actions())
+	}
+	h.advance(3 * time.Second)
+	if h.call("c1").AnsweredAt.IsZero() {
+		t.Fatal("the page did not start")
+	}
+	if !h.ast.Did("stop-ring c1-") {
+		t.Fatalf("the ringing tone was not stopped when the page started: %v", h.ast.Actions())
+	}
+	caller.HangUp()
+	h.advance(time.Second)
+	h.assertClean()
+}
+
 // A page to one phone keeps that room away from the caller too: in a
 // native bridge of two Asterisk would pass the paged phone's audio on, so
 // the page's bridge sends its audio through Asterisk's core (#142).

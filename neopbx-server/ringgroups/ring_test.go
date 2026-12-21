@@ -59,6 +59,32 @@ func TestRingAllRingsEveryMemberAndTheFirstAnswerWins(t *testing.T) {
 	h.assertClean()
 }
 
+// A caller who is up already when the group rings (a call the API made,
+// or one a menu answered) hears the ringing tone inside the call. It stops
+// when a member answers, or the caller hears it over the talk (#2491).
+func TestTheRingingToneStopsWhenAMemberAnswersACallerWhoIsUp(t *testing.T) {
+	h := newHarness(t)
+	caller, m2, m3, _ := fourPeople(h)
+	h.ringGroup(RingGroup{ID: 7, Number: "600", Name: "Support line", Strategy: StrategyRingAll, Members: members(2, 3)})
+	if _, err := h.eng.MakeCall(context.Background(), engine.CallRequest{ExtensionID: "1", DeviceID: "1a", Number: "600"}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Second)
+	caller.Answer()
+	h.advance(time.Second)
+	if !m2.Ringing() || !m3.Ringing() || !h.ast.Did("ring c1-") {
+		t.Fatalf("the group does not ring with the ringing tone to the caller: %v", h.ast.Actions())
+	}
+	m3.Answer()
+	h.advance(time.Second)
+	if !h.ast.Did("stop-ring c1-") || !caller.TalksTo(m3) {
+		t.Fatalf("the ringing tone was not stopped at the answer (the caller hears %s)", caller.Hears())
+	}
+	caller.HangUp()
+	h.advance(time.Second)
+	h.assertClean()
+}
+
 func TestPrioritisedHuntRingsMembersInTheirOrder(t *testing.T) {
 	h := newHarness(t)
 	caller, m2, m3, m4 := fourPeople(h)
