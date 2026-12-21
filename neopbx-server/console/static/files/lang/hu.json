@@ -10839,6 +10839,7 @@
     "public_url": "Konzol címe",
     "public_url_help": "Az e-mailekben lévő hivatkozások és a QR-kódok ezt a címet használják.",
     "public_url_invalid": "Adj meg egy http:// vagy https:// kezdetű címet útvonal nélkül.",
+    "public_url_missing": "Konzolcím nélkül a bejelentkezési oldal nem kínálja fel ezt: „{label}”.",
     "recordings": {
       "archive_after": "Archiválás ennyi nap után",
       "archive_after_help": "A régebbi felvételek az archívumba kerülnek. A 0 kikapcsolja az archívumot.",

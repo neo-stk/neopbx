@@ -10839,6 +10839,7 @@
     "public_url": "Konsolladresse",
     "public_url_help": "Lenker i e-post og QR-koder bruker denne adressen.",
     "public_url_invalid": "Skriv inn en adresse med http:// eller https:// og uten sti.",
+    "public_url_missing": "Uten en konsolladresse tilbyr ikke påloggingssiden «{label}».",
     "recordings": {
       "archive_after": "Arkiver etter (dager)",
       "archive_after_help": "Eldre opptak går til arkivet. 0 slår av arkivet.",

@@ -10839,6 +10839,7 @@
     "public_url": "Konsol adresi",
     "public_url_help": "E-postalardaki bağlantılar ve QR kodları bu adresi kullanır.",
     "public_url_invalid": "http:// veya https:// ile başlayan ve yol içermeyen bir adres girin.",
+    "public_url_missing": "Konsol adresi yoksa oturum açma sayfası \"{label}\" seçeneğini sunmaz.",
     "recordings": {
       "archive_after": "Şu kadar gün sonra arşivle",
       "archive_after_help": "Daha eski kayıtlar arşive gider. 0 arşivi kapatır.",

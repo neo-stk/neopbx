@@ -10839,6 +10839,7 @@
     "public_url": "Konsolin osoite",
     "public_url_help": "Sähköpostien linkit ja QR-koodit käyttävät tätä osoitetta.",
     "public_url_invalid": "Anna osoite, jossa on http:// tai https:// eikä polkua.",
+    "public_url_missing": "Ilman konsolin osoitetta kirjautumissivu ei tarjoa toimintoa ”{label}”.",
     "recordings": {
       "archive_after": "Arkistoi (päivän päästä)",
       "archive_after_help": "Vanhemmat tallenteet siirtyvät arkistoon. 0 poistaa arkiston käytöstä.",

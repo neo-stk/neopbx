@@ -10840,6 +10840,7 @@
     "public_url": "Adresa konzole",
     "public_url_help": "Tuto adresu používají odkazy v e-mailech a QR kódy.",
     "public_url_invalid": "Zadejte adresu s http:// nebo https:// a bez cesty.",
+    "public_url_missing": "Bez adresy konzole přihlašovací stránka nenabízí „{label}“.",
     "recordings": {
       "archive_after": "Archivovat po (dnech)",
       "archive_after_help": "Starší nahrávky jdou do archivu. 0 archiv vypne.",

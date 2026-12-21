@@ -10839,6 +10839,7 @@
     "public_url": "Địa chỉ bảng điều khiển",
     "public_url_help": "Liên kết trong email và mã QR dùng địa chỉ này.",
     "public_url_invalid": "Nhập địa chỉ có http:// hoặc https:// và không có đường dẫn.",
+    "public_url_missing": "Khi không có địa chỉ bảng điều khiển, trang đăng nhập không hiện \"{label}\".",
     "recordings": {
       "archive_after": "Lưu trữ sau (ngày)",
       "archive_after_help": "Bản ghi cũ hơn được chuyển vào kho lưu trữ. 0 tắt kho lưu trữ.",

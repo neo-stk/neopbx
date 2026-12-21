@@ -10839,6 +10839,7 @@
     "public_url": "콘솔 주소",
     "public_url_help": "이메일 링크와 QR 코드에 이 주소를 사용합니다.",
     "public_url_invalid": "http:// 또는 https://로 시작하고 경로가 없는 주소를 입력하세요.",
+    "public_url_missing": "콘솔 주소가 없으면 로그인 페이지에 \"{label}\"이(가) 표시되지 않습니다.",
     "recordings": {
       "archive_after": "보관 전환 기간(일)",
       "archive_after_help": "이보다 오래된 녹음은 보관함으로 갑니다. 0이면 보관하지 않습니다.",

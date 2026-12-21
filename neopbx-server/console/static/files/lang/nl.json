@@ -10839,6 +10839,7 @@
     "public_url": "Consoleadres",
     "public_url_help": "Links in e-mails en QR-codes gebruiken dit adres.",
     "public_url_invalid": "Voer een adres in met http:// of https:// en zonder pad.",
+    "public_url_missing": "Zonder consoleadres biedt de aanmeldpagina \"{label}\" niet aan.",
     "recordings": {
       "archive_after": "Archiveren na (dagen)",
       "archive_after_help": "Oudere opnamen gaan naar het archief. 0 zet het archief uit.",

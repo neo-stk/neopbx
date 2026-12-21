@@ -10839,6 +10839,7 @@
     "public_url": "主控台位址",
     "public_url_help": "郵件中的連結和 QR 碼使用此位址。",
     "public_url_invalid": "請輸入以 http:// 或 https:// 開頭且不含路徑的位址。",
+    "public_url_missing": "沒有主控台位址時，登入頁面不提供「{label}」。",
     "recordings": {
       "archive_after": "幾天後封存",
       "archive_after_help": "較舊的錄音會移到封存。0 表示關閉封存。",

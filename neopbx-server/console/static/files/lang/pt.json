@@ -10839,6 +10839,7 @@
     "public_url": "Endereço da consola",
     "public_url_help": "As ligações nos emails e os códigos QR usam este endereço.",
     "public_url_invalid": "Introduza um endereço com http:// ou https:// e sem caminho.",
+    "public_url_missing": "Sem endereço da consola, a página de início de sessão não oferece \"{label}\".",
     "recordings": {
       "archive_after": "Arquivar depois de (dias)",
       "archive_after_help": "Gravações mais antigas vão para o arquivo. 0 desativa o arquivo.",

@@ -10839,6 +10839,7 @@
     "public_url": "Alamat konsol",
     "public_url_help": "Tautan dalam email dan kode QR menggunakan alamat ini.",
     "public_url_invalid": "Masukkan alamat dengan http:// atau https:// tanpa path.",
+    "public_url_missing": "Tanpa alamat konsol, halaman masuk tidak menawarkan \"{label}\".",
     "recordings": {
       "archive_after": "Arsipkan setelah (hari)",
       "archive_after_help": "Rekaman yang lebih lama masuk ke arsip. 0 mematikan arsip.",

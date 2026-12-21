@@ -10839,6 +10839,7 @@
     "public_url": "Indirizzo della console",
     "public_url_help": "I link nelle email e i codici QR usano questo indirizzo.",
     "public_url_invalid": "Inserisci un indirizzo con http:// o https:// e senza percorso.",
+    "public_url_missing": "Senza indirizzo della console, la pagina di accesso non offre «{label}».",
     "recordings": {
       "archive_after": "Archivia dopo (giorni)",
       "archive_after_help": "Le registrazioni più vecchie vanno nell'archivio. 0 disattiva l'archivio.",

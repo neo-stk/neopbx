@@ -10839,6 +10839,7 @@
     "public_url": "Console address",
     "public_url_help": "Links in mail and QR codes use this address.",
     "public_url_invalid": "Enter an address with http:// or https:// and no path.",
+    "public_url_missing": "Without a console address, the sign-in page does not offer \"{label}\".",
     "recordings": {
       "archive_after": "Archive after (days)",
       "archive_after_help": "Recordings older than this go to the archive. 0 turns the archive off.",

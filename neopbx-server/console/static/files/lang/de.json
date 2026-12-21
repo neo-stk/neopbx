@@ -10839,6 +10839,7 @@
     "public_url": "Konsolenadresse",
     "public_url_help": "Diese Adresse wird für Links in Mails und QR-Codes verwendet.",
     "public_url_invalid": "Gib eine Adresse mit http:// oder https:// und ohne Pfad ein.",
+    "public_url_missing": "Ohne Konsolenadresse bietet die Anmeldeseite „{label}“ nicht an.",
     "recordings": {
       "archive_after": "Archivieren nach (Tagen)",
       "archive_after_help": "Ältere Aufzeichnungen gehen ins Archiv. 0 schaltet das Archiv aus.",

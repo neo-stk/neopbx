@@ -10839,6 +10839,7 @@
     "public_url": "控制台地址",
     "public_url_help": "邮件中的链接和二维码使用此地址。",
     "public_url_invalid": "请输入以 http:// 或 https:// 开头且不带路径的地址。",
+    "public_url_missing": "没有控制台地址时，登录页面不提供“{label}”。",
     "recordings": {
       "archive_after": "多少天后归档",
       "archive_after_help": "更早的录音会进入归档。0 表示关闭归档。",

@@ -10839,6 +10839,7 @@
     "public_url": "コンソールのアドレス",
     "public_url_help": "メール内のリンクと QR コードにこのアドレスを使います。",
     "public_url_invalid": "http:// か https:// で始まり、パスを含まないアドレスを入力してください。",
+    "public_url_missing": "コンソールのアドレスがないと、サインインページに「{label}」は表示されません。",
     "recordings": {
       "archive_after": "アーカイブまでの日数",
       "archive_after_help": "これより古い録音はアーカイブに移ります。0 でアーカイブはオフです。",

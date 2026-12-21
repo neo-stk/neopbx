@@ -10841,6 +10841,7 @@
     "public_url": "Adres konsoli",
     "public_url_help": "Linki w wiadomościach i kody QR używają tego adresu.",
     "public_url_invalid": "Wpisz adres z http:// lub https:// i bez ścieżki.",
+    "public_url_missing": "Bez adresu konsoli strona logowania nie oferuje opcji „{label}”.",
     "recordings": {
       "archive_after": "Archiwizuj po (dniach)",
       "archive_after_help": "Starsze nagrania trafiają do archiwum. 0 wyłącza archiwum.",

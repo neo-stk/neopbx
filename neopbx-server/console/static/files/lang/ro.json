@@ -10840,6 +10840,7 @@
     "public_url": "Adresa consolei",
     "public_url_help": "Linkurile din e-mailuri și codurile QR folosesc această adresă.",
     "public_url_invalid": "Introdu o adresă cu http:// sau https:// și fără cale.",
+    "public_url_missing": "Fără adresa consolei, pagina de autentificare nu oferă „{label}”.",
     "recordings": {
       "archive_after": "Arhivează după (zile)",
       "archive_after_help": "Înregistrările mai vechi merg în arhivă. 0 dezactivează arhiva.",
