@@ -66,6 +66,9 @@ func Forget(db *store.DB, dataDir string, actor auditlog.Actor, accountID int64,
 		if dataDir == "" || !names(dataDir, username) {
 			return
 		}
+		// The file goes after the commit: a request that ends now still
+		// gets its entry
+		ctx = context.WithoutCancel(ctx)
 		path := filepath.Join(dataDir, File)
 		action, details := Action, map[string]any{"username": username}
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
