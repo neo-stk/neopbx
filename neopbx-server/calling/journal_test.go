@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -189,5 +190,44 @@ func journalHistory(t *testing.T, db *store.DB) {
 	must(j.History(ctx, "c1"))
 	if _, _, ok, err := j.History(ctx, "c9"); ok || err != nil {
 		t.Fatalf("an unknown call: %v %v", ok, err)
+	}
+}
+
+// A record the database refuses that waits alone on a quiet server is
+// tried less and less often, not on every tick (#327), and goes when a
+// new record goes in beside it.
+func TestJournalBacksOffARecordRefusedAlone(t *testing.T) {
+	f := newFixture(t, storetest.Migrated(t))
+	j := NewJournal(f.db)
+	j.tick = 2 * time.Millisecond
+	var tries atomic.Int64
+	j.write = func(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
+		if r.ID == "bad" {
+			tries.Add(1)
+			return errors.New("value too long")
+		}
+		return writeCall(ctx, tx, r)
+	}
+	at := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	_ = j.Save(f.ctx, journalCall("bad", at))
+	ctx, cancel := context.WithCancel(f.ctx)
+	done := make(chan struct{})
+	go func() { j.Run(ctx); close(done) }()
+	time.Sleep(300 * time.Millisecond)
+	// Every 2 ms that is 150 tries; doubling from 2 ms, about 8
+	if n := tries.Load(); n > 15 {
+		cancel()
+		<-done
+		t.Fatalf("the lone refused record was tried %d times in 300 ms", n)
+	}
+	_ = j.Save(f.ctx, journalCall("good", at))
+	for deadline := time.Now().Add(5 * time.Second); j.Pending() > 0 && time.Now().Before(deadline); {
+		_ = j.Save(f.ctx, journalCall("good", at))
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if j.Pending() != 0 || j.Refused() != 1 {
+		t.Fatalf("pending %d, refused %d", j.Pending(), j.Refused())
 	}
 }
