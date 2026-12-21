@@ -26,7 +26,7 @@
 	import { link } from '#lib/nav.ts';
 	import { INTERCOM_SCOPE_KEY, SENDERS_KEY } from '#lib/ringgroups/groups.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import { can, canWrite, canWriteEverywhere, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -49,10 +49,8 @@
 
 	const allowed = can('ringgroup.view');
 	const canEdit = canWrite('ringgroup.edit');
-	/** The intercom settings belong to the server: a system role changes them */
-	const canIntercom = $derived(
-		canEdit && (session.isOwner || ['owner', 'system_admin'].includes(session.user?.role ?? ''))
-	);
+	/** The intercom settings belong to the server: ringgroup.edit in every department changes them */
+	const canIntercom = $derived(canWriteEverywhere('ringgroup.edit'));
 
 	const pageNo = $derived(Math.max(1, Number(page.url.searchParams.get('page')) || 1));
 	const q = $derived(page.url.searchParams.get('q') ?? '');

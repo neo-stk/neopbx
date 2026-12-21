@@ -22,6 +22,8 @@ export type User = Bootstrap['user'];
 class Session {
 	user = $state.raw<User | null>(null);
 	permissions = $state.raw<readonly string[]>([]);
+	/** Where the permissions hold (the bootstrap's grants) */
+	grants = $state.raw<Bootstrap['grants']>({ everywhere: [], departments: [] });
 	/** Panel access policy; null without one (the role alone decides) */
 	access = $state.raw<PanelAccess | null>(null);
 	/** The page being shown, without the base: the console layout keeps it current */
@@ -186,6 +188,31 @@ export function sectionDenied(path: string): boolean {
 	return !level || level === 'none';
 }
 
+/**
+ * Whether the person may write with this permission in every department,
+ * as the server asks for settings of the whole server: canWrite() and a
+ * permission from a system role.
+ */
+export function canWriteEverywhere(permission: string): boolean {
+	return canWrite(permission) && (session.isOwner || session.grants.everywhere.includes(permission));
+}
+
+/**
+ * Whether the permission holds in the department: everywhere, or in that
+ * department of a membership.
+ */
+export function holdsIn(permission: string, departmentId: string): boolean {
+	if (session.isOwner || session.grants.everywhere.includes(permission)) return true;
+	return session.grants.departments.some((d) => d.id === departmentId && d.permissions.includes(permission));
+}
+
+/** The departments of the person's memberships where the permission holds */
+export function departmentsWith(permission: string): { id: string; name: string }[] {
+	return session.grants.departments
+		.filter((d) => d.permissions.includes(permission))
+		.map((d) => ({ id: d.id, name: d.name }));
+}
+
 export function canAny(...permissions: string[]): boolean {
 	return permissions.some(can);
 }
@@ -201,6 +228,7 @@ export function applyBootstrap(boot: Bootstrap): void {
 	session.raw = boot;
 	session.user = boot.user;
 	session.permissions = boot.permissions;
+	session.grants = boot.grants;
 	session.access = boot.access;
 	session.isOwner = boot.is_owner;
 	session.nav = boot.nav;
