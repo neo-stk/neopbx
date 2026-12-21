@@ -8810,6 +8810,7 @@
     "state_available": "खाली",
     "state_busy": "कॉल पर",
     "state_logged_out": "लॉग आउट",
+    "state_no_device": "लॉग इन, कोई डिवाइस ऑनलाइन नहीं",
     "state_on_break": "ब्रेक पर",
     "state_ringing": "बज रहा है",
     "state_wrap_up": "कॉल के बाद का काम",

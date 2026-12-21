@@ -8810,6 +8810,7 @@
     "state_available": "Vapaa",
     "state_busy": "Puhelussa",
     "state_logged_out": "Kirjautunut ulos",
+    "state_no_device": "Kirjautunut, ei laitetta verkossa",
     "state_on_break": "Tauolla",
     "state_ringing": "Soi",
     "state_wrap_up": "Jälkikäsittely",

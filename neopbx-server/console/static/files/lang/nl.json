@@ -8810,6 +8810,7 @@
     "state_available": "Vrij",
     "state_busy": "In gesprek",
     "state_logged_out": "Afgemeld",
+    "state_no_device": "Aangemeld, geen apparaat online",
     "state_on_break": "Pauze",
     "state_ringing": "Gaat over",
     "state_wrap_up": "Nawerk",

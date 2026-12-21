@@ -8810,6 +8810,7 @@
     "state_available": "Boş",
     "state_busy": "Görüşmede",
     "state_logged_out": "Oturum kapalı",
+    "state_no_device": "Oturum açık, çevrimiçi cihaz yok",
     "state_on_break": "Molada",
     "state_ringing": "Çalıyor",
     "state_wrap_up": "Son işlem",

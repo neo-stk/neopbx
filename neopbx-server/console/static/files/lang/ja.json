@@ -8810,6 +8810,7 @@
     "state_available": "空き",
     "state_busy": "通話中",
     "state_logged_out": "ログアウト中",
+    "state_no_device": "ログイン中、オンラインのデバイスなし",
     "state_on_break": "休憩中",
     "state_ringing": "呼び出し中",
     "state_wrap_up": "後処理中",

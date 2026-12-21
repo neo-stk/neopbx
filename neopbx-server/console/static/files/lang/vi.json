@@ -8810,6 +8810,7 @@
     "state_available": "Rảnh",
     "state_busy": "Đang gọi",
     "state_logged_out": "Đã đăng xuất",
+    "state_no_device": "Đã đăng nhập, không có thiết bị trực tuyến",
     "state_on_break": "Đang nghỉ",
     "state_ringing": "Đang đổ chuông",
     "state_wrap_up": "Xử lý sau cuộc gọi",

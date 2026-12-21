@@ -8810,6 +8810,7 @@
     "state_available": "Volný",
     "state_busy": "V hovoru",
     "state_logged_out": "Odhlášen",
+    "state_no_device": "Přihlášen, žádné zařízení online",
     "state_on_break": "Přestávka",
     "state_ringing": "Vyzvání",
     "state_wrap_up": "Dokončování",

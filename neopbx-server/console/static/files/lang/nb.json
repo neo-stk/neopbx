@@ -8810,6 +8810,7 @@
     "state_available": "Ledig",
     "state_busy": "I samtale",
     "state_logged_out": "Logget ut",
+    "state_no_device": "Logget inn, ingen enhet på nett",
     "state_on_break": "Pause",
     "state_ringing": "Ringer",
     "state_wrap_up": "Etterarbeid",

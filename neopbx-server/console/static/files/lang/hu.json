@@ -8810,6 +8810,7 @@
     "state_available": "Szabad",
     "state_busy": "Hívásban",
     "state_logged_out": "Kijelentkezve",
+    "state_no_device": "Bejelentkezve, nincs online eszköz",
     "state_on_break": "Szüneten",
     "state_ringing": "Cseng",
     "state_wrap_up": "Utómunka",

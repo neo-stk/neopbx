@@ -8810,6 +8810,7 @@
     "state_available": "여유",
     "state_busy": "통화 중",
     "state_logged_out": "로그아웃됨",
+    "state_no_device": "로그인됨, 온라인 기기 없음",
     "state_on_break": "휴식 중",
     "state_ringing": "울리는 중",
     "state_wrap_up": "후처리 중",

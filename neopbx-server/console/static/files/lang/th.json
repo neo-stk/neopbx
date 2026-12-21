@@ -8810,6 +8810,7 @@
     "state_available": "ว่าง",
     "state_busy": "อยู่ในสาย",
     "state_logged_out": "ลงชื่อออกแล้ว",
+    "state_no_device": "เข้าสู่ระบบแล้ว ไม่มีอุปกรณ์ออนไลน์",
     "state_on_break": "พักอยู่",
     "state_ringing": "กำลังดัง",
     "state_wrap_up": "สรุปงานหลังวางสาย",

@@ -8810,6 +8810,7 @@
     "state_available": "Wolny",
     "state_busy": "W rozmowie",
     "state_logged_out": "Wylogowany",
+    "state_no_device": "Zalogowany, brak urządzenia online",
     "state_on_break": "Na przerwie",
     "state_ringing": "Dzwoni",
     "state_wrap_up": "Obsługa po rozmowie",

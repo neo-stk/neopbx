@@ -8810,6 +8810,7 @@
     "state_available": "Liber",
     "state_busy": "În apel",
     "state_logged_out": "Deconectat",
+    "state_no_device": "Conectat, niciun dispozitiv online",
     "state_on_break": "În pauză",
     "state_ringing": "Sună",
     "state_wrap_up": "Post-apel",

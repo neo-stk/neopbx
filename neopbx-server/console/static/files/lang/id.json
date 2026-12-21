@@ -8810,6 +8810,7 @@
     "state_available": "Bebas",
     "state_busy": "Dalam panggilan",
     "state_logged_out": "Keluar",
+    "state_no_device": "Masuk, tidak ada perangkat yang online",
     "state_on_break": "Istirahat",
     "state_ringing": "Berdering",
     "state_wrap_up": "Pekerjaan pasca panggilan",

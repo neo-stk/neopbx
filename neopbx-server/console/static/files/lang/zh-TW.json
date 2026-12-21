@@ -8810,6 +8810,7 @@
     "state_available": "空閒",
     "state_busy": "通話中",
     "state_logged_out": "已登出",
+    "state_no_device": "已登入，沒有裝置在線",
     "state_on_break": "休息中",
     "state_ringing": "響鈴中",
     "state_wrap_up": "話後處理",

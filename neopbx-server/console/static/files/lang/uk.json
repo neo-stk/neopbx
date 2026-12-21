@@ -8810,6 +8810,7 @@
     "state_available": "Вільний",
     "state_busy": "Розмовляє",
     "state_logged_out": "Вийшов",
+    "state_no_device": "Увійшов, немає пристрою в мережі",
     "state_on_break": "На перерві",
     "state_ringing": "Дзвонить",
     "state_wrap_up": "Обробка після дзвінка",

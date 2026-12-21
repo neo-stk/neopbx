@@ -8810,6 +8810,7 @@
     "state_available": "متاح",
     "state_busy": "في مكالمة",
     "state_logged_out": "مسجّل الخروج",
+    "state_no_device": "مسجّل الدخول، لا يوجد جهاز متصل",
     "state_on_break": "في استراحة",
     "state_ringing": "يرنّ",
     "state_wrap_up": "إنهاء المهام",

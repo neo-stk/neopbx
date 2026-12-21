@@ -8810,6 +8810,7 @@
     "state_available": "Libre",
     "state_busy": "En llamada",
     "state_logged_out": "Sin sesión",
+    "state_no_device": "Con sesión iniciada, ningún dispositivo en línea",
     "state_on_break": "En pausa",
     "state_ringing": "Sonando",
     "state_wrap_up": "Tareas posteriores",

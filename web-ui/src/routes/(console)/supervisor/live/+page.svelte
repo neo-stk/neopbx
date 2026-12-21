@@ -51,7 +51,7 @@
 	import { MODE_KEY } from '#lib/supervisor/forms.ts';
 	import { listenIn } from '#lib/supervisor/listen.ts';
 	import PeopleSheet from '#lib/supervisor/PeopleSheet.svelte';
-	import { AGENT_STATE_KEY, hasChats } from '#lib/queues/queues.ts';
+	import { AGENT_STATE_KEY, hasChats, ownQueueStateKey } from '#lib/queues/queues.ts';
 	import type { AgentState } from '#lib/api/queues.ts';
 	import {
 		activeCallsForBoard,
@@ -1463,9 +1463,7 @@
 														</span>
 														<span class="own-queue-sub num">
 															{[
-																aq.logged_in && aq.state
-																	? t(AGENT_STATE_KEY[aq.state as AgentState])
-																	: t('switchboard.agent_off'),
+																t(ownQueueStateKey(aq)),
 																aq.waiting !== null
 																	? t(
 																			pluralKey(
