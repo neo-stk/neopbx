@@ -5,6 +5,7 @@
  */
 
 import type { Bridge, BridgeStatus } from '#lib/api/bridges.ts';
+import type { MediaCodec } from '#lib/api/media.ts';
 
 export const MODE_KEY: Readonly<Record<Bridge['mode'], string>> = {
 	accept: 'bridges.mode_accept',
@@ -23,6 +24,14 @@ export const LINK_TONE: Readonly<Record<BridgeStatus['link'], 'good' | 'danger' 
 	down: 'danger',
 	unknown: 'neutral'
 };
+
+/** The codecs a bridge may name (bridges.Codecs), in the order it uses when none is chosen */
+export const BRIDGE_CODECS: readonly MediaCodec[] = ['opus', 'g722', 'alaw', 'ulaw', 'gsm'].map((name) => ({
+	name,
+	transcoded: true,
+	browsers: true,
+	wideband: name === 'opus' || name === 'g722'
+}));
 
 /** Where the other server is: its address, or that it registers here */
 export function otherSide(
