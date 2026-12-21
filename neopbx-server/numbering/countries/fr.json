@@ -36,7 +36,24 @@
     {"number": "115", "emergency": true, "note": "Social emergencies, Samu social (Arcep decision 2022-2372, annex); on the emergency list, so routed as an emergency number and hidden (P92)"},
     {"number": "119", "emergency": true, "note": "Children in danger (Arcep decision 2022-2372, annex); on the emergency list, so routed as an emergency number and hidden (P92)"},
     {"number": "116000", "emergency": true, "note": "Missing children (Arcep decision 2022-2372, annex); on the emergency list, so routed as an emergency number and hidden (P92)"},
-    {"number": "116117", "emergency": true, "note": "Out-of-hours medical care (Arcep decision 2022-2372, annex); on the emergency list, so routed as an emergency number and hidden (P92)"}
+    {"number": "116117", "emergency": true, "note": "Out-of-hours medical care (Arcep decision 2022-2372, annex); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "3018", "note": "e-Enfance, cyber-harassment of young people (Ministry of the Interior, national useful numbers)"},
+    {"number": "3040", "note": "Students in distress (Ministry of the Interior, national useful numbers)"},
+    {"number": "3039", "note": "Legal access line, numéro unique d'accès au droit, a counselling line (Ministry of the Interior, national useful numbers)"},
+    {"number": "0800005696", "note": "Radicalisation, for families and friends (Ministry of the Interior, national useful numbers)"},
+    {"number": "0800231313", "note": "Drogues info service (Ministry of the Interior, national useful numbers)"},
+    {"number": "0974751313", "note": "Joueurs info service (Ministry of the Interior, national useful numbers)"},
+    {"number": "3989", "note": "Tabac info service (Ministry of the Interior, national useful numbers)"},
+    {"number": "0980980930", "note": "Alcool info service (Ministry of the Interior, national useful numbers)"},
+    {"number": "0241482121", "note": "Poison centre Angers (Ministry of the Interior, national useful numbers)"},
+    {"number": "0556964080", "note": "Poison centre Bordeaux (Ministry of the Interior, national useful numbers)"},
+    {"number": "0800595959", "note": "Poison centre Lille (Ministry of the Interior, national useful numbers)"},
+    {"number": "0491752525", "note": "Poison centre Marseille (Ministry of the Interior, national useful numbers)"},
+    {"number": "0383225050", "note": "Poison centre Nancy (Ministry of the Interior, national useful numbers)"},
+    {"number": "0140054848", "note": "Poison centre Paris (Ministry of the Interior, national useful numbers)"},
+    {"number": "0388373737", "note": "Poison centre Strasbourg (Ministry of the Interior, national useful numbers); the poison centres' network page no longer lists it"},
+    {"number": "0561777447", "note": "Poison centre Toulouse (Ministry of the Interior, national useful numbers)"},
+    {"number": "0472116911", "note": "Poison centre Lyon (the poison centres' network page; the ministry's page has 04 75 11 69 11, a typo left out)"}
   ],
   "short_numbers": [
     {"prefix": "118", "digits": 6, "note": "Directory enquiries (118 XYZ)"},
@@ -66,6 +83,7 @@
     {"url": "https://www.arcep.fr/uploads/tx_gsavis/22-2372.pdf", "read_date": "2026-12-10"},
     {"url": "https://www.arcep.fr/uploads/tx_gsavis/18-0881.pdf", "read_date": "2026-12-10"},
     {"url": "https://assistancepro.orange.fr/telephone_fixe/afficher_ou_masquer_un_numero_d_appel/fixe_classique/masquer_votre_numero_avec_le_secret_appel_par_appel-395420", "read_date": "2026-12-10"},
-    {"url": "https://www.masecurite.interieur.gouv.fr/fr/fiches-pratiques/famille-et-aides-aux-victimes/numeros-utiles-nationaux", "read_date": "2026-12-11"}
+    {"url": "https://www.masecurite.interieur.gouv.fr/fr/fiches-pratiques/famille-et-aides-aux-victimes/numeros-utiles-nationaux", "read_date": "2026-12-11"},
+    {"url": "https://centres-antipoison.net/", "read_date": "2026-12-11"}
   ]
 }

@@ -198,3 +198,63 @@ func TestHelpLineSearchIgnoresTimesAndIDsButKeepsNumbers(t *testing.T) {
 		t.Errorf("found the number %d times, want the journal leg, caller ID, DID and live call", count)
 	}
 }
+
+// A phone at a French site of a German server dials 03919 (#2477): the
+// French help line 3919, which a German server would read as the national
+// number 03919. It leaves as 3919 over the line of the site's department
+// (the registration trunk), not over the line of the outbound rule (the
+// address trunk), the help line answers, and the journal keeps no number.
+// The simulator stands in for both carriers; no call leaves the sandbox.
+func TestAHelpLineOfASitesCountryLeavesOnTheSitesLine(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{
+		Country: "DE",
+		Extensions: []calls.Extension{
+			{ID: "alice", Number: "201", Name: "Alice Example", DepartmentID: "d1",
+				Devices: []calls.Device{{ID: "a1", Country: "FR", AtSite: true, SiteDepartment: "d1"}}},
+		},
+		Carrier: &carriersim.Options{Phones: []carriersim.Phone{{User: "helpline-fr", Number: "3919"}}},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			r := calls.SimRouting(p, nil)
+			r.AreaCode = "30"
+			r.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{calls.TrunkAddress}}}
+			r.DepartmentCountry = map[string]string{"d1": "FR"}
+			r.DepartmentEmergency = map[string]engine.EmergencyRoute{"d1": {TrunkID: calls.TrunkRegistration}}
+			return r
+		},
+	})
+	ctx := pbx.WaitRegistered()
+	hl, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "helpline-fr")
+	must(t, err)
+	phone := pbx.Phone("a1")
+	out, err := phone.Dial(ctx, "03919")
+	must(t, err)
+	in, err := hl.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, hl.Tone()))
+	must(t, in.HearsOnly(ctx, phone.Tone()))
+	must(t, out.Hangup(ctx))
+	recs, err := pbx.Carrier.Records(ctx)
+	must(t, err)
+	var pbxCalls []carriersim.Record
+	for _, r := range recs {
+		if r.Source == "pbx" {
+			pbxCalls = append(pbxCalls, r)
+		}
+	}
+	if len(pbxCalls) != 1 || pbxCalls[0].Trunk != carriersim.Registration || pbxCalls[0].Number != "3919" {
+		t.Fatalf("the carrier saw %+v, want one call to 3919 on the site's line", pbxCalls)
+	}
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if !rec.HelpLine || rec.To.Number != "" || rec.OutsideNumber != "" || rec.Outcome != engine.OutcomeAnswered {
+		t.Errorf("record: help line %v, to %+v, outside %q, outcome %s", rec.HelpLine, rec.To, rec.OutsideNumber, rec.Outcome)
+	}
+	all := helpLineSearchText(t, pbx.Journal.All(), pbx.Live())
+	if loc := regexp.MustCompile(`3919`).FindIndex(all); loc != nil {
+		t.Errorf("3919 leaked: ...%s...", all[max(0, loc[0]-100):min(len(all), loc[1]+40)])
+	}
+	pbx.AssertIdle(ctx)
+}

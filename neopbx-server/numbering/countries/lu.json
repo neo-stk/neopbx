@@ -20,7 +20,15 @@
   "help_lines": [
     {"number": "116000", "note": "Hotline for missing children, Office National de l'Enfance (ILR register of 116 numbers)"},
     {"number": "116111", "note": "Helpline for children, Kanner-Jugendtelefon (ILR register of 116 numbers)"},
-    {"number": "116123", "note": "Emotional support helpline, SOS Détresse (ILR register of 116 numbers)"}
+    {"number": "116123", "note": "Emotional support helpline, SOS Détresse (ILR register of 116 numbers)"},
+    {"number": "80025500", "note": "Poison centre, answered by the Belgian centre (Ministry of Health and Social Security, Portail Santé, other emergency numbers)"},
+    {"number": "454545", "note": "SOS Détresse (Ministry of Health and Social Security, Portail Santé, other emergency numbers)"},
+    {"number": "26640555", "note": "Elterentelefon, parents' line (Ministry of Health and Social Security, Portail Santé, other emergency numbers)"},
+    {"number": "12344", "note": "Fraentelefon, women in distress (Ministry of Health and Social Security, Portail Santé, other emergency numbers)"},
+    {"number": "274965", "note": "InfoMann, men in distress (Ministry of Health and Social Security, Portail Santé, other emergency numbers)"},
+    {"number": "24786000", "note": "Senioren-telefon (Ministry of Health and Social Security, Portail Santé, other emergency numbers)"},
+    {"number": "26432432", "note": "SOS Alzheimer (Ministry of Health and Social Security, Portail Santé, other emergency numbers)"},
+    {"number": "20601060", "note": "Helpline of the national centre for victims of violence (Ministry of Health and Social Security, Portail Santé, other emergency numbers)"}
   ],
   "anonymous_prefixes": [],
   "refused_by_default": [
@@ -39,6 +47,7 @@
     {"url": "https://www.ilr.lu/secteurs-activites/communications-electroniques/numerotation/plan-national-numerotation/", "read_date": "2026-12-10"},
     {"url": "https://www.ilr.lu/wp-content/uploads/ilr-telecom-E.164-Number-Ranges-in-use-in-Luxembourg_new.pdf", "read_date": "2026-12-10"},
     {"url": "https://www.ilr.lu/wp-content/uploads/ILR-TELECOM_recommendations-numbering-regulation-and-numbering-plan-luxembourg-.pdf", "read_date": "2026-12-10"},
-    {"url": "https://www.ilr.lu/wp-content/uploads/ILR-TELECOM_registre_public_numeros_services_valeur_sociale_harmonises_europeens.pdf", "read_date": "2026-12-11"}
+    {"url": "https://www.ilr.lu/wp-content/uploads/ILR-TELECOM_registre_public_numeros_services_valeur_sociale_harmonises_europeens.pdf", "read_date": "2026-12-11"},
+    {"url": "https://santesecu.public.lu/fr/urgences-gardes/autres-urgences/", "read_date": "2026-12-21"}
   ]
 }

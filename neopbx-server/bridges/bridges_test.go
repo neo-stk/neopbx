@@ -380,3 +380,36 @@ func TestABridgeWithAnOldPrefixCanStillBeEdited(t *testing.T) {
 		}
 	})
 }
+
+// A change of the server's country is refused while a bridge's prefix
+// would no longer fit the new country, and the refusal names the bridges
+// (#1827): from Germany to Italy a bridge at 3 would take every mobile
+// number, to France it would start 3114 and 3919. A bridge whose prefix
+// did not fit before does not block the change.
+func TestAChangeOfCountryNamesTheBridgesThatNoLongerFit(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.mustCreate(Bridge{Name: "Lyon office", Mode: ModeAddress, Host: "198.51.100.20", Prefix: "3"}, "")
+		f.mustCreate(Bridge{Name: "Hamburg office", Mode: ModeAddress, Host: "198.51.100.21", Prefix: "7"}, "")
+		old := f.mustCreate(Bridge{Name: "Old", Mode: ModeAddress, Host: "198.51.100.22", Prefix: "8"}, "")
+		if _, err := f.db.Exec(f.ctx, `UPDATE bridges SET prefix = '116' WHERE id = ?`, old.ID); err != nil {
+			t.Fatal(err)
+		}
+		country := func(c string) error {
+			return f.db.InTx(f.ctx, func(tx *store.Tx) error { return f.s.SetServerEmergency(f.ctx, tx, c, "", "", "") })
+		}
+		for _, c := range []string{"IT", "FR"} {
+			err := country(c)
+			p, ok := calling.AsProblem(err)
+			if !errors.Is(err, ErrCountryPrefixes) || !ok || p.Vars["bridges"] != "Lyon office (3)" {
+				t.Fatalf("%s: %v %+v, want the change refused naming Lyon office (3)", c, err, p)
+			}
+		}
+		if _, err := f.db.Exec(f.ctx, `UPDATE bridges SET prefix = '5' WHERE name = 'Lyon office'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := country("FR"); err != nil {
+			t.Fatalf("to France with the bridges at 5, 7 and 116: %v", err)
+		}
+	})
+}

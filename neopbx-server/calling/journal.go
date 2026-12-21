@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // Journal is the engine's call journal in the store. Save never waits
@@ -393,7 +394,8 @@ type Call struct {
 }
 
 // dialsHelpLine reports whether a record names a help line of the
-// server's country as the number it dialled: the store's own check, so a
+// server's country, or in E.164 one of a site's own, as the number it
+// dialled: the store's own check, so a
 // path of the engine that missed one still stores no number.
 func dialsHelpLine(ctx context.Context, q store.Querier, r engine.CallRecord) bool {
 	var numbers []string
@@ -418,6 +420,32 @@ func dialsHelpLine(ctx context.Context, q store.Querier, r engine.CallRecord) bo
 	for _, n := range numbers {
 		if _, ok := plan.HelpLine(n); ok {
 			return true
+		}
+	}
+	// A help line of a site's own country goes out in E.164 (#2477): in
+	// that form it is no number of any other country
+	var e164 []string
+	for _, n := range numbers {
+		if strings.HasPrefix(n, "+") {
+			e164 = append(e164, n)
+		}
+	}
+	if len(e164) == 0 {
+		return false
+	}
+	sites, err := SiteCountries(ctx, q)
+	if err != nil {
+		return false
+	}
+	for _, c := range sites {
+		p, err := numbering.Get(c)
+		if err != nil {
+			continue
+		}
+		for _, n := range e164 {
+			if _, ok := p.HelpLine(n); ok {
+				return true
+			}
 		}
 	}
 	return false

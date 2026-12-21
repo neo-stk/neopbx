@@ -24061,7 +24061,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, and with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers; a clash the server holds already does not block it.",
+        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -45009,7 +45009,7 @@
                   },
                   "exposed": {
                     "type": "string",
-                    "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for every one."
+                    "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for the extensions, ring groups, queues, IVR menus and call flows."
                   },
                   "host": {
                     "type": "string",
@@ -45157,7 +45157,7 @@
                   },
                   "exposed": {
                     "type": "string",
-                    "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for every one."
+                    "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for the extensions, ring groups, queues, IVR menus and call flows."
                   },
                   "codecs": {
                     "type": "array",
@@ -45376,7 +45376,7 @@
                   },
                   "exposed": {
                     "type": "string",
-                    "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for every one."
+                    "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for the extensions, ring groups, queues, IVR menus and call flows."
                   },
                   "host": {
                     "type": "string",
@@ -83832,7 +83832,7 @@
           },
           "exposed": {
             "type": "string",
-            "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for every one."
+            "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for the extensions, ring groups, queues, IVR menus and call flows."
           },
           "host": {
             "type": "string",
@@ -83989,7 +83989,7 @@
           },
           "exposed": {
             "type": "string",
-            "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for every one."
+            "description": "The internal numbers calls from the other side may reach, as 200-299,301; empty for the extensions, ring groups, queues, IVR menus and call flows."
           },
           "host": {
             "type": "string",

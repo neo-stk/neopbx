@@ -257,6 +257,18 @@ func TestForwardingSettingsRoundTrip(t *testing.T) {
 		}); !errors.Is(err, forwarding.ErrTargetEmergency) {
 			t.Errorf("an emergency number as mobile: %v", err)
 		}
+		// A help line of the server's country or of a site's own is kept
+		// nowhere, also not as a forwarding target (#2477)
+		if _, err := db.Exec(f.ctx, `INSERT INTO sites (name, country, created_at, updated_at) VALUES ('Lyon', 'FR', ?, ?)`, "2026-12-21T00:00:00Z", "2026-12-21T00:00:00Z"); err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []string{"116123", "+33 3919", "0033 800 23 13 13"} {
+			if err := f.try(func(tx *store.Tx) error {
+				return f.s.UpdateForwarding(f.ctx, tx, f.alice, forwarding.ForwardingChange{MobileNumber: &n})
+			}); !errors.Is(err, forwarding.ErrTargetHelpLine) {
+				t.Errorf("help line %s as mobile: %v", n, err)
+			}
+		}
 	})
 }
 

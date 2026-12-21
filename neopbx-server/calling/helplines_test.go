@@ -80,3 +80,53 @@ func TestTheStoreKeepsNoNumberOfAHelpLine(t *testing.T) {
 		}
 	})
 }
+
+// With a site in France, a record that names one of France's help lines
+// in E.164, the form in which such a line goes out from the site (#2477),
+// is stored without the number even when the engine did not mark it. A
+// French number that is no help line stays.
+func TestTheStoreKeepsNoNumberOfASitesHelpLine(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		if _, err := db.Exec(f.ctx, `INSERT INTO sites (name, country, created_at, updated_at) VALUES ('Lyon', 'FR', ?, ?)`, "2026-12-21T00:00:00Z", "2026-12-21T00:00:00Z"); err != nil {
+			t.Fatal(err)
+		}
+		start := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+		rec := func(id, number string) engine.CallRecord {
+			return engine.CallRecord{ID: id, Direction: engine.DirectionOutbound, DepartmentID: idText(f.main), TrunkID: "1",
+				StartedAt: start, EndedAt: start.Add(time.Minute), Outcome: engine.OutcomeAnswered, EndedBy: engine.EndedByCaller,
+				From: engine.Party{ExtensionID: "7", Extension: "201"}, To: engine.Party{Number: number}, OutsideFor: "7", OutsideNumber: number}
+		}
+		f.tx(func(tx *store.Tx) error {
+			return WriteCalls(f.ctx, tx, []engine.CallRecord{rec("help", "+333919"), rec("plain", "+33123456000")})
+		})
+		help, _, err := GetCall(f.ctx, db, "help")
+		if err != nil || !help.HelpLine || help.ToNumber != "" {
+			t.Errorf("a French help line: %+v %v", help, err)
+		}
+		plain, _, err := GetCall(f.ctx, db, "plain")
+		if err != nil || plain.HelpLine || plain.ToNumber != "+33123456000" {
+			t.Errorf("an ordinary French number: %+v %v", plain, err)
+		}
+	})
+}
+
+// An audit entry of a call started through the API or click to call keeps
+// no number of a help line of a site's own country either (#2477): the
+// entry does not know where the phone is, so any country in use counts.
+func TestAnAuditEntryKeepsNoNumberOfASitesHelpLine(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		if _, err := db.Exec(f.ctx, `INSERT INTO sites (name, country, created_at, updated_at) VALUES ('Lyon', 'FR', ?, ?)`, "2026-12-21T00:00:00Z", "2026-12-21T00:00:00Z"); err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []string{"3919", "39 19", "+333919", "116123"} {
+			if d := AuditNumber(f.ctx, db, nil, n); d["help_line"] != true || d["number"] != nil {
+				t.Errorf("%s: %v", n, d)
+			}
+		}
+		if d := AuditNumber(f.ctx, db, nil, "+493023125991"); d["number"] != "+493023125991" || d["help_line"] != nil {
+			t.Errorf("an ordinary number: %v", d)
+		}
+	})
+}
