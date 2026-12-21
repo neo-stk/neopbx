@@ -432,6 +432,9 @@ What it does:
   a call another device answered or declined ends as answered_elsewhere, so it is no missed call.
 - A call that rings with the header `X-NeoPBX-Take` of a call this device asked to take
   (`expectTake`) is answered at once; a call that moved to another device ends as moved.
+- Noise suppression: the browser's, on by default. The switch under the microphones in the call's
+  Audio sheet opens the microphone again with it off or on, also during calls, and the browser
+  keeps the choice ([#671](https://github.com/neo-stk/neopbx/issues/671)).
 - Audio devices: the microphone can change during a call (the track is replaced, no re-INVITE);
   the speaker and the ring tone's device change with `setSinkId` where the browser has it
   (`can_choose_speaker`).

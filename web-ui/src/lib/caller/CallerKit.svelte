@@ -107,7 +107,6 @@
 	const features: CallFeatures = {
 		record: true,
 		join: true,
-		noise: { on: true },
 		move: true,
 		mini: true,
 		tips: true,
@@ -129,7 +128,6 @@
 		completeTransfer: noop,
 		answerWaiting: noop,
 		declineWaiting: noop,
-		noise: noop,
 		move: noop,
 		moveBack: noop,
 		mini: noop,

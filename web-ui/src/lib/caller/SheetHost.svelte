@@ -205,6 +205,13 @@
 				/>
 			{/each}
 		</Rows>
+		<LineRow
+			label={t('caller.call.noise')}
+			glyph="noise"
+			checked={snap.noise_suppression}
+			onclick={() =>
+				void caller.setNoiseSuppression(!snap.noise_suppression).catch((err) => ui.say(ui.errorText(err)))}
+		/>
 	{:else if kind === 'keypad'}
 		<output class="readout" aria-label={t('caller.dial.tones_sent')}>{ui.dtmf}</output>
 		<Keypad label={t('caller.dial.keys')} small pressed={ui.pressed} onkey={(k) => ui.tone(k)} />

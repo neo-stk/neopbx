@@ -266,6 +266,8 @@ export class Softphone {
 	private speakerId = '';
 	private ringerId = '';
 	private ringMuted = false;
+	/** The browser's noise suppression on the microphone (#671). */
+	private noise = true;
 	private microphones: AudioDevice[] = [];
 	private speakers: AudioDevice[] = [];
 	private listeners = new Set<(s: Snapshot) => void>();
@@ -336,6 +338,7 @@ export class Softphone {
 			microphone_id: this.micId,
 			speaker_id: this.speakerId,
 			ringer_id: this.ringerId,
+			noise_suppression: this.noise,
 			can_choose_speaker: this.deps.media.canChooseSpeaker(),
 			notice: this.notice,
 			emergency_notice: this.emergencyNotice,
@@ -813,7 +816,7 @@ export class Softphone {
 		this.microphone = 'asking';
 		this.emit();
 		try {
-			const stream = await this.deps.media.microphone(this.micId);
+			const stream = await this.deps.media.microphone(this.micId, this.noise);
 			this.micStream = stream;
 			this.microphone = 'granted';
 			for (const t of stream.getAudioTracks()) t.enabled = !this.muted;
@@ -858,6 +861,22 @@ export class Softphone {
 	async selectMicrophone(id: string): Promise<void> {
 		this.micId = id;
 		this.emit();
+		await this.reopenMicrophone();
+	}
+
+	/**
+	 * Turns the browser's noise suppression on or off, also during calls
+	 * (#671): the microphone opens again with it. On by default.
+	 */
+	async setNoiseSuppression(on: boolean): Promise<void> {
+		if (on === this.noise) return;
+		this.noise = on;
+		this.emit();
+		await this.reopenMicrophone();
+	}
+
+	/** Opens the microphone again as chosen, in place of the one the calls send. */
+	private async reopenMicrophone(): Promise<void> {
 		// A request under way opens the microphone chosen before: let it
 		// settle, then open this one in place of it
 		if (this.micOpening) await this.micOpening.catch(() => undefined);

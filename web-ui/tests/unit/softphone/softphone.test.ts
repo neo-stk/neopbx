@@ -809,6 +809,20 @@ describe('calls', () => {
 		expect(phone.snapshot().calls[0]).toMatchObject({ state: 'ended', end: 'remote' });
 	});
 
+	test('noise suppression is on by default; turned off, the microphone opens again without it for every call (#671)', async () => {
+		await registered();
+		await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		expect(phone.snapshot().noise_suppression).toBe(true);
+		expect(r.media.opened[0]!.noiseSuppression).toBe(true);
+		await phone.setNoiseSuppression(false);
+		expect(phone.snapshot().noise_suppression).toBe(false);
+		expect(r.media.opened[1]!.noiseSuppression).toBe(false);
+		expect(s.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
+		expect(r.media.opened[0]!.stream.tracks[0]!.readyState).toBe('ended');
+	});
+
 	test('another microphone replaces the track of every call', async () => {
 		await registered();
 		await phone.call('202');

@@ -687,6 +687,11 @@ test.describe('on a desktop', () => {
 			'aria-checked',
 			'true'
 		);
+		// The browser's noise suppression: on until the person turns it off (#671)
+		const noise = audio.getByRole('switch', { name: 'Noise suppression' });
+		await expect(noise).toHaveAttribute('aria-checked', 'true');
+		await noise.click();
+		await expect(noise).toHaveAttribute('aria-checked', 'false');
 		await audio.getByRole('button', { name: 'Done' }).click();
 		await expectNoAxeViolations(page);
 	});

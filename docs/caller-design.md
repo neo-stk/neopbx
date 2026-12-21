@@ -144,7 +144,7 @@ yet, so the controls stay hidden until they set it.
 | Several devices | `DeskCallStrip` props `device`, `name`, `busy`, `ontake` | a call of another device of the person | the strip above the screen ("In a call on your desk phone, take it here") |
 | Call quality | `CallView.quality: 'unknown' \| 'good' \| 'weak'`, `CallView.weakText` | `quality.ts` from the softphone's numbers (round trip, jitter, loss); the part may replace the thresholds there | the bars, amber with the sentence |
 | Reconnecting | `CallView.reconnectingSeconds: number \| null` | today the softphone's `recovering` state, timed by `ui.recoveringSince` | "Reconnecting, 4 s", controls dimmed, Hang up live |
-| Noise suppression | `CallFeatures.noise: { on: boolean } \| null`, `on.noise()` | the media's suppression setting (#671) | the switch row |
+| Noise suppression | `Snapshot.noise_suppression`, `caller.setNoiseSuppression(on)` | the browser's suppression on the microphone, on unless the person turns it off; kept per browser (#671) | the switch row under the microphones in the Audio sheet |
 | Video | not yet | | a round key in the grid |
 | Fax | `CallFeatures.takeFax: boolean`, `on.takeFax()` | an answered call from outside, for a person with a fax box of their own | the round key "Take as fax" (`POST /api/calls/{id}/fax`) |
 | Fax | `CallView.fax: { direction, box, page } \| null` | the live call data once it says a call is a fax (#1451) | the fax mark instead of the person, "Incoming fax, {box}" and the page; no controls, Hang up stays |

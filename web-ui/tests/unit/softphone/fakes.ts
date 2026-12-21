@@ -289,7 +289,7 @@ export class FakeMedia implements Media {
 		for (const w of this.waiting.splice(0))
 			w.reject(Object.assign(new Error('NotAllowedError'), { name: 'NotAllowedError' }));
 	}
-	opened: { deviceId: string; stream: FakeStream }[] = [];
+	opened: { deviceId: string; stream: FakeStream; noiseSuppression?: boolean }[] = [];
 	outputs: FakeOutput[] = [];
 	tones: { kind: ToneKind; deviceId: string; stopped: boolean }[] = [];
 	deviceListeners: (() => void)[] = [];
@@ -311,12 +311,12 @@ export class FakeMedia implements Media {
 		this.cameras.push(t);
 		return { getVideoTracks: () => [t], getTracks: () => [t] } as unknown as MediaStream;
 	}
-	async microphone(deviceId: string) {
+	async microphone(deviceId: string, noiseSuppression?: boolean) {
 		if (this.next === 'pending')
 			return new Promise<MediaStream>((resolve, reject) => this.waiting.push({ resolve, reject, deviceId }));
 		if (this.next !== 'ok') throw Object.assign(new Error(this.next), { name: this.next });
 		const stream = new FakeStream(deviceId || 'default');
-		this.opened.push({ deviceId, stream });
+		this.opened.push({ deviceId, stream, noiseSuppression });
 		return stream as unknown as MediaStream;
 	}
 	silences: { stream: FakeStream; stopped: boolean }[] = [];
