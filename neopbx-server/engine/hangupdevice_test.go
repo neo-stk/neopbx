@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
@@ -63,4 +64,25 @@ func TestHangUpDeviceLeavesACallThatRingsAndCancelsOneItDials(t *testing.T) {
 		t.Error("the callee rings on after its caller is gone")
 	}
 	s.assertClean()
+}
+
+// An emergency call is never hung up because a socket closed, neither while
+// it rings nor once the service answered.
+func TestHangUpDeviceNeverEndsAnEmergencyCall(t *testing.T) {
+	h := newRoutingHarness(t)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 5 * time.Second})
+	h.a1.Dial("112")
+	h.settle()
+	for _, when := range []string{"ringing", "answered"} {
+		if live := h.liveCalls(); len(live) != 1 {
+			t.Fatalf("%s: live calls %+v", when, live)
+		}
+		if n := hangUpDevice(t, h.harness, "a1"); n != 0 {
+			t.Errorf("%s: hung up %d legs of an emergency call", when, n)
+		}
+		if live := h.liveCalls(); len(live) != 1 {
+			t.Fatalf("%s: the emergency call ended", when)
+		}
+		h.advance(6 * time.Second)
+	}
 }

@@ -80,7 +80,8 @@ func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error
 // tab, a session that ended): the client can no longer send its BYE, and
 // Asterisk would hold the far side until its audio timeout (#1834). A call
 // that only rings on the device is left alone: it goes on ringing on the
-// person's other devices.
+// person's other devices. An emergency call is never ended here: it stays up
+// as long as Asterisk keeps it.
 func (e *Engine) HangUpDevice(ctx context.Context, deviceID string) (int, error) {
 	n := 0
 	err := e.inLoop(ctx, func() error {
@@ -89,7 +90,7 @@ func (e *Engine) HangUpDevice(ctx context.Context, deviceID string) (int, error)
 		}
 		var failed error
 		for _, c := range e.calls {
-			if c.ended {
+			if c.ended || c.rec.Emergency {
 				continue
 			}
 			for _, l := range c.legs {
