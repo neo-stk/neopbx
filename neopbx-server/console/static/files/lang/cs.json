@@ -1123,7 +1123,7 @@
     "transport_invalid": "Transport je udp, tcp nebo tls; ws jen pro webová a aplikační zařízení.",
     "trunk_fixed": "Trunk si ponechává šablonu i oddělení. Jeho čísla změň v části Příchozí hovory.",
     "trunk_host_is_local": "Server nebo adresa operátora vede na tento server nebo na adresu, ze které žádný operátor nevolá, například 127.0.0.1. Zadej adresu operátora.",
-    "trunk_in_use": "cs",
+    "trunk_in_use": "Trunk má ještě čísla nebo je tísňovým trunkem. Nejdřív je přesuň.",
     "trunk_invalid": "Nastavení trunku je neúplné nebo neplatné. Zkontroluj pole šablony, hostitele a heslo.",
     "trunk_name_taken": "Jiný trunk má tento název.",
     "trunk_not_assigned": "Oddělení nesmí tento trunk používat. Nejdřív mu ho přiřaď.",

@@ -1123,7 +1123,7 @@
     "transport_invalid": "Transport to udp, tcp lub tls; ws tylko dla urządzeń web i app.",
     "trunk_fixed": "Trunk zachowuje szablon i dział. Jego numery zmienisz w sekcji Połączenia przychodzące.",
     "trunk_host_is_local": "Serwer lub adres operatora prowadzi do tego serwera albo do adresu, z którego nie dzwoni żaden operator, np. 127.0.0.1. Wpisz adres operatora.",
-    "trunk_in_use": "pl",
+    "trunk_in_use": "Trunk ma jeszcze numery lub jest trunkiem alarmowym. Najpierw je przenieś.",
     "trunk_invalid": "Ustawienia trunka są niepełne lub nieprawidłowe. Sprawdź pola szablonu, hosta i hasło.",
     "trunk_name_taken": "Inny trunk ma tę nazwę.",
     "trunk_not_assigned": "Dział nie może używać tego trunka. Najpierw mu go przypisz.",

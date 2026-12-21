@@ -1123,7 +1123,7 @@
     "transport_invalid": "Transportul este udp, tcp sau tls; ws doar pentru dispozitive web și app.",
     "trunk_fixed": "Trunchiul își păstrează șablonul și departamentul. Schimbă numerele lui la Apeluri primite.",
     "trunk_host_is_local": "Serverul sau o adresă a operatorului duce chiar la acest server sau la o adresă de unde nu sună niciun operator, de exemplu 127.0.0.1. Introdu adresa operatorului.",
-    "trunk_in_use": "ro",
+    "trunk_in_use": "Trunchiul are încă numere atribuite sau este folosit pentru apeluri de urgență. Mută mai întâi numerele sau ruta de urgență.",
     "trunk_invalid": "Setările trunchiului sunt incomplete sau nevalide. Verifică câmpurile șablonului, gazda și parola.",
     "trunk_name_taken": "Există deja un trunchi cu acest nume.",
     "trunk_not_assigned": "Departamentul nu poate folosi acest trunchi. Atribuie-i mai întâi trunchiul.",

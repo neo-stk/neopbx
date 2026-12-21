@@ -196,7 +196,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		page
 	}) => {
 		await open(page, '/admin/lines/emergency', /^(Lines|Emergency)$/);
-		await expect(page.getByText('110, 112')).toBeVisible();
+		await expect(page.getByText('110 and 112')).toBeVisible();
 		await expect(page.getByText('Germany')).toBeVisible();
 		// What an emergency call does, from the engine's own decision: the
 		// chosen line is off, and Sales has its own line (also off) and number

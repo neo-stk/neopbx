@@ -1123,7 +1123,7 @@
     "transport_invalid": "Transporten är udp, tcp eller tls; ws bara för webb- och appenheter.",
     "trunk_fixed": "En trunk behåller sin mall och sin avdelning. Ändra dess nummer under Inkommande samtal.",
     "trunk_host_is_local": "Servern eller en operatörsadress leder till den här servern själv eller till en adress som ingen operatör ringer från, till exempel 127.0.0.1. Ange operatörens adress.",
-    "trunk_in_use": "sv",
+    "trunk_in_use": "Trunken har fortfarande nummer eller är nödtrunken. Flytta dem först.",
     "trunk_invalid": "Trunkens inställningar är ofullständiga eller ogiltiga. Kontrollera mallens fält, värden och lösenordet.",
     "trunk_name_taken": "En annan trunk har det namnet.",
     "trunk_not_assigned": "Avdelningen får inte använda trunken. Tilldela den trunken först.",

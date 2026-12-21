@@ -1123,7 +1123,7 @@
     "transport_invalid": "The transport is udp, tcp or tls; ws only for web and app devices.",
     "trunk_fixed": "A trunk keeps its template and its department. Change its numbers under Incoming calls.",
     "trunk_host_is_local": "The server or a provider address leads to this server itself or to an address no provider calls from, such as 127.0.0.1. Enter the provider's address.",
-    "trunk_in_use": "en",
+    "trunk_in_use": "The trunk still has numbers or is the emergency trunk. Move them first.",
     "trunk_invalid": "The trunk's settings are not complete or not valid. Check the template's fields, the host and the password.",
     "trunk_name_taken": "Another trunk has this name.",
     "trunk_not_assigned": "The department may not use this trunk. Assign the trunk to it first.",
