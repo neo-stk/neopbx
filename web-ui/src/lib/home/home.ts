@@ -393,6 +393,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_plain_http_detail', { port: d.port ?? '' }),
 				actionLabel: t('home.att_plain_http_action')
 			};
+		case 'devices_without_tls':
+			return {
+				title: tn('home.att_devices_without_tls_one', 'home.att_devices_without_tls_other', item.count),
+				detail: t('home.att_devices_without_tls_detail'),
+				actionLabel: t('home.att_cert_action')
+			};
 		case 'appliance_security_updates':
 			return {
 				title: tn(

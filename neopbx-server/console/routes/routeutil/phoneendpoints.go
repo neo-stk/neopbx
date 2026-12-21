@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
@@ -14,17 +15,30 @@ import (
 // tells them to fetch their files again, so a phone does what its
 // endpoint in Asterisk does (#436). Take Before and After in the change's
 // transaction and Resync after it.
-type PhoneEndpoints struct{ was, is map[string]string }
+type PhoneEndpoints struct {
+	offer   astconf.Offer
+	was, is map[string]string
+}
+
+// PhoneEndpointsOf starts a PhoneEndpoints under the transports the
+// server offers now (calling.Store.Offer).
+func PhoneEndpointsOf(d *kit.Deps) *PhoneEndpoints {
+	p := &PhoneEndpoints{offer: astconf.Offer{UDP: true, TCP: true, TLS: true}}
+	if d.Calling != nil {
+		p.offer = d.Calling.Offer()
+	}
+	return p
+}
 
 // Before reads the phones' endpoints before the change.
 func (p *PhoneEndpoints) Before(ctx context.Context, q store.Querier) (err error) {
-	p.was, err = mediaconf.PhoneEndpoints(ctx, q)
+	p.was, err = mediaconf.PhoneEndpoints(ctx, q, p.offer)
 	return err
 }
 
 // After reads them after the change.
 func (p *PhoneEndpoints) After(ctx context.Context, q store.Querier) (err error) {
-	p.is, err = mediaconf.PhoneEndpoints(ctx, q)
+	p.is, err = mediaconf.PhoneEndpoints(ctx, q, p.offer)
 	return err
 }
 

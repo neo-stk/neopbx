@@ -864,6 +864,46 @@ func Defaults() Config {
 	}
 }
 
+// Offer is which SIP transports the server offers devices.
+type Offer struct{ UDP, TCP, TLS bool }
+
+// Offers is what the system's listeners offer.
+func (s System) Offers() Offer {
+	return Offer{UDP: s.UDP.Enabled, TCP: s.TCP.Enabled, TLS: s.TLS.Enabled}
+}
+
+// DeviceTransport is the transport a device set to t runs on: t while the
+// server offers it, else UDP, else TCP. A device set to TLS runs on UDP
+// while SIP over TLS is off (no certificate for Asterisk yet), and its
+// phone's file says the same (mediaconf.DeviceEndpoint); the setting
+// itself stays (#2573). WebSocket and a transport nothing can replace
+// stay t.
+func (o Offer) DeviceTransport(t Transport) Transport {
+	switch t {
+	case TransportUDP:
+		if o.UDP {
+			return t
+		}
+	case TransportTCP:
+		if o.TCP {
+			return t
+		}
+	case TransportTLS:
+		if o.TLS {
+			return t
+		}
+	default:
+		return t
+	}
+	switch {
+	case o.UDP:
+		return TransportUDP
+	case o.TCP:
+		return TransportTCP
+	}
+	return t
+}
+
 // ReachesIPv6 reports whether requests on the transport can go to an IPv6
 // address: the IPv6 transports exist (IPv6Address), or the transport's
 // listener is bound to an IPv6 address itself.

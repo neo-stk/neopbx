@@ -669,7 +669,7 @@ func (h *handlers) updateDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.apply(&dev)
-	var phones routeutil.PhoneEndpoints
+	phones := routeutil.PhoneEndpointsOf(h.d)
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
 		if err := phones.Before(r.Context(), tx); err != nil {
 			return err

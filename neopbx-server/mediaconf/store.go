@@ -71,6 +71,23 @@ type Settings struct {
 	// ToneZone is the zone of the call progress tones; "" follows the
 	// server's country.
 	ToneZone string
+	// Offer is which SIP transports the server offers devices now
+	// (calling.Store.Offer); nil when Load's sealer does not say, and then
+	// each device runs on its own transport.
+	Offer *astconf.Offer
+}
+
+// Offerer says which SIP transports the server offers devices now
+// (*calling.Store is one).
+type Offerer interface{ Offer() astconf.Offer }
+
+// transport is the transport a device set to t runs on under the offer
+// (astconf.Offer.DeviceTransport); t itself without one.
+func transport(t string, o *astconf.Offer) string {
+	if o == nil {
+		return t
+	}
+	return string(o.DeviceTransport(astconf.Transport(t)))
 }
 
 // Profile returns the effective default of a target: the built-in one
@@ -177,6 +194,10 @@ func Load(ctx context.Context, q store.Querier, s Sealer) (Settings, error) {
 	var err error
 	if out.Kinds, err = loadKinds(ctx, q); err != nil {
 		return out, err
+	}
+	if o, ok := s.(Offerer); ok {
+		offer := o.Offer()
+		out.Offer = &offer
 	}
 	for key, dst := range map[string]*string{KeySTUN: &out.STUNServer, KeyTURN: &out.TURNServer, KeyTURNUser: &out.TURNUsername,
 		KeyToneZone: &out.ToneZone, KeyTURNTLS: &out.TURNTLSServer} {

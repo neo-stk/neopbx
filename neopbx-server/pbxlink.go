@@ -96,6 +96,15 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	}, password)
 	if tlsSource != nil {
 		source.Add(pbx.TLSPart{Source: tlsSource})
+		// A device set to TLS runs on UDP while Asterisk has no
+		// certificate, in Asterisk and in its phone's file (#2573)
+		calls.SetOffer(func() astconf.Offer {
+			o := astconf.Defaults().System.Offers()
+			_, _, o.TLS = tlsSource.AsteriskTLS()
+			return o
+		})
+	} else {
+		calls.SetOffer(func() astconf.Offer { return astconf.Defaults().System.Offers() })
 	}
 	// Core calling writes its devices, trunks and failsafe into the
 	// configuration and gives the engine its directory and journal.
@@ -211,6 +220,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// those restrictions and the bridges.
 	held := mediaconf.NewRestrictions(ctx, db, calls)
 	calls.OnChange(held.Reload)
+	// A device that needs TLS is held to emergency calls while it runs
+	// on another transport (#2573)
+	calls.OnOffer(func(astconf.Offer) { held.Reload() })
 	routing := bridges.NewRouting(ctx, held.Routing(calls.Directory()), db)
 	calls.OnChange(routing.Reload)
 	// Callers reach video meetings through a destination kind of their

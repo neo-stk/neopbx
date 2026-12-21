@@ -187,7 +187,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var saved mediaconf.Settings
-	var phones routeutil.PhoneEndpoints
+	phones := routeutil.PhoneEndpointsOf(h.d)
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := phones.Before(ctx, tx); err != nil {
 			return err
@@ -294,7 +294,7 @@ func (h *handlers) setOverride(w http.ResponseWriter, r *http.Request, target st
 		return
 	}
 	ctx := r.Context()
-	var phones routeutil.PhoneEndpoints
+	phones := routeutil.PhoneEndpointsOf(h.d)
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := phones.Before(ctx, tx); err != nil {
 			return err
@@ -327,7 +327,7 @@ func (h *handlers) removeOverride(w http.ResponseWriter, r *http.Request, target
 		return
 	}
 	ctx := r.Context()
-	var phones routeutil.PhoneEndpoints
+	phones := routeutil.PhoneEndpointsOf(h.d)
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := phones.Before(ctx, tx); err != nil {
 			return err

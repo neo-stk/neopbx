@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -103,6 +104,11 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	h := &handlers{d: d, a: a, svc: svc, logins: siplogins.For(d)}
 	d.TellPhones = h.tellPhones
 	d.ResyncPhones = h.resyncPhones
+	// A phone moves with its device's endpoint when SIP over TLS comes on
+	// or goes off, and after an update that moved it (#2573)
+	if of, ok := svc.Store.(oldFiles); ok && d.Calling != nil {
+		d.Calling.OnOffer(func(o astconf.Offer) { h.tellOldFiles(of, o) })
+	}
 	d.Router.Get(prov.URLPrefix+"{id}/{token}/{file}", h.phoneFile)
 	d.Router.Get(prov.URLPrefix+prov.MACFolder+"/{file}", h.phoneFile)
 

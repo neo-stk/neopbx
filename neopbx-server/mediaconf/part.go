@@ -129,9 +129,10 @@ type Endpoint struct {
 }
 
 // DeviceEndpoint reads what a device's endpoint does from the store, by
-// the same rules the Part writes it with; ErrNotFound when there is no
-// such device.
-func DeviceEndpoint(ctx context.Context, q store.Querier, id int64) (Endpoint, error) {
+// the same rules the Part writes it with, under the transports the server
+// offers now (calling.Store.Offer): a device set to TLS runs on UDP while
+// SIP over TLS is off (#2573). ErrNotFound when there is no such device.
+func DeviceEndpoint(ctx context.Context, q store.Querier, offer astconf.Offer, id int64) (Endpoint, error) {
 	devices, err := readDevices(ctx, q, id)
 	if err != nil {
 		return Endpoint{}, err
@@ -144,12 +145,13 @@ func DeviceEndpoint(ctx context.Context, q store.Querier, id int64) (Endpoint, e
 	if err != nil {
 		return Endpoint{}, err
 	}
-	return endpointOf(row, Settings{Kinds: kinds}), nil
+	return endpointOf(row, Settings{Kinds: kinds, Offer: &offer}), nil
 }
 
 func endpointOf(row deviceRow, s Settings) Endpoint {
-	d := astconf.Device{Transport: astconf.Transport(row.transport), WebRTC: row.transport == string(astconf.TransportWS)}
-	out := Endpoint{Transport: row.transport, SRTP: Off}
+	t := transport(row.transport, s.Offer)
+	d := astconf.Device{Transport: astconf.Transport(t), WebRTC: row.transport == string(astconf.TransportWS)}
+	out := Endpoint{Transport: t, SRTP: Off}
 	if out.Held = ApplyDevice(&d, s.Profile(row.kind).Over(row.override)); out.Held != "" {
 		return out
 	}
@@ -333,7 +335,8 @@ func HeldNow(ctx context.Context, q store.Querier, s Settings) ([]Held, error) {
 	}
 	var cfg astconf.Config
 	for id, d := range devices {
-		cfg.Devices = append(cfg.Devices, astconf.Device{ID: id, Transport: astconf.Transport(d.transport),
+		// The transport the device runs on, as core calling writes it
+		cfg.Devices = append(cfg.Devices, astconf.Device{ID: id, Transport: astconf.Transport(transport(d.transport, s.Offer)),
 			WebRTC: d.transport == string(astconf.TransportWS)})
 	}
 	for id, t := range trunks {
@@ -499,11 +502,14 @@ func (rr *restrictedRouting) Routing(ctx context.Context) (*engine.Routing, erro
 	return out, nil
 }
 
-// PhoneEndpoints names, for each provisioned phone, what the endpoints of
-// its devices (its own and its DECT handsets') do: the transport and SRTP
-// its files carry (#436). Taken before and after a change, the phones whose
-// entry differs must fetch their files again (ChangedPhones).
-func PhoneEndpoints(ctx context.Context, q store.Querier) (map[string]string, error) {
+// PhoneEndpoints names, for each provisioned phone, or for the phones
+// given, what the endpoints of its devices (its own and its DECT
+// handsets') do under the offer: the transport and SRTP its files carry
+// (#436). Taken before and after a change, the phones whose entry differs
+// must fetch their files again (ChangedPhones). A phone stores the entry
+// its last fetched file was written for (served_endpoint), so one whose
+// entry differs from that has an old file (#2573).
+func PhoneEndpoints(ctx context.Context, q store.Querier, offer astconf.Offer, phones ...int64) (map[string]string, error) {
 	devices, err := readDevices(ctx, q)
 	if err != nil {
 		return nil, err
@@ -512,9 +518,17 @@ func PhoneEndpoints(ctx context.Context, q store.Querier) (map[string]string, er
 	if err != nil {
 		return nil, err
 	}
-	s := Settings{Kinds: kinds}
-	rows, err := q.Query(ctx, `SELECT id, device_id FROM phones WHERE device_id IS NOT NULL
-		UNION ALL SELECT phone_id, device_id FROM phone_handsets ORDER BY 1, 2`)
+	s := Settings{Kinds: kinds, Offer: &offer}
+	query := `SELECT id, device_id FROM phones WHERE device_id IS NOT NULL
+		UNION ALL SELECT phone_id, device_id FROM phone_handsets`
+	var args []any
+	if len(phones) > 0 {
+		in, inArgs := store.In(phones)
+		query = `SELECT id, device_id FROM phones WHERE device_id IS NOT NULL AND id IN ` + in + `
+		UNION ALL SELECT phone_id, device_id FROM phone_handsets WHERE phone_id IN ` + in
+		args = append(inArgs, inArgs...)
+	}
+	rows, err := q.Query(ctx, query+` ORDER BY 1, 2`, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -494,6 +494,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'devices_without_tls',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/network#certificate-in-use',
+				details: {}
+			},
+			title: '2 devices set to TLS run without TLS',
+			detail:
+				'These phones run without TLS until the server has its certificate for SIP over TLS. A device that requires encrypted audio takes emergency calls only until then.',
+			action: 'Open certificates'
+		},
+		{
+			item: {
 				kind: 'rtp_too_small',
 				severity: 'warning',
 				count: 1,
