@@ -342,7 +342,8 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 		`GotoIf($["${NPBX_TRUNK}" = ""]?none)`,
 		"Set(CALLERID(num)=${" + EmergencyCallerIDVar + "${NPBX_HOP}})",
 		"Set(CALLERID(num-pres)=allowed)",
-		"Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,i)",
+		`Set(NPBX_RING=${IF($["${` + EmergencyTrunkVar + `$[${NPBX_HOP} + 1]}" = ""]?:30)})`,
+		"Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},${NPBX_RING},i)",
 		`GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`,
 		"Set(NPBX_HOP=$[${NPBX_HOP} + 1])",
 		"Goto(next)",
@@ -355,6 +356,30 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 	// The second trunk has no caller ID of its own: none is set for it.
 	if strings.Contains(route, EmergencyCallerIDVar+"2=") {
 		t.Error("a caller ID for a hop without one")
+	}
+}
+
+// A hop of the failsafe's emergency route rings for the emergency ring
+// time when another hop follows, the last one without a limit (#2264);
+// the time is the configuration's, and Validate refuses one out of range.
+func TestFailsafeEmergencyRingTime(t *testing.T) {
+	cfg := sampleConfig()
+	cfg.Emergency.RingSeconds = 45
+	got := extensionsOf(t, cfg)
+	if !strings.Contains(got, `" = ""]?:45)})`) || strings.Contains(got, `" = ""]?:30)})`) {
+		t.Errorf("the ring time of 45 s is not in the emergency route:\n%s", got)
+	}
+	for _, bad := range []int{MinEmergencyRingSeconds - 1, MaxEmergencyRingSeconds + 1, -5} {
+		cfg.Emergency.RingSeconds = bad
+		if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "emergency.ring_seconds") {
+			t.Errorf("ring seconds %d: %v, want a refusal", bad, err)
+		}
+	}
+	for _, ok := range []int{0, MinEmergencyRingSeconds, MaxEmergencyRingSeconds} {
+		cfg.Emergency.RingSeconds = ok
+		if err := Validate(cfg); err != nil {
+			t.Errorf("ring seconds %d: %v", ok, err)
+		}
 	}
 }
 

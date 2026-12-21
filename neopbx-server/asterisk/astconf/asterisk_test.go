@@ -248,7 +248,8 @@ func TestRealAsterisk(t *testing.T) {
 	// IPv6 transport with audio over IPv6. Nothing is sent to it.
 	cfg.Trunks = append(cfg.Trunks, Trunk{ID: "t6", Mode: TrunkAddress, Host: "2001:db8:100:657::1",
 		Transport: TransportUDP, Codecs: []string{"alaw"}, QualifySeconds: -1})
-	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t2", CallerID: "+49305550100"}}
+	// t6 after t2, so t2 rings for the emergency ring time (#2264).
+	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t2", CallerID: "+49305550100"}, {TrunkID: "t6"}}
 	cfg.InboundFallback.TrunkID = "t2"
 	// A queue login key's hint: a name of digits and stars that follows a
 	// state of its own (#308)
@@ -527,10 +528,12 @@ func TestRealAsterisk(t *testing.T) {
 	for _, want := range []*regexp.Regexp{
 		regexp.MustCompile(`Executing \[110@neopbx-devices:\d+\] Stasis\(.*"neopbx,device"\)`),
 		regexp.MustCompile(`Executing \[110@neopbx-failsafe-emergency:\d+\] Set\(.*"CALLERID\(num\)=\+49305550100"\)`),
-		regexp.MustCompile(`Executing \[110@neopbx-failsafe-emergency:\d+\] Dial\(.*"PJSIP/110@trk-t2,,i[^"]*"\)`),
+		// A hop with another after it rings for the emergency ring time
+		// (#2264).
+		regexp.MustCompile(`Executing \[110@neopbx-failsafe-emergency:\d+\] Dial\(.*"PJSIP/110@trk-t2,30,i[^"]*"\)`),
 		// An outside-line 0 before 112 goes out as 112.
 		regexp.MustCompile(`Executing \[0112@neopbx-failsafe-devices:1\] Goto\(.*"neopbx-failsafe-emergency,112,1"\)`),
-		regexp.MustCompile(`Executing \[112@neopbx-failsafe-emergency:\d+\] Dial\(.*"PJSIP/112@trk-t2,,i[^"]*"\)`),
+		regexp.MustCompile(`Executing \[112@neopbx-failsafe-emergency:\d+\] Dial\(.*"PJSIP/112@trk-t2,30,i[^"]*"\)`),
 		regexp.MustCompile(`Executing \[4930555@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] GotoIf\(.*\?neopbx-failsafe-inbound,s,1"\)`),

@@ -833,8 +833,13 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.section(FailsafeEmergencyContext,
 			"Emergency calls try the trunks of the device's emergency route (set_var on",
 			"its endpoint) or else of the server's, in turn, the next one after any",
-			"failure. Each trunk carries its own caller ID, and they are never anonymous.",
+			"failure or after the ring time; the last one rings on. Each trunk carries",
+			"its own caller ID, and they are never anonymous.",
 		)
+		ring := e.RingSeconds
+		if ring == 0 {
+			ring = DefaultEmergencyRingSeconds
+		}
 		var ppiTrunks []Trunk
 		for _, t := range cfg.Trunks {
 			if t.SendPPI {
@@ -858,15 +863,18 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s${NPBX_HOP}}" = ""]?dial)`, EmergencyCallerIDVar))
 			w.dialplan(fmt.Sprintf(" same => n,Set(CALLERID(num)=${%s${NPBX_HOP}})", EmergencyCallerIDVar))
 			w.dialplan(" same => n(dial),Set(CALLERID(num-pres)=allowed)")
+			// A hop with another after it rings for the ring time, the last
+			// one without a limit (#2264)
+			w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_RING=${IF($["${%s$[${NPBX_HOP} + 1]}" = ""]?:%d)})`, EmergencyTrunkVar, ring))
 			if ppi {
 				// The emergency caller ID in P-Preferred-Identity on the
 				// trunks whose provider reads it there, as the engine
 				// sends it (P42a): the trunk's own extension of
 				// FailsafePPIContext adds it to the new channel
 				w.dialplan(fmt.Sprintf(" same => n,Set(_%s=${%s${NPBX_HOP}})", ppiVar, EmergencyCallerIDVar))
-				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,%sb(%s^${NPBX_TRUNK}^1))", dialOptions, FailsafePPIContext))
+				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},${NPBX_RING},%sb(%s^${NPBX_TRUNK}^1))", dialOptions, FailsafePPIContext))
 			} else {
-				w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},," + dialOptions + ")")
+				w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},${NPBX_RING}," + dialOptions + ")")
 			}
 			w.dialplan(` same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`)
 			w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
