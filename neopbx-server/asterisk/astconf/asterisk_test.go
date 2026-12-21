@@ -534,6 +534,9 @@ func TestRealAsterisk(t *testing.T) {
 		// The next hop comes from the subroutine, which reads the route
 		// on (#2264)
 		regexp.MustCompile(`Executing \[s@neopbx-failsafe-emergency-next:\d+\] Set\(.*"NPBX_TRUNK=trk-t6"\)`),
+		// A line that failed at once is not left: the check reads as a
+		// valid expression, false, on this image (#2264)
+		regexp.MustCompile(`Executing \[s@neopbx-failsafe-emergency-next:1\] GotoIf\(.*"0\?left"\)`),
 		// An outside-line 0 before 112 goes out as 112.
 		regexp.MustCompile(`Executing \[0112@neopbx-failsafe-devices:1\] Goto\(.*"neopbx-failsafe-emergency,112,1"\)`),
 		regexp.MustCompile(`Executing \[112@neopbx-failsafe-emergency:\d+\] Dial\(.*"PJSIP/112@trk-t2,30,i[^"]*"\)`),

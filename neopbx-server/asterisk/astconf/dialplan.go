@@ -865,6 +865,10 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(fmt.Sprintf(` same => n(hop),GotoIf($["${%s${NPBX_HOP}}" = ""]?dial)`, EmergencyCallerIDVar))
 			w.dialplan(fmt.Sprintf(" same => n,Set(CALLERID(num)=${%s${NPBX_HOP}})", EmergencyCallerIDVar))
 			w.dialplan(" same => n(dial),Set(CALLERID(num-pres)=allowed)")
+			// When the Dial starts, for FailsafeEmergencyNextContext to
+			// tell a line that rang out its ring time from one that
+			// refused (DIALEDTIME is empty after an unanswered Dial)
+			w.dialplan(" same => n,Set(NPBX_START=${EPOCH})")
 			if ppi {
 				// The emergency caller ID in P-Preferred-Identity on the
 				// trunks whose provider reads it there, as the engine
@@ -887,13 +891,18 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.section(FailsafeEmergencyNextContext,
 			"The next trunk of an emergency call after one that did not answer, in",
 			"NPBX_TRUNK with its ring time in NPBX_RING; NPBX_TRUNK is empty when none",
-			"is left. A trunk that rang for its ring time is left (NPBX_LEFT), one that",
-			"failed is not. Once the route is through the call goes back to the trunks",
-			"left, in their order, the last one without a ring time; a round over them",
-			"leaves the ones that rang again for the next round.",
+			"is left. Only a trunk that rang until its ring time ran out is left",
+			"(NPBX_LEFT): NOANSWER, and at least the ring time less a second of rounding",
+			"since the Dial began (NPBX_START). One that refused or failed, also with",
+			"NOANSWER (a 480, a hang-up before the answer), is not tried again. Once",
+			"the route is through the call goes back to the trunks left, in their",
+			"order, the last one without a ring time; a round over them leaves the",
+			"ones that rang again for the next round.",
 		)
-		w.dialplan(`exten => s,1,GotoIf($["${DIALSTATUS}" != "NOANSWER" | "${NPBX_RING}" = ""]?next)`)
-		w.dialplan(" same => n,Set(PUSH(NPBX_LEFT)=${NPBX_HOP})")
+		// Each empty variable reads as 0 or "", so the expression stays
+		// valid; should it still fail, GotoIf falls through to next and
+		// the trunk is not dialled again.
+		w.dialplan(`exten => s,1,GotoIf($[("${DIALSTATUS}" = "NOANSWER") & ("${NPBX_RING}" != "") & ("${NPBX_START}" != "") & (0${EPOCH} - 0${NPBX_START} >= 0${NPBX_RING} - 1)]?left)`)
 		w.dialplan(` same => n(next),GotoIf($["${NPBX_PASS}" != ""]?again)`)
 		w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
 		w.dialplan(fmt.Sprintf(" same => n,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", EmergencyTrunkVar))
@@ -911,6 +920,8 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.dialplan(" same => n,Return()")
 		w.dialplan(" same => n(end),Set(NPBX_TRUNK=)")
 		w.dialplan(" same => n,Return()")
+		w.dialplan(" same => n(left),Set(PUSH(NPBX_LEFT)=${NPBX_HOP})")
+		w.dialplan(" same => n,Goto(next)")
 		if ppi {
 			w.section(FailsafePPIContext, "Before an emergency call goes out on a trunk whose provider reads the caller ID",
 				"from P-Preferred-Identity, the header with the emergency caller ID.")
