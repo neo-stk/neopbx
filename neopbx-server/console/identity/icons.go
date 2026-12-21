@@ -9,16 +9,24 @@ import (
 	"encoding/xml"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"image"
+	_ "image/png" // DecodeConfig reads PNG
 	"io"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	_ "golang.org/x/image/webp" // and WebP
 )
 
-// MaxIconBytes is the largest provider icon, in bytes.
-const MaxIconBytes = 128 << 10
+// MaxIconBytes is the largest provider icon, in bytes, and MaxIconSide
+// the longest side of a PNG or WebP icon, in pixels: the sign-in page
+// shows it small (#2531).
+const (
+	MaxIconBytes = 128 << 10
+	MaxIconSide  = 1024
+)
 
 var (
 	ErrIconInvalid  = errors.New("icon_invalid")
@@ -127,6 +135,12 @@ func SetProviderIcon(ctx context.Context, tx *store.Tx, proof signinproof.Proof,
 	contentType := iconType(data)
 	if contentType == "" {
 		return "", ErrIconInvalid
+	}
+	if contentType != "image/svg+xml" {
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+		if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > MaxIconSide || cfg.Height > MaxIconSide {
+			return "", ErrIconInvalid
+		}
 	}
 	sum := sha256.Sum256(data)
 	version := hex.EncodeToString(sum[:])

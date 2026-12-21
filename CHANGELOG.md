@@ -1,6 +1,8 @@
 ## [Unreleased]
 
 ### Changed
+- A sign-in provider's PNG or WebP icon is refused with `icon_invalid` when a side is under 1 or
+  over 1024 pixels (#2531).
 - A caller who came over a bridge and reaches a menu with direct dialling dials only the
   extensions the bridge reaches: its exposed numbers, and those of its department when it is
   limited to one. Other callers dial every extension the menu offers, as before (#2529).

@@ -390,7 +390,8 @@ to upload and preview it. **Remove icon…** clears it after confirmation. Both 
 immediately. A button without an icon shows its label on its own.
 
 The limit is 128 KiB (131,072 bytes). The server checks the PNG signature, the RIFF/WebP header
-or an XML document with an `svg` root in the SVG namespace. SVG documents with a document type
+or an XML document with an `svg` root in the SVG namespace; a PNG or WebP icon must be 1 to 1024
+pixels on each side (`icon_invalid` otherwise). SVG documents with a document type
 or entity references are refused. The browser loads the image from the console in an `img`
 element. Image loading disables SVG scripts and external resources. If someone opens the image
 URL directly, the response policy sandboxes the document, blocks scripts and external resources,

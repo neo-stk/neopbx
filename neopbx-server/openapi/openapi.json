@@ -15346,7 +15346,7 @@
         "operationId": "setOIDCProviderIcon",
         "tags": ["identity"],
         "summary": "Upload a sign-in button icon",
-        "description": "Send the image as the entire request body. The limit is 131072 bytes. The server checks the bytes for SVG, PNG or WebP regardless of the request Content-Type. A browser session needs a step-up. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
+        "description": "Send the image as the entire request body. The limit is 131072 bytes. The server checks the bytes for SVG, PNG or WebP regardless of the request Content-Type; a PNG or WebP icon must be 1 to 1024 pixels on each side (`icon_invalid` otherwise). A browser session needs a step-up. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
