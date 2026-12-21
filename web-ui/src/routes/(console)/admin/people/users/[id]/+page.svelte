@@ -57,8 +57,9 @@
 	import { directNumbers, personTakesFaxes } from '#lib/fax/listen.ts';
 	import { profileForm, profileOf, firstIncomplete, type ProfileForm } from '#lib/forwarding/forwarding.ts';
 	import TargetPicker, { type BoxChoice, type ExtensionChoice } from '#lib/forwarding/TargetPicker.svelte';
-	import { formatPhone, formatWords, timeZones } from '#lib/i18n/format.ts';
+	import { formatWords, timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import { keepEdits } from '#lib/people/people.ts';
 	import PasswordLinkView from '#lib/people/PasswordLinkView.svelte';
@@ -749,9 +750,9 @@
 		const own = dids.filter((d) => d.department_id === values.department_id);
 		return [
 			{ value: '', label: t('extensions.caller_id_main') },
-			...own.map((d) => ({ value: d.number, label: formatPhone(d.number) })),
+			...own.map((d) => ({ value: d.number, label: phoneText(d.number) })),
 			...(values.caller_id && !own.some((d) => d.number === values.caller_id)
-				? [{ value: values.caller_id, label: formatPhone(values.caller_id) }]
+				? [{ value: values.caller_id, label: phoneText(values.caller_id) }]
 				: [])
 		];
 	});
@@ -759,7 +760,7 @@
 		person ? person.user.system_role_label || person.user.memberships[0]?.role_label || '' : ''
 	);
 	const directLine = $derived(
-		person?.direct_numbers?.length ? person.direct_numbers.map((n) => formatPhone(n)).join(', ') : ''
+		person?.direct_numbers?.length ? person.direct_numbers.map((n) => phoneText(n)).join(', ') : ''
 	);
 </script>
 
@@ -1113,7 +1114,7 @@
 					label={t(ownNumbers.length === 1 ? 'fax.switch_person_label_one' : 'fax.switch_person_label_other')}
 					value={personFax}
 					editable={canWrite('number.edit')}
-					covers={formatWords(ownNumbers.map((d) => formatPhone(d.number)))}
+					covers={formatWords(ownNumbers.map((d) => phoneText(d.number)))}
 					turnOn={async () => {
 						const r = keepFax(await setPersonFax(p.user.id));
 						if (!r) throw new Error(t('fax.action_failed'));

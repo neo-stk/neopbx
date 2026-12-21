@@ -34,8 +34,9 @@
 		type ScheduleHoliday,
 		type ScheduleUse
 	} from '#lib/api/schedules.ts';
-	import { formatDate, formatDateTime, formatPhone, regionName } from '#lib/i18n/format.ts';
+	import { formatDate, formatDateTime, regionName } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import WeekEditor from '#lib/officehours/WeekEditor.svelte';
 	import { groupSets, overlaps, rangeProblem, stateTone, zoneNow } from '#lib/officehours/hours.ts';
@@ -238,7 +239,7 @@
 		sms_number: 'officehours.use_sms_number'
 	};
 
-	const useName = (u: ScheduleUse) => (u.kind === 'did' ? formatPhone(u.name) : u.name);
+	const useName = (u: ScheduleUse) => (u.kind === 'did' ? phoneText(u.name) : u.name);
 	/** Numbers and inbound rules leave the office hours here; a menu, a queue or a widget on its own page */
 	const mayStop = (u: ScheduleUse) =>
 		(u.kind === 'did' && canWrite('number.edit')) || (u.kind === 'inbound_rule' && canWrite('route.edit'));
@@ -315,7 +316,7 @@
 	});
 	/** The numbers that follow these hours, for the line by the save button */
 	const usedNumbers = $derived(
-		(schedule?.used_by ?? []).filter((u) => u.kind === 'did').map((u) => formatPhone(u.name))
+		(schedule?.used_by ?? []).filter((u) => u.kind === 'did').map((u) => phoneText(u.name))
 	);
 
 	const facts = $derived(
@@ -395,12 +396,12 @@
 {#snippet uName(u: ScheduleUse)}{#if u.kind === 'ivr_menu'}<a
 			href={link(`/admin/incoming-calls/menus/${encodeURIComponent(u.id)}`)}>{u.name}</a
 		>{:else if u.kind === 'did'}{#if can('number.view')}<a
-				href={link(`/admin/incoming-calls/numbers/${encodeURIComponent(u.id)}`)}>{formatPhone(u.name)}</a
-			>{:else}{formatPhone(u.name)}{/if}{:else if u.kind === 'live_chat_widget' && can('chat.edit')}<a
+				href={link(`/admin/incoming-calls/numbers/${encodeURIComponent(u.id)}`)}>{phoneText(u.name)}</a
+			>{:else}{phoneText(u.name)}{/if}{:else if u.kind === 'live_chat_widget' && can('chat.edit')}<a
 			href={link('/admin/messaging/live-chat')}>{u.name}</a
 		>{:else if u.kind === 'sms_number'}{#if can('chat.edit')}<a href={link('/admin/messaging/sms')}
-				>{formatPhone(u.name)}</a
-			>{:else}{formatPhone(u.name)}{/if}{:else}{u.name}{/if}{/snippet}
+				>{phoneText(u.name)}</a
+			>{:else}{phoneText(u.name)}{/if}{:else}{u.name}{/if}{/snippet}
 
 {#if !allowed}
 	<NoAccess />

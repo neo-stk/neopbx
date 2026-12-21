@@ -23,8 +23,8 @@
 	import { removeDetection, setDetection } from '#lib/api/fax.ts';
 	import { listIncomingPaths, type IncomingPath } from '#lib/api/incoming.ts';
 	import { listTrunks, type Trunk } from '#lib/api/trunks.ts';
-	import { formatPhone } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import PathLine from '#lib/incoming/PathLine.svelte';
 	import { relevantEvent } from '#lib/incoming/live.ts';
 	import { link } from '#lib/nav.ts';
@@ -157,7 +157,7 @@
 	let adding = $state(false);
 
 	async function setFax(p: IncomingPath, on: boolean) {
-		const number = formatPhone(p.number);
+		const number = phoneText(p.number);
 		try {
 			if (on) {
 				const d = await setDetection(p.did_id);
@@ -262,7 +262,7 @@
 							<a class="number-row" href={open(p)}>
 								<span class="number-id">
 									<span class="number-digits"
-										>{formatPhone(p.number)}{#if p.fax_detect}<span
+										>{phoneText(p.number)}{#if p.fax_detect}<span
 												class="fax-mark"
 												title={t('fax.mark_takes_faxes')}
 												><Icon name="fax" /><span class="sr-only">{t('fax.mark_takes_faxes')}</span></span
@@ -275,7 +275,7 @@
 							</a>
 							{#if canEdit}
 								<span class="row-menu">
-									<MenuButton kebab label={t('numbers.actions_for', { number: formatPhone(p.number) })}>
+									<MenuButton kebab label={t('numbers.actions_for', { number: phoneText(p.number) })}>
 										<MenuItem
 											class="act-fax"
 											type="checkbox"

@@ -8,8 +8,9 @@
 	import { deleteInboundRule, listInboundRules, type InboundRule } from '#lib/api/callrules.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDIDs, listDestinations, type DID, type DestinationOption } from '#lib/api/trunks.ts';
-	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
+	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { ltr, phoneText } from '#lib/i18n/phone.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -66,7 +67,7 @@
 
 	const didNumber = (id: string) => {
 		const n = dids.find((d) => d.id === id)?.number;
-		return n ? formatPhone(n) : id;
+		return n ? phoneText(n) : id;
 	};
 
 	let editing = $state<{ rule: InboundRule | null } | null>(null);
@@ -117,7 +118,7 @@
 		? t('callrules.pattern_anonymous')
 		: r.caller_pattern === '*'
 			? t('callrules.pattern_any')
-			: r.caller_pattern}{/snippet}
+			: ltr(r.caller_pattern)}{/snippet}
 {#snippet destCell(r: InboundRule)}{@const o = destinations.find(
 		(x) => x.kind === r.destination.kind && x.id === r.destination.id
 	)}{#if o}{@const p = destinationParts(o)}{t('callrules.dest_option', {

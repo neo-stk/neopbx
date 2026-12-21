@@ -17,8 +17,8 @@
 	import type { ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import type { User } from '#lib/api/users.ts';
 	import { KIND_HINT_KEY, KIND_KEY, mailList } from '#lib/fax/fax.ts';
-	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -138,7 +138,7 @@
 	}
 
 	/** What the box goes out as when the fields stay empty */
-	const faxNumberDefault = $derived(numbers[0] ? formatPhone(numbers[0]) : t('fax.box_fax_number_default'));
+	const faxNumberDefault = $derived(numbers[0] ? phoneText(numbers[0]) : t('fax.box_fax_number_default'));
 	const stationDefault = $derived(
 		form.values.fax_number.trim() || numbers[0] || t('fax.box_fax_number_default')
 	);

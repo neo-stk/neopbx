@@ -10,6 +10,7 @@
 	import { createInboundRule, updateInboundRule, type InboundRule } from '#lib/api/callrules.ts';
 	import type { DID, Destination } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -90,7 +91,10 @@
 		<Field label={t('callrules.did')} error={form.errors.did_id} required width="host">
 			{#snippet children(f)}<Select
 					{...f}
-					options={dids.map((d) => ({ value: d.id, label: d.name ? `${d.number} ${d.name}` : d.number }))}
+					options={dids.map((d) => ({
+						value: d.id,
+						label: d.name ? `${phoneText(d.number)} ${d.name}` : phoneText(d.number)
+					}))}
 					bind:value={form.values.did_id}
 				/>{/snippet}
 		</Field>

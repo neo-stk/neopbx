@@ -137,7 +137,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		await expectNoAxeViolations(page);
 		await page.getByRole('button', { name: 'Add inbound rule' }).click();
 		const sheet = dialog(page, 'Add inbound rule');
-		await sheet.getByLabel(/^Number/).selectOption({ label: '+493023125005 Support hotline' });
+		await sheet.getByLabel(/^Number/).selectOption({ label: '+49 30 23125 005 Support hotline' });
 		await sheet.getByLabel(/^Caller/).fill('+4940*');
 		await sheet.getByLabel(/^Goes to/).selectOption({ label: 'Extension 301, Ben Schulz' });
 		const sent = nextRequest(page, 'POST', /^\/api\/inbound-rules$/);

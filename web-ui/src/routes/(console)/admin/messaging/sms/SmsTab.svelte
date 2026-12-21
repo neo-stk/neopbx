@@ -24,8 +24,9 @@
 	import { allDIDs, type Destination } from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { NOTICE_BOUNDS, noticeMinutesValue } from '#lib/chat/logic.ts';
-	import { formatDuration, formatPhone } from '#lib/i18n/format.ts';
+	import { formatDuration } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -189,7 +190,7 @@
 				.filter((d) => !taken.has(d.id))
 				.map((d) => ({
 					value: d.id,
-					label: d.name ? `${formatPhone(d.number)} ${d.name}` : formatPhone(d.number)
+					label: d.name ? `${phoneText(d.number)} ${d.name}` : phoneText(d.number)
 				}));
 			addDid = dids[0]?.value ?? '';
 		} catch (err) {
@@ -341,11 +342,11 @@
 	]);
 </script>
 
-{#snippet numberCell(n: ChatSMSNumber)}{formatPhone(n.number)}{#if n.did_name}<span class="cell-sub"
+{#snippet numberCell(n: ChatSMSNumber)}{phoneText(n.number)}{#if n.did_name}<span class="cell-sub"
 			>{n.did_name}</span
 		>{/if}{/snippet}
 {#snippet destinationCell(n: ChatSMSNumber)}<DestinationPicker
-		aria-label={`${t('chat.sms.destination')}: ${formatPhone(n.number)}`}
+		aria-label={`${t('chat.sms.destination')}: ${phoneText(n.number)}`}
 		value={n.destination}
 		none={t('chat.sms.no_destination')}
 		onchange={(d) => void setDestination(n, d)}
@@ -496,7 +497,7 @@
 {#if noticeOf}
 	<Dialog
 		open
-		title={t('chat.sms.notice_title', { number: formatPhone(noticeOf.number) })}
+		title={t('chat.sms.notice_title', { number: phoneText(noticeOf.number) })}
 		onclose={() => (noticeOf = null)}
 	>
 		<form
@@ -560,7 +561,7 @@
 {#if hoursOf}
 	<Dialog
 		open
-		title={t('chat.sms.hours_title', { number: formatPhone(hoursOf.number) })}
+		title={t('chat.sms.hours_title', { number: phoneText(hoursOf.number) })}
 		onclose={() => (hoursOf = null)}
 	>
 		<form

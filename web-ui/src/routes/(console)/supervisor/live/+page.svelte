@@ -34,8 +34,9 @@
 		type SupervisorLivePerson,
 		type SupervisorLiveWaiting
 	} from '#lib/api/supervisor.ts';
-	import { formatDuration, formatNumber, formatPhone, formatRelative } from '#lib/i18n/format.ts';
+	import { formatDuration, formatNumber, formatRelative } from '#lib/i18n/format.ts';
 	import { i18n, pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
@@ -427,7 +428,7 @@
 	function callLineOf(activeCall: SupervisorLivePerson['calls'][number]): string {
 		const peer = activeCall.help_line
 			? t('calls.help_line')
-			: activeCall.peer.name || formatPhone(activeCall.peer.number) || t('switchboard.anonymous');
+			: activeCall.peer.name || phoneText(activeCall.peer.number) || t('switchboard.anonymous');
 		const dur = formatTimer(secondsSince(activeCall.since, now));
 		const key = activeCall.on_hold
 			? 'switchboard.call_held'
@@ -472,9 +473,9 @@
 	}
 
 	function sessionNote(s: MonitorSession): string {
-		const target = s.party.name || formatPhone(s.party.number);
+		const target = s.party.name || phoneText(s.party.number);
 		if (!s.own) {
-			const supName = s.supervisor.name || formatPhone(s.supervisor.number);
+			const supName = s.supervisor.name || phoneText(s.supervisor.number);
 			return t('supervisor.live_other_listening', { supervisor: supName, name: target });
 		}
 		if (s.mode === 'whisper') return t('supervisor.live_whispering_note', { name: target });
@@ -531,7 +532,7 @@
 			toast.success(
 				t('queue_monitor.mode_done', {
 					mode: t(MODE_KEY[mode]),
-					name: s.party.name || formatPhone(s.party.number)
+					name: s.party.name || phoneText(s.party.number)
 				})
 			);
 		} catch (err) {
@@ -544,8 +545,8 @@
 	}
 
 	async function onStopSession(s: MonitorSession) {
-		const partyName = s.party.name || formatPhone(s.party.number);
-		const supName = s.supervisor.name || formatPhone(s.supervisor.number);
+		const partyName = s.party.name || phoneText(s.party.number);
+		const supName = s.supervisor.name || phoneText(s.supervisor.number);
 		const ok = await confirm({
 			title: t('queue_monitor.stop_title'),
 			message: t('queue_monitor.stop_confirm', { supervisor: supName, name: partyName }),
@@ -594,7 +595,7 @@
 	async function onPickUpWaiting(w: SupervisorLiveWaiting) {
 		const own = board?.own_extension;
 		if (!own) return;
-		const caller = w.from.name || formatPhone(w.from.number) || t('switchboard.anonymous');
+		const caller = w.from.name || phoneText(w.from.number) || t('switchboard.anonymous');
 		busyKey = `pickup:${w.call_id}`;
 		try {
 			await divertCall(w.call_id, own.number);
@@ -691,7 +692,7 @@
 		try {
 			if (current.kind === 'waiting') {
 				const caller =
-					current.call.from.name || formatPhone(current.call.from.number) || t('switchboard.anonymous');
+					current.call.from.name || phoneText(current.call.from.number) || t('switchboard.anonymous');
 				await divertCall(current.call.call_id, number);
 				toast.success(t('switchboard.sent_done', { call: caller, name: targetLabel }));
 			} else if (current.call.state !== 'talking') {
@@ -826,7 +827,7 @@
 	<div
 		class="mode-group"
 		role="group"
-		aria-label={t('queue_monitor.mode_for', { name: sess.party.name || formatPhone(sess.party.number) })}
+		aria-label={t('queue_monitor.mode_for', { name: sess.party.name || phoneText(sess.party.number) })}
 	>
 		<CallKey
 			icon="volume_up"
@@ -975,7 +976,7 @@
 										<div class="call-card">
 											<div class="call-card-top">
 												<div class="call-parties">
-													<strong>{s.party.name || formatPhone(s.party.number)}</strong>
+													<strong>{s.party.name || phoneText(s.party.number)}</strong>
 													<span class="num">{sessionNote(s)}</span>
 												</div>
 												<div class="call-timer-col">
@@ -1000,12 +1001,12 @@
 								</div>
 								<div class="call-stack">
 									{#each visibleWaiting as w (waitingKey(w))}
-										{@const formattedFromNum = formatPhone(w.from.number)}
+										{@const formattedFromNum = phoneText(w.from.number)}
 										{@const caller = w.from.name || formattedFromNum || t('switchboard.anonymous')}
 										{@const targetText = w.queue
 											? waitingPlace(w)
 											: t('supervisor.live_ringing_at', {
-													name: w.to.name || formatPhone(w.to.number)
+													name: w.to.name || phoneText(w.to.number)
 												})}
 										{@const marks = waitingMarks(w)}
 										<div class="call-card waiting-card" data-call-id={w.call_id}>
@@ -1208,8 +1209,8 @@
 									<div class="call-stack">
 										{#each board.parked as pk (pk.call_id)}
 											{@const caller =
-												pk.party.name || formatPhone(pk.party.number) || t('switchboard.anonymous')}
-											{@const parker = [pk.parker.name || formatPhone(pk.parker.number), pk.parker.extension]
+												pk.party.name || phoneText(pk.party.number) || t('switchboard.anonymous')}
+											{@const parker = [pk.parker.name || phoneText(pk.parker.number), pk.parker.extension]
 												.filter(Boolean)
 												.join(' ')}
 											<div class="call-card parked-card">
@@ -1274,7 +1275,7 @@
 								</div>
 								<div class="call-stack">
 									{#each followUpShown as m (m.call_id)}
-										{@const who = m.name || (m.number ? formatPhone(m.number) : t('switchboard.anonymous'))}
+										{@const who = m.name || (m.number ? phoneText(m.number) : t('switchboard.anonymous'))}
 										<div class="call-card">
 											<div class="call-card-top">
 												<div class="call-parties">
@@ -1481,7 +1482,7 @@
 														{#each aq.offered as o (o.since + o.number)}
 															<span class="own-queue-offered num">
 																{t('switchboard.offered', {
-																	name: o.name || formatPhone(o.number) || t('switchboard.anonymous'),
+																	name: o.name || phoneText(o.number) || t('switchboard.anonymous'),
 																	duration: formatTimer(secondsSince(o.since, now))
 																})}
 															</span>
@@ -1681,7 +1682,7 @@
 
 	{#if transferState && board}
 		{@const formattedWaitingFrom =
-			transferState.kind === 'waiting' ? formatPhone(transferState.call.from.number) : ''}
+			transferState.kind === 'waiting' ? phoneText(transferState.call.from.number) : ''}
 		{@const callerLabel =
 			transferState.kind === 'waiting'
 				? transferState.call.from.name || formattedWaitingFrom || t('switchboard.anonymous')

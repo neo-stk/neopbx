@@ -21,6 +21,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { ltr } from '#lib/i18n/phone.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -72,7 +73,7 @@
 	};
 	const deptName = (id: string | null) =>
 		id ? (departments.find((d) => d.id === id)?.name ?? id) : t('callrules.whole_server');
-	const patternText = (p: string) => (p === 'anonymous' ? t('callrules.pattern_anonymous') : p);
+	const patternText = (p: string) => (p === 'anonymous' ? t('callrules.pattern_anonymous') : ltr(p));
 
 	/* ── Adding ── */
 
@@ -103,7 +104,7 @@
 		validate: (v) => ({ prefix: prefixOk(v.prefix) ? undefined : t('callrules.prefix_e164_invalid') }),
 		submit: async (v) => {
 			const saved = await createRefusedRange({ prefix: v.prefix.trim(), note: v.note.trim() });
-			toast.success(t('callrules.range_added', { prefix: saved.prefix }));
+			toast.success(t('callrules.range_added', { prefix: ltr(saved.prefix) }));
 			addingRange = false;
 			range.reset();
 			void load();
@@ -131,7 +132,7 @@
 	async function allow(r: RefusedRange) {
 		const ok = await confirm({
 			title: t('callrules.allow_title'),
-			message: t('callrules.allow_confirm', { prefix: r.prefix }),
+			message: t('callrules.allow_confirm', { prefix: ltr(r.prefix) }),
 			confirmLabel: t('callrules.allow'),
 			confirmIcon: ICONS.delete,
 			danger: true
@@ -139,7 +140,7 @@
 		if (!ok) return;
 		try {
 			await deleteRefusedRange(r.id);
-			toast.success(t('callrules.allowed', { prefix: r.prefix }));
+			toast.success(t('callrules.allowed', { prefix: ltr(r.prefix) }));
 			void load();
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('callrules.action_failed'));
@@ -193,9 +194,11 @@
 				>{t('callrules.unblock_menu')}</MenuItem
 			></MenuButton
 		>{/if}{/snippet}
-{#snippet prefixCell(r: RefusedRange)}{r.prefix}{/snippet}
+{#snippet prefixCell(r: RefusedRange)}{ltr(r.prefix)}{/snippet}
 {#snippet rangeNoteCell(r: RefusedRange)}{#if r.note}{r.note}{:else}<Empty />{/if}{/snippet}
-{#snippet allowCell(r: RefusedRange)}<MenuButton kebab label={t('callrules.actions_for', { name: r.prefix })}
+{#snippet allowCell(r: RefusedRange)}<MenuButton
+		kebab
+		label={t('callrules.actions_for', { name: ltr(r.prefix) })}
 		><MenuItem icon={ICONS.delete} danger onselect={() => void allow(r)}>{t('callrules.allow_menu')}</MenuItem
 		></MenuButton
 	>{/snippet}

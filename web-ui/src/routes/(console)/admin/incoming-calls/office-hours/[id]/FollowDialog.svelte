@@ -16,8 +16,8 @@
 		type Schedule
 	} from '#lib/api/schedules.ts';
 	import { allDIDs, listVoicemailTargets, type DestinationOption } from '#lib/api/trunks.ts';
-	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
 	import { destOf, destValue, targets } from '#lib/ivr/menu.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
@@ -76,7 +76,7 @@
 			disabled: true
 		},
 		...dids.map((d) => {
-			const formatted = formatPhone(d.number);
+			const formatted = phoneText(d.number);
 			return {
 				value: `did:${d.id}`,
 				label: t('officehours.follow_did', { number: formatted, name: d.name || formatted })
@@ -88,7 +88,7 @@
 				value: `rule:${r.id}`,
 				label: t('officehours.follow_rule', {
 					name: r.name || r.caller_pattern,
-					number: num ? formatPhone(num) : r.did_id
+					number: num ? phoneText(num) : r.did_id
 				})
 			};
 		})

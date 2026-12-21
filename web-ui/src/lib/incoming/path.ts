@@ -8,7 +8,8 @@
  */
 
 import type { IncomingPath, IncomingStep } from '#lib/api/incoming.ts';
-import { formatPhone, languageName } from '#lib/i18n/format.ts';
+import { phoneText } from '#lib/i18n/phone.ts';
+import { languageName } from '#lib/i18n/format.ts';
 
 /** A translation function: t from i18n.svelte.ts, or a stand-in in tests */
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -93,7 +94,7 @@ export function stepText(s: IncomingStep, t: Translate): string {
 		case 'my_mobile':
 			return t('incoming.step_mobile', { name });
 		case 'external_number':
-			return t('incoming.step_external', { number: formatPhone(s.number) });
+			return t('incoming.step_external', { number: phoneText(s.number) });
 		case 'voicemail':
 			return t('incoming.step_shared_voicemail', { name });
 		case 'fax':

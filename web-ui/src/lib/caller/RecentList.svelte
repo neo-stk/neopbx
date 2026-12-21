@@ -11,6 +11,7 @@
 	import { formatClock, formatPhone, formatTime } from '#lib/i18n/format.ts';
 	import type { QueueMissedCall } from '#lib/api/queues.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { ltr } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import type { HistoryKind, HistoryRow } from '#lib/webcaller/history.ts';
@@ -27,7 +28,6 @@
 	import StateScreen from './StateScreen.svelte';
 	import { ui } from './ui.svelte.ts';
 	import { viewport } from './viewport.svelte.ts';
-	import { inSentence } from './views.ts';
 	import { dayWord } from './when.ts';
 
 	type Filter = 'all' | HistoryKind | 'recorded' | 'queues';
@@ -117,7 +117,7 @@
 		if (r.asFax) return t('caller.recent.missed_fax');
 		if (r.line && r.kind !== 'outgoing') return t(KIND_ON[r.kind], { line: r.line });
 		if (!r.name) return t(KIND_ONLY[r.kind]);
-		return t(KIND_LINE[r.kind], { number: inSentence(number(r)) });
+		return t(KIND_LINE[r.kind], { number: ltr(number(r)) });
 	}
 	function open(r: HistoryRow) {
 		ui.selected = { kind: 'recent', row: r, call: recent.calls.find((c) => c.id === r.id) ?? null };

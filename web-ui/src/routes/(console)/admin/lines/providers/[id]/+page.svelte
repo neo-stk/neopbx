@@ -54,6 +54,7 @@
 	import { lineBox, lineNote, type Line } from '#lib/fax/listen.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { changesState, historyKey, lineWords, sinceKey, sinceKind, testWords } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -944,7 +945,7 @@
 					<ul class="numbers">
 						{#each dids as d (d.id)}
 							<li>
-								<span class="num">{formatPhone(d.number)}</span>
+								<span class="num">{phoneText(d.number)}</span>
 								{#if d.name}<span class="muted">{d.name}</span>{/if}
 							</li>
 						{/each}

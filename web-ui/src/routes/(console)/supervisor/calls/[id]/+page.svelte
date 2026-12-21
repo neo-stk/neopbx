@@ -37,11 +37,11 @@
 		formatMilliseconds,
 		formatNumber,
 		formatPercent,
-		formatPhone,
 		formatTime,
 		languageName
 	} from '#lib/i18n/format.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import {
 		errorKey,
@@ -249,9 +249,9 @@
 			{ label: t('calls.col_talk'), value: call.talk_ms > 0 ? formatDuration(seconds(call.talk_ms)) : '' },
 			{ label: t('calls.department'), value: names.department(call.department_id) },
 			{ label: t('calls.col_trunk'), value: call.trunk_name || names.trunk(call.trunk_id) },
-			{ label: t('calls.did'), value: formatPhone(call.did) },
-			{ label: t('calls.caller_id_received'), value: formatPhone(call.caller_id_received) },
-			{ label: t('calls.caller_id_presented'), value: formatPhone(call.caller_id_presented) },
+			{ label: t('calls.did'), value: phoneText(call.did) },
+			{ label: t('calls.caller_id_received'), value: phoneText(call.caller_id_received) },
+			{ label: t('calls.caller_id_presented'), value: phoneText(call.caller_id_presented) },
 			{ label: t('calls.cause'), value: call.cause ? formatNumber(call.cause) : '' },
 			{ label: t('calls.call_id'), value: idSnippet }
 		];
@@ -677,7 +677,7 @@
 									<strong>{word(ROLE_KEY, leg.role, t)}</strong>
 									<span class="num">
 										{(leg.extension_id && names.extension(leg.extension_id)) ||
-											formatPhone(leg.number) ||
+											phoneText(leg.number) ||
 											leg.trunk_name ||
 											names.trunk(leg.trunk_id)}
 									</span>

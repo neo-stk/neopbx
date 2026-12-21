@@ -59,8 +59,9 @@
 	import { allBoxes, listDetection, removeDetection, setDetection, type DIDFax } from '#lib/api/fax.ts';
 	import FaxSwitch from '#lib/fax/FaxSwitch.svelte';
 	import { numberNote, type Line } from '#lib/fax/listen.ts';
-	import { formatPhone, formatWeekday } from '#lib/i18n/format.ts';
+	import { formatWeekday } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import PathLine from '#lib/incoming/PathLine.svelte';
 	import { relevantEvent } from '#lib/incoming/live.ts';
 	import { editHref, nextText, optionText } from '#lib/incoming/path.ts';
@@ -228,7 +229,7 @@
 			saved = $state.snapshot(v) as Values;
 			preview = null;
 			path = await getIncomingPath(did.id);
-			toast.success(t('incoming.saved_done', { number: formatPhone(did.number) }));
+			toast.success(t('incoming.saved_done', { number: phoneText(did.number) }));
 		},
 		savedMessage: t('incoming.saved')
 	});
@@ -375,7 +376,7 @@
 		});
 	});
 
-	$effect(() => setPageTitle(did ? formatPhone(did.number) : null));
+	$effect(() => setPageTitle(did ? phoneText(did.number) : null));
 
 	// A new destination brings its own "if nobody answers".
 	let lastDest = '';
@@ -525,7 +526,7 @@
 
 	async function remove() {
 		if (!did) return;
-		const number = formatPhone(did.number);
+		const number = phoneText(did.number);
 		const ok = await confirm({
 			title: t('numbers.delete_title'),
 			message: t('numbers.delete_confirm', { number }),
@@ -575,7 +576,7 @@
 		{@render back()}
 		<div class="page-head">
 			<div class="page-head-copy">
-				<h1 class="number-title">{formatPhone(did.number)}</h1>
+				<h1 class="number-title">{phoneText(did.number)}</h1>
 				<p class="meta-line">
 					{#if did.name}<span>{did.name}</span>{/if}
 					{#if trunkName}<span>{t('incoming.provider', { name: trunkName })}</span>{/if}

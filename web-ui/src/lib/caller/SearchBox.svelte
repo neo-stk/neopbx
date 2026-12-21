@@ -8,6 +8,7 @@
 	import { listPhonebook, type PhonebookEntry } from '#lib/api/phonebook.ts';
 	import { formatPhone, formatTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { KIND_LABEL } from '#lib/webcaller/history.ts';
 	import Avatar from './Avatar.svelte';
@@ -16,7 +17,6 @@
 	import PresenceMark from './PresenceMark.svelte';
 	import { recent } from './recent.svelte.ts';
 	import { searchAll, type SearchHit } from './search.ts';
-	import { inSentence } from './views.ts';
 
 	interface Props {
 		element?: HTMLInputElement | null;
@@ -146,7 +146,7 @@
 					</span>
 					<span class="copy">
 						{#if h.group === 'numbers'}
-							<strong>{t('caller.search.call_number', { number: inSentence(formatPhone(h.number)) })}</strong>
+							<strong>{t('caller.search.call_number', { number: phoneText(h.number) })}</strong>
 						{:else if h.group === 'people'}
 							<strong>{h.name}</strong>
 							<span
