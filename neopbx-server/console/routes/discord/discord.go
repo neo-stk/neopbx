@@ -82,8 +82,13 @@ func (h *handlers) myChannels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := kit.Page[myChannel]{Items: []myChannel{}, Limit: limit, Offset: offset}
+	// The channels follow one's own extension, which a scoped token does
+	// not have (#1051)
+	if routeutil.RefuseTokenNotForSelf(w, r) {
+		return
+	}
 	p := authn.From(r)
-	ext, found, err := calling.ExtensionOfAccount(r.Context(), h.d.Store, p.Account.ID)
+	ext, found, err := routeutil.OwnExtension(r, h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "extension", err)
 		return

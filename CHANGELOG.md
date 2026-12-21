@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Changed
+- Test a flow by calling me (`POST /api/call-flows/{id}/call-me`), the Discord channels one may
+  dial (`GET /api/me/discord-channels`) and the favourites (`GET` and `PUT /api/me/favourites`)
+  refuse a scoped API token with 403 `token_not_for_self`, as the other routes of one's own
+  extension do (#2539).
 - A phone's own blf and intercom keys to an extension the reader may not see are answered without
   their number and label, as the device key list and the preview show them; saved back so they
   keep both (#2544).

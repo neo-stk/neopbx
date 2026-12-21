@@ -16,10 +16,10 @@ import (
 // without a web device, while staying in step with the person's web
 // device BLF keys when a web device exists:
 //
-//   - GET /api/me/favourites: any signed-in account, no extra permission.
-//     Returns only favourites whose target extension the signed-in account
+//   - GET /api/me/favourites: any signed-in account but a scoped token
+//     (403 token_not_for_self), no extra permission. Returns only favourites whose target extension the signed-in account
 //     may currently see in presence (world.SeenBy(grants)).
-//   - PUT /api/me/favourites: any signed-in account, no extra permission.
+//   - PUT /api/me/favourites: as GET.
 //     Every target extension must be visible to the signed-in account in
 //     presence; hidden extensions answer 400 key_target_hidden. Syncs the
 //     person's web device BLF keys when a web device exists.
@@ -38,6 +38,11 @@ func (h *handlers) favourites(w http.ResponseWriter, r *http.Request) {
 	p := authn.From(r)
 	if p == nil {
 		routeutil.Fail(w, r, http.StatusUnauthorized, "api_errors.unauthorized", "unauthorized")
+		return
+	}
+	// The favourites are the keys of the person's web caller and fall back
+	// to them: a scoped token has no extension of its own (#1051)
+	if routeutil.RefuseTokenNotForSelf(w, r) {
 		return
 	}
 	h.answerFavourites(w, r, p.Account.ID)
@@ -85,9 +90,8 @@ func (h *handlers) setFavourites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The favourites become the keys of the person's web caller: a scoped
-	// token does not set them (#354)
-	if !p.Grants.ActsForSelf() {
-		routeutil.Forbidden(w, r)
+	// token does not set them (#354, #1051)
+	if routeutil.RefuseTokenNotForSelf(w, r) {
 		return
 	}
 	var in struct {
