@@ -23770,8 +23770,8 @@
       "put": {
         "operationId": "setEmergency",
         "tags": ["call_rules"],
-        "summary": "Set the server's emergency trunk and caller ID",
-        "description": "Needs trunk.edit from a system role. A line that sets the user in From without P-Asserted-Identity cannot carry the emergency caller ID and is refused (emergency_line_hides_caller_id).",
+        "summary": "Set the server's emergency trunk, caller ID and ring time per line",
+        "description": "Needs trunk.edit from a system role. A line that sets the user in From without P-Asserted-Identity cannot carry the emergency caller ID and is refused (emergency_line_hides_caller_id). A ring time outside 15 to 120 seconds is refused (emergency_ring_invalid).",
         "x-permission": "trunk.edit",
         "security": [
           { "session": [] },
@@ -23787,7 +23787,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "trunk_id": { "type": "string" },
-                  "caller_id": { "type": "string", "description": "E.164; needed with a trunk." }
+                  "caller_id": { "type": "string", "description": "E.164; needed with a trunk." },
+                  "ring_seconds": { "type": "integer", "description": "Seconds an emergency call rings on one line before it tries the next, 15 to 120." }
                 }
               }
             }
@@ -75563,7 +75564,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites", "site_caller_ids"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "ring_seconds", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites", "site_caller_ids"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -75575,6 +75576,7 @@
           },
           "trunk_id": { "type": "string" },
           "caller_id": { "type": "string" },
+          "ring_seconds": { "type": "integer", "minimum": 15, "maximum": 120, "description": "How long an emergency call rings on one line before it tries the next line of its route, with the engine up and in the failsafe; the last line rings on. The saved value, else NEOPBX_EMERGENCY_RING_SECONDS (30)." },
           "departments": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/DepartmentEmergency" }

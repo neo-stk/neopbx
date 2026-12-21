@@ -1,0 +1,107 @@
+{
+ "id": "calling/emergency-ring-time",
+ "request": {
+  "method": "PUT",
+  "path": "/api/emergency",
+  "body": {
+   "ring_seconds": 30
+  }
+ },
+ "answers": [
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "area_code": "30",
+      "caller_id": "<id>",
+      "callers": [],
+      "callers_total": 0,
+      "country": "DE",
+      "departments": [
+       {
+        "caller_id": "<id>",
+        "department_id": "<id>",
+        "trunk_id": "{inbound}"
+       }
+      ],
+      "dial_code_clashes": [],
+      "number_clashes": [],
+      "numbers": [
+       "110",
+       "112"
+      ],
+      "ring_seconds": 30,
+      "routes": [
+       {
+        "caller_id": "<id>",
+        "department_id": "",
+        "gap": "trunk_off",
+        "hidden_lines": 0,
+        "lines": [
+         {
+          "caller_id": "<id>",
+          "last_resort": false,
+          "trunk_id": "<id>"
+         }
+        ]
+       },
+       {
+        "caller_id": "<id>",
+        "department_id": "<id>",
+        "gap": "trunk_off",
+        "hidden_lines": 0,
+        "lines": [
+         {
+          "caller_id": "<id>",
+          "last_resort": false,
+          "trunk_id": "<id>"
+         }
+        ]
+       }
+      ],
+      "site_caller_ids": [
+       {
+        "caller_id": "+493023125100",
+        "department_id": "3",
+        "name": "Leipzig office",
+        "site_id": "2",
+        "source": "department"
+       },
+       {
+        "caller_id": "+493023125000",
+        "department_id": "",
+        "name": "Potsdam warehouse",
+        "site_id": "1",
+        "source": "server"
+       }
+      ],
+      "sites": [],
+      "trunk_id": "{ext200}"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

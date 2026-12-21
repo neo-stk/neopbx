@@ -10,6 +10,7 @@ import {
 	KIND_KEY,
 	SKIPPED,
 	asDialled,
+	changedRingSeconds,
 	decision,
 	destinationParts,
 	extensionsOk,
@@ -146,5 +147,22 @@ describe('movesOnlyOwn', () => {
 		expect(movesOnlyOwn(rules, 1, 1, () => true)).toBe(false);
 		expect(movesOnlyOwn(rules, 3, 4, () => true)).toBe(false);
 		expect(movesOnlyOwn(rules, 0, 3, () => true)).toBe(true);
+	});
+});
+
+// The emergency calls page sends the ring time only when the person
+// changed it: saving the line alone keeps the environment's (#2264)
+describe('changedRingSeconds', () => {
+	test('a ring time as loaded is not sent', () => {
+		expect(changedRingSeconds('30', 30)).toBeUndefined();
+		expect(changedRingSeconds(' 30 ', 30)).toBeUndefined();
+	});
+	test('a changed ring time is sent', () => {
+		expect(changedRingSeconds('45', 30)).toBe(45);
+		expect(changedRingSeconds('30', undefined)).toBe(30);
+	});
+	test('a field that is no number sends nothing', () => {
+		expect(changedRingSeconds('', 30)).toBeUndefined();
+		expect(changedRingSeconds('4.5', 30)).toBeUndefined();
 	});
 });

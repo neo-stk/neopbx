@@ -80,6 +80,9 @@ type Fake struct {
 	// quiet holds channels whose events no longer reach the
 	// application.
 	quiet map[asterisk.ChannelID]bool
+	// held are the events about a channel HoldEvents keeps back, in
+	// order, until ReleaseEvents.
+	held map[asterisk.ChannelID][]asterisk.Event
 
 	noEndpointSub bool
 
@@ -268,6 +271,16 @@ func (f *Fake) emitLocked(ev asterisk.Event) {
 			return
 		}
 	}
+	if ch, ok := asterisk.ChannelOf(ev); ok {
+		if q, held := f.held[ch.ID]; held {
+			f.held[ch.ID] = append(q, ev)
+			return
+		}
+	}
+	f.sendLocked(ev)
+}
+
+func (f *Fake) sendLocked(ev asterisk.Event) {
 	if f.observe != nil {
 		f.observe(ev)
 	}
@@ -275,6 +288,35 @@ func (f *Fake) emitLocked(ev asterisk.Event) {
 	case f.events <- ev:
 	default:
 		panic("fake: event buffer full, nobody reads Events")
+	}
+}
+
+// HoldEvents keeps the events about a channel back until ReleaseEvents:
+// Asterisk has changed the channel, and the engine has not yet read the
+// event that says so.
+func (f *Fake) HoldEvents(id asterisk.ChannelID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.held == nil {
+		f.held = map[asterisk.ChannelID][]asterisk.Event{}
+	}
+	if _, ok := f.held[id]; !ok {
+		f.held[id] = []asterisk.Event{}
+	}
+}
+
+// ReleaseEvents sends the events HoldEvents kept back, in order, and
+// stops holding the channel's.
+func (f *Fake) ReleaseEvents(id asterisk.ChannelID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	q := f.held[id]
+	delete(f.held, id)
+	if !f.connected {
+		return
+	}
+	for _, ev := range q {
+		f.sendLocked(ev)
 	}
 }
 

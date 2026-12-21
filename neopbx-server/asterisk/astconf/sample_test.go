@@ -187,7 +187,7 @@ func sampleConfig() Config {
 // sampleRequiredModules lists what the sample's files need.
 func sampleRequiredModules() []string {
 	return []string{
-		"app_dial", "app_stack", "app_stasis", "bridge_simple", "chan_pjsip", "func_callerid", "func_channel", "func_db", "func_presencestate", "func_strings",
+		"app_dial", "app_stack", "app_stasis", "bridge_simple", "chan_pjsip", "func_callerid", "func_channel", "func_db", "func_logic", "func_presencestate", "func_strings",
 		"pbx_config", "res_ari", "res_fax", "res_fax_spandsp", "res_format_attr_h264", "res_format_attr_vp8", "res_http_websocket", "res_musiconhold", "res_mwi_external",
 		"res_pjsip", "res_pjsip_authenticator_digest", "res_pjsip_caller_id",
 		"res_pjsip_dialog_info_body_generator", "res_pjsip_endpoint_identifier_ip",

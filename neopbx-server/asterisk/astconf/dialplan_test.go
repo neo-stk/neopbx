@@ -338,14 +338,17 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 		"Set(" + EmergencyTrunkVar + "1=trk-t1)",
 		"Set(" + EmergencyCallerIDVar + "1=+49305550100)",
 		"Set(" + EmergencyTrunkVar + "2=trk-t2)",
-		"(next),Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
+		"(route),Set(NPBX_HOP=1)",
+		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
 		`GotoIf($["${NPBX_TRUNK}" = ""]?none)`,
+		`Set(NPBX_RING=${IF($["${` + EmergencyTrunkVar + `2}" = ""]?:30)})`,
 		"Set(CALLERID(num)=${" + EmergencyCallerIDVar + "${NPBX_HOP}})",
 		"Set(CALLERID(num-pres)=allowed)",
-		"Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,i)",
+		"Set(NPBX_START=${EPOCH})",
+		"Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},${NPBX_RING},i)",
 		`GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`,
-		"Set(NPBX_HOP=$[${NPBX_HOP} + 1])",
-		"Goto(next)",
+		"Gosub(" + FailsafeEmergencyNextContext + ",s,1)",
+		`GotoIf($["${NPBX_TRUNK}" = ""]?none:hop)`,
 		"(none),Hangup(34)",
 	} {
 		if !strings.Contains(route, want) {
@@ -355,6 +358,73 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 	// The second trunk has no caller ID of its own: none is set for it.
 	if strings.Contains(route, EmergencyCallerIDVar+"2=") {
 		t.Error("a caller ID for a hop without one")
+	}
+}
+
+// The next hop of the failsafe's emergency route (#2264): a hop that rang
+// until its ring time ran out (NOANSWER, a ring time, and that long since
+// the Dial began) is left, one that refused or failed is not, whatever its
+// status; the next hop of the route rings for the ring time while another
+// hop or a hop left follows; once the route is through the hops left are
+// dialled again in their order, the last one without a ring time, and a
+// round over them leaves the ones that only rang for the next round; with
+// none left NPBX_TRUNK is empty and the call ends.
+func TestFailsafeEmergencyGoesBackToHopsLeftAtTheRingTime(t *testing.T) {
+	got := extensionsOf(t, sampleConfig())
+	next := strings.Join(sectionOf(t, got, FailsafeEmergencyNextContext), "\n")
+	want := []string{
+		`exten => s,1,GotoIf($[("${DIALSTATUS}" = "NOANSWER") & ("${NPBX_RING}" != "") & ("${NPBX_START}" != "") & (0${EPOCH} - 0${NPBX_START} >= 0${NPBX_RING} - 1)]?left)`,
+		`(next),GotoIf($["${NPBX_PASS}" != ""]?again)`,
+		"Set(NPBX_HOP=$[${NPBX_HOP} + 1])",
+		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
+		`GotoIf($["${NPBX_TRUNK}" = ""]?again)`,
+		`Set(NPBX_RING=${IF($["${` + EmergencyTrunkVar + `$[${NPBX_HOP} + 1]}${NPBX_LEFT}" = ""]?:30)})`,
+		"Return()",
+		`(again),GotoIf($["${NPBX_AGAIN}" != ""]?shift)`,
+		`GotoIf($["${NPBX_LEFT}" = ""]?end)`,
+		"Set(NPBX_AGAIN=${NPBX_LEFT})",
+		"Set(NPBX_LEFT=)",
+		"Set(NPBX_PASS=1)",
+		"(shift),Set(NPBX_HOP=${SHIFT(NPBX_AGAIN)})",
+		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
+		`Set(NPBX_RING=${IF($["${NPBX_AGAIN}" = ""]?:30)})`,
+		"Return()",
+		"(end),Set(NPBX_TRUNK=)",
+		"Return()",
+		"(left),Set(PUSH(NPBX_LEFT)=${NPBX_HOP})",
+		"Goto(next)",
+	}
+	at := 0
+	for _, w := range want {
+		i := strings.Index(next[at:], w)
+		if i < 0 {
+			t.Fatalf("%s lacks %s after position %d:\n%s", FailsafeEmergencyNextContext, w, at, next)
+		}
+		at += i + len(w)
+	}
+}
+
+// A hop of the failsafe's emergency route rings for the emergency ring
+// time when another hop follows, the last one without a limit (#2264);
+// the time is the configuration's, and Validate refuses one out of range.
+func TestFailsafeEmergencyRingTime(t *testing.T) {
+	cfg := sampleConfig()
+	cfg.Emergency.RingSeconds = 45
+	got := extensionsOf(t, cfg)
+	if !strings.Contains(got, `" = ""]?:45)})`) || strings.Contains(got, `" = ""]?:30)})`) {
+		t.Errorf("the ring time of 45 s is not in the emergency route:\n%s", got)
+	}
+	for _, bad := range []int{MinEmergencyRingSeconds - 1, MaxEmergencyRingSeconds + 1, -5} {
+		cfg.Emergency.RingSeconds = bad
+		if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "emergency.ring_seconds") {
+			t.Errorf("ring seconds %d: %v, want a refusal", bad, err)
+		}
+	}
+	for _, ok := range []int{0, MinEmergencyRingSeconds, MaxEmergencyRingSeconds} {
+		cfg.Emergency.RingSeconds = ok
+		if err := Validate(cfg); err != nil {
+			t.Errorf("ring seconds %d: %v", ok, err)
+		}
 	}
 }
 
@@ -556,13 +626,16 @@ same => n(lines),NoOp(the outside lines)`,
 		}
 	}
 	// The plan with the most forms and the cap of different lines: the
-	// file stays small. The inbound failsafe's block check adds about
-	// 2 KB of its own, the same with any lines (#1976).
+	// file stays small. The cap is this test's own number, no limit of
+	// Asterisk: the file was 70 KB in December 2026, and 96 KB leaves
+	// room for the steps the failsafe gains now and then (a few hundred
+	// bytes to 2 KB each) while a file that grows with lines times forms
+	// by mistake, which at least doubles it, still fails here.
 	var many []numbering.OutsideLine
 	for i := 0; i < MaxOutsideLines; i++ {
 		many = append(many, numbering.OutsideLine{Prefix: fmt.Sprint(10 + i), Digits: i % 3, Prepend: "0"})
 	}
-	if conf := render("FR", many); len(conf) > 68<<10 {
+	if conf := render("FR", many); len(conf) > 96<<10 {
 		t.Errorf("extensions.conf with %d lines in France: %d bytes", MaxOutsideLines, len(conf))
 	}
 }
