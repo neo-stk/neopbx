@@ -260,6 +260,28 @@ check "new image, calls up: wait" wait "$(asterisk_plan new old true 2 false)"
 check "new image, calls up, --force: recreate it" recreate "$(asterisk_plan new old true 2 true)"
 check "same image, --force: hand it to compose" recreate "$(asterisk_plan same same true 0 true)"
 
+# The same image with a configuration compose.yml changed (a new mount)
+# is a change too (#259)
+real_fns=$(declare -f compose docker image_of)
+image_of() { echo asterisk-image; }
+compose() { [ "$*" = "config --hash asterisk" ] && echo "asterisk new-hash"; }
+docker() {
+	case "$*" in
+	"image inspect -f {{.Id}} asterisk-image") echo sha256:ast ;;
+	"inspect -f {{.Image}} {{index .Config.Labels \"com.docker.compose.config-hash\"}} $ASTERISK_CONTAINER") echo "sha256:ast old-hash" ;;
+	*) return 1 ;;
+	esac
+}
+check "same image, changed configuration, no call up: recreate it" recreate \
+	"$(asterisk_plan "$(asterisk_want)" "$(asterisk_have)" true 0 false)"
+check "same image, changed configuration, calls up: wait" wait \
+	"$(asterisk_plan "$(asterisk_want)" "$(asterisk_have)" true 1 false)"
+compose() { [ "$*" = "config --hash asterisk" ] && echo "asterisk old-hash"; }
+check "same image and configuration: keep it" keep \
+	"$(asterisk_plan "$(asterisk_want)" "$(asterisk_have)" true 0 false)"
+unset -f docker
+eval "$real_fns"
+
 # --- HTTPS ---
 
 printf 'NEOPBX_HTTPS=on\nNEOPBX_PUBLIC_HOST=pbx.example.com\n' >"$DIR/.env"

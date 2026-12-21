@@ -1884,12 +1884,26 @@ renew_one_keeper() {
 	fi
 }
 
+# asterisk_want: the image and the configuration compose makes Asterisk
+# from; asterisk_have: those of the running container. The configuration
+# counts as well as the image: a release that only adds a mount (#229)
+# needs the container made again too (#259).
+asterisk_want() {
+	printf '%s %s\n' "$(docker image inspect -f '{{.Id}}' "$(image_of asterisk)" 2>/dev/null)" \
+		"$(compose config --hash asterisk 2>/dev/null | awk '{print $2}')"
+}
+
+asterisk_have() {
+	docker inspect -f '{{.Image}} {{index .Config.Labels "com.docker.compose.config-hash"}}' "$ASTERISK_CONTAINER" 2>/dev/null || true
+}
+
 # asterisk_plan WANT HAVE RUNNING CALLS FORCE: what an update does with
-# Asterisk, from the image compose names (WANT), the one the container runs
-# (HAVE), whether it runs, the calls it has up and --force: start (it does
-# not run), keep (same image), recreate (a new image and no call up, or
-# --force), wait (a new image but calls are up). A recreated Asterisk ends
-# every call; the server's update ends none.
+# Asterisk, from the image and configuration compose names (WANT), those
+# the container runs (HAVE), whether it runs, the calls it has up and
+# --force: start (it does not run), keep (same image and configuration),
+# recreate (a change and no call up, or --force), wait (a change but calls
+# are up). A recreated Asterisk ends every call; the server's update ends
+# none.
 asterisk_plan() {
 	if [ "$3" != true ]; then
 		echo start
@@ -2360,8 +2374,8 @@ cmd_update() {
 	restart_meetings_configs
 
 	local want have is_running=false calls=0 shown
-	want=$(docker image inspect -f '{{.Id}}' "$(image_of asterisk)")
-	have=$(docker inspect -f '{{.Image}}' "$ASTERISK_CONTAINER" 2>/dev/null || true)
+	want=$(asterisk_want)
+	have=$(asterisk_have)
 	if running "$ASTERISK_CONTAINER"; then
 		is_running=true
 		# Unknown counts as calls up: an update never ends calls it could not see
@@ -2381,15 +2395,15 @@ cmd_update() {
 		;;
 	wait)
 		if [ "$shown" = unknown ]; then
-			warn "Asterisk has a new image, but it does not say how many calls are up, so it keeps running the old one."
+			warn "Asterisk has a new image or configuration, but it does not say how many calls are up, so it keeps running the old one."
 		else
-			warn "Asterisk has a new image, but $calls call(s) are up, so it keeps running the old one."
+			warn "Asterisk has a new image or configuration, but $calls call(s) are up, so it keeps running the old one."
 		fi
 		say "  Update it once the calls are over, or end them now: neopbx-docker.sh update --force"
 		note_docker_update asterisk_waits
 		;;
 	keep)
-		ok "Asterisk's image is unchanged; it keeps running"
+		ok "Asterisk's image and configuration are unchanged; it keeps running"
 		;;
 	esac
 	if [ -n "$(rollback_get ROLLBACK_SERVER)" ]; then
@@ -3207,7 +3221,7 @@ cmd_run_update_request() {
 	fi
 
 	if grep -qx asterisk_waits "$notes" 2>/dev/null ||
-		grep -q 'Asterisk has a new image, but .* keeps running the old one' "$outlog" 2>/dev/null; then
+		grep -q 'Asterisk has a new image\( or configuration\)\{0,1\}, but .* keeps running the old one' "$outlog" 2>/dev/null; then
 		reason=asterisk_waits
 	fi
 
