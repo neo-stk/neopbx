@@ -48,9 +48,13 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	}
 	// A trunk on a transport the server does not offer (TLS before a
 	// certificate is there) stays out, so the rest still applies. A
-	// device runs on one the server offers instead (#2573).
+	// device runs on one the server offers instead (#2573): TLS only
+	// once the running Asterisk has the listener, which it builds when
+	// it starts. The offer becomes the store's when Asterisk took this
+	// configuration (Store.Applied).
 	offer := sys.Offers()
-	p.s.offerWritten(offer)
+	offer.TLS = offer.TLS && pbx.ServesTLS(ctx)
+	m.DeviceOffer = &offer
 	trunks := map[string]astconf.Trunk{}
 	for _, t := range pm.trunks {
 		if !offered(t.Transport) {
@@ -68,8 +72,8 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	var moved []string
 	for _, d := range pm.devices {
 		// A device is never left out for its transport: one set to TLS
-		// runs on UDP (else TCP) while SIP over TLS is off, and its
-		// phone's file says the same (mediaconf.DeviceEndpoint). The
+		// runs on UDP (else TCP) while SIP over TLS is not offered, and
+		// its phone's file says the same (mediaconf.DeviceEndpoint). The
 		// media part then holds it to emergency calls when it requires
 		// TLS or SRTP, as for any device on a transport without TLS.
 		if t := offer.DeviceTransport(d.Transport); t != d.Transport {
@@ -92,7 +96,7 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 		m.Asterisk.Devices = append(m.Asterisk.Devices, d)
 	}
 	if len(moved) > 0 {
-		logging.Logf("calling", "WARN: %d devices set to TLS run on another transport until SIP over TLS is on: %s", len(moved), strings.Join(moved[:min(len(moved), 10)], ", "))
+		logging.Logf("calling", "WARN: %d devices set to TLS run on another transport until Asterisk has SIP over TLS: %s", len(moved), strings.Join(moved[:min(len(moved), 10)], ", "))
 	}
 	for _, h := range pm.hints {
 		var ids []string

@@ -184,14 +184,21 @@ func TestAPhoneOnTLSWithoutTheServersCertificateCallsTheEmergencyServices(t *tes
 			if cfg.System.TLS.Enabled {
 				t.Fatal("the test needs a server without SIP over TLS")
 			}
-			// The store says TLS; core calling writes the device on a
-			// transport the server offers, and the provisioning store
-			// reads the same offer
-			offer := cfg.System.Offers()
-			callStore.SetOffer(func() astconf.Offer { return offer })
-			for i := range cfg.Devices {
-				if cfg.Devices[i].ID == dev {
-					cfg.Devices[i].Transport = offer.DeviceTransport(astconf.TransportTLS)
+			// The store says TLS; core calling's part writes the device
+			// on a transport the server offers, and once the
+			// configuration is applied the provisioning store reads the
+			// same offer
+			written := pbx.Model{Asterisk: *cfg}
+			written.Asterisk.Devices = nil
+			if err := callStore.Part().Fill(ctx, &written); err != nil {
+				return err
+			}
+			callStore.Applied(written)
+			for _, d := range written.Asterisk.Devices {
+				for i := range cfg.Devices {
+					if cfg.Devices[i].ID == d.ID {
+						cfg.Devices[i].Transport = d.Transport
+					}
 				}
 			}
 			m := pbx.Model{Asterisk: *cfg}

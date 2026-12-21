@@ -104,8 +104,9 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	h := &handlers{d: d, a: a, svc: svc, logins: siplogins.For(d)}
 	d.TellPhones = h.tellPhones
 	d.ResyncPhones = h.resyncPhones
-	// A phone moves with its device's endpoint when SIP over TLS comes on
-	// or goes off, and after an update that moved it (#2573)
+	// A phone moves with its device's endpoint once Asterisk took a
+	// configuration in which SIP over TLS came on or went off, and after
+	// an update that moved it (#2573)
 	if of, ok := svc.Store.(oldFiles); ok && d.Calling != nil {
 		d.Calling.OnOffer(func(o astconf.Offer) { h.tellOldFiles(of, o) })
 	}

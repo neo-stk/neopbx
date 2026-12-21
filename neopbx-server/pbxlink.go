@@ -96,8 +96,10 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	}, password)
 	if tlsSource != nil {
 		source.Add(pbx.TLSPart{Source: tlsSource})
-		// A device set to TLS runs on UDP while Asterisk has no
-		// certificate, in Asterisk and in its phone's file (#2573)
+		// A device set to TLS runs on UDP while Asterisk has no TLS
+		// transport, in Asterisk and in its phone's file (#2573). The
+		// store keeps the offer of the configuration Asterisk took
+		// (OnApplied below); this is what it says before the first.
 		calls.SetOffer(func() astconf.Offer {
 			o := astconf.Defaults().System.Offers()
 			_, _, o.TLS = tlsSource.AsteriskTLS()
@@ -297,6 +299,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		return nil, err
 	}
 	calls.OnChange(svc.Changed)
+	// The transports devices run on become the store's, and the phones
+	// hear of a change, only once Asterisk took the configuration
+	svc.OnApplied(calls.Applied)
 	// New packs or recordings change the failsafe's prompts (#232)
 	if voice != nil {
 		voice.OnChange(svc.Changed)

@@ -26,6 +26,10 @@ type Model struct {
 	LoginChanges        []LoginChange
 	PublicationsCurrent func(context.Context, []LoginChange) bool
 	AdvanceLogins       func(context.Context, []LoginChange) error
+	// DeviceOffer is which SIP transports the devices of this model run
+	// on: the listeners written that the running Asterisk has
+	// (ServesTLS). Core calling's part sets it; nil without that part.
+	DeviceOffer *astconf.Offer
 }
 
 // Source gives the current model. The service asks it at the start and
