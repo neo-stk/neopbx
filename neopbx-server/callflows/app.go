@@ -1296,14 +1296,22 @@ func (a *app) transfer(c *engine.Call, cfg *TransferConfig) {
 			return
 		}
 		number = strings.TrimSpace(number)
-		var ext string
-		ref, ext, err = a.numberRef(c, number)
+		var ext, extDept string
+		ref, ext, extDept, err = a.numberRef(c, number)
 		if err != nil {
 			a.fail(c, err)
 			return
 		}
 		if ext != "" {
 			reach = engine.Ref{Kind: engine.DestinationExtension, ID: ext}
+		}
+		// A number the caller chose on the way (a template with names in
+		// it, such as the digits of an input step) reaches over a bridge
+		// only what the bridge reaches, as in a menu's direct dialling
+		// (#2559). A number the admin wrote into the step stays theirs.
+		if t, err := a.p.Template(cfg.Number, false); err == nil && len(t.Names()) > 0 && !a.bridgeReaches(c, ref, reach, number, extDept) {
+			a.fail(c, errors.New("the number lies beyond the bridge the caller came over"))
+			return
 		}
 	}
 	if reach.IsZero() {
@@ -1347,27 +1355,43 @@ func (a *app) allowed(c *engine.Call, ref engine.Ref) bool {
 
 // numberRef is what a number leads to: an internal number's destination,
 // with the extension it calls when there is one (an intercom code names
-// its extension), or an outside number.
-func (a *app) numberRef(c *engine.Call, number string) (engine.Ref, string, error) {
+// its extension) and that extension's department, or an outside number.
+func (a *app) numberRef(c *engine.Call, number string) (engine.Ref, string, string, error) {
 	if number == "" {
-		return engine.Ref{}, "", errors.New("empty number")
+		return engine.Ref{}, "", "", errors.New("empty number")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	if d, err := c.Directory().ResolveNumber(ctx, number); err == nil && d.Kind != "" {
-		return engine.Ref{Kind: d.Kind, ID: d.ID}, d.Extension.ID, nil
+		return engine.Ref{Kind: d.Kind, ID: d.ID}, d.Extension.ID, d.Extension.DepartmentID, nil
 	}
 	routing, err := c.Routing()
 	if err != nil || routing == nil || routing.Plan == nil {
-		return engine.Ref{}, "", errors.New("no number plan")
+		return engine.Ref{}, "", "", errors.New("no number plan")
 	}
 	e164 := number
 	if !numbering.ValidE164(number) {
 		if e164, err = routing.Plan.Dialled(number, routing.AreaCode); err != nil {
-			return engine.Ref{}, "", fmt.Errorf("%q is no number", clip(number))
+			return engine.Ref{}, "", "", fmt.Errorf("%q is no number", clip(number))
 		}
 	}
-	return engine.Ref{Kind: engine.DestinationKind(KindExternal), ID: e164}, "", nil
+	return engine.Ref{Kind: engine.DestinationKind(KindExternal), ID: e164}, "", "", nil
+}
+
+// bridgeReaches reports whether a call that came in over a bridge may go
+// on to a number it chose (Call.BridgeReachesKind): reach is what the
+// number calls, an extension or the destination ref, and extDept the
+// extension's department. A call that came in otherwise reaches it.
+func (a *app) bridgeReaches(c *engine.Call, ref, reach engine.Ref, number, extDept string) bool {
+	routing, err := c.Routing()
+	if err != nil {
+		routing = nil
+	}
+	dept := extDept
+	if reach.Kind != engine.DestinationExtension && routing != nil {
+		dept = routing.Departments[ref]
+	}
+	return c.BridgeReachesKind(routing, reach.Kind, number, dept)
 }
 
 // async runs work outside the engine's loop and hands its result to done
@@ -2012,7 +2036,7 @@ func (a *app) makeCall(c *engine.Call, cfg *MakeCallConfig) {
 	// The calling extension and an internal number stay in the flow's
 	// company (#584); the engine checks the rest when it places the call.
 	reach := []engine.Ref{{Kind: engine.DestinationExtension, ID: cfg.ExtensionID}}
-	if ref, ext, err := a.numberRef(c, number); err == nil {
+	if ref, ext, _, err := a.numberRef(c, number); err == nil {
 		if ext != "" {
 			ref = engine.Ref{Kind: engine.DestinationExtension, ID: ext}
 		}

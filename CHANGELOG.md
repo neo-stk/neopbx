@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Changed
+- A caller who came over a bridge and types the number a call flow's transfer goes to reaches
+  only what the bridge reaches, as in a menu; a number the admin wrote into the step is not
+  limited. A call taken over after a restart knows its bridge by its caller's trunk (#2559).
 - A scoped API token gets 403 `token_not_for_self` from the lookup of a caller
   (`GET /api/phonebook/lookup`), and the chat answers it without the chats that wait for its
   account's extension, ring groups and queues (#2558).
