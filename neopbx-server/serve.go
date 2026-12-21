@@ -141,6 +141,10 @@ type serveHooks struct {
 	ready func(addr string, restart func())
 	// stop ends the server like SIGTERM.
 	stop <-chan struct{}
+	// listener, when set, is the plain listener on NEOPBX_PORT, opened by
+	// the caller: a test holds its port from the moment it picks it, so
+	// no other process can take it while the server migrates.
+	listener net.Listener
 }
 
 // serve runs the server. The start order:
@@ -507,7 +511,10 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	if sp := srv.Deps().Speech; sp != nil {
 		flowRuntime.SetSpeech(&transcripts.FlowSpeech{Service: sp, MediaDir: cfg.MediaDir, SpoolDir: cfg.AsteriskSpoolDir})
 	}
-	ln, err := net.Listen("tcp", cfg.Addr())
+	ln, err := hooks.listener, error(nil)
+	if ln == nil {
+		ln, err = net.Listen("tcp", cfg.Addr())
+	}
 	if err != nil {
 		log.Printf("FATAL: listen on %s (NEOPBX_HOST or NEOPBX_PLAIN_HOST, NEOPBX_PORT): %v", cfg.Addr(), err)
 		return exitFailed

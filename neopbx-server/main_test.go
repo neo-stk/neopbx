@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -265,16 +266,24 @@ func startServer(t *testing.T, args ...string) (addr string, restart func(), sto
 	if os.Getenv("NEOPBX_UPDATE_SOURCE") == "" {
 		t.Setenv("NEOPBX_UPDATE_SOURCE", updatertest.New(t).Source().Base)
 	}
-	port := testports.Block(t, []int{0}, nil)
-	args = append([]string{"-port", fmt.Sprint(port), "-host", "127.0.0.1"}, args...)
+	// The test listens before the server starts: a port only checked free
+	// was taken by another process on the runner while the server still
+	// migrated (#1945).
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	args = append([]string{"-port", fmt.Sprint(ln.Addr().(*net.TCPAddr).Port), "-host", "127.0.0.1"}, args...)
 	ready := make(chan struct{})
 	stop = make(chan struct{})
 	exit = make(chan int, 1)
 	var errOut bytes.Buffer
 	go func() {
 		exit <- serve(args, io.Discard, &errOut, serveHooks{
-			ready: func(a string, r func()) { addr, restart = a, r; close(ready) },
-			stop:  stop,
+			ready:    func(a string, r func()) { addr, restart = a, r; close(ready) },
+			stop:     stop,
+			listener: ln,
 		})
 	}()
 	select {
