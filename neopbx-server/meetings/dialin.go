@@ -598,7 +598,15 @@ func (s *Service) DialOut(ctx context.Context, m *Meeting, actor auditlog.Actor,
 		return nil, err
 	}
 	if _, err := dialer.DialOut(ctx, ext, number, RoomName(m.id, m.session), p); err != nil {
-		_ = setState(ctx, s.db, p, StateLeft, s.now())
+		// The entry above records the attempt; this one says the dialler
+		// did not start the call, so the log does not count it as placed.
+		_ = s.db.InTx(ctx, func(tx *store.Tx) error {
+			if err := setState(ctx, tx, p, StateLeft, s.now()); err != nil {
+				return err
+			}
+			return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "meeting.dial_out_failed", TargetType: "meeting", TargetID: m.ID,
+				DepartmentID: m.department, Details: map[string]any{"participant_id": p.ID, "number": number}})
+		})
 		return nil, ErrDialOutRefused
 	}
 	s.notify(ctx, m, Update{Kind: UpdateParticipants})

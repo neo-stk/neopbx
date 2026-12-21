@@ -291,7 +291,7 @@ func TestDialOutCallsWithTheOrganisersRulesAndBridgesTheRoom(t *testing.T) {
 	if !h.sfu.TalksTo(h.bob) {
 		t.Fatal("the room and bob are not bridged")
 	}
-	if p.Via != ViaPhone || h.audit("meeting.dialled_out") != 1 {
+	if p.Via != ViaPhone || h.audit("meeting.dialled_out") != 1 || h.audit("meeting.dial_out_failed") != 0 {
 		t.Error("the dial-out was not recorded")
 	}
 }
@@ -557,5 +557,32 @@ func TestACallerHearsDialInIsUnavailableWhileLiveKitSIPIsDown(t *testing.T) {
 	h.until("the unavailable notice", func() bool { return h.played(PromptNotStarted) })
 	if h.played(PromptNumber) {
 		t.Fatal("the caller was asked for a meeting number")
+	}
+}
+
+// failingDialer accepts every number and then cannot start the call.
+type failingDialer struct{ Dialer }
+
+func (failingDialer) CheckDialOut(context.Context, string, string) error { return nil }
+func (failingDialer) DialOut(context.Context, string, string, string, *Participant) (string, error) {
+	return "", errors.New("no channel")
+}
+
+// A dial-out the dialler cannot start is recorded as failed next to the
+// attempt, and the phone participant leaves (#1605).
+func TestAFailedDialOutIsAuditedAsFailed(t *testing.T) {
+	h := newDialHarness(t)
+	anna := h.person("anna", h.dept, "user")
+	m := h.instant(anna, Input{})
+	h.svc.SetDialer(failingDialer{}, func(context.Context, int64) (string, error) { return "bob", nil })
+	if _, err := h.svc.DialOut(h.ctx, m, actor(anna), anna.AccountID, "202"); err != ErrDialOutRefused {
+		t.Fatalf("a dial-out the dialler refused: %v", err)
+	}
+	if h.audit("meeting.dialled_out") != 1 || h.audit("meeting.dial_out_failed") != 1 {
+		t.Fatalf("audit: %d attempts, %d failed; want one of each", h.audit("meeting.dialled_out"), h.audit("meeting.dial_out_failed"))
+	}
+	ps, _ := Participants(h.ctx, h.db, m)
+	if len(ps) != 1 || ps[0].State != StateLeft {
+		t.Fatalf("participants after a failed dial-out: %+v", ps)
 	}
 }
