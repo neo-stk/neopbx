@@ -487,6 +487,50 @@ final updateFolderProvider = Provider<Future<Directory> Function()>(
       () => Directory.systemTemp.createTemp('neopbx-update-'),
 );
 
+/// Takes out the folders earlier downloads left in [temp] (`neopbx-update-*`):
+/// the Windows installer's helper runs from its folder while it starts the
+/// new app, so nothing removes that folder after an update (#2503). A folder
+/// with a file changed within [minAge] may belong to an update under way and
+/// stays, and one the system does not let go (a helper still running) stays
+/// for the next start. Returns how many went.
+Future<int> removeStaleUpdateFolders(
+  Directory temp, {
+  DateTime? now,
+  Duration minAge = const Duration(hours: 1),
+}) async {
+  final cut = (now ?? DateTime.now()).subtract(minAge);
+  var removed = 0;
+  final List<FileSystemEntity> entries;
+  try {
+    entries = await temp.list(followLinks: false).toList();
+  } on Object {
+    return 0;
+  }
+  for (final entry in entries) {
+    final name = entry.uri.pathSegments.where((p) => p.isNotEmpty).lastOrNull ?? '';
+    if (entry is! Directory || !name.startsWith('neopbx-update-')) continue;
+    try {
+      var newest = entry.statSync().modified;
+      var hasFiles = false;
+      await for (final f in entry.list(recursive: true, followLinks: false)) {
+        if (f is! File) continue;
+        final changed = f.statSync().modified;
+        if (!hasFiles || changed.isAfter(newest)) newest = changed;
+        hasFiles = true;
+      }
+      if (newest.isAfter(cut)) continue;
+      await entry.delete(recursive: true);
+      removed++;
+    } on Object {
+      // In use or not this account's: the next start looks again
+    }
+  }
+  return removed;
+}
+
+/// Takes out the folders of earlier downloads, once a start (#2503).
+final staleUpdateFoldersProvider = Provider<Future<int>>((ref) => removeStaleUpdateFolders(Directory.systemTemp));
+
 /// A random wait of at most the given one.
 final updateSpreadProvider = Provider<Duration Function(Duration most)>(
   (ref) =>
@@ -543,6 +587,7 @@ class Updates extends Notifier<UpdateState> {
     ref.onDispose(() => _timer?.cancel());
     if (ref.watch(updaterProvider) != null) {
       _timer = Timer(firstCheck + ref.read(updateSpreadProvider)(firstSpread), _tick);
+      unawaited(ref.read(staleUpdateFoldersProvider));
     }
     // The install steps ran before this start: what did not go through is said in Settings, once (the
     // file goes when read), and that version is offered again at the next check (P155a (4))

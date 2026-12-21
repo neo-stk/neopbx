@@ -1064,6 +1064,32 @@ void main() {
     expect(looks(), 3);
   });
 
+  // #2503: the Windows installer's helper runs from the download's folder while it starts the new app, so
+  // the next start takes out what earlier updates left; a folder an update may still use stays.
+  test('a start takes out the folders earlier downloads left, and none an update may still use', () async {
+    final temp = await Directory.systemTemp.createTemp('stale-updates');
+    addTearDown(() => temp.delete(recursive: true));
+    final now = DateTime.now();
+    Future<Directory> folder(String name, Duration age) async {
+      final d = await Directory('${temp.path}/$name').create();
+      final f = File('${d.path}/neopbx-desktop-1.1.0-windows-x64.exe');
+      await f.writeAsString('package');
+      await f.setLastModified(now.subtract(age));
+      return d;
+    }
+
+    final old = await folder('neopbx-update-a1', const Duration(hours: 3));
+    final fresh = await folder('neopbx-update-b2', const Duration(minutes: 5));
+    final other = await folder('other-update-c3', const Duration(hours: 3));
+    final file = File('${temp.path}/neopbx-update-d4')..writeAsStringSync('not a folder');
+
+    expect(await removeStaleUpdateFolders(temp, now: now), 1);
+    expect(old.existsSync(), isFalse);
+    expect(fresh.existsSync(), isTrue, reason: 'an update may still use it');
+    expect(other.existsSync(), isTrue);
+    expect(file.existsSync(), isTrue);
+  });
+
   test('the package kind: the installer\'s marker next to the program; an AppImage from its own image only', () async {
     // Resolved as the program's own path is (macOS keeps temp behind a link)
     final made = await Directory.systemTemp.createTemp('neopbx-appimage-kind');
