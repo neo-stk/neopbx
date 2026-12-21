@@ -256,7 +256,11 @@ func lookup(v *Vendor, mapName, key, what string, warn func(string, ...any)) str
 		return ""
 	}
 	val, ok := v.Map(mapName, key)
-	if !ok {
+	if !ok && what == "country" {
+		// The phone's own tones stay; a country whose tones are the same
+		// is the way to get them (Luxembourg's are Germany's, ITU E.180)
+		warn("%s has no tones for the country %s, so the phone keeps its own. To change that, set the tone country to a neighbour with the same tones, for example Germany for Luxembourg", v.Name, key)
+	} else if !ok {
 		warn("%s does not know the %s %s; the phone keeps its own", v.Name, what, key)
 	}
 	return val
