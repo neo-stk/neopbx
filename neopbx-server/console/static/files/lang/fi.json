@@ -5897,6 +5897,7 @@
     "place_to": "To",
     "port_transport": "Portti ja siirtotapa",
     "provider_address": "operaattorin osoitteessa",
+    "proxy_port": "Lähtevän välityspalvelimen portti",
     "raw_no": "Ei",
     "raw_none": "Ei mitään",
     "raw_not_checked": "Ei tarkisteta",

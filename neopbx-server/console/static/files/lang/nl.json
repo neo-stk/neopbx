@@ -5897,6 +5897,7 @@
     "place_to": "Aan",
     "port_transport": "Poort en transport",
     "provider_address": "het adres van de provider",
+    "proxy_port": "Poort van de uitgaande proxy",
     "raw_no": "Nee",
     "raw_none": "Geen",
     "raw_not_checked": "Niet gecontroleerd",

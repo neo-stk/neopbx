@@ -5897,6 +5897,7 @@
     "place_to": "To",
     "port_transport": "Cổng và giao thức truyền",
     "provider_address": "địa chỉ của nhà cung cấp",
+    "proxy_port": "Cổng của proxy gọi ra",
     "raw_no": "Không",
     "raw_none": "Không có",
     "raw_not_checked": "Không kiểm tra",

@@ -115,6 +115,9 @@
 		g_port: string;
 		g_username: string;
 		g_from_domain: string;
+		/** The host every request goes through (#393): '' for none */
+		g_proxy: string;
+		g_proxy_port: string;
 		/** The second server (#213): '' for none */
 		g_second_host: string;
 		g_second_port: string;
@@ -150,6 +153,8 @@
 			g_port: tr.settings.port ? String(tr.settings.port) : '',
 			g_username: tr.settings.username,
 			g_from_domain: tr.settings.from_domain ?? '',
+			g_proxy: tr.settings.outbound_proxy ?? '',
+			g_proxy_port: tr.settings.outbound_proxy_port ? String(tr.settings.outbound_proxy_port) : '',
 			g_second_host: tr.settings.second_server?.host ?? '',
 			g_second_port: tr.settings.second_server?.port ? String(tr.settings.second_server.port) : '',
 			g_second_register: tr.settings.second_server?.register || 'on_failure',
@@ -193,6 +198,10 @@
 					generic && v.g_port && !(Number(v.g_port) > 0 && Number(v.g_port) < 65536)
 						? t('trunks.port_invalid')
 						: undefined,
+				g_proxy_port:
+					generic && v.g_proxy_port && !(Number(v.g_proxy_port) > 0 && Number(v.g_proxy_port) < 65536)
+						? t('trunks.port_invalid')
+						: undefined,
 				g_second_port:
 					generic && v.g_second_port && !(Number(v.g_second_port) > 0 && Number(v.g_second_port) < 65536)
 						? t('trunks.port_invalid')
@@ -221,6 +230,8 @@
 					v.g_port !== before.g_port ||
 					v.g_username !== before.g_username ||
 					v.g_from_domain !== before.g_from_domain ||
+					v.g_proxy !== before.g_proxy ||
+					v.g_proxy_port !== before.g_proxy_port ||
 					v.called_from !== before.called_from ||
 					v.g_second_host !== before.g_second_host ||
 					v.g_second_port !== before.g_second_port ||
@@ -250,6 +261,8 @@
 						port: Number(v.g_port) || 0,
 						username: v.g_username.trim(),
 						from_domain: v.g_from_domain.trim(),
+						outbound_proxy: v.g_proxy.trim(),
+						outbound_proxy_port: v.g_proxy.trim() ? Number(v.g_proxy_port) || 0 : 0,
 						second_server: second,
 						...place
 					};
@@ -711,6 +724,32 @@
 								readonly={!canEdit}
 								bind:value={form.values.g_from_domain}
 							/>
+						</div>
+						<div class="row">
+							<label for="pr-g_proxy">{t('providers.fields.account_proxy')}</label>
+							<span class="inline">
+								<Input
+									id="pr-g_proxy"
+									class="mono"
+									autocomplete="off"
+									readonly={!canEdit}
+									placeholder={t('lines.second_server_none')}
+									bind:value={form.values.g_proxy}
+								/>
+								<Input
+									width="short"
+									inputmode="numeric"
+									aria-label={t('lines.proxy_port')}
+									readonly={!canEdit}
+									placeholder="5060"
+									invalid={!!form.errors.g_proxy_port}
+									describedby={form.errors.g_proxy_port ? 'err-proxy-port' : undefined}
+									bind:value={form.values.g_proxy_port}
+								/>
+								{#if form.errors.g_proxy_port}<span class="err" id="err-proxy-port"
+										>{form.errors.g_proxy_port}</span
+									>{/if}
+							</span>
 						</div>
 						<div class="row">
 							<label for="pr-g_second_host"

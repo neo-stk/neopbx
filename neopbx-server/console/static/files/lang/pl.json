@@ -5897,6 +5897,7 @@
     "place_to": "Do",
     "port_transport": "Port i transport",
     "provider_address": "adresem operatora",
+    "proxy_port": "Port proxy wychodzącego",
     "raw_no": "Nie",
     "raw_none": "Brak",
     "raw_not_checked": "Nie sprawdzane",
