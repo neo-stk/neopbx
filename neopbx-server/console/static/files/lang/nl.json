@@ -10805,7 +10805,7 @@
       "status_link": "Status van de telefooncentrale bekijken"
     },
     "network_desc": "Welke adressen de console mogen openen. De statuscontrole en metingen blijven open.",
-    "network_title": "Netwerk",
+    "network_title": "Wie de console mag openen",
     "page": {
       "appearance_desc": "Hoe de console er voor iedereen uitziet: naam, logo's, thema en kleuren.",
       "backups_desc": "Back-ups van de hele server, de planning en de plekken waar kopieën heen gaan.",

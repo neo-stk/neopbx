@@ -10805,7 +10805,7 @@
       "status_link": "See the phone system's state"
     },
     "network_desc": "Which addresses may open the console. The health check and metrics stay open.",
-    "network_title": "Network",
+    "network_title": "Who may open the console",
     "page": {
       "appearance_desc": "How the console looks for everyone: name, logos, theme and colours.",
       "backups_desc": "Backups of the whole server, their schedule and the places copies go to.",

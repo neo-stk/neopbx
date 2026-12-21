@@ -10805,7 +10805,7 @@
       "status_link": "전화 시스템 상태 보기"
     },
     "network_desc": "콘솔을 열 수 있는 주소. 상태 확인과 지표는 계속 열려 있습니다.",
-    "network_title": "네트워크",
+    "network_title": "콘솔을 열 수 있는 사람",
     "page": {
       "appearance_desc": "모두에게 보이는 콘솔 모양: 이름, 로고, 테마, 색.",
       "backups_desc": "전체 서버 백업, 예약 일정, 사본을 보낼 대상을 관리합니다.",

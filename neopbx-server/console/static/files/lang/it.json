@@ -10805,7 +10805,7 @@
       "status_link": "Vedi lo stato del sistema telefonico"
     },
     "network_desc": "Quali indirizzi possono aprire la console. Il controllo di stato e le metriche restano aperti.",
-    "network_title": "Rete",
+    "network_title": "Chi può aprire la console",
     "page": {
       "appearance_desc": "Come appare la console per tutti: nome, loghi, tema e colori.",
       "backups_desc": "Backup dell'intero server, pianificazione e destinazioni verso cui inviare le copie.",

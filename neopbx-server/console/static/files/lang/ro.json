@@ -10806,7 +10806,7 @@
       "status_link": "Vezi starea sistemului telefonic"
     },
     "network_desc": "Ce adrese pot deschide consola. Verificarea stării și metricile rămân deschise.",
-    "network_title": "Rețea",
+    "network_title": "Cine poate deschide consola",
     "page": {
       "appearance_desc": "Cum arată consola pentru toți: nume, logo-uri, temă și culori.",
       "backups_desc": "Copii de siguranță ale întregului server, programarea lor și locurile unde se trimit copiile.",

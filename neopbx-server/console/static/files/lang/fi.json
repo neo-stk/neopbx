@@ -10805,7 +10805,7 @@
       "status_link": "Näytä puhelinjärjestelmän tila"
     },
     "network_desc": "Mitkä osoitteet saavat avata konsolin. Tilatarkistus ja mittarit pysyvät avoimina.",
-    "network_title": "Verkko",
+    "network_title": "Kuka saa avata konsolin",
     "page": {
       "appearance_desc": "Miltä konsoli näyttää kaikille: nimi, logot, teema ja värit.",
       "backups_desc": "Koko palvelimen varmuuskopiot, niiden ajastus ja paikat, joihin kopiot lähetetään.",

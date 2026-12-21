@@ -10805,7 +10805,7 @@
       "status_link": "Telefon sisteminin durumunu gör"
     },
     "network_desc": "Hangi adreslerin konsolu açabileceği. Sağlık kontrolü ve ölçümler açık kalır.",
-    "network_title": "Ağ",
+    "network_title": "Konsolu kimler açabilir",
     "page": {
       "appearance_desc": "Konsolun herkese görünüşü: ad, logolar, tema ve renkler.",
       "backups_desc": "Tüm sunucunun yedekleri, zamanlaması ve kopyaların gönderildiği yerler.",

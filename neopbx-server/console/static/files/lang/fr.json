@@ -10805,7 +10805,7 @@
       "status_link": "Voir l'état du système téléphonique"
     },
     "network_desc": "Quelles adresses peuvent ouvrir la console. Le contrôle de santé et les métriques restent ouverts.",
-    "network_title": "Réseau",
+    "network_title": "Qui peut ouvrir la console",
     "page": {
       "appearance_desc": "L'apparence de la console pour tous : nom, logos, thème et couleurs.",
       "backups_desc": "Sauvegardes de tout le serveur, leur planification et les emplacements où les copies sont envoyées.",

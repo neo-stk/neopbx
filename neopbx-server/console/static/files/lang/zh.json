@@ -10805,7 +10805,7 @@
       "status_link": "查看电话系统状态"
     },
     "network_desc": "哪些地址可以打开控制台。健康检查和指标保持开放。",
-    "network_title": "网络",
+    "network_title": "谁可以打开控制台",
     "page": {
       "appearance_desc": "控制台对所有人的外观：名称、徽标、主题和颜色。",
       "backups_desc": "整台服务器的备份、备份计划以及副本存放位置。",

@@ -10807,7 +10807,7 @@
       "status_link": "Zobacz stan systemu telefonicznego"
     },
     "network_desc": "Które adresy mogą otwierać konsolę. Kontrola stanu i metryki pozostają otwarte.",
-    "network_title": "Sieć",
+    "network_title": "Kto może otwierać konsolę",
     "page": {
       "appearance_desc": "Jak konsola wygląda dla wszystkich: nazwa, logo, motyw i kolory.",
       "backups_desc": "Kopie zapasowe całego serwera, ich harmonogram i miejsca, do których trafiają kopie.",

@@ -10805,7 +10805,7 @@
       "status_link": "Zustand der Telefonanlage ansehen"
     },
     "network_desc": "Welche Adressen die Konsole öffnen dürfen. Statusprüfung und Metriken bleiben offen.",
-    "network_title": "Netzwerk",
+    "network_title": "Wer die Konsole öffnen darf",
     "page": {
       "appearance_desc": "Wie die Konsole für alle aussieht: Name, Logos, Design und Farben.",
       "backups_desc": "Sicherungen des ganzen Servers, ihr Zeitplan und die Orte, an die Kopien gehen.",

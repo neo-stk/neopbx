@@ -10805,7 +10805,7 @@
       "status_link": "Se telefonsystemets tilstand"
     },
     "network_desc": "Hvilke adresser som kan åpne konsollen. Helsesjekken og målingene forblir åpne.",
-    "network_title": "Nettverk",
+    "network_title": "Hvem som kan åpne konsollen",
     "page": {
       "appearance_desc": "Hvordan konsollen ser ut for alle: navn, logoer, tema og farger.",
       "backups_desc": "Sikkerhetskopier av hele serveren, tidsplanen deres og stedene kopier sendes til.",

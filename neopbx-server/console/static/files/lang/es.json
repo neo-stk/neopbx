@@ -10805,7 +10805,7 @@
       "status_link": "Ver el estado del sistema telefónico"
     },
     "network_desc": "Qué direcciones pueden abrir la consola. La comprobación de estado y las métricas siguen abiertas.",
-    "network_title": "Red",
+    "network_title": "Quién puede abrir la consola",
     "page": {
       "appearance_desc": "Cómo se ve la consola para todos: nombre, logotipos, tema y colores.",
       "backups_desc": "Copias de seguridad de todo el servidor, su programación y los destinos donde se guardan.",

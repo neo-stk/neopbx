@@ -10805,7 +10805,7 @@
       "status_link": "Xem trạng thái hệ thống điện thoại"
     },
     "network_desc": "Những địa chỉ nào được mở bảng điều khiển. Kiểm tra tình trạng và số liệu vẫn mở.",
-    "network_title": "Mạng",
+    "network_title": "Ai được mở bảng điều khiển",
     "page": {
       "appearance_desc": "Bảng điều khiển trông thế nào với mọi người: tên, logo, giao diện và màu sắc.",
       "backups_desc": "Bản sao lưu của toàn máy chủ, lịch sao lưu và các nơi nhận bản sao.",

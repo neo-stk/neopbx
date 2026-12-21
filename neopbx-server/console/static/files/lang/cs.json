@@ -10806,7 +10806,7 @@
       "status_link": "Zobrazit stav telefonního systému"
     },
     "network_desc": "Které adresy smí otevřít konzoli. Kontrola stavu a metriky zůstávají otevřené.",
-    "network_title": "Síť",
+    "network_title": "Kdo smí otevřít konzoli",
     "page": {
       "appearance_desc": "Jak konzole vypadá pro všechny: název, loga, motiv a barvy.",
       "backups_desc": "Zálohy celého serveru, jejich plán a místa, kam se kopie ukládají.",

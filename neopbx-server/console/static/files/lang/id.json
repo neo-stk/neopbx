@@ -10805,7 +10805,7 @@
       "status_link": "Lihat status sistem telepon"
     },
     "network_desc": "Alamat mana yang boleh membuka konsol. Pemeriksaan kesehatan dan metrik tetap terbuka.",
-    "network_title": "Jaringan",
+    "network_title": "Siapa yang boleh membuka konsol",
     "page": {
       "appearance_desc": "Tampilan konsol untuk semua orang: nama, logo, tema, dan warna.",
       "backups_desc": "Cadangan seluruh server, jadwalnya, dan tempat salinan dikirim.",

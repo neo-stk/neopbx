@@ -10805,7 +10805,7 @@
       "status_link": "Se telefonsystemets tilstand"
     },
     "network_desc": "Hvilke adresser der må åbne konsollen. Sundhedstjekket og målingerne forbliver åbne.",
-    "network_title": "Netværk",
+    "network_title": "Hvem der må åbne konsollen",
     "page": {
       "appearance_desc": "Hvordan konsollen ser ud for alle: navn, logoer, tema og farver.",
       "backups_desc": "Sikkerhedskopier af hele serveren, deres plan og stederne, hvor kopier sendes hen.",

@@ -10805,7 +10805,7 @@
       "status_link": "A telefonrendszer állapota"
     },
     "network_desc": "Mely címek nyithatják meg a konzolt. Az állapotellenőrzés és a mérőszámok nyitva maradnak.",
-    "network_title": "Hálózat",
+    "network_title": "Ki nyithatja meg a konzolt",
     "page": {
       "appearance_desc": "Hogyan néz ki a konzol mindenkinek: név, logók, téma és színek.",
       "backups_desc": "A teljes szerver biztonsági mentései, azok ütemezése és a helyek, ahová a másolatok kerülnek.",
