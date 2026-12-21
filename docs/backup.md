@@ -295,7 +295,9 @@ NEOPBX_TEST_POSTGRES_DSN=postgres://... NEOPBX_TEST_POSTGRES_BIN_DIR=/path/to/pg
 
 The PostgreSQL tests need `pg_dump` of the server's version in
 `NEOPBX_TEST_POSTGRES_BIN_DIR`; CI makes a wrapper that runs it from the `postgres:17-alpine`
-image. `install/test/e2e.sh` makes a backup of one install and restores it on a fresh one.
+image. Start the test server with `-c max_locks_per_transaction=256`: one restore holds over
+6,000 locks, and two restores at once run a server with the default setting out of shared
+memory. `install/test/e2e.sh` makes a backup of one install and restores it on a fresh one.
 
 ## Not there yet
 

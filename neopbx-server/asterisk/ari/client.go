@@ -132,6 +132,13 @@ type Client struct {
 
 	mu      sync.Mutex
 	running bool
+	// eventsUp is true while the event connection is up and its events
+	// reach the client.
+	eventsUp atomic.Bool
+	// starting holds, per channel Originate made and has not dialled yet,
+	// a channel that closes when the channel's StasisStart arrives.
+	startMu  sync.Mutex
+	starting map[asterisk.ChannelID]chan struct{}
 }
 
 var _ asterisk.Port = (*Client)(nil)
@@ -246,11 +253,13 @@ func (c *Client) Run(ctx context.Context) error {
 		connectedAt := c.clock.Now()
 		subscribed := c.subscribe(ctx, true)
 		up = true
+		c.eventsUp.Store(true)
 		if !c.emit(ctx, asterisk.ConnectionRestored{At: c.at()}) {
 			conn.CloseNow()
 			return nil
 		}
 		err = c.read(ctx, conn, subscribed)
+		c.eventsUp.Store(false)
 		conn.CloseNow()
 		if ctx.Err() != nil {
 			return nil
@@ -506,6 +515,9 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 		}
 		if ev == nil {
 			continue
+		}
+		if st, ok := ev.(asterisk.StasisStart); ok {
+			c.started(st.Channel.ID)
 		}
 		if !c.emit(rctx, ev) {
 			return rctx.Err()

@@ -439,8 +439,12 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// The feature codes of office hours (*31*<code> and the rest).
+	// The dial codes of office hours (*51*<code> and the rest).
 	scheds, _, err := schedules.List(ctx, q, all, 0, 1000000, 0)
+	if err != nil {
+		return nil, err
+	}
+	hoursCodes, err := schedules.ReadOverrideCodes(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -450,7 +454,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		schedDept[idText(x.ID)] = idText(x.DepartmentID)
 		r.Departments[engine.Ref{Kind: engine.DestinationSchedule, ID: idText(x.ID)}] = idText(x.DepartmentID)
 	}
-	for number, ref := range schedules.CodeNumbers(scheds) {
+	for number, ref := range schedules.CodeNumbers(scheds, hoursCodes) {
 		snap.others[number] = ref
 		r.DepartmentKinds[ref.Kind] = true
 		id, _, _ := strings.Cut(ref.ID, ":")

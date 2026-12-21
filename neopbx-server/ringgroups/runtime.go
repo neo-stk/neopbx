@@ -211,7 +211,7 @@ func (d *intercomDirectory) ResolveNumber(ctx context.Context, number string) (e
 		// A code and a number that is neither an extension nor a paging
 		// group is left to the directory, so other codes that start with
 		// the same digits still work.
-		if rest, ok := strings.CutPrefix(number, set.Code); ok && rest != "" {
+		if rest, ok := strings.CutPrefix(number, set.Code); ok && rest != "" && !set.Off && set.Code != "" {
 			dest, err := d.Directory.ResolveNumber(ctx, rest)
 			if err != nil && !errors.Is(err, engine.ErrUnknown) {
 				return dest, err

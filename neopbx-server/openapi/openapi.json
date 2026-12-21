@@ -27794,7 +27794,7 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "description": "* or # and one to three digits, *9 by default."
+                    "description": "* or # and one to three digits: the intercom row of the dial code table (/api/feature-codes). *90 on a fresh installation; an installation from before keeps *9 or its saved code."
                   },
                   "scope": {
                     "type": "string",
@@ -27978,7 +27978,7 @@
                   },
                   "code": {
                     "type": "string",
-                    "description": "The digits of the feature codes *31*, *32* and *33*; empty for none."
+                    "description": "The digits dialled after the office hours dial codes (features officehours.open, officehours.closed and officehours.resume in /api/feature-codes, *51*, *52* and *53* by default); empty for none."
                   },
                   "hours": {
                     "type": "array",
@@ -28170,7 +28170,7 @@
                   },
                   "code": {
                     "type": "string",
-                    "description": "The digits of the feature codes *31*, *32* and *33*; empty for none."
+                    "description": "The digits dialled after the office hours dial codes (features officehours.open, officehours.closed and officehours.resume in /api/feature-codes, *51*, *52* and *53* by default); empty for none."
                   },
                   "hours": {
                     "type": "array",
@@ -38386,6 +38386,12 @@
                     "maximum": 604800,
                     "description": "How long an answered outside call may last; 0 is no limit."
                   },
+                  "max_internal_call_seconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 604800,
+                    "description": "How long an answered call that is no outside call may last: an internal call or one that came in from a trunk; 0 is no limit, the default. Emergency calls have no limit."
+                  },
                   "daily_national_minutes": {
                     "type": "integer",
                     "minimum": 0,
@@ -38496,6 +38502,11 @@
                     "description": "null takes the server's value."
                   },
                   "max_call_seconds": {
+                    "type": ["integer", "null"],
+                    "minimum": 0,
+                    "description": "null takes the server's value."
+                  },
+                  "max_internal_call_seconds": {
                     "type": ["integer", "null"],
                     "minimum": 0,
                     "description": "null takes the server's value."
@@ -40941,7 +40952,7 @@
           "extensions"
         ],
         "summary": "Show a department's number space",
-        "description": "The department's number range, or 100 to 999 when it has none, with how many numbers are taken, free and reserved for emergency calls, and the free numbers in runs. A number taken by another department counts as taken.",
+        "description": "The department's number range, or 100 to 999 when it has none, with how many numbers are taken, free and reserved for emergency calls, and the free numbers in runs, paged with runs_limit and runs_offset. A number taken by another department counts as taken. A department that does not exist or that extension.view does not reach answers 404.",
         "x-permission": "extension.view",
         "security": [
           {
@@ -40960,6 +40971,20 @@
               "type": "string"
             },
             "description": "The department; the default one when missing."
+          },
+          {
+            "name": "runs_limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many runs of free numbers, 1 to 1000; 100 when missing."
+          },
+          {
+            "name": "runs_offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many runs to skip."
           }
         ],
         "responses": {
@@ -40994,6 +41019,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -75549,7 +75577,7 @@
       },
       "DryRun": {
         "type": "object",
-        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning", "caller_id_source"],
+        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning", "caller_id_source", "bridge"],
         "additionalProperties": false,
         "properties": {
           "kind": {
@@ -75592,6 +75620,10 @@
             "type": "string",
             "enum": ["device", "extension", "site", "department", "server", ""],
             "description": "Where an emergency call's caller ID comes from; empty when each trunk shows its own number, and for other calls."
+          },
+          "bridge": {
+            "type": "boolean",
+            "description": "True when the number goes across a bridge to another phone system: a bridge's prefix and one of the other side's numbers. The bridge is the one trunk in trunks."
           }
         },
         "description": "What a number dialled by an extension would do. Nothing is dialled."
@@ -77412,7 +77444,8 @@
           "code",
           "enabled",
           "updated_at",
-          "emergency_clash"
+          "emergency_clash",
+          "overlaps"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77422,7 +77455,11 @@
           },
           "feature": {
             "type": "string",
-            "description": "What the code starts, such as status.dnd."
+            "description": "What the code starts, such as status.dnd, intercom or officehours.open."
+          },
+          "overlaps": {
+            "type": "string",
+            "description": "The feature of another code that this one starts or that starts it, saved before one check covered intercom and office hours; empty for none. A new or changed code that would overlap another is refused."
           },
           "emergency_clash": {
             "type": "boolean",
@@ -77954,7 +77991,7 @@
           },
           "code": {
             "type": "string",
-            "description": "The digits of the feature codes *31*, *32* and *33*; empty for none."
+            "description": "The digits dialled after the office hours dial codes (features officehours.open, officehours.closed and officehours.resume in /api/feature-codes, *51*, *52* and *53* by default); empty for none."
           },
           "hours": {
             "type": "array",
@@ -80633,7 +80670,7 @@
       "SecurityCallLimits": {
         "type": "object",
         "description": "Limits of outside calls per extension; 0 is no limit.",
-        "required": ["allowed_countries", "max_outbound_calls", "max_call_seconds", "daily_national_minutes", "daily_mobile_minutes", "daily_international_minutes"],
+        "required": ["allowed_countries", "max_outbound_calls", "max_call_seconds", "max_internal_call_seconds", "daily_national_minutes", "daily_mobile_minutes", "daily_international_minutes"],
         "additionalProperties": false,
         "properties": {
           "allowed_countries": {
@@ -80655,6 +80692,12 @@
             "maximum": 604800,
             "description": "How long an answered outside call may last; 0 is no limit."
           },
+          "max_internal_call_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 604800,
+            "description": "How long an answered call that is no outside call may last: an internal call or one that came in from a trunk; 0 is no limit, the default. Emergency calls have no limit."
+          },
           "daily_national_minutes": {
             "type": "integer",
             "minimum": 0,
@@ -80675,7 +80718,7 @@
       "SecurityDepartmentLimits": {
         "type": "object",
         "description": "A department's own limits.",
-        "required": ["department_id", "allowed_countries", "max_outbound_calls", "max_call_seconds", "daily_national_minutes", "daily_mobile_minutes", "daily_international_minutes"],
+        "required": ["department_id", "allowed_countries", "max_outbound_calls", "max_call_seconds", "max_internal_call_seconds", "daily_national_minutes", "daily_mobile_minutes", "daily_international_minutes"],
         "additionalProperties": false,
         "properties": {
           "department_id": {
@@ -80694,6 +80737,11 @@
             "description": "null takes the server's value."
           },
           "max_call_seconds": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "null takes the server's value."
+          },
+          "max_internal_call_seconds": {
             "type": ["integer", "null"],
             "minimum": 0,
             "description": "null takes the server's value."
@@ -81681,7 +81729,8 @@
           "taken",
           "free",
           "reserved",
-          "ranges"
+          "ranges",
+          "ranges_total"
         ],
         "additionalProperties": false,
         "properties": {
@@ -81735,7 +81784,11 @@
                 }
               }
             },
-            "description": "The free numbers in runs, both ends included."
+            "description": "The free numbers in runs, both ends included: runs_limit of them from runs_offset on."
+          },
+          "ranges_total": {
+            "type": "integer",
+            "description": "How many runs of free numbers the space has."
           }
         },
         "description": "A department's space of internal numbers."

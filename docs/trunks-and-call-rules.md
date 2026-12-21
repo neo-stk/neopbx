@@ -77,7 +77,8 @@ once it reserves numbers.
   where it went. `PUT /api/outbound-rules/order` takes the ids of every rule the person sees; an
   order made from an old list is refused (`rule_order_stale`) and the list loads again. **Try a
   number** runs the engine's dry run for an extension and a number and shows the decision, the
-  rule, and each trunk with the number and caller ID it would send or why it is skipped.
+  rule, and each trunk with the number and caller ID it would send or why it is skipped. A number
+  with a bridge's prefix shows that it goes across the bridge ([bridges.md](bridges.md)).
   In both dry runs, lines outside your `trunk.view` departments keep their place in the list.
   You see why a line is skipped or used as a last resort, but not its name, ID or numbers.
   The number goes without spaces and dashes, as a keypad sends it.

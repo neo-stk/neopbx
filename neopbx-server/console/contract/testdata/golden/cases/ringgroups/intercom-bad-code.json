@@ -33,7 +33,7 @@
     "kind": "json",
     "json": {
      "code": "intercom_code_invalid",
-     "error": "The intercom code is * or # and one to three digits, like *9.",
+     "error": "The intercom code is * or # and one to three digits, like *90.",
      "success": false
     }
    }

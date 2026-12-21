@@ -163,6 +163,7 @@ func (a *app) Timer(c *engine.Call, name string) {
 }
 
 func (a *app) Leave(c *engine.Call) {
+	c.StopRingingCaller()
 	c.Cancel(timerName)
 	delete(a.r.waiting, c.ID)
 	a.r.mu.Lock()

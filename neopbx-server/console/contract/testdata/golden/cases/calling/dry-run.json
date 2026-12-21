@@ -127,6 +127,7 @@
     "json": {
      "data": {
       "anonymous": false,
+      "bridge": false,
       "caller_id_source": "",
       "caller_id_warning": false,
       "destination": null,
@@ -189,6 +190,7 @@
     "json": {
      "data": {
       "anonymous": false,
+      "bridge": false,
       "caller_id_source": "",
       "caller_id_warning": false,
       "destination": null,

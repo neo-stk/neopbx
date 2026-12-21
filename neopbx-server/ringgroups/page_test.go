@@ -77,6 +77,35 @@ func TestPagePutsEveryDeviceIntoOneBridgeListenOnly(t *testing.T) {
 	h.assertClean()
 }
 
+// A caller who is up already when the page dials (a call the API made)
+// hears the ringing tone inside the call. It stops when the page starts,
+// or it plays over the page (#2588).
+func TestTheRingingToneStopsWhenThePageStartsForACallerWhoIsUp(t *testing.T) {
+	h := newHarness(t)
+	caller := h.user("1", "201", fake.Behaviour{})[0]
+	h.user("2", "202", fake.Behaviour{AnswerAfter: 2 * time.Second})
+	h.pagingGroup(PagingGroup{ID: 5, DepartmentID: 1, Number: "650", Name: "Warehouse", Members: members(2)})
+	if _, err := h.eng.MakeCall(context.Background(), engine.CallRequest{ExtensionID: "1", DeviceID: "1a", Number: "650"}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Second)
+	caller.Answer()
+	h.advance(500 * time.Millisecond)
+	if !h.ast.Did("ring c1-") || h.ast.Did("stop-ring c1-") {
+		t.Fatalf("the caller does not hear the ringing tone while the page dials: %v", h.ast.Actions())
+	}
+	h.advance(3 * time.Second)
+	if h.call("c1").AnsweredAt.IsZero() {
+		t.Fatal("the page did not start")
+	}
+	if !h.ast.Did("stop-ring c1-") {
+		t.Fatalf("the ringing tone was not stopped when the page started: %v", h.ast.Actions())
+	}
+	caller.HangUp()
+	h.advance(time.Second)
+	h.assertClean()
+}
+
 // A page to one phone keeps that room away from the caller too: in a
 // native bridge of two Asterisk would pass the paged phone's audio on, so
 // the page's bridge sends its audio through Asterisk's core (#142).
@@ -270,7 +299,7 @@ func TestIntercomCodeCallsTheExtensionWithAutoAnswerAndTalksBothWays(t *testing.
 	h := newHarness(t)
 	caller := h.user("1", "201", fake.Behaviour{})[0]
 	target := h.user("2", "202", autoAnswering)[0]
-	caller.Dial("*9202")
+	caller.Dial("*90202")
 	h.advance(50 * time.Millisecond)
 	if got := h.variable(h.channelOf("c1", "2a"), "PJSIP_HEADER(add,Call-Info)"); got == "" {
 		t.Fatal("the intercom call carries no auto-answer header")
@@ -320,7 +349,7 @@ func TestIntercomToAnExtensionInAnEmergencyCallIsBusy(t *testing.T) {
 	h.user("2", "202", fake.Behaviour{}, autoAnswering)
 	h.ast.Phone("dev-2a").Dial("112")
 	h.advance(2 * time.Second)
-	caller.Dial("*9202")
+	caller.Dial("*90202")
 	h.advance(time.Second)
 	if h.ast.Phone("dev-2b").Calls() != 0 {
 		t.Fatal("intercom reached a person in an emergency call")
@@ -337,7 +366,7 @@ func TestIntercomCodeAndAPagingGroupsNumberPages(t *testing.T) {
 	caller := h.user("1", "201", fake.Behaviour{})[0]
 	m2 := h.user("2", "202", autoAnswering)[0]
 	h.pagingGroup(PagingGroup{ID: 5, DepartmentID: 1, Number: "650", Name: "Floor", Members: members(2)})
-	caller.Dial("*9650")
+	caller.Dial("*90650")
 	h.advance(time.Second)
 	if m2.Calls() != 1 || h.ast.Muted(h.channelOf("c1", "2a")) != asterisk.DirectionIn {
 		t.Fatal("the code and the paging group's number must page it")
@@ -351,8 +380,8 @@ func TestNumberAfterTheIntercomCodeThatIsNoExtensionIsLeftToTheDirectory(t *test
 	caller := h.user("1", "201", fake.Behaviour{})[0]
 	m2 := h.user("2", "202", fake.Behaviour{})[0]
 	// Another part's code that starts with the intercom code's digits.
-	h.ringGroup(RingGroup{ID: 7, Number: "*955", Name: "Other code", Strategy: StrategyRingAll, Members: members(2)})
-	caller.Dial("*955")
+	h.ringGroup(RingGroup{ID: 7, Number: "*9055", Name: "Other code", Strategy: StrategyRingAll, Members: members(2)})
+	caller.Dial("*9055")
 	h.advance(time.Second)
 	if !m2.Ringing() {
 		t.Fatal("a number the intercom code does not resolve must reach what the directory says")
@@ -361,5 +390,35 @@ func TestNumberAfterTheIntercomCodeThatIsNoExtensionIsLeftToTheDirectory(t *test
 		t.Fatalf("the call carries the auto-answer header %q", got)
 	}
 	caller.HangUp()
+	h.assertClean()
+}
+
+// An installation from before #395 keeps intercom on *9 next to the
+// voicemail menu's *97: the engine tells them apart as before, *9 and an
+// extension's number call it over intercom and *97 opens the menu.
+func TestTheOldIntercomCodeAndTheVoicemailMenuBothStillWork(t *testing.T) {
+	var menu int
+	codes := engine.NewDialCodes(engine.StaticDialCodes{{Code: "*97", Feature: "voicemail.menu"}})
+	codes.Handle("voicemail.menu", false, func(c *engine.Call, fc engine.FeatureCall) engine.Application {
+		menu++
+		c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal)
+		return nil
+	})
+	h := newHarness(t, func(o *options) { o.tune = func(c *engine.Config) { c.DialCodes = codes } })
+	h.src.Settings.Code = "*9"
+	caller := h.user("1", "201", fake.Behaviour{})[0]
+	target := h.user("2", "202", autoAnswering)[0]
+	caller.Dial("*9202")
+	h.advance(time.Second)
+	if !caller.TalksTo(target) || h.call("c1").AnsweredBy == nil {
+		t.Fatalf("*9202 is no intercom call: %+v", h.call("c1"))
+	}
+	caller.HangUp()
+	h.advance(time.Second)
+	caller.Dial("*97")
+	h.advance(time.Second)
+	if menu != 1 {
+		t.Fatalf("*97 opened the voicemail menu %d times", menu)
+	}
 	h.assertClean()
 }

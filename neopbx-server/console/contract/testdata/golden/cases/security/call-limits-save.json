@@ -58,6 +58,7 @@
          "daily_mobile_minutes": 0,
          "daily_national_minutes": 0,
          "max_call_seconds": 7200,
+         "max_internal_call_seconds": 0,
          "max_outbound_calls": 2
         },
         "own": {
@@ -67,6 +68,7 @@
          "daily_national_minutes": null,
          "department_id": "<id>",
          "max_call_seconds": null,
+         "max_internal_call_seconds": null,
          "max_outbound_calls": null
         }
        },
@@ -82,6 +84,7 @@
          "daily_mobile_minutes": 0,
          "daily_national_minutes": 0,
          "max_call_seconds": 7200,
+         "max_internal_call_seconds": 0,
          "max_outbound_calls": 2
         },
         "own": {
@@ -91,6 +94,7 @@
          "daily_national_minutes": null,
          "department_id": "<id>",
          "max_call_seconds": null,
+         "max_internal_call_seconds": null,
          "max_outbound_calls": null
         }
        },
@@ -106,6 +110,7 @@
          "daily_mobile_minutes": 60,
          "daily_national_minutes": 0,
          "max_call_seconds": 7200,
+         "max_internal_call_seconds": 0,
          "max_outbound_calls": 2
         },
         "own": {
@@ -115,6 +120,7 @@
          "daily_national_minutes": null,
          "department_id": "<id>",
          "max_call_seconds": null,
+         "max_internal_call_seconds": null,
          "max_outbound_calls": 2
         }
        },
@@ -130,6 +136,7 @@
          "daily_mobile_minutes": 0,
          "daily_national_minutes": 0,
          "max_call_seconds": 7200,
+         "max_internal_call_seconds": 0,
          "max_outbound_calls": 2
         },
         "own": {
@@ -139,6 +146,7 @@
          "daily_national_minutes": null,
          "department_id": "{feed_id}",
          "max_call_seconds": null,
+         "max_internal_call_seconds": null,
          "max_outbound_calls": null
         }
        }
@@ -152,6 +160,7 @@
        "daily_mobile_minutes": 0,
        "daily_national_minutes": 0,
        "max_call_seconds": 7200,
+       "max_internal_call_seconds": 0,
        "max_outbound_calls": 2
       }
      },

@@ -65,6 +65,10 @@ type trackState struct {
 	leg     *engine.Leg
 	started time.Time // RecordingStarted's time; zero until then
 	asked   bool      // Record was asked for
+	// askedAt is when Record was asked for: Asterisk starts writing within
+	// milliseconds, so a server that takes the call over before
+	// RecordingStarted reached the old one starts the track there (#2140).
+	askedAt time.Time
 	done    bool
 	// earlier are the pieces before the party's last move, part counts
 	// them.
@@ -584,7 +588,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 		}
 	}
 	if !sp.stereo {
-		t := &trackState{name: fmt.Sprintf("%s%s-m", NamePrefix, sp.id), asked: true}
+		t := &trackState{name: fmt.Sprintf("%s%s-m", NamePrefix, sp.id), asked: true, askedAt: now}
 		if err := c.RecordFor(r, asterisk.RecordRequest{Name: t.name, Format: "wav"}); err != nil {
 			c.Logger().Warn("could not record the call", "err", err)
 			c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = c.Now(), "failed" })
@@ -672,10 +676,7 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		}
 		for _, t := range r.span.tracks {
 			if t.snoop == e.Channel.ID && !t.asked {
-				t.asked = true
-				if err := c.RecordFor(r, asterisk.RecordRequest{Name: t.name, Channel: t.snoop, Format: "wav"}); err != nil {
-					c.Logger().Warn("could not record a party", "err", err)
-				}
+				r.recordSnoop(c, t)
 			}
 		}
 	case asterisk.RecordingStarted:
@@ -705,6 +706,18 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			c.SnapshotChanged()
 			c.Logger().Warn("a recording failed", "recording", e.Recording.Name, "cause", e.Recording.Cause)
 		}
+	}
+}
+
+// recordSnoop asks for the recording of a stereo track's snoop channel.
+func (r *recorder) recordSnoop(c *engine.Call, t *trackState) {
+	t.asked, t.askedAt = true, c.Now()
+	c.SnapshotChanged()
+	if err := c.RecordFor(r, asterisk.RecordRequest{Name: t.name, Channel: t.snoop, Format: "wav"}); err != nil {
+		// A snoop channel not in the application yet gets it at its
+		// StasisStart
+		t.asked, t.askedAt = false, time.Time{}
+		c.Logger().Warn("could not record a party", "err", err)
 	}
 }
 

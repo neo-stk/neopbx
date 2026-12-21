@@ -300,7 +300,7 @@ func TestIntercomAsksThePhoneToAnswerAndTalksBothWays(t *testing.T) {
 	ctx := pbx.Context()
 	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
 
-	out, err := a1.Dial(ctx, "*9202")
+	out, err := a1.Dial(ctx, "*90202")
 	must(t, err)
 	in, err := b1.WaitCall(ctx)
 	must(t, err)

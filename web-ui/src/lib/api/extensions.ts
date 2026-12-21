@@ -138,7 +138,10 @@ export const NumberSpace = v.object({
 	free: v.number(),
 	/** Emergency numbers inside the space */
 	reserved: v.number(),
-	ranges: v.array(FreeRange)
+	/** The runs asked for (runs_limit from runs_offset) */
+	ranges: v.array(FreeRange),
+	/** How many runs of free numbers the space has */
+	ranges_total: v.number()
 });
 export type NumberSpace = v.InferOutput<typeof NumberSpace>;
 
@@ -314,8 +317,17 @@ export function freeNumbers(departmentId: string, count: number, signal?: AbortS
 	}).then((f) => f.numbers);
 }
 
-export function numberSpace(departmentId: string, signal?: AbortSignal): Promise<NumberSpace> {
-	return api(wrapped(NumberSpace), '/api/numbers/space', { query: { department_id: departmentId }, signal });
+/** A page of a department's free runs: limit of them from offset on */
+export function numberSpace(
+	departmentId: string,
+	limit = 100,
+	offset = 0,
+	signal?: AbortSignal
+): Promise<NumberSpace> {
+	return api(wrapped(NumberSpace), '/api/numbers/space', {
+		query: { department_id: departmentId, runs_limit: limit, runs_offset: offset },
+		signal
+	});
 }
 
 /* ── DIDs ── */

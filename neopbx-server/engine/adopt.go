@@ -210,6 +210,9 @@ type adoptFlags struct {
 	NameShown   bool   `json:"name_shown,omitempty"`
 	CallerFor   string `json:"caller_for,omitempty"`
 	ShownNumber string `json:"shown_number,omitempty"`
+	// CallBack: the call may be the emergency service calling back
+	// (Call.calledBack).
+	CallBack bool `json:"call_back,omitempty"`
 }
 
 type adoptLeg struct {
@@ -333,7 +336,7 @@ func (c *Call) keepForAdoption() {
 	s := adoptSnapshot{
 		V: adoptVersion, Call: c.ID, State: state, Head: adoptRecord(head), Seg: c.segment, Seq: c.seq, Holds: c.holds,
 		Flags: adoptFlags{Personal: c.personal, HandedOn: c.handedOn, HelpLine: c.helpLine, NameShown: c.nameShown,
-			CallerFor: c.callerFor, ShownNumber: c.shownNumber},
+			CallerFor: c.callerFor, ShownNumber: c.shownNumber, CallBack: c.calledBack},
 		Limit: c.limitFor, LimitEnds: c.limitEnds, EmergFrom: c.emergencyFrom,
 		Recording: c.StringValue(ValueRecording),
 	}
@@ -937,7 +940,8 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 
 	c := &Call{ID: s.Call, e: e, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
 		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, nameShown: s.Flags.NameShown,
-		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, limitFor: s.Limit, emergencyFrom: s.EmergFrom}
+		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, limitFor: s.Limit, emergencyFrom: s.EmergFrom,
+		calledBack: s.Flags.CallBack}
 	if s.Bridge != "" && slices.Contains(app.Bridges, asterisk.BridgeID(s.Bridge)) {
 		c.bridge, c.bridgeAlive = asterisk.BridgeID(s.Bridge), true
 	}

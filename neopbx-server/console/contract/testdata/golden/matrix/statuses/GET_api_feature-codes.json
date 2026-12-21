@@ -74,6 +74,7 @@
         "enabled": true,
         "feature": "park",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -82,6 +83,7 @@
         "enabled": true,
         "feature": "park.retrieve",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -90,6 +92,7 @@
         "enabled": true,
         "feature": "pickup",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -98,6 +101,7 @@
         "enabled": true,
         "feature": "status.available",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -106,6 +110,7 @@
         "enabled": true,
         "feature": "status.away",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -114,6 +119,7 @@
         "enabled": true,
         "feature": "status.dnd",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -122,6 +128,7 @@
         "enabled": true,
         "feature": "status.custom_1",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -130,6 +137,7 @@
         "enabled": true,
         "feature": "status.custom_2",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -138,6 +146,7 @@
         "enabled": true,
         "feature": "status.dnd_toggle",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -146,6 +155,34 @@
         "enabled": true,
         "feature": "voicemail.leave",
         "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
+        "code": "*51*",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "officehours.open",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
+        "code": "*52*",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "officehours.closed",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
+        "code": "*53*",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "officehours.resume",
+        "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -154,6 +191,7 @@
         "enabled": true,
         "feature": "hotdesk",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -162,6 +200,7 @@
         "enabled": true,
         "feature": "monitor.listen",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -170,6 +209,7 @@
         "enabled": true,
         "feature": "monitor.whisper",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -178,6 +218,16 @@
         "enabled": true,
         "feature": "monitor.barge",
         "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
+        "code": "*90",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "intercom",
+        "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        },
        {
@@ -186,12 +236,13 @@
         "enabled": true,
         "feature": "voicemail.menu",
         "id": "<id>",
+        "overlaps": "",
         "updated_at": "<time>"
        }
       ],
-      "limit": 15,
+      "limit": 19,
       "offset": 0,
-      "total": 15
+      "total": 19
      },
      "success": true
     }

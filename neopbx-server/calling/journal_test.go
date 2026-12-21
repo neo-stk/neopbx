@@ -193,6 +193,57 @@ func journalHistory(t *testing.T, db *store.DB) {
 	}
 }
 
+// The journal lists the emergency calls of the last hour for the engine's
+// start (#2581): an ended one, one still open and one waiting in the
+// queue, but not an older one or an ordinary call.
+func TestJournalListsTheRecentEmergencyCalls(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		j := NewJournal(db)
+		now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+		call := func(id string, ago, length time.Duration, emergency bool) engine.CallRecord {
+			r := journalCall(id, now.Add(-ago))
+			r.Direction, r.Emergency, r.DepartmentID, r.TrunkID, r.CallerIDPresented = engine.DirectionEmergency, emergency, "7", "2", "+493023125001"
+			if length > 0 {
+				r.EndedAt = r.StartedAt.Add(length)
+			}
+			return r
+		}
+		for _, r := range []engine.CallRecord{
+			call("recent", 20*time.Minute, 5*time.Minute, true),
+			call("long", 3*time.Hour, 2*time.Hour+50*time.Minute, true),
+			call("open", 2*time.Hour, 0, true),
+			call("old", 2*time.Hour, 5*time.Minute, true),
+			call("ordinary", 10*time.Minute, time.Minute, false),
+		} {
+			if err := j.Save(ctx, r); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := j.Flush(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := j.Save(ctx, call("queued", 5*time.Minute, time.Minute, true)); err != nil {
+			t.Fatal(err)
+		}
+		recs, err := j.EmergencyCallsSince(ctx, now.Add(-time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]engine.CallRecord{}
+		for _, r := range recs {
+			got[r.ID] = r
+		}
+		if len(got) != 4 || got["recent"].ID == "" || got["long"].ID == "" || got["open"].ID == "" || got["queued"].ID == "" {
+			t.Fatalf("got %v", got)
+		}
+		if r := got["recent"]; r.DepartmentID != "7" || r.TrunkID != "2" || r.CallerIDPresented != "+493023125001" ||
+			!r.EndedAt.Equal(now.Add(-15*time.Minute)) || !got["open"].EndedAt.IsZero() {
+			t.Fatalf("recent %+v, open %+v", r, got["open"])
+		}
+	})
+}
+
 // A record the database refuses that waits alone on a quiet server is
 // tried less and less often, not on every tick (#327), and goes when a
 // new record goes in beside it.

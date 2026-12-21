@@ -24,11 +24,11 @@ func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
 		other := idText(dept + 1000)
 		if err := db.InTx(ctx, func(tx *store.Tx) error {
 			if err := SaveServerLimits(ctx, tx, now, Limits{AllowedCountries: []string{"43", "41"}, MaxOutboundCalls: 2,
-				MaxCallSeconds: 600, DailyInternationalMinutes: 10}); err != nil {
+				MaxCallSeconds: 600, MaxInternalCallSeconds: 7200, DailyInternationalMinutes: 10}); err != nil {
 				return err
 			}
 			return SaveDepartmentLimits(ctx, tx, now, dept, DepartmentLimits{AllowedCountries: &[]string{"44"}, MaxOutboundCalls: intp(1),
-				DailyMobileMinutes: intp(5)})
+				MaxInternalCallSeconds: intp(0), DailyMobileMinutes: intp(5)})
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -86,16 +86,20 @@ func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
 			{max, "+493023125000", 2, engine.GuardTooManyCalls},
 			{nora, "+43123125000", 0, ""},
 		} {
-			if got := g.Admit(c.u, c.number, c.live); got != c.want {
+			if got := g.Admit(c.u, c.number, make([]engine.LiveOutside, c.live)); got != c.want {
 				t.Errorf("%s calls %s with %d up: %q, want %q", c.u.ID, c.number, c.live, got, c.want)
 			}
 		}
 		if g.MaxDuration(lena) != 10*time.Minute {
 			t.Errorf("max duration %s", g.MaxDuration(lena))
 		}
+		// The department's 0 lifts the server's longest internal call (#406).
+		if g.MaxInternalDuration(lena) != 0 || g.MaxInternalDuration(max) != 2*time.Hour {
+			t.Errorf("longest internal call %s and %s", g.MaxInternalDuration(lena), g.MaxInternalDuration(max))
+		}
 		// The next day the minutes start again.
 		clk.Add(24 * time.Hour)
-		if got := g.Admit(max, "+43123125000", 0); got != "" {
+		if got := g.Admit(max, "+43123125000", nil); got != "" {
 			t.Errorf("a new day: %q", got)
 		}
 		// A department whose values are all nil loses its own limits.

@@ -157,7 +157,7 @@ func TestPagingGroupAndIntercomRoutes(t *testing.T) {
 		owner.do("DELETE", "/api/paging-groups/"+id, nil).want(t, 200, "delete")
 
 		set := owner.do("GET", "/api/intercom/settings", nil).want(t, 200, "intercom").data()
-		if set["code"] != "*9" || set["scope"] != "department" {
+		if set["code"] != "*90" || set["scope"] != "department" {
 			t.Fatalf("defaults %v", set)
 		}
 		set = owner.do("PATCH", "/api/intercom/settings", map[string]any{"code": "#7"}).want(t, 200, "save").data()

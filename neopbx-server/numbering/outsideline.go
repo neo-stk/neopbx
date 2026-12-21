@@ -152,3 +152,95 @@ const northAmericanHide = "*67"
 // for one call that come before an emergency number: 3GPP's, North
 // America's *67 and the plan's own (presentationCodes).
 func (p *Plan) PresentationCodes() []string { return p.presentationCodes() }
+
+// EmergencyCandidates lists the strings of length digits, digits only,
+// that may read as an emergency number of one of the plans through the
+// outside lines (EmergencyReading): a form, or a form's end after a line's
+// prepend, behind codes and at most one outside line. It is a superset to
+// check with the reading, small enough to check one by one: a space of
+// internal numbers is never walked whole (#373).
+func EmergencyCandidates(plans []*Plan, lines []OutsideLine, length int) []string {
+	isDigits := func(s string) bool {
+		for _, c := range s {
+			if c < '0' || c > '9' {
+				return false
+			}
+		}
+		return true
+	}
+	ends := map[string]bool{}
+	for _, p := range plans {
+		for f := range p.EmergencyForms() {
+			if f == "" || !isDigits(f) || len(f) > length {
+				continue
+			}
+			ends[f] = true
+			for _, l := range lines {
+				for i := range len(l.Prepend) {
+					if rest, ok := strings.CutPrefix(f, l.Prepend[i:]); ok && rest != "" {
+						ends[rest] = true
+					}
+				}
+			}
+		}
+	}
+	var codes []string
+	for _, c := range PresentationCodesOf(plans) {
+		if c != "" && isDigits(c) {
+			codes = append(codes, c)
+		}
+	}
+	// heads are the digit strings, by length, that codes and at most one
+	// outside line can take off the front.
+	heads := map[int][]string{}
+	type state struct {
+		head      string
+		lineTaken bool
+	}
+	visited := map[state]bool{}
+	var walk func(head string, lineTaken bool)
+	walk = func(head string, lineTaken bool) {
+		if len(head) >= length || visited[state{head, lineTaken}] {
+			return
+		}
+		if !visited[state{head, !lineTaken}] {
+			heads[len(head)] = append(heads[len(head)], head)
+		}
+		visited[state{head, lineTaken}] = true
+		for _, c := range codes {
+			walk(head+c, lineTaken)
+		}
+		if lineTaken {
+			return
+		}
+		for _, l := range lines {
+			if !isDigits(l.Prefix) || len(head)+len(l.Prefix)+l.Digits >= length {
+				continue
+			}
+			var fill func(s string, n int)
+			fill = func(s string, n int) {
+				if n == 0 {
+					walk(s, true)
+					return
+				}
+				for d := '0'; d <= '9'; d++ {
+					fill(s+string(d), n-1)
+				}
+			}
+			fill(head+l.Prefix, l.Digits)
+		}
+	}
+	walk("", false)
+	seen := map[string]bool{}
+	var out []string
+	for end := range ends {
+		for _, head := range heads[length-len(end)] {
+			if s := head + end; !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}

@@ -162,6 +162,8 @@ export const CallLimits = v.object({
 	allowed_countries: v.array(v.string()),
 	max_outbound_calls: v.number(),
 	max_call_seconds: v.number(),
+	/** Longest internal or incoming call; 0 is no limit */
+	max_internal_call_seconds: v.number(),
 	daily_national_minutes: v.number(),
 	daily_mobile_minutes: v.number(),
 	daily_international_minutes: v.number()
@@ -174,6 +176,7 @@ export const DepartmentLimits = v.object({
 	allowed_countries: v.nullable(v.array(v.string())),
 	max_outbound_calls: IntOrNull,
 	max_call_seconds: IntOrNull,
+	max_internal_call_seconds: IntOrNull,
 	daily_national_minutes: IntOrNull,
 	daily_mobile_minutes: IntOrNull,
 	daily_international_minutes: IntOrNull

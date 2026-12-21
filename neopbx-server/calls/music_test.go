@@ -5,14 +5,22 @@ package calls_test
 import (
 	"context"
 	"math"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
+	"github.com/neodeskapp/neopbx/neopbx-server/parking"
 )
 
 // lobbyHz is the tone of the uploaded class: no tone of the phone farm and
@@ -99,5 +107,73 @@ func TestDeviceHeldToEmergencyCallsStillReachesTheEmergencySink(t *testing.T) {
 	if recs := pbx.Journal.All(); len(recs) != 0 {
 		t.Errorf("the engine saw %d calls", len(recs))
 	}
+	pbx.AssertIdle(ctx)
+}
+
+// A parked caller hears the music of the slot's department when the slot
+// has no class of its own (#455): the class comes from the parking store
+// as the server reads it.
+func TestAParkedCallHearsItsDepartmentsMusic(t *testing.T) {
+	t.Parallel()
+	const rate = 16000
+	tone := make([]float64, 4*rate)
+	for i := range tone {
+		tone[i] = 0.4 * math.Sin(2*math.Pi*lobbyHz*float64(i)/rate)
+	}
+	enc, err := music.Convert(context.Background(), audio.WAV(audio.Signal{Rate: rate, Samples: tone}))
+	must(t, err)
+	files := map[string][]byte{}
+	for format, data := range enc.Files {
+		files["neopbx/moh/class-1/001-lobby."+format] = data
+	}
+	ctx0 := context.Background()
+	db := storetest.Migrated(t)
+	cs, err := calling.New(db, "test-only-server-secret-of-some-length")
+	must(t, err)
+	ps := parking.For(cs)
+	dept, err := access.DefaultDepartment(ctx0, db)
+	must(t, err)
+	must(t, db.InTx(ctx0, func(tx *store.Tx) error {
+		if _, err := tx.Exec(ctx0, `INSERT INTO department_music (department_id, class, updated_at) VALUES (?, ?, ?)`,
+			dept, "fernhill-sales", store.TimeValue(time.Now())); err != nil {
+			return err
+		}
+		_, err := ps.Create(ctx0, tx, parking.Slot{DepartmentID: strconv.FormatInt(dept, 10), Number: "700", Name: "Front desk",
+			TimeoutSeconds: 60, Capacity: 1})
+		return err
+	}))
+	ps.Changed()
+	list, err := ps.ParkSlots(ctx0)
+	must(t, err)
+	if len(list) != 1 || list[0].MusicClass != "fernhill-sales" {
+		t.Fatalf("slots %+v", list)
+	}
+	// The farm's extensions have no department: the slot is everyone's.
+	list[0].DepartmentID = ""
+	slots := engine.StaticParkSlots(list)
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: aliceBobCarol(),
+		Uploads:    []sandbox.Upload{{Dir: "/var/lib", Files: files}},
+		Resolve: func(n string) (engine.Destination, bool) {
+			ref, ok := engine.ResolveParkNumber(n, engine.DefaultParkCodes, slots)
+			return engine.Destination{Kind: ref.Kind, ID: ref.ID, Number: n}, ok
+		},
+		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
+			cfg.MusicOnHold = append(cfg.MusicOnHold, astconf.MusicOnHoldClass{Name: "fernhill-sales", Directory: "/var/lib/neopbx/moh/class-1", Sort: "alpha"})
+			return nil
+		},
+		Engine: func(_ *calls.PBX, c *engine.Config) { c.Parking = &engine.Parking{Source: slots} },
+	})
+	ctx := pbx.Context()
+	out, in := answered(t, pbx)
+	must(t, in.Transfer(ctx, "700"))
+	if code, err := in.WaitTransferResult(ctx); err != nil || code != 200 {
+		t.Fatalf("bob's park: %d %v", code, err)
+	}
+	must(t, in.WaitEnded(ctx))
+	must(t, out.Hears(ctx, lobbyHz))
+	must(t, out.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
 	pbx.AssertIdle(ctx)
 }

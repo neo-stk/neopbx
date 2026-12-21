@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Added
+- A longest internal or incoming call (Settings › Security, **More call limits**;
+  `max_internal_call_seconds` in the call limits, for the server and each department): an answered
+  internal call, a call over a bridge or a call that came in from a trunk ends after it. It is off
+  by default, so nothing changes for an existing installation until it is set. Emergency calls never
+  end by it, nor does an incoming outside call within 60 minutes of an emergency call from its
+  department or with the server's emergency number, which may be the call-back (#406, #2581).
+
 ### Changed
 - A provisioned phone's files take the transport and SRTP of its device's endpoint in Asterisk, so a
   phone set to require SRTP no longer gets 488. Provisioning's own SRTP setting is gone: encrypted
@@ -77,11 +85,38 @@
   of number need to be in the bridge's exposed numbers. A call to an extension still goes to that
   person's voicemail when nobody answers. To let people on the other server page here or reach a
   shared voicemail box, add those numbers to the bridge (#2229).
+- Intercom and the office hours codes are rows of the dial code table (Dial codes page,
+  `/api/feature-codes`), so one check keeps every code from starting another (#395). A fresh
+  installation gets `*90` for intercom and `*51*`, `*52*` and `*53*` for office hours (open, closed,
+  back to the schedule). An existing installation keeps its intercom code, `*9` or the one saved;
+  its office hours codes move from `*31*`, `*32*` and `*33*`, which the status codes `*31` to `*33`
+  start, to `*51*`, `*52*` and `*53*`, so tell the people who switch office hours by phone. A code
+  another feature already held goes in switched off. Codes saved before that overlap (`*9` and the
+  voicemail menu `*97`) keep working as before, and the Dial codes page shows the overlap on both
+  rows (`overlaps` in the API) until one of them changes; a new or changed code that would overlap
+  another is refused.
 
 ### Fixed
 - Images, server builds, sound packs, the speech engine and meeting dial-in download from
   `ghcr.io/neo-stk` again: the organisation is called neo-stk now, and the registry answers the
   old paths with 403 (#2505).
+- The number plan answers for a department range of any length: a range of more than a million
+  numbers no longer shows an error, no request walks the whole space, and the free runs come a page
+  at a time (`runs_limit`, `runs_offset` and `ranges_total` on `GET /api/numbers/space`). A
+  department the account cannot see answers 404 there, as elsewhere (#373).
+- A recording track that started in the moment before a server restart is no longer left out of the
+  file: the new server starts it when it was asked for, mutes it when the recording is paused, and
+  asks for the recording of a stereo track whose channel came up during the restart (#2140).
+- A call the server places (a ring of a phone, a meeting's dial-out) waits for its channel to enter
+  the application before it dials, instead of trying the dial again for up to a second: on a slow
+  machine such a dial no longer fails (#1048).
+- The dry run of call routing (**Try a number**) shows a number with a bridge's prefix going across
+  the bridge, as the engine sends it, with `bridge` true in the answer; it showed it as unknown
+  before (#444).
+- A parking slot without a music on hold class of its own plays its department's class, and the call
+  handling settings' class only when the department has none (#455).
+- The daily minutes of the call limits count the talk of calls that are still up, so a long call
+  holds back the next one of its kind while it lasts (#407).
 - A Docker update changes the `SERVER_IMAGE` and `ASTERISK_IMAGE` lines of `.env` that name
   `ghcr.io/neodeskapp`, set or commented out, to `ghcr.io/neo-stk`, and removes the images under the
   old path once the way back no longer needs them.

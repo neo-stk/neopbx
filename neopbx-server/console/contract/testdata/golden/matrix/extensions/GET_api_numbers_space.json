@@ -71,7 +71,7 @@
     "group_admin",
     "manager"
    ],
-   "status": 400,
+   "status": 404,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -91,7 +91,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "department_invalid",
+     "code": "department_not_found",
      "error": "This department does not exist.",
      "success": false
     }
@@ -246,6 +246,7 @@
         "start": "889"
        }
       ],
+      "ranges_total": 23,
       "reserved": 2,
       "start": "100",
       "taken": 37

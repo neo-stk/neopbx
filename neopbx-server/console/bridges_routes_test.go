@@ -119,3 +119,25 @@ func TestBridgesBelongToTheWholeServer(t *testing.T) {
 		}
 	})
 }
+
+// The dry run of call routing sends a number with a bridge's prefix across
+// the bridge, as the engine does (#444).
+func TestDryRunShowsABridgeCall(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.do("POST", "/api/bridges", map[string]any{"name": "Hamburg office", "prefix": "8", "exposed": "200-299"}).want(t, 201, "bridge")
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Anna"}).want(t, 201, "extension").data()["id"].(string)
+		got := owner.do("POST", "/api/outbound-rules/dry-run", map[string]any{"extension_id": ext, "number": "8250"}).want(t, 200, "dry run").data()
+		trunks := got["trunks"].([]any)
+		if got["kind"] != "outbound" || got["bridge"] != true || len(trunks) != 1 {
+			t.Fatalf("dry run %v", got)
+		}
+		if first := trunks[0].(map[string]any); first["trunk_name"] != "Hamburg office" || first["number"] != "250" || first["caller_id"] != "201" {
+			t.Errorf("bridge row %v", first)
+		}
+		if got := owner.do("POST", "/api/outbound-rules/dry-run", map[string]any{"extension_id": ext, "number": "202"}).want(t, 200, "dry run").data(); got["bridge"] != false {
+			t.Errorf("an internal number: %v", got)
+		}
+	})
+}

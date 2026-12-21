@@ -11,7 +11,8 @@ import (
 // world (docs/security.md): which countries an extension may call, how
 // many outside calls it may have at once, how many minutes a day it may
 // spend on each kind of number and how long an answered outside call may
-// last. Emergency calls never meet it. Routing.Guard carries it, so the
+// last; and how long any other answered call may last (#406). Emergency
+// calls never meet it. Routing.Guard carries it, so the
 // engine and the dry runs of the API ask the same guard; nil allows every
 // call.
 //
@@ -22,12 +23,33 @@ type CallGuard interface {
 	// at all.
 	CountryAllowed(u Extension, e164 string) bool
 	// Admit says why u may not place a call to e164 now, or "" when it
-	// may. live counts the outside calls u has up or ringing, without
-	// this one.
-	Admit(u Extension, e164 string, live int) string
+	// may. live are the outside calls u has up or ringing, without this
+	// one and without emergency calls: they count against the calls at
+	// once, and their talk so far against the minutes of the day, which
+	// the journal holds only for calls that ended (#407).
+	Admit(u Extension, e164 string, live []LiveOutside) string
 	// MaxDuration is how long an answered outside call of u may last; 0
 	// is no limit.
 	MaxDuration(u Extension) time.Duration
+	// MaxInternalDuration is how long an answered call that is no outside
+	// call may last: an internal call, or one that came in from a trunk,
+	// by the department of the extension that placed it or of its DID; 0
+	// is no limit.
+	MaxInternalDuration(u Extension) time.Duration
+}
+
+// LiveOutside is an outside call that is up or ringing, as the call
+// guard counts it.
+type LiveOutside struct {
+	// Number is the outside number in E.164; "" for a help line, which
+	// counts toward no minutes.
+	Number string
+	// StartedAt is when the call started: the minutes of a day count the
+	// calls that started that day, as the journal's sum does.
+	StartedAt time.Time
+	// Talk is how long the call has been answered, without the talk with
+	// an emergency service; 0 while it rings.
+	Talk time.Duration
 }
 
 // DecideCountry: the number lies in a country the extension may not call.
@@ -51,11 +73,28 @@ const OutcomeLimited Outcome = "limited"
 // maximum duration ended.
 const SegmentMaxDuration = "max_duration"
 
-// startDurationLimit ends an answered outside call once the guard's
-// maximum duration has passed. The timer belongs to the call, not to its
-// application, so a transfer keeps it.
+// startDurationLimit ends an answered call once the guard's maximum
+// duration has passed: an outside call's (AdmitOutside), else that of the
+// other calls. The timer belongs to the call, not to its application, so
+// a transfer keeps it. An emergency call never gets one.
 func (c *Call) startDurationLimit() {
-	if c.limit != nil || c.rec.Emergency || c.limitFor <= 0 {
+	if c.limit != nil || c.rec.Emergency {
+		return
+	}
+	// The longest internal call never applies to an outside call or a
+	// call to a help line: those have only the outside call's limit.
+	if c.limitFor <= 0 && c.rec.OutsideFor == "" && !c.helpLine {
+		if c.calledBack || c.emergencyCallBack() {
+			// It may be the emergency service calling back (#2581)
+			if !c.calledBack {
+				c.Logger().Info("an incoming call within an hour of an emergency call has no longest duration")
+			}
+			c.calledBack = true
+			return
+		}
+		c.limitFor = c.internalLimit()
+	}
+	if c.limitFor <= 0 {
 		return
 	}
 	c.limitEnds = c.e.now().Add(c.limitFor)
@@ -69,6 +108,16 @@ func (c *Call) startDurationLimit() {
 		c.closeSegment(SegmentMaxDuration)
 		c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal)
 	})
+}
+
+// internalLimit is the guard's longest duration of a call that is no
+// outside call, for the department the call belongs to.
+func (c *Call) internalLimit() time.Duration {
+	r, _ := c.Routing()
+	if r == nil || r.Guard == nil {
+		return 0
+	}
+	return r.Guard.MaxInternalDuration(Extension{ID: c.rec.From.ExtensionID, DepartmentID: c.rec.DepartmentID})
 }
 
 // stopDurationLimit stops the timer of startDurationLimit.

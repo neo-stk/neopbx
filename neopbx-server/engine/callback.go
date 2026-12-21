@@ -1,0 +1,168 @@
+package engine
+
+import (
+	"context"
+	"slices"
+	"time"
+)
+
+// emergencyCallBackWindow is how long after an emergency call the longest
+// internal or incoming call (#406) leaves the incoming outside calls of
+// its department alone (#2581). The emergency service calls back the
+// number the emergency call showed, and for the engine that is an
+// ordinary incoming call: a limit must not cut the control room off. An
+// hour covers a control room's call-backs. It is no setting, because no
+// admin can weigh it against anything.
+const emergencyCallBackWindow = 60 * time.Minute
+
+// recentEmergency is an emergency call the engine remembers for the
+// call-back window: when it was last up and the departments whose number
+// it showed. all is set when it showed the server's emergency number or
+// left over the server's emergency line: then nobody knows which
+// department the call-back reaches, and every incoming outside call is
+// exempt. Nothing else about the call is kept for this.
+type recentEmergency struct {
+	at    time.Time
+	depts []string
+	all   bool
+}
+
+// EmergencyHistory is a Journal that can list the emergency calls that
+// were up at or after since: DepartmentID, TrunkID, CallerIDPresented,
+// StartedAt and EndedAt are enough. The engine reads the last
+// emergencyCallBackWindow at its start, so the exemption of a call-back
+// holds over a restart.
+type EmergencyHistory interface {
+	EmergencyCallsSince(ctx context.Context, since time.Time) ([]CallRecord, error)
+}
+
+// EmergencyCallsSince lists the emergency calls up at or after since
+// (EmergencyHistory).
+func (j *MemoryJournal) EmergencyCallsSince(_ context.Context, since time.Time) ([]CallRecord, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	var out []CallRecord
+	for _, id := range j.order {
+		r := j.calls[id]
+		if (r.Emergency || r.EmergencyTime > 0) && (r.EndedAt.IsZero() || !r.EndedAt.Before(since)) {
+			out = append(out, r.clone())
+		}
+	}
+	return out, nil
+}
+
+// callBackScope is who an emergency call of department dept that went out
+// on trunk showing the number shown can be called back at: the department
+// and the department of the DID shown, or the whole server (all) when the
+// number shown is the server's emergency number, a line's main number or a
+// DID of no department, or when the call left over the server's emergency
+// line rather than its department's.
+func (r *Routing) callBackScope(dept, trunk, shown string) (depts []string, all bool) {
+	if r == nil || shown == "" || shown == "anonymous" || shown == r.Emergency.CallerID {
+		return nil, true
+	}
+	if trunk != "" && trunk == r.Emergency.TrunkID && trunk != r.DepartmentEmergency[dept].TrunkID {
+		return nil, true
+	}
+	depts = []string{dept}
+	if d, ok := r.DIDs[shown]; ok {
+		if d.DepartmentID == "" {
+			return nil, true
+		}
+		if d.DepartmentID != dept {
+			depts = append(depts, d.DepartmentID)
+		}
+		return depts, false
+	}
+	for _, t := range r.Trunks {
+		if t.MainNumber == shown {
+			return nil, true
+		}
+	}
+	return depts, false
+}
+
+// noteEmergency remembers an emergency call for the call-back window.
+func (e *Engine) noteEmergency(dept, trunk, shown string, at time.Time) {
+	ctx, cancel := e.command()
+	r, err := e.routing(ctx)
+	cancel()
+	if err != nil {
+		// Without the routing nobody knows the department: every
+		// incoming outside call is exempt for the window.
+		r = nil
+	}
+	depts, all := r.callBackScope(dept, trunk, shown)
+	now := e.now()
+	e.emergencies = slices.DeleteFunc(e.emergencies, func(x recentEmergency) bool { return now.Sub(x.at) > emergencyCallBackWindow })
+	e.emergencies = append(e.emergencies, recentEmergency{at: at, depts: depts, all: all})
+}
+
+// noteEmergencyEnd remembers an emergency call again at its end: the
+// window counts from the last moment it was up. A call adopted at the
+// start has no scope of its own yet and takes it from its record.
+func (c *Call) noteEmergencyEnd() {
+	if c.callBack != nil {
+		x := *c.callBack
+		x.at = c.e.now()
+		c.e.emergencies = append(c.e.emergencies, x)
+		return
+	}
+	if (c.rec.Emergency || c.rec.EmergencyTime > 0) && c.rec.CallerIDPresented != "" {
+		c.e.noteEmergency(c.rec.DepartmentID, c.rec.TrunkID, c.rec.CallerIDPresented, c.e.now())
+	}
+}
+
+// loadEmergencies reads the emergency calls of the last window from the
+// journal at the start. A call still open in the journal counts as up
+// now: it ran when the server stopped.
+func (e *Engine) loadEmergencies(ctx context.Context) {
+	h, ok := e.cfg.Journal.(EmergencyHistory)
+	if !ok {
+		return
+	}
+	now := e.now()
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	recs, err := h.EmergencyCallsSince(ctx, now.Add(-emergencyCallBackWindow))
+	cancel()
+	if err != nil {
+		// Unknown history: exempt every incoming outside call for the
+		// window rather than end a call-back.
+		e.log.Error("could not read the last hour's emergency calls; incoming outside calls have no longest duration for an hour", "err", err)
+		e.emergencies = append(e.emergencies, recentEmergency{at: now, all: true})
+		return
+	}
+	for _, r := range recs {
+		at := r.EndedAt
+		if at.IsZero() {
+			at = now
+		}
+		if r.CallerIDPresented == "" {
+			continue
+		}
+		e.noteEmergency(r.DepartmentID, r.TrunkID, r.CallerIDPresented, at)
+	}
+}
+
+// emergencyCallBack reports whether the call is an incoming outside call
+// that may be the emergency service calling back: one to a department
+// that had an emergency call in the window, or any one after an emergency
+// call that showed the server's number. The longest internal or incoming
+// call leaves it alone.
+func (c *Call) emergencyCallBack() bool {
+	if c.rec.Direction != DirectionInbound || c.caller == nil || c.caller.Trunk == "" {
+		return false
+	}
+	now := c.e.now()
+	found := false
+	c.e.emergencies = slices.DeleteFunc(c.e.emergencies, func(x recentEmergency) bool {
+		if now.Sub(x.at) > emergencyCallBackWindow {
+			return true
+		}
+		if x.all || slices.Contains(x.depts, c.rec.DepartmentID) {
+			found = true
+		}
+		return false
+	})
+	return found
+}

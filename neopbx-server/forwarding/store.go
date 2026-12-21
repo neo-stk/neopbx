@@ -1125,6 +1125,23 @@ type FeatureCodeRow struct {
 	// numbers (numbering.Plan.CodeClash): saved before the check or under
 	// another country. It never runs as itself; emergency wins.
 	EmergencyClash bool `json:"emergency_clash"`
+	// Overlaps names the feature of another code that this one starts or
+	// that starts this one, "" for none: saved before the one check
+	// covered intercom and office hours (#395). The engine keeps telling
+	// them apart as before; a change to either code must end it.
+	Overlaps string `json:"overlaps"`
+}
+
+// overlaps fills Overlaps of every row.
+func overlaps(rows []FeatureCodeRow) {
+	for i := range rows {
+		for j := range rows {
+			if i != j && (strings.HasPrefix(rows[j].Code, rows[i].Code) || strings.HasPrefix(rows[i].Code, rows[j].Code)) {
+				rows[i].Overlaps = rows[j].Feature
+				break
+			}
+		}
+	}
 }
 
 var reCode = regexp.MustCompile(`^[*#][0-9*#]{1,7}$`)
@@ -1157,34 +1174,31 @@ func ListFeatureCodes(ctx context.Context, q store.Querier) ([]FeatureCodeRow, e
 	for i := range out {
 		out[i].EmergencyClash = plan.CodeClash(out[i].Code, calling.FeatureTakesDigits(out[i].Feature))
 	}
+	overlaps(out)
 	return out, nil
 }
 
 // GetFeatureCode reads one row.
 func GetFeatureCode(ctx context.Context, q store.Querier, id int64) (FeatureCodeRow, error) {
-	var c FeatureCodeRow
-	var on int
-	err := q.QueryRow(ctx, `SELECT id, feature, code, enabled, updated_at FROM feature_codes WHERE id = ?`, id).Scan(&c.ID, &c.Feature, &c.Code, &on, &c.UpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return c, ErrFeatureCodeMissing
-	}
+	all, err := ListFeatureCodes(ctx, q)
 	if err != nil {
-		return c, err
+		return FeatureCodeRow{}, err
 	}
-	c.Enabled = on != 0
-	plan, err := calling.Plan(ctx, q)
-	if err != nil {
-		return c, err
+	for _, c := range all {
+		if c.ID == id {
+			return c, nil
+		}
 	}
-	c.EmergencyClash = plan.CodeClash(c.Code, calling.FeatureTakesDigits(c.Feature))
-	return c, nil
+	return FeatureCodeRow{}, ErrFeatureCodeMissing
 }
 
 // UpdateFeatureCode changes a code or switches it on or off. A code
 // starts with * or # and has 2 to 8 characters; no two features share one,
-// no code starts another (*3 would hide *30), and none is an emergency
-// number of the server's country or starts with its prefix that hides the
-// caller's number.
+// a new code starts no other and no other starts it (*3 would hide *30),
+// and none is an emergency number of the server's country or starts with
+// its prefix that hides the caller's number. A code that stays as it was
+// may still overlap another (FeatureCodeRow.Overlaps): switching it on or
+// off is not refused for that.
 func (s *Store) UpdateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow) error {
 	return updateFeatureCode(ctx, tx, c, s.now())
 }
@@ -1231,6 +1245,12 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 	if err != nil {
 		return err
 	}
+	changed := true
+	for _, o := range all {
+		if o.ID == c.ID {
+			changed = o.Code != c.Code
+		}
+	}
 	for _, o := range all {
 		if o.ID == c.ID {
 			continue
@@ -1238,7 +1258,7 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 		if o.Code == c.Code {
 			return ErrFeatureCodeTaken
 		}
-		if strings.HasPrefix(o.Code, c.Code) || strings.HasPrefix(c.Code, o.Code) {
+		if changed && (strings.HasPrefix(o.Code, c.Code) || strings.HasPrefix(c.Code, o.Code)) {
 			return ErrFeatureCodeInvalid
 		}
 	}

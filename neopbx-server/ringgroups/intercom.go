@@ -129,6 +129,7 @@ func (a *intercomApp) Timer(c *engine.Call, name string) {
 }
 
 func (a *intercomApp) Leave(c *engine.Call) {
+	c.StopRingingCaller()
 	for _, l := range a.legs {
 		if l == a.winner || l.Gone {
 			continue

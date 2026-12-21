@@ -11,6 +11,7 @@
 		"trunks": [],
 		"passed_rules": [],
 		"caller_id_warning": false,
-		"caller_id_source": "server"
+		"caller_id_source": "server",
+		"bridge": false
 	}
 }
