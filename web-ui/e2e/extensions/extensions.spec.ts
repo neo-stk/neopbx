@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { confirm, dialog, rowMenu, stepUp } from '../people/actions.ts';
 import { UI, e2ePassword } from '../roles.ts';
-import { deleteNumbers, makeDevice, makeExtension, more, openExtensions, sheet, toast } from './actions.ts';
+import { deleteNumbers, makeDevices, makeExtension, more, openExtensions, sheet, toast } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -161,9 +161,11 @@ test.describe('devices', () => {
 		await deleteNumbers(baseURL!, ['263', '264']);
 		const ana = await makeExtension(baseURL!, '263', 'Passwords one', 'Support');
 		const ben = await makeExtension(baseURL!, '264', 'Passwords two', 'Support');
-		await makeDevice(baseURL!, ana, 'Desk 263', 'desk_phone');
-		await makeDevice(baseURL!, ben, 'Fax 264', 'adapter');
-		await makeDevice(baseURL!, ben, 'Browser 264', 'web');
+		await makeDevices(baseURL!, [
+			{ extensionId: ana, name: 'Desk 263', kind: 'desk_phone' },
+			{ extensionId: ben, name: 'Fax 264', kind: 'adapter' },
+			{ extensionId: ben, name: 'Browser 264', kind: 'web' }
+		]);
 		await openExtensions(page, '?q=Passwords');
 		await page.getByRole('checkbox', { name: 'Select 263' }).check();
 		await page.getByRole('checkbox', { name: 'Select 264' }).check();

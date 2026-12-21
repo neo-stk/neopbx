@@ -79,21 +79,35 @@ export async function makeExtension(
 	}
 }
 
-/** Adds a device to an extension as the owner; answers its id */
-export async function makeDevice(
+/**
+ * Adds devices to extensions as the owner, through an API token of its own
+ * (adding a device asks a session for a step-up); answers their ids
+ */
+export async function makeDevices(
 	baseURL: string,
-	extensionId: string,
-	name: string,
-	kind: string
-): Promise<string> {
+	devices: { extensionId: string; name: string; kind: string }[]
+): Promise<string[]> {
 	const s = await ownerApi(baseURL);
 	try {
-		const d = await write<{ id: string }>(s, 'POST', '/api/devices', {
-			extension_id: extensionId,
-			name,
-			kind
+		const token = await write<{ item: { id: string }; token: string }>(s, 'POST', '/api/tokens', {
+			name: 'e2e devices',
+			permissions: ['device.view', 'device.edit']
 		});
-		return d.id;
+		try {
+			const ids: string[] = [];
+			for (const d of devices) {
+				const res = await s.ctx.post('/api/devices', {
+					headers: { Authorization: `Bearer ${token.token}` },
+					data: { extension_id: d.extensionId, name: d.name, kind: d.kind }
+				});
+				const body = (await res.json()) as { data?: { id: string }; error?: string };
+				expect(res.ok(), `add device ${d.name}: ${body.error ?? ''}`).toBe(true);
+				ids.push(body.data!.id);
+			}
+			return ids;
+		} finally {
+			await write(s, 'DELETE', `/api/tokens/${token.item.id}`);
+		}
 	} finally {
 		await s.ctx.dispose();
 	}
