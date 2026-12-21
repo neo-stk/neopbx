@@ -505,6 +505,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := routeutil.StillUnchanged(ctx, tx, r, "accounts", a.ID); err != nil {
+			return err
+		}
 		if confirmed && (p.Email != a.Email || !a.EmailConfirmed) {
 			elsewhere, err := authn.ConfirmedElsewhere(ctx, tx, a.ID, p.Email)
 			if err != nil {

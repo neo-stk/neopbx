@@ -2,6 +2,8 @@ package console
 
 import (
 	"context"
+	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -120,6 +122,61 @@ func TestThePersonsOwnSettingsDoNotRefuseAnAdminsSave(t *testing.T) {
 		var after string
 		if err := db.QueryRow(context.Background(), `SELECT pin_hash FROM voicemail_boxes WHERE id = ?`, box).Scan(&after); err != nil || after != pin {
 			t.Fatalf("the admin's save changed her PIN: %v", err)
+		}
+	})
+}
+
+// Saves on one copy that arrive at the same moment: one goes through, the
+// others are refused with 412, because the write transaction checks
+// If-Match again (#892). Before, all of them passed the check made before
+// the transaction and the last one overwrote the others.
+func TestSavesOnOneCopyAtTheSameMomentOneGoesThrough(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		made := owner.do("POST", "/api/people", map[string]any{"username": "lena", "first_name": "Lena", "department_id": sales,
+			"password": "lena-password", "extension": map[string]any{"number": "301"}}).want(t, 201, "lena").data()
+		uid := made["user"].(map[string]any)["id"].(string)
+		ext := made["extension"].(map[string]any)["id"].(string)
+		box := made["voicemail_box_id"].(string)
+		parts := []struct {
+			name, path string
+			change     func(i int) map[string]any
+		}{
+			{"account", "/api/users/" + uid, func(i int) map[string]any { return map[string]any{"last_name": fmt.Sprintf("Name %d", i)} }},
+			{"extension", "/api/extensions/" + ext, func(i int) map[string]any { return map[string]any{"name": fmt.Sprintf("Lena %d", i)} }},
+			{"box", "/api/voicemail/boxes/" + box, func(i int) map[string]any { return map[string]any{"play_caller_id": i%2 == 0} }},
+			{"forwarding", "/api/extensions/" + ext + "/forwarding", func(i int) map[string]any { return map[string]any{"custom_1_name": fmt.Sprintf("Away %d", i)} }},
+		}
+		const saves = 8
+		for _, p := range parts {
+			loaded := owner.do("GET", p.path, nil).want(t, 200, p.name).data()["updated_at"].(string)
+			s.clock.Add(1500e6)
+			owner.headers = map[string]string{"If-Match": `"` + loaded + `"`}
+			var wg sync.WaitGroup
+			answers := make([]answer, saves)
+			for i := range answers {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					answers[i] = owner.do("PATCH", p.path, p.change(i))
+				}()
+			}
+			wg.Wait()
+			owner.headers = nil
+			passed := 0
+			for _, a := range answers {
+				switch {
+				case a.status == 200:
+					passed++
+				case a.status != 412 || a.code() != "changed_meanwhile":
+					t.Fatalf("%s: %d %s", p.name, a.status, a.raw)
+				}
+			}
+			if passed != 1 {
+				t.Errorf("%s: %d of %d saves on one copy went through, want 1", p.name, passed, saves)
+			}
 		}
 	})
 }

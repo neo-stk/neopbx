@@ -34,7 +34,9 @@ import (
 // three flushes, the first of them while other records went in, is
 // skipped and counted (Refused), so one bad record never keeps the calls
 // after it out of the journal. When no record goes in at all, the
-// database is at fault and every record waits.
+// database is at fault and every record waits. While records wait, Run
+// tries again less often, up to every maxRetryWait, and at once when a
+// new record comes in.
 type Journal struct {
 	db *store.DB
 	// write stores one record; tests replace it.
@@ -47,7 +49,9 @@ type Journal struct {
 	version    int64
 	wake       chan struct{}
 	maxPending int
-	full       bool
+	// tick is how often Run writes the queue; tests shorten it.
+	tick time.Duration
+	full bool
 
 	dropped atomic.Int64
 	refused atomic.Int64
@@ -72,6 +76,10 @@ type queued struct {
 // MaxPending is how many calls the journal's queue holds.
 const MaxPending = 20000
 
+// maxRetryWait is the longest Run waits before it tries the records the
+// database did not take again, unless a new record comes in.
+const maxRetryWait = time.Minute
+
 // refuseAfter is how many flushes a record may fail alone before it is
 // skipped.
 const refuseAfter = 3
@@ -79,7 +87,7 @@ const refuseAfter = 3
 // NewJournal returns the journal of the store.
 func NewJournal(db *store.DB) *Journal {
 	return &Journal{db: db, write: writeCall, pending: map[string]queued{}, wake: make(chan struct{}, 1), maxPending: MaxPending,
-		since: time.Now()}
+		tick: 250 * time.Millisecond, since: time.Now()}
 }
 
 // Dropped is how many call versions were dropped because the queue was
@@ -133,8 +141,14 @@ func (j *Journal) Run(ctx context.Context) {
 	} else if n > 0 {
 		logging.Logf("calling", "ended %d call records a stopped server left open", n)
 	}
-	tick := time.NewTicker(250 * time.Millisecond)
+	tick := time.NewTicker(j.tick)
 	defer tick.Stop()
+	// After a flush that left records behind, the ticks wait twice as
+	// long each time, so a record the database keeps refusing on a quiet
+	// server does not fill the log (#327). A new record flushes at once:
+	// it may go in, and the refused one is then counted
+	var wait time.Duration
+	var retryAt time.Time
 	for {
 		select {
 		case <-ctx.Done():
@@ -143,11 +157,19 @@ func (j *Journal) Run(ctx context.Context) {
 			cancel()
 			return
 		case <-j.wake:
-		case <-tick.C:
+		case now := <-tick.C:
+			if now.Before(retryAt) {
+				continue
+			}
 		}
-		if err := j.Flush(ctx); err != nil && ctx.Err() == nil {
-			logging.Logf("calling", "WARN: call records not written yet: %v", err)
+		err := j.Flush(ctx)
+		if err == nil || ctx.Err() != nil {
+			wait, retryAt = 0, time.Time{}
+			continue
 		}
+		wait = min(max(2*wait, j.tick), maxRetryWait)
+		retryAt = time.Now().Add(wait)
+		logging.Logf("calling", "WARN: call records not written yet, trying again in %s: %v", wait, err)
 	}
 }
 

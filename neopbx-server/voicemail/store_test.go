@@ -105,3 +105,72 @@ func TestWrongPINsAtTheSameTimeAllCount(t *testing.T) {
 		}
 	})
 }
+
+// TestANewExtensionsBoxDoesNotWaitForOtherBoxes (#895): Add a person makes
+// the box of its new extension while the voicemail part, in a transaction
+// of its own, makes the box of an extension another admin added a moment
+// before. On PostgreSQL both run side by side: the person's box is made
+// without waiting for the other transaction, and each extension ends with
+// one box. SQLite has one writer, so the two never overlap there.
+func TestANewExtensionsBoxDoesNotWaitForOtherBoxes(t *testing.T) {
+	db := storetest.PostgresMigrated(t)
+	ctx := context.Background()
+	now := store.TimeValue(start)
+	other, err := db.Insert(ctx, `INSERT INTO extensions (number, department_id, name, created_at, updated_at) VALUES ('300', 1, 'Desk', ?, ?)`, now, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, release := make(chan struct{}), make(chan struct{})
+	service := make(chan error, 1)
+	go func() {
+		service <- db.InTx(ctx, func(tx *store.Tx) error {
+			if _, err := EnsureBoxes(ctx, tx, "notify", start); err != nil {
+				return err
+			}
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-held:
+	case err := <-service:
+		t.Fatalf("the voicemail part's transaction: %v", err)
+	}
+
+	var ext, box int64
+	person := make(chan error, 1)
+	go func() {
+		person <- db.InTx(ctx, func(tx *store.Tx) error {
+			var err error
+			ext, err = tx.Insert(ctx, `INSERT INTO extensions (number, department_id, name, created_at, updated_at) VALUES ('301', 1, 'Lena', ?, ?)`, now, now)
+			if err != nil {
+				return err
+			}
+			box, err = EnsureBox(ctx, tx, ext, "notify", start)
+			return err
+		})
+	}()
+	select {
+	case err := <-person:
+		close(release)
+		if err != nil {
+			t.Fatalf("the new person's box: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatalf("the new person's box waited for the other transaction: %v", <-person)
+	}
+	if err := <-service; err != nil {
+		t.Fatal(err)
+	}
+	if box == 0 {
+		t.Fatal("no box id")
+	}
+	for _, id := range []int64{other, ext} {
+		var n int
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM voicemail_boxes WHERE extension_id = ?`, id).Scan(&n); err != nil || n != 1 {
+			t.Fatalf("extension %d has %d boxes: %v", id, n, err)
+		}
+	}
+}

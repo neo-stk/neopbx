@@ -557,6 +557,9 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	if !h.write(w, r, "update the box", func(tx *store.Tx) error {
+		if err := routeutil.StillUnchanged(ctx, tx, r, "voicemail_boxes", b.ID); err != nil {
+			return err
+		}
 		if err := vm.UpdateBox(ctx, tx, b, p, h.promptLanguages(), h.s.Now()); err != nil {
 			return err
 		}

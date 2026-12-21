@@ -5,6 +5,7 @@ package routeutil
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"strconv"
@@ -82,10 +83,15 @@ func Fail(w http.ResponseWriter, r *http.Request, status int, key, code string) 
 }
 
 // Internal logs err and answers 500. A write refused for want of the
-// sign-in settings' proof is no server error: it answers as Refused.
+// sign-in settings' proof is no server error: it answers as Refused, and
+// ErrChangedMeanwhile answers 412 changed_meanwhile.
 func Internal(w http.ResponseWriter, r *http.Request, where string, err error) {
 	if errors.Is(err, signinproof.ErrNoProof) {
 		Refused(w, r)
+		return
+	}
+	if errors.Is(err, ErrChangedMeanwhile) {
+		Fail(w, r, http.StatusPreconditionFailed, "api_errors.changed_meanwhile", "changed_meanwhile")
 		return
 	}
 	logging.Logf("api", "ERROR: %s %s: %s: %v", r.Method, r.URL.Path, where, err)
@@ -178,20 +184,77 @@ func PasskeyRP(r *http.Request, publicURL string) (passkeys.RP, error) {
 	return passkeys.RelyingParty(scheme+"://"+kit.Host(r), publicURL, "NeoPBX")
 }
 
+// ErrChangedMeanwhile is returned from a write transaction when the record
+// changed after the copy the request's If-Match names. Internal answers it
+// with 412 changed_meanwhile.
+var ErrChangedMeanwhile = errors.New("the record changed after the copy the change was made on")
+
 // Unchanged checks a change made on a copy the client loaded earlier: the
 // If-Match header carries the updated_at of that copy, as its answer had
 // it ("2026-12-05T14:03:05.123Z", with or without quotes). When the record
 // changed since, the change answers 412 changed_meanwhile and the client
 // loads it again. A request without the header goes through, as before.
+//
+// Unchanged refuses early, before the request does any work. Two saves
+// that arrive together both pass it, so the write transaction checks again
+// with StillUnchanged.
 func Unchanged(w http.ResponseWriter, r *http.Request, updatedAt httpx.Time) bool {
+	if Matches(r, updatedAt) {
+		return true
+	}
+	Fail(w, r, http.StatusPreconditionFailed, "api_errors.changed_meanwhile", "changed_meanwhile")
+	return false
+}
+
+// Matches reports whether the request's If-Match header names updatedAt,
+// or the request has none.
+func Matches(r *http.Request, updatedAt httpx.Time) bool {
 	h := strings.TrimSpace(r.Header.Get("If-Match"))
 	if h == "" || h == "*" {
 		return true
 	}
 	h = strings.Trim(strings.TrimPrefix(h, "W/"), `"`)
-	if !updatedAt.IsZero() && h == httpx.ISOTime(updatedAt.Time) {
-		return true
+	return !updatedAt.IsZero() && h == httpx.ISOTime(updatedAt.Time)
+}
+
+// StillUnchanged repeats Unchanged inside the write transaction, on the
+// row with the id in table and its updated_at column. On PostgreSQL the
+// row stays locked until the commit, so of two saves on the same copy the
+// second waits and then sees the first one's updated_at; SQLite has one
+// writer. It returns ErrChangedMeanwhile when the row changed or is gone.
+// Call it before the transaction's first write.
+func StillUnchanged(ctx context.Context, tx *store.Tx, r *http.Request, table string, id int64) error {
+	if !hasIfMatch(r) {
+		return nil
 	}
-	Fail(w, r, http.StatusPreconditionFailed, "api_errors.changed_meanwhile", "changed_meanwhile")
-	return false
+	var at httpx.Time
+	err := tx.QueryRow(ctx, `SELECT updated_at FROM `+table+` WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrChangedMeanwhile
+	}
+	if err != nil {
+		return err
+	}
+	if !Matches(r, at) {
+		return ErrChangedMeanwhile
+	}
+	return nil
+}
+
+// LockRow holds the row with the id in table until the transaction ends
+// (FOR UPDATE on PostgreSQL; SQLite has one writer), for a record whose
+// updated_at lives elsewhere: lock, read it through the transaction, and
+// compare with Matches.
+func LockRow(ctx context.Context, tx *store.Tx, table string, id int64) error {
+	var got int64
+	err := tx.QueryRow(ctx, `SELECT id FROM `+table+` WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&got)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrChangedMeanwhile
+	}
+	return err
+}
+
+func hasIfMatch(r *http.Request) bool {
+	h := strings.TrimSpace(r.Header.Get("If-Match"))
+	return h != "" && h != "*"
 }

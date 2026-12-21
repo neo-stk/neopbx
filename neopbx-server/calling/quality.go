@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"regexp"
+	"sort"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -158,8 +159,11 @@ func SaveQuality(ctx context.Context, db *store.DB, deviceID string, s QualitySu
 		if err != nil {
 			return err
 		}
-		best, bestDiff := "", time.Duration(math.MaxInt64)
-		var bestChannel string
+		type leg struct {
+			call, channel string
+			diff          time.Duration
+		}
+		var legs []leg
 		for rows.Next() {
 			var call, channel string
 			var answered, ended httpx.Time
@@ -175,19 +179,33 @@ func SaveQuality(ctx context.Context, db *store.DB, deviceID string, s QualitySu
 			if diff < 0 {
 				diff = -diff
 			}
-			if diff <= QualitySlack+reported/10 && diff < bestDiff {
-				best, bestChannel, bestDiff = call, channel, diff
+			if diff <= QualitySlack+reported/10 {
+				legs = append(legs, leg{call, channel, diff})
 			}
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		if best == "" {
-			return ErrQualityNoCall
+		// The closest leg first. Another summary of the device may take a
+		// leg at the same moment (PostgreSQL runs the two side by side):
+		// then this one takes the next (#706)
+		sort.SliceStable(legs, func(i, j int) bool { return legs[i].diff < legs[j].diff })
+		for _, l := range legs {
+			res, err := tx.Exec(ctx, `INSERT INTO call_quality (call_id, channel_id, device_id, reported_at, level, summary)
+				VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (call_id, channel_id) DO NOTHING`,
+				l.call, l.channel, deviceID, store.TimeValue(now), s.Level, string(body))
+			if err != nil {
+				return err
+			}
+			if n, err := res.RowsAffected(); err != nil {
+				return err
+			} else if n == 1 {
+				callID = l.call
+				return nil
+			}
 		}
-		callID = best
-		return insertQuality(ctx, tx, best, bestChannel, deviceID, now, s.Level, body)
+		return ErrQualityNoCall
 	})
 	if err != nil {
 		return out, "", err
