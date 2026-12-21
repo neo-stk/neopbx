@@ -424,7 +424,10 @@ What it does:
   talks on another, and holding one call never silences another.
 - Keys go out as RFC 4733 events. A browser does not hand received RFC 4733 events to the page.
 - Blind transfer (REFER) and attended transfer (REFER with Replaces of the consultation call);
-  both calls end as transferred when the far end reports success.
+  both calls end as transferred when the far end reports success. Asterisk may hang up the
+  transferred call before its NOTIFY of the success arrives, so a hang-up from the far end after
+  it took the REFER (202) ends the calls as transferred too
+  ([#2492](https://github.com/neo-stk/neopbx/issues/2492)).
 - Decline answers a ringing call with 603 Decline, which declines it on every device of the person;
   a call another device answered or declined ends as answered_elsewhere, so it is no missed call.
 - A call that rings with the header `X-NeoPBX-Take` of a call this device asked to take

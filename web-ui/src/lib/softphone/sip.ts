@@ -102,6 +102,8 @@ export interface SessionEvents {
 	renegotiated(ok: boolean): void;
 	/** The connection's ICE or overall state changed. */
 	connectionState(state: { ice: string; connection: string }): void;
+	/** The far end took our REFER (202): the transfer is under way. */
+	transferAccepted(): void;
 	/** The far end's answer to our REFER: accepted (2xx NOTIFY) or failed. */
 	transferResult(ok: boolean): void;
 }

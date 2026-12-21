@@ -285,6 +285,7 @@ class JsSIPSession implements SipSession {
 		this.rtc.refer(target, {
 			replaces: other,
 			eventHandlers: {
+				requestSucceeded: () => this.on_.get('transferAccepted')?.(),
 				accepted: () => this.on_.get('transferResult')?.(true),
 				failed: () => this.on_.get('transferResult')?.(false),
 				requestFailed: () => this.on_.get('transferResult')?.(false)

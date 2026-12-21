@@ -182,6 +182,8 @@ interface Call {
 	moving: boolean;
 	/** An emergency number (#2356: told when its signalling waits). */
 	emergency: boolean;
+	/** The far end took the call's REFER (202): a hang-up from there now is the transfer's (#2492). */
+	referAccepted: boolean;
 }
 
 /**
@@ -983,7 +985,8 @@ export class Softphone {
 			tone: null,
 			quality: null,
 			moving: false,
-			emergency: false
+			emergency: false,
+			referAccepted: false
 		};
 		this.calls.set(c.id, c);
 		this.order.push(c.id);
@@ -1017,7 +1020,17 @@ export class Softphone {
 			this.startStats();
 			this.emit();
 		});
-		session.on('ended', (e) => this.finish(c, endReason(e, c)));
+		session.on('ended', (e) => {
+			// Asterisk may hang up the transferred leg before its NOTIFY of
+			// the transfer's success reaches the browser (#2492): a hang-up
+			// from the far end once it took the REFER is the transfer's
+			if (e.by === 'remote' && c.transferring && c.referAccepted) {
+				this.log('transfer_ended_by_far_end', { call: c.id });
+				this.transferred(c);
+				return;
+			}
+			this.finish(c, endReason(e, c));
+		});
 		session.on('remoteHold', (held) => {
 			c.remoteHold = held;
 			if (held) this.stopCamera(c);
@@ -1030,21 +1043,36 @@ export class Softphone {
 			if ((st.ice === 'failed' || st.ice === 'disconnected') && c.answeredAt !== null && c.state !== 'ended')
 				void this.checkCall(c, st.ice);
 		});
+		session.on('transferAccepted', () => {
+			if (c.transferring) c.referAccepted = true;
+		});
 		session.on('transferResult', (ok) => {
-			c.transferring = false;
-			c.transferredOk = ok;
-			this.emit();
-			if (!ok) return;
-			// The far end now talks to the new party; our legs are done.
-			const partner = c.partner ? this.calls.get(c.partner) : undefined;
-			for (const leg of [c, partner]) {
-				if (!leg || leg.state === 'ended') continue;
-				leg.transferredOk = true;
-				leg.session.hangup();
-				this.finish(leg, 'transferred');
+			c.referAccepted = false;
+			if (!ok) {
+				c.transferring = false;
+				c.transferredOk = false;
+				this.emit();
+				return;
 			}
+			this.transferred(c);
 		});
 		return c;
+	}
+
+	/** The far end now talks to the new party: our legs are done. */
+	private transferred(c: Call) {
+		c.transferring = false;
+		c.referAccepted = false;
+		c.transferredOk = true;
+		const partner = c.partner ? this.calls.get(c.partner) : undefined;
+		for (const leg of [c, partner]) {
+			if (!leg || leg.state === 'ended') continue;
+			leg.transferredOk = true;
+			// Ended first: the SIP library reports its own hang-up at once, as a local end
+			this.finish(leg, 'transferred');
+			leg.session.hangup();
+		}
+		this.emit();
 	}
 
 	private talkingState(c: Call): CallState {
