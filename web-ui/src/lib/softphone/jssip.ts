@@ -457,6 +457,10 @@ class JsSIPUA implements SipUA {
 		this.ua.stop();
 	}
 
+	leave() {
+		this.socket.leave();
+	}
+
 	waitingHangups(): number {
 		return this.socket.waitingHangups + this.afterRegister.length;
 	}

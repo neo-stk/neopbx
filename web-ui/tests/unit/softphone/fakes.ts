@@ -211,6 +211,11 @@ export class FakeUA implements SipUA {
 	connectNow() {
 		this.connectNows++;
 	}
+	/** How often the page said it leaves. */
+	leaves = 0;
+	leave() {
+		this.leaves++;
+	}
 	/** What waitingHangups() answers: hang-ups the socket holds. */
 	hangupsWaiting = 0;
 	waitingHangups() {

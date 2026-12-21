@@ -4081,6 +4081,11 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name ने पुष्टि की कि यह आप हैं, लेकिन यह नहीं बताया कि आपने कब साइन इन किया, इसलिए NeoPBX इसे स्वीकार नहीं कर सकता। किसी एडमिनिस्ट्रेटर को $name से साइन-इन का समय भिजवाना होगा।';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name ने आपसे दोबारा साइन इन करने को नहीं कहा, इसलिए वह पुष्टि नहीं कर सका कि यह आप हैं। $name से साइन आउट करें, वहाँ फिर से साइन इन करें और एक बार और कोशिश करें।';
   }

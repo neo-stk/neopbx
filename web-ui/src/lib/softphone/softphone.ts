@@ -1950,9 +1950,12 @@ export class Softphone {
 	 * The page goes away (the tab or the browser closes, a reload) with
 	 * calls up: their summaries go now, as far as they got, since the
 	 * calls end with the page (#651). Once sent, a call sends none at its
-	 * end.
+	 * end. The socket says that the page leaves: this page cannot send a
+	 * BYE any more, so the server hangs up (#1834).
 	 */
 	private pageHidden() {
-		for (const c of this.liveCalls()) this.sendSummary(c, true);
+		const calls = this.liveCalls();
+		for (const c of calls) this.sendSummary(c, true);
+		if (calls.length > 0) this.ua?.leave();
 	}
 }

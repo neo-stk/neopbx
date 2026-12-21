@@ -1220,6 +1220,7 @@
   "stepUpProvider": "Potwierdź u {name}, że to ty. Otworzy się to w przeglądarce, a potem wrócisz do aplikacji.",
   "stepUpProviderContinue": "Dalej",
   "stepUpProviderNoBrowser": "Żadna przeglądarka na tym urządzeniu nie mogła otworzyć {name}. Zainstaluj lub włącz przeglądarkę i spróbuj ponownie.",
+  "stepUpProviderNoSignInTime": "{name} potwierdził, że to ty, ale nie podał, kiedy się zalogowałeś, więc NeoPBX nie może tego przyjąć. Administrator musi sprawić, by {name} wysyłał czas logowania.",
   "stepUpProviderNotAgain": "{name} nie poprosił cię o ponowne zalogowanie, więc nie mógł potwierdzić, że to ty. Wyloguj się z {name}, zaloguj się tam ponownie i spróbuj jeszcze raz.",
   "stepUpProviderOtherPerson": "Zalogowano cię do {name} jako kogoś innego. Zaloguj się tam na swoje konto i spróbuj ponownie.",
   "stepUpProviderRefused": "{name} nie potwierdził, że to ty. Logowanie tam zostało anulowane lub odrzucone.",

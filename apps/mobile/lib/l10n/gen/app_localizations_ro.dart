@@ -4102,6 +4102,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name a confirmat că ești tu, dar nu a spus când te-ai conectat, așa că NeoPBX nu poate accepta. Un administrator trebuie să facă $name să trimită ora conectării.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name nu ți-a cerut să te conectezi din nou, așa că nu a putut confirma că ești tu. Deconectează-te de la $name, conectează-te din nou acolo și mai încearcă o dată.';
   }

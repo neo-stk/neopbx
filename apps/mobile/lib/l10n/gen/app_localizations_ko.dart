@@ -4015,6 +4015,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name이(가) 본인임을 확인했지만 언제 로그인했는지 알려 주지 않아 NeoPBX가 받아들일 수 없습니다. 관리자가 $name이(가) 로그인 시각을 보내도록 설정해야 합니다.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name이(가) 다시 로그인하라고 요청하지 않아 본인임을 확인할 수 없었습니다. $name에서 로그아웃한 뒤 다시 로그인하고 한 번 더 시도하세요.';
   }

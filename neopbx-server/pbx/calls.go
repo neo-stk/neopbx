@@ -364,3 +364,12 @@ func (s *Service) DeviceInCall(ctx context.Context, deviceID string) (bool, erro
 	}
 	return s.eng.DeviceInCall(ctx, deviceID)
 }
+
+// HangUpDevice ends the device's part in the calls it placed or answered
+// (engine.HangUpDevice, #1834).
+func (s *Service) HangUpDevice(ctx context.Context, deviceID string) (int, error) {
+	if s == nil {
+		return 0, ErrOff
+	}
+	return s.eng.HangUpDevice(ctx, deviceID)
+}

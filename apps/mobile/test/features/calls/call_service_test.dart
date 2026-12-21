@@ -1221,6 +1221,9 @@ void main() {
     late Map<String, Uint8List> pictures;
     late List<CallNotice> notices;
     late MobileCallService service;
+    // Phone systems with a sign-out that waits for their last call
+    late Set<String> signingOut;
+    late Duration statisticsEvery;
     StreamSubscription<CallNotice>? noticeSub;
 
     Future<void> sync(List<PhoneSystem> systems, {String? activeId}) async {
@@ -1252,6 +1255,8 @@ void main() {
       vibrateCount = 0;
       pictures = {};
       notices = <CallNotice>[];
+      signingOut = <String>{};
+      statisticsEvery = const Duration(hours: 1);
 
       service = MobileCallService(
         telecom: telecom,
@@ -1272,6 +1277,7 @@ void main() {
         onMissedCall: (sysId, party) async => missedCalls.add((sysId, party)),
         onSignedOut: (sysId, _) async => signedOutSystems.add(sysId),
         onVibrate: () async => vibrateCount++,
+        signOutPending: (id) => signingOut.contains(id),
         callerPicture: (sysId, number) async => pictures['$sysId/$number'],
         engineBuilder: (systemId, config) => ce.CallEngine(
           ce.CallEngineConfig(
@@ -1289,7 +1295,7 @@ void main() {
               return ua;
             },
             clock: config.clock,
-            statisticsInterval: const Duration(hours: 1),
+            statisticsInterval: statisticsEvery,
           ),
         ),
       );
@@ -1303,6 +1309,64 @@ void main() {
       await telecom.dispose();
       await tones.dispose();
     });
+
+    // #1834: a held sign-out waits for a call as long as the call may be one; each look is a minute
+    for (final (what, number, looks) in const [
+      ('whose sound stopped', '203', 15),
+      ('that is heard', '203', 0),
+      ('on hold', '203', 120),
+      ('without counted packets', '203', 120),
+      // Never counted as stuck, also without a sound
+      ('to an emergency number', '112', 0),
+      ('that never stops ringing', '203', 15),
+    ]) {
+      test('a call $what holds a sign-out back ${looks == 0 ? 'until it ends' : 'for $looks quiet minutes'}', () async {
+        statisticsEvery = const Duration(milliseconds: 1);
+        callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+        // A device without a dialer places it through the phone system
+        if (number == '112') dialer.canDialResult = false;
+        await sync([_system('fernhill')]);
+        await service.call(number);
+        await _pumpMicrotasks();
+        final session = uas['fernhill']!.sessions.single;
+        if (what != 'that never stops ringing') {
+          await session.simulateRemoteAnswer();
+          await _pumpMicrotasks();
+          expect(service.current?.phase, CallPhase.active);
+        }
+        if (what == 'on hold') {
+          service.setHeld(true);
+          await _pumpMicrotasks();
+          expect(service.current?.phase, CallPhase.held);
+        }
+        var packets = 100;
+        Future<void> heard() async {
+          if (what != 'without counted packets') {
+            media.peerConnections.last.nextStats = [
+              ce.RtcStatEntry(id: 'in', type: 'inbound-rtp', values: {'kind': 'audio', 'packetsReceived': packets}),
+            ];
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        await heard();
+        signingOut.add('fernhill');
+        // The first look only sees where the call is
+        service.lookForStuckCalls();
+        for (var i = 1; i < (looks == 0 ? 130 : looks); i++) {
+          if (looks == 0 && number != '112') {
+            packets += 50;
+            await heard();
+          }
+          service.lookForStuckCalls();
+          expect(service.systemsInCall, {'fernhill'}, reason: 'after $i quiet minutes');
+        }
+        if (looks > 0) {
+          service.lookForStuckCalls();
+          expect(service.systemsInCall, isEmpty);
+        }
+      });
+    }
 
     test("the call system's notification gets the colleague's picture after the call rings (#1101)", () async {
       callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
@@ -5402,6 +5466,7 @@ void main() {
       WidgetTester tester, {
       required bool desktop,
       Locale? locale,
+      _FakeMediaEngine? media,
     }) async {
       final uas = <_FakeSipUa>[];
       final container = await pumpApp(
@@ -5420,14 +5485,14 @@ void main() {
                 audioRouteController: config.audioRouteController,
                 noiseSuppressionController: config.noiseSuppressionController,
                 mergeDelegate: config.mergeDelegate,
-                mediaEngine: _FakeMediaEngine(),
+                mediaEngine: media ?? _FakeMediaEngine(),
                 userAgentFactory: (uaConfig) {
                   final ua = _FakeSipUa(uaConfig);
                   uas.add(ua);
                   return ua;
                 },
                 clock: config.clock,
-                statisticsInterval: const Duration(hours: 1),
+                statisticsInterval: media == null ? const Duration(hours: 1) : const Duration(seconds: 30),
               ),
             ),
           ),
@@ -5595,6 +5660,43 @@ void main() {
       // Timers the ended call leaves (its end tone, its clean-up) run out.
       await tester.pump(const Duration(seconds: 11));
     }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android}));
+
+    // #1834: a call whose state never ends does not hold the sign-out for good
+    testWidgets('a held sign-out goes after 16 minutes when the call shows no sign of life', (tester) async {
+      final media = _FakeMediaEngine();
+      final (container, uas) = await pumpWithCalls(tester, desktop: true, media: media);
+      final service = container.read(mobileCallServiceProvider);
+      unawaited(service.call('203'));
+      await settle(tester);
+      await uas.last.sessions.single.simulateRemoteAnswer();
+      await settle(tester);
+      expect(service.current?.phase, CallPhase.active);
+      // The sound came, and no more of it comes
+      media.peerConnections.last.nextStats = [
+        ce.RtcStatEntry(id: 'in', type: 'inbound-rtp', values: const {'kind': 'audio', 'packetsReceived': 100}),
+      ];
+      await tester.pump(const Duration(seconds: 30));
+      unawaited(
+        container
+            .read(phoneSystemsProvider.notifier)
+            .markSignedOut(
+              'fernhill',
+              reason: AppSignOutReason.refreshRefused,
+              session: (sessionId: 'sess-1', keyId: 'key-fernhill'),
+            ),
+      );
+      PhoneSystem system() => container.read(phoneSystemsProvider).value!.byId('fernhill')!;
+      for (var minute = 1; minute <= 15; minute++) {
+        await tester.pump(const Duration(minutes: 1));
+        expect(system().signedIn, isTrue, reason: 'after $minute minutes');
+      }
+      await tester.pump(const Duration(minutes: 1));
+      await settle(tester);
+      expect(system().signedIn, isFalse);
+      expect(system().signedOutReason, AppSignOutReason.refreshRefused);
+      expect(container.read(pendingSignOutsProvider), isEmpty);
+      await tester.pump(const Duration(seconds: 11));
+    }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux}));
 
     testWidgets('a sign-out the person asks for during a call shows no line and waits for the hang-up', (tester) async {
       final (container, uas) = await pumpWithCalls(tester, desktop: false);

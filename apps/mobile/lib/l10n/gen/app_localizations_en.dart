@@ -4076,6 +4076,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name confirmed it is you but did not say when you signed in, so NeoPBX cannot accept it. An administrator has to let $name send the sign-in time.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name did not ask you to sign in again, so it could not confirm it is you. Sign out at $name, sign in there again and try once more.';
   }

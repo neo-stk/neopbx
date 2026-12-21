@@ -58,6 +58,8 @@ export interface SipUA {
 	 * retries while a call waits for its signalling.
 	 */
 	connectNow(): void;
+	/** Tells the server that the page unloads with calls up, so it ends them (#1834). */
+	leave(): void;
 	/**
 	 * Hang-ups (BYE, CANCEL, a refusal) that wait for a socket: the
 	 * server restarts or the socket is gone (#2356). They go out first

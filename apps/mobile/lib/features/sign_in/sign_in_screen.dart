@@ -521,7 +521,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             ),
           ],
           const SizedBox(height: NeoSpace.s3),
-          if (widget.systemId == null)
+          if (s.inBrowser)
+            Center(
+              child: NeoTextButton(
+                key: const ValueKey('cancel-browser'),
+                label: l10n.cancel,
+                onPressed: flow.cancelBrowser,
+              ),
+            )
+          else if (widget.systemId == null)
             Center(
               child: NeoTextButton(label: l10n.signInOtherAddress, onPressed: s.busy ? null : flow.otherAddress),
             ),

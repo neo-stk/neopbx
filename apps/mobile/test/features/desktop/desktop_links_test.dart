@@ -76,6 +76,16 @@ void main() {
       expect(browser.complete(Uri.parse('org.neopbx.app:/sign-in#code=again')), isFalse, reason: 'nobody waits');
     });
 
+    test('a sign-in given up in the app ends as cancelled, and a late answer is nobody\'s (#779)', () async {
+      final browser = DesktopBrowserSignIn(open: (_) async => true);
+      final waiting = browser.authenticate(Uri.parse('https://pbx.fernhill.example/api/app/sign-in/provider/browser'));
+      await Future<void>.delayed(Duration.zero);
+      browser.cancel();
+      expect(await waiting, isNull);
+      expect(browser.waiting, isFalse);
+      expect(browser.complete(Uri.parse('org.neopbx.app:/sign-in#code=late&state=x')), isFalse);
+    });
+
     test('gives up after its time with a timeout, not a cancel, and says when no browser opens (#1422)', () async {
       final browser = DesktopBrowserSignIn(open: (_) async => true, timeout: const Duration(milliseconds: 20));
       await expectLater(

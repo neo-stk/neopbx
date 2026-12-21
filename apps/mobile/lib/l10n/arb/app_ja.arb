@@ -1220,6 +1220,7 @@
   "stepUpProvider": "{name} で本人であることを確認してください。ブラウザーで開き、その後アプリに戻ります。",
   "stepUpProviderContinue": "続ける",
   "stepUpProviderNoBrowser": "この端末のブラウザーで {name} を開けませんでした。ブラウザーをインストールするか有効にして、もう一度お試しください。",
+  "stepUpProviderNoSignInTime": "{name} は本人であることを確認しましたが、サインインした時刻を伝えなかったため、NeoPBX は受け入れられません。管理者が {name} にサインイン時刻を送らせる必要があります。",
   "stepUpProviderNotAgain": "{name} が再サインインを求めなかったため、本人であることを確認できませんでした。{name} からサインアウトし、もう一度サインインしてから再度お試しください。",
   "stepUpProviderOtherPerson": "{name} に別の人としてサインインしました。ご自身のアカウントでサインインしてから再度お試しください。",
   "stepUpProviderRefused": "{name} は本人であることを確認しませんでした。サインインがキャンセルまたは拒否されました。",

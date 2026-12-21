@@ -282,9 +282,10 @@ sign-in above:
 3. The browser comes back to the return address with `code` and `state` in the fragment, or with
    `error` and `state`. There is no confirmation page: the code is no use to anyone but this app
    session. `error` is the console's word for why: `not_signed_in_again` (the provider let the
-   person through on an older sign-in), `other_person`, `too_late`, `refused` (also a cancel at the
-   provider), `unavailable` or `signed_out` (the app session ended meanwhile). Check the address
-   and the state as for the sign-in.
+   person through on an older sign-in), `no_sign_in_time` (it sent no `auth_time`, Entra ID's
+   default: another try fails the same way until its administrator changes that), `other_person`,
+   `too_late`, `refused` (also a cancel at the provider), `unavailable` or `signed_out` (the app
+   session ended meanwhile). Check the address and the state as for the sign-in.
 4. Send `{"provider": {"code", "code_verifier", "state", "return_url"}}` to `POST /api/app/step-up`
    from the same app session. The code works once and for one minute, only for the app session
    that started it (its id and creation time), with the account's current `app_auth_version`, the

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -71,6 +72,48 @@ func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error
 		return nil
 	})
 	return in, err
+}
+
+// HangUpDevice ends the device's part in every call it placed or
+// answered, as if its phone had hung up, and returns how many. The web
+// caller's socket asks for it once its client is gone for good (a closed
+// tab, a session that ended): the client can no longer send its BYE, and
+// Asterisk would hold the far side until its audio timeout (#1834). A call
+// that only rings on the device is left alone: it goes on ringing on the
+// person's other devices. An emergency call is never ended here: it stays up
+// as long as Asterisk keeps it.
+func (e *Engine) HangUpDevice(ctx context.Context, deviceID string) (int, error) {
+	n := 0
+	err := e.inLoop(ctx, func() error {
+		if deviceID == "" {
+			return nil
+		}
+		var failed error
+		for _, c := range e.calls {
+			if c.ended || c.rec.Emergency {
+				continue
+			}
+			for _, l := range c.legs {
+				if l.Gone || l.Device.ID != deviceID || (l.Role != RoleCaller && l.State != LegUp) {
+					continue
+				}
+				// Not Call.Hangup, which counts the leg as gone by the engine's
+				// own will: Asterisk's events end the call for the others, as
+				// after a phone's BYE
+				err := c.Do("hang up", func(ctx context.Context, p asterisk.Port) error {
+					return p.Hangup(ctx, l.Channel, asterisk.CauseNormal)
+				})
+				switch {
+				case err == nil:
+					n++
+				case !errors.Is(err, asterisk.ErrNotFound):
+					failed = err
+				}
+			}
+		}
+		return failed
+	})
+	return n, err
 }
 
 // releaseHeld sends the call's dials that wait for a move out at once: the

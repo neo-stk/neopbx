@@ -4104,6 +4104,11 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String stepUpProviderNoSignInTime(String name) {
+    return '$name ha confermato che sei tu, ma non ha detto quando hai effettuato l\'accesso, quindi NeoPBX non può accettarlo. Un amministratore deve far inviare a $name l\'ora di accesso.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name non ti ha chiesto di accedere di nuovo, quindi non ha potuto confermare che sei tu. Esci da $name, accedi di nuovo e riprova.';
   }

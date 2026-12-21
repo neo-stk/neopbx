@@ -2634,6 +2634,13 @@ jobs:
             echo "::notice::The phone app's generated files are older than what they are made from; this run tests freshly made ones."
           fi
 
+      # The runner's own tz database: a new zone there is this run's to find,
+      # not every pull request's (#1443)
+      - name: The table of time zones has every zone of this system
+        if: matrix.part == 'checks' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        working-directory: apps/mobile
+        run: dart run tool/gen_time_zones.dart --check
+
       - name: Unit, widget and golden tests
         if: matrix.part == 'checks'
         working-directory: apps/mobile

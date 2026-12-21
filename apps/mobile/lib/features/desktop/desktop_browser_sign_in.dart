@@ -11,7 +11,7 @@ import '../../core/platform/desktop_platform.dart';
 /// minutes; a sign-in nobody finishes ends after [timeout], as long as the
 /// server waits (its sign-in lifetime), with a [TimeoutException] the
 /// caller tells from a cancel (#1422).
-class DesktopBrowserSignIn implements BrowserSignIn {
+class DesktopBrowserSignIn implements BrowserSignInCancel {
   DesktopBrowserSignIn({Future<bool> Function(Uri url)? open, this.timeout = const Duration(minutes: 10)})
     : _open = open ?? openInSystemBrowser;
 
@@ -39,6 +39,9 @@ class DesktopBrowserSignIn implements BrowserSignIn {
       },
     );
   }
+
+  @override
+  void cancel() => _finish(null);
 
   /// Hands the browser's way back to the waiting sign-in. False when none
   /// waits (an old or foreign link), and nothing happens.
