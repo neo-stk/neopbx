@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/core/api/api_caller.dart';
@@ -49,11 +51,18 @@ class _FakeStepUp implements AppStepUp {
   final List<(String, String)> passwords = [];
   int signInsAgain = 0;
 
+  /// The confirmation in the computer's browser that nobody finishes.
+  Completer<ProviderStepUpResult>? inBrowser;
+
+  @override
+  void cancelProvider() => inBrowser?.complete(const ProviderStepUpResult(ProviderStepUpOutcome.cancelled));
+
   @override
   Future<AppStepUpNeeds> needs() async => AppStepUpNeeds(password: provider.isEmpty, code: code, provider: provider);
 
   @override
   Future<ProviderStepUpResult> withProvider() async {
+    if (inBrowser case final waiting?) return waiting.future;
     final result = providerResults[providerRuns++];
     if (result.outcome == ProviderStepUpOutcome.confirmed) server.steppedUp = true;
     return result;
@@ -298,6 +307,22 @@ void main() {
       expect(server.endedSessionIds, isEmpty);
     },
   );
+
+  testWidgets('Cancel gives up a confirmation whose browser window was closed (#779)', (tester) async {
+    final server = _StepUpServer(initial: _snapshot());
+    final stepUp = _FakeStepUp(server, provider: 'Fernhill Login')..inBrowser = Completer();
+    await pumpApp(tester, accountSecurityRepository: server, overrides: [appStepUpProvider.overrideWithValue(stepUp)]);
+    await _openSessions(tester);
+    await _confirmEnd(tester, const ValueKey('end-browser-session-sess-desktop'));
+    await tester.tap(find.byKey(const ValueKey('step-up-provider')));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm it is you'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm it is you'), findsNothing);
+    expect(stepUp.inBrowser!.isCompleted, isTrue);
+    expect(server.endedSessionIds, isEmpty);
+  });
 
   testWidgets('ending this phone needs no step-up', (tester) async {
     final server = _StepUpServer(initial: _snapshot());

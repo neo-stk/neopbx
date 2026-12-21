@@ -34,6 +34,9 @@ class _Preset extends SignInFlow {
 
   @override
   Future<void> submitCode(String code) async => asked.add('code $code');
+
+  @override
+  void cancelBrowser() => asked.add('cancel browser');
 }
 
 final _address = ServerAddress.parse('pbx.fernhill.example').$1!;
@@ -173,6 +176,22 @@ void main() {
     expect(find.byKey(const ValueKey('username')), findsNothing);
     expect(find.byKey(const ValueKey('password')), findsNothing);
     expect(find.text('Sign in with Fernhill Login'), findsOneWidget);
+  });
+
+  testWidgets("while a sign-in waits in the computer's browser the screen offers Cancel (#779)", (tester) async {
+    final flow = _Preset(
+      SignInState(
+        step: SignInStep.password,
+        address: _address,
+        busy: true,
+        inBrowser: true,
+        providers: const [SignInProvider('1', 'Fernhill Login')],
+      ),
+    );
+    await pumpApp(tester, systems: [], overrides: [signInProvider.overrideWith(() => flow)]);
+    await tester.ensureVisible(find.byKey(const ValueKey('cancel-browser')));
+    await tester.tap(find.byKey(const ValueKey('cancel-browser')));
+    expect(flow.asked, ['cancel browser']);
   });
 
   testWidgets('a phone system signed out after refused refresh shows why in the shell', (tester) async {

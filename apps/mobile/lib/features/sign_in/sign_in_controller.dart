@@ -14,6 +14,7 @@ import '../../core/api/generated/neopbx_api.g.dart';
 import '../../core/api/server_address.dart';
 import '../../core/phone_systems/connection.dart';
 import '../../core/phone_systems/phone_system.dart';
+import '../../core/platform/browser_sign_in.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/enrolment_platform.dart';
 import '../../core/platform/install_key.dart';
@@ -173,6 +174,7 @@ class SignInState {
     this.methods = const [],
     this.useRecovery = false,
     this.busy = false,
+    this.inBrowser = false,
     this.problem,
     this.serverMessage = '',
     this.problemProvider = '',
@@ -204,6 +206,10 @@ class SignInState {
   final List<String> methods;
   final bool useRecovery;
   final bool busy;
+
+  /// Waits for a sign-in in the computer's browser, which the person can
+  /// give up here ([SignInFlow.cancelBrowser]).
+  final bool inBrowser;
   final SignInProblem? problem;
   final String serverMessage;
 
@@ -243,6 +249,7 @@ class SignInState {
     List<String>? methods,
     bool? useRecovery,
     bool? busy,
+    bool inBrowser = false,
     SignInProblem? problem,
     bool clearProblem = false,
     String? serverMessage,
@@ -266,6 +273,7 @@ class SignInState {
     methods: methods ?? this.methods,
     useRecovery: useRecovery ?? this.useRecovery,
     busy: busy ?? this.busy,
+    inBrowser: inBrowser,
     problem: clearProblem ? null : (problem ?? this.problem),
     serverMessage: clearProblem ? '' : (serverMessage ?? this.serverMessage),
     problemProvider: clearProblem ? '' : (problemProvider ?? this.problemProvider),
@@ -689,7 +697,9 @@ class SignInFlow extends Notifier<SignInState> {
     state = state.copyWith(busy: true, clearProblem: true);
     try {
       final (_, install) = await _ensureSigningReady(connection);
-      final result = await ProviderSignIn(ref.read(browserSignInProvider))
+      final browser = ref.read(browserSignInProvider);
+      state = state.copyWith(inBrowser: browser is BrowserSignInCancel);
+      final result = await ProviderSignIn(browser)
           .run(connection, providerId: provider.id, returnUrl: returnUrl, install: install);
       if (!ref.mounted) return;
       switch (result.outcome) {
@@ -717,6 +727,12 @@ class SignInFlow extends Notifier<SignInState> {
       if (!ref.mounted) return;
       state = state.copyWith(busy: false, problem: SignInProblem.providerFailed, problemProvider: provider.name);
     }
+  }
+
+  /// Gives up the sign-in that waits in the computer's browser (#779).
+  void cancelBrowser() {
+    final browser = ref.read(browserSignInProvider);
+    if (state.inBrowser && browser is BrowserSignInCancel) browser.cancel();
   }
 
   /// Scans a QR code (requesting camera permission only on first use) and

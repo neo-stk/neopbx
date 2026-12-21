@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_caller.dart';
 import '../../core/api/generated/neopbx_api.g.dart' hide Provider;
 import '../../core/phone_systems/connection.dart';
+import '../../core/platform/browser_sign_in.dart';
 import '../../core/platform/passkey_sign_in.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
@@ -40,6 +41,9 @@ abstract interface class AppStepUp {
   /// Confirms at the account's identity provider in the system browser.
   Future<ProviderStepUpResult> withProvider();
 
+  /// Gives up a [withProvider] that waits in the computer's browser (#779).
+  void cancelProvider();
+
   /// The app session ended meanwhile: the phone system goes to its
   /// sign-in, as the console sends a person to its sign-in page.
   Future<void> signInAgain();
@@ -73,6 +77,12 @@ class ServerAppStepUp implements AppStepUp {
   Future<ProviderStepUpResult> withProvider() async {
     final c = await _connection();
     return ProviderStepUp(_ref.read(browserSignInProvider)).run(c);
+  }
+
+  @override
+  void cancelProvider() {
+    final browser = _ref.read(browserSignInProvider);
+    if (browser is BrowserSignInCancel) browser.cancel();
   }
 
   @override
@@ -156,6 +166,9 @@ class _StepUpSheetState extends State<_StepUpSheet> {
   final _code = TextEditingController();
   AppStepUpNeeds _needs = const AppStepUpNeeds(password: true, code: false);
   bool _busy = false;
+
+  /// Waits for the confirmation at the provider: Cancel gives it up.
+  bool _atProvider = false;
   String? _problem;
 
   /// The app session ended during a confirmation at the provider: trying
@@ -204,6 +217,7 @@ class _StepUpSheetState extends State<_StepUpSheet> {
   Future<void> _provider() async {
     setState(() {
       _busy = true;
+      _atProvider = true;
       _problem = null;
     });
     ProviderStepUpResult result;
@@ -219,10 +233,16 @@ class _StepUpSheetState extends State<_StepUpSheet> {
     }
     setState(() {
       _busy = false;
+      _atProvider = false;
       _problem = result.outcome == ProviderStepUpOutcome.cancelled ? null : _providerProblem(result.reason);
       _signedOut = result.reason == ProviderStepUpReason.signedOut;
       _noSignInTime = result.reason == ProviderStepUpReason.noSignInTime;
     });
+  }
+
+  void _cancel() {
+    if (_atProvider) widget.stepUp.cancelProvider();
+    Navigator.of(context).pop(false);
   }
 
   Future<void> _signInAgain() async {
@@ -329,7 +349,7 @@ class _StepUpSheetState extends State<_StepUpSheet> {
         ],
       ),
       actions: [
-        NeoButton(label: l10n.cancel, height: height, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
+        NeoButton(label: l10n.cancel, height: height, onPressed: _busy && !_atProvider ? null : _cancel),
         if (_needs.provider.isNotEmpty && _signedOut)
           NeoButton(
             key: const ValueKey('step-up-sign-in'),
