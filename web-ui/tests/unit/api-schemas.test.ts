@@ -5,7 +5,9 @@
  * require it, nullable only where openapi.json allows null, at every depth.
  * v.object drops members it does not name, so a schema that lost a member
  * or grew one the server never sends would otherwise read every answer
- * without a word (#148).
+ * without a word (#148). Every exported schema of src/lib/api and of the
+ * shell (src/lib/shell/api.ts) is compared here or has a reason in
+ * NOT_COMPARED, so a new schema cannot stay out unseen (#168, #172).
  */
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
@@ -826,9 +828,408 @@ const PAIRS: [string, unknown, string][] = [
 	['LiveChatBlockedWaiting', BlockedWaiting, 'LiveChatBlockedWaiting']
 ];
 
+/** The schemas of each file that PAIRS does not list, as "Export" for the openapi.json schema of the same name, else "Export=Schema" */
+const FILE_PAIRS: Record<string, string[]> = {
+	'accessibility.ts': ['AccessibilitySaved=Accessibility'],
+	'shell/api.ts': [
+		'Notification',
+		'NotificationList=NotificationPage',
+		'SessionInfo=Verify',
+		'SearchRecordList=SearchPage'
+	],
+	'appearance.ts': ['ThemePalette', 'Picture=AppearancePicture', 'Theme', 'Appearance'],
+	'backups.ts': [
+		'Backup',
+		'BackupPage',
+		'BackupOperation',
+		'BackupStatus',
+		'BackupSchedule',
+		'BackupTarget',
+		'BackupTargetPage',
+		'BackupTargetTest'
+	],
+	'bridges.ts': ['Bridge', 'BridgePage', 'BridgeWithCode', 'BridgeStatus'],
+	'callflows.ts': [
+		'FlowNode=CallFlowNode',
+		'Published=CallFlowPublished',
+		'Figures=CallFlowFigures',
+		'Field=CallFlowField',
+		'TemplatePage=CallFlowTemplatePage',
+		'CheckResult=CallFlowCheckResult',
+		'Secret=CallFlowSecret',
+		'SecretPage=CallFlowSecretPage',
+		'FromMenu=CallFlowFromMenu'
+	],
+	'callrules.ts': [
+		'OutboundRulePage',
+		'DryRunDestination',
+		'BlockedNumberPage',
+		'RefusedRangePage',
+		'EmergencyHop',
+		'EmergencyRoute',
+		'EmergencyCaller',
+		'EmergencySiteCallerID',
+		'CountryPlanPage'
+	],
+	'calls.ts': [
+		'CallQuality',
+		'MissedCallsSummary',
+		'CallFilterChoice',
+		'LiveParty',
+		'CallFax',
+		'OverviewDevice',
+		'OverviewTrunk'
+	],
+	'certificates.ts': ['Certificate'],
+	'chat.ts': ['ChatParty', 'ChatSystemLine', 'ChatPerson', 'ChatAbilities'],
+	'clicktocall.ts': ['ClickToCallPairing', 'ClickToCallProfile'],
+	'discord.ts': [
+		'DiscordServerRef',
+		'DiscordBot',
+		'DiscordBotPage',
+		'DiscordServer',
+		'DiscordServerPage',
+		'DiscordVoiceChannel',
+		'DiscordVoiceChannelPage',
+		'DiscordChannel',
+		'DiscordChannelPage',
+		'DiscordCall',
+		'DiscordChannelCalls',
+		'DiscordTestResult'
+	],
+	'extensions.ts': ['Destination'],
+	'fax.ts': [
+		'FaxAllowed',
+		'FaxLineDetection',
+		'FaxLineDetectionPage',
+		'DIDFax',
+		'PersonFax',
+		'FaxMailSettings',
+		'FaxMailMe'
+	],
+	'forwarding.ts': [
+		'StatusNames',
+		'ExtensionStatus',
+		'ExtensionStatusPage',
+		'ForwardTarget',
+		'ForwardRule',
+		'ForwardRules',
+		'StatusProfile',
+		'Forwarding',
+		'ForwardHours',
+		'ForwardException',
+		'ForwardExceptionPage',
+		'StatusScheduleEntry',
+		'StatusSchedulePage',
+		'FeatureCode',
+		'FeatureCodePage'
+	],
+	'home.ts': [
+		'HomeAttentionItem',
+		'HomePeopleFigure',
+		'HomeLinesFigure',
+		'HomeLiveCallsFigure',
+		'HomeVersionFigure',
+		'HomeFigures',
+		'HomeActivityItem',
+		'HomeSetupStep',
+		'HomeSetupGuide',
+		'ConsoleHome'
+	],
+	'identity.ts': [
+		'SignInOptions',
+		'SignedOut',
+		'GroupRule',
+		'OidcProviderIcon=OIDCProviderIcon',
+		'OidcProvider=OIDCProvider',
+		'OidcProviderPage=OIDCProviderPage',
+		'OidcDiscovery=OIDCDiscovery',
+		'LdapSettings=LDAPSettings',
+		'LdapTest=LDAPTest'
+	],
+	'incoming.ts': ['IncomingStep', 'IncomingSchedule', 'IncomingPath', 'IncomingPathPage'],
+	'livechat.ts': ['Destination', 'BlockPage=LiveChatBlockPage'],
+	'logs.ts': ['ServerEvent=Event', 'EventPage', 'EventsPurged', 'LogSettings'],
+	'mail.ts': ['MailSettings', 'OutboxEntry', 'OutboxPage'],
+	'media.ts': [
+		'MediaProfile',
+		'MediaCodec',
+		'ICEHostCandidate',
+		'ToneZone',
+		'MediaWarning',
+		'MediaHeld',
+		'MediaSettings',
+		'MediaOverride',
+		'MediaOverridePage',
+		'ICEServers',
+		'MusicClass',
+		'MusicClassPage',
+		'MusicFile',
+		'MusicClassWithFiles',
+		'MusicDepartment',
+		'MusicDepartmentPage',
+		'CallHandling'
+	],
+	'meetings.ts': [
+		'Rights=MeetingRights',
+		'Invitee=MeetingInvitee',
+		'ParticipantPage=MeetingParticipantPage',
+		'MessagePage=MeetingMessagePage',
+		'Invited=MeetingInvited',
+		'RecordingPage=MeetingRecordingPage'
+	],
+	'owndevices.ts': ['CallReply'],
+	'parking.ts': ['Destination', 'MyParkedCall', 'MyParkedCallPage'],
+	'passkeys.ts': ['PasskeyOptions', 'Passkey', 'PasskeyPage', 'PasskeyAdded'],
+	'pbx.ts': ['PBXApply', 'PBXRestart'],
+	'people.ts': [
+		'PersonExtension',
+		'PersonDevice',
+		'PersonPresence',
+		'Person',
+		'PersonPage',
+		'PersonDetail',
+		'PersonCreated'
+	],
+	'phonebook.ts': ['PhonebookNumber'],
+	'phones.ts': ['PhoneKey', 'PhoneVendorPage', 'PhoneModelPage', 'DeskPhone', 'DeskPhonePage', 'DeviceSIP'],
+	'presence.ts': [
+		'DeviceKey',
+		'DeviceKeys',
+		'KeyTarget',
+		'KeyTargetPage',
+		'PresenceRules',
+		'Favourite',
+		'Favourites'
+	],
+	'queues.ts': ['Destination', 'QueueMissedCall', 'QueueMissedCallPage'],
+	'reports.ts': [
+		'ReportColumn',
+		'ReportChoice',
+		'ReportParam',
+		'ReportDefinition',
+		'ReportDefinitionPage',
+		'ReportRow',
+		'ReportResult',
+		'ReportNamed',
+		'ReportFilters',
+		'ReportRecipient',
+		'ReportSchedule',
+		'ReportSchedulePage',
+		'ReportRun',
+		'ReportRunPage'
+	],
+	'ringgroups.ts': ['Destination'],
+	'routepoints.ts': ['RoutePoint', 'RoutePointPage'],
+	'schedules.ts': ['Destination'],
+	'security.ts': [
+		'SecurityEvent',
+		'SecurityFeed',
+		'WeakPassword=SecurityWeakPassword',
+		'CallLimits=SecurityCallLimits',
+		'DepartmentLimits=SecurityDepartmentLimits'
+	],
+	'settings.ts': ['GeneralSettings', 'NetworkSettings', 'NetworkSaved'],
+	'signin.ts': ['EmailConfirmationInfo', 'SetupDone'],
+	'sites.ts': ['SiteCountries'],
+	'supervisor.ts': [
+		'SupervisorLiveSections',
+		'SupervisorLiveCall',
+		'SupervisorLiveQueue',
+		'SupervisorLiveRingGroup',
+		'SupervisorLiveAgentQueue',
+		'SupervisorLivePerson',
+		'SupervisorLiveAgent',
+		'SupervisorLiveParkSlot',
+		'SupervisorLiveParkedCall',
+		'SupervisorLiveParkCodes',
+		'SupervisorLivePersonPage'
+	],
+	'trunks.ts': [
+		'ProviderPage',
+		'Destination',
+		'TrunkInputs',
+		'SecondServer',
+		'GenericSettings',
+		'TrunkPage',
+		'LineState',
+		'LineStatePage',
+		'TrunkTest',
+		'TrunkEvent',
+		'TrunkEventPage',
+		'TrunkCalledPlace',
+		'TrunkCalledPlacePage',
+		'DIDList',
+		'DestinationOptionPage'
+	],
+	'users.ts': [
+		'ActiveSession',
+		'ActiveSessionPage',
+		'AppSession',
+		'AppSessionPage',
+		'AvatarState',
+		'AppInvitation',
+		'AppInvitationPage',
+		'AppInvitationCreated',
+		'EmailConfirmations'
+	],
+	'webhooks.ts': [
+		'Webhook',
+		'WebhookPage',
+		'WebhookWithSecret',
+		'DeliveryResponse',
+		'Delivery',
+		'DeliveryPage',
+		'EventType',
+		'EventTypePage'
+	]
+};
+/**
+ * What no table compares, and why: an export of those files is in
+ * FILE_PAIRS, in PAIRS or here. Some differ from openapi.json (the reason
+ * names the members), the rest has no schema of its own in it (#2592).
+ */
+const BUILDING_BLOCK = 'a building block of other schemas, not an answer';
+const INLINE = 'openapi.json describes it inline in an operation or under no name of its own';
+const DIFFERS = 'differs from openapi.json';
+const NOT_COMPARED: Record<string, Record<string, string>> = {
+	'callflows.ts': { Config: INLINE },
+	'certificates.ts': {
+		SourceState: INLINE,
+		ACMEState: INLINE,
+		CertificateStatus: `${DIFFERS}: active_source and warning take null`
+	},
+	'client.ts': { Ok: BUILDING_BLOCK, TimeMs: BUILDING_BLOCK, TimeMsSet: BUILDING_BLOCK },
+	'console.ts': {
+		Language: `${DIFFERS}: flag and native, where the component has native_name`,
+		SessionPolicy: INLINE
+	},
+	'departments.ts': { NamedLine: INLINE },
+	'extensions.ts': { BulkVerdict: INLINE, FreeRange: INLINE, DevicePasswords: INLINE },
+	'fax.ts': { FaxPreview: INLINE },
+	'forwarding.ts': { StatusValue: INLINE, QueueMode: INLINE },
+	'hotdesk.ts': { ExtensionChoice: `${DIFFERS}: a part of Extension`, DeviceChoice: INLINE },
+	'identity.ts': { OidcRedirectUrl: INLINE },
+	'lookup.ts': { LookupStatus: INLINE, LookupDevice: INLINE },
+	'media.ts': { DeviceBrief: INLINE, TrunkBrief: INLINE },
+	'mobile-push.ts': { Relay: INLINE },
+	'pbx.ts': { PBXStatus: `${DIFFERS}: no emergency_clashes, restart.scheduled takes null` },
+	'people.ts': { ReachCounts: INLINE },
+	'phones.ts': { PhoneSettings: `${DIFFERS}: auto_answer, codecs, country and others required` },
+	'presence.ts': {
+		PresenceEntry: `${DIFFERS}: no department_name, numbers`,
+		PresenceEntryPage: `${DIFFERS}: no department_name, numbers`
+	},
+	'queues.ts': { ExtensionChoice: INLINE, ExtensionChoicePage: INLINE },
+	'recordings.ts': { TrunkChoice: INLINE },
+	'reports.ts': { Cell: INLINE },
+	'ringgroups.ts': { ExtensionChoicePage: INLINE },
+	'roles.ts': { CatalogPermission: INLINE },
+	'speech.ts': { SpeechRoleState: INLINE, SpeechWord: INLINE, SpeechSpeaker: INLINE },
+	'supervisor.ts': {
+		SupervisorLiveWaiting: `${DIFFERS}: position and queue take null`,
+		SupervisorLiveBoard: `${DIFFERS}: waiting[].position and queue take null`
+	}
+};
+
+type Modules = Record<string, Record<string, unknown>>;
+
+/** The exported valibot schemas of the files the tables above cover, by "file Export" */
+const MODULES = import.meta.glob(['../../src/lib/api/*.ts', '../../src/lib/shell/api.ts'], {
+	eager: true
+}) as Modules;
+
+const isSchema = (x: unknown) =>
+	typeof x === 'object' && x !== null && (x as { kind?: string }).kind === 'schema';
+const fileKey = (path: string) => (path.endsWith('/shell/api.ts') ? 'shell/api.ts' : path.split('/').pop()!);
+
+/** Every file's schemas, by the file's key: the module that exports it and its name */
+function schemasOf(modules: Modules): [file: string, name: string, schema: unknown][] {
+	return Object.entries(modules).flatMap(([path, exports]) =>
+		Object.entries(exports)
+			.filter(([, x]) => isSchema(x))
+			.map(([name, x]): [string, string, unknown] => [fileKey(path), name, x])
+	);
+}
+
+/**
+ * What is wrong with the way the tables cover the schemas of the modules:
+ * an export no table names (a new schema, or one that was renamed), an
+ * export two tables name, and an entry that names no export.
+ */
+function coverage(
+	modules: Modules,
+	listed: Set<unknown>,
+	filePairs: Record<string, string[]>,
+	notCompared: Record<string, Record<string, string>>
+): string[] {
+	const out: string[] = [];
+	const found = new Set<string>();
+	for (const [file, name, schema] of schemasOf(modules)) {
+		const key = `${file} ${name}`;
+		found.add(key);
+		const where = [
+			listed.has(schema) && 'PAIRS',
+			(filePairs[file] ?? []).some((e) => e.split('=')[0] === name) && 'FILE_PAIRS',
+			name in (notCompared[file] ?? {}) && 'NOT_COMPARED'
+		].filter(Boolean);
+		if (where.length === 0)
+			out.push(`${key}: in no table; add it to FILE_PAIRS, or to NOT_COMPARED with the reason`);
+		if (where.length > 1) out.push(`${key}: in ${where.join(' and ')}`);
+	}
+	for (const [file, names] of Object.entries(filePairs))
+		for (const e of names)
+			if (!found.has(`${file} ${e.split('=')[0]}`)) out.push(`${file} ${e}: FILE_PAIRS names no schema`);
+	for (const [file, names] of Object.entries(notCompared))
+		for (const name of Object.keys(names))
+			if (!found.has(`${file} ${name}`)) out.push(`${file} ${name}: NOT_COMPARED names no schema`);
+	return out;
+}
+
+const FILE_ROWS = Object.entries(FILE_PAIRS).flatMap(([file, names]) =>
+	names.map((e): [string, string, string] => [
+		file,
+		...(e.includes('=') ? (e.split('=') as [string, string]) : [e, e])
+	])
+);
+
 describe('the console schemas against openapi.json', () => {
 	test.each(PAIRS)('%s takes exactly what openapi.json describes', (_name, schema, name) => {
 		expect(drift(schema as Valibot, component(name))).toEqual([]);
+	});
+
+	test.each(FILE_ROWS)('%s %s takes exactly what openapi.json describes (%s)', (file, name, schemaName) => {
+		const entry = Object.entries(MODULES).find(([path]) => fileKey(path) === file)?.[1][name];
+		expect(entry, `${file} exports no ${name}`).toBeDefined();
+		expect(drift(entry as Valibot, component(schemaName))).toEqual([]);
+	});
+});
+
+describe('every schema of the console is compared or has a reason', () => {
+	const listed = new Set(PAIRS.map((p) => p[1]));
+
+	test('src/lib/api and the shell', () => {
+		expect(coverage(MODULES, listed, FILE_PAIRS, NOT_COMPARED)).toEqual([]);
+	});
+
+	test('can fail: a new schema in no table, one in two, an entry for none', () => {
+		const fresh = v.object({ id: v.string() });
+		const modules: Modules = {
+			'../../src/lib/api/calls.ts': { Fresh: fresh, Call, helper: () => 1 },
+			'../../src/lib/shell/api.ts': { SessionInfo: v.object({}) }
+		};
+		expect(
+			coverage(
+				modules,
+				listed,
+				{ 'calls.ts': ['Call', 'Gone'], 'shell/api.ts': [] },
+				{ 'shell/api.ts': { SessionInfo: 'x' } }
+			)
+		).toEqual([
+			'calls.ts Fresh: in no table; add it to FILE_PAIRS, or to NOT_COMPARED with the reason',
+			'calls.ts Call: in PAIRS and FILE_PAIRS',
+			'calls.ts Gone: FILE_PAIRS names no schema'
+		]);
 	});
 });
 

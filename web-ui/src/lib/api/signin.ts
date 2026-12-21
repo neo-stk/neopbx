@@ -12,6 +12,7 @@
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
 import { PasskeyOptions, browserGet } from './passkeys.ts';
+import { User } from './users.ts';
 
 /** GET /api/auth/state */
 export const AuthState = v.object({
@@ -81,10 +82,8 @@ export interface SetupInput {
 	setup_code?: string;
 }
 
-/** POST /api/setup answers the owner it made (SetupDone); the page reads the name */
-const SetupDone = v.object({
-	user: v.object({ id: v.string(), username: v.string(), display_name: v.string() })
-});
+/** POST /api/setup answers the owner it made (SetupDone), the whole account; the page reads the name */
+export const SetupDone = v.object({ user: User });
 export type SetupDone = v.InferOutput<typeof SetupDone>;
 
 /** POST /api/setup: makes the owner, names the default department and signs the owner in */
