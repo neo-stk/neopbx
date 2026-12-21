@@ -661,8 +661,8 @@ docker() {
 	"inspect -f") echo sha256:s3 ;;
 	"image ls")
 		case "${*: -1}" in
-		ghcr.io/neodeskapp/neopbx) echo "ghcr.io/neodeskapp/neopbx:1.0.0 sha256:o1" ;;
-		ghcr.io/neodeskapp/neopbx-asterisk) echo "ghcr.io/neodeskapp/neopbx-asterisk:24.0.0-4b9ae9a1162c sha256:oa" ;;
+		"$OLD_REGISTRY/neopbx") echo "$OLD_REGISTRY/neopbx:1.0.0 sha256:o1" ;;
+		"$OLD_REGISTRY/neopbx-asterisk") echo "$OLD_REGISTRY/neopbx-asterisk:24.0.0-4b9ae9a1162c sha256:oa" ;;
 		esac
 		;;
 	"image rm") echo "$3" >>"$work/rm.log" ;;
@@ -670,7 +670,7 @@ docker() {
 }
 : >"$work/rm.log"
 remove_old_images sha256:o1 >/dev/null
-check "an update removes the old registry path's images but the way back's" "ghcr.io/neodeskapp/neopbx-asterisk:24.0.0-4b9ae9a1162c" \
+check "an update removes the old registry path's images but the way back's" "$OLD_REGISTRY/neopbx-asterisk:24.0.0-4b9ae9a1162c" \
 	"$(xargs <"$work/rm.log")"
 unset -f docker image_of
 
@@ -683,17 +683,17 @@ SCRIPT_DIR=$work/renamed-release
 SCRIPT_PATH=$SCRIPT_DIR/neopbx-docker.sh
 mkdir -p "$DIR" "$SCRIPT_DIR"
 cp "$install/compose.yml" "$install/neopbx-docker.sh" "$SCRIPT_DIR/"
-sed 's|ghcr.io/neo-stk/|ghcr.io/neodeskapp/|g' "$install/compose.yml" >"$DIR/compose.yml"
-sed 's|ghcr.io/neo-stk/|ghcr.io/neodeskapp/|g' "$install/neopbx-docker.sh" >"$DIR/neopbx-docker.sh"
-env_template | sed 's|ghcr.io/neo-stk/|ghcr.io/neodeskapp/|g' >"$DIR/.env"
-printf 'ASTERISK_IMAGE="ghcr.io/neodeskapp/neopbx-asterisk"\n' >>"$DIR/.env"
+sed "s|$NEW_REGISTRY/|$OLD_REGISTRY/|g" "$install/compose.yml" >"$DIR/compose.yml"
+sed "s|$NEW_REGISTRY/|$OLD_REGISTRY/|g" "$install/neopbx-docker.sh" >"$DIR/neopbx-docker.sh"
+env_template | sed "s|$NEW_REGISTRY/|$OLD_REGISTRY/|g" >"$DIR/.env"
+printf 'ASTERISK_IMAGE="%s/neopbx-asterisk"\n' "$OLD_REGISTRY" >>"$DIR/.env"
 chgrp() { :; }
 (copy_files && write_env) >/dev/null
 unset -f chgrp
 check "the update puts the release's manager and compose.yml in place" "yes" \
 	"$(cmp -s "$DIR/neopbx-docker.sh" "$install/neopbx-docker.sh" && cmp -s "$DIR/compose.yml" "$install/compose.yml" && echo yes)"
-check "after the update only the way back's compose.yml.prev names ghcr.io/neodeskapp" "compose.yml.prev" \
-	"$(grep -rl 'neodeskapp' "$DIR" --exclude=neopbx-docker.sh | xargs -n1 basename | sort | xargs)"
+check "after the update only the way back's compose.yml.prev names the old registry path" "compose.yml.prev" \
+	"$(grep -rlF "$OLD_REGISTRY/" "$DIR" --exclude=neopbx-docker.sh | xargs -n1 basename | sort | xargs)"
 check "a set image keeps its key and takes the new path" "ghcr.io/neo-stk/neopbx-asterisk" "$(env_get ASTERISK_IMAGE)"
 SCRIPT_DIR=$install SCRIPT_PATH=$install/neopbx-docker.sh
 
