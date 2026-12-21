@@ -120,8 +120,13 @@ type voiceConn struct {
 	log  *slog.Logger
 	dave *dave
 
-	wsMu sync.Mutex
-	ws   *websocket.Conn
+	// wsOpen: Discord accepted the socket (identified or resumed). Before
+	// that it answers any other message with close code 4003, so DAVE's
+	// messages wait in held and go out in order once it is open.
+	wsMu   sync.Mutex
+	ws     *websocket.Conn
+	wsOpen bool
+	held   []heldMessage
 
 	seqAck  atomic.Int64
 	nonce   atomic.Int64
@@ -142,6 +147,9 @@ type voiceConn struct {
 	seq      uint16
 	ts       uint32
 	speaking bool
+	// respeak: the socket was resumed, so "speaking" goes out again before
+	// the next frame.
+	respeak atomic.Bool
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -176,7 +184,7 @@ func dialVoice(ctx context.Context, p voiceParams, log *slog.Logger, rep *daveRe
 // handshake connects the websocket and, unless resuming, runs identify,
 // address discovery and protocol selection up to the session
 // description. On a resume it waits for RESUMED.
-func (v *voiceConn) handshake(ctx context.Context, resume bool) error {
+func (v *voiceConn) handshake(ctx context.Context, resume bool) (err error) {
 	u, err := url.Parse(voiceEndpoint(v.p.Endpoint))
 	if err != nil {
 		return err
@@ -191,9 +199,22 @@ func (v *voiceConn) handshake(ctx context.Context, resume bool) error {
 		return fmt.Errorf("%w: %v", ErrVoiceUnreachable, err)
 	}
 	ws.SetReadLimit(4 << 20)
+	defer func() {
+		if err != nil {
+			ws.CloseNow()
+		}
+	}()
 	v.wsMu.Lock()
-	v.ws = ws
+	v.ws, v.wsOpen = ws, false
 	v.wsMu.Unlock()
+	// The handshake's own messages go out before the socket is open.
+	write := func(op int, d any) error {
+		data, err := json.Marshal(map[string]any{"op": op, "d": d})
+		if err != nil {
+			return err
+		}
+		return ws.Write(dctx, websocket.MessageText, data)
+	}
 
 	described := false
 	for !described {
@@ -212,17 +233,23 @@ func (v *voiceConn) handshake(ctx context.Context, resume bool) error {
 			v.ackWait.Store(false)
 			go v.heartbeat(ws, time.Duration(h.HeartbeatInterval*float64(time.Millisecond)))
 			if resume {
-				err = v.writeJSON(dctx, vopResume, map[string]any{"server_id": v.p.GuildID, "session_id": v.p.SessionID, "token": v.p.Token, "seq_ack": v.seqAck.Load()})
+				err = write(vopResume, map[string]any{"server_id": v.p.GuildID, "session_id": v.p.SessionID, "token": v.p.Token, "seq_ack": v.seqAck.Load()})
 			} else {
-				err = v.writeJSON(dctx, vopIdentify, map[string]any{"server_id": v.p.GuildID, "user_id": v.p.UserID, "session_id": v.p.SessionID,
+				err = write(vopIdentify, map[string]any{"server_id": v.p.GuildID, "user_id": v.p.UserID, "session_id": v.p.SessionID,
 					"token": v.p.Token, "max_dave_protocol_version": v.dave.session().MaxSupportedProtocolVersion()})
 			}
 			if err != nil {
 				return err
 			}
 		case vopResumed:
+			if err := v.openWS(ws, true); err != nil {
+				return err
+			}
 			described = true
 		case vopReady:
+			if err := v.openWS(ws, false); err != nil {
+				return err
+			}
 			var r struct {
 				SSRC  uint32   `json:"ssrc"`
 				IP    string   `json:"ip"`
@@ -241,7 +268,7 @@ func (v *voiceConn) handshake(ctx context.Context, resume bool) error {
 			if err != nil {
 				return err
 			}
-			if err := v.writeJSON(dctx, vopSelectProtocol, map[string]any{"protocol": "udp", "data": map[string]any{"address": addr, "port": port, "mode": mode}}); err != nil {
+			if err := write(vopSelectProtocol, map[string]any{"protocol": "udp", "data": map[string]any{"address": addr, "port": port, "mode": mode}}); err != nil {
 				return err
 			}
 		case vopSessionDescription:
@@ -354,6 +381,9 @@ func (v *voiceConn) readLoop(ws *websocket.Conn) {
 // resume connects the websocket again and resumes the session; after
 // three failed tries the connection ends.
 func (v *voiceConn) resume() {
+	v.wsMu.Lock()
+	v.wsOpen = false
+	v.wsMu.Unlock()
 	for try := 0; try < 3; try++ {
 		if v.ctx.Err() != nil {
 			return
@@ -469,10 +499,13 @@ func (v *voiceConn) heartbeat(ws *websocket.Conn, interval time.Duration) {
 		case <-t.C:
 		}
 		v.wsMu.Lock()
-		current := v.ws == ws
+		current, open := v.ws == ws, v.wsOpen
 		v.wsMu.Unlock()
 		if !current {
 			return
+		}
+		if !open {
+			continue
 		}
 		if v.ackWait.Swap(true) {
 			// No acknowledgement since the last beat.
@@ -481,12 +514,59 @@ func (v *voiceConn) heartbeat(ws *websocket.Conn, interval time.Duration) {
 		}
 		nonce := time.Now().UnixMilli()
 		v.nonce.Store(nonce)
-		if err := v.writeJSON(v.ctx, vopHeartbeat, map[string]any{"t": nonce, "seq_ack": v.seqAck.Load()}); err != nil {
+		if err := v.writeNow(v.ctx, vopHeartbeat, map[string]any{"t": nonce, "seq_ack": v.seqAck.Load()}); err != nil {
 			return
 		}
 	}
 }
 
+// heldMessage is a DAVE message that waits for the socket to open.
+type heldMessage struct {
+	typ  websocket.MessageType
+	data []byte
+}
+
+// openWS lets messages out on a socket Discord accepted: first the held
+// ones, in order. After a resume the bot says "speaking" again before its
+// next frame.
+func (v *voiceConn) openWS(ws *websocket.Conn, resumed bool) error {
+	v.wsMu.Lock()
+	defer v.wsMu.Unlock()
+	for len(v.held) > 0 {
+		if err := v.write(v.ctx, ws, v.held[0].typ, v.held[0].data); err != nil {
+			return err
+		}
+		v.held = v.held[1:]
+	}
+	if resumed {
+		v.respeak.Store(true)
+	}
+	v.wsOpen = true
+	return nil
+}
+
+func (v *voiceConn) write(ctx context.Context, ws *websocket.Conn, typ websocket.MessageType, data []byte) error {
+	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return ws.Write(wctx, typ, data)
+}
+
+// writeNow sends a message that means nothing later (speaking, a
+// heartbeat); while the socket is not open it fails.
+func (v *voiceConn) writeNow(ctx context.Context, op int, d any) error {
+	data, err := json.Marshal(map[string]any{"op": op, "d": d})
+	if err != nil {
+		return err
+	}
+	v.wsMu.Lock()
+	defer v.wsMu.Unlock()
+	if !v.wsOpen {
+		return ErrVoiceUnreachable
+	}
+	return v.write(ctx, v.ws, websocket.MessageText, data)
+}
+
+// writeJSON sends a DAVE message, or holds it until the socket is open.
 func (v *voiceConn) writeJSON(ctx context.Context, op int, d any) error {
 	data, err := json.Marshal(map[string]any{"op": op, "d": d})
 	if err != nil {
@@ -498,12 +578,11 @@ func (v *voiceConn) writeJSON(ctx context.Context, op int, d any) error {
 func (v *voiceConn) writeWS(ctx context.Context, typ websocket.MessageType, data []byte) error {
 	v.wsMu.Lock()
 	defer v.wsMu.Unlock()
-	if v.ws == nil {
-		return ErrVoiceUnreachable
+	if !v.wsOpen {
+		v.held = append(v.held, heldMessage{typ, data})
+		return nil
 	}
-	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	return v.ws.Write(wctx, typ, data)
+	return v.write(ctx, v.ws, typ, data)
 }
 
 // readUDP receives the channel's audio.
@@ -585,8 +664,11 @@ func (v *voiceConn) send(opus []byte) error {
 	}
 	v.sendMu.Lock()
 	defer v.sendMu.Unlock()
+	if v.respeak.Swap(false) {
+		v.speaking = false
+	}
 	if !v.speaking {
-		if err := v.writeJSON(v.ctx, vopSpeaking, map[string]any{"speaking": 1, "delay": 0, "ssrc": v.ssrc}); err != nil {
+		if err := v.writeNow(v.ctx, vopSpeaking, map[string]any{"speaking": 1, "delay": 0, "ssrc": v.ssrc}); err != nil {
 			return err
 		}
 		v.speaking = true
@@ -646,7 +728,7 @@ func (v *voiceConn) quiet() {
 		_ = v.sendLocked(silenceFrame)
 	}
 	v.speaking = false
-	_ = v.writeJSON(v.ctx, vopSpeaking, map[string]any{"speaking": 0, "delay": 0, "ssrc": v.ssrc})
+	_ = v.writeNow(v.ctx, vopSpeaking, map[string]any{"speaking": 0, "delay": 0, "ssrc": v.ssrc})
 }
 
 // skip moves the RTP clock on by one frame while the bot is silent, so

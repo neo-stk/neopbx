@@ -308,8 +308,19 @@ func (v *voiceServer) serveWS(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(1 << 20)
 	defer ws.CloseNow()
 	b := &botConn{v: v, ws: ws}
-	b.sendJSON(8, map[string]any{"heartbeat_interval": v.f.o.HeartbeatMillis})
+	hello := func() { b.sendJSON(8, map[string]any{"heartbeat_interval": v.f.o.HeartbeatMillis}) }
+	if d := time.Duration(v.f.helloDelay.Load()); d > 0 {
+		v.f.helloWait.Add(1)
+		time.AfterFunc(d, hello)
+	} else {
+		hello()
+	}
 	ctx := r.Context()
+	accepted := false // identified or resumed
+	early := func() {
+		v.f.voiceEarly.Add(1)
+		ws.Close(4003, "Not authenticated.")
+	}
 	for {
 		typ, data, err := ws.Read(ctx)
 		if err != nil {
@@ -319,6 +330,10 @@ func (v *voiceServer) serveWS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if typ == websocket.MessageBinary {
+			if !accepted {
+				early()
+				return
+			}
 			c := b.theCall()
 			if len(data) < 1 || c == nil || v.f.ignored(int(data[0])) {
 				continue
@@ -335,7 +350,14 @@ func (v *voiceServer) serveWS(w http.ResponseWriter, r *http.Request) {
 			Op int             `json:"op"`
 			D  json.RawMessage `json:"d"`
 		}
-		if json.Unmarshal(data, &p) != nil || ((p.Op == 23 || p.Op == 31) && v.f.ignored(p.Op)) {
+		if json.Unmarshal(data, &p) != nil {
+			continue
+		}
+		if !accepted && p.Op != 0 && p.Op != 7 {
+			early()
+			return
+		}
+		if (p.Op == 23 || p.Op == 31) && v.f.ignored(p.Op) {
 			continue
 		}
 		switch p.Op {
@@ -359,6 +381,7 @@ func (v *voiceServer) serveWS(w http.ResponseWriter, r *http.Request) {
 				ws.Close(4017, "E2EE/DAVE protocol required")
 				return
 			}
+			accepted = true
 			b.guild, b.sess = guild, id.Session
 			b.ssrc = v.nextSSRC()
 			v.mu.Lock()
@@ -450,9 +473,9 @@ func (v *voiceServer) serveWS(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			old.mu.Lock()
-			old.ws = ws
+			old.ws, old.speaking = ws, 0
 			old.mu.Unlock()
-			b = old
+			b, accepted = old, true
 			v.f.voiceResumes.Add(1)
 			b.sendJSON(9, nil)
 		case 23:

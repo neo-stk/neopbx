@@ -82,6 +82,12 @@ type Fake struct {
 	joins      atomic.Int64
 	// voiceResumes counts the resumes on the voice gateways.
 	voiceResumes atomic.Int64
+	// voiceEarly counts the bot's messages on a voice socket before its
+	// identify or resume; helloDelay holds the hello of new voice sockets
+	// back and helloWait counts the sockets that wait for theirs.
+	voiceEarly atomic.Int64
+	helloDelay atomic.Int64
+	helloWait  atomic.Int64
 	// nickHold, when set, holds the bot's requests to clear its nickname.
 	nickHold chan struct{}
 	nickHeld int
@@ -452,6 +458,34 @@ func (f *Fake) StallVoice(guild string) {
 
 // VoiceResumes counts the resumes on the voice gateways.
 func (f *Fake) VoiceResumes() int64 { return f.voiceResumes.Load() }
+
+// VoiceEarly counts the bot's messages on a voice socket before it
+// identified or resumed there; each closed the socket with 4003.
+func (f *Fake) VoiceEarly() int64 { return f.voiceEarly.Load() }
+
+// DelayVoiceHello makes the voice gateways greet new sockets d late, so
+// the bot cannot identify or resume before.
+func (f *Fake) DelayVoiceHello(d time.Duration) { f.helloDelay.Store(int64(d)) }
+
+// VoiceHellosHeld counts the voice sockets whose hello was held back.
+func (f *Fake) VoiceHellosHeld() int64 { return f.helloWait.Load() }
+
+// BotSpeaking is the bot's speaking state on its voice socket: false after
+// a resume until the bot says it again.
+func (f *Fake) BotSpeaking(guild string) bool {
+	for _, v := range f.voices {
+		c := v.call(guild)
+		if c == nil {
+			continue
+		}
+		if b := c.bot(); b != nil {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			return b.speaking != 0
+		}
+	}
+	return false
+}
 
 // KickBot disconnects the bot from its voice channel, as a moderator
 // would.
