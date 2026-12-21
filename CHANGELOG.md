@@ -10,10 +10,14 @@
 - A console built for a base path (`NEOPBX_UI_BASE`) is served under it, and every redirect of the
   sign-in stays there: a refused provider sign-in, the way back and its default, a step-up's way
   back, the provider's sign-out and the app sign-in's refusal. The server reads the base from the
-  build. The sign-in page under a base asks for no session (#2563).
+  build. The sign-in page under a base asks for no session. Such a console signs out at the
+  provider back to `<base>/login`: register that address at the provider (#2563).
 - A caller who came over a bridge and types the number a call flow's transfer goes to reaches
   only what the bridge reaches, as in a menu; a number the admin wrote into the step is not
-  limited. A call taken over after a restart knows its bridge by its caller's trunk (#2559).
+  limited. This holds for every transfer number built from names (the digits of an input step, a
+  variable): for such callers it can no longer be an outside number, and the flow goes to its
+  fallback instead. A call taken over after a restart knows its bridge by its caller's trunk
+  (#2559).
 - A scoped API token gets 403 `token_not_for_self` from the lookup of a caller
   (`GET /api/phonebook/lookup`), and the chat answers it without the chats that wait for its
   account's extension, ring groups and queues (#2558).
