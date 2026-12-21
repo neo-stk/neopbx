@@ -81,7 +81,9 @@ func (c *Call) startDurationLimit() {
 	if c.limit != nil || c.rec.Emergency {
 		return
 	}
-	if c.limitFor <= 0 {
+	// The longest internal call never applies to an outside call or a
+	// call to a help line: those have only the outside call's limit.
+	if c.limitFor <= 0 && c.rec.OutsideFor == "" && !c.helpLine {
 		c.limitFor = c.internalLimit()
 	}
 	if c.limitFor <= 0 {

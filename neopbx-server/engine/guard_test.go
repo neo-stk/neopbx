@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -333,5 +334,20 @@ func TestTheCallGuardEndsInternalAndIncomingCallsAtTheirMaximumDuration(t *testi
 	h.advance(2 * time.Hour)
 	if rec := h.call("c4"); !rec.Emergency || !rec.EndedAt.IsZero() || h.a1.Calls() != 1 {
 		t.Fatalf("emergency call %+v", rec)
+	}
+	h.a1.HangUp()
+	h.settle()
+
+	// Without a limit of outside calls, an outside call and a call to a
+	// help line have none: the internal one is not theirs.
+	g.max = 0
+	for i, number := range []string{"040 66969123", "08001110111"} {
+		h.a1.Dial(number)
+		h.advance(5 * time.Minute)
+		if rec := h.call(fmt.Sprintf("c%d", 5+i)); h.a1.Calls() != 1 || !rec.EndedAt.IsZero() {
+			t.Fatalf("%s ended at the internal limit: %+v", number, rec)
+		}
+		h.a1.HangUp()
+		h.settle()
 	}
 }
