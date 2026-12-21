@@ -347,7 +347,7 @@ while the other goes on. What Asterisk does, and what NeoPBX sets for it:
 | `rtp_timeout_hold` | 300 | The same on hold. The browser keeps sending audio on hold, but the far end may hold a call for long. |
 | `timers` | `no` | The web caller never asks for session timers. With them Asterisk may send its own refresh re-INVITE, and one that meets a socket that is reconnecting ends the call. Liveness comes from `rtp_timeout` and the socket instead. |
 
-What happens when the socket closes:
+What happens when the socket closes and the client may come back:
 
 - The proxy closes Asterisk's side of the connection; Asterisk removes the device's contact, so a
   new call to the person rings their other devices (or fails over) until the browser registers
@@ -361,6 +361,22 @@ What happens when the socket closes:
 - A request Asterisk sends while the socket is down (the far end hangs up) fails; Asterisk ends
   its side, and the browser's re-INVITE later gets 481 and the call ends as `network`.
 - The audio does not use the socket and keeps running where its path still works.
+
+A client that is gone for good can no longer send its BYE, so the server ends its calls
+([#1834](https://github.com/neo-stk/neopbx/issues/1834)): the call engine hangs up what the device
+placed or answered, and the far side hears the end at once instead of 45 seconds of silence. A call
+that only rings there is left to ring on the person's other devices. Gone for good is:
+
+- a socket the server closed with a final code: the session ended (4401; signing out in another tab
+  is found by the check every 5 seconds), the device was disabled or removed (4403, 4404), a broken
+  rule (1008, 1009). The web caller and the apps end their calls on each of these;
+- a browser's own close with 1001: its page went away (the tab or the window closed, a reload, the
+  sign-in page). Chromium and Firefox send it each time.
+
+A socket that drops without a close (the network, a browser that crashed), a renewed one (4010), one
+a newer socket replaced (4000), a server that stops and a move to another keeper (4013) end no
+call. Neither does a browser's 1000, since the web caller hangs up itself before it. Without the call
+engine's link to Asterisk `rtp_timeout` ends the call, as before.
 
 The registration's `qualify_frequency` of 60 seconds finds a browser that went away without
 closing its socket; `remove_unavailable` then drops the contact.
@@ -431,7 +447,8 @@ What it does:
 - Sign-out: the server closes the socket with the session, so the web caller first hangs up its
   calls and waits until Asterisk answered the BYE or CANCEL, at most 5 seconds; a call ringing
   here is left to ring on the person's other devices
-  ([#1834](https://github.com/neo-stk/neopbx/issues/1834)).
+  ([#1834](https://github.com/neo-stk/neopbx/issues/1834)). Signed out in another tab, by the server
+  or by closing the tab, the server ends them ([above](#what-keeps-a-call-up-across-the-network)).
 - Decline answers a ringing call with 603 Decline, which declines it on every device of the person;
   a call another device answered or declined ends as answered_elsewhere, so it is no missed call.
 - A call that rings with the header `X-NeoPBX-Take` of a call this device asked to take

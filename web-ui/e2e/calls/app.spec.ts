@@ -12,6 +12,7 @@ import {
 	serveAdasProfile,
 	shot,
 	signIn,
+	signOut,
 	waitIdle,
 	type PhoneCall
 } from './harness.ts';
@@ -34,7 +35,7 @@ test.afterEach(async () => {
 });
 
 /** Opens the app and waits until its softphone is registered and Asterisk sees the device. */
-async function openApp(page: Page): Promise<void> {
+async function openApp(page: Page, state = 'registered'): Promise<void> {
 	await serveAdasProfile(page);
 	// The first run's audio test is done in this browser
 	await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
@@ -49,7 +50,7 @@ async function openApp(page: Page): Promise<void> {
 				}),
 			{ timeout: 30_000, message: 'the app registers' }
 		)
-		.toBe('registered');
+		.toBe(state);
 	await expect
 		.poll(() => deviceState('7001'), { timeout: 20_000, message: 'the web device is online' })
 		.toBe('online');
@@ -119,6 +120,30 @@ test('signing out during a call ends it on the phone too, not only in the browse
 	await far.do('wait-ended');
 	await expect(page).toHaveURL(/\/login/);
 });
+
+// The tab with the call cannot hang up itself in these three: the server
+// does, within the step's 20 s and not after Asterisk's 45 s of no audio
+for (const [what, leave] of [
+	[
+		'signing out in a second tab',
+		async (page: Page) => {
+			const second = await page.context().newPage();
+			await openApp(second, 'other_tab');
+			await second.getByRole('button', { name: 'More' }).click();
+			await second.getByRole('menuitem', { name: 'Sign out' }).click();
+			await second.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+		}
+	],
+	// Ended through the API: no tab is told
+	['a session the server ends', (page: Page) => signOut(page)],
+	['closing the tab', (page: Page) => page.close()]
+] as const)
+	test(`${what} during a call ends it on the phone too (#1834)`, async ({ page }) => {
+		await openApp(page);
+		const { far } = await dialFromPad(page, '202', 'b1');
+		await leave(page);
+		await far.do('wait-ended');
+	});
 
 test('an incoming call shows Answer and Decline; Answer takes it, the keypad sends keys', async ({
 	page
