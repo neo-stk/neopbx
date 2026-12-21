@@ -10,7 +10,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ICONS } from '#lib/util/display.ts';
-import { collectCandidateIcons, iconNamesIn, readMeanings } from '../../scripts/icon-names.ts';
+import {
+	collectCandidateIcons,
+	iconNamesIn,
+	readMeanings,
+	serverIconNames
+} from '../../scripts/icon-names.ts';
 
 const root = path.resolve(__dirname, '../..');
 
@@ -165,6 +170,18 @@ describe('icon name scan', () => {
 	});
 });
 
+describe('icons the server sends', () => {
+	test('reads Icon: "name" in Go code and nothing else that has icon in it', () => {
+		const text = `
+	return []SearchItem{{Title: t, Icon:  "pin"}, {Icon: "dialpad"}}
+	Icon    string     \`json:"icon"\`
+	Icon:    a.icon,
+	id: "phone", icon: "phone",
+	Favicon: "favicon",`;
+		expect(serverIconNames(text)).toEqual(['pin', 'dialpad']);
+	});
+});
+
 describe('icon font subset', () => {
 	// The scan reads every file under src and static. On a slow disk (the
 	// dev container's bind mount) that takes longer than a test's 5 seconds,
@@ -186,6 +203,10 @@ describe('icon font subset', () => {
 		const files = new Set([...scanned.values()].flatMap((f) => [...f]));
 		expect(files).toContain('kit/src/lib/shell/AccountMenu.svelte');
 		expect(files).toContain('kit/src/lib/ui/Notice.svelte');
+	});
+
+	test('the scan covers the icons the server sends in search records', () => {
+		expect([...(scanned.get('pin') ?? [])]).toContain('../neopbx-server/console/routes/shell/shell.go');
 	});
 
 	test('has a glyph for every icon the console draws', () => {

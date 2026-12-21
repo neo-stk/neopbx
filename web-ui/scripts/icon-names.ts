@@ -7,10 +7,11 @@
  *
  * Icons are drawn by the kit's Icon component (kit/src/lib/ui/Icon.svelte), directly
  * or through the icon props of Button, IconButton, MenuItem and the rest;
- * and by the shell from the icons the server sends: the navigation's
- * sections and pages, notifications and search records. The server keeps
- * those names in neopbx-server/console/access (read when it is there) or
- * they go in EXTRA_ICONS.
+ * and by the shell from the icons the server sends in notifications and
+ * search records. The server writes those names as `Icon: "pin"` in its Go
+ * files under neopbx-server/console (read when they are there); a name
+ * that comes from anywhere else goes in EXTRA_ICONS. The navigation's areas
+ * name inline SVGs of the rail (RailIcon), not glyphs.
  *
  * A name counts where it is written as a quoted literal in an icon place.
  * "Named like icon" means an identifier with icon, Icon or ICON in it
@@ -38,11 +39,14 @@ import { fileURLToPath } from 'node:url';
 const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * Folders and files that draw icons, from web-ui: the console, the shared
- * UI kit's library (the submodule web-ui/kit) and the server's navigation,
- * which is missing when web-ui is checked out alone
+ * Folders and files that draw icons, from web-ui: the console and the shared
+ * UI kit's library (the submodule web-ui/kit)
  */
-const SCAN_ROOTS = ['src', 'kit/src/lib', 'static', '../neopbx-server/console/access'];
+const SCAN_ROOTS = ['src', 'kit/src/lib', 'static'];
+
+/** The server's Go code, which names the icons it sends as data: `Icon: "pin"` */
+const SERVER_ROOT = '../neopbx-server/console';
+const SERVER_ICON = /(?<![\w$])Icon:\s*"([a-z][a-z0-9_]{1,48})"/g;
 const SCAN_EXTS = new Set(['.js', '.mjs', '.ts', '.svelte', '.html', '.css']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'coverage', 'vendor', 'generated', 'tests', 'data']);
 
@@ -375,6 +379,21 @@ export function readMeanings(): Record<string, string> {
 	);
 }
 
+/** The icon names a Go file of the server sends: the ones written as `Icon: "name"` */
+export function serverIconNames(text: string): string[] {
+	return [...text.matchAll(SERVER_ICON)].map((m) => m[1] ?? '');
+}
+
+function walkGo(dir: string, out: string[] = []): string[] {
+	for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+		if (SKIP_DIRS.has(ent.name)) continue;
+		const full = path.join(dir, ent.name);
+		if (ent.isDirectory()) walkGo(full, out);
+		else if (ent.name.endsWith('.go') && !ent.name.endsWith('_test.go')) out.push(full);
+	}
+	return out;
+}
+
 function walkFiles(dir: string, out: string[] = []): string[] {
 	for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
 		if (SKIP_DIRS.has(ent.name)) continue;
@@ -413,5 +432,12 @@ export function collectCandidateIcons(): Map<string, Set<string>> {
 			for (const name of iconNamesIn(fs.readFileSync(file, 'utf8'), rel)) add(glyph(name), rel);
 		}
 	}
+	// Absent when web-ui is checked out alone
+	const server = path.join(UI, SERVER_ROOT);
+	if (fs.existsSync(server))
+		for (const file of walkGo(server)) {
+			const rel = path.relative(UI, file).split(path.sep).join('/');
+			for (const name of serverIconNames(fs.readFileSync(file, 'utf8'))) add(name, rel);
+		}
 	return icons;
 }
