@@ -64,6 +64,10 @@ const (
 	FailsafeOtherContext = "neopbx-failsafe-other"
 	// FailsafeEmergencyContext sends emergency calls to the emergency trunk.
 	FailsafeEmergencyContext = "neopbx-failsafe-emergency"
+	// FailsafeEmergencyNextContext is the subroutine that picks an
+	// emergency call's next trunk, and goes back to the trunks left at the
+	// ring time once the route is through (#2264).
+	FailsafeEmergencyNextContext = "neopbx-failsafe-emergency-next"
 	// FailsafeInboundContext rings the fallback destination for inbound
 	// calls when Stasis fails.
 	FailsafeInboundContext = "neopbx-failsafe-inbound"

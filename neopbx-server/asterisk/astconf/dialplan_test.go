@@ -338,15 +338,16 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 		"Set(" + EmergencyTrunkVar + "1=trk-t1)",
 		"Set(" + EmergencyCallerIDVar + "1=+49305550100)",
 		"Set(" + EmergencyTrunkVar + "2=trk-t2)",
-		"(next),Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
+		"(route),Set(NPBX_HOP=1)",
+		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
 		`GotoIf($["${NPBX_TRUNK}" = ""]?none)`,
+		`Set(NPBX_RING=${IF($["${` + EmergencyTrunkVar + `2}" = ""]?:30)})`,
 		"Set(CALLERID(num)=${" + EmergencyCallerIDVar + "${NPBX_HOP}})",
 		"Set(CALLERID(num-pres)=allowed)",
-		`Set(NPBX_RING=${IF($["${` + EmergencyTrunkVar + `$[${NPBX_HOP} + 1]}" = ""]?:30)})`,
 		"Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},${NPBX_RING},i)",
 		`GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`,
-		"Set(NPBX_HOP=$[${NPBX_HOP} + 1])",
-		"Goto(next)",
+		"Gosub(" + FailsafeEmergencyNextContext + ",s,1)",
+		`GotoIf($["${NPBX_TRUNK}" = ""]?none:hop)`,
 		"(none),Hangup(34)",
 	} {
 		if !strings.Contains(route, want) {
@@ -356,6 +357,47 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 	// The second trunk has no caller ID of its own: none is set for it.
 	if strings.Contains(route, EmergencyCallerIDVar+"2=") {
 		t.Error("a caller ID for a hop without one")
+	}
+}
+
+// The next hop of the failsafe's emergency route (#2264): a hop that rang
+// for its ring time (NOANSWER with a ring time) is left, a failed one is
+// not; the next hop of the route rings for the ring time while another
+// hop or a hop left follows; once the route is through the hops left are
+// dialled again in their order, the last one without a ring time, and a
+// round over them leaves the ones that only rang for the next round; with
+// none left NPBX_TRUNK is empty and the call ends.
+func TestFailsafeEmergencyGoesBackToHopsLeftAtTheRingTime(t *testing.T) {
+	got := extensionsOf(t, sampleConfig())
+	next := strings.Join(sectionOf(t, got, FailsafeEmergencyNextContext), "\n")
+	want := []string{
+		`exten => s,1,GotoIf($["${DIALSTATUS}" != "NOANSWER" | "${NPBX_RING}" = ""]?next)`,
+		"Set(PUSH(NPBX_LEFT)=${NPBX_HOP})",
+		`(next),GotoIf($["${NPBX_PASS}" != ""]?again)`,
+		"Set(NPBX_HOP=$[${NPBX_HOP} + 1])",
+		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
+		`GotoIf($["${NPBX_TRUNK}" = ""]?again)`,
+		`Set(NPBX_RING=${IF($["${` + EmergencyTrunkVar + `$[${NPBX_HOP} + 1]}${NPBX_LEFT}" = ""]?:30)})`,
+		"Return()",
+		`(again),GotoIf($["${NPBX_AGAIN}" != ""]?shift)`,
+		`GotoIf($["${NPBX_LEFT}" = ""]?end)`,
+		"Set(NPBX_AGAIN=${NPBX_LEFT})",
+		"Set(NPBX_LEFT=)",
+		"Set(NPBX_PASS=1)",
+		"(shift),Set(NPBX_HOP=${SHIFT(NPBX_AGAIN)})",
+		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",
+		`Set(NPBX_RING=${IF($["${NPBX_AGAIN}" = ""]?:30)})`,
+		"Return()",
+		"(end),Set(NPBX_TRUNK=)",
+		"Return()",
+	}
+	at := 0
+	for _, w := range want {
+		i := strings.Index(next[at:], w)
+		if i < 0 {
+			t.Fatalf("%s lacks %s after position %d:\n%s", FailsafeEmergencyNextContext, w, at, next)
+		}
+		at += i + len(w)
 	}
 }
 
@@ -582,12 +624,14 @@ same => n(lines),NoOp(the outside lines)`,
 	}
 	// The plan with the most forms and the cap of different lines: the
 	// file stays small. The inbound failsafe's block check adds about
-	// 2 KB of its own, the same with any lines (#1976).
+	// 2 KB of its own, the same with any lines (#1976), and the
+	// subroutine that goes back to the lines an emergency call left at the
+	// ring time 1.7 KB (#2264).
 	var many []numbering.OutsideLine
 	for i := 0; i < MaxOutsideLines; i++ {
 		many = append(many, numbering.OutsideLine{Prefix: fmt.Sprint(10 + i), Digits: i % 3, Prepend: "0"})
 	}
-	if conf := render("FR", many); len(conf) > 68<<10 {
+	if conf := render("FR", many); len(conf) > 70<<10 {
 		t.Errorf("extensions.conf with %d lines in France: %d bytes", MaxOutsideLines, len(conf))
 	}
 }
