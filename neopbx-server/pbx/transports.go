@@ -11,10 +11,10 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
-// Asterisk builds its SIP transports when it starts, so a TLS listener
-// written into pjsip_transports.conf is there only after the next restart
-// (docs/certificates.md). A device on TLS before that registers against a
-// port nobody listens on (#2573). The service reads the transports the
+// A TLS listener written into pjsip_transports.conf is there once the
+// reload of res_pjsip.so brought it up, or the next restart if Asterisk
+// could not open it (docs/certificates.md). A device on TLS before that
+// registers against a port nobody listens on (#2573). The service reads the transports the
 // running Asterisk has from its control socket ("pjsip show transports")
 // before the first apply, after every connect and after every reload of
 // res_pjsip.so, and hands that to the parts' Fill through the context

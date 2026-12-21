@@ -39,8 +39,12 @@ import (
 // transport new in pjsip_transports.conf at that apply's reload of
 // res_pjsip.so, the service reads the transports after the reload, and
 // the next apply moves the device; a phone then registers over TLS without
-// a restart. It stays on TLS through a restart, and goes back to UDP when
-// the certificate is gone. The device follows the rule of core calling's
+// a restart, and the status owes none. A new certificate under the same
+// file takes the reload too. A changed TLS port and a TLS transport gone
+// from the file do not: Asterisk keeps the old listener, with its old
+// certificate, until it restarts, and the status says so (#2587). The
+// device stays on TLS through a restart, and goes back to UDP when the
+// certificate is gone. The device follows the rule of core calling's
 // part (TLS while written and ServesTLS), which calling's own tests check
 // against the store.
 //
@@ -91,8 +95,11 @@ func TestRealAsteriskMovesTLSDevicesOnceItHasTheListener(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var envMu sync.Mutex
 	env := map[string]string{"NEOPBX_DATA_DIR": data, "NEOPBX_ASTERISK_CONFIG_DIR": etc, "NEOPBX_ASTERISK_CONTROL": ctl, "NEOPBX_SIP_IPV6": "off"}
 	settings := NewSettingsSource(func(context.Context) (*config.Config, error) {
+		envMu.Lock()
+		defer envMu.Unlock()
 		return config.Load(func(k string) string { return env[k] }, nil)
 	}, password)
 	certs := &laterCert{}
@@ -158,9 +165,10 @@ func TestRealAsteriskMovesTLSDevicesOnceItHasTheListener(t *testing.T) {
 	udp := farm.Phone(endpoint, phonefarm.Password(devicePassword))
 
 	transports := func() string { return cli("pjsip show transports") }
+	tlsPort := "5061"
 	tlsPhone := func(pool *x509.CertPool) *phonefarm.Phone {
 		return farm.Phone(endpoint, phonefarm.Password(devicePassword), phonefarm.Configure(func(c *phonefarm.Config) {
-			c.Registrar, c.Transport = ip.String()+":5061", phonefarm.TLS
+			c.Registrar, c.Transport = ip.String()+":"+tlsPort, phonefarm.TLS
 			c.TLSConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 		}))
 	}
@@ -190,6 +198,52 @@ func TestRealAsteriskMovesTLSDevicesOnceItHasTheListener(t *testing.T) {
 	if err := tlsPhone(pool).Register(farm.Context()); err != nil {
 		t.Fatalf("over TLS before a restart: %v", err)
 	}
+	restartFiles := func() []string { return svc.Status(ctx).Restart.Files }
+	if f := restartFiles(); len(f) != 0 {
+		t.Errorf("Asterisk has the TLS transport after the reload, but the status owes a restart for %v", f)
+	}
+	// served is the certificate a TLS client gets on port, or "" when
+	// nothing answers there
+	served := func(port string) string {
+		d := net.Dialer{Timeout: 3 * time.Second}
+		c, err := tls.DialWithDialer(&d, "tcp", net.JoinHostPort(ip.String(), port), &tls.Config{InsecureSkipVerify: true})
+		if err != nil {
+			return ""
+		}
+		defer c.Close()
+		sum := sha256.Sum256(c.ConnectionState().PeerCertificates[0].Raw)
+		return hex.EncodeToString(sum[:])
+	}
+
+	// A new certificate under the same file: the reload serves it
+	pool = certs.make(t, etc, ip.String())
+	if _, err := svc.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := served("5061"), certs.current(); got != want {
+		t.Errorf("after the reload port 5061 serves certificate %q, want the new one %q", got, want)
+	}
+	if err := tlsPhone(pool).Register(farm.Context()); err != nil {
+		t.Fatalf("over TLS with the new certificate: %v", err)
+	}
+	if f := restartFiles(); len(f) != 0 {
+		t.Errorf("a new certificate owes a restart for %v", f)
+	}
+
+	// Another TLS port: the old listener stays until the restart
+	envMu.Lock()
+	env["NEOPBX_SIP_TLS_PORT"] = "5062"
+	envMu.Unlock()
+	if _, err := svc.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f := restartFiles(); !slices.Contains(f, astconf.FilePJSIPTransport) {
+		t.Errorf("another TLS port owes no restart: %v", f)
+	}
+	if served("5061") == "" || served("5062") != "" {
+		t.Errorf("the reload moved the TLS listener: 5061 %q, 5062 %q", served("5061"), served("5062"))
+	}
+	tlsPort = "5062"
 
 	// Through a restart it stays on TLS
 	started := svc.Status(ctx).Asterisk.StartedAt
@@ -208,12 +262,23 @@ func TestRealAsteriskMovesTLSDevicesOnceItHasTheListener(t *testing.T) {
 		t.Fatalf("over TLS after the restart: %v", err)
 	}
 
-	// The certificate goes: the device goes back to UDP
+	// The certificate goes: the device goes back to UDP. Asterisk drops
+	// the transport at the reload but keeps its listener until a restart.
+	old := certs.current()
 	certs.mu.Lock()
 	certs.file, certs.id = "", ""
 	certs.mu.Unlock()
 	if _, err := svc.Apply(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if strings.Contains(transports(), "transport-tls") {
+		t.Errorf("Asterisk has the TLS transport after it left the file:\n%s", transports())
+	}
+	if got := served("5062"); got != old {
+		t.Errorf("port 5062 serves %q after TLS went from the file, want the old certificate %q: if Asterisk now stops the listener at the reload, a removed transport owes no restart (transportsNeedRestart)", got, old)
+	}
+	if f := restartFiles(); !slices.Contains(f, astconf.FilePJSIPTransport) {
+		t.Errorf("TLS gone from the file owes no restart: %v", f)
 	}
 	if lastTLS() {
 		t.Errorf("TLS offered without a certificate: %v", applied())
@@ -245,6 +310,13 @@ func (p tlsDevicePart) Fill(ctx context.Context, m *Model) error {
 type laterCert struct {
 	mu       sync.Mutex
 	file, id string
+}
+
+// current is the id of the last certificate make wrote.
+func (c *laterCert) current() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.id
 }
 
 func (c *laterCert) AsteriskTLS() (string, string, bool) {

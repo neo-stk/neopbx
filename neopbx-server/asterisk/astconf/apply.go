@@ -40,7 +40,7 @@ var fileOwners = map[string]owner{
 	FileModules:        {restart: true},
 	FileLogger:         {module: "logger"},
 	FilePJSIP:          {module: "res_pjsip.so"},
-	FilePJSIPTransport: {restart: true},
+	FilePJSIPTransport: {module: "res_pjsip.so"},
 	FilePJSIPDevices:   {module: "res_pjsip.so"},
 	FilePJSIPTrunks:    {module: "res_pjsip.so"},
 	FileRTP:            {module: "res_rtp_asterisk.so"},
@@ -71,10 +71,70 @@ var startOnly = map[string]map[string][]string{
 	FilePJSIP: {"global": {"endpoint_identifier_order"}},
 }
 
+// startOnlyCheck lists files whose change a reload takes only in part,
+// with the function that says whether a change between the old and the new
+// content needs a restart.
+var startOnlyCheck = map[string]func(old, data []byte) bool{
+	FilePJSIPTransport: transportsNeedRestart,
+}
+
+// transportsNeedRestart reports whether a transport of the old
+// pjsip_transports.conf changed or is gone from the new one. A reload of
+// res_pjsip.so starts a transport new in the file. It keeps the options of
+// one that runs until Asterisk restarts ("not fully reloadable, not
+// reloading: protocol, bind, TLS (everything but certificate and private
+// key if filename is unchanged), TCP, ToS, or CoS options"), and one gone
+// from the file leaves "pjsip show transports" but keeps listening, the
+// TLS one with its old certificate. A new certificate under the same file
+// name changes pjsip.conf, not this file, and the reload reads it again
+// (#2587; TestRealAsteriskMovesTLSDevicesOnceItHasTheListener shows each
+// on the Asterisk image).
+func transportsNeedRestart(old, data []byte) bool {
+	before, after := confSections(old), confSections(data)
+	for name, was := range before {
+		if now, ok := after[name]; !ok || fmt.Sprint(was) != fmt.Sprint(now) {
+			return true
+		}
+	}
+	return false
+}
+
+// confSections returns each section of a file in Asterisk's configuration
+// format with its options' values, in order.
+func confSections(data []byte) map[string]map[string][]string {
+	out := map[string]map[string][]string{}
+	var cur map[string][]string
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if i := strings.IndexByte(line, ';'); i >= 0 {
+			line = strings.TrimSpace(line[:i])
+		}
+		if strings.HasPrefix(line, "[") {
+			name, _, _ := strings.Cut(strings.TrimPrefix(line, "["), "]")
+			cur = out[name]
+			if cur == nil {
+				cur = map[string][]string{}
+				out[name] = cur
+			}
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok || cur == nil {
+			continue
+		}
+		k = strings.TrimSpace(strings.TrimSuffix(k, ">"))
+		cur[k] = append(cur[k], strings.TrimSpace(strings.TrimPrefix(v, ">")))
+	}
+	return out
+}
+
 // startOnlyChanged reports whether an option of startOnly differs between
-// the old and the new content of a file. A file that did not exist counts
-// as having no options.
+// the old and the new content of a file, or startOnlyCheck says the change
+// needs a restart. A file that did not exist counts as having no options.
 func startOnlyChanged(name string, old, data []byte) bool {
+	if check, ok := startOnlyCheck[name]; ok && check(old, data) {
+		return true
+	}
 	sections, ok := startOnly[name]
 	if !ok {
 		return false
@@ -119,6 +179,9 @@ func confValues(data []byte, section, key string) []string {
 // file read only at start, or one with options that are.
 func canOweRestart(file string) bool {
 	if NeedsRestart(file) {
+		return true
+	}
+	if _, ok := startOnlyCheck[file]; ok {
 		return true
 	}
 	_, ok := startOnly[file]

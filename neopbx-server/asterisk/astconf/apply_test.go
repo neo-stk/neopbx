@@ -107,7 +107,7 @@ func TestApplyFirstWriteAddsEverything(t *testing.T) {
 	if !reflect.DeepEqual(r.calls, reloadOrder) {
 		t.Errorf("reloaded %v, want every module once in order %v", r.calls, reloadOrder)
 	}
-	wantRestart := []string{FileAsterisk, FileModules, FilePJSIPTransport}
+	wantRestart := []string{FileAsterisk, FileModules}
 	for name := range staticFiles {
 		wantRestart = append(wantRestart, name)
 	}
@@ -201,6 +201,21 @@ func TestApplyReloadsOnlyWhatChanged(t *testing.T) {
 		// The devices' From carries the external address too (#277).
 		{"the NAT address", func(c *Config) { c.System.ExternalAddress = "203.0.113.11" },
 			[]string{FilePJSIPDevices, FilePJSIPTransport}, []string{"res_pjsip.so"}, true},
+		// A reload starts a new transport, but keeps the options of one that
+		// runs, and one that is gone keeps listening, until a restart; a new
+		// certificate under the same file takes a reload (#2587).
+		{"the TLS port", func(c *Config) { c.System.TLS.Port = 5062 },
+			[]string{FilePJSIPTransport}, []string{"res_pjsip.so"}, true},
+		{"TCP turned off", func(c *Config) {
+			c.System.TCP.Enabled = false
+			for i := range c.Trunks {
+				if c.Trunks[i].Transport == TransportTCP {
+					c.Trunks[i].Transport = TransportUDP
+				}
+			}
+		}, []string{FilePJSIPTransport, FilePJSIPTrunks}, []string{"res_pjsip.so"}, true},
+		{"a certificate under the same file", func(c *Config) { c.System.TLSCertID = strings.Repeat("ab", 32) },
+			[]string{FilePJSIP}, []string{"res_pjsip.so"}, false},
 		{"a module", func(c *Config) { c.Modules = append(c.Modules, "codec_gsm") },
 			[]string{FileModules}, []string{}, true},
 		{"a device and the dialplan", func(c *Config) {
@@ -237,6 +252,29 @@ func TestApplyReloadsOnlyWhatChanged(t *testing.T) {
 				t.Errorf("restart needed: %v", res.RestartNeeded)
 			}
 		})
+	}
+}
+
+// A transport new in the file takes a reload; a changed or removed one
+// needs a restart, and a changed comment needs nothing (#2587).
+func TestTransportsNeedRestart(t *testing.T) {
+	udp := "; head\n[transport-udp]\ntype = transport\nbind = 0.0.0.0:5060\n"
+	tls := "[transport-tls]\ntype = transport\nprotocol = tls\nbind = 0.0.0.0:5061\n"
+	for _, tc := range []struct {
+		name      string
+		old, data string
+		want      bool
+	}{
+		{"unchanged", udp, udp, false},
+		{"a comment", udp, strings.Replace(udp, "head", "other head", 1), false},
+		{"a transport added", udp, udp + tls, false},
+		{"the first file", "", udp + tls, false},
+		{"a transport removed", udp + tls, udp, true},
+		{"a port changed", udp + tls, udp + strings.Replace(tls, "5061", "5062", 1), true},
+	} {
+		if got := transportsNeedRestart([]byte(tc.old), []byte(tc.data)); got != tc.want {
+			t.Errorf("%s: restart %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 

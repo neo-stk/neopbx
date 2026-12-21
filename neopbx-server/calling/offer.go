@@ -53,8 +53,9 @@ func (s *Store) Offer() astconf.Offer {
 }
 
 // TLSWaitsForRestart says the configuration Asterisk took writes the TLS
-// listener, but Asterisk does not have it yet: it builds transports when
-// it starts, so SIP over TLS takes effect at its next restart.
+// listener, but Asterisk does not have it yet: the reload that brings it
+// up has not happened, or Asterisk could not open it and may at its next
+// start.
 func (s *Store) TLSWaitsForRestart() bool {
 	s.offer.mu.Lock()
 	defer s.offer.mu.Unlock()

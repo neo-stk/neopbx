@@ -7,8 +7,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
 
 const transportsUDPTCP = `
@@ -32,8 +30,10 @@ Transport:  transport-udp             udp      0      0  0.0.0.0:5060
 Objects found: 3
 `
 
-// Asterisk builds its transports when it starts, so a TLS listener
-// written while it runs is not there (#2573). The service hands Fill
+// A TLS listener written while Asterisk runs is there only once Asterisk
+// has it (#2573): the image starts it at the reload of res_pjsip.so, and
+// owes no restart for it (#2587), but it may fail to open it. Here the
+// fake Asterisk does not start it until a restart. The service hands Fill
 // whether the running Asterisk has it (ServesTLS), read from its
 // transports, and runs the OnApplied functions only after an apply that
 // went through: TLS written does not move devices onto it, a failed apply
@@ -99,8 +99,8 @@ func TestDevicesRunOnTLSOnlyOnceAsteriskHasTheListener(t *testing.T) {
 	if g := got(); !slices.Equal(g, []bool{false, false}) {
 		t.Errorf("TLS written while Asterisk runs without it: reported %v, want [false false]", g)
 	}
-	if st := h.status(); !slices.Contains(st.Restart.Files, astconf.FilePJSIPTransport) {
-		t.Errorf("the TLS listener does not wait for a restart: %+v", st.Restart)
+	if st := h.status(); st.Restart.Needed {
+		t.Errorf("a TLS listener new in the file owes a restart: %+v", st.Restart)
 	}
 
 	// An apply that fails is not reported
