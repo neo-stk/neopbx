@@ -31,6 +31,12 @@ var (
 // logger to its sipgo parts instead. Both are plain variables in sipgo, so
 // they are set here, before any test starts a goroutine. Importing this
 // package therefore changes sipgo's logging for the whole test binary.
+//
+// The tracing costs about 14 µs and 6 KB of garbage for each message of a
+// phone and about 3 µs for one that belongs to no phone (measured with an
+// INVITE with SDP on a 2.4 GHz Xeon). A call between two phones is 14
+// messages, so 200 calls come to some 40 ms of CPU and the tracing stays on
+// for the load tests.
 func init() {
 	sip.SIPDebugTracer(farmTracer{})
 	sip.SIPDebug = true
