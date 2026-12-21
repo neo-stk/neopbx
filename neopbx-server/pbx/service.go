@@ -411,6 +411,10 @@ type state struct {
 	// trunkReach is whether Asterisk reaches each trunk's provider, by
 	// endpoint name, from the endpoint events.
 	trunkReach map[string]bool
+	// trunkUnqualified names the trunks whose contacts Asterisk does not
+	// qualify (NonQual), from the last "pjsip show contacts": their
+	// endpoint state says nothing about the provider (#428, #510).
+	trunkUnqualified map[string]bool
 }
 
 type applyRequest struct {
@@ -1258,6 +1262,7 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 	}
 	seen := false
 	s.mu.Lock()
+	s.st.trunkUnqualified = unqualifiedTrunks(ParseContacts(text))
 	for name, c := range ParseContactLines(text) {
 		if !strings.HasPrefix(name, engine.TrunkEndpointPrefix) || (c.Status != "Avail" && c.Status != "Unavail") {
 			continue

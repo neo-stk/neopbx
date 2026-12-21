@@ -93,18 +93,8 @@ func (s *Service) TrunkRegistrations(ctx context.Context, resources []string) (m
 		// no measured reachability: its endpoint shows offline, but that
 		// says nothing about the provider (#428).
 		if text, err := s.o.Control.Command(ctx, "pjsip show contacts"); err == nil {
-			for name, statuses := range ParseContacts(text) {
-				reg, ok := out[name]
-				if !ok || len(statuses) == 0 {
-					continue
-				}
-				unmeasured := true
-				for _, st := range statuses {
-					if st != "NonQual" {
-						unmeasured = false
-					}
-				}
-				if unmeasured {
+			for name := range unqualifiedTrunks(ParseContacts(text)) {
+				if reg, ok := out[name]; ok {
 					reg.Reachable = nil
 					out[name] = reg
 				}
@@ -112,6 +102,28 @@ func (s *Service) TrunkRegistrations(ctx context.Context, resources []string) (m
 		}
 	}
 	return out, nil
+}
+
+// unqualifiedTrunks names the trunks (by endpoint name) none of whose
+// contacts Asterisk measured: every one is NonQual, because the trunk's
+// qualify is off or its first check is still to come.
+func unqualifiedTrunks(contacts map[string][]string) map[string]bool {
+	out := map[string]bool{}
+	for name, statuses := range contacts {
+		if !strings.HasPrefix(name, engine.TrunkEndpointPrefix) || len(statuses) == 0 {
+			continue
+		}
+		unmeasured := true
+		for _, st := range statuses {
+			if st != "NonQual" {
+				unmeasured = false
+			}
+		}
+		if unmeasured {
+			out[name] = true
+		}
+	}
+	return out
 }
 
 // ParseContacts reads the output of "pjsip show contacts": a line per
@@ -220,12 +232,20 @@ func (s *Service) pollRegistrations(ctx context.Context) (map[string]string, err
 	return m, err
 }
 
-// PollSignIns is one look of the background poll: it reads the
-// registrations, keeps them for trunkDown and the live listener, and
+// PollSignIns is one look of the background poll: it reads which trunks
+// Asterisk does not qualify and the registrations, keeps them for trunkDown and the live listener, and
 // starts a watch for every sign-in Asterisk dropped (resumeDropped).
 func (s *Service) PollSignIns(ctx context.Context) error {
 	if s == nil || s.o.Control == nil {
 		return ErrNotRunning
+	}
+	// Which trunks Asterisk does not qualify, before the registrations
+	// pass the trunks' state on
+	if text, err := s.o.Control.Command(ctx, "pjsip show contacts"); err == nil {
+		unq := unqualifiedTrunks(ParseContacts(text))
+		s.mu.Lock()
+		s.st.trunkUnqualified = unq
+		s.mu.Unlock()
 	}
 	_, lines, err := s.pollRegistrationLines(ctx)
 	if err != nil {

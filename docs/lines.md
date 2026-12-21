@@ -34,7 +34,10 @@ the same last states, so a line still down after a restart writes no second `tru
 After every connect the server reads from Asterisk's contacts whether it reaches each line's
 provider (`pbx.Service.seedTrunkReach`), as it reads the devices' registrations: Asterisk reports
 reachability only when it changes, so an address line whose provider never answers would stay
-`waiting` after a restart. A line Asterisk does not qualify (NonQual) gets no reachability.
+`waiting` after a restart. A line Asterisk does not qualify (NonQual) gets no reachability, also
+in the live state: the background poll (every 15 seconds) reads the contacts too, and an endpoint
+event of such a line passes on no reachability (#510). Its endpoint says offline after Asterisk
+starts and online after a reload, which tells nothing about the provider.
 
 A number whose line is off or carries no incoming calls refuses its calls
 (`lines.RefusesIncoming`); `GET /api/incoming-paths` shows that as "line off".
