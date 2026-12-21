@@ -42,8 +42,6 @@ type Settings struct {
 	// Language, TimeZone and Country are the defaults of every phone.
 	Language, TimeZone, Country string
 	NTPServers                  []string
-	// Codecs are the default codecs in order.
-	Codecs []string
 	// FirstContact is FirstContactWindow or FirstContactOpen.
 	FirstContact string
 	// WindowSeconds is how long a phone's provisioning window stays open.
@@ -84,7 +82,7 @@ const (
 func DefaultSettings() Settings {
 	return Settings{
 		SIPPort: 5060, SIPTLSPort: 5061, Transport: TransportTLS, TLSMinVersion: "1.2",
-		RegisterSeconds: 600, Language: "en", Country: "DE", Codecs: []string{CodecG722, CodecPCMA, CodecPCMU},
+		RegisterSeconds: 600, Language: "en", Country: "DE",
 		FirstContact: FirstContactWindow, WindowSeconds: 86400, ClientCertificates: CertificatesVerify,
 	}
 }
@@ -118,14 +116,6 @@ func (s Settings) Check() error {
 	}
 	if !pnpInterfacePattern.MatchString(s.PnPInterface) {
 		return invalid("pnp_interface", "is not a network interface name")
-	}
-	for _, c := range s.Codecs {
-		if !contains(KnownCodecs, c) {
-			return invalid("codecs", "%q is not a codec NeoPBX knows", c)
-		}
-	}
-	if len(s.Codecs) == 0 {
-		return invalid("codecs", "no codec is left")
 	}
 	return nil
 }
@@ -364,7 +354,8 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		return Profile{}, ErrNoServerAddress
 	}
 	ps := ph.Settings
-	// The phone does what its device's endpoint in Asterisk does (#436)
+	// The phone does what its device's endpoint in Asterisk does (#436),
+	// its codecs too (#2572)
 	transport, srtp := dev.Transport, dev.SRTP
 	if transport == "" {
 		transport = set.Transport
@@ -384,7 +375,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		}},
 		Server: Server{Host: host, Port: port, Transport: transport, SRTP: srtp,
 			TLSMinVersion: set.TLSMinVersion, RegisterSeconds: set.RegisterSeconds},
-		Codecs:        firstNonEmpty(ps.Codecs, set.Codecs),
+		Codecs:        firstNonEmpty(dev.Codecs, DefaultCodecs),
 		TimeZone:      firstString(ps.TimeZone, set.TimeZone),
 		NTPServers:    firstNonEmpty(ps.NTPServers, set.NTPServers),
 		Language:      firstString(ps.Language, dev.Language, set.Language),
@@ -547,13 +538,12 @@ func (s *Service) CheckPhone(ph Phone) error {
 	if err := checkHandsets(m, ph); err != nil {
 		return err
 	}
-	set := DefaultSettings()
 	ps := ph.Settings
 	p := Profile{
 		MAC: ph.MAC, Model: ph.Model,
 		Lines:  []Line{{User: "dev-check", Password: "check", VoicemailNumber: ps.VoicemailNumber, AutoAnswer: ps.AutoAnswer}},
 		Server: Server{Host: "pbx.invalid", Port: 5061, Transport: TransportTLS, SRTP: SRTPOff, TLSMinVersion: "1.2", RegisterSeconds: 600},
-		Codecs: firstNonEmpty(ps.Codecs, set.Codecs), TimeZone: ps.TimeZone, NTPServers: ps.NTPServers,
+		Codecs: DefaultCodecs, TimeZone: ps.TimeZone, NTPServers: ps.NTPServers,
 		Language: ps.Language, Country: ps.Country, Keys: ph.Keys,
 		Network: Network{VLANID: ps.VLANID, VLANPriority: ps.VLANPriority},
 	}

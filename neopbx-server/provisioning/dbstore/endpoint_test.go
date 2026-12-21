@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 )
 
@@ -203,5 +204,71 @@ func TestThePhonesWithAnOldFileAreTheOnesWhoseEndpointMoved(t *testing.T) {
 		old("fetched with TLS off", off)
 		// and back on
 		old("TLS came on", on, tlsPhone.ID)
+	})
+}
+
+// A phone's file carries the codecs of its device's endpoint in Asterisk,
+// in the endpoint's order (#2572): the ones the media settings' part
+// writes, also for a device held to emergency calls. A change of the
+// codecs tells only the phones whose list moved.
+func TestAPhoneTakesTheCodecsOfItsDevicesEndpoint(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		dev, _ := f.device("201", f.main, "")
+		own, _ := f.device("202", f.main, "")
+		n, _ := strconv.ParseInt(own, 10, 64)
+		set := prov.DefaultSettings()
+		set.SIPHost = "pbx.example"
+		svc, err := prov.NewService(f.s, prov.NewTokens(testSecret), func(context.Context) (prov.Settings, error) { return set, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		follows, keeps := f.phone("000413aabb01", dev), f.phone("000413aabb02", own)
+		f.tx(func(tx *store.Tx) error {
+			return mediaconf.SetOverride(f.ctx, tx, mediaconf.OverrideDevice, n, mediaconf.Profile{Codecs: []string{"ulaw"}})
+		})
+		want := func(step string, ph prov.Phone, codecs ...string) {
+			t.Helper()
+			p, err := svc.Profile(f.ctx, set, ph)
+			if err != nil {
+				t.Fatalf("%s: %v", step, err)
+			}
+			if !slices.Equal(p.Codecs, codecs) {
+				t.Errorf("%s: the phone gets %v, want %v", step, p.Codecs, codecs)
+			}
+			// What Asterisk gets for the same device
+			m := pbx.Model{Asterisk: astconf.Config{Devices: []astconf.Device{{ID: ph.DeviceID, Transport: astconf.TransportUDP,
+				Codecs: calling.DeviceCodecs(false)}}}}
+			if err := (mediaconf.Part{DB: db, Sealer: f.calls}).Fill(f.ctx, &m); err != nil {
+				t.Fatal(err)
+			}
+			if got := codecsOf(m.Asterisk.Devices[0].Codecs); !slices.Equal(got, p.Codecs) {
+				t.Errorf("%s: the endpoint takes %v, the phone offers %v", step, got, p.Codecs)
+			}
+		}
+		deskPhones := func(p mediaconf.Profile) {
+			f.tx(func(tx *store.Tx) error {
+				return mediaconf.Save(f.ctx, tx, f.calls, mediaconf.Settings{Kinds: map[string]mediaconf.Profile{
+					calling.DeviceDeskPhone: mediaconf.Defaults()[calling.DeviceDeskPhone].Over(p)}})
+			})
+		}
+		want("defaults", follows, prov.CodecG722, prov.CodecPCMA, prov.CodecPCMU)
+		want("a device's own codecs", keeps, prov.CodecPCMU)
+		before, err := mediaconf.PhoneEndpoints(f.ctx, db, f.calls.Offer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		deskPhones(mediaconf.Profile{Codecs: []string{"opus", "g722"}})
+		want("desk phones on wideband", follows, prov.CodecOpus, prov.CodecG722)
+		want("a device's own codecs", keeps, prov.CodecPCMU)
+		after, err := mediaconf.PhoneEndpoints(f.ctx, db, f.calls.Offer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := mediaconf.ChangedPhones(before, after); !slices.Equal(got, []string{follows.ID}) {
+			t.Errorf("phones to resync: %v, want only %s", got, follows.ID)
+		}
+		deskPhones(mediaconf.Profile{Codecs: []string{"opus"}, SRTP: mediaconf.Required, TLS: mediaconf.Required})
+		want("held to emergency calls", follows, prov.CodecG722, prov.CodecPCMA, prov.CodecPCMU)
 	})
 }

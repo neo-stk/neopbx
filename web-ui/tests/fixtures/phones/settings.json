@@ -7,7 +7,6 @@
 		"tls_min_version": "1.2",
 		"register_seconds": 600,
 		"country": "DE",
-		"codecs": ["g722", "pcma", "pcmu"],
 		"first_contact": "window",
 		"window_seconds": 86400,
 		"client_certificates": "verify",

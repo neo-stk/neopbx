@@ -110,7 +110,7 @@ func TestPhonesAreStoredWithTheirDepartmentAndSealedAdminPassword(t *testing.T) 
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		in := prov.Phone{MAC: "000413a1b2c3", Model: "snom-d385", DeviceID: dev, AdminPassword: "phone-admin-password",
 			Keys:     []prov.Key{{Index: 1, Kind: prov.KeyBLF, Value: "202", Label: "Jonas"}},
-			Settings: prov.PhoneSettings{Language: "de", Codecs: []string{"g722"}}, TokenGeneration: 3,
+			Settings: prov.PhoneSettings{Language: "de", TimeZone: "Europe/Berlin"}, TokenGeneration: 3,
 			WindowUntil: now.Add(time.Hour), WindowAddress: "192.0.2.10", Redirect: prov.RedirectYealinkRPS,
 			CreatedAt: now, UpdatedAt: now}
 		p, err := f.s.CreatePhone(f.ctx, in)

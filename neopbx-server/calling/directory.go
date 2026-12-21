@@ -650,7 +650,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		ad := astconf.Device{
 			ID: id, Extension: x.Number, DisplayName: x.Name, Password: password, Transport: astconf.Transport(d.Transport),
-			Codecs: []string{"g722", "alaw", "ulaw"},
+			Codecs: DeviceCodecs(d.Transport == string(astconf.TransportWS)),
 		}
 		if d.loginChange != "" {
 			if snap.model.logins == nil {
@@ -661,7 +661,6 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		if d.Transport == string(astconf.TransportWS) {
 			ad.WebRTC = true
-			ad.Codecs = []string{"opus", "g722", "alaw", "ulaw"}
 			ad.Video = ed.Video
 		}
 		// The caller ID and route the engine gives the device's emergency
@@ -866,4 +865,14 @@ func hideMode(p providers.Profile) string {
 		return engine.HidePrivacy
 	}
 	return engine.HideNone
+}
+
+// DeviceCodecs are the codecs core calling gives a device's endpoint
+// before the media settings (package mediaconf) set theirs; an endpoint
+// held to emergency calls keeps them. web is a web caller's device.
+func DeviceCodecs(web bool) []string {
+	if web {
+		return []string{"opus", "g722", "alaw", "ulaw"}
+	}
+	return []string{"g722", "alaw", "ulaw"}
 }

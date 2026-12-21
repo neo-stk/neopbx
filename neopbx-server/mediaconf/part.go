@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -123,6 +124,9 @@ type Endpoint struct {
 	// SRTP is Off, Optional or Required: what the endpoint asks of the
 	// phone's audio.
 	SRTP string
+	// Codecs are the audio codecs the endpoint takes, in order, by
+	// Asterisk's names (#2572).
+	Codecs []string
 	// Held is why the device is held to emergency calls, "" when it is
 	// not. A held endpoint does not encrypt.
 	Held string
@@ -150,9 +154,12 @@ func DeviceEndpoint(ctx context.Context, q store.Querier, offer astconf.Offer, i
 
 func endpointOf(row deviceRow, s Settings) Endpoint {
 	t := transport(row.transport, s.Offer)
-	d := astconf.Device{Transport: astconf.Transport(t), WebRTC: row.transport == string(astconf.TransportWS)}
+	web := row.transport == string(astconf.TransportWS)
+	d := astconf.Device{Transport: astconf.Transport(t), WebRTC: web, Codecs: calling.DeviceCodecs(web)}
 	out := Endpoint{Transport: t, SRTP: Off}
-	if out.Held = ApplyDevice(&d, s.Profile(row.kind).Over(row.override)); out.Held != "" {
+	out.Held = ApplyDevice(&d, s.Profile(row.kind).Over(row.override))
+	out.Codecs = d.Codecs
+	if out.Held != "" {
 		return out
 	}
 	switch {
@@ -504,8 +511,8 @@ func (rr *restrictedRouting) Routing(ctx context.Context) (*engine.Routing, erro
 
 // PhoneEndpoints names, for each provisioned phone, or for the phones
 // given, what the endpoints of its devices (its own and its DECT
-// handsets') do under the offer: the transport and SRTP its files carry
-// (#436). Taken before and after a change, the phones whose entry differs
+// handsets') do under the offer: the transport, SRTP and codecs its files
+// carry (#436, #2572). Taken before and after a change, the phones whose entry differs
 // must fetch their files again (ChangedPhones). A phone stores the entry
 // its last fetched file was written for (served_endpoint), so one whose
 // entry differs from that has an old file (#2573).
@@ -544,7 +551,7 @@ func PhoneEndpoints(ctx context.Context, q store.Querier, offer astconf.Offer, p
 			continue
 		}
 		ep := endpointOf(row, s)
-		out[strconv.FormatInt(phone, 10)] += strconv.FormatInt(device, 10) + ":" + ep.Transport + ":" + ep.SRTP + ";"
+		out[strconv.FormatInt(phone, 10)] += strconv.FormatInt(device, 10) + ":" + ep.Transport + ":" + ep.SRTP + ":" + joinList(ep.Codecs) + ";"
 	}
 	return out, rows.Err()
 }

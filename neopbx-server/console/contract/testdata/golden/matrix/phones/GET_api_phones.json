@@ -156,7 +156,6 @@
         "redirect_error": null,
         "settings": {
          "auto_answer": false,
-         "codecs": [],
          "country": "",
          "firmware": null,
          "language": "",
@@ -196,7 +195,6 @@
         "redirect_error": null,
         "settings": {
          "auto_answer": false,
-         "codecs": [],
          "country": "",
          "firmware": null,
          "language": "",
@@ -241,7 +239,6 @@
         "redirect_error": null,
         "settings": {
          "auto_answer": false,
-         "codecs": [],
          "country": "",
          "firmware": null,
          "language": "",
@@ -281,7 +278,6 @@
         "redirect_error": null,
         "settings": {
          "auto_answer": false,
-         "codecs": [],
          "country": "",
          "firmware": null,
          "language": "",

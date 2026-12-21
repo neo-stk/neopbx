@@ -218,7 +218,6 @@ func TestASnomPhoneProvisionsFromTheDatabaseThroughThePhonesListener(t *testing.
 	set.BaseURL = "https://" + ln.Addr().String()
 	set.SIPHost = p.Asterisk.IP
 	set.Transport = prov.TransportUDP
-	set.Codecs = []string{prov.CodecPCMU, prov.CodecPCMA}
 
 	now := time.Now().UTC()
 	ph, err := phones.CreatePhone(ctx, prov.Phone{MAC: "000413aabb01", Model: "snom-d385", DeviceID: dev, AdminPassword: "phone-admin-pw",

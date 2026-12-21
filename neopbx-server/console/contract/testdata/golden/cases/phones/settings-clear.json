@@ -39,11 +39,6 @@
      "data": {
       "base_url": "",
       "client_certificates": "verify",
-      "codecs": [
-       "g722",
-       "pcma",
-       "pcmu"
-      ],
       "country": "DE",
       "default_base_url": "",
       "first_contact": "window",

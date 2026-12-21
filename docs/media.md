@@ -40,7 +40,9 @@ with DTLS, RFC 4733 and ICE ([web-caller.md](web-caller.md)); only their codecs 
 The codecs are a list in order of preference. The build's codecs are Opus and G.722 (wideband),
 G.711 A-law and µ-law, and GSM; Asterisk converts between all of them. G.729 passes through only,
 without conversion, so both ends must speak it. Web callers and apps may only use the codecs
-browsers have (Opus, G.722, G.711). The settings answer names each codec with `transcoded`,
+browsers have (Opus, G.722, G.711). A provisioned phone's file carries the codecs of its device, so
+a change here tells the phones whose list changed to fetch their files again. A phone's own list is
+its device's override. The settings answer names each codec with `transcoded`,
 `browsers` and `wideband`.
 
 ## SRTP and TLS

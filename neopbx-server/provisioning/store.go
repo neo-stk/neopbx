@@ -174,7 +174,6 @@ type PhoneSettings struct {
 	Language        string        `json:"language"`
 	TimeZone        string        `json:"time_zone"`
 	Country         string        `json:"country"`
-	Codecs          []string      `json:"codecs"`
 	NTPServers      []string      `json:"ntp_servers"`
 	Phonebook       *PhonebookSet `json:"phonebook"`
 	Firmware        *FirmwareSet  `json:"firmware"`
@@ -241,6 +240,9 @@ type Device struct {
 	// SRTPOptional or SRTPRequired. "" when the store does not know them:
 	// the settings' transport and no SRTP.
 	Transport, SRTP string
+	// Codecs are the codecs of that endpoint in order, by their generic
+	// names; none takes DefaultCodecs.
+	Codecs []string
 	// Keys are the device's programmable keys (the presence part's
 	// device_keys). When there are any they replace the phone's own.
 	Keys []Key
@@ -326,7 +328,6 @@ func clonePhone(p Phone) Phone {
 	p.Keys = slices.Clone(p.Keys)
 	p.Handsets = slices.Clone(p.Handsets)
 	p.KnownAddresses = slices.Clone(p.KnownAddresses)
-	p.Settings.Codecs = slices.Clone(p.Settings.Codecs)
 	p.Settings.NTPServers = slices.Clone(p.Settings.NTPServers)
 	p.Settings.Paging = slices.Clone(p.Settings.Paging)
 	if p.LastFetch != nil {

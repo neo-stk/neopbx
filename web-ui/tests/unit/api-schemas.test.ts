@@ -1115,7 +1115,7 @@ const NOT_COMPARED: Record<string, Record<string, string>> = {
 	'mobile-push.ts': { Relay: INLINE },
 	'pbx.ts': { PBXStatus: `${DIFFERS}: no emergency_clashes, restart.scheduled takes null` },
 	'people.ts': { ReachCounts: INLINE },
-	'phones.ts': { PhoneSettings: `${DIFFERS}: auto_answer, codecs, country and others required` },
+	'phones.ts': { PhoneSettings: `${DIFFERS}: auto_answer, country and others required` },
 	'presence.ts': {
 		PresenceEntry: `${DIFFERS}: no department_name, numbers`,
 		PresenceEntryPage: `${DIFFERS}: no department_name, numbers`
