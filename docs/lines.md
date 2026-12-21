@@ -23,9 +23,9 @@ Connect a line done once a line is `up`; a line that is only switched on is not 
 
 A line that signs in keeps trying for good, so it comes back by itself once the provider takes
 the sign-in again. Asterisk sends the next sign-in after a minute when the provider did not answer
-or answered with a server error (408, 5xx, 6xx), and after five minutes when the provider refused
-it: a 401 or 407 to the sign-in with the password (a wrong user name or password), a 403, or any
-other refusal. Before #922 a refused password was tried again every minute; some providers block
+or answered 408, 500, 502, 503, 504 or 6xx, and after five minutes when the provider refused it:
+a 401 or 407 to the sign-in with the password (a wrong user name or password), a 403, or any other
+answer, other 5xx included. A Retry-After in the answer sets the wait instead. Before #922 a refused password was tried again every minute; some providers block
 an address after a few refused sign-ins. Register again signs in at once, and so does a new login
 (user name, password, realm) of a refused line: Asterisk would wait for its next try, so the
 server sends the sign-in after the reload (`pbx.Service.signInNewLogins`).
