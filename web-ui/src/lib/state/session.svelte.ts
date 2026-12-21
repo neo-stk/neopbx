@@ -238,7 +238,7 @@ export function applyBootstrap(boot: Bootstrap): void {
 	session.appName = boot.branding.app_name;
 	session.serverName = boot.server_name;
 	session.mailReady = boot.mail_ready;
-	session.passwordPolicy = boot.password_policy;
+	session.passwordPolicy = boot.password_policy ?? DEFAULT_POLICY;
 	session.appVersion = boot.app_version;
 	session.serverTimeZone = boot.server_time_zone;
 	setFormatPrefs({
