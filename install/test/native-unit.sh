@@ -1357,6 +1357,17 @@ unset -f runuser
 check "update and status say it" "2" "$(declare -f cmd_update cmd_status | grep -c '^ *audio_ports_note;\?$')"
 check "install says it" "1" "$(declare -f cmd_install | grep -c '^ *audio_ports_note;\?$')"
 
+# --- An update of a 1.0.0 install takes the registry path after the rename ---
+
+# 1.0.0's copy in /opt/neopbx downloads from ghcr.io/neodeskapp, which
+# answers 403 since the organisation's rename. The release's neopbx.sh,
+# run for the update, puts itself in its place.
+mkdir -p "$(at "$OPT")"
+sed 's|neo-stk/|neodeskapp/|g' "$SCRIPT_PATH" >"$(at "$OPT/neopbx.sh")"
+copy_self
+check "the update's neopbx.sh replaces the one of 1.0.0 in /opt/neopbx" "yes" \
+	"$(cmp -s "$SCRIPT_PATH" "$(at "$OPT/neopbx.sh")" && ! grep -q 'neodeskapp/' "$(at "$OPT/neopbx.sh")" && echo yes)"
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1

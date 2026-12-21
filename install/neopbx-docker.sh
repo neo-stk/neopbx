@@ -743,6 +743,7 @@ write_env() {
 	fi
 	env_readable "$file"
 	move_old_rtp_range "$file"
+	move_old_registry "$file"
 	local key missing=()
 	while read -r key; do
 		env_has "$file" "$key" || missing+=("$key")
@@ -766,6 +767,20 @@ write_env() {
 		done
 	} >>"$file"
 	ok "Kept $file and added ${missing[*]}"
+}
+
+# The images' registry path before the organisation's rename, which
+# answers 403 since: lines of SERVER_IMAGE and ASTERISK_IMAGE that name it,
+# set or commented out, take the new one at an update.
+OLD_REGISTRY=ghcr.io/neodeskapp
+NEW_REGISTRY=ghcr.io/neo-stk
+
+move_old_registry() {
+	local file=$1 re
+	re="^([[:space:]]*#?[[:space:]]*(export[[:space:]]+)?(SERVER|ASTERISK)_IMAGE=[\"']?)${OLD_REGISTRY//./\\.}/"
+	grep -Eq "$re" "$file" || return 0
+	sed -i -E "s@$re@\\1$NEW_REGISTRY/@" "$file"
+	ok "Moved the images in $file to $NEW_REGISTRY: $OLD_REGISTRY is gone."
 }
 
 # Browsers never send to UDP port 10080, so a range that holds it leaves
@@ -2436,7 +2451,8 @@ running_images() {
 remove_old_images() {
 	local keep repo line ref id removed=0
 	keep=" $(printf '%s\n' "$@" | xargs) $(running_images | xargs) "
-	for repo in "$(image_tag_of server)" "$(image_tag_of asterisk)"; do
+	# The images under the registry path before the rename go the same way
+	for repo in "$(image_tag_of server)" "$(image_tag_of asterisk)" "$OLD_REGISTRY/neopbx" "$OLD_REGISTRY/neopbx-asterisk"; do
 		repo=${repo%:*}
 		[ -n "$repo" ] || continue
 		while read -r line; do
