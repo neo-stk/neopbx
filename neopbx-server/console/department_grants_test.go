@@ -9,6 +9,88 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
+// mayOf is the may object of GET /api/people/{id} as the client reads it.
+func mayOf(t *testing.T, c *client, id string) map[string]any {
+	t.Helper()
+	return c.do("GET", "/api/people/"+id, nil).want(t, 200, "person "+id).data()["may"].(map[string]any)
+}
+
+func checkMay(t *testing.T, stage string, got map[string]any, want map[string]bool) {
+	t.Helper()
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: may.%s is %v, want %v", stage, k, got[k], v)
+		}
+	}
+}
+
+// The person answer says what the reader may change of that person, per
+// part, as the routes that change it decide for the person's departments
+// (#883). In one company and in two.
+func TestThePersonAnswerSaysWhatTheReaderMayChange(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		support := s.department(owner, "Support")
+		mia := s.addUser(owner, "mia", sales, "manager")
+		s.addUser(owner, "una", support, "manager")
+		bea := s.addUser(owner, "bea", sales, "user")
+		sam := s.addUser(owner, "sam", sales, "user")
+		owner.do("PUT", "/api/departments/"+support+"/members/"+sam, map[string]any{"role": "user"}).want(t, 200, "sam joins Support")
+		ext := func(number, account, dept string) string {
+			return owner.do("POST", "/api/extensions", map[string]any{"number": number, "name": number, "account_id": account,
+				"department_id": dept}).want(t, 201, "extension "+number).data()["id"].(string)
+		}
+		beaExt, samExt := ext("301", bea, sales), ext("401", sam, support)
+		if err := s.srv.Deps().Voicemail.Refresh(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		miaC := s.login("mia", "mia-password", "192.0.2.191")
+		unaC := s.login("una", "una-password", "192.0.2.192")
+
+		all := map[string]bool{"edit_account": true, "delete_account": true, "edit_extension": true, "delete_extension": true,
+			"edit_forwarding": true, "edit_voicemail": true}
+		checkMay(t, "mia on bea", mayOf(t, miaC, bea), all)
+		// Sam is in Support too and his extension is there: Mia manages
+		// neither
+		checkMay(t, "mia on sam", mayOf(t, miaC, sam), map[string]bool{"edit_account": false, "delete_account": false,
+			"edit_extension": false, "delete_extension": false, "edit_forwarding": false, "edit_voicemail": false})
+		// Una manages Support: the extension and its box, not the account
+		checkMay(t, "una on sam", mayOf(t, unaC, sam), map[string]bool{"edit_account": false, "edit_extension": true,
+			"edit_forwarding": true, "edit_voicemail": true})
+		// Vic manages Sales and only reads Support: Sam's extension and box
+		// show, and are not his to change
+		owner.do("POST", "/api/roles", map[string]any{"key": "reader", "name": "Reader", "base_role": "group_admin",
+			"permissions": []string{"account.view", "extension.view", "voicemail.view"}}).want(t, 201, "reader role")
+		vic := s.addUser(owner, "vic", sales, "manager")
+		owner.do("PUT", "/api/departments/"+support+"/members/"+vic, map[string]any{"role": "reader"}).want(t, 200, "vic reads Support")
+		vicC := s.login("vic", "vic-password", "192.0.2.197")
+		if p := vicC.do("GET", "/api/people/"+sam, nil).want(t, 200, "vic reads sam").data(); p["extension"] == nil || p["voicemail_box_id"] == "" {
+			t.Fatalf("vic does not see sam's extension and box: %v", p)
+		}
+		checkMay(t, "vic on sam", mayOf(t, vicC, sam), map[string]bool{"edit_account": false, "edit_extension": false,
+			"delete_extension": false, "edit_forwarding": false, "edit_voicemail": false})
+		owner.do("DELETE", "/api/departments/"+support+"/members/"+vic, nil).want(t, 200, "vic leaves Support")
+		checkMay(t, "owner on bea", mayOf(t, owner, bea), map[string]bool{"edit_account": true})
+		// The flags say what the routes do
+		if a := miaC.do("PATCH", "/api/extensions/"+samExt, map[string]any{"name": "x"}); a.status == 200 {
+			t.Errorf("mia changed sam's extension")
+		}
+		miaC.do("PATCH", "/api/extensions/"+beaExt, map[string]any{"name": "Bea"}).want(t, 200, "mia changes bea's extension")
+		// One's own: forwarding yes, the account no
+		checkMay(t, "mia on mia", mayOf(t, miaC, mia), map[string]bool{"edit_account": false, "delete_account": false})
+
+		// Two companies: Sam leaves Sales first (one department each)
+		owner.do("DELETE", "/api/departments/"+sales+"/members/"+sam, nil).want(t, 200, "sam leaves Sales")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company mode on")
+		checkMay(t, "mia on bea, two companies", mayOf(t, miaC, bea), all)
+		miaC.do("GET", "/api/people/"+sam, nil).want(t, 404, "sam in another company")
+		checkMay(t, "una on sam, two companies", mayOf(t, unaC, sam), map[string]bool{"edit_account": true, "edit_extension": true})
+	})
+}
+
 // The bootstrap says which permissions reach every department and what
 // the account holds in each of its departments, so the console offers a
 // dialog a custom role with a permission in every department may use

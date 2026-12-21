@@ -11324,7 +11324,7 @@
           "people"
         ],
         "summary": "Read a person with their reach",
-        "description": "One account as GET /api/people shows it, with engine as the list has it. 404 for an account the caller may not see.",
+        "description": "One account as GET /api/people shows it, with engine as the list has it and what the caller may change of it (may). 404 for an account the caller may not see.",
         "x-permission": "account.view",
         "security": [
           {
@@ -68311,7 +68311,8 @@
           "presence",
           "voicemail_box_id",
           "reach",
-          "engine"
+          "engine",
+          "may"
         ],
         "additionalProperties": false,
         "properties": {
@@ -68385,6 +68386,29 @@
               "disconnected"
             ],
             "description": "Whether the server knows the registrations: off without a phone engine, as on the list."
+          },
+          "may": {
+            "type": "object",
+            "description": "What the caller may change of this person, as the route that changes it decides for the person and their departments.",
+            "required": [
+              "edit_account",
+              "delete_account",
+              "release_directory_entry",
+              "edit_extension",
+              "delete_extension",
+              "edit_forwarding",
+              "edit_voicemail"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "edit_account": { "type": "boolean", "description": "PATCH /api/users/{id} and the account's actions: account.edit in every department of the person and a rank above theirs. Never for oneself." },
+              "delete_account": { "type": "boolean", "description": "DELETE /api/users/{id}, decided the same way with account.delete." },
+              "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release: edit_account, and account.edit in every department." },
+              "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department." },
+              "delete_extension": { "type": "boolean", "description": "DELETE /api/extensions/{id}: extension.delete in the extension's department." },
+              "edit_forwarding": { "type": "boolean", "description": "The extension's status and forwarding: one's own, or status.edit or extension.edit in its department." },
+              "edit_voicemail": { "type": "boolean", "description": "The settings of the extension's box: voicemail.edit in the box's department." }
+            }
           }
         }
       },
