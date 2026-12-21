@@ -16,6 +16,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
@@ -361,6 +362,10 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 			h.d.Calling.Changed()
 		}
 		securitymail.New(h.d).Wake()
+		// An account that moved to the provider's sign-in has no password
+		// here: the installer's file with one goes (#2536)
+		firstowner.Forget(h.d.Store, h.d.DataDir(), auditlog.Actor{ID: f.Account.ID, Name: f.Account.Username}, f.Account.ID,
+			f.Account.Username)(ctx)
 	}
 	if (f.Purpose == identity.PurposeAppSignIn || f.Purpose == identity.PurposeAppStepUp) && h.appComplete != nil {
 		h.appComplete(w, r, f, err)

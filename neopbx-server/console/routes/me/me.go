@@ -4,6 +4,7 @@
 package me
 
 import (
+	"context"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
@@ -446,15 +447,13 @@ func (h *handlers) password(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	forget := func() {}
+	forget := func(context.Context) {}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := authn.SetPassword(ctx, tx, proof, p.Account.ID, hash, h.a.Now()); err != nil {
 			return err
 		}
 		var err error
-		if forget, err = firstowner.Forget(ctx, tx, h.d.DataDir(), authn.Actor(r), p.Account.ID, p.Account.Username); err != nil {
-			return err
-		}
+		forget = firstowner.Forget(h.d.Store, h.d.DataDir(), authn.Actor(r), p.Account.ID, p.Account.Username)
 		if ended, err = h.a.Sessions().DeleteAccount(ctx, tx, proof, p.Account.ID, p.Session.ID); err != nil {
 			return err
 		}
@@ -469,7 +468,7 @@ func (h *handlers) password(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "password", err)
 		return
 	}
-	forget()
+	forget(ctx)
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}

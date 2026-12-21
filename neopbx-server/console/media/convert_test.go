@@ -1,9 +1,12 @@
 package media
 
 import (
+	"context"
+	"errors"
 	"math"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 )
@@ -22,7 +25,7 @@ func TestConvertingAnUploadWorksAtTheRateItWrites(t *testing.T) {
 	runtime.GC()
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	c, err := Convert(wav)
+	c, err := Convert(context.Background(), wav)
 	runtime.ReadMemStats(&after)
 	if err != nil || c.Encoded.DurationMS < (seconds-1)*1000 {
 		t.Fatalf("converted %d ms: %v", c.Encoded.DurationMS, err)
@@ -32,4 +35,38 @@ func TestConvertingAnUploadWorksAtTheRateItWrites(t *testing.T) {
 	if per := float64(after.TotalAlloc-before.TotalAlloc) / float64(rate*seconds); per > 45 {
 		t.Errorf("the conversion allocated %.0f bytes per sample read, want at most 45", per)
 	}
+}
+
+// An upload whose request ends while another one is converted stops
+// waiting and converts nothing (#2536); once the slot is free the next
+// one converts.
+func TestACancelledUploadDoesNotWaitForTheConversion(t *testing.T) {
+	done, err := OneConversion(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	waited := make(chan error, 1)
+	go func() {
+		_, err := Convert(ctx, audio.WAV(audio.Signal{Rate: 8000, Samples: make([]float64, 8000)}))
+		waited <- err
+	}()
+	cancel()
+	select {
+	case err := <-waited:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("the cancelled upload answered %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancelled upload waits for the conversion")
+	}
+	if _, err := OneConversion(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("an ended request took the conversion: %v", err)
+	}
+	done()
+	next, err := OneConversion(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	next()
 }

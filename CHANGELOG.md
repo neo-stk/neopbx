@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Changed
+- A new self-signed certificate is kept only once its audit entry is committed. The installer's
+  first owner password file also goes when that account is disabled, deleted or moves to sign-in
+  through a provider; a file that cannot be deleted gets the audit entry
+  `account.first_password_file_not_deleted` with the error. An upload whose request is cancelled
+  while it waits to be converted is not converted (#2536).
 - A sign-in provider's PNG or WebP icon is refused with `icon_invalid` when a side is under 1 or
   over 1024 pixels (#2531).
 - A caller who came over a bridge and reaches a menu with direct dialling dials only the

@@ -45,5 +45,42 @@ func TestTheFirstOwnerPasswordFileGoesWithThatPassword(t *testing.T) {
 		if n := len(auditActions(t, owner, firstowner.Action)); n != 1 {
 			t.Errorf("%d audit entries %s, want 1", n, firstowner.Action)
 		}
+
+		// The file goes with an account that is disabled or deleted too
+		// (#2536)
+		main := defaultDepartment(t, owner)
+		for i, step := range []struct{ name, method, path string }{{"frank", "POST", "/disable"}, {"gina", "DELETE", ""}} {
+			id := s.addUser(owner, step.name, main, "user")
+			writeFirstOwnerFile(t, dir, step.name, step.name+"-password")
+			owner.do(step.method, "/api/users/"+id+step.path, nil).want(t, 200, step.method+" "+step.name)
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Errorf("the file stays after %s %s: %v", step.method, step.name, err)
+			}
+			if n := len(auditActions(t, owner, firstowner.Action)); n != i+2 {
+				t.Errorf("after %s %s: %d audit entries %s, want %d", step.method, step.name, n, firstowner.Action, i+2)
+			}
+		}
+
+		// A file that cannot be deleted stays, and the log says so. Root
+		// deletes it anyway
+		if os.Geteuid() == 0 {
+			return
+		}
+		writeFirstOwnerFile(t, dir, "Olivia", "third-password-1")
+		if err := os.Chmod(dir, 0o500); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+		owner.do("PUT", "/api/me/password", map[string]string{"current_password": "third-password-1", "new_password": "fourth-password-1"}).
+			want(t, 200, "change while the file cannot be deleted")
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("the file went from a folder it cannot be deleted from: %v", err)
+		}
+		if n := len(auditActions(t, owner, firstowner.Action)); n != 3 {
+			t.Errorf("%d audit entries %s, want 3: the log names a file deleted that stays", n, firstowner.Action)
+		}
+		if n := len(auditActions(t, owner, firstowner.ActionKept)); n != 1 {
+			t.Errorf("%d audit entries %s, want 1", n, firstowner.ActionKept)
+		}
 	})
 }

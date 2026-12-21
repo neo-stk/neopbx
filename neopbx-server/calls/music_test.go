@@ -3,6 +3,7 @@
 package calls_test
 
 import (
+	"context"
 	"math"
 	"testing"
 
@@ -28,7 +29,7 @@ func TestHoldPlaysTheUploadedClassOfTheHoldingPhone(t *testing.T) {
 	for i := range tone {
 		tone[i] = 0.4 * math.Sin(2*math.Pi*lobbyHz*float64(i)/rate)
 	}
-	enc, err := music.Convert(audio.WAV(audio.Signal{Rate: rate, Samples: tone}))
+	enc, err := music.Convert(context.Background(), audio.WAV(audio.Signal{Rate: rate, Samples: tone}))
 	must(t, err)
 	files := map[string][]byte{}
 	for format, data := range enc.Files {
