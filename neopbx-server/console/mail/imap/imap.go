@@ -410,8 +410,15 @@ type Mailbox struct {
 
 // Select opens a folder for reading and changing flags.
 func (c *Client) Select(folder string) (Mailbox, error) {
-	lines, err := c.cmdArgs("SELECT", astring(EncodeFolder(folder)))
+	name := EncodeFolder(folder)
+	lines, err := c.cmdArgs("SELECT", astring(name))
 	var se *statusError
+	if errors.As(err, &se) && name != folder && encodedFolder(folder) {
+		// A name can be both a folder's own name and one in modified
+		// UTF-7, as an admin may copy it from another mail program: the
+		// server says which folder there is (#2566).
+		lines, err = c.cmdArgs("SELECT", astring(folder))
+	}
 	if errors.As(err, &se) {
 		return Mailbox{}, ErrFolder
 	}
@@ -557,13 +564,8 @@ func (c *Client) Expunge(uids []uint32) error {
 // EncodeFolder writes a folder name the way IMAP4rev1 names folders:
 // modified UTF-7 (RFC 3501, 5.1.3). Printable ASCII stays, "&" becomes
 // "&-", and every run of other characters is "&", its UTF-16 in base64
-// with "," for "/" and without padding, and "-". A name that is already
-// in that form, as an admin may copy it from another mail program, is
-// left as it is (#2566).
+// with "," for "/" and without padding, and "-".
 func EncodeFolder(name string) string {
-	if encodedFolder(name) {
-		return name
-	}
 	var b strings.Builder
 	var run []rune
 	flush := func() {
@@ -596,12 +598,11 @@ func EncodeFolder(name string) string {
 	return b.String()
 }
 
-// encodedFolder reports a name in modified UTF-7 with at least one
-// encoded run: only printable ASCII, and every "&" starts "&-" or a run of
-// modified base64 that decodes to UTF-16 of characters that are not
-// printable ASCII, ended by "-".
+// encodedFolder reports a name that is valid modified UTF-7: only
+// printable ASCII, and every "&" starts "&-" or a run of modified base64
+// that decodes to UTF-16 of characters that are not printable ASCII, ended
+// by "-".
 func encodedFolder(name string) bool {
-	runs := 0
 	for i := 0; i < len(name); i++ {
 		ch := name[i]
 		if ch < 0x20 || ch > 0x7e {
@@ -632,9 +633,8 @@ func encodedFolder(name string) bool {
 				return false
 			}
 		}
-		runs++
 	}
-	return runs > 0
+	return true
 }
 
 // fetchNumber reads "NAME n" from a FETCH answer.

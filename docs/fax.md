@@ -1061,8 +1061,9 @@ Deleting removes only the mails the reading took when the mail server offers UID
 is IMAP4rev2 (`UID EXPUNGE`). Without it IMAP has only `EXPUNGE`, which removes every mail of the
 folder flagged as deleted, also ones another program flagged: give mail to fax a folder of its own,
 or turn `delete` off. Folder names outside ASCII are sent in modified UTF-7, as IMAP4rev1 names
-folders; enter them as the mail program shows them. A name already in that form (`Eing&AOQ-nge`)
-is sent as it is. Every mail taken is remembered for 30 days in `fax_mail_messages`: by a hash of
+folders; enter them as the mail program shows them. When the
+mail server has no folder of that name, a name already in that form (`Eing&AOQ-nge`) is tried as
+it is. Every mail taken is remembered for 30 days in `fax_mail_messages`: by a hash of
 the mail itself while its sender is unproven, and once proven by its Message-ID with the sender and
 the number (the mail itself without a Message-ID). A mail fetched twice, because another program
 marked it unread or it arrived twice, is sent once; a mail to two fax addresses that arrives once
