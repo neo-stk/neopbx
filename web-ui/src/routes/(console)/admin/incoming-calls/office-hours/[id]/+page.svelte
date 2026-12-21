@@ -25,6 +25,8 @@
 		getSchedule,
 		listHolidaySets,
 		listScheduleHolidays,
+		setDIDHours,
+		setInboundRuleHours,
 		updateSchedule,
 		type HolidayDate,
 		type HolidaySet,
@@ -50,6 +52,8 @@
 	import Facts from '#lib/ui/Facts.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
+	import MenuButton from '#lib/ui/MenuButton.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import SaveBar from '#lib/ui/SaveBar.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
@@ -114,6 +118,15 @@
 	function fill(s: Schedule) {
 		schedule = s;
 		form.reset({ hours: s.hours, breaks: s.breaks, holidays: s.holidays, holiday_sets: s.holiday_sets });
+	}
+
+	/** What follows the hours, read again; a week that is being changed stays as it is */
+	async function loadUses() {
+		try {
+			schedule = await getSchedule(id);
+		} catch {
+			// The list keeps what it had
+		}
 	}
 
 	async function load() {
@@ -225,6 +238,36 @@
 		sms_number: 'officehours.use_sms_number'
 	};
 
+	const useName = (u: ScheduleUse) => (u.kind === 'did' ? formatPhone(u.name) : u.name);
+	/** Numbers and inbound rules leave the office hours here; a menu, a queue or a widget on its own page */
+	const mayStop = (u: ScheduleUse) =>
+		(u.kind === 'did' && canWrite('number.edit')) || (u.kind === 'inbound_rule' && canWrite('route.edit'));
+
+	async function stopFollowing(u: ScheduleUse) {
+		const name = useName(u);
+		const ok = await confirm({
+			title: t('officehours.follow_stop_title'),
+			message: t('officehours.follow_stop_confirm', { name }),
+			confirmLabel: t('officehours.follow_stop'),
+			danger: true
+		});
+		if (!ok) return;
+		const body = {
+			schedule_id: '',
+			closed_destination: null,
+			break_destination: null,
+			holiday_destination: null
+		};
+		try {
+			if (u.kind === 'did') await setDIDHours(u.id, body);
+			else await setInboundRuleHours(u.id, body);
+			toast.success(t('officehours.follow_stopped', { name }));
+			await loadUses();
+		} catch (err) {
+			toast.error(failureText(err, t('officehours.action_failed')) ?? '');
+		}
+	}
+
 	async function removeSchedule() {
 		if (!schedule) return;
 		const ok = await confirm({
@@ -314,7 +357,18 @@
 	]);
 	const useColumns = $derived<Column<ScheduleUse>[]>([
 		{ id: 'kind', label: t('officehours.use_kind'), cell: uKind },
-		{ id: 'name', label: t('officehours.use_name'), cell: uName, primary: true }
+		{ id: 'name', label: t('officehours.use_name'), cell: uName, primary: true },
+		...(canFollow
+			? [
+					{
+						id: 'actions',
+						label: t('callrules.actions'),
+						labelHidden: true,
+						cell: uActions,
+						align: 'actions'
+					} as Column<ScheduleUse>
+				]
+			: [])
 	]);
 </script>
 
@@ -331,6 +385,13 @@
 {#snippet cName(d: HolidayDate)}{d.name}{/snippet}
 {#snippet cSource(d: HolidayDate)}{d.set ? setName(d.set) : t('officehours.own_holiday')}{/snippet}
 {#snippet uKind(u: ScheduleUse)}{t(USE_KEY[u.kind])}{/snippet}
+{#snippet uActions(u: ScheduleUse)}{#if mayStop(u)}<MenuButton
+			kebab
+			label={t('callrules.actions_for', { name: useName(u) })}
+			><MenuItem class="stop-following" icon={ICONS.delete} danger onselect={() => void stopFollowing(u)}
+				>{t('officehours.follow_stop_menu')}</MenuItem
+			></MenuButton
+		>{/if}{/snippet}
 {#snippet uName(u: ScheduleUse)}{#if u.kind === 'ivr_menu'}<a
 			href={link(`/admin/incoming-calls/menus/${encodeURIComponent(u.id)}`)}>{u.name}</a
 		>{:else if u.kind === 'did'}{#if can('number.view')}<a
@@ -576,7 +637,7 @@
 		/>
 	{/if}
 	{#if following}
-		<FollowDialog {schedule} onclose={() => (following = false)} onsaved={() => void load()} />
+		<FollowDialog {schedule} onclose={() => (following = false)} onsaved={() => void loadUses()} />
 	{/if}
 {/if}
 
