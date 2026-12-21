@@ -34,7 +34,11 @@ func (h *handlers) tellOldFiles(s oldFiles, offer astconf.Offer) {
 		logging.Logf("provisioning", "ERROR: the phones with an old file: %v", err)
 		return
 	}
-	for _, id := range phones {
+	for i, id := range phones {
+		if ctx.Err() != nil {
+			logging.Logf("provisioning", "WARN: %d phones with an old file were not told in time; each takes its new file at its own next fetch or the next start", len(phones)-i)
+			return
+		}
 		ph, err := h.svc.Store.Phone(ctx, id)
 		if err != nil {
 			continue
