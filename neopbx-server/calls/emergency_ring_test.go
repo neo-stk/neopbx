@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -99,12 +100,26 @@ func TestAnEmergencyCallLeavesALineThatOnlyRingsWithAndWithoutTheEngine(t *testi
 // answered, with the engine up and in the failsafe alike.
 func TestAnEmergencyCallGoesBackToALineThatAnswersLateWithAndWithoutTheEngine(t *testing.T) {
 	t.Parallel()
+	goesBackToALineThatAnswersLate(t, 503)
+}
+
+// The same with a second line that refuses with 480, which Asterisk
+// reports as NOANSWER like a line that rang out its ring time: the
+// failsafe must not take the refusal for that, so it never dials the
+// second line again and reaches the first one in its second try, as the
+// engine does (#2264).
+func TestAnEmergencyCallGoesBackToALineThatAnswersLateAfterA480WithAndWithoutTheEngine(t *testing.T) {
+	t.Parallel()
+	goesBackToALineThatAnswersLate(t, 480)
+}
+
+func goesBackToALineThatAnswersLate(t *testing.T, refusal int) {
 	const ring = astconf.MinEmergencyRingSeconds * time.Second
 	const late = ring + 10*time.Second
 	p := calls.Start(t, calls.Setup{
 		Extensions: failsafeUsers(),
 		Carrier: &carriersim.Options{RingEmergency: carriersim.Address, AnswerEmergencyAfter: late,
-			RefuseEmergency: carriersim.Registration},
+			RefuseEmergency: carriersim.Registration, RefuseEmergencyCode: refusal},
 		Routing: func(p *calls.PBX) *engine.Routing {
 			// The address line first, the registration line after it
 			r := calls.SimRouting(p, nil)
@@ -175,6 +190,68 @@ func TestAnEmergencyCallGoesBackToALineThatAnswersLateWithAndWithoutTheEngine(t 
 	if rang != 2 || refused != 2 || answered != 2 {
 		t.Errorf("the sink saw on the address line %d calls that only rang and %d answered, %d refused on the registration line; want 2 of each (engine, failsafe)",
 			rang, answered, refused)
+	}
+	p.AssertIdle(ctx)
+}
+
+// With the engine down, an emergency call whose every line refuses it at
+// once with 480 ends refused within seconds, and each line was dialled
+// once: a refusal is no line that rang out its ring time, so the failsafe
+// does not go back to it (#2264). Three lines, all on the simulator's
+// address trunk, which refuses every emergency call.
+func TestAnEmergencyCallEveryLineRefusesEndsInTheFailsafe(t *testing.T) {
+	t.Parallel()
+	p := calls.Start(t, calls.Setup{
+		Extensions: failsafeUsers(),
+		Carrier:    &carriersim.Options{RefuseEmergency: carriersim.Address, RefuseEmergencyCode: 480},
+		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
+			var addr astconf.Trunk
+			for _, tr := range cfg.Trunks {
+				if tr.ID == calls.TrunkAddress {
+					addr = tr
+				}
+			}
+			cid := cfg.Emergency.Route[0].CallerID
+			var route []astconf.EmergencyHop
+			for i := 1; i <= 2; i++ {
+				tr := addr
+				tr.ID = fmt.Sprintf("x%02d", i)
+				cfg.Trunks = append(cfg.Trunks, tr)
+				route = append(route, astconf.EmergencyHop{TrunkID: tr.ID, CallerID: cid})
+			}
+			cfg.Emergency.Route = append(route, astconf.EmergencyHop{TrunkID: calls.TrunkAddress, CallerID: cid})
+			cfg.Emergency.RingSeconds = astconf.MinEmergencyRingSeconds
+			return nil
+		},
+	})
+	ctx := p.WaitRegistered()
+	p.StopEngine()
+	// Far less than one ring time: a failsafe that dials a refusing line
+	// again loops until this ends
+	wait, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	start := time.Now()
+	out, err := p.Phone("b1").Dial(wait, "112")
+	must(t, err)
+	code, err := out.WaitFailed(wait)
+	must(t, err)
+	if took := time.Since(start); code != 503 || took > 10*time.Second {
+		t.Errorf("the call ended with %d after %s, want 503 within seconds", code, took)
+	}
+	recs, err := p.Carrier.Records(ctx)
+	must(t, err)
+	refused := 0
+	for _, r := range recs {
+		switch {
+		case !r.Emergency():
+		case r.Trunk == carriersim.Address && r.AnsweredAt.IsZero():
+			refused++
+		default:
+			t.Errorf("an emergency call the sink saw: %+v", r)
+		}
+	}
+	if refused != 3 {
+		t.Errorf("the sink saw %d refused calls, want 3: each line once", refused)
 	}
 	p.AssertIdle(ctx)
 }
