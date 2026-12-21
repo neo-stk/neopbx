@@ -95367,7 +95367,7 @@
           },
           "subject": {
             "type": "string",
-            "description": "The mail's subject in the language, with its variables; empty for `common`."
+            "description": "The mail's subject in the language, with sample values in place of its variables; empty for `common`."
           },
           "keys": {
             "type": "integer",

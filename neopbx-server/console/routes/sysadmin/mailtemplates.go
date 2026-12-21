@@ -18,8 +18,9 @@ import (
 // MailTemplateItem is one template in the list.
 type MailTemplateItem struct {
 	Name string `json:"name"`
-	// Subject is the mail's subject in the language, which names it in the
-	// list; "" for the texts all mails share.
+	// Subject is the mail's subject in the language with sample values in
+	// its placeholders, which names it in the list; "" for the texts all
+	// mails share.
 	Subject string `json:"subject"`
 	// Keys counts its texts, Changed the ones changed in the language.
 	Keys    int `json:"keys"`
@@ -112,7 +113,7 @@ func (h *handlers) listMailTemplates(w http.ResponseWriter, r *http.Request) {
 		subject := ""
 		for _, k := range t.Keys {
 			if t.Name != mailtemplates.Common && strings.HasPrefix(k[strings.LastIndex(k, ".")+1:], "subject") {
-				subject = h.d.I18n.T(lang, k, nil)
+				subject = mailtemplates.FillSamples(h.d.I18n.T(lang, k, nil))
 				break
 			}
 		}

@@ -367,7 +367,7 @@ describe('MailTemplateSheet', () => {
 			langName: 'English',
 			onclose: () => {}
 		});
-		const subject = await screen.findByLabelText('Subject: subject');
+		const subject = await screen.findByLabelText('Subject');
 		expect(screen.getByText('Language: English')).toBeInTheDocument();
 		await fireEvent.input(subject, { target: { value: 'Full for {name}' } });
 		expect(await screen.findByText('Not a variable of this text: {name}')).toBeInTheDocument();

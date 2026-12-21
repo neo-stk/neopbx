@@ -17,6 +17,7 @@ import {
 	tabHref,
 	templateTitle,
 	textKind,
+	textLabel,
 	textName,
 	unknownVariables,
 	updateSummary,
@@ -246,6 +247,32 @@ describe('mail texts', () => {
 		expect(textKind('server.mail.common.open_console')).toBe('system.mail.text_button');
 		expect(textKind('server.mail.common.footer_admin')).toBe('system.mail.text_footer');
 		expect(textKind('server.mail.voicemail.caller')).toBe('system.mail.text_other');
+	});
+
+	test('a text is labelled by its kind, and by the first words of its default when its kind comes twice (#643)', () => {
+		const say = (key: string, vars?: Record<string, string>) =>
+			vars ? `${key}:${vars.kind}|${vars.name}` : `<${key}>`;
+		const two = [
+			{
+				key: 'server.mail.backup_failed.lead_manual',
+				default: 'Backup stopped on {host} today'
+			},
+			{ key: 'server.mail.backup_failed.lead_schedule', default: 'The scheduled backup did not run.' },
+			{ key: 'server.mail.backup_failed.action', default: 'Open the backups' },
+			{ key: 'server.mail.backup_failed.subject', default: 'Backup failed' }
+		];
+		expect(textLabel(two[0], two, say)).toBe(
+			'system.mail.text_label:<system.mail.text_lead>|Backup stopped on … today'
+		);
+		expect(textLabel(two[1], two, say)).toBe(
+			'system.mail.text_label:<system.mail.text_lead>|The scheduled backup did not run.'
+		);
+		expect(textLabel(two[2], two, say)).toBe('<system.mail.text_button>');
+		expect(textLabel(two[3], two, say)).toBe('<system.mail.text_subject>');
+		const long = { key: 'server.mail.x.lead', default: 'One two three four five six seven eight' };
+		expect(textLabel(long, [long, { key: 'server.mail.x.lead_b' }], say)).toContain(
+			'|One two three four five six…'
+		);
 	});
 
 	test('only texts that differ from what is saved go out; a text back at its default takes the change back', () => {
