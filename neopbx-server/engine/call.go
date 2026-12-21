@@ -377,6 +377,13 @@ type Call struct {
 	// emergencyFrom is when a call that was no emergency call became one
 	// (becomeEmergency); zero for a call that was one from its start.
 	emergencyFrom time.Time
+	// callBack is how the emergency service can call this emergency call
+	// back, from its dial on a line (noteEmergencyEnd); nil for others.
+	callBack *recentEmergency
+	// calledBack: the call may be the emergency service calling back
+	// (emergencyCallBack); no longest internal or incoming call ends it,
+	// also after a transfer past the window.
+	calledBack bool
 	// judgeLater is the number of a call handed to the failsafe before
 	// any routing data was read: its final record waits for them (#329).
 	judgeLater string
@@ -1561,6 +1568,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.rec.Cause = cause
 	c.rec.EndedAt = now
 	c.closeEmergencyTime(now)
+	c.noteEmergencyEnd()
 	if c.caller.Result == "" && !c.caller.Gone {
 		c.caller.Result = callerResult(outcome)
 		c.syncLeg(c.caller)

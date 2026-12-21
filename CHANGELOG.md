@@ -5,7 +5,8 @@
   `max_internal_call_seconds` in the call limits, for the server and each department): an answered
   internal call, a call over a bridge or a call that came in from a trunk ends after it. It is off
   by default, so nothing changes for an existing installation until it is set. Emergency calls never
-  end by it (#406).
+  end by it, nor does an incoming outside call within 60 minutes of an emergency call from its
+  department or with the server's emergency number, which may be the call-back (#406, #2581).
 
 ### Changed
 - A provisioned phone's files take the transport and SRTP of its device's endpoint in Asterisk, so a

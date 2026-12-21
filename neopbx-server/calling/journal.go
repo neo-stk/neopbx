@@ -1643,6 +1643,49 @@ func latest(times ...time.Time) time.Time {
 	return out
 }
 
+// EmergencyCallsSince lists the emergency calls up at or after since, with
+// their department, line, the number they showed and their times only
+// (engine.EmergencyHistory, #2581): from the queue and the database. An
+// emergency call longer than a day is not looked for.
+func (j *Journal) EmergencyCallsSince(ctx context.Context, since time.Time) ([]engine.CallRecord, error) {
+	seen := map[string]bool{}
+	var out []engine.CallRecord
+	j.mu.Lock()
+	for id, q := range j.pending {
+		seen[id] = true
+		r := q.rec
+		if (r.Emergency || r.EmergencyTime > 0) && (r.EndedAt.IsZero() || !r.EndedAt.Before(since)) {
+			out = append(out, engine.CallRecord{ID: id, DepartmentID: r.DepartmentID, TrunkID: r.TrunkID,
+				CallerIDPresented: r.CallerIDPresented, Emergency: true, StartedAt: r.StartedAt, EndedAt: r.EndedAt})
+		}
+	}
+	j.mu.Unlock()
+	rows, err := j.db.Query(ctx, `SELECT id, department_id, trunk_id, caller_id_presented, started_at, ended_at FROM calls
+		WHERE started_at >= ? AND (emergency = 1 OR emergency_ms > 0) AND (ended_at IS NULL OR ended_at >= ?)`,
+		store.TimeValue(since.Add(-24*time.Hour)), store.TimeValue(since))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r engine.CallRecord
+		var dept int64
+		var started, ended httpx.Time
+		if err := rows.Scan(&r.ID, &dept, &r.TrunkID, &r.CallerIDPresented, &started, &ended); err != nil {
+			return nil, err
+		}
+		if seen[r.ID] {
+			continue
+		}
+		if dept != 0 {
+			r.DepartmentID = idText(dept)
+		}
+		r.Emergency, r.StartedAt, r.EndedAt = true, started.Time, ended.Time
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // History gives back a call's legs and segments for the engine's adoption
 // of a call that was up at a restart (engine.JournalReader, #2016): from
 // the queue when a version waits there, else from the database. ok is
