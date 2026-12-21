@@ -86,3 +86,36 @@ func TestHangUpDeviceNeverEndsAnEmergencyCall(t *testing.T) {
 		h.advance(6 * time.Second)
 	}
 }
+
+// What the device handed on is no longer its own: a transferred or parked
+// call and the others of a conference go on.
+func TestHangUpDeviceLeavesTheCallsOfOthers(t *testing.T) {
+	t.Run("transferred", func(t *testing.T) {
+		s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: time.Second})
+		s.talking()
+		s.b1.Transfer("203")
+		s.advance(2 * time.Second)
+		if n := hangUpDevice(t, s.harness, "b1"); n != 0 || !s.a1.TalksTo(s.c1) {
+			t.Errorf("hung up %d legs, the other two talk: %v", n, s.a1.TalksTo(s.c1))
+		}
+	})
+	t.Run("parked", func(t *testing.T) {
+		w := newParkWorld(t, twoSlots())
+		w.talking()
+		w.b1.Transfer("701")
+		w.settle()
+		if n := hangUpDevice(t, w.harness, "b1"); n != 0 || len(w.parked("s1")) != 1 {
+			t.Errorf("hung up %d legs, parked %+v", n, w.parked("s1"))
+		}
+	})
+	t.Run("conference", func(t *testing.T) {
+		w := newConfWorld(t, openRoom(), [2]string{}, false)
+		for _, p := range []*fake.Phone{w.a1, w.b1, w.c1} {
+			p.Dial("800")
+			w.settle()
+		}
+		if n := hangUpDevice(t, w.harness, "b1"); n != 1 || !w.a1.TalksTo(w.c1) {
+			t.Errorf("hung up %d legs, the other two talk: %v", n, w.a1.TalksTo(w.c1))
+		}
+	})
+}
