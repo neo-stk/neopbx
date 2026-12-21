@@ -168,8 +168,11 @@ a new connection to Asterisk.
 
 A mail goes to the box's mail address, else to the box's account, else (a shared box) to the
 accounts of its members, in each recipient's language (`server.mail.voicemail.*` in all 26
-languages), through the mail queue in the transaction that stores the message. The mail package
-carries attachments (`mail.Attachment`), sealed with the body while they wait. The quota warning
+languages), through the mail queue in the transaction that stores the message. With `attach` the
+queued mails hold a reference to the message (`voicemail:<id>`), and the mail service reads the
+recording when each mail goes out, so a message mailed to every member of a shared box is kept
+once; a message deleted before its mail goes out is not mailed. With `attach_delete` the message
+is gone once its mails are queued, so they carry the recording, sealed with the body. The quota warning
 (`server.mail.voicemail_quota.*`) goes to the owners and system admins once when voicemail crosses
 the warning share of the quota, and again only after it fell below.
 
