@@ -108,6 +108,8 @@ export function targetText(
 ): string {
 	if (needsTarget(k.kind)) {
 		if (!k.extension_id) return t('presence.target_deleted');
+		// The server leaves out what the reader may not see of the target
+		if (!k.number) return t('presence.target_hidden');
 		return k.name ? t('presence.target_extension', { number: k.number, name: k.name }) : k.number;
 	}
 	if (k.kind === 'line') return t('presence.target_line', { line: k.line });

@@ -294,6 +294,33 @@ func (g *Grants) Permissions() []string {
 	return out
 }
 
+// Everywhere lists the permissions the account holds in every department
+// (Scope(p).All), for the console's bootstrap: a page offers what such a
+// permission allows only then (#367).
+func (g *Grants) Everywhere() []string {
+	out := []string{}
+	for _, p := range auth.Permissions {
+		if g.Scope(p.Name).All {
+			out = append(out, p.Name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// PermissionsIn lists the permissions the account holds in the department
+// (HasIn), for the console's bootstrap.
+func (g *Grants) PermissionsIn(department int64) []string {
+	out := []string{}
+	for _, p := range auth.Permissions {
+		if g.HasIn(p.Name, department) {
+			out = append(out, p.Name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Restrict limits the grants to a token's permissions (nil for a full
 // token, which follows its creator) and to reads for a read-only token.
 // It changes g.

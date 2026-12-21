@@ -133,12 +133,68 @@ type Page struct {
 	Engine string `json:"engine"`
 }
 
-// PersonAnswer is the answer of GET /api/people/{id}: the person and
-// whether the registrations of the devices are known.
+// PersonAnswer is the answer of GET /api/people/{id}: the person,
+// whether the registrations of the devices are known and what the reader
+// may change.
 type PersonAnswer struct {
 	Person
 	// Engine is off, connected or disconnected, as on the list.
 	Engine string `json:"engine"`
+	May    May    `json:"may"`
+}
+
+// May is what the reader may change of the person, each as the route that
+// changes it decides for this person and their departments (#883), so
+// the page offers a field only where saving it would pass.
+type May struct {
+	// EditAccount: PATCH /api/users/{id} and the account's actions
+	// (account.edit over every department of the person, ranked above
+	// them).
+	EditAccount bool `json:"edit_account"`
+	// DeleteAccount: DELETE /api/users/{id} (account.delete, the same way).
+	DeleteAccount bool `json:"delete_account"`
+	// ReleaseDirectoryEntry: POST /api/users/{id}/directory-entry/release,
+	// which takes account.edit in every department (P151, #1826).
+	ReleaseDirectoryEntry bool `json:"release_directory_entry"`
+	// EditExtension and DeleteExtension: the extension's routes
+	// (extension.edit, extension.delete in its department).
+	EditExtension   bool `json:"edit_extension"`
+	DeleteExtension bool `json:"delete_extension"`
+	// EditForwarding: the extension's status and forwarding (one's own,
+	// or status.edit or extension.edit in its department).
+	EditForwarding bool `json:"edit_forwarding"`
+	// EditVoicemail: the extension's box (voicemail.edit in the box's
+	// department).
+	EditVoicemail bool `json:"edit_voicemail"`
+}
+
+// may works out May for the reader and the person's row.
+func (h *handlers) may(ctx context.Context, g *access.Grants, p Person, id int64) (May, error) {
+	var m May
+	if id != g.AccountID {
+		target, err := access.Load(ctx, h.d.Store, id)
+		if err != nil {
+			return m, err
+		}
+		m.EditAccount = g.CanManage(target, "account.edit")
+		m.DeleteAccount = g.CanManage(target, "account.delete")
+		m.ReleaseDirectoryEntry = m.EditAccount && g.Scope("account.edit").All
+	}
+	if p.Extension != nil {
+		dept, _ := routeutil.ParseID(p.Extension.DepartmentID)
+		m.EditExtension = g.HasIn("extension.edit", dept)
+		m.DeleteExtension = g.HasIn("extension.delete", dept)
+		m.EditForwarding = id == g.AccountID && g.ActsForSelf() || g.HasIn("status.edit", dept) || m.EditExtension
+	}
+	if box, ok := routeutil.ParseID(p.VoicemailBoxID); ok {
+		var dept int64
+		err := h.d.Store.QueryRow(ctx, `SELECT department_id FROM voicemail_boxes WHERE id = ?`, box).Scan(&dept)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return m, err
+		}
+		m.EditVoicemail = err == nil && g.HasIn("voicemail.edit", dept)
+	}
+	return m, nil
 }
 
 // candidate is what the list reads of every account it may show before
@@ -687,5 +743,10 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.account_not_found", "account_not_found")
 		return
 	}
-	kit.OK(w, r, PersonAnswer{Person: rows[0], Engine: engine})
+	may, err := h.may(ctx, g, rows[0], a.ID)
+	if err != nil {
+		routeutil.Internal(w, r, "person", err)
+		return
+	}
+	kit.OK(w, r, PersonAnswer{Person: rows[0], Engine: engine, May: may})
 }

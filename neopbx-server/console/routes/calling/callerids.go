@@ -31,7 +31,9 @@ func (h *handlers) registerCallerIDs() {
 func (h *handlers) getMyCallerIDs(w http.ResponseWriter, r *http.Request) {
 	x, ok := h.ownExtension(r)
 	if !ok {
-		problem(w, r, calling.ErrExtensionNotFound)
+		if !routeutil.RefuseTokenNotForSelf(w, r) {
+			problem(w, r, calling.ErrExtensionNotFound)
+		}
 		return
 	}
 	list, def, err := h.callerIDs(r.Context(), x)

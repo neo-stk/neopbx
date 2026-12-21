@@ -1116,7 +1116,9 @@ func (h *handlers) recordGreeting(w http.ResponseWriter, r *http.Request) {
 	}
 	ext := h.ownExtension(r)
 	if ext == 0 {
-		fail(w, r, "", vm.ErrNoExtension)
+		if !routeutil.RefuseTokenNotForSelf(w, r) {
+			fail(w, r, "", vm.ErrNoExtension)
+		}
 		return
 	}
 	if h.d.PBX == nil {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -140,11 +141,31 @@ func TestAnAdminSeesNoMoreThroughAnotherPersonsPhone(t *testing.T) {
 		if a := g.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{map[string]any{"kind": "blf", "extension_id": salesExt}}}); a.status != 400 || a.code() != "key_target_hidden" {
 			t.Errorf("gina put a key on a hidden extension: %d %s", a.status, a.raw)
 		}
-		// A key the owner set stays when Gina saves the list again.
-		owner.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{map[string]any{"kind": "blf", "extension_id": salesExt}}}).want(t, 200, "owner's key")
+		// A key the owner set stays when Gina saves the list again, and so
+		// does its label, which Gina never reads (#1052).
+		owner.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{map[string]any{"kind": "blf", "extension_id": salesExt,
+			"label": "Sales desk"}}}).want(t, 200, "owner's key")
 		g.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{
-			map[string]any{"kind": "line"}, map[string]any{"kind": "blf", "extension_id": salesExt},
+			map[string]any{"kind": "line"}, map[string]any{"kind": "blf", "extension_id": salesExt, "label": ""},
 		}}).want(t, 200, "gina keeps the owner's key")
+		// The phone's files hold the key's number and label for the owner
+		// only (#1052).
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example/"}).want(t, 200, "settings")
+		phone := owner.do("POST", "/api/phones", map[string]any{"mac": "00:15:65:aa:bb:52", "model": "yealink-t54w", "device_id": ownDev}).
+			want(t, 201, "olivia's phone").data()["id"].(string)
+		number := regexp.MustCompile(`[^0-9]301[^0-9]`)
+		preview := func(stage string, c *client, want bool) {
+			t.Helper()
+			raw := string(c.do("GET", "/api/phones/"+phone+"/config", nil).want(t, 200, stage).raw)
+			if got := number.MatchString(raw); got != want {
+				t.Errorf("%s: the preview names 301: %v, want %v", stage, got, want)
+			}
+			if got := strings.Contains(raw, "Sales desk"); got != want {
+				t.Errorf("%s: the preview shows the key's label: %v, want %v", stage, got, want)
+			}
+		}
+		preview("owner's preview, one company", owner, true)
+		preview("gina's preview, one company", g, false)
 
 		// Reading the keys shows Gina neither the number nor the name of
 		// the Sales extension, in one company and in two (#351); the
@@ -156,7 +177,7 @@ func TestAnAdminSeesNoMoreThroughAnotherPersonsPhone(t *testing.T) {
 			if k["extension_id"] != salesExt {
 				t.Errorf("%s: the key lost its target: %v", stage, k)
 			}
-			if got := k["number"] == "" && k["name"] == ""; got != want {
+			if got := k["number"] == "" && k["name"] == "" && k["label"] == ""; got != want {
 				t.Errorf("%s: the Sales key reads %v", stage, k)
 			}
 		}
@@ -166,11 +187,15 @@ func TestAnAdminSeesNoMoreThroughAnotherPersonsPhone(t *testing.T) {
 			t.Fatal(err)
 		}
 		hidden("gina, two companies", g, true)
+		// In two companies the phone itself gets no key into Sales
+		preview("owner's preview, two companies", owner, false)
+		preview("gina's preview, two companies", g, false)
 		if got := g.do("PUT", "/api/devices/"+ownDev+"/keys", map[string]any{"keys": []any{
 			map[string]any{"kind": "line"}, map[string]any{"kind": "blf", "extension_id": salesExt},
 		}}).want(t, 200, "gina saves again in two companies").data()["keys"].([]any)[1].(map[string]any); got["number"] != "" || got["name"] != "" {
 			t.Errorf("the answer to Gina's save names the Sales extension: %v", got)
 		}
+		hidden("owner after gina's saves", owner, false)
 	})
 }
 

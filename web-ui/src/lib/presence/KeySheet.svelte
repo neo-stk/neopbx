@@ -1,6 +1,7 @@
 <!--
   Add or change one key of a device: its kind, the extension a BLF or
-  intercom key shows (only extensions the device's person may see), the
+  intercom key shows (only extensions the device's person may see; one the
+  reader may not see stays as "Hidden extension"), the
   number, tones, slot or status other kinds take, its label and its line.
   onsave saves the whole list; a refusal stays in the sheet.
 -->
@@ -30,8 +31,16 @@
 	const adding = untrack(() => key === null);
 
 	const kindOptions = $derived(KEY_KINDS.map((k) => ({ value: k, label: t(KIND_KEY[k]) })));
+	// A target the reader may not see is not among the targets: the key
+	// keeps it as "Hidden extension" until another one is picked
+	const hiddenTarget = $derived(
+		key?.extension_id && targets !== null && !targets.some((x) => x.extension_id === key.extension_id)
+			? key.extension_id
+			: null
+	);
 	const targetOptions = $derived([
 		{ value: '', label: targets === null ? t('presence.targets_loading') : t('presence.target_pick') },
+		...(hiddenTarget ? [{ value: hiddenTarget, label: t('presence.target_hidden') }] : []),
 		...(targets ?? []).map((x) => ({
 			value: x.extension_id,
 			label: t('presence.target_extension', { number: x.number, name: x.name })

@@ -356,6 +356,9 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		if err := keys.After(r.Context(), tx); err != nil {
 			return err
 		}
+		if err := keys.Emptied(r.Context(), tx, moved.LeftKeyDevices); err != nil {
+			return err
+		}
 		// A device the move took off a DECT base of the department it
 		// left, or off its own base, got a new SIP password (#1246). One
 		// left behind on a base stays in its own department
@@ -383,6 +386,17 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
+		// What it left of the old company, in the old company's log (#512)
+		if len(moved.Left) > 0 || moved.LeftKeys > 0 {
+			left := moved.Left
+			if left == nil {
+				left = []calling.LeftMembership{}
+			}
+			if err := audit(r, tx, auditlog.Entry{Action: "extension.left_company", TargetType: "extension", TargetID: idText(x.ID),
+				DepartmentID: from, Details: map[string]any{"number": x.Number, "memberships": left, "emptied_buttons": moved.LeftKeys}}); err != nil {
+				return err
+			}
+		}
 		details := map[string]any{"number": x.Number}
 		if moved.Reassigned {
 			details["previous_account_id"], details["account_id"] = accountText(moved.PreviousAccount), accountText(x.AccountID)
@@ -398,6 +412,9 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 	}
 	if moved.Reassigned || x.DepartmentID != from {
 		h.d.AccessChanged()
+	}
+	if len(moved.Left) > 0 && h.d.Queues != nil {
+		h.d.Queues.Store.Changed()
 	}
 	keys.Resync(r, h.d, "extension_moved")
 	h.answerExtension(w, r, x.ID, http.StatusOK)

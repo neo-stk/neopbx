@@ -75,7 +75,9 @@ func (h *handlers) startMonitor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
-		fail(w, r, "", supervisor.ErrNoExtension)
+		if !routeutil.RefuseTokenNotForSelf(w, r) {
+			fail(w, r, "", supervisor.ErrNoExtension)
+		}
 		return
 	}
 	own := idText(x.ID)

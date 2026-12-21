@@ -116,6 +116,9 @@ describe('targetText', () => {
 		expect(targetText(key({}), t)).toBe('presence.target_extension(number=202,name=Lea Brandt)');
 		expect(targetText(key({ extension_id: null }), t)).toBe('presence.target_deleted()');
 	});
+	test('a BLF key whose target the reader may not see says so', () => {
+		expect(targetText(key({ number: '', name: '' }), t)).toBe('presence.target_hidden()');
+	});
 	test('other kinds show their value or line', () => {
 		expect(targetText(key({ kind: 'speed_dial', value: '+493023125000' }), t)).toBe('+493023125000');
 		expect(targetText(key({ kind: 'line', line: 2 }), t)).toBe('presence.target_line(line=2)');

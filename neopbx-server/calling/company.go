@@ -2,6 +2,8 @@ package calling
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -105,4 +107,92 @@ func (s *Store) ReleaseOutsideCompany(ctx context.Context, tx *store.Tx, account
 		}
 	}
 	return out, nil
+}
+
+// LeftMembership is a place of the old company an extension was taken out
+// of when it moved to another company (#512): a ring or paging group, a
+// queue, a shared voicemail box or a conference room.
+type LeftMembership struct {
+	// Kind is ring_group_member, paging_group_member,
+	// paging_group_sender, queue_agent, queue_supervisor,
+	// voicemail_box_member or conference_moderator.
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// companyMemberships are the tables that make an extension part of a
+// record of its department: the record's table and the column that names
+// it. The tables are other parts', listed here so that one move covers
+// them all.
+var companyMemberships = []struct{ kind, table, column, parent string }{
+	{"ring_group_member", "ring_group_members", "ring_group_id", "ring_groups"},
+	{"paging_group_member", "paging_group_members", "paging_group_id", "paging_groups"},
+	{"paging_group_sender", "paging_group_senders", "paging_group_id", "paging_groups"},
+	{"queue_agent", "queue_agents", "queue_id", "queues"},
+	{"queue_supervisor", "queue_supervisors", "queue_id", "queues"},
+	{"voicemail_box_member", "voicemail_box_members", "box_id", "voicemail_boxes"},
+	{"conference_moderator", "conference_moderators", "room_id", "conference_rooms"},
+}
+
+// leaveCompany takes an extension that moves, in multi-company mode, to
+// the department of another company out of everything of the company it
+// leaves (#512), as its voicemail box stays there (#766): its memberships
+// in records of any department but department, and the blf and intercom
+// keys that link it with extensions of another department, on its own
+// devices and on theirs. Those keys become empty keys in their place, so
+// the other keys keep their positions. It answers the memberships, the
+// number of keys and the devices whose keys went empty.
+func leaveCompany(ctx context.Context, tx *store.Tx, extension, department int64) ([]LeftMembership, int, []int64, error) {
+	var left []LeftMembership
+	for _, m := range companyMemberships {
+		where := ` WHERE m.extension_id = ? AND p.department_id <> ?`
+		rows, err := tx.Query(ctx, `SELECT p.id, p.name FROM `+m.table+` m JOIN `+m.parent+` p ON p.id = m.`+m.column+where+` ORDER BY p.id`,
+			extension, department)
+		if err != nil {
+			return nil, 0, nil, fmt.Errorf("memberships in %s: %w", m.table, err)
+		}
+		var ids []any
+		for rows.Next() {
+			var id int64
+			var name string
+			if err := rows.Scan(&id, &name); err != nil {
+				rows.Close()
+				return nil, 0, nil, err
+			}
+			ids = append(ids, id)
+			left = append(left, LeftMembership{Kind: m.kind, ID: idText(id), Name: name})
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, 0, nil, err
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		in := `(` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)`
+		if _, err := tx.Exec(ctx, `DELETE FROM `+m.table+` WHERE extension_id = ? AND `+m.column+` IN `+in, append([]any{extension}, ids...)...); err != nil {
+			return nil, 0, nil, fmt.Errorf("leave %s: %w", m.table, err)
+		}
+	}
+	// A key's device is in the department of the device's extension; the
+	// moving extension's own devices count as in the new department
+	const deviceDept = `(SELECT CASE WHEN d.extension_id = ? THEN ? ELSE x.department_id END
+		FROM devices d JOIN extensions x ON x.id = d.extension_id WHERE d.id = device_keys.device_id)`
+	const targetDept = `(SELECT CASE WHEN t.id = ? THEN ? ELSE t.department_id END FROM extensions t WHERE t.id = device_keys.extension_id)`
+	across := `WHERE kind IN ('blf', 'intercom') AND extension_id IS NOT NULL
+		AND (extension_id = ? OR device_id IN (SELECT id FROM devices WHERE extension_id = ?))
+		AND ` + deviceDept + ` <> ` + targetDept
+	args := []any{extension, extension, extension, department, extension, department}
+	// The phones of these devices keep the keys until they fetch again
+	devices, err := deviceIDs(ctx, tx, `SELECT DISTINCT device_id FROM device_keys `+across+` ORDER BY device_id`, args...)
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("keys across companies: %w", err)
+	}
+	res, err := tx.Exec(ctx, `UPDATE device_keys SET kind = 'none', label = '', extension_id = NULL, value = '' `+across, args...)
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("keys across companies: %w", err)
+	}
+	keys, err := res.RowsAffected()
+	return left, int(keys), devices, err
 }

@@ -8995,7 +8995,7 @@
           "me"
         ],
         "summary": "List your live calls on all your devices",
-        "description": "The live calls your extension takes part in, with the device each is on, the devices that ring for it and whether you may move it now. The phone apps poll it; the web caller reads it after each call event. Needs no permission. 409 no_extension without an extension, and for a scoped API token.",
+        "description": "The live calls your extension takes part in, with the device each is on, the devices that ring for it and whether you may move it now. The phone apps poll it; the web caller reads it after each call event. Needs no permission. 409 no_extension without an extension; 403 token_not_for_self for a scoped API token.",
         "security": [
           {
             "session": []
@@ -9556,7 +9556,7 @@
           "me"
         ],
         "summary": "List your devices",
-        "description": "Every device of your extension, oldest first: desk phones and devices an admin made (own false), and the browsers, desktop apps and phone apps you use (own true). Needs no permission. 409 no_extension without an extension, and for a scoped API token.",
+        "description": "Every device of your extension, oldest first: desk phones and devices an admin made (own false), and the browsers, desktop apps and phone apps you use (own true). Needs no permission. 409 no_extension without an extension; 403 token_not_for_self for a scoped API token.",
         "security": [
           {
             "session": []
@@ -11211,7 +11211,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "An id: digits as text."
+                    "description": "An id: digits as text. Empty or missing: the default department, or the caller's only department where it may create accounts when the default is not one."
                   },
                   "role": {
                     "type": "string"
@@ -11324,7 +11324,7 @@
           "people"
         ],
         "summary": "Read a person with their reach",
-        "description": "One account as GET /api/people shows it, with engine as the list has it. 404 for an account the caller may not see.",
+        "description": "One account as GET /api/people shows it, with engine as the list has it and what the caller may change of it (may). 404 for an account the caller may not see.",
         "x-permission": "account.view",
         "security": [
           {
@@ -11476,7 +11476,7 @@
                 "properties": {
                   "username": { "type": "string" },
                   "password": { "type": "string" },
-                  "department_id": { "type": "string", "description": "An id: digits as text." },
+                  "department_id": { "type": "string", "description": "An id: digits as text. Empty or missing: the default department, or the caller's only department where it may create accounts when the default is not one." },
                   "role": { "type": "string" },
                   "email": { "type": "string" },
                   "first_name": { "type": "string" },
@@ -24532,7 +24532,7 @@
           "calls"
         ],
         "summary": "Make a call for an extension",
-        "description": "Rings the extension's device (or all of them); once one answers, the number is dialled from it with every rule of a dialled call. One's own extension needs no permission; another's needs call.control.",
+        "description": "Rings the extension's device (or all of them); once one answers, the number is dialled from it with every rule of a dialled call. One's own extension needs no permission; another's needs call.control. Without extension_id a scoped API token gets 403 token_not_for_self: it has no extension of its own.",
         "security": [
           {
             "session": []
@@ -25236,7 +25236,7 @@
           "statuses"
         ],
         "summary": "Read your own status",
-        "description": "The status of the extension of the signed-in account. 404 no_extension when it has none.",
+        "description": "The status of the extension of the signed-in account. 404 no_extension when it has none; 403 token_not_for_self for a scoped API token.",
         "security": [
           {
             "session": []
@@ -59761,7 +59761,7 @@
           "clicktocall"
         ],
         "summary": "Who the extension calls as",
-        "description": "The account, its extension and the extension's devices with their registration, for the extension's popup and its choice of the device that rings. Needs no permission; a scoped API token gets no extension.",
+        "description": "The account, its extension and the extension's devices with their registration, for the extension's popup and its choice of the device that rings. Needs no permission. 403 token_not_for_self for a scoped API token.",
         "security": [
           {
             "session": []
@@ -59895,7 +59895,7 @@
           "clicktocall"
         ],
         "summary": "Call a number from your own extension",
-        "description": "Rings the devices of the signed-in account's own extension (or the one named); once one answers, the number is dialled from there with every rule of a dialled call. A scoped API token has no own extension and gets 409 `no_extension`. The number may be written as people write it: spaces, dashes, dots, slashes, parentheses and a `tel:` in front are taken away; what is left must be digits with an optional `+`, `*` and `#`, at most 32. Needs no permission. Writes the audit entry `call.started`.",
+        "description": "Rings the devices of the signed-in account's own extension (or the one named); once one answers, the number is dialled from there with every rule of a dialled call. A scoped API token has no own extension and gets 403 `token_not_for_self`. The number may be written as people write it: spaces, dashes, dots, slashes, parentheses and a `tel:` in front are taken away; what is left must be digits with an optional `+`, `*` and `#`, at most 32. Needs no permission. Writes the audit entry `call.started`.",
         "security": [
           {
             "session": []
@@ -68312,7 +68312,8 @@
           "presence",
           "voicemail_box_id",
           "reach",
-          "engine"
+          "engine",
+          "may"
         ],
         "additionalProperties": false,
         "properties": {
@@ -68386,6 +68387,29 @@
               "disconnected"
             ],
             "description": "Whether the server knows the registrations: off without a phone engine, as on the list."
+          },
+          "may": {
+            "type": "object",
+            "description": "What the caller may change of this person, as the route that changes it decides for the person and their departments.",
+            "required": [
+              "edit_account",
+              "delete_account",
+              "release_directory_entry",
+              "edit_extension",
+              "delete_extension",
+              "edit_forwarding",
+              "edit_voicemail"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "edit_account": { "type": "boolean", "description": "PATCH /api/users/{id} and the account's actions: account.edit in every department of the person and a rank above theirs. Never for oneself." },
+              "delete_account": { "type": "boolean", "description": "DELETE /api/users/{id}, decided the same way with account.delete." },
+              "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release: edit_account, and account.edit in every department." },
+              "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department." },
+              "delete_extension": { "type": "boolean", "description": "DELETE /api/extensions/{id}: extension.delete in the extension's department." },
+              "edit_forwarding": { "type": "boolean", "description": "The extension's status and forwarding: one's own, or status.edit or extension.edit in its department." },
+              "edit_voicemail": { "type": "boolean", "description": "The settings of the extension's box: voicemail.edit in the box's department." }
+            }
           }
         }
       },
@@ -69477,6 +69501,7 @@
         "required": [
           "user",
           "permissions",
+          "grants",
           "access",
           "is_owner",
           "nav",
@@ -69538,6 +69563,33 @@
           "permissions": {
             "type": "array",
             "items": { "type": "string" }
+          },
+          "grants": {
+            "type": "object",
+            "description": "Where the account holds its permissions, so that a page offers only what the server allows there.",
+            "required": ["everywhere", "departments"],
+            "additionalProperties": false,
+            "properties": {
+              "everywhere": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "The permissions that reach every department (from a system role)."
+              },
+              "departments": {
+                "type": "array",
+                "description": "The departments the account is a member of, by name, with the permissions it holds in each.",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "name", "permissions"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "permissions": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
           },
           "access": {
             "oneOf": [

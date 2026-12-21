@@ -261,6 +261,11 @@ func (h *handlers) checkAccount(w http.ResponseWriter, r *http.Request, in accou
 			routeutil.Fail(w, r, http.StatusNotFound, "api_errors.department_not_found", "department_not_found")
 			return newAccount{}, false
 		}
+		// Without a department the account goes to the default one, or to
+		// the creator's only department where it may create accounts (#150)
+		if scope := g.Scope("account.create"); !scope.Contains(dept) && len(scope.IDs) == 1 {
+			dept = scope.IDs[0]
+		}
 	}
 	if !g.HasIn("account.create", dept) {
 		routeutil.Forbidden(w, r)
