@@ -7,7 +7,9 @@
 # manifest.json and manifest.json.sig the app's updater reads for the systems
 # that ship (Windows and Linux; macOS is built and checked, and ships once its
 # packages are signed), signed with the
-# release key (the secret RELEASE_SIGNING_KEY, in the signing step alone) and
+# release key (the secret RELEASE_SIGNING_KEY of the environment release, which
+# takes only tags v* and desktop-v*; read in the key test and the signing step
+# alone, in the two jobs that name the environment on a tag push) and
 # checked against neopbx-server/updater/release-key.pub as the app checks them.
 # The release is published with all of it, not as the repo's latest release
 # (that stays the server's). A release is never published unsigned.
@@ -38,6 +40,8 @@ jobs:
     name: the version and the keys
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The signing key's environment on a tag push; a dry run by hand names none
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
     outputs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
@@ -79,7 +83,7 @@ jobs:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           if [ -z "$RELEASE_SIGNING_KEY" ]; then
-            echo "::error::The secret RELEASE_SIGNING_KEY is not set: a release is never published unsigned."
+            echo "::error::The environment release has no secret RELEASE_SIGNING_KEY: a release is never published unsigned (docs/updates.md, Making a release)."
             exit 1
           fi
           if ! grep -q 'BEGIN PUBLIC KEY' neopbx-server/updater/release-key.pub; then
@@ -120,6 +124,7 @@ jobs:
     name: sign, check and publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
     permissions:
       contents: write
     steps:

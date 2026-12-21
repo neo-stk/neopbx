@@ -170,13 +170,27 @@ the database.
    go run ./cmd/releasesign keygen -out /secure/folder
    ```
 
-   `release-signing-key.pem` goes into the vault and the GitHub secret `RELEASE_SIGNING_KEY`;
-   `release-key.pub` replaces `neopbx-server/updater/release-key.pub`, and its PEM text goes into
-   `RELEASE_KEY` in `install/install.sh`, in one pull request.
-2. A tag `vX.Y.Z` that names the version in `VERSION` starts the workflow Release. It refuses to
-   go on without the secret or without the public key, builds both binaries with the Docker
-   image's build, names the Docker images by digest in the release's `compose.yml`, signs with
-   `releasesign sign`, checks with `releasesign verify` and publishes.
+   `release-signing-key.pem` goes into the vault and into the secret `RELEASE_SIGNING_KEY` of the
+   repository's environment `release`; `release-key.pub` replaces
+   `neopbx-server/updater/release-key.pub`, and its PEM text goes into `RELEASE_KEY` in
+   `install/install.sh`, in one pull request.
+2. The environment `release` takes only tags, so only a release run on a tag can read the key. Set
+   it up once, in the repository's Settings:
+   1. Environments, New environment, name `release`.
+   2. Deployment branches and tags: Selected branches and tags; add the tag rules `v*` and
+      `desktop-v*`, and no branch.
+   3. Environment secrets: add `RELEASE_SIGNING_KEY` with the content of
+      `release-signing-key.pem`.
+   4. Secrets and variables, Actions: delete the repository secret `RELEASE_SIGNING_KEY`.
+
+   Only the jobs that name the environment read the key: in Release the key test and the signing
+   job, in Desktop release the key test and the signing step on a tag push. `.github/ci/test_ci.py`
+   (`ReleaseKey`) fails when any other job of any workflow names the secret.
+3. A tag `vX.Y.Z` that names the version in `VERSION` starts the workflow Release. It refuses to
+   go on without the secret in the environment or without the public key, builds both binaries
+   with the Docker image's build, names the Docker images by digest in the release's
+   `compose.yml`, signs with `releasesign sign`, checks with `releasesign verify` and publishes.
+   Started again by hand, it runs on the tag: `gh workflow run release.yml --ref vX.Y.Z`.
 
 How to cut a release:
 
@@ -264,8 +278,8 @@ desktop-names`), with the sums its job printed. Only then does it write and sign
 Windows and Linux packages) and nothing else, check it with
 `releasesign desktop-verify` against the public key the app carries, and publish the release. The
 release is not marked as the repo's latest; that stays the server's. The workflow refuses to go on
-without the secret `RELEASE_SIGNING_KEY`, which only the key test and the signing step read, on a tag
-push. `.github/ci/test_ci.py` keeps these rules.
+without the secret `RELEASE_SIGNING_KEY` of the environment `release`, which only the key test and the
+signing step read, on a tag push. `.github/ci/test_ci.py` keeps these rules.
 
 Each installer writes the package's kind next to the program (`package-kind`, `appimage` inside the
 AppImage), which tells the app which package of the release to take. An AppImage replaces its own file
