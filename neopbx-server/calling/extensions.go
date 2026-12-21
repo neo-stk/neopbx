@@ -324,14 +324,22 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 			return MoveEffect{}, err
 		}
 		if multi {
+			var parts CompanyLeft
 			for _, fn := range companyMoving {
-				if err := fn(ctx, tx, x.ID, x.DepartmentID, s.now()); err != nil {
+				l, err := fn(ctx, tx, x.ID, x.DepartmentID, s.now())
+				if err != nil {
 					return MoveEffect{}, err
 				}
+				parts.Left = append(parts.Left, l.Left...)
+				parts.Devices = append(parts.Devices, l.Devices...)
 			}
 			if left, leftKeys, leftKeyDevices, err = leaveCompany(ctx, tx, x.ID, x.DepartmentID); err != nil {
 				return MoveEffect{}, err
 			}
+			left = append(left, parts.Left...)
+			leftKeyDevices = append(leftKeyDevices, parts.Devices...)
+			slices.Sort(leftKeyDevices)
+			leftKeyDevices = slices.Compact(leftKeyDevices)
 		}
 	}
 	if prevAccount != nil && x.AccountID != nil && *x.AccountID == *prevAccount && x.DepartmentID != prevDept {

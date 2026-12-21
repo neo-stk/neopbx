@@ -2,6 +2,8 @@ package forwarding
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -37,4 +39,90 @@ func personLeaving(ctx context.Context, tx *store.Tx, extensionID int64, now tim
 		}
 	}
 	return nil
+}
+
+func init() { calling.RegisterCompanyMove(companyMove) }
+
+// companyMove removes, when an extension moves to another company, its
+// forwards and exceptions to places of the phone system outside the
+// department it moves to (#2543): they would send its calls into the old
+// company, and its next save of forwarding refuses them (checkTarget).
+// Forwards to outside numbers, its mobile and busy stay.
+func companyMove(ctx context.Context, tx *store.Tx, extension, department int64, _ time.Time) (calling.CompanyLeft, error) {
+	// elsewhere reports whether a target lies outside the department or
+	// is gone (the box the extension leaves behind, #766)
+	elsewhere := func(kind, id string) (bool, error) {
+		dept, err := calling.DestinationDepartment(ctx, tx, calling.Destination{Kind: kind, ID: id})
+		if errors.Is(err, calling.ErrDestinationInvalid) {
+			return true, nil
+		}
+		return dept != department, err
+	}
+	type rule struct{ status, condition, caller, kind, id string }
+	var rules []rule
+	type exception struct {
+		id             int64
+		name, kind, to string
+	}
+	var exceptions []exception
+	inside := []any{extension, KindExternal, KindMyMobile, KindBusy}
+	rows, err := tx.Query(ctx, `SELECT status, condition, caller, target_kind, target_id FROM status_forwards
+		WHERE extension_id = ? AND target_kind NOT IN (?, ?, ?) ORDER BY status, condition, caller`, inside...)
+	if err != nil {
+		return calling.CompanyLeft{}, err
+	}
+	for rows.Next() {
+		var r rule
+		if err := rows.Scan(&r.status, &r.condition, &r.caller, &r.kind, &r.id); err != nil {
+			rows.Close()
+			return calling.CompanyLeft{}, err
+		}
+		rules = append(rules, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return calling.CompanyLeft{}, err
+	}
+	if rows, err = tx.Query(ctx, `SELECT id, name, target_kind, target_id FROM forward_exceptions
+		WHERE extension_id = ? AND target_kind NOT IN (?, ?, ?) ORDER BY position, id`, inside...); err != nil {
+		return calling.CompanyLeft{}, err
+	}
+	for rows.Next() {
+		var e exception
+		if err := rows.Scan(&e.id, &e.name, &e.kind, &e.to); err != nil {
+			rows.Close()
+			return calling.CompanyLeft{}, err
+		}
+		exceptions = append(exceptions, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return calling.CompanyLeft{}, err
+	}
+	var left calling.CompanyLeft
+	for _, r := range rules {
+		if away, err := elsewhere(r.kind, r.id); err != nil {
+			return calling.CompanyLeft{}, err
+		} else if !away {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM status_forwards WHERE extension_id = ? AND status = ? AND condition = ? AND caller = ?`,
+			extension, r.status, r.condition, r.caller); err != nil {
+			return calling.CompanyLeft{}, err
+		}
+		left.Left = append(left.Left, calling.LeftMembership{Kind: "status_forward",
+			Name: strings.TrimSpace(r.status + " " + r.condition + " " + r.caller)})
+	}
+	for _, e := range exceptions {
+		if away, err := elsewhere(e.kind, e.to); err != nil {
+			return calling.CompanyLeft{}, err
+		} else if !away {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM forward_exceptions WHERE id = ?`, e.id); err != nil {
+			return calling.CompanyLeft{}, err
+		}
+		left.Left = append(left.Left, calling.LeftMembership{Kind: "forward_exception", ID: idText(e.id), Name: e.name})
+	}
+	return left, nil
 }

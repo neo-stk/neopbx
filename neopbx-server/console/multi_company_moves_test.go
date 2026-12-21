@@ -529,3 +529,112 @@ func TestAMovedExtensionLeavesTheOldCompanysGroups(t *testing.T) {
 		}
 	})
 }
+
+// An extension moved to another company leaves the old company's
+// recording rules for it, its forwards into the old company, the old
+// company's favourites of it and its hot desk logins on the old company's
+// phones (#2543); a new web caller of a person of the new company takes
+// as keys only the favourites that person sees. The old company's log
+// names what it left.
+func TestAMovedExtensionLeavesTheOldCompanysRulesForwardsFavouritesAndDesks(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		w := newLinkedCompanies(t, newServer(t, db, nil), db)
+		// 202 is a role without a person, whose outside forwards are the
+		// extension's and go along
+		w.owner.do("PATCH", "/api/extensions/"+w.beaExt, map[string]any{"account_id": ""}).want(t, 200, "unassign 202")
+		now := store.TimeValue(time.Now())
+		w.exec(`INSERT INTO recording_rules (department_id, name, position, enabled, applies_to, extension_id, queue_id, direction, mode,
+			announcement, objection_key, allow_control, protect, retention_days, created_at, updated_at)
+			VALUES (?, 'Record 202', 1, 1, 'extension', ?, '', 'all', 'always', 'none', '', 0, 0, 0, ?, ?)`, w.a, w.beaExt, now, now)
+		w.exec(`INSERT INTO status_forwards (extension_id, status, condition, caller, target_kind, target_id) VALUES (?, 'away', 'all', 'all', 'extension', ?)`,
+			w.beaExt, w.anaExt)
+		w.exec(`INSERT INTO status_forwards (extension_id, status, condition, caller, target_kind, target_id) VALUES (?, 'dnd', 'all', 'all', 'external_number', '+493023125100')`,
+			w.beaExt)
+		w.exec(`INSERT INTO forward_exceptions (extension_id, position, name, target_kind, target_id, created_at, updated_at)
+			VALUES (?, 1, 'Lunch', 'queue', ?, ?, ?)`, w.beaExt, w.queue, now, now)
+		w.exec(`INSERT INTO account_favourites (account_id, position, extension_id, label) VALUES (?, 1, ?, 'Bea')`, w.anaID, w.beaExt)
+		w.exec(`INSERT INTO account_favourites (account_id, position, extension_id, label) VALUES (?, 1, ?, 'Ana')`, w.carlID, w.anaExt)
+		w.exec(`INSERT INTO account_favourites (account_id, position, extension_id, label) VALUES (?, 2, ?, 'Bea')`, w.carlID, w.beaExt)
+		shared, err := db.Insert(ctx, `INSERT INTO devices (extension_id, name, kind, transport, sip_password, created_at, updated_at)
+			VALUES (?, 'Hall phone', 'desk_phone', 'udp', 'x', ?, ?)`, w.anaExt, now, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.exec(`INSERT INTO hotdesk_devices (device_id, extension_id, logged_in_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+			shared, w.beaExt, now, now, now)
+		count := func(query string, args ...any) int {
+			t.Helper()
+			var n int
+			if err := db.QueryRow(ctx, query, args...).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+
+		w.owner.do("PATCH", "/api/extensions/"+w.beaExt, map[string]any{"department_id": w.b}).want(t, 200, "move 202 to B")
+		if got := count(`SELECT COUNT(*) FROM recording_rules WHERE extension_id = ?`, w.beaExt); got != 0 {
+			t.Errorf("A's recording rules for 202 after the move: %d", got)
+		}
+		var kinds []string
+		rows, err := db.Query(ctx, `SELECT target_kind FROM status_forwards WHERE extension_id = ? UNION ALL
+			SELECT target_kind FROM forward_exceptions WHERE extension_id = ?`, w.beaExt, w.beaExt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var k string
+			if err := rows.Scan(&k); err != nil {
+				t.Fatal(err)
+			}
+			kinds = append(kinds, k)
+		}
+		rows.Close()
+		if !slices.Equal(kinds, []string{"external_number"}) {
+			t.Errorf("202's forwards after the move: %q, want only the outside number", kinds)
+		}
+		if got := count(`SELECT COUNT(*) FROM account_favourites WHERE extension_id = ?`, w.beaExt); got != 1 {
+			t.Errorf("favourites of 202 after the move: %d, want carl's alone", got)
+		}
+		if got := count(`SELECT COUNT(*) FROM hotdesk_devices WHERE device_id = ? AND extension_id IS NOT NULL`, shared); got != 0 {
+			t.Errorf("202 is still logged in at A's hall phone")
+		}
+		entries := w.owner.do("GET", "/api/audit-log?action=extension.left_company", nil).want(t, 200, "audit").items()
+		if len(entries) != 1 {
+			t.Fatalf("the log has %d entries of what 202 left, want 1", len(entries))
+		}
+		var names []string
+		for _, m := range entries[0].(map[string]any)["details"].(map[string]any)["memberships"].([]any) {
+			if k := m.(map[string]any)["kind"].(string); !strings.HasPrefix(k, "queue_") && !strings.HasPrefix(k, "voicemail_") {
+				names = append(names, k+" "+m.(map[string]any)["name"].(string))
+			}
+		}
+		slices.Sort(names)
+		want := []string{"favourite ana", "forward_exception Lunch", "hotdesk_login Hall phone", "recording_rule Record 202", "status_forward away all all"}
+		if !slices.Equal(names, want) {
+			t.Errorf("the log names %q, want %q", names, want)
+		}
+
+		// Carl's new web caller takes bea as a key, not A's ana
+		cred, err := w.s.srv.Deps().Calling.IssueWebCredential(ctx, id64(t, w.carlID), calling.Client{}, 0, nil)
+		if err != nil || !cred.Created {
+			t.Fatalf("carl's web caller: %+v, %v", cred, err)
+		}
+		var targets []string
+		rows, err = db.Query(ctx, `SELECT extension_id FROM device_keys WHERE device_id = ? ORDER BY position`, cred.DeviceID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			targets = append(targets, id)
+		}
+		rows.Close()
+		if !slices.Equal(targets, []string{w.beaExt}) {
+			t.Errorf("carl's new web caller's keys name %q, want 202 alone", targets)
+		}
+	})
+}

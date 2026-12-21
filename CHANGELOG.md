@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Changed
+- In multi-company mode an extension moved to another company also leaves the old company's
+  recording rules for it, its forwards and exceptions to places of the old company, the old
+  company's favourites of it and its hot desk logins on the old company's shared phones; the
+  audit entry `extension.left_company` names them. A new web caller takes as keys only the
+  favourites its person may see (#2543).
 - A scoped API token on a route of one's own extension (`POST /api/calls` without
   `extension_id`, `/api/me/status`, `/api/me/calls`, `/api/me/devices`, the click-to-call routes,
   queue log-ins and the other routes of Your devices) gets 403 `token_not_for_self`: such a token

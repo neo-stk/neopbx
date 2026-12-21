@@ -30,17 +30,17 @@ func init() {
 	// leaves it; a box whose person goes along or had none loses both and
 	// is handled as a deleted account's box. The extension gets a new box
 	// in the new company
-	calling.RegisterCompanyMove(func(ctx context.Context, tx *store.Tx, extension, department int64, now time.Time) error {
+	calling.RegisterCompanyMove(func(ctx context.Context, tx *store.Tx, extension, department int64, now time.Time) (calling.CompanyLeft, error) {
 		stamp := store.TimeValue(now)
 		if _, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET extension_id = NULL, updated_at = ?
 			WHERE kind = 'extension' AND extension_id = ? AND account_id IS NOT NULL
 			AND `+access.AccountInCompanySQL("voicemail_boxes.account_id", "voicemail_boxes.department_id")+`
 			AND NOT `+access.AccountInCompanySQL("voicemail_boxes.account_id", "?"), stamp, extension, department); err != nil {
-			return err
+			return calling.CompanyLeft{}, err
 		}
 		_, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET extension_id = NULL, account_id = NULL, pin_hash = '', pin_failures = 0,
 			locked_until = NULL, updated_at = ? WHERE kind = 'extension' AND extension_id = ?`, stamp, extension)
-		return err
+		return calling.CompanyLeft{}, err
 	})
 	calling.RegisterAccountsLeaving(func(ctx context.Context, tx *store.Tx, account int64) error {
 		return releaseLeftBoxes(ctx, tx, account)
