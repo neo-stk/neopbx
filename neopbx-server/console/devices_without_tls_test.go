@@ -3,7 +3,7 @@ package console
 import (
 	"context"
 	"slices"
-	"sync"
+	"strconv"
 	"testing"
 	"time"
 
@@ -16,10 +16,13 @@ import (
 )
 
 // A device set to TLS runs on UDP while the server does not offer SIP over
-// TLS (#2573). When SIP over TLS goes off or comes on, exactly the phones
-// whose devices' endpoints moved are told to fetch their files (the
-// check-sync NOTIFY), and Admin Home says that devices set to TLS run
-// without it, until it is back.
+// TLS (#2573): TLS is offered once the configuration writes the listener
+// and the running Asterisk has it, which it builds when it starts. The
+// phones whose devices' endpoints moved are told to fetch their files
+// (the check-sync NOTIFY) only after Asterisk took the configuration,
+// exactly once, and Admin Home says that devices set to TLS run without
+// it: with the restart of Asterisk while the listener is written, with
+// the certificates while SIP over TLS is off.
 func TestPhonesMoveWithSIPOverTLSAndHomeSaysWhileItIsOff(t *testing.T) {
 	setHealthyDisks(t)
 	eachDB(t, func(t *testing.T, db *store.DB) {
@@ -42,31 +45,31 @@ func TestPhonesMoveWithSIPOverTLSAndHomeSaysWhileItIsOff(t *testing.T) {
 		if _, err := db.Exec(ctx, `UPDATE devices SET transport = 'udp' WHERE id = ?`, udpDev); err != nil {
 			t.Fatal(err)
 		}
+		// A disabled device set to TLS runs nowhere and does not count
+		_, offDev := phone("203", "001565aabb32")
+		if _, err := db.Exec(ctx, `UPDATE devices SET enabled = 0 WHERE id = ?`, offDev); err != nil {
+			t.Fatal(err)
+		}
 
 		calls := s.srv.Deps().Calling
 		on, off := astconf.Offer{UDP: true, TCP: true, TLS: true}, astconf.Offer{UDP: true, TCP: true}
-		var mu sync.Mutex
-		now := on
-		calls.SetOffer(func() astconf.Offer {
-			mu.Lock()
-			defer mu.Unlock()
-			return now
-		})
-		// Asterisk's configuration is written with the offer
-		write := func(o astconf.Offer) {
+		// Asterisk's configuration is written with the TLS listener or
+		// without, Asterisk has it or not, and Asterisk takes it or the
+		// apply fails
+		write := func(written, served, taken bool) {
 			t.Helper()
-			mu.Lock()
-			now = o
-			mu.Unlock()
 			cfg := astconf.Defaults()
 			cfg.System.ARIPassword = "test-only-ari-password"
-			if o.TLS {
+			if written {
 				cfg.System.TLS.Enabled = true
 				cfg.System.TLSCertFile, cfg.System.TLSKeyFile = "/etc/asterisk/keys/test.pem", "/etc/asterisk/keys/test.pem"
 			}
 			m := pbx.Model{Asterisk: cfg}
-			if err := calls.Part().Fill(ctx, &m); err != nil {
+			if err := calls.Part().Fill(pbx.WithServesTLS(ctx, served), &m); err != nil {
 				t.Fatal(err)
+			}
+			if taken {
+				calls.Applied(m)
 			}
 		}
 		// Both phones fetched their files under the offer
@@ -100,36 +103,63 @@ func TestPhonesMoveWithSIPOverTLSAndHomeSaysWhileItIsOff(t *testing.T) {
 				t.Errorf("%s: NOTIFYs %v, want %v", step, got, want)
 			}
 		}
+		// The transport the TLS phone's file gives now
+		file := func(step, want string) {
+			t.Helper()
+			id, _ := strconv.ParseInt(tlsDev, 10, 64)
+			ep, err := mediaconf.DeviceEndpoint(ctx, db, calls.Offer(), id)
+			if err != nil || ep.Transport != want {
+				t.Errorf("%s: the file says %q (%v), want %s", step, ep.Transport, err, want)
+			}
+		}
 		home := func() map[string]any {
 			t.Helper()
 			h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
 			return homeAttentionMap(t, h)[overview.AttentionDevicesWithoutTLS]
 		}
+		homeSays := func(step, cause, href string) {
+			t.Helper()
+			item := home()
+			if item == nil || item["count"] != float64(1) || item["severity"] != overview.SeverityWarning ||
+				item["href"] != href || item["details"].(map[string]any)["cause"] != cause {
+				t.Errorf("%s: %v, want count 1, cause %s, href %s", step, item, cause, href)
+			}
+		}
 
 		fetched(on)
-		write(on)
+		write(true, true, true)
 		told("the first configuration, files current")
 		if item := home(); item != nil {
 			t.Errorf("TLS on: %v", item)
 		}
 
-		write(off)
+		write(false, true, true)
 		told("SIP over TLS went off", tlsDev)
-		item := home()
-		if item == nil || item["count"] != float64(1) || item["severity"] != overview.SeverityWarning ||
-			item["href"] != "/admin/settings/network#certificate-in-use" {
-			t.Errorf("TLS off: %v", item)
-		}
+		file("SIP over TLS off", "udp")
+		homeSays("SIP over TLS off", "off", "/admin/settings/network#certificate-in-use")
 		var stored string
 		if err := db.QueryRow(ctx, `SELECT transport FROM devices WHERE id = ?`, tlsDev).Scan(&stored); err != nil || stored != "tls" {
 			t.Errorf("the stored transport is %q (%v), want tls", stored, err)
 		}
 
 		fetched(off)
-		write(off)
+		write(false, true, true)
 		told("the same offer again")
-		write(on)
-		told("SIP over TLS came on", tlsDev)
+
+		// Switched on while Asterisk runs: written, not served
+		write(true, false, true)
+		told("TLS written, Asterisk without it")
+		file("TLS written, Asterisk without it", "udp")
+		homeSays("TLS written, Asterisk without it", "restart", "/admin/settings/network#phone-engine")
+
+		// Asterisk restarted with the listener, and the apply failed
+		write(true, true, false)
+		told("the apply failed")
+		file("the apply failed", "udp")
+
+		write(true, true, true)
+		told("Asterisk took TLS", tlsDev)
+		file("Asterisk took TLS", "tls")
 		if item := home(); item != nil {
 			t.Errorf("TLS back on: %v", item)
 		}

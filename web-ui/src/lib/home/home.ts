@@ -396,8 +396,11 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 		case 'devices_without_tls':
 			return {
 				title: tn('home.att_devices_without_tls_one', 'home.att_devices_without_tls_other', item.count),
-				detail: t('home.att_devices_without_tls_detail'),
-				actionLabel: t('home.att_cert_action')
+				detail:
+					d.cause === 'restart'
+						? t('home.att_devices_without_tls_restart')
+						: t('home.att_devices_without_tls_off'),
+				actionLabel: d.cause === 'restart' ? t('home.att_engine_action') : t('home.att_cert_action')
 			};
 		case 'appliance_security_updates':
 			return {
