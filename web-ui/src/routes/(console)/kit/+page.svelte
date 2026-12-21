@@ -196,7 +196,7 @@
 		addUser: 'Add user',
 		newFolder: 'New group',
 		deleteDots: 'Delete…',
-		deleteDevice: 'Delete extension',
+		deleteExtension: 'Delete extension',
 		approve: 'Approve',
 		reject: 'Reject',
 		newGroup: 'New queue',
@@ -222,7 +222,7 @@
 		eInvalid: 'Use a port from 1 to 65535.',
 		lSelect: 'Select',
 		lSearch: 'Search field',
-		searchDevices: 'Search by number, name or group',
+		searchExtensions: 'Search by number, name or group',
 		lSmallSelect: 'Small select',
 		apply: 'Apply',
 		lTextarea: 'Text area',
@@ -231,7 +231,7 @@
 		radio: 'Radio',
 		twoFactor: 'Require two-factor sign-in',
 		twoFactorHint: 'Everyone sets up an authenticator app at the next sign-in.',
-		enrollMode: 'Ring strategy',
+		ringStrategy: 'Ring strategy',
 		approval: 'Ring all',
 		approvalDesc: 'Every phone of the group rings at once.',
 		open: 'In order',
@@ -246,15 +246,15 @@
 		online: 'Online',
 		offline: 'Offline',
 		overview: 'Overview',
-		hardwareHover: 'Forwarding (hover)',
-		metricsFocus: 'Phones (focus)',
+		forwardingHover: 'Forwarding (hover)',
+		phonesFocus: 'Phones (focus)',
 		overviewFocus: 'Overview (open, focus)',
-		hardware: 'Forwarding',
-		metrics: 'Phones',
+		forwarding: 'Forwarding',
+		phones: 'Phones',
 		search: 'Search',
 		tagsMenu: 'Groups',
-		device: 'Extension',
-		devices: 'Extensions',
+		extension: 'Extension',
+		extensions: 'Extensions',
 		selected: 'Reception 2 (selected)',
 		justNow: 'Just now',
 		hoursAgo: '11h ago',
@@ -307,28 +307,28 @@
 		operator: 'Operator',
 		scheduled: 'Scheduled',
 		manual: 'Manual',
-		client: 'Firmware',
+		firmware: 'Firmware',
 		never: 'Never',
-		enrollment: 'A phone waiting for provisioning',
-		aDevice: 'An extension',
+		pendingPhone: 'A phone waiting for provisioning',
+		anExtension: 'An extension',
 		numbersTable: 'Numbers in a table',
 		ipAddress: 'IP address',
 		cameVia: 'Came in via',
 		asked: 'Asked',
 		byErika: 'by Erika Mustermann',
-		openDevice: 'Open phone',
+		openPhone: 'Open phone',
 		id: 'Number',
 		name: 'Name',
 		type: 'Type',
 		tags: 'Tags',
-		session: 'Call',
-		signedInAs: 'Answered by',
+		call: 'Call',
+		answeredBy: 'Answered by',
 		length: 'Length',
-		dataSent: 'Recording size',
-		files: 'Transfers',
-		cpu: 'Wait share',
+		recordingSize: 'Recording size',
+		transfers: 'Transfers',
+		waitShare: 'Wait share',
 		recording: 'Recording',
-		sessions: 'Calls',
+		calls: 'Calls',
 		openSheet: 'Open the sheet',
 		openWide: 'Open a wide sheet',
 		openDialog: 'Open a dialog',
@@ -429,7 +429,7 @@
 		relay: 'Trunk',
 		notSet: 'Not set',
 		disk: 'Disk',
-		devicesShare: 'Extensions',
+		extensionsShare: 'Extensions',
 		install: 'provisioning.cfg',
 		step1: 'Plug the phone in.',
 		step2: "Open the phone's web page.",
@@ -440,8 +440,8 @@
 		chineseTw: '繁體中文',
 		unmapped: 'Esperanto',
 		qrLabel: 'QR code for signing in to the app',
-		enrollments: 'Missed calls',
-		enrollmentsSub: 'Calls nobody answered',
+		missedCalls: 'Missed calls',
+		missedCallsSub: 'Calls nobody answered',
 		helpRequests: 'Voicemail',
 		helpSub: 'New messages',
 		noAlerts: 'No alerts.',
@@ -456,9 +456,9 @@
 		chat: 'Voicemail',
 		pickConversation: 'Pick a message on the start side.',
 		selectAll: 'Select all',
-		loadingDevices: 'Loading extensions…',
-		noDevices: 'No extensions match the filter.',
-		couldNotLoadDevices: 'Could not load the extensions.',
+		loadingExtensions: 'Loading extensions…',
+		noExtensions: 'No extensions match the filter.',
+		couldNotLoadExtensions: 'Could not load the extensions.',
 		lineLabel: 'Calls at once',
 		lineSummary: 'Between 9 and 14 calls ran at once at the busiest hour; most on Thursday.',
 		colLabel: 'Calls per day',
@@ -497,7 +497,7 @@
 	let dialogOpen = $state(false);
 	let stackedOpen = $state(false);
 	let selection = $state(new Set<string>(['202']));
-	let sort = $state<SortState | null>({ column: 'device', dir: 'asc' });
+	let sort = $state<SortState | null>({ column: 'extension', dir: 'asc' });
 	let chooserCols = $state([
 		{ id: 'model', label: S.platform, hideable: true, visible: true },
 		{ id: 'seen', label: S.lastSeen, hideable: true, visible: false }
@@ -576,19 +576,19 @@
 
 	/* ── Table samples ── */
 
-	interface DevRow {
+	interface ExtensionRow {
 		id: string;
 		name: string;
 		tone: string;
 		status: string;
 		seen: string;
 	}
-	const devRows: DevRow[] = [
+	const extensionRows: ExtensionRow[] = [
 		{ id: '201', name: 'Reception 1', tone: 'online', status: S.online, seen: S.justNow },
 		{ id: '202', name: S.selected, tone: 'offline', status: S.offline, seen: S.hoursAgo }
 	];
 
-	interface RegRow {
+	interface PendingRow {
 		name: string;
 		id: string;
 		model: string;
@@ -598,7 +598,7 @@
 		asked: Date;
 		waiting: boolean;
 	}
-	const regRows: RegRow[] = [
+	const pendingRows: PendingRow[] = [
 		{
 			name: 'Front desk phone',
 			id: '80:5e:c0:12:34:56',
@@ -621,7 +621,7 @@
 		}
 	];
 
-	interface DeviceRow {
+	interface DetailRow {
 		id: string;
 		name: string;
 		type: string;
@@ -629,7 +629,7 @@
 		online: boolean;
 		tags: string[];
 	}
-	const deviceRows: DeviceRow[] = [
+	const detailRows: DetailRow[] = [
 		{
 			id: '201',
 			name: 'Reception 1',
@@ -649,112 +649,112 @@
 	];
 
 	interface NumRow {
-		dev: string;
-		user: string;
+		caller: string;
+		answeredBy: string;
 		secs: number;
-		bytes: number;
-		files: number;
-		cpu: number;
+		size: number;
+		transfers: number;
+		waitShare: number;
 		rec: boolean;
 	}
 	const numRows: NumRow[] = [
 		{
-			dev: '+49 30 5550100',
-			user: 'Erika Mustermann',
+			caller: '+49 30 5550100',
+			answeredBy: 'Erika Mustermann',
 			secs: 542,
-			bytes: 4337664,
-			files: 1,
-			cpu: 41,
+			size: 4337664,
+			transfers: 1,
+			waitShare: 41,
 			rec: true
 		},
-		{ dev: '+49 30 5550199', user: 'Reception', secs: 1839, bytes: 0, files: 0, cpu: 7.5, rec: false }
+		{ caller: '+49 30 5550199', answeredBy: 'Reception', secs: 1839, size: 0, transfers: 0, waitShare: 7.5, rec: false }
 	];
 
-	const devColumns: Column<DevRow>[] = [
-		{ id: 'device', label: S.device, cell: devCell, sortValue: (r) => r.id, primary: true },
-		{ id: 'status', label: S.status, cell: devStatus },
-		{ id: 'seen', label: S.lastSeen, cell: devSeen },
-		{ id: 'actions', label: S.actions, labelHidden: true, cell: devActions, align: 'actions' }
+	const extensionColumns: Column<ExtensionRow>[] = [
+		{ id: 'extension', label: S.extension, cell: extCell, sortValue: (r) => r.id, primary: true },
+		{ id: 'status', label: S.status, cell: extStatus },
+		{ id: 'seen', label: S.lastSeen, cell: extSeen },
+		{ id: 'actions', label: S.actions, labelHidden: true, cell: extActions, align: 'actions' }
 	];
-	const regColumns: Column<RegRow>[] = [
-		{ id: 'device', label: S.device, cell: regDevice, primary: true },
-		{ id: 'model', label: S.platform, cell: regModel },
-		{ id: 'ip', label: S.ipAddress, cell: regIp },
-		{ id: 'via', label: S.cameVia, cell: regVia },
-		{ id: 'asked', label: S.asked, cell: regAsked },
-		{ id: 'status', label: S.status, cell: regStatus },
-		{ id: 'actions', label: S.actions, labelHidden: true, cell: regActions, align: 'actions' }
+	const pendingColumns: Column<PendingRow>[] = [
+		{ id: 'phone', label: S.extension, cell: pendingPhone, primary: true },
+		{ id: 'model', label: S.platform, cell: pendingModel },
+		{ id: 'ip', label: S.ipAddress, cell: pendingIp },
+		{ id: 'via', label: S.cameVia, cell: pendingVia },
+		{ id: 'asked', label: S.asked, cell: pendingAsked },
+		{ id: 'status', label: S.status, cell: pendingStatus },
+		{ id: 'actions', label: S.actions, labelHidden: true, cell: pendingActions, align: 'actions' }
 	];
-	const deviceColumns: Column<DeviceRow>[] = [
-		{ id: 'id', label: S.id, cell: dId },
-		{ id: 'name', label: S.name, cell: dName },
-		{ id: 'type', label: S.type, cell: dType },
-		{ id: 'seen', label: S.lastSeen, cell: dSeen },
-		{ id: 'status', label: S.status, cell: dStatus },
-		{ id: 'tags', label: S.tags, cell: dTags }
+	const detailColumns: Column<DetailRow>[] = [
+		{ id: 'id', label: S.id, cell: detId },
+		{ id: 'name', label: S.name, cell: detName },
+		{ id: 'type', label: S.type, cell: detType },
+		{ id: 'seen', label: S.lastSeen, cell: detSeen },
+		{ id: 'status', label: S.status, cell: detStatus },
+		{ id: 'tags', label: S.tags, cell: detTags }
 	];
 	const numColumns: Column<NumRow>[] = [
-		{ id: 'dev', label: S.session, cell: nDev },
-		{ id: 'user', label: S.signedInAs, cell: nUser },
+		{ id: 'caller', label: S.call, cell: nCaller },
+		{ id: 'answeredBy', label: S.answeredBy, cell: nAnsweredBy },
 		{ id: 'secs', label: S.length, cell: nSecs, align: 'num' },
-		{ id: 'bytes', label: S.dataSent, cell: nBytes, align: 'num' },
-		{ id: 'files', label: S.files, cell: nFiles, align: 'num' },
-		{ id: 'cpu', label: S.cpu, cell: nCpu, align: 'num' },
+		{ id: 'size', label: S.recordingSize, cell: nSize, align: 'num' },
+		{ id: 'transfers', label: S.transfers, cell: nTransfers, align: 'num' },
+		{ id: 'waitShare', label: S.waitShare, cell: nWaitShare, align: 'num' },
 		{ id: 'rec', label: S.recording, cell: nRec }
 	];
-	const selColumns: Column<DevRow>[] = [
-		{ id: 'device', label: S.device, cell: devCell, sortValue: (r) => r.id, primary: true },
-		{ id: 'status', label: S.status, cell: devStatus, sortValue: (r) => r.status },
-		{ id: 'seen', label: S.lastSeen, cell: devSeen },
-		{ id: 'actions', label: S.actions, labelHidden: true, cell: devActions, align: 'actions' }
+	const selColumns: Column<ExtensionRow>[] = [
+		{ id: 'extension', label: S.extension, cell: extCell, sortValue: (r) => r.id, primary: true },
+		{ id: 'status', label: S.status, cell: extStatus, sortValue: (r) => r.status },
+		{ id: 'seen', label: S.lastSeen, cell: extSeen },
+		{ id: 'actions', label: S.actions, labelHidden: true, cell: extActions, align: 'actions' }
 	];
 </script>
 
-{#snippet devCell(r: DevRow)}<span class="mono">{r.id}</span><span class="cell-sub">{r.name}</span>{/snippet}
-{#snippet devStatus(r: DevRow)}<Status tone={r.tone} label={r.status} />{/snippet}
-{#snippet devSeen(r: DevRow)}{r.seen}{/snippet}
-{#snippet devActions(r: DevRow)}<Button size="sm">{S.connect}</Button><MenuButton
+{#snippet extCell(r: ExtensionRow)}<span class="mono">{r.id}</span><span class="cell-sub">{r.name}</span>{/snippet}
+{#snippet extStatus(r: ExtensionRow)}<Status tone={r.tone} label={r.status} />{/snippet}
+{#snippet extSeen(r: ExtensionRow)}{r.seen}{/snippet}
+{#snippet extActions(r: ExtensionRow)}<Button size="sm">{S.connect}</Button><MenuButton
 		kebab
 		label="{S.actions} {r.id}"><MenuItem icon="edit">{S.edit}</MenuItem></MenuButton
 	>{/snippet}
 
-{#snippet regDevice(r: RegRow)}<span class="row-name">{r.name}</span><span class="cell-sub"
+{#snippet pendingPhone(r: PendingRow)}<span class="row-name">{r.name}</span><span class="cell-sub"
 		><ValueCopy value={r.id} copy={false} /></span
 	>{/snippet}
-{#snippet regModel(r: RegRow)}{r.model}<span class="cell-sub">{S.client} <Version version={r.v} /></span
+{#snippet pendingModel(r: PendingRow)}{r.model}<span class="cell-sub">{S.firmware} <Version version={r.v} /></span
 	>{/snippet}
-{#snippet regIp(r: RegRow)}<ValueCopy value={r.ip} />{/snippet}
-{#snippet regVia(r: RegRow)}<Tag label={r.via} />{/snippet}
-{#snippet regAsked(r: RegRow)}<Time value={r.asked} />{/snippet}
-{#snippet regStatus(r: RegRow)}{#if r.waiting}<Status tone="waiting" label={S.waiting} />{:else}<Status
+{#snippet pendingIp(r: PendingRow)}<ValueCopy value={r.ip} />{/snippet}
+{#snippet pendingVia(r: PendingRow)}<Tag label={r.via} />{/snippet}
+{#snippet pendingAsked(r: PendingRow)}<Time value={r.asked} />{/snippet}
+{#snippet pendingStatus(r: PendingRow)}{#if r.waiting}<Status tone="waiting" label={S.waiting} />{:else}<Status
 			tone="good"
 			label={S.approved}
 		/><span class="cell-sub">{S.byErika}</span>{/if}{/snippet}
-{#snippet regActions(r: RegRow)}{#if r.waiting}<Button size="sm" icon="approve">{S.approve}</Button><Button
+{#snippet pendingActions(r: PendingRow)}{#if r.waiting}<Button size="sm" icon="approve">{S.approve}</Button><Button
 			size="sm"
 			variant="danger-quiet"
 			icon="reject">{S.reject}</Button
-		>{:else}<Button size="sm" variant="ghost" href="#kit-dd">{S.openDevice}</Button>{/if}<MenuButton
+		>{:else}<Button size="sm" variant="ghost" href="#kit-dd">{S.openPhone}</Button>{/if}<MenuButton
 		kebab
 		label="{S.actions} {r.name}"><MenuItem icon="edit">{S.edit}</MenuItem></MenuButton
 	>{/snippet}
 
-{#snippet dId(r: DeviceRow)}<ValueCopy value={r.id} />{/snippet}
-{#snippet dName(r: DeviceRow)}{r.name}{/snippet}
-{#snippet dType(r: DeviceRow)}<Tag label={r.type} />{/snippet}
-{#snippet dSeen(r: DeviceRow)}<Time value={r.seen} empty={S.never} />{/snippet}
-{#snippet dStatus(r: DeviceRow)}<Status
+{#snippet detId(r: DetailRow)}<ValueCopy value={r.id} />{/snippet}
+{#snippet detName(r: DetailRow)}{r.name}{/snippet}
+{#snippet detType(r: DetailRow)}<Tag label={r.type} />{/snippet}
+{#snippet detSeen(r: DetailRow)}<Time value={r.seen} empty={S.never} />{/snippet}
+{#snippet detStatus(r: DetailRow)}<Status
 		tone={r.online ? 'good' : 'neutral'}
 		label={r.online ? S.online : S.offline}
 	/>{/snippet}
-{#snippet dTags(r: DeviceRow)}<TagSet tags={r.tags} />{/snippet}
+{#snippet detTags(r: DetailRow)}<TagSet tags={r.tags} />{/snippet}
 
-{#snippet nDev(r: NumRow)}{r.dev}{/snippet}
-{#snippet nUser(r: NumRow)}<User user={r.user} />{/snippet}
+{#snippet nCaller(r: NumRow)}{r.caller}{/snippet}
+{#snippet nAnsweredBy(r: NumRow)}<User user={r.answeredBy} />{/snippet}
 {#snippet nSecs(r: NumRow)}{formatDuration(r.secs)}{/snippet}
-{#snippet nBytes(r: NumRow)}{formatBytes(r.bytes)}{/snippet}
-{#snippet nFiles(r: NumRow)}{formatNumber(r.files)}{/snippet}
-{#snippet nCpu(r: NumRow)}{formatPercent(r.cpu)}{/snippet}
+{#snippet nSize(r: NumRow)}{formatBytes(r.size)}{/snippet}
+{#snippet nTransfers(r: NumRow)}{formatNumber(r.transfers)}{/snippet}
+{#snippet nWaitShare(r: NumRow)}{formatPercent(r.waitShare)}{/snippet}
 {#snippet nRec(r: NumRow)}<BooleanStatus value={r.rec} />{/snippet}
 
 {#snippet stepWithCode()}{S.step3} <code translate="no">https://pbx.example.com/p</code>{/snippet}
@@ -803,7 +803,7 @@
 			<span class="kit-label">{S.kDanger}</span>
 			{#each ['', 'is-hover', 'is-focus', 'dis'] as st (st)}
 				<Button variant="danger" class={st === 'dis' ? '' : st} disabled={st === 'dis'}
-					>{S.deleteDevice}</Button
+					>{S.deleteExtension}</Button
 				>
 			{/each}
 			<span class="kit-label">{S.kSm}</span>
@@ -915,7 +915,7 @@
 					/>{/snippet}
 			</Field>
 			<Field label={S.lSearch}>
-				{#snippet children(f)}<SearchField id={f.id} label={S.searchDevices} />{/snippet}
+				{#snippet children(f)}<SearchField id={f.id} label={S.searchExtensions} />{/snippet}
 			</Field>
 			<Field label={S.lSmallSelect}>
 				{#snippet children(f)}<span class="kit-row kit-flush"
@@ -948,7 +948,7 @@
 		</div>
 		<div class="kit-stack">
 			<ChoiceList
-				label={S.enrollMode}
+				label={S.ringStrategy}
 				bind:value={mode}
 				choices={[
 					{ value: 'approval', title: S.approval, description: S.approvalDesc },
@@ -1000,8 +1000,8 @@
 				bind:value={tabA}
 				tabs={[
 					{ id: 'overview', label: S.overview },
-					{ id: 'hardware', label: S.hardwareHover },
-					{ id: 'metrics', label: S.metricsFocus }
+					{ id: 'forwarding', label: S.forwardingHover },
+					{ id: 'phones', label: S.phonesFocus }
 				]}
 			/>
 		</div>
@@ -1011,7 +1011,7 @@
 				bind:value={tabB}
 				tabs={[
 					{ id: 'overview', label: S.overviewFocus },
-					{ id: 'hardware', label: S.hardware }
+					{ id: 'forwarding', label: S.forwarding }
 				]}
 			/>
 		</div>
@@ -1021,7 +1021,7 @@
 		<h2>{S.toolbar}</h2>
 		<div class="kit-stack">
 			<Toolbar>
-				{#snippet search()}<SearchField label={S.search} placeholder={S.searchDevices} />{/snippet}
+				{#snippet search()}<SearchField label={S.search} placeholder={S.searchExtensions} />{/snippet}
 				<SegmentedFilter
 					label={S.status}
 					value="all"
@@ -1042,9 +1042,9 @@
 		<h2>{S.table}</h2>
 		<div class="kit-stack">
 			<Table
-				label={S.devices}
-				rows={devRows}
-				columns={devColumns}
+				label={S.extensions}
+				rows={extensionRows}
+				columns={extensionColumns}
 				key={(r) => r.id}
 				bind:sort
 				rowClass={(r) => r.id === '202' && 'selected'}
@@ -1124,7 +1124,7 @@
 			<code>{S.cValue}</code>
 			<span class="kit-label">{S.ddVersion}</span>
 			<span class="kit-sample"
-				><Version version="v1.4.2" /><span class="text-muted">{S.client} <Version version="1.4.2" /></span
+				><Version version="v1.4.2" /><span class="text-muted">{S.firmware} <Version version="1.4.2" /></span
 				></span
 			>
 			<code>{S.cVersion}</code>
@@ -1170,17 +1170,17 @@
 			<code>{S.cNumbers}</code>
 		</div>
 
-		<h3 class="kit-h3">{S.enrollment}</h3>
+		<h3 class="kit-h3">{S.pendingPhone}</h3>
 		<div class="kit-stack">
-			<Table label={S.enrollment} rows={regRows} columns={regColumns} key={(r) => r.id} />
+			<Table label={S.pendingPhone} rows={pendingRows} columns={pendingColumns} key={(r) => r.id} />
 		</div>
-		<h3 class="kit-h3">{S.aDevice}</h3>
+		<h3 class="kit-h3">{S.anExtension}</h3>
 		<div class="kit-stack">
-			<Table label={S.aDevice} rows={deviceRows} columns={deviceColumns} key={(r) => r.id} />
+			<Table label={S.anExtension} rows={detailRows} columns={detailColumns} key={(r) => r.id} />
 		</div>
 		<h3 class="kit-h3">{S.numbersTable}</h3>
 		<div class="kit-stack">
-			<Table label={S.sessions} rows={numRows} columns={numColumns} key={(r) => r.dev} />
+			<Table label={S.calls} rows={numRows} columns={numColumns} key={(r) => r.caller} />
 		</div>
 	</section>
 
@@ -1385,7 +1385,7 @@
 		</div>
 		<div class="kit-stack">
 			<ShareBar
-				label={S.devicesShare}
+				label={S.extensionsShare}
 				parts={[
 					{ value: 21, label: S.online, tone: 'ok' },
 					{ value: 9, label: S.offline, tone: 'muted' },
@@ -1426,7 +1426,7 @@
 		<h2>{S.lists}</h2>
 		<div class="kit-stack">
 			<RowList>
-				<ListRow title={S.enrollments} sub={S.enrollmentsSub} count={3} href="#x-lists" />
+				<ListRow title={S.missedCalls} sub={S.missedCallsSub} count={3} href="#x-lists" />
 				<ListRow title={S.helpRequests} sub={S.helpSub} count={1} mark="danger" href="#x-lists" />
 				<ListRow title={S.buttonRow} sub={S.buttonRowSub} mark="info" onclick={() => {}} />
 				<ListRow
@@ -1459,8 +1459,8 @@
 		<h2>{S.tableStates}</h2>
 		<div class="kit-stack">
 			<Table
-				label={S.devices}
-				rows={devRows}
+				label={S.extensions}
+				rows={extensionRows}
 				columns={selColumns}
 				key={(r) => r.id}
 				bind:sort
@@ -1472,24 +1472,24 @@
 		</div>
 		<div class="kit-stack">
 			<Table
-				label={S.devices}
+				label={S.extensions}
 				rows={[]}
-				columns={devColumns}
+				columns={extensionColumns}
 				key={(r) => r.id}
 				loading
-				loadingText={S.loadingDevices}
+				loadingText={S.loadingExtensions}
 			/>
 		</div>
 		<div class="kit-stack">
-			<Table label={S.devices} rows={[]} columns={devColumns} key={(r) => r.id} emptyText={S.noDevices} />
+			<Table label={S.extensions} rows={[]} columns={extensionColumns} key={(r) => r.id} emptyText={S.noExtensions} />
 		</div>
 		<div class="kit-stack">
 			<Table
-				label={S.devices}
+				label={S.extensions}
 				rows={[]}
-				columns={devColumns}
+				columns={extensionColumns}
 				key={(r) => r.id}
-				error={S.couldNotLoadDevices}
+				error={S.couldNotLoadExtensions}
 				onretry={() => {}}
 			/>
 		</div>
@@ -1634,7 +1634,7 @@
 
 {#if wideOpen}
 	<Sheet title={S.wideTitle} subtitle={S.wideSub} wide status="" onclose={() => (wideOpen = false)}>
-		<Table label={S.devices} rows={devRows} columns={devColumns} key={(r) => r.id} />
+		<Table label={S.extensions} rows={extensionRows} columns={extensionColumns} key={(r) => r.id} />
 		{#snippet footer()}
 			<Button class="sheet-footer-start" onclick={() => (wideOpen = false)}>{S.cancel}</Button>
 			<Button variant="primary" onclick={() => (wideOpen = false)}>{S.save}</Button>
@@ -1646,7 +1646,7 @@
 	<Dialog title={S.dialogTitle} message={S.dialogMessage} onclose={() => (dialogOpen = false)}>
 		{#snippet footer()}
 			<Button onclick={() => (dialogOpen = false)}>{S.cancel}</Button>
-			<Button variant="danger" onclick={() => (dialogOpen = false)}>{S.deleteDevice}</Button>
+			<Button variant="danger" onclick={() => (dialogOpen = false)}>{S.deleteExtension}</Button>
 		{/snippet}
 	</Dialog>
 {/if}
