@@ -6411,6 +6411,9 @@
     "overrides_loading": "正在載入…",
     "overrides_title": "有自己設定的裝置和中繼",
     "saved_unchanged": "已儲存，留空則保持不變",
+    "secret_remove": "移除",
+    "secret_remove_title": "{name}：要移除已儲存的值嗎？",
+    "secret_removed": "{name}：已移除。",
     "server_invalid": "請使用主機名或位址，可加埠，例如 stun.example.net:3478。",
     "srtp": "加密語音 (SRTP)",
     "srtp_help": "需要 TLS，因為金鑰隨信令傳送。設為必需時，會拒絕未加密的通話。",
@@ -8807,6 +8810,7 @@
     "state_available": "空閒",
     "state_busy": "通話中",
     "state_logged_out": "已登出",
+    "state_no_device": "已登入，沒有裝置在線",
     "state_on_break": "休息中",
     "state_ringing": "響鈴中",
     "state_wrap_up": "話後處理",
@@ -10934,7 +10938,8 @@
     "rate_limited": "伺服器暫時拒絕要求：來自你帳戶的要求過多。{seconds} 秒後再次嘗試。",
     "rate_limited_address": "伺服器暫時拒絕要求：來自你網路位址（其他人也可能共用）的要求過多。{seconds} 秒後再次嘗試。",
     "skip_to_content": "跳至主要內容",
-    "start_failed": "主控台無法啟動。"
+    "start_failed": "主控台無法啟動。",
+    "unreachable": "無法連線到伺服器。{seconds} 秒後再次嘗試。"
   },
   "sites": {
     "action_failed": "操作失敗，請再試一次。",

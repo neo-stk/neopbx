@@ -6411,6 +6411,9 @@
     "overrides_loading": "Cargando…",
     "overrides_title": "Dispositivos y troncales con ajustes propios",
     "saved_unchanged": "Guardado; déjalo vacío para conservarlo",
+    "secret_remove": "Quitar",
+    "secret_remove_title": "{name}: ¿quitar el valor guardado?",
+    "secret_removed": "{name}: quitado.",
     "server_invalid": "Usa un nombre de host o una dirección con puerto opcional, por ejemplo stun.example.net:3478.",
     "srtp": "Audio cifrado (SRTP)",
     "srtp_help": "Necesita TLS, porque las claves viajan en la señalización. Obligatorio rechaza las llamadas sin cifrado.",
@@ -8807,6 +8810,7 @@
     "state_available": "Libre",
     "state_busy": "En llamada",
     "state_logged_out": "Sin sesión",
+    "state_no_device": "Con sesión iniciada, ningún dispositivo en línea",
     "state_on_break": "En pausa",
     "state_ringing": "Sonando",
     "state_wrap_up": "Tareas posteriores",
@@ -10934,7 +10938,8 @@
     "rate_limited": "El servidor rechaza solicitudes por un momento: llegaron demasiadas desde tu cuenta. Próximo intento en {seconds} s.",
     "rate_limited_address": "El servidor rechaza solicitudes por un momento: llegaron demasiadas desde tu dirección de red, que otras personas pueden compartir. Próximo intento en {seconds} s.",
     "skip_to_content": "Ir al contenido principal",
-    "start_failed": "No se pudo iniciar la consola."
+    "start_failed": "No se pudo iniciar la consola.",
+    "unreachable": "No se pudo conectar con el servidor. Próximo intento en {seconds} s."
   },
   "sites": {
     "action_failed": "No ha funcionado. Inténtalo de nuevo.",

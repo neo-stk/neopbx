@@ -14,7 +14,8 @@ import {
 	moveAgent,
 	splitList,
 	usesSkills,
-	waitedSeconds
+	waitedSeconds,
+	ownQueueStateKey
 } from '../../../src/lib/queues/queues.ts';
 
 const counters = {
@@ -251,5 +252,14 @@ describe('the helpers', () => {
 		expect(splitList(' a, ,b ,')).toEqual(['a', 'b']);
 		expect(usesSkills('skills_round_robin')).toBe(true);
 		expect(usesSkills('round_robin')).toBe(false);
+	});
+});
+
+describe('own queue row (#2117)', () => {
+	test('logged in without a device online says so, not "Logged out" next to Log out', () => {
+		expect(ownQueueStateKey({ logged_in: true, state: 'logged_out' })).toBe('queues.state_no_device');
+		expect(ownQueueStateKey({ logged_in: true, state: 'available' })).toBe('queues.state_available');
+		expect(ownQueueStateKey({ logged_in: true, state: null })).toBe('queues.logged_in');
+		expect(ownQueueStateKey({ logged_in: false, state: 'logged_out' })).toBe('switchboard.agent_off');
 	});
 });

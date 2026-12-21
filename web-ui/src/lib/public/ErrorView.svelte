@@ -11,6 +11,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { link } from '#lib/nav.ts';
 	import { pageKept } from '#lib/state/keep-page.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
@@ -41,7 +42,7 @@
 		user = null,
 		standalone = false,
 		appName = '',
-		home = '/',
+		home = link('/'),
 		homeText = ''
 	}: Props = $props();
 
@@ -100,7 +101,7 @@
 					>
 				{:else}
 					<Button
-						href="/login"
+						href={link('/login')}
 						variant={kind === 'server_error' || kind === 'connection' ? 'secondary' : 'primary'}
 						>{t('errors.go_sign_in')}</Button
 					>

@@ -6411,6 +6411,9 @@
     "overrides_loading": "Laden…",
     "overrides_title": "Apparaten en trunks met eigen instellingen",
     "saved_unchanged": "Opgeslagen, laat leeg om te houden",
+    "secret_remove": "Verwijderen",
+    "secret_remove_title": "{name}: opgeslagen waarde verwijderen?",
+    "secret_removed": "{name}: verwijderd.",
     "server_invalid": "Gebruik een hostnaam of adres met een optionele poort, zoals stun.example.net:3478.",
     "srtp": "Versleutelde audio (SRTP)",
     "srtp_help": "Vereist TLS, omdat de sleutels in de signalering meereizen. Verplicht weigert gesprekken zonder versleuteling.",
@@ -8807,6 +8810,7 @@
     "state_available": "Vrij",
     "state_busy": "In gesprek",
     "state_logged_out": "Afgemeld",
+    "state_no_device": "Aangemeld, geen apparaat online",
     "state_on_break": "Pauze",
     "state_ringing": "Gaat over",
     "state_wrap_up": "Nawerk",
@@ -10934,7 +10938,8 @@
     "rate_limited": "De server weigert even verzoeken: er kwamen er te veel van je account. Volgende poging over {seconds} s.",
     "rate_limited_address": "De server weigert even verzoeken: er kwamen er te veel van je netwerkadres, dat anderen kunnen delen. Volgende poging over {seconds} s.",
     "skip_to_content": "Naar de hoofdinhoud",
-    "start_failed": "De console kon niet starten."
+    "start_failed": "De console kon niet starten.",
+    "unreachable": "De server is niet bereikbaar. Volgende poging over {seconds} s."
   },
   "sites": {
     "action_failed": "Dat is niet gelukt. Probeer het opnieuw.",

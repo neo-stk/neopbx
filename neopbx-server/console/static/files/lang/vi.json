@@ -6411,6 +6411,9 @@
     "overrides_loading": "Đang tải…",
     "overrides_title": "Thiết bị và trunk có cài đặt riêng",
     "saved_unchanged": "Đã lưu, để trống để giữ nguyên",
+    "secret_remove": "Xóa",
+    "secret_remove_title": "{name}: xóa giá trị đã lưu?",
+    "secret_removed": "{name}: đã xóa.",
     "server_invalid": "Dùng tên máy chủ hoặc địa chỉ kèm cổng tùy chọn, ví dụ stun.example.net:3478.",
     "srtp": "Âm thanh mã hóa (SRTP)",
     "srtp_help": "Cần TLS, vì khóa được gửi trong báo hiệu. Bắt buộc sẽ từ chối cuộc gọi không mã hóa.",
@@ -8807,6 +8810,7 @@
     "state_available": "Rảnh",
     "state_busy": "Đang gọi",
     "state_logged_out": "Đã đăng xuất",
+    "state_no_device": "Đã đăng nhập, không có thiết bị trực tuyến",
     "state_on_break": "Đang nghỉ",
     "state_ringing": "Đang đổ chuông",
     "state_wrap_up": "Xử lý sau cuộc gọi",
@@ -10934,7 +10938,8 @@
     "rate_limited": "Máy chủ tạm thời từ chối yêu cầu: có quá nhiều yêu cầu từ tài khoản của bạn. Thử lại sau {seconds} giây.",
     "rate_limited_address": "Máy chủ tạm thời từ chối yêu cầu: có quá nhiều yêu cầu từ địa chỉ mạng của bạn, mà người khác có thể dùng chung. Thử lại sau {seconds} giây.",
     "skip_to_content": "Chuyển đến nội dung chính",
-    "start_failed": "Không thể khởi động bảng điều khiển."
+    "start_failed": "Không thể khởi động bảng điều khiển.",
+    "unreachable": "Không kết nối được máy chủ. Thử lại sau {seconds} giây."
   },
   "sites": {
     "action_failed": "Không thành công. Hãy thử lại.",

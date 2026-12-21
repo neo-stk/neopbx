@@ -469,6 +469,57 @@ func TestSIGHUPReloadsTheLanguages(t *testing.T) {
 	}
 }
 
+// SIGHUP applies a new default language: a request that names none gets
+// it without a restart (#23).
+func TestSIGHUPAppliesTheDefaultLanguage(t *testing.T) {
+	isolate(t)
+	files := t.TempDir()
+	lang := filepath.Join(files, "lang")
+	if err := os.MkdirAll(lang, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"en", "de"} {
+		if err := os.WriteFile(filepath.Join(lang, code+".json"), []byte(`{"a":"A"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("NEOPBX_STATIC_DIR", files)
+	t.Setenv("NEOPBX_DEFAULT_LANGUAGE", "en")
+	addr, _, stop, exit := startServer(t)
+	defer func() {
+		close(stop)
+		waitExit(t, exit)
+	}()
+	def := func() string {
+		res, err := http.Get("http://" + addr + "/api/i18n/languages")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var body struct {
+			Data struct {
+				Default string `json:"default"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(res.Body).Decode(&body)
+		return body.Data.Default
+	}
+	if got := def(); got != "en" {
+		t.Fatalf("default %q at the start", got)
+	}
+	t.Setenv("NEOPBX_DEFAULT_LANGUAGE", "de")
+	if err := syscall.Kill(os.Getpid(), syscall.SIGHUP); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for def() != "de" {
+		if time.Now().After(deadline) {
+			t.Fatal("the default language is still the old one after SIGHUP")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 // The data folder holds the secret whatever the database is, so the start
 // makes it also when the database is not a SQLite file in it.
 func TestTheStartMakesTheDataFolderWhateverTheDatabase(t *testing.T) {

@@ -6411,6 +6411,9 @@
     "overrides_loading": "Indlæser…",
     "overrides_title": "Enheder og trunks med egne indstillinger",
     "saved_unchanged": "Gemt, lad være tom for at beholde",
+    "secret_remove": "Fjern",
+    "secret_remove_title": "{name}: fjern den gemte værdi?",
+    "secret_removed": "{name}: fjernet.",
     "server_invalid": "Brug et værtsnavn eller en adresse med valgfri port, fx stun.example.net:3478.",
     "srtp": "Krypteret lyd (SRTP)",
     "srtp_help": "Kræver TLS, fordi nøglerne sendes i signaleringen. Påkrævet afviser opkald uden kryptering.",
@@ -8807,6 +8810,7 @@
     "state_available": "Ledig",
     "state_busy": "I samtale",
     "state_logged_out": "Logget ud",
+    "state_no_device": "Logget ind, ingen enhed online",
     "state_on_break": "På pause",
     "state_ringing": "Ringer",
     "state_wrap_up": "Efterbehandling",
@@ -10934,7 +10938,8 @@
     "rate_limited": "Serveren afviser forespørgsler et øjeblik: der kom for mange fra din konto. Næste forsøg om {seconds} s.",
     "rate_limited_address": "Serveren afviser forespørgsler et øjeblik: der kom for mange fra din netværksadresse, som andre måske deler. Næste forsøg om {seconds} s.",
     "skip_to_content": "Gå til hovedindholdet",
-    "start_failed": "Konsollen kunne ikke starte."
+    "start_failed": "Konsollen kunne ikke starte.",
+    "unreachable": "Serveren kunne ikke nås. Næste forsøg om {seconds} s."
   },
   "sites": {
     "action_failed": "Det lykkedes ikke. Prøv igen.",

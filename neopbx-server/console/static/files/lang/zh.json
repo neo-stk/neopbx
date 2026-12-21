@@ -6411,6 +6411,9 @@
     "overrides_loading": "正在加载…",
     "overrides_title": "有自己设置的设备和中继",
     "saved_unchanged": "已保存，留空则保持不变",
+    "secret_remove": "移除",
+    "secret_remove_title": "{name}：要移除已保存的值吗？",
+    "secret_removed": "{name}：已移除。",
     "server_invalid": "请使用主机名或地址，可加端口，例如 stun.example.net:3478。",
     "srtp": "加密语音 (SRTP)",
     "srtp_help": "需要 TLS，因为密钥随信令传送。设为必需时，会拒绝未加密的通话。",
@@ -8807,6 +8810,7 @@
     "state_available": "空闲",
     "state_busy": "通话中",
     "state_logged_out": "已登出",
+    "state_no_device": "已登录，没有设备在线",
     "state_on_break": "休息中",
     "state_ringing": "振铃中",
     "state_wrap_up": "话后处理",
@@ -10934,7 +10938,8 @@
     "rate_limited": "服务器暂时拒绝请求：来自你账户的请求过多。{seconds} 秒后再次尝试。",
     "rate_limited_address": "服务器暂时拒绝请求：来自你网络地址（其他人也可能共用）的请求过多。{seconds} 秒后再次尝试。",
     "skip_to_content": "跳到主要内容",
-    "start_failed": "控制台无法启动。"
+    "start_failed": "控制台无法启动。",
+    "unreachable": "无法连接到服务器。{seconds} 秒后再次尝试。"
   },
   "sites": {
     "action_failed": "操作失败，请重试。",

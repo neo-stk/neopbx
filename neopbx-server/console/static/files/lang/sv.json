@@ -6411,6 +6411,9 @@
     "overrides_loading": "Läser in…",
     "overrides_title": "Enheter och trunkar med egna inställningar",
     "saved_unchanged": "Sparat, lämna tomt för att behålla",
+    "secret_remove": "Ta bort",
+    "secret_remove_title": "{name}: ta bort det sparade värdet?",
+    "secret_removed": "{name}: borttaget.",
     "server_invalid": "Använd ett värdnamn eller en adress med valfri port, till exempel stun.example.net:3478.",
     "srtp": "Krypterat ljud (SRTP)",
     "srtp_help": "Kräver TLS, eftersom nycklarna skickas i signaleringen. Obligatoriskt avvisar samtal utan kryptering.",
@@ -8807,6 +8810,7 @@
     "state_available": "Ledig",
     "state_busy": "I samtal",
     "state_logged_out": "Utloggad",
+    "state_no_device": "Inloggad, ingen enhet online",
     "state_on_break": "Paus",
     "state_ringing": "Ringer",
     "state_wrap_up": "Efterarbete",
@@ -10934,7 +10938,8 @@
     "rate_limited": "Servern avvisar förfrågningar en stund: det kom för många från ditt konto. Nästa försök om {seconds} s.",
     "rate_limited_address": "Servern avvisar förfrågningar en stund: det kom för många från din nätverksadress, som andra kan dela. Nästa försök om {seconds} s.",
     "skip_to_content": "Hoppa till huvudinnehållet",
-    "start_failed": "Konsolen kunde inte starta."
+    "start_failed": "Konsolen kunde inte starta.",
+    "unreachable": "Det gick inte att nå servern. Nästa försök om {seconds} s."
   },
   "sites": {
     "action_failed": "Det gick inte. Försök igen.",

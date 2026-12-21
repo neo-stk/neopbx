@@ -6411,6 +6411,9 @@
     "overrides_loading": "Memuat…",
     "overrides_title": "Perangkat dan trunk dengan pengaturan sendiri",
     "saved_unchanged": "Tersimpan, biarkan kosong untuk mempertahankan",
+    "secret_remove": "Hapus",
+    "secret_remove_title": "{name}: hapus nilai yang tersimpan?",
+    "secret_removed": "{name}: dihapus.",
     "server_invalid": "Gunakan nama host atau alamat dengan port opsional, misalnya stun.example.net:3478.",
     "srtp": "Audio terenkripsi (SRTP)",
     "srtp_help": "Butuh TLS, karena kuncinya dikirim lewat pensinyalan. Wajib menolak panggilan tanpa enkripsi.",
@@ -8807,6 +8810,7 @@
     "state_available": "Bebas",
     "state_busy": "Dalam panggilan",
     "state_logged_out": "Keluar",
+    "state_no_device": "Masuk, tidak ada perangkat yang online",
     "state_on_break": "Istirahat",
     "state_ringing": "Berdering",
     "state_wrap_up": "Pekerjaan pasca panggilan",
@@ -10934,7 +10938,8 @@
     "rate_limited": "Server menolak permintaan sebentar: terlalu banyak datang dari akun Anda. Coba lagi dalam {seconds} dtk.",
     "rate_limited_address": "Server menolak permintaan sebentar: terlalu banyak datang dari alamat jaringan Anda, yang mungkin dipakai bersama orang lain. Coba lagi dalam {seconds} dtk.",
     "skip_to_content": "Langsung ke konten utama",
-    "start_failed": "Konsol tidak dapat dimulai."
+    "start_failed": "Konsol tidak dapat dimulai.",
+    "unreachable": "Tidak dapat menjangkau server. Coba lagi dalam {seconds} dtk."
   },
   "sites": {
     "action_failed": "Tidak berhasil. Coba lagi.",

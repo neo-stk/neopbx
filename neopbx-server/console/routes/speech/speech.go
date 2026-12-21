@@ -13,11 +13,13 @@ package speech
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -41,6 +43,80 @@ type handlers struct {
 	d        *kit.Deps
 	svc      *transcripts.Service
 	requests *limits.Limiter
+	reads    *readLog
+}
+
+// readWindow is how long one person's reads of one transcript count as one
+// read in the audit log. The transcript panel reads the result again every
+// few seconds while a summary is made; each read would otherwise write an
+// entry of its own (#631).
+const readWindow = 10 * time.Minute
+
+// readLog remembers when a person's read of a transcript was last written
+// to the audit log. It lives in memory: after a restart the next read is
+// written again.
+type readLog struct {
+	mu   sync.Mutex
+	now  func() time.Time
+	last map[string]time.Time
+}
+
+func newReadLog(now func() time.Time) *readLog {
+	if now == nil {
+		now = time.Now
+	}
+	return &readLog{now: now, last: map[string]time.Time{}}
+}
+
+// due tells whether a read under key must be written now.
+func (l *readLog) due(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	at, ok := l.last[key]
+	return !ok || l.now().Sub(at) >= readWindow
+}
+
+// readLogMax bounds the memory. Forgetting a read only writes the next one
+// again, so a full log starts over instead of growing.
+const readLogMax = 4096
+
+// written notes a read that went into the audit log, and forgets the ones
+// older than the window once the map grows, or all of them when it is
+// still full.
+func (l *readLog) written(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	if len(l.last) >= readLogMax {
+		for k, at := range l.last {
+			if now.Sub(at) >= readWindow {
+				delete(l.last, k)
+			}
+		}
+		if len(l.last) >= readLogMax {
+			clear(l.last)
+		}
+	}
+	l.last[key] = now
+}
+
+// readKey is what counts as the same read: the person, the admin behind
+// Sign in as, the session, app session or token, the address the entry
+// records, and the transcript. A read from another session, token or
+// address is written on its own.
+func readKey(r *http.Request, actor auditlog.Actor, source, id string) string {
+	cred := ""
+	if p := authn.From(r); p != nil {
+		switch {
+		case p.Token != nil:
+			cred = "token " + p.Token.ID
+		case p.App != nil:
+			cred = "app " + p.App.ID
+		case p.Session != nil:
+			cred = "session " + strconv.FormatInt(p.Session.ID, 10)
+		}
+	}
+	return fmt.Sprintf("%d\x00%d\x00%s\x00%s\x00%s\x00%s\x00%s", actor.ID, actor.ImpersonatorID, actor.Via, cred, actor.IP, source, id)
 }
 
 // Register adds the group's routes.
@@ -55,7 +131,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 			return map[string]any{"success": false, "error": kit.T(r, "api_errors.speech_rate_limited", nil), "code": "speech_rate_limited"}
 		},
 	})
-	h := &handlers{d: d, svc: d.Speech, requests: requests}
+	h := &handlers{d: d, svc: d.Speech, requests: requests, reads: newReadLog(a.Now)}
 	config := d.RequirePermission("server.config")
 	auth := d.RequireAuth
 	d.Router.Get("/api/speech/settings", h.getSettings, config)
@@ -503,12 +579,17 @@ func (h *handlers) answer(w http.ResponseWriter, r *http.Request, source, id str
 		return
 	}
 	// Reading a transcript is listening to the call: it is written down
-	// like playing a recording.
+	// like playing a recording, once per person, transcript and readWindow.
 	if audit && res.Text != "" {
-		if err := auditlog.Write(r.Context(), h.d.Store, authn.Actor(r), auditlog.Entry{Action: "speech.transcript_read",
-			TargetType: source, TargetID: id, DepartmentID: dept}); err != nil {
-			routeutil.Internal(w, r, "audit", err)
-			return
+		actor := authn.Actor(r)
+		key := readKey(r, actor, source, id)
+		if h.reads.due(key) {
+			if err := auditlog.Write(r.Context(), h.d.Store, actor, auditlog.Entry{Action: "speech.transcript_read",
+				TargetType: source, TargetID: id, DepartmentID: dept}); err != nil {
+				routeutil.Internal(w, r, "audit", err)
+				return
+			}
+			h.reads.written(key)
 		}
 	}
 	httpx.WriteJSON(w, r, status, map[string]any{"success": true, "data": res})

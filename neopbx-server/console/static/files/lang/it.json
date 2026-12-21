@@ -6411,6 +6411,9 @@
     "overrides_loading": "Caricamento…",
     "overrides_title": "Dispositivi e trunk con impostazioni proprie",
     "saved_unchanged": "Salvato, lascia vuoto per mantenerlo",
+    "secret_remove": "Rimuovi",
+    "secret_remove_title": "{name}: rimuovere il valore salvato?",
+    "secret_removed": "{name}: rimosso.",
     "server_invalid": "Usa un nome host o un indirizzo con porta facoltativa, ad esempio stun.example.net:3478.",
     "srtp": "Audio cifrato (SRTP)",
     "srtp_help": "Richiede TLS, perché le chiavi viaggiano nella segnalazione. Obbligatorio rifiuta le chiamate senza cifratura.",
@@ -8807,6 +8810,7 @@
     "state_available": "Libero",
     "state_busy": "In chiamata",
     "state_logged_out": "Disconnesso",
+    "state_no_device": "Connesso, nessun dispositivo online",
     "state_on_break": "In pausa",
     "state_ringing": "Squilla",
     "state_wrap_up": "Post-chiamata",
@@ -10934,7 +10938,8 @@
     "rate_limited": "Il server rifiuta le richieste per un momento: dal tuo account ne sono arrivate troppe. Prossimo tentativo tra {seconds} s.",
     "rate_limited_address": "Il server rifiuta le richieste per un momento: dal tuo indirizzo di rete, che altri possono condividere, ne sono arrivate troppe. Prossimo tentativo tra {seconds} s.",
     "skip_to_content": "Vai al contenuto principale",
-    "start_failed": "Impossibile avviare la console."
+    "start_failed": "Impossibile avviare la console.",
+    "unreachable": "Impossibile raggiungere il server. Prossimo tentativo tra {seconds} s."
   },
   "sites": {
     "action_failed": "Non ha funzionato. Riprova.",

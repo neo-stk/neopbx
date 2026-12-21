@@ -54,6 +54,17 @@ export const AGENT_STATE_KEY: Record<AgentState, string> = {
 	logged_out: 'queues.state_logged_out'
 };
 
+/**
+ * What one's own row of a queue says. The login comes first: logged in
+ * while the queue engine says logged_out means that no device of the
+ * agent is online, not that the agent logged out (#2117).
+ */
+export function ownQueueStateKey(q: { logged_in: boolean; state: string | null }): string {
+	if (!q.logged_in) return 'switchboard.agent_off';
+	if (q.state === 'logged_out') return 'queues.state_no_device';
+	return (q.state && AGENT_STATE_KEY[q.state as AgentState]) || 'queues.logged_in';
+}
+
 export const AGENT_STATE_TONE: Record<AgentState, 'good' | 'waiting' | 'neutral' | 'warning'> = {
 	available: 'good',
 	ringing: 'waiting',

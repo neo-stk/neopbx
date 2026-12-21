@@ -4,7 +4,9 @@
   frame in the shell's shape (no text: the strings are not there yet);
   when it fails, one sentence and Try again. Refused for the server's rate
   limit (429), it says so with the wait from Retry-After and tries again by
-  itself then (#802). Nobody signed in: the sign-in page, with the way back
+  itself then (#802). Without an answer from the server it says the server
+  cannot be reached and tries again by itself, with a growing pause (#974).
+  Nobody signed in: the sign-in page, with the way back
   here.
 -->
 <script lang="ts">
@@ -14,13 +16,14 @@
 	import { page } from '$app/state';
 	import { ApiError } from '#lib/api/client.ts';
 	import { savedLanguage, tf } from '#lib/i18n/i18n.svelte.ts';
-	import { loadingConsoleText, rateLimitedText } from '#lib/i18n/loading.ts';
+	import { loadingConsoleText, rateLimitedText, unreachableText } from '#lib/i18n/loading.ts';
 	import { appPath } from '#lib/nav.ts';
 	import {
 		session,
 		sectionDenied,
 		startRefusedByAddress,
 		startRefusedFor,
+		startUnreachableFor,
 		startSession
 	} from '#lib/state/session.svelte.ts';
 	import { initPresence } from '#lib/state/presence.svelte.ts';
@@ -35,13 +38,17 @@
 
 	let starting = $state(false);
 	let again: ReturnType<typeof setTimeout> | undefined;
+	/** Failed tries in a row without an answer: the pause before the next grows with them (#974) */
+	let unanswered = 0;
 
 	async function start() {
 		clearTimeout(again);
 		starting = true;
-		session.error = null;
+		// The last sentence stays while it tries again, so the screen does not flash
 		try {
 			await startSession();
+			session.error = null;
+			unanswered = 0;
 			const boot = session.raw;
 			if (boot) initTheme(boot.branding.theme_mode, boot.palettes, boot.user.theme);
 			initPresence();
@@ -60,6 +67,18 @@
 					{ seconds: wait }
 				);
 				again = setTimeout(() => void start(), wait * 1000);
+				return;
+			}
+			// No answer from the server: say so and try again by itself, with a growing pause (#974)
+			const pause = startUnreachableFor(err, unanswered);
+			if (pause !== null) {
+				unanswered++;
+				session.error = tf(
+					'shell.unreachable',
+					unreachableText(savedLanguage(), globalThis.navigator?.languages ?? [], pause),
+					{ seconds: pause }
+				);
+				again = setTimeout(() => void start(), pause * 1000);
 				return;
 			}
 			const failed = tf('shell.start_failed', 'The console could not start.');

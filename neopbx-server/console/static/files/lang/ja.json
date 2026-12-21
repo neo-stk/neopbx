@@ -6411,6 +6411,9 @@
     "overrides_loading": "読み込み中…",
     "overrides_title": "独自の設定を持つデバイスとトランク",
     "saved_unchanged": "保存済み。変えないなら空欄のまま",
+    "secret_remove": "削除",
+    "secret_remove_title": "{name}: 保存された値を削除しますか？",
+    "secret_removed": "{name}: 削除しました。",
     "server_invalid": "ホスト名またはアドレスと任意のポートを使ってください (例: stun.example.net:3478)。",
     "srtp": "暗号化音声 (SRTP)",
     "srtp_help": "鍵がシグナリングで送られるため TLS が必要です。必須にすると暗号化なしの通話を拒否します。",
@@ -8807,6 +8810,7 @@
     "state_available": "空き",
     "state_busy": "通話中",
     "state_logged_out": "ログアウト中",
+    "state_no_device": "ログイン中、オンラインのデバイスなし",
     "state_on_break": "休憩中",
     "state_ringing": "呼び出し中",
     "state_wrap_up": "後処理中",
@@ -10934,7 +10938,8 @@
     "rate_limited": "サーバーがしばらくリクエストを拒否しています。あなたのアカウントからのリクエストが多すぎました。{seconds} 秒後にもう一度試します。",
     "rate_limited_address": "サーバーがしばらくリクエストを拒否しています。ほかの人と共有している可能性があるあなたのネットワークアドレスからのリクエストが多すぎました。{seconds} 秒後にもう一度試します。",
     "skip_to_content": "メインコンテンツへ移動",
-    "start_failed": "コンソールを起動できませんでした。"
+    "start_failed": "コンソールを起動できませんでした。",
+    "unreachable": "サーバーに接続できませんでした。{seconds} 秒後にもう一度試します。"
   },
   "sites": {
     "action_failed": "うまくいきませんでした。もう一度お試しください。",

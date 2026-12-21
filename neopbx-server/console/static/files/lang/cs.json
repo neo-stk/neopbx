@@ -6411,6 +6411,9 @@
     "overrides_loading": "Načítání…",
     "overrides_title": "Zařízení a trunky s vlastním nastavením",
     "saved_unchanged": "Uloženo, nech prázdné pro ponechání",
+    "secret_remove": "Odebrat",
+    "secret_remove_title": "{name}: odebrat uloženou hodnotu?",
+    "secret_removed": "{name}: odebráno.",
     "server_invalid": "Použij název hostitele nebo adresu s volitelným portem, například stun.example.net:3478.",
     "srtp": "Šifrovaný zvuk (SRTP)",
     "srtp_help": "Potřebuje TLS, protože klíče putují v signalizaci. Povinné odmítne hovory bez šifrování.",
@@ -8807,6 +8810,7 @@
     "state_available": "Volný",
     "state_busy": "V hovoru",
     "state_logged_out": "Odhlášen",
+    "state_no_device": "Přihlášen, žádné zařízení online",
     "state_on_break": "Přestávka",
     "state_ringing": "Vyzvání",
     "state_wrap_up": "Dokončování",
@@ -10936,7 +10940,8 @@
     "rate_limited": "Server na chvíli odmítá požadavky: z tvého účtu jich přišlo příliš mnoho. Další pokus za {seconds} s.",
     "rate_limited_address": "Server na chvíli odmítá požadavky: z tvé síťové adresy, kterou mohou sdílet i jiní, jich přišlo příliš mnoho. Další pokus za {seconds} s.",
     "skip_to_content": "Přejít na hlavní obsah",
-    "start_failed": "Konzoli se nepodařilo spustit."
+    "start_failed": "Konzoli se nepodařilo spustit.",
+    "unreachable": "Server není dostupný. Další pokus za {seconds} s."
   },
   "sites": {
     "action_failed": "Nepovedlo se to. Zkus to znovu.",

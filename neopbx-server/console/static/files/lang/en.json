@@ -6411,6 +6411,9 @@
     "overrides_loading": "Loading…",
     "overrides_title": "Devices and trunks with their own settings",
     "saved_unchanged": "Saved, leave empty to keep",
+    "secret_remove": "Remove",
+    "secret_remove_title": "{name}: remove the saved value?",
+    "secret_removed": "{name}: removed.",
     "server_invalid": "Use a host name or address with an optional port, such as stun.example.net:3478.",
     "srtp": "Encrypted audio (SRTP)",
     "srtp_help": "Needs TLS, because the keys travel in the signalling. Required refuses calls without encryption.",
@@ -8807,6 +8810,7 @@
     "state_available": "Free",
     "state_busy": "On a call",
     "state_logged_out": "Logged out",
+    "state_no_device": "Logged in, no device online",
     "state_on_break": "On a break",
     "state_ringing": "Ringing",
     "state_wrap_up": "Wrapping up",
@@ -10934,7 +10938,8 @@
     "rate_limited": "The server refuses requests for a moment: too many came from your account. Next try in {seconds} s.",
     "rate_limited_address": "The server refuses requests for a moment: too many came from your network address, which other people may share. Next try in {seconds} s.",
     "skip_to_content": "Skip to main content",
-    "start_failed": "The console could not start."
+    "start_failed": "The console could not start.",
+    "unreachable": "The server cannot be reached. Next try in {seconds} s."
   },
   "sites": {
     "action_failed": "That did not work. Try again.",

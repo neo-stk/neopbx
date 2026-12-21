@@ -6411,6 +6411,9 @@
     "overrides_loading": "Wczytywanie…",
     "overrides_title": "Urządzenia i trunki z własnymi ustawieniami",
     "saved_unchanged": "Zapisano, zostaw puste, aby zachować",
+    "secret_remove": "Usuń",
+    "secret_remove_title": "{name}: usunąć zapisaną wartość?",
+    "secret_removed": "{name}: usunięto.",
     "server_invalid": "Użyj nazwy hosta lub adresu z opcjonalnym portem, np. stun.example.net:3478.",
     "srtp": "Szyfrowany dźwięk (SRTP)",
     "srtp_help": "Wymaga TLS, bo klucze są przesyłane w sygnalizacji. Wymagane odrzuca połączenia bez szyfrowania.",
@@ -8807,6 +8810,7 @@
     "state_available": "Wolny",
     "state_busy": "W rozmowie",
     "state_logged_out": "Wylogowany",
+    "state_no_device": "Zalogowany, brak urządzenia online",
     "state_on_break": "Na przerwie",
     "state_ringing": "Dzwoni",
     "state_wrap_up": "Obsługa po rozmowie",
@@ -10938,7 +10942,8 @@
     "rate_limited": "Serwer chwilowo odrzuca żądania: z twojego konta przyszło ich za dużo. Kolejna próba za {seconds} s.",
     "rate_limited_address": "Serwer chwilowo odrzuca żądania: z twojego adresu sieciowego, który mogą współdzielić inni, przyszło ich za dużo. Kolejna próba za {seconds} s.",
     "skip_to_content": "Przejdź do głównej treści",
-    "start_failed": "Nie udało się uruchomić konsoli."
+    "start_failed": "Nie udało się uruchomić konsoli.",
+    "unreachable": "Nie można połączyć się z serwerem. Kolejna próba za {seconds} s."
   },
   "sites": {
     "action_failed": "Nie udało się. Spróbuj ponownie.",

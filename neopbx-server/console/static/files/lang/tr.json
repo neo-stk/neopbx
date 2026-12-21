@@ -6411,6 +6411,9 @@
     "overrides_loading": "Yükleniyor…",
     "overrides_title": "Kendi ayarları olan cihaz ve hatlar",
     "saved_unchanged": "Kaydedildi, korumak için boş bırak",
+    "secret_remove": "Kaldır",
+    "secret_remove_title": "{name}: kayıtlı değer kaldırılsın mı?",
+    "secret_removed": "{name}: kaldırıldı.",
     "server_invalid": "İsteğe bağlı portla bir ana bilgisayar adı ya da adres kullan, örneğin stun.example.net:3478.",
     "srtp": "Şifreli ses (SRTP)",
     "srtp_help": "TLS gerekir, çünkü anahtarlar sinyalleşmede taşınır. Zorunlu, şifresiz çağrıları reddeder.",
@@ -8807,6 +8810,7 @@
     "state_available": "Boş",
     "state_busy": "Görüşmede",
     "state_logged_out": "Oturum kapalı",
+    "state_no_device": "Oturum açık, çevrimiçi cihaz yok",
     "state_on_break": "Molada",
     "state_ringing": "Çalıyor",
     "state_wrap_up": "Son işlem",
@@ -10934,7 +10938,8 @@
     "rate_limited": "Sunucu istekleri kısa bir süre reddediyor: hesabınızdan çok fazla istek geldi. Sonraki deneme {seconds} sn sonra.",
     "rate_limited_address": "Sunucu istekleri kısa bir süre reddediyor: başkalarının da paylaşabileceği ağ adresinizden çok fazla istek geldi. Sonraki deneme {seconds} sn sonra.",
     "skip_to_content": "Ana içeriğe geç",
-    "start_failed": "Konsol başlatılamadı."
+    "start_failed": "Konsol başlatılamadı.",
+    "unreachable": "Sunucuya ulaşılamadı. Sonraki deneme {seconds} sn sonra."
   },
   "sites": {
     "action_failed": "Olmadı. Yeniden dene.",

@@ -244,6 +244,48 @@ func TestTranscriptsFollowTheRightsOfTheirRecording(t *testing.T) {
 	})
 }
 
+// A transcript panel reads the result again every few seconds while a
+// summary is made: one person's reads of one transcript in one session
+// write one audit entry per ten minutes, not one per read (#631).
+func TestTranscriptReadsAreAuditedOncePerWindow(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		addRecording(t, s, "00000000000000e1", main)
+		readyLocalEngine(t, s, "please call back")
+		owner.do("POST", "/api/speech/recordings/00000000000000e1/transcribe", map[string]any{}).want(t, 202, "transcribe")
+		waitForSpeech(t, "the transcript", func() bool {
+			a := owner.do("GET", "/api/speech/recordings/00000000000000e1", nil)
+			return a.status == 200 && a.data()["transcript_state"] == "done"
+		})
+		reads := func() int {
+			var n int
+			if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action = 'speech.transcript_read' AND target_id = '00000000000000e1'`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		for range 3 {
+			owner.do("GET", "/api/speech/recordings/00000000000000e1", nil).want(t, 200, "read")
+		}
+		if n := reads(); n != 1 {
+			t.Fatalf("%d read entries for one person within the window, want 1", n)
+		}
+		// The same person in another session, from another address, is a read of its own
+		other := s.login("olivia", ownerPassword, "192.0.2.20")
+		other.do("GET", "/api/speech/recordings/00000000000000e1", nil).want(t, 200, "read in another session")
+		if n := reads(); n != 2 {
+			t.Fatalf("%d read entries after a read in another session, want 2", n)
+		}
+		s.clock.Add(10*time.Minute + time.Second)
+		owner.do("GET", "/api/speech/recordings/00000000000000e1", nil).want(t, 200, "read after the window")
+		if n := reads(); n != 3 {
+			t.Fatalf("%d read entries after the window, want 3", n)
+		}
+	})
+}
+
 func TestHealthBeforeProtectingTenThousandTranscripts(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		ctx := t.Context()

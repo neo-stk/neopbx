@@ -285,6 +285,18 @@ export function startRefusedFor(err: unknown): number | null {
 	return typeof wait === 'number' && wait > 0 ? Math.min(Math.ceil(wait), 600) : 30;
 }
 
+/**
+ * The start got no answer: the network failed, or a proxy in front said the
+ * server is down (502, 503, 504). The seconds to the next try, growing
+ * with each failed try (5, 10, 20, 40, then every 60), or null for any
+ * other failure (#974).
+ */
+export function startUnreachableFor(err: unknown, tries: number): number | null {
+	const down =
+		err instanceof TypeError || (err instanceof ApiError && [0, 502, 503, 504].includes(err.status));
+	return down ? Math.min(5 * 2 ** Math.max(0, tries), 60) : null;
+}
+
 /** The refusal counted the requests of a network address, which other people may share (#893) */
 export function startRefusedByAddress(err: unknown): boolean {
 	return (

@@ -6411,6 +6411,9 @@
     "overrides_loading": "Betöltés…",
     "overrides_title": "Saját beállítású eszközök és trunkok",
     "saved_unchanged": "Elmentve, hagyd üresen a megtartáshoz",
+    "secret_remove": "Eltávolítás",
+    "secret_remove_title": "{name}: eltávolítod a mentett értéket?",
+    "secret_removed": "{name}: eltávolítva.",
     "server_invalid": "Használj gépnevet vagy címet opcionális porttal, például stun.example.net:3478.",
     "srtp": "Titkosított hang (SRTP)",
     "srtp_help": "TLS kell hozzá, mert a kulcsok a jelzésben utaznak. A Kötelező elutasítja a titkosítatlan hívásokat.",
@@ -8807,6 +8810,7 @@
     "state_available": "Szabad",
     "state_busy": "Hívásban",
     "state_logged_out": "Kijelentkezve",
+    "state_no_device": "Bejelentkezve, nincs online eszköz",
     "state_on_break": "Szüneten",
     "state_ringing": "Cseng",
     "state_wrap_up": "Utómunka",
@@ -10934,7 +10938,8 @@
     "rate_limited": "A szerver egy ideig elutasítja a kéréseket: túl sok érkezett a fiókodból. Következő próba {seconds} mp múlva.",
     "rate_limited_address": "A szerver egy ideig elutasítja a kéréseket: túl sok érkezett a hálózati címedről, amelyet mások is használhatnak. Következő próba {seconds} mp múlva.",
     "skip_to_content": "Ugrás a fő tartalomhoz",
-    "start_failed": "A konzol nem tudott elindulni."
+    "start_failed": "A konzol nem tudott elindulni.",
+    "unreachable": "A szerver nem érhető el. Következő próba {seconds} mp múlva."
   },
   "sites": {
     "action_failed": "Nem sikerült. Próbáld újra.",

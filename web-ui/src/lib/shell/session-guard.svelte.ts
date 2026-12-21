@@ -28,6 +28,7 @@
  */
 
 import { ApiError, setUnauthorizedHandler } from '#lib/api/client.ts';
+import { appPath, link } from '#lib/nav.ts';
 import { poll } from '#lib/state/live.ts';
 import type { SessionPolicy } from '#lib/api/console.ts';
 import { verifySession, type SessionInfo } from './api.ts';
@@ -91,7 +92,7 @@ export function loginUrl(code: string | null, expired = true): string {
 	if (expired) parts.push('expired=1');
 	parts.push('return=' + encodeURIComponent(location.pathname + location.search));
 	if (code) parts.push('reason=' + encodeURIComponent(code));
-	return '/login?' + parts.join('&');
+	return link('/login?' + parts.join('&'));
 }
 
 /** Tell the other tabs that this session ended */
@@ -109,7 +110,7 @@ export function broadcastExpired(code = 'session_expired'): void {
 }
 
 function onSignInPage(): boolean {
-	return location.pathname.startsWith('/login');
+	return appPath(location.pathname).startsWith('/login');
 }
 
 /** Leave for the sign-in page (once), telling the other tabs first */

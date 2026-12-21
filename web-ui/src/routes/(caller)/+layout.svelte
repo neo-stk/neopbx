@@ -64,7 +64,7 @@
 	import { desktopSystems } from '#lib/desktop/systems.svelte.ts';
 	import { formatClock, formatPhone } from '#lib/i18n/format.ts';
 	import { savedLanguage, t, tf } from '#lib/i18n/i18n.svelte.ts';
-	import { rateLimitedText } from '#lib/i18n/loading.ts';
+	import { rateLimitedText, unreachableText } from '#lib/i18n/loading.ts';
 	import { link } from '#lib/nav.ts';
 	import BrandLogo from '#lib/shell/BrandLogo.svelte';
 	import HelpPanel from '#lib/shell/HelpPanel.svelte';
@@ -93,6 +93,7 @@
 		session,
 		startRefusedByAddress,
 		startRefusedFor,
+		startUnreachableFor,
 		startSession
 	} from '#lib/state/session.svelte.ts';
 	import { initTheme } from '#lib/state/theme.svelte.ts';
@@ -131,13 +132,17 @@
 	/** Starts the caller with everything after a start; set once mounted (onMount) */
 	let launch: () => void = () => void start();
 	let again: ReturnType<typeof setTimeout> | undefined;
+	/** Failed tries in a row without an answer: the pause before the next grows with them (#974) */
+	let unanswered = 0;
 
 	async function start() {
 		clearTimeout(again);
 		starting = true;
-		session.error = null;
+		// The last sentence stays while it tries again, so the screen does not flash
 		try {
 			await startSession();
+			session.error = null;
+			unanswered = 0;
 			const boot = session.raw;
 			if (boot) initTheme(boot.branding.theme_mode, boot.palettes, boot.user.theme);
 			void promptAddressOnce();
@@ -157,6 +162,18 @@
 					{ seconds: wait }
 				);
 				again = setTimeout(() => launch(), wait * 1000);
+				return;
+			}
+			// No answer from the server: say so and try again by itself, with a growing pause (#974)
+			const pause = startUnreachableFor(err, unanswered);
+			if (pause !== null) {
+				unanswered++;
+				session.error = tf(
+					'shell.unreachable',
+					unreachableText(savedLanguage(), globalThis.navigator?.languages ?? [], pause),
+					{ seconds: pause }
+				);
+				again = setTimeout(() => launch(), pause * 1000);
 				return;
 			}
 			session.error = tf('shell.start_failed', 'The console could not start.');

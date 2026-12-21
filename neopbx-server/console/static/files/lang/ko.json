@@ -6411,6 +6411,9 @@
     "overrides_loading": "불러오는 중…",
     "overrides_title": "자체 설정이 있는 기기와 트렁크",
     "saved_unchanged": "저장됨. 유지하려면 비워 두세요",
+    "secret_remove": "삭제",
+    "secret_remove_title": "{name}: 저장된 값을 삭제할까요?",
+    "secret_removed": "{name}: 삭제했습니다.",
     "server_invalid": "호스트 이름이나 주소와 선택적 포트를 쓰세요. 예: stun.example.net:3478",
     "srtp": "암호화 음성(SRTP)",
     "srtp_help": "키가 시그널링으로 전달되므로 TLS가 필요합니다. 필수로 하면 암호화 없는 통화를 거부합니다.",
@@ -8807,6 +8810,7 @@
     "state_available": "여유",
     "state_busy": "통화 중",
     "state_logged_out": "로그아웃됨",
+    "state_no_device": "로그인됨, 온라인 기기 없음",
     "state_on_break": "휴식 중",
     "state_ringing": "울리는 중",
     "state_wrap_up": "후처리 중",
@@ -10934,7 +10938,8 @@
     "rate_limited": "서버가 잠시 요청을 거부하고 있습니다. 계정에서 요청이 너무 많이 왔습니다. {seconds}초 후 다시 시도합니다.",
     "rate_limited_address": "서버가 잠시 요청을 거부하고 있습니다. 다른 사람과 함께 쓸 수 있는 네트워크 주소에서 요청이 너무 많이 왔습니다. {seconds}초 후 다시 시도합니다.",
     "skip_to_content": "본문으로 건너뛰기",
-    "start_failed": "콘솔을 시작할 수 없습니다."
+    "start_failed": "콘솔을 시작할 수 없습니다.",
+    "unreachable": "서버에 연결할 수 없습니다. {seconds}초 후 다시 시도합니다."
   },
   "sites": {
     "action_failed": "실패했습니다. 다시 시도하세요.",
