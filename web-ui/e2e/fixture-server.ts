@@ -179,7 +179,14 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
 }
 
 function staticFile(res: http.ServerResponse, pathname: string): void {
-	const rel = decodeURIComponent(pathname).replace(/^\/+/, '');
+	let rel: string;
+	try {
+		rel = decodeURIComponent(pathname).replace(/^\/+/, '');
+	} catch {
+		// An address that cannot be decoded (/%E0%A4%A) is the caller's mistake, not the server's end
+		send(res, 400, 'text/plain; charset=utf-8', 'Bad request');
+		return;
+	}
 	const file = path.resolve(BUILD, rel);
 	const inside = file === BUILD || file.startsWith(BUILD + path.sep);
 	if (inside && rel && fs.existsSync(file) && fs.statSync(file).isFile()) {
