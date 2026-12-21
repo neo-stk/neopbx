@@ -1,6 +1,6 @@
 # Where devseed comes from
 
-Written for NeoPBX after neodeskapp/neodesk, `neodesk-server/cmd/devseed`, at commit 48f6d3f3d.
+Written for NeoPBX after neo-stk/neodesk, `neodesk-server/cmd/devseed`, at commit 48f6d3f3d.
 No code was copied: NeoDesk's devseed fills devices, heartbeats, an NTP answer and the demo data
 through NeoDesk's API, none of which NeoPBX has.
 

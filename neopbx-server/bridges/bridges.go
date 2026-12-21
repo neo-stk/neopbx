@@ -150,12 +150,16 @@ var (
 	ErrNumberIsPrefix    = conflict("number_bridge_prefix")
 	ErrSendPrepend       = invalid("bridge_send_prepend_invalid")
 	ErrPrefixOutsideLine = invalid("bridge_prefix_outside_line")
+	// ErrCountryPrefixes refuses a new country for the server while a
+	// bridge's prefix would no longer fit it (#1827); the refusal names
+	// the bridges.
+	ErrCountryPrefixes = conflict("country_bridge_prefixes")
 )
 
 // Refusals lists every refusal, for the test that each has its text.
 var Refusals = []error{ErrNotFound, ErrName, ErrNameTaken, ErrMode, ErrPrefix, ErrPrefixTaken, ErrPrefixNumber, ErrExposed,
 	ErrHost, ErrHostUnknown, ErrTransport, ErrCodecs, ErrSRTP, ErrLimit, ErrCode, ErrOwnCode, ErrNoCode, ErrNoPassword, ErrDepartment,
-	ErrNumberIsPrefix, ErrSendPrepend, ErrPrefixOutsideLine}
+	ErrNumberIsPrefix, ErrSendPrepend, ErrPrefixOutsideLine, ErrCountryPrefixes}
 
 var (
 	rePrefix   = regexp.MustCompile(`^[1-9][0-9]{0,3}$`)
@@ -187,6 +191,62 @@ func init() {
 		}
 		return nil
 	})
+	calling.RegisterCountryCheck(checkCountry)
+}
+
+// checkCountry refuses a change of the server's country from old to plan
+// while the prefix of a bridge fits old and would not fit plan (#1827):
+// in Italy a bridge at 3 would take every mobile number, in France it
+// would start 3114 and 3919. The refusal names the bridges, at most ten
+// and how many more; a prefix that did not fit before (saved before a
+// check got stricter) does not block the change.
+func checkCountry(ctx context.Context, q store.Querier, old, plan *numbering.Plan) error {
+	sites, err := sitePlans(ctx, q)
+	if err != nil {
+		return err
+	}
+	rows, err := q.Query(ctx, `SELECT name, prefix FROM bridges WHERE prefix <> '' ORDER BY lower(name), id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name, prefix string
+		if err := rows.Scan(&name, &prefix); err != nil {
+			return err
+		}
+		if prefixFits(old, sites, prefix) == nil && prefixFits(plan, sites, prefix) != nil {
+			names = append(names, name+" ("+prefix+")")
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	shown := names
+	if len(shown) > 10 {
+		shown = append(slices.Clone(shown[:10]), "+"+strconv.Itoa(len(names)-10))
+	}
+	return &Problem{Status: http.StatusConflict, Code: ErrCountryPrefixes.(*Problem).Code,
+		Vars: map[string]string{"bridges": strings.Join(shown, ", ")}}
+}
+
+// sitePlans are the plans of the sites' own countries.
+func sitePlans(ctx context.Context, q store.Querier) ([]*numbering.Plan, error) {
+	sites, err := calling.SiteCountries(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	var out []*numbering.Plan
+	for _, c := range sites {
+		if p, err := numbering.Get(c); err == nil {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 // ServerID returns this server's id, made on first use.
@@ -439,48 +499,12 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge, prefix bool) err
 	if err != nil {
 		return err
 	}
-	// The national and international prefixes and the outside-line 0
-	// start numbers of the outside world, and emergency numbers must never
-	// reach another server. A country without a national prefix (Italy,
-	// Luxembourg) has none to compare.
-	for _, pre := range []string{plan.NationalPrefix, plan.InternationalPrefix} {
-		if pre != "" && strings.HasPrefix(b.Prefix, pre) {
-			return ErrPrefixOutsideLine
-		}
-	}
-	// Nor may a prefix take an emergency number or a help line of the
-	// server's country or of a site's own (#1827): the engine routes a
-	// bridge's prefix before it looks at help lines, so 116 would send
-	// 116 117 to the other server.
-	plans := []*numbering.Plan{plan}
-	sites, err := calling.SiteCountries(ctx, q)
+	sites, err := sitePlans(ctx, q)
 	if err != nil {
 		return err
 	}
-	for _, c := range sites {
-		if p, err := numbering.Get(c); err == nil {
-			plans = append(plans, p)
-		}
-	}
-	for _, p := range plans {
-		if takesEmergencyOrHelpLine(p, b.Prefix) {
-			return ErrPrefixOutsideLine
-		}
-	}
-	// Without a national prefix every national number is dialled as it
-	// is, so a prefix must not start a range of the plan, nor lie inside
-	// one (#1287): in Italy 3 would take every mobile number, 8 every
-	// freephone number.
-	if plan.NationalPrefix == "" {
-		ranges := slices.Clone(plan.MobilePrefixes)
-		for _, c := range plan.Classes {
-			ranges = append(ranges, strings.TrimPrefix(c.Prefix, "+"+plan.CountryCode))
-		}
-		for _, r := range ranges {
-			if r != "" && (strings.HasPrefix(r, b.Prefix) || strings.HasPrefix(b.Prefix, r)) {
-				return ErrPrefixOutsideLine
-			}
-		}
+	if err := prefixFits(plan, sites, b.Prefix); err != nil {
+		return err
 	}
 	others, err := prefixes(ctx, q, b.ID)
 	if err != nil {
@@ -497,6 +521,45 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge, prefix bool) err
 	}
 	if n > 0 {
 		return ErrPrefixNumber
+	}
+	return nil
+}
+
+// prefixFits says why a bridge prefix does not fit a server of the
+// country of plan with sites of the countries of sites, nil when it fits.
+func prefixFits(plan *numbering.Plan, sites []*numbering.Plan, prefix string) error {
+	// The national and international prefixes and the outside-line 0
+	// start numbers of the outside world, and emergency numbers must never
+	// reach another server. A country without a national prefix (Italy,
+	// Luxembourg) has none to compare.
+	for _, pre := range []string{plan.NationalPrefix, plan.InternationalPrefix} {
+		if pre != "" && strings.HasPrefix(prefix, pre) {
+			return ErrPrefixOutsideLine
+		}
+	}
+	// Nor may a prefix take an emergency number or a help line of the
+	// server's country or of a site's own (#1827): the engine routes a
+	// bridge's prefix before it looks at help lines, so 116 would send
+	// 116 117 to the other server.
+	for _, p := range append([]*numbering.Plan{plan}, sites...) {
+		if takesEmergencyOrHelpLine(p, prefix) {
+			return ErrPrefixOutsideLine
+		}
+	}
+	// Without a national prefix every national number is dialled as it
+	// is, so a prefix must not start a range of the plan, nor lie inside
+	// one (#1287): in Italy 3 would take every mobile number, 8 every
+	// freephone number.
+	if plan.NationalPrefix == "" {
+		ranges := slices.Clone(plan.MobilePrefixes)
+		for _, c := range plan.Classes {
+			ranges = append(ranges, strings.TrimPrefix(c.Prefix, "+"+plan.CountryCode))
+		}
+		for _, r := range ranges {
+			if r != "" && (strings.HasPrefix(r, prefix) || strings.HasPrefix(prefix, r)) {
+				return ErrPrefixOutsideLine
+			}
+		}
 	}
 	return nil
 }

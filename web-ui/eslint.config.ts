@@ -15,7 +15,7 @@ export default ts.config(
 			'test-results/',
 			'playwright-report/',
 			'static/',
-			// The shared UI kit (a submodule): linted in its own repository, neodeskapp/ui
+			// The shared UI kit (a submodule): linted in its own repository, neo-stk/ui
 			'kit/',
 			// A script the server sends as text with the boot object after it (ES5, no module)
 			'boot/'

@@ -42,25 +42,54 @@ const helpLineLog = "help_line"
 func (c *Call) HelpLine() bool { return c.helpLine }
 
 // isHelpLine reports whether number, as dialled or in E.164, is a help line
-// of the server's country. Without routing data it asks the plan of the
-// last routing data the engine read, so a call the failsafe takes is
-// judged the same way.
-func (e *Engine) isHelpLine(number string) bool {
-	plan := e.lastPlan()
-	if plan == nil {
+// of the server's country or of the site country of one of devs (#2477).
+// Without routing data it asks the plans of the last routing data the
+// engine read, so a call the failsafe takes is judged the same way.
+func (e *Engine) isHelpLine(number string, devs ...Device) bool {
+	r := e.lastRouting()
+	if r == nil {
 		return false
 	}
-	_, ok := plan.HelpLine(number)
-	return ok
+	for _, p := range r.helpLinePlans(devs...) {
+		if _, ok := p.HelpLine(number); ok {
+			return true
+		}
+	}
+	return false
 }
 
-// lastPlan returns the number plan of the current routing data, else of
-// the last routing data read.
-func (e *Engine) lastPlan() *numbering.Plan {
-	if r := e.lastRouting(); r != nil {
-		return r.Plan
+// helpLinePlans are the plans whose help lines count for a call of devs:
+// the server's and the country of each device's site.
+func (r *Routing) helpLinePlans(devs ...Device) []*numbering.Plan {
+	plans := []*numbering.Plan{r.Plan}
+	for _, d := range devs {
+		if !r.siteCountry(d) {
+			continue
+		}
+		if p, err := numbering.Get(d.Country); err == nil && !slices.Contains(plans, p) {
+			plans = append(plans, p)
+		}
 	}
-	return nil
+	return plans
+}
+
+// plansInUse are the plans of the server's country and of every
+// department's own, the server's first.
+func (r *Routing) plansInUse() []*numbering.Plan {
+	plans := []*numbering.Plan{r.Plan}
+	countries := make([]string, 0, len(r.DepartmentCountry))
+	for _, c := range r.DepartmentCountry {
+		if c != r.Plan.Country && !slices.Contains(countries, c) {
+			countries = append(countries, c)
+		}
+	}
+	slices.Sort(countries)
+	for _, c := range countries {
+		if p, err := numbering.Get(c); err == nil {
+			plans = append(plans, p)
+		}
+	}
+	return plans
 }
 
 // lastRouting returns the current routing data, else the last read; nil
@@ -81,20 +110,7 @@ func (e *Engine) lastRouting() *Routing {
 // codes of every country before the number (numbering.EmergencyReadingOf,
 // which the failsafe's codes come from too).
 func failsafeReading(r *Routing) func(string) (string, bool) {
-	plans := []*numbering.Plan{r.Plan}
-	countries := make([]string, 0, len(r.DepartmentCountry))
-	for _, c := range r.DepartmentCountry {
-		if c != r.Plan.Country && !slices.Contains(countries, c) {
-			countries = append(countries, c)
-		}
-	}
-	slices.Sort(countries)
-	for _, c := range countries {
-		if p, err := numbering.Get(c); err == nil {
-			plans = append(plans, p)
-		}
-	}
-	return numbering.EmergencyReadingOf(plans, AllOutsideLines(r.Outbound))
+	return numbering.EmergencyReadingOf(r.plansInUse(), AllOutsideLines(r.Outbound))
 }
 
 // judgeFailsafe sets in rec what the failsafe made of the number a call
@@ -109,11 +125,15 @@ func judgeFailsafe(rec *CallRecord, number string, r *Routing) (helpLine bool) {
 		rec.Emergency, rec.Direction, rec.Anonymous = true, DirectionEmergency, false
 		to = n
 	}
-	// A help line is one as dialled or as it goes out ("9147", P86)
-	for _, n := range []string{number, to} {
-		if _, ok := r.Plan.HelpLine(n); ok {
-			rec.HelpLine, rec.To = true, Party{}
-			return true
+	// A help line is one as dialled or as it goes out ("9147", P86), of
+	// any country in use: the failsafe does not know where the phone is
+	// (#2477)
+	for _, p := range r.plansInUse() {
+		for _, n := range []string{number, to} {
+			if _, ok := p.HelpLine(n); ok {
+				rec.HelpLine, rec.To = true, Party{}
+				return true
+			}
 		}
 	}
 	rec.To = Party{Number: to}
@@ -164,10 +184,17 @@ func (e *Engine) judgeHeld() {
 }
 
 // loggable is number as the engine's log may write it: "help_line" for a
-// help line.
+// help line of any country in use (#2477).
 func (e *Engine) loggable(number string) string {
-	if number != "" && e.isHelpLine(number) {
-		return helpLineLog
+	if number == "" {
+		return number
+	}
+	if r := e.lastRouting(); r != nil {
+		for _, p := range r.plansInUse() {
+			if _, ok := p.HelpLine(number); ok {
+				return helpLineLog
+			}
+		}
 	}
 	return number
 }

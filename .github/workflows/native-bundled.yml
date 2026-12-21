@@ -5,7 +5,7 @@
 #
 # On main it publishes each tarball as one blob, whose digest is the
 # tarball's SHA-256, to the public packages
-# ghcr.io/neodeskapp/neopbx-livekit-sip and ghcr.io/neodeskapp/neopbx-valkey,
+# ghcr.io/neo-stk/neopbx-livekit-sip and ghcr.io/neo-stk/neopbx-valkey,
 # tagged "<version>-<recipe hash>-linux-<arch>" (install/bundled/ref.sh). A
 # tag that exists already stays as it is. install/neopbx.sh pins those
 # digests by hand, in a pull request after the recipe's.
@@ -135,7 +135,7 @@ jobs:
             case "$name" in livekit-sip) version=$LIVEKIT_SIP_VERSION ;; valkey) version=$VALKEY_VERSION ;; esac
             for arch in amd64 arm64; do
               f=neopbx-$name-$version-linux-$arch.tar.gz
-              target=ghcr.io/neodeskapp/neopbx-$name:$ref-linux-$arch
+              target=ghcr.io/neo-stk/neopbx-$name:$ref-linux-$arch
               (cd tarballs && sha256sum -c "$f.sha256")
               if manifest=$(oras manifest fetch "$target" 2>/dev/null); then
                 echo "$target is published already ($(jq -r '[.layers[] | .digest] | join(" ")' <<<"$manifest")); it stays" |
@@ -144,7 +144,7 @@ jobs:
               fi
               (cd tarballs && oras push "$target" \
                 --artifact-type "application/vnd.neopbx.$name.tarball.v1" \
-                --annotation "org.opencontainers.image.source=https://github.com/neodeskapp/neopbx" \
+                --annotation "org.opencontainers.image.source=https://github.com/neo-stk/neopbx" \
                 --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
                 --annotation "org.opencontainers.image.version=$version" \
                 --annotation "org.opencontainers.image.description=$name $version as NeoPBX builds it for the native install, linux/$arch; recipe install/bundled/ at $GITHUB_SHA" \

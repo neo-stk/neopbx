@@ -251,14 +251,14 @@ curl() {
 		shift
 	done
 	case "$url" in
-	*/token\?scope=repository:neodeskapp/neopbx:pull) echo '{"token":"t0k"}' ;;
-	*/v2/neodeskapp/neopbx/blobs/*) cp "$reg/blob" "$out" ;;
+	*/token\?scope=repository:neo-stk/neopbx:pull) echo '{"token":"t0k"}' ;;
+	*/v2/neo-stk/neopbx/blobs/*) cp "$reg/blob" "$out" ;;
 	*) return 22 ;;
 	esac
 }
-registry_get neodeskapp/neopbx "$blob_digest" "$work/got" >/dev/null 2>&1
+registry_get neo-stk/neopbx "$blob_digest" "$work/got" >/dev/null 2>&1
 check "a blob that has its digest is taken" "the blob" "$(cat "$work/got" 2>/dev/null)"
-out=$( (registry_get neodeskapp/neopbx "sha256:$(printf '%064d' 0)" "$work/got2") 2>&1)
+out=$( (registry_get neo-stk/neopbx "sha256:$(printf '%064d' 0)" "$work/got2") 2>&1)
 check "a blob with another digest is refused" yes "$(grep -q 'does not have the SHA-256 this script names' <<<"$out" && echo yes || echo no)"
 out=$( (registry_get neodeskapp/other "$blob_digest" "$work/got3") 2>&1)
 check "no token: refused" yes "$(grep -q 'does not give a download token' <<<"$out" && echo yes || echo no)"
@@ -278,7 +278,7 @@ lock_file() {
 	cat <<LOCK
 {
  "about": "The sound packs the server image and the installers fetch.",
- "registry": "ghcr.io/neodeskapp/neopbx",
+ "registry": "ghcr.io/neo-stk/neopbx",
  "packs": [
   {
    "name": "prompts-de-thorsten",
@@ -309,7 +309,7 @@ curl() {
 	case "$url" in
 	*/token\?scope=*) echo '{"token":"t0k"}' ;;
 	*/blobs/*) cp "$reg/blobs/${url##*/}" "$out" ;;
-	https://raw.githubusercontent.com/neodeskapp/neopbx/c0ffee/neopbx-server/prompts/packs.json) cp "$reg/packs.json" "$out" ;;
+	https://raw.githubusercontent.com/neo-stk/neopbx/c0ffee/neopbx-server/prompts/packs.json) cp "$reg/packs.json" "$out" ;;
 	*) return 22 ;;
 	esac
 }
@@ -335,10 +335,10 @@ lock_file "sha256:../../etc/passwd" 1 >"$reg/packs.json"
 out=$( (download) 2>&1)
 check "--download refuses a lock whose values do not read" yes \
 	"$(grep -q 'names a pack that does not read' <<<"$out" && echo yes || echo no)"
-lock_file x 1 | sed 's#ghcr.io/neodeskapp/neopbx#ghcr.io/someone/else#' >"$reg/packs.json"
+lock_file x 1 | sed 's#ghcr.io/neo-stk/neopbx#ghcr.io/someone/else#' >"$reg/packs.json"
 out=$( (download) 2>&1)
 check "--download refuses a lock of another registry" yes "$(grep -q 'names another registry' <<<"$out" && echo yes || echo no)"
-printf '{\n "about": "",\n "registry": "ghcr.io/neodeskapp/neopbx",\n "packs": []\n}\n' >"$reg/packs.json"
+printf '{\n "about": "",\n "registry": "ghcr.io/neo-stk/neopbx",\n "packs": []\n}\n' >"$reg/packs.json"
 out=$( (download) 2>&1)
 check "--download with a lock without packs leaves the sound packs alone" "server 0.0.9, Asterisk 24.0.0-aaaaaaaaaaaa, sounds " "$(tail -n 1 <<<"$out")"
 unset -f curl download
@@ -1121,7 +1121,7 @@ registry_get() {
 : >"$got_from"
 get_bundled >/dev/null
 check "without --from, each build comes from its package by the digest this script pins" \
-	"neodeskapp/neopbx-livekit-sip $(bundled_pin sip)|neodeskapp/neopbx-valkey $(bundled_pin valkey)" "$(paste -sd '|' "$got_from")"
+	"neo-stk/neopbx-livekit-sip $(bundled_pin sip)|neo-stk/neopbx-valkey $(bundled_pin valkey)" "$(paste -sd '|' "$got_from")"
 unset -f registry_get
 
 # The units: users of their own, no capability, the configuration copied

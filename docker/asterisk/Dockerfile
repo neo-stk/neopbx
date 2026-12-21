@@ -123,7 +123,7 @@ COPY --chmod=0755 healthcheck.sh /usr/local/bin/neopbx-asterisk-health
 
 LABEL org.opencontainers.image.title="neopbx-asterisk" \
 	org.opencontainers.image.description="Asterisk as NeoPBX builds it, configured by NeoPBX" \
-	org.opencontainers.image.source="https://github.com/neodeskapp/neopbx" \
+	org.opencontainers.image.source="https://github.com/neo-stk/neopbx" \
 	org.opencontainers.image.revision="${RECIPE_COMMIT}" \
 	org.opencontainers.image.licenses="GPL-2.0-only" \
 	org.opencontainers.image.version="${ASTERISK_VERSION}" \

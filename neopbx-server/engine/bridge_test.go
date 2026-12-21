@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -232,4 +233,111 @@ func TestBridgeCallLimitRefusesAsBusy(t *testing.T) {
 	other.HangUp()
 	h.settle()
 	h.assertClean()
+}
+
+// kindDirectory gives each of its numbers a destination of its kind and
+// asks the directory below for every other number.
+type kindDirectory struct {
+	Directory
+	kinds map[string]DestinationKind
+}
+
+func (d kindDirectory) ResolveNumber(ctx context.Context, number string) (Destination, error) {
+	if k, ok := d.kinds[number]; ok {
+		return Destination{Kind: k, ID: "x" + number, Number: number}, nil
+	}
+	return d.Directory.ResolveNumber(ctx, number)
+}
+
+// endsAtOnce stands in for whatever a destination would do: it ends the
+// call, so the test sees only whether the engine sent the call there.
+type endsAtOnce struct{}
+
+func (endsAtOnce) Name() string { return "ends_at_once" }
+func (endsAtOnce) Enter(c *Call) {
+	c.End(OutcomeNoAnswer, EndedBySystem, asterisk.CauseNormal)
+}
+func (endsAtOnce) Event(*Call, *Leg, asterisk.Event) {}
+func (endsAtOnce) Timer(*Call, string)               {}
+func (endsAtOnce) Leave(*Call)                       {}
+
+// Every kind of internal number on main, as the packages that own them
+// name them, and whether a bridge without a list of exposed numbers
+// reaches it. A kind that is not in bridgeReaches is refused, also one
+// that does not exist yet (#2229).
+var bridgeKinds = []struct {
+	kind    DestinationKind
+	reached bool
+}{
+	{"ring_group", true},
+	{"queue", true},
+	{"ivr_menu", true},
+	{"call_flow", true},
+	{"paging_group", false},
+	{"intercom", false},
+	{"voicemail", false},
+	{"voicemail_menu", false},
+	{"voicemail_greeting", false},
+	{"fax", false},
+	{DestinationConferenceRoom, false},
+	{DestinationParkSlot, false},
+	{DestinationParkCode, false},
+	{DestinationRetrieveCode, false},
+	{DestinationDiscordChannel, false},
+	{"meeting_dial_in", false},
+	{"route_point", false},
+	{"queue_agent_code", false},
+	{"hotdesk", false},
+	{"schedule_override", false},
+	{"a_kind_added_later", false},
+}
+
+// A bridge without a department and without exposed numbers reaches
+// extensions, ring groups, queues, menus and call flows, and nothing
+// else; with the numbers exposed it reaches every kind (#2229).
+func TestABridgeWithoutExposedNumbersReachesOnlyThePeopleKinds(t *testing.T) {
+	kinds := map[string]DestinationKind{}
+	for i, k := range bridgeKinds {
+		kinds[strconv.Itoa(300+i)] = k.kind
+	}
+	for _, exposed := range []string{"", "202,300-399"} {
+		var reached []Ref
+		dests := NewDestinations(30 * time.Second)
+		for _, k := range bridgeKinds {
+			dests.Register(k.kind, ResolverFunc(func(c *Call, ref Ref) (Application, error) {
+				reached = append(reached, ref)
+				return endsAtOnce{}, nil
+			}))
+		}
+		h := newRoutingHarnessWith(t, func(c *Config) {
+			c.Directory = kindDirectory{Directory: c.Directory, kinds: kinds}
+			c.Destinations = dests
+		}, withBridge(func(t *Trunk) { t.Bridge.Exposed = exposed }))
+		other := h.ast.AddPhone("trk-b7", asterisk.Party{}, fake.Behaviour{})
+
+		other.CallIn("202", asterisk.Party{Number: "301"}, nil)
+		h.settle()
+		if !h.b1.Ringing() {
+			t.Errorf("exposed %q: Bob's extension does not ring", exposed)
+		}
+		other.HangUp()
+		h.settle()
+		for i, k := range bridgeKinds {
+			number := strconv.Itoa(300 + i)
+			want := k.reached || exposed != ""
+			reached = nil
+			other.CallIn(number, asterisk.Party{Number: "301"}, nil)
+			h.settle()
+			rec := h.call("c" + strconv.Itoa(h.ids))
+			switch {
+			case want && (len(reached) != 1 || reached[0].Kind != k.kind):
+				t.Errorf("exposed %q: %s (%s) reached %v (%s), want it reached", exposed, number, k.kind, reached, rec.Outcome)
+			case !want && (len(reached) != 0 || rec.Outcome != OutcomeUnknownNumber || rec.Cause != asterisk.CauseUnallocated):
+				t.Errorf("exposed %q: %s (%s) reached %v (%s), want it refused", exposed, number, k.kind, reached, rec.Outcome)
+			}
+			other.HangUp()
+			h.settle()
+		}
+		h.assertClean()
+	}
 }

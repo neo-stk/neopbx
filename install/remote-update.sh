@@ -23,7 +23,7 @@ set -Eeuo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-SERVER_REPO=ghcr.io/neodeskapp/neopbx
+SERVER_REPO=ghcr.io/neo-stk/neopbx
 
 CHECKOUT=""
 HOST=""

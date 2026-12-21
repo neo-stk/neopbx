@@ -40,7 +40,9 @@ func (hangUp) Leave(*engine.Call)                              {}
 // A bridge limited to department A, on the real directory: without a list
 // of exposed numbers it reaches A's queue, menu and call flow, not B's,
 // and not A's paging group or shared voicemail box. A second bridge of A
-// that exposes those two numbers reaches them (#472).
+// that exposes those two numbers reaches them (#472). A bridge of every
+// department without exposed numbers reaches both departments' queues,
+// menus and flows, and neither the paging group nor the box (#2229).
 func TestABridgeOfADepartmentReachesWhatItMayOnTheRealDirectory(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Migrated(t)
@@ -55,7 +57,7 @@ func TestABridgeOfADepartmentReachesWhatItMayOnTheRealDirectory(t *testing.T) {
 	queues, menus, groups := queuestore.New(db), ivr.New(db), ringgroups.For(calls)
 	a, _ := access.DefaultDepartment(ctx, db)
 	var b int64
-	var plain, exposing bridges.Bridge
+	var plain, exposing, open bridges.Bridge
 	if err := db.InTx(ctx, func(tx *store.Tx) error {
 		d, _, err := access.GetDepartment(ctx, tx, a)
 		if err != nil {
@@ -91,18 +93,21 @@ func TestABridgeOfADepartmentReachesWhatItMayOnTheRealDirectory(t *testing.T) {
 		if _, err := voicemail.CreateShared(ctx, tx, voicemail.SharedInput{Number: "250", Name: "Support", DepartmentID: a, Delivery: voicemail.DeliveryNone}, time.Now()); err != nil {
 			return fmt.Errorf("voicemail box: %w", err)
 		}
-		bridge := func(prefix, exposed string) (bridges.Bridge, error) {
+		bridge := func(prefix, exposed string, dept *int64) (bridges.Bridge, error) {
 			id, err := bridges.Create(ctx, tx, calls, bridges.Bridge{Name: "Other office " + prefix, Mode: bridges.ModeAccept, Prefix: prefix,
-				Exposed: exposed, Enabled: true, Inbound: true, Outbound: true, DepartmentID: &a}, "")
+				Exposed: exposed, Enabled: true, Inbound: true, Outbound: true, DepartmentID: dept}, "")
 			if err != nil {
 				return bridges.Bridge{}, err
 			}
 			return bridges.Get(ctx, tx, id)
 		}
-		if plain, err = bridge("8", ""); err != nil {
+		if plain, err = bridge("8", "", &a); err != nil {
 			return err
 		}
-		exposing, err = bridge("9", "240,250")
+		if open, err = bridge("7", "", nil); err != nil {
+			return err
+		}
+		exposing, err = bridge("9", "240,250", &a)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -154,6 +159,7 @@ func TestABridgeOfADepartmentReachesWhatItMayOnTheRealDirectory(t *testing.T) {
 	}
 	fromPlain := ast.AddPhone(astconf.TrunkEndpoint(plain.TrunkID()), asterisk.Party{}, fake.Behaviour{})
 	fromExposing := ast.AddPhone(astconf.TrunkEndpoint(exposing.TrunkID()), asterisk.Party{}, fake.Behaviour{})
+	fromOpen := ast.AddPhone(astconf.TrunkEndpoint(open.TrunkID()), asterisk.Party{}, fake.Behaviour{})
 
 	for _, x := range []struct {
 		from    *fake.Phone
@@ -170,6 +176,11 @@ func TestABridgeOfADepartmentReachesWhatItMayOnTheRealDirectory(t *testing.T) {
 		{fromPlain, "250", ""},
 		{fromExposing, "240", "paging_group"},
 		{fromExposing, "250", "voicemail"},
+		{fromOpen, "210", "queue"},
+		{fromOpen, "320", "ivr_menu"},
+		{fromOpen, "330", "call_flow"},
+		{fromOpen, "240", ""},
+		{fromOpen, "250", ""},
 	} {
 		reached = nil
 		x.from.CallIn(x.number, asterisk.Party{Number: "301"}, nil)

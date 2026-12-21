@@ -370,7 +370,7 @@ func TestHomeDetectsAllNineAttentionConditionsAndClearsThem(t *testing.T) {
 		var certMgr *certs.Manager
 		schema := newSchemaCheck(t)
 		s := newServerWith(t, db, map[string]string{
-			"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neodeskapp/neopbx",
+			"NEOPBX_UPDATE_SOURCE": src.URL + "/repos/neo-stk/neopbx",
 			"NEOPBX_INSTALL_KIND":  "native",
 		}, func(o *Options) {
 			hub = live.NewHub(live.Options{Bus: o.Bus, Now: o.Now})

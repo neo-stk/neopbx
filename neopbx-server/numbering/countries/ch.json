@@ -34,7 +34,12 @@
     {"number": "116016", "note": "Helpline for women affected by violence (AEFV Art. 31b; FDV Art. 81 para. 2)"},
     {"number": "116111", "note": "Helpline for children (AEFV Art. 31b; FDV Art. 81 para. 2)"},
     {"number": "116117", "note": "On-call medical service (AEFV Art. 31b; FDV Art. 81 para. 2)"},
-    {"number": "116123", "note": "Emotional support helpline (AEFV Art. 31b; FDV Art. 81 para. 2)"}
+    {"number": "116123", "note": "Emotional support helpline (AEFV Art. 31b; FDV Art. 81 para. 2)"},
+    {"number": "0442516666", "note": "Tox Info Suisse, advice on poisoning (Canton of Zurich, Notfall & Rettung)"},
+    {"number": "0442967310", "note": "Crisis intervention centre Zurich (KIZ) (Canton of Zurich, Notfall & Rettung)"},
+    {"number": "0848354555", "note": "Elternnotruf, parents' helpline (Canton of Zurich, Notfall & Rettung)"},
+    {"number": "0444552142", "note": "24-hour line for victims of violence (Canton of Zurich, Notfall & Rettung)"},
+    {"number": "0800336655", "note": "AERZTEFON, medical advice for emergencies that are not life-threatening (Canton of Zurich, Notfall & Rettung)"}
   ],
   "anonymous_prefixes": [],
   "refused_by_default": [
@@ -57,6 +62,7 @@
     {"url": "https://www.bakom.admin.ch/de/weitere-nummern-kostenpflichtig-oder-gratis", "read_date": "2026-12-10"},
     {"url": "https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/05/05/733a251e-04e0-479d-8a9c-0236bb783062.pdf", "read_date": "2026-12-10"},
     {"url": "https://fedlex.data.admin.ch/eli/cc/1997/2879_2879_2879", "read_date": "2026-12-10"},
-    {"url": "https://fedlex.data.admin.ch/eli/cc/2007/166", "read_date": "2026-12-10"}
+    {"url": "https://fedlex.data.admin.ch/eli/cc/2007/166", "read_date": "2026-12-10"},
+    {"url": "https://www.zh.ch/de/gesundheit/notfall-rettung.html", "read_date": "2026-12-21"}
   ]
 }

@@ -355,13 +355,13 @@ trip, phones, calls, packets and bytes each way, the last error. `/metrics` has
 The console's **Pair a gateway** shows the whole line, with the server's version and address:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/neodeskapp/neopbx/main/install/sbc/install.sh |
+curl -fsSL https://raw.githubusercontent.com/neo-stk/neopbx/main/install/sbc/install.sh |
   sudo sh -s -- --version 0.0.80 --server https://pbx.example.com --code KQ7M-2XJD-...
 ```
 
 `install/sbc/install.sh` runs on Debian 12 and 13, Ubuntu 22.04 and 24.04 and Raspberry Pi OS
 (64-bit and 32-bit). It downloads the gateway of that version for the machine's architecture
-(amd64, arm64, armv7) from `ghcr.io/neodeskapp/neopbx:<version>-sbc-linux-<arch>` and checks it
+(amd64, arm64, armv7) from `ghcr.io/neo-stk/neopbx:<version>-sbc-linux-<arch>` and checks it
 against the digest the registry names, or takes a binary with `--from FILE`. It installs it to
 `/usr/local/bin`, makes the system user `neopbx-sbc`, writes `neopbx-sbc.service`, pairs and
 starts the service. Run again, it replaces the binary and the unit and keeps the pairing.

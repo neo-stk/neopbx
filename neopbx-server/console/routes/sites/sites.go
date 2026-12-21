@@ -402,7 +402,7 @@ type CodeAnswer struct {
 }
 
 // InstallScript is where the one-line install fetches the script.
-const InstallScript = "https://raw.githubusercontent.com/neodeskapp/neopbx/main/install/sbc/install.sh"
+const InstallScript = "https://raw.githubusercontent.com/neo-stk/neopbx/main/install/sbc/install.sh"
 
 // server is the console's address: the public address of the settings,
 // else the address the person reached the console at.

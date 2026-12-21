@@ -156,6 +156,10 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 	d := Decision{Dialled: number, Anonymous: anonymous}
 	// shown: *31# asks to show the number on this call
 	shown := false
+	// site is the plan of the country of the device's site when the number
+	// is one of its help lines, siteHelp the help line in E.164 (#2477)
+	var site *numbering.Plan
+	siteHelp := ""
 	if r != nil && r.Plan != nil {
 		if rest, hide, ok := r.Plan.StripPresentation(number); ok {
 			// A prefix of digits (France's 3651) can also begin an
@@ -166,6 +170,18 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 			}
 		}
 		_, d.HelpLine = r.Plan.HelpLine(dialled)
+		// Where the phone is decides (P156a): a help line of its site's
+		// country is one, also where the server's country has the same
+		// number
+		var ours bool
+		site, siteHelp, ours = r.siteHelpLine(d.Dialled, dev, u.DepartmentID)
+		d.HelpLine = d.HelpLine || site != nil
+		if ours {
+			// The server's area code and rules still apply at a site
+			// (P156 (1)): digits its plan reads as one of its own numbers
+			// reach that number, still kept nowhere as a help line
+			site = nil
+		}
 		// Emergency numbers come first: from any device, in any state,
 		// past every rule, block and barring, whatever follows them. The
 		// forms include those after a code that hides or shows the
@@ -194,6 +210,9 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 	case !errors.Is(err, ErrUnknown):
 		return d, err
 	}
+	if site != nil {
+		return siteHelpLineDecision(r, u, dev, d, site, siteHelp, tones, own && u.HideNumber && !shown), nil
+	}
 	// The other side of a bridge: its prefix and one of its numbers.
 	// A help line never goes across a bridge (#1827): of the server's
 	// country or the device's, also after an outside line.
@@ -217,11 +236,6 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		// The number that goes out decides: a form the plan's list does
 		// not name can still reach a help line.
 		_, d.HelpLine = r.Plan.HelpLine(e164)
-	}
-	if !d.HelpLine && r.siteCountry(dev) {
-		// A help line of the device's site country keeps its number
-		// nowhere either; where the call goes stays as it is (#2477).
-		d.HelpLine = r.helpLineAhead(d.Dialled, dev, u.DepartmentID)
 	}
 	// Rules are written in the form people dial. A number given in E.164
 	// (from the API, or dialled with a plus) also matches in the form
@@ -658,12 +672,20 @@ func (r *Routing) helpLineAhead(dialled string, dev Device, department string) b
 	if r == nil || r.Plan == nil {
 		return false
 	}
-	plans := []*numbering.Plan{r.Plan}
-	if r.siteCountry(dev) {
-		if p, err := numbering.Get(dev.Country); err == nil {
-			plans = append(plans, p)
+	keys := r.outsideLineKeys(dialled, department)
+	for _, p := range r.helpLinePlans(dev) {
+		for _, k := range keys {
+			if _, ok := p.HelpLine(k); ok {
+				return true
+			}
 		}
 	}
+	return false
+}
+
+// outsideLineKeys are a dialled number as it is and after the prefix of
+// each outside line of the department.
+func (r *Routing) outsideLineKeys(dialled, department string) []string {
 	keys := []string{dialled}
 	for _, l := range OutsideLines(r.Outbound, department) {
 		if l.Digits == 0 && l.Prefix != "" {
@@ -672,12 +694,119 @@ func (r *Routing) helpLineAhead(dialled string, dev Device, department string) b
 			}
 		}
 	}
-	for _, p := range plans {
-		for _, k := range keys {
-			if _, ok := p.HelpLine(k); ok {
-				return true
-			}
+	return keys
+}
+
+// siteHelpLine reads a number dialled from dev as a help line of the
+// country of the device's site (#2477): as dialled (without the code of the
+// server's plan that hides or shows the number, which the help line's forms
+// know too) or after an outside line's prefix. It returns that country's
+// plan and the help line in E.164; nil when the device has no other country
+// or the number is none of its help lines.
+//
+// ours reports that the server's plan reads the same digits as a number of
+// its own, which then wins, as the server's area code and outbound rules
+// still apply at a site (P156 (1)). A help line in international form
+// (+33, 0033) is never ours. One in national form is ours when the server
+// reads it as another number, national, local or abroad: 0561 777447 is a
+// poison centre in France and a Kassel number on a German server, and
+// Luxembourg's 2060 1060 a Berlin number. A short code (3919, 116 006) is
+// ours only when it is a short service number of the server's country.
+func (r *Routing) siteHelpLine(dialled string, dev Device, department string) (p *numbering.Plan, e164 string, ours bool) {
+	if !r.siteCountry(dev) {
+		return nil, "", false
+	}
+	p, err := numbering.Get(dev.Country)
+	if err != nil {
+		return nil, "", false
+	}
+	for _, k := range r.outsideLineKeys(dialled, department) {
+		e, ok := p.HelpLine(k)
+		if !ok {
+			continue
+		}
+		if e164 == "" {
+			e164 = e
+		}
+		// A code of the site's country that hides the number (3651 in
+		// France) is no digit of the number
+		if rest, _, ok := p.StripPresentation(k); ok {
+			k = rest
+		}
+		if p.HelpLineShort(e) {
+			ours = ours || r.Plan.ShortNumber(numbering.WithoutSeparators(k))
+			continue
+		}
+		own, err := r.Plan.Dialled(k, r.AreaCode)
+		switch {
+		case err != nil:
+		case own == e:
+			// The international form: the site's line
+			return p, e, false
+		default:
+			// Any other number the server's plan reads in these digits,
+			// its own or one abroad (00241 482121 is Gabon on a German
+			// server)
+			ours = true
 		}
 	}
-	return false
+	if e164 == "" {
+		return nil, "", false
+	}
+	return p, e164, ours
+}
+
+// siteHelpLineDecision sends a help line of the country of the device's
+// site (e164, of plan p) out as a number of that country, over the line
+// of the site department that the site's emergency calls take: a line in
+// that country, which reaches its short codes (#2477). No outbound rule
+// rewrites it, no bridge and no line of the server's country takes it, so
+// it never becomes a number of the server's country; without such a line
+// there is no route. Barring and the block and refused lists hold as for
+// any outside call; the guard's list of countries does not, as the site's
+// country is the phone's own.
+func siteHelpLineDecision(r *Routing, u Extension, dev Device, d Decision, p *numbering.Plan, e164, tones string, hide bool) Decision {
+	d.Kind, d.Number, d.Tones, d.HelpLine = DecideNoRoute, e164, tones, true
+	d.Anonymous = d.Anonymous || hide
+	// A code of the site's country that hides the number ("3651" in
+	// France) hides it on this call too
+	if rest, h, ok := p.StripPresentation(d.Dialled); ok {
+		d.Dialled, d.Anonymous = rest, d.Anonymous || h
+	}
+	switch {
+	case u.OutboundCalls == OutboundInternal:
+		d.Kind = DecideBarred
+		return d
+	case r.blocked(e164, "outbound", u.DepartmentID):
+		d.Kind = DecideBlocked
+		return d
+	case r.refused(e164):
+		d.Kind = DecideRefused
+		return d
+	}
+	id := r.DepartmentEmergency[r.EmergencyDepartment(u, dev)].TrunkID
+	t, ok := r.Trunks[id]
+	if id == "" || !ok || t.Bridge != nil {
+		return d
+	}
+	c := TrunkChoice{TrunkID: id}
+	switch {
+	case !t.Enabled:
+		c.Skipped = SkipDisabled
+	case !t.Outbound:
+		c.Skipped = SkipOutboundOff
+	case d.Anonymous && t.HideMode == HideNone:
+		c.Skipped = SkipCannotHide
+	default:
+		c.For, c.E164 = u, e164
+		c.Number = p.Format(e164, t.DialFormat)
+		c.CallerIDE164 = presentedNumber(t, u)
+		c.CallerID = p.Format(c.CallerIDE164, t.CallerIDFormat)
+		d.Kind = DecideOutbound
+	}
+	if c.Skipped == SkipCannotHide {
+		d.Kind = DecideCannotHide
+	}
+	d.Trunks = []TrunkChoice{c}
+	return d
 }

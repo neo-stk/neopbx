@@ -18,7 +18,7 @@
 set -euo pipefail
 
 # The registry package the workflow publishes the image and its source to.
-repo_image=ghcr.io/neodeskapp/neopbx-asterisk
+repo_image=ghcr.io/neo-stk/neopbx-asterisk
 
 dir=
 if [ "${1:-}" = "--dir" ]; then

@@ -1,11 +1,11 @@
 # Where web-ui comes from
 
 The files NeoPBX shares with NeoDesk (the components, styles, i18n runtime, the console's frame and
-the state they need) moved to the shared UI kit, neodeskapp/ui (the submodule `web-ui/kit`), on
+the state they need) moved to the shared UI kit, neo-stk/ui (the submodule `web-ui/kit`), on
 10 December 2026; the kit's README names the commit it started from. What follows covers the files
 that stayed here.
 
-Copied from neodeskapp/neodesk, `web-ui`, at commit 48f6d3f3d (NeoDesk 4.0.24), as NeoPBX's own
+Copied from neo-stk/neodesk, `web-ui`, at commit 48f6d3f3d (NeoDesk 4.0.24), as NeoPBX's own
 console kit. Kept as NeoPBX's own code from here on: a fix NeoDesk gets later is copied over by
 hand. The folders under `src/lib` have their own UPSTREAM.md with what changed there.
 
@@ -24,7 +24,7 @@ Changed:
 
 - Names: `NEOPBX_*` environment variables, `neopbx_*` storage keys, `window.__NEOPBX_BOOT__`,
   `X-NeoPBX-*` headers, the product name NeoPBX.
-- The NeoPBX logo files in `static/img/brand` (from neodeskapp/branding, see the UPSTREAM.md
+- The NeoPBX logo files in `static/img/brand` (from neo-stk/branding, see the UPSTREAM.md
   there) replace NeoDesk's inline logo.
 - `boot/console-boot.js` is new: NeoDesk wrote the boot script in Go
   (`neodesk-server/console/routes/console/boot.go`); here it is a file the server sends.
@@ -62,7 +62,7 @@ changes bar). Appearance keeps the look of NeoDesk's Appearance and Branding tab
 commit for the product name, the footer, the default theme, the accent, the logos and the
 favicon, and NeoDesk's per-browser theme became a per-account one (`PATCH /api/me`). Left out:
 the client branding for apps, custom CSS, fonts, background pictures, sign-in slides, branding
-profiles with export and import, and the "Powered by" badge (no NeoPBX art yet, neodeskapp/neopbx#39).
+profiles with export and import, and the "Powered by" badge (no NeoPBX art yet, neo-stk/neopbx#39).
 New against NeoDesk: themes of the admin's own with the contrast rule checked while picking
 (`lib/settings/contrast.ts`, the same pairs as the server's check), and the restart prompt is the
 restart of Asterisk (`lib/pbx/RestartActions.svelte`), not of the server.

@@ -1,6 +1,6 @@
 # Upstream
 
-cmd/clidocs is copied from neodeskapp/neodesk `neodesk-server/cmd/clidocs` at commit 48f6d3f3d.
+cmd/clidocs is copied from neo-stk/neodesk `neodesk-server/cmd/clidocs` at commit 48f6d3f3d.
 
 ## What changed
 

@@ -9,7 +9,7 @@ import (
 )
 
 // favicon is the NeoPBX favicon, the file of web-ui/static/img/brand
-// (from neodeskapp/branding, neopbx/svg) unchanged. An uploaded favicon
+// (from neo-stk/branding, neopbx/svg) unchanged. An uploaded favicon
 // replaces it.
 //
 //go:embed favicon.svg

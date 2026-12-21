@@ -1,7 +1,17 @@
 ## [Unreleased]
 
 ### Changed
-- _(none yet)_
+- A bridge without exposed numbers now reaches only extensions, ring groups, queues, IVR menus and
+  call flows from the other side, also a bridge set up before this update. Paging groups,
+  intercom, shared voicemail boxes, conference rooms, park slots, fax numbers and every other kind
+  of number need to be in the bridge's exposed numbers. A call to an extension still goes to that
+  person's voicemail when nobody answers. To let people on the other server page here or reach a
+  shared voicemail box, add those numbers to the bridge (#2229).
+
+### Fixed
+- Images, server builds, sound packs, the speech engine and meeting dial-in download from
+  `ghcr.io/neo-stk` again: the organisation is called neo-stk now, and the registry answers the
+  old paths with 403 (#2505).
 
 ---
 
@@ -71,6 +81,6 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
   the box stays only if its person stays in the old company ([accounts.md](docs/accounts.md)).
 
 ---
-[1.0.0-rc.1]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0-rc.1
-[1.0.0-rc.2]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0-rc.2
-[1.0.0]: https://github.com/neodeskapp/neopbx/releases/tag/v1.0.0
+[1.0.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.1
+[1.0.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.2
+[1.0.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0

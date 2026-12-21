@@ -222,7 +222,7 @@
 //	                                                 PostgreSQL client package.
 //	NEOPBX_BACKUP_UPLOAD_MAX_BYTES 21474836480       Largest backup file the console takes as an upload (20 GiB).
 //	NEOPBX_UPDATE_SOURCE         https://api.gi...   The GitHub API address of the repository releases come from,
-//	                                                 https://api.github.com/repos/neodeskapp/neopbx. https only.
+//	                                                 https://api.github.com/repos/neo-stk/neopbx. https only.
 //	NEOPBX_UPDATE_CHANNEL        stable              Saved updates.channel. stable offers releases, prerelease also
 //	                                                 release candidates.
 //	NEOPBX_UPDATE_CHECK          on                  Saved updates.check. Off stops the daily look for a release; the

@@ -1,6 +1,6 @@
 # Upstream
 
-limiter.go is copied from neodeskapp/neodesk `neodesk-server/console/limits/limiter.go` at commit 48f6d3f3d, with its generic tests (fixed window, keys, skip, rounding, idle keys, concurrency).
+limiter.go is copied from neo-stk/neodesk `neodesk-server/console/limits/limiter.go` at commit 48f6d3f3d, with its generic tests (fixed window, keys, skip, rounding, idle keys, concurrency).
 
 ## What changed
 

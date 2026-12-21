@@ -869,9 +869,10 @@ func normalNumber(ctx context.Context, q store.Querier, n string) (string, error
 	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok {
 		return "", ErrTargetEmergency
 	}
-	if _, ok := plan.HelpLine(e); ok {
+	if calling.IsHelpLine(ctx, q, e) {
 		// A forwarding rule keeps its number where the console shows it;
-		// a help line's number is kept nowhere (decision P86).
+		// a help line's number, also one of a site's own country, is kept
+		// nowhere (decision P86, #2477).
 		return "", ErrTargetHelpLine
 	}
 	return e, nil

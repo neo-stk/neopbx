@@ -838,8 +838,25 @@ func checkCountryChange(ctx context.Context, tx *store.Tx, plan *numbering.Plan)
 			return ErrCountryFeatureCodes
 		}
 	}
+	for _, c := range countryChecks {
+		if err := c(ctx, tx, old, plan); err != nil {
+			return err
+		}
+	}
 	return nil
 }
+
+// CountryCheck refuses a change of the server's country from old to plan
+// for a reason a later part owns, such as a bridge whose prefix would take
+// numbers of the new country (package bridges). It answers nil when it
+// has nothing against the change.
+type CountryCheck func(ctx context.Context, q store.Querier, old, plan *numbering.Plan) error
+
+var countryChecks []CountryCheck
+
+// RegisterCountryCheck adds a check that a change of the server's country
+// asks under the numbering lock. Register in an init function.
+func RegisterCountryCheck(c CountryCheck) { countryChecks = append(countryChecks, c) }
 
 // noDigitFeatures are the features whose dial code takes nothing after it;
 // every other code (pick-up, park, voicemail, listening in, hot desk)

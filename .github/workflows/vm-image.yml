@@ -94,7 +94,7 @@ jobs:
           build-args: |
             RECIPE_REF=${{ steps.meta.outputs.ref }}
             ASTERISK_VERSION=${{ steps.meta.outputs.asterisk }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
 
       - name: Build the server binary
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -107,7 +107,7 @@ jobs:
           build-args: |
             COMMIT=${{ steps.meta.outputs.commit }}
             BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
 
       - name: Lay the builds out as the native installer takes them, with the sound packs
         env:
@@ -135,7 +135,7 @@ jobs:
           build-args: |
             COMMIT=${{ steps.meta.outputs.commit }}-next
             BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx:buildcache-amd64
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
 
       - name: The next version's bundle, and a broken one whose server never starts
         env:

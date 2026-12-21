@@ -508,12 +508,12 @@ names it:
 
 | Country | Help lines (also emergency numbers of the plan in **bold**) | Where the list comes from |
 |---|---|---|
-| Germany | 116 000, 116 006, 116 016, 116 111, 116 117, 116 123; 0800 111 0 111 and 0800 111 0 222 (TelefonSeelsorge), 0800 111 0 550 (parents' line of Nummer gegen Kummer), 0800 22 55 530 (help line on sexual abuse) | the Bundesnetzagentur's 116xyz assignments, the services' own pages |
-| Austria | **141** (doctor on call), **142** (Telefonseelsorge), **147** (children and young people), and the 116 numbers of KEM-V 2009 section 31 | KEM-V 2009 sections 18 and 31 |
-| Switzerland | **142**, **143**, **145**, **147** (AEFV Art. 28a) and the 116 numbers (AEFV Art. 31b) | FDV Art. 81 para. 2 forbids listing calls to both |
-| France | **115**, **119**, **116 000**, **116 117**; 116 111, 116 006, 3114, 3919, 3133 (and 3977, which 3133 replaced on 1 March 2026) | Arcep decision 2022-2372 (its annex and art. 3), the Ministry of the Interior's national useful numbers |
-| Italy | **114**; 1522, 116 000, 116 006, 116 111, 116 117, 116 123 | AGCOM delibera 8/15/CIR, Allegato A, art. 12, 13 and 14 |
-| Luxembourg | 116 000, 116 111, 116 123 | ILR's register of 116 numbers (the assigned ones) |
+| Germany | 116 000, 116 006, 116 016, 116 111, 116 117, 116 123; 0800 111 0 111 and 0800 111 0 222 (TelefonSeelsorge), 0800 111 0 550 (parents' line of Nummer gegen Kummer), 0800 22 55 530 (help line on sexual abuse); the poison centres (030, 0228, 0761, 0551, 06131 and 089 each with 192 40, 0361 730 730); 0800 40 40 020 (Schwangere in Not); 08000 116 016, 0800 33 44 533, 0800 19 210 00, 0800 8888 4711, 030 20 17 91 31, 0800 470 80 90 | the Bundesnetzagentur's 116xyz assignments, the services' own pages, the BVL's list of poison centres, BAFzA, the federal family ministry's crisis lines on familienportal.de |
+| Austria | **141** (doctor on call), **142** (Telefonseelsorge), **147** (children and young people), and the 116 numbers of KEM-V 2009 section 31; 01 406 43 43 (Vergiftungsinformationszentrale) | KEM-V 2009 sections 18 and 31, the BVL's list of poison centres |
+| Switzerland | **142**, **143**, **145**, **147** (AEFV Art. 28a) and the 116 numbers (AEFV Art. 31b); 044 251 66 66 (Tox Info Suisse advice), 044 296 73 10 (crisis intervention centre Zurich), 0848 35 45 55 (Elternnotruf), 044 455 21 42 (victims of violence), 0800 33 66 55 (AERZTEFON) | FDV Art. 81 para. 2 forbids listing calls to both; the Canton of Zurich's emergency numbers page |
+| France | **115**, **119**, **116 000**, **116 117**; 116 111, 116 006, 3114, 3919, 3133 (and 3977, which 3133 replaced on 1 March 2026), 3018, 3039, 3040, 3989, 0 800 00 56 96, 0 800 23 13 13, 09 74 75 13 13, 09 80 98 09 30 and the nine poison centres | Arcep decision 2022-2372 (its annex and art. 3), the Ministry of the Interior's national useful numbers, the poison centres' network for Lyon |
+| Italy | **114**; 1522, 116 000, 116 006, 116 111, 116 117, 116 123; the ten poison centres; the addiction and doping lines 800 940789, 800 940717, 800 558822, 800 554088, 800 632000, 800 186070, 800 896970 | AGCOM delibera 8/15/CIR, Allegato A, art. 12, 13 and 14; the Istituto Superiore di Sanità's lists of poison centres and of its addiction lines |
+| Luxembourg | 116 000, 116 111, 116 123; 8002 5500 (poison centre), 45 45 45 (SOS Détresse), 26 640 555, 12344, 274 965, 2478 6000, 26 432 432, 2060 1060 | ILR's register of 116 numbers (the assigned ones), the health ministry's list of other emergency numbers |
 
 **What stays visible (decision P92):** only an emergency number that calls out help to a place:
 police, fire, ambulance and rescue at sea, in the air or in the mountains, the general 112, their
@@ -529,7 +529,12 @@ that does not agree with its emergency numbers.
 emergency number (`numbering.Plan.HelpLineForms`, the twin of `EmergencyForms`): `+41 143`,
 `0033 3114`, `0800-111-0-111`, after an outside-line 0 or `#31#`.
 
-A call to a help line is an ordinary call by every rule: barring, block lists, outbound rules and
+A help line of a site's own country, dialled from a phone there, is a help line too, and goes out
+over the site department's line as a number of that country instead of through the outbound rules
+([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)), unless the
+server reads the same digits as one of its own numbers: a long help line number that could be a
+number of the server's country is dialled there in international form. Otherwise a
+call to a help line is an ordinary call by every rule: barring, block lists, outbound rules and
 call limits apply, and a short code goes out as it is (116 123 is no local number after the area
 code, 3114 and 1522 are no numbers the plan would refuse: `Plan.Dialled` and the national dial
 format keep a help line's short code bare). Short service numbers that are neither emergency

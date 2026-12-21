@@ -35,9 +35,9 @@ export function otherSide(
 
 /**
  * What calls from the bridge may reach, as a language key and its values:
- * the numbers it exposes; else, for a bridge limited to a department, the
- * extensions of that department (its name when the person may see it);
- * else every number.
+ * the numbers it exposes; else the extensions, ring groups, queues, menus
+ * and call flows, of the bridge's department when it is limited to one
+ * (its name when the person may see it).
  */
 export function reachLine(
 	b: Pick<Bridge, 'exposed' | 'department_id'>,
@@ -58,7 +58,7 @@ export function prefixOk(prefix: string): boolean {
 	return prefix === '' || /^[1-9]\d{0,3}$/.test(prefix);
 }
 
-/** Numbers and ranges as 200-299,301; empty for every internal number */
+/** Numbers and ranges as 200-299,301; empty is allowed */
 export function exposedOk(list: string): boolean {
 	const v = list.replace(/\s/g, '');
 	if (v === '') return true;

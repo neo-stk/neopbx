@@ -133,7 +133,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_BACKUP_DIR", About: "Folder of the server's backups (default DATA_DIR/backups)."},
 	{Env: "NEOPBX_POSTGRES_BIN_DIR", About: "Folder with pg_dump for backups of a PostgreSQL database (default: PATH)."},
 	{Env: "NEOPBX_BACKUP_UPLOAD_MAX_BYTES", Default: "21474836480", About: "Largest backup file the console takes as an upload."},
-	{Env: "NEOPBX_UPDATE_SOURCE", Default: "https://api.github.com/repos/neodeskapp/neopbx", About: "GitHub API address of the repository releases come from."},
+	{Env: "NEOPBX_UPDATE_SOURCE", Default: "https://api.github.com/repos/neo-stk/neopbx", About: "GitHub API address of the repository releases come from."},
 	{Env: "NEOPBX_UPDATE_CHANNEL", Default: "stable", About: "Releases to offer: stable, or prerelease for release candidates too.", Saved: "updates.channel"},
 	{Env: "NEOPBX_UPDATE_CHECK", Default: "on", About: "Off stops the daily look for a new release.", Saved: "updates.check"},
 	{Env: "NEOPBX_DISK_EVENTS", Default: "on", About: "Off keeps the disk watcher from writing storage.low, storage.full and storage.ok, for test servers on a shared disk."},

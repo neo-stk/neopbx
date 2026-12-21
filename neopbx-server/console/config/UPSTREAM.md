@@ -1,6 +1,6 @@
 # Upstream
 
-Written new for NeoPBX after neodeskapp/neodesk `neodesk-server/console/config` at commit 48f6d3f3d.
+Written new for NeoPBX after neo-stk/neodesk `neodesk-server/console/config` at commit 48f6d3f3d.
 
 NeoDesk's package reads the old Node console's variables with Node's parsing rules, searches install folders and carries the RustDesk API settings. Kept: the table of every variable in the package comment, on/off values read by envvar.Switch, and a saved value winning over the variable.
 

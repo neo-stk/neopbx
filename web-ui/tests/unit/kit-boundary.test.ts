@@ -1,5 +1,5 @@
 /**
- * The shared UI kit is the git submodule web-ui/kit (neodeskapp/ui). The
+ * The shared UI kit is the git submodule web-ui/kit (neo-stk/ui). The
  * console's import paths stay as they were: the `imports` map of
  * package.json sends #lib/ui/*, #lib/styles/* and each kit file of the
  * mixed folders into kit/src/lib. This checks that the map and the kit

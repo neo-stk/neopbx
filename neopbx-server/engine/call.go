@@ -607,7 +607,7 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	// menu): no menu, flow or queue answered this call for them.
 	c.byService = false
 	dialled, tones, _ := numbering.SplitDialled(number)
-	if e.isHelpLine(number) {
+	if e.isHelpLine(number, dev) {
 		c.markHelpLine()
 	} else {
 		c.rec.To = Party{Number: dialled}
@@ -653,25 +653,27 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		return
 	}
 	c.rec.Anonymous = d.Anonymous
+	// A help line keeps its number nowhere, also on a call that is
+	// refused (P86)
+	if d.Kind != DecideInternal {
+		c.helpLineFor(d)
+	}
+	to := Party{Number: d.Number}
+	if c.helpLine {
+		to = Party{}
+	}
 	switch d.Kind {
 	case DecideInternal:
 	case DecideEmergency:
 		c.rec.Direction, c.rec.Anonymous = DirectionEmergency, false
 		c.becomeEmergency()
-		c.helpLineFor(d)
-		if !c.helpLine {
-			c.rec.To = Party{Number: d.Number}
-		}
+		c.rec.To = to
 		e.log.Warn("emergency call", "call", c.ID, "number", e.loggable(d.Number), "extension", from.Number, "device", dev.ID)
 		c.save()
 		c.Enter(newEmergencyDial(d, from, dev))
 		return
 	case DecideOutbound:
-		c.rec.Direction, c.rec.OutboundRuleID = DirectionOutbound, d.RuleID
-		c.helpLineFor(d)
-		if !c.helpLine {
-			c.rec.To = Party{Number: d.Number}
-		}
+		c.rec.Direction, c.rec.OutboundRuleID, c.rec.To = DirectionOutbound, d.RuleID, to
 		if reason := c.AdmitOutside(from, d.Number); reason != "" {
 			e.log.Warn("outside call refused by a call limit", "call", c.ID, "extension", from.Number, "reason", reason)
 			c.Refuse(OutcomeLimited, asterisk.CauseRejected, PromptCallLimit)
@@ -682,25 +684,25 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		c.Enter(newOutboundDial(d, false))
 		return
 	case DecideCountry:
-		c.rec.Direction, c.rec.To = DirectionOutbound, Party{Number: d.Number}
+		c.rec.Direction, c.rec.To = DirectionOutbound, to
 		c.Refuse(OutcomeBlocked, asterisk.CauseRejected, PromptCountry)
 		return
 	case DecideBlocked, DecideRefused:
-		c.rec.Direction, c.rec.To = DirectionOutbound, Party{Number: d.Number}
+		c.rec.Direction, c.rec.To = DirectionOutbound, to
 		c.Refuse(OutcomeBlocked, asterisk.CauseRejected, PromptBarred)
 		return
 	case DecideBarred:
-		c.rec.Direction, c.rec.To = DirectionOutbound, Party{Number: d.Number}
+		c.rec.Direction, c.rec.To = DirectionOutbound, to
 		c.Refuse(OutcomeBarred, asterisk.CauseRejected, PromptBarred)
 		return
 	case DecideNoRoute:
-		c.rec.Direction, c.rec.To, c.rec.OutboundRuleID = DirectionOutbound, Party{Number: d.Number}, d.RuleID
+		c.rec.Direction, c.rec.To, c.rec.OutboundRuleID = DirectionOutbound, to, d.RuleID
 		c.Refuse(OutcomeNoRoute, asterisk.CauseNoRoute, PromptNoRoute)
 		return
 	case DecideCannotHide:
 		// The call log names why; the phone hears that the number cannot
 		// be reached this way.
-		c.rec.Direction, c.rec.To, c.rec.OutboundRuleID = DirectionOutbound, Party{Number: d.Number}, d.RuleID
+		c.rec.Direction, c.rec.To, c.rec.OutboundRuleID = DirectionOutbound, to, d.RuleID
 		c.Refuse(OutcomeCannotHide, asterisk.CauseNoRoute, PromptNoRoute)
 		return
 	default:

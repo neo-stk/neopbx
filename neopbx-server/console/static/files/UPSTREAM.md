@@ -1,6 +1,6 @@
 # Where these files come from
 
-Made from neodeskapp/neodesk, `neodesk-server/console/static/files`, at commit 48f6d3f3d:
+Made from neo-stk/neodesk, `neodesk-server/console/static/files`, at commit 48f6d3f3d:
 
 - `lang/`: the 26 language files hold exactly the keys the web console uses
   (`web-ui/tests/unit/lang-files.test.ts` checks it), each text taken from NeoDesk's file of the

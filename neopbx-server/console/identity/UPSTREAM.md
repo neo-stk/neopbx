@@ -1,6 +1,6 @@
 # Upstream
 
-Written after neodeskapp/neodesk `neodesk-server/console/routes/auth/oidc.go`,
+Written after neo-stk/neodesk `neodesk-server/console/routes/auth/oidc.go`,
 `console/authn/oidc.go`, `console/routes/settings/directory.go` and the role mapping in
 `auth/oidc.go` and `auth/ldap.go` at commit 48f6d3f3d.
 

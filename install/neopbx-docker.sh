@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.0.1-dev.1"
+VERSION="1.0.1-dev.5"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -51,7 +51,7 @@ DOCKER_UPDATE_PATH=neopbx-docker-update.path
 RELEASE_KEY="-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAQFt6U8jEDRTL3/8aPE20bzftW8H5i4O0rSdeSU2tsaY=
 -----END PUBLIC KEY-----"
-RELEASES_URL=${RELEASES_URL:-https://github.com/neodeskapp/neopbx/releases/download}
+RELEASES_URL=${RELEASES_URL:-https://github.com/neo-stk/neopbx/releases/download}
 
 DIR=/opt/neopbx
 COMMAND=""
@@ -607,9 +607,9 @@ env_template() {
 
 # The images. compose.yml names the versions it was made with; set these to
 # run others, for example SERVER_TAG=dev for the newest build of main.
-# SERVER_IMAGE=ghcr.io/neodeskapp/neopbx
+# SERVER_IMAGE=ghcr.io/neo-stk/neopbx
 # SERVER_TAG=dev
-# ASTERISK_IMAGE=ghcr.io/neodeskapp/neopbx-asterisk
+# ASTERISK_IMAGE=ghcr.io/neo-stk/neopbx-asterisk
 # ASTERISK_TAG=
 
 # Where the data folders are, relative to this folder or absolute.
@@ -2258,11 +2258,11 @@ fetch_release() {
 	if ! curl -fsSL --proto '=https' --tlsv1.2 -o "$dir/SHA256SUMS" "$base/SHA256SUMS" ||
 		! curl -fsSL --proto '=https' --tlsv1.2 -o "$dir/SHA256SUMS.sig" "$base/SHA256SUMS.sig"; then
 		die "The release $version could not be downloaded from $base. Nothing was changed." \
-			"Check the version on github.com/neodeskapp/neopbx/releases and this machine's connection."
+			"Check the version on github.com/neo-stk/neopbx/releases and this machine's connection."
 	fi
 	openssl pkeyutl -verify -pubin -inkey <(printf '%s\n' "$RELEASE_KEY") -rawin -in "$dir/SHA256SUMS" -sigfile "$dir/SHA256SUMS.sig" >/dev/null 2>&1 ||
 		die "The signature of the release $version does not check with the release key of this install. Nothing was changed." \
-			"Someone may have changed its files; report it at github.com/neodeskapp/neopbx/issues."
+			"Someone may have changed its files; report it at github.com/neo-stk/neopbx/issues."
 	for name in neopbx-docker.sh compose.yml; do
 		curl -fsSL --proto '=https' --tlsv1.2 -o "$dir/$name" "$base/$name" ||
 			die "$name of the release $version could not be downloaded. Nothing was changed."
@@ -2270,12 +2270,12 @@ fetch_release() {
 		got=$(sha256sum "$dir/$name" | cut -d' ' -f1)
 		[ -n "$want" ] && [ "$want" = "$got" ] ||
 			die "$name of the release $version does not match its signed checksum. Nothing was changed." \
-				"Someone may have changed its files; report it at github.com/neodeskapp/neopbx/issues."
+				"Someone may have changed its files; report it at github.com/neo-stk/neopbx/issues."
 	done
 	# Signed files are a release of ours; the asked one names its version
 	[ "$(sed -n 's/^VERSION="\(.*\)"$/\1/p' "$dir/neopbx-docker.sh" | head -n 1)" = "$version" ] ||
 		die "The files at v$version are those of another release. Nothing was changed." \
-			"Report it at github.com/neodeskapp/neopbx/issues."
+			"Report it at github.com/neo-stk/neopbx/issues."
 	ok "Release $version: signature and checksums check with this install's release key"
 }
 
@@ -2672,7 +2672,7 @@ realnet_service_unit() {
 # docs/real-network-test.md describes the test.
 [Unit]
 Description=NeoPBX real-network smoke test
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/real-network-test.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/real-network-test.md
 After=docker.service
 Requires=docker.service
 
@@ -2690,7 +2690,7 @@ realnet_timer_unit() {
 # Written by realnet-timer on; realnet-timer off removes it.
 [Unit]
 Description=Run the NeoPBX real-network smoke test every night
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/real-network-test.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/real-network-test.md
 
 [Timer]
 OnCalendar=*-*-* 03:40:00
@@ -2896,7 +2896,7 @@ docker_update_path_unit() {
 # Written by neopbx-docker.sh $VERSION; an update writes it again, uninstall removes it.
 [Unit]
 Description=Install a NeoPBX Docker release the console asked for
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/updates.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/updates.md
 
 [Path]
 PathExists=$(data_root)/neopbx/updates/request.json
@@ -2914,7 +2914,7 @@ docker_update_service_unit() {
 # Written by neopbx-docker.sh $VERSION; an update writes it again, uninstall removes it.
 [Unit]
 Description=Install a NeoPBX Docker release the console asked for
-Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/updates.md
+Documentation=https://github.com/neo-stk/neopbx/blob/main/docs/updates.md
 After=docker.service
 Requires=docker.service
 
@@ -3301,7 +3301,7 @@ installer_fault() {
 	fi
 	printf '%sERROR:%s %s stopped at line %s: %s failed (status %s).\n' "$RED" "$NC" \
 		"$(basename "${BASH_SOURCE[1]:-$0}")" "$1" "$2" "$3" >&2
-	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neodeskapp/neopbx/issues\n' >&2
+	printf '  This is a fault in the installer, not in your system. Report these lines at github.com/neo-stk/neopbx/issues\n' >&2
 }
 
 # Sourced by the tests: functions only

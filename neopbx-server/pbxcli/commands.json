@@ -16869,7 +16869,7 @@
           "name": "exposed",
           "in": "body",
           "type": "string",
-          "help": "the internal numbers calls from the other side may reach (200-299,301); empty for all"
+          "help": "the internal numbers calls from the other side may reach (200-299,301); empty for extensions, ring groups, queues, menus and call flows"
         },
         {
           "name": "codecs",
@@ -16994,7 +16994,7 @@
           "name": "exposed",
           "in": "body",
           "type": "string",
-          "help": "the internal numbers calls from the other side may reach (200-299,301); empty for all"
+          "help": "the internal numbers calls from the other side may reach (200-299,301); empty for extensions, ring groups, queues, menus and call flows"
         },
         {
           "name": "codecs",
@@ -17092,7 +17092,7 @@
           "name": "exposed",
           "in": "body",
           "type": "string",
-          "help": "the internal numbers calls from the other side may reach (200-299,301); empty for all"
+          "help": "the internal numbers calls from the other side may reach (200-299,301); empty for extensions, ring groups, queues, menus and call flows"
         },
         {
           "name": "codecs",

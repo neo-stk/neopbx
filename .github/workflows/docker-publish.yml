@@ -1,4 +1,4 @@
-# Builds the server image ghcr.io/neodeskapp/neopbx for amd64 and arm64
+# Builds the server image ghcr.io/neo-stk/neopbx for amd64 and arm64
 # (docker/Dockerfile) and, on main, publishes it as one multi-arch image
 # with three tags:
 #
@@ -13,13 +13,13 @@
 # The same build's server binary, for the native install, goes out as a
 # workflow artifact neopbx-server-<version>-linux-<arch> with a .sha256
 # file and, on main, as the OCI artifact
-# ghcr.io/neodeskapp/neopbx:<version>-linux-<arch> (one blob, whose digest
+# ghcr.io/neo-stk/neopbx:<version>-linux-<arch> (one blob, whose digest
 # is the binary's SHA-256). Then Native pins writes the digests into
 # install/neopbx.sh.
 #
 # The remote site gateway goes out the same way, built for amd64, arm64
 # and armv7 by install/sbc/build.sh, as
-# ghcr.io/neodeskapp/neopbx:<version>-sbc-linux-<arch>.
+# ghcr.io/neo-stk/neopbx:<version>-sbc-linux-<arch>.
 #
 # Version Bump dispatches this workflow on main after it pushed the bump
 # commit, so the image carries the version of the commit it was built from.
@@ -42,7 +42,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/neodeskapp/neopbx
+  IMAGE: ghcr.io/neo-stk/neopbx
   DOCKER_BUILD_RECORD_UPLOAD: false
 
 jobs:
@@ -244,7 +244,7 @@ jobs:
             sha256sum -c "$f.sha256"
             oras push "$IMAGE:$version-linux-$arch" \
               --artifact-type application/vnd.neopbx.server.binary.v1 \
-              --annotation "org.opencontainers.image.source=https://github.com/neodeskapp/neopbx" \
+              --annotation "org.opencontainers.image.source=https://github.com/neo-stk/neopbx" \
               --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
               --annotation "org.opencontainers.image.version=$version" \
               --annotation "org.opencontainers.image.description=The NeoPBX server $version for linux/$arch; its source is the commit it names" \
@@ -271,7 +271,7 @@ jobs:
             f=neopbx-sbc-$version-linux-$arch
             oras push "$IMAGE:$version-sbc-linux-$arch" \
               --artifact-type application/vnd.neopbx.sbc.binary.v1 \
-              --annotation "org.opencontainers.image.source=https://github.com/neodeskapp/neopbx" \
+              --annotation "org.opencontainers.image.source=https://github.com/neo-stk/neopbx" \
               --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
               --annotation "org.opencontainers.image.version=$version" \
               --annotation "org.opencontainers.image.description=The NeoPBX remote site gateway $version for linux/$arch" \

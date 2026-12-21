@@ -1,6 +1,6 @@
 # Upstream
 
-Written after neodeskapp/neodesk `neodesk-server/auth/oidc.go` and `oidc_url.go` at commit
+Written after neo-stk/neodesk `neodesk-server/auth/oidc.go` and `oidc_url.go` at commit
 48f6d3f3d.
 
 ## What changed

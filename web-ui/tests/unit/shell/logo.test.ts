@@ -85,7 +85,7 @@ describe('the NeoPBX logo comes from the branding files, for the background show
 	});
 
 	test('the logo files are the ones of the branding repository, as the README shows them', () => {
-		// docs/assets/logo holds the same two files from neodeskapp/branding
+		// docs/assets/logo holds the same two files from neo-stk/branding
 		const read = (p: string) => fs.readFileSync(path.join(__dirname, '../../../..', p), 'utf8');
 		for (const f of ['logo-on-light', 'logo-on-dark'])
 			expect(read(`web-ui/static/img/brand/${f}.svg`)).toBe(read(`docs/assets/logo/${f}.svg`));
