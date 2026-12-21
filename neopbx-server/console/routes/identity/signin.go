@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -200,17 +201,39 @@ func (h *handlers) redirectURL(w http.ResponseWriter, r *http.Request) {
 
 // SafeReturn is a path on this server to send the browser to after the
 // sign-in: it starts with one slash, has no scheme or host and no
-// backslash or control character. Anything else is "/".
-func SafeReturn(raw string) string {
+// backslash or control character, and lies under the console's base path
+// (ConsolePath) also once the browser resolves its dot segments. Anything
+// else is the console's start page, base + "/".
+func SafeReturn(raw, base string) string {
+	home := base + "/"
 	if raw == "" || len(raw) > 1000 || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") ||
 		strings.ContainsAny(raw, "\\\r\n\t\x00") {
-		return "/"
+		return home
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil {
-		return "/"
+		return home
+	}
+	if clean := path.Clean(u.Path); base != "" && clean != base && !strings.HasPrefix(clean, base+"/") {
+		return home
 	}
 	return raw
+}
+
+// UIBase is the base path the console is served under, "" at the root
+// (kit.Deps.UIBase).
+func UIBase(d *kit.Deps) string {
+	if d == nil || d.UIBase == nil {
+		return ""
+	}
+	return d.UIBase()
+}
+
+// ConsolePath is the console's page p ("/login?error=...") as the browser
+// reaches it: under the base path the web app was built for, so every
+// redirect of the server into the console stays under it (#2563).
+func ConsolePath(d *kit.Deps, p string) string {
+	return UIBase(d) + p
 }
 
 type ProviderChoice struct {
@@ -260,8 +283,8 @@ func ProviderChoices(ctx context.Context, db store.Querier) ([]ProviderChoice, e
 }
 
 // failPage sends the browser to the sign-in page with the reason.
-func failPage(w http.ResponseWriter, r *http.Request, code string) {
-	http.Redirect(w, r, "/login?error="+url.QueryEscape(code), http.StatusFound)
+func (h *handlers) failPage(w http.ResponseWriter, r *http.Request, code string) {
+	http.Redirect(w, r, ConsolePath(h.d, "/login?error="+url.QueryEscape(code)), http.StatusFound)
 }
 
 // start sends the browser to the provider. ?return_to= is the path to
@@ -269,12 +292,12 @@ func failPage(w http.ResponseWriter, r *http.Request, code string) {
 func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 	id, ok := routeutil.ParseID(r.PathValue("id"))
 	if !ok {
-		failPage(w, r, identity.ErrProviderOff.Error())
+		h.failPage(w, r, identity.ErrProviderOff.Error())
 		return
 	}
 	q := r.URL.Query()
 	target, state, err := h.id.Start(r.Context(), identity.StartRequest{
-		ProviderID: id, Purpose: identity.PurposeSignIn, ReturnTo: SafeReturn(q.Get("return_to")),
+		ProviderID: id, Purpose: identity.PurposeSignIn, ReturnTo: SafeReturn(q.Get("return_to"), UIBase(h.d)),
 		RedirectURL: RedirectURL(r), Remember: q.Get("remember") == "1",
 	})
 	if err != nil {
@@ -282,7 +305,7 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "start", err)
 			return
 		}
-		failPage(w, r, identity.ErrProviderOff.Error())
+		h.failPage(w, r, identity.ErrProviderOff.Error())
 		return
 	}
 	SetSignInCookie(w, r, state)
@@ -293,7 +316,7 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 // callback then counts as a step-up of this session.
 func (h *handlers) stepUp(w http.ResponseWriter, r *http.Request) {
 	p := authn.From(r)
-	returnTo := SafeReturn(r.URL.Query().Get("return_to"))
+	returnTo := SafeReturn(r.URL.Query().Get("return_to"), UIBase(h.d))
 	if p.Account.IdentitySource != authn.SourceOIDC {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.not_provider_account", "not_provider_account")
 		return
@@ -334,7 +357,7 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 	refuse := func(code string, providerID int64) {
 		_ = auditlog.Write(ctx, h.d.Store, actor, auditlog.Entry{Action: "auth.provider_sign_in_failed", TargetType: "oidc_provider",
 			TargetID: idOrEmpty(providerID), Details: map[string]any{"reason": code}})
-		failPage(w, r, code)
+		h.failPage(w, r, code)
 	}
 	if !held {
 		refuse(identity.ErrSignInEnded.Error(), 0)
@@ -419,7 +442,7 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "session", err)
 		return
 	}
-	http.Redirect(w, r, f.ReturnTo, http.StatusFound)
+	http.Redirect(w, r, SafeReturn(f.ReturnTo, UIBase(h.d)), http.StatusFound)
 }
 
 // The answers of a step-up through a provider, in ?step_up= of the page
@@ -471,7 +494,7 @@ func StepUpAnswer(err error) string {
 }
 
 func (h *handlers) finishStepUp(w http.ResponseWriter, r *http.Request, f identity.Finished, err error) {
-	back := SafeReturn(f.ReturnTo)
+	back := SafeReturn(f.ReturnTo, UIBase(h.d))
 	p := authn.From(r)
 	// The browser's session must still be the one that asked: signed out
 	// or signed in anew in between, the answer is no use to it
@@ -523,7 +546,7 @@ func (h *handlers) signOutURL(r *http.Request, sessionID int64) string {
 	if kit.Secure(r) {
 		scheme = "https"
 	}
-	return h.id.SignOutURL(r.Context(), *provider, scheme+"://"+kit.Host(r)+"/login")
+	return h.id.SignOutURL(r.Context(), *provider, scheme+"://"+kit.Host(r)+ConsolePath(h.d, "/login"))
 }
 
 // linked mails the account that a provider's person took it over and that

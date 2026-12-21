@@ -61,8 +61,8 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 	type rule struct{ status, condition, caller, kind, id string }
 	var rules []rule
 	type exception struct {
-		id             int64
-		name, kind, to string
+		id                                                  int64
+		name, kind, to, caller, did, days, fromTime, toTime string
 	}
 	var exceptions []exception
 	inside := []any{extension, KindExternal, KindMyMobile, KindBusy}
@@ -83,13 +83,13 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 	if err := rows.Err(); err != nil {
 		return calling.CompanyLeft{}, err
 	}
-	if rows, err = tx.Query(ctx, `SELECT id, name, target_kind, target_id FROM forward_exceptions
+	if rows, err = tx.Query(ctx, `SELECT id, name, target_kind, target_id, caller_pattern, did, days, from_time, to_time FROM forward_exceptions
 		WHERE extension_id = ? AND target_kind NOT IN (?, ?, ?) ORDER BY position, id`, inside...); err != nil {
 		return calling.CompanyLeft{}, err
 	}
 	for rows.Next() {
 		var e exception
-		if err := rows.Scan(&e.id, &e.name, &e.kind, &e.to); err != nil {
+		if err := rows.Scan(&e.id, &e.name, &e.kind, &e.to, &e.caller, &e.did, &e.days, &e.fromTime, &e.toTime); err != nil {
 			rows.Close()
 			return calling.CompanyLeft{}, err
 		}
@@ -111,7 +111,9 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 			return calling.CompanyLeft{}, err
 		}
 		left.Left = append(left.Left, calling.LeftMembership{Kind: "status_forward",
-			Name: strings.TrimSpace(r.status + " " + r.condition + " " + r.caller)})
+			Name: strings.TrimSpace(r.status + " " + r.condition + " " + r.caller),
+			Details: map[string]any{"status": r.status, "condition": r.condition, "caller": r.caller,
+				"target_kind": r.kind, "target_id": r.id}})
 	}
 	for _, e := range exceptions {
 		if away, err := elsewhere(e.kind, e.to); err != nil {
@@ -122,7 +124,9 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 		if _, err := tx.Exec(ctx, `DELETE FROM forward_exceptions WHERE id = ?`, e.id); err != nil {
 			return calling.CompanyLeft{}, err
 		}
-		left.Left = append(left.Left, calling.LeftMembership{Kind: "forward_exception", ID: idText(e.id), Name: e.name})
+		left.Left = append(left.Left, calling.LeftMembership{Kind: "forward_exception", ID: idText(e.id), Name: e.name,
+			Details: map[string]any{"caller_pattern": e.caller, "did": e.did, "days": e.days, "from_time": e.fromTime,
+				"to_time": e.toTime, "target_kind": e.kind, "target_id": e.to}})
 	}
 	return left, nil
 }

@@ -43,13 +43,18 @@ reload succeeded, and removes the file when nothing is owed.
 - A list that does not read counts as owing every reload and a restart.
 
 `astconf.ReadPending` reads the list; `astconf.Plan` includes what is owed in `Reloaded` and
-`RestartNeeded`.
+`RestartNeeded`. The server's status (`GET /api/pbx/status`, `restart.files`) names the files from
+the list too, so a restart owed for an option Asterisk reads only at start shows there, such as
+`endpoint_identifier_order` in `pjsip.conf`, a file that otherwise reloads.
 
 When the `Reloader` can also list the PJSIP endpoints Asterisk runs (`astconf.EndpointLister`),
 Apply checks after reloading `res_pjsip.so` that the `dev-` and `trk-` endpoints are exactly the
 ones in the files. Asterisk keeps its old objects and still reports success when it refuses
 `pjsip.conf`, for example for an object defined twice; Apply then returns an error and the reload
-stays owed.
+stays owed. The server's control socket is such a lister (`pjsip list endpoints`, one line per
+endpoint); the server then reports the apply as a failed reload and tries again, every 2 seconds at
+first and up to a minute apart. ARI's `GET /endpoints/PJSIP` is no use for it: it still lists an
+endpoint a reload removed.
 
 `astconf.Plan` (or `Apply` with `DryRun`) reports what would change and what would reload, without
 writing anything. The result names files, never their content, because the files hold passwords.

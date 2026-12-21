@@ -324,6 +324,11 @@ type lookupAnswer struct {
 const lookupWait = 4 * time.Second
 
 func (h *handlers) lookup(w http.ResponseWriter, r *http.Request) {
+	// The lookup answers for a call of the account's own extension, which
+	// a scoped token does not act for (#1051, #2558)
+	if routeutil.RefuseTokenNotForSelf(w, r) {
+		return
+	}
 	raw := strings.TrimSpace(r.URL.Query().Get("number"))
 	if raw == "" || len(raw) > 40 {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.phonebook_number_invalid", "phonebook_number_invalid")

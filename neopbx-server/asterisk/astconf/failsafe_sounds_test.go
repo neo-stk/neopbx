@@ -359,6 +359,7 @@ func TestTheFailsafeWaitsForTheServerOnlyBeforeARefusal(t *testing.T) {
 func TestNoDialFollowsARedirect(t *testing.T) {
 	cfg := soundConfig(t)
 	cfg.Trunks[0].SendPPI = true
+	cfg.Modules = append(cfg.Modules, "res_pjsip_header_funcs")
 	got := extensionsOf(t, cfg)
 	dials := 0
 	for _, l := range strings.Split(got, "\n") {

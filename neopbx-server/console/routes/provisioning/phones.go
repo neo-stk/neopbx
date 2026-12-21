@@ -265,6 +265,8 @@ var phoneKinds = map[string]bool{"desk_phone": true, "adapter": true, "sip": tru
 // be of a kind a phone may use and the permission must reach its
 // department.
 func (h *handlers) apply(w http.ResponseWriter, r *http.Request, in phoneInput, ph *prov.Phone) bool {
+	// kept are the keys that came back without their hidden number
+	var kept map[int]bool
 	if in.MAC != nil {
 		mac, ok := prov.NormalizeMAC(*in.MAC)
 		if !ok {
@@ -282,23 +284,33 @@ func (h *handlers) apply(w http.ResponseWriter, r *http.Request, in phoneInput, 
 	}
 	if in.Keys != nil {
 		// A key answered without its number (readerKeys) comes back empty
-		// and keeps the number and label it has
+		// and keeps the number and label it has. A key the reader saw and
+		// sends back as it is stays too, so a key whose extension went does
+		// not stop other changes (#2557).
 		hidden, err := h.keyHider(r)
 		if err != nil {
 			routeutil.Internal(w, r, "read", err)
 			return false
 		}
 		keys := slices.Clone(*in.Keys)
+		kept = map[int]bool{}
 		for i, k := range keys {
-			if (k.Kind != prov.KeyBLF && k.Kind != prov.KeyIntercom) || k.Value != "" {
+			if k.Kind != prov.KeyBLF && k.Kind != prov.KeyIntercom {
 				continue
 			}
 			for _, old := range ph.Keys {
-				if old.Index == k.Index && old.Kind == k.Kind && hiddenKey(old, hidden) {
+				if old.Index != k.Index || old.Kind != k.Kind {
+					continue
+				}
+				switch {
+				case k.Value == "" && hiddenKey(old, hidden):
 					keys[i].Value = old.Value
 					if strings.TrimSpace(k.Label) == "" {
 						keys[i].Label = old.Label
 					}
+					kept[i] = true
+				case k.Value != "" && k.Value == old.Value && !hiddenKey(old, hidden):
+					kept[i] = true
 				}
 			}
 		}
@@ -333,11 +345,94 @@ func (h *handlers) apply(w http.ResponseWriter, r *http.Request, in phoneInput, 
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_device_not_found", "device_not_found", nil)
 		return false
 	}
+	if in.Keys != nil {
+		department := ph.DepartmentID
+		if department == 0 {
+			department = in.newDeviceDept
+		}
+		if ok, err := h.keyTargetsReach(r, ph.Keys, kept, department); err != nil {
+			routeutil.Internal(w, r, "read", err)
+			return false
+		} else if !ok {
+			fail(w, r, http.StatusBadRequest, "api_errors.key_target_hidden", "key_target_hidden", nil)
+			return false
+		}
+	}
 	if err := h.svc.CheckPhone(*ph); err != nil {
 		engineError(w, r, "check phone", err)
 		return false
 	}
 	return true
+}
+
+// keyTargetsReach reports whether every blf and intercom key names an
+// extension the reader sees, of the company of the phone's department.
+// An unknown number, a hidden extension and one of another company get
+// the same answer, so a refusal does not tell them apart (#2557). The
+// kept keys came back without the number the reader may not see and keep
+// it, and so do the keys the reader saw and sent back unchanged. Without
+// presence every number passes, as keyHider hides none.
+func (h *handlers) keyTargetsReach(r *http.Request, keys []prov.Key, kept map[int]bool, department int64) (bool, error) {
+	if h.d.Presence == nil {
+		return true, nil
+	}
+	var numbers []string
+	for i, k := range keys {
+		if (k.Kind == prov.KeyBLF || k.Kind == prov.KeyIntercom) && k.Value != "" && !kept[i] {
+			numbers = append(numbers, k.Value)
+		}
+	}
+	if len(numbers) == 0 {
+		return true, nil
+	}
+	world, err := h.d.Presence.World(r.Context())
+	if err != nil {
+		return false, err
+	}
+	seen := world.SeenBy(authn.Grants(r))
+	for _, n := range numbers {
+		id, ok := world.ByNumber[n]
+		if !ok || !seen.Contains(world.Extensions[id].DepartmentID) {
+			return false, nil
+		}
+	}
+	if c, ok := h.svc.Store.(prov.Companies); ok && department != 0 {
+		other, err := c.OtherCompany(r.Context(), department, numbers)
+		if err != nil {
+			return false, err
+		}
+		if len(other) > 0 {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// changedKeys are the positions whose key differs between two lists of a
+// phone's keys, for the audit entry: positions only, as a reader of the
+// log may not see every key's target (#2557).
+func changedKeys(before, after []prov.Key) []int {
+	at := func(keys []prov.Key) map[int]prov.Key {
+		m := make(map[int]prov.Key, len(keys))
+		for _, k := range keys {
+			m[k.Index] = k
+		}
+		return m
+	}
+	b, a := at(before), at(after)
+	out := []int{}
+	for i, k := range a {
+		if old, ok := b[i]; !ok || old != k {
+			out = append(out, i)
+		}
+	}
+	for i := range b {
+		if _, ok := a[i]; !ok {
+			out = append(out, i)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
@@ -473,6 +568,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	details := map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model,
 		"device_id": ph.DeviceID, "model_before": before.Model, "device_id_before": before.DeviceID}
+	if in.Keys != nil {
+		details["positions_changed"] = changedKeys(before.Keys, ph.Keys)
+	}
 	if err := h.changeAssignment(r, before, &ph, "phone.updated", details, nil); err != nil {
 		engineError(w, r, "update phone", err)
 		return

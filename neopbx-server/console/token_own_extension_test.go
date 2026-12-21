@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -126,6 +127,10 @@ func TestAScopedTokenDoesNotActForItsOwnExtension(t *testing.T) {
 			if a := phonebook.do("PUT", "/api/extensions/"+x301+"/status", map[string]any{"status": "away"}); a.status != 403 {
 				t.Errorf("%s: the phonebook token sets Mia's status: %d %s", stage, a.status, a.raw)
 			}
+			// The lookup of a caller of Mia's extension (#2558)
+			if a := phonebook.do("GET", "/api/phonebook/lookup?number=302", nil); a.status != 403 || a.code() != "token_not_for_self" {
+				t.Errorf("%s: the phonebook token looks up a caller of Mia's extension: %d %s", stage, a.status, a.raw)
+			}
 			// The call token reaches Mia's extension through call.control in
 			// Sales, and Uma's extension in another department or company
 			// not at all.
@@ -155,6 +160,9 @@ func TestAScopedTokenDoesNotActForItsOwnExtension(t *testing.T) {
 		}
 		if got := liveIDs(full); len(got) != 1 {
 			t.Errorf("the full token sees %v, want Mia's call", got)
+		}
+		if a := full.do("GET", "/api/phonebook/lookup?number=302", nil).want(t, 200, "full token looks up the own caller"); a.data()["name"] != "Sales desk" {
+			t.Errorf("the full token's lookup of 302: %s", a.raw)
 		}
 
 		// Departments become companies: nothing more opens.
@@ -214,6 +222,75 @@ func TestAScopedTokenHasNoOwnExtensionForFlowTrialsDiscordOrFavourites(t *testin
 			}
 			if a := other.do("POST", "/api/call-flows/"+flow+"/call-me", nil); a.status != 404 {
 				t.Errorf("%s: uma's token tries Sales's flow: %d %s", stage, a.status, a.raw)
+			}
+		}
+		check("one company")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company mode on")
+		check("two companies")
+	})
+}
+
+// A chat that waits for a person's extension reaches their browser
+// session and full token, not a token scoped to chat.view: that reads the
+// chats its permissions reach in their departments, not those of the
+// account's own extension (#2558). Another department's person does not
+// get it either, in one company and in two.
+func TestAScopedTokenReadsNoChatOfTheOwnExtension(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		sales := s.department(owner, "Sales")
+		// An agent: chat.view without chat.edit, and tokens of their own
+		owner.do("POST", "/api/roles", map[string]any{"key": "chat_agent", "name": "Chat agent", "base_role": "group_admin",
+			"permissions": []string{"presence.view", "chat.view", "token.create"}}).want(t, 201, "chat agent role")
+		ana := s.addUser(owner, "ana", sales, "chat_agent")
+		uma := s.addUser(owner, "uma", main, "chat_agent")
+		x301 := owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Ana", "account_id": ana, "department_id": sales}).
+			want(t, 201, "301").data()["id"].(string)
+		owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Uma", "account_id": uma, "department_id": main}).
+			want(t, 201, "201")
+		now := store.TimeValue(time.Now())
+		conv, err := db.Insert(context.Background(), `INSERT INTO chat_conversations (kind, department_id, channel, channel_address, state,
+			destination_kind, destination_id, created_at, updated_at) VALUES ('external', ?, 'sms', '+493023125100', 'waiting', 'extension', ?, ?, ?)`,
+			sales, x301, now, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := "/api/chat/conversations/" + strconv.FormatInt(conv, 10)
+		anaC, umaC := s.login("ana", "ana-password", "192.0.2.194"), s.login("uma", "uma-password", "192.0.2.195")
+		token := func(of *client, body map[string]any) *client {
+			c := s.client("192.0.2.196")
+			c.bearer = of.do("POST", "/api/tokens", body).want(t, 201, "token").data()["token"].(string)
+			return c
+		}
+		scoped := token(anaC, map[string]any{"name": "chats", "permissions": []string{"chat.view"}})
+		full := token(anaC, map[string]any{"name": "full", "full": true})
+		umaScoped := token(umaC, map[string]any{"name": "chats", "permissions": []string{"chat.view"}})
+		listed := func(c *client) bool {
+			for _, it := range c.do("GET", "/api/chat/conversations?kind=external", nil).want(t, 200, "list").items() {
+				if it.(map[string]any)["id"] == strconv.FormatInt(conv, 10) {
+					return true
+				}
+			}
+			return false
+		}
+		check := func(stage string) {
+			t.Helper()
+			for name, c := range map[string]*client{"ana's session": anaC, "ana's full token": full} {
+				c.do("GET", path, nil).want(t, 200, stage+": "+name+" reads the chat of her extension")
+				if !listed(c) {
+					t.Errorf("%s: %s does not list the chat of her extension", stage, name)
+				}
+			}
+			for name, c := range map[string]*client{"ana's scoped token": scoped, "uma's session": umaC, "uma's scoped token": umaScoped} {
+				if a := c.do("GET", path, nil); a.status != 404 {
+					t.Errorf("%s: %s reads the chat of Ana's extension: %d %s", stage, name, a.status, a.raw)
+				}
+				if listed(c) {
+					t.Errorf("%s: %s lists the chat of Ana's extension", stage, name)
+				}
 			}
 		}
 		check("one company")

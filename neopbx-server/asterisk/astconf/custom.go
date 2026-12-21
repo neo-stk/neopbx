@@ -159,9 +159,9 @@ func stripLineComment(l string) string {
 	return l
 }
 
-// renderedEndpoints lists the endpoint sections of the device and trunk
+// RenderedEndpoints lists the endpoint sections of the device and trunk
 // files.
-func renderedEndpoints(files Files) []string {
+func RenderedEndpoints(files Files) []string {
 	var out []string
 	for _, name := range []string{FilePJSIPDevices, FilePJSIPTrunks} {
 		section := ""
@@ -186,10 +186,10 @@ func renderedEndpoints(files Files) []string {
 func checkEndpoints(ctx context.Context, l EndpointLister, files Files) error {
 	running, err := l.PJSIPEndpoints(ctx)
 	if err != nil {
-		return fmt.Errorf("list the endpoints after the reload: %w", err)
+		return endpointCheckError{fmt.Errorf("list the endpoints after the reload: %w", err)}
 	}
 	want := map[string]bool{}
-	for _, e := range renderedEndpoints(files) {
+	for _, e := range RenderedEndpoints(files) {
 		want[e] = true
 	}
 	have := map[string]bool{}
@@ -221,5 +221,15 @@ func checkEndpoints(ctx context.Context, l EndpointLister, files Files) error {
 	if len(extra) > 0 {
 		parts = append(parts, "still running "+strings.Join(extra, ", "))
 	}
-	return fmt.Errorf("the reload did not take effect (%s); Asterisk's log names the cause", strings.Join(parts, "; "))
+	return endpointCheckError{fmt.Errorf("the reload did not take effect (%s); Asterisk's log names the cause", strings.Join(parts, "; "))}
 }
+
+// ErrEndpointCheck matches the error of a reload of res_pjsip.so whose
+// check failed: Asterisk does not run the endpoints of the files, or did
+// not list them. The reload stays owed.
+var ErrEndpointCheck = errors.New("astconf: endpoint check after the reload")
+
+type endpointCheckError struct{ error }
+
+func (e endpointCheckError) Is(target error) bool { return target == ErrEndpointCheck }
+func (e endpointCheckError) Unwrap() error        { return e.error }

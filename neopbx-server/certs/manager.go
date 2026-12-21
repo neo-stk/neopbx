@@ -160,6 +160,10 @@ type acmeState struct {
 	// Let's Encrypt's staging to its production), that certificate is
 	// replaced. "" for a certificate from before this field: it stays.
 	Directory string `json:"directory,omitempty"`
+	// BackoffDirectory is the directory whose failures or rate limit set
+	// NotBefore. Once the setting names another one, the backoff is
+	// dropped (#357). "" for a backoff from before this field: it holds.
+	BackoffDirectory string `json:"backoff_directory,omitempty"`
 }
 
 // NewManager makes a manager. Start loads the certificates and runs it.
@@ -340,6 +344,9 @@ func (m *Manager) check(ctx context.Context) {
 	if err != nil {
 		log.Printf("WARN: certificates: the settings do not read, keeping the last ones: %v", err)
 	}
+	m.mu.Lock()
+	m.dropForeignBackoff(s)
+	m.mu.Unlock()
 
 	for _, src := range []Source{SourceACME, SourceUploaded, SourceSelfSigned} {
 		m.reloadStored(src)
@@ -729,6 +736,19 @@ func errText(err error) string {
 		return "no such file"
 	}
 	return err.Error()
+}
+
+// dropForeignBackoff forgets a backoff or a rate limit that another
+// directory than the one in the settings caused, so the new directory
+// gets its order at once. Settings that never read (a failed read right
+// after a start) name no directory and keep it. m.mu is held.
+func (m *Manager) dropForeignBackoff(s Settings) {
+	a := &m.acme
+	if a.BackoffDirectory == "" || s.ACMEDirectory == "" || a.BackoffDirectory == s.ACMEDirectory {
+		return
+	}
+	a.Failures, a.NotBefore, a.RateLimited, a.BackoffDirectory = 0, time.Time{}, false, ""
+	m.saveACMEState()
 }
 
 // saveACMEState keeps the ACME state over a restart. m.mu is held.

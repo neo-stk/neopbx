@@ -473,6 +473,7 @@ func New(o Options) (*Server, error) {
 		Voicemail:    o.Voicemail,
 		Certs:        o.Certs,
 		HasPage:      o.WebUI.HasPage,
+		UIBase:       o.WebUI.Base,
 		Media:        mediaFolder,
 		Secret:       o.Secret,
 		Recording:    rec,

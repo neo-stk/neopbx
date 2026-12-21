@@ -96,7 +96,9 @@ Renewal and failures:
 - A rate limit holds every order back as long as the directory's Retry-After says, three hours
   when it says nothing. The client does not retry against a limit. An order by hand is refused
   then too (HTTP 429).
-- The backoff is kept in `state.json`, so a restart does not ask the directory again early.
+- The backoff is kept in `state.json`, so a restart does not ask the directory again early. It
+  belongs to the directory that caused it: after the directory setting changes, the next order
+  starts at once, also after a rate limit of the old directory.
 - `state.json` also names the directory that issued the certificate. When the setting names
   another directory, the server orders from the new one at once and keeps serving the old
   certificate until the new one is there.

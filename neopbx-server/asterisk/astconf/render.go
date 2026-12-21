@@ -653,11 +653,15 @@ func renderTrunks(cfg Config) *confWriter {
 				w.setInt("expiration", t.RegistrationSeconds)
 			}
 			// Keep trying for good: a provider that refuses the login today
-			// may take it tomorrow.
+			// may take it tomorrow. A timeout or a server error is tried
+			// again after a minute. A refused password (401 or 407 to the
+			// REGISTER with it) counts as fatal, so it waits five minutes
+			// like a 403: some providers block an address after a few
+			// refusals (#922).
 			w.setInt("retry_interval", 60)
 			w.setInt("forbidden_retry_interval", 300)
 			w.setInt("fatal_retry_interval", 300)
-			w.setBool("auth_rejection_permanent", false)
+			w.setBool("auth_rejection_permanent", true)
 			w.setInt("max_retries", 1000000)
 			// Calls to the registered contact carry the line parameter,
 			// which identifies the trunk whatever address they come from.
@@ -691,7 +695,7 @@ func renderTrunks(cfg Config) *confWriter {
 				w.setInt("retry_interval", 60)
 				w.setInt("forbidden_retry_interval", 300)
 				w.setInt("fatal_retry_interval", 300)
-				w.setBool("auth_rejection_permanent", false)
+				w.setBool("auth_rejection_permanent", true)
 				w.setInt("max_retries", 1000000)
 				w.setBool("line", true)
 				w.set("endpoint", name)

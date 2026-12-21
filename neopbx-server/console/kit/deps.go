@@ -99,6 +99,11 @@ type Deps struct {
 	// tests without a web app.
 	HasPage func(path string) (has, known bool)
 
+	// UIBase is the path the web app's build is served under ("/pbx"),
+	// "" at the root (webui.Host.Base). The server's redirects into the
+	// console stay under it. nil in tests without a web app.
+	UIBase func() string
+
 	// TellPhones tells phones, by id, to fetch their files again (the
 	// check-sync NOTIFY) and logs what failed; set by the provisioning
 	// routes, nil without them.

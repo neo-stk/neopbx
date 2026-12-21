@@ -149,6 +149,17 @@ func TestRequiredModulesFollowTheConfig(t *testing.T) {
 	if !reflect.DeepEqual(all, sortedCopy(sampleRequiredModules())) {
 		t.Errorf("required modules of the sample:\n got %v\nwant %v", all, sortedCopy(sampleRequiredModules()))
 	}
+	if has(base, "res_pjsip_header_funcs") {
+		t.Error("a config without a trunk that sends P-Preferred-Identity requires res_pjsip_header_funcs")
+	}
+	ppi := sampleConfig()
+	ppi.Trunks[0].SendPAI, ppi.Trunks[0].SendPPI = false, true
+	if err := Validate(ppi); err == nil || !strings.Contains(err.Error(), "res_pjsip_header_funcs") {
+		t.Errorf("Validate passes a module list without res_pjsip_header_funcs for a trunk that sends P-Preferred-Identity: %v", err)
+	}
+	if !has(requiredModules(ppi), "res_pjsip_header_funcs") {
+		t.Error("a trunk that sends P-Preferred-Identity does not require res_pjsip_header_funcs, which writes the header")
+	}
 	cfg.System.WebSocket = false
 	if has(requiredModules(cfg), "res_pjsip_transport_websocket") {
 		t.Error("the WebSocket module is required with the WebSocket turned off")

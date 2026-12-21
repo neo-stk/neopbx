@@ -229,7 +229,7 @@ DIDs, inbound rules and IVR menus that follow them in `schedules.Store.Update`.
   many legs are up on it (`calls_up`, counted as above) and why the trunk last could not take a
   call. Reachability is null (unknown) for a trunk whose contacts Asterisk does not qualify
   (`NonQual` in `pjsip show contacts`), so a registered trunk without OPTIONS never shows as
-  unreachable (#428).
+  unreachable (#428). The live state over the events socket says the same (#510).
 
 ### Numbers of the outside world
 

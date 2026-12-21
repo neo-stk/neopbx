@@ -117,7 +117,7 @@ func TestApplyChecksThePJSIPReloadTookEffect(t *testing.T) {
 }
 
 func TestRenderedEndpoints(t *testing.T) {
-	got := renderedEndpoints(renderSample(t, nil))
+	got := RenderedEndpoints(renderSample(t, nil))
 	want := []string{"dev-d1a2", "dev-d2b3", "dev-s4c5", "dev-w9c8", "trk-b5", "trk-b6", "trk-t1", "trk-t2", "trk-t4"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)

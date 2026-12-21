@@ -1540,3 +1540,167 @@ func TestAnApplyLeavesOutALineWhoseNameLeadsToTheServer(t *testing.T) {
 		t.Error("the line did not come back once its name was right")
 	}
 }
+
+// A change whose apply failed because the store did not answer reaches
+// Asterisk once the store answers again, with no further change (#287):
+// the service tries again after a second, then two, up to 30 seconds.
+func TestAnApplyTheStoreFailedIsTriedAgain(t *testing.T) {
+	h := newHarness(t)
+	h.start()
+	h.connect(time.Now())
+	h.src.mu.Lock()
+	h.src.err = errors.New("test: the store does not answer")
+	h.src.mu.Unlock()
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 11999 })
+	if e := h.status().Config.LastError; e == nil || e.Code != ErrCodeSource {
+		t.Fatalf("the apply while the store fails: %+v", e)
+	}
+	// Still failing at the first retry: the next waits longer
+	n := h.svc.applies.Load()
+	h.clk.Advance(time.Second)
+	h.waitApplies(n + 1)
+	h.src.mu.Lock()
+	h.src.err = nil
+	h.src.mu.Unlock()
+	n = h.svc.applies.Load()
+	h.clk.Advance(2 * time.Second)
+	h.waitApplies(n + 1)
+	if !strings.Contains(h.file(astconf.FileRTP), "rtpend = 11999") {
+		t.Errorf("the change did not reach Asterisk after the store came back:\n%s", h.file(astconf.FileRTP))
+	}
+	if e := h.status().Config.LastError; e != nil {
+		t.Errorf("last error after the retry: %+v", e)
+	}
+}
+
+// A line the provider refused signs in at once when an apply brings it a
+// new login, since Asterisk waits five minutes after a refusal (#922). A
+// change of anything else, or a new login of a line that is signed in,
+// sends nothing.
+func TestARefusedLineSignsInAtOnceWithANewPassword(t *testing.T) {
+	h := newHarness(t)
+	h.start()
+	h.connect(time.Now())
+	h.change(func(m *Model) {
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{
+			ID: "7", Mode: astconf.TrunkRegister, Host: "203.0.113.20", Transport: astconf.TransportUDP,
+			Username: "3023125", Password: "test-only-wrong-password", FromUser: "3023125", Codecs: []string{"alaw"},
+		}, astconf.Trunk{
+			ID: "8", Mode: astconf.TrunkRegister, Host: "203.0.113.21", Transport: astconf.TransportUDP,
+			Username: "3023126", Password: "test-only-trunk-password", FromUser: "3023126", Codecs: []string{"alaw"},
+		})
+	})
+	regs := map[string]string{"trk-7": "Rejected", "trk-8": "Registered"}
+	h.svc.regs.Store(&regs)
+	sent := func(name string) bool {
+		return slices.Contains(h.control.got(), "pjsip send register "+name)
+	}
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 11999 })
+	h.change(func(m *Model) { m.Asterisk.Trunks[len(m.Asterisk.Trunks)-1].Password = "test-only-new-password" })
+	time.Sleep(200 * time.Millisecond)
+	if sent("trk-7") || sent("trk-8") {
+		t.Fatalf("a sign-in without a new login of a refused line: %v", h.control.got())
+	}
+	h.change(func(m *Model) { m.Asterisk.Trunks[len(m.Asterisk.Trunks)-2].Password = "test-only-right-password" })
+	h.eventually("the refused line's sign-in", func() bool { return sent("trk-7") })
+}
+
+// A restart astconf owes for pjsip.conf, whose endpoint_identifier_order
+// Asterisk reads only at start, shows in the status (#113) until a connect
+// to an Asterisk that started after the files were written settles it.
+func TestTheStatusShowsARestartOwedForPJSIPConf(t *testing.T) {
+	dir := t.TempDir()
+	first := newHarnessIn(t, dir)
+	first.start()
+	first.connect(time.Now())
+	first.svc.Stop()
+	// An older server wrote another order
+	path := filepath.Join(dir, astconf.FilePJSIP)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := strings.Replace(string(b), "endpoint_identifier_order = username,ip", "endpoint_identifier_order = ip,username", 1)
+	if old == string(b) {
+		t.Fatal("pjsip.conf has no endpoint_identifier_order to change")
+	}
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := newHarnessIn(t, dir)
+	h.start()
+	h.connect(time.Now().Add(-time.Hour))
+	if _, err := h.svc.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.status(); !st.Restart.Needed || !slices.Contains(st.Restart.Files, astconf.FilePJSIP) || st.Restart.Since.IsZero() {
+		t.Fatalf("the restart owed for pjsip.conf: %+v", st.Restart)
+	}
+	h.link.setStarted(time.Now().Add(time.Second))
+	h.link.Disconnect()
+	h.link.Reconnect()
+	h.eventually("the owed restart to be settled", func() bool { return !h.status().Restart.Needed })
+}
+
+// listingControl is a control socket that also lists the PJSIP endpoints
+// (astconf.EndpointLister): the ones in the files, or stale ones.
+type listingControl struct {
+	*testControl
+	dir   string
+	stale []string
+}
+
+func (c *listingControl) PJSIPEndpoints(context.Context) ([]string, error) {
+	c.mu.Lock()
+	stale := c.stale
+	c.mu.Unlock()
+	if stale != nil {
+		return stale, nil
+	}
+	files := astconf.Files{}
+	for _, name := range []string{astconf.FilePJSIPDevices, astconf.FilePJSIPTrunks} {
+		b, err := os.ReadFile(filepath.Join(c.dir, name))
+		if err != nil {
+			return nil, err
+		}
+		files[name] = b
+	}
+	return astconf.RenderedEndpoints(files), nil
+}
+
+// A reload of res_pjsip.so that Asterisk reports as done but that did not
+// take effect (it kept its old endpoints) fails the apply and stays owed,
+// and the retry settles it once Asterisk runs the endpoints of the files
+// (#113).
+func TestAReloadThatDidNotTakeEffectStaysOwed(t *testing.T) {
+	h := newHarness(t)
+	lc := &listingControl{testControl: h.control, dir: h.dir}
+	h.svc.o.Control = lc
+	h.start()
+	h.connect(time.Now())
+	lc.mu.Lock()
+	lc.stale = []string{}
+	lc.mu.Unlock()
+	h.change(func(m *Model) {
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{
+			ID: "7", Mode: astconf.TrunkRegister, Host: "203.0.113.20", Transport: astconf.TransportUDP,
+			Username: "3023125", Password: "test-only-trunk-password", FromUser: "3023125", Codecs: []string{"alaw"},
+		})
+	})
+	st := h.status()
+	if e := st.Config.LastError; e == nil || e.Code != ErrCodeReload || !strings.Contains(e.Detail, "missing trk-7") {
+		t.Fatalf("the reload that kept the old endpoints: %+v", e)
+	}
+	if p, err := astconf.ReadPending(h.dir); err != nil || !slices.Contains(p.Reload, "res_pjsip.so") {
+		t.Errorf("res_pjsip.so is not owed: %+v %v", p, err)
+	}
+	lc.mu.Lock()
+	lc.stale = nil
+	lc.mu.Unlock()
+	n := h.svc.applies.Load()
+	h.clk.Advance(2 * time.Second)
+	h.waitApplies(n + 1)
+	if e := h.status().Config.LastError; e != nil {
+		t.Errorf("after the retry: %+v", e)
+	}
+}

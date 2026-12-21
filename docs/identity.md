@@ -275,6 +275,13 @@ A refusal sends the browser to `/login?error=<code>`: `sign_in_ended`, `provider
 `external_name_invalid`. Each writes `auth.provider_sign_in_failed`. Provider accounts get no
 second factor here; the provider asks for one.
 
+A console built for a base path (`NEOPBX_UI_BASE=/pbx` when the web app is built) is served under
+it, and the server reads that base from the build's page, so it needs no setting of its own. Every
+redirect of the sign-in stays under it: a refusal goes to `/pbx/login?error=<code>`, the way back
+(`return_to`) must lie under `/pbx/` also after its dot segments, a sign-in without one opens
+`/pbx/`, a step-up comes back under it, and the provider's sign-out returns to `/pbx/login`, the
+address to register at the provider. The callback stays at `/api/auth/oidc/callback`.
+
 **Step-up**: a provider account has no password to prove. `GET /api/auth/oidc/step-up` sends it to
 its provider with `prompt=login` and `max_age=300` (`identity.StepUpMaxAge`, five minutes). The
 callback sets the session's step-up only when the ID token names the same person (`sub`) and an

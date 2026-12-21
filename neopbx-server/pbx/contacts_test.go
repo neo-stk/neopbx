@@ -93,6 +93,36 @@ func TestATrunkWithoutQualifyIsNotUnreachable(t *testing.T) {
 	}
 }
 
+// The live state the console gets over the events socket says nothing of
+// the reachability of a trunk whose contacts Asterisk does not qualify, as
+// the status route does (#510): its endpoint is offline after Asterisk
+// starts, which is no outage. A qualified trunk keeps its endpoint's state.
+func TestTheLiveStateOfATrunkWithoutQualifyIsNotUnreachable(t *testing.T) {
+	rec := &liveRecorder{devices: map[string]bool{}, trunks: map[string]live.Registration{}}
+	c := &commandControl{answers: map[string]string{
+		"pjsip show registrations": " trk-1/sip:sip.example.net   trk-1   Registered   (exp. 543s)\n",
+		"pjsip show contacts":      contactsOutput,
+	}}
+	s := NewControlOnly(c, rec)
+	for _, r := range []string{"trk-1", "trk-2"} {
+		s.liveEndpoint(asterisk.EndpointStateChange{Endpoint: asterisk.Endpoint{Tech: "PJSIP", Resource: r, State: asterisk.EndpointOffline}})
+	}
+	if err := s.PollSignIns(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := rec.trunk("trk-1"); r.Reachable != nil || r.Status != "Registered" {
+		t.Errorf("the trunk without qualify: %+v", r)
+	}
+	if r, _ := rec.trunk("trk-2"); r.Reachable == nil || *r.Reachable {
+		t.Errorf("the qualified trunk that is offline: %+v", r)
+	}
+	// An endpoint event after the poll keeps it unmeasured
+	s.liveEndpoint(asterisk.EndpointStateChange{Endpoint: asterisk.Endpoint{Tech: "PJSIP", Resource: "trk-1", State: asterisk.EndpointOnline}})
+	if r, _ := rec.trunk("trk-1"); r.Reachable != nil {
+		t.Errorf("the trunk without qualify after an endpoint event: %+v", r)
+	}
+}
+
 // When watchRegistrations polled a new trunk while Asterisk had not yet
 // sent its first REGISTER, TrunkRegistrations observing "Registered" must
 // update the engine's cached state at once so outbound calls do not stay

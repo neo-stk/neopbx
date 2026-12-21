@@ -21,6 +21,15 @@ Connect a line done once a line is `up`; a line that is only switched on is not 
 | `testing` | | Testing | a connection test of the line runs; the line still carries calls |
 | `no_engine` | `engine_off`, `engine_lost` | Not known | the phone engine is off (`NEOPBX_ASTERISK`) or not connected; an old registration is not shown as the line's state |
 
+A line that signs in keeps trying for good, so it comes back by itself once the provider takes
+the sign-in again. Asterisk sends the next sign-in after a minute when the provider did not answer
+or answered 408, 500, 502, 503, 504 or 6xx, and after five minutes when the provider refused it:
+a 401 or 407 to the sign-in with the password (a wrong user name or password), a 403, or any other
+answer, other 5xx included. A Retry-After in the answer sets the wait instead. Before #922 a refused password was tried again every minute; some providers block
+an address after a few refused sign-ins. Register again signs in at once, and so does a new login
+(user name, password, realm) of a refused line: Asterisk would wait for its next try, so the
+server sends the sign-in after the reload (`pbx.Service.signInNewLogins`).
+
 `since` is when the line's state began (the live hub keeps it); it is null for `off`, `waiting`,
 `testing` and `no_engine`. For a change the server sees, that is when it saw it. For the state a
 line is in when the server starts, it is the time of the line's last `trunk.up` or `trunk.down` in
@@ -34,7 +43,10 @@ the same last states, so a line still down after a restart writes no second `tru
 After every connect the server reads from Asterisk's contacts whether it reaches each line's
 provider (`pbx.Service.seedTrunkReach`), as it reads the devices' registrations: Asterisk reports
 reachability only when it changes, so an address line whose provider never answers would stay
-`waiting` after a restart. A line Asterisk does not qualify (NonQual) gets no reachability.
+`waiting` after a restart. A line Asterisk does not qualify (NonQual) gets no reachability, also
+in the live state: the background poll (every 15 seconds) reads the contacts too, and an endpoint
+event of such a line passes on no reachability (#510). Its endpoint says offline after Asterisk
+starts and online after a reload, which tells nothing about the provider.
 
 A number whose line is off or carries no incoming calls refuses its calls
 (`lines.RefusesIncoming`); `GET /api/incoming-paths` shows that as "line off".

@@ -106,8 +106,13 @@ Decision P14: a server is one company by default. Switching multi-company mode o
   for the extension go, so only the new company's rules decide on its calls; its own forwards and
   exceptions to places of the old company go (outside numbers stay); people outside the new
   company lose it as a favourite; and its hot desk logins on shared phones of the old company
-  end, as do logins of the old company's extensions on its own shared phones. The audit entry
-  `extension.left_company` in the old company names those records and counts the keys. Switching
+  end, as do logins of the old company's extensions on its own shared phones; the Hot desking
+  page hears of each (`hotdesk.changed` with `by` `company_move`). The audit entry
+  `extension.left_company` in the old company names those records with what it takes to set them
+  up again (`details`: a forward's conditions and target, a recording rule's mode, direction,
+  announcement and retention, who was logged in at a shared phone) and counts the keys. A
+  server-wide recording rule is named in an entry of its own outside any department, which only
+  readers of the whole log see. Neither names anything of the new company. Switching
   the mode on unassigns every extension whose person is not in its company;
 - open console and API event sockets, the presence view and the message lamps follow a move or a
   switch of the mode at once (`events.TypeAccessChanged`), and desk phones whose blf or intercom
@@ -578,7 +583,8 @@ tokens or change the account's own sign-in data.
 A person acts on their own extension without a permission: their calls (placing, the live list,
 hanging up, holding, transferring, parking), their phones and their keys, their status and
 forwarding, their favourites, voicemail, recordings and queue log-ins, Your devices with their
-live calls (`/api/me/devices`, `/api/me/calls`) and the click-to-call routes. A browser session,
+live calls (`/api/me/devices`, `/api/me/calls`), the lookup of a caller, the chats that wait for
+their extension, ring groups and queues, and the click-to-call routes. A browser session,
 the phone app and a full token do that, and the click-to-call token on its own routes. A scoped
 token does not: it reaches the account's extension only through the
 permissions it carries, as it would anyone's (call.control in the extension's department places
@@ -586,7 +592,8 @@ and ends its calls, device.edit sets its keys). Code asks `routeutil.OwnExtensio
 extension for a scoped token (`access.Grants.ActsForSelf`). A route of one's own extension refuses
 a scoped token with 403 `token_not_for_self` ("This token acts only through its permissions and
 has no extension of its own"), not with the answer for an account without an extension
-(`routeutil.RefuseTokenNotForSelf`).
+(`routeutil.RefuseTokenNotForSelf`). A route that also serves others, like the chat list, answers a
+scoped token without what reaches the account through its extension.
 
 A token can also be made for one purpose. The browser extension's token (purpose `click_to_call`,
 made by its pairing, [apps.md](apps.md)) holds no permission and reaches only the routes that place
