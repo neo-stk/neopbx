@@ -217,7 +217,7 @@ func TestASnomPhoneProvisionsFromTheDatabaseThroughThePhonesListener(t *testing.
 
 	set.BaseURL = "https://" + ln.Addr().String()
 	set.SIPHost = p.Asterisk.IP
-	set.Transport, set.SRTP = prov.TransportUDP, prov.SRTPOff
+	set.Transport = prov.TransportUDP
 	set.Codecs = []string{prov.CodecPCMU, prov.CodecPCMA}
 
 	now := time.Now().UTC()

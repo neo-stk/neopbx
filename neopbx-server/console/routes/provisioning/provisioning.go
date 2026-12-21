@@ -256,7 +256,6 @@ type savedSettings struct {
 	BaseURL            string   `json:"base_url"`
 	SIPHost            string   `json:"sip_host"`
 	Transport          string   `json:"transport"`
-	SRTP               string   `json:"srtp"`
 	TLSMinVersion      string   `json:"tls_min_version"`
 	RegisterSeconds    int      `json:"register_seconds"`
 	Country            string   `json:"country"`
@@ -273,15 +272,6 @@ func (s savedSettings) apply(set *prov.Settings) {
 	set.BaseURL, set.SIPHost = s.BaseURL, s.SIPHost
 	if s.Transport != "" {
 		set.Transport = s.Transport
-	}
-	if s.SRTP != "" {
-		set.SRTP = s.SRTP
-	}
-	// Required SRTP was offered before 1.0 and is not now (#436): a saved
-	// one reads as optional, in the console and in the phones' files, until
-	// a device's endpoint follows the setting.
-	if set.SRTP == prov.SRTPRequired {
-		set.SRTP = prov.SRTPOptional
 	}
 	if s.TLSMinVersion != "" {
 		set.TLSMinVersion = s.TLSMinVersion
@@ -309,7 +299,7 @@ func (s savedSettings) apply(set *prov.Settings) {
 }
 
 func savedOf(set prov.Settings) savedSettings {
-	return savedSettings{BaseURL: set.BaseURL, SIPHost: set.SIPHost, Transport: set.Transport, SRTP: set.SRTP,
+	return savedSettings{BaseURL: set.BaseURL, SIPHost: set.SIPHost, Transport: set.Transport,
 		TLSMinVersion: set.TLSMinVersion, RegisterSeconds: set.RegisterSeconds, Country: set.Country,
 		Codecs: append([]string{}, set.Codecs...), FirstContact: set.FirstContact, WindowSeconds: set.WindowSeconds,
 		ClientCertificates: set.ClientCertificates, ResyncMinutes: set.ResyncMinutes, PnP: set.PnP, PnPInterface: set.PnPInterface}
@@ -467,7 +457,6 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		BaseURL            *string   `json:"base_url"`
 		SIPHost            *string   `json:"sip_host"`
 		Transport          *string   `json:"transport"`
-		SRTP               *string   `json:"srtp"`
 		TLSMinVersion      *string   `json:"tls_min_version"`
 		RegisterSeconds    *int      `json:"register_seconds"`
 		Country            *string   `json:"country"`
@@ -502,7 +491,6 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	set.BaseURL = strings.TrimSuffix(set.BaseURL, "/")
 	setStr(&set.SIPHost, in.SIPHost)
 	setStr(&set.Transport, in.Transport)
-	setStr(&set.SRTP, in.SRTP)
 	setStr(&set.TLSMinVersion, in.TLSMinVersion)
 	setStr(&set.Country, in.Country)
 	setStr(&set.FirstContact, in.FirstContact)

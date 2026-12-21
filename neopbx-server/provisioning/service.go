@@ -31,10 +31,10 @@ type Settings struct {
 	SIPHost string
 	// SIPPort and SIPTLSPort are the server's SIP ports.
 	SIPPort, SIPTLSPort int
-	// Transport is the phones' transport, TLS by default.
+	// Transport is the transport of the device made for a new phone, TLS
+	// by default. A phone's files take its device's transport, and SRTP
+	// as the media settings set it for the device (#436).
 	Transport string
-	// SRTP is the phones' SRTP mode.
-	SRTP string
 	// TLSMinVersion is "1.2" or "1.3".
 	TLSMinVersion string
 	// RegisterSeconds is the registration's expiry.
@@ -83,7 +83,7 @@ const (
 // DefaultSettings are the settings before an admin changes them.
 func DefaultSettings() Settings {
 	return Settings{
-		SIPPort: 5060, SIPTLSPort: 5061, Transport: TransportTLS, SRTP: SRTPOptional, TLSMinVersion: "1.2",
+		SIPPort: 5060, SIPTLSPort: 5061, Transport: TransportTLS, TLSMinVersion: "1.2",
 		RegisterSeconds: 600, Language: "en", Country: "DE", Codecs: []string{CodecG722, CodecPCMA, CodecPCMU},
 		FirstContact: FirstContactWindow, WindowSeconds: 86400, ClientCertificates: CertificatesVerify,
 	}
@@ -105,13 +105,6 @@ func (s Settings) Check() error {
 	switch {
 	case s.Transport != TransportUDP && s.Transport != TransportTCP && s.Transport != TransportTLS:
 		return invalid("transport", "is not udp, tcp or tls")
-	case s.SRTP != SRTPOff && s.SRTP != SRTPOptional:
-		// "required" waits until the device endpoints follow it: an
-		// endpoint without SRTP answers a phone that offers only SRTP
-		// with 488 (#436)
-		return invalid("srtp", "is not off or optional")
-	case s.SRTP != SRTPOff && s.Transport != TransportTLS:
-		return invalid("srtp", "needs TLS, the keys travel in the SDP")
 	case s.TLSMinVersion != "1.2" && s.TLSMinVersion != "1.3":
 		return invalid("tls_min_version", "is not 1.2 or 1.3")
 	case s.FirstContact != FirstContactWindow && s.FirstContact != FirstContactOpen:
@@ -371,8 +364,16 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		return Profile{}, ErrNoServerAddress
 	}
 	ps := ph.Settings
+	// The phone does what its device's endpoint in Asterisk does (#436)
+	transport, srtp := dev.Transport, dev.SRTP
+	if transport == "" {
+		transport = set.Transport
+	}
+	if srtp == "" {
+		srtp = SRTPOff
+	}
 	port := set.SIPPort
-	if set.Transport == TransportTLS {
+	if transport == TransportTLS {
 		port = set.SIPTLSPort
 	}
 	p := Profile{
@@ -381,7 +382,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 			Label: dev.Extension, DisplayName: dev.Name, User: dev.Username, Password: dev.Password,
 			Extension: dev.Extension, VoicemailNumber: ps.VoicemailNumber, AutoAnswer: ps.AutoAnswer,
 		}},
-		Server: Server{Host: host, Port: port, Transport: set.Transport, SRTP: set.SRTP,
+		Server: Server{Host: host, Port: port, Transport: transport, SRTP: srtp,
 			TLSMinVersion: set.TLSMinVersion, RegisterSeconds: set.RegisterSeconds},
 		Codecs:        firstNonEmpty(ps.Codecs, set.Codecs),
 		TimeZone:      firstString(ps.TimeZone, set.TimeZone),

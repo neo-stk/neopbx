@@ -4775,22 +4775,11 @@
           "name": "transport",
           "in": "body",
           "type": "string",
-          "help": "the phones' SIP transport",
+          "help": "the transport of the device made for a new phone",
           "enum": [
             "udp",
             "tcp",
             "tls"
-          ]
-        },
-        {
-          "name": "srtp",
-          "in": "body",
-          "type": "string",
-          "help": "audio encryption, needs TLS",
-          "enum": [
-            "off",
-            "optional",
-            "required"
           ]
         },
         {
@@ -4882,7 +4871,7 @@
       ],
       "changes_access": true,
       "examples": [
-        "neopbx phones settings-set --base-url https://pbx.example.com --transport tls --srtp optional"
+        "neopbx phones settings-set --base-url https://pbx.example.com --transport tls"
       ]
     },
     {

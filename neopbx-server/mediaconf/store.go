@@ -151,25 +151,31 @@ func (s Settings) TURNURLs() []string {
 	return out
 }
 
-// Load reads the settings.
-func Load(ctx context.Context, q store.Querier, s Sealer) (Settings, error) {
-	out := Settings{Kinds: map[string]Profile{}}
+// loadKinds reads the saved profile of each target.
+func loadKinds(ctx context.Context, q store.Querier) (map[string]Profile, error) {
+	kinds := map[string]Profile{}
 	rows, err := q.Query(ctx, `SELECT target, codecs, srtp, tls, dtmf, nat FROM media_defaults`)
 	if err != nil {
-		return out, err
+		return kinds, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var target, codecs string
 		var p Profile
 		if err := rows.Scan(&target, &codecs, &p.SRTP, &p.TLS, &p.DTMF, &p.NAT); err != nil {
-			rows.Close()
-			return out, err
+			return kinds, err
 		}
 		p.Codecs = splitList(codecs)
-		out.Kinds[target] = p
+		kinds[target] = p
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	return kinds, rows.Err()
+}
+
+// Load reads the settings.
+func Load(ctx context.Context, q store.Querier, s Sealer) (Settings, error) {
+	out := Settings{}
+	var err error
+	if out.Kinds, err = loadKinds(ctx, q); err != nil {
 		return out, err
 	}
 	for key, dst := range map[string]*string{KeySTUN: &out.STUNServer, KeyTURN: &out.TURNServer, KeyTURNUser: &out.TURNUsername,

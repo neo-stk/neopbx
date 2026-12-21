@@ -226,7 +226,6 @@ export const ProvisioningSettings = v.object({
 	base_url: v.string(),
 	sip_host: v.string(),
 	transport: v.picklist(['udp', 'tcp', 'tls']),
-	srtp: v.picklist(['off', 'optional']),
 	tls_min_version: v.picklist(['1.2', '1.3']),
 	register_seconds: v.number(),
 	country: v.string(),
@@ -459,7 +458,6 @@ export interface SettingsInput {
 	base_url?: string;
 	sip_host?: string;
 	transport?: ProvisioningSettings['transport'];
-	srtp?: ProvisioningSettings['srtp'];
 	tls_min_version?: ProvisioningSettings['tls_min_version'];
 	register_seconds?: number;
 	country?: string;

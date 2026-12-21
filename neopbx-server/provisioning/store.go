@@ -236,6 +236,11 @@ type Device struct {
 	// Kind is the device's kind in core calling (desk_phone, adapter,
 	// sip, web, app); "" when the store does not know it.
 	Kind string
+	// Transport and SRTP are what the device's endpoint in Asterisk
+	// does (mediaconf.DeviceEndpoint): udp, tcp or tls, and SRTPOff,
+	// SRTPOptional or SRTPRequired. "" when the store does not know them:
+	// the settings' transport and no SRTP.
+	Transport, SRTP string
 	// Keys are the device's programmable keys (the presence part's
 	// device_keys). When there are any they replace the phone's own.
 	Keys []Key

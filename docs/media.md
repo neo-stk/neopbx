@@ -68,6 +68,11 @@ without refusing them: Opus first on desk phones or adapters, no G.711 at all, G
 conversion), an adapter that does not start with G.711 (fax), SRTP required with TLS only
 optional, TLS required for a device kind, ICE on desk phones.
 
+Provisioned desk phones follow their device: the phone's files take the device's transport and
+the SRTP its endpoint gets from these settings, so a phone is told to require SRTP exactly when its
+endpoint requires it ([provisioning.md](provisioning.md)). A phone picks up a change of these
+settings at its next fetch of its files.
+
 ## DTMF
 
 `rfc4733` (nearly every phone), `inband`, `info` (SIP INFO), `auto` and `auto_info`, Asterisk's

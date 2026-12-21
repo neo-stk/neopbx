@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
@@ -579,8 +580,14 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 		(SELECT MAX(country) FROM sites WHERE department_id = ?), '')`, n, d.DepartmentID).Scan(&country); err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: site: %w", n, err)
 	}
+	// The phone's files do what the device's endpoint does (#436)
+	ep, err := mediaconf.DeviceEndpoint(ctx, s.db, n)
+	if err != nil {
+		return prov.Device{}, fmt.Errorf("device %d: media: %w", n, err)
+	}
 	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
-		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind, Keys: keysOf(keys, number)}, nil
+		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind,
+		Transport: ep.Transport, SRTP: ep.SRTP, Keys: keysOf(keys, number)}, nil
 }
 
 // OtherCompany implements provisioning.Companies: the numbers of
