@@ -23,7 +23,12 @@ func TestNewPasswordsForSeveralDevicesStayInTheCallersDepartment(t *testing.T) {
 				owner.stepUp(ownerPassword)
 				sales := srv.department(owner, "Sales")
 				main := defaultDepartment(t, owner)
-				srv.addUser(owner, "mia", sales, "manager")
+				miaID := srv.addUser(owner, "mia", sales, "manager")
+				// Support's extensions mia sees but may not change
+				support := srv.department(owner, "Support")
+				owner.do("POST", "/api/roles", map[string]any{"key": "viewer", "name": "Viewer", "base_role": "group_admin",
+					"permissions": []string{"extension.view", "device.view"}}).want(t, 201, "viewer role")
+				owner.do("PUT", "/api/departments/"+support+"/members/"+miaID, map[string]any{"role": "viewer"}).want(t, 200, "mia views support")
 				ext := func(number, department string) string {
 					return owner.do("POST", "/api/extensions", map[string]any{"number": number, "name": number, "department_id": department}).
 						want(t, 201, "extension").data()["id"].(string)
@@ -35,6 +40,8 @@ func TestNewPasswordsForSeveralDevicesStayInTheCallersDepartment(t *testing.T) {
 				ana, ben, uma := ext("301", sales), ext("302", sales), ext("201", main)
 				desk, adapter, web := device(ana, "Desk", "desk_phone"), device(ben, "Fax", "adapter"), device(ben, "Browser", "web")
 				other := device(uma, "Desk", "desk_phone")
+				sup := ext("401", support)
+				seen := device(sup, "Desk", "desk_phone")
 				if multi {
 					if err := db.SetConfig(t.Context(), access.MultiCompanyKey, "1"); err != nil {
 						t.Fatal(err)
@@ -70,7 +77,13 @@ func TestNewPasswordsForSeveralDevicesStayInTheCallersDepartment(t *testing.T) {
 						t.Errorf("%v: %d %s %s", ids, reply.status, reply.code(), reply.body)
 					}
 				}
-				if after := sealed(); len(after) != len(before) || after[desk] != before[desk] || after[other] != before[other] {
+				// An extension mia sees but may not change: refused as one
+				// device is, and nothing changes
+				if reply := mia.do("POST", "/api/devices/passwords", map[string]any{"extension_ids": []string{ana, sup}}); reply.status != 403 ||
+					reply.code() != "permission_denied" {
+					t.Errorf("an extension mia may only see: %d %s %s", reply.status, reply.code(), reply.body)
+				}
+				if after := sealed(); len(after) != len(before) || after[desk] != before[desk] || after[other] != before[other] || after[seen] != before[seen] {
 					t.Fatal("a refused request changed a password")
 				}
 
