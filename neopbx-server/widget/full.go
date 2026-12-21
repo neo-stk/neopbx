@@ -57,7 +57,7 @@ func (s *Service) FullWidgets(ctx context.Context) ([]FullWidget, error) {
 		var since time.Time
 		full := false
 		if n >= w.Limits.WaitingChats {
-			at, err := s.fullOfChatsSince(ctx, id, w.Limits.WaitingChats)
+			at, err := s.fullOfChatsSince(ctx, w, w.Limits.WaitingChats)
 			if err != nil {
 				return nil, err
 			}
@@ -96,11 +96,20 @@ func (s *Service) FullWidgets(ctx context.Context) ([]FullWidget, error) {
 
 // fullOfChatsSince is when the widget's limit-th oldest chat nobody
 // answered yet arrived: since then it held at least limit of them.
-func (s *Service) fullOfChatsSince(ctx context.Context, widgetID int64, limit int) (time.Time, error) {
+func (s *Service) fullOfChatsSince(ctx context.Context, w Widget, limit int) (time.Time, error) {
+	// The chats of every widget of the destination count (P127).
+	which, args := `s.widget_id = ?`, []any{}
+	if w.Destination != nil && !w.Destination.IsZero() {
+		which = `s.widget_id IN (SELECT id FROM chat_widgets WHERE destination_kind = ? AND destination_id = ?)`
+		args = append(args, w.Destination.Kind, w.Destination.ID)
+	} else {
+		id, _ := ParseID(w.ID)
+		args = append(args, id)
+	}
 	var at httpx.Time
 	err := s.o.DB.QueryRow(ctx, `SELECT c.created_at FROM chat_conversations c WHERE c.channel = 'web' AND `+unansweredSQL+`
-		AND EXISTS (SELECT 1 FROM chat_widget_sessions s WHERE s.conversation_id = c.id AND s.widget_id = ? AND s.offline = 0)
-		ORDER BY c.created_at, c.id LIMIT 1 OFFSET ?`, widgetID, limit-1).Scan(&at)
+		AND EXISTS (SELECT 1 FROM chat_widget_sessions s WHERE s.conversation_id = c.id AND `+which+` AND s.offline = 0)
+		ORDER BY c.created_at, c.id LIMIT 1 OFFSET ?`, append(args, limit-1)...).Scan(&at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return time.Time{}, nil
 	}

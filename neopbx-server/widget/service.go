@@ -322,13 +322,46 @@ func (s *Service) countWaiting(ctx context.Context, widgetID int64, offline bool
 const waitingQuery = `SELECT COUNT(*) FROM chat_conversations c WHERE c.channel = 'web' AND ` + unansweredSQL + `
 		AND EXISTS (SELECT 1 FROM chat_widget_sessions s WHERE s.conversation_id = c.id AND s.widget_id = ? AND s.offline = ?)`
 
+// poolWaitingQuery counts the chats nobody answered of every widget with
+// one destination (decision P127).
+const poolWaitingQuery = `SELECT COUNT(*) FROM chat_conversations c WHERE c.channel = 'web' AND ` + unansweredSQL + `
+		AND EXISTS (SELECT 1 FROM chat_widget_sessions s WHERE s.conversation_id = c.id AND s.offline = 0
+		AND s.widget_id IN (SELECT id FROM chat_widgets WHERE destination_kind = ? AND destination_id = ?))`
+
+// poolKey is what a widget's waiting chats count under: its destination
+// (the team or ring group), so several widgets for one team share one
+// WaitingChats (decision P127, #1068). A widget without a destination
+// counts alone. Offline messages always count per widget.
+func poolKey(w Widget, offline bool) string {
+	switch {
+	case offline:
+		return w.ID + "|offline"
+	case w.Destination != nil && !w.Destination.IsZero():
+		return "dest|" + w.Destination.Kind + "|" + w.Destination.ID
+	}
+	return w.ID
+}
+
+// WaitingFor counts the chats nobody answered yet that the widget's
+// WaitingChats holds: those of every widget with its destination.
+func (s *Service) WaitingFor(ctx context.Context, w Widget) (int, error) {
+	if w.Destination == nil || w.Destination.IsZero() {
+		id, _ := ParseID(w.ID)
+		return s.Waiting(ctx, id)
+	}
+	var n int
+	err := s.o.DB.QueryRow(ctx, poolWaitingQuery, w.Destination.Kind, w.Destination.ID).Scan(&n)
+	return n, err
+}
+
 // waitingByWidgetQuery is waitingQuery for every widget at once.
 const waitingByWidgetQuery = `SELECT w, COUNT(*) FROM (SELECT (SELECT s.widget_id FROM chat_widget_sessions s
 		WHERE s.conversation_id = c.id AND s.offline = 0 LIMIT 1) AS w FROM chat_conversations c
 		WHERE c.channel = 'web' AND ` + unansweredSQL + `) x WHERE w IS NOT NULL GROUP BY w`
 
-// WaitingByWidget is Waiting for every widget at once, by widget id;
-// widgets without a waiting chat are left out.
+// WaitingByWidget is WaitingFor every widget at once, by widget id: each
+// widget has the count of its destination's widgets together; widgets
+// without a waiting chat are left out.
 func (s *Service) WaitingByWidget(ctx context.Context) (map[int64]int, error) {
 	// The widget is looked up per conversation, so the planner starts
 	// from the conversations here too.
@@ -336,17 +369,37 @@ func (s *Service) WaitingByWidget(ctx context.Context) (map[int64]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := map[int64]int{}
+	own := map[int64]int{}
 	for rows.Next() {
 		var id int64
 		var n int
 		if err := rows.Scan(&id, &n); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		out[id] = n
+		own[id] = n
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil || len(own) == 0 {
+		return own, err
+	}
+	all, err := All(ctx, s.o.DB)
+	if err != nil {
+		return nil, err
+	}
+	pools := map[string]int{}
+	for _, w := range all {
+		id, _ := ParseID(w.ID)
+		pools[poolKey(w, false)] += own[id]
+	}
+	out := map[int64]int{}
+	for _, w := range all {
+		if n := pools[poolKey(w, false)]; n > 0 {
+			id, _ := ParseID(w.ID)
+			out[id] = n
+		}
+	}
+	return out, nil
 }
 
 // Full reports a widget that holds as many waiting chats as it may. Its
@@ -355,8 +408,7 @@ func (s *Service) WaitingByWidget(ctx context.Context) (map[int64]int, error) {
 // ends its chats at once and starts new ones does not let honest visitors
 // type a message only to be refused.
 func (s *Service) Full(ctx context.Context, w Widget) bool {
-	id, _ := ParseID(w.ID)
-	n, err := s.Waiting(ctx, id)
+	n, err := s.WaitingFor(ctx, w)
 	return err == nil && (n >= w.Limits.WaitingChats || s.bucketEmpty(w))
 }
 
@@ -367,21 +419,23 @@ func (s *Service) bucketEmpty(w Widget) bool {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	b := s.buckets[w.ID]
+	b := s.buckets[poolKey(w, false)]
 	if b == nil {
 		return false
 	}
 	return b.tokens+now.Sub(b.at).Seconds()*size/BucketRefill.Seconds() < 1
 }
 
-// gate is the lock of a widget's new chats.
-func (s *Service) gate(widgetID string) *sync.Mutex {
+// gate is the lock of a widget's new chats, or offline messages: one for
+// all widgets of a destination (poolKey).
+func (s *Service) gate(w Widget, offline bool) *sync.Mutex {
+	key := poolKey(w, offline)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	g := s.gates[widgetID]
+	g := s.gates[key]
 	if g == nil {
 		g = &sync.Mutex{}
-		s.gates[widgetID] = g
+		s.gates[key] = g
 	}
 	return g
 }
@@ -390,10 +444,7 @@ func (s *Service) gate(widgetID string) *sync.Mutex {
 // offline messages.
 func (s *Service) takeBucket(w Widget, offline bool) bool {
 	size := float64(w.Limits.WaitingChats)
-	key := w.ID
-	if offline {
-		key += "|offline"
-	}
+	key := poolKey(w, offline)
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -422,8 +473,14 @@ func (s *Service) admitChat(ctx context.Context, w Widget, addr string, offline 
 	if !offline && s.dayFull(w, addr) {
 		return ErrOffline
 	}
-	id, _ := ParseID(w.ID)
-	n, err := s.countWaiting(ctx, id, offline)
+	var n int
+	var err error
+	if offline {
+		id, _ := ParseID(w.ID)
+		n, err = s.countWaiting(ctx, id, true)
+	} else {
+		n, err = s.WaitingFor(ctx, w)
+	}
 	if err != nil {
 		return err
 	}
@@ -469,8 +526,7 @@ const MaxExtraBits = 2
 // default: one bit (twice the work) for each half of WaitingChats that
 // waits, so a flood costs more than a visitor of a quiet site pays.
 func (s *Service) extraBits(ctx context.Context, w Widget) int {
-	id, _ := ParseID(w.ID)
-	n, err := s.Waiting(ctx, id)
+	n, err := s.WaitingFor(ctx, w)
 	if err != nil || w.Limits.WaitingChats <= 0 {
 		return 0
 	}
@@ -841,7 +897,7 @@ func (s *Service) StartSession(ctx context.Context, w Widget, v Visitor, in Star
 	if text != "" {
 		// A new chat: the widget must have room for it (WaitingChats and
 		// the bucket), and the room is held until its conversation exists.
-		g := s.gate(w.ID)
+		g := s.gate(w, false)
 		g.Lock()
 		defer g.Unlock()
 		if err := s.admitChat(ctx, w, v.Address, false); err != nil {
@@ -979,7 +1035,7 @@ func (s *Service) send(ctx context.Context, w Widget, x Session, text string, fi
 		return Message{}, ErrOffline
 	}
 	if x.ConversationID == "" && !admitted {
-		g := s.gate(w.ID)
+		g := s.gate(w, false)
 		g.Lock()
 		defer g.Unlock()
 		if err := s.admitChat(ctx, w, x.Address, false); err != nil {
@@ -1401,7 +1457,7 @@ func (s *Service) Offline(ctx context.Context, w Widget, v Visitor, in StartInpu
 	}
 	// An offline message waits in the chat like a chat nobody answered,
 	// in room of its own: offline messages cannot make the live chat busy.
-	g := s.gate(w.ID)
+	g := s.gate(w, true)
 	g.Lock()
 	defer g.Unlock()
 	if err := s.admitChat(ctx, w, v.Address, true); err != nil {

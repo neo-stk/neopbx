@@ -95,6 +95,57 @@ func TestLiveChatAWidgetHoldsAtMostItsWaitingChats(t *testing.T) {
 	})
 }
 
+// Several widgets for one team share its waiting chats (decision P127,
+// #1068): chats on either count towards the limit of both, a widget for
+// another team keeps its own room.
+func TestLiveChatWidgetsForOneTeamShareTheirWaitingChats(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		lc := newLiveChatWithChat(t, db)
+		head := defaultDepartment(t, lc.owner)
+		benID := lc.addUser(lc.owner, "ben", head, "user")
+		ext := lc.owner.do("POST", "/api/extensions", map[string]any{"number": "205", "name": "Ben", "department_id": head, "account_id": benID}).
+			want(t, 201, "ben's extension").data()["id"].(string)
+		front := lc.owner.do("POST", "/api/ring-groups", map[string]any{"number": "600", "name": "Front desk", "department_id": head,
+			"member_ids": []string{ext}}).want(t, 201, "ring group").data()["id"].(string)
+		support := lc.owner.do("POST", "/api/ring-groups", map[string]any{"number": "601", "name": "Support", "department_id": head,
+			"member_ids": []string{ext}}).want(t, 201, "ring group").data()["id"].(string)
+		ben := lc.login("ben", "ben-password", "192.0.2.181")
+		limits := map[string]any{"sessions_per_hour": 10, "messages_per_minute": 20, "calls_per_hour": 3, "calls_at_once": 5,
+			"max_call_seconds": 1800, "waiting_chats": 3, "answer_minutes": 30}
+		widgetOf := func(name, rg string) (string, string) {
+			return lc.widget(t, map[string]any{"name": name, "destination": map[string]any{"kind": "ring_group", "id": rg}, "limits": limits})
+		}
+		aID, a := widgetOf("Shop", front)
+		bID, b := widgetOf("Blog", front)
+		_, other := widgetOf("Help", support)
+		lc.session(t, lc.visitor("198.51.100.61"), a, map[string]any{"name": "VA", "text": "Hello"})
+		lc.session(t, lc.visitor("198.51.100.62"), a, map[string]any{"name": "VB", "text": "Hello"})
+		lc.session(t, lc.visitor("198.51.100.63"), b, map[string]any{"name": "VC", "text": "Hello"})
+		v := lc.visitor("198.51.100.64")
+		for _, key := range []string{a, b} {
+			if cfg := v.do("GET", "/widget/v1/w/"+key+"/config", nil).want(t, 200, "config").data(); cfg["busy"] != true {
+				t.Errorf("widget %s with three chats waiting for its team: %v", key, cfg)
+			}
+		}
+		ch := v.plain("POST", "/widget/v1/w/"+b+"/challenge", map[string]any{}).want(t, 200, "challenge").data()
+		if r := v.plain("POST", "/widget/v1/w/"+b+"/sessions", map[string]any{"name": "Late", "text": "Hi", "challenge": ch["token"],
+			"answer": widget.SolveProofOfWork(ch["token"].(string), int(ch["bits"].(float64)))}); r.status != 429 || r.code() != "widget_busy" {
+			t.Errorf("a fourth chat for the team on the second widget: %d %s", r.status, r.raw)
+		}
+		if cfg := v.do("GET", "/widget/v1/w/"+other+"/config", nil).want(t, 200, "config").data(); cfg["busy"] != false {
+			t.Errorf("the widget of another team: %v", cfg)
+		}
+		lc.session(t, lc.visitor("198.51.100.65"), other, map[string]any{"name": "VD", "text": "Hello"})
+		busy := map[string]float64{}
+		for _, it := range ben.do("GET", "/api/live-chat/busy", nil).want(t, 200, "busy").items() {
+			busy[it.(map[string]any)["widget_id"].(string)] = it.(map[string]any)["waiting"].(float64)
+		}
+		if len(busy) != 2 || busy[aID] != 3 || busy[bID] != 3 {
+			t.Errorf("busy widgets %v, want both of the front desk with 3", busy)
+		}
+	})
+}
+
 // A chat nobody answers ends after the widget's answer time: the visitor
 // is told and offered the offline form, the staff see it as missed.
 func TestLiveChatAnUnansweredChatEndsAsMissed(t *testing.T) {
