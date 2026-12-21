@@ -7802,7 +7802,7 @@
     "max_parked": "Apeluri parcate cel mult",
     "max_parked_hint": "Pe tot serverul deodată; 0 fără limită.",
     "music_class": "Clasa muzicii de așteptare",
-    "music_class_hint": "Lasă gol pentru muzica din setările apelurilor.",
+    "music_class_hint": "Lasă gol pentru muzica departamentului, sau cea din setările apelurilor dacă departamentul nu are.",
     "name": "Nume",
     "no_limit": "Fără limită",
     "number": "Număr",

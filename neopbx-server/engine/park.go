@@ -82,8 +82,9 @@ type ParkSlot struct {
 	Timeout time.Duration
 	// Capacity is how many calls the slot holds at once; zero means one.
 	Capacity int
-	// MusicClass is the music on hold class parked callers hear; "" is the
-	// class of the call handling settings.
+	// MusicClass is the music on hold class parked callers hear: the
+	// slot's own or its department's; "" is the class of the call handling
+	// settings.
 	MusicClass string
 	// Return is where a call goes when its time is up. The zero Ref rings
 	// the parker.

@@ -7802,7 +7802,7 @@
     "max_parked": "Hoogstens geparkeerde gesprekken",
     "max_parked_hint": "Op de hele server tegelijk; 0 voor geen grens.",
     "music_class": "Wachtmuziekklasse",
-    "music_class_hint": "Leeg laten voor de muziek van de gespreksinstellingen.",
+    "music_class_hint": "Leeg laten voor de muziek van de afdeling, of die van de gespreksinstellingen als de afdeling er geen heeft.",
     "name": "Naam",
     "no_limit": "Geen grens",
     "number": "Nummer",

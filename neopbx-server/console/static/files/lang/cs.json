@@ -7802,7 +7802,7 @@
     "max_parked": "Nejvýše zaparkovaných hovorů",
     "max_parked_hint": "Na celém serveru najednou; 0 znamená bez limitu.",
     "music_class": "Třída hudby při čekání",
-    "music_class_hint": "Nech prázdné pro hudbu z nastavení hovorů.",
+    "music_class_hint": "Nech prázdné pro hudbu oddělení, nebo hudbu z nastavení hovorů, když oddělení vlastní nemá.",
     "name": "Název",
     "no_limit": "Bez limitu",
     "number": "Číslo",

@@ -7802,7 +7802,7 @@
     "max_parked": "Llamadas aparcadas como máximo",
     "max_parked_hint": "En todo el servidor a la vez; 0 sin límite.",
     "music_class": "Clase de música en espera",
-    "music_class_hint": "Déjalo vacío para la música de los ajustes de llamada.",
+    "music_class_hint": "Déjalo vacío para la música del departamento, o la de los ajustes de llamada si el departamento no tiene.",
     "name": "Nombre",
     "no_limit": "Sin límite",
     "number": "Número",

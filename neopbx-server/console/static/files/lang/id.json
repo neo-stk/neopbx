@@ -7802,7 +7802,7 @@
     "max_parked": "Panggilan diparkir paling banyak",
     "max_parked_hint": "Di seluruh server sekaligus; 0 tanpa batas.",
     "music_class": "Kelas musik tunggu",
-    "music_class_hint": "Kosongkan untuk musik dari pengaturan panggilan.",
+    "music_class_hint": "Kosongkan untuk musik departemen, atau musik dari pengaturan panggilan jika departemen tidak punya.",
     "name": "Nama",
     "no_limit": "Tanpa batas",
     "number": "Nomor",

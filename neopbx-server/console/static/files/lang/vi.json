@@ -7802,7 +7802,7 @@
     "max_parked": "Số cuộc gọi giữ tối đa",
     "max_parked_hint": "Trên toàn máy chủ cùng lúc; 0 là không giới hạn.",
     "music_class": "Lớp nhạc chờ",
-    "music_class_hint": "Để trống để dùng nhạc trong cài đặt cuộc gọi.",
+    "music_class_hint": "Để trống để dùng nhạc của phòng ban, hoặc nhạc trong cài đặt cuộc gọi khi phòng ban không có.",
     "name": "Tên",
     "no_limit": "Không giới hạn",
     "number": "Số",

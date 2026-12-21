@@ -7802,7 +7802,7 @@
     "max_parked": "パーク中の通話の上限",
     "max_parked_hint": "サーバー全体で同時に。0 は上限なし。",
     "music_class": "保留音のクラス",
-    "music_class_hint": "空欄なら通話設定の保留音を使います。",
+    "music_class_hint": "空欄なら部署の保留音を使います。部署にない場合は通話設定の保留音です。",
     "name": "名前",
     "no_limit": "上限なし",
     "number": "番号",

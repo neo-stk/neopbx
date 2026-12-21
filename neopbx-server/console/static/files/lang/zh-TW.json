@@ -7802,7 +7802,7 @@
     "max_parked": "駐留通話上限",
     "max_parked_hint": "整個伺服器同時；0 表示不限。",
     "music_class": "保留音樂類別",
-    "music_class_hint": "留空則使用通話設定中的音樂。",
+    "music_class_hint": "留空則使用部門的音樂；部門沒有時使用通話設定中的音樂。",
     "name": "名稱",
     "no_limit": "不限",
     "number": "號碼",

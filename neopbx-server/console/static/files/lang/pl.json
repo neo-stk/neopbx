@@ -7802,7 +7802,7 @@
     "max_parked": "Najwyżej zaparkowanych połączeń",
     "max_parked_hint": "Na całym serwerze naraz; 0 oznacza bez limitu.",
     "music_class": "Klasa muzyki oczekiwania",
-    "music_class_hint": "Zostaw puste dla muzyki z ustawień połączeń.",
+    "music_class_hint": "Zostaw puste dla muzyki działu albo muzyki z ustawień połączeń, gdy dział nie ma własnej.",
     "name": "Nazwa",
     "no_limit": "Bez limitu",
     "number": "Numer",

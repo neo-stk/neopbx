@@ -7802,7 +7802,7 @@
     "max_parked": "En fazla park edilen çağrı",
     "max_parked_hint": "Tüm sunucuda aynı anda; sınırsız için 0.",
     "music_class": "Bekleme müziği sınıfı",
-    "music_class_hint": "Çağrı ayarlarının müziği için boş bırak.",
+    "music_class_hint": "Departmanın müziği için boş bırak; departmanın müziği yoksa çağrı ayarlarının müziği çalar.",
     "name": "Ad",
     "no_limit": "Sınır yok",
     "number": "Numara",

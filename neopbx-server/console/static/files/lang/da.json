@@ -7802,7 +7802,7 @@
     "max_parked": "Højst parkerede opkald",
     "max_parked_hint": "På hele serveren ad gangen; 0 for ingen grænse.",
     "music_class": "Ventemusikklasse",
-    "music_class_hint": "Lad stå tom for musikken fra opkaldsindstillingerne.",
+    "music_class_hint": "Lad stå tom for afdelingens musik, eller musikken fra opkaldsindstillingerne, når afdelingen ingen har.",
     "name": "Navn",
     "no_limit": "Ingen grænse",
     "number": "Nummer",

@@ -7802,7 +7802,7 @@
     "max_parked": "Parked calls at most",
     "max_parked_hint": "On the whole server at once; 0 for no limit.",
     "music_class": "Music on hold class",
-    "music_class_hint": "Leave empty for the music of the call handling settings.",
+    "music_class_hint": "Leave empty for the department's music, or the music of the call handling settings when the department has none.",
     "name": "Name",
     "no_limit": "No limit",
     "number": "Number",

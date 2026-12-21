@@ -7802,7 +7802,7 @@
     "max_parked": "최대 파킹 통화 수",
     "max_parked_hint": "서버 전체에서 동시에. 0은 제한 없음.",
     "music_class": "대기음 클래스",
-    "music_class_hint": "비우면 통화 설정의 대기음을 씁니다.",
+    "music_class_hint": "비우면 부서의 대기음을 씁니다. 부서에 없으면 통화 설정의 대기음입니다.",
     "name": "이름",
     "no_limit": "제한 없음",
     "number": "번호",

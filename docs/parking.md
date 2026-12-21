@@ -24,7 +24,7 @@ number. It belongs to a department and has:
 | `number`, `name` | | The slot's internal number and what people call it |
 | `timeout_seconds` | 180 | How long a call stays parked before it comes back (10 to 3600) |
 | `capacity` | 1 | How many calls the slot holds at once (1 to 20); a park orbit holds several |
-| `music_class` | empty | The music on hold class parked callers hear; empty plays the call handling settings' class; a class that does not exist is refused (`music_class_not_found`). A department's own music is a class of its own here |
+| `music_class` | empty | The music on hold class parked callers hear; empty plays the class of the slot's department (music on hold, department classes) and, when the department has none, the call handling settings' class; a class that does not exist is refused (`music_class_not_found`) |
 | `return_destination` | null | Where a call goes when its time is up; null rings the parker |
 
 The parking settings (`/api/parking/settings`) hold the two dial codes and

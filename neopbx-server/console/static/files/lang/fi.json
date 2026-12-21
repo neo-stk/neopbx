@@ -7802,7 +7802,7 @@
     "max_parked": "Enintään pysäköityjä puheluja",
     "max_parked_hint": "Koko palvelimella kerralla; 0 tarkoittaa ei rajaa.",
     "music_class": "Pitomusiikin luokka",
-    "music_class_hint": "Jätä tyhjäksi, jos käytetään puheluasetusten musiikkia.",
+    "music_class_hint": "Jätä tyhjäksi, jos käytetään osaston musiikkia, tai puheluasetusten musiikkia, kun osastolla ei ole omaa.",
     "name": "Nimi",
     "no_limit": "Ei rajaa",
     "number": "Numero",

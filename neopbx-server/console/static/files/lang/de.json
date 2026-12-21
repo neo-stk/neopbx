@@ -7802,7 +7802,7 @@
     "max_parked": "Höchstens geparkte Anrufe",
     "max_parked_hint": "Auf dem ganzen Server gleichzeitig; 0 für keine Grenze.",
     "music_class": "Wartemusik-Klasse",
-    "music_class_hint": "Leer lassen für die Musik der Anrufeinstellungen.",
+    "music_class_hint": "Leer lassen für die Musik der Abteilung, oder die der Anrufeinstellungen, wenn die Abteilung keine eigene hat.",
     "name": "Name",
     "no_limit": "Keine Grenze",
     "number": "Nummer",

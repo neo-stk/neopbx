@@ -228,3 +228,34 @@ func TestTheEngineSeesSlotsAndCodesAfterEachWrite(t *testing.T) {
 		t.Errorf("hints %+v", m.Asterisk.Hints)
 	}
 }
+
+// A slot without a class of its own plays its department's music (#455).
+func TestASlotWithoutAClassPlaysItsDepartmentsMusic(t *testing.T) {
+	f := newFixture(t, storetest.Migrated(t))
+	f.tx(func(tx *store.Tx) error {
+		_, err := tx.Exec(f.ctx, `INSERT INTO department_music (department_id, class, updated_at) VALUES (?, ?, ?)`,
+			f.sales, "fernhill-sales", store.TimeValue(f.s.now()))
+		return err
+	})
+	if _, err := f.slot(newSlot("701", f.sales)); err != nil {
+		t.Fatal(err)
+	}
+	own := newSlot("702", f.sales)
+	own.MusicClass = "jazz"
+	if _, err := f.slot(own); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.slot(newSlot("703", f.main)); err != nil {
+		t.Fatal(err)
+	}
+	slots, err := f.s.ParkSlots(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"701": "fernhill-sales", "702": "jazz", "703": ""}
+	for _, s := range slots {
+		if s.MusicClass != want[s.Number] {
+			t.Errorf("slot %s plays %q, want %q", s.Number, s.MusicClass, want[s.Number])
+		}
+	}
+}

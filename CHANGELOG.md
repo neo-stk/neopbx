@@ -77,6 +77,8 @@
 - The dry run of call routing (**Try a number**) shows a number with a bridge's prefix going across
   the bridge, as the engine sends it, with `bridge` true in the answer; it showed it as unknown
   before (#444).
+- A parking slot without a music on hold class of its own plays its department's class, and the call
+  handling settings' class only when the department has none (#455).
 
 ---
 
