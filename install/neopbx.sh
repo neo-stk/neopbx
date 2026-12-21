@@ -2857,7 +2857,7 @@ make_owner() {
 	# link the server put there leads root nowhere (#135)
 	printf '%s\n' \
 		"NeoPBX's first owner account, made by neopbx.sh on $(date -u +%Y-%m-%dT%H:%M:%SZ)." \
-		"Sign in, change the password, then delete this file." \
+		"Sign in and change the password: the server deletes this file then." \
 		"" \
 		"User name: $OWNER" \
 		"Password:  $password" | write_as_server "$(at "$DATA/$FIRST_PASSWORD_FILE")"
@@ -3462,7 +3462,7 @@ cmd_status() {
 	warn_setup_open
 	audio_ports_note
 	if [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then
-		warn "$DATA/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console, then delete the file."
+		warn "$DATA/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console: the server deletes the file then."
 	fi
 }
 
