@@ -559,6 +559,23 @@ describe('a server restart the SIP keeper holds (4012, #2356)', () => {
 		expect(s.referred?.target).toContain('203');
 	});
 
+	test('an attended transfer waits for its consultation call to be back too', async () => {
+		const { s } = await inCall();
+		await phone.call('203');
+		const s2 = r.ua().sessions[1]!;
+		s2.pc = new FakePC();
+		s2.emit('confirmed');
+		const [first, consult] = phone.snapshot().calls;
+		r.ua().emit('disconnected', 1006);
+		phone.attendedTransfer(first!.id, consult!.id);
+		r.ua().up();
+		// The first call is back; the consultation call still renegotiates
+		s.emit('renegotiated', true);
+		expect(s.referred).toBeNull();
+		s2.emit('renegotiated', true);
+		expect(s.referred).toEqual({ target: '203', replaces: s2 });
+	});
+
 	test('a transfer that cannot go out in 30 seconds leaves the call with the person and says so', async () => {
 		const { s, pc } = await inCall();
 		r.ua().emit('disconnected', 4012);

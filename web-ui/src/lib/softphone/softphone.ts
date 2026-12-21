@@ -1695,7 +1695,9 @@ export class Softphone {
 		if (c.recoverTimer) clearTimeout(c.recoverTimer);
 		c.recoverTimer = null;
 		c.state = this.talkingState(c);
-		this.runPendingOf(c);
+		// Its own action, and an attended transfer that waited for it as
+		// the consultation call
+		this.runPending();
 		this.emit();
 	}
 

@@ -531,7 +531,9 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
   side may still be connected, tries for a socket every two seconds, and says so once the
   hang-up went out. While a hang-up waits, the browser asks before the tab closes or reloads. A
   call ringing out when the 28 seconds run out ends as a lost connection, and its CANCEL goes out
-  on the next socket. An answer (shown as connecting), a hold (the microphone goes off at once)
+  on the next socket. JsSIP has dropped that INVITE by then, so an answer that still comes for it
+  gets its ACK from the web caller's socket, and a 200 also a BYE, so the far end does not stay
+  connected ([#2381](https://github.com/neo-stk/neopbx/issues/2381)). An answer (shown as connecting), a hold (the microphone goes off at once)
   and a resume (the microphone stays off until it went out) wait up to 30 seconds; one that
   cannot go out puts the call back as it was and says it did not go through. An answer that
   could not go out ends the call here only, never shown as connected. A transfer, blind or
