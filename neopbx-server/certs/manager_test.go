@@ -184,6 +184,44 @@ func TestTheCertificateReachesAsterisk(t *testing.T) {
 	}
 }
 
+// While SIP over TLS is off, Asterisk's folder holds no key: none is
+// written, a copy left from before is removed, and turning it on writes
+// the copy again.
+func TestNoKeyForAsteriskWhileSIPTLSIsOff(t *testing.T) {
+	path := func(f *fixture) string { return filepath.Join(f.asterisk, AsteriskKeysDir, AsteriskFile) }
+	f := newFixture(t, func(s *Settings) { s.PublicHost = host; s.SIPTLS = false })
+	if _, err := os.Stat(path(f)); !os.IsNotExist(err) {
+		t.Fatalf("Asterisk's copy with SIP over TLS off: %v", err)
+	}
+	f.set.set(func(s *Settings) { s.SIPTLS = true })
+	f.m.Refresh(context.Background())
+	if _, err := os.Stat(path(f)); err != nil {
+		t.Fatalf("no copy with SIP over TLS on: %v", err)
+	}
+	f.set.set(func(s *Settings) { s.SIPTLS = false })
+	f.m.Refresh(context.Background())
+	if _, err := os.Stat(path(f)); !os.IsNotExist(err) {
+		t.Fatalf("the copy stays after SIP over TLS went off: %v", err)
+	}
+	if _, _, ok := f.m.AsteriskTLS(); ok {
+		t.Error("the TLS part stays with SIP over TLS off")
+	}
+	// A copy from before a restart goes at the start.
+	if err := os.WriteFile(path(f), []byte("old"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	g, err := NewManager(Options{DataDir: f.data, Load: f.set.load, AsteriskConfigDir: f.asterisk, Clock: f.clock, Roots: f.ca.pool})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path(f)); !os.IsNotExist(err) {
+		t.Fatalf("the old copy stays after a start with SIP over TLS off: %v", err)
+	}
+}
+
 // Without Asterisk nothing is written and the part stays out.
 func TestNoAsteriskNoCopy(t *testing.T) {
 	data := t.TempDir()

@@ -54,11 +54,9 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/certificates/acme/order", h.order, guard, step)
 }
 
-func (h *handlers) audit(r *http.Request, action string, details map[string]any) {
-	if h.d.Store == nil {
-		return
-	}
-	_ = auditlog.Write(r.Context(), h.d.Store, authn.Actor(r), auditlog.Entry{Action: action, TargetType: "certificate", Details: details})
+// audit writes an audit entry of the group in tx.
+func (h *handlers) audit(r *http.Request, tx *store.Tx, action string, details map[string]any) error {
+	return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: action, TargetType: "certificate", Details: details})
 }
 
 // status answers GET /api/certificates.
@@ -391,12 +389,20 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 // selfSigned answers POST /api/certificates/self-signed: a new
 // self-signed certificate for the public host.
 func (h *handlers) selfSigned(w http.ResponseWriter, r *http.Request) {
-	info, err := h.d.Certs.NewSelfSigned(r.Context())
+	// The entry goes in with the new key: the key is kept inside the
+	// transaction, after the entry, so neither is there without the other.
+	ctx := r.Context()
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		_, err := h.d.Certs.SaveSelfSigned(func(info certs.Info) error {
+			return h.audit(r, tx, "certificate.self_signed_requested", map[string]any{"names": info.Names, "fingerprint_sha256": info.Fingerprint})
+		})
+		return err
+	})
+	h.d.Certs.Refresh(ctx)
 	if err != nil {
 		routeutil.Internal(w, r, "self-signed", err)
 		return
 	}
-	h.audit(r, "certificate.self_signed_requested", map[string]any{"names": info.Names, "fingerprint_sha256": info.Fingerprint})
 	kit.OK(w, r, h.view(r))
 }
 
@@ -420,7 +426,14 @@ func (h *handlers) order(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	err := h.d.Certs.Order(in.Force)
+	// The entry goes in only with an order that started, and an order
+	// starts only when its entry is in the transaction.
+	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		if err := h.audit(r, tx, "certificate.acme_order_requested", map[string]any{"host": st.PublicHost, "force": in.Force}); err != nil {
+			return err
+		}
+		return h.d.Certs.Order(in.Force)
+	})
 	var oe *certs.OrderError
 	switch {
 	case errors.Is(err, certs.ErrOrdering):
@@ -439,7 +452,6 @@ func (h *handlers) order(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "order", err)
 		return
 	}
-	h.audit(r, "certificate.acme_order_requested", map[string]any{"host": st.PublicHost, "force": in.Force})
 	kit.JSON(w, r, http.StatusAccepted, accepted{Success: true, Data: h.view(r)})
 }
 

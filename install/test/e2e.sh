@@ -763,6 +763,18 @@ safety=("$DIR"/data/neopbx/backups/neopbx-*-safety-*.tar)
 [ -f "${safety[0]}" ] || fail "no safety backup of the fresh install"
 pass "the backup's settings file and a safety backup are there"
 
+step "a new owner password deletes the first owner password file (#124)"
+[ -f "$DIR/data/neopbx/first-owner-password" ] || fail "the fresh install left no first owner password file"
+new_password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
+csrf=$(curl -fsS -c "$work/jar" -b "$work/jar" "$BASE/api/auth/state" | sed -n 's/.*"csrf_token":"\([^"]*\)".*/\1/p')
+printf '{"current_password":"%s","new_password":"%s"}' "$old_password" "$new_password" |
+	curl -fsS -o "$work/password.out" -c "$work/jar" -b "$work/jar" -X PUT -H 'Content-Type: application/json' \
+		-H "X-CSRF-Token: $csrf" --data-binary @- "$BASE/api/me/password" || fail "the owner's password change failed"
+[ ! -e "$DIR/data/neopbx/first-owner-password" ] || fail "the first owner password file stays after the owner's new password"
+bash "$manager" status >"$work/status-password.out" 2>&1 || true
+grep -q 'first owner password' "$work/status-password.out" && fail "status still warns of the file: $(cat "$work/status-password.out")"
+pass "the owner's new password deletes the file, and status no longer warns of it"
+
 step "the logs"
 keep_logs
 bash "$manager" uninstall --purge --yes

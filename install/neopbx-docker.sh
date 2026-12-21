@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.0.1-dev.5"
+VERSION="1.0.1-dev.6"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -1458,7 +1458,7 @@ make_owner() {
 	file="$(data_root)/neopbx/$FIRST_PASSWORD_FILE"
 	printf '%s\n' \
 		"NeoPBX's first owner account, made by neopbx-docker.sh on $(date -u +%Y-%m-%dT%H:%M:%SZ)." \
-		"Sign in, change the password, then delete this file." \
+		"Sign in and change the password: the server deletes this file then." \
 		"" \
 		"User name: $OWNER" \
 		"Password:  $password" | write_as_server "$file"
@@ -2471,7 +2471,7 @@ cmd_status() {
 	warn_setup_open
 	audio_ports_note
 	if [ -f "$(data_root)/neopbx/$FIRST_PASSWORD_FILE" ]; then
-		warn "$(data_root)/neopbx/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console, then delete the file."
+		warn "$(data_root)/neopbx/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console: the server deletes the file then."
 	fi
 }
 

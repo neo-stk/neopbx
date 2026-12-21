@@ -241,5 +241,11 @@ func TestTheStandbySettingsNeedTheRestoreRight(t *testing.T) {
 		if auditCount(t, db, "standby.changed") != 1 || auditCount(t, db, "standby.take_over") != 1 {
 			t.Fatal("audit entries")
 		}
+		// The refused takeover's entry says so, with why (#644)
+		var details string
+		if err := db.QueryRow(t.Context(), `SELECT details FROM audit_log WHERE action = 'standby.take_over'`).Scan(&details); err != nil ||
+			!strings.Contains(details, `"outcome":"refused"`) || !strings.Contains(details, `"error":"standby_no_backup"`) {
+			t.Errorf("the refused takeover's entry: %s %v", details, err)
+		}
 	})
 }

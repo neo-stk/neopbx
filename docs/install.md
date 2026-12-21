@@ -184,8 +184,10 @@ after the first start:
   server's user. It is not printed on the terminal and does not go into any log; the end-to-end
   test checks both containers' logs and the installer's output for it.
 - `sudo bash /opt/neopbx/neopbx-docker.sh owner-password` prints the file.
-- Sign in, change the password, then delete the file. `neopbx-docker.sh status` warns while it
-  exists. The server does not delete it by itself yet (#124).
+- Sign in and change the password. The server deletes the file when the account it names gets a
+  new password (its own change, a password link or `neopbx-server reset-password`) and writes
+  `account.first_password_file_deleted` into the audit log. `neopbx-docker.sh status` warns while
+  the file exists.
 
 This is NeoDesk's rule for its first admin password: a random password in a file in the data
 folder, never in the log. With `--no-setup` the installer makes no account and keeps the code:
@@ -948,4 +950,3 @@ system's official image. The container is a test bed, not a supported way to run
 ## Not there yet
 
 - The installer's terminal logo, which the owner draws (#122). The header is one plain line.
-- The server deleting the first owner password file after the password changed (#124).

@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.0.1-dev.5"
+VERSION="1.0.1-dev.6"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="1.0.1-dev.5"
-PIN_COMMIT="ce52366409637be50e399cfe9bb6ddc090beffc8"
-PIN_SERVER_AMD64="sha256:e59c56d6ff9bdf61366665f236dfb3a674593ade2577ca9138302fcecadf9817"
-PIN_SERVER_ARM64="sha256:cb40a8df7ff4c96b0b164401fc82bb88792f2713b376c0092ada4a9d0891e5b0"
+PIN_VERSION="1.0.1-dev.6"
+PIN_COMMIT="a6fc45235b70c2dc844e53f26bd5861b3404681a"
+PIN_SERVER_AMD64="sha256:9708950a1a431c7aecc1d6113d01c6f844b13b3e47ba6ef3e95f183b80f40a1a"
+PIN_SERVER_ARM64="sha256:02d86c691db2836fa8f810fbd2e1e3e92d0dbba1796a772807c01b95edf2a243"
 PIN_ASTERISK_REF="24.0.0-a1741218deb9"
 PIN_ASTERISK_AMD64="sha256:b58121a48802379b7a9d3be35143bd11c32290859cf3749ff2554d33f8db7400"
 PIN_ASTERISK_ARM64="sha256:5f8a8a0ddeb222e565db14505d0303e4b9a4fc955b02686f18442cac8b7651ae"
@@ -2857,7 +2857,7 @@ make_owner() {
 	# link the server put there leads root nowhere (#135)
 	printf '%s\n' \
 		"NeoPBX's first owner account, made by neopbx.sh on $(date -u +%Y-%m-%dT%H:%M:%SZ)." \
-		"Sign in, change the password, then delete this file." \
+		"Sign in and change the password: the server deletes this file then." \
 		"" \
 		"User name: $OWNER" \
 		"Password:  $password" | write_as_server "$(at "$DATA/$FIRST_PASSWORD_FILE")"
@@ -3462,7 +3462,7 @@ cmd_status() {
 	warn_setup_open
 	audio_ports_note
 	if [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then
-		warn "$DATA/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console, then delete the file."
+		warn "$DATA/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console: the server deletes the file then."
 	fi
 }
 

@@ -123,7 +123,11 @@ once, so both routes refuse API tokens and apps, even a full token, with 403
 sign-in setting ([identity.md](identity.md#routes)): changing it needs a step-up in the
 console, and an API token changes it only while **API tokens may change sign-in and mail server
 settings** is on, with the owners told afterwards (decisions P151a and P151b). The command line has `neopbx standby show|sync`. The audit log has
-`standby.changed` and `standby.take_over`; the event log has `failover.sync_failed`,
+`standby.changed` and `standby.take_over`. A refused takeover's entry has `outcome` `refused` and
+the code in `error`. One that goes through restores the active server's backup at the restart,
+which replaces the standby's database: the restore carries the takeover, and the start that swaps
+it in writes `standby.take_over` with `outcome` `taken_over`, who asked for it (none for an
+automatic one) and `reason`, and `failover.took_over`, into the restored database. The event log has `failover.sync_failed`,
 `failover.active_down`, `failover.active_back` and `failover.took_over`, which the system
 notifications mail ([system.md](system.md)).
 

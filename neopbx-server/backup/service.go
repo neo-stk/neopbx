@@ -146,7 +146,8 @@ func NewService(o Options) *Service {
 // Env is the install the service works on.
 func (s *Service) Env() Env { return s.env }
 
-// Start reads the last operation and arms the schedule.
+// Start reads the last operation, reports a restore this start rolled
+// back, and arms the schedule.
 func (s *Service) Start(ctx context.Context) {
 	if raw, ok, err := s.env.Store.GetConfig(ctx, keyLastOperation); err == nil && ok {
 		var op Operation
@@ -156,7 +157,37 @@ func (s *Service) Start(ctx context.Context) {
 			s.mu.Unlock()
 		}
 	}
+	if a, err := TakeFailedAttempt(s.env.Config.DataDir); err != nil {
+		log.Printf("WARN: backup: read the restore the start rolled back: %v", err)
+	} else if a != nil {
+		s.restoreRolledBack(ctx, a)
+	}
 	s.Rearm(ctx)
+}
+
+// StartError is a restore the server's start rolled back; Code is the
+// attempt's (restore_failed, restore_interrupted).
+type StartError struct{ Code string }
+
+func (e *StartError) Error() string {
+	return "the restore was rolled back at the server's start (" + e.Code + ")"
+}
+
+// restoreRolledBack ends the restore that waited for the restart as
+// failed: the last operation says so, the audit log has
+// backup.restore_failed with the name of who asked for it, and the
+// owners hear of it as of any failed operation.
+func (s *Service) restoreRolledBack(ctx context.Context, a *Attempt) {
+	s.mu.Lock()
+	op := &Operation{ID: newOpID(), Kind: "restore", Trigger: "manual", StartedAt: a.At, BackupID: a.BackupID, Uploads: []UploadResult{}}
+	if l := s.last; l != nil && l.Kind == "restore" && l.State == "restarting" {
+		c := *l
+		op = &c
+	}
+	op.State = "running"
+	op.actor = auditlog.Actor{ID: a.RequestedByID, Name: a.RequestedBy, Via: auditlog.ViaSystem}
+	s.mu.Unlock()
+	s.finish(ctx, op, &StartError{Code: a.Code})
 }
 
 // Stop disarms the schedule and waits for a running operation.
@@ -291,6 +322,9 @@ func ErrorCode(err error) string {
 		if errors.Is(err, c.err) {
 			return c.code
 		}
+	}
+	if se := (*StartError)(nil); errors.As(err, &se) && se.Code != "" {
+		return se.Code
 	}
 	return "backup_failed"
 }

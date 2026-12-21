@@ -6,7 +6,9 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/invitations"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
@@ -87,6 +89,7 @@ func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {
 	}
 	var a authn.Account
 	sender := securitymail.New(h.d)
+	forget := func() {}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		var err error
 		if _, a, err = invitations.Take(ctx, tx, in.Secret, invitations.Use{Via: invitations.ViaBrowser, IP: ip}, now); err != nil {
@@ -101,6 +104,10 @@ func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(ctx, `DELETE FROM password_links WHERE account_id = ? AND used_at IS NULL`, a.ID); err != nil {
 			return err
 		}
+		actor := auditlog.Actor{ID: a.ID, Name: a.Username, Via: auditlog.ViaSession, IP: ip}
+		if forget, err = firstowner.Forget(ctx, tx, h.d.DataDir(), actor, a.ID, a.Username); err != nil {
+			return err
+		}
 		_, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindAppInvitationUsed, Account: a,
 			Method: securitymail.InvitationInBrowser, IP: ip, At: now, BaseURL: h.a.MailURL(ctx)})
 		return err
@@ -113,6 +120,7 @@ func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "use the invitation", err)
 		return
 	}
+	forget()
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}

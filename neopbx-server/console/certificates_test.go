@@ -274,3 +274,29 @@ func TestCertificateHostAndConsoleAddressStayOneAddress(t *testing.T) {
 		}
 	})
 }
+
+// A new self-signed key goes into use only with its audit entry: when the
+// entry cannot be written, the request fails and the key in use stays.
+func TestANewSelfSignedKeyNeedsItsAuditEntry(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		fingerprint := func() any {
+			return owner.do("GET", "/api/certificates", nil).want(t, 200, "status").data()["active"].(map[string]any)["fingerprint_sha256"]
+		}
+		before := fingerprint()
+		refuse := `CREATE TRIGGER reject_cert_audit BEFORE INSERT ON audit_log WHEN NEW.action = 'certificate.self_signed_requested'
+			BEGIN SELECT RAISE(FAIL, 'reject_cert_audit'); END`
+		if db.Dialect() == store.Postgres {
+			refuse = `ALTER TABLE audit_log ADD CONSTRAINT reject_cert_audit CHECK (action <> 'certificate.self_signed_requested')`
+		}
+		if _, err := db.Exec(t.Context(), refuse); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("POST", "/api/certificates/self-signed", nil).want(t, 500, "audit refused")
+		if after := fingerprint(); after != before {
+			t.Errorf("a new key went into use without its audit entry: %v, was %v", after, before)
+		}
+	})
+}

@@ -3,7 +3,14 @@ package backup
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 )
 
 // A restore that went through, then one that fails while the server
@@ -84,4 +91,121 @@ func prepared(t *testing.T, in *install, path string) {
 		t.Fatal(err)
 	}
 	in.close()
+}
+
+// A restore that waited for the restart and that the start rolled back is
+// reported once the server runs again: the last operation failed with the
+// attempt's code, the audit log names who asked for it, and the owners
+// hear of it. A second start reports it no more (#264).
+func TestARestoreTheStartRolledBackIsReportedOnce(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	info, err := Create(ctx, a.env, CreateOptions{Kind: KindManual, Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newInstall(t, "sqlite")
+	if err := os.MkdirAll(b.cfg().BackupDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(info.Path, filepath.Join(b.cfg().BackupDir, filepath.Base(info.Path))); err != nil {
+		t.Fatal(err)
+	}
+	mc := clock.NewManual(time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC))
+	s := newService(t, b, mc, &notes{})
+	asked := auditlog.Actor{ID: 7, Name: "olivia", Via: auditlog.ViaSession}
+	op, err := s.StartRestore(ctx, RestoreRequest{ID: info.Manifest.ID, Passphrase: testPassphrase}, asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; ; i++ {
+		if running, _, _ := s.Status(); running == nil {
+			break
+		}
+		if i == 600 {
+			t.Fatal("the restore did not get ready")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, last, _ := s.Status(); last == nil || last.State != "restarting" {
+		t.Fatalf("before the restart: %+v", last)
+	}
+
+	// The start swaps it in, fails and rolls back
+	b.close()
+	failpoint = func(step string) error {
+		if step == "swap asterisk_custom" {
+			return errors.New("disk full")
+		}
+		return nil
+	}
+	_, err = Apply(ctx, b.env)
+	failpoint = nil
+	if err == nil {
+		t.Fatal("the restore went through")
+	}
+	b.open()
+
+	n := &notes{}
+	started := newService(t, b, mc, n)
+	started.Start(ctx)
+	_, last, _ := started.Status()
+	if last == nil || last.ID != op.ID || last.State != "failed" || last.ErrorCode != "restore_failed" || last.BackupID != info.Manifest.ID {
+		t.Errorf("the last operation after the start: %+v", last)
+	}
+	entries := func() []auditlog.Row {
+		rows, _, err := auditlog.List(ctx, b.env.Store, auditlog.Filter{Action: "backup.restore_failed"}, 10, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	if rows := entries(); len(rows) != 1 || rows[0].ActorName != "olivia" {
+		t.Errorf("audit entries: %+v", rows)
+	}
+	if len(n.ops) != 1 || n.ops[0].ErrorCode != "restore_failed" {
+		t.Errorf("notifications: %+v", n.ops)
+	}
+
+	again := &notes{}
+	newService(t, b, mc, again).Start(ctx)
+	if rows := entries(); len(rows) != 1 || len(again.ops) != 0 {
+		t.Errorf("a second start reported it again: %d entries, %d notifications", len(rows), len(again.ops))
+	}
+}
+
+// A restore that writes another server's secret keeps the one it
+// replaces: the safety backup without keys made before it, and the
+// server's other backups without keys, restore later without asking for
+// a secret nobody has any more (#265).
+func TestTheSecretARestoreReplacesOpensTheSafetyBackup(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	fromA, err := Create(ctx, a.env, CreateOptions{Kind: KindManual})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newInstall(t, "sqlite")
+	secretB := b.read("data/secret")
+	b.setConfig("timezone", "Europe/Berlin")
+	safety, err := Create(ctx, b.env, CreateOptions{Kind: KindSafety, Name: fromA.Manifest.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.restore(fromA.Path, StageOptions{Secret: a.read("data/secret")}); err != nil {
+		t.Fatal(err)
+	}
+	if b.read("data/secret") == secretB {
+		t.Fatal("the restore kept the install's secret")
+	}
+	info, err := os.Stat(filepath.Join(b.cfg().DataDir, KeptSecretsDir, Fingerprint(strings.TrimSpace(secretB))))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the replaced secret is not kept as a private file: %v", err)
+	}
+	if _, err := b.restore(safety.Path, StageOptions{}); err != nil {
+		t.Fatalf("the safety backup without a secret given: %v", err)
+	}
+	if b.read("data/secret") != secretB || b.config("timezone") != "Europe/Berlin" {
+		t.Errorf("after the safety backup: secret back %v, timezone %q", b.read("data/secret") == secretB, b.config("timezone"))
+	}
 }
