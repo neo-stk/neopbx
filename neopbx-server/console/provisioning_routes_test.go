@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 )
@@ -35,6 +36,8 @@ func TestAPhoneFromTheAPIToItsFiles(t *testing.T) {
 		head := defaultDepartment(t, owner)
 		phones.AddDevice(provisioning.Device{ID: "17", DepartmentID: deptID(t, head), Username: "dev-17", Password: "sip-pass-17",
 			Name: "Anna Fischer", Extension: "201", Enabled: true})
+		// A blf key names an extension (#2557)
+		owner.do("POST", "/api/extensions", map[string]any{"number": "202", "name": "Ben"}).want(t, 201, "202")
 
 		// No URL before the server's address for phones is set. A phone with
 		// a device needs a step-up from a browser session (#579).
@@ -205,5 +208,63 @@ func TestPhonesStayInTheirDepartment(t *testing.T) {
 		// Phones that asked over SIP PnP belong to no department yet
 		mia.do("GET", "/api/provisioning/discovered", nil).want(t, 403, "discovered phones for a department role")
 		owner.do("GET", "/api/provisioning/discovered", nil).want(t, 200, "discovered phones for the owner")
+	})
+}
+
+// A phone's own blf and intercom keys name only extensions the person who
+// saves them sees, of the phone's company: an unknown number, a hidden
+// extension and one of another company get one answer, and the audit entry
+// names the changed positions without their targets (#2557).
+func TestAPhonesKeysNameOnlyExtensionsTheSaverSees(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		sales := s.department(owner, "Sales")
+		ownExt := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Front desk"}).want(t, 201, "201").data()["id"].(string)
+		owner.do("POST", "/api/extensions", map[string]any{"number": "202", "name": "Back office"}).want(t, 201, "202")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Sales desk", "department_id": sales}).want(t, 201, "301")
+		owner.stepUp(ownerPassword)
+		dev := owner.do("POST", "/api/devices", map[string]any{"extension_id": ownExt, "name": "Desk", "kind": "desk_phone"}).want(t, 201, "device").data()["id"].(string)
+		phone := owner.do("POST", "/api/phones", map[string]any{"mac": "00:15:65:aa:bb:61", "model": "yealink-t54w", "device_id": dev}).
+			want(t, 201, "phone").data()["id"].(string)
+		s.addUser(owner, "gina", main, "group_admin")
+		g := s.login("gina", "gina-password", "192.0.2.173")
+		g.stepUp("gina-password")
+
+		save := func(c *client, kind, number string) answer {
+			return c.do("PATCH", "/api/phones/"+phone, map[string]any{"keys": []any{map[string]any{"index": 1, "kind": kind, "value": number}}})
+		}
+		same := func(stage string, a, b answer) {
+			t.Helper()
+			if a.status != 400 || a.code() != "key_target_hidden" || a.status != b.status || a.code() != b.code() || a.body["error"] != b.body["error"] {
+				t.Errorf("%s: %d %s, an unknown number: %d %s", stage, a.status, a.raw, b.status, b.raw)
+			}
+		}
+		same("gina's blf key to Sales", save(g, "blf", "301"), save(g, "blf", "399"))
+		same("gina's intercom key to Sales", save(g, "intercom", "301"), save(g, "intercom", "399"))
+		save(g, "blf", "201").want(t, 200, "gina's key to her own department")
+		save(g, "speed_dial", "301").want(t, 200, "a speed dial key dials any number")
+
+		save(owner, "blf", "202").want(t, 200, "the owner's key")
+		var details map[string]any
+		for _, raw := range owner.do("GET", "/api/audit-log?action=phone.updated", nil).want(t, 200, "audit").items() {
+			if e := raw.(map[string]any); e["target_id"] == phone {
+				details = e["details"].(map[string]any)
+				break
+			}
+		}
+		if got, ok := details["positions_changed"].([]any); !ok || len(got) != 1 || got[0] != float64(1) {
+			t.Errorf("the newest phone.updated entry names the keys %v", details)
+		}
+
+		// In two companies Sales is another company: not even the owner,
+		// who sees it, puts a key to it on a phone of the first
+		if err := db.SetConfig(context.Background(), access.MultiCompanyKey, "1"); err != nil {
+			t.Fatal(err)
+		}
+		same("the owner's key into another company", save(owner, "blf", "301"), save(owner, "blf", "399"))
+		same("gina's key into another company", save(g, "blf", "301"), save(g, "blf", "399"))
+		save(owner, "blf", "202").want(t, 200, "a key in the phone's company")
 	})
 }

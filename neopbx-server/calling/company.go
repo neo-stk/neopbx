@@ -132,6 +132,18 @@ type LeftMembership struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Details are what it takes to set the record up again, for the old
+	// company's audit entry (#2536): a forward's conditions and target, a
+	// recording rule's settings, who was logged in at a shared phone.
+	// Nothing in them is of the new company.
+	Details map[string]any `json:"details,omitempty"`
+	// ServerWide marks a record of no department (a server-wide recording
+	// rule): its entry goes to the log outside any department, which only
+	// readers of the whole log see.
+	ServerWide bool `json:"-"`
+	// Device and DeviceDepartment are a hot desk login's shared phone and
+	// its department after the move, for the pages that show it.
+	Device, DeviceDepartment int64 `json:"-"`
 }
 
 // companyMemberships are the tables that make an extension part of a

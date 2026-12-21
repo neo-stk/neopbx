@@ -1,6 +1,30 @@
 ## [Unreleased]
 
 ### Changed
+- The audit entry `extension.left_company` of a move to another company gives with each record it
+  names what it takes to set it up again: a forward's conditions and target, a recording rule's
+  mode, direction, announcement and retention, who was logged in at a shared phone. A server-wide
+  recording rule is named in an entry outside any department, which only readers of the whole log
+  see. The Hot desking page hears of the logins a move ends. A certificate pair is written whole:
+  a failed write keeps the old key and certificate (#2536).
+- A console built for a base path (`NEOPBX_UI_BASE`) is served under it, and every redirect of the
+  sign-in stays there: a refused provider sign-in, the way back and its default, a step-up's way
+  back, the provider's sign-out and the app sign-in's refusal. The server reads the base from the
+  build. The sign-in page under a base asks for no session. Such a console signs out at the
+  provider back to `<base>/login`: register that address at the provider (#2563).
+- A caller who came over a bridge and types the number a call flow's transfer goes to reaches
+  only what the bridge reaches, as in a menu; a number the admin wrote into the step is not
+  limited. This holds for every transfer number built from names (the digits of an input step, a
+  variable): for such callers it can no longer be an outside number, and the flow goes to its
+  fallback instead. A call taken over after a restart knows its bridge by its caller's trunk
+  (#2559).
+- A scoped API token gets 403 `token_not_for_self` from the lookup of a caller
+  (`GET /api/phonebook/lookup`), and the chat answers it without the chats that wait for its
+  account's extension, ring groups and queues (#2558).
+- A phone's own blf or intercom key is saved only to an extension the saver sees, in the phone's
+  company: any other number is refused with 400 `key_target_hidden`, the same answer as for a
+  number that is no extension. A key saved back unchanged stays. The audit entry `phone.updated`
+  names the key positions that changed, not their targets (#2557).
 - A new self-signed certificate is kept only once its audit entry is committed. The installer's
   first owner password file also goes when that account is disabled, deleted or moves to sign-in
   through a provider; a file that cannot be deleted gets the audit entry

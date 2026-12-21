@@ -131,7 +131,7 @@ func (h *handlers) stepUpProviderBrowser(w http.ResponseWriter, r *http.Request)
 	var f stepUpFlow
 	origin, secure := appsession.SecureOrigin(routeutil.BaseURL(r, ""))
 	if err != nil || json.Unmarshal(g.Data, &f) != nil || !secure || f.Origin != origin {
-		appRedirect(w, "/login?error="+identity.ErrSignInEnded.Error())
+		appRedirect(w, identityroutes.ConsolePath(h.d, "/login?error="+identity.ErrSignInEnded.Error()))
 		return
 	}
 	target, state, err := h.id.Start(ctx, identity.StartRequest{ProviderID: f.ProviderID, Purpose: identity.PurposeAppStepUp,
@@ -160,7 +160,7 @@ func (h *handlers) stepUpComplete(w http.ResponseWriter, r *http.Request, fin id
 	var f stepUpFlow
 	origin, secure := appsession.SecureOrigin(routeutil.BaseURL(r, ""))
 	if json.Unmarshal([]byte(fin.ReturnTo), &f) != nil || !secure || f.Origin != origin {
-		appRedirect(w, "/login?error="+identity.ErrSignInEnded.Error())
+		appRedirect(w, identityroutes.ConsolePath(h.d, "/login?error="+identity.ErrSignInEnded.Error()))
 		return
 	}
 	answer := ""
@@ -230,7 +230,7 @@ func (h *handlers) stepUpReturn(w http.ResponseWriter, r *http.Request, f stepUp
 	s, err := h.settings(r.Context())
 	returnURL, ok := normalizeReturn(f.ReturnURL)
 	if err != nil || !ok || !slices.Contains(s.ReturnURLs, returnURL) {
-		appRedirect(w, "/login?error="+identity.ErrSignInEnded.Error())
+		appRedirect(w, identityroutes.ConsolePath(h.d, "/login?error="+identity.ErrSignInEnded.Error()))
 		return
 	}
 	values.Set("state", f.State)

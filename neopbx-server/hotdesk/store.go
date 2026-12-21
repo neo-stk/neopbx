@@ -191,12 +191,24 @@ func (s *Store) Publish(deviceID, extensionID, departmentID, by string) {
 	s.mu.Lock()
 	bus := s.bus
 	s.mu.Unlock()
-	if bus != nil {
-		bus.Publish(events.Event{Type: EventChanged, Data: map[string]string{
-			"device_id": deviceID, "extension_id": extensionID, "department_id": departmentID, "by": by,
-		}})
-		live.PublishHotDesk(bus, live.HotDesk{DeviceID: deviceID, DepartmentID: departmentID, ExtensionID: extensionID, By: by})
+	PublishOn(bus, deviceID, extensionID, departmentID, by)
+}
+
+// ByCompanyMove is the by of a logout that an extension's move to another
+// company made (companyMove).
+const ByCompanyMove = "company_move"
+
+// PublishOn is Publish on a bus, for a login or logout made outside the
+// Store: a move to another company ends logins in its transaction, and
+// the route tells the pages after the commit (#2536).
+func PublishOn(bus *events.Bus, deviceID, extensionID, departmentID, by string) {
+	if bus == nil {
+		return
 	}
+	bus.Publish(events.Event{Type: EventChanged, Data: map[string]string{
+		"device_id": deviceID, "extension_id": extensionID, "department_id": departmentID, "by": by,
+	}})
+	live.PublishHotDesk(bus, live.HotDesk{DeviceID: deviceID, DepartmentID: departmentID, ExtensionID: extensionID, By: by})
 }
 
 func idText(id int64) string { return strconv.FormatInt(id, 10) }

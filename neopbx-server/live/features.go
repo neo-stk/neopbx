@@ -46,7 +46,7 @@ type HotDesk struct {
 	DepartmentID string `json:"department_id"`
 	// ExtensionID is who is logged in now, "" after a logout.
 	ExtensionID string `json:"extension_id"`
-	// By is phone, api, automatic or roaming.
+	// By is phone, api, automatic, roaming or company_move.
 	By string `json:"by"`
 }
 

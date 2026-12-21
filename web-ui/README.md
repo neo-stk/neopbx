@@ -11,7 +11,8 @@ The app lives at the root: its pages have per-area console addresses (`/admin/pe
 `/admin/settings/mail`, `/supervisor/live`, `/phone`), while legacy addresses redirect cleanly.
 The build writes `routes.json` next to `index.html`
 (`vite-plugins/routes.ts`), and the server answers an address no page has with 404.
-`NEOPBX_UI_BASE=/path` builds it for another base. [API-NEEDS.md](API-NEEDS.md) lists every address
+`NEOPBX_UI_BASE=/path` builds it for another base; the server serves such a build under that path,
+reads the base from its page and keeps its sign-in redirects under it. [API-NEEDS.md](API-NEEDS.md) lists every address
 the console calls and the shape of each answer.
 
 ## Commands

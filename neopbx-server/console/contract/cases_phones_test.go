@@ -68,6 +68,12 @@ func init() {
 			Name: "update-key-out-of-range", Method: "PATCH", Path: "/api/phones/{phone}",
 			Body: map[string]any{"model": "yealink-t31g", "keys": []map[string]any{{"index": 30, "kind": "blf", "value": "202"}}}, Roles: admin,
 		},
+		// A blf key to a number that is no extension is refused as one to
+		// an extension the caller may not see (#2557)
+		contract.Case{
+			Name: "update-key-unknown-target", Method: "PATCH", Path: "/api/phones/{phone}",
+			Body: map[string]any{"keys": []map[string]any{{"index": 3, "kind": "blf", "value": "299"}}}, Roles: admin,
+		},
 		contract.Case{Name: "provisioning-without-step-up", Path: "/api/phones/{phone}/provisioning", Roles: admin},
 		contract.Case{
 			Name: "token", Method: "POST", Path: "/api/tokens",

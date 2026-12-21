@@ -201,3 +201,45 @@ func TestHasPageFollowsTheBuildsRoutes(t *testing.T) {
 		t.Error("no host knows no pages")
 	}
 }
+
+// A build made for a base path names it in its start script: the Host
+// reads it and answers the build under it, and still at the root, where
+// a proxy that takes the base off sends it (#2563). Server paths stay out
+// under the base too, and a page whose base is no plain path has none.
+func TestABuildForABasePathIsServedUnderIt(t *testing.T) {
+	b := testBuild()
+	b["index.html"] = &fstest.MapFile{Data: []byte(`<html><body>app<script>__sveltekit_x = { base: "/pbx", assets: "" };</script></body></html>`), ModTime: built}
+	h := NewFS(b, false)
+	if got := h.Base(); got != "/pbx" {
+		t.Fatalf("base %q", got)
+	}
+	for _, target := range []string{"/pbx", "/pbx/", "/pbx/phone", "/phone"} {
+		res, ok := serve(h, "GET", target, nil)
+		body, _ := io.ReadAll(res.Body)
+		if !ok || !strings.Contains(string(body), "app") {
+			t.Errorf("%s: handled %v, status %d", target, ok, res.StatusCode)
+		}
+	}
+	for _, target := range []string{"/pbx/_app/immutable/entry/start.abc123.js", "/_app/immutable/entry/start.abc123.js"} {
+		res, ok := serve(h, "GET", target, nil)
+		body, _ := io.ReadAll(res.Body)
+		if !ok || string(body) != "console.log(1)" {
+			t.Errorf("%s: handled %v, body %q", target, ok, body)
+		}
+	}
+	for _, target := range []string{"/pbx/api/health", "/pbx/ws/live", "/pbx/missing.png"} {
+		if _, ok := serve(h, "GET", target, nil); ok {
+			t.Errorf("%s was answered by the web app", target)
+		}
+	}
+	for page, want := range map[string]string{
+		`base: ""`: "", `base: "/a/../b"`: "", `base: "//evil.example"`: "", `base: "/pbx/x"`: "/pbx/x", `nothing`: "",
+	} {
+		if got := readBase("<script>{ " + page + " }</script>"); got != want {
+			t.Errorf("%s: base %q, want %q", page, got, want)
+		}
+	}
+	if got := NewFS(testBuild(), false).Base(); got != "" {
+		t.Errorf("a build at the root has the base %q", got)
+	}
+}

@@ -47,7 +47,11 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    change) when it has any, else the phone's own; `FitKeys` leaves out keys past the model's
    capacity and turns a key the profile cannot write (a line the phone does not have, DTMF letters,
    status keys) into an empty key. A queue login key becomes a BLF key on `*64<queue>*<own number>`
-   on every model with BLF keys.
+   on every model with BLF keys. A phone's own BLF or intercom key names an extension the person
+   who saves it sees, in the phone's company; any other number is refused with `key_target_hidden`,
+   the same answer for a number that is no extension (#2557). A key answered without its number
+   comes back empty and keeps it. The audit entry `phone.updated` names the changed key positions,
+   not their targets.
 3. **Catalog** (`catalog.go`) reads `vendors/*/vendor.json`: the vendor's documents, its maps from
    generic values to its own (languages, tones, time zones, codecs), its redirect service, its
    certificate authority, and its models with their capabilities: lines, keys on the phone,

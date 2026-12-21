@@ -941,6 +941,19 @@ jobs:
         working-directory: web-ui
         run: npx playwright test e2e/lines/lines.spec.ts --project firefox --workers=1
 
+      # A console built for a base path, which the server serves under it,
+      # and the sign-in through the provider staying there (#2563), on a
+      # stack of its own; nightly and by hand, as it builds the app again
+      - name: Sign-in with a console built for a base path
+        if: matrix.part == 2 && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: |
+          (cd web-ui && NEOPBX_UI_BASE=/pbx npm run build && mv build "$RUNNER_TEMP/build-pbx")
+          s=.github/test-stack/up.sh
+          $s start base "$RUNNER_TEMP/bin" NEOPBX_WEB_UI_DIR="$RUNNER_TEMP/build-pbx"
+          cd web-ui
+          NEOPBX_UI_BASE=/pbx NEOPBX_URL="$(../$s url base)" E2E_SECRETS_DIR="$(../$s secrets base)" \
+            npx playwright test e2e/identity/base-path.spec.ts --project chromium
+
       # Two step-ups in one authentik session, past the server's window
       # (docs/identity.md, "Step-up"), on a stack of their own
       - name: Step-ups through a real authentik
@@ -962,7 +975,7 @@ jobs:
       - name: The servers' logs
         if: failure()
         run: |
-          for n in main fresh idle live authentik; do .github/test-stack/up.sh logs "$n" || true; done
+          for n in main fresh idle live base authentik; do .github/test-stack/up.sh logs "$n" || true; done
 
       # Screenshots and the page snapshots of the failed tests. The traces
       # stay out (they hold the requests, with the sign-ins' passwords), and
@@ -980,7 +993,7 @@ jobs:
       - name: Stop the test stack
         if: always()
         run: |
-          for n in main fresh idle live authentik; do .github/test-stack/up.sh stop "$n"; done
+          for n in main fresh idle live base authentik; do .github/test-stack/up.sh stop "$n"; done
           .github/authentik/up.sh stop nightly
 
   # The Docker install from start to end on the runner, which has the

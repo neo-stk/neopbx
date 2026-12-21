@@ -63,17 +63,42 @@ func (s *Store) Load(src Source) (*Bundle, error) {
 	return Parse(certPEM, keyPEM)
 }
 
-// Save writes a source's certificate: the key first, then the
-// certificate, each through a temporary file that is renamed into place.
+// Save writes a source's certificate so that the folder holds the old
+// pair or the new one, never a key and a certificate that do not match
+// (#2536): both new files are written in full beside the old ones first,
+// then the key and the certificate are renamed into place, and when the
+// certificate's rename fails the old key goes back.
 func (s *Store) Save(src Source, b *Bundle) error {
 	dir := s.sourceDir(src)
 	if err := mkdirPrivate(dir); err != nil {
 		return err
 	}
-	if err := writeAtomic(filepath.Join(dir, KeyFile), b.KeyPEM, 0o600); err != nil {
+	keyPath, certPath := filepath.Join(dir, KeyFile), filepath.Join(dir, CertFile)
+	newKey, err := writeTemp(keyPath, b.KeyPEM, 0o600)
+	if err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(dir, CertFile), b.CertPEM, 0o600)
+	defer os.Remove(newKey)
+	newCert, err := writeTemp(certPath, b.CertPEM, 0o600)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(newCert)
+	oldKey, err := os.ReadFile(keyPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", keyPath, err)
+	}
+	if err := os.Rename(newKey, keyPath); err != nil {
+		return fmt.Errorf("write %s: %w", keyPath, err)
+	}
+	if err := os.Rename(newCert, certPath); err != nil {
+		back := os.Remove(keyPath)
+		if oldKey != nil {
+			back = writeAtomic(keyPath, oldKey, 0o600)
+		}
+		return errors.Join(fmt.Errorf("write %s: %w", certPath, err), back)
+	}
+	return nil
 }
 
 // Remove deletes a source's certificate.
@@ -172,9 +197,23 @@ func (s *Store) saveJSON(name string, v any) error {
 // writeAtomic writes data to a file beside path, flushes it and renames it
 // over path, so a reader sees the old file or the whole new one.
 func writeAtomic(path string, data []byte, perm fs.FileMode) error {
+	name, err := writeTemp(path, data, perm)
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(name, path); err != nil {
+		os.Remove(name)
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
+}
+
+// writeTemp writes data to a new file beside path, flushed and with perm,
+// and returns its name.
+func writeTemp(path string, data []byte, perm fs.FileMode) (string, error) {
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
+		return "", fmt.Errorf("write %s: %w", path, err)
 	}
 	name := tmp.Name()
 	_, werr := tmp.Write(data)
@@ -182,11 +221,7 @@ func writeAtomic(path string, data []byte, perm fs.FileMode) error {
 	cerr := tmp.Close()
 	if err := errors.Join(werr, serr, cerr, os.Chmod(name, perm)); err != nil {
 		os.Remove(name)
-		return fmt.Errorf("write %s: %w", path, err)
+		return "", fmt.Errorf("write %s: %w", path, err)
 	}
-	if err := os.Rename(name, path); err != nil {
-		os.Remove(name)
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	return nil
+	return name, nil
 }
