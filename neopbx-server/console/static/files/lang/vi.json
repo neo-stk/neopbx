@@ -10934,7 +10934,8 @@
     "rate_limited": "Máy chủ tạm thời từ chối yêu cầu: có quá nhiều yêu cầu từ tài khoản của bạn. Thử lại sau {seconds} giây.",
     "rate_limited_address": "Máy chủ tạm thời từ chối yêu cầu: có quá nhiều yêu cầu từ địa chỉ mạng của bạn, mà người khác có thể dùng chung. Thử lại sau {seconds} giây.",
     "skip_to_content": "Chuyển đến nội dung chính",
-    "start_failed": "Không thể khởi động bảng điều khiển."
+    "start_failed": "Không thể khởi động bảng điều khiển.",
+    "unreachable": "Không kết nối được máy chủ. Thử lại sau {seconds} giây."
   },
   "sites": {
     "action_failed": "Không thành công. Hãy thử lại.",

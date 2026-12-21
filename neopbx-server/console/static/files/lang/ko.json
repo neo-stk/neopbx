@@ -10934,7 +10934,8 @@
     "rate_limited": "서버가 잠시 요청을 거부하고 있습니다. 계정에서 요청이 너무 많이 왔습니다. {seconds}초 후 다시 시도합니다.",
     "rate_limited_address": "서버가 잠시 요청을 거부하고 있습니다. 다른 사람과 함께 쓸 수 있는 네트워크 주소에서 요청이 너무 많이 왔습니다. {seconds}초 후 다시 시도합니다.",
     "skip_to_content": "본문으로 건너뛰기",
-    "start_failed": "콘솔을 시작할 수 없습니다."
+    "start_failed": "콘솔을 시작할 수 없습니다.",
+    "unreachable": "서버에 연결할 수 없습니다. {seconds}초 후 다시 시도합니다."
   },
   "sites": {
     "action_failed": "실패했습니다. 다시 시도하세요.",

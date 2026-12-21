@@ -10934,7 +10934,8 @@
     "rate_limited": "服务器暂时拒绝请求：来自你账户的请求过多。{seconds} 秒后再次尝试。",
     "rate_limited_address": "服务器暂时拒绝请求：来自你网络地址（其他人也可能共用）的请求过多。{seconds} 秒后再次尝试。",
     "skip_to_content": "跳到主要内容",
-    "start_failed": "控制台无法启动。"
+    "start_failed": "控制台无法启动。",
+    "unreachable": "无法连接到服务器。{seconds} 秒后再次尝试。"
   },
   "sites": {
     "action_failed": "操作失败，请重试。",

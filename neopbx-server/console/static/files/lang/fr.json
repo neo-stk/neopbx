@@ -10934,7 +10934,8 @@
     "rate_limited": "Le serveur refuse les requêtes un moment : trop sont venues de votre compte. Prochain essai dans {seconds} s.",
     "rate_limited_address": "Le serveur refuse les requêtes un moment : trop sont venues de votre adresse réseau, que d'autres peuvent partager. Prochain essai dans {seconds} s.",
     "skip_to_content": "Aller au contenu principal",
-    "start_failed": "La console n’a pas pu démarrer."
+    "start_failed": "La console n’a pas pu démarrer.",
+    "unreachable": "Impossible de joindre le serveur. Prochain essai dans {seconds} s."
   },
   "sites": {
     "action_failed": "Cela n'a pas marché. Réessaie.",

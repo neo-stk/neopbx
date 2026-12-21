@@ -10934,7 +10934,8 @@
     "rate_limited": "A szerver egy ideig elutasítja a kéréseket: túl sok érkezett a fiókodból. Következő próba {seconds} mp múlva.",
     "rate_limited_address": "A szerver egy ideig elutasítja a kéréseket: túl sok érkezett a hálózati címedről, amelyet mások is használhatnak. Következő próba {seconds} mp múlva.",
     "skip_to_content": "Ugrás a fő tartalomhoz",
-    "start_failed": "A konzol nem tudott elindulni."
+    "start_failed": "A konzol nem tudott elindulni.",
+    "unreachable": "A szerver nem érhető el. Következő próba {seconds} mp múlva."
   },
   "sites": {
     "action_failed": "Nem sikerült. Próbáld újra.",

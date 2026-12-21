@@ -10936,7 +10936,8 @@
     "rate_limited": "Server na chvíli odmítá požadavky: z tvého účtu jich přišlo příliš mnoho. Další pokus za {seconds} s.",
     "rate_limited_address": "Server na chvíli odmítá požadavky: z tvé síťové adresy, kterou mohou sdílet i jiní, jich přišlo příliš mnoho. Další pokus za {seconds} s.",
     "skip_to_content": "Přejít na hlavní obsah",
-    "start_failed": "Konzoli se nepodařilo spustit."
+    "start_failed": "Konzoli se nepodařilo spustit.",
+    "unreachable": "Server není dostupný. Další pokus za {seconds} s."
   },
   "sites": {
     "action_failed": "Nepovedlo se to. Zkus to znovu.",

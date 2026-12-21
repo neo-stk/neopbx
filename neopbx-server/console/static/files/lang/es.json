@@ -10934,7 +10934,8 @@
     "rate_limited": "El servidor rechaza solicitudes por un momento: llegaron demasiadas desde tu cuenta. Próximo intento en {seconds} s.",
     "rate_limited_address": "El servidor rechaza solicitudes por un momento: llegaron demasiadas desde tu dirección de red, que otras personas pueden compartir. Próximo intento en {seconds} s.",
     "skip_to_content": "Ir al contenido principal",
-    "start_failed": "No se pudo iniciar la consola."
+    "start_failed": "No se pudo iniciar la consola.",
+    "unreachable": "No se pudo conectar con el servidor. Próximo intento en {seconds} s."
   },
   "sites": {
     "action_failed": "No ha funcionado. Inténtalo de nuevo.",

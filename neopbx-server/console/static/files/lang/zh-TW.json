@@ -10934,7 +10934,8 @@
     "rate_limited": "伺服器暫時拒絕要求：來自你帳戶的要求過多。{seconds} 秒後再次嘗試。",
     "rate_limited_address": "伺服器暫時拒絕要求：來自你網路位址（其他人也可能共用）的要求過多。{seconds} 秒後再次嘗試。",
     "skip_to_content": "跳至主要內容",
-    "start_failed": "主控台無法啟動。"
+    "start_failed": "主控台無法啟動。",
+    "unreachable": "無法連線到伺服器。{seconds} 秒後再次嘗試。"
   },
   "sites": {
     "action_failed": "操作失敗，請再試一次。",

@@ -10934,7 +10934,8 @@
     "rate_limited": "Serveren afviser forespørgsler et øjeblik: der kom for mange fra din konto. Næste forsøg om {seconds} s.",
     "rate_limited_address": "Serveren afviser forespørgsler et øjeblik: der kom for mange fra din netværksadresse, som andre måske deler. Næste forsøg om {seconds} s.",
     "skip_to_content": "Gå til hovedindholdet",
-    "start_failed": "Konsollen kunne ikke starte."
+    "start_failed": "Konsollen kunne ikke starte.",
+    "unreachable": "Serveren kunne ikke nås. Næste forsøg om {seconds} s."
   },
   "sites": {
     "action_failed": "Det lykkedes ikke. Prøv igen.",

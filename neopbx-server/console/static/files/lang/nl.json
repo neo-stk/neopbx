@@ -10934,7 +10934,8 @@
     "rate_limited": "De server weigert even verzoeken: er kwamen er te veel van je account. Volgende poging over {seconds} s.",
     "rate_limited_address": "De server weigert even verzoeken: er kwamen er te veel van je netwerkadres, dat anderen kunnen delen. Volgende poging over {seconds} s.",
     "skip_to_content": "Naar de hoofdinhoud",
-    "start_failed": "De console kon niet starten."
+    "start_failed": "De console kon niet starten.",
+    "unreachable": "De server is niet bereikbaar. Volgende poging over {seconds} s."
   },
   "sites": {
     "action_failed": "Dat is niet gelukt. Probeer het opnieuw.",

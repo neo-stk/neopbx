@@ -10936,7 +10936,8 @@
     "rate_limited": "Serverul refuză cererile pentru moment: au venit prea multe din contul tău. Următoarea încercare în {seconds} s.",
     "rate_limited_address": "Serverul refuză cererile pentru moment: au venit prea multe de la adresa ta de rețea, pe care o pot folosi și alții. Următoarea încercare în {seconds} s.",
     "skip_to_content": "Salt la conținutul principal",
-    "start_failed": "Consola nu a putut porni."
+    "start_failed": "Consola nu a putut porni.",
+    "unreachable": "Serverul nu poate fi accesat. Următoarea încercare în {seconds} s."
   },
   "sites": {
     "action_failed": "Nu a mers. Încearcă din nou.",

@@ -10938,7 +10938,8 @@
     "rate_limited": "Serwer chwilowo odrzuca żądania: z twojego konta przyszło ich za dużo. Kolejna próba za {seconds} s.",
     "rate_limited_address": "Serwer chwilowo odrzuca żądania: z twojego adresu sieciowego, który mogą współdzielić inni, przyszło ich za dużo. Kolejna próba za {seconds} s.",
     "skip_to_content": "Przejdź do głównej treści",
-    "start_failed": "Nie udało się uruchomić konsoli."
+    "start_failed": "Nie udało się uruchomić konsoli.",
+    "unreachable": "Nie można połączyć się z serwerem. Kolejna próba za {seconds} s."
   },
   "sites": {
     "action_failed": "Nie udało się. Spróbuj ponownie.",

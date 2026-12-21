@@ -10934,7 +10934,8 @@
     "rate_limited": "Servern avvisar förfrågningar en stund: det kom för många från ditt konto. Nästa försök om {seconds} s.",
     "rate_limited_address": "Servern avvisar förfrågningar en stund: det kom för många från din nätverksadress, som andra kan dela. Nästa försök om {seconds} s.",
     "skip_to_content": "Hoppa till huvudinnehållet",
-    "start_failed": "Konsolen kunde inte starta."
+    "start_failed": "Konsolen kunde inte starta.",
+    "unreachable": "Det gick inte att nå servern. Nästa försök om {seconds} s."
   },
   "sites": {
     "action_failed": "Det gick inte. Försök igen.",

@@ -10934,7 +10934,8 @@
     "rate_limited": "O servidor recusa pedidos por um momento: chegaram demasiados da sua conta. Nova tentativa dentro de {seconds} s.",
     "rate_limited_address": "O servidor recusa pedidos por um momento: chegaram demasiados do seu endereço de rede, que outros podem partilhar. Nova tentativa dentro de {seconds} s.",
     "skip_to_content": "Ir para o conteúdo principal",
-    "start_failed": "Não foi possível iniciar a consola."
+    "start_failed": "Não foi possível iniciar a consola.",
+    "unreachable": "Não foi possível contactar o servidor. Nova tentativa dentro de {seconds} s."
   },
   "sites": {
     "action_failed": "Não funcionou. Tente de novo.",

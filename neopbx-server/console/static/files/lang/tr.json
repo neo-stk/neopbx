@@ -10934,7 +10934,8 @@
     "rate_limited": "Sunucu istekleri kısa bir süre reddediyor: hesabınızdan çok fazla istek geldi. Sonraki deneme {seconds} sn sonra.",
     "rate_limited_address": "Sunucu istekleri kısa bir süre reddediyor: başkalarının da paylaşabileceği ağ adresinizden çok fazla istek geldi. Sonraki deneme {seconds} sn sonra.",
     "skip_to_content": "Ana içeriğe geç",
-    "start_failed": "Konsol başlatılamadı."
+    "start_failed": "Konsol başlatılamadı.",
+    "unreachable": "Sunucuya ulaşılamadı. Sonraki deneme {seconds} sn sonra."
   },
   "sites": {
     "action_failed": "Olmadı. Yeniden dene.",

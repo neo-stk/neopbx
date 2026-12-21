@@ -10934,7 +10934,8 @@
     "rate_limited": "Palvelin hylkää pyyntöjä hetken: tililtäsi tuli liian monta. Seuraava yritys {seconds} s kuluttua.",
     "rate_limited_address": "Palvelin hylkää pyyntöjä hetken: verkko-osoitteestasi, jota muutkin voivat käyttää, tuli liian monta. Seuraava yritys {seconds} s kuluttua.",
     "skip_to_content": "Siirry pääsisältöön",
-    "start_failed": "Konsolia ei voitu käynnistää."
+    "start_failed": "Konsolia ei voitu käynnistää.",
+    "unreachable": "Palvelimeen ei saatu yhteyttä. Seuraava yritys {seconds} s kuluttua."
   },
   "sites": {
     "action_failed": "Se ei onnistunut. Yritä uudelleen.",

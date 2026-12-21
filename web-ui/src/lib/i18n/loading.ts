@@ -102,6 +102,40 @@ export const RATE_LIMITED_ADDRESS: Readonly<Record<string, string>> = {
 	zh: '服务器暂时拒绝请求：来自你网络地址（其他人也可能共用）的请求过多。{seconds} 秒后再次尝试。'
 };
 
+/**
+ * shell.unreachable in every language: the start got no answer from the
+ * server (or a proxy said it is down), so its strings are missing too (#974).
+ * The same test keeps these equal to the language files.
+ */
+export const UNREACHABLE: Readonly<Record<string, string>> = {
+	ar: 'تعذّر الوصول إلى الخادم. المحاولة التالية بعد {seconds} ث.',
+	cs: 'Server není dostupný. Další pokus za {seconds} s.',
+	da: 'Serveren kunne ikke nås. Næste forsøg om {seconds} s.',
+	de: 'Der Server ist nicht erreichbar. Nächster Versuch in {seconds} s.',
+	en: 'The server cannot be reached. Next try in {seconds} s.',
+	es: 'No se pudo conectar con el servidor. Próximo intento en {seconds} s.',
+	fi: 'Palvelimeen ei saatu yhteyttä. Seuraava yritys {seconds} s kuluttua.',
+	fr: 'Impossible de joindre le serveur. Prochain essai dans {seconds} s.',
+	hi: 'सर्वर तक नहीं पहुँच सके। अगला प्रयास {seconds} से. में।',
+	hu: 'A szerver nem érhető el. Következő próba {seconds} mp múlva.',
+	id: 'Tidak dapat menjangkau server. Coba lagi dalam {seconds} dtk.',
+	it: 'Impossibile raggiungere il server. Prossimo tentativo tra {seconds} s.',
+	ja: 'サーバーに接続できませんでした。{seconds} 秒後にもう一度試します。',
+	ko: '서버에 연결할 수 없습니다. {seconds}초 후 다시 시도합니다.',
+	nb: 'Får ikke kontakt med serveren. Neste forsøk om {seconds} s.',
+	nl: 'De server is niet bereikbaar. Volgende poging over {seconds} s.',
+	pl: 'Nie można połączyć się z serwerem. Kolejna próba za {seconds} s.',
+	pt: 'Não foi possível contactar o servidor. Nova tentativa dentro de {seconds} s.',
+	ro: 'Serverul nu poate fi accesat. Următoarea încercare în {seconds} s.',
+	sv: 'Det gick inte att nå servern. Nästa försök om {seconds} s.',
+	th: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ จะลองอีกครั้งใน {seconds} วินาที',
+	tr: 'Sunucuya ulaşılamadı. Sonraki deneme {seconds} sn sonra.',
+	uk: "Не вдалося зв'язатися із сервером. Наступна спроба через {seconds} с.",
+	vi: 'Không kết nối được máy chủ. Thử lại sau {seconds} giây.',
+	'zh-TW': '無法連線到伺服器。{seconds} 秒後再次嘗試。',
+	zh: '无法连接到服务器。{seconds} 秒后再次尝试。'
+};
+
 /** The text in the saved language, else the first of the browser's languages the console has, else English */
 export function loadingConsoleText(saved: string | null, browser: readonly string[]): string {
 	return pick(LOADING_CONSOLE, saved, browser) ?? 'Loading the console';
@@ -122,6 +156,11 @@ export function rateLimitedText(
 		'{seconds}',
 		String(seconds)
 	);
+}
+
+/** The server cannot be reached, with the seconds to the next try, in the language loadingConsoleText picks */
+export function unreachableText(saved: string | null, browser: readonly string[], seconds: number): string {
+	return (pick(UNREACHABLE, saved, browser) ?? '').replace('{seconds}', String(seconds));
 }
 
 function pick(

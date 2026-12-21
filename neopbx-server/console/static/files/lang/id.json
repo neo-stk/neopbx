@@ -10934,7 +10934,8 @@
     "rate_limited": "Server menolak permintaan sebentar: terlalu banyak datang dari akun Anda. Coba lagi dalam {seconds} dtk.",
     "rate_limited_address": "Server menolak permintaan sebentar: terlalu banyak datang dari alamat jaringan Anda, yang mungkin dipakai bersama orang lain. Coba lagi dalam {seconds} dtk.",
     "skip_to_content": "Langsung ke konten utama",
-    "start_failed": "Konsol tidak dapat dimulai."
+    "start_failed": "Konsol tidak dapat dimulai.",
+    "unreachable": "Tidak dapat menjangkau server. Coba lagi dalam {seconds} dtk."
   },
   "sites": {
     "action_failed": "Tidak berhasil. Coba lagi.",

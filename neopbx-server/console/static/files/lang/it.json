@@ -10934,7 +10934,8 @@
     "rate_limited": "Il server rifiuta le richieste per un momento: dal tuo account ne sono arrivate troppe. Prossimo tentativo tra {seconds} s.",
     "rate_limited_address": "Il server rifiuta le richieste per un momento: dal tuo indirizzo di rete, che altri possono condividere, ne sono arrivate troppe. Prossimo tentativo tra {seconds} s.",
     "skip_to_content": "Vai al contenuto principale",
-    "start_failed": "Impossibile avviare la console."
+    "start_failed": "Impossibile avviare la console.",
+    "unreachable": "Impossibile raggiungere il server. Prossimo tentativo tra {seconds} s."
   },
   "sites": {
     "action_failed": "Non ha funzionato. Riprova.",
