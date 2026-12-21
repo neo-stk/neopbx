@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -269,6 +270,9 @@ func Create(ctx context.Context, tx *store.Tx, s Site) (id int64, err error) {
 		s.Name, deptValue(s.DepartmentID), s.Country, s.EmergencyCallerID, boolInt(s.Enabled), settingsJSON(s.Settings), now, now)
 	if err != nil {
 		return 0, err
+	}
+	if id > MaxSiteID {
+		return 0, fmt.Errorf("sites: site id %d has no addresses of its own (at most %d)", id, MaxSiteID)
 	}
 	_, err = setDepartmentCountry(ctx, tx, s.DepartmentID, s.Country)
 	return id, err

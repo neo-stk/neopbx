@@ -412,6 +412,11 @@ func New(o Options) (*Server, error) {
 		unseenDays := cfg.OwnDevicesUnseenDays
 		o.Calling.SetUnseenAfter(func() time.Duration { return time.Duration(unseenDays) * 24 * time.Hour })
 		o.Jobs.Add("unseen devices", o.Calling.RunUnseenDevices)
+		if o.Sites != nil {
+			// A device or extension switched off on its own page leaves
+			// the sites' relay at once, not after its cache runs out (#642).
+			o.Calling.OnChange(o.Sites.Invalidate)
+		}
 		house.Register(o.Jobs)
 	}
 	if o.Metrics != nil {
