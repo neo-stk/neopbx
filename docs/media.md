@@ -76,14 +76,22 @@ audited as `phone.resynced` with the reason `media_changed`); a phone that canno
 change at its next fetch.
 
 A device is never left out of Asterisk because of its transport. A device set to TLS runs on TLS
-while the server offers SIP over TLS, which needs Asterisk's copy of the certificate
+while the server offers SIP over TLS: the configuration writes the TLS listener, which needs
+Asterisk's copy of the certificate, and the running Asterisk has that transport
 ([certificates.md](certificates.md)). While it does not, the device runs on UDP (TCP when only TCP
 is offered), its phone's file says the same, and its setting stays TLS. The rules above then apply
 to the transport it runs on: a device that requires TLS, or requires SRTP (the keys would travel in
-the clear), is held to emergency calls and appears in Held. Admin Home lists the devices set to TLS
-under Needs attention (`devices_without_tls`) until SIP over TLS is back. When SIP over TLS comes on
-or goes off, every provisioned phone whose endpoint moved is told to fetch its files (`phone.resynced`
-with the reason `endpoint_changed`), so it moves by itself; a call that is up stays.
+the clear), is held to emergency calls and appears in Held.
+
+The server keeps one answer to "is TLS offered": that of the last configuration Asterisk took. The
+phones' files, Held, the engine's restrictions and Admin Home all read it, so a configuration that
+fails to apply changes none of them. Admin Home lists the enabled devices set to TLS under Needs
+attention (`devices_without_tls`) until SIP over TLS is back: while the configuration writes the
+listener and Asterisk does not have it, it says that SIP over TLS takes effect after a restart of
+Asterisk and leads to the phone engine; otherwise it leads to the certificates. When the transports
+that devices run on change, every provisioned phone whose endpoint moved is told to fetch its files
+(`phone.resynced` with the reason `endpoint_changed`) once Asterisk took the configuration that moved
+it, so it moves by itself; a call that is up stays.
 
 ## DTMF
 
