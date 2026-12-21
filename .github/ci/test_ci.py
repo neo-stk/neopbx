@@ -980,7 +980,7 @@ class ReleaseKey(unittest.TestCase):
     job that names that environment reads it, in a workflow no pull request, schedule or other workflow
     starts, and no workflow hands secrets on as a whole."""
 
-    KEY = "secrets.RELEASE_SIGNING_KEY"
+    KEY = re.compile(r"secrets\s*\.\s*release_signing_key\b", re.I)
     # The environment on a tag push; a desktop dry run by hand names none and does not read the key
     ON_A_TAG = "${{ github.event_name == 'push' && 'release' || '' }}"
 
@@ -996,24 +996,37 @@ class ReleaseKey(unittest.TestCase):
     def rules(self, workflows):
         broken = []
         for name, text in workflows.items():
-            if re.search(r"secrets:\s*inherit|toJSON\(\s*secrets\s*\)|secrets\[", text):
+            # Expressions take names and functions in any case: secrets.release_signing_key, toJson(secrets)
+            if re.search(r"secrets\s*:\s*inherit|tojson\(\s*secrets\s*\)|secrets\s*\[", text, re.I):
                 broken.append("%s hands on every secret" % name)
+            total = len(self.KEY.findall(text))
             if "\njobs:\n" not in text:
+                if total:
+                    broken.append("%s reads the key outside a job" % name)
                 continue
-            on = text.split("\njobs:\n", 1)[0]
+            on, rest = text.split("\njobs:\n", 1)
+            # The jobs end at the next top-level key
+            end = re.search(r"^[A-Za-z]", rest, re.M)
+            jobs = _workflow_jobs("\njobs:\n" + (rest[:end.start()] if end else rest))
+            if total > sum(len(self.KEY.findall(body)) for body in jobs.values()):
+                broken.append("%s reads the key outside a job" % name)
             keyed = False
-            for job, body in _workflow_jobs(text).items():
+            for job, body in jobs.items():
                 env = re.search(r"^    environment: (.+)$", body, re.M)
                 env = env.group(1).strip() if env else ""
                 if env not in ("release", self.ON_A_TAG):
-                    if self.KEY in body:
+                    if self.KEY.search(body):
                         broken.append("%s: %s reads the key outside the environment release" % (name, job))
                     continue
                 keyed = True
                 if env == self.ON_A_TAG:
-                    for step in _steps(body):
-                        if self.KEY in step and "publish == 'true'" not in step:
+                    steps = _steps(body)
+                    for step in steps:
+                        if self.KEY.search(step) and "publish == 'true'" not in step:
                             broken.append("%s: %s reads the key in a step that runs without a tag push" % (name, job))
+                    # A job-level env: reaches every step, a dry run's too
+                    if len(self.KEY.findall(body)) > sum(len(self.KEY.findall(step)) for step in steps):
+                        broken.append("%s: %s reads the key outside its steps" % (name, job))
             if keyed and re.search(r"pull_request|schedule|workflow_run|workflow_call", on):
                 broken.append("%s: the environment release in a workflow that runs without a tag" % name)
         return broken
@@ -1024,29 +1037,43 @@ class ReleaseKey(unittest.TestCase):
         # Both release workflows read it, in the environment
         for name, jobs_with_key in (("release.yml", ["check", "publish"]), ("desktop-release.yml", ["check", "sign"])):
             jobs = _workflow_jobs(workflows[name])
-            self.assertEqual(sorted(j for j, b in jobs.items() if self.KEY in b), jobs_with_key, name)
+            self.assertEqual(sorted(j for j, b in jobs.items() if self.KEY.search(b)), jobs_with_key, name)
 
     def test_each_rule_fails_with_its_mutation(self):
         workflows = self.workflows()
         rel, desk = workflows["release.yml"], workflows["desktop-release.yml"]
-        mutations = {
-            "release.yml: publish reads the key outside the environment release":
-                ("release.yml", rel.replace("    timeout-minutes: 60\n    environment: release\n", "    timeout-minutes: 60\n", 1)),
-            "desktop-release.yml: sign reads the key outside the environment release":
-                ("desktop-release.yml", desk.replace("    timeout-minutes: 15\n    environment: " + self.ON_A_TAG + "\n",
-                                                     "    timeout-minutes: 15\n", 1)),
-            "ci.yml: changes reads the key outside the environment release":
-                ("ci.yml", workflows["ci.yml"].replace("    name: jobs for these changes\n",
-                                                       "    name: jobs for these changes\n    env:\n      K: ${{ secrets.RELEASE_SIGNING_KEY }}\n", 1)),
-            "desktop-release.yml: sign reads the key in a step that runs without a tag push":
-                ("desktop-release.yml", desk.replace("        if: needs.check.outputs.publish == 'true'\n        working-directory: neopbx-server",
-                                                     "        working-directory: neopbx-server", 1)),
-            "release.yml: the environment release in a workflow that runs without a tag":
-                ("release.yml", rel.replace("on:\n", "on:\n  pull_request:\n", 1)),
-            "vm-image.yml hands on every secret":
-                ("vm-image.yml", workflows["vm-image.yml"] + "\n    secrets: inherit\n"),
-        }
-        for reason, (name, text) in mutations.items():
+        # (reason, workflow, mutated text): one reason may have several mutations
+        mutations = [
+            ("release.yml: publish reads the key outside the environment release",
+             "release.yml", rel.replace("    timeout-minutes: 60\n    environment: release\n", "    timeout-minutes: 60\n", 1)),
+            ("desktop-release.yml: sign reads the key outside the environment release",
+             "desktop-release.yml", desk.replace("    timeout-minutes: 15\n    environment: " + self.ON_A_TAG + "\n",
+                                                  "    timeout-minutes: 15\n", 1)),
+            ("ci.yml: changes reads the key outside the environment release",
+             "ci.yml", workflows["ci.yml"].replace("    name: jobs for these changes\n",
+                                                    "    name: jobs for these changes\n    env:\n      K: ${{ secrets.RELEASE_SIGNING_KEY }}\n", 1)),
+            ("desktop-release.yml: sign reads the key in a step that runs without a tag push",
+             "desktop-release.yml", desk.replace("        if: needs.check.outputs.publish == 'true'\n        working-directory: neopbx-server",
+                                                  "        working-directory: neopbx-server", 1)),
+            ("release.yml: the environment release in a workflow that runs without a tag",
+             "release.yml", rel.replace("on:\n", "on:\n  pull_request:\n", 1)),
+            ("vm-image.yml hands on every secret",
+             "vm-image.yml", workflows["vm-image.yml"] + "\n    secrets: inherit\n"),
+            ("ci.yml hands on every secret",
+             "ci.yml", workflows["ci.yml"].replace("    name: jobs for these changes\n",
+                                                    "    name: jobs for these changes\n    env:\n      K: ${{ toJson(secrets) }}\n", 1)),
+            ("ci.yml reads the key outside a job",
+             "ci.yml", workflows["ci.yml"].replace("\njobs:\n", "\nenv:\n  K: ${{ secrets.RELEASE_SIGNING_KEY }}\n\njobs:\n", 1)),
+            ("release.yml reads the key outside a job",
+             "release.yml", rel + "\nenv:\n  K: ${{ secrets.RELEASE_SIGNING_KEY }}\n"),
+            ("ci.yml: changes reads the key outside the environment release",
+             "ci.yml", workflows["ci.yml"].replace("    name: jobs for these changes\n",
+                                                    "    name: jobs for these changes\n    env:\n      K: ${{ secrets.Release_Signing_Key }}\n", 1)),
+            ("desktop-release.yml: check reads the key outside its steps",
+             "desktop-release.yml", desk.replace("    name: the version and the keys\n",
+                                                  "    name: the version and the keys\n    env:\n      K: ${{ secrets.RELEASE_SIGNING_KEY }}\n", 1)),
+        ]
+        for reason, name, text in mutations:
             with self.subTest(reason):
                 self.assertNotEqual(text, workflows[name], "the mutation changed nothing")
                 self.assertIn(reason, self.rules(dict(workflows, **{name: text})))
