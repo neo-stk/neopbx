@@ -4,6 +4,7 @@
  */
 
 import type { CatalogPermission, CatalogSection, Role } from '#lib/api/roles.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 import type { Token } from '#lib/api/tokens.ts';
 import type { User } from '#lib/api/users.ts';
 import { BUILT_IN_ROLES, DEPARTMENT_ROLES, NO_SECTION, roleKey } from './labels.ts';
@@ -117,7 +118,7 @@ export function accountStatus(u: Pick<User, 'status'>): { tone: 'good' | 'warnin
 
 /** The account's department roles in one line: "Sales (Manager), Support (User)" */
 export function membershipLine(u: Pick<User, 'memberships'>): string {
-	return u.memberships.map((m) => `${m.department_name} (${m.role_label})`).join(', ');
+	return joinParts(u.memberships.map((m) => `${m.department_name} (${m.role_label})`));
 }
 
 export type TokenState = 'active' | 'expired' | 'revoked';

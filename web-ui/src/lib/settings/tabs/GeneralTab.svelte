@@ -204,7 +204,7 @@
 			<SettingRow
 				id="public-url"
 				label={t('settings.public_url')}
-				help={t('settings.public_url_help')}
+				help={`${t('settings.public_url_help')} ${t('settings.public_url_missing', { label: t('auth.forgot_password') })}`}
 				keyName="NEOPBX_PUBLIC_URL"
 				changed={draft.isChanged('public_url')}
 				error={urlError ? t(urlError) : undefined}

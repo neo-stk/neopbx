@@ -6,8 +6,9 @@
 -->
 <script lang="ts">
 	import type { SupervisorLivePerson } from '#lib/api/supervisor.ts';
-	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
+	import { formatNumber } from '#lib/i18n/format.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { personPresenceKind, transferTargets } from '#lib/supervisor/live-board.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -82,7 +83,7 @@
 			</div>
 			{#if dialable && !exactMatch}
 				<Button type="submit" variant="primary" disabled={busy}>
-					{t('supervisor.transfer_send_number', { number: formatPhone(trimmed) })}
+					{t('supervisor.transfer_send_number', { number: phoneText(trimmed) })}
 				</Button>
 			{/if}
 		</form>

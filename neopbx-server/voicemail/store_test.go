@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
@@ -173,4 +175,43 @@ func TestANewExtensionsBoxDoesNotWaitForOtherBoxes(t *testing.T) {
 			t.Fatalf("extension %d has %d boxes: %v", id, n, err)
 		}
 	}
+}
+
+// TestMailboxesAreDestinationsToPick: the box of an extension, which has
+// no number of its own, and a shared box without one are in the list the
+// pickers read, once each, and a box nobody can reach is not (#427).
+func TestMailboxesAreDestinationsToPick(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		now := store.TimeValue(start)
+		insert := func(q string, args ...any) int64 {
+			t.Helper()
+			id, err := db.Insert(ctx, q, args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		ext := insert(`INSERT INTO extensions (number, department_id, name, created_at, updated_at) VALUES ('200', 1, 'Clara', ?, ?)`, now, now)
+		const box = `INSERT INTO voicemail_boxes (kind, department_id, name, extension_id, delivery, created_at, updated_at) VALUES (?, 1, ?, ?, 'notify', ?, ?)`
+		own := insert(box, "extension", "", ext, now, now)
+		insert(box, "extension", "", nil, now, now)
+		quiet := insert(box, "shared", "Sales box", nil, now, now)
+		numbered := insert(box, "shared", "Support box", nil, now, now)
+		if _, err := db.Exec(ctx, `INSERT INTO numbers (number, kind, owner_id, department_id, created_at) VALUES ('790', 'voicemail', ?, 1, ?)`, numbered, now); err != nil {
+			t.Fatal(err)
+		}
+		got, total, err := calling.ListDestinations(ctx, db, access.Scope{All: true}, calling.DestinationQuery{Kind: KindVoicemail}, 10, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []calling.DestinationOption{
+			{Kind: KindVoicemail, ID: idText(quiet), Name: "Sales box", DepartmentID: 1},
+			{Kind: KindVoicemail, ID: idText(own), Number: "200", Name: "Clara", DepartmentID: 1},
+			{Kind: KindVoicemail, ID: idText(numbered), Number: "790", Name: "Support box", DepartmentID: 1},
+		}
+		if total != len(want) || fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Fatalf("mailboxes to pick %+v (%d), want %+v", got, total, want)
+		}
+	})
 }

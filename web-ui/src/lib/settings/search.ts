@@ -6,6 +6,7 @@
  */
 
 import { SEARCH_INDEX, type IndexRow } from './search-index.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 import { TAB_TERMS, TERMS } from './search-terms.ts';
 import {
 	PAGES,
@@ -93,7 +94,7 @@ export function settingEntries(
 		const own = section && section !== label && section !== tabTitle ? section : '';
 		// Settings › tab, the page's section › page, or the page alone (Your account)
 		const area = isPage(tabName) ? PAGES[tabName].section && clean(ctx.t(PAGES[tabName].section)) : settings;
-		const where = [area, tabTitle, own].filter(Boolean).join(', ');
+		const where = joinParts([area, tabTitle, own]);
 		out.push({
 			place: tabName,
 			id,

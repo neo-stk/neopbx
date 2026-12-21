@@ -16,6 +16,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { PasswordPolicy } from './password-policy.ts';
 import { pageOf } from './users.ts';
 
 const IdOrNull = v.nullable(v.string());
@@ -135,15 +136,7 @@ export const SecurityFeedAnswer = v.object({
 });
 export type SecurityFeedAnswer = v.InferOutput<typeof SecurityFeedAnswer>;
 
-export const PasswordPolicy = v.object({
-	min_length: v.number(),
-	require_mixed_case: v.boolean(),
-	require_digit: v.boolean(),
-	require_symbol: v.boolean(),
-	refuse_common: v.boolean(),
-	refuse_username: v.boolean()
-});
-export type PasswordPolicy = v.InferOutput<typeof PasswordPolicy>;
+export { PasswordPolicy } from './password-policy.ts';
 
 export const PASSWORD_REASONS = ['too_short', 'mixed_case', 'digit', 'symbol', 'common', 'username'] as const;
 

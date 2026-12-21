@@ -35,8 +35,9 @@
 	import { boxKindKey, deliveriesByBox, type Deliveries } from '#lib/fax/listen.ts';
 	import { faxPictures } from '#lib/fax/pictures.svelte.ts';
 	import { FaxStore, type FaxEvent } from '#lib/fax/store.svelte.ts';
-	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
+	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { appPath, link } from '#lib/nav.ts';
 	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
@@ -263,7 +264,7 @@
 {#snippet arrivesCell(b: FaxBox)}{@const d = deliveries.get(
 		b.id
 	)}{#if d?.numbers.length || d?.lines.length || b.number}{#each d?.numbers ?? [] as n (n)}<span
-				class="arrives">{formatPhone(n)}</span
+				class="arrives">{phoneText(n)}</span
 			>{/each}{#each d?.lines ?? [] as l (l)}<span class="arrives">{t('fax.arrives_line', { line: l })}</span
 			>{/each}{#if b.number}<span class="arrives">{t('fax.arrives_internal', { number: b.number })}</span
 			>{/if}{:else}<Empty word={t('common.none')} />{/if}{/snippet}

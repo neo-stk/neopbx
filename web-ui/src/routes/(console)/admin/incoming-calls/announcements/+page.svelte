@@ -23,6 +23,7 @@
 		type MusicDepartment
 	} from '#lib/api/media.ts';
 	import { formatDuration, formatNumber } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { usageText } from '#lib/media/media.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -165,7 +166,7 @@
 		department: (name) => t('music.used_department', { name }),
 		queue: (name) => t('music.used_queue', { name })
 	})}
-	{#if words.length}{words.join(', ')}{:else}<Empty word={t('music.unused')} />{/if}
+	{#if words.length}{joinParts(words)}{:else}<Empty word={t('music.unused')} />{/if}
 {/snippet}
 {#snippet actionsCell(c: MusicClass)}
 	<MenuButton kebab label={t('music.actions_for', { name: c.name })}>

@@ -3,11 +3,11 @@ import { ApiError } from '../../../src/lib/api/client.ts';
 import {
 	codeDigits,
 	hasNotices,
-	passwordProblem,
 	readLoginQuery,
 	refusalText,
 	withoutNotices
 } from '../../../src/lib/public/login.ts';
+import { DEFAULT_POLICY, passwordHint, passwordProblem } from '../../../src/lib/account/password-rules.ts';
 import { safeReturnPath } from '../../../src/lib/public/returnUrl.ts';
 import { tokenFromHash } from '../../../src/lib/public/link-token.ts';
 
@@ -79,13 +79,20 @@ describe('refusals', () => {
 
 describe('the password rule', () => {
 	test('8 to 128 characters, counted as the server counts them', () => {
-		expect(passwordProblem('1234567')).toBe('password_rule.too_short');
-		expect(passwordProblem('12345678')).toBeNull();
-		expect(passwordProblem('x'.repeat(128))).toBeNull();
+		expect(passwordProblem('1234567')).toBe('api_errors.password_policy_too_short');
+		expect(passwordProblem('12345678')).toBeUndefined();
+		expect(passwordProblem('x'.repeat(128))).toBeUndefined();
 		expect(passwordProblem('x'.repeat(129))).toBe('password_rule.too_long');
 		// A character outside the BMP counts twice on the server too
-		expect(passwordProblem('🔑🔑🔑🔑')).toBeNull();
-		expect(passwordProblem('🔑🔑🔑')).toBe('password_rule.too_short');
+		expect(passwordProblem('🔑🔑🔑🔑')).toBeUndefined();
+		expect(passwordProblem('🔑🔑🔑')).toBe('api_errors.password_policy_too_short');
+	});
+
+	test('the rules of the server show before a person types', () => {
+		expect(passwordHint(DEFAULT_POLICY)).toBe('password_rule.hint');
+		const strict = { ...DEFAULT_POLICY, min_length: 10, require_mixed_case: true, refuse_username: true };
+		expect(passwordHint(strict)).toBe('password_rule.hint password_rule.mixed_case password_rule.username');
+		expect(passwordProblem('123456789', strict)).toBe('api_errors.password_policy_too_short');
 	});
 
 	test('the code field keeps six digits', () => {

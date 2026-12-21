@@ -11,6 +11,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { listBots, removeBot, type DiscordBot } from '#lib/api/discord.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { BOT_STATE_KEY, BOT_STATE_TONE } from '#lib/discord/discord.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -106,7 +107,7 @@
 		label={t(BOT_STATE_KEY[b.state])}
 	/>{/snippet}
 {#snippet serversCell(b: DiscordBot)}{b.servers.length
-		? b.servers.map((s) => s.name).join(', ')
+		? joinParts(b.servers.map((s) => s.name))
 		: t('discord.no_servers')}{/snippet}
 {#snippet actionsCell(b: DiscordBot)}
 	<MenuButton kebab label={t('discord.actions_for', { name: b.name })}>

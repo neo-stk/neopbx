@@ -179,3 +179,18 @@ export function countryChange(
 		gained
 	};
 }
+
+type OnTheLAN = Pick<Site, 'gateway_lan_address' | 'settings'>;
+
+/** An IPv6 address needs brackets before a port */
+const host = (address: string) => (address.includes(':') ? `[${address}]` : address);
+
+/** Where the phones in the office register: the gateway's address on the LAN and its SIP port */
+export function phonesConnectTo(s: OnTheLAN): string {
+	return `${host(s.gateway_lan_address)}:${s.settings.sip_port}`;
+}
+
+/** Where they fetch their files, through the gateway (docs/sbc.md, "Provisioning") */
+export function provisioningURL(s: OnTheLAN): string {
+	return `https://${host(s.gateway_lan_address)}:${s.settings.provisioning_port}/provisioning/mac/`;
+}

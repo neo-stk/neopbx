@@ -10,7 +10,7 @@
 	import type { Catalogue, FlowDocument, Limits, Variable } from '#lib/api/callflows.ts';
 	import type { Destination } from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -118,7 +118,7 @@
 	{/if}
 	{#if catalogue?.builtins.length}
 		<p class="about builtins">
-			{t('callflows.builtins', { names: catalogue.builtins.map((b) => b.name).join(', ') })}
+			{t('callflows.builtins', { names: formatWords(catalogue.builtins.map((b) => b.name)) })}
 		</p>
 	{/if}
 

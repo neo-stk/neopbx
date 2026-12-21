@@ -125,6 +125,12 @@ export const PAGES = {
 		section: 'server.nav.settings',
 		need: 'server.config'
 	},
+	voicemail: {
+		href: '/admin/incoming-calls/voicemail?tab=settings',
+		title: 'server.nav.shared_voicemail',
+		section: 'server.nav.entry_incoming_calls',
+		need: 'server.config'
+	},
 	integrations: {
 		href: '/admin/settings/integrations',
 		title: 'server.nav.settings_integrations',

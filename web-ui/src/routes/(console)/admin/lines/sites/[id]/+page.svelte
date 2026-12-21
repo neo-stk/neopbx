@@ -29,8 +29,10 @@
 		type SitePhone,
 		type SiteStatus
 	} from '#lib/api/sites.ts';
-	import { formatPhone, formatNumber, regionName } from '#lib/i18n/format.ts';
+	import { formatNumber, regionName } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -38,6 +40,8 @@
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import {
 		gatewayParts,
+		phonesConnectTo,
+		provisioningURL,
 		KIND_KEY,
 		REASON_KEY,
 		STATE_KEY,
@@ -55,6 +59,7 @@
 	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import Time from '#lib/ui/Time.svelte';
+	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -238,10 +243,16 @@
 			},
 			{
 				label: t('sites.emergency_caller_id'),
-				value: s.emergency_caller_id ? formatPhone(s.emergency_caller_id) : '',
+				value: s.emergency_caller_id ? phoneText(s.emergency_caller_id) : '',
 				empty: t('sites.emergency_caller_id_none')
 			},
-			{ label: t('sites.fact_gateway'), value: gatewayParts(s).join(', '), empty: t('common.none') },
+			...(s.paired && s.gateway_lan_address
+				? [
+						{ label: t('sites.fact_lan'), value: lanValue },
+						...(s.settings.provisioning_port ? [{ label: t('sites.fact_prov'), value: provValue }] : [])
+					]
+				: []),
+			{ label: t('sites.fact_gateway'), value: joinParts(gatewayParts(s)), empty: t('common.none') },
 			{ label: t('sites.fact_seen'), value: seenValue },
 			{ label: t('sites.code_label'), value: s.code_expires_at ? codeValue : '', empty: t('common.none') }
 		);
@@ -275,6 +286,14 @@
 			<span class="sub">{t(TRANSPORT_KEY[site.transport])}</span>{/if}{/if}{/snippet}
 {#snippet sinceValue()}<Time value={site?.connected_since ?? null} />{/snippet}
 {#snippet addressValue()}<span class="mono" dir="ltr">{status?.remote_address}</span>{/snippet}
+{#snippet lanValue()}{#if site}<ValueCopy
+			value={phonesConnectTo(site)}
+			label={t('sites.fact_lan')}
+		/>{/if}{/snippet}
+{#snippet provValue()}{#if site}<ValueCopy
+			value={provisioningURL(site)}
+			label={t('sites.fact_prov')}
+		/>{/if}{/snippet}
 {#snippet seenValue()}<Time value={site?.last_seen_at ?? null} empty={t('phones.never')} />{/snippet}
 {#snippet codeValue()}<span
 		>{t('sites.code_open_until')} <Time value={site?.code_expires_at ?? null} relative={false} /></span
@@ -495,7 +514,7 @@
 		font-size: var(--text-sm);
 	}
 	.mono {
-		font-family: var(--font-mono);
+		font-family: var(--mono);
 	}
 	.site-table :global(.cell-sub) {
 		display: block;

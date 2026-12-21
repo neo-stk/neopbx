@@ -64,7 +64,8 @@ The numbers from outside (DIDs) with their trunk, department and destination. Th
 trunk and department filters and the page are in the address (`?q=&trunk=&department=&page=`), so
 one department's numbers are a link of their own. **Add numbers** takes one number or a range
 (`POST /api/dids/range`, at most 1000 numbers, all or none). Where calls go is picked from the
-destinations the person may see (`GET /api/destinations`). That list reads the number space, so a
+destinations the person may see (`GET /api/destinations`). That list reads the number space and
+the voicemail boxes, which mostly have no number of their own, so a
 destination kind a later feature adds (ring group, queue, voicemail) shows up in every picker
 once it reserves numbers.
 

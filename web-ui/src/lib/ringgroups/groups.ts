@@ -103,12 +103,13 @@ export const INTERCOM_SCOPE_KEY = {
 } as const;
 
 /** The kinds a no-answer destination may have, and "" for ending the call */
-export const DESTINATION_KINDS = ['', 'extension', 'ring_group'] as const;
+export const DESTINATION_KINDS = ['', 'extension', 'ring_group', 'voicemail'] as const;
 export type DestinationKind = (typeof DESTINATION_KINDS)[number];
 export const DESTINATION_KIND_KEY: Record<DestinationKind, string> = {
 	'': 'destinations.none',
 	extension: 'destinations.extension',
-	ring_group: 'destinations.ring_group'
+	ring_group: 'destinations.ring_group',
+	voicemail: 'incoming.kind_voicemail'
 };
 
 /** What a destination picker holds: a kind ('' for none) and an id */

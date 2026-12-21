@@ -31,6 +31,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { passwordHint, passwordProblem } from '#lib/account/password-rules.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import { checkExtensions, freeNumbers } from '#lib/api/extensions.ts';
 	import { addPerson, type NewPersonExtension } from '#lib/api/people.ts';
@@ -126,7 +127,7 @@
 				!canExtension || /^[1-9][0-9]{1,7}$/.test(v.number.trim())
 					? undefined
 					: t('extensions.number_invalid'),
-			password: v.sign_in === 'password' && v.password.length < 8 ? t('users.password_short') : undefined
+			password: v.sign_in === 'password' ? passwordProblem(v.password, session.passwordPolicy) : undefined
 		}),
 		submit: async (v) => {
 			addressSetting = '';
@@ -430,7 +431,11 @@
 					{/if}
 				{/if}
 				<ShowWhen id="person-password-field" when={form.values.sign_in === 'password'}>
-					<Field label={t('users.password')} hint={t('users.password_hint')} error={form.errors.password}>
+					<Field
+						label={t('users.password')}
+						hint={passwordHint(session.passwordPolicy)}
+						error={form.errors.password}
+					>
 						{#snippet children(f)}<Input
 								{...f}
 								type="password"

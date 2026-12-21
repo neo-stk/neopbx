@@ -76,15 +76,3 @@ export function refusalText(err: unknown, fallbackKey: string): string {
 export function codeDigits(value: string): string {
 	return value.replace(/\D/g, '').slice(0, 6);
 }
-
-/** The server's password rule (auth.CheckNewPassword): 8 to 128 characters, counted as UTF-16 units like the server */
-export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX = 128;
-
-/** The key of what is wrong with a new password, or null when it is fine */
-export function passwordProblem(password: string): string | null {
-	const n = password.length;
-	if (n < PASSWORD_MIN) return 'password_rule.too_short';
-	if (n > PASSWORD_MAX) return 'password_rule.too_long';
-	return null;
-}

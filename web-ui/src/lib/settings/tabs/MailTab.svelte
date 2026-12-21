@@ -24,7 +24,10 @@
 		type MailSettings,
 		type OutboxEntry
 	} from '#lib/api/mail.ts';
+	import { getAccountSettings } from '#lib/api/accountSettings.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { link } from '#lib/nav.ts';
+	import { placeHref } from '#lib/settings/tabs.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -78,8 +81,14 @@
 
 	let current = $state.raw<MailSettings | null>(null);
 	let error = $state<string | null>(null);
+	/** Without the console's address, mail holds no links, and the sign-in page offers no new password */
+	let noAddress = $state(false);
 
 	async function load() {
+		getAccountSettings().then(
+			(s) => (noAddress = !s.public_url),
+			() => (noAddress = false)
+		);
 		try {
 			current = await getMailSettings();
 			draft.load(toValues(current));
@@ -188,6 +197,12 @@
 			<Notice message={t('settings.mail.sink_note')} />
 		{:else if !current.configured}
 			<Notice message={t('settings.mail.off_note')} />
+		{/if}
+		{#if noAddress}
+			<p class="no-address">
+				{t('settings.public_url_missing', { label: t('auth.forgot_password') })}
+				<a href={link(placeHref('general', 'public-url'))}>{t('settings.public_url')}</a>
+			</p>
 		{/if}
 		<SettingsGroup
 			id="mail-server-group"
@@ -398,6 +413,12 @@
 		margin: 0;
 		color: var(--text-muted);
 		max-width: var(--measure);
+	}
+	.no-address {
+		margin: 0;
+		max-width: var(--measure);
+		color: var(--text-muted);
+		font-size: var(--text-sm);
 	}
 	.mail-test,
 	.mail-outbox {

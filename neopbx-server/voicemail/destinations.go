@@ -75,6 +75,13 @@ func init() {
 		}
 		return dept, err
 	}, Departments: calling.DepartmentsIn("voicemail_boxes")})
+	calling.RegisterNumberNameSQL(NumberKind, `(SELECT `+boxName+` FROM voicemail_boxes b LEFT JOIN extensions e ON e.id = b.extension_id WHERE b.id = n.owner_id)`)
+	// The box of an extension answers on no number of its own; a shared box
+	// may go without one
+	calling.RegisterUnnumberedDestinations(KindVoicemail, `SELECT 'voicemail', b.id, COALESCE(x.number, ''), b.department_id
+		FROM voicemail_boxes b LEFT JOIN extensions x ON x.id = b.extension_id
+		WHERE (b.extension_id IS NOT NULL OR b.kind = 'shared')
+			AND NOT EXISTS (SELECT 1 FROM numbers v WHERE v.kind = 'voicemail' AND v.owner_id = b.id)`)
 	calling.RegisterDestinationKind(calling.DestinationKind{Name: KindMenu, Department: func(ctx context.Context, q store.Querier, id int64) (int64, error) {
 		var dept int64
 		err := q.QueryRow(ctx, `SELECT id FROM departments WHERE id = ?`, id).Scan(&dept)

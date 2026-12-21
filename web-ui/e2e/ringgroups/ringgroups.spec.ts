@@ -94,6 +94,19 @@ test.describe('Ring groups', () => {
 		await expect(page.getByRole('row', { name: /Workshop/ })).toContainText('Clara Fernhill, Lukas Meyer');
 	});
 
+	test('calls nobody answers go to a mailbox', async ({ page }) => {
+		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
+		const row = page.getByRole('row', { name: /Workshop/ });
+		await row.getByText('Workshop').click();
+		const s = sheet(page, 'Change Workshop');
+		await noAnswerTo(s, 'Voicemail', '200 Clara Fernhill');
+		const sent = nextRequest(page, 'PATCH', /^\/api\/ring-groups\/\d+$/);
+		await s.getByRole('button', { name: 'Save' }).click();
+		expect(bodyOf(await sent)).toMatchObject({ no_answer_destination: { kind: 'voicemail' } });
+		await expectToast(page, 'Workshop was saved.');
+		await expect(row).toContainText('Voicemail 200 Clara Fernhill');
+	});
+
 	test('a number that is taken is refused where the sheet says why', async ({ page }) => {
 		await open(page, '/admin/incoming-calls/ring-groups', /^(Incoming calls|Ring groups)$/);
 		await page.getByRole('button', { name: 'Add ring group' }).click();

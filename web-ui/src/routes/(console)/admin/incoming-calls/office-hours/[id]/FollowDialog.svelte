@@ -8,7 +8,6 @@
 	import { untrack } from 'svelte';
 	import { allExtensions, allMenus, type Extension, type IVRMenu } from '#lib/api/ivr.ts';
 	import {
-		listDIDs,
 		listInboundRules,
 		setDIDHours,
 		setInboundRuleHours,
@@ -16,8 +15,9 @@
 		type InboundRule,
 		type Schedule
 	} from '#lib/api/schedules.ts';
-	import { formatPhone } from '#lib/i18n/format.ts';
+	import { allDIDs, listVoicemailTargets, type DestinationOption } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
 	import { destOf, destValue, targets } from '#lib/ivr/menu.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
@@ -36,6 +36,7 @@
 	let rules = $state.raw<InboundRule[]>([]);
 	let extensions = $state.raw<Extension[]>([]);
 	let menus = $state.raw<IVRMenu[]>([]);
+	let boxes = $state.raw<DestinationOption[]>([]);
 	let loading = $state(true);
 	let record = $state('');
 	let closed = $state('');
@@ -49,12 +50,15 @@
 	$effect(() => {
 		const ctrl = new AbortController();
 		Promise.all([
-			canWrite('number.edit') ? listDIDs(ctrl.signal).then((p) => (dids = p.items)) : null,
-			canWrite('route.edit') ? listInboundRules(ctrl.signal).then((p) => (rules = p.items)) : null,
+			canWrite('number.edit') ? allDIDs(ctrl.signal).then((list) => (dids = list)) : null,
+			canWrite('route.edit') ? listInboundRules(ctrl.signal).then((list) => (rules = list)) : null,
 			allExtensions(ctrl.signal).then((x) => (extensions = x)),
 			allMenus(ctrl.signal)
 				.then((m) => (menus = m))
-				.catch(() => (menus = []))
+				.catch(() => (menus = [])),
+			listVoicemailTargets(ctrl.signal)
+				.then((b) => (boxes = b))
+				.catch(() => (boxes = []))
 		]).then(
 			() => (loading = false),
 			(err) => {
@@ -72,7 +76,7 @@
 			disabled: true
 		},
 		...dids.map((d) => {
-			const formatted = formatPhone(d.number);
+			const formatted = phoneText(d.number);
 			return {
 				value: `did:${d.id}`,
 				label: t('officehours.follow_did', { number: formatted, name: d.name || formatted })
@@ -84,7 +88,7 @@
 				value: `rule:${r.id}`,
 				label: t('officehours.follow_rule', {
 					name: r.name || r.caller_pattern,
-					number: num ? formatPhone(num) : r.did_id
+					number: num ? phoneText(num) : r.did_id
 				})
 			};
 		})
@@ -100,7 +104,7 @@
 		holiday = x.schedule_id ? destValue(x.holiday_destination) : '';
 	});
 
-	const places = $derived(targets(extensions, menus));
+	const places = $derived(targets(extensions, menus, boxes));
 
 	async function save() {
 		tried = true;

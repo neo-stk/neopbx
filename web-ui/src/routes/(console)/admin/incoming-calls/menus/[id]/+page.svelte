@@ -30,6 +30,7 @@
 		type IVROption
 	} from '#lib/api/ivr.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
+	import { listVoicemailTargets, type DestinationOption } from '#lib/api/trunks.ts';
 	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import type { FromMenu } from '#lib/api/callflows.ts';
 	import FlowFromMenuSheet, { LEFT_KEY } from './FlowFromMenuSheet.svelte';
@@ -80,6 +81,7 @@
 	let notFound = $state(false);
 	let extensions = $state.raw<Extension[]>([]);
 	let menus = $state.raw<IVRMenu[]>([]);
+	let boxes = $state.raw<DestinationOption[]>([]);
 	let schedules = $state.raw<Schedule[]>([]);
 
 	interface Values {
@@ -206,6 +208,10 @@
 			(m) => (menus = m),
 			() => (menus = [])
 		);
+		listVoicemailTargets(ctrl.signal).then(
+			(b) => (boxes = b),
+			() => (boxes = [])
+		);
 		if (can('officehours.view'))
 			allSchedules(ctrl.signal).then(
 				(s) => (schedules = s),
@@ -216,7 +222,7 @@
 
 	$effect(() => setPageTitle(menu?.name ?? null));
 
-	const places = $derived(targets(extensions, menus, menu?.id ?? ''));
+	const places = $derived(targets(extensions, menus, boxes, menu?.id ?? ''));
 	const languages = $derived(session.raw?.lang.available ?? []);
 	const languageOptions = $derived(languages.map((l) => ({ value: l.code, label: l.native })));
 	const languageName = (code: string) => languages.find((l) => l.code === code)?.native ?? code;

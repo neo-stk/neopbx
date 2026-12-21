@@ -16,8 +16,10 @@
 	import { getRecording, listRecordings, type Recording } from '#lib/api/recordings.ts';
 	import { searchTranscripts, type SpeechHit } from '#lib/api/speech.ts';
 	import { DIRECTION_KEY, OUTCOME_KEY, textDir } from '#lib/calls/calllog.ts';
-	import { formatClock, formatNumber, formatPhone } from '#lib/i18n/format.ts';
+	import { formatClock, formatNumber } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { i18n, pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { appPath, link } from '#lib/nav.ts';
 	import { partyText, playable, stateTone, STATE_KEY } from '#lib/recordings/recordings.ts';
 	import EntryTabs from '#lib/shell/EntryTabs.svelte';
@@ -379,8 +381,8 @@
 		...Object.entries(OUTCOME_KEY).map(([value, key]) => ({ value, label: t(key) }))
 	]);
 
-	const hitFrom = (h: SpeechHit) => h.from_name || formatPhone(h.from_number) || t('speech.unknown_caller');
-	const hitTo = (h: SpeechHit) => [formatPhone(h.to_number), h.to_name].filter(Boolean).join(' ');
+	const hitFrom = (h: SpeechHit) => h.from_name || phoneText(h.from_number) || t('speech.unknown_caller');
+	const hitTo = (h: SpeechHit) => [phoneText(h.to_number), h.to_name].filter(Boolean).join(' ');
 </script>
 
 {#snippet openedHitAt()}{#if openedHit}<Time value={openedHit.at} kind="dateTime" />{/if}{/snippet}
@@ -778,7 +780,7 @@
 									{/if}
 								</span>
 								{#if subParts.length > 0}
-									<span class="row-sub">{subParts.join(', ')}</span>
+									<span class="row-sub">{joinParts(subParts)}</span>
 								{/if}
 							</span>
 

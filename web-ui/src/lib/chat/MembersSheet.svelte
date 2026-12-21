@@ -17,6 +17,7 @@
 		type ChatPersonResult
 	} from '#lib/api/chat.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -129,7 +130,7 @@
 			{#if found.length}
 				<RowList label={t('chat.people_to_add')}>
 					{#each found as p (p.id)}
-						<ListRow title={p.name} sub={[p.extension, p.departments].filter(Boolean).join(', ')}>
+						<ListRow title={p.name} sub={joinParts([p.extension, p.departments])}>
 							{#snippet actions()}
 								<Button
 									size="sm"

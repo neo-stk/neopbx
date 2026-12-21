@@ -128,9 +128,15 @@ test.describe('Bridges', () => {
 		const s = dialog(page, 'Edit bridge');
 		await s.getByRole('spinbutton', { name: /^Call limit/ }).fill('3');
 		await s.getByRole('checkbox', { name: /^On/ }).uncheck();
+		await s.locator('summary', { hasText: 'Codecs' }).click();
+		await s.getByRole('checkbox', { name: 'Opus (wideband)' }).uncheck();
 		const sent = nextRequest(page, 'PATCH', /^\/api\/bridges\/\d+$/);
 		await s.getByRole('button', { name: 'Save' }).click();
-		expect(bodyOf(await sent)).toMatchObject({ call_limit: 3, enabled: false });
+		expect(bodyOf(await sent)).toMatchObject({
+			call_limit: 3,
+			enabled: false,
+			codecs: ['g722', 'alaw', 'ulaw']
+		});
 		await expect(links(page).getByRole('row', { name: /Leipzig office/ })).toContainText('Off');
 	});
 

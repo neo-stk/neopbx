@@ -17,7 +17,7 @@
 	import { untrack } from 'svelte';
 	import { getCertificates, type CertificateStatus } from '#lib/api/certificates.ts';
 	import { applyPBX, getPBXStatus, type PBXStatus } from '#lib/api/pbx.ts';
-	import { formatDateTime, formatDuration, formatNumber } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatDuration, formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import MobilePushStatus from '#lib/pbx/MobilePushStatus.svelte';
@@ -270,7 +270,7 @@
 					{/if}
 					{#if (status.config?.reload_pending.length ?? 0) > 0}
 						<p class="section-note">
-							{t('pbx.reload_pending', { modules: status.config?.reload_pending.join(', ') ?? '' })}
+							{t('pbx.reload_pending', { modules: formatWords(status.config?.reload_pending ?? []) })}
 						</p>
 					{/if}
 					<p class="section-note">

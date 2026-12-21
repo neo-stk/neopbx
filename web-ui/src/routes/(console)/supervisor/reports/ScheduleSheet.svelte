@@ -20,7 +20,7 @@
 		type ReportSchedule
 	} from '#lib/api/reports.ts';
 	import { listUsers } from '#lib/api/users.ts';
-	import { formatNumber, formatWeekday, timeZones } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWeekday, timeZones, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		FREQUENCY_KEY,
@@ -246,7 +246,7 @@
 				/>{/snippet}
 		</Field>
 		{#if filterLines.length > 0}
-			<p class="note">{t('reports.schedule_filters', { filters: filterLines.join(', ') })}</p>
+			<p class="note">{t('reports.schedule_filters', { filters: formatWords(filterLines) })}</p>
 		{/if}
 		<FormSection title={t('reports.schedule_when')}>
 			<div class="row">

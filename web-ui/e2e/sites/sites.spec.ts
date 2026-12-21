@@ -49,6 +49,8 @@ test.describe('Remote sites', () => {
 		await page.getByRole('link', { name: 'Potsdam warehouse' }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Potsdam warehouse' })).toBeVisible();
 		await expect(page.getByText('warehouse-pi, 0.0.70, arm64')).toBeVisible();
+		await expect(page.getByText('192.168.20.5:5060')).toBeVisible();
+		await expect(page.getByText('https://192.168.20.5:3377/provisioning/mac/')).toBeVisible();
 		const devices = page.getByRole('table', { name: 'Devices' });
 		await expect(devices.getByRole('row', { name: /212/ })).toContainText('Desk phone');
 		await expect(devices.getByRole('row', { name: /211/ })).toContainText('Door station');

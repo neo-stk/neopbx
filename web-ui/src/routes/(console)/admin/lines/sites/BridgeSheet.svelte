@@ -14,11 +14,13 @@
 		type BridgeFields,
 		type BridgeWithCode
 	} from '#lib/api/bridges.ts';
-	import { exposedOk, hostOk, prefixOk } from '#lib/bridges/bridges.ts';
+	import { BRIDGE_CODECS, DEFAULT_BRIDGE_CODECS, exposedOk, hostOk, prefixOk } from '#lib/bridges/bridges.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import CodecOrder from '#lib/media/CodecOrder.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -55,6 +57,7 @@
 			exposed: initial?.exposed ?? '',
 			send_prepend: initial?.send_prepend ?? '',
 			call_limit: String(initial?.call_limit ?? 0),
+			codecs: [...(initial?.codecs ?? DEFAULT_BRIDGE_CODECS)],
 			enabled: initial?.enabled ?? true,
 			inbound: initial?.inbound ?? true,
 			outbound: initial?.outbound ?? true
@@ -78,6 +81,7 @@
 				send_prepend: v.send_prepend.trim(),
 				call_limit: Number(v.call_limit),
 				srtp: v.srtp,
+				codecs: v.codecs,
 				enabled: v.enabled,
 				inbound: v.inbound,
 				outbound: v.outbound
@@ -221,6 +225,14 @@
 					/>{/snippet}
 			</Field>
 		</FormSection>
+		<Disclosure level={3} title={t('media.codecs')}>
+			<CodecOrder
+				id="bridge-codecs"
+				value={form.values.codecs}
+				codecs={BRIDGE_CODECS}
+				onchange={(next) => (form.values.codecs = next)}
+			/>
+		</Disclosure>
 		{#if !isNew}
 			<FormSection title={t('bridges.use')}>
 				<Checkbox

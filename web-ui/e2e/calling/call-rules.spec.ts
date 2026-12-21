@@ -137,7 +137,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		await expectNoAxeViolations(page);
 		await page.getByRole('button', { name: 'Add inbound rule' }).click();
 		const sheet = dialog(page, 'Add inbound rule');
-		await sheet.getByLabel(/^Number/).selectOption({ label: '+493023125005 Support hotline' });
+		await sheet.getByLabel(/^Number/).selectOption({ label: '+49 30 23125 005 Support hotline' });
 		await sheet.getByLabel(/^Caller/).fill('+4940*');
 		await sheet.getByLabel(/^Goes to/).selectOption({ label: 'Extension 301, Ben Schulz' });
 		const sent = nextRequest(page, 'POST', /^\/api\/inbound-rules$/);
@@ -183,7 +183,8 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		await d.getByRole('button', { name: 'Block a number' }).click();
 		try {
 			await expect(toast(page, '+4930231258* is blocked.')).toBeVisible();
-			await page.getByRole('button', { name: 'Unblock +4930231258*' }).click();
+			await page.getByRole('button', { name: 'Actions for +4930231258*' }).click();
+			await page.getByRole('menuitem', { name: 'Unblock…' }).click();
 			await confirm(page, 'Unblock this number?', 'Unblock');
 			await expect(toast(page, '+4930231258* is no longer blocked.')).toBeVisible();
 		} finally {

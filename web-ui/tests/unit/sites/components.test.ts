@@ -62,6 +62,7 @@ const site: Site = {
 	},
 	paired: false,
 	gateway_host: '',
+	gateway_lan_address: '',
 	gateway_version: '',
 	gateway_arch: '',
 	paired_at: null,

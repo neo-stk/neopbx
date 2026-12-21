@@ -36,7 +36,8 @@ type DestinationQuery struct {
 // ListDestinations lists the destinations a scope sees, by number. It
 // reads the number space: every registered kind reserves its internal
 // numbers there (docs/calling.md), so a kind a later feature adds shows
-// up here without code of its own. The name is the owner's, from the
+// up here without code of its own. A kind whose records can go without a
+// number adds those with RegisterUnnumberedDestinations. The name is the owner's, from the
 // table a kind registers with RegisterNumberNames.
 func ListDestinations(ctx context.Context, q store.Querier, scope access.Scope, f DestinationQuery, limit, offset int) ([]DestinationOption, int, error) {
 	cond, args := scope.SQL("n.department_id")
@@ -78,13 +79,13 @@ func ListDestinations(ctx context.Context, q store.Querier, scope access.Scope, 
 		}
 		cond += ` AND (` + strings.Join(parts, " OR ") + `)`
 	}
-	from := ` FROM numbers n ` + destinationJoins + ` WHERE ` + cond
+	from := ` FROM (` + destinationsSQL() + `) n ` + destinationJoins + ` WHERE ` + cond
 	total, err := count(ctx, q, `SELECT COUNT(*)`+from, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("count destinations: %w", err)
 	}
 	rows, err := q.Query(ctx, `SELECT n.kind, n.owner_id, n.number, `+numberNameSQL()+`, n.department_id`+from+
-		` ORDER BY length(n.number), n.number LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+		` ORDER BY length(n.number), n.number, n.kind, n.owner_id LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list destinations: %w", err)
 	}
