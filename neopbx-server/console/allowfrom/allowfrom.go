@@ -1,7 +1,7 @@
 // Package allowfrom is the console's network allow list: when it holds
 // entries, the console, its API and its sign-in answer only requests from
-// those addresses and networks. The health check and the metrics stay
-// open (their own rules apply).
+// those addresses and networks. The health check, the OpenAPI description
+// and the metrics stay open (their own rules apply).
 //
 // The list is the setting console.allow_from, entries separated by commas
 // or new lines. An admin who locks themselves out clears it on the server

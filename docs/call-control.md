@@ -240,6 +240,9 @@ the far end, a door opener). Digits are 0 to 9, A to D, `*` and `#`, at most 40.
 | `POST /api/calls/{id}/transfer`, `/merge` | `neopbx calls transfer`, `merge` | own extension, else call.control |
 | `POST /api/calls/{id}/fax` | `neopbx calls fax` | own call only, into one's own fax box ([fax.md](fax.md#take-as-fax)) |
 | `POST /api/calls/{id}/dtmf` | `neopbx calls dtmf` | own extension, else call.control |
+| `POST /api/calls/{id}/park` | `neopbx parking park` | own call, else call.control ([parking.md](parking.md)) |
+| `GET /api/calls/{id}/recording`, `POST` | `neopbx calls recording`, `calls record` | party, call.view, call.control ([recording.md](recording.md)) |
+| `POST /api/calls/{id}/monitor` | `neopbx monitor start` | listen, whisper or barge; who may is in [supervisor.md](supervisor.md) |
 | `GET /api/calls/live` | `neopbx calls live` | own calls, call.view |
 | `GET /api/call-control/state` | `neopbx calls state` | signed in |
 | `GET /api/route-points` | `neopbx route-points list` | route.view |
@@ -297,10 +300,8 @@ go test ./console/ -run 'TestRoutePointRoutes|TestAPIEventsSocketFollowsTheToken
 
 These rows of the inventory stay open, each with an issue:
 
-- Park and record through the API: parking and recording are in their own pull requests; their
-  routes come with them.
-- Picking up a ringing call through the API, and listen, whisper and barge (`call.listen`): the
-  engine has pickup only as a dial code and no listen modes on main yet.
+- Picking up a ringing call through the API: pickup is a dial code of the engine only
+  ([presence.md](presence.md#pickup)).
 - Audio streaming of a participant (3CX's raw PCM) and requests over the socket.
 - Attached data on calls and properties on numbers (3CX's DN properties).
 - The phone farm test of route points through the real Asterisk.

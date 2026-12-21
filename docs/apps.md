@@ -81,8 +81,10 @@ only administrators may change:
 |---|---|
 | `fax_printer` | `false` fixes the printer off. `true` fixes it on in the native app; in Electron it leaves the choice to the person. An absent key leaves the choice to the person in both. The native app uses `/etc/neopbx/policy.json` on Linux; the Windows and macOS paths are the same. |
 
-Unknown members are ignored, so a newer file works with an older app. More settings follow with
-the MSI (#529).
+Unknown members are ignored, so a newer file works with an older app. The native app reads more
+members (the server, starting at sign-in, phone links, shortcuts, the page for incoming calls and
+the updates), and the Windows MSI presets the server with `SERVER=`; both are in
+[mobile.md](mobile.md).
 
 ### Security and threat model
 
@@ -350,7 +352,6 @@ call.
 
 - Signed and notarised installers, and updates (the seam is there): #525.
 - Publishing the extension in the stores: #526.
-- An MSI and policies for mass deployment: #529.
 - Setting up the phone apps by QR code from the desktop app, which waits for the web caller's QR
   sign-in (#397): #530.
 - Themes of its own: the app follows the system's light or dark mode and the web caller's theme.

@@ -349,5 +349,5 @@ npx playwright test e2e/reports --project chromium   # with the stacks of test-s
   (`queue_chats`).
 - The per-call activity log of the server (REP-30); the call log's timeline shows a call's steps.
 - Inbound rules in the journal, for the inbound report per rule (REP-02).
-- Charts of the reports, mail alerts for events, and the sentiment and summaries of 3CX's reports
-  (they come with speech).
+- Charts of the reports, and the sentiment and summaries of 3CX's reports (they come with speech).
+  Mail alerts for events are built ([system.md](system.md)).

@@ -354,7 +354,10 @@ minutes.
 **Sign in as**: `POST /api/impersonation/start` (account.impersonate, a step-up, an account the
 admin may manage, a reason) makes the admin's session speak for the account for 30 minutes,
 extendable once by 15. The bootstrap carries the banner data; audit entries name the admin as
-impersonator. Session-only routes refuse while it lasts.
+impersonator. Session-only routes refuse while it lasts. The rule is the API's: while it lasts,
+every route checks the permissions of the account the admin signed in as, route by route, and
+not the admin's own. The console shows only the controls that account may use, because it takes
+its permissions from the same answer, but hiding a control is not the check.
 
 **Password links**: an account made without a password gets a one-time link
 (`/set-password#<token>`, 72 hours); `POST /api/users/{id}/password-link` makes a new one
@@ -495,8 +498,8 @@ The same happens when an admin gives a directory account another entry
 ([identity.md](identity.md)).
 
 **Network allow list**: with `console.allow_from` set, the console answers only those addresses
-(the health check and the metrics stay open). A list without the admin's own address is refused.
-On the server, `neopbx-server console-allow-from clear` empties it.
+(the health check, the OpenAPI description at `/api/openapi.json` and the metrics stay open). A
+list without the admin's own address is refused. On the server, `neopbx-server console-allow-from clear` empties it.
 
 ## Profile pictures
 
@@ -673,8 +676,8 @@ neopbx-server api-token revoke ID
   target, and the account, name, permissions and end in the details. The token itself is in no entry and no log.
 
 `api-token revoke ID` revokes a token by its id (the 12 characters after `npt_`), whoever made
-it. The account's owner sees both kinds of token under Your account, API tokens, and can revoke
-them there too.
+it. The account's owner sees both kinds of token under Admin › Settings › Integrations and API,
+API tokens, and can revoke them there too.
 
 ## Seams for the parts that follow
 
