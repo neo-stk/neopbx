@@ -26,7 +26,9 @@ func checkMay(t *testing.T, stage string, got map[string]any, want map[string]bo
 
 // The person answer says what the reader may change of that person, per
 // part, as the routes that change it decide for the person's departments
-// (#883). In one company and in two.
+// (#883), and the directory entry release only to someone whose
+// account.edit reaches every department (#1826). In one company and in
+// two.
 func TestThePersonAnswerSaysWhatTheReaderMayChange(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -52,6 +54,7 @@ func TestThePersonAnswerSaysWhatTheReaderMayChange(t *testing.T) {
 		all := map[string]bool{"edit_account": true, "delete_account": true, "edit_extension": true, "delete_extension": true,
 			"edit_forwarding": true, "edit_voicemail": true}
 		checkMay(t, "mia on bea", mayOf(t, miaC, bea), all)
+		checkMay(t, "mia on bea", mayOf(t, miaC, bea), map[string]bool{"release_directory_entry": false})
 		// Sam is in Support too and his extension is there: Mia manages
 		// neither
 		checkMay(t, "mia on sam", mayOf(t, miaC, sam), map[string]bool{"edit_account": false, "delete_account": false,
@@ -72,12 +75,15 @@ func TestThePersonAnswerSaysWhatTheReaderMayChange(t *testing.T) {
 		checkMay(t, "vic on sam", mayOf(t, vicC, sam), map[string]bool{"edit_account": false, "edit_extension": false,
 			"delete_extension": false, "edit_forwarding": false, "edit_voicemail": false})
 		owner.do("DELETE", "/api/departments/"+support+"/members/"+vic, nil).want(t, 200, "vic leaves Support")
-		checkMay(t, "owner on bea", mayOf(t, owner, bea), map[string]bool{"edit_account": true})
+		checkMay(t, "owner on bea", mayOf(t, owner, bea), map[string]bool{"edit_account": true, "release_directory_entry": true})
 		// The flags say what the routes do
 		if a := miaC.do("PATCH", "/api/extensions/"+samExt, map[string]any{"name": "x"}); a.status == 200 {
 			t.Errorf("mia changed sam's extension")
 		}
 		miaC.do("PATCH", "/api/extensions/"+beaExt, map[string]any{"name": "Bea"}).want(t, 200, "mia changes bea's extension")
+		if a := miaC.do("POST", "/api/users/"+bea+"/directory-entry/release", nil); a.status != 403 {
+			t.Errorf("mia let a directory entry go: %d %s", a.status, a.raw)
+		}
 		// One's own: forwarding yes, the account no
 		checkMay(t, "mia on mia", mayOf(t, miaC, mia), map[string]bool{"edit_account": false, "delete_account": false})
 
@@ -86,8 +92,10 @@ func TestThePersonAnswerSaysWhatTheReaderMayChange(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company mode on")
 		checkMay(t, "mia on bea, two companies", mayOf(t, miaC, bea), all)
+		checkMay(t, "mia on bea, two companies", mayOf(t, miaC, bea), map[string]bool{"release_directory_entry": false})
 		miaC.do("GET", "/api/people/"+sam, nil).want(t, 404, "sam in another company")
 		checkMay(t, "una on sam, two companies", mayOf(t, unaC, sam), map[string]bool{"edit_account": true, "edit_extension": true})
+		checkMay(t, "owner on sam, two companies", mayOf(t, owner, sam), map[string]bool{"release_directory_entry": true})
 	})
 }
 

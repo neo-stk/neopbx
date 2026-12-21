@@ -817,7 +817,7 @@
 						>
 					{/if}
 				{/if}
-				{#if canEditAccount && p.user.identity_source === 'ldap' && p.user.status === 'disabled'}
+				{#if canEditAccount && may.release_directory_entry && p.user.identity_source === 'ldap' && p.user.status === 'disabled'}
 					<MenuItem class="act-release" icon={ICONS.unlink} onselect={() => void releaseEntry()}
 						>{t('users.release_entry_menu')}</MenuItem
 					>
