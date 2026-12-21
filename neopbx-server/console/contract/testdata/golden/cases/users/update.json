@@ -73,10 +73,9 @@
   },
   {
    "roles": [
-    "group_admin",
-    "manager"
+    "group_admin"
    ],
-   "status": 404,
+   "status": 200,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -96,9 +95,105 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "account_not_found",
-     "error": "This account does not exist.",
-     "success": false
+     "data": {
+      "clock": "24h",
+      "created_at": "<time>",
+      "disabled_at": null,
+      "display_name": "Carlotta Weiss",
+      "email": "carla.weiss@fernhill.example",
+      "email_confirmed": true,
+      "first_name": "Carlotta",
+      "formats": "",
+      "has_password": false,
+      "id": "{user}",
+      "identity_provider_id": "",
+      "identity_provider_kind": "",
+      "identity_provider_name": "",
+      "identity_source": "local",
+      "language": "",
+      "last_name": "Weiss",
+      "last_sign_in_at": null,
+      "memberships": [
+       {
+        "department_id": "<id>",
+        "department_name": "Sales",
+        "role": "user",
+        "role_label": "User"
+       }
+      ],
+      "password_changed_at": null,
+      "second_factor": "",
+      "status": "active",
+      "system_role": "",
+      "system_role_label": "",
+      "time_zone": "Europe/Berlin",
+      "updated_at": "<time>",
+      "username": "c.weiss"
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "clock": "24h",
+      "created_at": "<time>",
+      "disabled_at": null,
+      "display_name": "Carlotta Weiss",
+      "email": "carla.weiss@fernhill.example",
+      "email_confirmed": true,
+      "first_name": "Carlotta",
+      "formats": "",
+      "has_password": false,
+      "id": "{user}",
+      "identity_provider_id": "",
+      "identity_provider_kind": "",
+      "identity_provider_name": "",
+      "identity_source": "local",
+      "language": "",
+      "last_name": "Weiss",
+      "last_sign_in_at": null,
+      "memberships": [
+       {
+        "department_id": "<id>",
+        "department_name": "Support",
+        "role": "user",
+        "role_label": "User"
+       }
+      ],
+      "password_changed_at": null,
+      "second_factor": "",
+      "status": "active",
+      "system_role": "",
+      "system_role_label": "",
+      "time_zone": "Europe/Berlin",
+      "updated_at": "<time>",
+      "username": "c.weiss"
+     },
+     "success": true
     }
    }
   },
