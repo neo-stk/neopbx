@@ -220,6 +220,11 @@ describe('a restart the SIP keeper holds (4012)', () => {
 });
 
 describe('a renewal the web caller asks for', () => {
+	test('says 4014 when the page leaves', () => {
+		up().leave();
+		expect(last().closedWith).toBe(4014);
+	});
+
 	test('closes with 4010 and opens a new socket at once, without telling JsSIP', () => {
 		const s = up();
 		const first = last();

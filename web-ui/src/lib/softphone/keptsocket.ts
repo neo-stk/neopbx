@@ -42,6 +42,8 @@ import type { Socket } from 'jssip/lib/Socket';
 
 /** The close a client sends for a socket that stalled when a new one comes at once (#2311). */
 export const CLOSE_COMING_BACK = 4010;
+/** The close of a page that unloads with calls up: the server ends them unless the device comes back within seconds (#1834). */
+export const CLOSE_LEAVING = 4014;
 /** The close of a server restart while the SIP keeper holds the connection. */
 export const CLOSE_RESTART_HELD = 4012;
 /** The close of a move to another SIP keeper: the device had no call, and a new socket goes to the new keeper at once (#2319). */
@@ -372,6 +374,14 @@ export class KeptSocket implements Socket {
 		this.drop(CLOSE_COMING_BACK, 'stalled; a new socket comes');
 		this.retryNow();
 		return true;
+	}
+
+	/**
+	 * Closes the socket with 4014: the page unloads. Its events stay, so a
+	 * page that goes on after all takes it as a lost connection.
+	 */
+	leave(): void {
+		if (this.ws?.readyState === WebSocket.OPEN) this.ws.close(CLOSE_LEAVING, 'the page leaves');
 	}
 
 	/** Tries for a new socket now while the change is hidden. */

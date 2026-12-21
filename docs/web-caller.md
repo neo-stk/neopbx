@@ -95,6 +95,7 @@ reconnecting and connects again.
 | Code | Who sends it | Meaning | What the client does |
 |---|---|---|---|
 | 1000 | either side | a normal end: the client leaves, or the server ends the socket for no reason of the client's | the server ends the device's connection to Asterisk (with the keeper too) |
+| 1001 | browser or proxy | the page unloads, or lives on without this socket | the server ends the device's calls unless a new socket of it opens within 30 seconds ([below](#what-keeps-a-call-up-across-the-network)) |
 | 1001 | server | going away: the server stops, and no SIP keeper holds this device | a lost connection: reconnect, the phone shows reconnecting, calls recover |
 | 1008 | server | a message broke a rule | stop, with its error |
 | 1009 | server | a message over the size limit | stop, with its error |
@@ -103,6 +104,7 @@ reconnecting and connects again.
 | 4010 | client | coming back: the client gives up a socket that stalled and opens a new one at once | the server leaves the connection to Asterisk to the keeper, as at its own stop, for the new socket; without one within 30 seconds the keeper ends it |
 | 4012 | server | the server restarts and the SIP keeper holds this device's connection to Asterisk and its registration | reconnect every half second, keep the phone shown as ready for up to 30 seconds, calls stay as they are; a call placed meanwhile waits up to 5 seconds for the socket; an emergency call goes out on a system whose socket is up at once, else waits up to 20 seconds for the first system that can place it, this one included the moment its socket is back |
 | 4013 | server | moved: the device had no call, and the server moves it off a SIP keeper an update drains ([#2319](https://github.com/neo-stk/neopbx/issues/2319)) | reconnect at once and register; the keeper parks the old connection meanwhile. A client that takes it as a lost connection comes back later, which works too |
+| 4014 | web caller | the page unloads with a call up | the server ends the device's calls unless a new socket of it opens within 5 seconds ([below](#what-keeps-a-call-up-across-the-network)) |
 | 4401 | server | signed out | stop, signed out |
 | 4403 | server | the device is disabled | stop |
 | 4404 | server | the device was removed | stop |
@@ -362,21 +364,30 @@ What happens when the socket closes and the client may come back:
   its side, and the browser's re-INVITE later gets 481 and the call ends as `network`.
 - The audio does not use the socket and keeps running where its path still works.
 
-A client that is gone for good can no longer send its BYE, so the server ends its calls
+A client that is gone can no longer send its BYE, so the server ends its calls
 ([#1834](https://github.com/neo-stk/neopbx/issues/1834)): the call engine hangs up what the device
-placed or answered, and the far side hears the end at once instead of 45 seconds of silence. A call
-that only rings there is left to ring on the person's other devices. Gone for good is:
+placed or answered, and the far side hears the end instead of 45 seconds of silence. A call that only
+rings there is left to ring on the person's other devices, and an emergency call is never hung up
+this way: it stays up as long as Asterisk keeps it. When the server hangs up:
 
-- a socket the server closed with a final code: the session ended (4401; signing out in another tab
-  is found by the check every 5 seconds), the device was disabled or removed (4403, 4404), a broken
-  rule (1008, 1009). The web caller and the apps end their calls on each of these;
-- a browser's own close with 1001: its page went away (the tab or the window closed, a reload, the
-  sign-in page). Chromium and Firefox send it each time.
+- At once, when it closed the socket with a final code: the session ended (4401; signing out in
+  another tab is found by the check every 5 seconds), the device was disabled or removed (4403,
+  4404), a broken rule (1008, 1009). The web caller and the apps end their calls on each of these.
+- After 5 seconds without a new socket of the device, when the web caller closed with 4014: its page
+  unloads with a call up (the tab or the window closed, a reload).
+- After 30 seconds without one, when a browser's socket closed with 1001. That is no proof that the
+  page is gone: Firefox closes a page's sockets with it when a link or a redirect turns into a
+  download, and Caddy closes every socket with it when it reloads its configuration. Such a page
+  connects again within seconds and its call goes on. Firefox also sends 1001 instead of 4014 at a
+  reload, since it closes the socket before the page can.
+
+A reloaded page cannot take its call back. The call stays up until `rtp_timeout`, and the person can
+take it on another of their devices meanwhile ([own-devices.md](own-devices.md)).
 
 A socket that drops without a close (the network, a browser that crashed), a renewed one (4010), one
 a newer socket replaced (4000), a server that stops and a move to another keeper (4013) end no
-call. Neither does a browser's 1000, since the web caller hangs up itself before it. Without the call
-engine's link to Asterisk `rtp_timeout` ends the call, as before.
+call. Neither does a browser's 1000, since the web caller hangs up itself before it, nor an app's
+1001. Without the call engine's link to Asterisk `rtp_timeout` ends the call, as before.
 
 The registration's `qualify_frequency` of 60 seconds finds a browser that went away without
 closing its socket; `remove_unavailable` then drops the contact.

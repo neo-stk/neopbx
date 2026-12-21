@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from '../fixtures.ts';
 import {
+	asterisk,
 	BROWSER_TONE,
 	browserHearsOnly,
 	cutSockets,
@@ -144,6 +145,18 @@ for (const [what, leave] of [
 		await leave(page);
 		await far.do('wait-ended');
 	});
+
+// The reloaded page cannot take the call back, but another device of the
+// person can: the server leaves it to Asterisk's 45 s of no audio
+test('a reload during a call does not hang it up (#1834)', async ({ page }) => {
+	await openApp(page);
+	const { far } = await dialFromPad(page, '202', 'b1');
+	await openApp(page);
+	// Past the 5 s the server gives a page that said it leaves
+	await page.waitForTimeout(8_000);
+	expect(await asterisk('core show channels concise')).toContain('PJSIP/dev-7001-');
+	await far.do('hangup');
+});
 
 test('an incoming call shows Answer and Decline; Answer takes it, the keypad sends keys', async ({
 	page
