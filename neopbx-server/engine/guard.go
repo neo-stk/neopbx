@@ -22,12 +22,28 @@ type CallGuard interface {
 	// at all.
 	CountryAllowed(u Extension, e164 string) bool
 	// Admit says why u may not place a call to e164 now, or "" when it
-	// may. live counts the outside calls u has up or ringing, without
-	// this one.
-	Admit(u Extension, e164 string, live int) string
+	// may. live are the outside calls u has up or ringing, without this
+	// one and without emergency calls: they count against the calls at
+	// once, and their talk so far against the minutes of the day, which
+	// the journal holds only for calls that ended (#407).
+	Admit(u Extension, e164 string, live []LiveOutside) string
 	// MaxDuration is how long an answered outside call of u may last; 0
 	// is no limit.
 	MaxDuration(u Extension) time.Duration
+}
+
+// LiveOutside is an outside call that is up or ringing, as the call
+// guard counts it.
+type LiveOutside struct {
+	// Number is the outside number in E.164; "" for a help line, which
+	// counts toward no minutes.
+	Number string
+	// StartedAt is when the call started: the minutes of a day count the
+	// calls that started that day, as the journal's sum does.
+	StartedAt time.Time
+	// Talk is how long the call has been answered, without the talk with
+	// an emergency service; 0 while it rings.
+	Talk time.Duration
 }
 
 // DecideCountry: the number lies in a country the extension may not call.

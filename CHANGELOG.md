@@ -79,6 +79,8 @@
   before (#444).
 - A parking slot without a music on hold class of its own plays its department's class, and the call
   handling settings' class only when the department has none (#455).
+- The daily minutes of the call limits count the talk of calls that are still up, so a long call
+  holds back the next one of its kind while it lasts (#407).
 
 ---
 

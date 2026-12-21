@@ -17,6 +17,8 @@ type testGuard struct {
 	maxCalls int
 	spent    map[string]bool
 	max      time.Duration
+	// live is what the last Admit got.
+	live []LiveOutside
 }
 
 func (g *testGuard) CountryAllowed(u Extension, e164 string) bool {
@@ -31,8 +33,9 @@ func (g *testGuard) CountryAllowed(u Extension, e164 string) bool {
 	return false
 }
 
-func (g *testGuard) Admit(u Extension, e164 string, live int) string {
-	if g.maxCalls > 0 && live >= g.maxCalls {
+func (g *testGuard) Admit(u Extension, e164 string, live []LiveOutside) string {
+	g.live = live
+	if g.maxCalls > 0 && len(live) >= g.maxCalls {
 		return GuardTooManyCalls
 	}
 	if g.spent[e164] {
@@ -266,4 +269,20 @@ func TestATransferredOutsideCallKeepsCountingForWhomItWentOut(t *testing.T) {
 	}
 	h.settle()
 	h.assertClean()
+}
+
+// The guard gets the talk so far of the extension's live outside calls, so
+// a long call that is still up counts against the minutes of the day
+// (#407).
+func TestTheCallGuardSeesTheTalkOfLiveCalls(t *testing.T) {
+	g := &testGuard{}
+	h := newRoutingHarness(t, func(r *Routing) { r.Guard = g })
+	h.carrierA.SetNumber("+494066969100", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("040 66969100")
+	h.advance(10 * time.Minute)
+	h.a2.Dial("040 66969101")
+	h.settle()
+	if len(g.live) != 1 || g.live[0].Number != "+494066969100" || g.live[0].Talk < 9*time.Minute || g.live[0].Talk > 10*time.Minute {
+		t.Fatalf("the guard got %+v", g.live)
+	}
 }

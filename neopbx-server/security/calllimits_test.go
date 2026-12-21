@@ -86,7 +86,7 @@ func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
 			{max, "+493023125000", 2, engine.GuardTooManyCalls},
 			{nora, "+43123125000", 0, ""},
 		} {
-			if got := g.Admit(c.u, c.number, c.live); got != c.want {
+			if got := g.Admit(c.u, c.number, make([]engine.LiveOutside, c.live)); got != c.want {
 				t.Errorf("%s calls %s with %d up: %q, want %q", c.u.ID, c.number, c.live, got, c.want)
 			}
 		}
@@ -95,7 +95,7 @@ func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
 		}
 		// The next day the minutes start again.
 		clk.Add(24 * time.Hour)
-		if got := g.Admit(max, "+43123125000", 0); got != "" {
+		if got := g.Admit(max, "+43123125000", nil); got != "" {
 			t.Errorf("a new day: %q", got)
 		}
 		// A department whose values are all nil loses its own limits.

@@ -23,8 +23,8 @@ type limitGuard struct {
 
 func (g *limitGuard) CountryAllowed(engine.Extension, string) bool { return true }
 
-func (g *limitGuard) Admit(_ engine.Extension, e164 string, live int) string {
-	if g.max > 0 && live >= g.max {
+func (g *limitGuard) Admit(_ engine.Extension, e164 string, live []engine.LiveOutside) string {
+	if g.max > 0 && len(live) >= g.max {
 		return engine.GuardTooManyCalls
 	}
 	g.mu.Lock()

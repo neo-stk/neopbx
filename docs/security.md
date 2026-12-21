@@ -375,8 +375,9 @@ from the transfer.
 
 The country codes and the regions that use them are data (`security/countries.go`, from ITU-T
 E.164; no code is the start of another). National, mobile and foreign come from the server's number
-plan (`numbering`). The minutes of the day are summed from the call journal every 30 seconds, so a
-call that is still up counts once it ended (#407); the limit is a stand-in for a spending limit, which
+plan (`numbering`). The minutes of the day are summed from the call journal every 30 seconds, and
+the engine adds the talk so far of the extension's calls that are still up, so a long call holds
+back the next one of its kind while it lasts; the limit is a stand-in for a spending limit, which
 needs prices NeoPBX does not know. A department may set any of its own values
 (`department_call_limits`, null takes the server's). The defaults: every country, three calls at
 once, three hours per call, no daily minutes. 3CX has no time-of-day rule for outside calls; office

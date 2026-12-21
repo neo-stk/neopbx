@@ -271,14 +271,30 @@ func (c *CallLimits) AllowedCountries(departmentID string) []string {
 }
 
 // Admit implements engine.CallGuard.
-func (c *CallLimits) Admit(u engine.Extension, e164 string, live int) string {
+// The minutes of the day are the journal's calls that ended plus the talk
+// so far of the live calls of the same class that started today (#407).
+func (c *CallLimits) Admit(u engine.Extension, e164 string, live []engine.LiveOutside) string {
 	s := c.snap.Load()
 	l := c.limitsOf(s, u.DepartmentID)
-	if l.MaxOutboundCalls > 0 && live >= l.MaxOutboundCalls {
+	if l.MaxOutboundCalls > 0 && len(live) >= l.MaxOutboundCalls {
 		return engine.GuardTooManyCalls
 	}
 	class := Class(s.plan, e164)
-	if max := l.daily(class); max > 0 && s.day == c.dayOf(c.now()) && s.used[u.ID][class] >= int64(max)*60000 {
+	max := l.daily(class)
+	if max <= 0 {
+		return ""
+	}
+	today := c.dayOf(c.now())
+	var used int64
+	if s.day == today {
+		used = s.used[u.ID][class]
+	}
+	for _, o := range live {
+		if o.Talk > 0 && c.dayOf(o.StartedAt) == today && Class(s.plan, o.Number) == class {
+			used += o.Talk.Milliseconds()
+		}
+	}
+	if used >= int64(max)*60000 {
 		return engine.GuardDailyMinutes
 	}
 	return ""

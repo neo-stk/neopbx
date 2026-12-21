@@ -23,11 +23,11 @@ type guard struct {
 
 func (g *guard) CountryAllowed(engine.Extension, string) bool { return true }
 
-func (g *guard) Admit(u engine.Extension, e164 string, live int) string {
+func (g *guard) Admit(u engine.Extension, e164 string, live []engine.LiveOutside) string {
 	g.mu.Lock()
 	g.asked = append(g.asked, u.ID)
 	g.mu.Unlock()
-	if g.maxCalls > 0 && live >= g.maxCalls {
+	if g.maxCalls > 0 && len(live) >= g.maxCalls {
 		return engine.GuardTooManyCalls
 	}
 	if g.spent[e164] {
