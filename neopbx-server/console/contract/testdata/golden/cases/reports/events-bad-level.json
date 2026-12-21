@@ -94,7 +94,7 @@
     "kind": "json",
     "json": {
      "code": "filter_invalid",
-     "error": "A filter does not read. Times are RFC 3339.",
+     "error": "A filter is not valid. Dates and times must be RFC 3339, such as 2026-12-21T09:30:00Z.",
      "success": false
     }
    }

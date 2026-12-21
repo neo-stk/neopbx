@@ -34,7 +34,7 @@
     "kind": "json",
     "json": {
      "code": "token_expiry_invalid",
-     "error": "The end must lie in the future and within a year.",
+     "error": "The expiry must be in the future and at most 366 days from now.",
      "success": false
     }
    }
