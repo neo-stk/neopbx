@@ -112,7 +112,10 @@ weekly and by hand) runs `go run ./cmd/repotool provider-sources`: it fetches
 every source a template cites and fails, and opens an issue, when one is gone
 (404 or 410, also after redirects, or a permanent redirect to a site's home
 page). A page that moved for good and answers at its new address, and one that
-refuses the check, is listed in the run's summary without failing it. A pull
+refuses the check, is listed in the run's summary without failing it. Cite a
+provider's own short link (Plusnet's `plusnet.de/go/...`) and not the address
+it redirects to: the target of such a link carries a download token that
+changes, the short link is the one the provider keeps working. A pull
 request does not run it: the providers' web servers are not the change's.
 
 ## Products in the catalog
