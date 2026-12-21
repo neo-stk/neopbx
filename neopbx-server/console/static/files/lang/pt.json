@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Digite a senha da caixa de novo. Ela só vai para o servidor para o qual foi digitada.",
     "fax_mail_proof_required": "Escolha como os remetentes são comprovados: um servidor de e-mail confiável, segredos pessoais ou ambos.",
     "fax_mail_settings_invalid": "Faltam configurações do fax por e-mail ou estão fora do intervalo. Uma caixa ativada precisa de um servidor, um nome de usuário, uma senha e um endereço sem sinal de mais.",
+    "fax_mail_skipped": "Um e-mail falhou três vezes e foi posto de lado. Fica na caixa de correio, marcado como lido.",
     "fax_members_invalid": "Os membros da caixa de fax de uma equipe devem ser contas deste servidor, no máximo 200.",
     "fax_no_direct_number": "Nenhum número leva diretamente a esta pessoa. Primeiro aponte um número para o ramal dela.",
     "fax_no_document": "Este fax não tem páginas para mostrar.",

@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Nhập lại mật khẩu hộp thư. Mật khẩu chỉ được gửi tới máy chủ mà nó được nhập cho.",
     "fax_mail_proof_required": "Chọn cách chứng minh người gửi: máy chủ email tin cậy, bí mật cá nhân hoặc cả hai.",
     "fax_mail_settings_invalid": "Một số cài đặt fax qua email bị thiếu hoặc nằm ngoài phạm vi. Hộp thư đang bật cần máy chủ, tên người dùng, mật khẩu và địa chỉ không có dấu cộng.",
+    "fax_mail_skipped": "Một thư đã lỗi ba lần và được để riêng. Thư vẫn ở trong hộp thư, được đánh dấu là đã đọc.",
     "fax_members_invalid": "Thành viên hộp fax của nhóm phải là tài khoản trên máy chủ này, tối đa 200.",
     "fax_no_direct_number": "Không có số nào dẫn thẳng đến người này. Hãy trỏ một số đến máy lẻ của họ trước.",
     "fax_no_document": "Bản fax này không có trang nào để hiển thị.",

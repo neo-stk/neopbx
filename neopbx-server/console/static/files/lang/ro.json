@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Introdu din nou parola căsuței. Ea merge doar la serverul pentru care a fost introdusă.",
     "fax_mail_proof_required": "Alege cum sunt dovediți expeditorii: un server de e-mail de încredere, secrete personale sau ambele.",
     "fax_mail_settings_invalid": "Unele setări ale faxului prin e-mail lipsesc sau sunt în afara limitelor. O căsuță activată are nevoie de un server, un nume de utilizator, o parolă și o adresă fără semnul plus.",
+    "fax_mail_skipped": "Un e-mail a eșuat de trei ori și a fost pus deoparte. Rămâne în căsuța poștală, marcat ca citit.",
     "fax_members_invalid": "Membrii căsuței de fax a unei echipe trebuie să fie conturi ale acestui server, cel mult 200.",
     "fax_no_direct_number": "Niciun număr nu duce direct la această persoană. Îndreaptă mai întâi un număr spre interiorul ei.",
     "fax_no_document": "Acest fax nu are pagini de arătat.",

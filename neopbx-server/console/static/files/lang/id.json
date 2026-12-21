@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Masukkan lagi kata sandi kotak surat. Kata sandi hanya dikirim ke server yang dituju saat dimasukkan.",
     "fax_mail_proof_required": "Pilih cara pengirim dibuktikan: server email tepercaya, rahasia pribadi, atau keduanya.",
     "fax_mail_settings_invalid": "Beberapa pengaturan faks lewat email kosong atau di luar batas. Kotak surat yang aktif memerlukan server, nama pengguna, kata sandi, dan alamat tanpa tanda plus.",
+    "fax_mail_skipped": "Sebuah email gagal tiga kali dan disisihkan. Email itu tetap di kotak surat, ditandai sudah dibaca.",
     "fax_members_invalid": "Anggota kotak faks tim harus akun di server ini, paling banyak 200.",
     "fax_no_direct_number": "Tidak ada nomor yang langsung menuju orang ini. Arahkan dulu sebuah nomor ke ekstensinya.",
     "fax_no_document": "Faks ini tidak memiliki halaman untuk ditampilkan.",

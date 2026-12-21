@@ -8,6 +8,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/mail"
+	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -59,6 +61,54 @@ type Service struct {
 	now       func() time.Time
 	wake      chan struct{}
 	sink      bool
+
+	mu      sync.Mutex
+	sources map[string]AttachmentSource
+}
+
+// AttachmentSource reads the file of an attachment's Ref, given the part
+// after "<source>:". ok false is a file that is gone: the mail goes out
+// without it.
+type AttachmentSource func(ctx context.Context, id string) (a Attachment, ok bool, err error)
+
+// SetAttachmentSource registers where the files of refs "<name>:..." are
+// read from.
+func (s *Service) SetAttachmentSource(name string, src AttachmentSource) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sources == nil {
+		s.sources = map[string]AttachmentSource{}
+	}
+	s.sources[name] = src
+}
+
+// resolve reads the files of the attachments that are refs.
+func (s *Service) resolve(ctx context.Context, list []Attachment) ([]Attachment, error) {
+	var out []Attachment
+	for _, a := range list {
+		if a.Ref == "" {
+			out = append(out, a)
+			continue
+		}
+		name, id, _ := strings.Cut(a.Ref, ":")
+		s.mu.Lock()
+		src := s.sources[name]
+		s.mu.Unlock()
+		if src == nil {
+			return nil, fmt.Errorf("no source for the attachment %s", a.Ref)
+		}
+		got, ok, err := src(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			logging.Logf("mail", "WARN: the attachment %s is gone; the mail goes without it", a.Ref)
+			continue
+		}
+		got.Name, got.ContentType, got.Ref = a.Name, a.ContentType, ""
+		out = append(out, got)
+	}
+	return out, nil
 }
 
 // New builds the service. It sends nothing until Run.
@@ -247,8 +297,10 @@ func (s *Service) deliver(ctx context.Context, set Settings, d due) {
 		d.attempts = MaxAttempts - 1
 	} else if !set.Configured() {
 		sendErr = ErrNotConfigured
+	} else if files, err := s.resolve(ctx, body.Attachments); err != nil {
+		sendErr = err
 	} else {
-		sendErr = s.SendNow(ctx, set, Mail{Kind: d.kind, To: d.to, Lang: d.lang, Subject: d.subject, Text: body.Text, HTML: body.HTML, Attachments: body.Attachments})
+		sendErr = s.SendNow(ctx, set, Mail{Kind: d.kind, To: d.to, Lang: d.lang, Subject: d.subject, Text: body.Text, HTML: body.HTML, Attachments: files})
 	}
 	now := s.now()
 	if sendErr == nil {

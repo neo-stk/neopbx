@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Saisissez de nouveau le mot de passe de la boîte. Il ne va qu'au serveur pour lequel il a été saisi.",
     "fax_mail_proof_required": "Choisissez comment les expéditeurs sont prouvés : un serveur de mail de confiance, des secrets personnels ou les deux.",
     "fax_mail_settings_invalid": "Des réglages du fax par mail manquent ou sont hors limites. Une boîte activée a besoin d'un serveur, d'un nom d'utilisateur, d'un mot de passe et d'une adresse sans signe plus.",
+    "fax_mail_skipped": "Un mail a échoué trois fois et a été mis de côté. Il reste dans la boîte mail, marqué comme lu.",
     "fax_members_invalid": "Les membres d'une boîte de fax d'équipe doivent être des comptes de ce serveur, 200 au plus.",
     "fax_no_direct_number": "Aucun numéro ne mène directement à cette personne. Dirigez d'abord un numéro vers son poste.",
     "fax_no_document": "Ce fax n'a aucune page à afficher.",

@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Wpisz ponownie hasło skrzynki. Trafia ono tylko do serwera, dla którego zostało wpisane.",
     "fax_mail_proof_required": "Wybierz, jak potwierdzani są nadawcy: zaufany serwer poczty, osobiste sekrety lub jedno i drugie.",
     "fax_mail_settings_invalid": "Brakuje niektórych ustawień faksu przez e-mail lub są poza zakresem. Włączona skrzynka potrzebuje serwera, nazwy użytkownika, hasła i adresu bez znaku plus.",
+    "fax_mail_skipped": "Wiadomość trzy razy się nie powiodła i została odłożona. Zostaje w skrzynce, oznaczona jako przeczytana.",
     "fax_members_invalid": "Członkowie skrzynki faksowej zespołu muszą być kontami na tym serwerze, najwyżej 200.",
     "fax_no_direct_number": "Żaden numer nie prowadzi bezpośrednio do tej osoby. Najpierw skieruj numer na jej numer wewnętrzny.",
     "fax_no_document": "Ten faks nie ma stron do pokazania.",

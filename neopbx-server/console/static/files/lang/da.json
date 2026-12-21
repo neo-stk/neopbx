@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Indtast postkassens adgangskode igen. Den går kun til den server, den blev indtastet til.",
     "fax_mail_proof_required": "Vælg, hvordan afsendere bevises: en betroet mailserver, personlige hemmeligheder eller begge.",
     "fax_mail_settings_invalid": "Nogle indstillinger for fax via mail mangler eller er uden for intervallet. En aktiv postkasse skal have en server, et brugernavn, en adgangskode og en adresse uden plustegn.",
+    "fax_mail_skipped": "En mail mislykkedes tre gange og blev lagt til side. Den bliver i postkassen, markeret som læst.",
     "fax_members_invalid": "Medlemmerne af et teams faxboks skal være konti på denne server, højst 200.",
     "fax_no_direct_number": "Intet nummer fører direkte til denne person. Peg først et nummer på personens lokalnummer.",
     "fax_no_document": "Denne fax har ingen sider at vise.",

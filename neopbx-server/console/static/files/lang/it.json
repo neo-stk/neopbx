@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Inserisci di nuovo la password della casella. Va solo al server per cui è stata inserita.",
     "fax_mail_proof_required": "Scegli come si dimostrano i mittenti: un server di posta fidato, segreti personali o entrambi.",
     "fax_mail_settings_invalid": "Alcune impostazioni del fax via mail mancano o sono fuori intervallo. Una casella attiva richiede un server, un nome utente, una password e un indirizzo senza segno più.",
+    "fax_mail_skipped": "Una mail non è riuscita tre volte ed è stata messa da parte. Resta nella casella, segnata come letta.",
     "fax_members_invalid": "I membri della casella fax di un team devono essere account di questo server, al massimo 200.",
     "fax_no_direct_number": "Nessun numero porta direttamente a questa persona. Prima indirizza un numero al suo interno.",
     "fax_no_document": "Questo fax non ha pagine da mostrare.",

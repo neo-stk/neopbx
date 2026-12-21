@@ -2,7 +2,9 @@ package fax
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -156,11 +158,38 @@ func (s *Service) footer(ctx context.Context, lang string) []string {
 	return []string{s.t(lang, "server.mail.fax_footer", nil), s.t(lang, "server.mail.footer_auto", nil)}
 }
 
+// attach is the fax's PDF for a mail: a reference to the file in the media
+// folder, read when the mail goes out (#491), so a fax mailed to fifty
+// readers is not kept fifty times in the queue.
 func attach(f Fax, pdf []byte) []mail.Attachment {
 	if len(pdf) == 0 || len(pdf) > maxAttachBytes {
 		return nil
 	}
-	return []mail.Attachment{{Name: fmt.Sprintf("fax-%d.pdf", f.ID), ContentType: "application/pdf", Data: pdf}}
+	return []mail.Attachment{{Name: fmt.Sprintf("fax-%d.pdf", f.ID), ContentType: "application/pdf", Ref: "fax:" + idText(f.ID)}}
+}
+
+// attachment reads the PDF of a fax for a mail going out: gone when the
+// fax or its file was deleted meanwhile, or has grown over the limit.
+func (s *Service) attachment(ctx context.Context, id string) (mail.Attachment, bool, error) {
+	faxID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return mail.Attachment{}, false, nil
+	}
+	f, err := GetFax(ctx, s.o.DB, faxID)
+	if errors.Is(err, ErrFaxNotFound) {
+		return mail.Attachment{}, false, nil
+	}
+	if err != nil {
+		return mail.Attachment{}, false, err
+	}
+	pdf, err := s.Document(f)
+	if errors.Is(err, ErrNoDocument) || (err == nil && (len(pdf) == 0 || len(pdf) > maxAttachBytes)) {
+		return mail.Attachment{}, false, nil
+	}
+	if err != nil {
+		return mail.Attachment{}, false, err
+	}
+	return mail.Attachment{Data: pdf}, true, nil
 }
 
 func (s *Service) receivedMail(ctx context.Context, f Fax, pdf []byte, r recipient) (mail.Mail, error) {

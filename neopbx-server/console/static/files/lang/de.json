@@ -496,6 +496,7 @@
     "fax_mail_password_required": "Gib das Passwort des Postfachs noch einmal ein. Es geht nur an den Server, für den es eingegeben wurde.",
     "fax_mail_proof_required": "Wähle, wie Absender nachgewiesen werden: ein vertrauenswürdiger Mailserver, persönliche Geheimnisse oder beides.",
     "fax_mail_settings_invalid": "Einige Einstellungen für Fax per Mail fehlen oder liegen außerhalb des erlaubten Bereichs. Ein eingeschaltetes Postfach braucht einen Server, einen Benutzernamen, ein Passwort und eine Adresse ohne Pluszeichen.",
+    "fax_mail_skipped": "Eine Mail ist dreimal gescheitert und wurde zurückgestellt. Die Mail bleibt als gelesen im Postfach.",
     "fax_members_invalid": "Die Mitglieder eines Team-Faxpostfachs müssen Konten dieses Servers sein, höchstens 200.",
     "fax_no_direct_number": "Keine Nummer führt direkt zu dieser Person. Leite zuerst eine Nummer auf ihre Nebenstelle.",
     "fax_no_document": "Dieses Fax hat keine Seiten zum Anzeigen.",

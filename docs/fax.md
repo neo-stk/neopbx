@@ -922,7 +922,10 @@ job `fax` once an hour.
 
 A received fax goes to the box's `mail_to` addresses and, with `mail_members`, to the people who read
 it, each in their own language (the server's default language for plain addresses). The PDF is
-attached up to 10 MiB; a larger fax says to open it in the console. Mails need the mail settings
+attached up to 10 MiB; a larger fax says to open it in the console. The mail queue keeps a
+reference to the fax, not the PDF: each mail reads the PDF from the media folder when it goes out, so
+a fax mailed to many readers is stored once. A fax deleted before its mail goes out is mailed without
+the PDF. The same holds for delivery reports and forwards. Mails need the mail settings
 ([mail.md](mail.md)); without them faxes are only in the console.
 
 ## Mail to fax
@@ -964,13 +967,28 @@ A mail becomes a fax only when all of this holds, in this order:
 
    A From line alone proves nothing. Turning the mailbox on needs at least one of the two.
 
+   A signature proves only the header lines it covers, since a signed mail stays valid when it is
+   sent again to another address. So when DKIM (or DMARC without an SPF pass) is the only proof,
+   the mail must also show that the person wrote it to the fax address:
+   - every DKIM signature of the From domain (the same domain, or one inside the other) covers the
+     Date and Message-ID lines and the To or Cc line with the fax address, and the Subject when
+     the number is there; each of these lines is in the mail once, and no signature covers only
+     part of the body (`l=`);
+   - the Date is at most 29 days old and at most a day ahead, so with the 30 days the server
+     remembers a mail, the same signed mail is taken once;
+   - the fax address the receiving server delivered to (`Delivered-To`, `X-Original-To`) is one
+     the person wrote in To or Cc. A mail with the fax address only in Bcc is not taken this way.
+
+   Mails that fail this count as unproven. SPF and the secret prove the mail as a whole, so they
+   need none of it.
+
    What each proof is worth:
    - The server's checks prove the domain, not the person. Whoever may send mail for the domain can
      send a fax in the name of any person of it: every mailbox of the domain, and for SPF every
-     server the domain's SPF record allows, shared mail services included. A DKIM signature can be
-     replayed: whoever has a signed mail of a person with an attachment can send it again to the
-     fax address, and with the number in the address the signature does not cover the number. Trust
-     the checks only for domains whose mail you run or trust.
+     server the domain's SPF record allows, shared mail services included. Trust the checks only
+     for domains whose mail you run or trust.
+   - A signed mail sent again goes to the number the person signed, once, within the 29 days of
+     its Date, and to no other number.
    - The secret proves the mail on its own, whatever the server's checks say. It is in the To line
      of every mail to the fax address, so the person's sent mail, every mail server on the way and
      anyone in copy see it, and whoever knows it can send faxes in the person's name. A new secret
@@ -985,7 +1003,10 @@ A mail becomes a fax only when all of this holds, in this order:
    an extension has their own box (the reading makes boxes that are missing first). The fax goes out
    from their own box, else from the first box by id they read. `fax.send` alone, without a box
    one reads, does not send by mail.
-5. The person sent fewer faxes by mail in the last hour than `max_per_hour`.
+5. The person sent fewer mails to the fax mailbox in the last hour than `max_per_hour`. Every
+   proven mail counts, refused ones too, since each may have cost a conversion. Mails that failed
+   1 do not, so nobody uses up a person's limit with their address in From, and nor do automatic
+   mails, such as an out-of-office reply that anyone can have sent to the fax address.
 
 Mails that fail 1 or 2 are only logged by the server: anyone can send them, and an answer would mail
 strangers or start a loop. Every later refusal is answered by mail, in the person's language (the
@@ -1018,10 +1039,23 @@ The audit log names `fax.queued` with `mail: true` and the person as actor.
 
 ### Reading the mailbox
 
-The job `fax mail` reads the mailbox every `poll_seconds` while mail to fax is on: it signs in,
-takes up to 50 unread mails (the rest wait for the next reading) and marks each read, and with
-`delete` deletes it. A mail larger than the upload limit in base64 plus 2 MiB is not fetched whole:
-its header is enough to refuse it. Every mail taken is remembered for 30 days in `fax_mail_messages`: by a hash of
+The job `fax mail` reads the mailbox every `poll_seconds` while mail to fax is on. It signs in and
+first reads the header of each unread mail, for up to 30 seconds: a mail whose sender is not proven
+is refused on its header alone, so a flood of junk costs a header each and does not hold up a
+person's mail. Then it fetches up to 50 proven mails whole and takes them (the rest wait for the
+next reading). Each mail taken is marked read, and with `delete` deleted. A mail larger than the
+upload limit in base64 plus 2 MiB is not fetched whole: its header is enough to refuse it.
+
+A mail that fails without a refusal (the database or the PDF drawing fails) stays unread and is
+tried at the next reading, and the reading goes on with the next mail. After three failures it is
+set aside: marked read, not deleted, with an entry in the server's log, and the last reading's error
+is `fax_mail_skipped`. Mark it unread to have it tried again.
+
+Deleting removes only the mails the reading took when the mail server offers UIDPLUS (RFC 4315) or
+is IMAP4rev2 (`UID EXPUNGE`). Without it IMAP has only `EXPUNGE`, which removes every mail of the
+folder flagged as deleted, also ones another program flagged: give mail to fax a folder of its own,
+or turn `delete` off. Folder names outside ASCII are sent in modified UTF-7, as IMAP4rev1 names
+folders; enter them as the mail program shows them. Every mail taken is remembered for 30 days in `fax_mail_messages`: by a hash of
 the mail itself while its sender is unproven, and once proven by its Message-ID with the sender and
 the number (the mail itself without a Message-ID). A mail fetched twice, because another program
 marked it unread or it arrived twice, is sent once; a mail to two fax addresses that arrives once
@@ -1044,7 +1078,7 @@ Taking mail over SMTP directly, without a mailbox, is #775.
 | `authserv_id` | empty | The trusted server's name in `Authentication-Results`; empty trusts no header |
 | `secrets` | on | A person's secret in the address proves their mails |
 | `cover` | on | The text of the mail becomes the cover page |
-| `max_per_hour` | 20 | Faxes per person and hour by mail (1 to 500) |
+| `max_per_hour` | 20 | Mails per person and hour, refused ones included (1 to 500) |
 | `poll_seconds` | 60 | Seconds between readings (15 to 3600) |
 | `delete` | on | Delete handled mails; off only marks them read |
 
