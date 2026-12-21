@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -265,17 +266,47 @@ func startServer(t *testing.T, args ...string) (addr string, restart func(), sto
 	if os.Getenv("NEOPBX_UPDATE_SOURCE") == "" {
 		t.Setenv("NEOPBX_UPDATE_SOURCE", updatertest.New(t).Source().Base)
 	}
-	port := testports.Block(t, []int{0}, nil)
-	args = append([]string{"-port", fmt.Sprint(port), "-host", "127.0.0.1"}, args...)
+	// The test listens before the server starts: a port only checked free
+	// was taken by another process on the runner while the server still
+	// migrated (#1945).
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	args = append([]string{"-port", fmt.Sprint(ln.Addr().(*net.TCPAddr).Port), "-host", "127.0.0.1"}, args...)
 	ready := make(chan struct{})
 	stop = make(chan struct{})
 	exit = make(chan int, 1)
 	var errOut bytes.Buffer
+	// A test that ends with its server still running, such as one whose
+	// wait for the exit ran out, stops it and waits for it before its
+	// folders are removed: a safety backup went on writing into them (#2481).
+	quit, done := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	end := func() { once.Do(func() { close(quit) }) }
+	go func() {
+		select {
+		case <-stop:
+			end()
+		case <-done:
+		}
+	}()
+	t.Cleanup(func() {
+		end()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Minute):
+			t.Error("the server still ran three minutes after its test ended")
+		}
+	})
 	go func() {
 		exit <- serve(args, io.Discard, &errOut, serveHooks{
-			ready: func(a string, r func()) { addr, restart = a, r; close(ready) },
-			stop:  stop,
+			ready:    func(a string, r func()) { addr, restart = a, r; close(ready) },
+			stop:     quit,
+			listener: ln,
 		})
+		close(done)
 	}()
 	select {
 	case <-ready:
@@ -347,6 +378,23 @@ func TestServeAnswersAndStops(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, config.SecretFile)); err != nil {
 		t.Errorf("no secret file: %v", err)
+	}
+}
+
+// A server its test leaves running stops before the test's folders go.
+func TestAServerItsTestLeftRunningStopsAtTheEnd(t *testing.T) {
+	var exit chan int
+	t.Run("left running", func(t *testing.T) {
+		isolate(t)
+		_, _, _, exit = startServer(t)
+	})
+	select {
+	case code := <-exit:
+		if code != exitOK {
+			t.Errorf("exit %d, want 0", code)
+		}
+	default:
+		t.Error("the server still runs after its test ended")
 	}
 }
 

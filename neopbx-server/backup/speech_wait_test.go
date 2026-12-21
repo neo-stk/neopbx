@@ -214,10 +214,18 @@ func TestConversionsRunningAtOnceAllFinish(t *testing.T) {
 				t.Errorf("a conversion next to others: %v", err)
 			}
 		}
+		// Each conversion counts from the checkpoint it found, so one that
+		// starts after another sealed a batch has less to do. The first to
+		// count did so before any batch was sealed.
+		most := 0
 		for i, c := range last {
-			if c.Total != 3000 || c.Done != c.Total {
+			if c.Done != c.Total || c.Total > 3000 || c.Total%250 != 0 {
 				t.Errorf("conversion %d ended at %+v", i, c)
 			}
+			most = max(most, c.Total)
+		}
+		if most != 3000 {
+			t.Errorf("no conversion counted all 3000 transcripts: %+v", last)
 		}
 		var plain int
 		if err := in.env.Store.QueryRow(ctx, `SELECT COUNT(*) FROM recordings WHERE transcript = 'invoice requested'`).Scan(&plain); err != nil || plain != 0 {
