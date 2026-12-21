@@ -337,6 +337,9 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 	var moved calling.MoveEffect
 	var keys routeutil.PhoneKeys
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := routeutil.StillUnchanged(r.Context(), tx, r, "extensions", x.ID); err != nil {
+			return err
+		}
 		if err := keys.Before(r.Context(), tx); err != nil {
 			return err
 		}
