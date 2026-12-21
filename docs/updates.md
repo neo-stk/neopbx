@@ -176,7 +176,8 @@ the database.
    `install/install.sh`, in one pull request.
 2. The environment `release` takes only tags, so only a release run on a tag can read the key. Set
    it up once, in the repository's Settings:
-   1. Environments, New environment, name `release`.
+   1. Environments: `release`, or New environment with that name when it is not listed (a release
+      run makes it, without rules, the first time a job names it).
    2. Deployment branches and tags: Selected branches and tags; add the tag rules `v*` and
       `desktop-v*`, and no branch.
    3. Environment secrets: add `RELEASE_SIGNING_KEY` with the content of
