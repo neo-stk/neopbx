@@ -122,7 +122,7 @@
 
 	function done() {
 		markSignedIn();
-		go(query.returnPath ?? '/');
+		go(query.returnPath ?? link('/'));
 	}
 
 	async function load() {
@@ -137,7 +137,7 @@
 			passkeySignIn = state.passkey_sign_in && passkeyHere;
 			passwordReset = state.password_reset;
 			if (state.setup_needed) {
-				go('/setup', true);
+				go(link('/setup'), true);
 				return;
 			}
 			if (state.signed_in && state.must_enrol) {
@@ -147,7 +147,7 @@
 				return;
 			}
 			if (state.signed_in) {
-				go(query.returnPath ?? '/', true);
+				go(query.returnPath ?? link('/'), true);
 				return;
 			}
 		} catch {

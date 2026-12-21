@@ -5,6 +5,7 @@
  */
 
 import { t } from '#lib/i18n/i18n.svelte.ts';
+import { link } from '#lib/nav.ts';
 import { clearSession } from '#lib/state/session.svelte.ts';
 import { confirm } from '#lib/ui/dialogs.svelte.ts';
 import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -21,7 +22,7 @@ export async function signOut(): Promise<void> {
 	let next: string;
 	try {
 		// A session from a provider that signs out there too continues at the provider
-		next = (await logout())?.provider_sign_out_url || '/login';
+		next = (await logout())?.provider_sign_out_url || link('/login');
 	} catch {
 		toast.error(t('errors.logout_failed'));
 		return;

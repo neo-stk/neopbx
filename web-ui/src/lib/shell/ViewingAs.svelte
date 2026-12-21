@@ -11,13 +11,14 @@
 	} from '#lib/api/impersonation.ts';
 	import ViewingAsBanner from '#lib/shell/ViewingAsBanner.svelte';
 	import { viewedName } from '#lib/shell/viewing-as.ts';
+	import { link } from '#lib/nav.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 
 	const imp = $derived(session.impersonation);
 
 	function back() {
 		announceImpersonationChange();
-		location.assign('/');
+		location.assign(link('/'));
 	}
 
 	async function stop() {
