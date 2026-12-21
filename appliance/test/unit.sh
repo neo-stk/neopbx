@@ -277,11 +277,21 @@ cat >"$rd/sounds" <<'EOF'
 mkdir -p "$2"
 EOF
 chmod +x "$rd/good" "$rd/old" "$rd/registry" "$rd/sounds"
-# release_dist BINARY: its output, then "exit N"
+# The recipe as the pins name it: main's recipe runs ahead of the pins
+# from a merge that changes it until Native pins ran
+pinned_ref=$(sed -n 's/^PIN_ASTERISK_REF="\(.*\)"$/\1/p' "$here/../../install/neopbx.sh")
+# release_dist BINARY [ASTERISK_RECIPE_REF]: its output, then "exit N"
 release_dist() {
-	REGISTRY_GET=$rd/registry FETCH_SOUNDS=$rd/sounds "$here/../release-dist.sh" "$1" "$rd/out-$(basename "$1")" 2>&1
+	ASTERISK_RECIPE_REF=${2:-$pinned_ref} REGISTRY_GET=$rd/registry FETCH_SOUNDS=$rd/sounds \
+		"$here/../release-dist.sh" "$1" "$rd/out-$(basename "$1")" 2>&1
 	echo "exit $?"
 }
+out=$(release_dist "$rd/good" 24.0.0-000000000000)
+if grep -q 'Run Native pins on main' <<<"$out" && grep -qx 'exit 1' <<<"$out"; then
+	pass "release-dist.sh refuses pins of another Asterisk recipe"
+else
+	fail "release-dist.sh took pins of another Asterisk recipe: $out"
+fi
 out=$(release_dist "$rd/old")
 if grep -q 'not version' <<<"$out" && grep -qx 'exit 1' <<<"$out"; then
 	pass "release-dist.sh refuses a binary of another version"

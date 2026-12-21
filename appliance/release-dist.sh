@@ -14,8 +14,9 @@
 #   (docker/asterisk/ref.sh), the one compose.yml names;
 # - sounds/ with the sound packs neopbx-server/prompts/packs.json locks.
 #
-# REGISTRY_GET replaces neopbx.sh's registry_get and FETCH_SOUNDS
-# docker/fetch-sounds.sh (the tests).
+# REGISTRY_GET replaces neopbx.sh's registry_get, FETCH_SOUNDS
+# docker/fetch-sounds.sh and ASTERISK_RECIPE_REF the ref docker/asterisk/ref.sh
+# prints (the tests).
 
 set -Eeuo pipefail
 
@@ -36,7 +37,7 @@ set -Eeuo pipefail
 trap - ERR
 
 version=$(tr -d '[:space:]' <"$repo/VERSION")
-ref=$("$repo/docker/asterisk/ref.sh")
+ref=${ASTERISK_RECIPE_REF:-$("$repo/docker/asterisk/ref.sh")}
 [ "$PIN_ASTERISK_REF" = "$ref" ] ||
 	fail "install/neopbx.sh pins Asterisk $PIN_ASTERISK_REF, but this checkout's recipe is $ref. Run Native pins on main, then tag the commit that has the new pins."
 [[ $PIN_ASTERISK_AMD64 =~ ^sha256:[0-9a-f]{64}$ ]] || fail "install/neopbx.sh pins no amd64 Asterisk tarball."
