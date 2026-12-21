@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -657,4 +658,92 @@ func TestNetworkSaveAppliesAndAsksForARestart(t *testing.T) {
 	if err != nil || !strings.Contains(string(raw), "5070") {
 		t.Errorf("the transports file does not carry the new port: %v", err)
 	}
+}
+
+// Two writes of themes at the same moment end in the refusal each would
+// get alone: a name another admin's create took in the meantime is 409
+// theme_name_taken, and picking a theme another admin deletes in the
+// meantime is 404 theme_not_found, with the appearance unchanged. On
+// SQLite every write waits for the one before, so only PostgreSQL can
+// run them at the same time.
+func TestThemeWritesAtTheSameTimeKeepTheirRefusals(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		if db.Dialect() != store.Postgres {
+			t.Skip("needs writers at the same time")
+		}
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		builtin := owner.do("GET", "/api/settings/appearance", nil).data()["builtin"].(map[string]any)
+		body := func(name string) map[string]any {
+			return map[string]any{"name": name, "light": builtin["light"], "dark": builtin["dark"]}
+		}
+		// hold runs a statement in a transaction of its own and keeps it
+		// open; the returned function commits it.
+		hold := func(query string, args ...any) func() {
+			ran, release, done := make(chan error, 1), make(chan struct{}), make(chan error, 1)
+			go func() {
+				done <- db.InTx(t.Context(), func(tx *store.Tx) error {
+					_, err := tx.Exec(t.Context(), query, args...)
+					ran <- err
+					if err != nil {
+						return err
+					}
+					<-release
+					return nil
+				})
+			}()
+			if err := <-ran; err != nil {
+				t.Fatal(err)
+			}
+			return func() {
+				close(release)
+				if err := <-done; err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		// waitsForLock returns once a statement waits for a row or index
+		// entry the held transaction has.
+		waitsForLock := func() {
+			for range 200 {
+				var n int
+				if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n); err != nil {
+					t.Fatal(err)
+				}
+				if n > 0 {
+					return
+				}
+				time.Sleep(25 * time.Millisecond)
+			}
+			t.Fatal("the request never waited for the held transaction")
+		}
+		send := func(method, path string, b map[string]any) chan answer {
+			out := make(chan answer, 1)
+			go func() { out <- owner.do(method, path, b) }()
+			return out
+		}
+
+		now := store.TimeValue(time.Now())
+		commit := hold(`INSERT INTO branding_themes (name, light, dark, created_at, updated_at) VALUES ('Harbour', '{}', '{}', ?, ?)`, now, now)
+		created := send("POST", "/api/settings/appearance/themes", body("harbour"))
+		waitsForLock()
+		commit()
+		if a := <-created; a.status != 409 || a.code() != "theme_name_taken" {
+			t.Errorf("a name taken at the same time: %d %s", a.status, a.raw)
+		}
+
+		id := owner.do("POST", "/api/settings/appearance/themes", body("Dock")).want(t, 201, "create").data()["id"].(string)
+		n, _ := strconv.ParseInt(id, 10, 64)
+		commit = hold(`DELETE FROM branding_themes WHERE id = ?`, n)
+		picked := send("PATCH", "/api/settings/appearance", map[string]any{"theme_id": id})
+		waitsForLock()
+		commit()
+		if a := <-picked; a.status != 404 || a.code() != "theme_not_found" {
+			t.Errorf("a theme deleted at the same time: %d %s", a.status, a.raw)
+		}
+		if got := owner.do("GET", "/api/settings/appearance", nil).data()["theme_id"]; got != nil {
+			t.Errorf("the appearance points at the deleted theme %v", got)
+		}
+	})
 }
