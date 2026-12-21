@@ -354,6 +354,7 @@ export function clearSession(): void {
 	resetHomeBadge();
 	session.user = null;
 	session.permissions = [];
+	session.grants = { everywhere: [], departments: [] };
 	session.access = null;
 	session.path = '';
 	session.isOwner = false;

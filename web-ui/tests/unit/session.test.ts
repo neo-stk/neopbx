@@ -2,8 +2,11 @@ import {
 	can,
 	canPanel,
 	canWrite,
+	canWriteEverywhere,
 	canWritePanel,
 	clearSession,
+	departmentsWith,
+	holdsIn,
 	sectionDenied,
 	session,
 	startRefusedFor,
@@ -162,6 +165,39 @@ describe('startSession', () => {
 			expect(urls().some((u) => u.includes('/console/language'))).toBe(false);
 			expect(localStorage.getItem('neopbx_lang')).toBe('en');
 		});
+	});
+});
+
+describe('where a permission holds (the bootstrap grants)', () => {
+	beforeEach(() => {
+		session.permissions = ['ringgroup.edit', 'account.create', 'extension.edit'];
+		session.isOwner = false;
+		session.access = null;
+		session.grants = {
+			everywhere: [],
+			departments: [
+				{ id: '2', name: 'Sales', permissions: ['account.create', 'extension.edit', 'ringgroup.edit'] },
+				{ id: '3', name: 'Support', permissions: ['ringgroup.edit'] }
+			]
+		};
+	});
+
+	test('a permission in every department of a membership is not one that reaches every department (#367)', () => {
+		expect(canWrite('ringgroup.edit')).toBe(true);
+		expect(canWriteEverywhere('ringgroup.edit')).toBe(false);
+		session.grants = { ...session.grants, everywhere: ['ringgroup.edit'] };
+		expect(canWriteEverywhere('ringgroup.edit')).toBe(true);
+	});
+
+	test('a permission holds in the departments that name it, or everywhere (#883)', () => {
+		expect(holdsIn('extension.edit', '2')).toBe(true);
+		expect(holdsIn('extension.edit', '3')).toBe(false);
+		session.grants = { ...session.grants, everywhere: ['extension.edit'] };
+		expect(holdsIn('extension.edit', '3')).toBe(true);
+	});
+
+	test('the departments where one may add an account, for a person who cannot list departments (#150)', () => {
+		expect(departmentsWith('account.create')).toEqual([{ id: '2', name: 'Sales' }]);
 	});
 });
 
