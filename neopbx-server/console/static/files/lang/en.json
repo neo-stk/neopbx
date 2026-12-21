@@ -1798,7 +1798,7 @@
     "enabled": "On",
     "enabled_hint": "Off takes the bridge out of Asterisk until you turn it on again.",
     "exposed": "Numbers the other side reaches",
-    "exposed_hint": "Internal numbers and ranges such as 200-299,301. Empty reaches extensions, ring groups, queues, IVR menus and call flows. Paging groups, voicemail and all other numbers only when listed here.",
+    "exposed_hint": "Internal numbers and ranges such as 200-299,301. Empty reaches extensions, ring groups, queues, IVR menus and call flows. Paging groups, shared voicemail boxes and all other numbers are reached only when listed here. Codes that start with * never cross a bridge.",
     "exposed_invalid": "Use numbers and ranges such as 200-299,301.",
     "host": "Other server",
     "host_hint": "The host name or IP address of the other server.",

@@ -1798,7 +1798,7 @@
     "enabled": "Açık",
     "enabled_hint": "Kapalı, köprüyü sen yeniden açana kadar Asterisk'ten çıkarır.",
     "exposed": "Diğer tarafın ulaştığı numaralar",
-    "exposed_hint": "200-299,301 gibi dahili numaralar ve aralıklar. Boş bırakılırsa dahili hatlara, çalma gruplarına, kuyruklara, sesli menülere ve çağrı akışlarına ulaşılır. Anons gruplarına, sesli postaya ve diğer tüm numaralara yalnızca burada yazılıysa ulaşılır.",
+    "exposed_hint": "200-299,301 gibi dahili numaralar ve aralıklar. Boş bırakılırsa dahili hatlara, çalma gruplarına, kuyruklara, sesli menülere ve çağrı akışlarına ulaşılır. Anons gruplarına, paylaşılan sesli posta kutularına ve diğer tüm numaralara yalnızca burada yazılıysa ulaşılır. * ile başlayan kodlar köprüden hiç geçmez.",
     "exposed_invalid": "200-299,301 gibi numaralar ve aralıklar kullan.",
     "host": "Diğer sunucu",
     "host_hint": "Diğer sunucunun ana bilgisayar adı ya da IP adresi.",

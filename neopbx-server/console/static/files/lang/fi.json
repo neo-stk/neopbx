@@ -1798,7 +1798,7 @@
     "enabled": "Käytössä",
     "enabled_hint": "Pois ottaa sillan pois Asteriskista, kunnes otat sen taas käyttöön.",
     "exposed": "Numerot, jotka toinen puoli tavoittaa",
-    "exposed_hint": "Sisäiset numerot ja välit, kuten 200-299,301. Tyhjä tavoittaa alanumerot, soittoryhmät, jonot, puhevalikot ja puhelunkulut. Kuulutusryhmät, vastaajan ja kaikki muut numerot vain, kun ne on lueteltu tässä.",
+    "exposed_hint": "Sisäiset numerot ja välit, kuten 200-299,301. Tyhjä tavoittaa alanumerot, soittoryhmät, jonot, puhevalikot ja puhelunkulut. Kuulutusryhmät, jaetut vastaajat ja kaikki muut numerot tavoitetaan vain, kun ne on lueteltu tässä. *-alkuiset koodit eivät koskaan ylitä siltaa.",
     "exposed_invalid": "Käytä numeroita ja välejä, kuten 200-299,301.",
     "host": "Toinen palvelin",
     "host_hint": "Toisen palvelimen isäntänimi tai IP-osoite.",

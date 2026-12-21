@@ -1798,7 +1798,7 @@
     "enabled": "Aan",
     "enabled_hint": "Uit haalt de brug uit Asterisk tot je hem weer aanzet.",
     "exposed": "Nummers die de andere kant bereikt",
-    "exposed_hint": "Interne nummers en reeksen zoals 200-299,301. Leeg bereikt toestelnummers, belgroepen, wachtrijen, keuzemenu's en gespreksstromen. Omroepgroepen, voicemail en alle andere nummers alleen als ze hier staan.",
+    "exposed_hint": "Interne nummers en reeksen zoals 200-299,301. Leeg bereikt toestelnummers, belgroepen, wachtrijen, keuzemenu's en gespreksstromen. Omroepgroepen, gedeelde voicemailboxen en alle andere nummers worden alleen bereikt als ze hier staan. Codes die met * beginnen, gaan nooit over een brug.",
     "exposed_invalid": "Gebruik nummers en reeksen zoals 200-299,301.",
     "host": "Andere server",
     "host_hint": "De hostnaam of het IP-adres van de andere server.",

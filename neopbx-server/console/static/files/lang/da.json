@@ -1798,7 +1798,7 @@
     "enabled": "Til",
     "enabled_hint": "Fra tager broen ud af Asterisk, indtil du slår den til igen.",
     "exposed": "Numre, den anden side når",
-    "exposed_hint": "Interne numre og intervaller som 200-299,301. Tomt når lokalnumre, ringegrupper, køer, telefonmenuer og opkaldsforløb. Personsøgningsgrupper, telefonsvarer og alle andre numre kun, når de står her.",
+    "exposed_hint": "Interne numre og intervaller som 200-299,301. Tomt når lokalnumre, ringegrupper, køer, telefonmenuer og opkaldsforløb. Personsøgningsgrupper, delte telefonsvarere og alle andre numre kan kun nås, når de står her. Koder, der starter med *, går aldrig over en bro.",
     "exposed_invalid": "Brug numre og intervaller som 200-299,301.",
     "host": "Anden server",
     "host_hint": "Den anden servers værtsnavn eller IP-adresse.",

@@ -1798,7 +1798,7 @@
     "enabled": "Be",
     "enabled_hint": "A kikapcsolás kiveszi a hidat az Asteriskből, amíg újra be nem kapcsolod.",
     "exposed": "A másik oldal által elérhető számok",
-    "exposed_hint": "Belső számok és tartományok, például 200-299,301. Üresen a mellékeket, csengetési csoportokat, várólistákat, hangmenüket és hívásfolyamokat éri el. Hangosbemondó csoportokat, hangpostát és minden más számot csak akkor, ha itt szerepelnek.",
+    "exposed_hint": "Belső számok és tartományok, például 200-299,301. Üresen a mellékeket, csengetési csoportokat, várólistákat, hangmenüket és hívásfolyamokat éri el. A hangosbemondó csoportok, a megosztott hangpostafiókok és minden más szám csak akkor érhető el, ha itt szerepel. A *-gal kezdődő kódok soha nem mennek át hídon.",
     "exposed_invalid": "Használj számokat és tartományokat, például 200-299,301.",
     "host": "Másik szerver",
     "host_hint": "A másik szerver gépneve vagy IP-címe.",

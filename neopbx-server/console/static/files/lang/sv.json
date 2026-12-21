@@ -1798,7 +1798,7 @@
     "enabled": "På",
     "enabled_hint": "Av tar bort bryggan ur Asterisk tills du slår på den igen.",
     "exposed": "Nummer som den andra sidan når",
-    "exposed_hint": "Interna nummer och intervall som 200-299,301. Tomt når anknytningar, ringgrupper, köer, röstmenyer och samtalsflöden. Personsökningsgrupper, röstbrevlåda och alla andra nummer bara när de står här.",
+    "exposed_hint": "Interna nummer och intervall som 200-299,301. Tomt når anknytningar, ringgrupper, köer, röstmenyer och samtalsflöden. Personsökningsgrupper, delade röstbrevlådor och alla andra nummer nås bara när de står här. Koder som börjar med * går aldrig över en brygga.",
     "exposed_invalid": "Använd nummer och intervall som 200-299,301.",
     "host": "Annan server",
     "host_hint": "Den andra serverns värdnamn eller IP-adress.",

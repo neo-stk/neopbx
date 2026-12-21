@@ -1798,7 +1798,7 @@
     "enabled": "An",
     "enabled_hint": "Aus nimmt die Brücke aus Asterisk heraus, bis du sie wieder einschaltest.",
     "exposed": "Nummern, die die andere Seite erreicht",
-    "exposed_hint": "Interne Nummern und Bereiche wie 200-299,301. Leer erreicht Nebenstellen, Ringgruppen, Warteschlangen, Sprachmenüs und Anrufabläufe. Durchsagegruppen, Mailbox und alle anderen Nummern nur, wenn sie hier stehen.",
+    "exposed_hint": "Interne Nummern und Bereiche wie 200-299,301. Leer erreicht Nebenstellen, Ringgruppen, Warteschlangen, Sprachmenüs und Anrufabläufe. Durchsagegruppen, gemeinsame Mailboxen und alle anderen Nummern erreicht die Gegenseite nur, wenn sie hier stehen. Codes, die mit * beginnen, gehen nie über eine Brücke.",
     "exposed_invalid": "Nutz Nummern und Bereiche wie 200-299,301.",
     "host": "Anderer Server",
     "host_hint": "Der Hostname oder die IP-Adresse des anderen Servers.",

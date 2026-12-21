@@ -1798,7 +1798,7 @@
     "enabled": "Bật",
     "enabled_hint": "Tắt sẽ gỡ cầu nối khỏi Asterisk cho tới khi bạn bật lại.",
     "exposed": "Các số bên kia gọi tới được",
-    "exposed_hint": "Số nội bộ và khoảng như 200-299,301. Để trống thì tới được máy nhánh, nhóm đổ chuông, hàng đợi, menu IVR và luồng cuộc gọi. Nhóm phát thanh, thư thoại và mọi số khác chỉ khi được liệt kê ở đây.",
+    "exposed_hint": "Số nội bộ và khoảng như 200-299,301. Để trống thì tới được máy nhánh, nhóm đổ chuông, hàng đợi, menu IVR và luồng cuộc gọi. Nhóm phát thanh, hộp thư thoại dùng chung và mọi số khác chỉ tới được khi được liệt kê ở đây. Mã bắt đầu bằng * không bao giờ đi qua cầu nối.",
     "exposed_invalid": "Dùng các số và khoảng như 200-299,301.",
     "host": "Máy chủ kia",
     "host_hint": "Tên máy chủ hoặc địa chỉ IP của máy chủ kia.",

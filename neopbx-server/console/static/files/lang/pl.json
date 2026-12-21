@@ -1798,7 +1798,7 @@
     "enabled": "Włączony",
     "enabled_hint": "Wyłączony usuwa most z Asteriska, dopóki go znów nie włączysz.",
     "exposed": "Numery osiągalne z drugiej strony",
-    "exposed_hint": "Numery wewnętrzne i zakresy, np. 200-299,301. Puste dociera do numerów wewnętrznych, grup dzwonienia, kolejek, menu IVR i przepływów połączeń. Do grup przywoławczych, poczty głosowej i wszystkich innych numerów tylko wtedy, gdy są tu wpisane.",
+    "exposed_hint": "Numery wewnętrzne i zakresy, np. 200-299,301. Puste dociera do numerów wewnętrznych, grup dzwonienia, kolejek, menu IVR i przepływów połączeń. Do grup przywoławczych, współdzielonych skrzynek poczty głosowej i wszystkich innych numerów można dodzwonić się tylko wtedy, gdy są tu wpisane. Kody zaczynające się od * nigdy nie przechodzą przez most.",
     "exposed_invalid": "Użyj numerów i zakresów, np. 200-299,301.",
     "host": "Drugi serwer",
     "host_hint": "Nazwa hosta lub adres IP drugiego serwera.",

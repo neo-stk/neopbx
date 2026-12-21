@@ -1798,7 +1798,7 @@
     "enabled": "Activado",
     "enabled_hint": "Desactivado saca el puente de Asterisk hasta que lo vuelvas a activar.",
     "exposed": "Números que alcanza el otro lado",
-    "exposed_hint": "Números internos y rangos como 200-299,301. Vacío alcanza extensiones, grupos de timbrado, colas, menús de voz y flujos de llamada. Grupos de megafonía, buzón de voz y los demás números solo si están en esta lista.",
+    "exposed_hint": "Números internos y rangos como 200-299,301. Vacío alcanza extensiones, grupos de timbrado, colas, menús de voz y flujos de llamada. Los grupos de megafonía, los buzones de voz compartidos y los demás números se alcanzan solo si están en esta lista. Los códigos que empiezan por * nunca cruzan un puente.",
     "exposed_invalid": "Usa números y rangos como 200-299,301.",
     "host": "Otro servidor",
     "host_hint": "El nombre de host o la dirección IP del otro servidor.",

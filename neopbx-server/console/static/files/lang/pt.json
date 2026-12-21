@@ -1798,7 +1798,7 @@
     "enabled": "Ligada",
     "enabled_hint": "Desligada retira a ponte do Asterisk até a voltar a ligar.",
     "exposed": "Números que o outro lado alcança",
-    "exposed_hint": "Números internos e intervalos como 200-299,301. Vazio alcança ramais, grupos de toque, filas, menus de voz e fluxos de chamada. Grupos de aviso, correio de voz e todos os outros números só quando estão nesta lista.",
+    "exposed_hint": "Números internos e intervalos como 200-299,301. Vazio alcança ramais, grupos de toque, filas, menus de voz e fluxos de chamada. Os grupos de aviso, as caixas de correio de voz partilhadas e todos os outros números só são alcançados quando estão nesta lista. Os códigos que começam por * nunca atravessam uma ponte.",
     "exposed_invalid": "Use números e intervalos como 200-299,301.",
     "host": "Outro servidor",
     "host_hint": "O nome de anfitrião ou o endereço IP do outro servidor.",

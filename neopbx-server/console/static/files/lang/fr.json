@@ -1798,7 +1798,7 @@
     "enabled": "Activé",
     "enabled_hint": "Désactivé retire le pont d'Asterisk jusqu'à ce que vous le réactiviez.",
     "exposed": "Numéros joignables depuis l'autre côté",
-    "exposed_hint": "Numéros internes et plages comme 200-299,301. Vide atteint les postes, groupes d'appel, files d'attente, menus vocaux et flux d'appels. Groupes de diffusion, messagerie vocale et tous les autres numéros seulement s'ils figurent ici.",
+    "exposed_hint": "Numéros internes et plages comme 200-299,301. Vide atteint les postes, groupes d'appel, files d'attente, menus vocaux et flux d'appels. Les groupes de diffusion, les boîtes vocales partagées et tous les autres numéros ne sont joints que s'ils figurent ici. Les codes qui commencent par * ne traversent jamais un pont.",
     "exposed_invalid": "Utilisez des numéros et des plages comme 200-299,301.",
     "host": "Autre serveur",
     "host_hint": "Le nom d'hôte ou l'adresse IP de l'autre serveur.",

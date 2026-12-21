@@ -1798,7 +1798,7 @@
     "enabled": "Pornită",
     "enabled_hint": "Oprită scoate puntea din Asterisk până o pornești din nou.",
     "exposed": "Numere la care ajunge cealaltă parte",
-    "exposed_hint": "Numere interne și intervale ca 200-299,301. Gol ajunge la extensii, grupuri de apel, cozi, meniuri IVR și fluxuri de apel. La grupuri de anunț, mesagerie vocală și orice alt număr doar dacă sunt trecute aici.",
+    "exposed_hint": "Numere interne și intervale ca 200-299,301. Gol ajunge la extensii, grupuri de apel, cozi, meniuri IVR și fluxuri de apel. Grupurile de anunț, căsuțele vocale partajate și orice alt număr pot fi apelate doar dacă sunt trecute aici. Codurile care încep cu * nu trec niciodată printr-o punte.",
     "exposed_invalid": "Folosește numere și intervale ca 200-299,301.",
     "host": "Celălalt server",
     "host_hint": "Numele de gazdă sau adresa IP a celuilalt server.",

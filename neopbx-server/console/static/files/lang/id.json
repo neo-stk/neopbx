@@ -1798,7 +1798,7 @@
     "enabled": "Aktif",
     "enabled_hint": "Mati mengeluarkan jembatan dari Asterisk sampai Anda menyalakannya lagi.",
     "exposed": "Nomor yang dijangkau sisi lain",
-    "exposed_hint": "Nomor internal dan rentang seperti 200-299,301. Kosong menjangkau ekstensi, grup dering, antrean, menu IVR, dan alur panggilan. Grup pengumuman, pesan suara, dan semua nomor lain hanya jika tercantum di sini.",
+    "exposed_hint": "Nomor internal dan rentang seperti 200-299,301. Kosong menjangkau ekstensi, grup dering, antrean, menu IVR, dan alur panggilan. Grup pengumuman, kotak pesan suara bersama, dan semua nomor lain hanya terjangkau jika tercantum di sini. Kode yang diawali * tidak pernah melewati jembatan.",
     "exposed_invalid": "Gunakan nomor dan rentang seperti 200-299,301.",
     "host": "Server lain",
     "host_hint": "Nama host atau alamat IP server lain.",

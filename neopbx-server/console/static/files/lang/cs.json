@@ -1798,7 +1798,7 @@
     "enabled": "Zapnuto",
     "enabled_hint": "Vypnuto vyřadí most z Asterisku, dokud ho znovu nezapneš.",
     "exposed": "Čísla, na která se dovolá druhá strana",
-    "exposed_hint": "Interní čísla a rozsahy jako 200-299,301. Prázdné se dovolá na linky, vyzváněcí skupiny, fronty, hlasové nabídky a toky hovorů. Hlásicí skupiny, hlasovou schránku a všechna ostatní čísla jen tehdy, když jsou uvedena zde.",
+    "exposed_hint": "Interní čísla a rozsahy jako 200-299,301. Prázdné se dovolá na linky, vyzváněcí skupiny, fronty, hlasové nabídky a toky hovorů. Na hlásicí skupiny, sdílené hlasové schránky a všechna ostatní čísla se dovolá jen tehdy, když jsou uvedena zde. Kódy začínající * přes most nikdy neprojdou.",
     "exposed_invalid": "Použij čísla a rozsahy jako 200-299,301.",
     "host": "Druhý server",
     "host_hint": "Název hostitele nebo IP adresa druhého serveru.",
