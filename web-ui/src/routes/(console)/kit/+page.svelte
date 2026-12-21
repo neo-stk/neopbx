@@ -10,6 +10,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import CallerKit from '#lib/caller/CallerKit.svelte';
+	import GroupMapEditor from '#lib/identity/GroupMapEditor.svelte';
+	import type { RuleRow } from '#lib/identity/identity.ts';
 	import '#lib/caller/tokens.css';
 	import { formatBytes, formatDuration, formatNumber, formatPercent } from '#lib/i18n/format.ts';
 	import Avatar from '#lib/ui/Avatar.svelte';
@@ -167,6 +169,12 @@
 		sheets: 'Sheets and dialogs',
 		moreFields: 'More fields',
 		forms: 'Save bar, status, danger zone',
+		groupMap: 'Group map of a provider or the directory',
+		mapEmpty: 'No rules',
+		mapRules: 'Rules',
+		mapSystem: 'A rule for a system role',
+		mapIncomplete: 'Incomplete rules',
+		mapDisabled: 'Disabled',
 		feedback: 'Toasts, notices, states',
 		disclosure: 'Disclosure',
 		paginationBar: 'Pagination bar',
@@ -573,6 +581,42 @@
 		void document.fonts.ready.then(() => (undo = mirrorStates()));
 		return () => undo?.();
 	});
+
+	/* ── Group map samples ── */
+
+	const mapRoles = [
+		{ value: 'system_admin', label: 'Administrator' },
+		{ value: 'manager', label: 'Manager' },
+		{ value: 'agent', label: 'Agent' }
+	];
+	const mapDepartments = [
+		{ value: '1', label: 'Reception' },
+		{ value: '2', label: 'Support' }
+	];
+	const mapSystemRoles = ['system_admin'];
+	const mapStates: { label: string; rows: RuleRow[]; disabled?: boolean }[] = $state([
+		{ label: S.mapEmpty, rows: [] },
+		{
+			label: S.mapRules,
+			rows: [
+				{ group: 'phone-support', role: 'agent', department_id: '2' },
+				{ group: 'phone-leads', role: 'manager', department_id: '1' }
+			]
+		},
+		{ label: S.mapSystem, rows: [{ group: 'phone-admins', role: 'system_admin', department_id: '' }] },
+		{
+			label: S.mapIncomplete,
+			rows: [
+				{ group: '', role: 'agent', department_id: '2' },
+				{ group: 'phone-night', role: 'agent', department_id: '' }
+			]
+		},
+		{
+			label: S.mapDisabled,
+			rows: [{ group: 'phone-support', role: 'agent', department_id: '2' }],
+			disabled: true
+		}
+	]);
 
 	/* ── Table samples ── */
 
@@ -1267,6 +1311,24 @@
 				]}
 			/>
 		</div>
+	</section>
+
+	<section class="kit-section" id="x-group-map">
+		<h2>{S.groupMap}</h2>
+		{#each mapStates as sample, i (i)}
+			<h3 class="kit-h3">{sample.label}</h3>
+			<div class="kit-stack">
+				<GroupMapEditor
+					id="kit-group-map-{i}"
+					rows={sample.rows}
+					roles={mapRoles}
+					departments={mapDepartments}
+					systemRoles={mapSystemRoles}
+					disabled={sample.disabled}
+					onchange={(rows) => (sample.rows = rows)}
+				/>
+			</div>
+		{/each}
 	</section>
 
 	<section class="kit-section" id="x-feedback">
