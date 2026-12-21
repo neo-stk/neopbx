@@ -447,6 +447,9 @@ type Call struct {
 	// bridgeMOH is set while music on hold plays into the bridge, to a
 	// party that waits for a transfer target.
 	bridgeMOH bool
+	// ringingTone is set while Asterisk plays the ringing tone into the
+	// call of a caller who was up already (RingCaller).
+	ringingTone bool
 	// holder is the leg that put the call on hold through the API: it is
 	// out of the bridge and the others hear music.
 	holder *Leg

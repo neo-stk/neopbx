@@ -140,6 +140,11 @@ transaction layer, dialogs and digest authentication. The farm builds its phones
 offer and answer, hold, REFER and NOTIFY, Replaces, SUBSCRIBE, and its own RTP sender and
 receiver with G.711. SRTP packets are protected and checked with pion/srtp v3 (MIT).
 
+sipgo v1.7.4 and v1.7.5 mark a client transaction done before they set its error when it is
+terminated. A phone that closes while a CANCEL of its call waits for an answer ends that
+transaction, and sipgo then reads the status code of an answer that is not there. The farm takes
+that one panic while the phone is stopping and ends the call (`sipgoWaitAnswer` in `call.go`).
+
 The plan named [diago](https://github.com/emiago/diago) for media. A spike with v0.42.2 found:
 
 - It plays and records audio streams well, but the farm needs to break the audio path on purpose
