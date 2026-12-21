@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Un cont cu acest nume se conectează în alt mod. Întreabă un administrator.",
     "fix_marked": "Unele valori nu sunt încă bune. Sunt marcate pe pagină.",
     "fresh_sign_in_days": "Autentificare din nou la furnizor după (zile)",
-    "fresh_sign_in_days_hint": "0 înseamnă oprit. Serverul nu poate întreba furnizorul dacă o persoană mai există, așa că setează-l când oamenii pot pleca: cheile de acces, sesiunile, autentificările din aplicație și tokenurile API se opresc după atâtea zile de la ultima autentificare la furnizor, până se autentifică acolo din nou.",
+    "fresh_sign_in_days_hint": "0 înseamnă oprit. Un număr se aplică la salvare: conturile a căror ultimă autentificare la furnizor este mai veche de atâtea zile pierd imediat cheile de acces, sesiunile, autentificările din aplicație și tokenurile API, până se autentifică acolo din nou. Serverul nu poate întreba furnizorul dacă o persoană mai există, așa că setează-l când oamenii pot pleca.",
     "fresh_sign_in_days_invalid": "Scrie un număr întreg de la 0 la 3650.",
     "group_base_dn": "DN de bază al grupurilor",
     "group_base_dn_help": "Unde se caută grupurile. Gol: DN-ul de bază.",

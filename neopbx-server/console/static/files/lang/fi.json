@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Tämänniminen tili kirjautuu toisella tavalla. Kysy ylläpitäjältä.",
     "fix_marked": "Jotkin arvot eivät vielä ole oikein. Ne on merkitty sivulle.",
     "fresh_sign_in_days": "Kirjaudu palveluntarjoajalla uudelleen (päivän) jälkeen",
-    "fresh_sign_in_days_hint": "0 on pois päältä. Palvelin ei voi kysyä palveluntarjoajalta, onko henkilö yhä olemassa, joten aseta tämä, jos ihmisiä voi lähteä: heidän pääsyavaimensa, istuntonsa, sovelluskirjautumisensa ja API-tunnuksensa lakkaavat toimimasta näin monen päivän päästä viimeisestä kirjautumisesta palveluntarjoajalla, kunnes he kirjautuvat siellä uudelleen.",
+    "fresh_sign_in_days_hint": "0 on pois päältä. Luku tulee voimaan heti tallennettaessa: tilit, joiden viimeisin kirjautuminen palveluntarjoajalla on vanhempi kuin näin monta päivää, menettävät heti pääsyavaimensa, istuntonsa, sovelluskirjautumisensa ja API-tunnuksensa, kunnes henkilöt kirjautuvat siellä uudelleen. Palvelin ei voi kysyä palveluntarjoajalta, onko henkilö yhä olemassa, joten aseta tämä, jos ihmisiä voi lähteä.",
     "fresh_sign_in_days_invalid": "Kirjoita kokonaisluku väliltä 0–3650.",
     "group_base_dn": "Ryhmien perus-DN",
     "group_base_dn_help": "Mistä ryhmiä haetaan. Tyhjä: perus-DN.",

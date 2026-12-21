@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Một tài khoản có tên này đăng nhập theo cách khác. Hãy hỏi quản trị viên.",
     "fix_marked": "Một số giá trị chưa đúng. Chúng đã được đánh dấu trên trang.",
     "fresh_sign_in_days": "Đăng nhập lại ở nhà cung cấp sau (ngày)",
-    "fresh_sign_in_days_hint": "0 là tắt. Máy chủ không thể hỏi nhà cung cấp xem một người còn ở đó không, nên hãy đặt khi mọi người có thể rời đi: khóa truy cập, phiên, đăng nhập ứng dụng và token API của họ dừng sau chừng ấy ngày kể từ lần đăng nhập cuối ở nhà cung cấp, cho đến khi họ đăng nhập lại ở đó.",
+    "fresh_sign_in_days_hint": "0 là tắt. Con số có hiệu lực ngay khi lưu: các tài khoản có lần đăng nhập cuối ở nhà cung cấp cũ hơn chừng ấy ngày sẽ mất ngay khóa truy cập, phiên, đăng nhập ứng dụng và token API, cho đến khi họ đăng nhập lại ở đó. Máy chủ không thể hỏi nhà cung cấp xem một người còn ở đó không, nên hãy đặt khi mọi người có thể rời đi.",
     "fresh_sign_in_days_invalid": "Nhập một số nguyên từ 0 đến 3650.",
     "group_base_dn": "DN gốc của nhóm",
     "group_base_dn_help": "Nơi tìm nhóm. Để trống: DN gốc.",

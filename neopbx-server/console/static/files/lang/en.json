@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "An account with this name signs in another way. Ask an administrator.",
     "fix_marked": "Some values are not right yet. They are marked on the page.",
     "fresh_sign_in_days": "Sign in at the provider again after (days)",
-    "fresh_sign_in_days_hint": "0 is off. The server cannot ask a provider whether a person is still there, so set it when people can leave: their passkeys, sessions, app sign-ins and API tokens stop this many days after their last sign-in at the provider, until they sign in there again.",
+    "fresh_sign_in_days_hint": "0 is off. A number applies at once when you save: accounts whose last sign-in at the provider is older than this many days lose their passkeys, sessions, app sign-ins and API tokens until they sign in there again. The server cannot ask a provider whether a person is still there, so set it when people can leave.",
     "fresh_sign_in_days_invalid": "Type a whole number from 0 to 3650.",
     "group_base_dn": "Group base DN",
     "group_base_dn_help": "Where groups are searched. Empty: the base DN.",

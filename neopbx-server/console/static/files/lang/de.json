@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Ein Konto mit diesem Namen meldet sich auf andere Weise an. Frag eine Administratorin oder einen Administrator.",
     "fix_marked": "Einige Werte stimmen noch nicht. Die Seite markiert sie.",
     "fresh_sign_in_days": "Wieder beim Anbieter anmelden nach (Tagen)",
-    "fresh_sign_in_days_hint": "0 ist aus. Der Server kann einen Anbieter nicht fragen, ob es eine Person noch gibt. Setz es also, wenn Leute gehen können: Deren Passkeys, Sitzungen, App-Anmeldungen und API-Tokens enden so viele Tage nach ihrer letzten Anmeldung beim Anbieter, bis sie sich dort wieder anmelden.",
+    "fresh_sign_in_days_hint": "0 ist aus. Eine Zahl gilt sofort mit dem Speichern: Konten, deren letzte Anmeldung beim Anbieter länger als so viele Tage her ist, verlieren Passkeys, Sitzungen, App-Anmeldungen und API-Tokens, bis sie sich dort wieder anmelden. Der Server kann einen Anbieter nicht fragen, ob es eine Person noch gibt. Setz es also, wenn Leute gehen können.",
     "fresh_sign_in_days_invalid": "Gib eine ganze Zahl von 0 bis 3650 ein.",
     "group_base_dn": "Basis-DN der Gruppen",
     "group_base_dn_help": "Wo nach Gruppen gesucht wird. Leer: die Basis-DN.",

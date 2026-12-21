@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Bu adlı bir hesap başka bir yolla oturum açıyor. Bir yöneticiye sor.",
     "fix_marked": "Bazı değerler henüz doğru değil. Sayfada işaretlendiler.",
     "fresh_sign_in_days": "Sağlayıcıda yeniden oturum açma süresi (gün)",
-    "fresh_sign_in_days_hint": "0 kapalıdır. Sunucu bir sağlayıcıya bir kişinin hâlâ orada olup olmadığını soramaz; bu yüzden insanlar ayrılabiliyorsa ayarla: geçiş anahtarları, oturumları, uygulama girişleri ve API belirteçleri sağlayıcıdaki son oturum açmalarından bu kadar gün sonra, orada yeniden oturum açana kadar durur.",
+    "fresh_sign_in_days_hint": "0 kapalıdır. Sayı kaydedilince hemen uygulanır: sağlayıcıdaki son oturum açmaları bu kadar günden eski olan hesapların geçiş anahtarları, oturumları, uygulama girişleri ve API belirteçleri hemen durur; orada yeniden oturum açana kadar. Sunucu bir sağlayıcıya bir kişinin hâlâ orada olup olmadığını soramaz; bu yüzden insanlar ayrılabiliyorsa ayarla.",
     "fresh_sign_in_days_invalid": "0 ile 3650 arasında bir tam sayı yaz.",
     "group_base_dn": "Grupların temel DN'si",
     "group_base_dn_help": "Grupların arandığı yer. Boş: temel DN.",

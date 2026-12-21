@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Konto o tej nazwie loguje się w inny sposób. Zapytaj administratora.",
     "fix_marked": "Niektóre wartości nie są jeszcze poprawne. Są zaznaczone na stronie.",
     "fresh_sign_in_days": "Ponowne logowanie u dostawcy po (dniach)",
-    "fresh_sign_in_days_hint": "0 oznacza wyłączone. Serwer nie może zapytać dostawcy, czy dana osoba wciąż istnieje, więc ustaw to, gdy ludzie mogą odejść: ich klucze dostępu, sesje, logowania w aplikacji i tokeny API przestają działać po tylu dniach od ostatniego logowania u dostawcy, dopóki nie zalogują się tam ponownie.",
+    "fresh_sign_in_days_hint": "0 oznacza wyłączone. Liczba działa od razu po zapisaniu: konta, których ostatnie logowanie u dostawcy było dawniej niż tyle dni temu, od razu tracą klucze dostępu, sesje, logowania w aplikacji i tokeny API, dopóki nie zalogują się tam ponownie. Serwer nie może zapytać dostawcy, czy dana osoba wciąż istnieje, więc ustaw to, gdy ludzie mogą odejść.",
     "fresh_sign_in_days_invalid": "Wpisz liczbę całkowitą od 0 do 3650.",
     "group_base_dn": "Bazowy DN grup",
     "group_base_dn_help": "Gdzie szukać grup. Puste: bazowy DN.",

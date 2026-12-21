@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "En konto med dette navn logger ind på en anden måde. Spørg en administrator.",
     "fix_marked": "Nogle værdier er ikke rigtige endnu. De er markeret på siden.",
     "fresh_sign_in_days": "Log ind hos udbyderen igen efter (dage)",
-    "fresh_sign_in_days_hint": "0 er slået fra. Serveren kan ikke spørge en udbyder, om en person stadig findes, så sæt den, når folk kan forlade jer: deres adgangsnøgler, sessioner, app-logins og API-tokens stopper så mange dage efter deres sidste login hos udbyderen, indtil de logger ind der igen.",
+    "fresh_sign_in_days_hint": "0 er slået fra. Et tal gælder med det samme, når du gemmer: kontoer, hvis seneste login hos udbyderen er ældre end så mange dage, mister straks adgangsnøgler, sessioner, app-logins og API-tokens, indtil de logger ind der igen. Serveren kan ikke spørge en udbyder, om en person stadig findes, så sæt den, når folk kan forlade jer.",
     "fresh_sign_in_days_invalid": "Skriv et helt tal fra 0 til 3650.",
     "group_base_dn": "Basis-DN for grupper",
     "group_base_dn_help": "Hvor der søges efter grupper. Tom: basis-DN'en.",

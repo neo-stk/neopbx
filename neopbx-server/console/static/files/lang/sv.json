@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Ett konto med det här namnet loggar in på ett annat sätt. Fråga en administratör.",
     "fix_marked": "Några värden stämmer inte än. De är markerade på sidan.",
     "fresh_sign_in_days": "Logga in hos leverantören igen efter (dagar)",
-    "fresh_sign_in_days_hint": "0 är av. Servern kan inte fråga en leverantör om en person finns kvar, så ställ in det när folk kan sluta: deras nycklar, sessioner, appinloggningar och API-token slutar fungera så många dagar efter deras senaste inloggning hos leverantören, tills de loggar in där igen.",
+    "fresh_sign_in_days_hint": "0 är av. Ett tal gäller direkt när du sparar: konton vars senaste inloggning hos leverantören är äldre än så många dagar förlorar på en gång sina nycklar, sessioner, appinloggningar och API-token, tills de loggar in där igen. Servern kan inte fråga en leverantör om en person finns kvar, så ställ in det när folk kan sluta.",
     "fresh_sign_in_days_invalid": "Skriv ett heltal från 0 till 3650.",
     "group_base_dn": "Bas-DN för grupper",
     "group_base_dn_help": "Var grupper söks. Tomt: bas-DN:t.",

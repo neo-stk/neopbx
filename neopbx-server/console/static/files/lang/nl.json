@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Een account met deze naam meldt zich op een andere manier aan. Vraag het een beheerder.",
     "fix_marked": "Sommige waarden kloppen nog niet. Ze zijn op de pagina gemarkeerd.",
     "fresh_sign_in_days": "Opnieuw aanmelden bij de provider na (dagen)",
-    "fresh_sign_in_days_hint": "0 is uit. De server kan een provider niet vragen of iemand er nog is, dus zet het als mensen kunnen vertrekken: hun passkeys, sessies, app-aanmeldingen en API-tokens stoppen zoveel dagen na hun laatste aanmelding bij de provider, tot ze daar opnieuw aanmelden.",
+    "fresh_sign_in_days_hint": "0 is uit. Een getal geldt meteen bij het opslaan: accounts waarvan de laatste aanmelding bij de provider langer dan zoveel dagen geleden is, verliezen direct hun passkeys, sessies, app-aanmeldingen en API-tokens, tot ze daar opnieuw aanmelden. De server kan een provider niet vragen of iemand er nog is, dus zet het als mensen kunnen vertrekken.",
     "fresh_sign_in_days_invalid": "Typ een geheel getal van 0 tot 3650.",
     "group_base_dn": "Basis-DN van de groepen",
     "group_base_dn_help": "Waar naar groepen wordt gezocht. Leeg: de basis-DN.",

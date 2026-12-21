@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Az ilyen nevű fiók másképp jelentkezik be. Kérdezz meg egy rendszergazdát.",
     "fix_marked": "Néhány érték még nem jó. Az oldalon meg vannak jelölve.",
     "fresh_sign_in_days": "Újra bejelentkezés a szolgáltatónál ennyi idő után (nap)",
-    "fresh_sign_in_days_hint": "A 0 kikapcsolja. A szerver nem kérdezheti meg a szolgáltatót, hogy egy személy megvan-e még, ezért állítsd be, ha emberek távozhatnak: a jelszókulcsaik, munkameneteik, alkalmazásbeli bejelentkezéseik és API-tokenjeik ennyi nappal a szolgáltatónál történt utolsó bejelentkezésük után leállnak, amíg ott újra be nem jelentkeznek.",
+    "fresh_sign_in_days_hint": "A 0 kikapcsolja. A szám mentéskor azonnal érvénybe lép: azok a fiókok, amelyek utolsó bejelentkezése a szolgáltatónál régebbi ennyi napnál, azonnal elveszítik a jelszókulcsaikat, munkameneteiket, alkalmazásbeli bejelentkezéseiket és API-tokenjeiket, amíg ott újra be nem jelentkeznek. A szerver nem kérdezheti meg a szolgáltatót, hogy egy személy megvan-e még, ezért állítsd be, ha emberek távozhatnak.",
     "fresh_sign_in_days_invalid": "Írj be egy egész számot 0 és 3650 között.",
     "group_base_dn": "Csoportok alap-DN-je",
     "group_base_dn_help": "Ahol a csoportokat keresi. Üres: az alap-DN.",

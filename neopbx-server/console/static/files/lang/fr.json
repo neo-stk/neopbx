@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Un compte portant ce nom se connecte d'une autre manière. Demandez à un administrateur.",
     "fix_marked": "Certaines valeurs ne sont pas encore correctes. Elles sont signalées sur la page.",
     "fresh_sign_in_days": "Se reconnecter chez le fournisseur après (jours)",
-    "fresh_sign_in_days_hint": "0 désactive. Le serveur ne peut pas demander à un fournisseur si une personne existe encore : active-le quand des gens peuvent partir. Leurs clés d'accès, sessions, connexions d'application et jetons d'API s'arrêtent autant de jours après leur dernière connexion chez le fournisseur, jusqu'à ce qu'ils s'y reconnectent.",
+    "fresh_sign_in_days_hint": "0 désactive. Un nombre s'applique dès l'enregistrement : les comptes dont la dernière connexion chez le fournisseur date de plus de ce nombre de jours perdent aussitôt leurs clés d'accès, sessions, connexions d'application et jetons d'API, jusqu'à ce qu'ils s'y reconnectent. Le serveur ne peut pas demander à un fournisseur si une personne existe encore : active-le quand des gens peuvent partir.",
     "fresh_sign_in_days_invalid": "Saisis un nombre entier de 0 à 3650.",
     "group_base_dn": "DN de base des groupes",
     "group_base_dn_help": "Où chercher les groupes. Vide : le DN de base.",

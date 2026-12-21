@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Un account con questo nome accede in un altro modo. Chiedi a un amministratore.",
     "fix_marked": "Alcuni valori non sono ancora corretti. Sono segnati nella pagina.",
     "fresh_sign_in_days": "Accedi di nuovo presso il provider dopo (giorni)",
-    "fresh_sign_in_days_hint": "0 lo disattiva. Il server non può chiedere a un provider se una persona c'è ancora, quindi impostalo se le persone possono andarsene: passkey, sessioni, accessi dall'app e token API si fermano dopo tanti giorni dall'ultimo accesso presso il provider, finché non accedono di nuovo lì.",
+    "fresh_sign_in_days_hint": "0 lo disattiva. Un numero vale subito al salvataggio: gli account il cui ultimo accesso presso il provider risale a più di tanti giorni perdono subito passkey, sessioni, accessi dall'app e token API, finché non accedono di nuovo lì. Il server non può chiedere a un provider se una persona c'è ancora, quindi impostalo se le persone possono andarsene.",
     "fresh_sign_in_days_invalid": "Scrivi un numero intero da 0 a 3650.",
     "group_base_dn": "DN di base dei gruppi",
     "group_base_dn_help": "Dove cercare i gruppi. Vuoto: il DN di base.",

@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Akun dengan nama ini masuk dengan cara lain. Tanyakan kepada administrator.",
     "fix_marked": "Beberapa nilai belum benar. Nilai itu ditandai di halaman.",
     "fresh_sign_in_days": "Masuk lagi di penyedia setelah (hari)",
-    "fresh_sign_in_days_hint": "0 berarti mati. Server tidak bisa menanyakan ke penyedia apakah seseorang masih ada, jadi atur ini bila orang bisa keluar: passkey, sesi, login aplikasi, dan token API mereka berhenti sekian hari setelah login terakhir di penyedia, sampai mereka masuk lagi di sana.",
+    "fresh_sign_in_days_hint": "0 berarti mati. Angka berlaku saat disimpan: akun yang login terakhirnya di penyedia lebih lama dari sekian hari langsung kehilangan passkey, sesi, login aplikasi, dan token API, sampai mereka masuk lagi di sana. Server tidak bisa menanyakan ke penyedia apakah seseorang masih ada, jadi atur ini bila orang bisa keluar.",
     "fresh_sign_in_days_invalid": "Ketik bilangan bulat dari 0 sampai 3650.",
     "group_base_dn": "DN dasar grup",
     "group_base_dn_help": "Tempat mencari grup. Kosong: DN dasar.",

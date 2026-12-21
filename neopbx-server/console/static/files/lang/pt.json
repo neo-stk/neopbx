@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Uma conta com este nome entra de outra forma. Fale com um administrador.",
     "fix_marked": "Alguns valores ainda não estão certos. Estão marcados na página.",
     "fresh_sign_in_days": "Voltar a iniciar sessão no fornecedor após (dias)",
-    "fresh_sign_in_days_hint": "0 desliga. O servidor não pode perguntar a um fornecedor se uma pessoa ainda existe, por isso define-o quando as pessoas podem sair: as chaves de acesso, sessões, inícios de sessão na app e tokens de API param tantos dias após o último início de sessão no fornecedor, até voltarem a entrar lá.",
+    "fresh_sign_in_days_hint": "0 desliga. Um número aplica-se ao guardar: as contas cujo último início de sessão no fornecedor é anterior a esses dias perdem logo as chaves de acesso, sessões, inícios de sessão na app e tokens de API, até voltarem a entrar lá. O servidor não pode perguntar a um fornecedor se uma pessoa ainda existe, por isso define-o quando as pessoas podem sair.",
     "fresh_sign_in_days_invalid": "Escreve um número inteiro de 0 a 3650.",
     "group_base_dn": "DN base dos grupos",
     "group_base_dn_help": "Onde os grupos são procurados. Vazio: o DN base.",

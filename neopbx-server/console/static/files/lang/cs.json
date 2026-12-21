@@ -5325,7 +5325,7 @@
     "error_signs_in_otherwise": "Účet s tímto jménem se přihlašuje jinak. Zeptejte se správce.",
     "fix_marked": "Některé hodnoty ještě nejsou správně. Jsou na stránce označené.",
     "fresh_sign_in_days": "Znovu se přihlásit u poskytovatele po (dnech)",
-    "fresh_sign_in_days_hint": "0 je vypnuto. Server se nemůže poskytovatele zeptat, zda člověk ještě existuje, proto to nastav, když lidé mohou odejít: jejich přístupové klíče, relace, přihlášení v aplikaci a tokeny API skončí tolik dní po posledním přihlášení u poskytovatele, dokud se tam znovu nepřihlásí.",
+    "fresh_sign_in_days_hint": "0 je vypnuto. Číslo platí hned po uložení: účtům, jejichž poslední přihlášení u poskytovatele je starší než tolik dní, okamžitě přestanou fungovat přístupové klíče, relace, přihlášení v aplikaci a tokeny API, dokud se tam znovu nepřihlásí. Server se poskytovatele nemůže zeptat, zda člověk ještě existuje, proto to nastav, když lidé mohou odejít.",
     "fresh_sign_in_days_invalid": "Zadej celé číslo od 0 do 3650.",
     "group_base_dn": "Základní DN skupin",
     "group_base_dn_help": "Kde se hledají skupiny. Prázdné: základní DN.",
