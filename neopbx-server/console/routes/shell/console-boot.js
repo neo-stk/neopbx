@@ -33,9 +33,6 @@
     root.dataset.a11yMoreContrast = String(applies(a.moreContrast, '(prefers-contrast: more)'));
     root.dataset.a11yUnderlineLinks = String(a.underlineLinks === true);
     root.dataset.a11yReadableFont = String(a.readableFont === true);
-    // Sidebar width (same key and 200-320 px range as the shell), so the layout does not jump on load
-    var sw = parseInt(get('neopbx_sidebar_width') || '', 10);
-    if (sw > 0) root.style.setProperty('--sidebar-w', Math.min(320, Math.max(200, sw)) + 'px');
     window.__NEOPBX_BOOT__ = boot;
     // Start both requests now, before the app's modules load
     var opts = { credentials: 'same-origin', headers: { Accept: 'application/json' } };

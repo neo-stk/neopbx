@@ -3,11 +3,13 @@ package callflows
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 )
 
 // within runs f and stops the test binary when f does not come back in
@@ -134,6 +136,65 @@ func TestTheLongestQuickStretchOfACallIsShort(t *testing.T) {
 	}
 	if took > 2*time.Second {
 		t.Errorf("the call held the engine for %s", took)
+	}
+	h.clean()
+}
+
+// atTheVisitLimitFromAQueue runs a call that waits in a queue between two
+// entries of a flow, the way a call comes back to a flow round after round,
+// and hands it the visit count and flow time it would have after the
+// rounds: the flow is entered for the 21st time while the call waits. The
+// flow's own fallback is not a call flow. used is what the call has used of
+// its flow time (limit 10 seconds) when it comes back.
+func atTheVisitLimitFromAQueue(t *testing.T, used time.Duration) *harness {
+	t.Helper()
+	d := routeAfterMenu(10, 2, &calling.Destination{Kind: queues.Kind, ID: "1"})
+	d.Fallback = &calling.Destination{Kind: KindExternal, ID: "back:1"}
+	var h *harness
+	within(t, 10*time.Second, func() {
+		h = newHarness(t, d)
+		addWaitingQueue(t, h, 9*time.Second, "1")
+		h.callIn()
+		// In the queue from the 2nd second to the 11th
+		h.advance(5 * time.Second)
+		if err := h.eng.WithCall(t.Context(), "c1", func(call *engine.Call) error {
+			call.SetValue(valueVisits, strconv.Itoa(MaxVisits))
+			call.SetValue(valueFlowTime, flowTime{used: used, limit: 10 * time.Second})
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		h.advance(30 * time.Second)
+	})
+	return h
+}
+
+// With flow time left, the entry over the visit limit goes to the flow's
+// fallback.
+func TestTheEntryOverTheVisitLimitTakesTheFallbackWhileTheCallHasFlowTime(t *testing.T) {
+	h := atTheVisitLimitFromAQueue(t, 2*time.Second)
+	if !slices.Equal(h.externals, []string{KindExternal + ":back:1"}) {
+		t.Errorf("the fallback took the call %v, want once", h.externals)
+	}
+	h.clean()
+}
+
+// When the call has used all its flow time, the entry over the visit limit
+// ends it with "not available" and sends it nowhere: a fallback would get
+// a call that no flow may hold any longer.
+func TestTheEntryOverTheVisitLimitEndsTheCallWhenItsFlowTimeIsUsedUp(t *testing.T) {
+	h := atTheVisitLimitFromAQueue(t, 10*time.Second)
+	if len(h.externals) != 0 {
+		t.Errorf("the call went to the fallback: %v", h.externals)
+	}
+	if !slices.Contains(h.plays(), "1400") {
+		t.Errorf("the caller did not hear that the service is not available: %v", h.plays())
+	}
+	if h.trunk.Calls() != 0 {
+		t.Error("the call goes on")
+	}
+	if _, last := flowSegments(h); last.Result != ResultLoopLimit {
+		t.Errorf("the last flow segment is %+v, want the loop limit", last)
 	}
 	h.clean()
 }

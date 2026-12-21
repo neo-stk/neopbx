@@ -61,7 +61,7 @@ beforeEach(() => {
 		if (status !== 200)
 			return json({ success: false, error: 'Unauthorized', code: 'session_required' }, status);
 		if (url.startsWith('/api/notifications?'))
-			return json({ success: true, data: { items: ITEMS, total: 2, unread: 7 } });
+			return json({ success: true, data: { items: ITEMS, total: 2, limit: 10, offset: 0, unread: 7 } });
 		return json({ success: true });
 	});
 	vi.stubGlobal('fetch', fetchMock);

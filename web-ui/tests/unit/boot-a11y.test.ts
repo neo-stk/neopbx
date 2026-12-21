@@ -130,13 +130,6 @@ test('system mode follows the system colour scheme', () => {
 	expect(root.dataset.theme).toBe('dark');
 });
 
-test('the sidebar width the shell keeps, within 200 to 320 px', () => {
-	stubSystem({});
-	localStorage.setItem(PREF.sidebarWidth, '900');
-	run();
-	expect(root.style.getPropertyValue('--sidebar-w')).toBe('320px');
-});
-
 test('starts the strings and, outside the public pages, the bootstrap request', () => {
 	stubSystem({});
 	run();

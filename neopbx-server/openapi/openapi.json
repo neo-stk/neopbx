@@ -27,8 +27,8 @@
     {"name": "hotdesk", "x-displayName": "Hot desking", "description": "Shared desk phones people log in at with a dial code and their PIN, and who may."},
     {
       "name": "system",
-      "x-displayName": "Server",
-      "description": "The server itself: health, metrics and this description."
+      "x-displayName": "System",
+      "description": "The server itself: health, metrics and this description. Its own administration: updates, storage and retention, system notifications, the texts of the mails, the advanced settings and the standby server."
     },
     {
       "name": "i18n",
@@ -198,7 +198,6 @@
       "x-displayName": "Live chat",
       "description": "The live chat widget on a company's website: widgets with their look, texts, office hours, destinations and allowed sites, the embed code, what agents see of a visitor, blocking a visitor's address, and the public routes the widget's script calls."
     },
-    {"name": "system", "x-displayName": "System", "description": "The server's own administration: updates, storage and retention, system notifications, the texts of the mails, the advanced settings and the standby server."},
     {"name": "discord", "x-displayName": "Discord", "description": "Discord voice channels callers can dial: the bots an admin connects (the token is write-only), the channels with their numbers and who may call in, a test of a channel, and the callers in a channel now (docs/discord.md)."}
   ],
   "paths": {
@@ -12676,7 +12675,7 @@
         "operationId": "getBrandingCSS",
         "tags": ["console"],
         "summary": "The console's palettes as CSS variables",
-        "description": "The palettes in effect (the built-in or the admin's theme, with the accents laid over), one block per theme (`:root[data-theme='light']`, `:root[data-theme='dark']`) with the variables web-ui/src/lib/styles/tokens.css reads, and the text colour on the accent. Its ETag is the appearance's revision: 304 for If-None-Match with it. Needs no sign-in.",
+        "description": "The palettes in effect (the built-in or the admin's theme, with the accents laid over), one block per theme (`:root[data-theme='light']`, `:root[data-theme='dark']`) with the variables web-ui/kit/src/lib/styles/tokens.css reads, and the text colour on the accent. Its ETag is the appearance's revision: 304 for If-None-Match with it. Needs no sign-in.",
         "security": [],
         "responses": {
           "200": {
