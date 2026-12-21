@@ -26,6 +26,10 @@ type Inputs struct {
 	Domain    string
 	Host      string
 	Proxy     string
+	// RegistrationUser is the registration user of a line saved before its
+	// variant took it from the main number; the line keeps it, and the
+	// variant's saved_contact_user, so it registers as it did.
+	RegistrationUser string
 }
 
 var (
@@ -127,6 +131,9 @@ func (t Template) ToTrunk(in Inputs) (astconf.Trunk, []string, error) {
 		trunk.FromUser = auth.FromUser.resolve(values)
 		trunk.FromDomain = auth.FromDomain.resolve(values)
 		trunk.ContactUser = auth.ContactUser.resolve(values)
+		if user := strings.TrimSpace(in.RegistrationUser); user != "" && auth.SavedContactUser != nil {
+			trunk.Username, trunk.ContactUser = user, auth.SavedContactUser.resolve(values)
+		}
 		clientDomain := auth.ClientDomain.resolve(values)
 		if clientDomain != "" && clientDomain != trunk.FromDomain && (trunk.FromDomain != "" || clientDomain != host) {
 			trunk.ClientDomain = clientDomain

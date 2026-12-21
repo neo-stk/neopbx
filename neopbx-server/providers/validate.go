@@ -24,7 +24,7 @@ func (t Template) check(document map[string]any) error {
 		if variant.Auth == nil {
 			continue
 		}
-		for _, b := range []*Binding{variant.Auth.Username, variant.Auth.AuthUsername, variant.Auth.FromUser, variant.Auth.ContactUser, variant.Auth.ServerUser} {
+		for _, b := range []*Binding{variant.Auth.Username, variant.Auth.AuthUsername, variant.Auth.FromUser, variant.Auth.ContactUser, variant.Auth.SavedContactUser, variant.Auth.ServerUser} {
 			if b != nil && b.Format == "national" {
 				if _, err := numbering.Get(t.Country); err != nil {
 					return fmt.Errorf("variant %s: a national number needs the number plan of %s", variant.ID, t.Country)
@@ -88,7 +88,7 @@ func (v Variant) check() error {
 		if v.Registrar == nil || v.Peer != nil || v.Auth == nil || v.Auth.Username == nil || !fields["password"].Required {
 			return fmt.Errorf("registration needs a registrar, SIP username and password field")
 		}
-	} else if v.Peer == nil || v.Registrar != nil || v.Registration != nil || (v.Auth != nil && (v.Auth.ClientDomain != nil || v.Auth.ServerUser != nil || v.Auth.ClientPort != 0 || v.Auth.ContactUser != nil)) {
+	} else if v.Peer == nil || v.Registrar != nil || v.Registration != nil || (v.Auth != nil && (v.Auth.ClientDomain != nil || v.Auth.ServerUser != nil || v.Auth.ClientPort != 0 || v.Auth.ContactUser != nil || v.Auth.SavedContactUser != nil)) {
 		return fmt.Errorf("address mode needs a peer and cannot set registration settings")
 	}
 	for name, server := range map[string]*Server{"registrar": v.Registrar, "peer": v.Peer, "outbound_proxy": v.OutboundProxy} {
@@ -152,6 +152,7 @@ func (v Variant) check() error {
 			{"from_user", v.Auth.FromUser, false},
 			{"from_domain", v.Auth.FromDomain, true},
 			{"contact_user", v.Auth.ContactUser, false},
+			{"saved_contact_user", v.Auth.SavedContactUser, false},
 			{"server_user", v.Auth.ServerUser, false},
 			{"client_domain", v.Auth.ClientDomain, true},
 		} {

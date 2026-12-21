@@ -198,6 +198,9 @@ type trunkFields struct {
 }
 
 func (f trunkFields) apply(t *calling.Trunk) {
+	// Only migration 0106 sets the registration user of a saved line. It
+	// stays while the line keeps its variant, and no request sets it.
+	variant, registers := t.Variant, t.Inputs.RegistrationUser
 	if f.Name != nil {
 		t.Name = *f.Name
 	}
@@ -209,6 +212,9 @@ func (f trunkFields) apply(t *calling.Trunk) {
 	}
 	if f.Inputs != nil {
 		t.Inputs = *f.Inputs
+	}
+	if t.Inputs.RegistrationUser = registers; t.Variant != variant {
+		t.Inputs.RegistrationUser = ""
 	}
 	if f.Settings != nil {
 		t.Settings = *f.Settings

@@ -218,17 +218,22 @@
       "recommended_transport": "udp",
       "auth": {
         "username": {
-          "input": "login"
+          "input": "primary_number",
+          "format": "international_00"
         },
         "from_domain": {
           "input": "service_host"
         },
         "contact_user": {
           "input": "primary_number",
+          "format": "e164_no_plus"
+        },
+        "saved_contact_user": {
+          "input": "primary_number",
           "format": "international_00"
         },
         "auth_username": {
-          "input": "auth_login"
+          "input": "login"
         }
       },
       "caller_id": [
@@ -255,8 +260,8 @@
         "symmetric_rtp": true
       },
       "quirks": [
-        "Put the trunk head number first in the number list. The FreePBX profile uses that number with an international 00 prefix in the registration Contact.",
-        "Use this variant if the account supplies a separate digest username and registration identity."
+        "Put the trunk head number first in the number list. The Asterisk guide registers that number with 00 and names it with the country code alone in the Contact.",
+        "The SIP user name only signs in; the registration carries the head number."
       ],
       "media": {
         "codecs": [
@@ -274,11 +279,6 @@
           "required": true
         },
         {
-          "id": "auth_login",
-          "label_key": "providers.fields.separate_sip_auth_user",
-          "required": true
-        },
-        {
           "id": "password",
           "label_key": "providers.fields.sip_password",
           "required": true
@@ -291,8 +291,7 @@
       ],
       "citations": {
         "/auth": [
-          "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/",
-          "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
+          "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
         "/caller_id": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
@@ -310,7 +309,7 @@
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
         "/quirks/0": [
-          "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/freepbx/"
+          "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"
         ],
         "/quirks/1": [
           "https://www.easybell.de/hilfe/telefon-konfiguration/ip-telefonanlagen-fuer-unsere-sip-trunks/antwort/asterisk-telefonanlagen/"

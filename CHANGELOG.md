@@ -27,6 +27,11 @@
   phones that fetched their files before are told once to fetch them again, and a call that is up
   stays. A later change of the codecs tells the phones whose list changed. A codec a model lacks is
   left out with a warning in the phone's preview (#2572).
+- easybell SIP-Trunk with a separate sign-in name follows easybell's Asterisk guide: a new line
+  registers the head number with 00, signs in with the SIP user name and names the head number with 49
+  in its Contact. It asks for one name instead of two. A line saved before registers and signs in
+  exactly as it did: migration 0106 keeps what it registers as, and its sign-in name now stands in
+  the field for the SIP user name. To move such a line to the guide's form, add it again (#105).
 - A device set to TLS is no longer left out of Asterisk, emergency calls included, while the server
   does not offer SIP over TLS (no certificate for Asterisk yet, SIP over TLS off, or a running
   Asterisk without the TLS transport). It runs on UDP, its phone's file says the same, and Admin

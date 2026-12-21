@@ -252,6 +252,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 	in := providers.Inputs{
 		ID: id, Variant: t.Variant, Transport: t.Transport, Login: t.Inputs.Login, AuthLogin: t.Inputs.AuthLogin,
 		Password: password, Numbers: numbers, Domain: t.Inputs.Domain, Host: t.Inputs.Host, Proxy: t.Inputs.Proxy,
+		RegistrationUser: t.Inputs.RegistrationUser,
 	}
 	at, _, err := tpl.ToTrunk(in)
 	if err != nil {
@@ -261,6 +262,11 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 	profile, err := tpl.Profile(t.Variant)
 	if err != nil {
 		return astconf.Trunk{}, providers.Profile{}, ErrTrunkInvalid
+	}
+	if t.Inputs.RegistrationUser != "" {
+		// The line keeps its contact with 00, and how its called numbers
+		// are read with it
+		profile.InboundFormat = numbering.FormatE164
 	}
 	return at, profile, nil
 }

@@ -74197,7 +74197,12 @@
           "auth_login": { "type": "string" },
           "domain": { "type": "string" },
           "host": { "type": "string" },
-          "proxy": { "type": "string" }
+          "proxy": { "type": "string" },
+          "registration_user": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Only on an easybell SIP-Trunk line with a separate sign-in name saved by 1.0.0: the user it registers as. The line keeps it until its variant changes; a request does not set it."
+          }
         },
         "description": "The values an admin types for a template's fields, without the password. An account without trunk.edit from a system role gets them empty: the provider login is half of the credentials."
       },

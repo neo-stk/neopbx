@@ -85,10 +85,14 @@ type Auth struct {
 	FromUser     *Binding `json:"from_user,omitempty"`
 	FromDomain   *Binding `json:"from_domain,omitempty"`
 	ContactUser  *Binding `json:"contact_user,omitempty"`
-	ServerUser   *Binding `json:"server_user,omitempty"`
-	ClientPort   int      `json:"client_port,omitempty"`
-	ClientDomain *Binding `json:"client_domain,omitempty"`
-	Realm        string   `json:"realm,omitempty"`
+	// SavedContactUser is the contact user of lines saved before the
+	// variant took its registration user from the main number
+	// (Inputs.RegistrationUser).
+	SavedContactUser *Binding `json:"saved_contact_user,omitempty"`
+	ServerUser       *Binding `json:"server_user,omitempty"`
+	ClientPort       int      `json:"client_port,omitempty"`
+	ClientDomain     *Binding `json:"client_domain,omitempty"`
+	Realm            string   `json:"realm,omitempty"`
 }
 
 // Binding selects an account value, the service host, or a published literal.

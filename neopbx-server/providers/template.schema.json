@@ -165,6 +165,9 @@
         "contact_user": {
           "$ref": "#/$defs/binding"
         },
+        "saved_contact_user": {
+          "$ref": "#/$defs/binding"
+        },
         "client_domain": {
           "$ref": "#/$defs/binding"
         },
