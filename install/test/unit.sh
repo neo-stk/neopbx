@@ -77,6 +77,13 @@ check "a second run adds nothing" "$after" "$(cat "$DIR/.env")"
 check "env_get strips double quotes" 4000 "$(env_get NEOPBX_PORT)"
 check "env_get takes the last line and strips single quotes" pbx2.example.net "$(env_get NEOPBX_EXTERNAL_ADDRESS)"
 
+# A key set with export is the admin's: an update reads it and adds no
+# second line for it (#208)
+printf 'export NEOPBX_SIP_PORT=5070\n' >"$DIR/.env"
+write_env >/dev/null
+check "an update keeps a key set with export and adds no line for it" "1 5070" \
+	"$(grep -c 'NEOPBX_SIP_PORT=' "$DIR/.env") $(env_get NEOPBX_SIP_PORT)"
+
 # The audio ports leave out 10080, which browsers never send to (#1201)
 kept_env=$(cat "$DIR/.env")
 check "a new settings file starts the audio ports above 10080" "10082 10999" \

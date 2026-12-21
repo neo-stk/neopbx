@@ -703,7 +703,7 @@ env_keys() {
 
 # env_has FILE KEY: the file names the key, set or commented out
 env_has() {
-	grep -Eq "^[[:space:]]*#?[[:space:]]*$2=" "$1"
+	grep -Eq "^[[:space:]]*#?[[:space:]]*(export[[:space:]]+)?$2=" "$1"
 }
 
 # env_get KEY [DEFAULT]: the key's value in the settings file (the last
@@ -711,7 +711,7 @@ env_has() {
 env_get() {
 	local file="$DIR/.env" value=""
 	if [ -f "$file" ]; then
-		value=$(sed -n "s/^[[:space:]]*$1=//p" "$file" | tail -n 1)
+		value=$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$1=//p" "$file" | tail -n 1)
 		value=${value%$'\r'}
 		case "$value" in
 		\"*\") value=${value#\"} value=${value%\"} ;;
