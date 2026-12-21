@@ -178,9 +178,19 @@ const staffedTTL = 5 * time.Second
 // 20 new chats at once and then two a minute.
 const BucketRefill = 10 * time.Minute
 
+// bucket counts the new chats let in lately. Widgets of one destination
+// share it, each with its own WaitingChats as the size, so it holds what is
+// used and not what is left: a small widget never takes the room of a
+// larger one.
 type bucket struct {
-	tokens float64
-	at     time.Time
+	used float64
+	at   time.Time
+}
+
+// usedAt is how much of the bucket is used at now for a widget that
+// refills size in BucketRefill.
+func (b *bucket) usedAt(now time.Time, size float64) float64 {
+	return max(0, b.used-now.Sub(b.at).Seconds()*size/BucketRefill.Seconds())
 }
 
 // NewService returns the service.
@@ -423,7 +433,7 @@ func (s *Service) bucketEmpty(w Widget) bool {
 	if b == nil {
 		return false
 	}
-	return b.tokens+now.Sub(b.at).Seconds()*size/BucketRefill.Seconds() < 1
+	return b.usedAt(now, size)+1 > size
 }
 
 // gate is the lock of a widget's new chats, or offline messages: one for
@@ -450,18 +460,14 @@ func (s *Service) takeBucket(w Widget, offline bool) bool {
 	defer s.mu.Unlock()
 	b := s.buckets[key]
 	if b == nil {
-		b = &bucket{tokens: size, at: now}
+		b = &bucket{at: now}
 		s.buckets[key] = b
 	}
-	b.tokens += now.Sub(b.at).Seconds() * size / BucketRefill.Seconds()
-	if b.tokens > size {
-		b.tokens = size
-	}
-	b.at = now
-	if b.tokens < 1 {
+	used := b.usedAt(now, size)
+	if used+1 > size {
 		return false
 	}
-	b.tokens--
+	b.used, b.at = used+1, now
 	return true
 }
 
