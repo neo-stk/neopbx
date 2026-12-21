@@ -276,7 +276,7 @@ func (h *handlers) me(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "extension", err)
 		return
 	}
-	if !found && routeutil.RefuseTokenNotForSelf(w, r) {
+	if !found && refuseScopedToken(w, r) {
 		return
 	}
 	if found {
@@ -465,7 +465,7 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
-		if !routeutil.RefuseTokenNotForSelf(w, r) {
+		if !refuseScopedToken(w, r) {
 			routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_extension", "no_extension")
 		}
 		return
@@ -518,6 +518,17 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.Created(w, r, callStarted{ID: id})
+}
+
+// refuseScopedToken answers token_not_for_self to a scoped token (#1051).
+// The browser extension's own token holds no permissions either, but it
+// calls from the account's extension: when the account has none it is
+// told so, as a browser session is.
+func refuseScopedToken(w http.ResponseWriter, r *http.Request) bool {
+	if p := authn.From(r); p != nil && p.Token != nil && p.Token.Purpose == admintoken.PurposeClickToCall {
+		return false
+	}
+	return routeutil.RefuseTokenNotForSelf(w, r)
 }
 
 // ownExtension is the account's extension for the routes of the paired
