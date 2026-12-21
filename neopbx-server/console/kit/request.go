@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/csrf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
 )
 
@@ -16,6 +17,7 @@ import (
 // know no request type, so they ask the kit for their texts.
 func init() {
 	middleware.Translate = func(r *http.Request, key string) string { return T(r, key, nil) }
+	limits.Translate = middleware.Translate
 }
 
 type requestKey struct{}

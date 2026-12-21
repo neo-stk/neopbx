@@ -89,7 +89,12 @@
 	import { EMERGENCY_NOTICE_KEY, ERROR_KEY } from '#lib/softphone/labels.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
 	import { poll } from '#lib/state/live.ts';
-	import { session, startRefusedFor, startSession } from '#lib/state/session.svelte.ts';
+	import {
+		session,
+		startRefusedByAddress,
+		startRefusedFor,
+		startSession
+	} from '#lib/state/session.svelte.ts';
 	import { initTheme } from '#lib/state/theme.svelte.ts';
 	import { announce } from '#lib/ui/announce.svelte.ts';
 	import DialogHost from '#lib/ui/DialogHost.svelte';
@@ -145,9 +150,10 @@
 			// asks and try again by itself (#802)
 			const wait = startRefusedFor(err);
 			if (wait !== null) {
+				const byAddress = startRefusedByAddress(err);
 				session.error = tf(
-					'shell.rate_limited',
-					rateLimitedText(savedLanguage(), globalThis.navigator?.languages ?? [], wait),
+					byAddress ? 'shell.rate_limited_address' : 'shell.rate_limited',
+					rateLimitedText(savedLanguage(), globalThis.navigator?.languages ?? [], wait, byAddress),
 					{ seconds: wait }
 				);
 				again = setTimeout(() => launch(), wait * 1000);

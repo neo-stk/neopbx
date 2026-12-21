@@ -284,6 +284,23 @@ func TestRateLimitOnAPIWithoutSignIn(t *testing.T) {
 	}
 }
 
+// The limits answer in the request's language and say whose requests they
+// counted, so a person behind a shared address is not told it was their
+// own account (#71, #893).
+func TestRateLimitRefusalSpeaksTheRequestLanguageAndNamesTheAddress(t *testing.T) {
+	h := newHarness(t, map[string]string{"NEOPBX_RATE_LIMIT_API": "1"}, Seams{})
+	de := map[string]string{"Accept-Language": "de"}
+	if res := h.do("GET", "/api/health", "", de); res.StatusCode != 200 {
+		t.Fatalf("first request: %d", res.StatusCode)
+	}
+	res := h.do("GET", "/api/health", "", de)
+	body := decode(t, res)
+	if res.StatusCode != 429 || body["code"] != "rate_limited" || body["limited_by"] != "address" ||
+		!strings.Contains(body["error"].(string), "Netzwerkadresse") {
+		t.Errorf("second request: %d %v", res.StatusCode, body)
+	}
+}
+
 func TestBrandingStylesheetAndFavicon(t *testing.T) {
 	h := newHarness(t, nil, Seams{})
 	res := h.do("GET", "/css/branding.css", "", nil)

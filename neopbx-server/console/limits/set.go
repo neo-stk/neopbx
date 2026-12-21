@@ -46,6 +46,33 @@ type refusal struct {
 	Success bool   `json:"success"`
 	Error   string `json:"error"`
 	Code    string `json:"code"`
+	// LimitedBy says whose requests a limit counts, "address" or "person",
+	// for the limits that every request meets: a text for a shared address
+	// reads differently from one for a person's own account (#893).
+	LimitedBy string `json:"limited_by,omitempty"`
+}
+
+// Translate makes the text of a language key in the request's language.
+// The kit sets it to kit.T (the kit imports this package, so it cannot be
+// called from here). Without it, and for a key no language file has, a
+// refusal has its English text.
+var Translate func(r *http.Request, key string) string
+
+// newRefusal is the 429 answer with the code, in the request's language:
+// the text of api_errors.<key>, else english.
+func newRefusal(r *http.Request, code, english string) refusal {
+	return refusalText(r, code, code, english)
+}
+
+// refusalText is newRefusal for a text whose key differs from the code.
+func refusalText(r *http.Request, code, key, english string) refusal {
+	text := english
+	if Translate != nil {
+		if t := Translate(r, "api_errors."+key); t != "" && t != "api_errors."+key {
+			text = t
+		}
+	}
+	return refusal{Error: text, Code: code}
 }
 
 // Options are what the limiters need from the rest of the server.
@@ -99,11 +126,16 @@ func NewSet(o Options) *Set {
 	}
 	return &Set{
 		userKey: userKey,
-		API:     New(Config{Name: "api", WindowMs: minute, Max: o.API, Key: ip, Now: o.Now, KeyKind: "address", OnRefused: o.OnRefused}),
-		Read:    New(Config{Name: "read", WindowMs: minute, Max: o.Read, Key: userKey, Now: o.Now, KeyKind: "person", OnRefused: o.OnRefused}),
-		Write:   New(Config{Name: "write", WindowMs: minute, Max: o.Write, Key: userKey, Now: o.Now, KeyKind: "person", OnRefused: o.OnRefused}),
+		API: New(Config{Name: "api", WindowMs: minute, Max: o.API, Key: ip, Now: o.Now, KeyKind: "address", OnRefused: o.OnRefused,
+			MessageFor: func(r *http.Request) any {
+				a := refusalText(r, "rate_limited", "address_rate_limited", "Too many requests came from your network address, which other people may share. Wait a moment and try again.")
+				a.LimitedBy = "address"
+				return a
+			}}),
+		Read:  New(Config{Name: "read", WindowMs: minute, Max: o.Read, Key: userKey, Now: o.Now, KeyKind: "person", OnRefused: o.OnRefused, MessageFor: personRefusal}),
+		Write: New(Config{Name: "write", WindowMs: minute, Max: o.Write, Key: userKey, Now: o.Now, KeyKind: "person", OnRefused: o.OnRefused, MessageFor: personRefusal}),
 		Login: New(Config{Name: "login", WindowMs: (15 * time.Minute).Milliseconds(), Max: o.Login, Key: ip, Now: o.Now, KeyKind: "address", OnRefused: o.OnRefused,
-			Message: refusal{Error: "Too many sign-in attempts. Wait 15 minutes and try again.", Code: "login_rate_limited"}}),
+			MessageFor: loginRefusal}),
 		Setup: New(Config{Name: "setup", WindowMs: (15 * time.Minute).Milliseconds(), Max: o.Login, Now: o.Now, KeyKind: "address", OnRefused: o.OnRefused,
 			Key: func(r *http.Request) string {
 				if directLoopback(r) {
@@ -111,9 +143,11 @@ func NewSet(o Options) *Set {
 				}
 				return ip(r)
 			},
-			Message: refusal{Error: "Too many sign-in attempts. Wait 15 minutes and try again.", Code: "login_rate_limited"}}),
+			MessageFor: loginRefusal}),
 		SecondFactor: New(Config{Name: "second_factor", WindowMs: (5 * time.Minute).Milliseconds(), Max: o.SecondFactor, Key: ip, Now: o.Now, KeyKind: "address", OnRefused: o.OnRefused,
-			Message: refusal{Error: "Too many codes. Wait 5 minutes and try again.", Code: "second_factor_rate_limited"}}),
+			MessageFor: func(r *http.Request) any {
+				return newRefusal(r, "second_factor_rate_limited", "Too many codes. Wait 5 minutes and try again.")
+			}}),
 		PasswordChange: New(Config{Name: "password_change", WindowMs: (5 * time.Minute).Milliseconds(), Max: 3, Now: o.Now, OnRefused: o.OnRefused,
 			Key: func(r *http.Request) string {
 				if u := userKey(r); u != "" {
@@ -121,7 +155,9 @@ func NewSet(o Options) *Set {
 				}
 				return ip(r)
 			},
-			Message: refusal{Error: "Too many password changes. Wait 5 minutes and try again.", Code: "password_change_rate_limited"}}),
+			MessageFor: func(r *http.Request) any {
+				return newRefusal(r, "password_change_rate_limited", "Too many password changes. Wait 5 minutes and try again.")
+			}}),
 		Invitation: New(Config{Name: "invitation", WindowMs: (15 * time.Minute).Milliseconds(), Max: 10, Now: o.Now, OnRefused: o.OnRefused,
 			Key: func(r *http.Request) string {
 				if a, ok := r.Context().Value(accountKey{}).(string); ok {
@@ -129,21 +165,35 @@ func NewSet(o Options) *Set {
 				}
 				return "account:"
 			},
-			Message: refusal{Error: "Too many sign-in attempts. Wait 15 minutes and try again.", Code: "login_rate_limited"}}),
+			MessageFor: loginRefusal}),
 		ConfirmMailTo: New(Config{Name: "confirm_mail_to", WindowMs: time.Hour.Milliseconds(), Max: 3, Now: o.Now, OnRefused: o.OnRefused,
 			Key: func(r *http.Request) string {
 				a, _ := r.Context().Value(recipientKey{}).(string)
 				return "to:" + a
 			},
-			Message: confirmMailRefusal}),
+			MessageFor: confirmMailRefusal}),
 		ConfirmMailFrom: New(Config{Name: "confirm_mail_from", WindowMs: time.Hour.Milliseconds(), Max: 10, Key: ip, Now: o.Now,
-			KeyKind: "address", OnRefused: o.OnRefused, Message: confirmMailRefusal}),
+			KeyKind: "address", OnRefused: o.OnRefused, MessageFor: confirmMailRefusal}),
 	}
 }
 
 // confirmMailRefusal answers a confirmation mail over a limit with the
 // code of the one-a-minute limit per account.
-var confirmMailRefusal = refusal{Error: "Too many confirmation mails. Wait an hour and try again.", Code: "email_confirmation_recent"}
+func confirmMailRefusal(r *http.Request) any {
+	return refusalText(r, "email_confirmation_recent", "confirm_mail_limited", "Too many confirmation mails. Wait an hour and try again.")
+}
+
+// personRefusal answers a signed-in person who sent too many requests.
+func personRefusal(r *http.Request) any {
+	a := newRefusal(r, "rate_limited", "Too many requests came from your account. Wait a moment and try again.")
+	a.LimitedBy = "person"
+	return a
+}
+
+// loginRefusal answers too many sign-in attempts from an address.
+func loginRefusal(r *http.Request) any {
+	return newRefusal(r, "login_rate_limited", "Too many sign-in attempts. Wait 15 minutes and try again.")
+}
 
 type recipientKey struct{}
 
