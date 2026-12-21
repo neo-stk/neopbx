@@ -23,7 +23,8 @@
 		setCertificateSource,
 		type CertificateStatus
 	} from '#lib/api/certificates.ts';
-	import { formatDate, formatDateTime, formatNumber } from '#lib/i18n/format.ts';
+	import { formatDate, formatDateTime, formatNumber, formatWords } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -217,7 +218,7 @@
 		const a = s.active;
 		if (!a) return [];
 		return [
-			{ label: t('certs.names'), value: a.names.join(', ') },
+			{ label: t('certs.names'), value: joinParts(a.names) },
 			{ label: t('certs.issuer'), value: a.issuer },
 			{
 				label: t('certs.valid_until'),
@@ -244,7 +245,7 @@
 	{:else if st?.certificate}
 		<p class="source-line" id="cert-{src}-state">
 			{t('certs.source_has', {
-				names: st.certificate.names.join(', '),
+				names: formatWords(st.certificate.names),
 				date: formatDate(st.certificate.not_after)
 			})}
 		</p>

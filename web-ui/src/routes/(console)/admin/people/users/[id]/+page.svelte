@@ -58,6 +58,7 @@
 	import { profileForm, profileOf, firstIncomplete, type ProfileForm } from '#lib/forwarding/forwarding.ts';
 	import TargetPicker, { type BoxChoice, type ExtensionChoice } from '#lib/forwarding/TargetPicker.svelte';
 	import { formatWords, timeZones } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
@@ -697,7 +698,7 @@
 		if (!p) return null;
 		const onDevices = (p.devices ?? []).filter((d) => d.enabled && d.state === 'online');
 		const words = deviceWords(onDevices).map((k) => t(k));
-		const list = words.join(', ');
+		const list = joinParts(words);
 		switch (p.reach) {
 			case 'reachable':
 				return personNow?.key === 'people.state_on_call'
@@ -759,9 +760,7 @@
 	const roleLine = $derived(
 		person ? person.user.system_role_label || person.user.memberships[0]?.role_label || '' : ''
 	);
-	const directLine = $derived(
-		person?.direct_numbers?.length ? person.direct_numbers.map((n) => phoneText(n)).join(', ') : ''
-	);
+	const directLine = $derived(joinParts((person?.direct_numbers ?? []).map((n) => phoneText(n))));
 </script>
 
 {#if !allowed}

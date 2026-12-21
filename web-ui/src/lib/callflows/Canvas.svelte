@@ -16,6 +16,7 @@
 <script lang="ts">
 	import type { Catalogue, Finding, FlowNode } from '#lib/api/callflows.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import type { FlowEditor } from './editor.svelte.ts';
 	import {
 		GRID,
@@ -139,7 +140,7 @@
 		if (errors) parts.push(t('callflows.canvas_errors', { count: String(errors) }));
 		if (warnings) parts.push(t('callflows.canvas_warnings', { count: String(warnings) }));
 		if (onPath.has(n.id)) parts.push(t('callflows.canvas_on_path'));
-		return parts.join(', ');
+		return joinParts(parts);
 	}
 
 	function point(e: PointerEvent): { x: number; y: number } {

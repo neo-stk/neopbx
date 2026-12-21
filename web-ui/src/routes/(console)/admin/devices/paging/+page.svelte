@@ -23,6 +23,7 @@
 		type PagingGroup
 	} from '#lib/api/ringgroups.ts';
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { link } from '#lib/nav.ts';
 	import { INTERCOM_SCOPE_KEY, SENDERS_KEY } from '#lib/ringgroups/groups.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -181,11 +182,11 @@
 			'ring_groups.members_count_one',
 			'ring_groups.members_count_other',
 			g.members.length
-		)}<span class="cell-sub">{g.members.map((m) => m.name).join(', ')}</span>{:else}<Empty
+		)}<span class="cell-sub">{joinParts(g.members.map((m) => m.name))}</span>{:else}<Empty
 			word={t('ring_groups.no_members')}
 		/>{/if}{/snippet}
 {#snippet sendersCell(g: PagingGroup)}{t(SENDERS_KEY[g.senders])}{#if g.senders === 'listed'}<span
-			class="cell-sub">{g.sender_extensions.map((m) => m.name).join(', ')}</span
+			class="cell-sub">{joinParts(g.sender_extensions.map((m) => m.name))}</span
 		>{/if}{/snippet}
 {#snippet departmentCell(g: PagingGroup)}{departmentName.get(g.department_id) ?? ''}{/snippet}
 {#snippet actionsCell(g: PagingGroup)}

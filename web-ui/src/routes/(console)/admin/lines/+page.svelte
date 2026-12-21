@@ -24,6 +24,7 @@
 		type Trunk
 	} from '#lib/api/trunks.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { changesState, lineWords, sinceKey, sinceKind, withCalls } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
@@ -109,9 +110,7 @@
 	/** The row's quiet line: the provider (or the address given by hand) and the main number */
 	function subLine(tr: Trunk): string {
 		const who = tr.template_id === GENERIC ? tr.settings.host : templateName(tr, providers);
-		return [who || t('lines.by_hand'), tr.main_number ? phoneText(tr.main_number) : '']
-			.filter(Boolean)
-			.join(', ');
+		return joinParts([who || t('lines.by_hand'), tr.main_number ? phoneText(tr.main_number) : '']);
 	}
 
 	function open(tr: Trunk) {

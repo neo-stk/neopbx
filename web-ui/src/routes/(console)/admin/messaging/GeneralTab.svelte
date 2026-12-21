@@ -13,7 +13,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { getChatSettings, saveChatSettings, type ChatSettings } from '#lib/api/chat.ts';
-	import { formatDate } from '#lib/i18n/format.ts';
+	import { formatDate, formatWords } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -244,7 +244,7 @@
 			</Field>
 			<Field
 				label={t('chat.settings.max_file')}
-				hint={t('chat.settings.max_file_hint', { types: settings.file_types.join(', ') })}
+				hint={t('chat.settings.max_file_hint', { types: formatWords(settings.file_types) })}
 				effect={t('chat.settings.applies_now')}
 				width="short"
 			>

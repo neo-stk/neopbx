@@ -34,7 +34,8 @@
 		type ScheduleHoliday,
 		type ScheduleUse
 	} from '#lib/api/schedules.ts';
-	import { formatDate, formatDateTime, regionName } from '#lib/i18n/format.ts';
+	import { formatDate, formatDateTime, regionName, formatWords } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
@@ -312,7 +313,7 @@
 					time: formatDateTime(st.until)
 				})
 			);
-		return parts.join(', ');
+		return joinParts(parts);
 	});
 	/** The numbers that follow these hours, for the line by the save button */
 	const usedNumbers = $derived(
@@ -538,7 +539,7 @@
 			{#if canEdit}
 				<SaveBar {form} label={t('officehours.save_week')}>
 					{#if usedNumbers.length && !form.dirty && form.status.state === 'idle'}
-						<span class="save-note">{t('officehours.used_by', { numbers: usedNumbers.join(', ') })}</span>
+						<span class="save-note">{t('officehours.used_by', { numbers: formatWords(usedNumbers) })}</span>
 					{/if}
 				</SaveBar>
 			{/if}

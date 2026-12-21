@@ -298,7 +298,7 @@
 				ldapTest = {
 					message: `${t('identity.ldap_test_found', {
 						name: r.display_name || r.username,
-						groups: r.groups.length ? r.groups.join(', ') : t('identity.no_groups')
+						groups: r.groups.length ? formatWords(r.groups) : t('identity.no_groups')
 					})} ${
 						r.entry_id_attribute
 							? t('identity.ldap_test_entry_id', { attribute: r.entry_id_attribute })

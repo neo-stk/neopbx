@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import { documentURL, type Fax } from '#lib/api/fax.ts';
 	import FaxState from '#lib/fax/FaxState.svelte';
 	import type { FaxStore } from '#lib/fax/store.svelte.ts';
@@ -199,7 +200,7 @@
 			<Field
 				label={t('caller.fax.forward_to')}
 				hint={store.forward === 'domains' && store.forwardDomains.length
-					? t('caller.fax.forward_domains', { domains: store.forwardDomains.join(', ') })
+					? t('caller.fax.forward_domains', { domains: formatWords(store.forwardDomains) })
 					: undefined}
 			>
 				{#snippet children(fl)}<Input

@@ -17,6 +17,7 @@
 	import { searchTranscripts, type SpeechHit } from '#lib/api/speech.ts';
 	import { DIRECTION_KEY, OUTCOME_KEY, textDir } from '#lib/calls/calllog.ts';
 	import { formatClock, formatNumber } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { i18n, pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { appPath, link } from '#lib/nav.ts';
@@ -779,7 +780,7 @@
 									{/if}
 								</span>
 								{#if subParts.length > 0}
-									<span class="row-sub">{subParts.join(', ')}</span>
+									<span class="row-sub">{joinParts(subParts)}</span>
 								{/if}
 							</span>
 

@@ -7,6 +7,7 @@
 <script lang="ts">
 	import type { Show } from '#lib/api/chat.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
 	import SearchField from '#lib/ui/SearchField.svelte';
@@ -42,7 +43,7 @@
 		const line = conversationSub(c, t);
 		const key = c.kind === 'external' ? STATE_KEY[c.state] : undefined;
 		const state = key ? t(key) : '';
-		return [state, line, preview].filter(Boolean).join(', ');
+		return joinParts([state, line, preview]);
 	}
 </script>
 

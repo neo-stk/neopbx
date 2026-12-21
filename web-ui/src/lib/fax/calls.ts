@@ -9,6 +9,7 @@
  */
 
 import type { CallFax } from '#lib/api/calls.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 import { PROGRESS_KEY, STAGE_KEY } from './fax.ts';
 
 type T = (key: string, vars?: Record<string, string>) => string;
@@ -53,7 +54,7 @@ export function faxCallProgress(f: CallFax | null | undefined, t: T): string {
 /** The line under a fax call on the live board: its box and direction, then how far it got */
 export function faxCallLine(f: CallFax | null | undefined, boxName: string, t: T): string {
 	if (!f) return t(FAX_CALL_KEY.fax);
-	return [faxCallBox(f.direction, boxName, t), faxCallProgress(f, t)].filter(Boolean).join(', ');
+	return joinParts([faxCallBox(f.direction, boxName, t), faxCallProgress(f, t)]);
 }
 
 /** The call actions a fax call keeps: only ending it */

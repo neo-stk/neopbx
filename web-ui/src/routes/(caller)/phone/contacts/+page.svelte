@@ -31,6 +31,7 @@
 	import { ui } from '#lib/caller/ui.svelte.ts';
 	import { viewport } from '#lib/caller/viewport.svelte.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { ERROR_KEY } from '#lib/softphone/labels.ts';
@@ -240,7 +241,7 @@
 		const parts: string[] = [];
 		if (e.company && e.company !== e.display_name) parts.push(e.company);
 		for (const x of e.numbers) parts.push(`${t(KIND_KEY[x.kind])} ${formatPhone(x.number)}`);
-		return parts.join(', ');
+		return joinParts(parts);
 	}
 </script>
 

@@ -10,6 +10,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { EVENT_KINDS, listSecurityEvents, type EventKind, type SecurityEvent } from '#lib/api/security.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -71,7 +72,7 @@
 		} else if (e.kind === 'feed_failed') {
 			parts.push(e.detail);
 		}
-		return parts.join(', ');
+		return joinParts(parts);
 	}
 
 	const columns = $derived<Column<SecurityEvent>[]>([

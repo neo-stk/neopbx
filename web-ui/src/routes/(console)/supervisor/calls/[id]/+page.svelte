@@ -40,6 +40,7 @@
 		formatTime,
 		languageName
 	} from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
@@ -448,12 +449,10 @@
 							{/if}
 							{#if primaryRec.size_bytes > 0 || primaryRec.encrypted}
 								<p class="rec-note">
-									{[
+									{joinParts([
 										primaryRec.size_bytes > 0 ? formatBytes(primaryRec.size_bytes) : '',
 										primaryRec.encrypted ? t('recordings.fact_encrypted') : ''
-									]
-										.filter(Boolean)
-										.join(', ')}
+									])}
 								</p>
 							{/if}
 							{#if primaryRec.pauses.length > 0}

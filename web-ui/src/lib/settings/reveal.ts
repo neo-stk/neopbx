@@ -18,6 +18,7 @@
 
 import { mount, unmount } from 'svelte';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 import Notice from '#lib/ui/Notice.svelte';
 
 const FOUND_MS = 2400;
@@ -81,7 +82,7 @@ export function noteFor(group: HTMLElement, controls: RevealControl[]): string {
 		(c): c is HTMLInputElement => c instanceof HTMLInputElement && c.type === 'radio'
 	);
 	if (radios.length) {
-		const choices = radios.map(controlLabel).filter(Boolean).join(', ');
+		const choices = joinParts(radios.map(controlLabel));
 		return tf('settings.page.shown_when_only', 'Shown only for: {choices}.', { choices });
 	}
 	const name = controls[0] ? controlLabel(controls[0]) : '';

@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import type { Department } from '#lib/api/departments.ts';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import { createMenu, freeNumbers, type IVRMenu } from '#lib/api/ivr.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
@@ -94,7 +95,7 @@
 		<Field
 			label={t('ivr.number')}
 			hint={suggestions.length
-				? t('ivr.number_free', { numbers: suggestions.join(', ') })
+				? t('ivr.number_free', { numbers: formatWords(suggestions) })
 				: t('ivr.number_hint')}
 			error={form.errors.number}
 			required

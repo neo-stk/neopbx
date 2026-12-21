@@ -30,6 +30,7 @@
 		type SiteStatus
 	} from '#lib/api/sites.ts';
 	import { formatNumber, regionName } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
@@ -251,7 +252,7 @@
 						...(s.settings.provisioning_port ? [{ label: t('sites.fact_prov'), value: provValue }] : [])
 					]
 				: []),
-			{ label: t('sites.fact_gateway'), value: gatewayParts(s).join(', '), empty: t('common.none') },
+			{ label: t('sites.fact_gateway'), value: joinParts(gatewayParts(s)), empty: t('common.none') },
 			{ label: t('sites.fact_seen'), value: seenValue },
 			{ label: t('sites.code_label'), value: s.code_expires_at ? codeValue : '', empty: t('common.none') }
 		);

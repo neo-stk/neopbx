@@ -35,6 +35,7 @@
 		type SupervisorLiveWaiting
 	} from '#lib/api/supervisor.ts';
 	import { formatDuration, formatNumber, formatRelative } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { i18n, pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
@@ -399,7 +400,7 @@
 		else if (c.state === 'ringing') parts.push(t('live_calls.state_ringing'));
 		else if (c.state === 'routing') parts.push(t('live_calls.state_routing'));
 		else if (c.state === 'talking') parts.push(t('live_calls.state_talking'));
-		return parts.join(', ');
+		return joinParts(parts);
 	}
 
 	function queueNameById(id: string): string {
@@ -1463,7 +1464,7 @@
 															<span class="row-ext num">{aq.number}</span>
 														</span>
 														<span class="own-queue-sub num">
-															{[
+															{joinParts([
 																t(ownQueueStateKey(aq)),
 																aq.waiting !== null
 																	? t(
@@ -1475,9 +1476,7 @@
 																			{ count: formatNumber(aq.waiting) }
 																		)
 																	: ''
-															]
-																.filter(Boolean)
-																.join(', ')}
+															])}
 														</span>
 														{#each aq.offered as o (o.since + o.number)}
 															<span class="own-queue-offered num">

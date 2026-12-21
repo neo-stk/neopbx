@@ -23,6 +23,7 @@
 	} from '#lib/api/ringgroups.ts';
 	import { listVoicemailTargets, type DestinationOption } from '#lib/api/trunks.ts';
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { link } from '#lib/nav.ts';
 	import { DESTINATION_KIND_KEY, STRATEGY_KEY, label as nameOf } from '#lib/ringgroups/groups.ts';
 	import { applyRingGroupCall, ringingIn, type RingingNow } from '#lib/ringgroups/ringing.ts';
@@ -112,13 +113,12 @@
 	let ringingNow = $state.raw<RingingNow>({});
 	$effect(() => onConsoleEvents((e) => (ringingNow = applyRingGroupCall(ringingNow, e))));
 	function ringingNames(g: RingGroup): string {
-		return ringingIn(ringingNow, g.id)
-			.map((id) => {
+		return joinParts(
+			ringingIn(ringingNow, g.id).map((id) => {
 				const x = extensionById.get(id);
 				return x ? x.name || x.number : '';
 			})
-			.filter(Boolean)
-			.join(', ');
+		);
 	}
 
 	let searchInput = $state(untrack(() => q));
@@ -218,7 +218,7 @@
 			'ring_groups.members_count_one',
 			'ring_groups.members_count_other',
 			g.members.length
-		)}<span class="cell-sub">{g.members.map((m) => m.name).join(', ')}</span>{:else}<Empty
+		)}<span class="cell-sub">{joinParts(g.members.map((m) => m.name))}</span>{:else}<Empty
 			word={t('ring_groups.no_members')}
 		/>{/if}{/snippet}
 {#snippet noAnswerCell(g: RingGroup)}{@const text = destinationText(g)}{#if text}{text}{:else}<Empty

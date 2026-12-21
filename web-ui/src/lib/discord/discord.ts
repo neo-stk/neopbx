@@ -4,7 +4,7 @@
  * of the channel sheet with what a save sends.
  */
 
-import { formatNumber } from '#lib/i18n/format.ts';
+import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 import type {
 	BotState,
 	ChannelInput,
@@ -64,7 +64,7 @@ export function testSentence(
 ): { ok: boolean; text: string } {
 	if (r.ok) return { ok: true, text: t('discord.test_ok', { channel }) };
 	const key = TEST_REASON_KEY[r.reason] ?? 'discord.test_voice_unreachable';
-	const missing = r.missing.map((m) => t(PERMISSION_KEY[m] ?? m)).join(', ');
+	const missing = formatWords(r.missing.map((m) => t(PERMISSION_KEY[m] ?? m)));
 	return { ok: false, text: t(key, { channel, missing }) };
 }
 
@@ -81,7 +81,7 @@ export function accessLines(
 		? t('discord.inside_everyone')
 		: c.inside_department_ids.length
 			? t('discord.inside_departments', {
-					departments: c.inside_department_ids.map(departmentName).join(', ')
+					departments: formatWords(c.inside_department_ids.map(departmentName))
 				})
 			: t('discord.inside_own');
 	const outside: string[] = [];
@@ -91,7 +91,7 @@ export function accessLines(
 		if (c.callers.length)
 			outside.push(t('discord.outside_callers', { count: formatNumber(c.callers.length) }));
 	}
-	let out = outside.length ? outside.join(', ') : t('discord.outside_nobody');
+	let out = outside.length ? formatWords(outside) : t('discord.outside_nobody');
 	if (outside.length && c.has_pin) out = t('discord.outside_with_pin', { who: out });
 	return [inside, t('discord.outside_line', { who: out })];
 }

@@ -10,6 +10,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Person } from '#lib/api/people.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import PersonMark from './PersonMark.svelte';
@@ -37,7 +38,7 @@
 			);
 		} else if (person.reach !== 'no_device' && person.reach !== 'extension_off' && person.devices)
 			parts.push(...deviceWords(person.devices).map((k) => t(k)));
-		return parts.join(', ');
+		return joinParts(parts);
 	});
 	const meta = $derived(
 		person.direct_numbers?.length

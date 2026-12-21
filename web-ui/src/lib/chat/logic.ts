@@ -8,6 +8,7 @@
 
 import type { ChatConversation, ChatMessage, ChatSystemLine } from '#lib/api/chat.ts';
 import { phoneText } from '#lib/i18n/phone.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 import type { PersonLike } from '#lib/util/display.ts';
 import { formatNumber } from '#lib/i18n/format.ts';
 
@@ -250,10 +251,9 @@ export function conversationSub(c: ChatConversation, t: T): string {
 					: c.offered_to
 						? t('chat.offered_to', { name: c.offered_to.name })
 						: '';
-				return [where, c.destination_name, offer].filter(Boolean).join(', ');
+				return joinParts([where, c.destination_name, offer]);
 			}
-			if (c.assignee)
-				return [where, t('chat.taken_by', { name: c.assignee.name })].filter(Boolean).join(', ');
+			if (c.assignee) return joinParts([where, t('chat.taken_by', { name: c.assignee.name })]);
 			return where;
 		}
 	}

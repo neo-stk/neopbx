@@ -21,7 +21,7 @@
 	import { listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { withStepUp } from '#lib/people/step-up.svelte.ts';
-	import { formatNumber, regionName } from '#lib/i18n/format.ts';
+	import { formatNumber, regionName, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -132,7 +132,7 @@
 				help={plan
 					? t('settings.calling.country_help', {
 							code: plan.country_code,
-							numbers: plan.emergency_numbers.join(', ')
+							numbers: formatWords(plan.emergency_numbers)
 						})
 					: ''}
 				changed={draft.isChanged('country')}

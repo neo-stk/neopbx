@@ -22,6 +22,7 @@
 		type LookupTemplate
 	} from '#lib/api/lookup.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import {
 		STATE_KEY,
 		STATE_TONE,
@@ -95,7 +96,7 @@
 
 	function departmentNames(p: LookupProvider): string {
 		if (!p.department_ids.length) return t('lookup.all_departments');
-		return p.department_ids.map((id) => departments.find((d) => d.id === id)?.name ?? id).join(', ');
+		return joinParts(p.department_ids.map((id) => departments.find((d) => d.id === id)?.name ?? id));
 	}
 
 	let editing = $state<LookupProvider | 'new' | null>(null);
