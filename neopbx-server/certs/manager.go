@@ -114,6 +114,8 @@ type Manager struct {
 	asteriskErr  error
 	acme         acmeState
 	ordering     bool
+	// asking says a question for renewal information runs.
+	asking bool
 	// started is set by Start: only then does a check start an ACME order
 	// by itself, so an order neither runs before the listeners that answer
 	// its challenges are open nor outlives Stop.
@@ -164,6 +166,9 @@ type acmeState struct {
 	// NotBefore. Once the setting names another one, the backoff is
 	// dropped (#357). "" for a backoff from before this field: it holds.
 	BackoffDirectory string `json:"backoff_directory,omitempty"`
+	// Renewal is what the directory said about when to renew the
+	// certificate on disk (ari.go).
+	Renewal *renewalInfo `json:"renewal,omitempty"`
 }
 
 // NewManager makes a manager. Start loads the certificates and runs it.
@@ -356,6 +361,7 @@ func (m *Manager) check(ctx context.Context) {
 		m.makeSelfSigned(ctx, s, now)
 	}
 	m.choose(ctx, s, now)
+	m.maybeAsk(s, now)
 	m.maybeOrder(s, now)
 	m.warn(ctx, now)
 	m.record()

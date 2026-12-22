@@ -83,6 +83,9 @@ type ACMEStatus struct {
 	NextAttemptAt time.Time
 	// RenewAt is when the ACME certificate is renewed; zero without one.
 	RenewAt time.Time
+	// RenewByDirectory: the directory chose the time (RFC 9773), not the
+	// certificate's age.
+	RenewByDirectory bool
 }
 
 // Status reports the state now.
@@ -107,7 +110,7 @@ func (m *Manager) Status() Status {
 		st.ACME.NextAttemptAt = m.acme.NotBefore
 	}
 	if b := m.bundles[SourceACME]; b != nil {
-		st.ACME.RenewAt = RenewAt(b.Info)
+		st.ACME.RenewAt, st.ACME.RenewByDirectory = m.renewalOf(b)
 	}
 	if m.settingsErr != nil {
 		st.SettingsError = m.settingsErr.Error()
