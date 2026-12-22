@@ -13621,7 +13621,7 @@
         "operationId": "saveNetworkSettings",
         "tags": ["settings"],
         "summary": "Change the network settings for calls",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Checks the values with Asterisk's configuration writer, saves the ones that changed, then applies Asterisk's configuration and says whether Asterisk needs a restart (POST /api/pbx/restart).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Checks the values with Asterisk's configuration writer, saves the ones that changed, then applies Asterisk's configuration and says whether Asterisk needs a restart (POST /api/pbx/restart). Turning SIP over IPv6 off is refused while a line or bridge in use reaches its provider at an IPv6 address, and the answer names them (409 `sip_ipv6_lines`).",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -21792,7 +21792,8 @@
                   "numbers": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "New trunks only: E.164 numbers that become DIDs."
+                    "maxItems": 1000,
+                    "description": "E.164 numbers that become DIDs, at most 1000 (400 `too_many_dids`). Numbers on a trunk already or given twice refuse the whole request, and the answer names all of them (409 `did_taken`)."
                   },
                   "department_id": { "type": "string", "description": "New trunks only: the DIDs' department." }
                 }
@@ -81978,6 +81979,7 @@
               "phone_config_not_loaded",
               "site_emergency_line",
               "asterisk_outdated",
+              "opus_missing",
               "emergency_line_caller_id",
               "plain_http_open",
               "devices_without_tls",

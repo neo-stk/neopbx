@@ -106,6 +106,6 @@ describe('cleanNumber keeps the 0 of countries without a national prefix', () =>
 					.filter((p) => !(p as unknown as { national_prefix?: string }).national_prefix)
 					.map((p) => p.country)
 			)
-		).toEqual(new Set(['IT', 'LU']));
+		).toEqual(new Set(['CZ', 'DK', 'ES', 'IT', 'LI', 'LU', 'PL']));
 	});
 });

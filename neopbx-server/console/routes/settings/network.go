@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
@@ -10,7 +11,9 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
@@ -158,6 +161,37 @@ func hostOrIP(s string) bool {
 	return net.ParseIP(s) == nil
 }
 
+// linesLost names the lines and bridges in use that reach their provider or
+// the other server over IPv6 with the settings now and no longer with next.
+func (h *handlers) linesLost(ctx context.Context, now, next astconf.System) ([]string, error) {
+	var out []string
+	check := func(name string, t astconf.Trunk) {
+		if t.IPv6() && now.ReachesIPv6(t.Transport) && !next.ReachesIPv6(t.Transport) {
+			out = append(out, name)
+		}
+	}
+	trunks, _, err := calling.ListTrunks(ctx, h.d.Store, access.Scope{All: true}, 1000000, 0)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range trunks {
+		// A trunk whose settings do not read is not in Asterisk anyway
+		if at, _, err := calling.TrunkConfig(t, "", nil); err == nil && t.Enabled {
+			check(t.Name, at)
+		}
+	}
+	list, _, err := bridges.List(ctx, h.d.Store, 1000000, 0)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range list {
+		if b.Enabled {
+			check(b.Name, bridges.TrunkConfig(b, ""))
+		}
+	}
+	return out, nil
+}
+
 func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		SIPPort         *int      `json:"sip_port"`
@@ -264,6 +298,19 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 		}
 		fail(w, r, http.StatusBadRequest, "api_errors.network_invalid", "network_invalid", nil)
 		return
+	}
+	// A line or bridge at an IPv6 address would drop out of Asterisk with
+	// only a line in the log (#2667)
+	if next.SIPIPv6 != old.SIPIPv6 {
+		lost, err := h.linesLost(ctx, link.SystemConfig(cfg, "", nil).System, model.System)
+		if err != nil {
+			routeutil.Internal(w, r, "lines over IPv6", err)
+			return
+		}
+		if len(lost) > 0 {
+			fail(w, r, http.StatusConflict, "api_errors.network_ipv6_lines", "sip_ipv6_lines", kit.Vars{"lines": strings.Join(lost, ", ")})
+			return
+		}
 	}
 	changed := map[string]any{}
 	var rows [][2]string

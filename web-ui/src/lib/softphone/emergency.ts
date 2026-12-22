@@ -95,13 +95,23 @@ export function emergencyKey(dialled: string): string | null {
 /**
  * Codes that hide or show the number for one call, before the number:
  * any number of them may come before an emergency number (P158). France's
- * 3651 counts only where the server's country has it, or with no list,
+ * 3651, the British 141 and Spain's 067 count only where the server's
+ * country has them, or with no list,
  * when every country counts (P84a).
  */
 function codesFor(list: EmergencyList | null): string[] {
 	// *67 on every server, as the server reads it (#1916)
-	return !list || list.country === 'FR' ? ['#31#', '*31#', '*67', '3651'] : ['#31#', '*31#', '*67'];
+	const own = list ? (HIDE_CODES[list.country] ?? []) : Object.values(HIDE_CODES).flat();
+	return ['#31#', '*31#', '*67', ...own];
 }
+
+/** The anonymous prefixes of the server's number plans, by country */
+const HIDE_CODES: Record<string, readonly string[]> = {
+	FR: ['3651'],
+	GB: ['141'],
+	IE: ['141'],
+	ES: ['067']
+};
 
 /**
  * The emergency number a dialled string is, or null. With the server's
@@ -129,10 +139,33 @@ export function emergencyNumber(dialled: string, list: EmergencyList | null): st
 }
 
 /**
- * Calling codes of the countries a server can be in (Germany, Austria,
- * Switzerland, France, Italy, Luxembourg)
+ * Calling codes of the countries a server can be in
+ * (emergency.test.ts compares them with the number plans)
  */
-const CALLING_CODES = ['49', '43', '41', '33', '39', '352'];
+export const CALLING_CODES: readonly string[] = [
+	'49',
+	'43',
+	'41',
+	'33',
+	'39',
+	'352',
+	'32',
+	'420',
+	'45',
+	'34',
+	'44',
+	'353',
+	'423',
+	'31',
+	'48',
+	'1'
+];
+
+/**
+ * North America's 911 and 988 after an outside-line 9 or 0, the national 1,
+ * 011 and the country code 1 ("9911", "1911", "01111911")
+ */
+const NORTH_AMERICAN = /^(?:\+1{0,2}|[09]?(?:1|0111{0,2})?)(911|988)$/;
 
 /**
  * The emergency number a key is without the server's list: the number
@@ -150,5 +183,5 @@ function bareNumber(key: string): string | null {
 			if (intl.startsWith(cc)) tries.push(intl.slice(cc.length), intl.slice(cc.length).replace(/^0/, ''));
 		}
 	}
-	return tries.find((t) => EMERGENCY.has(t)) ?? null;
+	return tries.find((t) => EMERGENCY.has(t)) ?? NORTH_AMERICAN.exec(key)?.[1] ?? null;
 }

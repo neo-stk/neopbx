@@ -419,6 +419,9 @@ type state struct {
 	// noBulkRegistration says the running Asterisk cannot sign a line in
 	// for a block of numbers (learnBulkRegistration, bulkreg.go)
 	noBulkRegistration bool
+	// noOpus says the running Asterisk does not translate Opus
+	// (learnOpus, opus.go)
+	noOpus bool
 	// running are the transports Asterisk said it runs, nil while that is
 	// not known (transports.go)
 	running     map[string]astconf.TransportBind
@@ -829,6 +832,7 @@ func (s *Service) loop(ctx context.Context) {
 	// What the running Asterisk serves decides where devices on TLS run
 	s.learnTransports(ctx)
 	s.learnBulkRegistration(ctx)
+	s.learnOpus(ctx)
 	_, _ = s.apply(ctx, "start")
 	var timer clock.Timer
 	var fire <-chan time.Time
@@ -873,6 +877,7 @@ func (s *Service) loop(ctx context.Context) {
 			// one: the TLS listener moves the devices set to TLS onto it
 			moved := s.learnTransports(ctx)
 			moved = s.learnBulkRegistration(ctx) || moved
+			moved = s.learnOpus(ctx) || moved
 			s.mu.Lock()
 			pending := s.st.loginPending > 0 || s.st.pending["res_pjsip.so"]
 			s.mu.Unlock()
@@ -892,9 +897,12 @@ func (s *Service) apply(ctx context.Context, why string) (ApplyResult, error) {
 	defer s.applies.Add(1)
 	for pass := 0; pass < 2; pass++ {
 		s.mu.Lock()
-		served, noBulk := s.st.servesTLS, s.st.noBulkRegistration
+		served, noBulk, noOpus := s.st.servesTLS, s.st.noBulkRegistration, s.st.noOpus
 		s.mu.Unlock()
-		model, sourceErr := s.o.Source.Model(WithBulkRegistration(WithServesTLS(ctx, served), !noBulk))
+		model, sourceErr := s.o.Source.Model(WithOpus(WithBulkRegistration(WithServesTLS(ctx, served), !noBulk), !noOpus))
+		if noOpus {
+			model.Asterisk = astconf.WithoutOpus(model.Asterisk)
+		}
 		s.mu.Lock()
 		pending := s.st.loginPending
 		s.mu.Unlock()
@@ -1170,6 +1178,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	// A reload of res_pjsip may bring up a transport: the next apply
 	// moves the devices onto it
 	if slices.Contains(res.Reloaded, "res_pjsip.so") && s.learnTransports(ctx) {
+		s.Changed()
+	}
+	if len(res.Reloaded) > 0 && s.learnOpus(ctx) {
 		s.Changed()
 	}
 	return ApplyResult{Result: res, Revision: rev}, nil

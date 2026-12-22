@@ -422,11 +422,10 @@ What Validate refuses so the failsafe keeps working:
   `neopbx-trunks` gets an entry for each contact user its number pattern does not match.
 
 The tones are data too, per zone, in `astconf/tone_zones.json` (Germany first, values from
-Asterisk's sample file; Luxembourg, which the sample lacks, from the ITU's list of national tones,
+Asterisk's sample file; Ireland, Liechtenstein and Luxembourg, which the sample lacks, from the ITU's list of national tones,
 the annex to Operational Bulletin 955).
 
-The emergency numbers come from the countries' number plans (`numbering/countries/<country>.json`:
-Germany, Austria, Switzerland, France, Italy and Luxembourg), the same list the engine uses. A config names its countries and can add more numbers. Without a route,
+The emergency numbers come from the countries' number plans (`numbering/countries/<country>.json`), the same list the engine uses. A config names its countries and can add more numbers. Without a route,
 neither the server's nor a device's, the failsafe has no emergency route.
 
 Caller IDs are written in the format the trunk expects; the store converts them before they reach

@@ -54,6 +54,7 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	// configuration (Store.Applied).
 	offer := sys.Offers()
 	offer.TLS = offer.TLS && pbx.ServesTLS(ctx)
+	offer.NoOpus = !pbx.HasOpus(ctx)
 	m.DeviceOffer = &offer
 	trunks := map[string]astconf.Trunk{}
 	for _, t := range pm.trunks {

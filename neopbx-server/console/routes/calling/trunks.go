@@ -265,6 +265,10 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 	if in.Password != nil {
 		password = *in.Password
 	}
+	if len(in.Numbers) > calling.MaxDIDRange {
+		problem(w, r, calling.ErrTooManyDIDs)
+		return
+	}
 	dept := int64(0)
 	if len(in.Numbers) > 0 {
 		asked := ""

@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "country": "US",
+  "name": "United States",
+  "country_code": "1",
+  "international_prefix": "011",
+  "national_prefix": "1",
+  "national_prefix_optional": true,
+  "national_number_min_digits": 10,
+  "national_number_max_digits": 10,
+  "mobile_prefixes": [],
+  "emergency": {
+    "numbers": ["911", "988"],
+    "dialled_prefixes": ["0", "9"],
+    "basis": {
+      "911": "47 CFR 9.16: direct dialling of 911 without any prefix; NANPA, abbreviated codes: emergency",
+      "988": "47 CFR 52.200: every call to 988 must be transmitted to the suicide and crisis lifeline"
+    }
+  },
+  "help_lines": [
+    {"number": "988", "emergency": true, "note": "Suicide and Crisis Lifeline (47 CFR 52.200); on the emergency list, so routed as an emergency number and hidden (P92)"}
+  ],
+  "short_numbers": [
+    {"prefix": "211", "digits": 3, "note": "Community information and referral (211)"},
+    {"prefix": "311", "digits": 3, "note": "Non-emergency police and government services (311)"},
+    {"prefix": "411", "digits": 3, "note": "Directory assistance (411)"},
+    {"prefix": "511", "digits": 3, "note": "Traffic and transportation information (511)"},
+    {"prefix": "611", "digits": 3, "note": "Repair service (611)"},
+    {"prefix": "711", "digits": 3, "note": "Telecommunications relay service (711)"},
+    {"prefix": "811", "digits": 3, "note": "Call before you dig (811)"}
+  ],
+  "anonymous_prefixes": [],
+  "refused_by_default": [
+    {"prefix": "+1900", "note": "Premium services (900)"},
+    {"prefix": "+1411", "note": "Directory assistance (411)"},
+    {"prefix": "+1242", "note": "Bahamas (242), another country at an international price"},
+    {"prefix": "+1246", "note": "Barbados (246), another country at an international price"},
+    {"prefix": "+1264", "note": "Anguilla (264), another country at an international price"},
+    {"prefix": "+1268", "note": "Antigua and Barbuda (268), another country at an international price"},
+    {"prefix": "+1284", "note": "British Virgin Islands (284), another country at an international price"},
+    {"prefix": "+1345", "note": "Cayman Islands (345), another country at an international price"},
+    {"prefix": "+1441", "note": "Bermuda (441), another country at an international price"},
+    {"prefix": "+1473", "note": "Grenada (473), another country at an international price"},
+    {"prefix": "+1649", "note": "Turks and Caicos Islands (649), another country at an international price"},
+    {"prefix": "+1658", "note": "Jamaica (658), another country at an international price"},
+    {"prefix": "+1664", "note": "Montserrat (664), another country at an international price"},
+    {"prefix": "+1721", "note": "Sint Maarten (721), another country at an international price"},
+    {"prefix": "+1758", "note": "St. Lucia (758), another country at an international price"},
+    {"prefix": "+1767", "note": "Dominica (767), another country at an international price"},
+    {"prefix": "+1784", "note": "St. Vincent and the Grenadines (784), another country at an international price"},
+    {"prefix": "+1809", "note": "Dominican Republic (809), another country at an international price"},
+    {"prefix": "+1829", "note": "Dominican Republic (829), another country at an international price"},
+    {"prefix": "+1849", "note": "Dominican Republic (849), another country at an international price"},
+    {"prefix": "+1868", "note": "Trinidad and Tobago (868), another country at an international price"},
+    {"prefix": "+1869", "note": "St. Kitts and Nevis (869), another country at an international price"},
+    {"prefix": "+1876", "note": "Jamaica (876), another country at an international price"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+1800", "class": "freephone", "note": "Toll-free (800)"},
+    {"prefix": "+1833", "class": "freephone", "note": "Toll-free (833)"},
+    {"prefix": "+1844", "class": "freephone", "note": "Toll-free (844)"},
+    {"prefix": "+1855", "class": "freephone", "note": "Toll-free (855)"},
+    {"prefix": "+1866", "class": "freephone", "note": "Toll-free (866)"},
+    {"prefix": "+1877", "class": "freephone", "note": "Toll-free (877)"},
+    {"prefix": "+1888", "class": "freephone", "note": "Toll-free (888)"}
+  ],
+  "sources": [
+    {"url": "https://www.ecfr.gov/current/title-47/section-9.16", "read_date": "2026-12-22"},
+    {"url": "https://www.ecfr.gov/current/title-47/section-52.200", "read_date": "2026-12-22"},
+    {"url": "https://www.nanpa.com/numbering/abbreviated-codes", "read_date": "2026-12-22"},
+    {"url": "https://www.nanpa.com/numbering/9yy-nxx-codes", "read_date": "2026-12-22"},
+    {"url": "https://reports.nanpa.com/public/npa_report.csv", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+  ]
+}

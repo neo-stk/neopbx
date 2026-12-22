@@ -3,7 +3,11 @@ package calling
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math/big"
+	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -96,9 +100,78 @@ func DIDRange(first, last string) ([]string, error) {
 	return out, nil
 }
 
+// checkOverlap refuses numbers a trunk has already or that are given twice,
+// all of them in one answer (#2668).
+func checkOverlap(ctx context.Context, q store.Querier, numbers []string) error {
+	seen, clash := map[string]bool{}, map[string]bool{}
+	for _, n := range numbers {
+		if seen[n] {
+			clash[n] = true
+		}
+		seen[n] = true
+	}
+	in, args := store.In(numbers)
+	rows, err := q.Query(ctx, `SELECT number FROM dids WHERE number IN `+in, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return err
+		}
+		clash[n] = true
+	}
+	if err := rows.Err(); err != nil || len(clash) == 0 {
+		return err
+	}
+	return &Problem{Status: http.StatusConflict, Code: "did_taken", Text: "dids_taken",
+		Vars: map[string]string{"numbers": numberList(slices.Sorted(maps.Keys(clash)))}}
+}
+
+// numberList names sorted numbers, a run of them by its first and last, and
+// at most ten runs.
+func numberList(numbers []string) string {
+	next := func(a, b string) bool {
+		x, errA := strconv.ParseInt(a[1:], 10, 64)
+		y, errB := strconv.ParseInt(b[1:], 10, 64)
+		return errA == nil && errB == nil && len(a) == len(b) && y == x+1
+	}
+	var runs []string
+	for i := 0; i < len(numbers); {
+		j := i
+		for j+1 < len(numbers) && next(numbers[j], numbers[j+1]) {
+			j++
+		}
+		if len(runs) == 10 {
+			runs = append(runs, "...")
+			break
+		}
+		run := numbers[i]
+		if j > i {
+			run += " - " + numbers[j]
+		}
+		runs = append(runs, run)
+		i = j + 1
+	}
+	return strings.Join(runs, ", ")
+}
+
 // CreateDIDs adds one DID per number with the other fields of base, all
-// or none: the first number that cannot be added refuses the lot.
+// or none: numbers taken or given twice are refused together, and else the
+// first number that cannot be added refuses the lot.
 func (s *Store) CreateDIDs(ctx context.Context, tx *store.Tx, numbers []string, base DID) ([]int64, error) {
+	for _, n := range numbers {
+		if !numbering.ValidE164(n) {
+			return nil, ErrPhoneNumberInvalid
+		}
+	}
+	if len(numbers) > 1 {
+		if err := checkOverlap(ctx, tx, numbers); err != nil {
+			return nil, err
+		}
+	}
 	ids := make([]int64, 0, len(numbers))
 	made := make([]DID, 0, len(numbers))
 	for _, n := range numbers {
