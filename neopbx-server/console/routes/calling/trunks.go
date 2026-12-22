@@ -54,6 +54,7 @@ type providerVariant struct {
 	LabelKey             string             `json:"label_key"`
 	Mode                 string             `json:"mode"`
 	LoginPerNumber       bool               `json:"login_per_number"`
+	LoginPerBlock        bool               `json:"login_per_block"`
 	Transports           []string           `json:"transports"`
 	SRTPTransports       []string           `json:"srtp_transports"`
 	RecommendedTransport string             `json:"recommended_transport"`
@@ -88,7 +89,7 @@ func providerOf(t providers.Template, withProfile bool) provider {
 		p.Sources = append(p.Sources, s.URL)
 	}
 	for _, v := range t.Variants {
-		pv := providerVariant{ID: v.ID, LabelKey: v.LabelKey, Mode: v.Mode, LoginPerNumber: v.LoginPerNumber,
+		pv := providerVariant{ID: v.ID, LabelKey: v.LabelKey, Mode: v.Mode, LoginPerNumber: v.LoginPerNumber, LoginPerBlock: v.LoginPerBlock,
 			RecommendedTransport: v.RecommendedTransport, Transports: []string{}, SRTPTransports: []string{}, Fields: []providerField{}}
 		for _, tr := range v.Transports {
 			pv.Transports = append(pv.Transports, tr.Protocol)

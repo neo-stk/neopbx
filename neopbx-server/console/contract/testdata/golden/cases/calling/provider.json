@@ -112,7 +112,7 @@
          {
           "id": "<id>",
           "label_key": "providers.fields.sip_login",
-          "per_number": false,
+          "per_number": true,
           "required": true
          },
          {
@@ -130,6 +130,7 @@
         ],
         "id": "<id>",
         "label_key": "",
+        "login_per_block": true,
         "login_per_number": false,
         "mode": "register",
         "profile": {
@@ -148,7 +149,7 @@
           "NAT is allowed. Leave STUN disabled and turn off SIP ALG.",
           "Leave the SIP proxy field empty in the standard setup.",
           "Use the assigned number block prefix, including the area code, as the SIP login.",
-          "Each block of 10, 100 or 1000 numbers has its own SIP login and registration."
+          "Each block of 10, 100 or 1000 numbers has its own SIP login and its own line. The logins of one account share the password set in the Plusnet portal."
          ],
          "privacy_id": true
         },
