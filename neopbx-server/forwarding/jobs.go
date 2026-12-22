@@ -122,7 +122,7 @@ func (s *Store) Tick(ctx context.Context, done map[int64]string) error {
 				// Only while the temporary status is still the one that
 				// ended: a status someone set since stays (#369). The
 				// update takes the row, so nobody changes it until commit
-				res, err := tx.Exec(ctx, `UPDATE extension_status SET until_at = NULL WHERE extension_id = ? AND until_at IS NOT NULL AND until_at <= ?`,
+				res, err := tx.Exec(ctx, `UPDATE extension_status SET until_at = NULL, hours_applied = '' WHERE extension_id = ? AND until_at IS NOT NULL AND until_at <= ?`,
 					c.ext, store.TimeValue(now))
 				if err != nil {
 					return err
@@ -156,10 +156,101 @@ func (s *Store) Tick(ctx context.Context, done map[int64]string) error {
 		changed = true
 		s.Publish(info, c.ch.By)
 	}
+	if !scheduleOff {
+		byHours, err := s.applyHours(ctx, now)
+		if err != nil {
+			logging.Logf("forwarding", "WARN: the statuses by office hours: %v", err)
+		}
+		changed = changed || byHours
+	}
 	if changed {
 		s.Changed()
 	}
 	return nil
+}
+
+// applyHours sets the statuses that follow the office hours of their
+// department (HoursStatuses) when the hours have changed since the last
+// time. A status that ends at a time holds until then.
+func (s *Store) applyHours(ctx context.Context, now time.Time) (changed bool, err error) {
+	s.mu.Lock()
+	source := s.hours
+	s.mu.Unlock()
+	if source == nil {
+		return false, nil
+	}
+	type follower struct {
+		ext, schedule int64
+		status        string
+		applied       string
+		h             HoursStatuses
+	}
+	var list []follower
+	rows, err := s.db.Query(ctx, `SELECT s.extension_id, h.id, s.status, s.hours_applied, s.hours_open, s.hours_closed, s.hours_break
+		FROM extension_status s JOIN extensions e ON e.id = s.extension_id
+		JOIN schedules h ON h.department_id = e.department_id AND h.department_hours = 1
+		WHERE s.hours_follow = 1 AND s.until_at IS NULL ORDER BY s.extension_id`)
+	if err != nil {
+		return false, err
+	}
+	for rows.Next() {
+		var f follower
+		if err := rows.Scan(&f.ext, &f.schedule, &f.status, &f.applied, &f.h.Open, &f.h.Closed, &f.h.Break); err != nil {
+			rows.Close()
+			return false, err
+		}
+		list = append(list, f)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	for _, f := range list {
+		state, err := source.HoursState(ctx, idText(f.schedule), now)
+		if err != nil || string(state) == f.applied {
+			continue
+		}
+		to := f.h.For(state)
+		var info StatusInfo
+		set := false
+		err = s.db.InTx(ctx, func(tx *store.Tx) error {
+			res, err := tx.Exec(ctx, `UPDATE extension_status SET hours_applied = ? WHERE extension_id = ? AND hours_follow = 1
+				AND until_at IS NULL AND hours_applied = ?`, string(state), f.ext, f.applied)
+			if err != nil {
+				return err
+			}
+			if n, err := res.RowsAffected(); err != nil || n == 0 {
+				return errStatusChanged
+			}
+			before, err := s.GetStatus(ctx, tx, f.ext)
+			if err != nil || before.Status == to {
+				return err
+			}
+			if _, err := s.SetStatus(ctx, tx, f.ext, StatusChange{Status: to, By: ByOfficeHours}); err != nil {
+				return err
+			}
+			if err := auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "extension.status_changed",
+				TargetType: "extension", TargetID: idText(f.ext), DepartmentID: before.DepartmentID,
+				Details: map[string]any{"status": string(to), "previous": string(before.Status), "by": ByOfficeHours, "hours": string(state)}}); err != nil {
+				return err
+			}
+			set = true
+			info, err = s.GetStatus(ctx, tx, f.ext)
+			return err
+		})
+		if errors.Is(err, errStatusChanged) {
+			continue
+		}
+		if err != nil {
+			logging.Logf("forwarding", "WARN: status of extension %d by office hours: %v", f.ext, err)
+			continue
+		}
+		if set {
+			changed = true
+			s.Publish(info, ByOfficeHours)
+		}
+	}
+	return changed, nil
 }
 
 // errStatusChanged: the temporary status that ended was changed since.

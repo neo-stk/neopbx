@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 )
 
 func (c *checker) types(name string) (expr.Type, bool) {
@@ -201,6 +202,15 @@ func (c *checker) consentKeyMatches(source string) bool {
 func (c *checker) prompt(field string, it Item) {
 	if !rePrompt.MatchString(it.Prompt) {
 		c.err(FindPrompt, field+".prompt", map[string]string{"prompt": clip(it.Prompt)})
+		return
+	}
+	if _, own := prompts.AnnouncementID(it.Prompt); own {
+		if c.env.Announcement != nil && !c.env.Announcement(it.Prompt) {
+			c.err(FindPrompt, field+".prompt", map[string]string{"prompt": it.Prompt})
+		}
+		for _, name := range sortedKeys(it.Vars) {
+			c.err(FindPromptVar, field+".vars", map[string]string{"prompt": it.Prompt, "name": clip(name)})
+		}
 		return
 	}
 	vars := map[string]string{}

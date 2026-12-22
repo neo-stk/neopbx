@@ -54,7 +54,9 @@
 
 	const canGreet = can('voicemail.edit');
 	let names = $state.raw<StatusNames>({ custom_1: '', custom_2: '' });
-	let extensions = $state.raw<DestinationOption[]>([]);
+	/** The numbers of the phone system a rule may name */
+	let places = $state.raw<DestinationOption[]>([]);
+	const extensions = $derived(places.filter((x) => x.kind === 'extension'));
 	let greeted = $state.raw<Box[]>([]);
 	$effect(() => {
 		untrack(() => {
@@ -62,8 +64,8 @@
 				(n) => (names = n),
 				() => undefined
 			);
-			listDestinations({ kind: 'extension' }).then(
-				(list) => (extensions = list),
+			listDestinations({}).then(
+				(list) => (places = list),
 				() => undefined
 			);
 			if (canGreet)
@@ -227,6 +229,7 @@
 						label={t(CONDITION_KEY[c])}
 						keep={t('imports.no_change')}
 						{extensions}
+						{places}
 						selfId=""
 						error={form.errors[c]}
 						bind:value={form.values[c]}

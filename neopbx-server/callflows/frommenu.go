@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 )
@@ -15,6 +16,8 @@ const (
 	LeftDirectDial   = "direct_dial"   // dialling an extension during the menu
 	LeftLanguageRule = "language_rule" // the language by the caller's number
 	LeftGreeting     = "greeting"      // a greeting of another language: the flow says the default one
+	LeftByName       = "by_name"       // a key that dials by name: it says goodbye
+	LeftPromptSet    = "prompt_set"    // the menu's prompt set: the flow speaks with the sound packs
 	LeftBack         = "back"          // a key that went back to the menu before: it says goodbye
 )
 
@@ -56,12 +59,19 @@ func FromMenu(m ivr.Menu) (Document, []string) {
 	for _, o := range m.Options {
 		if o.Prompt != "" {
 			// "For sales, press {key}." says the option's key
-			prompts = append(prompts, Item{Prompt: o.Prompt, Vars: map[string]string{"key": "'" + o.Key + "'"}})
+			item := Item{Prompt: o.Prompt, Vars: map[string]string{"key": "'" + o.Key + "'"}}
+			if _, own := announcements.ParseKey(o.Prompt); own {
+				item.Vars = nil // an announcement names no key
+			}
+			prompts = append(prompts, item)
 		}
 		keys = append(keys, o.Key)
 	}
 	if m.DirectDial {
 		note(LeftDirectDial)
+	}
+	if m.PromptSetID != "" {
+		note(LeftPromptSet)
 	}
 	if len(m.LanguageRules) > 0 {
 		note(LeftLanguageRule)
@@ -109,6 +119,9 @@ func FromMenu(m ivr.Menu) (Document, []string) {
 			} else {
 				b.edge(id, "next", "menu")
 			}
+		case ivr.ActionDialByName:
+			note(LeftByName)
+			b.edge("menu", o.Key, b.bye())
 		case ivr.ActionBack:
 			note(LeftBack)
 			b.edge("menu", o.Key, b.bye())

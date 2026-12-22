@@ -38,7 +38,14 @@
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { deleteExtension, getExtension, updateExtension } from '#lib/api/extensions.ts';
 	import { allDIDs, type DID } from '#lib/api/trunks.ts';
-	import { getForwarding, listStatuses, updateForwarding, type Forwarding } from '#lib/api/forwarding.ts';
+	import {
+		getForwarding,
+		listForwardTargets,
+		listStatuses,
+		updateForwarding,
+		type Forwarding
+	} from '#lib/api/forwarding.ts';
+	import type { DestinationOption } from '#lib/api/trunks.ts';
 	import { getPerson, type Engine, type Person, type PersonDetail } from '#lib/api/people.ts';
 	import {
 		createPasswordLink,
@@ -265,6 +272,19 @@
 	const canEditForwarding = $derived(
 		may.edit_forwarding && (self || canWrite('status.edit') || canWrite('extension.edit'))
 	);
+	// The queues, ring groups, menus and other places a rule may name
+	let places = $state.raw<DestinationOption[]>([]);
+	const targetsOf = $derived(canEditForwarding ? (person?.extension?.id ?? '') : '');
+	$effect(() => {
+		const id = targetsOf;
+		if (!id) return;
+		const ctrl = new AbortController();
+		listForwardTargets(id, ctrl.signal).then(
+			(list) => (places = list),
+			() => {}
+		);
+		return () => ctrl.abort();
+	});
 	const canEditBox = $derived(canWrite('voicemail.edit') && may.edit_voicemail);
 	const canAudit = can('audit.view');
 
@@ -1051,6 +1071,7 @@
 										bind:value={values.profile.rules[c].internal}
 										{extensions}
 										{boxes}
+										{places}
 										selfId={p.extension?.id ?? ''}
 										class="picker no-legend"
 									/>
@@ -1066,6 +1087,7 @@
 										bind:value={values.profile.rules[c].external}
 										{extensions}
 										{boxes}
+										{places}
 										selfId={p.extension?.id ?? ''}
 										class="picker no-legend"
 									/>

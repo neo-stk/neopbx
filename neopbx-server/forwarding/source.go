@@ -22,7 +22,10 @@ type State struct {
 	MobileConfirm bool
 	// Location is the zone of the extension's department, for the hours of
 	// exceptions. Nil means UTC.
-	Location   *time.Location
+	Location *time.Location
+	// Schedule is the id of the department's own office hours, "" for
+	// none.
+	Schedule   string
 	Profiles   map[Status]Profile
 	Exceptions []Exception
 }

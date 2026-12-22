@@ -368,7 +368,7 @@ func DeleteDepartment(ctx context.Context, tx *store.Tx, id int64) error {
 // deleted. Memberships are counted apart; a test keeps the list equal to
 // the schema's foreign keys without ON DELETE.
 var departmentParts = []string{
-	"call_flows", "chat_sms_numbers", "conference_rooms", "dids", "discord_channels", "extensions", "fax_boxes",
+	"announcements", "call_flows", "chat_sms_numbers", "conference_rooms", "dids", "discord_channels", "extensions", "fax_boxes",
 	"faxes", "inbound_rules", "ivr_menus", "numbers", "paging_groups", "park_slots", "queues", "report_schedules",
 	"ring_groups", "route_points", "schedules", "voicemail_boxes",
 }

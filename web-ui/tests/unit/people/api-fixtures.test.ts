@@ -44,6 +44,7 @@ import { MailSettings, OutboxPage } from '../../../src/lib/api/mail.ts';
 import { Me, StepUp, TotpStart, OwnSecurityEventPage } from '../../../src/lib/api/me.ts';
 import { PasskeyAdded, PasskeyPage, UserPasskeyPage } from '../../../src/lib/api/passkeys.ts';
 import { PersonCreated, PersonDetail, PersonPage } from '../../../src/lib/api/people.ts';
+import { DestinationOptionPage } from '../../../src/lib/api/trunks.ts';
 import { ExtensionStatusPage, Forwarding } from '../../../src/lib/api/forwarding.ts';
 import { PermissionCatalog, Role, RolePage } from '../../../src/lib/api/roles.ts';
 import { TokenCreated, TokenPage } from '../../../src/lib/api/tokens.ts';
@@ -73,6 +74,7 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['person', 'get', '/api/people/{id}', PersonDetail],
 	['extension', 'get', '/api/extensions/{id}', Extension],
 	['forwarding', 'get', '/api/extensions/{id}/forwarding', Forwarding],
+	['forward-targets', 'get', '/api/extensions/{id}/forwarding/targets', DestinationOptionPage],
 	['statuses', 'get', '/api/statuses', ExtensionStatusPage],
 	['user-created', 'post', '/api/users', UserCreated],
 	['person-created', 'post', '/api/people', PersonCreated],

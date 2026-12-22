@@ -115,7 +115,7 @@ test.describe('Office hours as the owner', () => {
 		const sent = nextRequest(page, 'PATCH', /^\/api\/schedules\/\d+$/);
 		await page.getByRole('button', { name: 'Save the week and the holidays' }).click();
 		expect(bodyOf(await sent).holidays).toEqual([
-			{ name: 'Stocktaking', date: '2027-01-04', end_date: '2027-01-05', yearly: false }
+			{ name: 'Stocktaking', date: '2027-01-04', end_date: '2027-01-05', yearly: false, prompt: '' }
 		]);
 		await page.getByRole('combobox', { name: 'Year' }).selectOption('2027');
 		await expect(

@@ -1,6 +1,17 @@
 ## [Unreleased]
 
 ### Added
+- Announcements of your own: upload one on Incoming calls, **Announcements**, give it a name
+  and pick it by that name in queues, menus, call flows and for a holiday. A recording per language;
+  `/api/announcements` and `neopbx announcements` do the same (#2331).
+- A menu's greeting takes MP3 files, a menu can speak with a prompt set, and a holiday can play an
+  announcement before the call goes on (#337).
+- A key of a menu can dial by name: the caller spells a first or last name on the keypad and hears who
+  fits. People hidden in the phonebook are never found (#336).
+- Forwarding exceptions can follow the office hours of the department, leave out holidays and come back
+  to the extension when nobody answers. A status can change with the office hours. A possible call-back of
+  the emergency service still rings the person (#322).
+- Forwards can go to a queue, a ring group, a menu, a call flow or a fax box (#324).
 - A server or a site can be in ten more countries: Belgium, Czechia, Denmark, Ireland, Liechtenstein, the
   Netherlands, Poland, Spain, the United Kingdom and the United States, each with its emergency numbers,
   help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
@@ -8,6 +19,10 @@
 - A server that changes its country now also refuses that country's premium numbers, once (#1858).
 - A number can be always allowed inside a refused range (the Dutch police's 0900-8844 is from the start), and
   a US server refuses 976 numbers in every area code (#2695).
+- Recordings uploaded into the prompt set Standard now play in every call: queues, voicemail, call flows,
+  refusals and meetings, not only in an IVR menu that names the set (#2679). With several companies on
+  one server the set stays with the menus that name it.
+- The desktop app on a Mac rings without a pause between the rounds of a ring tone (#2702).
 - A phonebook page under Admin › People: the company phonebooks of every department, with search, add,
   change, import, export and deleting several contacts at once (`POST /api/phonebook/delete`). Its
   settings name a caller by the last 5 to 15 digits of the number and set the order of the lists (#401).
