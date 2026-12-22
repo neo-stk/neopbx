@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Wybierz słuchawkę od 2 do {max}, która nie ma jeszcze numeru wewnętrznego.",
     "handset_other_department": "Numer wewnętrzny innego działu",
     "handset_remove": "Usuń",
+    "handset_remove_gone": "Baza wyrejestruje słuchawkę, gdy następnym razem pobierze ustawienia.",
     "handset_remove_message": "Słuchawka pozostaje zarejestrowana w bazie i nie może dzwonić, dopóki znów nie dostanie numeru wewnętrznego.",
     "handset_remove_title": "Odłączyć słuchawkę {slot} od {number}?",
     "handset_removed_done": "Słuchawka {slot} nie ma teraz numeru wewnętrznego.",

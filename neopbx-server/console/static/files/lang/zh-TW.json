@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "請從 2 到 {max} 中選一支還沒有分機的子機。",
     "handset_other_department": "其他部門的分機",
     "handset_remove": "移除",
+    "handset_remove_gone": "基地台下次取得設定時會註銷該子機。",
     "handset_remove_message": "子機仍與基地台配對，在再次取得分機前無法撥打電話。",
     "handset_remove_title": "要將子機 {slot} 從 {number} 移除嗎？",
     "handset_removed_done": "子機 {slot} 現在沒有分機。",

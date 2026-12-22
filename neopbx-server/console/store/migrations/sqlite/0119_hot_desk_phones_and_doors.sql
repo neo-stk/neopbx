@@ -10,6 +10,9 @@ ALTER TABLE hotdesk_devices ADD COLUMN idle_calls TEXT NOT NULL DEFAULT 'all';
 -- digits in upper case, '' for none. phones.ipui is handset 1's.
 ALTER TABLE phone_handsets ADD COLUMN ipui TEXT NOT NULL DEFAULT '';
 ALTER TABLE phones ADD COLUMN ipui TEXT NOT NULL DEFAULT '';
+-- The IPUIs in the last file the phone fetched, with a space between them:
+-- the next file tells the manager to drop the ones that are gone.
+ALTER TABLE phones ADD COLUMN last_fetch_ipuis TEXT NOT NULL DEFAULT '';
 
 -- A door station: an extension whose station opens a door when it hears
 -- the code during a call. code and camera_password are sealed with a key

@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Välj en handenhet från 2 till {max} som inte har någon anknytning än.",
     "handset_other_department": "Anknytning på en annan avdelning",
     "handset_remove": "Ta bort",
+    "handset_remove_gone": "Basstationen avregistrerar handenheten nästa gång den hämtar sina inställningar.",
     "handset_remove_message": "Handenheten förblir registrerad på basstationen och kan inte ringa förrän den får en anknytning igen.",
     "handset_remove_title": "Ta bort handenhet {slot} från {number}?",
     "handset_removed_done": "Handenhet {slot} har nu ingen anknytning.",

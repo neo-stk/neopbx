@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "เลือกเครื่องลูกหมายเลข 2 ถึง {max} ที่ยังไม่มีหมายเลขภายใน",
     "handset_other_department": "เบอร์ภายในของแผนกอื่น",
     "handset_remove": "นำออก",
+    "handset_remove_gone": "ฐานจะลบเครื่องลูกในครั้งถัดไปที่ดึงการตั้งค่า",
     "handset_remove_message": "เครื่องลูกยังจับคู่กับฐานอยู่ และโทรไม่ได้จนกว่าจะได้หมายเลขภายในอีกครั้ง",
     "handset_remove_title": "นำเครื่องลูก {slot} ออกจาก {number} ไหม",
     "handset_removed_done": "เครื่องลูก {slot} ไม่มีหมายเลขภายในแล้ว",

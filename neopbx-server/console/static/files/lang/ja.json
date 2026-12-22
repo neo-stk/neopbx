@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "内線がまだない子機を 2 から {max} の中から選んでください。",
     "handset_other_department": "別の部門の内線",
     "handset_remove": "削除",
+    "handset_remove_gone": "親機は次に設定を取得したときに子機の登録を解除します。",
     "handset_remove_message": "子機は親機に登録されたままで、内線が再び割り当てられるまで発信できません。",
     "handset_remove_title": "子機 {slot} を {number} から外しますか？",
     "handset_removed_done": "子機 {slot} には内線がありません。",

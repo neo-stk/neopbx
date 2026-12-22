@@ -172,6 +172,9 @@ type LastFetch struct {
 	Firmware string
 	// Certified says the fetch carried a verified factory certificate.
 	Certified bool
+	// IPUIs are the handsets the file told a multi-cell manager to take in,
+	// so the next one can tell it to drop those that are gone.
+	IPUIs []string
 }
 
 // PhoneSettings are a phone's own settings; zero values keep the server's.
@@ -357,6 +360,7 @@ func clonePhone(p Phone) Phone {
 	p.Settings.Paging = slices.Clone(p.Settings.Paging)
 	if p.LastFetch != nil {
 		lf := *p.LastFetch
+		lf.IPUIs = slices.Clone(lf.IPUIs)
 		p.LastFetch = &lf
 	}
 	return p

@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Pick a handset from 2 to {max} that has no extension yet.",
     "handset_other_department": "Extension of another department",
     "handset_remove": "Remove",
+    "handset_remove_gone": "The base drops the handset the next time it fetches its settings.",
     "handset_remove_message": "The handset stays paired with the base and cannot call until it gets an extension again.",
     "handset_remove_title": "Take handset {slot} off {number}?",
     "handset_removed_done": "Handset {slot} has no extension now.",

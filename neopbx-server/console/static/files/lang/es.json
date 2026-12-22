@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Elige un terminal del 2 al {max} que aún no tenga extensión.",
     "handset_other_department": "Extensión de otro departamento",
     "handset_remove": "Quitar",
+    "handset_remove_gone": "La base eliminará el terminal la próxima vez que obtenga su configuración.",
     "handset_remove_message": "El terminal sigue registrado en la base y no puede llamar hasta que vuelva a tener una extensión.",
     "handset_remove_title": "¿Quitar el terminal {slot} de {number}?",
     "handset_removed_done": "El terminal {slot} ya no tiene extensión.",

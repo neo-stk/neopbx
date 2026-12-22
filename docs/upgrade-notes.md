@@ -3,6 +3,14 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Shared desk phones keep calling while nobody is logged in
+
+Only with shared desk phones (**Admin**, **Devices**, **Hot desking**). A phone you share after the update calls
+emergency numbers and the hot desking code alone while nobody is logged in. Phones shared before the update still
+call whatever the extension they belong to may, so anybody who walks past can call at your cost. To change that,
+open the phone's **Settings…** on the Hot desking page, set **While nobody is logged in** to **Emergency calls
+only** and save, once for each phone.
+
 ## Several companies at one provider: enter every number
 
 Only with several companies on one server that share a line or have lines at the same provider. A call that

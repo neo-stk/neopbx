@@ -3,6 +3,7 @@ package provisioning
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -80,5 +81,78 @@ func TestAMultiCellManagerBindsItsHandsetsByIPUI(t *testing.T) {
 		if err := e.svc.CheckPhone(bad); !errors.As(err, &fe) || fe.Field != tc.field {
 			t.Errorf("%s: %v, want field %s", name, err, tc.field)
 		}
+	}
+}
+
+// A handset taken off here, cleared, swapped for another or gone with its
+// device is named in the next file, so the manager drops it (Yealink, "Delete
+// Handsets"), and in no file after that one: somebody may pair it by hand
+// then. One that moves to another number stays, and a file names no more
+// than the setting holds.
+func TestAMultiCellManagerDropsTheHandsetsThatAreGone(t *testing.T) {
+	e := newTestEnv(t)
+	for _, id := range []string{"40", "41", "42"} {
+		e.store.AddDevice(Device{ID: id, DepartmentID: 1, Username: "dev-" + id, Password: "sip-pass", Name: "Person " + id, Extension: "2" + id, Enabled: true, Transport: TransportTLS, SRTP: SRTPRequired})
+	}
+	ctx := context.Background()
+	id := e.phone("001565aabb80", "yealink-w80dm", "40").ID
+	set := func(first string, hs ...Handset) {
+		t.Helper()
+		ph := e.reload(id)
+		ph.IPUI, ph.Handsets = first, hs
+		if err := e.store.UpdatePhone(ctx, ph); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// line is what the file tells the manager to drop; fetch hands it over
+	line := func() string {
+		t.Helper()
+		files, err := e.svc.Preview(ctx, e.set, e.reload(id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range strings.Split(files[0].Content, "\n") {
+			if v, ok := strings.CutPrefix(l, "operation.handset.unregister_list = "); ok {
+				return v
+			}
+		}
+		return ""
+	}
+	fetch := func() {
+		t.Helper()
+		ph := e.reload(id)
+		if o := e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonConfig, nil, ""); o.status != 200 {
+			t.Fatalf("status %d", o.status)
+		}
+	}
+	set("02A1B2C3D4", Handset{Slot: 2, DeviceID: "41", IPUI: "02A1B2C3D5"}, Handset{Slot: 3, DeviceID: "42", IPUI: "02A1B2C3D6"})
+	if got := line(); got != "" {
+		t.Errorf("before the first fetch it drops %q", got)
+	}
+	fetch()
+	// Handset 1 is another one, 2 has none, 3 is number 5 now
+	set("02A1B2C3DA", Handset{Slot: 2, DeviceID: "41"}, Handset{Slot: 5, DeviceID: "42", IPUI: "02A1B2C3D6"})
+	if got := line(); got != "02A1B2C3D4,02A1B2C3D5" {
+		t.Errorf("drops %q", got)
+	}
+	// Another file in between changes nothing
+	ph := e.reload(id)
+	e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonBootstrap, nil, "")
+	if got := line(); got != "02A1B2C3D4,02A1B2C3D5" {
+		t.Errorf("after another file drops %q", got)
+	}
+	fetch()
+	if got := line(); got != "" {
+		t.Errorf("a second time drops %q", got)
+	}
+
+	var many []Handset
+	for i := range 60 {
+		many = append(many, Handset{Slot: i + 2, IPUI: fmt.Sprintf("0300%06d", i)})
+	}
+	crowd := Phone{LastFetch: &LastFetch{IPUIs: ipuis(many)}}
+	gone, known := crowd.goneHandsets()
+	if n := len(strings.Join(gone, ",")); n > 512 || len(gone) != 46 || len(known) != 14 {
+		t.Errorf("one file names %d handsets in %d characters and leaves %d", len(gone), n, len(known))
 	}
 }

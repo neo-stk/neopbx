@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Kies een handset van 2 tot {max} die nog geen toestel heeft.",
     "handset_other_department": "Toestel van een andere afdeling",
     "handset_remove": "Verwijderen",
+    "handset_remove_gone": "Het basisstation meldt de handset af zodra het zijn instellingen weer ophaalt.",
     "handset_remove_message": "De handset blijft aangemeld op het basisstation en kan niet bellen tot hij weer een toestel krijgt.",
     "handset_remove_title": "Handset {slot} loskoppelen van {number}?",
     "handset_removed_done": "Handset {slot} heeft nu geen toestel.",

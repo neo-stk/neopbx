@@ -53,6 +53,11 @@ template.{{.N}}.sip_server.1.port = {{.Port}}
 template.{{.N}}.sip_server.1.transport_type = {{.Transport}}
 template.{{.N}}.sip_server.1.expires = {{$.Server.RegisterSeconds}}
 {{- end}}
+{{- if .Gone}}
+
+## Handsets taken off in NeoPBX ("Delete Handsets"): the manager drops them.
+operation.handset.unregister_list = {{v .Gone}}
+{{- end}}
 {{- range .Accounts}}
 
 ## Handset {{.N}} ("IPUI Registration", "Accounts Registration Configuration"): account {{.N}} belongs to it.

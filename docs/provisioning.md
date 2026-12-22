@@ -111,7 +111,8 @@ every parameter that is not obvious:
   Yealink until the guide turns up there (#1316).
   For the multi-cell managers: the Administrator's Guide for W80 DECT IP Multi-Cell System V83.80 and
   V85.10, two copies outside Yealink's site, and Yealink Support's pages Account Registration (W90DM)
-  and System Setup (W75DM), which confirm the IPUI, account and template parameters. The W75DM's and
+  and System Setup (W75DM, W80DM, W90DM), which confirm the IPUI, account and template parameters and
+  how a file removes a handset. The W75DM's and
   W90DM's User-Agent is unconfirmed: the guide shows `Yealink W80B` for the W80DM, so each manager is
   known by its own name and its base station's (`user_agent_also`).
 - Snom: the Service Hub pages for Auto Provisioning, the configuration file tags, every setting
@@ -811,6 +812,11 @@ takes the handset in by its IPUI, its DECT hardware ID of 10 letters and digits 
 `PUT /api/phones/{id}/handsets/{slot}` sets it, for handset 1 too, and `phones.ipui` and
 `phone_handsets.ipui` hold it. Each IPUI is on one handset of the system. A handset without one gets its
 account and the warning `ipui_missing`; it works once it is registered on the manager under its number.
+A handset taken off in NeoPBX, or whose IPUI is cleared or replaced, is dropped by the manager:
+`phones.last_fetch_ipuis` holds the IPUIs of the last file the manager fetched, and the next file names those
+that are gone in `operation.handset.unregister_list` ("Delete Handsets" on Yealink Support's page System Setup
+of the W75DM, W80DM and W90DM), 46 at most, the rest in the file after it. A file fetched after that names them no
+more, so a handset without an IPUI can be paired by hand.
 Accounts nobody has are off and emptied, their handset settings are left alone.
 The Snom M300, M400, M700 and M900 hold one account per handset: account N on handset N
 (`subscr_sip_hs_idx`), and the M300 also gets handset N's bit in

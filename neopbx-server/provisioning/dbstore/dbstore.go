@@ -69,7 +69,7 @@ func FetchRule() housekeeping.Rule {
 const phoneColumns = `p.id, p.mac, p.model, p.device_id, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
 	COALESCE(e.number, ''), COALESCE(e.name, ''), p.keys, p.settings, p.token_generation,
 	p.window_until, p.window_address, p.known_addresses, p.admin_password, p.redirect, p.last_fetch_at,
-	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.certified_mac, p.ipui, p.created_at, p.updated_at`
+	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.last_fetch_ipuis, p.certified_mac, p.ipui, p.created_at, p.updated_at`
 
 const phoneFrom = ` FROM phones p LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id`
 
@@ -79,9 +79,9 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	var device sql.NullInt64
 	var keys, settings, known, sealed string
 	var window, lastAt, created, updated httpx.Time
-	var lastAddr, lastUA, lastFW string
+	var lastAddr, lastUA, lastFW, lastIPUIs string
 	if err := row.Scan(&id, &p.MAC, &p.Model, &device, &p.DepartmentID, &p.DeviceName, &p.ExtensionNumber, &p.ExtensionName, &keys, &settings, &p.TokenGeneration,
-		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &p.CertifiedMAC, &p.IPUI, &created, &updated); err != nil {
+		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &lastIPUIs, &p.CertifiedMAC, &p.IPUI, &created, &updated); err != nil {
 		return p, err
 	}
 	p.ID = strconv.FormatInt(id, 10)
@@ -106,7 +106,7 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	}
 	p.WindowUntil = window.Time
 	if !lastAt.IsZero() {
-		p.LastFetch = &prov.LastFetch{At: lastAt.Time, Address: lastAddr, UserAgent: lastUA, Firmware: lastFW}
+		p.LastFetch = &prov.LastFetch{At: lastAt.Time, Address: lastAddr, UserAgent: lastUA, Firmware: lastFW, IPUIs: strings.Fields(lastIPUIs)}
 	}
 	p.CreatedAt, p.UpdatedAt = created.Time, updated.Time
 	p.Version = p.UpdatedAt
@@ -503,9 +503,9 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE phones SET known_addresses = ?, last_fetch_at = ?, last_fetch_address = ?,
-			last_fetch_user_agent = ?, last_fetch_firmware = ?, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
+			last_fetch_user_agent = ?, last_fetch_firmware = ?, last_fetch_ipuis = ?, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
 			served_endpoint = ? WHERE id = ?`,
-			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, certified, served[strconv.FormatInt(n, 10)], n)
+			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, strings.Join(last.IPUIs, " "), certified, served[strconv.FormatInt(n, 10)], n)
 		return err
 	})
 }

@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Chọn một tay con từ 2 đến {max} chưa có số máy nhánh.",
     "handset_other_department": "Số máy lẻ của phòng ban khác",
     "handset_remove": "Gỡ",
+    "handset_remove_gone": "Đế sẽ xóa tay con vào lần tới khi tải cài đặt.",
     "handset_remove_message": "Tay con vẫn ghép với đế và không gọi được cho đến khi có lại số máy nhánh.",
     "handset_remove_title": "Gỡ tay con {slot} khỏi {number}?",
     "handset_removed_done": "Tay con {slot} giờ không có số máy nhánh.",

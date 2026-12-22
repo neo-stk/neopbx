@@ -289,6 +289,35 @@ func checkIPUI(m *Model, ph Phone) error {
 	return nil
 }
 
+// maxGone is how many handsets one file tells a manager to drop: their IPUIs
+// have 512 characters (operation.handset.unregister_list).
+const maxGone = 46
+
+// goneHandsets are the handsets the last file told the phone to take in and
+// that it does not have any more, the ones one file can name, and what the
+// phone knows once it fetched this file: its handsets and the gone ones
+// left for the next.
+func (p *Phone) goneHandsets() (gone, known []string) {
+	for _, id := range append([]string{p.IPUI}, ipuis(p.Handsets)...) {
+		if id != "" {
+			known = append(known, id)
+		}
+	}
+	if p.LastFetch == nil {
+		return nil, known
+	}
+	for _, id := range p.LastFetch.IPUIs {
+		if !slices.Contains(known, id) {
+			gone = append(gone, id)
+		}
+	}
+	if len(gone) > maxGone {
+		known = append(known, gone[maxGone:]...)
+		gone = gone[:maxGone]
+	}
+	return gone, known
+}
+
 func ipuis(hs []Handset) []string {
 	out := make([]string, len(hs))
 	for i, h := range hs {
@@ -489,6 +518,9 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 	}
 	if m.DECTHandsets > 0 {
 		p.Lines[0].Handset, p.Lines[0].IPUI = 1, ph.IPUI
+		if m.HandsetIPUI {
+			p.GoneIPUIs, _ = ph.goneHandsets()
+		}
 		if p.Lines, err = s.handsetLines(ctx, set, m, ph, dev.DepartmentID, p); err != nil {
 			return Profile{}, err
 		}

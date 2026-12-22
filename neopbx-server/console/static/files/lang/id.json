@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Pilih handset dari 2 sampai {max} yang belum punya ekstensi.",
     "handset_other_department": "Ekstensi departemen lain",
     "handset_remove": "Hapus",
+    "handset_remove_gone": "Base menghapus handset saat berikutnya mengambil pengaturannya.",
     "handset_remove_message": "Handset tetap terpasang di base dan tidak bisa menelepon sampai mendapat ekstensi lagi.",
     "handset_remove_title": "Lepaskan handset {slot} dari {number}?",
     "handset_removed_done": "Handset {slot} sekarang tidak punya ekstensi.",

@@ -1,6 +1,17 @@
 ## [Unreleased]
 
 ### Added
+- A shared desk phone shows the extension, name, language and keys of whoever is logged in, and keeps no
+  key and, on Yealink and Grandstream, no list of calls of the person before. While nobody is logged in, a
+  newly shared phone calls emergency numbers alone; phones shared before keep calling, see the upgrade notes
+  (#454).
+- Door stations: the people you list open the door from an answered call, with one key or with **Open the
+  door** in the web caller, the desktop app and the phone app. Every opening is in the audit log. Setting a
+  door up needs the new right `door.edit`, which only the owner and the system administrator hold by default
+  (#1197).
+- The camera of a door station shows while it rings and during the call (#1198).
+- Yealink's multi-cell DECT managers W75DM, W80DM and W90DM, with their handsets by IPUI. A handset taken off
+  is dropped by the manager (#1279).
 - Call quality reports over many calls: the share of poor calls per day, extension, device, network and
   reason, and the worst calls of a period (#650).
 - Write a record of each ended call to a file, a file per call or a TCP address, with the fields you

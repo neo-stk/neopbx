@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "2 से {max} तक का ऐसा हैंडसेट चुनें जिसका अभी कोई एक्सटेंशन नहीं है।",
     "handset_other_department": "दूसरे विभाग का एक्सटेंशन",
     "handset_remove": "हटाएँ",
+    "handset_remove_gone": "बेस अगली बार अपनी सेटिंग लेते समय हैंडसेट को हटा देगा।",
     "handset_remove_message": "हैंडसेट बेस से जुड़ा रहता है और दोबारा एक्सटेंशन मिलने तक कॉल नहीं कर सकता।",
     "handset_remove_title": "हैंडसेट {slot} को {number} से हटाएँ?",
     "handset_removed_done": "हैंडसेट {slot} का अब कोई एक्सटेंशन नहीं है।",

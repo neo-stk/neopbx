@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Alege un receptor de la 2 la {max} care nu are încă interior.",
     "handset_other_department": "Interior al altui departament",
     "handset_remove": "Elimină",
+    "handset_remove_gone": "Baza va elimina receptorul data viitoare când își preia setările.",
     "handset_remove_message": "Receptorul rămâne înregistrat pe bază și nu poate suna până nu primește din nou un interior.",
     "handset_remove_title": "Scoți receptorul {slot} de pe {number}?",
     "handset_removed_done": "Receptorul {slot} nu mai are interior.",

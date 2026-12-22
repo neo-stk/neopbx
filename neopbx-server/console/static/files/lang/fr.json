@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Choisis un combiné de 2 à {max} qui n'a pas encore d'extension.",
     "handset_other_department": "Poste d'un autre service",
     "handset_remove": "Retirer",
+    "handset_remove_gone": "La base supprimera le combiné la prochaine fois qu'elle récupérera ses réglages.",
     "handset_remove_message": "Le combiné reste associé à la base et ne peut plus appeler tant qu'il n'a pas de nouveau une extension.",
     "handset_remove_title": "Retirer le combiné {slot} de {number} ?",
     "handset_removed_done": "Le combiné {slot} n'a plus d'extension.",

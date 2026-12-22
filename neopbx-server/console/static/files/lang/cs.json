@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Vyber sluchátko od 2 do {max}, které ještě nemá linku.",
     "handset_other_department": "Linka jiného oddělení",
     "handset_remove": "Odebrat",
+    "handset_remove_gone": "Základna sluchátko odhlásí, až si příště načte nastavení.",
     "handset_remove_message": "Sluchátko zůstane přihlášené na základně a nemůže volat, dokud znovu nedostane linku.",
     "handset_remove_title": "Odebrat sluchátko {slot} z {number}?",
     "handset_removed_done": "Sluchátko {slot} teď nemá linku.",

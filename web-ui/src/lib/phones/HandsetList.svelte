@@ -63,7 +63,7 @@
 		});
 	});
 
-	async function remove(slot: number, number: string) {
+	async function remove(slot: number, number: string, ipui: string) {
 		const { id, updated_at } = phone;
 		const ok = await confirm({
 			// A handset whose extension is in another department shows no
@@ -71,7 +71,7 @@
 			title: number
 				? t('phones.handset_remove_title', { slot: String(slot), number })
 				: t('phones.handset_free_title', { slot: String(slot) }),
-			message: t('phones.handset_remove_message'),
+			message: t(ipui ? 'phones.handset_remove_gone' : 'phones.handset_remove_message'),
 			confirmLabel: t('phones.handset_remove'),
 			danger: true
 		});
@@ -133,7 +133,8 @@
 								class="handset-remove"
 								aria-describedby="handset-slot-{r.slot}"
 								busy={busy === r.slot}
-								onclick={() => void remove(r.slot, r.number)}>{t('phones.handset_remove')}</Button
+								onclick={() => void remove(r.slot, r.number, model.handset_ipui ? r.ipui : '')}
+								>{t('phones.handset_remove')}</Button
 							>
 						{/if}
 					</span>

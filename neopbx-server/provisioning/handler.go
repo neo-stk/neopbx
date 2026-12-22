@@ -583,6 +583,13 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	}
 	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: truncate(req.UserAgent, 256), Firmware: o.firmware,
 		Certified: o.cert == CertVerified}
+	switch {
+	case reason == ReasonConfig:
+		_, last.IPUIs = ph.goneHandsets()
+	case ph.LastFetch != nil:
+		// Another file told the manager nothing about its handsets
+		last.IPUIs = ph.LastFetch.IPUIs
+	}
 	if err := s.Store.RecordPhoneFetch(ctx, ph.ID, last, remember); err != nil {
 		logging.Logf("provisioning", "ERROR: remember the fetch of %s: %v", ph, err)
 	}

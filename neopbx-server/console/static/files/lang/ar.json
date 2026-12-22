@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "اختر سماعة من 2 إلى {max} ليس لها رقم داخلي بعد.",
     "handset_other_department": "رقم داخلي لقسم آخر",
     "handset_remove": "إزالة",
+    "handset_remove_gone": "ستزيل القاعدة السماعة في المرة التالية التي تجلب فيها إعداداتها.",
     "handset_remove_message": "تبقى السماعة مقترنة بالقاعدة ولا يمكنها الاتصال حتى تحصل على رقم داخلي من جديد.",
     "handset_remove_title": "فصل السماعة {slot} عن {number}؟",
     "handset_removed_done": "السماعة {slot} ليس لها رقم داخلي الآن.",

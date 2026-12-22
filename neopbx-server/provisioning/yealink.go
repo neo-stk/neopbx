@@ -216,6 +216,7 @@ type yealinkData struct {
 	ModelName, MACColons                       string
 	Accounts                                   []yealinkAccount
 	UnusedAccounts                             []int
+	Gone                                       string // the handsets a multi-cell manager drops
 	Templates                                  []yealinkTemplate
 	Handsets                                   []yealinkHandset
 	NoLangGUI, NoAutoAnswer, ClearUnused       bool
@@ -424,6 +425,7 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 // multiCell gives each account its server template and names the handsets
 // the manager cannot take in by itself.
 func (d *yealinkData) multiCell(p *Profile, warn func(string, ...any)) {
+	d.Gone = strings.Join(p.GoneIPUIs, ",")
 	names := []string{"udp", "tcp", "tls"}
 	for i, a := range d.Accounts {
 		at := slices.IndexFunc(d.Templates, func(t yealinkTemplate) bool { return t.Transport == a.Transport && t.Port == a.Port })

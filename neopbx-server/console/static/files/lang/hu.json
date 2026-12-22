@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Válassz egy kézibeszélőt 2 és {max} között, amelynek még nincs melléke.",
     "handset_other_department": "Másik részleg mellékállomása",
     "handset_remove": "Eltávolítás",
+    "handset_remove_gone": "A bázisállomás törli a kézibeszélőt, amikor legközelebb lekéri a beállításait.",
     "handset_remove_message": "A kézibeszélő párosítva marad a bázisállomással, és nem tud hívni, amíg újra melléket nem kap.",
     "handset_remove_title": "Leválasztod a(z) {slot}. kézibeszélőt a(z) {number} mellékről?",
     "handset_removed_done": "A(z) {slot}. kézibeszélőnek most nincs melléke.",

@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Scegli un portatile da 2 a {max} che non ha ancora un interno.",
     "handset_other_department": "Interno di un altro reparto",
     "handset_remove": "Rimuovi",
+    "handset_remove_gone": "La base rimuoverà il portatile la prossima volta che scaricherà le impostazioni.",
     "handset_remove_message": "Il portatile resta registrato sulla base e non può chiamare finché non riceve di nuovo un interno.",
     "handset_remove_title": "Togliere il portatile {slot} da {number}?",
     "handset_removed_done": "Il portatile {slot} ora non ha un interno.",

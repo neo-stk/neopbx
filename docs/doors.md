@@ -14,6 +14,16 @@ station's camera shows while it rings and during the call.
 | `web-ui/src/lib/extensions/DoorSection.svelte`, `DoorSheet.svelte` | The console: **Admin › Devices › Rooms and doors**, an extension's page |
 | `web-ui/src/lib/caller` (`DoorPicture.svelte`, `CallPanel.svelte`), `apps/mobile/lib/features/calls` (`door_camera.dart`) | The call screens |
 
+## Who sets a door up
+
+Making an extension a door station, changing its code, camera or list, and removing it need `door.edit` in the
+door's department. Only the owner and the system administrator hold it by default, because whoever has it
+decides who gets into the building. `extension.edit` is not enough: a department's manager could list
+themselves. The owner can give it to the manager and group admin roles or to a custom role based on them; a
+custom role made before the right existed does not have it. With `extension.view` a person sees the door, its
+key and its list, without the camera's address and login. Whoever changes extensions still decides whose a
+listed extension is.
+
 ## Who opens a door
 
 All of this holds for every opening, whatever asks for it:

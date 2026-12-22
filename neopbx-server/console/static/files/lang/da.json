@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Vælg et håndsæt fra 2 til {max}, der endnu ikke har et lokalnummer.",
     "handset_other_department": "Lokalnummer i en anden afdeling",
     "handset_remove": "Fjern",
+    "handset_remove_gone": "Basestationen afmelder håndsættet, næste gang den henter sine indstillinger.",
     "handset_remove_message": "Håndsættet forbliver tilmeldt basestationen og kan ikke ringe, før det får et lokalnummer igen.",
     "handset_remove_title": "Tag håndsæt {slot} af {number}?",
     "handset_removed_done": "Håndsæt {slot} har nu intet lokalnummer.",

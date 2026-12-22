@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Velg et håndsett fra 2 til {max} som ikke har internnummer ennå.",
     "handset_other_department": "Internnummer i en annen avdeling",
     "handset_remove": "Fjern",
+    "handset_remove_gone": "Basestasjonen melder av håndsettet neste gang den henter innstillingene sine.",
     "handset_remove_message": "Håndsettet forblir registrert på basestasjonen og kan ikke ringe før det får et internnummer igjen.",
     "handset_remove_title": "Ta håndsett {slot} av {number}?",
     "handset_removed_done": "Håndsett {slot} har nå ikke noe internnummer.",

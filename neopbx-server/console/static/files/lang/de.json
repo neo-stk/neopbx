@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Wähle ein Mobilteil von 2 bis {max}, das noch keine Nebenstelle hat.",
     "handset_other_department": "Nebenstelle einer anderen Abteilung",
     "handset_remove": "Entfernen",
+    "handset_remove_gone": "Die Basis meldet das Mobilteil ab, sobald sie ihre Einstellungen das nächste Mal abruft.",
     "handset_remove_message": "Das Mobilteil bleibt an der Basis angemeldet und kann erst wieder telefonieren, wenn es eine Nebenstelle bekommt.",
     "handset_remove_title": "Mobilteil {slot} von {number} lösen?",
     "handset_removed_done": "Mobilteil {slot} hat jetzt keine Nebenstelle.",

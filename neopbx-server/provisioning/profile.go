@@ -71,6 +71,9 @@ type Profile struct {
 	// DoorCode is the code a door station opens on during a call, "" to
 	// leave what is set on the station.
 	DoorCode string
+	// GoneIPUIs are handsets a multi-cell manager took in by an earlier file
+	// and is to drop.
+	GoneIPUIs []string
 	// LeftOut are the settings the server's rules took out.
 	LeftOut []LeftOut
 

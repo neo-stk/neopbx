@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "2 ile {max} arasında henüz dahilisi olmayan bir el cihazı seç.",
     "handset_other_department": "Başka bir departmanın dahili numarası",
     "handset_remove": "Kaldır",
+    "handset_remove_gone": "Baz istasyonu, ayarlarını bir sonraki alışında el cihazının kaydını siler.",
     "handset_remove_message": "El cihazı baz istasyonuna kayıtlı kalır ve yeniden bir dahili alana kadar arama yapamaz.",
     "handset_remove_title": "El cihazı {slot}, {number} dahilisinden ayrılsın mı?",
     "handset_removed_done": "El cihazı {slot} artık dahiliye sahip değil.",

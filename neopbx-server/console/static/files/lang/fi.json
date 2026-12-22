@@ -8738,6 +8738,7 @@
     "handset_number_invalid": "Valitse luuri väliltä 2–{max}, jolla ei vielä ole alanumeroa.",
     "handset_other_department": "Toisen osaston alanumero",
     "handset_remove": "Poista",
+    "handset_remove_gone": "Tukiasema poistaa luurin, kun se seuraavan kerran hakee asetuksensa.",
     "handset_remove_message": "Luuri pysyy rekisteröitynä tukiasemaan eikä voi soittaa ennen kuin se saa taas alanumeron.",
     "handset_remove_title": "Irrotetaanko luuri {slot} numerosta {number}?",
     "handset_removed_done": "Luurilla {slot} ei ole nyt alanumeroa.",
