@@ -172,3 +172,36 @@ func TestACallBackThatCameInWithinTheWindowStaysOneAfterIt(t *testing.T) {
 		t.Errorf("handed on after the window the call-back does not wake Alice's app: %+v %v", live, err)
 	}
 }
+
+// Bob takes a call-back while he talks to Alice and joins it into that
+// call. The emergency service may be on it now: the longest internal call
+// no longer ends it, and handed on past the window, over a restart, it is
+// still one.
+func TestACallBackJoinedIntoAnotherCallStaysOne(t *testing.T) {
+	h := callBackHarness(t)
+	emergencyCall(t, h)
+	h.b1.Dial("201")
+	h.settle()
+	h.a1.Answer()
+	h.settle()
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	h.b1.Answer()
+	h.settle()
+	if err := h.eng.JoinCalls(t.Context(), "c2", "c3", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(61 * time.Minute)
+	if h.a1.Calls() != 1 || h.carrierA.Calls() != 1 {
+		t.Fatal("the longest internal call ended a call the emergency service may be on")
+	}
+	h.restart(nil)
+	if !h.a1.Transfer("202") {
+		t.Fatal("Alice could not transfer the call")
+	}
+	h.settle()
+	live, err := h.eng.Calls(t.Context())
+	if err != nil || len(live) != 1 || !live[0].CallBack || !h.b1.Ringing() {
+		t.Errorf("handed on after the window it is no call-back any more: %+v %v", live, err)
+	}
+}

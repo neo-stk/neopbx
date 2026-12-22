@@ -184,6 +184,8 @@
 ### Fixed
 - New SIP passwords on Rooms and doors asks for the password when it has to; until now the button did
   nothing then (#331).
+- A call that may be the emergency service calling back, joined into a colleague's call, was ended by
+  the longest internal call. It is not any more (#2581).
 - After Asterisk stalled, the server could take a connection attempt that it or its former process
   had given up for another server and stay away for 30 seconds, while calls took the failsafe. It now
   connects again at once when nobody holds the connection (#2520).

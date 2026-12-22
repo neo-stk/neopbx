@@ -204,3 +204,40 @@ func TestAPersonAddedToAnEmergencyCallBackRingsWhateverTheStatusSays(t *testing.
 	add(func() { h.c1.Dial("202") }, false, "a colleague's call within the hour")
 	h.assertClean()
 }
+
+// Bob adds Carol to the call-back and the outside caller hangs up. Bob and
+// Carol go on with an ordinary call: Alice, in do not disturb, is not rung
+// to join it, while the caller was on it she was.
+func TestACallBackWhoseCallerLeftRingsNobodyInDoNotDisturb(t *testing.T) {
+	h := newHarness(t)
+	h.state("alice", func(st *forwarding.State) { st.Status = forwarding.DND })
+	h.routing.DIDs["+493023125000"] = engine.DID{Number: "+493023125000", TrunkID: "1", DepartmentID: "d1",
+		Destination: engine.Ref{Kind: engine.DestinationExtension, ID: "bob"}}
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.d1.Dial("112")
+	h.advance(5 * time.Second)
+	h.d1.HangUp()
+	h.advance(time.Minute)
+	h.carrier.CallIn("03023125000", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	h.b1.Answer()
+	h.settle()
+	if err := h.eng.AddParty(t.Context(), "c2", "bob", "203"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	h.c1.Answer()
+	h.settle()
+	h.carrier.HangUp()
+	h.settle()
+	if h.b1.Calls() != 1 || h.c1.Calls() != 1 {
+		t.Fatal("Bob and Carol did not go on")
+	}
+	if err := h.eng.AddParty(t.Context(), "c2", "bob", "201"); !errors.Is(err, engine.ErrPartyAway) || h.a1.Ringing() {
+		t.Errorf("adding Alice to an ordinary call: %v, her phone rings %v", err, h.a1.Ringing())
+	}
+	h.b1.HangUp()
+	h.c1.HangUp()
+	h.settle()
+	h.assertClean()
+}

@@ -107,6 +107,11 @@ type Leg struct {
 	// emergency: the leg goes to an emergency number (the emergency
 	// service); the call is an emergency call while one is on it.
 	emergency bool
+	// calledBack: the outside caller of this leg may be the emergency
+	// service calling back (Call.MayBeCallBack). It stays with the leg
+	// past the window and in whatever call it moves to, and the call it
+	// leaves is none any more.
+	calledBack bool
 	// unread marks a leg a takeover kept without being able to read its
 	// channel (#2358): OutboundDial asks Asterisk again.
 	unread bool
@@ -382,10 +387,6 @@ type Call struct {
 	// callBack is how the emergency service can call this emergency call
 	// back, from its dial on a line (noteEmergencyEnd); nil for others.
 	callBack *recentEmergency
-	// calledBack: the call may be the emergency service calling back
-	// (emergencyCallBack); no longest internal or incoming call ends it,
-	// also after a transfer past the window.
-	calledBack bool
 	// judgeLater is the number of a call handed to the failsafe before
 	// any routing data was read: its final record waits for them (#329).
 	judgeLater string
