@@ -48,6 +48,8 @@ const (
 	DTMFRFC4733 DTMFMode = iota
 	// DTMFInband sends DTMF as dual tones in the audio.
 	DTMFInband
+	// DTMFInfo sends DTMF as SIP INFO requests (application/dtmf-relay).
+	DTMFInfo
 )
 
 // DTMF timing: a key sounds for 100 ms and is followed by a 60 ms gap.
@@ -88,6 +90,8 @@ type mediaSession struct {
 	mu        sync.Mutex
 	changed   chan struct{}
 	remote    *net.UDPAddr
+	sdpRemote *net.UDPAddr // the address in the far side's SDP
+	symmetric bool         // send to where the far side's RTP comes from
 	send      audioCodec
 	sendPT    uint8 // payload type of the chosen codec toward the far side
 	eventPT   int   // payload type of telephone-event toward the far side, -1 if none
@@ -332,7 +336,11 @@ func (m *mediaSession) apply(remote *sdpAudio, local *sdpAudio, send bool) error
 		}
 	}
 	if m.dtls == nil { // with ICE the far side's nomination says where to send
-		m.remote = &net.UDPAddr{IP: remote.addr, Port: remote.port}
+		addr := &net.UDPAddr{IP: remote.addr, Port: remote.port}
+		if !m.symmetric || m.sdpRemote == nil || m.sdpRemote.String() != addr.String() {
+			m.remote = addr
+		}
+		m.sdpRemote = addr
 	}
 	m.sending = send
 	m.logf("media: %s/%d with %s, far side %s, sending %v", chosen.codec(), rf.pt, net.JoinHostPort(remote.addr.String(), strconv.Itoa(remote.port)), remote.direction, send)
@@ -599,6 +607,10 @@ func (m *mediaSession) receiveLoop() {
 		}
 		m.mu.Lock()
 		m.countLocked(from.String(), ssrc, seq)
+		if m.symmetric && m.dtls == nil && m.remote != nil && m.remote.String() != from.String() {
+			m.logf("media: sending to %s, where the far side's audio comes from", from)
+			m.remote = from
+		}
 		var codec audioCodec
 		if m.recvEvent[pt] {
 			m.eventLocked(ssrc, ts, payload)

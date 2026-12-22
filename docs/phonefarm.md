@@ -75,6 +75,9 @@ Rules that keep these tests fast and stable:
 | Challenges | the phone answers a 401 or 407 to any request once, also inside a call (re-INVITE, REFER, NOTIFY, BYE); the ACK of a re-INVITE carries the same credentials |
 | Place a call | `Dial(ctx, target)`: a number or user goes to the registrar, `user@host` and `sip:` URIs go there directly |
 | Take a call | `WaitCall(ctx)`, then `Ring`, `Answer` or `Reject(ctx, phonefarm.Busy)` (486), `Decline` (603) or any code |
+| Early media | `Progress(ctx)` sends 183 with the phone's SDP before the answer: the phone plays its tone and hears the caller, and `Answer` goes on with the same media. A calling phone hears early media; with `Config.EarlyMedia` it also sends its tone before the answer |
+| Reliable provisional responses | `Config.PRACK`: the phone requires `100rel` in the calls it places and confirms each reliable response with PRACK (RFC 3262). When its caller takes them, `Ring` and `Progress` repeat their response until the PRACK comes, and return then |
+| Session timers | `Config.SessionExpires` and `Config.SessionRefresher` (RFC 4028): the side that refreshes sends a re-INVITE at half of the time, the other hangs up when none came; `SessionRefreshes()` counts them. A 422 ends the call: the phone does not try again with a longer time |
 | Follow a call | `WaitRinging`, `WaitAnswered` (a `*StatusError` with the final code when the call fails), `WaitFailed` (returns the code), `WaitEnded`, `State`, `Status`, `EndedByRemote` |
 | End a call | `Hangup(ctx)`: CANCEL while it rings, BYE once answered |
 | Caller ID and headers | `Remote()` (user, display name, URI), `Header(name)`, `Headers(name)` of the INVITE (incoming) or the newest response (outgoing) |
@@ -82,10 +85,12 @@ Rules that keep these tests fast and stable:
 | Hold | `Hold` (sendonly), `HoldInactive`, `Resume`; with an ended context they fail and send nothing; `RemoteHold()` and `WaitRemoteHold(ctx, held)` for the far side's hold |
 | Transfer | `Transfer(ctx, target)` (blind, REFER), `AttendedTransfer(ctx, consult)` (REFER with Replaces), `AttendedTransferTo(ctx, consult, target)` (Refer-To names the target, a number or a URI, and carries Replaces, as desk phones do; consult may still ring), `WaitTransferResult` (the final code from NOTIFY) |
 | Being transferred | a phone follows a REFER by itself, as a desk phone does; `WaitReferredCall` returns the new call, `Replaces()` names the call an incoming INVITE replaced |
-| DTMF | `SendDTMF` (RFC 4733 by default), `SendDTMFInband`, `WaitDTMF(ctx, keys)`, `DTMF()`; received keys come from RFC 4733 events, in-band tones and SIP INFO |
+| DTMF | `SendDTMF` (RFC 4733 by default; `SendsDTMF` or `Config.DTMF` choose in-band tones or SIP INFO with `application/dtmf-relay`), `SendDTMFInband`, `WaitDTMF(ctx, keys)`, `DTMF()`; received keys come from RFC 4733 events, in-band tones and SIP INFO |
 | Subscriptions | `SubscribeMWI`, `SubscribeDialog`, `SubscribePresence`, `Subscribe(ctx, event, target, accept)`, then `Wait`, `WaitDialog`, `WaitPresence`, `Latest` and `Notifications`; the phone renews a subscription inside its dialog like a registration (`Config.SubscribeExpires`, 600 seconds), and `Refresh` does it at once; `MessagesWaiting`, `Dialog` (state, direction, hold, the other side), `Presence` (basic, note, the person's presence) read the bodies; NOTIFY without a subscription lands in `Phone.Notifications` |
 | User agent | `UserAgent(name)`: the User-Agent of every request; Asterisk adds the person's presence to PIDF for Digium and Sangoma phones |
 | RTP | `Stats()`: packets sent, received and lost, the senders' addresses (`LastSource`) and the number of SSRCs |
+| Symmetric RTP | `Config.SymmetricRTP`: the phone sends to the address the far side's RTP comes from, once some came, instead of the one in its SDP |
+| IPv6 | `Config.IP` with an IPv6 address: SIP, SDP and RTP run on it |
 | Break audio on purpose | `Mute(true)` sends silence, `PauseRTP(true)` sends nothing, `SetTone` and `PlayTones` change what the phone plays |
 
 A phone with a registrar sends every request to the registrar, as an outbound proxy. Phones that
@@ -196,13 +201,6 @@ the self-tests five times in a row with the race detector.
   candidates next to IPv4 ones. RTCP is neither sent nor read.
 - Asterisk 24 never challenges a request inside a call, so the answers to such a challenge are proven
   only against a peer in the self-tests (`TestRequestsInACallAnswerAChallenge`).
-
-The rest is collected in [#9](https://github.com/neo-stk/neopbx/issues/9):
-
-- Sending DTMF with SIP INFO (receiving works), PRACK and reliable provisional responses, session
-  timers, retrying a re-INVITE after 491, more than one media stream, video.
-- Sending audio before the answer (early media). A calling phone does receive and analyse early
-  media from the far side.
-- Following the far side's RTP source address when it differs from its SDP (symmetric RTP behind
-  NAT). The farm sends to the SDP address; `Stats().Sources` shows where media came from.
-- IPv6 is not tested.
+- UPDATE (the phone does not list it in `Allow`, so far sides use a re-INVITE), more than one media
+  stream, video.
+- Keys as SIP INFO before the answer, and offers in a PRACK.

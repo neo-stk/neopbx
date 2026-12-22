@@ -88,6 +88,27 @@ type Config struct {
 	Tone float64
 	// DTMF chooses how SendDTMF sends keys.
 	DTMF DTMFMode
+	// EarlyMedia lets the phone send its tone before a call it placed is
+	// answered, once the far side sent an SDP with a 180 or 183. Without
+	// it the phone only listens until then.
+	EarlyMedia bool
+	// SymmetricRTP makes the phone send to the address the far side's RTP
+	// comes from, once some came, instead of the address in its SDP, as
+	// phones do whose far side is behind NAT.
+	SymmetricRTP bool
+	// PRACK makes the phone require reliable provisional responses (RFC
+	// 3262) in the calls it places, and send its own reliably when the
+	// caller takes them.
+	PRACK bool
+	// SessionExpires turns on session timers (RFC 4028) and is the time
+	// the phone asks for in the calls it places. In a call it takes, the
+	// caller's time holds. A far side with a higher minimum refuses the
+	// call with 422; the phone does not try again.
+	SessionExpires time.Duration
+	// SessionRefresher is who refreshes where this phone may choose. Empty
+	// leaves it to the far side, or to the caller in a call this phone
+	// takes.
+	SessionRefresher Refresher
 	// RegisterExpires is the registration lifetime asked for. Zero means
 	// 300 seconds. The phone renews the registration when half of the
 	// time the registrar granted is over.
@@ -342,6 +363,7 @@ func (p *Phone) start() error {
 	p.srv.OnRefer(p.guard(p.handleRefer))
 	p.srv.OnNotify(p.guard(p.handleNotify))
 	p.srv.OnInfo(p.guard(p.handleInfo))
+	p.srv.OnPrack(p.guard(p.handlePrack))
 	p.srv.OnOptions(p.guard(func(req *sip.Request, tx sip.ServerTransaction) {
 		_ = tx.Respond(sip.NewResponseFromRequest(req, sip.StatusOK, "OK", nil))
 	}))
@@ -786,7 +808,9 @@ func (p *Phone) handleInfo(req *sip.Request, tx sip.ServerTransaction) {
 		respond(tx, req, sip.StatusCallTransactionDoesNotExists, "Call/Transaction Does Not Exist")
 		return
 	}
-	respond(tx, req, sip.StatusOK, "OK")
+	// The answer goes out last: the far side sends the next key after it,
+	// and the keys keep their order.
+	defer respond(tx, req, sip.StatusOK, "OK")
 	ct := req.ContentType()
 	if ct == nil || !strings.EqualFold(ct.Value(), "application/dtmf-relay") {
 		return
