@@ -12,6 +12,9 @@ const (
 	AppliesTrunk      = "trunk"
 	AppliesDepartment = "department"
 	AppliesServer     = "server"
+	// AppliesConferenceRoom is a rule of one conference room (DecideRoom).
+	// A room is recorded only by a rule of its own.
+	AppliesConferenceRoom = "conference_room"
 )
 
 // Directions a rule matches.
@@ -205,6 +208,7 @@ func (r Rule) appliesTo(f Facts, p Party) bool {
 	case AppliesServer:
 		return true
 	}
+	// A conference room's rule covers no call: DecideRoom reads it
 	return false
 }
 

@@ -10,7 +10,12 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
-	import { listRooms, type ConferenceRoom } from '#lib/api/conferences.ts';
+	import {
+		getConferenceSettings,
+		listRooms,
+		type ConferenceRoom,
+		type ConferenceSettings
+	} from '#lib/api/conferences.ts';
 	import { listDepartments } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
@@ -27,6 +32,9 @@
 	import Table from '#lib/ui/Table.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
+	import LimitsDialog from './LimitsDialog.svelte';
 	import RoomSheet from './RoomSheet.svelte';
 
 	const allowed = can('conference.view');
@@ -66,6 +74,16 @@
 			};
 		});
 	});
+
+	const canLimit = canWrite('server.config');
+	let limits = $state.raw<ConferenceSettings | null>(null);
+	async function openLimits() {
+		try {
+			limits = await getConferenceSettings();
+		} catch (err) {
+			toast.error(err instanceof Error && err.message ? err.message : t('conferences.action_failed'));
+		}
+	}
 
 	let adding = $state(false);
 	let departments = $state.raw<{ value: string; label: string }[]>([]);
@@ -118,11 +136,18 @@
 	<div class="page page-wide rooms-page">
 		<div class="page-head">
 			<h1>{entryTitle(session.nav, 'admin', 'devices', t('server.nav.conference_rooms'))}</h1>
-			{#if canEdit}
+			{#if canEdit || canLimit}
 				<div class="page-actions">
-					<Button class="add-room" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
-						>{t('conferences.add')}</Button
-					>
+					{#if canLimit}
+						<Button class="room-limits" onclick={() => void openLimits()}
+							>{t('settings.fax.limits_title')}</Button
+						>
+					{/if}
+					{#if canEdit}
+						<Button class="add-room" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
+							>{t('conferences.add')}</Button
+						>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -145,6 +170,10 @@
 		</section>
 	</div>
 
+	<StepUpHost />
+	{#if limits}
+		<LimitsDialog settings={limits} onclose={() => (limits = null)} />
+	{/if}
 	{#if adding}
 		<RoomSheet
 			room={null}

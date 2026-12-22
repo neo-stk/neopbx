@@ -965,6 +965,9 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 			if am["free"] != false {
 				t.Errorf("an agent signed out of every queue counts as free: %v", am)
 			}
+			if am["may_set_status"] != true {
+				t.Errorf("a manager with status.edit cannot set the status of %v", am)
+			}
 		}
 		if strings.Contains(string(mgra.do("GET", "/api/supervisor/live", nil).raw), "Mgr B") ||
 			strings.Contains(string(mgra.do("GET", "/api/supervisor/live", nil).raw), "Support B") {
@@ -1004,6 +1007,7 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 			{"POST", "/api/park-slots/" + slotA + "/retrieve", map[string]any{"call_id": parkAID}},
 			{"PATCH", "/api/supervisor/queues/" + qA + "/agents/" + extQAgent, map[string]any{"on_break": true}},
 			{"PUT", "/api/queues/" + qA + "/supervisors", map[string]any{"extension_ids": []string{}}},
+			{"PUT", "/api/extensions/" + extQAgent + "/status", map[string]any{"status": "dnd"}},
 		} {
 			if r := mgrb.do(act.method, act.path, act.body); r.status != 404 && r.status != 403 {
 				t.Errorf("mgrb cross-company %s %s: got %d %s", act.method, act.path, r.status, r.raw)
@@ -1027,6 +1031,16 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 		}
 		if got := boardNumbers(bQSup["agents"].([]any)); got != "203,204" {
 			t.Errorf("qsup agents: %s", got)
+		}
+		// Watching the agents is not setting their status: the board does
+		// not offer it and the server refuses it.
+		for _, raw := range bQSup["agents"].([]any) {
+			if am := raw.(map[string]any); am["may_set_status"] != false {
+				t.Errorf("qsup may set the status of %v", am)
+			}
+		}
+		if r := qsup.do("PUT", "/api/extensions/"+extQAgent+"/status", map[string]any{"status": "dnd"}); r.status != 403 && r.status != 404 {
+			t.Errorf("qsup set an agent's status: %d %s", r.status, r.raw)
 		}
 		if bQSup["sections"].(map[string]any)["people"] != false || len(bQSup["people_calls"].(map[string]any)) != 0 {
 			t.Errorf("qsup people without presence.view: %v %v", bQSup["sections"], bQSup["people_calls"])

@@ -13,7 +13,8 @@
 				"line": "idle",
 				"devices_online": 1,
 				"calls": [],
-				"may_open_status": true
+				"may_open_status": true,
+				"may_set_status": true
 			},
 			{
 				"extension_id": "2",
@@ -26,7 +27,8 @@
 				"line": "idle",
 				"devices_online": 1,
 				"calls": [],
-				"may_open_status": true
+				"may_open_status": true,
+				"may_set_status": true
 			},
 			{
 				"extension_id": "9",
@@ -39,7 +41,8 @@
 				"line": "idle",
 				"devices_online": 1,
 				"calls": [],
-				"may_open_status": false
+				"may_open_status": false,
+				"may_set_status": false
 			}
 		],
 		"total": 3,

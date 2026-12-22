@@ -145,6 +145,7 @@ function emptyBoard(): SupervisorLiveBoard {
 				free: true,
 				queues: [member({ answered: 2, free: true })],
 				may_open_status: true,
+				may_set_status: true,
 				call_id: null
 			},
 			{
@@ -161,6 +162,7 @@ function emptyBoard(): SupervisorLiveBoard {
 				free: false,
 				queues: [member({ on_break: true, state: 'on_break', answered: 1 })],
 				may_open_status: true,
+				may_set_status: true,
 				call_id: null
 			}
 		],
@@ -184,7 +186,8 @@ function boardPeople(): SupervisorLivePerson[] {
 			line: 'idle',
 			devices_online: 1,
 			calls: [],
-			may_open_status: true
+			may_open_status: true,
+			may_set_status: true
 		},
 		{
 			extension_id: '12',
@@ -197,7 +200,8 @@ function boardPeople(): SupervisorLivePerson[] {
 			line: 'idle',
 			devices_online: 1,
 			calls: [],
-			may_open_status: true
+			may_open_status: true,
+			may_set_status: true
 		},
 		{
 			extension_id: '13',
@@ -210,7 +214,8 @@ function boardPeople(): SupervisorLivePerson[] {
 			line: 'on_call',
 			devices_online: 1,
 			calls: [],
-			may_open_status: false
+			may_open_status: false,
+			may_set_status: false
 		},
 		{
 			extension_id: '14',
@@ -223,7 +228,8 @@ function boardPeople(): SupervisorLivePerson[] {
 			line: 'idle',
 			devices_online: 1,
 			calls: [],
-			may_open_status: false
+			may_open_status: false,
+			may_set_status: false
 		}
 	];
 }

@@ -537,7 +537,9 @@ export const SupervisorLivePerson = v.object({
 	line: v.string(),
 	devices_online: v.number(),
 	calls: v.array(SwitchboardCall),
-	may_open_status: v.boolean()
+	may_open_status: v.boolean(),
+	/** The person may set this extension's status */
+	may_set_status: v.boolean()
 });
 export type SupervisorLivePerson = v.InferOutput<typeof SupervisorLivePerson>;
 

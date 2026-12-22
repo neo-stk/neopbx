@@ -551,6 +551,7 @@ func TestNobodyIsPutOnACallToAHelpLineBySomeoneElse(t *testing.T) {
 		"transfer": func(o ...ControlOption) error { return s.eng.Transfer(ctx, "c2", "bob", "201", o...) },
 		"join":     func(o ...ControlOption) error { return s.eng.JoinCalls(ctx, "c1", "c2", "bob", o...) },
 		"merge":    func(o ...ControlOption) error { return s.eng.Merge(ctx, "c1", "c2", "bob", o...) },
+		"park":     func(o ...ControlOption) error { _, err := s.eng.Park(ctx, "c2", "bob", "", o...); return err },
 	} {
 		if err := do(ForAnother()); !errors.Is(err, ErrNotPossibleForThisCall) {
 			t.Errorf("%s for bob by someone else: %v", name, err)

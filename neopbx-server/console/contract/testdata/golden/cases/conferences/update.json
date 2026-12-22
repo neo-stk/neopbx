@@ -131,6 +131,9 @@
     "json": {
      "data": {
       "announce": "none",
+      "call_list": [],
+      "call_out_extension_id": "",
+      "call_out_problem": "",
       "closes_at": "<time>",
       "created_at": "<time>",
       "department_id": "{ext200}",
