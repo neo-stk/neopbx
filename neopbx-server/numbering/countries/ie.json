@@ -15,17 +15,17 @@
     "numbers": ["112", "999"],
     "dialled_prefixes": ["0"],
     "basis": {
-      "112": "ComReg 15/136R4, Appendix 9: emergency services",
-      "999": "ComReg 15/136R4, Appendix 9: emergency services"
+      "112": "ComReg 15/136R4, Appendix 10: emergency services",
+      "999": "ComReg 15/136R4, Appendix 10: emergency services"
     }
   },
   "help_lines": [
-    {"number": "116000", "note": "Hotline for missing children (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
-    {"number": "116006", "note": "Helpline for victims of crime (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
-    {"number": "116016", "note": "Helpline for victims of violence against women (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
-    {"number": "116111", "note": "Helpline for children (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
-    {"number": "116117", "note": "On-call medical service for non-urgent care (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
-    {"number": "116123", "note": "Emotional support helpline (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"}
+    {"number": "116000", "note": "Hotline for missing children (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116006", "note": "Helpline for victims of crime (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116111", "note": "Helpline for children (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116123", "note": "Emotional support helpline (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"}
   ],
   "short_numbers": [
     {"prefix": "1800", "digits": 10, "note": "Freephone, dialled whole without a 0 (1800 and six digits)"}

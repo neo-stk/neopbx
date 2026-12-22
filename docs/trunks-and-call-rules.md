@@ -122,7 +122,7 @@ shows first.
 | Belgium | 112, 100, 101, 102, 103, 104, 106, 107, 108, 110, 1813, 1712 | Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services |
 | Czechia | 112, 150, 155, 156, 158 | Decree 117/2007 Sb., annex 1, 4.1 and 4.5 |
 | Denmark | 112 | BEK nr 1883 of 7 December 2020, § 13 |
-| Ireland | 112, 999 | ComReg 15/136R4, Appendix 9 |
+| Ireland | 112, 999 | ComReg 15/136R4, Appendix 10 |
 | Liechtenstein | 112, 117, 118, 143, 144, 145, 147, 1414 | LGBl. 2025 Nr. 54, art. 25; Landespolizei, rescue organisations (1414, air rescue) |
 | Netherlands | 112 | Nummerplan telefoon- en ISDN-diensten, bijlage 1 |
 | Poland | 112, 984, 985, 986, 987, 991, 992, 993, 994, 995, 996, 997, 998, 999 | Dz.U. 2024 poz. 1862, annex § 9 |

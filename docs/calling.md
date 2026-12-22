@@ -529,7 +529,7 @@ names it:
 | Luxembourg | 116 000, 116 111, 116 123; 8002 5500 (poison centre), 45 45 45 (SOS Détresse), 26 640 555, 12344, 274 965, 2478 6000, 26 432 432, 2060 1060 | ILR's register of 116 numbers (the assigned ones), the health ministry's list of other emergency numbers |
 | Belgium | **102**, **103**, **104** (children), **106**, **107**, **108** (Tele-Onthaal, Télé-Accueil), **110** (missing children), **1712**, **1813** (suicide prevention); 116 000, 116 006, 116 016, 116 111, 116 117, 116 123; 1733 (doctor on duty); 070 245 245 (poison centre), 0800 32 123, 02 649 95 55, 0800 30 030, 0800 98 100 | BIPT, access to emergency services (remote assistance); royal decree of 27 April 2007, art. 59 and 60; Brussels-Capital Region, emergency numbers (1733) |
 | Czechia, Denmark, Poland, Spain | the 116 numbers 000, 006, 016, 111, 117 and 123; Denmark also 1813 (medical advice) and 70 201 201 (Livslinien); Spain also 016 (violence against women), 017 (cybersecurity), 024 (suicide prevention) and 028 (violence against LGTBI people) | each country's numbering text, which keeps 116 for the EU's services of social value; the services' own pages |
-| Ireland | 116 000, 116 006, 116 016, 116 111, 116 117, 116 123 | ComReg 15/136R4, Appendix 9 |
+| Ireland | 116 000, 116 006, 116 016, 116 111, 116 117, 116 123 | ComReg 15/136R4, Appendix 10 |
 | Liechtenstein | **143**, **145**, **147**; the six 116 numbers | LGBl. 2025 Nr. 54, art. 25 and 30 |
 | Netherlands | 113 and 0800-0113 (suicide prevention); the six 116 numbers | Nummerplan telefoon- en ISDN-diensten, bijlage 1 |
 | United Kingdom | 111 (NHS), 116 000, 116 006, 116 111, 116 117, 116 123 (Samaritans), 0800 1111 (Childline) | NHS, where to get urgent help for mental health; GOV.UK, call charges |
