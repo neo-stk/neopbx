@@ -19,6 +19,10 @@ CREATE TABLE voicemail_archive_removals (
 -- its extension.
 ALTER TABLE voicemail_boxes ADD COLUMN dial_out INTEGER NOT NULL DEFAULT 0;
 
+-- How often wrong PINs locked the box since its PIN was last entered
+-- right: each lockout lasts twice as long as the one before.
+ALTER TABLE voicemail_boxes ADD COLUMN pin_lockouts INTEGER NOT NULL DEFAULT 0;
+
 -- Whether the extension's person gets a mail about each new recording of
 -- their calls.
 ALTER TABLE extensions ADD COLUMN recording_mail INTEGER NOT NULL DEFAULT 0;

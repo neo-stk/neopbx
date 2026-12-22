@@ -112,6 +112,8 @@ const Folder = "voicemail"
 type Service struct {
 	o    Options
 	pins *PINs
+	// tries counts the wrong PINs of each caller.
+	tries callerTries
 
 	mu   sync.Mutex
 	snap *snapshot

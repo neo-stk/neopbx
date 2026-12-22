@@ -37499,14 +37499,11 @@
           "voicemail"
         ],
         "summary": "Delete every voicemail message",
-        "description": "Deletes the messages of every box `voicemail.edit` reaches, or of one department's, with their copies in the archive, all or nothing. Greetings and settings stay. A browser session needs a step-up. Writes voicemail.messages_purged with the count for each box. Without `confirm` nothing is deleted (`voicemail_purge_unconfirmed`).",
+        "description": "Deletes the messages of every box `voicemail.edit` reaches, or of one department's, with their copies in the archive, all or nothing. Greetings and settings stay. Needs a step-up; an API token cannot use it. Writes voicemail.messages_purged with the count for each box. Without `confirm` nothing is deleted (`voicemail_purge_unconfirmed`).",
         "x-permission": "voicemail.edit",
         "security": [
           {
             "session": []
-          },
-          {
-            "apiToken": []
           }
         ],
         "requestBody": {
@@ -83295,6 +83292,7 @@
               "live_chat_widget_full",
               "chat_archive_behind",
               "voicemail_archive_failed",
+              "voicemail_wrong_pins",
               "phone_identity_changed"
             ]
           },

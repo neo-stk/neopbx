@@ -205,6 +205,10 @@ const (
 	// AttentionVoicemailArchiveFailed: the last run of the voicemail
 	// archive did not copy everything.
 	AttentionVoicemailArchiveFailed = "voicemail_archive_failed"
+	// AttentionVoicemailPINs: mailboxes that are locked now and were locked
+	// several times without the right PIN in between, so somebody keeps
+	// trying PINs.
+	AttentionVoicemailPINs = "voicemail_wrong_pins"
 	// AttentionPhoneRefused: desk phones whose requests are refused
 	// because they identified themselves differently from their last
 	// fetch (provisioning.ReasonIdentity), so they keep working with old
@@ -761,6 +765,19 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 7a. Somebody keeps trying the PINs of mailboxes (voicemail.view)
+	if vmScope := g.Scope("voicemail.view"); !vmScope.None() {
+		boxes, err := voicemail.WrongPINs(ctx, h.d.Store, vmScope, now)
+		if err != nil {
+			routeutil.Internal(w, r, "home voicemail PINs", err)
+			return
+		}
+		if len(boxes) > 0 {
+			attention = append(attention, AttentionItem{Kind: AttentionVoicemailPINs, Severity: SeverityWarning, Count: len(boxes),
+				Href: "/admin/incoming-calls/voicemail", Details: map[string]string{"names": joinTop(boxes, 3)}})
+		}
+	}
+
 	// 7b. Messages of call flows that went over a cap (callflow.view)
 	if flowScope := g.Scope("callflow.view"); !flowScope.None() {
 		if item, ok, err := h.flowMessagesAttention(ctx, flowScope, now); err != nil {
@@ -897,7 +914,7 @@ func kindRank(kind string) int {
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
-	case AttentionVoicemailFull:
+	case AttentionVoicemailFull, AttentionVoicemailPINs:
 		return 3
 	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed:
 		return 4

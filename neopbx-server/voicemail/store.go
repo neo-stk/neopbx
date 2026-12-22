@@ -754,7 +754,7 @@ func orphanBoxes(ctx context.Context, q store.Querier) ([]int64, error) {
 
 // setPIN stores a PIN hash and clears the lockout.
 func setPIN(ctx context.Context, q store.Querier, boxID int64, hash string, now time.Time) error {
-	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_hash = ?, pin_failures = 0, locked_until = NULL WHERE id = ?`,
+	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_hash = ?, pin_failures = 0, pin_lockouts = 0, locked_until = NULL WHERE id = ?`,
 		hash, boxID)
 	return err
 }
@@ -791,11 +791,31 @@ func takeTry(ctx context.Context, q store.Querier, boxID int64, max int, now tim
 	return n > 0, err
 }
 
+// maxLockout is the longest a box stays locked after wrong PINs, unless
+// the setting is longer.
+const maxLockout = 24 * time.Hour
+
+// lockoutAfter is how long a box is locked that was locked before times
+// since its PIN was last entered right: twice as long each time. Whoever
+// tries PINs day and night then gets one lockout a day, some thousand tries
+// a year, instead of hundreds of tries a day.
+func lockoutAfter(first time.Duration, before int) time.Duration {
+	d := first
+	for ; before > 0 && d < maxLockout; before-- {
+		d *= 2
+	}
+	return max(first, min(d, maxLockout))
+}
+
 // lockSpent locks a box whose tries are used up, and reports whether this
 // call locked it.
 func lockSpent(ctx context.Context, q store.Querier, boxID int64, max int, lockout time.Duration, now time.Time) (bool, error) {
-	res, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, locked_until = ? WHERE id = ? AND pin_failures >= ?`,
-		store.TimeValue(now.Add(lockout)), boxID, max)
+	var before int
+	if err := q.QueryRow(ctx, `SELECT pin_lockouts FROM voicemail_boxes WHERE id = ?`, boxID).Scan(&before); err != nil {
+		return false, err
+	}
+	res, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, pin_lockouts = pin_lockouts + 1, locked_until = ? WHERE id = ? AND pin_failures >= ?`,
+		store.TimeValue(now.Add(lockoutAfter(lockout, before))), boxID, max)
 	if err != nil {
 		return false, err
 	}
@@ -803,14 +823,47 @@ func lockSpent(ctx context.Context, q store.Querier, boxID int64, max int, locko
 	return n > 0, err
 }
 
+// alarmLockouts is how many lockouts in a row, without the right PIN in
+// between, are more than a person who forgot theirs.
+const alarmLockouts = 3
+
+// WrongPINs names the boxes in scope that are locked now after several
+// lockouts in a row, as "name (number)".
+func WrongPINs(ctx context.Context, q store.Querier, scope access.Scope, now time.Time) ([]string, error) {
+	cond, args := scope.SQL("b.department_id")
+	rows, err := q.Query(ctx, `SELECT COALESCE(e.number, n.number, ''), `+boxName+boxFrom+`
+		WHERE b.pin_lockouts >= ? AND b.locked_until > ? AND `+cond+` ORDER BY b.id`,
+		append([]any{alarmLockouts, store.TimeValue(now)}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var number, name string
+		if err := rows.Scan(&number, &name); err != nil {
+			return nil, err
+		}
+		switch {
+		case name == "":
+			name = number
+		case number != "":
+			name += " (" + number + ")"
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
 func pinPassed(ctx context.Context, q store.Querier, boxID int64) error {
-	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, locked_until = NULL WHERE id = ? AND (pin_failures <> 0 OR locked_until IS NOT NULL)`, boxID)
+	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, pin_lockouts = 0, locked_until = NULL
+		WHERE id = ? AND (pin_failures <> 0 OR pin_lockouts <> 0 OR locked_until IS NOT NULL)`, boxID)
 	return err
 }
 
 // Unlock ends a box's lockout.
 func Unlock(ctx context.Context, q store.Querier, boxID int64, now time.Time) error {
-	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, locked_until = NULL WHERE id = ?`, boxID)
+	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, pin_lockouts = 0, locked_until = NULL WHERE id = ?`, boxID)
 	return err
 }
 
