@@ -34,8 +34,10 @@ type ariServer struct {
 	requests []recorded
 	answers  map[string]answer
 	// first answers are given once each, before answers
-	first      map[string][]answer
-	rejectWS   int
+	first    map[string][]answer
+	rejectWS int
+	// stallWS is how many event connections get no answer
+	stallWS    int
 	wsAttempts int
 	conns      chan *websocket.Conn
 }
@@ -73,7 +75,15 @@ func (s *ariServer) serve(w http.ResponseWriter, r *http.Request) {
 		if reject {
 			s.rejectWS--
 		}
+		stall := s.stallWS > 0
+		if stall {
+			s.stallWS--
+		}
 		s.mu.Unlock()
+		if stall {
+			<-r.Context().Done()
+			return
+		}
 		if reject || r.URL.Query().Get("app") != "neopbx" {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -469,6 +479,37 @@ func TestRunReconnectsAfterAnotherClientTookTheApplication(t *testing.T) {
 	conn2.Write(t.Context(), websocket.MessageText, sample(t, "StasisEnd"))
 	if _, ok := next(t, c).(asterisk.StasisEnd); !ok {
 		t.Fatal("events do not flow after the reconnect")
+	}
+}
+
+// An Asterisk that stalled answers the dials the client gave up as well, and
+// may give each the application: the client is back after MinBackoff, not after
+// MaxBackoff as for another client, which the next takeover is (#2520).
+func TestADialAnsweredLateIsNotAnotherClient(t *testing.T) {
+	s := newARIServer(t)
+	s.stallWS = 2
+	c, err := New(Config{
+		URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
+		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		MinBackoff: 5 * time.Millisecond, MaxBackoff: time.Hour, PingInterval: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.dialTimeout = time.Second
+	run(t, c)
+	next(t, c) // ConnectionLost: the dials without an answer
+	for range 3 {
+		conn := accept(t, s)
+		next(t, c) // ConnectionRestored
+		conn.Write(t.Context(), websocket.MessageText, sample(t, "ApplicationReplaced"))
+		next(t, c) // ApplicationReplaced
+		next(t, c) // ConnectionLost
+	}
+	select {
+	case <-s.conns:
+		t.Fatal("took the application from another client at once")
+	case <-time.After(200 * time.Millisecond):
 	}
 }
 

@@ -36,6 +36,10 @@
 // passes the event on, closes its socket, sends ConnectionLost with
 // ErrReplaced and connects again after MaxBackoff, so two server processes
 // that both run do not take the application from each other every moment.
+// Right after dials that got no answer the other client is taken for one of
+// them: an Asterisk that stalled answers them late, next to the one that
+// worked, and may give them the application. The client then connects again
+// after MinBackoff, once for each such dial (#2520).
 // The pause before a reconnect starts at MinBackoff again only after a
 // connection stayed up for MaxBackoff.
 //
@@ -135,6 +139,8 @@ type Client struct {
 	// eventsUp is true while the event connection is up and its events
 	// reach the client.
 	eventsUp atomic.Bool
+	// dialTimeout limits a dial of the event connection.
+	dialTimeout time.Duration
 	// starting holds, per channel Originate made and has not dialled yet,
 	// a channel that closes when the channel's StasisStart arrives.
 	startMu  sync.Mutex
@@ -191,6 +197,8 @@ func New(cfg Config) (*Client, error) {
 		clock:  cfg.Clock,
 		events: make(chan asterisk.Event, cfg.EventBuffer),
 		kick:   make(chan struct{}, 1),
+
+		dialTimeout: 10 * time.Second,
 	}, nil
 }
 
@@ -218,6 +226,9 @@ func (c *Client) Run(ctx context.Context) error {
 	// failingSince is when the dials began to fail, and logged when that
 	// was last logged
 	var failingSince, logged time.Time
+	// unanswered counts the dials that ran out of time, which Asterisk may
+	// still hold
+	unanswered := 0
 	for {
 		conn, err := c.dial(ctx)
 		if ctx.Err() != nil {
@@ -227,6 +238,9 @@ func (c *Client) Run(ctx context.Context) error {
 			return nil
 		}
 		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				unanswered = min(unanswered+1, lateDialsMax)
+			}
 			pause := min(backoff, ConnectPauseMax)
 			now := c.clock.Now()
 			switch {
@@ -275,7 +289,16 @@ func (c *Client) Run(ctx context.Context) error {
 		} else {
 			backoff = c.cfg.MinBackoff
 		}
-		if errors.Is(err, ErrReplaced) {
+		// A stalled Asterisk answers what waited as soon as it goes on: a
+		// client that comes later is another one
+		if c.clock.Now().Sub(connectedAt) >= lateDialWait {
+			unanswered = 0
+		}
+		if errors.Is(err, ErrReplaced) && unanswered > 0 {
+			unanswered--
+			c.log.Warn("Asterisk gave the application to an earlier connection attempt it answered late; connecting again", "app", c.cfg.App, "retry_ms", c.cfg.MinBackoff.Milliseconds())
+			pause = c.cfg.MinBackoff
+		} else if errors.Is(err, ErrReplaced) {
 			c.log.Error("another client took over the Asterisk application; connecting again later", "app", c.cfg.App, "retry_ms", c.cfg.MaxBackoff.Milliseconds())
 			pause = c.cfg.MaxBackoff
 		} else {
@@ -326,7 +349,7 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 	u.RawQuery = url.Values{"app": {c.cfg.App}, "subscribeAll": {"false"}}.Encode()
 	h := http.Header{}
 	h.Set("Authorization", basicAuth(c.cfg.Username, c.cfg.Password))
-	dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	dctx, cancel := context.WithTimeout(ctx, c.dialTimeout)
 	defer cancel()
 	conn, resp, err := websocket.Dial(dctx, u.String(), &websocket.DialOptions{HTTPClient: c.http, HTTPHeader: h})
 	if err != nil {
@@ -345,6 +368,13 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 // and show as ready: an Asterisk that is back must not wait for a pause that
 // grew while it was away.
 const ConnectPauseMax = 2 * time.Second
+
+// lateDialWait is how long after a connect a dial that got no answer may
+// still take the application; lateDialsMax is how many of them count.
+const (
+	lateDialWait = 10 * time.Second
+	lateDialsMax = 8
+)
 
 // connectLogEvery is how often a dial that keeps failing is logged again.
 const connectLogEvery = time.Minute
