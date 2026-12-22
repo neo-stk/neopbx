@@ -371,6 +371,8 @@ void main() {
           'music_when_alone': false,
           'dtmf_passthrough': false,
           'moderator_extension_ids': ['11'],
+          'call_list': <Object>[],
+          'call_out_extension_id': '',
           'participants': 2,
           'locked': locked,
           'created_at': '2026-12-01T08:00:00.000Z',
