@@ -129,18 +129,24 @@ type Sets struct {
 	Departments map[string]int64
 	Extensions  map[string]int64
 	// MultiCompany plays a set only for the department it belongs to
-	// (Owners, by the set's id), however it came to be named; the default
-	// set then speaks for nobody who did not choose it.
+	// (Owners), however it came to be named; the default set then speaks
+	// for nobody who did not choose it.
 	MultiCompany bool
-	Owners       map[int64]string
+	// Owners is the department of every set there is, by the set's id.
+	Owners map[int64]string
 }
 
 // pick is the set that speaks for a request: the one it names, its
 // extension's, its department's, then the default set; 0 for the packs
-// alone.
+// alone. A set that was deleted (one Owners does not know) gives way to the
+// next one, also while a menu or a queue still names it from memory.
 func (s Sets) pick(req Request) int64 {
 	for _, set := range []int64{req.Set, s.Extensions[req.Extension], s.Departments[req.Department]} {
-		if set != 0 && (!s.MultiCompany || req.Department != "" && s.Owners[set] == req.Department) {
+		owner, known := s.Owners[set]
+		if set == 0 || !known && s.Owners != nil {
+			continue
+		}
+		if !s.MultiCompany || req.Department != "" && owner == req.Department {
 			return set
 		}
 	}

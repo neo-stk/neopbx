@@ -23,6 +23,8 @@ func TestWhichSetSpeaks(t *testing.T) {
 		{"a set without a department", Request{Set: 3}, 3, 0},
 		{"the extension's", Request{Department: "10", Extension: "5"}, 4, 4},
 		{"an extension that names another's", Request{Department: "10", Extension: "6"}, 3, 2},
+		{"a set that was deleted", Request{Department: "10", Set: 9}, 2, 2},
+		{"a deleted set and nothing else", Request{Department: "40", Set: 9}, 1, 0},
 	} {
 		sets.MultiCompany = false
 		if got := sets.pick(tc.req); got != tc.one {
