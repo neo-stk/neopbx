@@ -41,6 +41,9 @@ type Vendor struct {
 	Redirect string `json:"redirect"`
 	// PnP says whether the phones ask for their address with SIP PnP.
 	PnP bool `json:"pnp"`
+	// FirmwareHosts are the vendor's own download servers for its phones'
+	// firmware, as its pages name them; empty when it names none.
+	FirmwareHosts []string `json:"firmware_hosts"`
 	// Unconfirmed are codes of what the vendor's documents leave open and a
 	// real phone has to confirm (docs/provisioning.md, "What is not
 	// confirmed"); the console says each in the person's language.

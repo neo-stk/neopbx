@@ -131,6 +131,7 @@
       "id": "{set}",
       "is_default": false,
       "name": "Holidays 2026",
+      "plays_unnamed": false,
       "recordings": 0,
       "updated_at": "<time>"
      },

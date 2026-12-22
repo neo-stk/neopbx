@@ -61,7 +61,9 @@ export const PhoneSettings = v.object({
 	paging: v.array(v.object({ address: v.string(), label: v.optional(v.string()) })),
 	resync_minutes: v.nullable(v.number()),
 	auto_answer: v.boolean(),
-	voicemail_number: v.string()
+	voicemail_number: v.string(),
+	// What an extension key does during a call; '' as the server's setting
+	key_transfer: v.picklist(['', 'blind', 'attended'])
 });
 export type PhoneSettings = v.InferOutput<typeof PhoneSettings>;
 
@@ -222,7 +224,9 @@ export const PhoneModel = v.object({
 	min_firmware: v.nullable(v.string()),
 	dect_handsets: v.number(),
 	// A DECT base with one transport and encryption for all its handsets
-	shared_sip_settings: v.optional(v.boolean())
+	shared_sip_settings: v.optional(v.boolean()),
+	// The phone's own settings NeoPBX writes into the model's files
+	settings: v.array(v.picklist(['phonebook', 'firmware', 'syslog', 'vlan', 'lldp', 'paging', 'key_transfer']))
 });
 export type PhoneModel = v.InferOutput<typeof PhoneModel>;
 export const PhoneModelPage = pageOf(PhoneModel);
@@ -240,6 +244,12 @@ export const ProvisioningSettings = v.object({
 	resync_minutes: v.number(),
 	pnp: v.boolean(),
 	pnp_interface: v.string(),
+	/** What the SIP PnP listener does; blocked: another program holds its port */
+	pnp_state: v.picklist(['off', 'starting', 'listening', 'blocked']),
+	key_transfer: v.picklist(['', 'blind', 'attended']),
+	syslog_outside: v.boolean(),
+	/** Hosts phones load firmware from, besides this server and their maker */
+	firmware_hosts: v.array(v.string()),
 	mac_url: v.nullable(v.string()),
 	default_base_url: v.string(),
 	yealink_rps: v.object({ configured: v.boolean(), base_url: v.string(), access_key_id: v.string() }),
@@ -439,6 +449,34 @@ export function allFetches(limit: number, offset: number, signal?: AbortSignal):
 	return api(wrapped(PhoneFetchPage), '/api/provisioning/fetches', { query: { limit, offset }, signal });
 }
 
+/** A phone that asked for its address over SIP PnP, as it describes itself */
+export const DiscoveredPhone = v.object({
+	mac: v.string(),
+	vendor: v.string(),
+	model: v.string(),
+	firmware: v.string(),
+	address: v.string(),
+	at: v.string(),
+	/** The catalogue's model it says it is, null for none NeoPBX knows */
+	model_id: v.nullable(v.string()),
+	/** The phone NeoPBX has with this MAC address */
+	phone_id: v.nullable(v.string())
+});
+export type DiscoveredPhone = v.InferOutput<typeof DiscoveredPhone>;
+export const DiscoveredPhonePage = pageOf(DiscoveredPhone);
+export type DiscoveredPhonePage = v.InferOutput<typeof DiscoveredPhonePage>;
+
+export function listDiscovered(
+	limit: number,
+	offset: number,
+	signal?: AbortSignal
+): Promise<DiscoveredPhonePage> {
+	return api(wrapped(DiscoveredPhonePage), '/api/provisioning/discovered', {
+		query: { limit, offset },
+		signal
+	});
+}
+
 export async function listVendors(signal?: AbortSignal): Promise<PhoneVendor[]> {
 	return (await api(wrapped(PhoneVendorPage), '/api/provisioning/vendors', { query: { limit: 200 }, signal }))
 		.items;
@@ -475,6 +513,9 @@ export interface SettingsInput {
 	resync_minutes?: number;
 	pnp?: boolean;
 	pnp_interface?: string;
+	key_transfer?: ProvisioningSettings['key_transfer'];
+	syslog_outside?: boolean;
+	firmware_hosts?: string[];
 	yealink_rps?: { base_url?: string; access_key_id?: string; access_key_secret?: string };
 }
 

@@ -124,6 +124,15 @@ func (l *Library) SetCustom(m map[CustomKey]string) { l.setCustom(m, 0) }
 // whose recordings play in every request that names no set.
 func (l *Library) SetRecordings(m map[CustomKey]string, standard int64) { l.setCustom(m, standard) }
 
+// StopStandard ends the default set: what names no set plays the packs
+// alone, until SetRecordings names one again.
+func (l *Library) StopStandard() {
+	l.mu.Lock()
+	l.standard = 0
+	l.mu.Unlock()
+	l.notify()
+}
+
 func (l *Library) setCustom(m map[CustomKey]string, standard int64) {
 	c := make(map[CustomKey]string, len(m))
 	for k, v := range m {

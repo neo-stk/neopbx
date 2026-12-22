@@ -3,7 +3,11 @@
 ### Added
 - A phone's key shows whether an extension of a bridged server is free, ringing or busy (key kind
   `bridge`). The other server allows it per bridge (`share_presence`, off by default) and sends nothing
-  else about the extension (#445).
+  else about the extension (#445). Each state is
+  proven with the bridge's password, in every bridge mode. A bridge by address made before this version
+  has none: delete it on both servers and pair them again to get lamps (#2716).
+- An outside caller looks for 30 names in 24 hours when dialling by name, over every call; Settings,
+  Calling, **More calling settings** changes it (`dial_by_name_per_day`, #2706).
 - Record conference rooms: a recording rule can apply to one conference room, always or when a moderator
   starts it on the room's page. The room hears the rule's notice before a recording starts, and whoever
   comes later hears it before they enter. Only people with the recording permission of the room's
@@ -233,14 +237,27 @@
   an unknown number in many countries, such as 9 in the United States and 0 in Spain and Poland. Emergency
   calls and refused numbers are read as before. Digits that are also a help line stay hidden: a call to a
   number such as 03 211 60 00 in Antwerp, dialled behind an outside-line 0, is logged as "Help line" (#2691).
+- A forwarding rule newly names only people and mailboxes the account sees, as it does for queues, groups
+  and menus. Rules that are set stay (#2707).
+- A call that waits where a forwarding exception sent it still rings back to the person after a server
+  restart, and the rules of the phone that rings say what follows, not those of who sent the call on
+  (#2705).
+- The recordings of the prompt set Standard stop for other companies the moment multi-company mode goes on,
+  also when reading the recordings fails; Admin Home names that failure (#2717). A menu that names no
+  prompt set shows the set it plays (#2718).
+- Asterisk hands the server at most 100 SIP texts of one phone or line at once and 20 a second after that,
+  and none longer than 4,096 bytes (#2715).
 - On a server in the Netherlands `*31*112` is an emergency call, as some landlines there hide the number
   with `*31*`; with the server down and in the apps too (#2687).
 - With the server down, a blocked caller in the United States is refused also when the line sends ten
   digits without the 1 (#2673).
-- With several companies on one server, a call for a number of another company's trunk is refused. It
-  went to the default destination of the trunk it arrived on, when two companies have trunks at one
-  provider address and the provider does not say which one a call is for. With one company nothing
-  changes (#2666).
+- With several companies on one server, a call for a number of another company's trunk goes to that
+  number's own trunk. It went to the default destination of the trunk it arrived on, when two companies
+  have trunks at one provider address and the provider does not say which one a call is for. A call that
+  names no trunk's number or account is refused there, and on a trunk several companies share. With one
+  company nothing changes (#2666, #2708).
+- After a blind transfer to an outside number only the minutes from its answer on count for that number,
+  and the minutes before for the number that was on the call (#2709).
 - A trunk behind an outbound proxy also takes the calls that come from the proxy's address, and a
   registrar name without DNS records, such as Telekom's `sip-trunk.telekom.de`, no longer costs the
   trunk its other addresses or writes errors into Asterisk's log (#2656).

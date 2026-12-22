@@ -2,6 +2,7 @@ package provisioning
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
@@ -441,6 +442,34 @@ func (h *handlers) resyncPhones(r *http.Request, phones []string, reason string)
 		told, code := h.tellBase(r, ph)
 		h.audit(r, "phone.resynced", told, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": reason, "resync": resyncResult(code)})
 	}
+}
+
+// keysChanged tells the phone whose own device got other keys to fetch
+// its files (kit.Deps.KeysChanged). A DECT base has no keys, so it is not
+// told: the change is one person's, the base everybody's. No window opens for the address the device is
+// registered from: the person may change their keys without device.edit,
+// and the files of a base hold every handset's login. The phone is
+// answered at the addresses it fetched from before, else it takes the
+// keys at its next own fetch.
+func (h *handlers) keysChanged(r *http.Request, device int64) {
+	var id int64
+	err := h.d.Store.QueryRow(r.Context(), `SELECT id FROM phones WHERE device_id = ?`, device).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return
+	}
+	var ph prov.Phone
+	if err == nil {
+		ph, err = h.svc.Store.Phone(r.Context(), strconv.FormatInt(id, 10))
+	}
+	if err != nil {
+		logging.Logf("provisioning", "WARN: device %d: its phone is not told of its keys: %v", device, err)
+		return
+	}
+	if m := h.svc.Catalog.Model(ph.Model); m == nil || m.KeyCapacity() == 0 {
+		return
+	}
+	code := untold(ph, h.svc.Resync(r.Context(), ph, false))
+	h.audit(r, "phone.resynced", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": "keys_changed", "resync": resyncResult(code)})
 }
 
 // tellPhones sends each phone the check-sync NOTIFY, for a change made

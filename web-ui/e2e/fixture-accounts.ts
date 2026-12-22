@@ -256,7 +256,12 @@ export async function accountsAnswer(
 	if (method === 'GET' && p === '/api/calling/call-handling') {
 		send(res, 200, {
 			success: true,
-			data: { music_on_hold_class: 'default', transfer_ring_seconds: 20, transfer_ring_back: true }
+			data: {
+				music_on_hold_class: 'default',
+				transfer_ring_seconds: 20,
+				transfer_ring_back: true,
+				dial_by_name_per_day: 30
+			}
 		});
 		return true;
 	}

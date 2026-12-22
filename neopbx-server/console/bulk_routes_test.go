@@ -245,14 +245,14 @@ func TestBulkForwardingAndGreeting(t *testing.T) {
 		}
 
 		// A target one of them may not have refuses it for both: itself, or
-		// a colleague in another company
+		// a colleague Mia does not see (#2707)
 		self := map[string]any{"forwarding": map[string]any{"status": "away", "no_answer_seconds": 20,
 			"forward": map[string]any{"busy": map[string]any{"internal": map[string]any{"kind": "extension", "id": b}}}}}
 		if r := change(w.mia, []string{a, b}, self); r.code() != "forward_target_invalid" || !strings.Contains(string(r.raw), "302: ") {
 			t.Errorf("forwarding 302 to itself: %d %s", r.status, r.raw)
 		}
 		self["forwarding"].(map[string]any)["forward"].(map[string]any)["busy"].(map[string]any)["internal"].(map[string]any)["id"] = other
-		if r := change(w.mia, []string{a, b}, self); w.multi && r.code() != "forward_target_invalid" || !w.multi && r.status != 200 {
+		if r := change(w.mia, []string{a, b}, self); r.code() != "forward_target_invalid" {
 			t.Errorf("forwarding to Support: %d %s", r.status, r.raw)
 		}
 		for _, bad := range []map[string]any{{"status": "asleep", "ring_devices": true}, {"status": "away", "ring_everything": true}, {"status": "away", "no_answer_seconds": 2}} {

@@ -70,8 +70,10 @@ type Service struct {
 	repaired int
 
 	// mu keeps uploads, reverts and reloads of the custom recordings in
-	// order, so the library never misses one.
-	mu sync.Mutex
+	// order, so the library never misses one. behind is set while the
+	// library lacks a change, because the last reload failed.
+	mu     sync.Mutex
+	behind bool
 }
 
 // Open makes the media folder, installs the sound packs of
@@ -180,7 +182,39 @@ func (s *Service) Reload(ctx context.Context) error {
 	return s.reloadLocked(ctx)
 }
 
+// CompaniesChanged reads the recordings again after multi-company mode went
+// on or off. With several companies the default set stops at once, before
+// anything is read: it is one company's, whether the reload works or not
+// (#2717).
+func (s *Service) CompaniesChanged(ctx context.Context, multi bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if multi {
+		s.lib.StopStandard()
+	}
+	return s.reloadLocked(ctx)
+}
+
+// Behind reports whether calls miss a change of the recordings, because
+// reading them failed. It tries again first, so the state ends by itself.
+func (s *Service) Behind(ctx context.Context) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.behind {
+		if err := s.reloadLocked(ctx); err != nil {
+			logging.Logf("media", "WARN: %v", err)
+		}
+	}
+	return s.behind
+}
+
 func (s *Service) reloadLocked(ctx context.Context) error {
+	err := s.readRecordings(ctx)
+	s.behind = err != nil
+	return err
+}
+
+func (s *Service) readRecordings(ctx context.Context) error {
 	rows, err := s.db.Query(ctx, `SELECT set_id, language, sound_id, folder FROM prompt_recordings`)
 	if err != nil {
 		return fmt.Errorf("media: read the recordings: %w", err)

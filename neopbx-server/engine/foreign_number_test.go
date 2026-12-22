@@ -1,21 +1,27 @@
 package engine
 
 import (
+	"cmp"
+	"context"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
 
-// In multi-company mode a line's default destination never takes a call for
-// another company's line, however the call was matched to this one; every
-// other call goes where it always did, so no real call is lost (#2666).
+// In multi-company mode a call for another company's line at the same
+// provider goes where that line sends it, whichever line it arrived on, and
+// never to this one's default destination, so no real call is lost and none
+// reaches the wrong company (#2666, #2708). From another provider it is
+// refused. One that names no line's number and no account is refused where it
+// may be another company's; on a line one company has at a provider of its
+// own it takes the default destination.
 //
 // Alice is of company d1 and Bob of d2. Line 1 is d1's, line 2 d2's and
 // line 3 d1's second one. Lines 1 and 2 are accounts at one provider. A
 // provider that drops the contact's line parameter has d2's call arrive on
 // line 1, as line 1 is found by the address both share.
-func TestACallForAnotherCompanysNumberIsRefused(t *testing.T) {
+func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 	alice, bob := Ref{Kind: DestinationExtension, ID: "alice"}, Ref{Kind: DestinationExtension, ID: "bob"}
 	companies := func(r *Routing) {
 		r.MultiCompany = true
@@ -41,13 +47,17 @@ func TestACallForAnotherCompanysNumberIsRefused(t *testing.T) {
 		}
 	}
 	single := func(r *Routing) { r.MultiCompany = false }
+	// Line 2 is at a provider of its own
+	apart := line("2", func(tr *Trunk) { tr.Domain, tr.Servers = "carrier-b.example", []string{"sip.carrier-b.example"} })
 	for _, c := range []struct {
 		name   string
 		on     string // the line the call arrives on
 		called string // the Request-URI's user; "s" is the registered contact
 		to     string // the user of To when called is "s"
 		change func(*Routing)
-		rings  string // "" for a refused call
+		rings  string  // "" for a refused call
+		line   string  // the line it counts for, when not the one it is on
+		why    Outcome // of a refused call, unknown_number when empty
 	}{
 		// The provider sends the line parameter: each call is on its line
 		{name: "a number of this line", on: "1", called: "03023125001", rings: "alice"},
@@ -56,49 +66,70 @@ func TestACallForAnotherCompanysNumberIsRefused(t *testing.T) {
 		{name: "a call that names this line's account", on: "1", called: "s", to: "account1", rings: "alice"},
 
 		// The provider drops it: the other company's calls are on line 1
-		{name: "a number of another company", on: "1", called: "04066969002"},
-		{name: "a number of another company in To", on: "1", called: "s", to: "+494066969002"},
-		{name: "the main number of another company", on: "1", called: "04066969000"},
-		{name: "a call that names another company's account", on: "1", called: "s", to: "account2"},
+		{name: "a number of another company", on: "1", called: "04066969002", rings: "bob", line: "2"},
+		{name: "a number of another company in To", on: "1", called: "s", to: "+494066969002", rings: "bob", line: "2"},
+		{name: "the main number of another company", on: "1", called: "04066969000", rings: "bob", line: "2"},
+		{name: "a call that names another company's account", on: "1", called: "s", to: "account2", rings: "bob", line: "2"},
 		{name: "a number of another company whose line is off", on: "1", called: "04066969002",
-			change: line("2", func(tr *Trunk) { tr.Enabled = false })},
+			change: line("2", func(tr *Trunk) { tr.Enabled = false }), line: "2", why: OutcomeNoRoute},
 		{name: "a number of another company on a line of none", on: "1", called: "04066969002",
-			change: line("1", func(tr *Trunk) { tr.Departments = nil })},
+			change: line("1", func(tr *Trunk) { tr.Departments = nil }), rings: "bob", line: "2"},
 		{name: "a number of another company on a line without a default destination", on: "1", called: "04066969002",
-			change: line("1", func(tr *Trunk) { tr.Default = Ref{} })},
+			change: line("1", func(tr *Trunk) { tr.Default = Ref{} }), rings: "bob", line: "2"},
 
-		// This company's calls and those for nobody take the default
+		// Nothing says whose call it is
+		{name: "a number nobody has", on: "1", called: "03023125777"},
+		{name: "a call without a number", on: "1", called: "s"},
+		{name: "the direct-dial digits of a number", on: "1", called: "s", to: "77"},
+		{name: "a shared line, a number nobody has", on: "1", called: "03023125777", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} })(r)
+			delete(r.Trunks, "3")
+		}},
+
+		// The other company is at another provider: what names no line is
+		// this company's, and its provider cannot call the other's numbers
+		{name: "a number nobody has, on a line of one company", on: "1", called: "03023125777", change: apart, rings: "alice"},
+		{name: "a call without a number, on a line of one company", on: "1", called: "s", change: apart, rings: "alice"},
+		{name: "direct-dial digits, on a line of one company", on: "1", called: "s", to: "77", change: apart, rings: "alice"},
+		{name: "an account of the same name at another provider", on: "1", called: "s", to: "account2", change: apart, rings: "alice"},
+		{name: "a number another company has at another provider", on: "1", called: "04066969002", change: apart},
+		{name: "a main number another company has at another provider", on: "1", called: "04066969000", change: apart},
+		{name: "a number of another company behind the same proxy", on: "1", called: "04066969002", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.Servers = []string{"sip.carrier-a.example", "proxy.example"} })(r)
+			line("2", func(tr *Trunk) { tr.Servers = append(tr.Servers, "PROXY.example") })(r)
+		}, rings: "bob", line: "2"},
+
+		// This company's calls take the default
 		{name: "a number of another line of the same company", on: "1", called: "03023125301", rings: "alice"},
 		{name: "the main number of another line of the same company", on: "1", called: "03023125300", rings: "alice"},
 		{name: "a call that names the account of the same company's other line", on: "1", called: "s", to: "account3", rings: "alice"},
-		{name: "a number nobody has", on: "1", called: "03023125777", rings: "alice"},
-		{name: "a call without a number", on: "1", called: "s", rings: "alice"},
-		{name: "the direct-dial digits of a number", on: "1", called: "s", to: "77", rings: "alice"},
 		{name: "a main number both companies' lines have", on: "1", called: "04066969000",
 			change: line("1", func(tr *Trunk) { tr.MainNumber = "+494066969000" }), rings: "alice"},
 		{name: "a main number of a line of no company", on: "1", called: "04066969000",
 			change: line("2", func(tr *Trunk) { tr.Departments = nil }), rings: "alice"},
-		{name: "an account of the same name at another provider", on: "1", called: "s", to: "account2",
-			change: line("2", func(tr *Trunk) { tr.Domain = "carrier-b.example" }), rings: "alice"},
 
 		// A line two companies share
 		{name: "a shared line whose default is the number's company's", on: "1", called: "04066969002",
 			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob"},
 		{name: "a shared line whose default is the other company's", on: "1", called: "04066969002",
-			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} })},
+			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} }), rings: "bob", line: "2"},
 		{name: "a shared line, the main number of the other company's line", on: "1", called: "04066969000",
-			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} })},
+			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} }), rings: "bob", line: "2"},
 		{name: "a shared line, the account of the other company's line", on: "1", called: "s", to: "account2",
-			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} })},
+			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} }), rings: "bob", line: "2"},
 		{name: "a shared line whose default is the main number's company's", on: "1", called: "04066969000",
 			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob"},
 		{name: "a line whose default is a third company's", on: "1", called: "03023125301",
-			change: func(r *Routing) { r.Departments[alice] = "d3" }},
+			change: func(r *Routing) { r.Departments[alice] = "d3" }, line: "3", why: OutcomeNoRoute},
 
 		// One company: nothing changes
 		{name: "single company, a number of another line", on: "1", called: "04066969002", change: single, rings: "alice"},
 		{name: "single company, another line's main number", on: "1", called: "04066969000", change: single, rings: "alice"},
 		{name: "single company, another line's account", on: "1", called: "s", to: "account2", change: single, rings: "alice"},
+		{name: "single company, a number nobody has", on: "1", called: "03023125777", change: single, rings: "alice"},
+		{name: "single company, a call without a number", on: "1", called: "s", change: single, rings: "alice"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			changes := []func(*Routing){companies}
@@ -122,8 +153,16 @@ func TestACallForAnotherCompanysNumberIsRefused(t *testing.T) {
 			if got := h.b1.Ringing(); got != (c.rings == "bob") {
 				t.Errorf("Bob rings: %v", got)
 			}
+			rec := h.call("c1")
+			if want := cmp.Or(c.line, c.on); rec.TrunkID != want || rec.From.TrunkID != want || rec.Legs[0].TrunkID != want ||
+				callsOn(t, h, want) != map[bool]int{true: 1}[c.rings != ""] {
+				t.Errorf("the call is on line %s, want %s", rec.TrunkID, want)
+			}
+			if c.to == "account2" && c.line != "" && rec.DID != "" {
+				t.Errorf("the account stands as the number: %q", rec.DID)
+			}
 			if c.rings == "" {
-				if rec := h.call("c1"); rec.Outcome != OutcomeUnknownNumber || rec.Cause != asterisk.CauseUnallocated || rec.DepartmentID != "" {
+				if rec.Outcome != cmp.Or(c.why, OutcomeUnknownNumber) || c.why == "" && (rec.Cause != asterisk.CauseUnallocated || rec.DepartmentID != "") {
 					t.Errorf("record %+v", rec)
 				}
 			} else {
@@ -137,10 +176,10 @@ func TestACallForAnotherCompanysNumberIsRefused(t *testing.T) {
 // The emergency service may call back for an hour after an emergency call
 // (#2581). A call back that arrives on another company's line is never
 // refused: it goes where the number's own line sends it, and never to the
-// other company. Calls for numbers no emergency call can be called back at
-// stay refused, and all of them are again once the hour is over.
+// other company, also while that line takes no calls. Once the hour is over
+// the line's own rules hold again.
 //
-// Alice of d1 calls 112. Line 2 is d1's and brings her calls back; line 1,
+// Alice of d1 calls 112. Line 2 is d1's and takes no incoming calls; line 1,
 // where the calls arrive, is d2's and sends unknown numbers to Bob.
 func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 	alice, bob := Ref{Kind: DestinationExtension, ID: "alice"}, Ref{Kind: DestinationExtension, ID: "bob"}
@@ -150,12 +189,15 @@ func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 		called    string
 		to        string
 		after     time.Duration
+		apart     bool // line 2 is at another provider
 		rings     bool
 	}{
 		{name: "the direct number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002", rings: true},
 		{name: "the line's main number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"}, called: "04066969000", rings: true},
 		{name: "the server's number shown, the account called", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"},
 			called: "s", to: "account2", rings: true},
+		{name: "the number's line at another provider", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002",
+			apart: true, rings: true},
 		{name: "after the hour", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002", after: 61 * time.Minute},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -168,7 +210,10 @@ func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 				one, two := r.Trunks["1"], r.Trunks["2"]
 				one.Departments, one.Default = map[string]int{"d2": 0}, bob
 				two.Departments, two.Default, two.AccountUsers = map[string]int{"d1": 0}, alice, []string{"account2"}
-				two.Domain = one.Domain
+				two.Inbound = false
+				if !c.apart {
+					two.Domain = one.Domain
+				}
 				r.Trunks["1"], r.Trunks["2"] = one, two
 				did := r.DIDs["+494066969002"]
 				did.Destination = alice
@@ -193,11 +238,53 @@ func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 			}
 			if c.rings {
 				h.carrierA.HangUp()
-			} else if rec := h.call("c2"); rec.Outcome != OutcomeUnknownNumber {
+			} else if rec := h.call("c2"); rec.Outcome != OutcomeNoRoute {
 				t.Errorf("outcome %q", rec.Outcome)
 			}
 			h.settle()
 			h.assertClean()
 		})
 	}
+}
+
+// A call taken to its number's own line stays up when the server restarts,
+// though its channel is on the line it arrived on (#2708).
+func TestACallOnItsNumbersOwnLineSurvivesARestart(t *testing.T) {
+	bob := Ref{Kind: DestinationExtension, ID: "bob"}
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.MultiCompany = true
+		r.Departments = map[Ref]string{bob: "d2"}
+		r.DepartmentKinds = map[DestinationKind]bool{DestinationExtension: true}
+		one, two := r.Trunks["1"], r.Trunks["2"]
+		one.Departments, two.Departments, two.Default, two.Domain = map[string]int{"d1": 0}, map[string]int{"d2": 0}, bob, one.Domain
+		r.Trunks["1"], r.Trunks["2"] = one, two
+	})
+	h.carrierA.CallIn("04066969000", asterisk.Party{Number: "03023125999"}, nil)
+	h.settle()
+	h.b1.Answer()
+	h.advance(time.Second)
+	h.stopEngine()
+	h.startEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.advance(10 * time.Second)
+	if !h.b1.TalksTo(h.carrierA) || callsOn(t, h, "2") != 1 {
+		t.Fatalf("the call did not survive: %v", h.ast.Leftovers())
+	}
+	h.b1.HangUp()
+	h.settle()
+	if rec := h.call("c1"); rec.Outcome != OutcomeAnswered || rec.TrunkID != "2" {
+		t.Errorf("record %+v", rec)
+	}
+	h.assertClean()
+}
+
+// callsOn is how many calls count against a line now.
+func callsOn(t *testing.T, h *routingHarness, line string) int {
+	t.Helper()
+	states, err := h.eng.TrunkStates(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return states[line].Calls
 }

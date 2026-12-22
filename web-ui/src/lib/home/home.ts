@@ -484,6 +484,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_music_detail', { path: d.path ?? '' }),
 				actionLabel: t('home.att_music_action')
 			};
+		case 'recordings_behind':
+			return {
+				title: t('home.att_recordings_title'),
+				detail: t('home.att_recordings_detail'),
+				actionLabel: t('home.att_recordings_action')
+			};
 		case 'rtp_too_small':
 			return {
 				title: t('home.att_rtp_small_title'),

@@ -20,6 +20,11 @@
       "title": "Snom Service Hub: webserver_admin_name and webserver_admin_password (D8xx, from 10.1.115.0)",
       "version": "pages of 2026-12-10",
       "url": "https://service.snom.com/display/wiki/webserver_admin_password"
+    },
+    {
+      "title": "Snom Service Hub: quick_transfer (from 10.1: new_call, blind, attended)",
+      "version": "page of 2024-02-16",
+      "url": "https://service.snom.com/display/wiki/quick_transfer"
     }
   ],
   "settings": [
@@ -31,6 +36,7 @@
     "lldp_enable",
     "ntp_refresh_timer",
     "ntp_server",
+    "quick_transfer",
     "setting_server",
     "settings_refresh_timer",
     "syslog_server",

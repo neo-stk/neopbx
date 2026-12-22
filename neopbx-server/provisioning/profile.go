@@ -55,6 +55,11 @@ type Profile struct {
 	Network Network
 	// Paging are the multicast paging groups the phone listens to.
 	Paging []PagingGroup
+	// KeyTransfer is what a BLF or speed dial key does during a call:
+	// KeyTransferBlind, KeyTransferAttended, or "" to leave it to the phone.
+	KeyTransfer string
+	// LeftOut are the settings the server's rules took out.
+	LeftOut []LeftOut
 
 	// ProvisioningURL is where the phone fetches its files from now on:
 	// its own URL with the token.
@@ -500,6 +505,9 @@ func (p *Profile) Validate() error {
 		if err := checkText(f+".label", g.Label, 64); err != nil {
 			return err
 		}
+	}
+	if !validKeyTransfer(p.KeyTransfer) {
+		return invalid("key_transfer", "is not blind or attended")
 	}
 	if p.ProvisioningURL != "" {
 		if err := checkURL("provisioning_url", p.ProvisioningURL, 511); err != nil {

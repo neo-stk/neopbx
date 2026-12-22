@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strconv"
@@ -40,6 +41,9 @@ type Service struct {
 	// short window of a resync; nil without Asterisk.
 	Contacts ContactLocator
 	Now      func() time.Time
+
+	// names looks up the log servers of the phones' files
+	names resolverCache
 
 	// proxySeen is the last time, in Unix milliseconds, a phone's request
 	// came through an untrusted proxy; 0 for never.
@@ -85,7 +89,11 @@ func NewService(store Store, tokens Tokens, settings func(ctx context.Context) (
 		return nil, err
 	}
 	svc := &Service{Store: store, Catalog: c, Drivers: d, Tokens: tokens, Settings: settings, Guard: NewGuard()}
-	svc.PnP = &PnP{URL: func(ctx context.Context) string {
+	svc.names.now = svc.now
+	svc.PnP = &PnP{Inside: func(ctx context.Context, ip netip.Addr) bool {
+		set, err := svc.Settings(ctx)
+		return err == nil && set.insideNetwork(ip)
+	}, URL: func(ctx context.Context) string {
 		set, err := svc.Settings(ctx)
 		if err != nil {
 			return ""

@@ -983,7 +983,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	// and the failsafe read it again.
 	if in.MultiCompany != nil && h.d.Media != nil {
 		// The default prompt set speaks for everyone or for no one
-		if err := h.d.Media.Reload(ctx); err != nil {
+		if err := h.d.Media.CompaniesChanged(ctx, *in.MultiCompany); err != nil {
 			logging.Logf("media", "WARN: %v", err)
 		}
 	}
