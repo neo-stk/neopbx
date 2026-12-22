@@ -45,11 +45,11 @@ func init() {
 		Columns: cols([]Column{keyCol("did", TypeNumber), keyCol("did_name", TypeText), keyCol("trunk", TypeText), keyCol("department", TypeText)},
 			withoutKeys(callColumns(), "failed")),
 		rows: func(q *query) ([]Row, int, error) {
-			rows, err := q.readRows(`SELECT c.did AS did, COALESCE(MAX(n.name), '') AS did_name, COALESCE(MAX(t.name), '') AS trunk,
+			rows, err := q.readRows(callsWith(`c.did, c.trunk_id, c.department_id`, q.callWhere("")+` AND c.direction = 'inbound' AND c.did <> ''`) +
+				`SELECT c.did AS did, COALESCE(MAX(n.name), '') AS did_name, COALESCE(MAX(t.name), '') AS trunk,
 				COALESCE(MAX(d.name), '') AS department, ` + q.callMeasures() + `
-				FROM calls c LEFT JOIN dids n ON n.number = c.did LEFT JOIN trunks t ON ` + q.text("t.id") + ` = c.trunk_id
-				LEFT JOIN departments d ON d.id = c.department_id
-				WHERE ` + q.callWhere("") + ` AND c.direction = 'inbound' AND c.did <> '' GROUP BY c.did`)
+				FROM c LEFT JOIN dids n ON n.number = c.did LEFT JOIN trunks t ON ` + q.text("t.id") + ` = c.trunk_id
+				LEFT JOIN departments d ON d.id = c.department_id GROUP BY c.did`)
 			return rows, len(rows), err
 		},
 		sort: byText("did"),

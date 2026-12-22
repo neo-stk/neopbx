@@ -310,7 +310,7 @@ neopbx event-log list --level error
 cd neopbx-server
 go test ./reports/ ./eventlog/ ./pdfdoc/ ./queues/ ./cmd/devseed
 go test ./console/ -run 'TestReport|TestScheduledReports|TestAScheduledReport|TestTheEventLog'
-NEOPBX_TEST_REPORT_ROWS=1000000 go test ./reports/ -run TestEveryReportAnswers -timeout 30m
+NEOPBX_TEST_REPORT_ROWS=1000000 go test ./reports/ -run TestEveryReportAnswers -timeout 30m   # NEOPBX_TEST_POSTGRES_DSN adds PostgreSQL
 cd ../web-ui
 npx vitest run tests/unit/reports tests/unit/logs
 npx playwright test e2e/reports --project chromium   # with the stacks of test-stack.md
@@ -324,9 +324,8 @@ npx playwright test e2e/reports --project chromium   # with the stacks of test-s
   state included.
 - **Scoping**: the route tests run reports as a manager of one department and check rows, totals
   and filter names; a schedule cannot reach recipients outside the department.
-- **Speed**: `TestEveryReportAnswersInASecondOverAMillionCalls` writes a year of calls (a million in
-  CI) with queue, ring group and agent data, then runs every report over a month, for all
-  departments and for one, and fails any that takes more than a second. `NEOPBX_TEST_REPORT_DB`
+- **Speed**: `TestEveryReportAnswersInASecondOverAMillionCalls` writes a year of calls with queue, ring group and agent data, then runs every report over a month, for all
+  departments and for one, and fails any that takes more than a second. CI runs it with 200,000 calls on PostgreSQL. `NEOPBX_TEST_REPORT_DB`
   keeps the SQLite file to try indexes without writing it again.
 - **Queue chats** (`TestTheQueueChatsReportCountsEachQueuesChatWaits`): the lines that end chat
   waits beside the scripted morning: taken within, at and after the SLA time, closed and handed on,
