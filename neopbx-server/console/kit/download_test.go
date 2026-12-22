@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -65,5 +66,32 @@ func TestADownloadIsCutOffWhenTheClientStopsReading(t *testing.T) {
 	}()
 	if err := wait(); err != nil {
 		t.Errorf("a slow client was cut off after %s: %v", time.Since(start), err)
+	}
+}
+
+// TestAPauseOfTheServerIsNoStall: the server may need longer than the limit
+// between two writes, as when it fetches the next recording from a slow
+// archive. HTTP/2 ends a stream whose deadline passes, also without a write.
+func TestAPauseOfTheServerIsNoStall(t *testing.T) {
+	for _, http2 := range []bool{false, true} {
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			d := NewDownload(w)
+			d.stall = 200 * time.Millisecond
+			defer d.Done()
+			_, _ = d.Write(make([]byte, 1<<16))
+			time.Sleep(3 * d.stall)
+			_, _ = d.Write(make([]byte, 1<<16))
+		}))
+		srv.EnableHTTP2 = http2
+		srv.StartTLS()
+		res, err := srv.Client().Get(srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b, err := io.ReadAll(res.Body); err != nil || len(b) != 1<<17 {
+			t.Errorf("%s: %d bytes, %v", res.Proto, len(b), err)
+		}
+		_ = res.Body.Close()
+		srv.Close()
 	}
 }

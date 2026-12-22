@@ -10,7 +10,8 @@ const downloadStall = time.Minute
 
 // Download writes a large answer that may take as long as it needs while the
 // client reads: every write has its own deadline, so a client that stops
-// reading is cut off (#2759).
+// reading is cut off (#2759). Between two writes there is none: over HTTP/2 it
+// would end the download while the server fetches the next part.
 type Download struct {
 	http.ResponseWriter
 	rc    *http.ResponseController
@@ -27,7 +28,11 @@ func (d *Download) Unwrap() http.ResponseWriter { return d.ResponseWriter }
 
 func (d *Download) Write(b []byte) (int, error) {
 	_ = d.rc.SetWriteDeadline(time.Now().Add(d.stall))
-	return d.ResponseWriter.Write(b)
+	n, err := d.ResponseWriter.Write(b)
+	if err == nil {
+		_ = d.rc.SetWriteDeadline(time.Time{})
+	}
+	return n, err
 }
 
 // Done sends what is left and takes the deadline off the connection, which
