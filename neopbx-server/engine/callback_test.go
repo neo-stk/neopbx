@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
 // The tests of #2581: the longest internal or incoming call leaves an
@@ -137,5 +139,36 @@ func TestACallBackStaysExemptWhenTransferredAfterTheWindow(t *testing.T) {
 	h.advance(3 * time.Minute)
 	if h.a1.Calls() != 1 {
 		t.Fatal("the call-back ended at the limit after its transfer past the window")
+	}
+}
+
+// A call-back that comes in within the window stays one however long it
+// waits: Bob answers it after the hour and it has no longest duration, and
+// handed on it still wakes a phone app whose status has push off.
+func TestACallBackThatCameInWithinTheWindowStaysOneAfterIt(t *testing.T) {
+	h := callBackHarness(t)
+	h.restart(func() {
+		h.cfg.Wakeable = func(id string) bool { return id == "a-app" }
+		h.cfg.PushOff = func(id string) bool { return id == "alice" }
+	})
+	h.device(h.alice, "a-app", fake.Behaviour{}).SetOnline(false)
+	emergencyCall(t, h)
+	h.advance(59*time.Minute + 50*time.Second)
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(20 * time.Second)
+	if !h.b1.Answer() {
+		t.Fatal("the call-back no longer rings Bob")
+	}
+	h.advance(3 * time.Minute)
+	if h.b1.Calls() != 1 {
+		t.Fatal("a call-back answered after the window ended at the limit")
+	}
+	if !h.b1.Transfer("201") {
+		t.Fatal("Bob could not transfer the call")
+	}
+	h.settle()
+	live, err := h.eng.Calls(t.Context())
+	if err != nil || len(live) != 1 || !slices.Contains(live[0].WakeDevices, "a-app") {
+		t.Errorf("handed on after the window the call-back does not wake Alice's app: %+v %v", live, err)
 	}
 }

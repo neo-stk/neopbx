@@ -255,3 +255,44 @@ func TestPhoneAppsPresenceVisibilityAndSeparateMenuSchedules(t *testing.T) {
 		t.Errorf("line_off leaked across department trunk scope: %+v", paths[4].Open)
 	}
 }
+
+// A sleeping phone app counts as reachable on a number's path only while
+// its person's status lets a call wake it (#400), in a ring group too; do
+// not disturb rings nothing whatever its push says.
+func TestAPathCountsASleepingAppOnlyWhenItsStatusWakesIt(t *testing.T) {
+	rec := records{
+		groups: map[int64]ringgroups.RingGroup{1: {ID: 1, Strategy: ringgroups.StrategyRingAll, RingSeconds: 25, Members: []ringgroups.Member{{ExtensionID: 1}}}},
+		exts:   map[int64]calling.Extension{1: {ID: 1, Number: "201", Name: "Jonas Weber", RingSeconds: 20}},
+	}
+	r := &engine.Routing{Trunks: map[string]engine.Trunk{"1": {ID: "1", Enabled: true, Inbound: true}}, DIDs: map[string]engine.DID{
+		"+493023125600": {Number: "+493023125600", TrunkID: "1", Destination: engine.Ref{Kind: engine.DestinationKind(ringgroups.KindRingGroup), ID: "1"}},
+		"+493023125201": {Number: "+493023125201", TrunkID: "1", Destination: engine.Ref{Kind: engine.DestinationExtension, ID: "1"}},
+	}}
+	dids := []calling.DID{{ID: 1, Number: "+493023125600", TrunkID: 1}, {ID: 2, Number: "+493023125201", TrunkID: 1}}
+	for _, c := range []struct {
+		status           forwarding.Status
+		push             bool
+		group, extension bool
+	}{
+		{forwarding.Available, true, false, false},
+		{forwarding.Available, false, true, true},
+		{forwarding.DND, true, false, true},
+	} {
+		p := forwarding.DefaultProfile(c.status)
+		p.Push = c.push
+		paths, err := Paths(context.Background(), Sources{Routing: r, Records: rec, Now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
+			Online: func(int64, int64) (int, bool) { return 0, true }, Wakeable: func(int64) bool { return true },
+			Statuses: func(context.Context, string) (forwarding.State, error) {
+				return forwarding.State{ExtensionID: "1", Status: c.status, Profiles: map[forwarding.Status]forwarding.Profile{c.status: p}}, nil
+			}}, dids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := paths[0].Open[0].Offline; got != c.group {
+			t.Errorf("%s, push %v: ring group offline %v, want %v", c.status, c.push, got, c.group)
+		}
+		if got := paths[1].Open[0].Offline; got != c.extension {
+			t.Errorf("%s, push %v: extension offline %v, want %v", c.status, c.push, got, c.extension)
+		}
+	}
+}

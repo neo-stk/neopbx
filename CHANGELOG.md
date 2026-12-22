@@ -12,6 +12,12 @@
   to the extension when nobody answers. A status can change with the office hours. A possible call-back of
   the emergency service still rings the person (#322).
 - Forwards can go to a queue, a ring group, a menu, a call flow or a fax box (#324).
+- A phonebook page under Admin › People: the company phonebooks of every department, with search, add,
+  change, import, export and deleting several contacts at once (`POST /api/phonebook/delete`). Its
+  settings name a caller by the last 5 to 15 digits of the number and set the order of the lists (#401).
+- **Hide in the phonebook** on an extension leaves it out of the lists people pick colleagues from. It
+  can still be called (#401).
+- The web caller's dial pad says which number a call will show when an outbound rule sets it (#402).
 - A trunk can sign in once for its whole block of numbers (RFC 6140): Telekom DeutschlandLAN's **All
   numbers in one registration**, and **Register all numbers at once** (`bulk_registration`) on a trunk
   made by hand. Telekom trunks from before keep signing in for one number until you turn it on on the
@@ -20,12 +26,6 @@
   trunk per block (#104).
 - SIP and audio over IPv6 can be switched on in Settings, Network and certificates (`sip_ipv6`,
   `neopbx settings network-set --ipv6`). It stays off by default (#154).
-- A phonebook page under Admin › People: the company phonebooks of every department, with search, add,
-  change, import, export and deleting several contacts at once (`POST /api/phonebook/delete`). Its
-  settings name a caller by the last 5 to 15 digits of the number and set the order of the lists (#401).
-- **Hide in the phonebook** on an extension leaves it out of the lists people pick colleagues from. It
-  can still be called (#401).
-- The web caller's dial pad says which number a call will show when an outbound rule sets it (#402).
 - An outbound rule sets the number its calls show: the extension's, the trunk's main number, or one of
   the trunks' numbers (`shows`, `caller_id`). Emergency calls and help lines never follow it (#346).
 - An outbound rule may name a bridge next to trunks, so calls go out over another server's trunks when
@@ -56,14 +56,14 @@
   department or with the server's emergency number, which may be the call-back (#406, #2581).
 
 ### Changed
-- The templates of 1&1 Versatel, M-net, Placetel, fonial, sipgate and Vodafone Anlagen-Anschluss Plus
-  follow the providers' current guides. Placetel gets the caller's number in P-Preferred-Identity,
-  fonial numbers as E.164 with the called number read from To, Vodafone its domain in From, and M-net an
-  optional proxy for further accounts; see the upgrade notes (#106).
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
   queues no longer wake the phone app, and browsers without an open tab get no push. Until now only a
   direct call to the phone app followed it, and do not disturb still sent pushes to browsers. The
   emergency service calling back within an hour always gets through to them (#400).
+- The templates of 1&1 Versatel, M-net, Placetel, fonial, sipgate and Vodafone Anlagen-Anschluss Plus
+  follow the providers' current guides. Placetel gets the caller's number in P-Preferred-Identity,
+  fonial numbers as E.164 with the called number read from To, Vodafone its domain in From, and M-net an
+  optional proxy for further accounts; see the upgrade notes (#106).
 - Each handset of a DECT base registers and calls with the transport, SRTP and codecs of its own
   device in the media settings. Until now the base's file gave every handset those of the base's own
   device, and a handset whose device differed could get 488 on its calls. The Grandstream DP750 and

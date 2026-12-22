@@ -523,3 +523,36 @@ func TestAMembersRedirectDeclinesOnlyTheirPart(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// A member whose only device is a sleeping phone app and whose status has
+// push off cannot be woken (#400): a hunt goes to the next member at once,
+// and a group of nobody else to its no-answer destination.
+func TestAMemberWhoseAppIsNotWokenIsPassedAtOnce(t *testing.T) {
+	for _, strategy := range []string{StrategyHunt, StrategyRingAll} {
+		t.Run(strategy, func(t *testing.T) {
+			h := newHarness(t, func(o *options) {
+				o.intn = func(int) int { return 0 }
+				o.tune = func(c *engine.Config) {
+					c.Wakeable = func(id string) bool { return id == "2a" }
+					c.PushOff = func(id string) bool { return id == "2" }
+				}
+			})
+			caller := h.user("1", "201", fake.Behaviour{})[0]
+			h.user("2", "202", fake.Behaviour{})[0].SetOnline(false)
+			next := h.user("3", "203", fake.Behaviour{})[0]
+			h.ringGroup(RingGroup{ID: 8, Number: "600", Name: "Support", Strategy: strategy, RingSeconds: 20, Members: members(2, 3)})
+			h.ringGroup(RingGroup{ID: 9, Number: "601", Name: "Alone", Strategy: strategy, RingSeconds: 20, Members: members(2),
+				NoAnswer: &calling.Destination{Kind: calling.KindExtension, ID: "3"}})
+			for _, number := range []string{"600", "601"} {
+				caller.Dial(number)
+				h.settle()
+				if !next.Ringing() {
+					t.Errorf("%s: the caller waits for a member nobody wakes", number)
+				}
+				caller.HangUp()
+				h.settle()
+			}
+			h.assertClean()
+		})
+	}
+}
