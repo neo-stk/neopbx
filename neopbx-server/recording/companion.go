@@ -716,6 +716,7 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 // recording that is paused stays muted after it.
 func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 	r.secret = sending
+	c.SnapshotChanged()
 	if r.span == nil || r.span.paused {
 		return
 	}

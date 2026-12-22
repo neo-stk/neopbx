@@ -3,6 +3,7 @@
 package calls_test
 
 import (
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -80,19 +81,9 @@ func TestADoorStationGetsItsCodeFromTheEngineAlone(t *testing.T) {
 			// while it went out; a tone pair in them would be a digit
 			row := waitReady(t, svc, "c1")
 			for i, ch := range channels(t, svc, row) {
-				quiet, longest := 0, 0
-				for at := 0; at+800 <= len(ch); at += 800 {
-					var loud int16
-					for _, s := range ch[at : at+800] {
-						loud = max(loud, s, -s)
-					}
-					if quiet++; loud > 200 {
-						quiet = 0
-					}
-					// The end of the call is no pause
-					if at < len(ch)-8000 {
-						longest = max(longest, quiet)
-					}
+				longest := 0
+				for _, q := range silences(ch) {
+					longest = max(longest, q)
 				}
 				// Four tones take 1.1 s; the silence is half a second longer
 				if longest < 14 {
@@ -135,6 +126,105 @@ func TestADoorStationGetsItsCodeFromTheEngineAlone(t *testing.T) {
 			pbx.AssertIdle(ctx)
 		})
 	}
+}
+
+// silences are the silent stretches of a channel in tenths of a second, but
+// for one at the end of the call, which is no pause.
+func silences(ch []int16) (out []int) {
+	quiet := 0
+	for at := 0; at+800 <= len(ch)-8000; at += 800 {
+		var loud int16
+		for _, s := range ch[at : at+800] {
+			loud = max(loud, s, -s)
+		}
+		if loud <= 200 {
+			quiet++
+			continue
+		}
+		if quiet > 0 {
+			out = append(out, quiet)
+		}
+		quiet = 0
+	}
+	return out
+}
+
+// Alice puts the call on hold while the code goes out and opens the door
+// again once she is back: the recording is silent both times, for as long as
+// a code takes, and holds no tone of it. While she holds the call, neither
+// her key nor the API opens the door.
+func TestTheRecordingOfADoorCallOnHoldHoldsNoCode(t *testing.T) {
+	t.Parallel()
+	const code = "7391"
+	pbx, svc := recordingPBXWith(t, []calls.Extension{
+		{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
+		{ID: "2", Number: "211", Name: "Front door", Devices: []calls.Device{{ID: "d1"}}},
+	}, []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways}}, nil, func(s *calls.Setup) {
+		s.Engine = func(_ *calls.PBX, c *engine.Config) {
+			c.Doors = func(ext string) (engine.Door, bool) {
+				return engine.Door{ExtensionID: "2", Code: code, Key: "#", People: map[string]bool{"1": true}}, ext == "2"
+			}
+		}
+	})
+	ctx := pbx.Context()
+	alice, station := pbx.Phone("a1"), pbx.Phone("d1")
+	bell, err := station.Dial(ctx, "201")
+	must(t, err)
+	in, err := alice.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, bell.HearsOnly(ctx, alice.Tone()))
+	waitSegment(t, pbx, "recording")
+	talk(t, pbx, in, bell, alice.Tone(), station.Tone(), time.Second)
+
+	must(t, in.SendDTMF(ctx, "#"))
+	must(t, bell.WaitDTMF(ctx, code[:1]))
+	must(t, in.Hold(ctx))
+	must(t, bell.WaitDTMF(ctx, code))
+	time.Sleep(3500 * time.Millisecond)
+	if _, err := pbx.Engine().OpenDoor(ctx, "c1", "1"); !errors.Is(err, engine.ErrDoorOnHold) {
+		t.Errorf("opened while the call is on hold: %v", err)
+	}
+	must(t, in.Resume(ctx))
+	must(t, bell.HearsOnly(ctx, alice.Tone()))
+	must(t, in.HearsOnly(ctx, station.Tone()))
+	must(t, in.SendDTMF(ctx, "#"))
+	must(t, bell.WaitDTMF(ctx, code+code))
+	time.Sleep(2500 * time.Millisecond)
+	must(t, in.HearsOnly(ctx, station.Tone()))
+	must(t, in.Hangup(ctx))
+	must(t, bell.WaitEnded(ctx))
+
+	// The station talks all along, so its channel is silent for the codes alone
+	var chs [2][]int16
+	copy(chs[:], channels(t, svc, waitReady(t, svc, "c1")))
+	found := false
+	for i, ch := range chs {
+		if !anyHeard(ch, station.Tone()) {
+			continue
+		}
+		found = true
+		long := 0
+		for _, q := range silences(ch) {
+			if q >= 14 {
+				long++
+			}
+		}
+		if long != 2 {
+			t.Errorf("channel %d, the station's, has the silent stretches %v, want one per code", i, silences(ch))
+		}
+	}
+	if !found {
+		t.Error("no channel of the recording holds the station")
+	}
+	for i, ch := range chs {
+		for _, f := range []float64{697, 770, 852, 1209, 1336, 1477} {
+			if anyHeard(ch, f) {
+				t.Errorf("channel %d of the recording holds a tone of %v Hz", i, f)
+			}
+		}
+	}
+	pbx.AssertIdle(ctx)
 }
 
 // Through the real Asterisk a phone outside opens the door only as the
