@@ -170,7 +170,9 @@ export const RemoteBackup = v.object({
 });
 export type RemoteBackup = v.InferOutput<typeof RemoteBackup>;
 
-export const RemoteBackupPage = v.object({ ...pageOf(RemoteBackup).entries, left_out: v.number(),
+export const RemoteBackupPage = v.object({
+	...pageOf(RemoteBackup).entries,
+	left_out: v.number(),
 	/** When the newest signed backup on the target was made; null for none, or when every item is signed */
 	newest_signed_at: TimeOrNull
 });

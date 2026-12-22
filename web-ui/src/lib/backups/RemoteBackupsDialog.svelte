@@ -65,7 +65,10 @@
 	{:else if list}
 		<RowList label={title}>
 			{#each list.items as r (r.backup.id)}
-				<ListRow title={formatDateTime(r.backup.created_at)} onclick={() => onpick(r, list?.newest_signed_at ?? null)}>
+				<ListRow
+					title={formatDateTime(r.backup.created_at)}
+					onclick={() => onpick(r, list?.newest_signed_at ?? null)}
+				>
 					{#snippet sub()}{r.backup.name || t('backups.unnamed')}, {t(KIND_KEY[r.backup.kind])}, {formatBytes(
 							r.backup.size_bytes
 						)}{/snippet}
