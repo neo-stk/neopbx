@@ -1,6 +1,8 @@
 ## [Unreleased]
 
 ### Added
+- A call's technical details say why it went where it went: the rules that matched, the office hours, the
+  trunks tried and why one did not take it (#537).
 - Call quality reports over many calls: the share of poor calls per day, extension, device, network and
   reason, and the worst calls of a period (#650).
 - Write a record of each ended call to a file, a file per call or a TCP address, with the fields you
@@ -231,6 +233,11 @@
   another is refused.
 
 ### Fixed
+- A person keeps their own calls and recordings when they get another extension or none. Whoever has the old
+  extension next still sees none of them (#2098).
+- While the server is down, a call the fallback number forwards back is busy instead of going out again and
+  again (#111).
+- A call to a help line no longer names the outbound rule it took, which could give the number away.
 - While somebody is on an emergency call, every call to them takes their busy rule instead of ringing, also
   a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
   else still rings (#2697).

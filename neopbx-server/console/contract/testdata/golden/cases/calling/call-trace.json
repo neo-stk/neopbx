@@ -1,0 +1,326 @@
+{
+ "id": "calling/call-trace",
+ "request": {
+  "method": "GET",
+  "path": "/api/calls/seed0002/trace"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "manager"
+   ],
+   "status": 404,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "call_not_found",
+     "error": "This call does not exist.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "group_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "dialled",
+        "result": "outbound",
+        "target_id": "",
+        "target_kind": "",
+        "target_name": ""
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "outbound_rule",
+        "result": "used",
+        "target_id": "{ext200}",
+        "target_kind": "outbound_rule",
+        "target_name": "Sales calls"
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": true,
+        "kind": "line",
+        "result": "tried",
+        "target_id": "",
+        "target_kind": "trunk",
+        "target_name": ""
+       },
+       {
+        "at": "<time>",
+        "cause": 34,
+        "hidden": true,
+        "kind": "line",
+        "result": "unavailable",
+        "target_id": "",
+        "target_kind": "trunk",
+        "target_name": ""
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "line",
+        "result": "tried",
+        "target_id": "<id>",
+        "target_kind": "trunk",
+        "target_name": "Sales line"
+       }
+      ],
+      "limit": 5,
+      "offset": 0,
+      "total": 5
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "dialled",
+        "result": "outbound",
+        "target_id": "",
+        "target_kind": "",
+        "target_name": ""
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "outbound_rule",
+        "result": "used",
+        "target_id": "{ext200}",
+        "target_kind": "outbound_rule",
+        "target_name": "Sales calls"
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "line",
+        "result": "tried",
+        "target_id": "{ext200}",
+        "target_kind": "trunk",
+        "target_name": "Main line"
+       },
+       {
+        "at": "<time>",
+        "cause": 34,
+        "hidden": false,
+        "kind": "line",
+        "result": "unavailable",
+        "target_id": "{ext200}",
+        "target_kind": "trunk",
+        "target_name": "Main line"
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "line",
+        "result": "tried",
+        "target_id": "{inbound}",
+        "target_kind": "trunk",
+        "target_name": "Sales line"
+       }
+      ],
+      "limit": 5,
+      "offset": 0,
+      "total": 5
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "dialled",
+        "result": "outbound",
+        "target_id": "",
+        "target_kind": "",
+        "target_name": ""
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "outbound_rule",
+        "result": "used",
+        "target_id": "{ext200}",
+        "target_kind": "outbound_rule",
+        "target_name": "Sales calls"
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "line",
+        "result": "tried",
+        "target_id": "{ext200}",
+        "target_kind": "trunk",
+        "target_name": "Main line"
+       },
+       {
+        "at": "<time>",
+        "cause": 34,
+        "hidden": false,
+        "kind": "line",
+        "result": "unavailable",
+        "target_id": "{ext200}",
+        "target_kind": "trunk",
+        "target_name": "Main line"
+       },
+       {
+        "at": "<time>",
+        "cause": 0,
+        "hidden": false,
+        "kind": "line",
+        "result": "tried",
+        "target_id": "<id>",
+        "target_kind": "trunk",
+        "target_name": "Sales line"
+       }
+      ],
+      "limit": 5,
+      "offset": 0,
+      "total": 5
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

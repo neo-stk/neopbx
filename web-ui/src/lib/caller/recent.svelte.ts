@@ -1,6 +1,7 @@
 /**
- * The recent calls of one's own extension from the call journal
- * (GET /api/calls?extension_id=), newest first: the Recent tab, the dial
+ * One's own recent calls from the call journal (GET /api/calls?own=true;
+ * the extension goes along for a server that does not know own yet), those
+ * of an extension one had included, newest first: the Recent tab, the dial
  * pad's redial row and its matches, and the search read them. Loaded when
  * the caller starts and again after each call, together with the calls of
  * the extension that have a recording (recorded=true), newest first: the
@@ -29,13 +30,19 @@ class Recent {
 		this.extension = extensionId;
 		const my = ++this.gen;
 		if (!this.calls.length) this.state = 'loading';
-		void listCalls({ extension_id: extensionId, recorded: 'true', limit: RECENT_PAGE, offset: 0 })
+		void listCalls({
+			own: 'true',
+			extension_id: extensionId,
+			recorded: 'true',
+			limit: RECENT_PAGE,
+			offset: 0
+		})
 			.then((page) => {
 				if (my === this.gen) this.recorded = page.items;
 			})
 			.catch(() => undefined);
 		try {
-			const page = await listCalls({ extension_id: extensionId, limit: RECENT_PAGE, offset: 0 });
+			const page = await listCalls({ own: 'true', extension_id: extensionId, limit: RECENT_PAGE, offset: 0 });
 			if (my !== this.gen) return;
 			this.calls = page.items;
 			this.total = page.total;

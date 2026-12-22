@@ -173,6 +173,11 @@ describe('history from one extension', () => {
 		expect(row).toMatchObject({ kind: 'outgoing', name: 'Help line', number: '', callback: '' });
 	});
 
+	test('a call of an extension one had is seen from that one', () => {
+		const earlier = call({ from_extension_id: '7', to_extension_id: '2', own_extension_id: '7' });
+		expect(historyRow(earlier, '9')).toMatchObject({ kind: 'outgoing', extension_id: '2' });
+	});
+
 	test('incoming, outgoing and missed, with call back', () => {
 		expect(historyRow(call({}), '1')).toMatchObject({
 			kind: 'missed',
