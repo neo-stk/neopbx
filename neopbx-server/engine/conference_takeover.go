@@ -38,6 +38,8 @@ type confTakeover struct {
 	// Place is the person's place among the room's people, in the order
 	// they joined.
 	Place int `json:"place"`
+	// Companion is the state of the room's recorder.
+	Companion json.RawMessage `json:"companion,omitempty"`
 }
 
 // TakeoverSnapshot hands a person who is in a room over a restart.
@@ -50,7 +52,11 @@ func (a *confApp) TakeoverSnapshot() (Ref, []byte, []*Leg, bool) {
 	if r == nil || !slices.Contains(r.members, a) {
 		return Ref{}, nil, nil, false
 	}
-	b, err := json.Marshal(confTakeover{Bridge: string(r.bridge), Role: a.role, Invited: a.invited, Name: a.name, Muted: a.muted,
+	var comp json.RawMessage
+	if r.companion != nil {
+		comp = r.companion.TakeoverSnapshot()
+	}
+	b, err := json.Marshal(confTakeover{Companion: comp, Bridge: string(r.bridge), Role: a.role, Invited: a.invited, Name: a.name, Muted: a.muted,
 		Forced: a.forced, JoinedAt: a.joinedAt, Locked: r.locked, MOH: r.moh, StartedAt: r.startedAt, Changes: r.changes,
 		Moderated: r.hasModerator(), Place: slices.Index(r.members, a)})
 	if err != nil {
@@ -84,7 +90,8 @@ func (a *confApp) Resume(c *Call, state []byte, _ []*Leg) {
 	r := st.rooms[a.room.ID]
 	switch {
 	case r == nil:
-		r = &confRoom{room: a.room, bridge: bridge, locked: t.Locked, moh: t.MOH, startedAt: t.StartedAt, changes: t.Changes}
+		r = &confRoom{room: a.room, bridge: bridge, locked: t.Locked, moh: t.MOH, startedAt: t.StartedAt, changes: t.Changes,
+			companion: e.newConfCompanion(), companionState: t.Companion, rebuilding: true}
 		st.rooms[a.room.ID] = r
 		st.bridges[bridge] = r
 		// Once every person of the takeover is back (they all come in one
@@ -99,7 +106,7 @@ func (a *confApp) Resume(c *Call, state []byte, _ []*Leg) {
 		r.room = a.room
 		if t.Changes > r.changes {
 			// A later snapshot of the room's state
-			r.locked, r.moh, r.changes = t.Locked, t.MOH, t.Changes
+			r.locked, r.moh, r.changes, r.companionState = t.Locked, t.MOH, t.Changes, t.Companion
 		}
 	}
 	r.moderated = r.moderated || t.Moderated
@@ -137,7 +144,13 @@ func (e *Engine) confRebuilt(r *confRoom) {
 		return
 	}
 	moderated := r.moderated
-	r.moderated = false
+	r.moderated, r.rebuilding = false, false
+	if r.companion != nil && len(r.companionState) > 0 {
+		// The recording goes on in Asterisk: its recorder takes it over
+		// before anything else looks at the room
+		r.companion.Resume(e.liveRoom(r), r.companionState)
+		r.companionState = nil
+	}
 	if len(r.members) == 0 {
 		e.closeRoom(r)
 		e.confChanged(r)

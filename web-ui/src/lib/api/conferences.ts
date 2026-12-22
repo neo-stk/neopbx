@@ -14,6 +14,15 @@ import { pageOf } from './users.ts';
 export const ANNOUNCE = ['tones', 'names', 'none'] as const;
 export type Announce = (typeof ANNOUNCE)[number];
 
+/** A person a scheduled room calls: an extension, or a number with the name the room shows */
+export const CallListEntry = v.object({
+	extension_id: v.string(),
+	number: v.string(),
+	name: v.string(),
+	role: v.picklist(['participant', 'moderator'])
+});
+export type CallListEntry = v.InferOutput<typeof CallListEntry>;
+
 export const ConferenceRoom = v.object({
 	id: v.string(),
 	department_id: v.string(),
@@ -31,6 +40,11 @@ export const ConferenceRoom = v.object({
 	opens_at: v.nullable(v.string()),
 	closes_at: v.nullable(v.string()),
 	moderator_extension_ids: v.array(v.string()),
+	/** Who the room calls when it opens, with the rights of call_out_extension_id's person */
+	call_list: v.array(CallListEntry),
+	call_out_extension_id: v.string(),
+	/** Why the list, or a part of it, was not called when the room opened */
+	call_out_problem: v.picklist(['', 'too_late', 'account', 'permission', 'extension', 'limit']),
 	participants: v.number(),
 	locked: v.boolean(),
 	created_at: v.string(),
@@ -53,11 +67,49 @@ export const Participant = v.object({
 });
 export type Participant = v.InferOutput<typeof Participant>;
 
+export const CALLEE_STATES = [
+	'ringing',
+	'no_answer',
+	'busy',
+	'declined',
+	'unavailable',
+	'left',
+	'refused',
+	'limited'
+] as const;
+
+/** A person called into the room who is not in it */
+export const Callee = v.object({
+	call_id: v.string(),
+	name: v.string(),
+	number: v.string(),
+	extension_id: v.string(),
+	role: v.picklist(['participant', 'moderator']),
+	state: v.picklist(CALLEE_STATES)
+});
+export type Callee = v.InferOutput<typeof Callee>;
+
+/** How the room is recorded now, and what a moderator can do about it */
+export const LiveRecording = v.object({
+	recording: v.boolean(),
+	announcing: v.boolean(),
+	may_start: v.boolean(),
+	may_stop: v.boolean()
+});
+
+export const ConferenceSettings = v.object({
+	max_participants: v.number(),
+	max_scheduled_calls_per_day: v.number()
+});
+export type ConferenceSettings = v.InferOutput<typeof ConferenceSettings>;
+
 export const ConferenceLive = v.object({
 	room_id: v.string(),
 	locked: v.boolean(),
 	started_at: v.nullable(v.string()),
 	participants: v.array(Participant),
+	calling: v.array(Callee),
+	recording: LiveRecording,
 	can_moderate: v.boolean()
 });
 export type ConferenceLive = v.InferOutput<typeof ConferenceLive>;
@@ -79,6 +131,7 @@ export interface RoomInput {
 	opens_at?: string;
 	closes_at?: string;
 	moderator_extension_ids?: string[];
+	call_list?: CallListEntry[];
 }
 
 const room = (id: string) => `/api/conference-rooms/${encodeURIComponent(id)}`;
@@ -110,14 +163,15 @@ export function getLive(id: string, signal?: AbortSignal): Promise<ConferenceLiv
 	return api(wrapped(ConferenceLive), `${room(id)}/participants`, { signal });
 }
 
+/** Calls an extension, or a number with the caller's own outbound rules and limits */
 export function inviteToRoom(
 	id: string,
-	extensionId: string,
+	who: { extension_id: string } | { number: string; name: string },
 	role: 'participant' | 'moderator'
 ): Promise<{ call_id: string }> {
 	return api(wrapped(v.object({ call_id: v.string() })), `${room(id)}/participants`, {
 		method: 'POST',
-		body: { extension_id: extensionId, role }
+		body: { ...who, role }
 	});
 }
 
@@ -144,4 +198,17 @@ export function muteRoom(id: string, muted: boolean): Promise<ConferenceLive> {
 
 export function endRoom(id: string): Promise<unknown> {
 	return api(v.unknown(), `${room(id)}/end`, { method: 'POST' });
+}
+
+/** Starts or stops the recording, as the room's recording rule allows */
+export function recordRoom(id: string, action: 'start' | 'stop'): Promise<ConferenceLive> {
+	return api(wrapped(ConferenceLive), `${room(id)}/recording`, { method: 'POST', body: { action } });
+}
+
+export function getConferenceSettings(signal?: AbortSignal): Promise<ConferenceSettings> {
+	return api(wrapped(ConferenceSettings), '/api/conference-rooms/settings', { signal });
+}
+
+export function updateConferenceSettings(body: ConferenceSettings): Promise<ConferenceSettings> {
+	return api(wrapped(ConferenceSettings), '/api/conference-rooms/settings', { method: 'PATCH', body });
 }

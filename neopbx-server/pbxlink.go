@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/conferences"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
@@ -291,6 +292,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		// live chat widgets, and the names of outside callers from the
 		// phonebooks and the lookup providers.
 		Tune: func(c *engine.Config) {
+			feats.recorder = rec.Room
 			feats.tune(c)
 			c.Wakeable = push.Wakeable
 			c.Silent = push.Silent
@@ -319,6 +321,15 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		return nil, err
 	}
 	calls.OnChange(svc.Changed)
+	// A changed recording rule reaches the conferences that go on, and
+	// scheduled conferences call their people while Asterisk is connected.
+	rec.SetRooms(svc.Engine().ConferencesChanged)
+	feats.calls = func() conferences.Caller {
+		if !svc.Connected() {
+			return nil
+		}
+		return svc.Engine()
+	}
 	// The transports devices run on become the store's, and the phones
 	// hear of a change, only once Asterisk took the configuration
 	svc.OnApplied(calls.Applied)

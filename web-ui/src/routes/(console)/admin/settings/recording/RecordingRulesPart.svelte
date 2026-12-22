@@ -10,6 +10,7 @@
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
+	import { listRooms } from '#lib/api/conferences.ts';
 	import { allQueues } from '#lib/api/queues.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import {
@@ -76,18 +77,21 @@
 	let trunks = $state.raw<TrunkChoice[]>([]);
 	let departments = $state.raw<Department[]>([]);
 	let queues = $state.raw<QueueChoice[]>([]);
+	let rooms = $state.raw<QueueChoice[]>([]);
 	async function loadChoices() {
 		const none = Promise.resolve([]);
-		const [x, tr, d, q] = await Promise.allSettled([
+		const [x, tr, d, q, r] = await Promise.allSettled([
 			can('extension.view') ? allExtensions() : none,
 			can('trunk.view') ? allTrunks() : none,
 			can('department.view') ? allDepartments() : none,
-			can('queue.view') ? allQueues() : none
+			can('queue.view') ? allQueues() : none,
+			can('conference.view') ? listRooms({ limit: 500 }).then((p) => p.items) : none
 		]);
 		extensions = x.status === 'fulfilled' ? x.value : [];
 		trunks = tr.status === 'fulfilled' ? tr.value : [];
 		departments = d.status === 'fulfilled' ? d.value : [];
 		queues = q.status === 'fulfilled' ? q.value : [];
+		rooms = r.status === 'fulfilled' ? r.value : [];
 	}
 
 	$effect(() => {
@@ -102,7 +106,8 @@
 		extension: (id: string) => extensions.find((x) => x.id === id),
 		trunk: (id: string) => trunks.find((x) => x.id === id),
 		department: (id: string) => departments.find((d) => d.id === id)?.name,
-		queue: (id: string) => queues.find((q) => q.id === id)
+		queue: (id: string) => queues.find((q) => q.id === id),
+		room: (id: string) => rooms.find((r) => r.id === id)
 	});
 
 	let editing = $state<{ rule: RecordingRule | null } | null>(null);
@@ -243,6 +248,7 @@
 			{extensions}
 			{trunks}
 			{queues}
+			{rooms}
 			{departments}
 			{systemWide}
 			onclose={() => (editing = null)}

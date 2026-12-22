@@ -141,6 +141,9 @@ type moving struct {
 	// awaiting: the new leg answered and the move waits for a recording
 	// to stop; the old leg's hang-up then leaves the call to the move.
 	awaiting bool
+	// roomWaits: the new leg waits for the recording of a conference room
+	// to stop; roomCleared once it has.
+	roomWaits, roomCleared bool
 }
 
 // moveTone is what the mobile hears until its person presses 1.
@@ -325,8 +328,8 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 // moveShown is how the new device shows the call: the other party, or the
 // conference room.
 func (c *Call) moveShown(x *Leg) asterisk.Party {
-	if _, ok := c.app.(*confApp); ok && c.rec.AnsweredBy != nil {
-		return asterisk.Party{Name: c.rec.AnsweredBy.Name, Number: c.rec.AnsweredBy.Number}
+	if a, ok := c.app.(*confApp); ok {
+		return asterisk.Party{Name: a.room.Name, Number: a.room.Number}
 	}
 	for _, l := range c.parties {
 		if l != x && !l.Gone {
@@ -473,7 +476,7 @@ func (c *Call) completeMove() {
 			return nil
 		}
 		err := c.completeMoveNow()
-		m.awaiting = errors.Is(err, errStopPending)
+		m.awaiting = errors.Is(err, errStopPending) || m.roomWaits
 		return err
 	}, func(err error) {
 		if err == nil || c.move != m || m == nil {
@@ -554,6 +557,11 @@ func (c *Call) completeMoveNow() error {
 			c.Hangup(nl, asterisk.CauseNormal, LegFailed)
 			c.failMove(MoveError)
 			return nil
+		}
+		if nl.Trunk != "" && !m.roomCleared {
+			if waits, err := c.clearRoomForMove(m, room); waits || err != nil {
+				return err
+			}
 		}
 		opts := asterisk.BridgeOptions{AbsorbDTMF: !conf.room.DTMFPassthrough}
 		if err := c.Do("join conference", func(ctx context.Context, p asterisk.Port) error {
@@ -647,6 +655,42 @@ func (c *Call) completeMoveNow() error {
 	c.publishMove(st)
 	c.save()
 	return nil
+}
+
+// clearRoomForMove stops the recording of a conference room before the
+// phone number a person moves to can be heard in it, as beforeMove does for
+// a call. It reports whether the move waits for that and goes on by itself.
+func (c *Call) clearRoomForMove(m *moving, room *confRoom) (waits bool, err error) {
+	if room.companion == nil {
+		m.roomCleared = true
+		return false, nil
+	}
+	now, cleared := true, false
+	room.companion.Moving(c.e.liveRoom(room), c, func(ok bool) {
+		if now {
+			m.roomCleared, cleared = ok, true
+			return
+		}
+		if c.move != m || c.ended {
+			return
+		}
+		m.roomWaits, m.roomCleared = false, ok
+		if ok {
+			c.completeMove()
+		} else {
+			c.refuseMove(m, ErrRecordingNotStopped)
+		}
+		c.saveIfDirty()
+	})
+	now = false
+	switch {
+	case !cleared:
+		m.roomWaits = true
+		return true, nil
+	case !m.roomCleared:
+		return false, ErrRecordingNotStopped
+	}
+	return false, nil
 }
 
 // failMove ends a move that did not happen; the call stays where it was.

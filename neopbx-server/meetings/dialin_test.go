@@ -586,3 +586,30 @@ func TestAFailedDialOutIsAuditedAsFailed(t *testing.T) {
 		t.Fatalf("participants after a failed dial-out: %+v", ps)
 	}
 }
+
+// A help line is not called into a meeting, however it is dialled: of the
+// server's country or of one a phone of the organiser stands in. Nothing
+// keeps its number.
+func TestAHelpLineIsNotCalledIntoAMeeting(t *testing.T) {
+	h := newDialHarness(t, func(c *engine.Config, r *engine.Routing) {
+		c.Directory.(*engine.MemoryDirectory).AddDevice(engine.Device{ID: "b2", ExtensionID: "bob", AtSite: true, Country: "FR"})
+		r.Outbound = []engine.OutboundRule{{ID: "1", Prefix: "9", StripDigits: 1, TrunkIDs: []string{"1"}}, {ID: "2", TrunkIDs: []string{"1"}}}
+	})
+	anna := h.person("anna", h.dept, "user")
+	m := h.instant(anna, Input{})
+	for _, number := range []string{"116123", "+49116123", "0049116123", "9116123", "08001110111", "3919", "+333919", "15"} {
+		if _, err := h.svc.DialOut(h.ctx, m, actor(anna), anna.AccountID, number); err != ErrDialOutRefused {
+			t.Errorf("%s: %v", number, err)
+		}
+	}
+	h.settle()
+	if ps, _ := Participants(h.ctx, h.db, m); len(ps) != 0 || h.audit("meeting.dialled_out")+h.audit("meeting.dial_out_failed") != 0 {
+		t.Errorf("%d participants, %d audit entries", len(ps), h.audit("meeting.dialled_out")+h.audit("meeting.dial_out_failed"))
+	}
+	if len(h.sfu.Dials())+len(h.trunk.Dials()) != 0 {
+		t.Error("something was dialled")
+	}
+	if _, err := h.svc.DialOut(h.ctx, m, actor(anna), anna.AccountID, "+493023125990"); err != nil {
+		t.Errorf("an ordinary number: %v", err)
+	}
+}

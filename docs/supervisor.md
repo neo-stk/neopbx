@@ -205,6 +205,12 @@ The People list (from the Agents heading) loads every page of `GET /api/statuses
 every extension with its status, message and end, a filter by status, and a link to an
 extension's status and forwarding for those who may read them.
 
+**Set status** on an agent's or a person's row (`may_set_status`: their own, or one `status.edit` or
+`extension.edit` reaches in its department) opens the status section of the person's status page in a
+sheet: the status, a message and how long it lasts (`PUT /api/extensions/{id}/status`). The audit entry
+`extension.status_changed` names who set it. **Compact** shows the lists with one line per person and
+is remembered in the browser.
+
 ## The switchboard
 
 `GET /api/switchboard` (presence.view) answers every extension the person may see (all of them,
@@ -225,6 +231,10 @@ call.view the call is not found for them, and the caller sees it but has no dive
 The switchboard's and the board's `may_divert` follow the same rule, and the board's controls
 follow who is on the call or whom it rings for.
 Emergency calls are never diverted. `call.diverted` is written.
+
+**Park** on a talking call (`POST /api/calls/{id}/park`) parks the other party for the extension the
+person acts for, with call.control in the call's and the extension's department; the parked calls and
+**Take back** stand below. Nobody parks a colleague's emergency or help line call.
 
 ## Live events
 
@@ -273,6 +283,5 @@ the step-ups; the contract group `supervision` records every route's answers.
 
 ## Not built yet
 
-Parking a call from the switchboard is not built yet (#496), although parking itself is on main;
-the switchboard offers transfer, divert and pick up. The kiosk page polls instead of a socket.
+The kiosk page polls instead of a socket.
 Mails to supervisors and live SLA alerts are separate rows (QUE-21, QUE-35).

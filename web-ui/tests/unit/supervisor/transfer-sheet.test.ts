@@ -26,7 +26,8 @@ const person = (id: string, number: string, name: string): SupervisorLivePerson 
 		status_message: '',
 		line: 'idle',
 		calls: [],
-		may_open_status: false
+		may_open_status: false,
+		may_set_status: false
 	}) as unknown as SupervisorLivePerson;
 
 const people = [person('3', '202', 'Lea Brandt'), person('4', '203', 'Lukas Meyer')];

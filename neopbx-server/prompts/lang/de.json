@@ -196,6 +196,7 @@
  "discord.ended": "Dieser Anruf wurde von einem Administrator beendet. Auf Wiederhören.",
  "discord.reconnecting": "Einen Moment bitte. Die Verbindung zum Discord-Kanal wird wiederhergestellt.",
  "conference.not_open": "Diese Konferenz ist zurzeit nicht geöffnet.",
+ "conference.called_in": "Sie werden in eine Konferenz gerufen. Um teilzunehmen, drücken Sie die Taste {key}.",
  "recording.notice": "Dieses Gespräch wird zu Qualitäts- und Schulungszwecken aufgezeichnet. Wenn Sie damit nicht einverstanden sind, sagen Sie es bitte Ihrem Gesprächspartner. Die Aufzeichnung wird dann beendet.",
  "recording.notice_key": "Dieses Gespräch wird zu Qualitäts- und Schulungszwecken aufgezeichnet. Wenn Sie damit nicht einverstanden sind, drücken Sie jetzt die Taste {key}. Das Gespräch wird dann nicht aufgezeichnet.",
  "recording.ask_key": "Wir zeichnen dieses Gespräch nur mit Ihrer Zustimmung zu Qualitäts- und Schulungszwecken auf. Wenn Sie zustimmen, drücken Sie die Taste {key}.",
