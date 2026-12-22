@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
@@ -50,6 +51,67 @@ func TestAPhoneInTheDatabaseGetsItsDevicesPasswordAndSurvivesARestart(t *testing
 		log := owner.do("GET", "/api/provisioning/fetches", nil).want(t, 200, "fetches").items()
 		if len(log) != 1 || log[0].(map[string]any)["reason"] != "config" {
 			t.Errorf("the fetch log: %v", log)
+		}
+	})
+}
+
+// A phone refused for a changed identification keeps its old settings and
+// nobody notices: Admin home names it to who sees its department, until
+// its next served fetch (#1433).
+func TestARefusedPhoneNeedsAttentionUntilItsNextFetch(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, nil, nil)
+		owner := s.setup()
+		head := defaultDepartment(t, owner)
+		sales := owner.do("POST", "/api/departments", map[string]any{"name": "Sales"}).want(t, 201, "department").data()["id"].(string)
+		s.addUser(owner, "gina", sales, "group_admin")
+		gina := s.login("gina", "gina-password", "192.0.2.150")
+		devID, _ := storeDevice(t, owner, head, "201")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example"}).want(t, 200, "settings")
+		id := owner.do("POST", "/api/phones", map[string]any{"mac": "00:15:65:AA:BB:01", "model": "yealink-t54w", "device_id": devID}).
+			want(t, 201, "create").data()["id"].(string)
+		url := owner.do("GET", "/api/phones/"+id+"/provisioning", nil).want(t, 200, "provisioning").data()["url"].(string)
+		phone := s.client("198.51.100.20")
+		phone.https = true
+		fetch := func(firmware string) int {
+			phone.headers["User-Agent"] = "Yealink SIP-T54W " + firmware + " 00:15:65:aa:bb:01"
+			s.clock.Add(time.Minute)
+			return phone.send("GET", strings.TrimPrefix(url, "https://pbx.example")+"001565aabb01.cfg", nil, "").status
+		}
+		item := func(c *client) map[string]any {
+			t.Helper()
+			return homeAttentionMap(t, c.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["phone_identity_changed"]
+		}
+		if got := fetch("96.86.0.100"); got != 200 {
+			t.Fatalf("the first fetch: %d", got)
+		}
+		// The window the add opened ends
+		if _, err := db.Exec(context.Background(), `UPDATE phones SET window_until = NULL`); err != nil {
+			t.Fatal(err)
+		}
+		if got := item(owner); got != nil {
+			t.Fatalf("a served phone needs attention: %v", got)
+		}
+		for range 2 {
+			if got := fetch("97.10.0.1"); got != 404 {
+				t.Fatalf("the changed phone: %d", got)
+			}
+		}
+		got := item(owner)
+		if got == nil || got["count"] != 1.0 || got["href"] != "/admin/devices/phones/"+id || got["details"].(map[string]any)["name"] != "201 Lena Hartmann" {
+			t.Fatalf("the refused phone under Needs attention: %v", got)
+		}
+		if got := item(gina); got != nil {
+			t.Errorf("another department's admin sees it: %v", got)
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("POST", "/api/phones/"+id+"/provisioning/window", nil).want(t, 200, "window")
+		if got := fetch("97.10.0.1"); got != 200 {
+			t.Fatalf("the fetch in the window: %d", got)
+		}
+		if got := item(owner); got != nil {
+			t.Errorf("still there after the served fetch: %v", got)
 		}
 	})
 }

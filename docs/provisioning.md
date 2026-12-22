@@ -923,6 +923,7 @@ request is served only when it identifies itself as the phone did at its last fe
 
 Any other request is refused with `identity_changed`, which does not count against the address, so
 one phone after a firmware update to another line cannot lock its office out: open its window once.
+Admin home lists such a phone under **Needs attention** until its next served fetch.
 Every fetch whose identification changed is marked in the fetch log, also the ones a window lets in.
 A valid device certificate passes without the check.
 

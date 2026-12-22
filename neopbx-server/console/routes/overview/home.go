@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 	"maps"
 	"net"
 	"net/http"
@@ -193,6 +194,11 @@ const (
 	// through (the last day written), failed, and error, the last run's
 	// error, only for backup.view from a system role.
 	AttentionChatArchiveBehind = "chat_archive_behind"
+	// AttentionPhoneRefused: desk phones whose requests are refused
+	// because they identified themselves differently from their last
+	// fetch (provisioning.ReasonIdentity), so they keep working with old
+	// settings (#1433). Details: name (one phone) and names.
+	AttentionPhoneRefused = "phone_identity_changed"
 )
 
 // Setup step keys.
@@ -753,7 +759,17 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 7d. The chat archive behind (chat.edit, which reads Chat settings)
+	// 7d. Desk phones refused for a changed identification (device.view)
+	if phoneScope := g.Scope("device.view"); !phoneScope.None() {
+		if item, ok, err := h.phoneRefusedAttention(ctx, phoneScope); err != nil {
+			routeutil.Internal(w, r, "home refused phones", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+	}
+
+	// 7e. The chat archive behind (chat.edit, which reads Chat settings)
 	if !g.Scope(chat.PermSupervisor).None() {
 		if item, ok, err := h.chatArchiveAttention(ctx, now, g.HasSystem("backup.view")); err != nil {
 			routeutil.Internal(w, r, "home chat archive", err)
@@ -2132,6 +2148,49 @@ func (h *homeHandlers) chatArchiveAttention(ctx context.Context, now time.Time, 
 	}
 	return AttentionItem{Kind: AttentionChatArchiveBehind, Severity: SeverityWarning, Count: lag.Days, Href: "/admin/messaging",
 		Details: details}, true, nil
+}
+
+// phoneRefusedAttention names the desk phones of scope that were refused
+// for a changed identification since their last served fetch. One phone
+// links to its page, where Open the window is; several to the list.
+func (h *homeHandlers) phoneRefusedAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
+	scoped, args := scope.SQL("e.department_id")
+	rows, err := h.d.Store.Query(ctx, `SELECT p.id, p.mac, COALESCE(e.number, ''), COALESCE(e.name, '') FROM phones p
+		LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id
+		WHERE EXISTS (SELECT 1 FROM phone_fetches f WHERE f.phone_id = p.id AND f.reason = ?
+			AND (p.last_fetch_at IS NULL OR f.at > p.last_fetch_at)) AND `+scoped+`
+		ORDER BY length(COALESCE(e.number, '')), COALESCE(e.number, ''), p.mac`, append([]any{provisioning.ReasonIdentity}, args...)...)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	defer rows.Close()
+	var names []string
+	var first int64
+	for rows.Next() {
+		var id int64
+		var mac, number, name string
+		if err := rows.Scan(&id, &mac, &number, &name); err != nil {
+			return AttentionItem{}, false, err
+		}
+		label := strings.TrimSpace(number + " " + name)
+		if label == "" {
+			label = provisioning.FormatMAC(mac)
+		}
+		if len(names) == 0 {
+			first = id
+		}
+		names = append(names, label)
+	}
+	if err := rows.Err(); err != nil || len(names) == 0 {
+		return AttentionItem{}, false, err
+	}
+	item := AttentionItem{Kind: AttentionPhoneRefused, Severity: SeverityWarning, Count: len(names), Href: "/admin/devices/phones",
+		Details: map[string]string{"names": joinTop(names, 3)}}
+	if len(names) == 1 {
+		item.Href += "/" + strconv.FormatInt(first, 10)
+		item.Details["name"] = names[0]
+	}
+	return item, true, nil
 }
 
 // firstThree names up to three items and how many more ("9112, 9110,

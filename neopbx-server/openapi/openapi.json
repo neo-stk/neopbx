@@ -79942,7 +79942,8 @@
               "appliance_backup_on_vm_only",
               "appliance_update_rolled_back",
               "live_chat_widget_full",
-              "chat_archive_behind"
+              "chat_archive_behind",
+              "phone_identity_changed"
             ]
           },
           "severity": {

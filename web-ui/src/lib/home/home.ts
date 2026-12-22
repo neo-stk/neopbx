@@ -258,6 +258,18 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 					: t('home.att_live_chat_full_detail');
 			return { title, detail, actionLabel: t('home.att_live_chat_full_action') };
 		}
+		case 'phone_identity_changed':
+			return item.count === 1 && d.name
+				? {
+						title: t('home.att_phone_refused_title_named', { name: d.name }),
+						detail: t('home.att_phone_refused_detail'),
+						actionLabel: t('home.att_phone_refused_action')
+					}
+				: {
+						title: t('home.att_phone_refused_title_count', { count: formatNumber(item.count) }),
+						detail: t('home.att_phone_refused_detail_names', { names: d.names ?? '' }),
+						actionLabel: t('home.att_phone_refused_action_all')
+					};
 		case 'chat_archive_behind': {
 			// Days behind; the last run's error only for readers with
 			// backup.view, as on Chat settings (#519)
