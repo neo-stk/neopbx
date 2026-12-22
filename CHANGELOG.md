@@ -1,6 +1,14 @@
 ## [Unreleased]
 
 ### Added
+- Call quality reports over many calls: the share of poor calls per day, extension, device, network and
+  reason, and the worst calls of a period (#650).
+- Write a record of each ended call to a file, a file per call or a TCP address, with the fields you
+  pick, for billing programs. Off by default; a call to a help line reads "Help line" (#536).
+- Reports by mail every hour. An hour without calls sends no mail (#540).
+- Inbound calls by number can be grouped and filtered by the inbound rule they took, which the call log
+  now keeps (#538), and call reports filter by the tag a call flow gave (#1004).
+- Select several recordings to delete them or download them as one ZIP file (#415).
 - A phone's key shows whether an extension of a bridged server is free, ringing or busy (key kind
   `bridge`). The other server allows it per bridge (`share_presence`, off by default) and sends nothing
   else about the extension (#445).

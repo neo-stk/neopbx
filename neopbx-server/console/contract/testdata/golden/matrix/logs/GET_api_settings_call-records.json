@@ -26,6 +26,9 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.folder"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -59,6 +62,9 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.folder"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -90,6 +96,9 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.folder"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -146,7 +155,7 @@
        "outcome"
       ],
       "file_name": "calls",
-      "folder": "/home/ubuntu/scratch/plan-6a/tmp/neopbx-stack-plan-6a-matrix/data/call-records",
+      "folder": "<volatile>",
       "format": "csv",
       "host": "",
       "max_file_mb": 10,

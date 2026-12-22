@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"strconv"
 	"strings"
@@ -491,4 +492,102 @@ func TestAReportPDFHoldsAtMostItsRowLimit(t *testing.T) {
 			t.Errorf("the PDF holds %s rows, want %d", got, reports.PDFMax)
 		}
 	})
+}
+
+// An hourly report covers the hour before and one company. An hour without
+// a call of that company sends nothing, the file names no help line, and
+// the report stops once its owner may no longer run it.
+func TestAnHourlyReportCoversItsHourAndItsCompany(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, fake := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, fake)
+		main := defaultDepartment(t, owner)
+		sales := s.department(owner, "Sales")
+		miraID := s.addUser(owner, "mira", sales, "manager")
+		ctx := context.Background()
+		if _, err := db.Exec(ctx, `UPDATE accounts SET email = 'mira@fernhill.example', time_zone = 'Asia/Kolkata' WHERE id = ?`, miraID); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.InTx(ctx, func(tx *store.Tx) error { return access.SetMultiCompany(ctx, tx, true) }); err != nil {
+			t.Fatal(err)
+		}
+		mira := s.login("mira", "mira-password", "192.0.2.21")
+		raw := mira.do("POST", "/api/report-schedules", map[string]any{"name": "Given up", "report_id": "abandoned_calls", "format": "csv",
+			"frequency": "hourly", "time_zone": "UTC", "department_id": sales, "recipient_ids": []string{miraID}}).want(t, 201, "create").data()["id"].(string)
+		id, _ := strconv.ParseInt(raw, 10, 64)
+
+		hour := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+		call := func(id, dept, number string, at time.Time) engine.CallRecord {
+			return engine.CallRecord{ID: id, Direction: engine.DirectionOutbound, DepartmentID: dept, StartedAt: at, EndedAt: at.Add(time.Minute),
+				From: engine.Party{Number: "301"}, To: engine.Party{Number: number}, Outcome: engine.OutcomeCancelled}
+		}
+		write := func(recs ...engine.CallRecord) {
+			t.Helper()
+			if err := db.InTx(ctx, func(tx *store.Tx) error { return calling.WriteCalls(ctx, tx, recs) }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		send := func() reports.ScheduleRun {
+			t.Helper()
+			sched, err := reports.GetSchedule(ctx, db, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sc := &reports.Scheduler{DB: db, Mail: s.srv.deps.Mail, I18n: s.srv.deps.I18n, Now: func() time.Time { return hour.Add(time.Hour + 20*time.Second) }}
+			run, err := sc.Send(ctx, sched, "schedule")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return run
+		}
+		// Another company's call in the hour, and one of its own before and
+		// after it
+		write(call("other", main, "+493023125111", hour.Add(5*time.Minute)), call("before", sales, "+493023125112", hour.Add(-time.Minute)),
+			call("after", sales, "+493023125113", hour.Add(time.Hour)))
+		if run := send(); run.Status != reports.RunEmpty || run.RecipientCount != 0 {
+			t.Errorf("an hour without a call of the company: %+v", run)
+		}
+		write(call("own", sales, "+493023125114", hour), call("help", sales, "116123", hour.Add(30*time.Minute)))
+		run := send()
+		if run.Status != reports.RunSent || run.RowCount != 2 || !run.PeriodFrom.Time.Equal(hour) || !run.PeriodTo.Time.Equal(hour.Add(time.Hour)) {
+			t.Errorf("the run: %+v", run)
+		}
+		s.deliver()
+		mails := fake.Wait(t, 1, 10*time.Second)
+		if len(mails) != 1 {
+			t.Fatalf("%d mails", len(mails))
+		}
+		// The file is named by the reader's clock: 10:00 UTC is 15:30 there
+		if !strings.Contains(mails[0].Data, `filename="report-abandoned-calls-2026-12-09-1530.csv"`) {
+			t.Errorf("the file's name: %.1500s", mails[0].Data)
+		}
+		file := csvOfMail(t, mails[0].Data)
+		if !strings.Contains(file, "125114") || !strings.Contains(file, "Help line") || strings.Contains(file, "116123") ||
+			strings.Contains(file, "125111") || strings.Contains(file, "125112") || strings.Contains(file, "125113") {
+			t.Errorf("the file: %s", file)
+		}
+		if _, err := db.Exec(ctx, `UPDATE memberships SET role = 'user' WHERE account_id = ?`, miraID); err != nil {
+			t.Fatal(err)
+		}
+		if run := send(); run.Status != reports.RunSkipped || run.Error != "owner_no_permission" {
+			t.Errorf("the owner may no longer schedule reports: %+v", run)
+		}
+	})
+}
+
+// csvOfMail is the CSV file a mail carries.
+func csvOfMail(t *testing.T, raw string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(raw, "Content-Type: text/csv")
+	if !ok {
+		t.Fatal("the mail carries no CSV file")
+	}
+	_, body, _ := strings.Cut(strings.ReplaceAll(rest, "\r\n", "\n"), "\n\n")
+	body, _, _ = strings.Cut(body, "\n--")
+	b, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(body, "\n", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
