@@ -338,22 +338,25 @@ func peakFrequency(samples []int16, rate float64) (float64, float64) {
 	return best, bestShare
 }
 
-// HearsAudio waits until, among the frames captured since since, there is a
-// run of at least minBlocks frames above the silence level, whatever their
-// frequency: a ring tone the phone picks has no frequency to check.
+// HearsAudio waits until, among the frames captured since since, there are
+// at least minBlocks frames above the silence level, whatever their
+// frequency: a ring tone the phone picks has no frequency to check. Gaps up
+// to maxBurstGap frames count as part of the sound: the emulator's audio
+// underruns, and a voicemail has pauses between words (#2385).
 func (a *speakerAnalyser) HearsAudio(ctx context.Context, since time.Time, minBlocks int) error {
 	return a.wait(ctx, "speaker hears audio", func(frames []pcmFrame) bool {
-		run := 0
+		run, gap := 0, 0
 		for _, f := range frames {
 			if f.at.Before(since) {
 				continue
 			}
 			if f.level >= silenceRMS {
 				run++
+				gap = 0
 				if run >= minBlocks {
 					return true
 				}
-			} else {
+			} else if gap++; gap > maxBurstGap {
 				run = 0
 			}
 		}

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -271,6 +272,45 @@ class _AppSessionServer {
     }
     await _server.close(force: true);
   }
+}
+
+/// A disk that still creates files but has no room for their content.
+final class _FullDisk extends IOOverrides {
+  @override
+  File createFile(String path) => _FullDiskFile(super.createFile(path));
+}
+
+class _FullDiskFile implements File {
+  _FullDiskFile(this._file);
+
+  final File _file;
+
+  @override
+  Future<File> create({bool recursive = false, bool exclusive = false}) =>
+      _file.create(recursive: recursive, exclusive: exclusive);
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) => _file.delete(recursive: recursive);
+
+  @override
+  bool existsSync() => _file.existsSync();
+
+  @override
+  FileStat statSync() => _file.statSync();
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) => _file.readAsString(encoding: encoding);
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) => throw const FileSystemException('No space left on device');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Worker entry point for the real cross-isolate [FileSessionRefreshLock] test.
@@ -592,24 +632,26 @@ void main() {
         'lockDir': tempDir.path,
         'logFile': logFile.path,
         'workerId': 'A',
-      }),
+      }, onError: port.sendPort),
       Isolate.spawn(_isolateLockWorker, {
         'port': port.sendPort,
         'lockDir': tempDir.path,
         'logFile': logFile.path,
         'workerId': 'B',
-      }),
+      }, onError: port.sendPort),
       Isolate.spawn(_isolateLockWorker, {
         'port': port.sendPort,
         'lockDir': tempDir.path,
         'logFile': logFile.path,
         'workerId': 'C',
-      }),
+      }, onError: port.sendPort),
     ]);
 
     final done = <String>[];
     await for (final msg in port) {
-      done.add(msg as String);
+      // A worker that throws sends its error and stack instead of its name
+      if (msg is! String) fail('a worker ended early: $msg');
+      done.add(msg);
       if (done.length == 3) break;
     }
 
@@ -1152,6 +1194,45 @@ void main() {
     expect(server.stepUpHits, 1, reason: 'wrong step-up password must not be retried');
     expect(server.refreshHits, 0, reason: 'invalid_credentials must not trigger refresh');
     expect(revoked, isFalse);
+  });
+
+  test('a refresh that ends while its lease is renewed leaves no lock behind (#2349)', () async {
+    final tempDir = await Directory.systemTemp.createTemp('neopbx_renewed_lock_');
+    addTearDown(() => tempDir.delete(recursive: true));
+    // The lease is renewed every 50 ms and each run ends right about then:
+    // one run in seven left its lock file behind.
+    await Future.wait([
+      for (var i = 0; i < 100; i++)
+        () async {
+          final dir = await tempDir.createTemp();
+          final lock = FileSessionRefreshLock(() async => dir.path, leaseDuration: const Duration(milliseconds: 150));
+          await lock.runExclusive('sys-1', () => Future<void>.delayed(Duration(microseconds: 50000 + (i % 20) * 100)));
+        }(),
+    ]);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(tempDir.listSync(recursive: true).whereType<File>(), isEmpty);
+  });
+
+  test('a full disk still keeps the other isolates out, and leaves no lock behind (#2349)', () async {
+    final tempDir = await Directory.systemTemp.createTemp('neopbx_full_disk_lock_');
+    addTearDown(() => tempDir.delete(recursive: true));
+    // Two locks with an owner each, as two isolates have them
+    final first = FileSessionRefreshLock(() async => tempDir.path);
+    final second = FileSessionRefreshLock(() async => tempDir.path);
+    var running = 0;
+    var most = 0;
+    Future<void> refresh() async {
+      most = max(most, ++running);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      running--;
+    }
+
+    await IOOverrides.runWithIOOverrides(
+      () => Future.wait([first.runExclusive('sys-1', refresh), second.runExclusive('sys-1', refresh)]),
+      _FullDisk(),
+    );
+    expect(most, 1);
+    expect(tempDir.listSync(), isEmpty);
   });
 
   test('FileSessionRefreshLock recovers from corrupt lock file and suspended lease expiry adopts rotated tokens without deleting new lock or replaying spent token', () async {

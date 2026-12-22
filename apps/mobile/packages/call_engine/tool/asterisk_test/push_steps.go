@@ -203,12 +203,20 @@ func (c *controlServer) pushReady(w http.ResponseWriter, r *http.Request) {
 func (c *controlServer) closeApp(ctx context.Context) error {
 	_ = pressHome(ctx)
 	_ = sleepCtx(ctx, time.Second)
-	for range 20 {
+	// Android may start the process again right after it ended, for a service
+	// of the call before: closed is gone twice, a second apart.
+	gone := 0
+	for range 40 {
 		_, _ = adbShell(ctx, "am", "kill", appPackage)
 		pid, _ := adbShell(ctx, "pidof", appPackage)
 		if strings.TrimSpace(pid) == "" {
-			break
+			if gone++; gone == 2 {
+				break
+			}
+			_ = sleepCtx(ctx, time.Second)
+			continue
 		}
+		gone = 0
 		// A process with a foreground activity is not killed by am kill.
 		_, _ = adbShell(ctx, "run-as", appPackage, "kill", "-9", strings.TrimSpace(pid))
 		_ = sleepCtx(ctx, 500*time.Millisecond)
@@ -245,11 +253,9 @@ func screenShows(ctx context.Context, text string, shade bool) error {
 			_, _ = adbShell(ctx, "cmd", "statusbar", "expand-notifications")
 			_ = sleepCtx(ctx, 700*time.Millisecond)
 		}
-		if _, err := adbShell(ctx, "uiautomator", "dump", "/sdcard/neopbx-ui.xml"); err == nil {
-			if xml, err := adbShell(ctx, "cat", "/sdcard/neopbx-ui.xml"); err == nil {
-				if _, _, ok := findUINode(xml, text); ok {
-					return nil
-				}
+		if xml, err := dumpUI(ctx); err == nil {
+			if _, _, ok := findUINode(xml, text); ok {
+				return nil
 			}
 		}
 		if err := sleepCtx(ctx, time.Second); err != nil {
@@ -667,10 +673,7 @@ func (c *controlServer) pushCallFrozen(w http.ResponseWriter, r *http.Request) {
 func screenTexts() []string {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if _, err := adbShell(ctx, "uiautomator", "dump", "/sdcard/neopbx-ui.xml"); err != nil {
-		return nil
-	}
-	xml, err := adbShell(ctx, "cat", "/sdcard/neopbx-ui.xml")
+	xml, err := dumpUI(ctx)
 	if err != nil {
 		return nil
 	}

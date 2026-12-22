@@ -70,6 +70,9 @@ class TelecomCoordinator(
     // call; the app's own AudioManager focus and routing are only for calls Telecom refused.
     private val telecomBacked = HashSet<String>()
     private var hadTelecomBackedCalls = false
+
+    // When the last call ended here; Telecom lets go of it a moment later.
+    private var lastCallEndedAtMs: Long? = null
     private var pendingTelecomRouteId: String? = null
     private var lastTelecomRouteKey: String? = null
 
@@ -171,6 +174,17 @@ class TelecomCoordinator(
 
     fun hasOtherConnectedCall(excludingCallId: String): Boolean = synchronized(lock) {
         calls.values.any { it.callId != excludingCallId && it.isConnected }
+    }
+
+    /**
+     * Whether Telecom may refuse a new incoming call only for a moment: another call is
+     * connected (its change from ringing to active may be on its way), or one ended just now and
+     * Telecom still counts it as ringing (#887).
+     */
+    fun mayBlockIncomingBriefly(callId: String): Boolean = synchronized(lock) {
+        val endedAt = lastCallEndedAtMs
+        hasOtherConnectedCall(callId) ||
+            (endedAt != null && clockMs() - endedAt in 0 until ENDED_CALL_LINGERS_MS)
     }
 
     fun currentConfig(): WireTelecomConfig = synchronized(lock) { config }
@@ -1003,6 +1017,7 @@ class TelecomCoordinator(
         silencedCalls.remove(callId)
         unconnectedTimeouts.remove(callId)?.close()
         val removed = calls.remove(callId)
+        if (removed != null) lastCallEndedAtMs = clockMs()
         val keysToRemove = pushKeyToCallId.filterValues { it == callId }.keys
         for (k in keysToRemove) {
             pushKeyToCallId.remove(k)
@@ -1075,6 +1090,9 @@ class TelecomCoordinator(
 
     companion object {
         const val DEFAULT_UNCONNECTED_CALL_TIMEOUT_MS = 120_000L
+
+        // How long after a call Telecom may still refuse the next one because of it.
+        private const val ENDED_CALL_LINGERS_MS = 5_000L
         const val RECENT_WAKE_MS = 120_000L
         const val MAX_RECENT_WAKES = 20
     }

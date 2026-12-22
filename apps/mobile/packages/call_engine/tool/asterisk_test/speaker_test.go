@@ -93,6 +93,35 @@ func TestSpeakerAnalyserToneBurstAndAudio(t *testing.T) {
 	}
 }
 
+func TestHearsAudioAcrossShortGaps(t *testing.T) {
+	push := func(a *speakerAnalyser, loud, silent int) {
+		for range 6 {
+			for range loud {
+				a.push(synthBlock(280, toneAmp), time.Now())
+			}
+			for range silent {
+				a.push(make([]int16, blockSamples), time.Now())
+			}
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	// A voicemail with an underrun after every 200 ms
+	a := newSpeakerAnalyser()
+	since := time.Now()
+	push(a, 10, 3)
+	if err := a.HearsAudio(ctx, since, ringBlocks); err != nil {
+		t.Fatalf("a voicemail with short gaps: %v", err)
+	}
+	// Clicks far apart are no sound that plays
+	a = newSpeakerAnalyser()
+	since = time.Now()
+	push(a, 5, 20)
+	if err := a.HearsAudio(ctx, since, ringBlocks); err == nil {
+		t.Fatal("clicks 400 ms apart counted as audio")
+	}
+}
+
 func TestToneBurstUnderOtherSound(t *testing.T) {
 	a := newSpeakerAnalyser()
 	since := time.Now()

@@ -73,12 +73,13 @@ class TelecomConnectionService : ConnectionService() {
         val appContext = applicationContext
         val coordinator = TelecomRuntime.getCoordinator(appContext)
         // Android Telecom rejects a second incoming call while the first call's asynchronous
-        // ringing-to-active transition is still in flight in system_server. Retry once Telecom
-        // accepts another incoming call rather than dropping the second call prematurely.
+        // ringing-to-active transition is still in flight in system_server, and a call that comes
+        // right after another ended while it still counts the ended one. Retry once Telecom
+        // accepts another incoming call rather than dropping the new call prematurely.
         if (shouldDeferIncomingConnectionFailure(
                 retryCount = retryCount,
                 hasCall = coordinator.getCall(callId) != null,
-                hasOtherConnectedCall = coordinator.hasOtherConnectedCall(callId),
+                mayBlockBriefly = coordinator.mayBlockIncomingBriefly(callId),
             )
         ) {
             scheduleIncomingRetry(
@@ -192,9 +193,9 @@ class TelecomConnectionService : ConnectionService() {
         internal fun shouldDeferIncomingConnectionFailure(
             retryCount: Int,
             hasCall: Boolean,
-            hasOtherConnectedCall: Boolean,
+            mayBlockBriefly: Boolean,
         ): Boolean {
-            return retryCount < MAX_INCOMING_RETRIES && hasCall && hasOtherConnectedCall
+            return retryCount < MAX_INCOMING_RETRIES && hasCall && mayBlockBriefly
         }
 
         private fun scheduleIncomingRetry(

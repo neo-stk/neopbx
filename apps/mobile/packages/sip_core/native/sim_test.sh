@@ -27,6 +27,14 @@ waiting_for() {
 	echo "Its last output: ${last:-none}"
 	echo "--- the simulator"
 	xcrun simctl list devices | grep -F "$sim" || true
+	# The tool reads the debug address from the app's log as it is written,
+	# never from before it listened: an address here with no test output
+	# means it missed the line; none means the app itself did not get there
+	echo "--- the debug address in the app's log, last 10 minutes"
+	xcrun simctl spawn "$sim" log show --last 10m --style compact \
+		--predicate 'process == "Runner" AND eventMessage CONTAINS "VM service is listening"' 2>/dev/null | tail -3 || true
+	echo "--- the machine"
+	uptime
 	echo "--- the app's log, last 3 minutes"
 	xcrun simctl spawn "$sim" log show --last 3m --style compact \
 		--predicate 'process == "Runner"' 2>/dev/null | tail -60 || true
