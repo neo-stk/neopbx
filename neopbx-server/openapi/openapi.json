@@ -10096,7 +10096,7 @@
                       "const": true
                     },
                     "data": {
-                      "$ref": "#/components/schemas/SecurityEventPage"
+                      "$ref": "#/components/schemas/OwnSecurityEventPage"
                     }
                   }
                 }
@@ -83047,7 +83047,7 @@
           }
         }
       },
-      "SecurityEventPage": {
+      "OwnSecurityEventPage": {
         "type": "object",
         "required": [
           "items",

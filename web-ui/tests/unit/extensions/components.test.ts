@@ -19,12 +19,8 @@ beforeEach(() => {
 
 const row = (over: Partial<Parameters<typeof BulkPreview>[1]['rows'][number]>) => ({
 	key: '0',
-	line: 2,
 	number: '210',
 	name: 'Meeting room',
-	department: 'Fernhill IT',
-	person: '',
-	dids: [],
 	ok: true,
 	note: '',
 	...over
@@ -40,16 +36,13 @@ describe('BulkPreview', () => {
 				row({ key: '0' }),
 				row({
 					key: '1',
-					line: 3,
 					number: '210',
 					name: 'Twin',
 					ok: false,
 					note: 'This internal number is taken.'
 				}),
-				row({ key: '2', line: 4, number: '211', name: 'Door phone', dids: ['+493023125009'] })
-			],
-			withLine: true,
-			withMore: true
+				row({ key: '2', number: '211', name: 'Door phone' })
+			]
 		});
 		expect(countLine()).toBe('1 row is left out. Extensions to add: 2.');
 		const table = screen.getByRole('table', { name: 'Preview' });
@@ -58,18 +51,16 @@ describe('BulkPreview', () => {
 		expect(within(twin).getByText('This internal number is taken.')).toBeInTheDocument();
 		const door = within(table).getByText('Door phone').closest('tr') as HTMLElement;
 		expect(within(door).getByText('Will be added')).toBeInTheDocument();
-		expect(within(door).getByText('+493023125009')).toBeInTheDocument();
 		expect(
 			within(table)
 				.getAllByRole('columnheader')
 				.map((h) => h.textContent?.trim())
-		).toEqual(['Line', 'Number', 'Name', 'Department', 'DIDs', 'What happens']);
+		).toEqual(['Number', 'Name', 'What happens']);
 	});
 
 	test('without anything left out it counts what is added', () => {
 		render(BulkPreview, { rows: [row({ key: '0' }), row({ key: '1', number: '211' })] });
 		expect(countLine()).toBe('2 extensions will be added.');
-		expect(screen.queryByRole('columnheader', { name: 'Line' })).toBeNull();
 	});
 });
 

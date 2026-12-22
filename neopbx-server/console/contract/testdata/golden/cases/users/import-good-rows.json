@@ -1,0 +1,254 @@
+{
+ "id": "users/import-good-rows",
+ "request": {
+  "method": "POST",
+  "path": "/api/users/import?good_rows=true&send_mail=false",
+  "notes": [
+   "multipart form: file (file people.csv, 95 bytes)"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission account.create.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "group_admin"
+   ],
+   "status": 201,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "created": 1,
+      "ignored_columns": [],
+      "left_out": [],
+      "read": 2,
+      "refused": [
+       {
+        "code": "role_invalid",
+        "column": "role",
+        "error": "This is not a department role.",
+        "row": 3
+       }
+      ],
+      "rows": [
+       {
+        "department": "Sales",
+        "email": "",
+        "id": "{imported}",
+        "name": "Karl Import",
+        "ok": true,
+        "password_link": {
+         "expires_at": "<time>",
+         "mail_queued": false,
+         "url": "{secret:imported_link}"
+        },
+        "role": "User",
+        "row": 2,
+        "username": "k.import"
+       }
+      ],
+      "valid": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager"
+   ],
+   "status": 201,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "created": 1,
+      "ignored_columns": [],
+      "left_out": [],
+      "read": 2,
+      "refused": [
+       {
+        "code": "role_invalid",
+        "column": "role",
+        "error": "This is not a department role.",
+        "row": 3
+       }
+      ],
+      "rows": [
+       {
+        "department": "Support",
+        "email": "",
+        "id": "{imported}",
+        "name": "Karl Import",
+        "ok": true,
+        "password_link": {
+         "expires_at": "<time>",
+         "mail_queued": false,
+         "url": "{secret:imported_link}"
+        },
+        "role": "User",
+        "row": 2,
+        "username": "k.import"
+       }
+      ],
+      "valid": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "system_admin",
+    "owner"
+   ],
+   "status": 201,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "created": 1,
+      "ignored_columns": [],
+      "left_out": [],
+      "read": 2,
+      "refused": [
+       {
+        "code": "role_invalid",
+        "column": "role",
+        "error": "This is not a department role.",
+        "row": 3
+       }
+      ],
+      "rows": [
+       {
+        "department": "Fernhill IT",
+        "email": "",
+        "id": "{imported}",
+        "name": "Karl Import",
+        "ok": true,
+        "password_link": {
+         "expires_at": "<time>",
+         "mail_queued": false,
+         "url": "{secret:imported_link}"
+        },
+        "role": "User",
+        "row": 2,
+        "username": "k.import"
+       }
+      ],
+      "valid": 1
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

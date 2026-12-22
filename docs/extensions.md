@@ -71,7 +71,7 @@ opens it with the account filled in.
 
 ## Add several and Import CSV
 
-Both check before they make anything. They send the rows to `POST /api/extensions/bulk/check`,
+Both check before they make anything. Add several sends the rows to `POST /api/extensions/bulk/check`,
 which tries every row in order in a transaction it rolls back, and answers for each row whether
 `POST /api/extensions/bulk` would make it and why not. The preview shows every row with what will
 happen; Add makes only the rows the server would make, in one request.
@@ -80,8 +80,9 @@ happen; Add makes only the rows the server would make, in one request.
 filled in), how many (1 to 100), a name with `{number}` in it, the department and the outside
 calls.
 
-**Import CSV** reads a file in the column layout of 3CX's user export and bulk import (V20), so a
-list from 3CX imports as it is:
+**Import CSV** sends the file to `POST /api/extensions/import`, which reads it in the column layout
+of 3CX's user export and bulk import (V20), so a list from 3CX imports as it is
+([CSV imports](#csv-imports) has the rules every import shares):
 
 | Column | Read as |
 |---|---|
@@ -94,9 +95,10 @@ list from 3CX imports as it is:
 | `Disabled` | `1` makes the extension off. |
 | `OutboundCalls`, `EmergencyCallerID`, `RingSeconds`, `ShowNumber` | NeoPBX's own columns, as Export CSV writes them. `ShowNumber` is `department`, `always` or `never`. |
 
-Other columns (phones, voicemail, BLF keys, roles) are named in the preview as not read. The file
-may use commas or semicolons and may start with a byte order mark; at most 500 rows are read.
-After the import, the matched DIDs are pointed at their new extensions (with number.edit).
+The matched DIDs point at their new extensions in the same transaction. A DID needs number.edit in
+its department, an address account.view of its account; one that does not match is named and left out,
+and the row is still made. `neopbx extensions import --file users.csv` does the same on the command
+line.
 
 **Export CSV** writes the list as it is filtered, in the same columns: the 3CX columns `Number`,
 `FirstName`, `LastName`, `EmailAddress`, `OutboundCallerID`, `DID`, `Department`, `Disabled`,
@@ -104,6 +106,45 @@ then `OutboundCalls`, `EmergencyCallerID`, `RingSeconds` and `ShowNumber`. The n
 the address is the linked account's. A name, address or department that starts with `=`, `+`, `-`
 or `@` gets a single quote in front, so a spreadsheet opens it as text and not as a formula;
 Import CSV takes the quote off again.
+
+## Change several at once
+
+Select extensions in the list (extension.edit) and **Change…** opens a sheet with the department, on
+or off, outside calls, Show the number on outside calls and the ring time. A field left at No change
+stays as each extension has it. `POST /api/extensions/bulk/update` takes the `ids` (up to 500) and the
+fields to change; `check` answers what would happen to each and changes nothing. It is all or nothing
+in one transaction: when one extension cannot take the change, such as a move away from its person's
+department, the error names it and none is changed. Each extension is saved and audited as a change of
+one is (`extension.updated` with `bulk`), with everything a move to another department or company takes
+with it. An extension the caller may not change answers 404 as one that does not exist, whether they
+can see it or not, and the answer does not say which one it was. The command line has
+`neopbx extensions update-many`.
+
+Changing several people at once works the same way ([people.md](people.md#several-people-at-once)).
+
+## CSV imports
+
+Extensions, numbers ([trunks-and-call-rules.md](trunks-and-call-rules.md)) and accounts
+([people.md](people.md#import-and-export)) import through one reader (`neopbx-server/csvfile`) and answer in
+one shape:
+
+- The form field `file` holds a CSV with a header row, up to 2 MiB and 1000 rows: UTF-8 with or without
+  a byte order mark, UTF-16 with one, or Windows-1252 as Excel saves it; commas, semicolons (German
+  Excel) or tabs. Column names ignore case, spaces, dashes and underscores. The phonebook import reads
+  CSV files with the same reader.
+- `check=true` tries every row and rolls it back. The console and the command line do this first; on the
+  command line `--yes` skips it and `--check` stops after it.
+- `refused` lists every refused cell with its row (the line of the file), its column as the file writes
+  it, a code and a sentence. One refused row keeps the whole file out (422 `import_refused`), unless
+  `good_rows=true` asks for the others.
+- `left_out` lists cells whose row goes in without them, `ignored_columns` the columns nothing reads.
+- A cell is text whatever it starts with; nothing runs a formula. The exports put a single quote in
+  front of a text that starts with `=`, `+`, `-` or `@`, and the import takes it off again.
+- A phone number may be written in E.164, with 00, with the national prefix, or as digits that start with
+  the country code, which is what a spreadsheet leaves of `+4930...`. One the spreadsheet rounded
+  (`4.9E+11`) is refused, since its last digits are gone.
+- A name in a cell (a department, a trunk, a destination, a role) is looked up only among what the caller
+  may use. Any other reads as one that does not exist.
 
 ## An extension's page
 
@@ -185,6 +226,8 @@ In multi-company mode each company keeps to its range; a department's range is s
 |---|---|
 | `GET /api/extensions?account_id=&enabled=&linked=` | More filters of the list; every extension now names its account (`account_name`). |
 | `POST /api/extensions/bulk/check` | What a bulk request would do with each item; changes nothing and writes no audit entry. |
+| `POST /api/extensions/bulk/update` | Changes several extensions at once, all or nothing. |
+| `POST /api/extensions/import` | Extensions from a CSV in 3CX's layout. |
 | `POST /api/devices/passwords` | New SIP passwords for every device of several extensions, all or nothing, each answered once. |
 | `GET /api/devices/registrations?extension_id=` | Whether each device in scope is registered; `asterisk` says `off`, `connected` or `disconnected`. |
 | `GET /api/numbers/space?department_id=&runs_limit=&runs_offset=` | A department's number space with a page of its free runs. |
@@ -200,7 +243,7 @@ and `sip_port`. The command line has `neopbx extensions check-many`, `neopbx dev
 
 ```sh
 cd neopbx-server
-go test ./calling ./pbx ./console -run 'BulkCheck|ExtensionListFilters|NumberSpace|DIDsListByDestination|NewDeviceSays|DeviceRegistrations'
+go test ./csvfile ./calling ./pbx ./console -run 'Spreadsheet|BulkExtension|ImportReads|BulkCheck|ExtensionListFilters|NumberSpace|DIDsListByDestination|NewDeviceSays|DeviceRegistrations'
 cd ../web-ui
 npx vitest run tests/unit/extensions tests/unit/api-schemas.test.ts
 npx playwright test e2e/extensions --project chromium   # against a seeded test stack, test-stack.md

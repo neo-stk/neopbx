@@ -21,11 +21,16 @@ import { kindKey } from '#lib/webcaller/owndevices.ts';
 export type ReachFilter = '' | 'unreachable' | 'no_device';
 
 /** The list's view in the address: ?q= ?department= ?reach= ?flag= ?page= */
+/** The orders of the list; '' is by name */
+export const PEOPLE_SORTS = ['', 'extension', '-last_sign_in'] as const;
+export type PeopleSort = (typeof PEOPLE_SORTS)[number];
+
 export interface PeopleView {
 	q: string;
 	department: string;
 	reach: ReachFilter;
 	flag: '' | PeopleFlag;
+	sort: PeopleSort;
 	page: number;
 }
 
@@ -37,6 +42,7 @@ export function peopleViewFromParams(p: Pick<URLSearchParams, 'get'>): PeopleVie
 		department: /^\d+$/.test(p.get('department') ?? '') ? (p.get('department') ?? '') : '',
 		reach: reach === 'unreachable' || reach === 'no_device' ? reach : '',
 		flag: (FLAGS as readonly string[]).includes(p.get('flag') ?? '') ? (p.get('flag') as PeopleFlag) : '',
+		sort: PEOPLE_SORTS.find((s) => s === p.get('sort')) ?? '',
 		page: Number.isInteger(page) && page > 1 ? page : 1
 	};
 }
@@ -47,6 +53,7 @@ export function peopleViewSearch(view: PeopleView): string {
 	if (view.department) p.set('department', view.department);
 	if (view.reach) p.set('reach', view.reach);
 	if (view.flag) p.set('flag', view.flag);
+	if (view.sort) p.set('sort', view.sort);
 	if (view.page > 1) p.set('page', String(view.page));
 	const s = p.toString();
 	return s ? `?${s}` : '';

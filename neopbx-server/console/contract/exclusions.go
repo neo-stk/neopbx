@@ -61,6 +61,11 @@ var matrixVolatile = map[string][]string{
 	"GET /metrics": {"$"},
 	// The CSV holds the seed's times, which move with the day of the seed
 	"GET /api/calls/export": {"$"},
+	// Every account of the seed: GET /api/users has the shape, and a golden
+	// of the list would change with each account the seed adds
+	"GET /api/users/export": {"$"},
+	// What the role's account did in the run so far
+	"GET /api/me/security-events": {"data.items", "data.total", "data.limit"},
 	// The webhook's address holds a token each server makes for itself
 	"GET /api/chat/sms": {"data.webhook_path", "data.webhook_url"},
 	// The server writes events of its own start into the event log
@@ -155,4 +160,5 @@ var matrixVolatileHeaders = map[string][]string{
 	"GET /api/calls/export":     {"Content-Disposition"},
 	"GET /api/event-log/export": {"Content-Disposition"},
 	"GET /api/phonebook/export": {"Content-Disposition"},
+	"GET /api/users/export":     {"Content-Disposition"},
 }

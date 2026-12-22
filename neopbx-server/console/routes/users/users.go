@@ -47,13 +47,13 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/users", h.create, d.RequirePermission("account.create"))
 	d.Router.Get("/api/users/export", h.export, d.RequirePermission("account.view"))
 	d.Router.Post("/api/users/import", h.importAccounts, d.RequirePermission("account.create"), routeutil.ImportUpload())
-	d.Router.Post("/api/users/bulk/update", h.bulkUpdate, d.RequireAuth)
 	d.Router.Post("/api/users/email-confirmations", h.confirmEmails, d.RequirePermission("account.edit"), a.StepUpForSessions)
 	d.Router.Get("/api/users/{id}", h.get, d.RequirePermission("account.view"))
 	// Who holds a system role is a sign-in setting (P151c), and so is how
 	// one signs in as such an account (P151d): the handlers call
 	// signinsettings.ChangeRoles for an account with a system role
 	roles := signinsettings.ChangesPart(d, a, signinsettings.AreaRoles)
+	d.Router.Post("/api/users/bulk/update", h.bulkUpdate, d.RequireAuth, roles)
 	d.Router.Patch("/api/users/{id}", h.update, d.RequirePermission("account.edit"), roles)
 	d.Router.Delete("/api/users/{id}", h.remove, d.RequirePermission("account.delete"), roles)
 	d.Router.Post("/api/users/{id}/disable", h.disable, d.RequirePermission("account.edit"), roles)

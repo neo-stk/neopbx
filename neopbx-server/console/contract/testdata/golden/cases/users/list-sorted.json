@@ -1,0 +1,116 @@
+{
+ "id": "users/list-sorted",
+ "request": {
+  "method": "GET",
+  "path": "/api/users?limit=2&sort=-username"
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "clock": "",
+        "created_at": "<time>",
+        "disabled_at": "<time>",
+        "display_name": "Tim Richter",
+        "email": "tim.richter@fernhill.example",
+        "email_confirmed": true,
+        "first_name": "Tim",
+        "formats": "",
+        "has_password": false,
+        "id": "<id>",
+        "identity_provider_id": "",
+        "identity_provider_kind": "",
+        "identity_provider_name": "",
+        "identity_source": "local",
+        "language": "",
+        "last_name": "Richter",
+        "last_sign_in_at": null,
+        "memberships": [
+         {
+          "department_id": "<id>",
+          "department_name": "Sales",
+          "role": "user",
+          "role_label": "User"
+         }
+        ],
+        "password_changed_at": null,
+        "second_factor": "",
+        "status": "disabled",
+        "system_role": "",
+        "system_role_label": "",
+        "time_zone": "",
+        "updated_at": "<time>",
+        "username": "t.richter"
+       },
+       {
+        "clock": "",
+        "created_at": "<time>",
+        "disabled_at": null,
+        "display_name": "Selin Yilmaz",
+        "email": "selin.yilmaz@fernhill.example",
+        "email_confirmed": true,
+        "first_name": "Selin",
+        "formats": "",
+        "has_password": false,
+        "id": "<id>",
+        "identity_provider_id": "",
+        "identity_provider_kind": "",
+        "identity_provider_name": "",
+        "identity_source": "local",
+        "language": "",
+        "last_name": "Yilmaz",
+        "last_sign_in_at": null,
+        "memberships": [
+         {
+          "department_id": "<id>",
+          "department_name": "Support",
+          "role": "user",
+          "role_label": "User"
+         }
+        ],
+        "password_changed_at": null,
+        "second_factor": "",
+        "status": "active",
+        "system_role": "",
+        "system_role_label": "",
+        "time_zone": "",
+        "updated_at": "<time>",
+        "username": "s.yilmaz"
+       }
+      ],
+      "limit": 2,
+      "offset": 0,
+      "total": 16
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

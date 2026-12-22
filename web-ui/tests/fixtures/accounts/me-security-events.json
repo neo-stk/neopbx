@@ -1,0 +1,26 @@
+{
+	"success": true,
+	"data": {
+		"items": [
+			{
+				"id": "41",
+				"at": "2026-12-05T09:12:00.000Z",
+				"action": "auth.signed_in",
+				"own": true,
+				"by_name": "",
+				"ip": "192.0.2.41"
+			},
+			{
+				"id": "38",
+				"at": "2026-12-04T16:40:00.000Z",
+				"action": "account.password_link_created",
+				"own": false,
+				"by_name": "clara",
+				"ip": ""
+			}
+		],
+		"total": 2,
+		"limit": 2,
+		"offset": 0
+	}
+}
