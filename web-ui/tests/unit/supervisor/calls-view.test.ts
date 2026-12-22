@@ -740,3 +740,31 @@ describe('step names shared with the call sheet', () => {
 		expect(step?.title).toBe(word(SEGMENT_KEY, kind, real));
 	});
 });
+
+test('a call into a Discord channel shows the stretch once, with its result', () => {
+	const call = sampleCall({
+		direction: 'internal',
+		to_name: 'Support voice chat',
+		segments: [
+			{
+				kind: 'discord_channel',
+				extension_id: '10',
+				device_id: '',
+				trunk_id: '',
+				target_kind: '',
+				target_id: '',
+				target_name: '',
+				started_at: '2026-12-07T11:14:06.000Z',
+				ended_at: '2026-12-07T11:14:47.000Z',
+				duration_ms: 41_000,
+				result: 'time_up',
+				detail: '',
+				recording_id: ''
+			}
+		]
+	});
+	const steps = buildCallPath(call, NAMES, T).filter((s) => s.kind === 'step');
+	expect(steps).toHaveLength(1);
+	expect(steps[0]?.title).toBe('Support voice chat');
+	expect(steps[0]?.detail).toBe('audit.target_discord_channel, calls.result_dc_time_up, 00:41');
+});

@@ -28,6 +28,20 @@ const (
 	concealLimit = 5
 )
 
+// Giving delay back: a late frame makes a speaker's delay grow, and only a
+// pause would end it. So the buffer notes the fewest frames it held after a
+// playout during shrinkWindow; what it held beyond a fresh start's
+// (startFrames less the one played) nobody needed in that time and is
+// skipped, one frame per shrinkEvery at most. A lost or a quiet frame goes
+// first; after shrinkWait a louder one is faded into the next.
+const (
+	shrinkWindow = 150 // 3 s
+	shrinkEvery  = 10  // 200 ms
+	shrinkWait   = 25  // 500 ms
+	// quietShare of the speaker's usual loudness counts as quiet.
+	quietShare = 0.25
+)
+
 // speaker is one person in the channel: a jitter buffer and a decoder.
 type speaker struct {
 	user     string
@@ -40,6 +54,13 @@ type speaker struct {
 	missing  int
 	lastSeen int // tick of the last frame that arrived
 	pcm      []int16
+
+	newest  uint16 // the newest frame that arrived, while playing or waiting to
+	watched int    // playouts since the watch of the backlog began
+	lowest  int    // the smallest backlog in them
+	excess  int    // frames to skip
+	since   int    // playouts since the last skip, or since one became due
+	level   float64
 }
 
 func newSpeaker(user string, flow *flowStats) (*speaker, error) {
@@ -68,10 +89,13 @@ func (s *speaker) push(seq uint16, data []byte, tick int) {
 		}
 	}
 	if len(s.frames) == 0 && !s.playing {
-		s.next = seq
+		s.next, s.newest = seq, seq
 		s.waited = 0
 	} else if !s.playing && seqBefore(seq, s.next) {
 		s.next = seq
+	}
+	if seqBefore(s.newest, seq) {
+		s.newest = seq
 	}
 	s.frames[seq] = append([]byte(nil), data...)
 	s.count(func(c *flowCounts) { c.Buffered++ })
@@ -88,6 +112,68 @@ func (s *speaker) push(seq uint16, data []byte, tick int) {
 func (s *speaker) reset() {
 	s.frames = map[uint16][]byte{}
 	s.playing, s.waited, s.missing = false, 0, 0
+	s.watched, s.excess, s.since = 0, 0, 0
+}
+
+// backlog is how many frames, lost ones included, wait to be played.
+func (s *speaker) backlog() int {
+	if seqBefore(s.newest, s.next) {
+		return 0
+	}
+	return int(s.newest-s.next) + 1
+}
+
+// watch notes the backlog after a playout and says after shrinkWindow how
+// much of it was never needed.
+func (s *speaker) watch() {
+	n := s.backlog()
+	if s.excess > 0 {
+		s.since++
+		s.excess = min(s.excess, max(0, n-(startFrames-1)))
+		return
+	}
+	if s.watched == 0 || n < s.lowest {
+		s.lowest = n
+	}
+	if s.watched++; s.watched >= shrinkWindow {
+		s.excess, s.since, s.watched = max(0, s.lowest-(startFrames-1)), shrinkEvery, 0
+	}
+}
+
+// skipped notes that a frame was left out.
+func (s *speaker) skipped() {
+	s.next++
+	s.excess--
+	s.since = 0
+	s.count(func(c *flowCounts) { c.Skipped++ })
+}
+
+// shrink leaves out the frame just decoded, n samples in pcm, when one is
+// due: the next frame is decoded too and this one fades into it, so there
+// is no step.
+func (s *speaker) shrink(n int) int {
+	loud := rms(s.pcm[:n])
+	quiet := loud < gateLevel || loud < quietShare*s.level
+	s.level += (loud - s.level) / 50
+	if s.excess <= 0 || s.since < shrinkEvery || (!quiet && s.since < shrinkWait) || n != FrameLen {
+		return n
+	}
+	data, ok := s.frames[s.next+1]
+	if !ok {
+		return n
+	}
+	first := append([]int16(nil), s.pcm[:n]...)
+	m, err := s.dec.Decode(data, s.pcm)
+	delete(s.frames, s.next+1)
+	s.skipped()
+	if err != nil || m != FrameLen {
+		copy(s.pcm, first)
+		return n
+	}
+	for i, v := range first {
+		s.pcm[i] = int16((int(v)*(n-i) + int(s.pcm[i])*i) / n)
+	}
+	return n
 }
 
 // pull gives the speaker's next 20 ms, or nil while it says nothing.
@@ -103,6 +189,12 @@ func (s *speaker) pull() []int16 {
 		s.playing = true
 	}
 	data, ok := s.frames[s.next]
+	if !ok && len(s.frames) > 0 && s.excess > 0 && s.since >= shrinkEvery {
+		// This frame is lost and the delay is to shrink: go on with the
+		// next instead of filling the gap.
+		s.skipped()
+		data, ok = s.frames[s.next]
+	}
 	var n int
 	var err error
 	switch {
@@ -111,6 +203,9 @@ func (s *speaker) pull() []int16 {
 		s.missing = 0
 		n, err = s.dec.Decode(data, s.pcm)
 		s.count(func(c *flowCounts) { c.Decoded++ })
+		if err == nil && n > 0 {
+			n = s.shrink(n)
+		}
 	case len(s.frames) == 0 && s.missing+1 >= concealLimit:
 		// Nothing more came: the person stopped talking.
 		s.reset()
@@ -124,6 +219,7 @@ func (s *speaker) pull() []int16 {
 		// speaker whose packets come a little behind.
 		s.missing++
 		s.count(func(c *flowCounts) { c.Concealed++ })
+		s.watch()
 		n, err = s.dec.DecodePLC(s.pcm[:FrameLen], FrameLen)
 		return s.out(n, err)
 	default:
@@ -137,6 +233,7 @@ func (s *speaker) pull() []int16 {
 		}
 	}
 	s.next++
+	s.watch()
 	return s.out(n, err)
 }
 

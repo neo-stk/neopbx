@@ -68,10 +68,7 @@
   },
   {
    "roles": [
-    "group_admin",
-    "manager",
-    "system_admin",
-    "owner"
+    "group_admin"
    ],
    "status": 200,
    "headers": {
@@ -98,6 +95,66 @@
       "limit": 50,
       "offset": 0,
       "total": 0
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager",
+    "system_admin",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "bot_id": "<id>",
+        "callers": [],
+        "calls": 0,
+        "channel_id": "<id>",
+        "channel_name": "Support",
+        "connected": false,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "guild_id": "<id>",
+        "guild_name": "Fernhill IT",
+        "has_pin": false,
+        "id": "<id>",
+        "inside_department_ids": [],
+        "inside_everyone": false,
+        "max_minutes": 180,
+        "name": "Support voice chat",
+        "number": "853",
+        "outside_anyone": false,
+        "outside_people": true,
+        "show_caller_name": false,
+        "updated_at": "<time>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
      },
      "success": true
     }

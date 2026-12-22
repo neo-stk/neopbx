@@ -365,6 +365,103 @@ func TestSilenceOnThePhoneSendsNothing(t *testing.T) {
 	speakerHears(t, alice, 1100)
 }
 
+// While nobody in the channel speaks the phone still gets audio every
+// 20 ms, silence: Asterisk passes on only what it gets, and a provider
+// ends a call that brings it nothing for a while.
+func TestSilenceInTheChannelStillReachesThePhone(t *testing.T) {
+	f := startFake(t, discordfake.Options{})
+	alice := f.AddSpeaker(discordfake.GuildID, discordfake.ChannelSupport, "1600000000000000001", 700)
+	defer alice.Leave()
+	m := startManager(t, f, discordfake.Token)
+	l := open(t, m, discordfake.ChannelSupport)
+	waitFor(t, "end-to-end encryption", 10*time.Second, l.Ready)
+	p := newPhone(t, l, 1100)
+	phoneHears(t, p, 700)
+	alice.Talk(false)
+	// What she said last leaves the jitter buffer.
+	time.Sleep(time.Second)
+	p.clear()
+	time.Sleep(time.Second)
+	heard := p.last(time.Second)
+	if len(heard) < discord.SampleRate*8/10 {
+		t.Fatalf("the phone got %d samples in a second of silence in the channel, want about %d", len(heard), discord.SampleRate)
+	}
+	for _, v := range heard {
+		if v != 0 {
+			t.Fatalf("the phone got sample %d while nobody in the channel spoke", v)
+		}
+	}
+	alice.Talk(true)
+	phoneHears(t, p, 700)
+}
+
+// A voice server that stops answering is resumed once. The heartbeat it
+// left unanswered does not count against the new socket: the bot would
+// close that one at its first beat, and every one after it.
+func TestAStalledVoiceServerIsResumedOnce(t *testing.T) {
+	f := startFake(t, discordfake.Options{HeartbeatMillis: 300})
+	alice := f.AddSpeaker(discordfake.GuildID, discordfake.ChannelSupport, "1600000000000000001", 700)
+	defer alice.Leave()
+	m := startManager(t, f, discordfake.Token)
+	l := open(t, m, discordfake.ChannelSupport)
+	waitFor(t, "end-to-end encryption", 10*time.Second, l.Ready)
+	p := newPhone(t, l, 1100)
+	phoneHears(t, p, 700)
+	f.StallVoice(discordfake.GuildID)
+	waitFor(t, "a resume of the voice connection", 10*time.Second, func() bool { return f.VoiceResumes() >= 1 })
+	// Six heartbeats on the resumed socket.
+	time.Sleep(1800 * time.Millisecond)
+	if got := f.VoiceResumes(); got != 1 {
+		t.Fatalf("the bot resumed the voice connection %d times after one stall", got)
+	}
+	p.clear()
+	alice.Clear()
+	phoneHears(t, p, 700)
+	speakerHears(t, alice, 1100)
+	select {
+	case <-l.Done():
+		t.Fatalf("the link ended after the stall: %s %v", l.Reason(), l.Err())
+	default:
+	}
+}
+
+// Discord closes a voice socket that gets a message before the bot resumed
+// the session on it. While the resume runs, a caller who starts to talk
+// causes no "speaking" there and DAVE's messages wait; both go out once the
+// session is resumed (#1186).
+func TestNothingGoesOutOnAVoiceSocketBeforeTheResume(t *testing.T) {
+	f := startFake(t, discordfake.Options{HeartbeatMillis: 300})
+	alice := f.AddSpeaker(discordfake.GuildID, discordfake.ChannelSupport, "1600000000000000001", 700)
+	defer alice.Leave()
+	m := startManager(t, f, discordfake.Token)
+	l := open(t, m, discordfake.ChannelSupport)
+	waitFor(t, "end-to-end encryption", 10*time.Second, l.Ready)
+	p := newPhone(t, l, 1100)
+	speakerHears(t, alice, 1100)
+	p.setMuted(true)
+	waitFor(t, "the bot to stop speaking", 10*time.Second, func() bool { return !f.BotSpeaking(discordfake.GuildID) })
+	f.DelayVoiceHello(time.Second)
+	f.StallVoice(discordfake.GuildID)
+	waitFor(t, "a new voice socket", 10*time.Second, func() bool { return f.VoiceHellosHeld() == 1 })
+	p.setMuted(false)
+	time.Sleep(300 * time.Millisecond)
+	discord.ResyncDAVE(l)
+	waitFor(t, "the resume", 10*time.Second, func() bool { return f.VoiceResumes() == 1 })
+	waitFor(t, "speaking after the resume", 10*time.Second, func() bool { return f.BotSpeaking(discordfake.GuildID) })
+	waitFor(t, "the bot's request to be added again", 10*time.Second, func() bool { return f.BotInvalids() == 1 })
+	if _, err := bothWays(p, []*discordfake.Speaker{alice}, 10*time.Second, time.Second); err != nil {
+		t.Fatalf("after the resume: %v; %s", err, f.Debug())
+	}
+	if n := f.VoiceEarly(); n != 0 {
+		t.Fatalf("the bot sent %d messages on a voice socket before the resume", n)
+	}
+	// A bot that spoke when the socket broke says so again on the new one.
+	f.DelayVoiceHello(0)
+	f.StallVoice(discordfake.GuildID)
+	waitFor(t, "the second resume", 10*time.Second, func() bool { return f.VoiceResumes() == 2 })
+	waitFor(t, "speaking after the second resume", 10*time.Second, func() bool { return f.BotSpeaking(discordfake.GuildID) })
+}
+
 // The bot follows a channel to another voice server and the audio goes on.
 func TestTheBotFollowsAMovedVoiceServer(t *testing.T) {
 	f := startFake(t, discordfake.Options{})

@@ -36,15 +36,15 @@ func TestTheFakeProviderIsReadyOnlyWithItsFiles(t *testing.T) {
 	afterDirectoryStart = func() { time.Sleep(300 * time.Millisecond) }
 	t.Cleanup(func() { afterDirectoryStart = func() {} })
 	dir := filepath.Join(t.TempDir(), "secrets")
-	idpAddr, ldapAddr, ndAddr := freeAddr(t), freeAddr(t), freeAddr(t)
-	go func() { _ = fakeIdP(dir, idpAddr, ldapAddr, ndAddr) }()
+	idpAddr, ldapAddr, ndAddr, dcAddr := freeAddr(t), freeAddr(t), freeAddr(t), freeAddr(t)
+	go func() { _ = fakeIdP(dir, idpAddr, ldapAddr, ndAddr, dcAddr) }()
 	waitReady(t, dir)
-	for _, name := range []string{IdPSecretFile, LDAPPasswordFile, LDAPCAFile, FakeNeoDeskTokenFile} {
+	for _, name := range []string{IdPSecretFile, LDAPPasswordFile, LDAPCAFile, FakeNeoDeskTokenFile, FakeDiscordTokenFile} {
 		if b, err := os.ReadFile(filepath.Join(dir, name)); err != nil || len(b) == 0 {
 			t.Errorf("%s when ready: %q %v", name, b, err)
 		}
 	}
-	for _, addr := range []string{idpAddr, ldapAddr, ndAddr} {
+	for _, addr := range []string{idpAddr, ldapAddr, ndAddr, dcAddr} {
 		c, err := net.Dial("tcp", addr)
 		if err != nil {
 			t.Errorf("%s when ready: %v", addr, err)
@@ -81,7 +81,7 @@ func TestTheIdentityStepPointsAtTheFakeProvider(t *testing.T) {
 
 	dir := filepath.Join(t.TempDir(), "secrets")
 	idpAddr, ldapAddr := freeAddr(t), freeAddr(t)
-	go func() { _ = fakeIdP(dir, idpAddr, ldapAddr, "") }()
+	go func() { _ = fakeIdP(dir, idpAddr, ldapAddr, "", "") }()
 	waitReady(t, dir)
 	t.Setenv(envIdPURL, "http://"+idpAddr)
 	t.Setenv(envLDAPAdr, ldapAddr)

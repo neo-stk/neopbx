@@ -55,6 +55,10 @@ phone ── Asterisk mixing bridge ── externalMedia (AudioSocket, 16 kHz) �
   the speakers are mixed and sent to Asterisk at 16 kHz. A frame that comes after its time is
   waited for and the speaker's delay grows by 20 ms (at most 200 ms), so a speaker whose packets
   come a little behind stays audible; a frame that is lost while later ones came is filled in.
+  Added delay goes again while the speaker keeps talking: what the buffer held beyond a fresh
+  start's 40 ms in all of the last three seconds is skipped, 20 ms at a time and at quiet moments
+  first. While nobody speaks the callers get silence every 20 ms, because a provider may end a
+  call that brings it no audio.
 - On every transition of the DAVE group the bot switches to the new key at once, as the
   protocol says: someone who left the channel cannot read the callers' voice after their
   removal. The DAVE library (dave-go) keeps the old key for ten seconds by default, so the server
@@ -102,6 +106,8 @@ phone ── Asterisk mixing bridge ── externalMedia (AudioSocket, 16 kHz) �
 - The bot is connected to the gateway as long as its token is saved. It joins a voice channel
   only for calls, follows Discord when the voice server moves, resumes dropped gateway and voice
   connections, and ends the calls when it is removed from the server or the channel.
+  Until a dropped voice connection is resumed the bot says nothing on the new one but its resume;
+  DAVE's messages wait and "speaking" goes out again before the next frame.
 - The server listens for Asterisk's audio on 127.0.0.1 on a port of the system's choosing; the
   installs put server and Asterisk on one host (Compose's host network, one pod in Helm), so
   nothing needs setting.
@@ -212,6 +218,10 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   (`DelayLeaveConfirmations`).
   `Options.Log` takes its account of the group; the tests put it into the same log as the
   bridge's, which a failed test prints.
+  Two things the fake does are not in Discord's documentation, and the bridge relies on both: a
+  voice connection that closes takes only its own session out of the channel, not a newer one of
+  the bot, and voice state requests are answered in the order they were sent. If Discord did the
+  second differently, a leave confirmed after the next join would end that call as "removed".
 - `discord` tests: audio both ways through DAVE in both modes, silence, a moved voice server, a
   resumed gateway, a removed bot, and every refusal (token, View Channel on a hidden channel,
   Connect, Change Nickname, a busy server). `TestDAVEFallsBackIntoStep` bends the voice gateway in
@@ -221,8 +231,8 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   end as lost when the rejoin fails, quick rejoins, people coming and going, a late leave
   confirmation, someone who left and still gets the frames, a slow uplink and late frames in the
   jitter buffer. The audio tests run at most half as many at once as there are CPUs, and their
-  windows stretch under the race detector and on two CPUs or fewer, where the Go Opus library
-  cannot keep up in real time.
+  windows count the 20 ms frames the bridge passed on instead of wall-clock time: on a machine too
+  busy to keep up the bridge drops audio to keep its delay down, which is no silence.
 - `engine` tests: admission, prompts, mute, the time limit, an admin's end and the bot's removal
   on the fake Asterisk, the prompt while the bot rejoins, an audio channel Asterisk makes late
   (`MakeExternalLate`) or after a failed request (`LoseAnswers`), and that nothing is recorded.
@@ -235,6 +245,8 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   caller dial the moment the last one hung up and checks every 300 ms of each room that audio
   flows both ways; `NEOPBX_DISCORD_REJOIN_MINUTES` (a test setting, read by no server) runs it for
   that many minutes instead of three rooms.
+- `web-ui/e2e/discord` (browser): connect, test and remove a bot, add, change and delete a channel,
+  against the fake Discord of the [test stack](test-stack.md#the-fake-discord).
 - The contract suite and its goldens hold the routes to openapi.json for every role.
 
 ### Checking with a real bot

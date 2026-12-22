@@ -842,7 +842,8 @@
 	.journey-step {
 		position: relative;
 		display: grid;
-		grid-template-rows: auto 20px auto;
+		/* The last row takes the rest, so a wrapped detail moves no dot */
+		grid-template-rows: auto 20px 1fr;
 		align-items: center;
 		padding-inline-end: 12px;
 		min-width: 0;
@@ -884,6 +885,7 @@
 	.journey-body {
 		display: grid;
 		gap: 3px;
+		align-self: start;
 		min-width: 0;
 	}
 	.journey-title {

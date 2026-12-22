@@ -597,6 +597,14 @@ export function buildCallPath(
 				steps.push({ at: s.started_at, title, detail, kind: 'step' });
 				break;
 			}
+			case 'discord_channel': {
+				const name = s.target_name || (c.direction === 'inbound' ? '' : c.to_name.trim());
+				const title = name || kind('discord_channel');
+				const resLabel = s.result ? word(RESULT_KEY, s.result, t) : '';
+				const detail = [name ? kind('discord_channel') : '', resLabel, clockText].filter(Boolean).join(', ');
+				steps.push({ at: s.started_at, title, detail, kind: 'step' });
+				break;
+			}
 			case 'fax_detect': {
 				// Listened for a fax machine next to the call (docs/fax.md)
 				const heard =
@@ -636,7 +644,8 @@ export function buildCallPath(
 	}
 
 	// Fallback when an answered call recorded pre-answer steps (or no segments) without a talk segment
-	if (!hasAnyTalk && c.answered_at) {
+	const inDiscord = segs.some((s) => s.kind === 'discord_channel');
+	if (!hasAnyTalk && !inDiscord && c.answered_at) {
 		const handler = callHandlerLabel(c, names);
 		const talkClock = c.talk_ms > 0 ? formatCallClock(c.talk_ms / 1000) : '';
 		if (handler) {

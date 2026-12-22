@@ -11,9 +11,10 @@
 //	devseed mark          mark the database of the server's settings as a test database
 //	devseed seed DIR      run every seed step; passwords and second-factor secrets go into DIR
 //	devseed steps         list the seed steps
-//	devseed fake-idp DIR IDP_ADDR LDAP_ADDR [NEODESK_ADDR]
+//	devseed fake-idp DIR IDP_ADDR LDAP_ADDR [NEODESK_ADDR [DISCORD_ADDR]]
 //	                      run a fake identity provider and LDAP directory for the test stack,
-//	                      and with NEODESK_ADDR a fake NeoDesk for the lookup providers
+//	                      with NEODESK_ADDR a fake NeoDesk for the lookup providers, and with
+//	                      DISCORD_ADDR a fake Discord for the bot
 //
 // devseed reads the server's settings from the environment, as the server
 // does: the database, the data folder and the secret. The passwords and
@@ -48,9 +49,10 @@ const usage = `usage:
   devseed mark          mark the database of the server's settings as a test database
   devseed seed DIR      run every seed step; passwords and secrets go into DIR
   devseed steps         list the seed steps
-  devseed fake-idp DIR IDP_ADDR LDAP_ADDR [NEODESK_ADDR]
+  devseed fake-idp DIR IDP_ADDR LDAP_ADDR [NEODESK_ADDR [DISCORD_ADDR]]
                         run a fake OpenID Connect provider and LDAP directory until stopped,
-                        and with NEODESK_ADDR a fake NeoDesk; their secrets go into DIR
+                        with NEODESK_ADDR a fake NeoDesk and with DISCORD_ADDR a fake
+                        Discord; their secrets go into DIR
 `
 
 func main() {
@@ -69,15 +71,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	case "fake-idp":
-		if len(args) != 4 && len(args) != 5 {
+		if len(args) < 4 || len(args) > 6 {
 			fmt.Fprint(stderr, usage)
 			return 2
 		}
-		neodesk := ""
-		if len(args) == 5 {
-			neodesk = args[4]
-		}
-		if err := fakeIdP(args[1], args[2], args[3], neodesk); err != nil {
+		rest := append(args[4:], "", "")
+		if err := fakeIdP(args[1], args[2], args[3], rest[0], rest[1]); err != nil {
 			fmt.Fprintf(stderr, "devseed: %v\n", err)
 			return 1
 		}

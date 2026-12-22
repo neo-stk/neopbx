@@ -25,6 +25,7 @@ type flowCounts struct {
 	Buffered     int // frames the jitter buffer took
 	Late         int // frames that came after their time was played
 	Overflow     int // frames dropped to keep the delay down
+	Skipped      int // frames left out to give added delay back
 	Decoded      int // frames played
 	Concealed    int // frames made up for a missing one
 	Restarts     int // times the speaker fell silent and started again
@@ -73,8 +74,8 @@ func (f *flowStats) String() string {
 		if i > 0 {
 			b.WriteString("; ")
 		}
-		fmt.Fprintf(&b, "%s: arrived %d, not decrypted %d, queue full %d, buffered %d, late %d, overflow %d, decoded %d, concealed %d, restarts %d, mixed %d",
-			u, c.Arrived, c.NotDecrypted, c.QueueFull, c.Buffered, c.Late, c.Overflow, c.Decoded, c.Concealed, c.Restarts, c.Mixed)
+		fmt.Fprintf(&b, "%s: arrived %d, not decrypted %d, queue full %d, buffered %d, late %d, overflow %d, skipped %d, decoded %d, concealed %d, restarts %d, mixed %d",
+			u, c.Arrived, c.NotDecrypted, c.QueueFull, c.Buffered, c.Late, c.Overflow, c.Skipped, c.Decoded, c.Concealed, c.Restarts, c.Mixed)
 	}
 	return b.String()
 }

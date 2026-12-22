@@ -36,6 +36,10 @@ const (
 	pinWindow          = 15 * time.Minute
 )
 
+// TokenPurpose is the key the bots' tokens are sealed with
+// (auth.NewSealerFor).
+const TokenPurpose = "discord bot token"
+
 // Options configure the service.
 type Options struct {
 	DB     *store.DB
@@ -76,7 +80,7 @@ func New(o Options) (*Service, error) {
 	if o.Secret == "" {
 		return nil, ErrSecretMissing
 	}
-	sealer, err := auth.NewSealerFor(o.Secret, "discord bot token")
+	sealer, err := auth.NewSealerFor(o.Secret, TokenPurpose)
 	if err != nil {
 		return nil, err
 	}

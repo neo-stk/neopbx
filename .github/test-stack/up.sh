@@ -37,8 +37,8 @@
 # A seeded instance also runs "devseed fake-idp": a fake OpenID Connect
 # provider and LDAP directory on free ports of 127.0.0.1, which the seed
 # points the provider Fernhill Login and the directory at, and a fake
-# NeoDesk the lookup provider "NeoDesk" asks. The provider's address is in
-# idp_url.
+# NeoDesk the lookup provider "NeoDesk" asks, and a fake Discord the seeded
+# bot talks to. The provider's address is in idp_url.
 set -euo pipefail
 
 cmd="${1:-}"
@@ -266,7 +266,8 @@ case "$cmd" in
                 idp_port="$(free_port)"
                 ldap_port="$(free_port)"
                 neodesk_port="$(free_port)"
-                nohup setsid "$bin/devseed" fake-idp "$dir/secrets" "127.0.0.1:$idp_port" "127.0.0.1:$ldap_port" "127.0.0.1:$neodesk_port" \
+                discord_port="$(free_port)"
+                nohup setsid "$bin/devseed" fake-idp "$dir/secrets" "127.0.0.1:$idp_port" "127.0.0.1:$ldap_port" "127.0.0.1:$neodesk_port" "127.0.0.1:$discord_port" \
                     >>"$dir/logs/idp.log" 2>&1 </dev/null &
                 echo $! >"$dir/idp.pid"
                 # devseed writes fake_ready last, once the provider, the
@@ -283,6 +284,10 @@ case "$cmd" in
                 fi
                 export FAKEIDP_URL="http://127.0.0.1:$idp_port" FAKEIDP_LDAP="127.0.0.1:$ldap_port"
                 export FAKENEODESK_URL="http://127.0.0.1:$neodesk_port"
+                # The seeded bot talks to the fake, never to discord.com; a
+                # restart reads it from the env file
+                export NEOPBX_TEST_DISCORD_URL="http://127.0.0.1:$discord_port"
+                echo "NEOPBX_TEST_DISCORD_URL=$NEOPBX_TEST_DISCORD_URL" >>"$dir/env"
                 echo "$FAKEIDP_URL" >"$dir/idp_url"
             fi
             if [ "${STACK_SEED:-1}" != "0" ]; then

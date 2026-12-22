@@ -52,6 +52,9 @@ const (
 type Options struct {
 	// Host is the address the fake listens on; "" is 127.0.0.1.
 	Host string
+	// Addr is the REST API's and gateway's address and port, for a server
+	// that is started with it (cmd/devseed); "" is a free port of Host.
+	Addr string
 	// Modes are the encryption modes the voice servers offer; nil offers
 	// both.
 	Modes []string
@@ -80,6 +83,14 @@ type Fake struct {
 	identifies atomic.Int64
 	resumes    atomic.Int64
 	joins      atomic.Int64
+	// voiceResumes counts the resumes on the voice gateways.
+	voiceResumes atomic.Int64
+	// voiceEarly counts the bot's messages on a voice socket before its
+	// identify or resume; helloDelay holds the hello of new voice sockets
+	// back and helloWait counts the sockets that wait for theirs.
+	voiceEarly atomic.Int64
+	helloDelay atomic.Int64
+	helloWait  atomic.Int64
 	// nickHold, when set, holds the bot's requests to clear its nickname.
 	nickHold chan struct{}
 	nickHeld int
@@ -279,7 +290,10 @@ func New(o Options) (*Fake, error) {
 	f := &Fake{o: o, guilds: map[string]*Guild{}, gateways: map[*gwConn]bool{}, voiceOf: map[string]int{}, voiceQ: map[string]chan struct{}{}}
 	f.guilds[GuildID] = &Guild{ID: GuildID, Name: "Fernhill IT", BotPerms: permBot, voice: map[string]string{},
 		Channels: []*Channel{{ID: ChannelSupport, Name: "Support"}, {ID: ChannelLounge, Name: "Lounge"}}}
-	ln, err := net.Listen("tcp", net.JoinHostPort(o.Host, "0"))
+	if o.Addr == "" {
+		o.Addr = net.JoinHostPort(o.Host, "0")
+	}
+	ln, err := net.Listen("tcp", o.Addr)
 	if err != nil {
 		return nil, err
 	}
@@ -297,6 +311,18 @@ func New(o Options) (*Fake, error) {
 	}
 	return f, nil
 }
+
+// AddChannel adds a voice channel to a server, before a bot connects.
+func (f *Fake) AddChannel(guild string, ch Channel) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if g := f.guilds[guild]; g != nil {
+		g.Channels = append(g.Channels, &ch)
+	}
+}
+
+// URL is the fake's address, for NEOPBX_TEST_DISCORD_URL.
+func (f *Fake) URL() string { return f.http.URL }
 
 // The fake's server and channels.
 const (
@@ -437,6 +463,46 @@ func (f *Fake) DropGateway() {
 	for _, g := range gws {
 		g.ws.CloseNow()
 	}
+}
+
+// StallVoice makes the voice server of the bot's call hang: the bot's next
+// heartbeat gets no answer and its socket is cut without a close frame.
+// The session stays, so the bot can resume it.
+func (f *Fake) StallVoice(guild string) {
+	for _, v := range f.voices {
+		v.stallBot(guild)
+	}
+}
+
+// VoiceResumes counts the resumes on the voice gateways.
+func (f *Fake) VoiceResumes() int64 { return f.voiceResumes.Load() }
+
+// VoiceEarly counts the bot's messages on a voice socket before it
+// identified or resumed there; each closed the socket with 4003.
+func (f *Fake) VoiceEarly() int64 { return f.voiceEarly.Load() }
+
+// DelayVoiceHello makes the voice gateways greet new sockets d late, so
+// the bot cannot identify or resume before.
+func (f *Fake) DelayVoiceHello(d time.Duration) { f.helloDelay.Store(int64(d)) }
+
+// VoiceHellosHeld counts the voice sockets whose hello was held back.
+func (f *Fake) VoiceHellosHeld() int64 { return f.helloWait.Load() }
+
+// BotSpeaking is the bot's speaking state on its voice socket: false after
+// a resume until the bot says it again.
+func (f *Fake) BotSpeaking(guild string) bool {
+	for _, v := range f.voices {
+		c := v.call(guild)
+		if c == nil {
+			continue
+		}
+		if b := c.bot(); b != nil {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			return b.speaking != 0
+		}
+	}
+	return false
 }
 
 // KickBot disconnects the bot from its voice channel, as a moderator

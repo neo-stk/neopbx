@@ -94,10 +94,28 @@
     "kind": "json",
     "json": {
      "data": {
-      "items": [],
-      "limit": 0,
+      "items": [
+       {
+        "application_id": "<id>",
+        "created_at": "<time>",
+        "id": "<id>",
+        "invite_url": "https://discord.com/oauth2/authorize?client_id=1100000000000000002&permissions=70255616&scope=bot",
+        "name": "Fernhill bot",
+        "servers": [
+         {
+          "id": "<id>",
+          "name": "Fernhill IT"
+         }
+        ],
+        "state": "connected",
+        "updated_at": "<time>",
+        "user_id": "<id>",
+        "username": "NeoPBX test bot"
+       }
+      ],
+      "limit": 1,
       "offset": 0,
-      "total": 0
+      "total": 1
      },
      "success": true
     }

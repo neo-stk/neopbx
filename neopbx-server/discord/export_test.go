@@ -34,3 +34,13 @@ func JoinAgain(l *Link, d time.Duration) error {
 	}
 	return err
 }
+
+// ResyncDAVE makes the link ask Discord to add the bot to the DAVE group
+// again, as its guard does when the encryption fell out of step.
+func ResyncDAVE(l *Link) {
+	d := l.vc.Load().dave
+	d.mu.Lock()
+	tid, version := d.lastTID, d.version
+	d.mu.Unlock()
+	d.resync(tid, version)
+}

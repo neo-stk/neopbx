@@ -240,11 +240,18 @@
         "kind": "conference_room",
         "name": "Support stand-up",
         "number": "851"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
+        "kind": "discord_channel",
+        "name": "Support voice chat",
+        "number": "853"
        }
       ],
       "limit": 50,
       "offset": 0,
-      "total": 13
+      "total": 14
      },
      "success": true
     }
@@ -604,6 +611,13 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "discord_channel",
+        "name": "Support voice chat",
+        "number": "853"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "fax",
         "name": "Invoices",
         "number": "887"
@@ -618,7 +632,7 @@
       ],
       "limit": 50,
       "offset": 0,
-      "total": 48
+      "total": 49
      },
      "success": true
     }

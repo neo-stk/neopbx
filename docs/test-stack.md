@@ -174,6 +174,7 @@ The secrets folder holds:
 | `fake_idp_client_secret`       | The client secret the fake OpenID Connect provider takes                                   |
 | `fake_ldap_password`           | The password of the fake directory's people and its service account                       |
 | `fake_ldap_ca.pem`             | The fake directory's certificate                                                           |
+| `fake_discord_token`           | The bot token the fake Discord takes                                                       |
 | `fake_ready`                   | Empty; `devseed fake-idp` writes it last, once its services listen and its files are there |
 
 Nothing prints them. Don't copy them into the repository, an issue or a screenshot.
@@ -190,6 +191,18 @@ Nora Vogel (group `fernhill-support-leads`, so manager in Support) and Emil Hart
 directory knows `lena.richter` (group `reception`, so receptionist) and `paul.schmitt`, with the
 password in `fake_ldap_password`. Without `devseed fake-idp` the step seeds the same settings,
 switched off. `web-ui/e2e/identity` signs them in.
+
+### The fake Discord
+
+`devseed fake-idp` also runs a fake Discord (`discord/discordfake`) on a third free port, and up.sh
+gives the server its address in `NEOPBX_TEST_DISCORD_URL`, so no bot of a test stack talks to
+discord.com. The setting is for tests only and comes from the environment alone. A server refuses to
+start with it unless it has `NEOPBX_MAIL_SINK_DIR` and the address is a loopback IP address such as
+127.0.0.1, and it logs a warning at the start. Its bots then follow no redirect and connect to
+nothing beyond this machine, whatever addresses the fake names. The seed step `discord` connects "Fernhill bot" there and sets
+up the channel "Support voice chat" (853); without the fake it adds nothing. The fake's server
+"Fernhill IT" has the voice channels Support and Lounge, Staff (the bot may not connect) and
+Management (the bot may not view it). `web-ui/e2e/discord` tests the pages against it.
 
 ### A simulated Asterisk
 
