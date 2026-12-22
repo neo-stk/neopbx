@@ -24242,7 +24242,12 @@
                   "trunk_ids": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "One to five trunks, tried in order."
+                    "description": "One to five trunks or bridges, tried in order: a trunk by its id, a bridge as b and its id (b3)."
+                  },
+                  "shows": { "$ref": "#/components/schemas/OutboundRuleShows" },
+                  "caller_id": {
+                    "type": "string",
+                    "description": "With shows number: a number (E.164) of one of the rule's lines, its main number or a DID on it; for a department's rule none of another department's (rule_caller_id_invalid)."
                   }
                 }
               }
@@ -24499,7 +24504,12 @@
                   "trunk_ids": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "One to five trunks, tried in order."
+                    "description": "One to five trunks or bridges, tried in order: a trunk by its id, a bridge as b and its id (b3)."
+                  },
+                  "shows": { "$ref": "#/components/schemas/OutboundRuleShows" },
+                  "caller_id": {
+                    "type": "string",
+                    "description": "With shows number: a number (E.164) of one of the rule's lines, its main number or a DID on it; for a department's rule none of another department's (rule_caller_id_invalid)."
                   }
                 }
               }
@@ -46506,6 +46516,10 @@
                   "outbound": {
                     "type": "boolean"
                   },
+                  "outside_calls": {
+                    "type": "boolean",
+                    "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
                   "department_id": {
                     "type": "string",
                     "description": "A department's id, or empty for every department."
@@ -46637,6 +46651,10 @@
                   },
                   "outbound": {
                     "type": "boolean"
+                  },
+                  "outside_calls": {
+                    "type": "boolean",
+                    "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
                   },
                   "department_id": {
                     "type": "string",
@@ -46872,6 +46890,10 @@
                   },
                   "outbound": {
                     "type": "boolean"
+                  },
+                  "outside_calls": {
+                    "type": "boolean",
+                    "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
                   },
                   "department_id": {
                     "type": "string",
@@ -76967,6 +76989,8 @@
           "strip_digits",
           "prepend",
           "trunk_ids",
+          "shows",
+          "caller_id",
           "created_at",
           "updated_at"
         ],
@@ -76985,8 +77009,10 @@
           "trunk_ids": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "Tried in order."
+            "description": "Tried in order: a trunk by its id, a bridge as b and its id (b3)."
           },
+          "shows": { "$ref": "#/components/schemas/OutboundRuleShows" },
+          "caller_id": { "type": "string", "description": "The number (E.164) the rule's calls show with shows number; empty otherwise." },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -76998,6 +77024,11 @@
             "description": "RFC 3339 in UTC with milliseconds."
           }
         }
+      },
+      "OutboundRuleShows": {
+        "type": "string",
+        "enum": ["extension", "main", "number"],
+        "description": "What the rule's calls show: extension, the extension's own number where the line has it, else the line's main number; main, the main number of the line that takes the call; number, caller_id on the line that has it, the main number of any other line. An emergency call and a help line never follow it."
       },
       "OutboundRulePage": {
         "allOf": [{ "$ref": "#/components/schemas/Page" }],
@@ -77020,7 +77051,7 @@
           "number": { "type": "string", "description": "As the provider gets it." },
           "caller_id": { "type": "string", "description": "As the provider gets it." },
           "caller_id_e164": { "type": "string" },
-          "skipped": { "type": "string", "description": "Why it is not tried; empty when it is. cannot_hide: the call hides the number and the line's provider has no way to hide one." },
+          "skipped": { "type": "string", "description": "Why it is not tried; empty when it is. cannot_hide: the call hides the number and the line's provider has no way to hide one. help_line: a help line or an emergency number, which never goes over a bridge." },
           "carries_caller_id": {
             "type": "boolean",
             "description": "False when the trunk sends its own number whatever caller ID the call asks for (it sets the From user and sends no P-Asserted-Identity)."
@@ -77037,6 +77068,10 @@
             "type": "string",
             "enum": ["after", "first"],
             "description": "What the call does with the line's second server: after, right after the line; first, first while the line runs on it (emergency calls), the line right after. Left out for a line without one, and outside trunk.view."
+          },
+          "bridge": {
+            "type": "boolean",
+            "description": "True for a bridge: the other phone system places the call and shows a number of its own. Left out when false."
           }
         }
       },
@@ -85929,6 +85964,7 @@
           "enabled",
           "inbound",
           "outbound",
+          "outside_calls",
           "created_at",
           "updated_at"
         ],
@@ -86032,6 +86068,10 @@
           "outbound": {
             "type": "boolean"
           },
+          "outside_calls": {
+            "type": "boolean",
+            "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -86085,6 +86125,7 @@
           "enabled",
           "inbound",
           "outbound",
+          "outside_calls",
           "created_at",
           "updated_at",
           "pairing_code"
@@ -86188,6 +86229,10 @@
           },
           "outbound": {
             "type": "boolean"
+          },
+          "outside_calls": {
+            "type": "boolean",
+            "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
           },
           "created_at": {
             "type": "string",

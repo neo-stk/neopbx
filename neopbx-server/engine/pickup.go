@@ -286,26 +286,10 @@ func ringingLeg(l *Leg) bool {
 // It reports false when the channel could not be answered; c is then
 // still the device's call.
 func (e *Engine) takeOver(c *Call, t *Call) bool {
-	leg := c.caller
-	err := c.Do("answer pickup", func(ctx context.Context, p asterisk.Port) error {
-		return p.Answer(ctx, leg.Channel)
-	})
-	if err != nil {
+	leg, ok := e.joinCall(c, t, RolePickup)
+	if !ok {
 		return false
 	}
-	delete(e.calls, c.ID)
-	for i, oc := range e.order {
-		if oc == c {
-			e.order = append(e.order[:i:i], e.order[i+1:]...)
-			break
-		}
-	}
-	c.ended = true
-	leg.Role = RolePickup
-	leg.State = LegNew
-	t.addLeg(leg)
-	leg.up(e.now())
-	t.syncLeg(leg)
 	t.pickedUp = true
 	t.handedOn = true
 	t.Logger().Info("picked up", "device", leg.Device.ID, "extension", leg.Device.ExtensionID)
@@ -315,4 +299,31 @@ func (e *Engine) takeOver(c *Call, t *Call) bool {
 	}
 	t.Connect(leg)
 	return true
+}
+
+// joinCall answers the caller's channel of c and makes it a leg of t with
+// the role; c disappears with it. It reports false when the channel could
+// not be answered: c is then still the device's call and t is untouched.
+func (e *Engine) joinCall(c, t *Call, role LegRole) (*Leg, bool) {
+	leg := c.caller
+	err := c.Do("answer pickup", func(ctx context.Context, p asterisk.Port) error {
+		return p.Answer(ctx, leg.Channel)
+	})
+	if err != nil {
+		return nil, false
+	}
+	delete(e.calls, c.ID)
+	for i, oc := range e.order {
+		if oc == c {
+			e.order = append(e.order[:i:i], e.order[i+1:]...)
+			break
+		}
+	}
+	c.ended = true
+	leg.Role = role
+	leg.State = LegNew
+	t.addLeg(leg)
+	leg.up(e.now())
+	t.syncLeg(leg)
+	return leg, true
 }

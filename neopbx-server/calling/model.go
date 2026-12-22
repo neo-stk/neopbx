@@ -81,6 +81,7 @@ var (
 	ErrDestinationInUse           = conflict("destination_in_use")
 	ErrRuleNotFound               = notFound("rule_not_found")
 	ErrRuleInvalid                = invalid("rule_invalid")
+	ErrRuleCallerID               = invalid("rule_caller_id_invalid")
 	ErrPatternInvalid             = invalid("pattern_invalid")
 	ErrBlockNotFound              = notFound("blocked_number_not_found")
 	ErrRangeNotFound              = notFound("refused_range_not_found")
@@ -144,6 +145,7 @@ var Refusals = []error{
 	ErrDestinationInUse,
 	ErrRuleNotFound,
 	ErrRuleInvalid,
+	ErrRuleCallerID,
 	ErrPatternInvalid,
 	ErrBlockNotFound,
 	ErrRangeNotFound,
@@ -409,20 +411,34 @@ type InboundRule struct {
 
 // OutboundRule picks trunks for a dialled number.
 type OutboundRule struct {
-	ID           int64      `json:"id,string"`
-	DepartmentID *int64     `json:"department_id,string"`
-	Position     int        `json:"position"`
-	Name         string     `json:"name"`
-	Prefix       string     `json:"prefix"`
-	MinLength    int        `json:"min_length"`
-	MaxLength    int        `json:"max_length"`
-	Extensions   string     `json:"extensions"`
-	StripDigits  int        `json:"strip_digits"`
-	Prepend      string     `json:"prepend"`
-	TrunkIDs     []string   `json:"trunk_ids"`
-	CreatedAt    httpx.Time `json:"created_at"`
-	UpdatedAt    httpx.Time `json:"updated_at"`
+	ID           int64    `json:"id,string"`
+	DepartmentID *int64   `json:"department_id,string"`
+	Position     int      `json:"position"`
+	Name         string   `json:"name"`
+	Prefix       string   `json:"prefix"`
+	MinLength    int      `json:"min_length"`
+	MaxLength    int      `json:"max_length"`
+	Extensions   string   `json:"extensions"`
+	StripDigits  int      `json:"strip_digits"`
+	Prepend      string   `json:"prepend"`
+	TrunkIDs     []string `json:"trunk_ids"`
+	// Shows is what the rule's calls show (#346): ShowsExtension,
+	// ShowsMain or ShowsNumber with the number (E.164) in CallerID.
+	Shows     string     `json:"shows"`
+	CallerID  string     `json:"caller_id"`
+	CreatedAt httpx.Time `json:"created_at"`
+	UpdatedAt httpx.Time `json:"updated_at"`
 }
+
+// What the calls of an outbound rule show (OutboundRule.Shows): the
+// extension's own number where the line has it, else the line's main
+// number; the main number of the line that takes the call; or the rule's
+// own number.
+const (
+	ShowsExtension = "extension"
+	ShowsMain      = "main"
+	ShowsNumber    = "number"
+)
 
 // BlockedNumber is a number or pattern that may not call in, be called,
 // or both.

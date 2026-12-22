@@ -7468,7 +7468,7 @@
           "name": "trunks",
           "in": "body",
           "type": "list",
-          "help": "the trunks' ids, tried in order",
+          "help": "the trunks' ids, tried in order; a bridge as b and its id",
           "field": "trunk_ids",
           "required": true
         },
@@ -7523,6 +7523,19 @@
           "in": "body",
           "type": "string",
           "help": "digits put before the number"
+        },
+        {
+          "name": "shows",
+          "in": "body",
+          "type": "string",
+          "help": "what the calls show: extension (its own number), main (the line's main number) or number (--caller-id)"
+        },
+        {
+          "name": "caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "with --shows number: a number of one of the rule's lines, like +493023125000",
+          "field": "caller_id"
         }
       ],
       "examples": [
@@ -7637,7 +7650,7 @@
           "name": "trunks",
           "in": "body",
           "type": "list",
-          "help": "the trunks' ids, tried in order",
+          "help": "the trunks' ids, tried in order; a bridge as b and its id",
           "field": "trunk_ids"
         },
         {
@@ -7691,6 +7704,19 @@
           "in": "body",
           "type": "string",
           "help": "digits put before the number"
+        },
+        {
+          "name": "shows",
+          "in": "body",
+          "type": "string",
+          "help": "what the calls show: extension (its own number), main (the line's main number) or number (--caller-id)"
+        },
+        {
+          "name": "caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "with --shows number: a number of one of the rule's lines, like +493023125000",
+          "field": "caller_id"
         }
       ],
       "examples": [
@@ -17478,6 +17504,13 @@
           "help": "false sends no calls to the other side"
         },
         {
+          "name": "outside-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "true lets the other side place outside calls over this server's lines",
+          "field": "outside_calls"
+        },
+        {
           "name": "host",
           "in": "body",
           "type": "string",
@@ -17601,6 +17634,13 @@
           "in": "body",
           "type": "bool",
           "help": "false sends no calls to the other side"
+        },
+        {
+          "name": "outside-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "true lets the other side place outside calls over this server's lines",
+          "field": "outside_calls"
         }
       ],
       "examples": [
@@ -17699,6 +17739,13 @@
           "in": "body",
           "type": "bool",
           "help": "false sends no calls to the other side"
+        },
+        {
+          "name": "outside-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "true lets the other side place outside calls over this server's lines",
+          "field": "outside_calls"
         },
         {
           "name": "host",

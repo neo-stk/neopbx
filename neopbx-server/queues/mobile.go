@@ -111,7 +111,7 @@ func (a *waitApp) mobileEvent(c *engine.Call, ext string, mo *mobileOffer, leg *
 	m, cl := a.m, a.cl
 	if leg.Gone {
 		mo.leg = nil
-		if leg.State != engine.LegUp && engine.Failover(leg.Cause, leg.DialStatus) && m.dialMobile(c, mo) {
+		if leg.State != engine.LegUp && leg.Failover() && m.dialMobile(c, mo) {
 			return
 		}
 		delete(cl.mobiles, ext)

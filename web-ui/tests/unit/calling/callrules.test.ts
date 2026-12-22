@@ -19,7 +19,9 @@ import {
 	patternOk,
 	prefixOk,
 	ruleChanges,
+	shownNumbers,
 	ruleConditions,
+	ruleRoutes,
 	skippedKey
 } from '../../../src/lib/callrules/callrules.ts';
 import { setStrings, t } from '#lib/i18n/i18n.svelte.ts';
@@ -60,6 +62,36 @@ describe('a rule in words', () => {
 			['takes off 1 digits', 'puts 0049 in front']
 		);
 		expect(ruleChanges({ ...rule, strip_digits: 0, prepend: '' })).toEqual([]);
+		const says = (r: object) => ruleChanges({ ...rule, ...r }).map((c) => t(c.key, c.values));
+		expect(says({ shows: 'main' })).toEqual(["shows the trunk's main number"]);
+		expect(says({ shows: 'number', caller_id: '+493023125000' })).toEqual(['shows +493023125000']);
+	});
+
+	test('names a bridge as b and its id, after the lines', () => {
+		const on = { enabled: true };
+		expect(
+			ruleRoutes([{ id: '1', name: 'Main line', ...on }], [{ id: '1', name: 'Hamburg office', ...on }])
+		).toEqual([
+			{ id: '1', name: 'Main line', enabled: true },
+			{ id: 'b1', name: 'Hamburg office (bridge)', enabled: true }
+		]);
+	});
+
+	test("offers the numbers of the lines, without another department's", () => {
+		const trunks = [
+			{ id: '1', name: 'Main line', main_number: '+493023125000' },
+			{ id: '2', name: 'Backup', main_number: '' }
+		];
+		const dids = [
+			{ number: '+493023125000', trunk_id: '1', department_id: '1' },
+			{ number: '+493023125001', trunk_id: '1', department_id: '1' },
+			{ number: '+493023125100', trunk_id: '2', department_id: '3' }
+		];
+		const numbers = (ids: string[], dept: string) =>
+			shownNumbers(ids, dept, trunks, dids).map((n) => n.number);
+		expect(numbers(['2', '1'], '')).toEqual(['+493023125100', '+493023125000', '+493023125001']);
+		expect(numbers(['1'], '')).toEqual(['+493023125000', '+493023125001']);
+		expect(numbers(['1', '2'], '3')).toEqual(['+493023125100']);
 	});
 
 	test('every decision and skip reason of the engine has its words', () => {
@@ -77,7 +109,7 @@ describe('a rule in words', () => {
 		expect(Object.keys(DECISION).sort()).toEqual([...kinds].sort());
 		for (const k of kinds) expect(t(decision(k).key)).not.toBe(decision(k).key);
 		expect(decision('something_new').key).toBe('callrules.decision_unknown');
-		for (const r of ['disabled', 'outbound_off', 'not_assigned', 'unknown_trunk', 'cannot_hide'])
+		for (const r of ['disabled', 'outbound_off', 'not_assigned', 'unknown_trunk', 'cannot_hide', 'help_line'])
 			expect(t(skippedKey(r))).not.toBe(SKIPPED[r]);
 		expect(t(KIND_KEY.extension!)).toBe('Extension');
 		// Every destination kind the server registers has its name, not its raw kind
