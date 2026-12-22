@@ -67,8 +67,9 @@ const (
 )
 
 // dialOutPIN is the shortest PIN that lets a caller from outside call out
-// of the menu. The lockout allows some hundred tries a day, enough to find
-// a PIN of four digits and make calls on the company's bill.
+// of the menu. The lockouts leave a caller who keeps trying a few thousand
+// tries a year, enough to find a PIN of four digits and make calls on the
+// company's bill.
 const dialOutPIN = 6
 
 // menu is the dial-in menu: the caller logs in to a box with its number
@@ -198,7 +199,12 @@ func (m *menu) silence(c *engine.Call, again func(c *engine.Call)) {
 
 func (m *menu) askPIN(c *engine.Call) {
 	m.ask(c, MaxPINLength, true, entryWait, func(c *engine.Call, pin string) {
-		boxID := m.box.ID
+		boxID, caller := m.box.ID, triesOf(c)
+		if !m.s.tries.take(caller, m.s.o.Now()) {
+			c.Logger().Warn("voicemail refuses a caller who entered too many wrong PINs")
+			m.say(c, func(c *engine.Call) { c.End(OutcomeVoicemail, engine.EndedBySystem, asterisk.CauseNormal) }, say("general.too_many_attempts"))
+			return
+		}
 		var res pinResult
 		m.s.background(c, 5*time.Second, func(ctx context.Context) error {
 			var err error
@@ -212,6 +218,7 @@ func (m *menu) askPIN(c *engine.Call) {
 			case res == pinLocked:
 				m.end(c, say("voicemail.locked"))
 			case res == pinOK:
+				m.s.tries.giveBack(caller)
 				m.pinLen = len(pin)
 				m.loggedIn(c)
 			default:
@@ -608,6 +615,10 @@ func (m *menu) auditCall(c *engine.Call, action string, extra map[string]any) {
 	details := map[string]any{"from": m.callBackFrom(), "call_id": c.Record().ID, "by": "phone"}
 	if m.callerExt != 0 {
 		details["caller_extension_id"] = idText(m.callerExt)
+	} else if n := c.Record().From.Number; n != "" {
+		details["caller_number"] = n
+	} else {
+		details["caller_hidden"] = true
 	}
 	for k, v := range extra {
 		details[k] = v
@@ -653,11 +664,15 @@ func (m *menu) askNumber(c *engine.Call) {
 
 // dialOut places the call as the extension would dial it: its barring, the
 // block lists, the refused ranges and countries, its outbound rules and its
-// limits. At a phone of this system an emergency number goes out as if the
-// phone had dialled it. From anywhere else neither an emergency number nor
-// a help line is called: the service would see the company's address and
-// number for a person who is somewhere else.
+// limits. At a phone of this system an emergency number goes out as if that
+// phone had dialled it, whoever opened the box and from wherever the call
+// came. From outside neither an emergency number nor a help line is called:
+// the service would see the company's address and number for a person who
+// is somewhere else.
 func (m *menu) dialOut(c *engine.Call, number string) {
+	if m.emergencyHere(c, number) {
+		return
+	}
 	if !m.dialOutAllowed(c) {
 		m.dialOutRefused(c, "not_allowed", say("error.no_permission"))
 		return
@@ -667,28 +682,58 @@ func (m *menu) dialOut(c *engine.Call, number string) {
 	if inside {
 		dev = m.callerDev
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	u, err := c.Directory().Extension(ctx, idText(extID))
-	cancel()
+	u, err := m.extension(c, idText(extID))
 	if err != nil {
-		u = engine.Extension{ID: idText(extID)}
+		m.dialOutRefused(c, "not_reachable", say("error.call_failed"))
+		return
 	}
 	read, known := c.ReadNumber(dev, u, number)
 	switch {
-	case inside && read.Emergency:
-	case err != nil || !known:
+	case !known:
 		m.dialOutRefused(c, "not_reachable", say("error.call_failed"))
 		return
-	case !inside && read.Emergency:
+	case read.Emergency:
 		m.dialOutRefused(c, "emergency", say("voicemail.dial_emergency"))
 		return
 	case !inside && read.HelpLine:
 		m.dialOutRefused(c, "not_allowed", say("error.no_permission"))
 		return
 	}
-	// The entry holds no number: the call log has it, except a help
-	// line's, which nothing keeps (P86).
-	m.auditCall(c, "voicemail.dial_out", map[string]any{"as_extension_id": idText(extID)})
+	m.placeDialOut(c, dev, u, number)
+}
+
+// emergencyHere places an emergency number entered at a phone of this
+// system as that phone's own emergency call, with its place and its number.
+// Without data to read the number with, the call goes the same way, to the
+// failsafe, as a number dialled on the phone does.
+func (m *menu) emergencyHere(c *engine.Call, number string) bool {
+	line := c.LineExtensionID()
+	if line == "" {
+		return false
+	}
+	dev := c.Caller().Device
+	u, err := m.extension(c, line)
+	if err != nil {
+		u = engine.Extension{ID: line}
+	}
+	if read, known := c.ReadNumber(dev, u, number); known && !read.Emergency {
+		return false
+	}
+	m.placeDialOut(c, dev, u, number)
+	return true
+}
+
+func (m *menu) extension(c *engine.Call, id string) (engine.Extension, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return c.Directory().Extension(ctx, id)
+}
+
+// placeDialOut dials the number as u from dev. The audit entry holds no
+// dialled number: the call log has it, except a help line's, which nothing
+// keeps (P86).
+func (m *menu) placeDialOut(c *engine.Call, dev engine.Device, u engine.Extension, number string) {
+	m.auditCall(c, "voicemail.dial_out", map[string]any{"as_extension_id": u.ID})
 	m.stop(c)
 	c.EndSegment("dial_out")
 	c.DialAs(dev, u, number)

@@ -1,8 +1,11 @@
 package voicemail
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,6 +28,7 @@ type dialOutOffice struct {
 	b1      *fake.Phone
 	carrier *fake.Phone
 	routing *engine.Routing
+	source  *routingSource
 }
 
 func newDialOutOffice(t *testing.T, pin string) *dialOutOffice {
@@ -38,8 +42,8 @@ func newDialOutOffice(t *testing.T, pin string) *dialOutOffice {
 		CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational}},
 		Outbound: []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}},
 		DIDs:     map[string]engine.DID{menuDID: {Number: menuDID, TrunkID: "1", DepartmentID: "1", Destination: engine.Ref{Kind: KindMenu, ID: "1"}}}}
-	o := &dialOutOffice{routing: r}
-	o.harness = newHarnessWith(t, func(c *engine.Config) { c.Routing = engine.StaticRouting{R: r} })
+	o := &dialOutOffice{routing: r, source: &routingSource{r: r}}
+	o.harness = newHarnessWith(t, func(c *engine.Config) { c.Routing, c.Directory = o.source, menuNumber{c.Directory} })
 	o.bob, o.b1 = o.extension("202", "Bob Example", "b1", fake.Behaviour{})
 	o.setPIN(o.box(o.bob), pin)
 	o.carrier = o.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
@@ -208,5 +212,131 @@ func TestAnEmergencyNumberInTheMenuOfTheOwnPhoneIsAnEmergencyCall(t *testing.T) 
 	recs, err := o.eng.Calls(t.Context())
 	if err != nil || len(recs) != 1 || recs[0].Direction != engine.DirectionEmergency {
 		t.Fatalf("the call is no emergency call: %+v %v", recs, err)
+	}
+}
+
+// TestNoHelpLineFromOutsideAfterAnOutsideLine: a rule that takes a prefix
+// off the number does not open a help line, or an emergency number, to a
+// caller from outside.
+func TestNoHelpLineFromOutsideAfterAnOutsideLine(t *testing.T) {
+	for _, number := range []string{"9116123", "0049116123", "9112"} {
+		t.Run(number, func(t *testing.T) {
+			o := newDialOutOffice(t, "482615")
+			o.routing.Outbound = []engine.OutboundRule{{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{"1"}}, {ID: "r1", TrunkIDs: []string{"1"}}}
+			o.allow()
+			o.fromOutside("482615")
+			o.dtmf(o.carrier, keyDialOut+number+"#")
+			o.advance(2 * time.Second)
+			if d := o.dialled(); len(d) != 0 {
+				t.Fatalf("the line was asked to call %v", d)
+			}
+			if !o.audited("voicemail.dial_out_refused") {
+				t.Error("the refusal is not in the audit log")
+			}
+		})
+	}
+}
+
+// TestTheAuditEntryNamesTheCallerFromOutside, and says so when they hide
+// their number.
+func TestTheAuditEntryNamesTheCallerFromOutside(t *testing.T) {
+	o := newDialOutOffice(t, "482615")
+	o.allow()
+	o.fromOutside("482615")
+	o.dtmf(o.carrier, keyDialOut+dialledOut+"#")
+	if d := o.auditDetails("voicemail.dial_out"); d["caller_number"] != "+493023125017" {
+		t.Errorf("the audit entry says %v", d)
+	}
+}
+
+// TestAnEmergencyNumberInTheMenuAlwaysGoesOutFromAPhone: Alice's phone
+// reached the menu by a transfer, where nothing else is dialled, and 112
+// goes out as her phone's emergency call.
+func TestAnEmergencyNumberInTheMenuAlwaysGoesOutFromAPhone(t *testing.T) {
+	o := newDialOutOffice(t, "482615")
+	o.routing.Emergency = engine.EmergencyRoute{TrunkID: "1"}
+	o.allow()
+	alice, a1 := o.extension("201", "Alice Example", "a1", fake.Behaviour{})
+	o.b1.Dial("201")
+	o.sync()
+	if !a1.Answer() {
+		t.Fatal("Alice's phone did not ring")
+	}
+	o.sync()
+	calls, err := o.eng.Calls(t.Context())
+	if err != nil || len(calls) != 1 {
+		t.Fatalf("calls %v %v", calls, err)
+	}
+	if err := o.eng.Transfer(t.Context(), calls[0].ID, idText(o.bob.id), "880"); err != nil {
+		t.Fatal(err)
+	}
+	o.sync()
+	o.dtmf(a1, "202#482615#"+keyDialOut+"112#")
+	o.advance(2 * time.Second)
+	if d := o.dialled(); len(d) != 1 || d[0] != "112" {
+		t.Fatalf("the line was asked to call %v: %v", d, o.ast.Actions())
+	}
+	if d := o.auditDetails("voicemail.dial_out"); d["as_extension_id"] != idText(alice.id) {
+		t.Errorf("the call is not Alice's: %v", d)
+	}
+}
+
+// TestAnEmergencyNumberInTheMenuWithoutRoutingData goes to the failsafe,
+// as one dialled on the phone does.
+func TestAnEmergencyNumberInTheMenuWithoutRoutingData(t *testing.T) {
+	o := newDialOutOffice(t, "482615")
+	o.allow()
+	o.b1.Dial("*97")
+	o.sync()
+	o.dtmf(o.b1, keyDialOut)
+	o.source.gone.Store(true)
+	o.dtmf(o.b1, "112#")
+	o.advance(time.Second)
+	if n := o.ast.Count("continue"); n != 1 {
+		t.Fatalf("the failsafe did not get the call: %v", o.ast.Actions())
+	}
+}
+
+// routingSource gives the office's routing data until gone is set.
+type routingSource struct {
+	r    *engine.Routing
+	gone atomic.Bool
+}
+
+func (s *routingSource) Routing(context.Context) (*engine.Routing, error) {
+	if s.gone.Load() {
+		return nil, errors.New("the database cannot be read")
+	}
+	return s.r, nil
+}
+
+// TestAnEmergencyCallFromTheMenuLooksLikeADirectOne: with the number of the
+// place the phone is at, and over the same line.
+func TestAnEmergencyCallFromTheMenuLooksLikeADirectOne(t *testing.T) {
+	o := newDialOutOffice(t, "482615")
+	o.routing.Emergency = engine.EmergencyRoute{TrunkID: "1"}
+	o.routing.Trunks["1"] = func(t engine.Trunk) engine.Trunk {
+		t.Numbers = append(t.Numbers, "+493023125040")
+		return t
+	}(o.routing.Trunks["1"])
+	o.allow()
+	o.dir.AddDevice(engine.Device{ID: "b1", ExtensionID: idText(o.bob.id), Name: "Bob Example", AtSite: true, SiteEmergencyCallerID: "+493023125040"})
+	call := func(keys func()) {
+		t.Helper()
+		keys()
+		o.advance(2 * time.Second)
+		o.b1.HangUp()
+		o.sync()
+	}
+	call(func() { o.b1.Dial("112"); o.sync() })
+	call(func() { o.b1.Dial("*97"); o.sync(); o.dtmf(o.b1, keyDialOut+"112#") })
+	recs := o.journal.All()
+	if len(recs) != 2 {
+		t.Fatalf("%d calls", len(recs))
+	}
+	for _, r := range recs {
+		if !r.Emergency || r.TrunkID != "1" || r.CallerIDPresented != "+493023125040" || r.From.DeviceID != "b1" || r.To.Number != "112" {
+			t.Errorf("the emergency call: %+v", r)
+		}
 	}
 }
