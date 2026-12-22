@@ -43,4 +43,6 @@ net.dhcp.c.ntp = 1
 log.method = both
 log.server = {{v .LogServer}}
 log.protocol = {{.LogProtocol}}
+{{- else if .SyslogOff}}
+log.method = local
 {{- end}}

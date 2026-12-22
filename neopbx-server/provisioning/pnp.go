@@ -3,14 +3,17 @@ package provisioning
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +47,8 @@ type PnPPhone struct {
 	Firmware string
 	Address  string
 	At       time.Time
+	// since is when the phone came onto the list
+	since time.Time
 }
 
 // PnP answers SIP PnP and remembers who asked.
@@ -69,7 +74,9 @@ type PnP struct {
 // make up its MAC address, so it holds pnpMax phones, pnpPerAddress of one
 // sender, and forgets a phone after pnpKeep. When it is full, the sender
 // with the most entries loses its oldest, so a flood pushes out itself and
-// not the phones of others.
+// not the phones of others. When every sender has one entry, the first
+// half of the list stays and the oldest of the later half goes: the phones
+// that were there first are kept, and a new phone is always listed.
 const (
 	pnpMax        = 500
 	pnpPerAddress = 16
@@ -167,6 +174,10 @@ func (p *PnP) remember(ph PnPPhone) {
 	}
 	p.expire()
 	ph.Vendor, ph.Model, ph.Firmware = pnpClean(ph.Vendor), pnpClean(ph.Model), pnpClean(ph.Firmware)
+	ph.since = ph.At
+	if old, ok := p.seen[ph.MAC]; ok {
+		ph.since = old.since
+	}
 	p.seen[ph.MAC] = ph
 	from := map[string]int{}
 	for _, x := range p.seen {
@@ -178,9 +189,16 @@ func (p *PnP) remember(ph PnPPhone) {
 	} else if len(p.seen) > pnpMax {
 		loses = ph.Address
 		for address, n := range from {
-			if n > from[loses] || n == from[loses] && loses != ph.Address && address < loses {
+			if n > from[loses] || n == from[loses] && address < loses {
 				loses = address
 			}
+		}
+		if from[loses] == 1 {
+			macs := slices.SortedFunc(maps.Keys(p.seen), func(a, b string) int {
+				return cmp.Or(p.seen[a].since.Compare(p.seen[b].since), cmp.Compare(a, b))
+			})
+			delete(p.seen, macs[pnpMax/2])
+			return
 		}
 	}
 	if loses == "" {

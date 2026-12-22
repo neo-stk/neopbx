@@ -238,6 +238,16 @@
 - While the server is down, a call the fallback number forwards back is busy instead of going out again and
   again (#111).
 - A call to a help line no longer names the outbound rule it took, which could give the number away.
+- A search in the phonebook and the list of numbers takes digits for a phone number only when no letters
+  were typed with them: a name like `ezb2f6` no longer finds a number with 26 in it. The list of numbers
+  finds `030 2312` as the phonebook does, and the web caller's search finds `030.2312` (#2750).
+- A log server or phone book removed from a phone's settings is switched off on the phone; one typed on the
+  phone itself is gone after its next fetch. Saving the phone's sheet keeps a log level and a phone book
+  interval the form cannot show exactly, and a new phone is listed under **Found on the network** also
+  while made-up ones fill the list (#2744).
+- Android: Answer and Decline on the incoming call screen act at once instead of waiting for Android to
+  deliver a message, which could take seconds. A call that ends just as somebody taps Answer on a locked
+  phone no longer asks for the PIN (#2735).
 - While somebody is on an emergency call, every call to them takes their busy rule instead of ringing, also
   a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
   else still rings (#2697).

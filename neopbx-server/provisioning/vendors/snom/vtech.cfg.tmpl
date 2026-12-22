@@ -50,6 +50,8 @@ network.lldp_med.enable = {{if .Network.LLDP}}1{{else}}0{{end}}
 log.syslog_enable = 1
 log.syslog_server_address = {{t .Syslog}}
 log.syslog_server_port = {{.SyslogPort}}
+{{- else if not .SyslogUnresolved}}
+log.syslog_enable = 0
 {{- end}}
 {{- range .Accounts}}
 
