@@ -3,8 +3,10 @@ package console
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -70,7 +72,11 @@ func TestSeveralRecordingsAreDeletedAndDownloadedByTheirDepartments(t *testing.T
 		if got := entries("recording.downloaded"); len(got) != 2 || !got[s1] || !got[s2] {
 			t.Errorf("audit entries of the download: %v", got)
 		}
-		for _, q := range []string{"", s1 + "," + s1, strings.Repeat("a,", 200) + "a"} {
+		many := make([]string, 201)
+		for i := range many {
+			many[i] = strconv.Itoa(i)
+		}
+		for _, q := range []string{"", s1 + "," + s1, strings.Join(many, ",")} {
 			if a := mara.do("GET", "/api/recordings/download?ids="+q, nil); a.code() != "recordings_choice_invalid" {
 				t.Errorf("ids %.40q: %d %s", q, a.status, a.raw)
 			}
@@ -116,6 +122,49 @@ func TestSeveralRecordingsAreDeletedAndDownloadedByTheirDepartments(t *testing.T
 		}
 		if got := entries("recording.deleted"); len(got) != 3 || got[m1] {
 			t.Errorf("audit entries of the deletes: %v", got)
+		}
+	})
+}
+
+// Hearing a recording is not the right to delete it: a person who reaches
+// two departments and may delete in one of them deletes there only, by id
+// and by filter. A ZIP file is refused before anything is read when it
+// would be too large.
+func TestSeveralRecordingsAreDeletedOnlyWhereThePersonMayDelete(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		sales := s.department(owner, "Sales")
+		mara := s.addUser(owner, "mara", sales, "manager")
+		owner.stepUp(ownerPassword)
+		owner.do("POST", "/api/roles", map[string]any{"key": "listener", "name": "Listener", "base_role": "user",
+			"permissions": []string{"recording.view"}}).want(t, 201, "role")
+		if _, err := db.Exec(context.Background(), `INSERT INTO memberships (account_id, department_id, role, created_at) VALUES (?, ?, 'listener', '2026-12-05T08:00:00.000Z')`, mara, main); err != nil {
+			t.Fatal(err)
+		}
+		c := s.login("mara", "mara-password", "192.0.2.174")
+		const own, heard = "00000000000000e1", "00000000000000e2"
+		addRecording(t, s, own, sales)
+		file := addRecording(t, s, heard, main)
+		c.do("GET", "/api/recordings/"+heard, nil).want(t, 200, "the recording she may only hear")
+
+		got := c.do("POST", "/api/recordings/delete", map[string]any{"ids": []string{heard}}).want(t, 200, "by id").data()
+		if got["deleted"] != 0.0 || got["items"].([]any)[0].(map[string]any)["result"] != "forbidden" {
+			t.Errorf("by id: %v", got)
+		}
+		if _, err := db.Exec(context.Background(), `UPDATE recordings SET size_bytes = ? WHERE id = ?`, int64(2)<<30, heard); err != nil {
+			t.Fatal(err)
+		}
+		if a := c.do("GET", "/api/recordings/download?ids="+own+","+heard, nil); a.status != 413 || a.code() != "recordings_too_large" {
+			t.Errorf("a ZIP file of more than 2 GiB: %d %.200s", a.status, a.raw)
+		}
+		got = c.do("POST", "/api/recordings/delete", map[string]any{"direction": "inbound", "to": "2026-12-06T00:00:00.000Z"}).want(t, 200, "by filter").data()
+		if got["matched"] != 1.0 || got["deleted"] != 1.0 {
+			t.Errorf("by filter: %v", got)
+		}
+		if _, err := os.Stat(file); err != nil {
+			t.Errorf("the recording she may only hear: %v", err)
 		}
 	})
 }
