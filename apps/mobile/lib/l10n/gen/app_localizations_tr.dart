@@ -2783,7 +2783,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Rahatsız etmeyin hiçbir cihazı çaldırmaz. Aramalar aşağıdaki kuralların söylediği yere gider ya da sona erer.';
+      'Rahatsız etmeyin hiçbir cihazı çaldırmaz. Aramalar aşağıdaki kuralların söylediği yere gider ya da sona erer. Acil aramadan sonraki bir saat boyunca dışarıdan gelen aramalar yine de çalar, çünkü acil servis geri arıyor olabilir.';
 
   @override
   String get forwardingDuration => 'Ne kadar süreyle';

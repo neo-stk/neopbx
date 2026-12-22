@@ -52,10 +52,36 @@ Each extension has a profile per status; a status without one has the defaults o
 | `ring_devices` | Ring the extension's devices; off sends every call to the no-answer rule at once. Do not disturb never rings them | on, off for `dnd` |
 | `ring_mobile` | Ring the mobile number together with the devices; a queue that rings mobiles does too ([queues.md](queues.md)) | off |
 | `accept_multiple_calls` | Ring while the extension is on a call (call waiting); off takes the busy rule | on, off for `dnd` |
-| `push` | The apps get a push for incoming calls | on, off for `dnd` |
+| `push` | A call wakes the sleeping phone app and reaches browsers without an open tab (below) | on, off for `dnd` |
 | `ignore_ring_group_calls` | Ring groups leave the extension out (do not disturb always does) | off |
 | `queues` | What a change to this status does to queue logins: `keep`, `log_in`, `log_out` (see below) | `keep`, `log_out` for `away` and `dnd` |
 | `forward` | The rules: `no_answer`, `busy`, `unregistered`, each with a target for `internal` and for `external` callers | none |
+
+With `push` off a call leaves the person's sleeping phone app and closed browsers out, whether it
+comes to the person, to a ring group or to a queue; devices that are connected ring as before. The
+call engine asks `forwarding.PushOff` before it offers a device a wake (`engine.Config.PushOff`), and
+the browser pushes ask the same (`webpush.Notifier.SetPushOff`). A call that may be the emergency
+service calling back is never kept away (next section).
+
+### A call-back after an emergency call
+
+For 60 minutes after an emergency call, an outside call to its department may be the emergency
+service calling back (`engine.Call.MayBeCallBack`, the rule of the longest incoming call, #2581).
+When the emergency call showed the server's emergency number or a line's main number, every outside
+call to anyone counts. The time runs from the end of the emergency call, and a call that came in
+within it stays a call-back however long it waits or whoever it is handed to, also joined into
+another call, until its outside caller leaves: what goes on without them is an ordinary call.
+
+Such a call rings every device of the person, whatever they set: do not disturb, a status that rings
+no device, push off, no second call and the exceptions do not hold it back, as an extension's call,
+as a member of a ring group ([ring-groups.md](ring-groups.md)) and as a person someone adds to the
+call ([transfers.md](transfers.md)). A ring group still passes a member who is in a call. The mobile
+number follows the status as ever. After the ring time the no-answer rule takes the call as any other.
+
+The catch: nobody can tell the emergency service from any other caller, so for that hour every
+outside call to the department, or to everyone, rings through do not disturb. Calls between
+colleagues do not. Queues keep to their agents' log-ins: do not disturb logs an agent out by default,
+and a logged-out agent is not rung for a call-back either ([queues.md](queues.md)).
 
 A target is a destination `{kind, id}`. The kinds are those of `calling.Kinds` (now `extension`),
 and three this part adds:
@@ -98,6 +124,9 @@ still end. The test stack sets it, so a run gives the same answers at every hour
 `forwarding.Register` replaces the `extension` resolver of `engine.Destinations`, so every way a
 call reaches an extension (a dialled number, a DID, an inbound rule, a trunk's default, another
 forward) rings it by its status:
+
+A call that may be the emergency service calling back skips steps 1 and 3 and rings the devices in step 4
+whatever the status says.
 
 1. The exceptions, in order. The first that matches forwards the call (segment `forward`, result
    `exception`).
@@ -250,7 +279,6 @@ neopbx dial-codes set 3 --code "*78"
 - **Ring groups** ask `State.IgnoresRingGroups(now)` before they ring a member.
 - **Queues** read `Profile.Queues` of the new status on `extension_status_changed` and log the agent
   in or out.
-- **Apps** read `Profile.Push` before they send a push.
 - **Voicemail** registers its destination kind; it is then a target of rules and exceptions at once.
 - **Office hours** add hours that follow the department (exceptions and the schedule have their own
   days and times now).

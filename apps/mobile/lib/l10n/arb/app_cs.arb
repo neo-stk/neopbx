@@ -818,7 +818,7 @@
   "forwardingDid": "Volané číslo",
   "forwardingDidHint": "Jen hovory na toto číslo. Prázdné pro každý hovor.",
   "forwardingDidLine": "Na {number}",
-  "forwardingDndNote": "Nerušit nenechá vyzvánět žádné zařízení. Hovory jdou tam, kam říkají pravidla níže, nebo skončí.",
+  "forwardingDndNote": "Nerušit nenechá vyzvánět žádné zařízení. Hovory jdou tam, kam říkají pravidla níže, nebo skončí. Hodinu po tísňovém volání hovory zvenčí přesto zvoní, protože může volat zpět tísňová linka.",
   "forwardingDuration": "Na jak dlouho",
   "forwardingDurationHint": "Potom se stav vrátí na předchozí.",
   "forwardingDurationNone": "Dokud ho nezměním",

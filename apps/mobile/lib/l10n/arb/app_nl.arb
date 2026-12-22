@@ -818,7 +818,7 @@
   "forwardingDid": "Gebeld nummer",
   "forwardingDidHint": "Alleen gesprekken naar dit nummer. Leeg voor elk gesprek.",
   "forwardingDidLine": "Naar {number}",
-  "forwardingDndNote": "Niet storen laat geen enkel apparaat bellen. Gesprekken gaan waar de regels hieronder zeggen, of eindigen.",
+  "forwardingDndNote": "Niet storen laat geen enkel apparaat bellen. Gesprekken gaan waar de regels hieronder zeggen, of eindigen. Tot een uur na een noodoproep gaan gesprekken van buiten toch over, omdat de meldkamer kan terugbellen.",
   "forwardingDuration": "Hoe lang",
   "forwardingDurationHint": "Daarna gaat de status terug naar de vorige.",
   "forwardingDurationNone": "Tot ik hem verander",

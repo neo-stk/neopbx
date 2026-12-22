@@ -130,6 +130,7 @@
       "devices": 0,
       "emergency_caller_id": "",
       "enabled": true,
+      "hide_in_phonebook": false,
       "id": "{ext}",
       "name": "Contract desk",
       "number": "250",

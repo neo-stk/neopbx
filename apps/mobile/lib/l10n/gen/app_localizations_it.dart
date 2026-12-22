@@ -2795,7 +2795,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Non disturbare non fa squillare nessun dispositivo. Le chiamate vanno dove dicono le regole qui sotto, o terminano.';
+      'Non disturbare non fa squillare nessun dispositivo. Le chiamate vanno dove dicono le regole qui sotto, o terminano. Per un\'ora dopo una chiamata di emergenza le chiamate dall\'esterno squillano comunque, perché potrebbero richiamare i soccorsi.';
 
   @override
   String get forwardingDuration => 'Per quanto tempo';

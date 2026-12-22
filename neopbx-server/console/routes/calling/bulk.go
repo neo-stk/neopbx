@@ -35,21 +35,22 @@ func refusal(err error, field string) error {
 
 // bulkUpdateExtensions changes several extensions at once (EXT-42, #330):
 // the department, whether they are on, the outside calls, whether they
-// show their number, the ring time, what one status does with calls and
-// the voicemail greeting (#2630). All or nothing in one transaction, each
+// show their number, the ring time, whether directories list them, what one
+// status does with calls and the voicemail greeting (#2630). All or nothing in one transaction, each
 // extension saved as PATCH /api/extensions/{id} does, with one audit entry
 // that names everything that changed on it.
 // An extension the caller may not see refuses the request as one that does
 // not exist, one they see but may not change with 403.
 func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		IDs           []string `json:"ids"`
-		Check         bool     `json:"check"`
-		DepartmentID  *string  `json:"department_id"`
-		Enabled       *bool    `json:"enabled"`
-		OutboundCalls *string  `json:"outbound_calls"`
-		ShowNumber    *string  `json:"show_number"`
-		RingSeconds   *int     `json:"ring_seconds"`
+		IDs             []string `json:"ids"`
+		Check           bool     `json:"check"`
+		DepartmentID    *string  `json:"department_id"`
+		Enabled         *bool    `json:"enabled"`
+		OutboundCalls   *string  `json:"outbound_calls"`
+		ShowNumber      *string  `json:"show_number"`
+		RingSeconds     *int     `json:"ring_seconds"`
+		HideInPhonebook *bool    `json:"hide_in_phonebook"`
 		// Forwarding names a status and the parts of its profile that
 		// change; Greeting the greeting every box gets
 		Forwarding json.RawMessage `json:"forwarding"`
@@ -64,7 +65,7 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	change := extensionFields{DepartmentID: in.DepartmentID, Enabled: in.Enabled, OutboundCalls: in.OutboundCalls,
-		ShowNumber: in.ShowNumber, RingSeconds: in.RingSeconds}
+		ShowNumber: in.ShowNumber, RingSeconds: in.RingSeconds, HideInPhonebook: in.HideInPhonebook}
 	more, ok := h.bulkMore(w, r, in.Forwarding, in.Greeting, in.Check)
 	if !ok {
 		return

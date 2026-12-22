@@ -818,7 +818,7 @@
   "forwardingDid": "Número chamado",
   "forwardingDidHint": "Só chamadas para este número. Vazio para todas as chamadas.",
   "forwardingDidLine": "Para {number}",
-  "forwardingDndNote": "Não incomodar não faz tocar nenhum dispositivo. As chamadas vão para onde as regras abaixo dizem, ou terminam.",
+  "forwardingDndNote": "Não incomodar não faz tocar nenhum dispositivo. As chamadas vão para onde as regras abaixo dizem, ou terminam. Durante uma hora após uma chamada de emergência, as chamadas do exterior tocam na mesma, porque os serviços de emergência podem ligar de volta.",
   "forwardingDuration": "Durante quanto tempo",
   "forwardingDurationHint": "Depois deste tempo o status volta ao anterior.",
   "forwardingDurationNone": "Até eu o mudar",

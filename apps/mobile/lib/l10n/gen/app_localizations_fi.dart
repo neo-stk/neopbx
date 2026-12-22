@@ -2788,7 +2788,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Älä häiritse ei soita mitään laitetta. Puhelut menevät sinne, minne alla olevat säännöt sanovat, tai päättyvät.';
+      'Älä häiritse ei soita mitään laitetta. Puhelut menevät sinne, minne alla olevat säännöt sanovat, tai päättyvät. Tunnin ajan hätäpuhelun jälkeen ulkopuolelta tulevat puhelut soivat silti, koska hätäkeskus voi soittaa takaisin.';
 
   @override
   String get forwardingDuration => 'Kuinka kauan';

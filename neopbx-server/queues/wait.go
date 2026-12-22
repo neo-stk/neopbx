@@ -429,7 +429,11 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 	q := cl.q
 	if ext, ok := strings.CutPrefix(name, mobileTimer); ok {
 		// No key in time: the mobile leg goes, the devices ring on
+		mo := cl.mobiles[ext]
 		m.dropMobile(c, cl, ext, engine.LegNoAnswer)
+		if mo != nil {
+			m.mobileEnded(cl, ext, mo, engine.LegNoAnswer)
+		}
 		return
 	}
 	if len(name) > len(offerTimer) && name[:len(offerTimer)] == offerTimer {

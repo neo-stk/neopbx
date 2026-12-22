@@ -75,7 +75,7 @@ test.describe('owner shell, tabs, Settings, search, redirects and themes', () =>
 		await expect(h1).toBeVisible();
 
 		const tabs = page.getByRole('navigation', { name: 'People', exact: true });
-		await expect(tabs.getByRole('link')).toHaveText(['People', 'Departments', 'Roles']);
+		await expect(tabs.getByRole('link')).toHaveText(['People', 'Departments', 'Roles', 'Phonebook']);
 		await expect(tabs.getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
 
 		await tabs.getByRole('link', { name: 'Departments' }).click();

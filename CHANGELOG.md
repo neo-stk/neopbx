@@ -6,6 +6,12 @@
   help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
   country missing from the list has no emergency numbers here (#1858).
 - A server that changes its country now also refuses that country's premium numbers, once (#1858).
+- A phonebook page under Admin › People: the company phonebooks of every department, with search, add,
+  change, import, export and deleting several contacts at once (`POST /api/phonebook/delete`). Its
+  settings name a caller by the last 5 to 15 digits of the number and set the order of the lists (#401).
+- **Hide in the phonebook** on an extension leaves it out of the lists people pick colleagues from. It
+  can still be called (#401).
+- The web caller's dial pad says which number a call will show when an outbound rule sets it (#402).
 - A trunk can sign in once for its whole block of numbers (RFC 6140): Telekom DeutschlandLAN's **All
   numbers in one registration**, and **Register all numbers at once** (`bulk_registration`) on a trunk
   made by hand. Telekom trunks from before keep signing in for one number until you turn it on on the
@@ -44,6 +50,16 @@
   department or with the server's emergency number, which may be the call-back (#406, #2581).
 
 ### Changed
+- A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
+  queues no longer wake the phone app, and browsers without an open tab get no push. Until now only a
+  direct call to the phone app followed it, and do not disturb still sent pushes to browsers. The
+  emergency service calling back within an hour always gets through to them (#400).
+- For an hour after an emergency call, calls from outside to its department ring every device of a
+  person, also in do not disturb or a status that rings none, and as a ring group member, because it
+  may be the emergency service calling back. When the emergency call showed the server's or a line's
+  main number, that holds for everyone (#400).
+- A queue that rings agents' mobiles rings the mobile alone, once per offer, for an agent whose only
+  device is a phone app their status keeps out of calls (#400).
 - The templates of 1&1 Versatel, M-net, Placetel, fonial, sipgate and Vodafone Anlagen-Anschluss Plus
   follow the providers' current guides. Placetel gets the caller's number in P-Preferred-Identity,
   fonial numbers as E.164 with the called number read from To, Vodafone its domain in From, and M-net an
@@ -182,6 +198,8 @@
   never from one that is only suspended (#2660).
 - New SIP passwords on Rooms and doors asks for the password when it has to; until now the button did
   nothing then (#331).
+- A call that may be the emergency service calling back, joined into a colleague's call, was ended by
+  the longest internal call. It is not any more (#2581).
 - After Asterisk stalled, the server could take a connection attempt that it or its former process
   had given up for another server and stay away for 30 seconds, while calls took the failsafe. It now
   connects again at once when nobody holds the connection (#2520).

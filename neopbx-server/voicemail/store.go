@@ -320,7 +320,7 @@ func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope
 			args = append(args, ownExtensionID, ownExtensionID)
 		}
 	}
-	cond := "b.enabled = 1 AND (b.extension_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
+	cond := "b.enabled = 1 AND (b.extension_id IS NOT NULL OR b.kind = 'shared') AND COALESCE(e.hide_in_phonebook, 0) = 0 AND " + scoped
 	if source != nil {
 		cond += " AND b.id <> ?"
 		args = append(args, source.ID)

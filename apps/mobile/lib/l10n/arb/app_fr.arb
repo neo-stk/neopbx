@@ -818,7 +818,7 @@
   "forwardingDid": "Numéro appelé",
   "forwardingDidHint": "Seulement les appels vers ce numéro. Vide pour tous les appels.",
   "forwardingDidLine": "Vers {number}",
-  "forwardingDndNote": "Ne pas déranger ne fait sonner aucun appareil. Les appels vont là où les règles ci-dessous l'indiquent, ou se terminent.",
+  "forwardingDndNote": "Ne pas déranger ne fait sonner aucun appareil. Les appels vont là où les règles ci-dessous l'indiquent, ou se terminent. Pendant une heure après un appel d'urgence, les appels de l'extérieur sonnent quand même, car les secours pourraient rappeler.",
   "forwardingDuration": "Pendant combien de temps",
   "forwardingDurationHint": "Ensuite, le statut revient au précédent.",
   "forwardingDurationNone": "Jusqu'à ce que je le change",

@@ -146,7 +146,8 @@ type agentState struct {
 	wrapCancel func()
 	freeSince  time.Time
 	// unreachableUntil holds back an agent none of whose devices could
-	// ring, for RetryPause.
+	// ring, for RetryPause, and one whose mobile rang alone and gave up,
+	// until that offer's ring time is over (holdBack).
 	unreachableUntil time.Time
 	unreachCancel    func()
 	// offer is the caller the agent rings for now, or whose callback it
@@ -169,7 +170,7 @@ type caller struct {
 	name     string
 	ringers  map[string]*engine.Ringer
 	// mobiles are the outside legs of offers to agents' mobiles (#313),
-	// by extension; each lives only while its offer's devices ring.
+	// by extension; each lives only while its offer does.
 	mobiles map[string]*mobileOffer
 	tried   map[string]bool
 	start   int
@@ -551,13 +552,16 @@ func (m *Manager) free(mb *member, busy map[string]bool, now time.Time) bool {
 
 // unreachable holds an agent back whose devices could not ring, and looks
 // again after RetryPause.
-func (m *Manager) unreachable(ext string) {
+func (m *Manager) unreachable(ext string) { m.holdBack(ext, m.eng.Now().Add(m.opts.RetryPause)) }
+
+// holdBack offers an agent no call before until; a hold that is on stays.
+func (m *Manager) holdBack(ext string, until time.Time) {
 	a := m.agents[ext]
-	if a == nil || a.unreachCancel != nil {
+	if a == nil || a.unreachCancel != nil || !until.After(m.eng.Now()) {
 		return
 	}
-	a.unreachableUntil = m.eng.Now().Add(m.opts.RetryPause)
-	a.unreachCancel = m.eng.AfterFunc(m.opts.RetryPause, func() {
+	a.unreachableUntil = until
+	a.unreachCancel = m.eng.AfterFunc(until.Sub(m.eng.Now()), func() {
 		a.unreachCancel = nil
 		a.unreachableUntil = time.Time{}
 		m.dispatch()
@@ -802,11 +806,19 @@ func (m *Manager) offer(cl *caller, mb *member) bool {
 		return false
 	}
 	r := c.RingDevices(u, cl.q.cfg.Ring)
-	if r == nil {
+	// An agent whose only device is a phone app their status keeps asleep
+	// still has their mobile
+	alone := r == nil && c.KeptAsleep(mb.ext)
+	if r == nil && !alone {
 		return false
 	}
+	if !m.ringMobile(cl, mb.ext, alone) && alone {
+		return false
+	}
+	if alone {
+		r = &engine.Ringer{Extension: u}
+	}
 	cl.ringers[mb.ext] = r
-	m.ringMobile(cl, mb.ext)
 	m.agents[mb.ext].offer = cl
 	c.AfterDials(offerTimer+mb.ext, cl.q.cfg.Ring)
 	cl.app.segment(c)

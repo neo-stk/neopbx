@@ -2804,7 +2804,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Ne pas déranger ne fait sonner aucun appareil. Les appels vont là où les règles ci-dessous l\'indiquent, ou se terminent.';
+      'Ne pas déranger ne fait sonner aucun appareil. Les appels vont là où les règles ci-dessous l\'indiquent, ou se terminent. Pendant une heure après un appel d\'urgence, les appels de l\'extérieur sonnent quand même, car les secours pourraient rappeler.';
 
   @override
   String get forwardingDuration => 'Pendant combien de temps';

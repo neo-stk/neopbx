@@ -2746,7 +2746,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get forwardingDndNote => '방해 금지는 어떤 기기도 울리지 않습니다. 전화는 아래 규칙이 정한 곳으로 가거나 끝납니다.';
+  String get forwardingDndNote =>
+      '방해 금지는 어떤 기기도 울리지 않습니다. 전화는 아래 규칙이 정한 곳으로 가거나 끝납니다. 긴급 통화 후 한 시간 동안은 긴급 기관이 다시 전화할 수 있으므로 외부 전화가 울립니다.';
 
   @override
   String get forwardingDuration => '기간';

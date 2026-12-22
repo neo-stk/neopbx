@@ -2769,7 +2769,8 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get forwardingDndNote => 'ห้ามรบกวนไม่ทำให้อุปกรณ์ใดดัง สายจะไปตามกฎด้านล่างหรือสิ้นสุดลง';
+  String get forwardingDndNote =>
+      'ห้ามรบกวนไม่ทำให้อุปกรณ์ใดดัง สายจะไปตามกฎด้านล่างหรือสิ้นสุดลง ภายในหนึ่งชั่วโมงหลังการโทรฉุกเฉิน สายจากภายนอกจะยังดัง เพราะอาจเป็นหน่วยฉุกเฉินโทรกลับ';
 
   @override
   String get forwardingDuration => 'นานเท่าไร';

@@ -664,6 +664,29 @@ func TestASilentRegisteredAppRingsAndIsWoken(t *testing.T) {
 	h.assertClean()
 }
 
+// With push off in the current status the sleeping app is left out and the
+// desk phone rings; in a status with push on it is woken (EXT-14).
+func TestThePushOfTheCurrentStatusDecidesWhetherTheAppIsWoken(t *testing.T) {
+	h := newHarness(t)
+	h.device(h.alice, "a-app", fake.Behaviour{}).SetOnline(false)
+	h.wakeable["a-app"] = true
+	for status, push := range map[forwarding.Status]bool{forwarding.Available: true, forwarding.Custom1: false} {
+		h.state("alice", func(st *forwarding.State) {
+			st.Status = status
+			profile(st, status, func(p *forwarding.Profile) { p.Push = push })
+		})
+		h.c1.Dial("201")
+		h.settle()
+		live, err := h.eng.Calls(context.Background())
+		if err != nil || len(live) != 1 || (len(live[0].WakeDevices) == 1) != push || !h.a1.Ringing() {
+			t.Errorf("%s with push %v: live %+v (%v), desk phone rings %v", status, push, live, err, h.a1.Ringing())
+		}
+		h.c1.HangUp()
+		h.settle()
+	}
+	h.assertClean()
+}
+
 // A leg that went stops counting against the trunk's call limit at once,
 // while its call goes on (#1236): Alice's mobile rang beside her desk
 // phone for a call from outside, the desk phone took it, and with a limit

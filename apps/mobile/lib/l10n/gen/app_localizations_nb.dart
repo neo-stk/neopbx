@@ -2783,7 +2783,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Ikke forstyrr lar ingen enheter ringe. Samtaler går dit reglene nedenfor sier, eller avsluttes.';
+      'Ikke forstyrr lar ingen enheter ringe. Samtaler går dit reglene nedenfor sier, eller avsluttes. I en time etter et nødanrop ringer samtaler utenfra likevel, fordi nødsentralen kan ringe tilbake.';
 
   @override
   String get forwardingDuration => 'Hvor lenge';

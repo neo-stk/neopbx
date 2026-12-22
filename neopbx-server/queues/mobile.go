@@ -10,7 +10,8 @@ import (
 )
 
 // mobileOffer is the outside leg of an offer to an agent's mobile (#313).
-// It rings with the agent's devices and ends with them. When the mobile
+// It rings with the agent's devices, or alone where their status keeps the
+// only one asleep (alone), and ends with the offer. When the mobile
 // answers, the agent hears which queue calls and takes the call with
 // mobileKey within mobileConfirm; until then the caller hears nothing of
 // it, and a mobile mailbox that answers takes nothing.
@@ -20,6 +21,13 @@ type mobileOffer struct {
 	leg        *engine.Leg
 	confirming bool
 	playback   asterisk.PlaybackID
+	// alone is set when no device of the agent rings with the mobile (their
+	// status keeps their sleeping phone app out of calls): the offer ends
+	// with the mobile. until is when the offer's ring time is over: before
+	// that the agent gets no other offer, so a mobile that is busy or
+	// declines is not dialled again and again.
+	alone bool
+	until time.Time
 }
 
 const (
@@ -32,19 +40,37 @@ const (
 )
 
 // ringMobile dials the agent's mobile for an offer, when the queue rings
-// mobiles and the agent's status rings theirs.
-func (m *Manager) ringMobile(cl *caller, ext string) {
+// mobiles and the agent's status rings theirs. It reports whether the
+// mobile was dialled. alone says that no device rings with it.
+func (m *Manager) ringMobile(cl *caller, ext string, alone bool) bool {
 	if !cl.q.cfg.RingMobiles || m.opts.Mobile == nil {
-		return
+		return false
 	}
 	d, ok := m.opts.Mobile(cl.call, ext)
 	if !ok {
+		return false
+	}
+	mo := &mobileOffer{d: d, alone: alone, until: m.eng.Now().Add(cl.q.cfg.Ring)}
+	if !m.dialMobile(cl.call, mo) {
+		if alone {
+			// A call limit or no line: not asked again before the offer's
+			// time is over
+			m.holdBack(ext, mo.until)
+		}
+		return false
+	}
+	cl.mobiles[ext] = mo
+	return true
+}
+
+// mobileEnded ends the offer of an agent whose mobile rang alone and will
+// not take the call, and gives them no other before its ring time is over.
+func (m *Manager) mobileEnded(cl *caller, ext string, mo *mobileOffer, result engine.LegResult) {
+	if !mo.alone || cl.ringers[ext] == nil {
 		return
 	}
-	mo := &mobileOffer{d: d}
-	if m.dialMobile(cl.call, mo) {
-		cl.mobiles[ext] = mo
-	}
+	m.holdBack(ext, mo.until)
+	m.offerEnded(cl, ext, result)
 }
 
 // dialMobile dials the next usable trunk of the mobile's decision.
@@ -116,6 +142,12 @@ func (a *waitApp) mobileEvent(c *engine.Call, ext string, mo *mobileOffer, leg *
 		}
 		delete(cl.mobiles, ext)
 		c.Cancel(mobileTimer + ext)
+		result := leg.Result
+		if leg.State == engine.LegUp {
+			// It answered and hung up without the key
+			result = engine.LegNoAnswer
+		}
+		m.mobileEnded(cl, ext, mo, result)
 		return
 	}
 	if leg.State != engine.LegUp {

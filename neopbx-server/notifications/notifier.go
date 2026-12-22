@@ -61,6 +61,14 @@ func (n *Notifier) SetConnected(connected func(string) bool) {
 	}
 }
 
+// SetPushOff gives the browser pushes the statuses' word on push for calls
+// (forwarding.PushOff); the phone apps' wakes ask it in the call engine.
+func (n *Notifier) SetPushOff(off func(extensionID string) bool) {
+	if n.browser != nil {
+		n.browser.SetPushOff(off)
+	}
+}
+
 func (n *Notifier) Wakeable(id string) bool {
 	return n.mobile.Wakeable(id)
 }

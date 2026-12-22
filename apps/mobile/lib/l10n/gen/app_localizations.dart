@@ -5050,7 +5050,7 @@ abstract class AppLocalizations {
   /// Product key forwarding.dnd_note
   ///
   /// In en, this message translates to:
-  /// **'Do not disturb rings no device. Calls go where the rules below say, or end.'**
+  /// **'Do not disturb rings no device. Calls go where the rules below say, or end. For an hour after an emergency call, calls from outside still ring, because it may be the emergency service calling back.'**
   String get forwardingDndNote;
 
   /// Product key forwarding.duration

@@ -69,6 +69,7 @@ var extensionColumns = []csvfile.Column{
 	{Field: "emergency_caller_id", Names: []string{"EmergencyCallerID"}},
 	{Field: "ring_seconds", Names: []string{"RingSeconds"}},
 	{Field: "show_number", Names: []string{"ShowNumber"}},
+	{Field: "hide_in_phonebook", Names: []string{"HideInPhonebook"}},
 }
 
 // importedExtension is one row of the file as the preview shows it.
@@ -222,6 +223,11 @@ func (h *handlers) importExtensions(w http.ResponseWriter, r *http.Request) {
 			} else if s != "" {
 				x.ShowNumber = s
 			}
+			hide, err := oneOf(row, "hide_in_phonebook", "0", "1", "false", "true", "no", "yes")
+			if err != nil {
+				return v, err
+			}
+			x.HideInPhonebook = hide == "1" || hide == "true" || hide == "yes"
 			if s := row.Get("ring_seconds"); s != "" {
 				if x.RingSeconds, err = strconv.Atoi(s); err != nil || x.RingSeconds < 0 || x.RingSeconds > 600 {
 					return v, routeutil.Cell("ring_seconds", "import_value_unknown", kit.Vars{"value": s, "values": "0 - 600"})
