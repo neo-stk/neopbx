@@ -29,7 +29,7 @@ func newFlowRuntime(db *store.DB, secret string, voice *prompts.Library, extensi
 		Requests: callflows.HTTPRequester{Settings: func(ctx context.Context) (callflows.Settings, error) {
 			return callflows.LoadSettings(ctx, db)
 		}},
-		Lookups: map[string]callflows.LookupProvider{"phonebook": callflows.PhonebookLookup{DB: db}},
+		Lookups:        map[string]callflows.LookupProvider{"phonebook": callflows.PhonebookLookup{DB: db}},
 		ExtensionState: extensionState,
 	}
 	// The variables of calls in flows, for a restart (#2016)
