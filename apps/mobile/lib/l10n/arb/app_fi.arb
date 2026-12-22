@@ -818,7 +818,7 @@
   "forwardingDid": "Soitettu numero",
   "forwardingDidHint": "Vain tähän numeroon tulevat puhelut. Tyhjä kaikille puheluille.",
   "forwardingDidLine": "Numeroon {number}",
-  "forwardingDndNote": "Älä häiritse ei soita mitään laitetta. Puhelut menevät sinne, minne alla olevat säännöt sanovat, tai päättyvät.",
+  "forwardingDndNote": "Älä häiritse ei soita mitään laitetta. Puhelut menevät sinne, minne alla olevat säännöt sanovat, tai päättyvät. Tunnin ajan hätäpuhelun jälkeen ulkopuolelta tulevat puhelut soivat silti, koska hätäkeskus voi soittaa takaisin.",
   "forwardingDuration": "Kuinka kauan",
   "forwardingDurationHint": "Sen jälkeen tila palaa edelliseen.",
   "forwardingDurationNone": "Kunnes muutan sen",

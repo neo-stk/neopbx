@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
@@ -111,6 +110,11 @@ type Leg struct {
 	// emergency: the leg goes to an emergency number (the emergency
 	// service); the call is an emergency call while one is on it.
 	emergency bool
+	// calledBack: the outside caller of this leg may be the emergency
+	// service calling back (Call.MayBeCallBack). It stays with the leg
+	// past the window and in whatever call it moves to, and the call it
+	// leaves is none any more.
+	calledBack bool
 	// unread marks a leg a takeover kept without being able to read its
 	// channel (#2358): OutboundDial asks Asterisk again.
 	unread bool
@@ -393,10 +397,6 @@ type Call struct {
 	// callBack is how the emergency service can call this emergency call
 	// back, from its dial on a line (noteEmergencyEnd); nil for others.
 	callBack *recentEmergency
-	// calledBack: the call may be the emergency service calling back
-	// (emergencyCallBack); no longest internal or incoming call ends it,
-	// also after a transfer past the window.
-	calledBack bool
 	// judgeLater is the number of a call handed to the failsafe before
 	// any routing data was read: its final record waits for them (#329).
 	judgeLater string
@@ -476,6 +476,9 @@ type Call struct {
 	// afterGiveUp is asked when an application gives up after a blind
 	// transfer, before the call ends: it rings the transferrer again.
 	afterGiveUp func(outcome Outcome) Application
+	// rebounds are asked before voicemail and afterGiveUp, the last one
+	// first, when nobody takes a call people sent elsewhere (AddRebound).
+	rebounds []func(outcome Outcome) Application
 	// ringBackTo is the extension afterGiveUp rings again, for the
 	// adoption snapshot.
 	ringBackTo string
@@ -679,10 +682,7 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	// An outside call shows the number the person chose, when it is one
 	// they may show (#402); an emergency call never does
 	if err == nil && d.Kind == DecideOutbound {
-		if chosen := c.chosenCallerID(dev); chosen != "" && chosen != from.OutboundCallerID &&
-			slices.Contains(routing.CallerIDs(from), chosen) {
-			own := from
-			own.OutboundCallerID = chosen
+		if own, ok := routing.ShowingChosen(from, c.chosenCallerID(dev)); ok {
 			d, err = decideFn(ctx, e.cfg.Directory, routing, own, dev, number, anonymous)
 		}
 	}
@@ -1334,6 +1334,9 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	}
 	c.dropWaits()
 	c.closeSegment(string(outcome))
+	if c.Rebound(outcome) {
+		return
+	}
 	if c.e.cfg.Next != nil {
 		if next := c.e.cfg.Next(c, outcome); next != nil {
 			c.Enter(next)
@@ -1353,6 +1356,26 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 		return
 	}
 	c.End(outcome, EndedBySystem, cause)
+}
+
+// AddRebound adds where the call goes when nobody takes it where it is sent
+// now: f answers the application, nil for none, and is asked once. When the
+// one it was sent to sent it on with a rebound of their own, theirs comes
+// first. A person who answers, a transfer and a parked call end them all.
+func (c *Call) AddRebound(f func(outcome Outcome) Application) { c.rebounds = append(c.rebounds, f) }
+
+// Rebound sends the call back where the last AddRebound says and reports
+// whether it did.
+func (c *Call) Rebound(outcome Outcome) bool {
+	for len(c.rebounds) > 0 && !c.ended {
+		f := c.rebounds[len(c.rebounds)-1]
+		c.rebounds = c.rebounds[:len(c.rebounds)-1]
+		if next := f(outcome); next != nil {
+			c.Enter(next)
+			return true
+		}
+	}
+	return false
 }
 
 // giveUpWithTone reports whether a call that GiveUp ends hears why first:
@@ -1499,7 +1522,7 @@ func (c *Call) Connect(leg *Leg) {
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)
-	c.afterGiveUp = nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.parties = []*Leg{c.caller, leg}
 	c.openTalk()
 	c.dirty = true
@@ -1836,6 +1859,7 @@ func (c *Call) snapshot() CallSnapshot {
 		s.AnsweredBy = &p
 	}
 	if c.state == CallRinging {
+		s.CallBack = c.MayBeCallBack()
 		for _, l := range c.legs {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)

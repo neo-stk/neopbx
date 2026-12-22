@@ -17,6 +17,7 @@ package forwarding
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -55,6 +56,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	r.Post("/api/extensions/{id}/forwarding/exceptions", h.createException, d.RequireAuth)
 	r.Patch("/api/extensions/{id}/forwarding/exceptions/{exception_id}", h.updateException, d.RequireAuth)
 	r.Delete("/api/extensions/{id}/forwarding/exceptions/{exception_id}", h.deleteException, d.RequireAuth)
+	r.Get("/api/extensions/{id}/forwarding/targets", h.listTargets, d.RequireAuth)
 	r.Get("/api/extensions/{id}/status-schedule", h.listSchedule, d.RequireAuth)
 	r.Post("/api/extensions/{id}/status-schedule", h.createSchedule, d.RequireAuth)
 	r.Delete("/api/extensions/{id}/status-schedule/{entry_id}", h.deleteSchedule, d.RequireAuth)
@@ -146,11 +148,13 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 // directory is the departments whose statuses the account sees: those of the
 // presence list (presence.World.SeenBy), published and shared ones included.
 // A scoped token without presence.view sees none.
-func (h *handlers) directory(r *http.Request) (access.Scope, error) {
-	if h.d.Presence == nil {
+func (h *handlers) directory(r *http.Request) (access.Scope, error) { return directory(h.d, r) }
+
+func directory(d *kit.Deps, r *http.Request) (access.Scope, error) {
+	if d.Presence == nil {
 		return access.Scope{}, nil
 	}
-	w, err := h.d.Presence.World(r.Context())
+	w, err := d.Presence.World(r.Context())
 	if err != nil {
 		return access.Scope{}, err
 	}
@@ -325,11 +329,12 @@ func (h *handlers) getForwarding(w http.ResponseWriter, r *http.Request) {
 }
 
 type forwardingBody struct {
-	MobileNumber  *string              `json:"mobile_number"`
-	MobileConfirm *bool                `json:"mobile_confirm"`
-	Custom1Name   *string              `json:"custom_1_name"`
-	Custom2Name   *string              `json:"custom_2_name"`
-	Profiles      []forwarding.Profile `json:"profiles"`
+	MobileNumber  *string                   `json:"mobile_number"`
+	MobileConfirm *bool                     `json:"mobile_confirm"`
+	Custom1Name   *string                   `json:"custom_1_name"`
+	Custom2Name   *string                   `json:"custom_2_name"`
+	Profiles      []forwarding.Profile      `json:"profiles"`
+	OfficeHours   *forwarding.HoursStatuses `json:"office_hours"`
 }
 
 func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
@@ -352,7 +357,7 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ch := forwarding.ForwardingChange{MobileNumber: in.MobileNumber, MobileConfirm: in.MobileConfirm,
-		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles}
+		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles, OfficeHours: in.OfficeHours}
 	if !h.write(w, r, "update forwarding", func(tx *store.Tx) error {
 		// Again inside the transaction, with the extension held: two
 		// saves on one copy that arrive together do not both pass (#892)
@@ -363,13 +368,15 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 			return err
 		} else if !routeutil.Matches(r, now.UpdatedAt) {
 			return routeutil.ErrChangedMeanwhile
+		} else if err := CheckPlaces(h.d, r, tx, x, Targets(now.Profiles), Targets(in.Profiles)); err != nil {
+			return err
 		}
 		if err := h.s.UpdateForwarding(r.Context(), tx, x.ID, ch); err != nil {
 			return err
 		}
 		changed := []string{}
 		for name, set := range map[string]bool{"mobile_number": in.MobileNumber != nil, "mobile_confirm": in.MobileConfirm != nil,
-			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil} {
+			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil, "office_hours": in.OfficeHours != nil} {
 			if set {
 				changed = append(changed, name)
 			}
@@ -401,6 +408,114 @@ func (h *handlers) write(w http.ResponseWriter, r *http.Request, where string, f
 	return true
 }
 
+// targetViews are the permissions whose pages list destinations.
+var targetViews = []string{"number.view", "route.view", "trunk.view", "extension.view"}
+
+// listTargets lists the places in the phone system a rule of the extension
+// may send calls to, for whoever changes its rules: queues, ring groups,
+// IVR menus, fax boxes and the rest of the number space, as
+// GET /api/destinations lists them. A person sees those of the departments
+// their directory shows and their permissions reach, in multi-company mode
+// of the extension's company only.
+func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
+	x, ok := h.extension(w, r, writeStatus)
+	if !ok {
+		return
+	}
+	limit, offset, ok := kit.PageParams(w, r, 100, 500)
+	if !ok {
+		return
+	}
+	scope, err := targetScope(h.d, r, h.d.Store, x)
+	if err != nil {
+		routeutil.Internal(w, r, "directory", err)
+		return
+	}
+	items, total, err := calling.ListDestinations(r.Context(), h.d.Store, scope,
+		calling.DestinationQuery{Kind: r.URL.Query().Get("kind"), Search: r.URL.Query().Get("q")}, limit, offset)
+	if err != nil {
+		routeutil.Internal(w, r, "list", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[calling.DestinationOption]{Items: items, Total: total, Limit: limit, Offset: offset})
+}
+
+// targetScope is the departments whose places listTargets offers for the
+// rules of extension x.
+func targetScope(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extension) (access.Scope, error) {
+	multi, err := access.MultiCompany(r.Context(), q)
+	if err != nil {
+		return access.Scope{}, err
+	}
+	if multi {
+		return access.Scope{IDs: []int64{x.DepartmentID}}, nil
+	}
+	scope, err := directory(d, r)
+	if err != nil {
+		return access.Scope{}, err
+	}
+	g := authn.Grants(r)
+	ids := append([]int64{x.DepartmentID}, scope.IDs...)
+	all := scope.All
+	for _, p := range targetViews {
+		s := g.Scope(p)
+		all = all || s.All
+		ids = append(ids, s.IDs...)
+	}
+	return access.Scope{All: all, IDs: ids}, nil
+}
+
+// CheckPlaces refuses a rule of extension x that newly sends calls to a
+// place listTargets does not offer the account, such as a queue of a
+// department it does not see. Targets the rules had stay: whoever saves the
+// form need not see all of them. People and mailboxes have checks and lists
+// of their own.
+func CheckPlaces(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extension, had, want []forwarding.Target) error {
+	var refs []calling.Destination
+	for _, t := range want {
+		switch t.Kind {
+		case calling.KindExtension, "voicemail", forwarding.KindExternal, forwarding.KindMyMobile, forwarding.KindBusy:
+			continue
+		}
+		ref := calling.Destination{Kind: t.Kind, ID: t.ID}
+		if !slices.Contains(had, t) && !slices.Contains(refs, ref) {
+			refs = append(refs, ref)
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	scope, err := targetScope(d, r, q, x)
+	if err != nil {
+		return err
+	}
+	seen, _, err := calling.ListDestinations(r.Context(), q, scope, calling.DestinationQuery{Refs: refs}, len(refs), 0)
+	if err != nil {
+		return err
+	}
+	for _, ref := range refs {
+		if !slices.ContainsFunc(seen, func(o calling.DestinationOption) bool { return o.Kind == ref.Kind && o.ID == ref.ID }) {
+			return forwarding.ErrTargetInvalid
+		}
+	}
+	return nil
+}
+
+// Targets lists where the rules of profiles send calls.
+func Targets(profiles []forwarding.Profile) []forwarding.Target {
+	var out []forwarding.Target
+	for _, p := range profiles {
+		for _, cond := range forwarding.Conditions {
+			for _, c := range []forwarding.Caller{forwarding.Internal, forwarding.External} {
+				if t := p.Forward.For(cond).For(c); t != nil {
+					out = append(out, *t)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // Exceptions.
 
 func (h *handlers) listExceptions(w http.ResponseWriter, r *http.Request) {
@@ -417,12 +532,13 @@ func (h *handlers) listExceptions(w http.ResponseWriter, r *http.Request) {
 }
 
 type exceptionBody struct {
-	Name          *string            `json:"name"`
-	Position      *int               `json:"position"`
-	CallerPattern *string            `json:"caller_pattern"`
-	DID           *string            `json:"did"`
-	Hours         *forwarding.Hours  `json:"hours"`
-	Destination   *forwarding.Target `json:"destination"`
+	Name          *string                `json:"name"`
+	Position      *int                   `json:"position"`
+	CallerPattern *string                `json:"caller_pattern"`
+	DID           *string                `json:"did"`
+	Hours         *forwarding.HoursPatch `json:"hours"`
+	Destination   *forwarding.Target     `json:"destination"`
+	Rebound       *bool                  `json:"rebound"`
 }
 
 func (b exceptionBody) apply(x *forwarding.Exception) {
@@ -439,10 +555,13 @@ func (b exceptionBody) apply(x *forwarding.Exception) {
 		x.DID = *b.DID
 	}
 	if b.Hours != nil {
-		x.Hours = *b.Hours
+		x.Hours = b.Hours.Apply(x.Hours)
 	}
 	if b.Destination != nil {
 		x.Destination = *b.Destination
+	}
+	if b.Rebound != nil {
+		x.Rebound = *b.Rebound
 	}
 }
 
@@ -459,7 +578,10 @@ func (h *handlers) createException(w http.ResponseWriter, r *http.Request) {
 	in.apply(&x)
 	var id int64
 	if !h.write(w, r, "create exception", func(tx *store.Tx) error {
-		var err error
+		err := CheckPlaces(h.d, r, tx, ext, nil, []forwarding.Target{x.Destination})
+		if err != nil {
+			return err
+		}
 		if id, err = h.s.CreateException(r.Context(), tx, x); err != nil {
 			return err
 		}
@@ -504,8 +626,12 @@ func (h *handlers) updateException(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	had := []forwarding.Target{x.Destination}
 	in.apply(&x)
 	if !h.write(w, r, "update exception", func(tx *store.Tx) error {
+		if err := CheckPlaces(h.d, r, tx, ext, had, []forwarding.Target{x.Destination}); err != nil {
+			return err
+		}
 		if err := h.s.UpdateException(r.Context(), tx, x); err != nil {
 			return err
 		}

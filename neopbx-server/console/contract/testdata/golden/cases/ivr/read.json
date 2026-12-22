@@ -167,6 +167,7 @@
         "prompt": ""
        }
       ],
+      "prompt_set_id": "",
       "repeats": 0,
       "schedule_id": "",
       "timeout_destination": null,

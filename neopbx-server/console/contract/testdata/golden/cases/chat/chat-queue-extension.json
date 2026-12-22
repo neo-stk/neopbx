@@ -42,6 +42,7 @@
         "devices": 3,
         "emergency_caller_id": "",
         "enabled": true,
+        "hide_in_phonebook": false,
         "id": "{ext301}",
         "name": "Ben Schulz",
         "number": "301",

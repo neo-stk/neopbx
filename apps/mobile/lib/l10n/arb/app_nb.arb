@@ -818,7 +818,7 @@
   "forwardingDid": "Oppringt nummer",
   "forwardingDidHint": "Bare samtaler til dette nummeret. Tomt for alle samtaler.",
   "forwardingDidLine": "Til {number}",
-  "forwardingDndNote": "Ikke forstyrr lar ingen enheter ringe. Samtaler går dit reglene nedenfor sier, eller avsluttes.",
+  "forwardingDndNote": "Ikke forstyrr lar ingen enheter ringe. Samtaler går dit reglene nedenfor sier, eller avsluttes. I en time etter et nødanrop ringer samtaler utenfra likevel, fordi nødsentralen kan ringe tilbake.",
   "forwardingDuration": "Hvor lenge",
   "forwardingDurationHint": "Etterpå går statusen tilbake til den forrige.",
   "forwardingDurationNone": "Til jeg endrer den",

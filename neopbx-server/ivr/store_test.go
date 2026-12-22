@@ -262,7 +262,7 @@ func strength(samples []int16, hz float64) float64 {
 
 func TestUploadsAreConvertedToEightKilohertzMono(t *testing.T) {
 	for _, tc := range []struct{ rate, channels, bits int }{{44100, 2, 16}, {16000, 1, 16}, {8000, 1, 8}, {48000, 1, 16}} {
-		out, err := Convert(wav(tc.rate, tc.channels, tc.bits, 1000, 2*time.Second))
+		out, err := Convert(context.Background(), wav(tc.rate, tc.channels, tc.bits, 1000, 2*time.Second))
 		if err != nil {
 			t.Fatalf("%+v: %v", tc, err)
 		}
@@ -279,7 +279,7 @@ func TestUploadsAreConvertedToEightKilohertzMono(t *testing.T) {
 		}
 	}
 	for _, bad := range [][]byte{nil, []byte("RIFF0000WAVE"), []byte("ID3 not a wav file at all"), wav(4000, 1, 16, 440, time.Second)} {
-		if _, err := Convert(bad); !errors.Is(err, ErrAudioInvalid) {
+		if _, err := Convert(context.Background(), bad); !errors.Is(err, ErrAudioInvalid) {
 			t.Errorf("%q: %v", bad[:min(len(bad), 12)], err)
 		}
 	}
@@ -287,10 +287,10 @@ func TestUploadsAreConvertedToEightKilohertzMono(t *testing.T) {
 
 func TestRecordingsAreKeptPerMenuAndLanguage(t *testing.T) {
 	r := &Recordings{Dir: filepath.Join(t.TempDir(), "greetings")}
-	if err := r.Save(3, "", wav(8000, 1, 16, 440, time.Second)); err != nil {
+	if err := r.Save(context.Background(), 3, "", wav(8000, 1, 16, 440, time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Save(3, "de", wav(8000, 1, 16, 440, time.Second)); err != nil {
+	if err := r.Save(context.Background(), 3, "de", wav(8000, 1, 16, 440, time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if r.Media(3, "") != "sound:"+filepath.Join(r.Dir, "ivr-3-default") {

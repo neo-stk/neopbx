@@ -569,3 +569,47 @@ func TestAnAnswerPressedAfterTheRingTimeDoesNotKeepTheCallRinging(t *testing.T) 
 	}
 	h.assertClean()
 }
+
+// A status with push off leaves the sleeping app out of a call, whatever
+// brings it, and the desk phone rings (EXT-14). The emergency service
+// calling back within the hour wakes the app all the same, also over a
+// restart; after the hour it does not.
+func TestPushOffLeavesTheAppOutButNeverOfAnEmergencyCallBack(t *testing.T) {
+	h := callBackHarness(t)
+	h.restart(func() {
+		h.cfg.Wakeable = func(id string) bool { return id == "b-app" }
+		h.cfg.PushOff = func(id string) bool { return id == "bob" }
+	})
+	app := h.device(h.bob, "b-app", fake.Behaviour{})
+	app.SetOnline(false)
+	call := func(did string) (woken, callBack bool) {
+		t.Helper()
+		h.carrierA.CallIn(did, asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		if !h.b1.Ringing() {
+			t.Fatalf("a call to %s does not ring Bob's desk phone", did)
+		}
+		live, err := h.eng.Calls(t.Context())
+		if err != nil || len(live) != 1 {
+			t.Fatalf("live calls %+v %v", live, err)
+		}
+		h.b1.HangUp()
+		h.settle()
+		return slices.Contains(live[0].WakeDevices, "b-app"), live[0].CallBack
+	}
+	if woken, back := call("03023125002"); woken || back {
+		t.Errorf("before any emergency call: woken %v, call-back %v", woken, back)
+	}
+	emergencyCall(t, h)
+	h.advance(10 * time.Minute)
+	if woken, back := call("03023125002"); !woken || !back {
+		t.Errorf("the emergency service calls back: woken %v, call-back %v", woken, back)
+	}
+	if woken, back := call("03023125003"); woken || back {
+		t.Errorf("a call to a department without an emergency call: woken %v, call-back %v", woken, back)
+	}
+	h.advance(51 * time.Minute)
+	if woken, _ := call("03023125002"); woken {
+		t.Error("61 minutes after the emergency call the app is still woken")
+	}
+}

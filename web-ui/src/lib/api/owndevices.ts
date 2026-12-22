@@ -12,6 +12,7 @@
  *   POST   /api/me/calls/{id}/voicemail    send a ringing call straight to your voicemail
  *   POST   /api/me/calls/{id}/reply        send a short chat or SMS reply and decline
  *   GET    /api/me/caller-ids              the numbers your outside calls may show (MyCallerIDs)
+ *   POST   /api/me/caller-ids/shown        which of them a call to a number would show
  *   POST   /api/calls                      a call from a device of yours: it rings, then dials
  */
 
@@ -126,6 +127,27 @@ export type MyCallerIDs = v.InferOutput<typeof MyCallerIDs>;
 
 export function getMyCallerIDs(signal?: AbortSignal): Promise<MyCallerIDs> {
 	return api(wrapped(MyCallerIDs), '/api/me/caller-ids', { signal });
+}
+
+export const ShownCallerID = v.object({
+	/** E.164; '' when nothing can be said (an internal or emergency number, a help line, a hidden call) */
+	number: v.string(),
+	/** The outbound rule of the number sets it, so the choice changes nothing */
+	set_by_rule: v.boolean()
+});
+export type ShownCallerID = v.InferOutput<typeof ShownCallerID>;
+
+/** Which number your call to a number would show; a POST keeps the number out of addresses */
+export function getShownCallerID(
+	number: string,
+	callerId: string,
+	signal?: AbortSignal
+): Promise<ShownCallerID> {
+	return api(wrapped(ShownCallerID), '/api/me/caller-ids/shown', {
+		method: 'POST',
+		body: { number, ...(callerId ? { caller_id: callerId } : {}) },
+		signal
+	});
 }
 
 /**

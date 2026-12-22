@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 375 |
-| done | 105 |
+| planned | 364 |
+| done | 116 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -22,9 +22,9 @@ it names exist and pass.
 |---:|---|---:|---:|
 | 0 | Foundation | 20 | 2 |
 | 1 | Core calling | 78 | 32 |
-| 2 | Web caller | 22 | 2 |
-| 3 | Groups and call centre | 73 | 24 |
-| 4 | Voicemail, recording, fax | 31 | 1 |
+| 2 | Web caller | 22 | 7 |
+| 3 | Groups and call centre | 73 | 29 |
+| 4 | Voicemail, recording, fax | 31 | 2 |
 | 5 | Desk phones | 34 | 1 |
 | 6 | Reports and logs | 29 | 21 |
 | 7 | Security and system | 40 | 5 |
@@ -55,13 +55,13 @@ it names exist and pass.
 | EXT-11 | Ring my mobile simultaneously | done | 1 | `go:TestMobileRingsTogetherWithTheDevices`<br>`go:TestMyMobileRingsTooAndAcceptsWithOne`<br>`e2e:forwards unanswered calls to my mobile, saved and still there after a reload` | Statuses and forwarding (docs/forwarding.md); the website docs page is still to come. |
 | EXT-12 | Confirm forwarded calls on the mobile | done | 1 | `go:TestMobileConfirmsWithOne`<br>`go:TestMyMobileRingsTooAndAcceptsWithOne`<br>`go:TestForwardingSettingsRoundTrip` | Statuses and forwarding (docs/forwarding.md); the website docs page is still to come. |
 | EXT-13 | Accept multiple calls | done | 1 | `go:TestAcceptMultipleCallsRingsWhileOnACall`<br>`go:TestBusyRuleWhenTheExtensionTakesNoSecondCall`<br>`go:TestExtensionOnCallSeesAnsweredAndPlacedCalls` | Statuses and forwarding (docs/forwarding.md); the website docs page is still to come. |
-| EXT-14 | Push per status | planned | 2 | `go:TestForwardingSettingsRoundTrip` | Stored per status in API, CLI and console (push); the phone apps read it in phase 12. |
+| EXT-14 | Push per status | done | 2 | `go:TestForwardingSettingsRoundTrip`<br>`go:TestThePushOfTheCurrentStatusDecidesWhetherTheAppIsWoken`<br>`go:TestPushOffLeavesTheAppOutButNeverOfAnEmergencyCallBack`<br>`go:TestAStatusWithPushOffKeepsCallsFromItsBrowsers`<br>`go:TestAStatusWithPushOffLeavesTheAppOutButNotOfAnEmergencyCallBack`<br>`go:TestAnEmergencyCallBackRingsThroughDoNotDisturb`<br>`go:TestAnEmergencyCallBackRingsAMemberWhoseStatusRefusesGroupCalls`<br>`go:TestAQueueRingsTheMobileOnceAnOfferWhenTheAppIsKeptAsleep` | Holds for direct calls, ring groups, queues and browser pushes; an emergency call-back always gets through (docs/forwarding.md). |
 | EXT-15 | Ignore ring group calls per status | done | 3 | `go:TestForwardingSettingsRoundTrip`<br>`go:TestRingGroupsLeaveOutMembersWhoseStatusRefusesThem`<br>`go:TestRingAllGroupLeavesOutAMemberInDoNotDisturb` | Stored per status (ignore_ring_group_calls); ring groups leave out a member whose status has it on, and one in do not disturb. |
 | EXT-16 | Queue logout per status | planned | 3 | `go:TestForwardingSettingsRoundTrip` | Stored per status (queues keep, log_in, log_out); queues apply it on extension_status_changed. |
-| EXT-17 | Forwarding exceptions | planned | 3 | `go:TestExceptionsByCallerAndHours`<br>`e2e:adds an exception and a schedule time, and deletes both` | Exceptions by caller, DID, days and hours done; office hours, holidays, breaks and rebound to the extension come with office hours. |
-| EXT-18 | Exception destinations | planned | 3 | `go:TestExceptionsAreKeptInOrder` | Targets extension, my mobile and external number now; queue, ring group, IVR, voicemail and fax follow with their kinds. |
+| EXT-17 | Forwarding exceptions | done | 3 | `go:TestExceptionsByCallerAndHours`<br>`e2e:adds an exception and a schedule time, and deletes both`<br>`go:TestExceptionsFollowTheOfficeHours`<br>`go:TestOwnTimesCanLeaveHolidaysOut`<br>`go:TestAReboundRingsTheExtensionWhenNobodyAnswers`<br>`go:TestOfficeHoursKeepNobodyFromAnEmergencyCallBack`<br>`go:TestAnExceptionByOfficeHoursReboundsAndLeavesAnEmergencyCallBackAlone`<br>`e2e:an exception follows the office hours, goes to a queue and comes back unanswered` | Exceptions by caller, DID, days and hours, or by the department's office hours, breaks and holidays, with rebound (docs/forwarding.md). |
+| EXT-18 | Exception destinations | done | 3 | `go:TestExceptionsAreKeptInOrder`<br>`web:a target becomes a form and back unchanged`<br>`e2e:an exception follows the office hours, goes to a queue and comes back unanswered` | Extension, voicemail, queue, ring group, menu, call flow, fax box, my mobile and outside number. |
 | EXT-19 | Personal office hours | planned | 3 |  |  |
-| EXT-20 | Auto status switching | planned | 3 | `go:TestScheduleChangesTheStatusInTheDepartmentsZone` | A status schedule per extension is done; switching by office hours and breaks comes with office hours. |
+| EXT-20 | Auto status switching | done | 3 | `go:TestScheduleChangesTheStatusInTheDepartmentsZone`<br>`go:TestAStatusFollowsTheOfficeHours`<br>`e2e:the status changes with the office hours` | A status schedule per extension, and a status per state of the department's office hours. |
 | EXT-21 | Boss and secretary screening | planned | 3 |  |  |
 | EXT-22 | Forwarding evaluation order | planned | 3 | `go:TestExceptionsByCallerAndHours` | Exceptions come before the status rules now; Boss-Secretary and allowed direct callers come with EXT-21. |
 | EXT-23 | Missed call email | planned | 1 |  |  |
@@ -71,7 +71,7 @@ it names exist and pass.
 | EXT-27 | Recording protection | planned | 4 | `go:TestProtectedExtensionIsNotRecordedByOthers`<br>`go:TestDecideFollowsTheRules` | An extension rule with protect keeps others from recording the extension; waits for the website docs page. |
 | EXT-28 | Per-user transcription | planned | 10 |  | Recording transcripts are a server setting (speech.md); the per-extension switch is #602. |
 | EXT-29 | View rights per user | planned | 3 | `go:TestAnExtensionSeesItsDepartmentThePublishedAndTheSharedOnes` | Presence visibility follows presence.view, published departments and per-department shares. |
-| EXT-30 | Hide in phonebook | planned | 2 |  |  |
+| EXT-30 | Hide in phonebook | done | 2 | `go:TestAHiddenExtensionIsInNoDirectory` | Hide in the phonebook on the extension (docs/phonebook.md). |
 | EXT-31 | Enable/disable extension | planned | 1 |  |  |
 | EXT-32 | SRTP mode per extension | planned | 1 | `go:TestPartHoldsADeviceThatCannotMeetARequiredSettingToEmergencyCalls`<br>`go:TestMediaSettingsThroughTheAPI` | SRTP per device kind and per device is built (docs/media.md). |
 | EXT-33 | Network restrictions per extension | planned | 1 |  |  |
@@ -286,13 +286,13 @@ it names exist and pass.
 | IVR-04 | Timeout and invalid input | planned | 3 | `go:TestNoKeyRepeatsTheMenuThenTakesTheTimeoutDestination`<br>`go:TestWrongKeysSayInvalidAndEndTheCallAfterTheLastTry` | Timeout and wrong keys with repeat counts and destinations. |
 | IVR-05 | Hours destinations | planned | 3 | `go:TestOutsideItsHoursTheMenuSendsTheCallOnWithoutAGreeting`<br>`go:TestABreakAndAHolidayTakeTheirOwnDestinationOrTheClosedOne` | Closed, break and holiday destinations on menus, DIDs and inbound rules. |
 | IVR-06 | SMS forward from IVR number | planned | 8 |  |  |
-| IVR-07 | Call by name | planned | 4 |  | Not built: needs the recorded names of voicemail (issue filed). |
-| IVR-08 | Prompt recording | planned | 3 | `go:TestUploadsAreConvertedToEightKilohertzMono`<br>`e2e:a greeting recording is uploaded, plays and is removed` | WAV upload converted to 8 kHz mono; recording by phone or browser and MP3 not yet (#234). |
+| IVR-07 | Call by name | done | 4 | `go:TestOneNameThatFitsIsCalled`<br>`go:TestSeveralNamesAreReadOut`<br>`go:TestNobodyIsFoundWhoIsHiddenOrInAnotherCompany`<br>`go:TestSpelledDigitsAreNeverDialledAsANumber`<br>`go:TestAnOutsideCallerDialsByName`<br>`e2e:a menu plays it and dials by name` | A key of a menu (docs/ivr.md). |
+| IVR-08 | Prompt recording | planned | 3 | `go:TestUploadsAreConvertedToEightKilohertzMono`<br>`e2e:a greeting recording is uploaded, plays and is removed`<br>`go:TestAHolidaysAnnouncementTheMenusPromptSetAndAnMP3Greeting` | WAV and MP3 uploads; recording by phone or browser not yet (#234). |
 | IVR-09 | IVR types | planned | 9 |  |  |
 | IVR-10 | Department menu | planned | 3 | `go:TestClosedOfficeHoursSendAnOutsideCallerPastTheMenu` | A menu with a greeting and no keys follows office hours to its closed destination. |
 | IVR-11 | Office hours | planned | 3 | `go:TestStateFollowsHoursBreaksAndTheTimeZone`<br>`e2e:the week grid takes a break on Saturday and saves it with the holidays` | Schedules with weekly hours, breaks, time zone and department hours (docs/office-hours.md). |
 | IVR-12 | Hours applied at destination | planned | 3 | `go:TestOutsideItsHoursTheMenuSendsTheCallOnWithoutAGreeting` | Each DID, rule and menu follows its own schedule. |
-| IVR-13 | Holidays | planned | 3 | `go:TestHolidaysOfTheScheduleAndOfPublicSetsClose`<br>`go:TestPublicHolidaySetsFollowTheirRules`<br>`e2e:new office hours get a holiday of their own and are deleted again` | Own holidays (runs, yearly) and public sets for the German states and six more countries; a holiday prompt per holiday not yet. |
+| IVR-13 | Holidays | done | 3 | `go:TestHolidaysOfTheScheduleAndOfPublicSetsClose`<br>`go:TestPublicHolidaySetsFollowTheirRules`<br>`e2e:new office hours get a holiday of their own and are deleted again`<br>`go:TestAHolidayPlaysItsAnnouncementFirst`<br>`e2e:a holiday offers it, and it stays while something plays it` | Own holidays (runs, yearly) with an announcement each, and public sets for the German states and six more countries. |
 | IVR-14 | Override office hours | planned | 3 | `go:TestFeatureCodesSwitchOfficeHoursForThoseWhoMay`<br>`go:TestAnOverrideHoldsUntilItEnds`<br>`e2e:closing by hand for an hour shows it, and the schedule takes over again` | Open, closed, break or holiday by hand for a while, by API, console and the dial codes of office hours (*51* to *53* by default). |
 | IVR-15 | Holiday call script | planned | 9 |  | Not built: a holiday script is a call flow behind office hours today (date and time component plus office hours component); no 3CX-style holiday script type yet. |
 | IVR-16 | Visual call flow designer | planned | 9 | `go:TestTheNewDocumentHasNoProblems`<br>`go:TestTheJSONSchemaTakesValidDocuments`<br>`e2e:the keyboard goes from step to step, opens one, and undo takes a change back`<br>`e2e:a step added after another is checked at the step, and removed again`<br>`web:names every node, describes its outputs and problems, and gives one tab stop` | Call flow designer page with an SVG canvas, outline, properties panel, keyboard use, live check, import and export (docs/call-flows.md); drafts with published versions and rollback. |
@@ -308,7 +308,7 @@ it names exist and pass.
 | IVR-26 | AI call scripts | planned | 10 |  | Needs a realtime voice agent on a media worker (#600). |
 | IVR-27 | Route points | planned | 9 |  | Not built: a call flow has a number in the number space, but route points that hold calls for an outside application are open. |
 | IVR-28 | Prompt sets | planned | 7 | `go:TestPromptsFromInstalledPacks`<br>`go:TestMediaResolvesInOneLanguageWithCustomRecordingsFirst`<br>`go:TestPromptReachesThePhone` | Sound packs per language (English, German) and prompt sets with recordings are in the API and command line (docs/prompts.md); console page and per-department choice open. |
-| IVR-29 | Custom prompts library | planned | 3 | `go:TestPromptSetsAndRecordings` | Each prompt set keeps its uploaded recordings with the originals (docs/prompts.md); a library of free prompts outside the catalogue is open. |
+| IVR-29 | Custom prompts library | done | 3 | `go:TestPromptSetsAndRecordings`<br>`go:TestAnnouncementsArePickedByName`<br>`go:TestAnnouncementsStayInTheirDepartmentAndCompany`<br>`go:TestAnAnnouncementPlaysTheRecordingThatFits`<br>`e2e:one is added with its recording, and gets another language` | Announcements with a name, for queues, menus, call flows and holidays (docs/prompts.md); recording by phone is #234. |
 | IVR-30 | Exchange Unified Messaging voice menu | deferred by owner | none |  | Voicemail menus are built without a Microsoft Exchange link. |
 
 ## Voicemail (VM)
@@ -350,9 +350,9 @@ it names exist and pass.
 | CLI-02 | Install the web caller as an app | planned | 2 | `e2e:settings: audio, ring tone, status and push; the app installs and opens on the dial pad`<br>`go:TestTheServiceWorkerAndManifestAreRevalidatedEveryTime` | Installable with a manifest, the NeoPBX app icons and a service worker that caches the shell only (docs/web-push.md). |
 | CLI-03 | Login | planned | 2 |  |  |
 | CLI-04 | Team view | planned | 2 | `e2e:the team: search, favourites only, a person with the favourite switch` | Contacts, Colleagues: the extensions one sees with lamps from the live presence, Call or Pick up. |
-| CLI-05 | Dialer | planned | 2 | `web:digits as people type them find phonebook numbers and extensions`<br>`e2e:a pasted number loses its formatting` | Number field with paste cleaning and search over colleagues and both phonebooks; choosing a device or outbound number is open (#402). |
+| CLI-05 | Dialer | done | 2 | `web:digits as people type them find phonebook numbers and extensions`<br>`e2e:a pasted number loses its formatting`<br>`web:from the desk phone the server rings it first; an emergency call still goes out here`<br>`go:TestACallShowsOnlyANumberFromThePersonsList`<br>`go:TestTheDialPadLearnsWhichNumberACallWillShow`<br>`e2e:the dial pad shows the number an outbound rule sets, in place of the choice (#402)` | Search over colleagues and both phonebooks, Call from, Number shown, and the number a rule sets (docs/web-caller.md). |
 | CLI-06 | In-call actions | planned | 2 | `e2e:the browser holds and resumes, and so does the phone`<br>`e2e:keys go both ways: RFC 4733 from the browser, tones from the phone`<br>`e2e:mute sends silence`<br>`web:a blind transfer refers the call and ends it as transferred`<br>`web:in a call: who, the number, the timer, the controls and Hang up`<br>`e2e:Transfer now from the call screen hands the phone to another one`<br>`e2e:a call that rings during another one is answered and the first waits on hold` | Call screen: mute, hold, keypad, transfers, add call and switch, merge through the engine; attended transfer #403, record on demand #399, video #396; Move this call to another device of the person or the mobile, and Take it here for a call on another device (docs/own-devices.md). |
-| CLI-07 | Pop-out dialer | planned | 2 |  |  |
+| CLI-07 | Pop-out dialer | done | 2 | `e2e:the pop-out phone opens from More, dials through the main window and shows the call (#402)` | Dial pad and call in a Document Picture-in-Picture window (docs/web-caller.md). |
 | CLI-08 | BLF panel | planned | 2 | `e2e:three columns: the dial pad, the recent calls, the favourites; letters search the matches` | Favourites are the web device's BLF keys with lamps; Pick up while a call rings there. |
 | CLI-09 | Call history | planned | 2 | `e2e:recent calls with a filter; a call opens in place and Back returns`<br>`web:incoming, outgoing and missed, with call back` | History of one's own extension from the journal, all or missed, with call back; transcription snippets come with phase 10. |
 | CLI-10 | Contacts view | planned | 2 | `e2e:the phonebook: add a contact, find it, delete it`<br>`go:TestPhonebookRoutesKeepPersonalBooksPrivateAndCompanyBooksToTheirPermissions` | Contacts with the personal and company phonebooks: add, edit, delete, CSV and vCard import and export (docs/phonebook.md). |
@@ -587,8 +587,8 @@ it names exist and pass.
 | SYS-23 | Network settings | planned | 1 |  | STUN, TURN over UDP, TCP and TLS with credentials from a shared secret for web callers and apps, and the ICE host candidates are on Settings › Media (docs/media.md); the server's NAT settings are on Settings › Network. |
 | SYS-24 | Codecs | planned | 1 | `go:TestMediaSettingsThroughTheAPI`<br>`e2e:a codec order and a STUN server save and stay after a reload` | Codec order per device kind, trunks and per device or trunk, with G.722 and Opus, is built (docs/media.md). |
 | SYS-25 | Dial code settings | planned | 3 | `go:TestFeatureCodesAreDataAndStayUnique` | Codes are changed and switched off through the API and CLI (PATCH /api/feature-codes); a console page is to come. |
-| SYS-26 | Phonebook options | planned | 2 |  |  |
-| SYS-27 | Company and department phonebooks | planned | 2 | `go:TestPhonebookImportSkipsWhatDoesNotCheckOutAndExportsWhatItHas`<br>`go:TestCSVReadsOwnAnd3CXHeadersWithEitherSeparator` | Company phonebooks per department with CSV and vCard import of up to 1000 entries and export (docs/phonebook.md); bulk delete is open (#401). |
+| SYS-26 | Phonebook options | planned | 2 | `go:TestLookupByTheLastDigits`<br>`go:TestTheListFollowsTheChosenOrder`<br>`e2e:the settings say how callers are matched and lists are sorted` | Match by the last digits and sort order are done; a queue's or number's name in the caller ID is open (#2663). |
+| SYS-27 | Company and department phonebooks | done | 2 | `go:TestPhonebookImportSkipsWhatDoesNotCheckOutAndExportsWhatItHas`<br>`go:TestCSVReadsOwnAnd3CXHeadersWithEitherSeparator`<br>`go:TestDeletingSeveralPhonebookEntriesFollowsEachDepartment`<br>`e2e:adds a contact to a department, changes it and deletes several at once` | Company phonebooks per department with a console page, CSV and vCard import of up to 1000 entries, export and bulk delete (docs/phonebook.md). |
 | SYS-28 | Logging | planned | 7 |  |  |
 | SYS-29 | Remote syslog | planned | 7 |  |  |
 | SYS-30 | Scheduler | planned | 7 |  |  |

@@ -818,7 +818,7 @@
   "forwardingDid": "Nomor yang dipanggil",
   "forwardingDidHint": "Hanya panggilan ke nomor ini. Kosongkan untuk semua panggilan.",
   "forwardingDidLine": "Ke {number}",
-  "forwardingDndNote": "Jangan ganggu tidak membuat perangkat mana pun berdering. Panggilan diteruskan sesuai aturan di bawah, atau berakhir.",
+  "forwardingDndNote": "Jangan ganggu tidak membuat perangkat mana pun berdering. Panggilan diteruskan sesuai aturan di bawah, atau berakhir. Selama satu jam setelah panggilan darurat, panggilan dari luar tetap berdering karena layanan darurat mungkin menelepon balik.",
   "forwardingDuration": "Berapa lama",
   "forwardingDurationHint": "Setelah itu status kembali ke yang sebelumnya.",
   "forwardingDurationNone": "Sampai saya mengubahnya",

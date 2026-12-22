@@ -228,6 +228,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		e.log.Warn("call for a number of another trunk", "call", c.ID, "trunk", t.ID, "number", called, "did_trunk", d.TrunkID)
 	}
 	c.rec.DepartmentID = did.DepartmentID
+	// When it came in decides: a call-back that waits in a menu, a queue or
+	// a group past the window stays one
+	c.caller.calledBack = c.emergencyCallBack()
 	c.publish(LiveCallStarted)
 
 	refuse := t.RefuseCause

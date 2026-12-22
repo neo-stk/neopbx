@@ -2782,7 +2782,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Nerušit nenechá vyzvánět žádné zařízení. Hovory jdou tam, kam říkají pravidla níže, nebo skončí.';
+      'Nerušit nenechá vyzvánět žádné zařízení. Hovory jdou tam, kam říkají pravidla níže, nebo skončí. Hodinu po tísňovém volání hovory zvenčí přesto zvoní, protože může volat zpět tísňová linka.';
 
   @override
   String get forwardingDuration => 'Na jak dlouho';

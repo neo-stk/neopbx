@@ -183,7 +183,7 @@ func (a *ringGroupApp) Enter(c *engine.Call) {
 			continue
 		}
 		a.tried++
-		if !a.rt.takes(id) {
+		if !c.MayBeCallBack() && !a.rt.takes(id) {
 			a.skip(c, id, resultStatus)
 			continue
 		}

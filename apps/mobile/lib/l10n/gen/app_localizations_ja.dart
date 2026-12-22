@@ -2746,7 +2746,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get forwardingDndNote => '応答不可ではどの端末も鳴りません。着信は下のルールの転送先に送られるか、終了します。';
+  String get forwardingDndNote => '応答不可ではどの端末も鳴りません。着信は下のルールの転送先に送られるか、終了します。緊急通報後の 1 時間は、折り返しの電話の可能性があるため、外線の着信は鳴ります。';
 
   @override
   String get forwardingDuration => '期間';

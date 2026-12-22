@@ -245,9 +245,9 @@ next language.
 ### Prompt sets and recordings
 
 A prompt set holds recordings that take the place of the packs' sounds; it belongs to a
-department, and in multi-company mode to that company. The migration makes the default set
-"Standard" in the default department; calls use it until a department or feature names another
-(the setting is part of the departments and phase 3). A recording replaces one sound in one
+department, and in multi-company mode to that company. The migration makes the set "Standard" in the
+default department. An IVR menu names the set it speaks with (`prompt_set_id`); everything else speaks
+with the sound packs. A recording replaces one sound in one
 language of one set; reverting removes it and the pack's sound plays again.
 
 An upload is WAV (PCM of 8 to 32 bits, float, mu-law or A-law, 8 to 192 kHz, any number of
@@ -259,6 +259,23 @@ time (the longest holds about 300 MB while it is converted); an upload whose req
 while it waits for its turn is not converted. The original is kept next to the
 converted files and can be downloaded. No outside tool such as ffmpeg or sox is
 in the image: nothing to pin and patch, no process to start, and the same code the tests cover.
+
+### Announcements
+
+An announcement is a recording of the admin's own with a name ("Stocktaking"), picked wherever a prompt
+is picked: a queue's intro and comfort prompts, the greetings and keys of an IVR menu, the steps of a call
+flow, and a holiday of office hours (package `announcements`). Records name it by its key,
+`announcement.<id>`, where they name a prompt of the catalogue.
+
+It has a recording per language; the one of the language `""` (`default` in a path) plays for every
+language without one of its own. When neither fits, the caller hears one of the recordings there are
+rather than nothing. Uploads are converted and kept like those of a prompt set (`custom/<token>`).
+
+An announcement belongs to a department, and its department stays. In multi-company mode a record names
+only announcements of its own company (`announcement_invalid`), and calls play no other
+(`prompts.Request.Company`), also where a record named one from before the mode was switched on. One that
+something plays cannot be deleted (`announcement_in_use`); `uses` in the API names what does, without
+the names of records in departments the account does not see.
 
 ### In the engine
 
@@ -291,10 +308,13 @@ call plays `error.call_failed`, `error.number_blocked`, `error.not_in_service` o
 | `PUT /api/prompts/sets/{id}/sounds/{sound}?language=` (multipart field `file`) | `neopbx prompts upload` | prompt.edit |
 | `DELETE /api/prompts/sets/{id}/sounds/{sound}?language=` | `neopbx prompts revert` | prompt.edit |
 | `GET /api/prompts/sets/{id}/sounds/{sound}/original?language=` | `neopbx prompts original` | prompt.view |
+| `GET /api/announcements`, `POST`, `GET /{id}`, `PATCH`, `DELETE` | `neopbx announcements ...` | prompt.view, prompt.edit |
+| `GET`, `PUT` (multipart field `file`), `DELETE` `/api/announcements/{id}/recordings/{language}` | `neopbx announcements listen`, `upload`, `remove-recording` | prompt.view, prompt.edit |
 
 A set prompt.view does not reach answers 404. Every change writes an audit entry:
 `prompt_set.created`, `prompt_set.updated`, `prompt_set.deleted`, `prompt.recording_uploaded`,
-`prompt.recording_reverted`.
+`prompt.recording_reverted`, `announcement.created`, `announcement.updated`, `announcement.deleted`,
+`announcement.recording_uploaded`, `announcement.recording_deleted`.
 
 ## Tests
 
@@ -313,12 +333,14 @@ A set prompt.view does not reach answers 404. Every change writes an audit entry
 - `calls`, `TestPromptReachesThePhone`: a prompt plays through the engine and the real Asterisk
   to a G.711 phone and a G.722 phone of the phone farm; each hears audio that is no phone tone,
   and its loudness over time follows the file's.
-- The contract suite's group `prompts`.
+- `calls`, `TestAHolidaysAnnouncementTheMenusPromptSetAndAnMP3Greeting`: announcements, a menu's prompt
+  set and an MP3 greeting through the real Asterisk, by their tones.
+- The contract suite's groups `prompts` and `announcements`.
 
 ## What is not there yet
 
-- A console page for prompts and prompt sets.
-- Choosing a prompt set per department, extension or feature; the default set is used.
+- A console page for prompt sets (#230).
+- Choosing a prompt set per department, extension or feature other than an IVR menu (#231).
 - The failsafe dialplan playing `emergency.failsafe`.
-- Recording a prompt by phone or in the browser.
+- Recording a prompt or an announcement by phone or in the browser (#234).
 - The new console texts are English in the 24 languages besides English and German.

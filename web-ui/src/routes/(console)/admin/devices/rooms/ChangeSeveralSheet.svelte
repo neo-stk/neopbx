@@ -54,7 +54,9 @@
 
 	const canGreet = can('voicemail.edit');
 	let names = $state.raw<StatusNames>({ custom_1: '', custom_2: '' });
-	let extensions = $state.raw<DestinationOption[]>([]);
+	/** The numbers of the phone system a rule may name */
+	let places = $state.raw<DestinationOption[]>([]);
+	const extensions = $derived(places.filter((x) => x.kind === 'extension'));
 	let greeted = $state.raw<Box[]>([]);
 	$effect(() => {
 		untrack(() => {
@@ -62,8 +64,8 @@
 				(n) => (names = n),
 				() => undefined
 			);
-			listDestinations({ kind: 'extension' }).then(
-				(list) => (extensions = list),
+			listDestinations({}).then(
+				(list) => (places = list),
 				() => undefined
 			);
 			if (canGreet)
@@ -91,6 +93,7 @@
 			enabled: '',
 			outbound_calls: '',
 			show_number: '',
+			hide_in_phonebook: '',
 			ring_seconds: '',
 			status: '',
 			no_answer: keepRule(),
@@ -118,6 +121,7 @@
 			if (v.enabled) change.enabled = v.enabled === 'on';
 			if (v.outbound_calls) change.outbound_calls = v.outbound_calls as OutboundCalls;
 			if (v.show_number) change.show_number = v.show_number as ShowNumber;
+			if (v.hide_in_phonebook) change.hide_in_phonebook = v.hide_in_phonebook === 'yes';
 			if (v.ring_seconds.trim()) change.ring_seconds = Number(v.ring_seconds);
 			const forward = rulesOf(v);
 			if (v.status && Object.keys(forward).length > 0)
@@ -192,6 +196,13 @@
 					bind:value={form.values.show_number}
 				/>{/snippet}
 		</Field>
+		<Field label={t('extensions.hide_in_phonebook')}>
+			{#snippet children(f)}<Select
+					{...f}
+					options={[keep, { value: 'yes', label: t('phones.yes') }, { value: 'no', label: t('phones.no') }]}
+					bind:value={form.values.hide_in_phonebook}
+				/>{/snippet}
+		</Field>
 		<Field
 			label={t('extensions.ring_seconds')}
 			hint={t('extensions.ring_seconds_hint')}
@@ -218,6 +229,7 @@
 						label={t(CONDITION_KEY[c])}
 						keep={t('imports.no_change')}
 						{extensions}
+						{places}
 						selfId=""
 						error={form.errors[c]}
 						bind:value={form.values[c]}

@@ -12,6 +12,8 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
+import { DestinationOption, DestinationOptionPage } from './trunks.ts';
 import { pageOf } from './users.ts';
 
 export const STATUSES = ['available', 'away', 'dnd', 'custom_1', 'custom_2'] as const;
@@ -70,6 +72,15 @@ export const StatusProfile = v.object({
 });
 export type StatusProfile = v.InferOutput<typeof StatusProfile>;
 
+/** The statuses the office hours of the extension's department set */
+export const HoursStatuses = v.object({
+	enabled: v.boolean(),
+	open: StatusValue,
+	closed: StatusValue,
+	break: StatusValue
+});
+export type HoursStatuses = v.InferOutput<typeof HoursStatuses>;
+
 export const Forwarding = v.object({
 	extension_id: v.string(),
 	mobile_number: v.string(),
@@ -77,11 +88,23 @@ export const Forwarding = v.object({
 	custom_1_name: v.string(),
 	custom_2_name: v.string(),
 	profiles: v.array(StatusProfile),
+	office_hours: HoursStatuses,
+	/** The department has office hours of its own, which statuses and exceptions can follow */
+	has_office_hours: v.boolean(),
 	updated_at: v.string()
 });
 export type Forwarding = v.InferOutput<typeof Forwarding>;
 
-export const ForwardHours = v.object({ days: v.array(v.number()), from: v.string(), to: v.string() });
+export const HOURS_WHEN = ['', 'office_hours', 'out_of_office', 'break', 'holiday'] as const;
+export const ForwardHours = v.object({
+	days: v.array(v.number()),
+	from: v.string(),
+	to: v.string(),
+	/** The office hours it follows instead; '' for the days and times */
+	when: v.picklist(HOURS_WHEN),
+	/** Its days and times leave out the holidays of the office hours */
+	skip_holidays: v.boolean()
+});
 export type ForwardHours = v.InferOutput<typeof ForwardHours>;
 
 export const ForwardException = v.object({
@@ -93,6 +116,8 @@ export const ForwardException = v.object({
 	did: v.string(),
 	hours: ForwardHours,
 	destination: ForwardTarget,
+	/** The extension rings when nobody answers at the destination */
+	rebound: v.boolean(),
 	created_at: v.string(),
 	updated_at: v.string()
 });
@@ -165,6 +190,7 @@ export interface ForwardingChange {
 	custom_1_name?: string;
 	custom_2_name?: string;
 	profiles?: StatusProfile[];
+	office_hours?: HoursStatuses;
 }
 
 /** With `version` (the settings' updated_at as loaded), a change on an older copy is refused with 412 changed_meanwhile */
@@ -174,6 +200,13 @@ export function updateForwarding(id: string, body: ForwardingChange, version?: s
 		body,
 		...(version ? { headers: { 'If-Match': `"${version}"` } } : {})
 	});
+}
+
+/** The places in the phone system a rule of the extension may send calls to */
+export function listForwardTargets(id: string, signal?: AbortSignal): Promise<DestinationOption[]> {
+	return allItems((limit, offset) =>
+		api(wrapped(DestinationOptionPage), `${ext(id)}/forwarding/targets`, { query: { limit, offset }, signal })
+	);
 }
 
 export function listExceptions(id: string, signal?: AbortSignal): Promise<ForwardException[]> {
@@ -188,6 +221,7 @@ export interface ExceptionFields {
 	did: string;
 	hours: ForwardHours;
 	destination: ForwardTarget;
+	rebound: boolean;
 	position?: number;
 }
 

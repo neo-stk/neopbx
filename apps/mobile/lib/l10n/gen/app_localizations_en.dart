@@ -2778,7 +2778,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get forwardingDndNote => 'Do not disturb rings no device. Calls go where the rules below say, or end.';
+  String get forwardingDndNote =>
+      'Do not disturb rings no device. Calls go where the rules below say, or end. For an hour after an emergency call, calls from outside still ring, because it may be the emergency service calling back.';
 
   @override
   String get forwardingDuration => 'For how long';

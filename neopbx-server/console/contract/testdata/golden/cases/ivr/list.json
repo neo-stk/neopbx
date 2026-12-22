@@ -214,6 +214,7 @@
           "prompt": "ivr.option_repeat"
          }
         ],
+        "prompt_set_id": "",
         "repeats": 0,
         "schedule_id": "{ext200}",
         "timeout_destination": {
@@ -273,6 +274,7 @@
           "prompt": ""
          }
         ],
+        "prompt_set_id": "",
         "repeats": 0,
         "schedule_id": "",
         "timeout_destination": null,
@@ -312,6 +314,7 @@
           "prompt": "ivr.option_reception"
          }
         ],
+        "prompt_set_id": "",
         "repeats": 0,
         "schedule_id": "",
         "timeout_destination": null,

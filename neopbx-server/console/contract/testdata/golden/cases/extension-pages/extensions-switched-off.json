@@ -136,6 +136,7 @@
         "devices": 1,
         "emergency_caller_id": "",
         "enabled": false,
+        "hide_in_phonebook": false,
         "id": "<id>",
         "name": "Door phone",
         "number": "211",

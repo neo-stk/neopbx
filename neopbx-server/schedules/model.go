@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
@@ -49,12 +50,15 @@ var (
 	// follow it (#384).
 	ErrUsedElsewhere = &Problem{http.StatusConflict, "used_by_another_company"}
 	ErrDepartment    = &Problem{http.StatusBadRequest, "department_invalid"}
-	ErrSetNotFound   = &Problem{http.StatusNotFound, "holiday_set_not_found"}
+	// ErrAnnouncementInvalid: a holiday plays an announcement that is gone
+	// or another company's.
+	ErrAnnouncementInvalid = &Problem{http.StatusBadRequest, announcements.ErrInvalid.Code}
+	ErrSetNotFound         = &Problem{http.StatusNotFound, "holiday_set_not_found"}
 )
 
 // Refusals lists every refusal, so a test can check each has its text.
 var Refusals = []*Problem{ErrNotFound, ErrNameInvalid, ErrRangeInvalid, ErrHolidayInvalid, ErrSetUnknown,
-	ErrTimeZoneInvalid, ErrCodeInvalid, ErrCodeTaken, ErrOverrideInvalid, ErrInUse, ErrDepartment, ErrSetNotFound, ErrUsedElsewhere}
+	ErrTimeZoneInvalid, ErrCodeInvalid, ErrCodeTaken, ErrOverrideInvalid, ErrInUse, ErrDepartment, ErrSetNotFound, ErrUsedElsewhere, ErrAnnouncementInvalid}
 
 // Days are the weekdays in the order a week has them in the console,
 // Monday first.
@@ -83,6 +87,10 @@ type Holiday struct {
 	Date    string `json:"date"`
 	EndDate string `json:"end_date"`
 	Yearly  bool   `json:"yearly"`
+	// Prompt is what an IVR menu plays on the holiday before the call goes
+	// where the hours send it: an announcement's key (package
+	// announcements) or a prompt of the catalogue; "" plays nothing.
+	Prompt string `json:"prompt"`
 }
 
 // Override opens or closes a schedule by hand, until a moment or until

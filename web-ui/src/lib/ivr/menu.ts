@@ -63,7 +63,8 @@ export const ACTION_KEY: Record<Action, string> = {
 	repeat: 'ivr.action_repeat',
 	end_call: 'ivr.action_end_call',
 	back: 'ivr.action_back',
-	language: 'ivr.action_language'
+	language: 'ivr.action_language',
+	dial_by_name: 'ivr.action_dial_by_name'
 };
 
 export { ACTIONS, KEYS };

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
@@ -228,5 +229,47 @@ func TestAnAddedOutsideNumberCountsOnAcrossARestart(t *testing.T) {
 	if d := rec.Legs[2].OutsideTime; d < 118*time.Second || d > 121*time.Second || rec.Legs[2].OutsideNumber != "+494066969101" {
 		t.Errorf("the added number was in the call for %s: %+v", d, rec.Legs[2])
 	}
+	h.assertClean()
+}
+
+// Alice merges a call that may be the emergency service calling back into
+// one whose only outside number was added to it: the longest outside call
+// still ends it, as it does where the number is the call's own.
+func TestAMergedCallBackLeavesAnAddedNumbersLongestDuration(t *testing.T) {
+	g := &testGuard{max: time.Hour}
+	h := outsideHarness(t, g)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a2.Dial("112")
+	h.advance(2 * time.Second)
+	h.a2.HangUp()
+	h.settle()
+	h.a1.Dial("030 23125010")
+	h.advance(time.Minute)
+	ctx := context.Background()
+	if err := h.eng.AddParty(ctx, "c2", "alice", "04066969101"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Minute)
+	h.carrierA.HangUp()
+	h.settle()
+	if rec := h.call("c2"); rec.OutsideFor != "" || !slices.Contains(legsFor(rec), "alice") {
+		t.Fatalf("the call's own number still counts: %+v", rec)
+	}
+	h.a1.Hold()
+	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "03023125999"}, nil)
+	h.settle()
+	if live := h.liveCalls(); len(live) != 2 || !live[1].CallBack {
+		t.Fatalf("live calls %+v", live)
+	}
+	h.a2.Answer()
+	h.settle()
+	if err := h.eng.Merge(ctx, "c2", "c3", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Hour)
+	if n := len(h.liveCalls()); n != 0 {
+		t.Errorf("%d calls after the longest outside call", n)
+	}
+	h.settle()
 	h.assertClean()
 }
