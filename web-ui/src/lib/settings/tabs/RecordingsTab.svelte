@@ -71,7 +71,10 @@
 		quota_mb: { label: t('settings.recordings.quota') },
 		min_free_mb: { label: t('settings.recordings.min_free') },
 		encrypt: { label: t('settings.recordings.encrypt') },
-		archive_target_id: { label: t('settings.recordings.archive_target') },
+		archive_target_id: {
+			label: t('settings.recordings.archive_target'),
+			format: (v) => targetOptions.find((o) => o.value === v)?.label ?? String(v)
+		},
 		archive_after_days: { label: t('settings.recordings.archive_after') },
 		archive_mode: { label: t('settings.recordings.archive_mode') },
 		toggle_code: { label: t('settings.recordings.toggle_code') },

@@ -54,7 +54,10 @@
 		warn_percent: { label: t('voicemail.srv_warn') },
 		callback: { label: t('voicemail.srv_callback') },
 		callback_outside: { label: t('voicemail.srv_callback_outside') },
-		archive_target_id: { label: t('voicemail.srv_archive_target') },
+		archive_target_id: {
+			label: t('voicemail.srv_archive_target'),
+			format: (v) => targetOptions.find((o) => o.value === v)?.label ?? String(v)
+		},
 		archive_after_days: { label: t('voicemail.srv_archive_after') },
 		archive_keep: { label: t('voicemail.srv_archive_keep') }
 	});
