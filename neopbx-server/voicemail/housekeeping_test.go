@@ -2,6 +2,8 @@ package voicemail
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -55,4 +57,45 @@ func TestHousekeepingDeletesOldMessagesAndBoxesOfDeletedExtensions(t *testing.T)
 	if _, err := h.svc.Housekeeping(h.ctx, warn); err != nil || warned != 1 {
 		t.Fatalf("warned %d times, %v", warned, err)
 	}
+}
+
+// Nothing expires while the drive with the recordings is away, also when a
+// new message has made the folder again on the empty mount point (#2763).
+func TestNoMessageExpiresWhileItsDriveIsAway(t *testing.T) {
+	h := newHarness(t)
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	for range 3 {
+		h.putMessage(h.box(bob), "+493023125017", start.Add(-40*24*time.Hour), true)
+	}
+	h.setSettings(func(s *Settings) { s.RetentionDays = 0 })
+	root := filepath.Join(h.svc.o.MediaDir, Folder)
+	run := func(expired int, away bool) {
+		t.Helper()
+		if is, err := h.svc.FilesAway(h.ctx); err != nil || is != away {
+			t.Errorf("away is %v, %v, want %v", is, err, away)
+		}
+		if res, err := h.svc.Housekeeping(h.ctx, nil); err != nil || res.Expired != expired {
+			t.Errorf("%d expired, %v, want %d", res.Expired, err, expired)
+		}
+	}
+	move := func(from, to string) {
+		t.Helper()
+		if err := os.Rename(from, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// An update while the drive is away marks nothing
+	move(root, root+"-drive")
+	h.putMessage(h.box(bob), "+493023125018", start.Add(-time.Hour), false)
+	h.setSettings(func(s *Settings) { s.RetentionDays = 30 })
+	run(0, true)
+	run(0, true)
+	move(root, root+"-point")
+	move(root+"-drive", root)
+	run(3, false)
+	// With the marker, the folder made again is known at once
+	h.putMessage(h.box(bob), "+493023125017", start.Add(-40*24*time.Hour), true)
+	move(root, root+"-drive")
+	move(root+"-point", root)
+	run(0, true)
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -20,6 +21,10 @@ const HousekeepingEvery = time.Hour
 // quotaWarnedKey remembers in server_config that the admins were told the
 // quota is nearly reached, so they are told once until it drops again.
 const quotaWarnedKey = "voicemail.quota_warned"
+
+// filesMarkedKey remembers in server_config that the folder of the
+// recordings has its marker (copies.Here).
+const filesMarkedKey = "voicemail.files_marked"
 
 // QuotaWarner tells the admins that voicemail uses percent of its quota.
 type QuotaWarner func(ctx context.Context, q store.Querier, usedBytes, quotaBytes int64) error
@@ -50,8 +55,15 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	if res.Archived, err = s.RunArchive(ctx); err != nil {
 		logging.Logf("voicemail", "WARN: the archive: %v", err)
 	}
+	// Nothing goes for its age while the drive with the recordings is away
+	here, err := s.filesHere(ctx, true)
+	if err != nil {
+		logging.Logf("voicemail", "WARN: looking for the recordings: %v", err)
+	} else if !here {
+		logging.Logf("voicemail", "WARN: the folder %s does not hold the recordings the server expects, is its drive away? No message is deleted for its age", filepath.Join(s.o.MediaDir, Folder))
+	}
 	var files []string
-	if set.RetentionDays > 0 {
+	if here && set.RetentionDays > 0 {
 		// With the copies kept, a message waits for its copy: a target
 		// that does not answer costs no message
 		keep := set.ArchiveTargetID != "" && set.ArchiveKeep
@@ -103,7 +115,9 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	if err := archive.Remove(ctx, s.o.DB, s.archiveTargets(), s.o.Now()); err != nil && ctx.Err() == nil {
 		logging.Logf("voicemail", "WARN: removing copies of deleted messages from the archive: %v", err)
 	}
-	if res.Strays, err = s.removeStrays(ctx); err != nil {
+	if !here {
+		// A file without a row may be one of the drive's
+	} else if res.Strays, err = s.removeStrays(ctx); err != nil {
 		logging.Logf("voicemail", "WARN: looking for stray files: %v", err)
 	}
 	if res.Warned, err = s.checkQuota(ctx, set, warn); err != nil {
@@ -113,6 +127,34 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 		s.Changed()
 	}
 	return res, nil
+}
+
+// FilesAway reports whether the recordings are not where the server keeps
+// them, as on a drive that is not mounted.
+func (s *Service) FilesAway(ctx context.Context) (bool, error) {
+	here, err := s.filesHere(ctx, false)
+	return !here && err == nil, err
+}
+
+func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
+	return copies.Here(ctx, s.o.DB, filesMarkedKey, filepath.Join(s.o.MediaDir, Folder), mark, s.o.Now(), func() ([]string, error) {
+		rows, err := s.o.DB.Query(ctx, `SELECT file FROM voicemail_messages WHERE file <> '' ORDER BY id LIMIT ?`, copies.HereSample)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var files []string
+		for rows.Next() {
+			var f string
+			if err := rows.Scan(&f); err != nil {
+				return nil, err
+			}
+			if p, err := s.mediaPath(f); err == nil {
+				files = append(files, p)
+			}
+		}
+		return files, rows.Err()
+	})
 }
 
 // expire deletes the messages cond picks that came before cutoff, and of

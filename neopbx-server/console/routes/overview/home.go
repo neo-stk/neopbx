@@ -168,6 +168,9 @@ const (
 	// AttentionRecordingsBehind: the server could not read the recordings
 	// of prompts and announcements after a change, so calls miss it (#2717).
 	AttentionRecordingsBehind = "recordings_behind"
+	// AttentionFilesAway: the folder of voicemail or of faxes does not hold
+	// the files the server expects, as with a drive that is not mounted
+	AttentionFilesAway = "files_away"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -472,6 +475,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		if item, ok := h.diskAttention(ctx); ok {
 			attention = append(attention, item)
 		}
+		items, err := h.filesAttention(ctx)
+		if err != nil {
+			routeutil.Internal(w, r, "home voicemail and fax files", err)
+			return
+		}
+		attention = append(attention, items...)
 		if item, ok := h.certificateAttention(now); ok {
 			attention = append(attention, item)
 		}
@@ -950,7 +959,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionFilesAway, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -1093,6 +1102,31 @@ func (h *homeHandlers) diskAttention(ctx context.Context) (AttentionItem, bool) 
 		Href:    "/admin/settings/backup#system-storage",
 		Details: details,
 	}, true
+}
+
+// filesAttention names the folders of voicemail and faxes whose files are
+// not there.
+func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, error) {
+	var out []AttentionItem
+	check := func(folder string, away func(context.Context) (bool, error)) error {
+		is, err := away(ctx)
+		if is {
+			out = append(out, AttentionItem{Kind: AttentionFilesAway, Severity: SeverityCritical, Count: 1,
+				Href: "/admin/settings/backup#system-storage", Details: map[string]string{"folder": folder}})
+		}
+		return err
+	}
+	if h.d.Voicemail != nil {
+		if err := check(voicemail.Folder, h.d.Voicemail.FilesAway); err != nil {
+			return nil, err
+		}
+	}
+	if h.d.Fax != nil {
+		if err := check(fax.Dir, h.d.Fax.FilesAway); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // rtpAttention names an RTP range that holds the port browsers never send
