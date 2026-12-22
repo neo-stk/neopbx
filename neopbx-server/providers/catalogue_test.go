@@ -62,7 +62,10 @@ func TestOneLoginPerNumberIsForRegistrations(t *testing.T) {
 	perNumber = strings.Replace(perNumber, `"/mode":[`, `"/login_per_number":["https://example.invalid/settings"], "/mode":[`, 1)
 	checkError(t, perNumber, "login_per_number needs the register mode")
 	perField := strings.Replace(testTemplate, `"required":true}]`, `"required":true,"per_number":true}]`, 1)
-	checkError(t, perField, "per_number needs login_per_number")
+	checkError(t, perField, "per_number needs login_per_number or login_per_block")
+	perBlock := strings.Replace(testTemplate, `"mode": "address",`, `"mode": "register", "login_per_block": true,`, 1)
+	perBlock = strings.Replace(perBlock, `"/mode":[`, `"/login_per_block":["https://example.invalid/settings"], "/mode":[`, 1)
+	checkError(t, perBlock, "a login field with per_number")
 }
 
 func TestCatalogNamesAreUnambiguous(t *testing.T) {

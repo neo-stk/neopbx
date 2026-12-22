@@ -112,6 +112,7 @@
 		domain: string;
 		host: string;
 		proxy: string;
+		bulk_registration: boolean;
 		g_host: string;
 		g_port: string;
 		g_username: string;
@@ -123,6 +124,7 @@
 		g_second_host: string;
 		g_second_port: string;
 		g_second_register: string;
+		g_bulk_registration: boolean;
 		password: string;
 		main_number: string;
 		call_limit: string;
@@ -150,6 +152,7 @@
 			domain: tr.inputs.domain,
 			host: tr.inputs.host,
 			proxy: tr.inputs.proxy,
+			bulk_registration: !!tr.inputs.bulk_registration,
 			g_host: tr.settings.host,
 			g_port: tr.settings.port ? String(tr.settings.port) : '',
 			g_username: tr.settings.username,
@@ -159,6 +162,7 @@
 			g_second_host: tr.settings.second_server?.host ?? '',
 			g_second_port: tr.settings.second_server?.port ? String(tr.settings.second_server.port) : '',
 			g_second_register: tr.settings.second_server?.register || 'on_failure',
+			g_bulk_registration: tr.settings.bulk_registration,
 			password: '',
 			main_number: tr.main_number ? formatPhone(tr.main_number) : '',
 			call_limit: tr.call_limit ? String(tr.call_limit) : '',
@@ -180,6 +184,7 @@
 				username: '',
 				inbound_source: '',
 				inbound_header: '',
+				bulk_registration: false,
 				second_server: null
 			},
 			main_number: '',
@@ -236,7 +241,8 @@
 					v.called_from !== before.called_from ||
 					v.g_second_host !== before.g_second_host ||
 					v.g_second_port !== before.g_second_port ||
-					v.g_second_register !== before.g_second_register
+					v.g_second_register !== before.g_second_register ||
+					v.g_bulk_registration !== before.g_bulk_registration
 				) {
 					const was = tr.settings.second_server;
 					const second = v.g_second_host.trim()
@@ -265,6 +271,7 @@
 						outbound_proxy: v.g_proxy.trim(),
 						outbound_proxy_port: v.g_proxy.trim() ? Number(v.g_proxy_port) || 0 : 0,
 						second_server: second,
+						bulk_registration: v.g_bulk_registration,
 						...place
 					};
 				}
@@ -276,6 +283,10 @@
 						inputs[k] = v[k].trim();
 						changed = true;
 					}
+				}
+				if (v.bulk_registration !== before.bulk_registration) {
+					inputs.bulk_registration = v.bulk_registration;
+					changed = true;
 				}
 				if (changed) body.inputs = inputs;
 			}
@@ -779,6 +790,17 @@
 									>{/if}
 							</span>
 						</div>
+						{#if tr.settings.mode === 'register'}
+							<div class="row">
+								<span class="label">{t('trunks.numbers_title')}</span>
+								<Checkbox
+									label={t('trunks.bulk_registration')}
+									hint={t('trunks.bulk_registration_hint')}
+									disabled={!canEdit}
+									bind:checked={form.values.g_bulk_registration}
+								/>
+							</div>
+						{/if}
 						{#if form.values.g_second_host.trim() && tr.settings.mode === 'register'}
 							<div class="row">
 								<label for="pr-g_second_register">{t('lines.second_register')}</label>
@@ -801,6 +823,16 @@
 						{@render field('domain')}
 						{@render field('host')}
 						{@render field('proxy')}
+						{#if tr.inputs.bulk_registration !== undefined}
+							<div class="row">
+								<span class="label">{t('trunks.numbers_title')}</span>
+								<Checkbox
+									label={t('trunks.bulk_registration')}
+									disabled={!canEdit}
+									bind:checked={form.values.bulk_registration}
+								/>
+							</div>
+						{/if}
 						{#if transports.length > 1}
 							<div class="row">
 								<label for="pr-transport">{t('trunks.transport')}</label>

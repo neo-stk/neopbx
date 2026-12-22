@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
@@ -254,6 +255,53 @@ func TestAnIPv6PhoneAndAnIPv4PhoneCallEachOther(t *testing.T) {
 		must(t, out.Hangup(ctx))
 		must(t, in.WaitEnded(ctx))
 	}
+	pbx.AssertIdle(ctx)
+}
+
+// A phone on IPv6 calls outside over a line on IPv4 with its own number and
+// takes a call from outside, with audio both ways (#154).
+func TestAnIPv6PhoneCallsOutsideOverAnIPv4Line(t *testing.T) {
+	t.Parallel()
+	setup := outsideSetup(nil)
+	setup.IPv6 = true
+	setup.Extensions[0].Devices[0].Offline = true
+	setup.Configure = func(_ *calls.PBX, cfg *astconf.Config) error { cfg.System.IPv6Address = "::"; return nil }
+	pbx := calls.Start(t, setup)
+	ctx := pbx.WaitRegistered()
+	own, server := ipv6Ends(t, pbx)
+	a1 := pbx.Farm.Phone(astconf.DeviceEndpoint("a1"), phonefarm.Password(pbx.DevicePassword("a1")),
+		phonefarm.Configure(func(c *phonefarm.Config) { c.IP, c.Registrar = own, "["+server+"]:5060" }))
+	must(t, a1.Register(ctx))
+	must(t, pbx.WaitOnline(ctx, "a1"))
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+
+	out, err := a1.Dial(ctx, carriersim.National(pbx.Carrier.Phones()[0].Number))
+	must(t, err)
+	in, err := outside.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, outside.Tone()))
+	must(t, in.HearsOnly(ctx, a1.Tone()))
+	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	must(t, err)
+	if sim.CallerNumber != carriersim.AddressDID(1) {
+		t.Errorf("the provider saw %s, want %s", sim.CallerNumber, carriersim.AddressDID(1))
+	}
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+
+	out, err = outside.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	in, err = a1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, a1.Tone()))
+	must(t, in.HearsOnly(ctx, outside.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
 	pbx.AssertIdle(ctx)
 }
 

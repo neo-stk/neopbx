@@ -651,6 +651,9 @@ func renderTrunks(cfg Config) *confWriter {
 			if t.ContactUser != "" {
 				w.set("contact_user", t.ContactUser)
 			}
+			if t.BulkRegistration {
+				w.setBool("bulk_number_contact", true)
+			}
 			if t.RegistrationSeconds != 0 {
 				w.setInt("expiration", t.RegistrationSeconds)
 			}
@@ -690,6 +693,9 @@ func renderTrunks(cfg Config) *confWriter {
 				}
 				if t.ContactUser != "" {
 					w.set("contact_user", t.ContactUser)
+				}
+				if t.BulkRegistration {
+					w.setBool("bulk_number_contact", true)
 				}
 				if t.RegistrationSeconds != 0 {
 					w.setInt("expiration", t.RegistrationSeconds)

@@ -129,6 +129,7 @@
       "outbound": true,
       "settings": {
        "auth_username": "",
+       "bulk_registration": false,
        "caller_id_mode": "pai",
        "codecs": [],
        "dtmf_mode": "",

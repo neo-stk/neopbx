@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 func accountInput() Inputs {
@@ -246,8 +247,8 @@ func TestToTrunkKeepsSRVAndReportsMissingSettings(t *testing.T) {
 }
 
 // TestPlusnetAndTelekomTemplatesHaveNoGaps: every variant of the Plusnet
-// and Telekom templates converts without a setting left over, except
-// Telekom's RFC 6140 bulk registration, which Asterisk cannot send.
+// and Telekom templates converts without a setting left over, and only
+// Telekom's RFC 6140 variant registers a whole block of numbers.
 func TestPlusnetAndTelekomTemplatesHaveNoGaps(t *testing.T) {
 	catalog, err := List("DE")
 	if err != nil {
@@ -262,23 +263,64 @@ func TestPlusnetAndTelekomTemplatesHaveNoGaps(t *testing.T) {
 			for _, transport := range variant.Transports {
 				in := accountInput()
 				in.Variant, in.Transport = variant.ID, transport.Protocol
-				_, unsupported, err := template.ToTrunk(in)
+				trunk, unsupported, err := template.ToTrunk(in)
 				if err != nil {
 					t.Fatal(err)
 				}
 				n++
-				want := []string{}
-				if variant.ID == "bulk-registration" {
-					want = []string{"/registration/method"}
+				if len(unsupported) != 0 {
+					t.Errorf("%s/%s/%s: unsupported %v", template.ID, variant.ID, transport.Protocol, unsupported)
 				}
-				if !slices.Equal(append([]string{}, unsupported...), want) {
-					t.Errorf("%s/%s/%s: unsupported %v, want %v", template.ID, variant.ID, transport.Protocol, unsupported, want)
+				if bulk := variant.ID == "bulk-registration"; trunk.BulkRegistration != bulk {
+					t.Errorf("%s/%s/%s: registers a block of numbers: %v, want %v", template.ID, variant.ID, transport.Protocol, trunk.BulkRegistration, bulk)
 				}
 			}
 		}
 	}
 	if n < 10 {
 		t.Fatalf("only %d Plusnet and Telekom variants", n)
+	}
+}
+
+// TestGermanTemplatesFollowTheirGuides holds what decides whether a call
+// shows the right number and finds its extension at the providers whose
+// templates were compared with their guides (#106): Placetel shows the
+// number from P-Preferred-Identity, fonial names the dialled number in To
+// and takes numbers as E.164, and M-net needs a proxy only from an
+// account's second line on.
+func TestGermanTemplatesFollowTheirGuides(t *testing.T) {
+	convert := func(id, proxy string) (astconf.Trunk, Profile) {
+		t.Helper()
+		tpl, err := Get(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := accountInput()
+		in.Proxy, in.Transport = proxy, ""
+		trunk, _, err := tpl.ToTrunk(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := tpl.Profile("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return trunk, p
+	}
+	trunk, p := convert("placetel-sip-trunking", "")
+	if !trunk.SendPPI || trunk.SendPAI || !trunk.CarriesCallerID() || p.CallerIDFormat != numbering.FormatNational || !p.HidesOnPrivacy || p.AnonymousFrom {
+		t.Errorf("Placetel: PPI %v, PAI %v, profile %+v", trunk.SendPPI, trunk.SendPAI, p)
+	}
+	trunk, p = convert("fonial-trunking", "")
+	if p.InboundSource != "to" || p.FromFormat != numbering.FormatE164 || p.DialFormat != numbering.FormatE164 ||
+		trunk.OutboundProxy != "proxy01.sip.plusnet.de" || trunk.OutboundProxyPort != 0 || trunk.Codecs[0] != "g722" {
+		t.Errorf("fonial: trunk %+v, profile %+v", trunk, p)
+	}
+	if trunk, _ = convert("mnet-sip-trunk-basic", ""); trunk.OutboundProxy != "" || trunk.OutboundProxyPort != 0 || trunk.Transport != astconf.TransportUDP {
+		t.Errorf("M-net's first account: %+v", trunk)
+	}
+	if trunk, _ = convert("mnet-sip-trunk-basic", "business02.mnet-voip.de"); trunk.OutboundProxy != "business02.mnet-voip.de" {
+		t.Errorf("M-net's second account: %+v", trunk)
 	}
 }
 

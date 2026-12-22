@@ -50,6 +50,7 @@
        ],
        "rtp_port_end": 11999,
        "rtp_port_start": 10082,
+       "sip_ipv6": "off",
        "sip_port": 5060,
        "sip_tls_port": 5061
       }

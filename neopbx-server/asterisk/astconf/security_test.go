@@ -463,3 +463,26 @@ func TestEveryTrunkEntryCutsTheCallerNumber(t *testing.T) {
 		t.Error("no caller number context")
 	}
 }
+
+// A registration for a block of numbers has no user in its contact and
+// belongs to a line that registers (#211).
+func TestABlockRegistrationNeedsARegisteringLineWithoutContactUser(t *testing.T) {
+	block := func(edit func(*Trunk)) map[string]string {
+		cfg := sampleConfig()
+		for i := range cfg.Trunks {
+			if cfg.Trunks[i].BulkRegistration {
+				cfg.Trunks = []Trunk{cfg.Trunks[i]}
+				edit(&cfg.Trunks[0])
+				return fieldErrors(t, cfg)
+			}
+		}
+		t.Fatal("the sample has no line for a block of numbers")
+		return nil
+	}
+	if _, ok := block(func(tr *Trunk) { tr.ContactUser = "block" })["trunks[0].contact_user"]; !ok {
+		t.Error("a contact user next to a block registration passes")
+	}
+	if _, ok := block(func(tr *Trunk) { tr.Mode = TrunkAddress })["trunks[0].bulk_registration"]; !ok {
+		t.Error("a block registration on a line that does not register passes")
+	}
+}

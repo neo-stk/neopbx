@@ -13,6 +13,7 @@
 				"label_key": "",
 				"mode": "register",
 				"login_per_number": false,
+				"login_per_block": false,
 				"transports": ["udp"],
 				"srtp_transports": [],
 				"recommended_transport": "",
