@@ -376,6 +376,97 @@ func TestARoomsRecordingGoesOnAcrossARestart(t *testing.T) {
 	}
 }
 
+// Whoever has the room on hold during the notice did not hear it: the
+// recording stops as they come back and goes on once the room, with them,
+// heard the notice (#2721).
+func TestWhoeverMissesTheNoticeOnHoldHearsItBeforeTheyAreRecorded(t *testing.T) {
+	for name, restart := range map[string]bool{"without a restart": false, "with a restart": true} {
+		t.Run(name, func(t *testing.T) {
+			w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+			w.a.Dial("800")
+			w.b.Dial("800")
+			w.settle()
+			w.b.Hold()
+			w.advance(5 * time.Second)
+			w.wantRecorded(true, "bob is on hold and is not heard")
+			notices := 2
+			if restart {
+				// Nobody saw whether he came back meanwhile: the notice plays
+				// once more, and he misses it again
+				w.restart()
+				w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
+				w.advance(10 * time.Second)
+				w.wantRecorded(true, "after the restart")
+				notices = 3
+			}
+			w.b.Resume()
+			w.settle()
+			w.settle()
+			if s, _ := w.state(); s.Recording || !s.Announcing {
+				t.Fatalf("bob is back and did not hear the notice: %+v", s)
+			}
+			w.advance(5 * time.Second)
+			w.wantRecorded(true, "after the second notice")
+			// He has heard it now: a hold changes nothing any more
+			w.b.Hold()
+			w.advance(time.Second)
+			w.b.Resume()
+			w.advance(time.Second)
+			w.wantRecorded(true, "after a hold later on")
+			if n := w.said("recording.notice"); n != notices {
+				t.Errorf("the notice played %d times, want %d", n, notices)
+			}
+			w.a.HangUp()
+			w.b.HangUp()
+			w.advance(2 * time.Second)
+			if rows := w.recordings(); len(rows) != notices {
+				t.Errorf("%d recordings, want one after each of the %d notices", len(rows), notices)
+			}
+		})
+	}
+}
+
+// Someone who puts the room on hold for a part of the notice hears it
+// again from the start, in the room and at its door.
+func TestAHoldDuringTheNoticePlaysItAgain(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.settle()
+	w.b.Resume()
+	w.settle()
+	if n := w.said("recording.notice"); n != 2 {
+		t.Errorf("in the room the notice played %d times, want 2", n)
+	}
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "after the whole notice")
+
+	w.c.Dial("800")
+	w.settle()
+	w.c.Hold()
+	w.settle()
+	w.c.Resume()
+	w.settle()
+	// One notice ends, and the second plays before carol is in the room
+	for w.said("recording.notice") < 4 {
+		if _, n := w.state(); n != 2 {
+			t.Fatal("carol is in the room before she heard the whole notice")
+		}
+		if next, ok := w.clk.Next(); ok {
+			w.advance(next.Sub(w.clk.Now()))
+		} else {
+			t.Fatal("the notice does not play again")
+		}
+	}
+	w.advance(5 * time.Second)
+	if _, n := w.state(); n != 3 {
+		t.Errorf("%d people in the room, want carol too", n)
+	}
+	w.wantRecorded(true, "with carol")
+}
+
 // A room whose notice cannot play is not recorded, and the moderator who
 // started it is told.
 func TestARoomWhoseNoticeCannotPlayIsNotRecorded(t *testing.T) {

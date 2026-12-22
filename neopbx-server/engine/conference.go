@@ -529,6 +529,11 @@ func (a *confApp) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			return
 		}
 		a.key(c, ev.Digit)
+	case asterisk.ChannelHold, asterisk.ChannelUnhold:
+		if r := c.e.confs().rooms[a.room.ID]; r != nil && (a.step == "joined" || a.step == "entering") {
+			// Whoever has the room on hold hears no announcement
+			r.companionDue = true
+		}
 	case asterisk.ChannelTalkingStarted:
 		if leg == c.caller && a.step == "joined" && !a.talking {
 			a.talking = true
