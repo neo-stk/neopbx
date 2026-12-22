@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Tämä osoite on jo vahvistettu toiselle tilille, joten sitä ei voi vahvistaa tälle. Kysy ylläpitäjältä.",
     "email_invalid": "Tämä ei ole sähköpostiosoite.",
     "email_nothing_to_confirm": "Vahvistettavaa osoitetta ei ole.",
+    "emergency_call_not_yours": "Vain hätäpuhelun osapuolet voivat lopettaa sen.",
     "emergency_check_rate_limited": "Olet tarkistanut monta numeroa lyhyessä ajassa. Odota minuutti ja yritä uudelleen.",
     "emergency_line_hides_caller_id": "Tämä linja lähettää oman tilinsä From-kentässä eikä numeroa missään muussa otsakkeessa, joten hätäkeskus ei näkisi hätänumeroa. Valitse toinen hätälinja tai aseta itse määrittämälläsi linjalla ”Näytettävä numero kentässä” arvoon P-Asserted-Identity.",
     "emergency_not_addable": "Soita hätänumeroon erikseen. Voit yhdistää puhelut sen jälkeen.",

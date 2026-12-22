@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Esta dirección ya está confirmada para otra cuenta, así que no se puede confirmar para esta. Pregunta a un administrador.",
     "email_invalid": "Esto no es una dirección de correo electrónico.",
     "email_nothing_to_confirm": "No hay ninguna dirección que confirmar.",
+    "emergency_call_not_yours": "Solo quienes participan en una llamada de emergencia pueden finalizarla.",
     "emergency_check_rate_limited": "Has comprobado muchos números en poco tiempo. Espera un minuto y vuelve a intentarlo.",
     "emergency_line_hides_caller_id": "Esta línea envía su propia cuenta en From y el número en ningún otro encabezado, así que el servicio de emergencias no vería el número de emergencia. Elige otra línea de emergencias o, en una línea que configuraste tú, pon «Número saliente en» en P-Asserted-Identity.",
     "emergency_not_addable": "Llama a un número de emergencia por separado. Después puedes unir las dos llamadas.",

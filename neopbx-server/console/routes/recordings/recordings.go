@@ -134,6 +134,8 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_unreadable", "recording_unreadable")
 	case errors.Is(err, engine.ErrFaxCall):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_is_fax", "call_is_fax")
+	case errors.Is(err, engine.ErrEmergencyCall):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_is_emergency", "call_is_emergency")
 	case errors.Is(err, recording.ErrNoRecorder), errors.Is(err, engine.ErrCallNotFound):
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
 	case errors.Is(err, engine.ErrStopped), errors.Is(err, pbx.ErrOff):
@@ -698,7 +700,7 @@ func (h *handlers) callState(w http.ResponseWriter, r *http.Request) {
 	}
 	if ext == "" {
 		dept, _ := routeutil.ParseID(c.DepartmentID)
-		st.MayControl = st.MayControl && authn.Grants(r).HasIn("call.control", dept)
+		st.MayControl = st.MayControl && !c.Emergency && authn.Grants(r).HasIn("call.control", dept)
 	}
 	kit.OK(w, r, st)
 }

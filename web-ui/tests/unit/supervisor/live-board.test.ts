@@ -705,6 +705,14 @@ describe('the people of the board load once and follow the events (#850)', () =>
 		expect(joinableCalls(others, { ...one, parties: others[4]!.parties })).toEqual([]);
 	});
 
+	test('a call that becomes an emergency call is ended only by the people on it', () => {
+		const event = { type: 'call.changed', call: sampleCall({ state: 'talking', emergency: true }) } as const;
+		const may = { canControl: true, canListen: true };
+		const b = { ...emptyBoard(), calls: [sampleCall({ state: 'talking' })] };
+		expect(applyBoardEvent(b, event, may).calls[0]!.may_control).toBe(false);
+		expect(applyBoardEvent(emptyBoard(), event, may).calls[0]!.may_control).toBe(false);
+	});
+
 	test('an event keeps only the rights over who is still on the call', () => {
 		const b = {
 			...emptyBoard(),

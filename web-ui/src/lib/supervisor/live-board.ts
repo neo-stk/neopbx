@@ -371,7 +371,8 @@ export function applyBoardEvent(
 		...c,
 		queue: matchedQueue,
 		recording: prev?.recording ?? false,
-		may_control: prev?.may_control ?? (permissions.canControl || isMine),
+		// Only the people on an emergency call end it
+		may_control: c.emergency ? isMine : (prev?.may_control ?? (permissions.canControl || isMine)),
 		may_listen:
 			c.state === 'talking' && !c.emergency
 				? wasTalking

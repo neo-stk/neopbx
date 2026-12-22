@@ -15,7 +15,7 @@ var ErrDigits = errors.New("engine: digits must be 0-9, A-D, * or #, at most 40"
 // the other parties hear them, as when the extension's phone sends them
 // (a menu of a system at the far end, a door opener). It is the call
 // control API's DTMF request.
-func (e *Engine) SendDTMF(ctx context.Context, callID, extensionID, digits string) error {
+func (e *Engine) SendDTMF(ctx context.Context, callID, extensionID, digits string, opts ...ControlOption) error {
 	digits = strings.ToUpper(digits)
 	if digits == "" || len(digits) > 40 || strings.Trim(digits, "0123456789ABCD*#") != "" {
 		return ErrDigits
@@ -36,5 +36,5 @@ func (e *Engine) SendDTMF(ctx context.Context, callID, extensionID, digits strin
 			}
 		}
 		return nil
-	})
+	}, opts...)
 }

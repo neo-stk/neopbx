@@ -4767,7 +4767,7 @@
           "parking"
         ],
         "summary": "Park a call",
-        "description": "Parks the other party of the extension's answered call of two on the slot, or on the first free slot the extension may use. 404 call_not_found when the extension takes no part in the call, 409 park_full when no slot is free, park_not_allowed, call_not_answered, call_has_three_parties, call_held_by_other. 409 asterisk_off while the server runs without Asterisk.",
+        "description": "Parks the other party of the extension's answered call of two on the slot, or on the first free slot the extension may use. 404 call_not_found when the extension takes no part in the call, 409 park_full when no slot is free, park_not_allowed, call_not_answered, call_has_three_parties, call_held_by_other, call_is_emergency for someone else's emergency call. 409 asterisk_off while the server runs without Asterisk.",
         "security": [
           {
             "session": []
@@ -4798,7 +4798,7 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension that acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension that acts; your own when left out. Another extension needs call.control in its department and in the call's."
                   },
                   "slot_id": {
                     "type": "string",
@@ -25853,7 +25853,7 @@
         "operationId": "hangUpCall",
         "tags": ["calls"],
         "summary": "End a live call",
-        "description": "One's own calls, or any call of a department where call.control is held. The person a call rings for and who is not on it yet declines it: their phones stop ringing and the call goes on (audit call.declined).",
+        "description": "One's own calls, or any call of a department where call.control is held. An emergency call is ended only by the people on it: 409 emergency_call_not_yours for anyone else. The person a call rings for and who is not on it yet declines it: their phones stop ringing and the call goes on (audit call.declined).",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -25886,6 +25886,7 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -43015,7 +43016,7 @@
         "operationId": "sendCallDTMF",
         "tags": ["calls"],
         "summary": "Send DTMF into a call",
-        "description": "The other parties of an answered call hear the digits, as when the extension's phone sends them. One's own extension, or another with call.control in its department. 400 dtmf_invalid (0-9, A-D, * and #, at most 40); 409 call_party_not_found, call_not_answered.",
+        "description": "The other parties of an answered call hear the digits, as when the extension's phone sends them. One's own extension, or another with call.control in its department and in the call's. 400 dtmf_invalid (0-9, A-D, * and #, at most 40); 409 call_party_not_found, call_not_answered, call_is_emergency for someone else's emergency call.",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           {
@@ -44913,7 +44914,7 @@
           "calls"
         ],
         "summary": "Start, pause, resume or stop a call's recording",
-        "description": "A party controls it as its rules allow; someone else needs call.control in the call's department. A start plays the announcement the rules ask for first. 403 recording_not_allowed; 409 recording_not_running, recording_already_running, recording_announcing, recording_storage_full.",
+        "description": "A party controls it as its rules allow; someone else needs call.control in the call's department. A start plays the announcement the rules ask for first. 403 recording_not_allowed; 409 recording_not_running, recording_already_running, recording_announcing, recording_storage_full, call_is_emergency for someone else's emergency call.",
         "security": [
           {
             "session": []

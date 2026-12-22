@@ -199,9 +199,12 @@ Each control route takes `extension_id`, the extension whose part of the call ac
 left out. A person controls the calls of their own extension without a permission; acting for
 another extension needs `call.control` in its department and in the department of the call (of both
 calls for a merge or an attended transfer). An emergency call belongs to the people on it: hold,
-resume, transfer, merge and park for someone else answer `call_is_emergency`. The live board's
-`control_extension_ids` names the extensions a person may act for on each call. A call the person cannot see (not their
-own, no `call.view` in its department) answers 404. Every change writes an audit entry:
+resume, transfer, merge, park, DTMF and the recording for someone else answer `call_is_emergency`,
+and ending it answers `emergency_call_not_yours`, whatever permissions they hold. On a call to a help
+line nobody acts for someone else either, except to end it (`not_possible_for_this_call`): a transfer,
+a merge or an added person would put someone else on the line. The live board's
+`control_extension_ids` names the extensions a person may act for on each call. A call the person
+cannot see (not their own, no `call.view` in its department) answers 404. Every change writes an audit entry:
 `call.held`, `call.resumed`, `call.transferred`, `call.joined`, `call.merged`,
 `call.party_added`, `call.party_add_cancelled`, `calling.call_handling_updated`, `call.declined`. The
 command line has `neopbx calls hold`, `resume`, `transfer`, `merge`, `add` and `cancel-add`. On

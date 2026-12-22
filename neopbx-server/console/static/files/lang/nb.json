@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Denne adressen er allerede bekreftet for en annen konto og kan ikke bekreftes for denne. Spør en administrator.",
     "email_invalid": "Dette er ikke en e-postadresse.",
     "email_nothing_to_confirm": "Det finnes ingen adresse å bekrefte.",
+    "emergency_call_not_yours": "Bare de som er med i en nødsamtale, kan avslutte den.",
     "emergency_check_rate_limited": "Du har sjekket mange numre på kort tid. Vent et minutt og prøv igjen.",
     "emergency_line_hides_caller_id": "Denne linjen sender sin egen konto i From og nummeret i ingen annen header, så nødsentralen ville ikke se nødnummeret. Velg en annen nødlinje, eller still «Vist nummer i» til P-Asserted-Identity på en linje du har satt opp selv.",
     "emergency_not_addable": "Ring et nødnummer for seg. Etterpå kan du slå sammen de to samtalene.",

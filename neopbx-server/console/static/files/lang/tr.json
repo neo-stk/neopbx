@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Bu adres zaten başka bir hesap için onaylı, bu yüzden bu hesap için onaylanamaz. Bir yöneticiye sor.",
     "email_invalid": "Bu bir e-posta adresi değil.",
     "email_nothing_to_confirm": "Onaylanacak adres yok.",
+    "emergency_call_not_yours": "Acil çağrıyı yalnızca görüşmedeki kişiler sonlandırabilir.",
     "emergency_check_rate_limited": "Kısa sürede çok sayıda numara denetlediniz. Bir dakika bekleyip tekrar deneyin.",
     "emergency_line_hides_caller_id": "Bu hat From alanında kendi hesabını gönderir, numarayı başka hiçbir başlıkta göndermez; bu yüzden acil durum servisi acil arama numarasını görmez. Başka bir acil hat seçin veya kendiniz kurduğunuz bir hatta “Gösterilen numaranın yeri” ayarını P-Asserted-Identity yapın.",
     "emergency_not_addable": "Acil numarayı ayrı arayın. Sonra iki çağrıyı birleştirebilirsiniz.",

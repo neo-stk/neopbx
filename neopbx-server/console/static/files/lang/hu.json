@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Ez a cím már egy másik fiókhoz meg van erősítve, ezért ehhez nem erősíthető meg. Kérdezz meg egy rendszergazdát.",
     "email_invalid": "Ez nem e-mail-cím.",
     "email_nothing_to_confirm": "Nincs megerősítendő cím.",
+    "emergency_call_not_yours": "Segélyhívást csak a résztvevői fejezhetnek be.",
     "emergency_check_rate_limited": "Rövid idő alatt sok számot ellenőriztél. Várj egy percet, majd próbáld újra.",
     "emergency_line_hides_caller_id": "Ez a vonal a From mezőben a saját fiókját küldi, a számot pedig egyetlen más fejlécben sem, így a segélyhívó szolgálat nem látná a segélyhívó számot. Válasszon másik segélyhívó vonalat, vagy egy saját maga beállított vonalon állítsa a „Kijelzett szám helye” értékét P-Asserted-Identity-re.",
     "emergency_not_addable": "A segélyhívó számot külön hívd. A két hívást utána összevonhatod.",

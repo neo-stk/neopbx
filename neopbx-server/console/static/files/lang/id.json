@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Alamat ini sudah dikonfirmasi untuk akun lain, jadi tidak bisa dikonfirmasi untuk akun ini. Tanyakan kepada administrator.",
     "email_invalid": "Ini bukan alamat email.",
     "email_nothing_to_confirm": "Tidak ada alamat untuk dikonfirmasi.",
+    "emergency_call_not_yours": "Hanya peserta panggilan darurat yang bisa mengakhirinya.",
     "emergency_check_rate_limited": "Anda telah memeriksa banyak nomor dalam waktu singkat. Tunggu satu menit lalu coba lagi.",
     "emergency_line_hides_caller_id": "Saluran ini mengirim akunnya sendiri di From dan nomornya tidak di header lain, jadi layanan darurat tidak akan melihat nomor darurat. Pilih saluran darurat lain, atau pada saluran yang Anda atur sendiri, atur “Nomor tampilan di” ke P-Asserted-Identity.",
     "emergency_not_addable": "Hubungi nomor darurat secara terpisah. Setelah itu kamu bisa menggabungkan kedua panggilan.",

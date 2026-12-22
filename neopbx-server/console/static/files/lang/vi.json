@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Địa chỉ này đã được xác nhận cho một tài khoản khác nên không thể xác nhận cho tài khoản này. Hãy hỏi quản trị viên.",
     "email_invalid": "Đây không phải là địa chỉ email.",
     "email_nothing_to_confirm": "Không có địa chỉ nào để xác nhận.",
+    "emergency_call_not_yours": "Chỉ những người đang trong cuộc gọi khẩn cấp mới có thể kết thúc cuộc gọi đó.",
     "emergency_check_rate_limited": "Bạn đã kiểm tra nhiều số trong thời gian ngắn. Hãy đợi một phút rồi thử lại.",
     "emergency_line_hides_caller_id": "Đường dây này gửi tài khoản riêng trong From và không gửi số trong tiêu đề nào khác, nên dịch vụ khẩn cấp sẽ không thấy số khẩn cấp. Hãy chọn đường dây khẩn cấp khác, hoặc với đường dây bạn tự thiết lập, đặt “Số hiển thị trong” thành P-Asserted-Identity.",
     "emergency_not_addable": "Hãy gọi riêng số khẩn cấp. Sau đó bạn có thể gộp hai cuộc gọi.",

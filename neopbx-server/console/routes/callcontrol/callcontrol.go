@@ -385,7 +385,7 @@ func (h *handlers) ownExtension(r *http.Request) (calling.Extension, bool) {
 
 // dtmf plays digits into a call for an extension's party, as the hold
 // route acts: one's own extension, or another with call.control in its
-// department.
+// department and in the call's.
 func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Digits      string `json:"digits"`
@@ -402,8 +402,20 @@ func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := h.d.PBX.SendDTMF(r.Context(), call.ID, strconv.FormatInt(x.ID, 10), in.Digits)
+	dept, _ := strconv.ParseInt(call.DepartmentID, 10, 64)
+	var opts []engine.ControlOption
+	if own, isOwn := h.ownExtension(r); !isOwn || own.ID != x.ID {
+		if !authn.Grants(r).HasIn("call.control", dept) {
+			routeutil.Forbidden(w, r, "call.control")
+			return
+		}
+		opts = append(opts, engine.ForAnother())
+	}
+	err := h.d.PBX.SendDTMF(r.Context(), call.ID, strconv.FormatInt(x.ID, 10), in.Digits, opts...)
 	switch {
+	case errors.Is(err, engine.ErrEmergencyCall):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_is_emergency", "call_is_emergency")
+		return
 	case errors.Is(err, engine.ErrDigits):
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.dtmf_invalid", "dtmf_invalid")
 		return
@@ -423,7 +435,6 @@ func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, "dtmf", err)
 		return
 	}
-	dept, _ := strconv.ParseInt(call.DepartmentID, 10, 64)
 	routeutil.AuditAfter(r, h.d, "call.dtmf_sent", call.ID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.dtmf_sent", TargetType: "call", TargetID: call.ID, DepartmentID: dept,
 			Details: map[string]any{"extension": x.Number, "digits": len(in.Digits)}})

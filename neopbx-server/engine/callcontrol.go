@@ -10,8 +10,8 @@ import (
 // API checks who may ask for which extension.
 
 // ErrEmergencyCall refuses a request on an emergency call: nobody but the
-// people on it holds, transfers, merges or parks it (ForAnother), and
-// nobody is added to it.
+// people on it holds, transfers, merges, parks or ends it or sends tones
+// into it (ForAnother), and nobody is added to it.
 var ErrEmergencyCall = errors.New("engine: not possible for an emergency call")
 
 // ControlOption says more about who asks for a call control request.
@@ -22,7 +22,9 @@ type controlRule struct{ another bool }
 // ForAnother says that the request comes from someone who acts for the
 // extension, not from its own person. An emergency call refuses it with
 // ErrEmergencyCall: whoever is on the line with the emergency service
-// keeps it.
+// keeps it. A call to a help line refuses it with
+// ErrNotPossibleForThisCall, except to end it: a transfer or a merge would
+// put someone else on the line, who may not listen in either (decision P86).
 func ForAnother() ControlOption { return func(r *controlRule) { r.another = true } }
 
 func controlRuleOf(opts []ControlOption) controlRule {
@@ -33,9 +35,18 @@ func controlRuleOf(opts []ControlOption) controlRule {
 	return r
 }
 
-// refuses reports whether the rule keeps the request off the call.
-func (r controlRule) refuses(c *Call) bool {
-	return r.another && c != nil && !c.ended && c.rec.Emergency
+// refuse says why the rule keeps the request off the call, nil when it
+// does not.
+func (r controlRule) refuse(c *Call) error {
+	switch {
+	case !r.another || c == nil || c.ended:
+		return nil
+	case c.rec.Emergency:
+		return ErrEmergencyCall
+	case c.helpLine:
+		return ErrNotPossibleForThisCall
+	}
+	return nil
 }
 
 // Hold puts a live call on hold for an extension's party: the other party
@@ -60,8 +71,8 @@ func (e *Engine) Transfer(ctx context.Context, callID, extensionID, number strin
 // each other and takes the extension out of both (an attended transfer).
 func (e *Engine) JoinCalls(ctx context.Context, callID, otherID, extensionID string, opts ...ControlOption) error {
 	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error {
-		if controlRuleOf(opts).refuses(e.calls[otherID]) {
-			return ErrEmergencyCall
+		if err := controlRuleOf(opts).refuse(e.calls[otherID]); err != nil {
+			return err
 		}
 		y, err := e.partyLeg(otherID, extensionID)
 		if err != nil {
@@ -76,8 +87,8 @@ func (e *Engine) JoinCalls(ctx context.Context, callID, otherID, extensionID str
 // call ends.
 func (e *Engine) Merge(ctx context.Context, callID, otherID, extensionID string, opts ...ControlOption) error {
 	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error {
-		if controlRuleOf(opts).refuses(e.calls[otherID]) {
-			return ErrEmergencyCall
+		if err := controlRuleOf(opts).refuse(e.calls[otherID]); err != nil {
+			return err
 		}
 		y, err := e.partyLeg(otherID, extensionID)
 		if err != nil {
@@ -121,8 +132,8 @@ func (e *Engine) control(ctx context.Context, callID, extensionID string, fn fun
 				// A fax is only ended, never held or handed on.
 				return ErrFaxCall
 			}
-			if rule.refuses(e.calls[callID]) {
-				return ErrEmergencyCall
+			if err := rule.refuse(e.calls[callID]); err != nil {
+				return err
 			}
 			l, err := e.partyLeg(callID, extensionID)
 			if err != nil {

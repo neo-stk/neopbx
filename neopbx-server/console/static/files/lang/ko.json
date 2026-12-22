@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "이 주소는 이미 다른 계정에서 확인되었으므로 이 계정에서는 확인할 수 없습니다. 관리자에게 문의하세요.",
     "email_invalid": "이메일 주소가 아닙니다.",
     "email_nothing_to_confirm": "확인할 주소가 없습니다.",
+    "emergency_call_not_yours": "긴급 통화는 통화 중인 사람만 종료할 수 있습니다.",
     "emergency_check_rate_limited": "짧은 시간에 많은 번호를 확인했습니다. 1분 후에 다시 시도하세요.",
     "emergency_line_hides_caller_id": "이 회선은 From에 자체 계정을 보내고 번호는 다른 어떤 헤더에도 넣지 않아 긴급 기관이 긴급 전화 번호를 볼 수 없습니다. 다른 긴급 전화 회선을 선택하거나, 직접 설정한 회선이라면 '표시 번호 헤더'를 P-Asserted-Identity로 설정하세요.",
     "emergency_not_addable": "긴급 번호는 따로 거세요. 그런 다음 두 통화를 합칠 수 있습니다.",

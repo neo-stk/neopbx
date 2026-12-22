@@ -142,7 +142,8 @@ func callControlForSomeoneElse(t *testing.T, db *store.DB, multi bool) {
 		if got := controls(samC, id); got != "[]" {
 			t.Errorf("sam may act for %s on a call of Support", got)
 		}
-		for route, body := range map[string]map[string]any{"hold": {}, "transfer": {"number": "203"}, "add": {"number": "203"}, "add/cancel": {}, "merge": {"call_id": id}} {
+		for route, body := range map[string]map[string]any{"hold": {}, "transfer": {"number": "203"}, "add": {"number": "203"}, "add/cancel": {}, "merge": {"call_id": id},
+			"park": {}, "dtmf": {"digits": "1"}} {
 			body["extension_id"] = ids["202"]
 			if a := samC.do("POST", path+"/"+route, body); a.status != 403 {
 				t.Errorf("%s on a call of Support: %d %s", route, a.status, a.raw)
@@ -165,10 +166,23 @@ func callControlForSomeoneElse(t *testing.T, db *store.DB, multi bool) {
 	if got := controls(samC, id); got != "[]" {
 		t.Errorf("sam may act for %s on an emergency call", got)
 	}
-	for route, body := range map[string]map[string]any{"hold": {}, "transfer": {"number": "203"}, "park": {}, "add": {"number": "203"}} {
+	for route, body := range map[string]map[string]any{"hold": {}, "transfer": {"number": "203"}, "park": {}, "add": {"number": "203"}, "dtmf": {"digits": "1"}} {
 		body["extension_id"] = ids["201"]
 		if a := samC.do("POST", path+"/"+route, body); a.status != 409 || a.code() != "call_is_emergency" {
 			t.Errorf("%s on an emergency call by someone else: %d %s", route, a.status, a.raw)
+		}
+	}
+	for _, c := range []*client{samC, owner} {
+		if a := c.do("POST", path+"/recording", map[string]any{"action": "stop"}); a.status != 409 || a.code() != "call_is_emergency" {
+			t.Errorf("the recording of an emergency call by someone else: %d %s", a.status, a.raw)
+		}
+		if a := c.do("POST", path+"/hangup", nil); a.status != 409 || a.code() != "emergency_call_not_yours" {
+			t.Errorf("ending an emergency call by someone else: %d %s", a.status, a.raw)
+		}
+	}
+	for _, it := range owner.do("GET", "/api/supervisor/live", nil).want(t, 200, "board").data()["calls"].([]any) {
+		if m := it.(map[string]any); m["id"] == id && m["may_control"] != false {
+			t.Error("the board lets the owner end uma's emergency call")
 		}
 	}
 	if !phones["201"].TalksTo(line) {

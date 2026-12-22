@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "此地址已為另一個帳號確認，因此無法為這個帳號確認。請詢問管理員。",
     "email_invalid": "這不是電子郵件地址。",
     "email_nothing_to_confirm": "沒有需要確認的地址。",
+    "emergency_call_not_yours": "只有緊急通話的參與者才能結束通話。",
     "emergency_check_rate_limited": "你在短時間內檢查了很多號碼。請稍候一分鐘再試一次。",
     "emergency_line_hides_caller_id": "此線路在 From 中傳送自己的帳戶，且不在任何其他標頭中傳送號碼，因此緊急服務看不到緊急電話號碼。請選擇其他緊急電話線路，或在你自行設定的線路上將「顯示號碼所在標頭」設為 P-Asserted-Identity。",
     "emergency_not_addable": "請單獨撥打緊急號碼，之後可以合併兩個通話。",

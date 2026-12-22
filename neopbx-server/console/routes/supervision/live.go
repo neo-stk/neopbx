@@ -631,7 +631,8 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 
-			mayControl := g.HasIn("call.control", dept) || isOwnedCall(c, ownID)
+			// Only the people on an emergency call end it
+			mayControl := !c.Emergency && g.HasIn("call.control", dept) || isOwnedCall(c, ownID)
 			mayListen := false
 			if hasOwn && !c.Emergency && c.State == engine.CallTalking {
 				targetExt := listenTargetExtension(c, ownID)
@@ -679,6 +680,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 			if c.HelpLine {
 				// Nobody listens in on a call to a help line (decision P86).
 				mayListen = false
+				mayPark = mayPark && slices.Contains(c.OnCall(), ownID)
 			}
 			out.Calls = append(out.Calls, liveBoardCall{
 				Call:       lc,
@@ -791,7 +793,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 // for (POST /api/calls/{id}/hold and the other control routes, which hold
 // the same rule): their own first, then the one that answered. Another
 // one's part needs call.control in the call's department and in the
-// extension's, and never on an emergency call.
+// extension's, and never on an emergency call or a call to a help line.
 func controlFor(g *access.Grants, c engine.CallSnapshot, ownID string, deptOf func(extID string) int64) []string {
 	out := []string{}
 	if c.State != engine.CallTalking || c.Fax != nil {
@@ -807,7 +809,7 @@ func controlFor(g *access.Grants, c engine.CallSnapshot, ownID string, deptOf fu
 		if id == "" || slices.Contains(out, id) || !slices.Contains(parties, id) {
 			continue
 		}
-		if id == ownID || !c.Emergency && g.HasIn("call.control", dept) && g.HasIn("call.control", deptOf(id)) {
+		if id == ownID || !c.Emergency && !c.HelpLine && g.HasIn("call.control", dept) && g.HasIn("call.control", deptOf(id)) {
 			out = append(out, id)
 		}
 	}

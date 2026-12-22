@@ -328,6 +328,9 @@ func TestAddPartyFromOutside(t *testing.T) {
 	if err := h.eng.AddParty(ctx, "c2", "bob", "03023125099"); !errors.Is(err, ErrTransferRefused) {
 		t.Errorf("a second outside party: %v", err)
 	}
+	if err := h.eng.AddParty(ctx, "c2", "bob", "03023125097"); !errors.Is(err, ErrTransferRefused) {
+		t.Errorf("the same number a second time: %v", err)
+	}
 	if rec := h.call("c2"); rec.OutsideNumber != "+493023125097" {
 		t.Errorf("the refusal changed the record: %+v", rec)
 	}
@@ -362,6 +365,8 @@ func TestAnEmergencyCallBelongsToItsParties(t *testing.T) {
 		"merge":    func(o ...ControlOption) error { return h.eng.Merge(ctx, "c1", "c2", "alice", o...) },
 		"merge it": func(o ...ControlOption) error { return h.eng.Merge(ctx, "c2", "c1", "alice", o...) },
 		"park":     func(o ...ControlOption) error { _, err := h.eng.Park(ctx, "c2", "alice", "", o...); return err },
+		"dtmf":     func(o ...ControlOption) error { return h.eng.SendDTMF(ctx, "c2", "alice", "1", o...) },
+		"end":      func(o ...ControlOption) error { return h.eng.HangUp(ctx, "c2", o...) },
 	} {
 		if err := do(ForAnother()); !errors.Is(err, ErrEmergencyCall) {
 			t.Errorf("%s for alice by someone else: %v", name, err)
@@ -381,10 +386,44 @@ func TestAnEmergencyCallBelongsToItsParties(t *testing.T) {
 	if !h.b1.TalksTo(h.carrierA) {
 		t.Error("bob is not in the call")
 	}
-	h.a1.HangUp()
-	h.b1.HangUp()
+	// and ends it
+	if err := h.eng.HangUp(ctx, "c2"); err != nil {
+		t.Errorf("alice ends the emergency call: %v", err)
+	}
 	h.settle()
 	h.assertClean()
+}
+
+// Whoever may act for bob puts nobody on his call to a help line, and
+// themselves neither (decision P86). Ending it stays possible.
+func TestNobodyIsPutOnACallToAHelpLineBySomeoneElse(t *testing.T) {
+	s := newHelpLineHarness(t, "DE")
+	s.carrier.SetNumber("116123", fake.Behaviour{AnswerAfter: time.Second})
+	ctx := context.Background()
+	s.a1.Dial("202")
+	s.advance(time.Second)
+	s.b1.Hold()
+	s.b1.Dial("116123")
+	s.advance(2 * time.Second)
+	for name, do := range map[string]func(opts ...ControlOption) error{
+		"add":      func(o ...ControlOption) error { return s.eng.AddParty(ctx, "c2", "bob", "201", o...) },
+		"transfer": func(o ...ControlOption) error { return s.eng.Transfer(ctx, "c2", "bob", "201", o...) },
+		"join":     func(o ...ControlOption) error { return s.eng.JoinCalls(ctx, "c1", "c2", "bob", o...) },
+		"merge":    func(o ...ControlOption) error { return s.eng.Merge(ctx, "c1", "c2", "bob", o...) },
+	} {
+		if err := do(ForAnother()); !errors.Is(err, ErrNotPossibleForThisCall) {
+			t.Errorf("%s for bob by someone else: %v", name, err)
+		}
+	}
+	if !s.b1.TalksTo(s.carrier) {
+		t.Fatal("bob lost the help line")
+	}
+	if err := s.eng.HangUp(ctx, "c2", ForAnother()); err != nil {
+		t.Errorf("ending it: %v", err)
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
 }
 
 // A recording that refuses the change keeps the call a call of two.

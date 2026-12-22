@@ -73,11 +73,11 @@ func (s *Service) TakeAsFax(ctx context.Context, callID, extensionID string, box
 }
 
 // SendDTMF plays digits into a call for an extension's party.
-func (s *Service) SendDTMF(ctx context.Context, callID, extensionID, digits string) error {
+func (s *Service) SendDTMF(ctx context.Context, callID, extensionID, digits string, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.SendDTMF(ctx, callID, extensionID, digits)
+	return s.eng.SendDTMF(ctx, callID, extensionID, digits, opts...)
 }
 
 // MoveCall moves an extension's part of a live call to another of its

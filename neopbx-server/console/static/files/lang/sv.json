@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Den här adressen är redan bekräftad för ett annat konto och kan inte bekräftas för det här. Fråga en administratör.",
     "email_invalid": "Det här är ingen e-postadress.",
     "email_nothing_to_confirm": "Det finns ingen adress att bekräfta.",
+    "emergency_call_not_yours": "Bara de som deltar i ett nödsamtal kan avsluta det.",
     "emergency_check_rate_limited": "Du har kontrollerat många nummer på kort tid. Vänta en minut och försök igen.",
     "emergency_line_hides_caller_id": "Den här linjen skickar sitt eget konto i From och numret i ingen annan header, så larmcentralen skulle inte se nödnumret. Välj en annan nödlinje, eller ställ in ”Visat nummer i” på P-Asserted-Identity på en linje du har satt upp själv.",
     "emergency_not_addable": "Ring ett nödnummer separat. Sedan kan du slå ihop de två samtalen.",

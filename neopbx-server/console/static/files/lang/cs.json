@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Tato adresa je už potvrzená pro jiný účet, proto ji pro tento účet potvrdit nelze. Zeptej se správce.",
     "email_invalid": "Toto není e-mailová adresa.",
     "email_nothing_to_confirm": "Není co potvrdit.",
+    "emergency_call_not_yours": "Tísňové volání mohou ukončit jen jeho účastníci.",
     "emergency_check_rate_limited": "Během krátké doby jste ověřili mnoho čísel. Počkejte minutu a zkuste to znovu.",
     "emergency_line_hides_caller_id": "Tato linka posílá v From svůj vlastní účet a číslo v žádné jiné hlavičce, takže tísňová linka by tísňové číslo neviděla. Zvolte jinou tísňovou linku, nebo u linky, kterou jste nastavili sami, nastavte „Zobrazované číslo v“ na P-Asserted-Identity.",
     "emergency_not_addable": "Na tísňové číslo zavolejte zvlášť. Oba hovory pak můžete spojit.",

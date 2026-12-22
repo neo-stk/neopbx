@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Cette adresse est déjà confirmée pour un autre compte, elle ne peut donc pas l'être pour celui-ci. Demande à un administrateur.",
     "email_invalid": "Ce n'est pas une adresse e-mail.",
     "email_nothing_to_confirm": "Il n'y a aucune adresse à confirmer.",
+    "emergency_call_not_yours": "Seules les personnes en ligne peuvent mettre fin à un appel d'urgence.",
     "emergency_check_rate_limited": "Vous avez vérifié de nombreux numéros en peu de temps. Attendez une minute et réessayez.",
     "emergency_line_hides_caller_id": "Cette ligne envoie son propre compte dans From et le numéro dans aucun autre en-tête : le service d'urgence ne verrait pas le numéro d'urgence. Choisissez une autre ligne d'urgence ou, sur une ligne que vous avez configurée vous-même, réglez « Numéro présenté dans » sur P-Asserted-Identity.",
     "emergency_not_addable": "Appelez un numéro d'urgence séparément. Vous pouvez ensuite fusionner les deux appels.",

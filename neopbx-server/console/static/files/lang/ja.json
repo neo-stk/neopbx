@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "このアドレスはすでに別のアカウントで確認済みのため、このアカウントでは確認できません。管理者に問い合わせてください。",
     "email_invalid": "メールアドレスではありません。",
     "email_nothing_to_confirm": "確認するアドレスがありません。",
+    "emergency_call_not_yours": "緊急通報を終了できるのは、その通話の参加者だけです。",
     "emergency_check_rate_limited": "短時間に多くの番号を確認しました。1 分待ってからもう一度お試しください。",
     "emergency_line_hides_caller_id": "この回線は From に自分のアカウントを送り、番号を他のどのヘッダーにも入れないため、緊急通報先には緊急通報用の番号が見えません。別の緊急通報用回線を選ぶか、自分で設定した回線なら「通知番号のヘッダー」を P-Asserted-Identity にしてください。",
     "emergency_not_addable": "緊急番号には別に発信してください。そのあとで2つの通話を統合できます。",

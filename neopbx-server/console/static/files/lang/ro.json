@@ -501,6 +501,7 @@
     "email_confirmed_elsewhere_link": "Această adresă este deja confirmată pentru alt cont, deci nu poate fi confirmată pentru acesta. Întreabă un administrator.",
     "email_invalid": "Aceasta nu este o adresă de e-mail.",
     "email_nothing_to_confirm": "Nu există nicio adresă de confirmat.",
+    "emergency_call_not_yours": "Doar participanții la un apel de urgență îl pot încheia.",
     "emergency_check_rate_limited": "Ai verificat multe numere într-un timp scurt. Așteaptă un minut și încearcă din nou.",
     "emergency_line_hides_caller_id": "Această linie trimite propriul cont în From și numărul în niciun alt antet, deci serviciul de urgență nu ar vedea numărul de urgență. Alegeți altă linie de urgență sau, la o linie configurată de dvs., setați „Număr afișat în” la P-Asserted-Identity.",
     "emergency_not_addable": "Sună separat la un număr de urgență. Apoi poți uni cele două apeluri.",
