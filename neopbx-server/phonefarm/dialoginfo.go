@@ -163,5 +163,5 @@ func (s *Subscription) Latest() (Notification, bool) {
 // tags, for another 600 seconds. The server answers with a NOTIFY of the
 // current state.
 func (s *Subscription) Refresh(ctx context.Context) error {
-	return s.send(ctx, 600)
+	return s.send(ctx, s.p.cfg.SubscribeExpires)
 }

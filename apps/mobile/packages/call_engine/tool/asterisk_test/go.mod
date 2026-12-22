@@ -9,6 +9,7 @@ require (
 )
 
 require (
+	github.com/darui3018823/opus v1.9.1 // indirect
 	github.com/emiago/sipgo v1.7.4 // indirect
 	github.com/gobwas/httphead v0.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect

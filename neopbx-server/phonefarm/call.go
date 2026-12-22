@@ -777,12 +777,14 @@ func (c *Call) Hangup(ctx context.Context) error {
 		target = c.invite.Recipient
 	}
 	bye := sip.NewRequest(sip.BYE, target)
-	c.p.bind(bye)
-	var err error
-	if c.cs != nil {
-		err = c.cs.WriteBye(ctx, bye)
-	} else {
-		err = c.ss.WriteBye(ctx, bye)
+	err := c.writeBye(ctx, bye)
+	var refused sipgo.ErrDialogResponse
+	if errors.As(err, &refused) {
+		if auth := c.p.credentials(bye, refused.Res); auth != nil {
+			bye = sip.NewRequest(sip.BYE, target)
+			bye.AppendHeader(auth)
+			err = c.writeBye(ctx, bye)
+		}
 	}
 	c.logf("hung up")
 	c.endWith(0, "hung up", false)
@@ -791,6 +793,14 @@ func (c *Call) Hangup(ctx context.Context) error {
 		return fmt.Errorf("phonefarm: BYE: %w", err)
 	}
 	return nil
+}
+
+func (c *Call) writeBye(ctx context.Context, bye *sip.Request) error {
+	c.p.bind(bye)
+	if c.cs != nil {
+		return c.cs.WriteBye(ctx, bye)
+	}
+	return c.ss.WriteBye(ctx, bye)
 }
 
 // endWith marks the call ended, once. code is the final status of a call
@@ -1061,10 +1071,6 @@ func (c *Call) reinviteOnce(ctx context.Context, dir Direction) error {
 		media.setSending(wasSending)
 	}
 	offer := media.localSDP(c.p.codecs, dir, c.sdpID, version)
-	req := sip.NewRequest(sip.INVITE, target)
-	req.AppendHeader(sip.NewHeader("Content-Type", "application/sdp"))
-	req.SetBody(offer.marshal())
-	c.p.bind(req)
 	c.logf("re-INVITE %s", dir)
 	// A context that has ended fails the request before it leaves: on a
 	// fast link the answer could otherwise beat sipgo's look at ctx.
@@ -1072,7 +1078,12 @@ func (c *Call) reinviteOnce(ctx context.Context, dir Direction) error {
 		restore()
 		return fmt.Errorf("phonefarm: re-INVITE: %w", err)
 	}
-	res, err := c.dialog().Do(ctx, req)
+	res, auth, err := c.request(ctx, func() *sip.Request {
+		req := sip.NewRequest(sip.INVITE, target)
+		req.AppendHeader(sip.NewHeader("Content-Type", "application/sdp"))
+		req.SetBody(offer.marshal())
+		return req
+	})
 	if err != nil {
 		restore()
 		return fmt.Errorf("phonefarm: re-INVITE: %w", err)
@@ -1082,6 +1093,9 @@ func (c *Call) reinviteOnce(ctx context.Context, dir Direction) error {
 		return &StatusError{Method: "re-INVITE", Code: res.StatusCode, Reason: res.Reason}
 	}
 	ack := sip.NewRequest(sip.ACK, target)
+	if auth != nil { // RFC 3261 section 22.1
+		ack.AppendHeader(auth)
+	}
 	c.p.bind(ack)
 	if err := c.dialog().WriteRequest(ack); err != nil {
 		c.logf("ACK failed: %v", err)

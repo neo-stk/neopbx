@@ -74,12 +74,13 @@ func (c *Call) refer(ctx context.Context, referTo string) error {
 	target := c.target
 	c.transferCode = nil
 	c.mu.Unlock()
-	req := sip.NewRequest(sip.REFER, target)
-	req.AppendHeader(sip.NewHeader("Refer-To", referTo))
-	req.AppendHeader(sip.NewHeader("Referred-By", "<"+c.p.aor.String()+">"))
-	c.p.bind(req)
 	c.logf("REFER to %s", referTo)
-	res, err := c.dialog().Do(ctx, req)
+	res, _, err := c.request(ctx, func() *sip.Request {
+		req := sip.NewRequest(sip.REFER, target)
+		req.AppendHeader(sip.NewHeader("Refer-To", referTo))
+		req.AppendHeader(sip.NewHeader("Referred-By", "<"+c.p.aor.String()+">"))
+		return req
+	})
 	if err != nil {
 		return fmt.Errorf("phonefarm: REFER: %w", err)
 	}
@@ -218,17 +219,18 @@ func (c *Call) notifyRefer(ctx context.Context, code int, reason string, final b
 	if ended {
 		return
 	}
-	req := sip.NewRequest(sip.NOTIFY, target)
-	req.AppendHeader(sip.NewHeader("Event", "refer"))
 	state := "active;expires=60"
 	if final {
 		state = "terminated;reason=noresource"
 	}
-	req.AppendHeader(sip.NewHeader("Subscription-State", state))
-	req.AppendHeader(sip.NewHeader("Content-Type", "message/sipfrag;version=2.0"))
-	req.SetBody([]byte("SIP/2.0 " + strconv.Itoa(code) + " " + reason + "\r\n"))
-	c.p.bind(req)
-	if _, err := c.dialog().Do(ctx, req); err != nil {
+	if _, _, err := c.request(ctx, func() *sip.Request {
+		req := sip.NewRequest(sip.NOTIFY, target)
+		req.AppendHeader(sip.NewHeader("Event", "refer"))
+		req.AppendHeader(sip.NewHeader("Subscription-State", state))
+		req.AppendHeader(sip.NewHeader("Content-Type", "message/sipfrag;version=2.0"))
+		req.SetBody([]byte("SIP/2.0 " + strconv.Itoa(code) + " " + reason + "\r\n"))
+		return req
+	}); err != nil {
 		c.logf("NOTIFY of transfer progress failed: %v", err)
 	}
 }

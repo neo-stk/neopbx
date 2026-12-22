@@ -89,8 +89,15 @@ type Config struct {
 	// DTMF chooses how SendDTMF sends keys.
 	DTMF DTMFMode
 	// RegisterExpires is the registration lifetime asked for. Zero means
-	// 300 seconds. The phone does not refresh its registration.
+	// 300 seconds. The phone renews the registration when half of the
+	// time the registrar granted is over.
 	RegisterExpires time.Duration
+	// SubscribeExpires is the lifetime asked for a subscription, which the
+	// phone renews the same way. Zero means 600 seconds.
+	SubscribeExpires time.Duration
+	// NoRefresh leaves registrations and subscriptions to run out, as a
+	// phone does that lost its power.
+	NoRefresh bool
 	// StableWindow is how long an audio condition must hold before Hears
 	// and friends accept it. Zero means 200 ms.
 	StableWindow time.Duration
@@ -165,6 +172,7 @@ type Phone struct {
 	subs      map[string]*Subscription
 	unsolicit []Notification
 	reg       *registration
+	regFresh  refresher
 }
 
 type registration struct {
@@ -193,6 +201,9 @@ func NewPhone(cfg Config) (*Phone, error) {
 	}
 	if cfg.RegisterExpires == 0 {
 		cfg.RegisterExpires = 300 * time.Second
+	}
+	if cfg.SubscribeExpires == 0 {
+		cfg.SubscribeExpires = 600 * time.Second
 	}
 	if cfg.StableWindow == 0 {
 		cfg.StableWindow = 200 * time.Millisecond
@@ -626,9 +637,21 @@ func (p *Phone) Unregister(ctx context.Context) error {
 }
 
 func (p *Phone) register(ctx context.Context, expires time.Duration) error {
+	p.regFresh.stop()
+	granted, err := p.registerOnce(ctx, expires)
+	if err != nil || expires == 0 || p.cfg.NoRefresh {
+		return err
+	}
+	p.regFresh.start(p, "registration", granted, func(ctx context.Context) (time.Duration, error) { return p.registerOnce(ctx, expires) })
+	return nil
+}
+
+// registerOnce sends a REGISTER and returns how long the registrar granted
+// the registration.
+func (p *Phone) registerOnce(ctx context.Context, expires time.Duration) (time.Duration, error) {
 	ruri, err := p.registrarURI()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	p.mu.Lock()
 	if p.reg == nil {
@@ -655,26 +678,28 @@ func (p *Phone) register(ctx context.Context, expires time.Duration) error {
 
 	res, err := p.client.Do(ctx, req)
 	if err != nil {
-		return fmt.Errorf("phonefarm: REGISTER %s: %w", p.cfg.User, err)
+		return 0, fmt.Errorf("phonefarm: REGISTER %s: %w", p.cfg.User, err)
 	}
 	if (res.StatusCode == 401 || res.StatusCode == 407) && p.cfg.Password != "" {
 		res, err = p.client.DoDigestAuth(ctx, req, res, sipgo.DigestAuth{Username: p.authUser(), Password: p.cfg.Password})
 		if err != nil {
-			return fmt.Errorf("phonefarm: REGISTER %s: %w", p.cfg.User, err)
+			return 0, fmt.Errorf("phonefarm: REGISTER %s: %w", p.cfg.User, err)
 		}
 		p.mu.Lock()
-		reg.cseq = req.CSeq().SeqNo
+		reg.cseq = max(reg.cseq, req.CSeq().SeqNo)
 		p.mu.Unlock()
 	}
 	if !res.IsSuccess() {
-		return &StatusError{Method: "REGISTER", Code: res.StatusCode, Reason: res.Reason}
+		return 0, &StatusError{Method: "REGISTER", Code: res.StatusCode, Reason: res.Reason}
 	}
 	if expires == 0 {
 		p.logf("unregistered")
 	} else {
-		p.logf("registered at %s", p.cfg.Registrar)
+		granted := p.grantedFor(res, expires)
+		p.logf("registered at %s for %v", p.cfg.Registrar, granted)
+		return granted, nil
 	}
-	return nil
+	return 0, nil
 }
 
 // WaitCall waits for the next incoming call and returns it. Calls are

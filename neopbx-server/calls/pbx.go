@@ -109,6 +109,9 @@ type Device struct {
 	// its endpoint and its phone speak only TLS and RTP/SAVP. Asterisk
 	// then gets a TLS listener on 5061 with a certificate for the test.
 	SRTP bool
+	// Configure changes the device's farm phone last, for abilities no
+	// field here names.
+	Configure func(*phonefarm.Config)
 	// SubscribeDepartments, with Setup.Presence, are the departments whose
 	// hints the device may subscribe to (its subscribe scope). Empty
 	// means the extension's own department.
@@ -688,6 +691,9 @@ func (p *PBX) phone(u Extension, d Device) *phonefarm.Phone {
 			c.Registrar = p.Asterisk.IP + ":5061"
 			c.Media = phonefarm.SDESSRTP
 		}))
+	}
+	if d.Configure != nil {
+		opts = append(opts, phonefarm.Configure(d.Configure))
 	}
 	return p.Farm.Phone(astconf.DeviceEndpoint(d.ID), opts...)
 }

@@ -88,6 +88,7 @@ type Subscription struct {
 	remote  sip.Uri
 	cseq    uint32
 	notes   []Notification
+	fresh   refresher
 }
 
 // Subscribe subscribes to an event package for target (a number at the
@@ -108,7 +109,7 @@ func (p *Phone) Subscribe(ctx context.Context, event, target, accept string) (*S
 	p.mu.Lock()
 	p.subs[s.callID] = s
 	p.mu.Unlock()
-	if err := s.send(ctx, 600); err != nil {
+	if err := s.send(ctx, p.cfg.SubscribeExpires); err != nil {
 		p.mu.Lock()
 		delete(p.subs, s.callID)
 		p.mu.Unlock()
@@ -141,7 +142,19 @@ func (s *Subscription) Unsubscribe(ctx context.Context) error {
 	return err
 }
 
-func (s *Subscription) send(ctx context.Context, expires int) error {
+// send asks for the subscription and keeps it renewed from then on.
+func (s *Subscription) send(ctx context.Context, expires time.Duration) error {
+	s.fresh.stop()
+	granted, err := s.sendOnce(ctx, expires)
+	if err != nil || expires == 0 || s.p.cfg.NoRefresh {
+		return err
+	}
+	s.fresh.start(s.p, "subscription to "+s.event, granted, func(ctx context.Context) (time.Duration, error) { return s.sendOnce(ctx, expires) })
+	return nil
+}
+
+// sendOnce sends a SUBSCRIBE and returns how long it was granted.
+func (s *Subscription) sendOnce(ctx context.Context, expires time.Duration) (time.Duration, error) {
 	p := s.p
 	s.mu.Lock()
 	s.cseq++
@@ -165,23 +178,23 @@ func (s *Subscription) send(ctx context.Context, expires int) error {
 	req.AppendHeader(&contact)
 	req.AppendHeader(sip.NewHeader("Event", s.event))
 	req.AppendHeader(sip.NewHeader("Accept", s.accept))
-	req.AppendHeader(sip.NewHeader("Expires", strconv.Itoa(expires)))
+	req.AppendHeader(sip.NewHeader("Expires", strconv.Itoa(int(expires/time.Second))))
 	p.prepare(req)
 	res, err := p.client.Do(ctx, req)
 	if err != nil {
-		return fmt.Errorf("phonefarm: SUBSCRIBE %s: %w", s.event, err)
+		return 0, fmt.Errorf("phonefarm: SUBSCRIBE %s: %w", s.event, err)
 	}
 	if (res.StatusCode == 401 || res.StatusCode == 407) && p.cfg.Password != "" {
 		res, err = p.client.DoDigestAuth(ctx, req, res, sipgo.DigestAuth{Username: p.authUser(), Password: p.cfg.Password})
 		if err != nil {
-			return fmt.Errorf("phonefarm: SUBSCRIBE %s: %w", s.event, err)
+			return 0, fmt.Errorf("phonefarm: SUBSCRIBE %s: %w", s.event, err)
 		}
 		s.mu.Lock()
-		s.cseq = req.CSeq().SeqNo
+		s.cseq = max(s.cseq, req.CSeq().SeqNo)
 		s.mu.Unlock()
 	}
 	if !res.IsSuccess() {
-		return &StatusError{Method: "SUBSCRIBE", Code: res.StatusCode, Reason: res.Reason}
+		return 0, &StatusError{Method: "SUBSCRIBE", Code: res.StatusCode, Reason: res.Reason}
 	}
 	s.mu.Lock()
 	if t, ok := res.To().Params.Get("tag"); ok && s.toTag == "" {
@@ -191,11 +204,18 @@ func (s *Subscription) send(ctx context.Context, expires int) error {
 		s.remote = ct.Address
 	}
 	s.mu.Unlock()
-	p.logf("subscribed to %s of %s (expires %d)", s.event, s.ruri.User, expires)
-	return nil
+	granted := time.Duration(0)
+	if expires > 0 {
+		granted = p.grantedFor(res, expires)
+	}
+	p.logf("subscribed to %s of %s for %v", s.event, s.ruri.User, granted)
+	return granted, nil
 }
 
 func (s *Subscription) add(n Notification, req *sip.Request) {
+	if strings.HasPrefix(strings.ToLower(n.State), "terminated") {
+		s.fresh.stop()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.toTag == "" {

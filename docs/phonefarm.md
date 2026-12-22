@@ -70,7 +70,9 @@ Rules that keep these tests fast and stable:
 | SRTP | `Config.Media = SDESSRTP`: the phone offers and takes only RTP/SAVP with an `AES_CM_128_HMAC_SHA1_80` key in `a=crypto` (RFC 4568), refuses plain RTP with 488, and drops packets that fail the SRTP check. Keys come from [pion/srtp](https://github.com/pion/srtp) (MIT) |
 | WebRTC media | `Config.Media = DTLSSRTP` with `Config.DTLS = farmdtls.New()` (package `phonefarm/farmdtls`): the phone offers and takes only UDP/TLS/RTP/SAVPF with ICE and `rtcp-mux`, as a browser does. It names one host candidate and answers connectivity checks; the phone that placed the call checks the far side's candidates and nominates one. The SRTP keys come from the DTLS handshake, which fails when the far side's certificate does not have the fingerprint of its SDP. One DTLS connection lasts the whole call, through holds. The phone sends no RTCP and ignores what arrives. In the call tests, `calls.Device{WebRTC: true, FarmPhone: true}` puts such a phone in the browser's place, on Asterisk's WebSocket and with Opus first |
 | Farm defaults | `WithRegistrar`, `WithDomain`, `WithIP`, `WithTransport`, `WithTLSConfig`, `WithStableWindow`, `WithTimeout` |
-| Register | `Register(ctx)`, `Unregister(ctx)`; digest MD5 and SHA-256; a refusal is a `*StatusError` with the code |
+| Register | `Register(ctx)`, `Unregister(ctx)`; digest MD5 and SHA-256; a refusal is a `*StatusError` with the code. The phone renews the registration when half of the time the registrar granted is over (`Config.RegisterExpires`, 300 seconds asked for by default) and stops when the registrar refuses |
+| Leave things to run out | `Config.NoRefresh`: the phone renews neither registrations nor subscriptions, as one that lost its power |
+| Challenges | the phone answers a 401 or 407 to any request once, also inside a call (re-INVITE, REFER, NOTIFY, BYE); the ACK of a re-INVITE carries the same credentials |
 | Place a call | `Dial(ctx, target)`: a number or user goes to the registrar, `user@host` and `sip:` URIs go there directly |
 | Take a call | `WaitCall(ctx)`, then `Ring`, `Answer` or `Reject(ctx, phonefarm.Busy)` (486), `Decline` (603) or any code |
 | Follow a call | `WaitRinging`, `WaitAnswered` (a `*StatusError` with the final code when the call fails), `WaitFailed` (returns the code), `WaitEnded`, `State`, `Status`, `EndedByRemote` |
@@ -81,7 +83,7 @@ Rules that keep these tests fast and stable:
 | Transfer | `Transfer(ctx, target)` (blind, REFER), `AttendedTransfer(ctx, consult)` (REFER with Replaces), `AttendedTransferTo(ctx, consult, target)` (Refer-To names the target, a number or a URI, and carries Replaces, as desk phones do; consult may still ring), `WaitTransferResult` (the final code from NOTIFY) |
 | Being transferred | a phone follows a REFER by itself, as a desk phone does; `WaitReferredCall` returns the new call, `Replaces()` names the call an incoming INVITE replaced |
 | DTMF | `SendDTMF` (RFC 4733 by default), `SendDTMFInband`, `WaitDTMF(ctx, keys)`, `DTMF()`; received keys come from RFC 4733 events, in-band tones and SIP INFO |
-| Subscriptions | `SubscribeMWI`, `SubscribeDialog`, `SubscribePresence`, `Subscribe(ctx, event, target, accept)`, then `Wait`, `WaitDialog`, `WaitPresence`, `Latest` and `Notifications`; `Refresh` renews a subscription inside its dialog; `MessagesWaiting`, `Dialog` (state, direction, hold, the other side), `Presence` (basic, note, the person's presence) read the bodies; NOTIFY without a subscription lands in `Phone.Notifications` |
+| Subscriptions | `SubscribeMWI`, `SubscribeDialog`, `SubscribePresence`, `Subscribe(ctx, event, target, accept)`, then `Wait`, `WaitDialog`, `WaitPresence`, `Latest` and `Notifications`; the phone renews a subscription inside its dialog like a registration (`Config.SubscribeExpires`, 600 seconds), and `Refresh` does it at once; `MessagesWaiting`, `Dialog` (state, direction, hold, the other side), `Presence` (basic, note, the person's presence) read the bodies; NOTIFY without a subscription lands in `Phone.Notifications` |
 | User agent | `UserAgent(name)`: the User-Agent of every request; Asterisk adds the person's presence to PIDF for Digium and Sangoma phones |
 | RTP | `Stats()`: packets sent, received and lost, the senders' addresses (`LastSource`) and the number of SSRCs |
 | Break audio on purpose | `Mute(true)` sends silence, `PauseRTP(true)` sends nothing, `SetTone` and `PlayTones` change what the phone plays |
@@ -192,10 +194,8 @@ the self-tests five times in a row with the race detector.
 
 - ICE beyond one host candidate: STUN and TURN servers, trickled candidates, ICE restarts, IPv6
   candidates next to IPv4 ones. RTCP is neither sent nor read.
-- Refreshing a registration before it expires ([#8](https://github.com/neo-stk/neopbx/issues/8)). Tests run shorter than the
-  300 seconds the phones ask for. Subscriptions refresh by hand (`Subscription.Refresh`).
-- Digest challenges on requests inside a call (re-INVITE, REFER, BYE) ([#8](https://github.com/neo-stk/neopbx/issues/8)). Asterisk does not
-  challenge them by default.
+- Asterisk 24 never challenges a request inside a call, so the answers to such a challenge are proven
+  only against a peer in the self-tests (`TestRequestsInACallAnswerAChallenge`).
 
 The rest is collected in [#9](https://github.com/neo-stk/neopbx/issues/9):
 
