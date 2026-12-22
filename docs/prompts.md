@@ -249,7 +249,9 @@ department, and in multi-company mode to that company. The migration makes the s
 default department. Whatever names no set speaks with it: queues, voicemail, call flows, refusals,
 meetings and the failsafe. An IVR menu names the set it speaks with (`prompt_set_id`), and then plays
 that set's recordings and the packs' sounds. In multi-company mode "Standard" is one company's, so only
-a menu that names it plays it. A recording replaces one sound in one
+a menu that names it plays it; it stops for the others the moment the mode goes on, also when reading the
+recordings again fails. Admin Home names such a failure and tries again each time it opens. The menu page
+calls the empty choice by the name of the set it plays. A recording replaces one sound in one
 language of one set; reverting removes it and the pack's sound plays again.
 
 An upload is WAV (PCM of 8 to 32 bits, float, mu-law or A-law, 8 to 192 kHz, any number of

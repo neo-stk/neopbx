@@ -89,6 +89,8 @@ export const PromptSet = v.object({
 	name: v.string(),
 	department_id: v.string(),
 	is_default: v.boolean(),
+	/** Whatever names no set plays this one; none does in multi-company mode */
+	plays_unnamed: v.boolean(),
 	recordings: v.number(),
 	created_at: v.string(),
 	updated_at: v.string()

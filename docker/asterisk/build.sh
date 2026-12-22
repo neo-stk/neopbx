@@ -96,6 +96,10 @@ apply bulk-registration.patch
 # channel while it reports its progress to the application.
 apply refer-replaces-channel.patch
 
+# Each endpoint sends only so many texts, and none that is too long, before
+# they reach the server (#2715).
+apply message-limits.patch
+
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes
 # write the same library (#1864).

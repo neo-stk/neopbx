@@ -231,7 +231,8 @@ func TestCallHandlingSettings(t *testing.T) {
 		s.addUser(owner, "mona", defaultDepartment(t, owner), "manager")
 		mona := s.login("mona", "mona-password", "192.0.2.175")
 		got := owner.do("GET", "/api/calling/call-handling", nil).want(t, 200, "read").data()
-		if got["music_on_hold_class"] != "default" || got["transfer_ring_seconds"] != float64(20) || got["transfer_ring_back"] != true {
+		if got["music_on_hold_class"] != "default" || got["transfer_ring_seconds"] != float64(20) || got["transfer_ring_back"] != true ||
+			got["dial_by_name_per_day"] != float64(30) {
 			t.Errorf("defaults %v", got)
 		}
 		if a := mona.do("PATCH", "/api/calling/call-handling", map[string]any{"transfer_ring_back": false}); a.status != 403 {
@@ -245,6 +246,8 @@ func TestCallHandlingSettings(t *testing.T) {
 			{map[string]any{"music_on_hold_class": ""}, "music_class_invalid"},
 			{map[string]any{"transfer_ring_seconds": 301}, "setting_out_of_range"},
 			{map[string]any{"transfer_ring_seconds": -1}, "setting_out_of_range"},
+			{map[string]any{"dial_by_name_per_day": 1001}, "setting_out_of_range"},
+			{map[string]any{"dial_by_name_per_day": -1}, "setting_out_of_range"},
 		} {
 			if a := owner.do("PATCH", "/api/calling/call-handling", tc.body); a.status != 400 || a.code() != tc.code {
 				t.Errorf("%v: %d %s", tc.body, a.status, a.raw)
@@ -256,12 +259,12 @@ func TestCallHandlingSettings(t *testing.T) {
 		}
 		owner.do("POST", "/api/music/classes", map[string]any{"name": "office", "sort": "alpha"}).want(t, 201, "class")
 		got = owner.do("PATCH", "/api/calling/call-handling", map[string]any{"music_on_hold_class": "office", "transfer_ring_seconds": 25,
-			"transfer_ring_back": false}).want(t, 200, "change").data()
+			"transfer_ring_back": false, "dial_by_name_per_day": 0}).want(t, 200, "change").data()
 		if got["music_on_hold_class"] != "office" || got["transfer_ring_seconds"] != float64(25) || got["transfer_ring_back"] != false {
 			t.Errorf("after the change %v", got)
 		}
 		got = owner.do("GET", "/api/calling/call-handling", nil).want(t, 200, "read again").data()
-		if got["transfer_ring_seconds"] != float64(25) || got["transfer_ring_back"] != false {
+		if got["transfer_ring_seconds"] != float64(25) || got["transfer_ring_back"] != false || got["dial_by_name_per_day"] != float64(0) {
 			t.Errorf("read back %v", got)
 		}
 		log := owner.do("GET", "/api/audit-log?limit=20", nil).want(t, 200, "audit")

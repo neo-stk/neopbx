@@ -284,10 +284,15 @@
 	/** A prompt the list lacks stays selectable as it is, so opening the page changes nothing */
 	const withOwn = (options: { value: string; label: string }[], own: string) =>
 		options.some((o) => o.value === own) ? options : [...options, { value: own, label: own }];
-	const setOptions = $derived([
-		{ value: '', label: t('ivr.prompt_set_none') },
-		...promptSets.map((s) => ({ value: s.id, label: s.name }))
-	]);
+	/** An empty choice plays the default set, so that set has one entry: the empty one, or its own where the menu names it */
+	const setOptions = $derived.by(() => {
+		const standard = promptSets.find((s) => s.plays_unnamed);
+		const named = !!standard && form.values.prompt_set_id === standard.id;
+		return [
+			...(named ? [] : [{ value: '', label: standard?.name ?? t('ivr.prompt_set_none') }]),
+			...promptSets.filter((s) => named || s !== standard).map((s) => ({ value: s.id, label: s.name }))
+		];
+	});
 	const optionError = (o: IVROption) => {
 		switch (optionProblem(o, form.values.options)) {
 			case 'key':

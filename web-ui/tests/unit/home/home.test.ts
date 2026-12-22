@@ -582,6 +582,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'recordings_behind',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/incoming-calls/announcements',
+				details: {}
+			},
+			title: 'A change of the recordings does not play yet',
+			detail:
+				'The server could not read the recordings of prompts and announcements. It tries again each time this page opens.',
+			action: 'Open announcements'
+		},
+		{
+			item: {
 				kind: 'mail_failing',
 				severity: 'critical',
 				count: 3,

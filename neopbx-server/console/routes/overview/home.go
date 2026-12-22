@@ -165,6 +165,9 @@ const (
 	// AttentionMusicUnreadable: Asterisk cannot read the default music on
 	// hold, so callers on hold and in queues hear nothing (#1885).
 	AttentionMusicUnreadable = "music_unreadable"
+	// AttentionRecordingsBehind: the server could not read the recordings
+	// of prompts and announcements after a change, so calls miss it (#2717).
+	AttentionRecordingsBehind = "recordings_behind"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -444,6 +447,10 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		if item, ok := h.musicAttention(); ok {
 			attention = append(attention, item)
+		}
+		if h.d.Media != nil && h.d.Media.Behind(ctx) {
+			attention = append(attention, AttentionItem{Kind: AttentionRecordingsBehind, Severity: SeverityWarning, Count: 1,
+				Href: "/admin/incoming-calls/announcements", Details: map[string]string{}})
 		}
 		if item, ok := h.diskAttention(ctx); ok {
 			attention = append(attention, item)
@@ -926,7 +933,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
