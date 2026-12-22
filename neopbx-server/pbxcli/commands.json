@@ -273,6 +273,10 @@
       "summary": "The server's event log and how long the logs are kept."
     },
     {
+      "name": "call-records",
+      "summary": "The call record output: a record of each ended call to a file or a TCP address."
+    },
+    {
       "name": "chat",
       "summary": "Team chat, conversations with people outside the company, SMS numbers, quick replies and the chat settings."
     },
@@ -15065,6 +15069,98 @@
       ]
     },
     {
+      "name": "recordings delete-many",
+      "summary": "Delete several recordings, by their ids or by filters.",
+      "description": "Give --ids, or filters with --to, the time up to which recordings go. The answer says what became of each. Start with --dry-run: it counts and deletes nothing. While remaining is more than 0, run it again.",
+      "route": "POST /api/recordings/delete",
+      "permission": "recording.delete",
+      "flags": [
+        {
+          "name": "ids",
+          "in": "body",
+          "type": "list",
+          "help": "the recordings, up to 200 ids separated by commas"
+        },
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "part of a number or name"
+        },
+        {
+          "name": "direction",
+          "in": "body",
+          "type": "string",
+          "help": "which calls",
+          "enum": [
+            "internal",
+            "inbound",
+            "outbound",
+            "emergency"
+          ]
+        },
+        {
+          "name": "state",
+          "in": "body",
+          "type": "string",
+          "help": "ready or failed",
+          "enum": [
+            "ready",
+            "failed"
+          ]
+        },
+        {
+          "name": "extension",
+          "in": "body",
+          "type": "string",
+          "help": "recordings this extension took part in",
+          "field": "extension_id"
+        },
+        {
+          "name": "from",
+          "in": "body",
+          "type": "string",
+          "help": "started at or after, RFC 3339"
+        },
+        {
+          "name": "to",
+          "in": "body",
+          "type": "string",
+          "help": "started before, RFC 3339; needed with filters"
+        },
+        {
+          "name": "dry-run",
+          "in": "body",
+          "type": "bool",
+          "help": "only count what matches",
+          "field": "dry_run"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx recordings delete-many --ids 3f2a9c1e0b7d4a55,9b1c4e7a2d305f68 --yes",
+        "neopbx recordings delete-many --direction internal --to 2026-12-01T00:00:00.000Z --dry-run --yes"
+      ]
+    },
+    {
+      "name": "recordings download-many",
+      "summary": "Download several recordings as one ZIP file.",
+      "description": "All or nothing: a recording you may not open or that is not ready stops the download and is named.",
+      "route": "GET /api/recordings/download",
+      "flags": [
+        {
+          "name": "ids",
+          "in": "query",
+          "type": "string",
+          "help": "the recordings, up to 200 ids separated by commas",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx recordings download-many --ids 3f2a9c1e0b7d4a55,9b1c4e7a2d305f68 -o calls.zip"
+      ]
+    },
+    {
       "name": "recordings settings",
       "summary": "Show the recording settings and the storage.",
       "route": "GET /api/recordings/settings",
@@ -20355,6 +20451,19 @@
           "field": "trunk_id"
         },
         {
+          "name": "inbound-rule",
+          "in": "query",
+          "type": "string",
+          "help": "only calls this inbound rule sent on",
+          "field": "inbound_rule_id"
+        },
+        {
+          "name": "tag",
+          "in": "query",
+          "type": "string",
+          "help": "only calls a call flow gave this tag"
+        },
+        {
           "name": "ring-group",
           "in": "query",
           "type": "string",
@@ -20496,6 +20605,19 @@
           "field": "trunk_id"
         },
         {
+          "name": "inbound-rule",
+          "in": "query",
+          "type": "string",
+          "help": "only calls this inbound rule sent on",
+          "field": "inbound_rule_id"
+        },
+        {
+          "name": "tag",
+          "in": "query",
+          "type": "string",
+          "help": "only calls a call flow gave this tag"
+        },
+        {
           "name": "ring-group",
           "in": "query",
           "type": "string",
@@ -20587,7 +20709,7 @@
     {
       "name": "report-schedules create",
       "summary": "Schedule a report by mail.",
-      "description": "Each run covers the day, week or month before it in each recipient's time zone and goes to each recipient in their language. The report runs with what you may see.",
+      "description": "Each run covers the hour, day, week or month before it in each recipient's time zone and goes to each recipient in their language. The report runs with what you may see.",
       "route": "POST /api/report-schedules",
       "permission": "report.schedule",
       "flags": [
@@ -20628,6 +20750,7 @@
           "type": "string",
           "help": "how often it goes out",
           "enum": [
+            "hourly",
             "daily",
             "weekly",
             "monthly"
@@ -20748,6 +20871,7 @@
           "type": "string",
           "help": "how often it goes out",
           "enum": [
+            "hourly",
             "daily",
             "weekly",
             "monthly"
@@ -21029,6 +21153,230 @@
       ],
       "examples": [
         "neopbx event-log set-retention --events 30"
+      ]
+    },
+    {
+      "name": "call-records settings",
+      "summary": "Show the call record output, its settings and how it does.",
+      "route": "GET /api/settings/call-records",
+      "permission": "server.config",
+      "examples": [
+        "neopbx call-records settings"
+      ]
+    },
+    {
+      "name": "call-records update-settings",
+      "summary": "Change the call record output. Give only what changes.",
+      "description": "It is off until you switch it on, and writes the calls that end from then on.",
+      "route": "PATCH /api/settings/call-records",
+      "permission": "server.config",
+      "flags": [
+        {
+          "name": "enabled",
+          "in": "body",
+          "type": "bool",
+          "help": "write a record of every call that ends"
+        },
+        {
+          "name": "mode",
+          "in": "body",
+          "type": "string",
+          "help": "where the records go",
+          "enum": [
+            "file",
+            "file_per_call",
+            "socket"
+          ]
+        },
+        {
+          "name": "format",
+          "in": "body",
+          "type": "string",
+          "help": "how a record is written",
+          "enum": [
+            "csv",
+            "json"
+          ]
+        },
+        {
+          "name": "fields",
+          "in": "body",
+          "type": "list",
+          "help": "the fields of a record in order, separated by commas; available_fields of neopbx call-records settings names them"
+        },
+        {
+          "name": "department",
+          "in": "body",
+          "type": "string",
+          "help": "only this department's calls; empty for every department's",
+          "field": "department_id"
+        },
+        {
+          "name": "file-name",
+          "in": "body",
+          "type": "string",
+          "help": "the file's name without its ending",
+          "field": "file_name"
+        },
+        {
+          "name": "max-file-mb",
+          "in": "body",
+          "type": "int",
+          "help": "a new file begins at this size",
+          "field": "max_file_mb"
+        },
+        {
+          "name": "max-total-mb",
+          "in": "body",
+          "type": "int",
+          "help": "what all files may take; the oldest are deleted first",
+          "field": "max_total_mb"
+        },
+        {
+          "name": "host",
+          "in": "body",
+          "type": "string",
+          "help": "the TCP address"
+        },
+        {
+          "name": "port",
+          "in": "body",
+          "type": "int",
+          "help": "the TCP port"
+        },
+        {
+          "name": "tls",
+          "in": "body",
+          "type": "bool",
+          "help": "encrypt the connection and check the certificate"
+        },
+        {
+          "name": "ca-certificate",
+          "in": "body",
+          "type": "string",
+          "help": "the certificate authority (PEM) of the target's certificate; empty for those the server trusts",
+          "field": "ca_certificate"
+        },
+        {
+          "name": "allow-plain",
+          "in": "body",
+          "type": "bool",
+          "help": "without TLS, send records to another machine too",
+          "field": "allow_plain"
+        }
+      ],
+      "examples": [
+        "neopbx call-records update-settings --mode socket --host billing.example.com --port 6514 --enabled"
+      ]
+    },
+    {
+      "name": "call-records test",
+      "summary": "Test whether the target answers, without sending a record.",
+      "description": "Give settings to test them before you save them.",
+      "route": "POST /api/settings/call-records/test",
+      "permission": "server.config",
+      "exec": true,
+      "flags": [
+        {
+          "name": "mode",
+          "in": "body",
+          "type": "string",
+          "help": "where the records go",
+          "enum": [
+            "file",
+            "file_per_call",
+            "socket"
+          ]
+        },
+        {
+          "name": "format",
+          "in": "body",
+          "type": "string",
+          "help": "how a record is written",
+          "enum": [
+            "csv",
+            "json"
+          ]
+        },
+        {
+          "name": "fields",
+          "in": "body",
+          "type": "list",
+          "help": "the fields of a record in order, separated by commas; available_fields of neopbx call-records settings names them"
+        },
+        {
+          "name": "department",
+          "in": "body",
+          "type": "string",
+          "help": "only this department's calls; empty for every department's",
+          "field": "department_id"
+        },
+        {
+          "name": "file-name",
+          "in": "body",
+          "type": "string",
+          "help": "the file's name without its ending",
+          "field": "file_name"
+        },
+        {
+          "name": "max-file-mb",
+          "in": "body",
+          "type": "int",
+          "help": "a new file begins at this size",
+          "field": "max_file_mb"
+        },
+        {
+          "name": "max-total-mb",
+          "in": "body",
+          "type": "int",
+          "help": "what all files may take; the oldest are deleted first",
+          "field": "max_total_mb"
+        },
+        {
+          "name": "host",
+          "in": "body",
+          "type": "string",
+          "help": "the TCP address"
+        },
+        {
+          "name": "port",
+          "in": "body",
+          "type": "int",
+          "help": "the TCP port"
+        },
+        {
+          "name": "tls",
+          "in": "body",
+          "type": "bool",
+          "help": "encrypt the connection and check the certificate"
+        },
+        {
+          "name": "ca-certificate",
+          "in": "body",
+          "type": "string",
+          "help": "the certificate authority (PEM) of the target's certificate; empty for those the server trusts",
+          "field": "ca_certificate"
+        },
+        {
+          "name": "allow-plain",
+          "in": "body",
+          "type": "bool",
+          "help": "without TLS, send records to another machine too",
+          "field": "allow_plain"
+        }
+      ],
+      "examples": [
+        "neopbx call-records test --mode socket --host billing.example.com --port 6514"
+      ]
+    },
+    {
+      "name": "call-records resend",
+      "summary": "Send the dropped records again.",
+      "route": "POST /api/settings/call-records/resend",
+      "permission": "server.config",
+      "exec": true,
+      "examples": [
+        "neopbx call-records resend"
       ]
     },
     {

@@ -457,6 +457,7 @@ class _FakeRecentServer {
     'trunk_id': trunkId,
     'did': did,
     'outbound_rule_id': '',
+    'inbound_rule_id': '',
     'caller_id_received': fromNumber,
     'caller_id_presented': fromNumber,
     'anonymous': false,

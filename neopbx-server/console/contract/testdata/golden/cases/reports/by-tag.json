@@ -1,0 +1,266 @@
+{
+ "id": "reports/by-tag",
+ "request": {
+  "method": "GET",
+  "path": "/api/reports/calls_by_direction?tag=no+such+tag"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "group_admin",
+    "system_admin"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission report.view.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "columns": [
+       {
+        "key": "direction",
+        "label": "Direction",
+        "type": "word"
+       },
+       {
+        "key": "calls",
+        "label": "Calls",
+        "type": "count"
+       },
+       {
+        "key": "answered",
+        "label": "Answered",
+        "type": "count"
+       },
+       {
+        "key": "missed",
+        "label": "Missed",
+        "type": "count"
+       },
+       {
+        "key": "abandoned",
+        "label": "Abandoned",
+        "type": "count"
+       },
+       {
+        "key": "failed",
+        "label": "Failed",
+        "type": "count"
+       },
+       {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
+        "key": "answered_percent",
+        "label": "Answered %",
+        "type": "percent"
+       },
+       {
+        "key": "ring_ms_avg",
+        "label": "Average ring time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms",
+        "label": "Talk time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms_avg",
+        "label": "Average talk time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms_max",
+        "label": "Longest call",
+        "type": "duration_ms"
+       }
+      ],
+      "from": "<volatile>",
+      "items": [
+       {
+        "abandoned": 0,
+        "answered": 0,
+        "answered_percent": null,
+        "calls": 0,
+        "direction": "internal",
+        "failed": 0,
+        "faxes": 0,
+        "missed": 0,
+        "ring_ms_avg": null,
+        "talk_ms": 0,
+        "talk_ms_avg": null,
+        "talk_ms_max": 0
+       },
+       {
+        "abandoned": 0,
+        "answered": 0,
+        "answered_percent": null,
+        "calls": 0,
+        "direction": "inbound",
+        "failed": 0,
+        "faxes": 0,
+        "missed": 0,
+        "ring_ms_avg": null,
+        "talk_ms": 0,
+        "talk_ms_avg": null,
+        "talk_ms_max": 0
+       },
+       {
+        "abandoned": 0,
+        "answered": 0,
+        "answered_percent": null,
+        "calls": 0,
+        "direction": "outbound",
+        "failed": 0,
+        "faxes": 0,
+        "missed": 0,
+        "ring_ms_avg": null,
+        "talk_ms": 0,
+        "talk_ms_avg": null,
+        "talk_ms_max": 0
+       },
+       {
+        "abandoned": 0,
+        "answered": 0,
+        "answered_percent": null,
+        "calls": 0,
+        "direction": "emergency",
+        "failed": 0,
+        "faxes": 0,
+        "missed": 0,
+        "ring_ms_avg": null,
+        "talk_ms": 0,
+        "talk_ms_avg": null,
+        "talk_ms_max": 0
+       }
+      ],
+      "limit": 100,
+      "name": "Calls by direction",
+      "note": "",
+      "offset": 0,
+      "report": "calls_by_direction",
+      "time_zone": "Europe/Berlin",
+      "to": "<volatile>",
+      "total": 4,
+      "totals": {
+       "abandoned": 0,
+       "answered": 0,
+       "answered_percent": null,
+       "calls": 0,
+       "direction": null,
+       "failed": 0,
+       "faxes": 0,
+       "missed": 0,
+       "ring_ms_avg": null,
+       "talk_ms": 0,
+       "talk_ms_avg": null,
+       "talk_ms_max": 0
+      },
+      "words": {
+       "emergency": "Emergency",
+       "inbound": "Inbound",
+       "internal": "Internal",
+       "outbound": "Outbound"
+      }
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

@@ -62,6 +62,9 @@ export function scheduleProblems(f: ScheduleForm): Record<string, string> {
 	if (!f.report_id) out.report_id = 'reports.schedule_report_required';
 	if (f.recipient_ids.length === 0) out.recipient_ids = 'reports.schedule_recipients_required';
 	if (f.recipient_ids.length > 50) out.recipient_ids = 'reports.schedule_recipients_too_many';
+	if (f.frequency === 'hourly' && f.recipient_ids.length > 10) {
+		out.recipient_ids = 'api_errors.report_schedule_hourly_recipients';
+	}
 	if (!Number.isInteger(f.hour) || f.hour < 0 || f.hour > 23) out.hour = 'reports.schedule_hour_invalid';
 	if (f.frequency === 'monthly' && (!Number.isInteger(f.month_day) || f.month_day < 1 || f.month_day > 28)) {
 		out.month_day = 'reports.schedule_month_day_invalid';
@@ -96,9 +99,16 @@ export function scheduleBodyFrom(f: ScheduleForm, s: ReportSchedule | null): Sch
 	return out;
 }
 
+const WHEN_KEY: Readonly<Record<Frequency, string>> = {
+	hourly: 'reports.frequency_hourly',
+	daily: 'reports.when_daily',
+	weekly: 'reports.when_weekly',
+	monthly: 'reports.when_monthly'
+};
+
 /**
  * How often a schedule goes out, as a language key with its values:
- * daily at an hour, weekly on a weekday, monthly on a day
+ * every hour, daily at an hour, weekly on a weekday, monthly on a day
  */
 export function whenKey(s: Pick<ReportSchedule, 'frequency' | 'hour' | 'weekday' | 'month_day'>): {
 	key: string;
@@ -106,13 +116,12 @@ export function whenKey(s: Pick<ReportSchedule, 'frequency' | 'hour' | 'weekday'
 	day: number;
 	hour: number;
 } {
-	const key =
-		s.frequency === 'daily'
-			? 'reports.when_daily'
-			: s.frequency === 'weekly'
-				? 'reports.when_weekly'
-				: 'reports.when_monthly';
-	return { key, weekday: s.weekday % 7, day: s.month_day, hour: s.hour };
+	return {
+		key: WHEN_KEY[s.frequency],
+		weekday: s.weekday % 7,
+		day: s.month_day,
+		hour: s.hour
+	};
 }
 
 /** The tone of a run's status */
@@ -127,7 +136,8 @@ export function runTone(status: ReportRun['status'] | ''): 'good' | 'danger' | '
 export const RUN_STATUS_KEY: Readonly<Record<string, string>> = {
 	sent: 'reports.run_sent',
 	failed: 'reports.run_failed',
-	skipped: 'reports.run_skipped'
+	skipped: 'reports.run_skipped',
+	empty: 'reports.run_empty'
 };
 
 export const RUN_ERROR_KEY: Readonly<Record<string, string>> = {
@@ -140,6 +150,7 @@ export const RUN_ERROR_KEY: Readonly<Record<string, string>> = {
 };
 
 export const FREQUENCY_KEY: Readonly<Record<Frequency, string>> = {
+	hourly: 'reports.frequency_hourly',
 	daily: 'reports.frequency_daily',
 	weekly: 'reports.frequency_weekly',
 	monthly: 'reports.frequency_monthly'

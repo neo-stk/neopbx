@@ -25,7 +25,8 @@ export const COLUMN_TYPES = [
 	'period',
 	'seconds',
 	'minutes',
-	'word'
+	'word',
+	'score'
 ] as const;
 export type ColumnType = (typeof COLUMN_TYPES)[number];
 
@@ -91,11 +92,15 @@ export const ReportFilters = v.object({
 	queues: v.array(ReportNamed),
 	trunks: v.array(ReportNamed),
 	ring_groups: v.array(ReportNamed),
-	ivr_menus: v.array(ReportNamed)
+	ivr_menus: v.array(ReportNamed),
+	/** By name, else by caller pattern, with the number they belong to */
+	inbound_rules: v.array(ReportNamed),
+	/** The tags call flows gave calls */
+	tags: v.array(v.string())
 });
 export type ReportFilters = v.InferOutput<typeof ReportFilters>;
 
-export const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;
+export const FREQUENCIES = ['hourly', 'daily', 'weekly', 'monthly'] as const;
 export type Frequency = (typeof FREQUENCIES)[number];
 export const FORMATS = ['csv', 'pdf'] as const;
 export type ReportFormat = (typeof FORMATS)[number];
@@ -136,7 +141,7 @@ export const ReportRun = v.object({
 	id: v.string(),
 	schedule_id: v.string(),
 	kind: v.picklist(['schedule', 'manual']),
-	status: v.picklist(['sent', 'failed', 'skipped']),
+	status: v.picklist(['sent', 'failed', 'skipped', 'empty']),
 	period_from: v.string(),
 	period_to: v.string(),
 	row_count: v.number(),

@@ -45558,6 +45558,185 @@
         }
       }
     },
+    "/api/recordings/delete": {
+      "post": {
+        "operationId": "deleteRecordings",
+        "tags": [
+          "recordings"
+        ],
+        "summary": "Delete several recordings",
+        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
+        "x-permission": "recording.delete",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "description": "The recordings; not together with filters."
+                  },
+                  "number": {
+                    "type": "string",
+                    "description": "Part of a number or name."
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "internal",
+                      "inbound",
+                      "outbound",
+                      "emergency"
+                    ]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "ready",
+                      "failed"
+                    ]
+                  },
+                  "extension_id": {
+                    "type": "string",
+                    "description": "Recordings this extension took part in."
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Started at or after."
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Started before; needed with filters."
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "description": "Count what matches and delete nothing."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/RecordingsDeleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/recordings/download": {
+      "get": {
+        "operationId": "downloadRecordings",
+        "tags": [
+          "recordings"
+        ],
+        "summary": "Download several recordings",
+        "description": "A ZIP file of 1 to 200 recordings, 2 GiB of audio at most. All or nothing: when one of them does not exist for the person (404), is not ready (409) or they are too large together (413), nothing is sent and the message names which. Each recording writes its own audit entry.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The recordings' ids, separated by commas."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recordings.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/recordings/{id}": {
       "get": {
         "operationId": "getRecording",
@@ -50328,6 +50507,24 @@
             "description": "Only this ring group."
           },
           {
+            "name": "inbound_rule_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only calls this inbound rule sent to their destination."
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only calls a call flow gave this tag, whatever its case."
+          },
+          {
             "name": "ivr_menu_id",
             "in": "query",
             "required": false,
@@ -50575,6 +50772,24 @@
             "description": "Only this ring group."
           },
           {
+            "name": "inbound_rule_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only calls this inbound rule sent to their destination."
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only calls a call flow gave this tag, whatever its case."
+          },
+          {
             "name": "ivr_menu_id",
             "in": "query",
             "required": false,
@@ -50807,6 +51022,7 @@
                   "frequency": {
                     "type": "string",
                     "enum": [
+                      "hourly",
                       "daily",
                       "weekly",
                       "monthly"
@@ -51015,6 +51231,7 @@
                   "frequency": {
                     "type": "string",
                     "enum": [
+                      "hourly",
                       "daily",
                       "weekly",
                       "monthly"
@@ -51593,6 +51810,382 @@
           },
           "400": {
             "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/settings/call-records": {
+      "get": {
+        "operationId": "getCallRecordOutput",
+        "tags": [
+          "logs"
+        ],
+        "summary": "Read the call record output",
+        "description": "Where a record of each ended call goes, and how that does. Off on a new server.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CallRecordOutput"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "saveCallRecordOutput",
+        "tags": [
+          "logs"
+        ],
+        "summary": "Change the call record output",
+        "description": "Members left out keep their value. A browser session needs a step-up first. Calls that end while the output is on go out; switching it off forgets those that still wait.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "file",
+                      "file_per_call",
+                      "socket"
+                    ]
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "csv",
+                      "json"
+                    ],
+                    "description": "csv is a line of values in the order of fields, with a line of names on top of a file; json is one object on a line of its own."
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The fields of a record, in order."
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "Only this department's calls; empty for every department's."
+                  },
+                  "file_name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+                    "description": "The file's name without its ending, in the server's own folder."
+                  },
+                  "max_file_mb": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1024,
+                    "description": "A new file begins at this size."
+                  },
+                  "max_total_mb": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 102400,
+                    "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 65535
+                  },
+                  "tls": {
+                    "type": "boolean",
+                    "description": "Encrypt the connection and check the target's certificate."
+                  },
+                  "ca_certificate": {
+                    "type": "string",
+                    "description": "The certificate authority (PEM) that signed the target's certificate; empty for those the server trusts."
+                  },
+                  "allow_plain": {
+                    "type": "boolean",
+                    "description": "Without TLS, send records to another machine too, not only to the server's own host."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CallRecordOutput"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/settings/call-records/test": {
+      "post": {
+        "operationId": "testCallRecordOutput",
+        "tags": [
+          "logs"
+        ],
+        "summary": "Test the call record output's target",
+        "description": "Opens the target of the settings sent, over the saved ones, and closes it again. No record goes out and nothing is saved.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "file",
+                      "file_per_call",
+                      "socket"
+                    ]
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "csv",
+                      "json"
+                    ],
+                    "description": "csv is a line of values in the order of fields, with a line of names on top of a file; json is one object on a line of its own."
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The fields of a record, in order."
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "Only this department's calls; empty for every department's."
+                  },
+                  "file_name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+                    "description": "The file's name without its ending, in the server's own folder."
+                  },
+                  "max_file_mb": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1024,
+                    "description": "A new file begins at this size."
+                  },
+                  "max_total_mb": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 102400,
+                    "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 65535
+                  },
+                  "tls": {
+                    "type": "boolean",
+                    "description": "Encrypt the connection and check the target's certificate."
+                  },
+                  "ca_certificate": {
+                    "type": "string",
+                    "description": "The certificate authority (PEM) that signed the target's certificate; empty for those the server trusts."
+                  },
+                  "allow_plain": {
+                    "type": "boolean",
+                    "description": "Without TLS, send records to another machine too, not only to the server's own host."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CallRecordTest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/settings/call-records/resend": {
+      "post": {
+        "operationId": "resendCallRecords",
+        "tags": [
+          "logs"
+        ],
+        "summary": "Send dropped call records again",
+        "description": "Puts the records given up while the target took none back into the queue.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CallRecordOutput"
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/SignInRequired"
@@ -79584,6 +80177,7 @@
           "trunk_id",
           "did",
           "outbound_rule_id",
+          "inbound_rule_id",
           "caller_id_received",
           "caller_id_presented",
           "anonymous",
@@ -79661,6 +80255,10 @@
           },
           "outbound_rule_id": {
             "type": "string"
+          },
+          "inbound_rule_id": {
+            "type": "string",
+            "description": "The inbound rule that picked where a call from outside went; empty when the number's own destination or the trunk's default did."
           },
           "caller_id_received": {
             "type": "string",
@@ -83154,6 +83752,7 @@
               "rtp_blocked_port",
               "rtp_too_small",
               "music_unreadable",
+              "call_records_not_written",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",
@@ -91463,7 +92062,8 @@
               "period",
               "seconds",
               "minutes",
-              "word"
+              "word",
+              "score"
             ]
           }
         },
@@ -91679,7 +92279,9 @@
           "queues",
           "trunks",
           "ring_groups",
-          "ivr_menus"
+          "ivr_menus",
+          "inbound_rules",
+          "tags"
         ],
         "additionalProperties": false,
         "properties": {
@@ -91718,6 +92320,20 @@
             "items": {
               "$ref": "#/components/schemas/ReportNamed"
             }
+          },
+          "inbound_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportNamed"
+            },
+            "description": "The inbound rules by name, else by their caller pattern; number is the number they belong to."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The tags call flows gave calls of these departments."
           }
         },
         "description": "What the reports' filters offer."
@@ -91803,6 +92419,7 @@
           "frequency": {
             "type": "string",
             "enum": [
+              "hourly",
               "daily",
               "weekly",
               "monthly"
@@ -91908,7 +92525,8 @@
             "enum": [
               "sent",
               "failed",
-              "skipped"
+              "skipped",
+              "empty"
             ]
           },
           "period_from": {
@@ -92032,6 +92650,232 @@
           }
         },
         "description": "How many events the purge deleted."
+      },
+      "CallRecordTest": {
+        "type": "object",
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "enum": [
+              "",
+              "folder_failed",
+              "connect_failed",
+              "tls_failed",
+              "plain_refused",
+              "write_failed"
+            ]
+          }
+        },
+        "description": "Whether the target of the call record output answers, and why not."
+      },
+      "CallRecordOutput": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "mode",
+          "format",
+          "fields",
+          "department_id",
+          "file_name",
+          "max_file_mb",
+          "max_total_mb",
+          "host",
+          "port",
+          "tls",
+          "ca_certificate",
+          "allow_plain",
+          "available_fields",
+          "folder",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "file",
+              "file_per_call",
+              "socket"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "json"
+            ],
+            "description": "csv is a line of values in the order of fields, with a line of names on top of a file; json is one object on a line of its own."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The fields of a record, in order."
+          },
+          "department_id": {
+            "type": "string",
+            "description": "Only this department's calls; empty for every department's."
+          },
+          "file_name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "The file's name without its ending, in the server's own folder."
+          },
+          "max_file_mb": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024,
+            "description": "A new file begins at this size."
+          },
+          "max_total_mb": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 102400,
+            "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "tls": {
+            "type": "boolean",
+            "description": "Encrypt the connection and check the target's certificate."
+          },
+          "ca_certificate": {
+            "type": "string",
+            "description": "The certificate authority (PEM) that signed the target's certificate; empty for those the server trusts."
+          },
+          "allow_plain": {
+            "type": "boolean",
+            "description": "Without TLS, send records to another machine too, not only to the server's own host."
+          },
+          "available_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder of the files on the server."
+          },
+          "status": {
+            "type": "object",
+            "required": [
+              "waiting",
+              "dropped",
+              "last_written_at",
+              "last_error",
+              "failing_since"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "waiting": {
+                "type": "integer",
+                "description": "Ended calls that have not gone out yet."
+              },
+              "dropped": {
+                "type": "integer",
+                "description": "Calls given up because more waited than the queue holds; they can be sent again."
+              },
+              "last_written_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When a record went out last, since the server's start."
+              },
+              "last_error": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "folder_failed",
+                  "connect_failed",
+                  "tls_failed",
+                  "plain_refused",
+                  "write_failed"
+                ],
+                "description": "Why the target takes no records now."
+              },
+              "failing_since": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "description": "The call record output: its settings and how it does."
+      },
+      "RecordingsDeleted": {
+        "type": "object",
+        "required": [
+          "matched",
+          "deleted",
+          "remaining",
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "matched": {
+            "type": "integer",
+            "description": "How many recordings the request is about."
+          },
+          "deleted": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": "integer",
+            "description": "How many still wait for the same request to be sent again; in a dry run, how many would be deleted."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "result"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "deleted",
+                    "not_found",
+                    "forbidden",
+                    "not_ready",
+                    "failed",
+                    "pending"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "What became of the recordings of a delete."
       },
       "LogSettings": {
         "type": "object",

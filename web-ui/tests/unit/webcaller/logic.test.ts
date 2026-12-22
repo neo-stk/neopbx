@@ -144,6 +144,7 @@ const call = (over: Partial<Call>): Call => ({
 	trunk_id: '',
 	did: '',
 	outbound_rule_id: '',
+	inbound_rule_id: '',
 	caller_id_received: '',
 	caller_id_presented: '',
 	anonymous: false,

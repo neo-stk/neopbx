@@ -1,8 +1,8 @@
 <!--
   Schedule a report or change a scheduled one (report.schedule): its name,
   the report with the filters it was scheduled with, the file, how often
-  and when it goes out, and who gets it. Each run covers the day, week or
-  month before it in each recipient's time zone and language. A schedule
+  and when it goes out, and who gets it. Each run covers the hour, day, week
+  or month before it in each recipient's time zone and language. A schedule
   that exists shows its runs, can be sent now, and deleted after asking.
 -->
 <script lang="ts">
@@ -250,7 +250,7 @@
 		{/if}
 		<FormSection title={t('reports.schedule_when')}>
 			<div class="row">
-				<Field label={t('reports.frequency')} width="short">
+				<Field label={t('reports.frequency')} width="medium">
 					{#snippet children(f)}<Select
 							{...f}
 							options={frequencyOptions}
@@ -279,23 +279,29 @@
 							/>{/snippet}
 					</Field>
 				{/if}
-				<Field label={t('reports.hour')} error={form.errors.hour} width="short">
+				{#if form.values.frequency !== 'hourly'}
+					<Field label={t('reports.hour')} error={form.errors.hour} width="short">
+						{#snippet children(f)}<Select
+								{...f}
+								options={hourOptions}
+								value={form.values.hour}
+								onchange={(e) => (form.values.hour = Number(e.currentTarget.value))}
+							/>{/snippet}
+					</Field>
+				{/if}
+			</div>
+			{#if form.values.frequency === 'hourly'}
+				<p class="note">{t('reports.hourly_hint')}</p>
+			{:else}
+				<Field label={t('reports.time_zone')} hint={t('reports.time_zone_hint')} width="medium">
 					{#snippet children(f)}<Select
 							{...f}
-							options={hourOptions}
-							value={form.values.hour}
-							onchange={(e) => (form.values.hour = Number(e.currentTarget.value))}
+							options={zoneOptions}
+							value={form.values.time_zone}
+							onchange={(e) => (form.values.time_zone = e.currentTarget.value)}
 						/>{/snippet}
 				</Field>
-			</div>
-			<Field label={t('reports.time_zone')} hint={t('reports.time_zone_hint')} width="medium">
-				{#snippet children(f)}<Select
-						{...f}
-						options={zoneOptions}
-						value={form.values.time_zone}
-						onchange={(e) => (form.values.time_zone = e.currentTarget.value)}
-					/>{/snippet}
-			</Field>
+			{/if}
 			<Checkbox label={t('reports.schedule_enabled')} bind:checked={form.values.enabled} />
 		</FormSection>
 		<FormSection title={t('reports.format')}>

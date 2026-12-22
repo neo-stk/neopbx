@@ -1,0 +1,430 @@
+{
+ "id": "reports/inbound-by-rule",
+ "request": {
+  "method": "GET",
+  "path": "/api/reports/calls_by_did?group_by=rule&limit=3"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "group_admin",
+    "system_admin"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission report.view.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "columns": [
+       {
+        "key": "did",
+        "label": "Number",
+        "type": "phone_number"
+       },
+       {
+        "key": "did_name",
+        "label": "Name of the number",
+        "type": "text"
+       },
+       {
+        "key": "rule_id",
+        "label": "Rule",
+        "type": "text"
+       },
+       {
+        "key": "rule",
+        "label": "Rule",
+        "type": "text"
+       },
+       {
+        "key": "trunk",
+        "label": "Trunk",
+        "type": "text"
+       },
+       {
+        "key": "department",
+        "label": "Department",
+        "type": "text"
+       },
+       {
+        "key": "calls",
+        "label": "Calls",
+        "type": "count"
+       },
+       {
+        "key": "answered",
+        "label": "Answered",
+        "type": "count"
+       },
+       {
+        "key": "missed",
+        "label": "Missed",
+        "type": "count"
+       },
+       {
+        "key": "abandoned",
+        "label": "Abandoned",
+        "type": "count"
+       },
+       {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
+        "key": "answered_percent",
+        "label": "Answered %",
+        "type": "percent"
+       },
+       {
+        "key": "ring_ms_avg",
+        "label": "Average ring time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms",
+        "label": "Talk time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms_avg",
+        "label": "Average talk time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms_max",
+        "label": "Longest call",
+        "type": "duration_ms"
+       }
+      ],
+      "from": "<volatile>",
+      "items": [
+       {
+        "abandoned": 0,
+        "answered": 2,
+        "answered_percent": 50,
+        "calls": 4,
+        "department": "Support",
+        "did": "+493023125000",
+        "did_name": "Main number",
+        "faxes": 0,
+        "missed": 2,
+        "ring_ms_avg": 4000,
+        "rule": "",
+        "rule_id": "",
+        "talk_ms": 504000,
+        "talk_ms_avg": 252000,
+        "talk_ms_max": 252000,
+        "trunk": "Main line"
+       }
+      ],
+      "limit": 3,
+      "name": "Inbound calls by number",
+      "note": "",
+      "offset": 0,
+      "report": "calls_by_did",
+      "time_zone": "Europe/Berlin",
+      "to": "<volatile>",
+      "total": 1,
+      "totals": {
+       "abandoned": 0,
+       "answered": 2,
+       "answered_percent": 50,
+       "calls": 4,
+       "department": null,
+       "did": null,
+       "did_name": null,
+       "faxes": 0,
+       "missed": 2,
+       "ring_ms_avg": 4000,
+       "rule": null,
+       "rule_id": null,
+       "talk_ms": 504000,
+       "talk_ms_avg": 252000,
+       "talk_ms_max": 252000,
+       "trunk": null
+      },
+      "words": {}
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "columns": [
+       {
+        "key": "did",
+        "label": "Number",
+        "type": "phone_number"
+       },
+       {
+        "key": "did_name",
+        "label": "Name of the number",
+        "type": "text"
+       },
+       {
+        "key": "rule_id",
+        "label": "Rule",
+        "type": "text"
+       },
+       {
+        "key": "rule",
+        "label": "Rule",
+        "type": "text"
+       },
+       {
+        "key": "trunk",
+        "label": "Trunk",
+        "type": "text"
+       },
+       {
+        "key": "department",
+        "label": "Department",
+        "type": "text"
+       },
+       {
+        "key": "calls",
+        "label": "Calls",
+        "type": "count"
+       },
+       {
+        "key": "answered",
+        "label": "Answered",
+        "type": "count"
+       },
+       {
+        "key": "missed",
+        "label": "Missed",
+        "type": "count"
+       },
+       {
+        "key": "abandoned",
+        "label": "Abandoned",
+        "type": "count"
+       },
+       {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
+        "key": "answered_percent",
+        "label": "Answered %",
+        "type": "percent"
+       },
+       {
+        "key": "ring_ms_avg",
+        "label": "Average ring time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms",
+        "label": "Talk time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms_avg",
+        "label": "Average talk time",
+        "type": "duration_ms"
+       },
+       {
+        "key": "talk_ms_max",
+        "label": "Longest call",
+        "type": "duration_ms"
+       }
+      ],
+      "from": "<volatile>",
+      "items": [
+       {
+        "abandoned": 0,
+        "answered": 7,
+        "answered_percent": 19.4,
+        "calls": 36,
+        "department": "Support",
+        "did": "+493023125000",
+        "did_name": "Main number",
+        "faxes": 0,
+        "missed": 29,
+        "ring_ms_avg": 4886,
+        "rule": "",
+        "rule_id": "",
+        "talk_ms": 1707500,
+        "talk_ms_avg": 243929,
+        "talk_ms_max": 255000,
+        "trunk": "Main line"
+       },
+       {
+        "abandoned": 18,
+        "answered": 30,
+        "answered_percent": 62.5,
+        "calls": 48,
+        "department": "Fernhill IT",
+        "did": "+493023125006",
+        "did_name": "",
+        "faxes": 0,
+        "missed": 0,
+        "ring_ms_avg": 22900,
+        "rule": "",
+        "rule_id": "",
+        "talk_ms": 8910000,
+        "talk_ms_avg": 297000,
+        "talk_ms_max": 545000,
+        "trunk": "Main line"
+       }
+      ],
+      "limit": 3,
+      "name": "Inbound calls by number",
+      "note": "",
+      "offset": 0,
+      "report": "calls_by_did",
+      "time_zone": "Europe/Berlin",
+      "to": "<volatile>",
+      "total": 2,
+      "totals": {
+       "abandoned": 18,
+       "answered": 37,
+       "answered_percent": 44,
+       "calls": 84,
+       "department": null,
+       "did": null,
+       "did_name": null,
+       "faxes": 0,
+       "missed": 29,
+       "ring_ms_avg": 19492,
+       "rule": null,
+       "rule_id": null,
+       "talk_ms": 10617500,
+       "talk_ms_avg": 286959,
+       "talk_ms_max": 545000,
+       "trunk": null
+      },
+      "words": {}
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

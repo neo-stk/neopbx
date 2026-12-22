@@ -8,6 +8,7 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test recordings
  */
+import fs from 'node:fs';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
 import { e2ePassword } from '../roles.ts';
@@ -110,6 +111,33 @@ test.describe('Recordings', () => {
 		await open(page, '/supervisor/calls?recorded=1', 'Calls');
 		await expect(page.getByText('4 calls', { exact: true })).toBeVisible();
 	});
+});
+
+test('several recordings go into one ZIP file and are deleted together after asking', async ({ page }) => {
+	await open(page, '/phone/recordings', 'Recordings');
+	const box = (name: RegExp) => page.getByRole('row', { name }).getByRole('checkbox');
+	await box(/Spreeblick GmbH/).check();
+	await box(/Hausverwaltung Kranich/).check();
+	await expect(page.getByText('2 recordings selected')).toBeVisible();
+	await expectNoAxeViolations(page);
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Download' }).click();
+	const file = await download;
+	expect(file.suggestedFilename()).toMatch(/^recordings-\d{4}-\d{2}-\d{2}\.zip$/);
+	const zip = fs.readFileSync(await file.path());
+	expect(zip.subarray(0, 2).toString()).toBe('PK');
+	expect(zip.toString('latin1')).toContain('-5eed000000000002.wav');
+
+	// The other tests need the recordings, so the server's answer is played here
+	await page.route('**/api/recordings/delete', (route) => {
+		const { ids } = route.request().postDataJSON() as { ids: string[] };
+		const items = ids.map((id, i) => ({ id, result: i === 0 ? 'deleted' : 'forbidden' }));
+		return route.fulfill({ json: { success: true, data: { matched: 2, deleted: 1, remaining: 0, items } } });
+	});
+	await page.getByRole('button', { name: 'Delete…' }).click();
+	await confirm(page, 'Delete 2 recordings?', 'Delete');
+	await expectToast(page, /1 recording deleted\. Not deleted: 1\./);
+	await expect(page.getByText('2 recordings selected')).toHaveCount(0);
 });
 
 test.describe('as a user', () => {

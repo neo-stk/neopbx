@@ -141,10 +141,18 @@
 
 	function choose(name: ParamName): { value: string; label: string }[] {
 		const any = { value: '', label: t('reports.filter_any', { name: labelOf(name) }) };
-		if (RECORD_PARAMS[name]) return [any, ...recordChoices(filters, name)];
+		if (RECORD_PARAMS[name] || name === 'tag') return [any, ...recordChoices(filters, name)];
 		const p = def?.params.find((x) => x.name === name);
 		const first = name === 'group_by' ? [] : [any];
 		return [...first, ...(p?.choices ?? []).map((c) => ({ value: c.value, label: c.label }))];
+	}
+
+	/** A filter with nothing to choose between is not shown */
+	function offered(name: ParamName): boolean {
+		if (view.params[name]) return true;
+		// One rule or tag is a choice too: its calls, or all of them
+		if (name === 'tag' || name === 'inbound_rule_id') return recordChoices(filters, name).length > 0;
+		return !RECORD_PARAMS[name] || recordChoices(filters, name).length > 1;
 	}
 
 	function labelOf(name: ParamName): string {
@@ -279,7 +287,7 @@
 						value={view.params[name] ?? ''}
 						onchange={(e) => setParam(name, e.currentTarget.value.trim())}
 					/>
-				{:else if !RECORD_PARAMS[name] || recordChoices(filters, name).length > 1 || view.params[name]}
+				{:else if offered(name)}
 					<Select
 						aria-label={labelOf(name)}
 						small

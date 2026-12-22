@@ -4,6 +4,7 @@
  * set of live events that trigger a refresh.
  */
 
+import { CALL_RECORD_ERROR_KEY } from '#lib/logs/call-records.ts';
 import type {
 	ConsoleHome,
 	HomeActivityItem,
@@ -472,6 +473,20 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_music_detail', { path: d.path ?? '' }),
 				actionLabel: t('home.att_music_action')
 			};
+		case 'call_records_not_written': {
+			const dropped = Number(d.dropped ?? 0);
+			return {
+				title: t('home.att_call_records_title'),
+				detail:
+					dropped > 0
+						? t('home.att_call_records_dropped', { count: dropped })
+						: t('home.att_call_records_failing', {
+								waiting: d.waiting ?? '',
+								reason: t(CALL_RECORD_ERROR_KEY[d.error ?? ''] ?? 'call_records.err_connect_failed')
+							}),
+				actionLabel: t('home.att_call_records_action')
+			};
+		}
 		case 'rtp_too_small':
 			return {
 				title: t('home.att_rtp_small_title'),
