@@ -26,6 +26,8 @@ type State struct {
 	TimeZone string      `json:"time_zone"`
 }
 
+var rePrompt = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)+$`)
+
 var reClock = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$`)
 
 // minuteOf reads "HH:MM" into minutes after midnight.
@@ -78,6 +80,9 @@ func checkHolidays(hs []Holiday) ([]Holiday, error) {
 		h := &out[i]
 		h.Name = strings.TrimSpace(h.Name)
 		if h.Name == "" || utf8.RuneCountInString(h.Name) > 100 {
+			return nil, ErrHolidayInvalid
+		}
+		if h.Prompt != "" && !rePrompt.MatchString(h.Prompt) {
 			return nil, ErrHolidayInvalid
 		}
 		start, err := time.Parse(dateLayout, h.Date)
@@ -274,6 +279,23 @@ func (s *Schedule) HoursAt(t time.Time, loc *time.Location) engine.HoursState {
 	}
 	state, _, _ := s.plain(t.In(loc), "en")
 	return state
+}
+
+// HolidayPromptAt is what the schedule's own holiday plays at a moment, ""
+// for none. A holiday set by hand (an override) has no day of its own and
+// plays nothing; nor does one of a public set, which a holiday of the
+// schedule's own on the same day replaces.
+func (s *Schedule) HolidayPromptAt(t time.Time, loc *time.Location) string {
+	if _, ok := s.overrideAt(t); ok {
+		return ""
+	}
+	day := dateOf(t.In(loc))
+	for _, h := range s.Holidays {
+		if h.onDay(day) {
+			return h.Prompt
+		}
+	}
+	return ""
 }
 
 // Calendar lists the holidays of the schedule in a year: its own and

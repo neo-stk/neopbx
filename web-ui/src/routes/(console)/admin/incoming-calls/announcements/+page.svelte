@@ -1,5 +1,6 @@
 <!--
-  Music on hold (/music-on-hold, prompt.view): the classes callers hear
+  Announcements and music on hold (prompt.view). First the admins' own
+  announcements (AnnouncementList); then the classes callers hear
   while they wait (docs/media.md). The music packs bring their classes;
   admins make their own and fill them with WAV or MP3 files, which the
   server converts. A class plays its files shuffled or in order. The
@@ -40,6 +41,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import AnnouncementList from './AnnouncementList.svelte';
 	import ClassSheet from './ClassSheet.svelte';
 	import CreateClassDialog from './CreateClassDialog.svelte';
 
@@ -80,6 +82,7 @@
 		untrack(() => void load());
 	});
 
+	let announcing = $state(false);
 	let creating = $state(false);
 	let open = $state<string | null>(null);
 
@@ -200,16 +203,30 @@
 			<h1>{entryTitle(session.nav, 'admin', 'incoming-calls', t('server.nav.announcements'))}</h1>
 			{#if canEdit}
 				<div class="page-actions">
-					<Button class="add-class" variant="primary" icon={ICONS.add} onclick={() => (creating = true)}
-						>{t('music.add')}</Button
+					<Button
+						class="add-announcement"
+						variant="primary"
+						icon={ICONS.add}
+						onclick={() => (announcing = true)}>{t('announcements.add')}</Button
 					>
 				</div>
 			{/if}
 		</div>
 		<EntryTabs area="admin" entry="incoming-calls" />
 
+		<section class="section" aria-label={t('server.nav.announcements')}>
+			<AnnouncementList {departments} {canEdit} bind:creating={announcing} />
+		</section>
+
 		<section class="section" aria-labelledby="music-classes">
-			<h2 id="music-classes">{t('music.classes')}</h2>
+			<div class="section-head">
+				<h2 id="music-classes">{t('audit.area_music')}</h2>
+				{#if canEdit}
+					<Button class="add-class" size="sm" icon={ICONS.add} onclick={() => (creating = true)}
+						>{t('music.add')}</Button
+					>
+				{/if}
+			</div>
 			<div class="music-table">
 				<Table
 					rows={classes}

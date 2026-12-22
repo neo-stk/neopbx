@@ -21,6 +21,11 @@ type PromptPlayer struct {
 // the language says; Key becomes the prompt's "key".
 func (p PromptPlayer) Play(c *engine.Call, leg *engine.Leg, language string, list ...Prompt) (asterisk.PlaybackID, error) {
 	player := prompts.Player{Library: p.Library, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), language, "", p.Language)}
+	for _, pr := range list {
+		if pr.Department != "" {
+			player.Company = c.CompanyOf(pr.Department)
+		}
+	}
 	return player.Play(c, leg, Items(list...)...)
 }
 

@@ -15,6 +15,15 @@ type Item struct {
 	Prompt string
 	Key    string
 	Media  string
+	// Extension, KeyYes and KeyNext are the values of the directory's
+	// prompts (dial by name).
+	Extension       string
+	KeyYes, KeyNext string
+	// Set is the menu's prompt set, whose recordings win; 0 for none.
+	Set int64
+	// Company is the department whose announcements may play
+	// (engine.Call.CompanyOf).
+	Company string
 }
 
 // Speaker turns what a menu says into media URIs Asterisk plays, in the
@@ -148,12 +157,21 @@ func (p PromptSpeaker) Media(languages []string, items []Item) ([]string, error)
 			out = append(out, it.Media)
 			continue
 		}
-		var vars map[string]prompts.Value
-		if it.Key != "" {
-			vars = map[string]prompts.Value{"key": prompts.Key(it.Key)}
+		vars := map[string]prompts.Value{}
+		for name, key := range map[string]string{"key": it.Key, "key_yes": it.KeyYes, "key_next": it.KeyNext} {
+			if key != "" {
+				vars[name] = prompts.Key(key)
+			}
+		}
+		if it.Extension != "" {
+			vars["extension"] = prompts.Digits(it.Extension)
+		}
+		set := p.Set
+		if it.Set != 0 {
+			set = it.Set
 		}
 		media, _, err := p.Library.Media(prompts.Request{Items: []prompts.Item{prompts.Say(it.Prompt, vars)},
-			Languages: languages, Set: p.Set, Now: time.Now()})
+			Languages: languages, Set: set, Company: it.Company, Now: time.Now()})
 		if err != nil {
 			continue
 		}

@@ -1,6 +1,7 @@
 // Package prompts holds the routes of the prompts: the languages and
 // sound packs installed, the prompt sets, the catalogue with each sound's
-// source, listening, uploading a recording and going back to the pack's.
+// source, listening, uploading a recording and going back to the pack's,
+// and the admins' own announcements (announcements.go).
 //
 // Reading needs prompt.view, changing prompt.edit, both per department: a
 // prompt set belongs to a department, and a set the permission does not
@@ -65,6 +66,7 @@ func Register(d *kit.Deps, m *media.Service) {
 	d.Router.Put("/api/prompts/sets/{id}/sounds/{sound}", h.upload, edit, kit.Upload(media.MaxUploadBytes+1<<20))
 	d.Router.Delete("/api/prompts/sets/{id}/sounds/{sound}", h.revert, edit)
 	d.Router.Get("/api/prompts/sets/{id}/sounds/{sound}/original", h.original, view)
+	h.registerAnnouncements()
 }
 
 // ---- Languages, packs, groups ----
@@ -592,15 +594,7 @@ func (h *handlers) listen(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read the sound", err)
 		return
 	}
-	wav := audio.WAVFromPCM(16000, audio.ReadSLN(raw))
-	w.Header().Set("Content-Type", "audio/wav")
-	w.Header().Set("Content-Length", strconv.Itoa(len(wav)))
-	w.Header().Set("Cache-Control", "private, no-cache")
-	w.Header().Set("Content-Disposition", `inline; filename="`+s.ID+`.wav"`)
-	w.WriteHeader(http.StatusOK)
-	if r.Method != http.MethodHead {
-		_, _ = w.Write(wav)
-	}
+	h.answerWAV(w, r, s.ID, audio.WAVFromPCM(16000, audio.ReadSLN(raw)))
 }
 
 // upload answers PUT /api/prompts/sets/{id}/sounds/{sound}: a WAV or MP3
@@ -625,23 +619,8 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	conv, err := media.Convert(r.Context(), data)
-	switch {
-	case errors.Is(err, media.ErrUploadLong):
-		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.prompt_upload_too_long",
-			kit.Vars{"minutes": int(media.MaxUploadDuration / time.Minute)}), "prompt_upload_too_long")
-		return
-	case errors.Is(err, media.ErrUploadSilent):
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.prompt_upload_silent", "prompt_upload_silent")
-		return
-	case err != nil:
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.prompt_upload_format", "prompt_upload_format")
-		return
-	}
-	folder, err := h.m.WriteRecording(conv, data)
-	if err != nil {
-		logging.Logf("prompts", "ERROR: write a recording: %v", err)
-		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.prompt_media_unavailable", "prompt_media_unavailable")
+	conv, folder, ok := h.convert(w, r, data)
+	if !ok {
 		return
 	}
 	ctx := r.Context()
@@ -652,7 +631,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 		by = who.UserID
 	}
 	var old string
-	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		var err error
 		if _, old, err = media.PutRecording(ctx, tx, set.ID, rec, by, h.now()); err != nil {
 			return err

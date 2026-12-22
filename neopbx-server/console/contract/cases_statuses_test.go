@@ -64,8 +64,9 @@ func init() {
 		contract.Case{Name: "own-exceptions", Path: "/api/extensions/{own}/forwarding/exceptions"},
 		contract.Case{
 			Name: "own-exception-update", Method: "PATCH", Path: "/api/extensions/{own}/forwarding/exceptions/{exc}",
-			Body: map[string]any{"caller_pattern": "+4940*"},
+			Body: map[string]any{"caller_pattern": "+4940*", "rebound": true},
 		},
+		contract.Case{Name: "own-forward-targets", Path: "/api/extensions/{own}/forwarding/targets", Query: url.Values{"kind": {"queue"}}},
 		contract.Case{Name: "own-exception-delete", Method: "DELETE", Path: "/api/extensions/{own}/forwarding/exceptions/{exc}"},
 		contract.Case{
 			Name: "own-schedule-add", Method: "POST", Path: "/api/extensions/{own}/status-schedule",

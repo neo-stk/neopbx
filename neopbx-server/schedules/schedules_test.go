@@ -370,3 +370,48 @@ func TestTheStoreKeepsSchedulesAndAnswersTheEngine(t *testing.T) {
 }
 
 func idText(id int64) string { return strconv.FormatInt(id, 10) }
+
+// The clock on the wall decides on the days it changes, in the zone of the
+// department and not of the server, and a holiday starts at its midnight.
+func TestHoursAndHolidaysGoByTheWallClockOfTheDepartment(t *testing.T) {
+	newYork, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Schedule{Name: "Always", Holidays: []Holiday{{Name: "Outing", Date: "2027-06-09", Prompt: "announcement.7"}}}
+	for _, d := range Days {
+		s.Hours = append(s.Hours, Range{Day: d, Start: "08:00", End: "17:00"})
+	}
+	utc := func(s string) time.Time {
+		v, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for _, tc := range []struct {
+		when string
+		loc  *time.Location
+		want engine.HoursState
+	}{
+		// 28 March 2027: Berlin goes from UTC+1 to UTC+2 at 01:00 UTC
+		{"2027-03-28T05:59:59Z", berlin, engine.HoursClosed}, {"2027-03-28T06:00:00Z", berlin, engine.HoursOpen},
+		{"2027-03-28T14:59:59Z", berlin, engine.HoursOpen}, {"2027-03-28T15:00:00Z", berlin, engine.HoursClosed},
+		// 31 October 2027: back to UTC+1
+		{"2027-10-31T06:59:59Z", berlin, engine.HoursClosed}, {"2027-10-31T07:00:00Z", berlin, engine.HoursOpen},
+		{"2027-10-31T16:00:00Z", berlin, engine.HoursClosed},
+		// 9 June starts at 22:00 UTC the day before in Berlin, at 04:00
+		// UTC in New York
+		{"2027-06-08T21:59:59Z", berlin, engine.HoursClosed}, {"2027-06-08T22:00:00Z", berlin, engine.HoursHoliday},
+		{"2027-06-09T21:59:59Z", berlin, engine.HoursHoliday}, {"2027-06-09T22:00:00Z", berlin, engine.HoursClosed},
+		{"2027-06-09T03:59:59Z", newYork, engine.HoursClosed}, {"2027-06-09T04:00:00Z", newYork, engine.HoursHoliday},
+	} {
+		at := utc(tc.when)
+		if got := s.HoursAt(at, tc.loc); got != tc.want {
+			t.Errorf("%s in %s: %s, want %s", tc.when, tc.loc, got, tc.want)
+		}
+		if got := s.HolidayPromptAt(at, tc.loc) != ""; got != (tc.want == engine.HoursHoliday) {
+			t.Errorf("%s in %s: the holiday's announcement plays: %v", tc.when, tc.loc, got)
+		}
+	}
+}

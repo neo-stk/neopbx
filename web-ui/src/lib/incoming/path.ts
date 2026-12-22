@@ -86,6 +86,8 @@ export function stepText(s: IncomingStep, t: Translate): string {
 			return t('incoming.step_hang_up');
 		case 'repeat':
 			return t('incoming.step_repeat');
+		case 'dial_by_name':
+			return t('ivr.action_dial_by_name');
 		case 'back':
 			return t('incoming.step_back');
 		case 'language':
@@ -162,6 +164,8 @@ export function optionText(o: { action: string; language: string }, t: Translate
 	switch (o.action) {
 		case 'repeat':
 			return t('incoming.step_repeat');
+		case 'dial_by_name':
+			return t('ivr.action_dial_by_name');
 		case 'back':
 			return t('incoming.step_back');
 		case 'language':

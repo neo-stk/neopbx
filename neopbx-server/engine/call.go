@@ -466,6 +466,9 @@ type Call struct {
 	// afterGiveUp is asked when an application gives up after a blind
 	// transfer, before the call ends: it rings the transferrer again.
 	afterGiveUp func(outcome Outcome) Application
+	// rebounds are asked before voicemail and afterGiveUp, the last one
+	// first, when nobody takes a call people sent elsewhere (AddRebound).
+	rebounds []func(outcome Outcome) Application
 	// ringBackTo is the extension afterGiveUp rings again, for the
 	// adoption snapshot.
 	ringBackTo string
@@ -1318,6 +1321,9 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	}
 	c.dropWaits()
 	c.closeSegment(string(outcome))
+	if c.Rebound(outcome) {
+		return
+	}
 	if c.e.cfg.Next != nil {
 		if next := c.e.cfg.Next(c, outcome); next != nil {
 			c.Enter(next)
@@ -1337,6 +1343,26 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 		return
 	}
 	c.End(outcome, EndedBySystem, cause)
+}
+
+// AddRebound adds where the call goes when nobody takes it where it is sent
+// now: f answers the application, nil for none, and is asked once. When the
+// one it was sent to sent it on with a rebound of their own, theirs comes
+// first. A person who answers, a transfer and a parked call end them all.
+func (c *Call) AddRebound(f func(outcome Outcome) Application) { c.rebounds = append(c.rebounds, f) }
+
+// Rebound sends the call back where the last AddRebound says and reports
+// whether it did.
+func (c *Call) Rebound(outcome Outcome) bool {
+	for len(c.rebounds) > 0 && !c.ended {
+		f := c.rebounds[len(c.rebounds)-1]
+		c.rebounds = c.rebounds[:len(c.rebounds)-1]
+		if next := f(outcome); next != nil {
+			c.Enter(next)
+			return true
+		}
+	}
+	return false
 }
 
 // giveUpWithTone reports whether a call that GiveUp ends hears why first:
@@ -1483,7 +1509,7 @@ func (c *Call) Connect(leg *Leg) {
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)
-	c.afterGiveUp = nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.parties = []*Leg{c.caller, leg}
 	c.openTalk()
 	c.dirty = true

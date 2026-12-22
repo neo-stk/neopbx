@@ -35,6 +35,7 @@ const ROUTES: Route[] = [
 	['GET', /^\/api\/extensions\/\d+$/, 'extension'],
 	['GET', /^\/api\/extensions\/\d+\/forwarding$/, 'forwarding'],
 	['PATCH', /^\/api\/extensions\/\d+\/forwarding$/, 'forwarding'],
+	['GET', /^\/api\/extensions\/\d+\/forwarding\/targets$/, 'forward-targets'],
 	['GET', /^\/api\/statuses$/, 'statuses'],
 	['GET', /^\/api\/voicemail\/boxes$/, '../voicemail/boxes'],
 	['GET', /^\/api\/voicemail\/boxes\/\d+$/, '../voicemail/box'],

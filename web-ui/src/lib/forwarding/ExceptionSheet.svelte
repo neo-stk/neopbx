@@ -1,14 +1,19 @@
 <!--
   Add or change a forwarding exception: a name, the callers it takes, the
-  number they called, days and hours, and where the calls go.
+  number they called, when it applies (the department's office hours, or
+  days and times of its own), where the calls go, and whether the
+  extension rings when nobody answers there.
 -->
 <script lang="ts">
 	import {
+		HOURS_WHEN,
 		createException,
 		updateException,
 		type ExceptionFields,
-		type ForwardException
+		type ForwardException,
+		type ForwardHours
 	} from '#lib/api/forwarding.ts';
+	import type { DestinationOption } from '#lib/api/trunks.ts';
 	import { formatWeekday } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -16,10 +21,12 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import {
 		WEEKDAYS,
+		WHEN_KEY,
 		hoursProblem,
 		targetForm,
 		targetIncomplete,
@@ -34,11 +41,24 @@
 		extensions: readonly ExtensionChoice[];
 		/** The mailboxes the exception may name */
 		boxes?: readonly BoxChoice[];
+		/** The queues, ring groups, menus and other places it may name */
+		places?: readonly DestinationOption[];
+		/** The department has office hours of its own to follow */
+		officeHours: boolean;
 		onclose: () => void;
 		onsaved: () => void;
 	}
 
-	let { extensionId, exception, extensions, boxes = [], onclose, onsaved }: Props = $props();
+	let {
+		extensionId,
+		exception,
+		extensions,
+		boxes = [],
+		places = [],
+		officeHours,
+		onclose,
+		onsaved
+	}: Props = $props();
 
 	interface Values {
 		name: string;
@@ -47,6 +67,9 @@
 		days: number[];
 		from: string;
 		to: string;
+		when: ForwardHours['when'];
+		skip_holidays: boolean;
+		rebound: boolean;
 		target: TargetForm;
 	}
 
@@ -60,10 +83,13 @@
 			days: start?.hours.days ?? [],
 			from: start?.hours.from ?? '',
 			to: start?.hours.to ?? '',
+			when: start?.hours.when ?? '',
+			skip_holidays: start?.hours.skip_holidays ?? false,
+			rebound: start?.rebound ?? false,
 			target: start ? targetForm(start.destination) : { kind: 'extension', extension: '', number: '' }
 		},
 		validate: (v) => {
-			const hours = hoursProblem({ days: v.days, from: v.from, to: v.to });
+			const hours = v.when ? '' : hoursProblem({ from: v.from, to: v.to });
 			return {
 				from: hours ? t(hours) : '',
 				target: targetIncomplete(v.target) ? t('forwarding.target_missing') : ''
@@ -74,8 +100,11 @@
 				name: v.name.trim(),
 				caller_pattern: v.caller_pattern.trim(),
 				did: v.did.trim(),
-				hours: { days: v.days, from: v.from, to: v.to },
-				destination: targetOf(v.target) ?? { kind: 'my_mobile', id: '' }
+				hours: v.when
+					? { days: [], from: '', to: '', when: v.when, skip_holidays: false }
+					: { days: v.days, from: v.from, to: v.to, when: '', skip_holidays: v.skip_holidays },
+				destination: targetOf(v.target) ?? { kind: 'my_mobile', id: '' },
+				rebound: v.rebound
 			};
 			if (start) await updateException(extensionId, start.id, { ...body, position: start.position });
 			else await createException(extensionId, body);
@@ -124,35 +153,54 @@
 				/>{/snippet}
 		</Field>
 		<FormSection title={t('forwarding.hours_title')}>
-			<p class="note">{t('forwarding.hours_note')}</p>
-			<div class="days">
-				{#each WEEKDAYS as d (d)}
+			{#if officeHours || form.values.when}
+				<Field label={t('forwarding.applies')} width="medium">
+					{#snippet children(f)}<Select
+							{...f}
+							class="exception-when"
+							options={HOURS_WHEN.map((w) => ({ value: w, label: t(WHEN_KEY[w]) }))}
+							bind:value={form.values.when}
+						/>{/snippet}
+				</Field>
+			{/if}
+			{#if !form.values.when}
+				<p class="note">{t('forwarding.hours_note')}</p>
+				<div class="days">
+					{#each WEEKDAYS as d (d)}
+						<Checkbox
+							inline
+							label={formatWeekday(d % 7, { short: true, words: true })}
+							checked={form.values.days.includes(d)}
+							onchange={(e) => toggleDay(d, e.currentTarget.checked)}
+						/>
+					{/each}
+				</div>
+				<div class="times">
+					<Field label={t('forwarding.from')} error={form.errors.from} width="short">
+						{#snippet children(f)}<Input
+								{...f}
+								type="time"
+								class="from-time"
+								bind:value={form.values.from}
+							/>{/snippet}
+					</Field>
+					<Field label={t('forwarding.to')} width="short">
+						{#snippet children(f)}<Input
+								{...f}
+								type="time"
+								class="to-time"
+								bind:value={form.values.to}
+							/>{/snippet}
+					</Field>
+				</div>
+				{#if officeHours || form.values.skip_holidays}
 					<Checkbox
-						inline
-						label={formatWeekday(d % 7, { short: true, words: true })}
-						checked={form.values.days.includes(d)}
-						onchange={(e) => toggleDay(d, e.currentTarget.checked)}
+						class="skip-holidays"
+						label={t('forwarding.skip_holidays')}
+						bind:checked={form.values.skip_holidays}
 					/>
-				{/each}
-			</div>
-			<div class="times">
-				<Field label={t('forwarding.from')} error={form.errors.from} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="time"
-							class="from-time"
-							bind:value={form.values.from}
-						/>{/snippet}
-				</Field>
-				<Field label={t('forwarding.to')} width="short">
-					{#snippet children(f)}<Input
-							{...f}
-							type="time"
-							class="to-time"
-							bind:value={form.values.to}
-						/>{/snippet}
-				</Field>
-			</div>
+				{/if}
+			{/if}
 		</FormSection>
 		<FormSection title={t('forwarding.exception_destination')}>
 			<TargetPicker
@@ -161,10 +209,12 @@
 				bind:value={form.values.target}
 				{extensions}
 				{boxes}
+				{places}
 				selfId={extensionId}
 				ruleKinds={false}
 				error={form.errors.target}
 			/>
+			<Checkbox class="rebound" label={t('forwarding.rebound')} bind:checked={form.values.rebound} />
 		</FormSection>
 	</form>
 	{#snippet footer()}

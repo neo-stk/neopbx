@@ -21,14 +21,20 @@ import (
 
 // takeoverState is what a caller in a menu needs to go on.
 type takeoverState struct {
-	Greeting  bool     `json:"greeting,omitempty"`
+	Greeting bool `json:"greeting,omitempty"`
+	// Holiday: the holiday's announcement played. ByName: the caller was
+	// dialling by name, and is asked for the name again.
+	Holiday   bool     `json:"holiday,omitempty"`
+	ByName    bool     `json:"by_name,omitempty"`
 	Playback  string   `json:"playback,omitempty"`
 	Digits    string   `json:"digits,omitempty"`
 	NoInput   int      `json:"no_input,omitempty"`
 	Invalid   int      `json:"invalid,omitempty"`
 	Languages []string `json:"languages,omitempty"`
-	// Visits, Path and Language are the call's values of the menus.
+	// Visits, Searches, Path and Language are the call's values of the
+	// menus.
 	Visits   string `json:"visits,omitempty"`
+	Searches string `json:"searches,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Language string `json:"language,omitempty"`
 }
@@ -37,12 +43,12 @@ type takeoverState struct {
 // key over a restart.
 func (a *menuApp) TakeoverSnapshot() (engine.Ref, []byte, []*engine.Leg, bool) {
 	c := a.call
-	if c == nil || (a.state == stateNotice && !a.again) {
+	if c == nil || (a.state == stateNotice && !a.again && !a.holiday) {
 		return engine.Ref{}, nil, nil, false
 	}
-	st := takeoverState{Greeting: a.state == stateGreeting || a.state == stateNotice, Playback: string(a.playback), Digits: a.digits,
+	st := takeoverState{Holiday: a.holiday, ByName: a.byName != nameOff, Greeting: a.state == stateGreeting || a.state == stateNotice, Playback: string(a.playback), Digits: a.digits,
 		NoInput: a.noInput, Invalid: a.invalid, Languages: a.languages,
-		Visits: c.StringValue(valueVisits), Path: c.StringValue(valuePath), Language: c.StringValue(engine.ValueLanguage)}
+		Visits: c.StringValue(valueVisits), Searches: c.StringValue(valueNameSearches), Path: c.StringValue(valuePath), Language: c.StringValue(engine.ValueLanguage)}
 	b, err := json.Marshal(st)
 	if err != nil {
 		return engine.Ref{}, nil, nil, false
@@ -59,7 +65,7 @@ func (a *menuApp) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 		return
 	}
 	a.call = c
-	for key, v := range map[string]string{valueVisits: st.Visits, valuePath: st.Path, engine.ValueLanguage: st.Language} {
+	for key, v := range map[string]string{valueVisits: st.Visits, valueNameSearches: st.Searches, valuePath: st.Path, engine.ValueLanguage: st.Language} {
 		if v != "" {
 			c.SetValue(key, v)
 		}
@@ -72,12 +78,21 @@ func (a *menuApp) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 	if c.SegmentKind() != SegmentIVR {
 		c.OpenSegment(SegmentIVR, a.ref)
 	}
+	if st.Holiday || st.ByName {
+		// What was said plays on in Asterisk, but its end would come to
+		// nobody: it starts again
+		a.stopOld(c, st.Playback)
+		if st.Holiday {
+			a.resumeHoliday(c)
+			return
+		}
+		a.spell(c)
+		return
+	}
 	if st.Greeting {
 		// The greeting plays on in Asterisk, but its end would come to
 		// nobody: it starts again
-		if id := asterisk.PlaybackID(st.Playback); strings.HasPrefix(string(id), c.ID+"-") {
-			_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
-		}
+		a.stopOld(c, st.Playback)
 		a.greet(c)
 		return
 	}
@@ -88,6 +103,24 @@ func (a *menuApp) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 		return
 	}
 	a.wait(c)
+}
+
+// stopOld stops a playback the call started before the restart.
+func (a *menuApp) stopOld(c *engine.Call, playback string) {
+	if id := asterisk.PlaybackID(playback); strings.HasPrefix(string(id), c.ID+"-") {
+		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
+	}
+}
+
+// resumeHoliday starts the holiday's announcement again and then sends the
+// call where the hours say now.
+func (a *menuApp) resumeHoliday(c *engine.Call) {
+	c.CloseSegmentWith(ResultHours, "")
+	state, other := c.Hours(a.m.OfficeHours.Engine())
+	if state == engine.HoursHoliday && a.playHoliday(c, other) {
+		return
+	}
+	a.afterHours(c, other)
 }
 
 var _ engine.AppTakeover = (*menuApp)(nil)

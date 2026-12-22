@@ -67,6 +67,21 @@ func PutGreeting(ctx context.Context, tx *store.Tx, boxID int64, kind, folder, e
 	return old, nil
 }
 
+// RecordedName is the media of the name an extension's person recorded for
+// their voicemail, "" for none, from memory: an IVR menu reads it out to a
+// caller who dials by name.
+func (s *Service) RecordedName(extensionID string) string {
+	id, ok := parseID(extensionID)
+	snap := s.current()
+	if !ok || snap == nil {
+		return ""
+	}
+	if folder := snap.names[id]; folder != "" {
+		return s.soundRef(folder + "/sound.wav")
+	}
+	return ""
+}
+
 // CopyGreeting gives a box the greeting from of another box, with files of
 // its own, so a change of either leaves the other alone. It returns the
 // new folder, which the caller removes with RemoveFiles when the
@@ -199,6 +214,8 @@ func (s *Service) saveGreetingRecording(ctx context.Context, b Box, kind, name s
 		s.removeFile(folder)
 		return err
 	}
+	// A recorded name is read out by IVR menus too (RecordedName)
+	s.Changed()
 	s.RemoveFiles(old)
 	s.PublishBoxUpdated(ctx, b.ID)
 	return nil

@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -42,6 +43,15 @@ func init() {
 		calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "queues", KindColumn: c + "_kind", IDColumn: c + "_id",
 			OnRelease: calling.ReleaseClear, Department: "department_id", Owner: queues.Kind})
 	}
+	announcements.RegisterUse(func(ctx context.Context, q store.Querier, add func(string, announcements.Use)) error {
+		all, _, err := List(ctx, q, access.Scope{All: true}, Filter{}, 1_000_000, 0)
+		for _, x := range all {
+			for _, key := range append([]string{x.IntroPrompt}, x.ComfortPrompts...) {
+				add(key, announcements.Use{Kind: queues.Kind, ID: strconv.FormatInt(x.ID, 10), Name: x.Name, DepartmentID: x.DepartmentID})
+			}
+		}
+		return err
+	})
 	// The number space names a queue's number by the queue.
 	calling.RegisterNumberNames(queues.Kind, "queues")
 }
@@ -72,9 +82,12 @@ var (
 	ErrTimingInvalid   = problem(http.StatusBadRequest, "queue_timing_invalid")
 	ErrPromptInvalid   = problem(http.StatusBadRequest, "queue_prompt_invalid")
 	ErrCallbackInvalid = problem(http.StatusBadRequest, "queue_callback_invalid")
-	ErrPatternInvalid  = problem(http.StatusBadRequest, "queue_pattern_invalid")
-	ErrAgentInvalid    = problem(http.StatusBadRequest, "queue_agent_invalid")
-	ErrNotAnAgent      = problem(http.StatusNotFound, "queue_not_an_agent")
+	// ErrAnnouncementInvalid: a prompt names an announcement that is gone
+	// or another company's (package announcements)
+	ErrAnnouncementInvalid = problem(http.StatusBadRequest, announcements.ErrInvalid.Code)
+	ErrPatternInvalid      = problem(http.StatusBadRequest, "queue_pattern_invalid")
+	ErrAgentInvalid        = problem(http.StatusBadRequest, "queue_agent_invalid")
+	ErrNotAnAgent          = problem(http.StatusNotFound, "queue_not_an_agent")
 	// ErrQueueClosed: the queue is closed by its office hours, so no agent
 	// logs in until they open (#308)
 	ErrQueueClosed     = problem(http.StatusConflict, "queue_closed")
@@ -98,6 +111,7 @@ var Refusals = []error{
 	ErrQueueNotFound, ErrStrategyInvalid, ErrTimingInvalid, ErrPromptInvalid, ErrCallbackInvalid,
 	ErrPatternInvalid, ErrAgentInvalid, ErrNotAnAgent, ErrQueueLoop, ErrMusicInvalid, ErrLanguageInvalid,
 	ErrNoExtension, ErrQueueClosed, ErrSupervisorMailsInvalid, ErrBreakOtherQueues, ErrChatLimitInvalid,
+	ErrAnnouncementInvalid,
 }
 
 // Queue is a row of queues with its agents, as the API answers it.
@@ -520,6 +534,11 @@ func checkAll(ctx context.Context, q store.Querier, x *Queue) error {
 		return err
 	} else if !found {
 		return calling.ErrDepartmentInvalid
+	}
+	if err := announcements.Check(ctx, q, x.DepartmentID, append([]string{x.IntroPrompt}, x.ComfortPrompts...)...); errors.Is(err, announcements.ErrInvalid) {
+		return ErrAnnouncementInvalid
+	} else if err != nil {
+		return err
 	}
 	multi, err := access.MultiCompany(ctx, q)
 	if err != nil {
