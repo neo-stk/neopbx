@@ -9,6 +9,7 @@ import type {
 	AlertTopicKey,
 	AreaKey,
 	MailTemplateText,
+	ServerClock,
 	Standby,
 	StorageArea,
 	UpdateStatus
@@ -150,6 +151,11 @@ export const TOPIC_KEY: Readonly<Record<AlertTopicKey, { label: string; hint?: s
 	trunk_down: { label: 'system.alerts.topic_trunk_down' },
 	asterisk: { label: 'system.alerts.topic_asterisk', hint: 'system.alerts.topic_asterisk_hint' },
 	disk: { label: 'system.alerts.topic_disk' },
+	recording_storage: {
+		label: 'system.alerts.topic_recording_storage',
+		hint: 'system.alerts.topic_recording_storage_hint'
+	},
+	clock: { label: 'system.alerts.topic_clock' },
 	certificate: { label: 'system.alerts.topic_certificate' },
 	backup_failed: {
 		label: 'system.alerts.topic_backup_failed',
@@ -160,6 +166,19 @@ export const TOPIC_KEY: Readonly<Record<AlertTopicKey, { label: string; hint?: s
 	failover: { label: 'system.alerts.topic_failover', hint: 'system.alerts.topic_failover_hint' },
 	accounts: { label: 'system.alerts.topic_accounts', hint: 'system.alerts.topic_accounts_hint' }
 };
+
+export const CLOCK_KEY = {
+	ok: 'system.clock.ok',
+	wrong: 'system.clock.wrong',
+	unknown: 'system.clock.unknown',
+	off: 'system.clock.off'
+} as const;
+export const CLOCK_TONE = { ok: 'good', wrong: 'danger', unknown: 'neutral', off: 'neutral' } as const;
+
+/** How many seconds a wrong clock is off, with at most one digit after the point */
+export function secondsOff(c: ServerClock): number {
+	return Math.round(Math.abs(c.offset_ms ?? 0) / 100) / 10;
+}
 
 /** The extra recipients typed one per line or separated by commas, each once */
 export function parseAddresses(text: string): string[] {

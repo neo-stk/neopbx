@@ -71,6 +71,11 @@ func init() {
 			Name: "change-past", Method: "PATCH", Path: "/api/security/addresses/{block_id}",
 			Body: map[string]any{"expires_at": "2001-01-01T00:00:00.000Z"},
 		}),
+		write(contract.Case{Name: "remove-many-both", Method: "POST", Path: "/api/security/addresses/remove",
+			Body: map[string]any{"ids": []string{"{block_id}"}, "source": "manual"}}),
+		// A source without entries removes none
+		write(contract.Case{Name: "remove-many-none-left", Method: "POST", Path: "/api/security/addresses/remove",
+			Body: map[string]any{"source": "local"}}),
 		write(contract.Case{Name: "remove-block", Method: "DELETE", Path: "/api/security/addresses/{block_id}"}),
 		write(contract.Case{Name: "remove-allow", Method: "DELETE", Path: "/api/security/addresses/{allow_id}"}),
 		write(contract.Case{Name: "remove-gone", Method: "DELETE", Path: "/api/security/addresses/{allow_id}"}),

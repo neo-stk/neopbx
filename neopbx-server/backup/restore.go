@@ -155,29 +155,41 @@ func Stage(ctx context.Context, env Env, path string, o StageOptions) (*Staged, 
 	return s, nil
 }
 
+// checkVersion refuses a backup this server cannot read: one of a newer
+// NeoPBX, or with another kind of database.
+func checkVersion(env Env, head *Manifest) error {
+	dialect := store.SQLite
+	if env.Config.Database.Postgres {
+		dialect = store.Postgres
+	}
+	known, err := store.Migrations(dialect)
+	if err != nil {
+		return err
+	}
+	if head.SchemaVersion > len(known) {
+		return ErrNewer
+	}
+	if c, ok := compareVersions(head.ProductVersion, env.Version); ok && c > 0 {
+		return ErrNewer
+	}
+	if head.Database.Dialect != dialect.String() {
+		return ErrDialect
+	}
+	return nil
+}
+
 func stage(ctx context.Context, env Env, path string, o StageOptions, dir string) (*Staged, error) {
 	cfg := env.Config
 	head, err := ReadManifest(path)
 	if err != nil {
 		return nil, err
 	}
-	// The version before anything is unpacked
-	dialect := store.SQLite
-	if cfg.Database.Postgres {
-		dialect = store.Postgres
-	}
-	known, err := store.Migrations(dialect)
-	if err != nil {
+	// The version and the signature before anything is unpacked
+	if err := checkVersion(env, head); err != nil {
 		return nil, err
 	}
-	if head.SchemaVersion > len(known) {
-		return nil, ErrNewer
-	}
-	if c, ok := compareVersions(head.ProductVersion, env.Version); ok && c > 0 {
-		return nil, ErrNewer
-	}
-	if head.Database.Dialect != dialect.String() {
-		return nil, ErrDialect
+	if err := checkSignature(secretFor(env, head), head); err != nil {
+		return nil, err
 	}
 	m, _, err := extract(path, o.Passphrase, dir)
 	if err != nil {
@@ -216,7 +228,16 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 		}
 	}
 
+	// The group of everything in the payload is in the manifest, or a restore
+	// would leave parts of the backup out without a word
+	for _, it := range Items() {
+		if present(filepath.Join(dir, filepath.FromSlash(it.payloadPath()))) && !m.Has(it.Group) {
+			return nil, fmt.Errorf("%w: the manifest does not name %s", ErrCorrupt, it.Group)
+		}
+	}
 	have := installSecret(env)
+	// used is the secret the backup was made with
+	used := have
 	stagedSecret := filepath.Join(dir, "keys", "secret")
 	if b, err := os.ReadFile(stagedSecret); err == nil {
 		secret := strings.TrimSpace(string(b))
@@ -226,6 +247,7 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 		if cfg.Secret != "" && cfg.Secret != secret {
 			return nil, ErrSecretEnv
 		}
+		used = secret
 	} else {
 		kept := keptSecret(cfg.DataDir, m.SecretFingerprint)
 		switch {
@@ -245,6 +267,13 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 		default:
 			return nil, ErrSecret
 		}
+		if s.secret != "" {
+			used = s.secret
+		}
+	}
+	// Now also for a backup whose secret this server did not have before
+	if err := checkSignature(used, m); err != nil {
+		return nil, err
 	}
 	return s, nil
 }
@@ -280,6 +309,12 @@ type Plan struct {
 	// the audit entry the server writes once it is done.
 	RequestedBy   string `json:"requested_by"`
 	RequestedByID int64  `json:"requested_by_id"`
+	// FromTarget is the name of the target the backup was fetched from, ""
+	// for one that was on the server.
+	FromTarget string `json:"from_target,omitempty"`
+	// Unsigned says nothing vouched for the backup and the person restored
+	// it all the same.
+	Unsigned bool `json:"unsigned,omitempty"`
 	// TakeOver is the standby's takeover this restore carries out, nil
 	// for a plain restore.
 	TakeOver *TakeOverNote `json:"take_over,omitempty"`
@@ -461,6 +496,8 @@ type Result struct {
 	RestoredAt    time.Time      `json:"restored_at"`
 	RequestedBy   string         `json:"requested_by"`
 	RequestedByID int64          `json:"requested_by_id"`
+	FromTarget    string         `json:"from_target,omitempty"`
+	Unsigned      bool           `json:"unsigned,omitempty"`
 	TakeOver      *TakeOverNote  `json:"take_over,omitempty"`
 }
 
@@ -636,7 +673,7 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 		return nil, err
 	}
 	res := &Result{Backup: p.Backup, SafetyBackup: p.SafetyBackup, RestoredAt: env.now().UTC(),
-		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID, TakeOver: p.TakeOver}
+		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID, FromTarget: p.FromTarget, Unsigned: p.Unsigned, TakeOver: p.TakeOver}
 	if raw, err := json.Marshal(res); err == nil {
 		_ = writeFileAtomic(filepath.Join(restoreDir(cfg.DataDir), lastFile+".pending"), raw)
 	}

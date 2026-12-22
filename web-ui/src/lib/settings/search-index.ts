@@ -1790,7 +1790,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	security:
 		'signin-methods sessions-group lockout-group network-group active-sessions password-policy password-checks weak-passwords attack-protection addresses-list address-check automatic-blocks sip-protection web-protection security-notices security-feeds security-events call-limits server-limits daily-limits department-limits',
 	system:
-		'system-updates system-storage storage-disks storage-areas storage-thresholds system-alerts alerts-group system-mail-texts system-standby standby-settings system-advanced',
+		'system-updates system-clock system-storage storage-disks storage-areas storage-thresholds system-alerts alerts-group system-mail-texts system-standby standby-settings system-advanced',
 	mail: 'mail-test mail-outbox mail-server-group mail-sender-group mail-notices-group mail-more',
 	general: 'server-group address-group formats-group companies general-more',
 	calling:

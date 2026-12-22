@@ -307,6 +307,44 @@ func DeleteEntry(ctx context.Context, tx *store.Tx, id int64) error {
 	return nil
 }
 
+// MaxRemove is how many entries one bulk remove names by id.
+const MaxRemove = 500
+
+// Selection is what a bulk remove takes: the entries of the ids that still
+// exist, or every entry of a source.
+type Selection struct {
+	IDs    []int64
+	Source string
+}
+
+// SelectEntries reads the entries of a selection, expired or not.
+func SelectEntries(ctx context.Context, q store.Querier, s Selection) ([]Entry, error) {
+	where, args := "source = ?", []any{s.Source}
+	if s.Source == "" {
+		if len(s.IDs) == 0 {
+			return []Entry{}, nil
+		}
+		where, args = "id IN (?"+strings.Repeat(", ?", len(s.IDs)-1)+")", nil
+		for _, id := range s.IDs {
+			args = append(args, id)
+		}
+	}
+	rows, err := q.Query(ctx, `SELECT `+entryColumns+` FROM security_addresses WHERE `+where+` ORDER BY id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Entry{}
+	for rows.Next() {
+		e, err := scanEntry(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 // activeRules reads every entry that has not expired and every address
 // of the enabled feeds as rules.
 func activeRules(ctx context.Context, q store.Querier, now time.Time) ([]Rule, error) {
