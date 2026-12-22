@@ -10729,6 +10729,7 @@
       "area_code_invalid": "Zadejte až 6 číslic.",
       "country": "Země",
       "country_help": "Předvolba země {code}. Tísňová čísla: {numbers}.",
+      "country_missing": "Pokud vaše země v seznamu není, tento server nezná její tísňová čísla.",
       "failsafe_desc": "Když server NeoPBX neběží, Asterisk stejně přijímá hovory zvenku a vyzvání jednu linku.",
       "failsafe_title": "Nouzový režim",
       "fallback": "Linka pro příchozí hovory",

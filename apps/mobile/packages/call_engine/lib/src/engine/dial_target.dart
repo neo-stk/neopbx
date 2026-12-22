@@ -6,7 +6,7 @@ final RegExp _dialStrip = RegExp(r'[\s()./-]');
 /// of the server's number plans (Go `numbering.PlusPrefixes`), which take an
 /// emergency number in that form. dial_target_test.dart compares this list
 /// with the plans.
-const List<String> plusPrefixes = ['#31#', '*31#', '3651'];
+const List<String> plusPrefixes = ['#31#', '*31#', '3651', '141', '067'];
 
 final RegExp _dialValid = RegExp(
   '^(?:\\+|${plusPrefixes.map((p) => '${RegExp.escape(p)}\\+').join('|')})?[0-9*#]{1,32}\$',

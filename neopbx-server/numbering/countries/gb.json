@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "country": "GB",
+  "name": "United Kingdom",
+  "country_code": "44",
+  "international_prefix": "00",
+  "national_prefix": "0",
+  "national_number_min_digits": 9,
+  "national_number_max_digits": 10,
+  "mobile_prefixes": ["71", "72", "73", "74", "75", "77", "78", "79"],
+  "emergency": {
+    "numbers": ["999", "112", "18000"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "999": "GOV.UK, 999 and 112: the UK's national emergency numbers",
+      "112": "GOV.UK, 999 and 112: the UK's national emergency numbers (the pan-European equivalent of 999)",
+      "18000": "BT price list, section 2 part 23, Relay UK: the text relay's access code for the emergency services; RNID, Relay UK"
+    }
+  },
+  "help_lines": [
+    {"number": "111", "note": "NHS 111, medical advice and the mental health option (GOV.UK, call charges; NHS, where to get urgent help for mental health)"},
+    {"number": "116000", "note": "Hotline for missing children (the UK's 116 freephone numbers, GOV.UK, call charges)"},
+    {"number": "116006", "note": "Helpline for victims of crime (the UK's 116 freephone numbers, GOV.UK, call charges)"},
+    {"number": "116111", "note": "Helpline for children (the UK's 116 freephone numbers, GOV.UK, call charges)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (the UK's 116 freephone numbers, GOV.UK, call charges)"},
+    {"number": "116123", "note": "Samaritans (NHS, where to get urgent help for mental health)"},
+    {"number": "08001111", "note": "Childline (NHS, where to get urgent help for mental health)"}
+  ],
+  "short_numbers": [
+    {"prefix": "101", "digits": 3, "note": "Police, non-emergency number (101)"},
+    {"prefix": "105", "digits": 3, "note": "Power cut helpline (105)"}
+  ],
+  "anonymous_prefixes": ["141"],
+  "refused_by_default": [
+    {"prefix": "+449", "note": "Premium rate numbers (09)"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+44800", "class": "freephone", "note": "Freephone (0800)"},
+    {"prefix": "+44808", "class": "freephone", "note": "Freephone (0808)"},
+    {"prefix": "+443", "class": "national", "note": "UK-wide numbers (03)"},
+    {"prefix": "+4470", "class": "personal", "note": "Personal or follow me numbers (070)"},
+    {"prefix": "+4484", "class": "shared_cost", "note": "Business rate numbers (084)"},
+    {"prefix": "+4487", "class": "shared_cost", "note": "Business rate numbers (087)"}
+  ],
+  "sources": [
+    {"url": "https://www.gov.uk/guidance/999-and-112-the-uks-national-emergency-numbers", "read_date": "2026-12-22"},
+    {"url": "https://www.gov.uk/call-charges", "read_date": "2026-12-22"},
+    {"url": "https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/oth/02/02/T02020000DD0004PDFE.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.bt.com/help/home-phone/calling-features-and-security/how-do-i-withhold-my-telephone-number-", "read_date": "2026-12-22"},
+    {"url": "https://www.bt.com/pricing/current/Call_Charges_boo/2-1408_d0e5.htm", "read_date": "2026-12-22"},
+    {"url": "https://rnid.org.uk/information-and-support/technology-and-products/relay-uk/", "read_date": "2026-12-22"}
+  ]
+}

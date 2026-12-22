@@ -7,6 +7,7 @@
 import { ApiError, profile, recentCalls, UNREACHABLE } from './api.ts';
 import { callNumber, failureText } from './calling.ts';
 import { numberInSelection } from './detect.ts';
+import { serverCountry } from './emergency.ts';
 import { homePlan, PLANS } from './plans.ts';
 import { originOf, patternOf, siteEnabled } from './sites.ts';
 import { load, save, type Stored } from './storage.ts';
@@ -22,7 +23,7 @@ function say(el: HTMLElement, text: string, tone: 'ok' | 'error' | '' = ''): voi
 
 async function call(number: string): Promise<void> {
 	const status = $('call-status');
-	const n = numberInSelection(number, homePlan(navigator.languages), PLANS);
+	const n = numberInSelection(number, homePlan(navigator.languages, await serverCountry()), PLANS);
 	if (!n) return say(status, t('extension.no_number'), 'error');
 	say(status, '');
 	const r = await callNumber(n, t);

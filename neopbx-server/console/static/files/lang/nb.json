@@ -10728,6 +10728,7 @@
       "area_code_invalid": "Skriv inn opptil 6 sifre.",
       "country": "Land",
       "country_help": "Landskode {code}. Nødnumre: {numbers}.",
+      "country_missing": "Hvis landet ditt ikke er i listen, kjenner ikke denne serveren nødnumrene der.",
       "failsafe_desc": "Mens NeoPBX-serveren er nede, tar Asterisk likevel imot anrop utenfra og ringer på ett internnummer.",
       "failsafe_title": "Nøddrift",
       "fallback": "Internnummer for inngående anrop",

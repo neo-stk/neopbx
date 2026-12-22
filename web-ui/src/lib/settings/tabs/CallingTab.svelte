@@ -141,6 +141,11 @@
 	}
 
 	const plan = $derived(countries.find((c) => c.country === draft.values.country));
+	const countryOptions = $derived(
+		countries
+			.map((c) => ({ value: c.country, label: regionName(c.country) }))
+			.sort((a, b) => a.label.localeCompare(b.label))
+	);
 	const retentionError = $derived.by(() => {
 		const n = Number(draft.values.journal_retention_days);
 		return Number.isInteger(n) && n >= 0 && n <= 3650 ? '' : t('settings.calling.retention_invalid');
@@ -177,10 +182,10 @@
 				id="calling-country"
 				label={t('settings.calling.country')}
 				help={plan
-					? t('settings.calling.country_help', {
+					? `${t('settings.calling.country_help', {
 							code: plan.country_code,
 							numbers: formatWords(plan.emergency_numbers)
-						})
+						})} ${t('settings.calling.country_missing')}`
 					: ''}
 				changed={draft.isChanged('country')}
 			>
@@ -189,7 +194,7 @@
 						id={f.id}
 						describedby={f.describedby}
 						width="host"
-						options={countries.map((c) => ({ value: c.country, label: regionName(c.country) }))}
+						options={countryOptions}
 						value={draft.values.country}
 						onchange={(e) => draft.set('country', e.currentTarget.value)}
 					/>
