@@ -23,7 +23,23 @@ count=$(jq '.packs | length' "$lock")
 	exit 0
 }
 
-token=$(curl -fsS --retry 5 "https://$host/token?scope=repository:$repo:pull&service=$host" | jq -r '.token')
+# fetch <file> <curl arguments>: up to three tries, since curl --retry does
+# not repeat a connection the registry resets during the download (#2605)
+fetch() {
+	to=$1
+	shift
+	try=1
+	until curl -fsSL --retry 5 -o "$to" "$@"; do
+		[ "$try" -lt 3 ] || return 1
+		echo "fetch-sounds.sh: download failed, try $try of 3" >&2
+		sleep $((try * 5))
+		try=$((try + 1))
+	done
+}
+
+fetch "$out/token.part" "https://$host/token?scope=repository:$repo:pull&service=$host"
+token=$(jq -r '.token' "$out/token.part")
+rm -f "$out/token.part"
 i=0
 while [ "$i" -lt "$count" ]; do
 	name=$(jq -r ".packs[$i].name" "$lock")
@@ -35,7 +51,7 @@ while [ "$i" -lt "$count" ]; do
 	if [ -f "$file" ] && [ "$(sha256sum < "$file" | cut -d' ' -f1)" = "$want" ]; then
 		echo "fetch-sounds.sh: $name $version is there" >&2
 	else
-		curl -fsSL --retry 5 -H "Authorization: Bearer $token" -o "$file.part" "https://$host/v2/$repo/blobs/$digest"
+		fetch "$file.part" -H "Authorization: Bearer $token" "https://$host/v2/$repo/blobs/$digest"
 		got=$(sha256sum < "$file.part" | cut -d' ' -f1)
 		bytes=$(wc -c < "$file.part" | tr -d ' ')
 		if [ "$got" != "$want" ] || [ "$bytes" != "$size" ]; then
