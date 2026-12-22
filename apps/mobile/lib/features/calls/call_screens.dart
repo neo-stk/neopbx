@@ -681,14 +681,21 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         whyOff: two && !state.consulting ? l10n.callKeyOffTwoCalls : (why() ?? l10n.callKeyOffUntilAnswered),
         onPressed: (anchor) => state.consulting
             ? actions.completeTransfer()
-            : showTransferSheet(context, name: state.party.name, actions: actions, anchor: anchor),
+            : showTransferSheet(
+                context,
+                name: state.party.name,
+                actions: actions,
+                callBack: state.mayBeCallBack,
+                anchor: anchor,
+              ),
       ),
       _Key(
         icon: NeoIcons.addPerson,
         label: l10n.callAddPerson,
         enabled: answered && !two,
         whyOff: two ? l10n.callKeyOffTwoCalls : why(),
-        onPressed: (anchor) => showAddPersonSheet(context, actions: actions, anchor: anchor),
+        onPressed: (anchor) =>
+            showAddPersonSheet(context, actions: actions, callBack: state.mayBeCallBack, anchor: anchor),
       ),
       if (state.recordAllowed)
         _Key(

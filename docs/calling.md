@@ -417,7 +417,7 @@ The refused ranges are a table an admin changes (`/api/refused-ranges`); the cou
 in once, at the first start or when the server changes to that country; a range an admin removed does
 not come back. The audit log names what was added: `refused_range.created` with `country` and
 `prefixes` at a start, `refused_ranges_added` in `calling.settings_updated` for a change of the
-country.
+country, and the numbers always allowed inside them as `always_allowed` and `always_allowed_added`.
 
 ## How a call is routed
 
@@ -428,11 +428,15 @@ spaces text carries), as the apps send it: ` 202` and `(202` are extension 202, 
 rule for `0` takes ` 030 23125100`.
 
 1. An anonymous prefix is taken off and the call is marked anonymous, unless the whole number is
-   an internal one (France's 3651 is digits).
+   an internal one (France's 3651 is digits), or what follows reaches nothing while the digits are
+   an outside line and a whole number: with an outside-line 0, Spain's 0 and 67x xxx xxx is that
+   mobile number, and 067 before any number still hides the caller's.
 2. **Emergency first.** A number of the country's emergency list, also with a dialled prefix, is an
    emergency call. It skips every rule, block, limit and barring (below).
 3. An internal number goes to its destination.
-4. Anything else must be a phone number (else `unknown_number`). The extension's barring
+4. Anything else must be a phone number (else `unknown_number`), as dialled or after a matching rule
+   took its digits off: 9 and a whole national or international number is that number in every
+   country (#2691). The extension's barring
    (`barred`), the block list (`blocked`) and the refused ranges (`refused`) come before any trunk.
    They look at the number that goes out, after the matching rule took and added digits, so a
    rule that strips an outside-line 0 cannot reach a refused range.
@@ -552,7 +556,10 @@ that does not agree with its emergency numbers.
 
 116 116 (blocking a card) is no help line. A help line counts in every form, the same forms as an
 emergency number (`numbering.Plan.HelpLineForms`, the twin of `EmergencyForms`): `+41 143`,
-`0033 3114`, `0800-111-0-111`, after an outside-line 0 or `#31#`.
+`0033 3114`, `0800-111-0-111`, after an outside-line 0 or `#31#`. Digits that read as a help line stay
+hidden also when an outbound rule that takes a digit off makes another number of them, so a call to a
+number such as Antwerp's 03 211 60 00, dialled behind an outside-line 0 (0032 116000), reaches that number
+and the call log says "Help line".
 
 A help line of a site's own country, dialled from a phone there, is a help line too, and goes out
 over the site department's line as a number of that country instead of through the outbound rules

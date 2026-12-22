@@ -132,7 +132,8 @@ func (r *ringer) Enter(c *engine.Call) {
 	}
 	// The emergency service may be calling back: nothing the person set
 	// takes the call away before their devices rang
-	callBack := c.MayBeCallBack()
+	onEmergency := r.onEmergencyCall(c)
+	callBack := c.MayBeCallBack() && !onEmergency
 	local := r.st.local(now)
 	state, known := c.ScheduleState(r.st.Schedule)
 	var plan *numbering.Plan
@@ -142,15 +143,7 @@ func (r *ringer) Enter(c *engine.Call) {
 	for _, x := range r.st.Exceptions {
 		if !r.rebounded && !callBack && x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
 			if x.Rebound {
-				c.AddRebound(func(engine.Outcome) engine.Application {
-					back := &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st, ringFor: r.ringFor, rebounded: true}
-					// The call may have waited long, such as in a queue: the
-					// status is the one of now
-					if ext, st, err := r.o.state(c, r.self.ID); err == nil {
-						back.ext, back.st = ext, st
-					}
-					return back
-				})
+				c.AddRebound(r.self, &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st}, r.ringFor)
 			}
 			r.forward(c, x.Destination, "exception", "", engine.OutcomeNoRoute)
 			return
@@ -158,7 +151,7 @@ func (r *ringer) Enter(c *engine.Call) {
 	}
 	status := r.st.Current(now)
 	r.prof = r.st.Profile(status)
-	if !callBack && !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
+	if onEmergency || !callBack && !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
 		r.apply(c, Busy, "")
 		return
 	}
@@ -181,6 +174,14 @@ func (r *ringer) Enter(c *engine.Call) {
 	r.ring(c)
 }
 
+// onEmergencyCall reports whether a call is for a person who is on an
+// emergency call themselves. It takes their busy rule, whoever calls and
+// whatever their status says about a second call: answered, it would put
+// the emergency call on hold. It rings everyone else.
+func (r *ringer) onEmergencyCall(c *engine.Call) bool {
+	return c.ExtensionInEmergencyCall(r.ext.ID)
+}
+
 // DirectRing says how the devices ring for a call that joins the person to
 // others (engine.DirectRing): by their status, without the mobile, the
 // exceptions and the rules that follow no answer. Added to a call that may
@@ -189,8 +190,9 @@ func (r *ringer) Enter(c *engine.Call) {
 func (r *ringer) DirectRing(c *engine.Call) (ring, wake bool, timeout time.Duration) {
 	status := r.st.Current(c.Now())
 	p := r.st.Profile(status)
-	callBack := c.MayBeCallBack()
-	ring = !r.mobileOnly && (callBack || p.RingDevices && status != DND && (p.AcceptMultipleCalls || !c.ExtensionOnCall(r.ext.ID)))
+	onEmergency := r.onEmergencyCall(c)
+	callBack := c.MayBeCallBack() && !onEmergency
+	ring = !r.mobileOnly && !onEmergency && (callBack || p.RingDevices && status != DND && (p.AcceptMultipleCalls || !c.ExtensionOnCall(r.ext.ID)))
 	return ring, p.Push || callBack, r.o.ringTime(p, r.ext)
 }
 
@@ -553,4 +555,16 @@ var _ engine.TimedRing = (*ringer)(nil)
 // instead of the status's ring time.
 func (r *ringer) SetRingTimeout(d time.Duration) { r.ringFor = d }
 
-var _ engine.RingTakeover = (*ringer)(nil)
+// Rebounded implements engine.Rebounder: the extension rings by its status
+// of now, past the exceptions.
+func (r *ringer) Rebounded() { r.rebounded = true }
+
+// RingsFor implements engine.RingsFor: the extension that rings, which is
+// not the one the call was for when a rule sent it on.
+func (r *ringer) RingsFor() engine.Ref { return r.self }
+
+var (
+	_ engine.RingTakeover = (*ringer)(nil)
+	_ engine.RingsFor     = (*ringer)(nil)
+	_ engine.Rebounder    = (*ringer)(nil)
+)

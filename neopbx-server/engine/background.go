@@ -65,6 +65,41 @@ func (c *Call) DialAs(dev Device, from Extension, number string) {
 	c.e.routeNumber(c, dev, from, number, false)
 }
 
+// NumberReading is what a number is before anyone dials it with DialAs.
+type NumberReading struct {
+	Emergency, HelpLine bool
+}
+
+// ReadNumber reads a number as DialAs would for the extension at dev: as
+// dialled, after an outside line's prefix and as a rule rewrites it. A help
+// line of any country the server has departments in counts. It reports false
+// when there is no data to read it with; the failsafe would then take the
+// call, emergency numbers included.
+func (c *Call) ReadNumber(dev Device, from Extension, number string) (NumberReading, bool) {
+	ctx, cancel := c.e.command()
+	defer cancel()
+	r, err := c.e.routing(ctx)
+	if err != nil || r == nil || r.Plan == nil {
+		return NumberReading{}, false
+	}
+	if _, ok := r.EmergencyNumber(number, from.DepartmentID, dev); ok {
+		return NumberReading{Emergency: true}, true
+	}
+	d, err := Decide(ctx, c.e.cfg.Directory, r, from, dev, number, false)
+	if err != nil {
+		return NumberReading{}, false
+	}
+	help := d.HelpLine || c.e.isHelpLine(number, dev) || r.helpLineAhead(d.Dialled, dev, from.DepartmentID)
+	for _, p := range r.plansInUse() {
+		for _, n := range []string{number, d.Number} {
+			if _, ok := p.HelpLine(n); ok && n != "" {
+				help = true
+			}
+		}
+	}
+	return NumberReading{Emergency: d.Kind == DecideEmergency, HelpLine: help}, true
+}
+
 // StartSegment opens a segment of the call record of kind for an
 // extension ("voicemail" for the box of extensionID), closing the one
 // that is open.

@@ -56,6 +56,10 @@ func init() {
 		if err != nil {
 			return err
 		}
+		// The box goes with the account's row, and its messages with it
+		if err := dropCopies(ctx, tx, `m.box_id = ?`, boxID); err != nil {
+			return err
+		}
 		if extension != nil {
 			if err := reassignExtensionBox(ctx, tx, calling.Extension{ID: *extension, DepartmentID: department}, time.Now()); err != nil {
 				return err
@@ -114,9 +118,11 @@ func reassignExtensionBox(ctx context.Context, tx *store.Tx, extension calling.E
 			return err
 		}
 	}
+	// Calling out of the menu was allowed with the rights of the old
+	// extension: whoever manages the new one switches it on again
 	err = tx.QueryRow(ctx, `INSERT INTO voicemail_boxes (kind, department_id, extension_id, account_id, delivery, created_at, updated_at)
 		VALUES ('extension', ?, ?, ?, ?, ?, ?) ON CONFLICT (account_id) WHERE account_id IS NOT NULL DO UPDATE SET
-		extension_id = excluded.extension_id, department_id = excluded.department_id, updated_at = excluded.updated_at RETURNING id`,
+		extension_id = excluded.extension_id, department_id = excluded.department_id, dial_out = 0, updated_at = excluded.updated_at RETURNING id`,
 		extension.DepartmentID, extension.ID, extension.AccountID, settings.DefaultDelivery, stamp, stamp).Scan(&current)
 	if err != nil {
 		return err

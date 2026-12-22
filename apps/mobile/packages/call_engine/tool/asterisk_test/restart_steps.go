@@ -178,23 +178,7 @@ func (c *controlServer) restartServer(w http.ResponseWriter, r *http.Request) {
 	}
 	fmt.Printf("asterisk_test: the server restarted in %v (down %d s), the SIP keeper held %d before\n", took.Round(time.Millisecond), in.DownSeconds, held)
 	if in.CallFromBWhenBack != "" {
-		done := make(chan error, 1)
-		c.mu.Lock()
-		c.activeCallB = nil
-		c.pendingDialDone = done
-		c.mu.Unlock()
-		go func() {
-			dialCtx, cancel := context.WithTimeout(c.runCtx, stepTimeout)
-			defer cancel()
-			call, err := c.phoneB.Dial(dialCtx, in.CallFromBWhenBack)
-			if err == nil {
-				c.mu.Lock()
-				c.activeCallB = call
-				c.mu.Unlock()
-			}
-			done <- err
-			close(done)
-		}()
+		c.dialFromB(in.CallFromBWhenBack)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "took_ms": took.Milliseconds(), "keeper_held": held})
 }
@@ -328,23 +312,7 @@ func (c *controlServer) callBAfterMove(w http.ResponseWriter, r *http.Request) {
 	}
 	waited := time.Since(start)
 	time.Sleep(time.Duration(in.AfterMs) * time.Millisecond)
-	done := make(chan error, 1)
-	c.mu.Lock()
-	c.activeCallB = nil
-	c.pendingDialDone = done
-	c.mu.Unlock()
-	go func() {
-		dialCtx, cancel := context.WithTimeout(c.runCtx, stepTimeout)
-		defer cancel()
-		call, err := c.phoneB.Dial(dialCtx, in.Target)
-		if err == nil {
-			c.mu.Lock()
-			c.activeCallB = call
-			c.mu.Unlock()
-		}
-		done <- err
-		close(done)
-	}()
+	c.dialFromB(in.Target)
 	fmt.Printf("asterisk_test: the server moved the app %v after the update's end; B calls %s %d ms later\n", waited.Round(time.Millisecond), in.Target, in.AfterMs)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "moved_after_ms": waited.Milliseconds()})
 }

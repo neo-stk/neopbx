@@ -12,7 +12,13 @@
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
-	import { deleteRecording, downloadHref, listRecordings, type Recording } from '#lib/api/recordings.ts';
+	import {
+		deleteRecording,
+		downloadHref,
+		getRecording,
+		listRecordings,
+		type Recording
+	} from '#lib/api/recordings.ts';
 	import { formatClock } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
@@ -141,6 +147,20 @@
 	]);
 
 	let opened = $state<Recording | null>(null);
+
+	// ?id= opens one recording, as the mail about a new one links to it. The
+	// server answers it only to who may see it.
+	const wanted = $derived(page.url.searchParams.get('id') ?? '');
+	$effect(() => {
+		const id = wanted;
+		if (!id) return;
+		untrack(() => {
+			getRecording(id).then(
+				(r) => (opened = r),
+				(err) => toast.error(err instanceof ApiError ? err.message : t('recordings.list_failed'))
+			);
+		});
+	});
 
 	async function remove(r: Recording) {
 		const ok = await confirm({

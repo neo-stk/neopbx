@@ -149,6 +149,7 @@ export interface ExtensionsChange {
 	show_number?: ShowNumber;
 	ring_seconds?: number;
 	hide_in_phonebook?: boolean;
+	recording_mail?: boolean;
 	/** What one status does with calls: only what is named changes. Voicemail without an id is each one's own box */
 	forwarding?: {
 		status: StatusValue;

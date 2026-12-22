@@ -1,9 +1,11 @@
 package ivr
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -32,6 +34,61 @@ const MaxNameSearches = 10
 
 // valueNameSearches counts them on the call.
 const valueNameSearches = "ivr.name_searches"
+
+// nameDay is how long a caller's searches count against
+// Resolver.NameSearchesPerDay, from the first of them on.
+const nameDay = 24 * time.Hour
+
+// nameCounts are the searches of each outside caller across their calls. A
+// restarted server counts anew.
+type nameCounts struct {
+	mu      sync.Mutex
+	callers map[string]nameCount
+}
+
+type nameCount struct {
+	since time.Time
+	n     int
+}
+
+// take counts a search of a caller and reports whether it is within limit.
+func (l *nameCounts) take(caller string, limit int, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	c, ok := l.callers[caller]
+	if !ok || now.Sub(c.since) >= nameDay {
+		maps.DeleteFunc(l.callers, func(_ string, c nameCount) bool { return now.Sub(c.since) >= nameDay })
+		c = nameCount{since: now}
+	}
+	if c.n >= limit {
+		return false
+	}
+	c.n++
+	if l.callers == nil {
+		l.callers = map[string]nameCount{}
+	}
+	l.callers[caller] = c
+	return true
+}
+
+// maySearch counts a search against the caller's number and reports whether
+// they may look for one more name today. Callers who hide their number are
+// one caller per line; callers of the phone system itself have no limit.
+func (r *Resolver) maySearch(c *engine.Call) bool {
+	line := c.Caller().Trunk
+	if line == "" || r.NameSearchesPerDay == nil {
+		return true
+	}
+	limit := r.NameSearchesPerDay()
+	if limit <= 0 {
+		return true
+	}
+	caller := "line " + line
+	if rec := c.Record(); !rec.Anonymous && rec.From.Number != "" {
+		caller = rec.From.Number
+	}
+	return r.names.take(caller, limit, c.Now())
+}
 
 // The keys while people are read out, and the key that leads back to the
 // menu.
@@ -182,7 +239,7 @@ func (a *menuApp) lookUp(c *engine.Call, done bool) {
 	searches++
 	c.SetValue(valueNameSearches, strconv.Itoa(searches))
 	switch {
-	case searches > MaxNameSearches:
+	case searches > MaxNameSearches || !a.r.maySearch(c):
 		a.tooMany(c)
 	case len(found) == 1:
 		a.connect(c, found[0])

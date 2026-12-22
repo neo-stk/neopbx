@@ -123,6 +123,10 @@ type Box struct {
 	// MaxMessages is how many messages the box keeps; 0 takes the
 	// server's setting.
 	MaxMessages int `json:"max_messages"`
+	// DialOut lets the dial-in menu call any number with the rights of the
+	// box's extension. Off by default: whoever knows the PIN can then make
+	// the server place outside calls.
+	DialOut bool `json:"dial_out"`
 	// Members are the extensions that listen to a shared box and see its
 	// lamp.
 	Members []string `json:"members"`
@@ -226,6 +230,13 @@ type Settings struct {
 	AttachMaxBytes int64 `json:"attach_max_bytes"`
 	// DefaultDelivery is the delivery of a new box.
 	DefaultDelivery string `json:"default_delivery"`
+	// ArchiveTargetID is the backup target messages are copied to, "" for
+	// none, once they are ArchiveAfterDays old (0 at the next run).
+	// ArchiveKeep leaves the copies there when RetentionDays deletes the
+	// messages; else they go with them.
+	ArchiveTargetID  string `json:"archive_target_id"`
+	ArchiveAfterDays int    `json:"archive_after_days"`
+	ArchiveKeep      bool   `json:"archive_keep"`
 }
 
 // SettingsKey is the server_config key of the settings.
@@ -268,6 +279,12 @@ func (s Settings) Check() (Settings, error) {
 		return s, invalid("voicemail_attach_size_invalid")
 	case !validDelivery(s.DefaultDelivery):
 		return s, ErrDelivery
+	case s.ArchiveAfterDays < 0 || s.ArchiveAfterDays > 3650:
+		return s, invalid("voicemail_archive_days_invalid")
+	case s.ArchiveTargetID != "":
+		if _, ok := parseID(s.ArchiveTargetID); !ok {
+			return s, ErrArchiveTarget
+		}
 	}
 	return s, nil
 }
@@ -324,6 +341,8 @@ var (
 	ErrPINLength         = invalid("voicemail_pin_length_invalid")
 	ErrPINDigits         = invalid("voicemail_pin_digits_invalid")
 	ErrPINTrivial        = invalid("voicemail_pin_too_simple")
+	ErrDialOutShared     = invalid("voicemail_dial_out_shared")
+	ErrArchiveTarget     = invalid("voicemail_archive_target_invalid")
 	ErrTargetBox         = invalid("voicemail_target_invalid")
 	ErrTemporaryUntil    = invalid("voicemail_temporary_until_invalid")
 	ErrRecordingFormat   = invalid("voicemail_recording_format")

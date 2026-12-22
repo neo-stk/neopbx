@@ -94,36 +94,42 @@
      "data": {
       "items": [
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "Directory enquiry services (0118)",
         "prefix": "+49118"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "Innovative services (012)",
         "prefix": "+4912"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "Mass traffic and televoting services (0137)",
         "prefix": "+49137"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{ext200}",
         "note": "Premium rate services (0900)",
         "prefix": "+49900"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "Global mobile satellite systems",
         "prefix": "+881"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "International networks",
@@ -165,36 +171,42 @@
      "data": {
       "items": [
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{blocked}",
         "note": "Directory enquiry services (0118)",
         "prefix": "+49118"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{outbound}",
         "note": "Innovative services (012)",
         "prefix": "+4912"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{inbound}",
         "note": "Mass traffic and televoting services (0137)",
         "prefix": "+49137"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{ext200}",
         "note": "Premium rate services (0900)",
         "prefix": "+49900"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "Global mobile satellite systems",
         "prefix": "+881"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "International networks",
@@ -236,36 +248,42 @@
      "data": {
       "items": [
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{inbound}",
         "note": "Directory enquiry services (0118)",
         "prefix": "+49118"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{blocked}",
         "note": "Innovative services (012)",
         "prefix": "+4912"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "Mass traffic and televoting services (0137)",
         "prefix": "+49137"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{ext200}",
         "note": "Premium rate services (0900)",
         "prefix": "+49900"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "{outbound}",
         "note": "Global mobile satellite systems",
         "prefix": "+881"
        },
        {
+        "allowed": false,
         "created_at": "<time>",
         "id": "<id>",
         "note": "International networks",

@@ -35,6 +35,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import RecordDialog from '#lib/media/RecordDialog.svelte';
 	import Player from './Player.svelte';
 	import { GREETING_HINT_KEY, GREETING_KEY } from './voicemail.ts';
 
@@ -85,6 +86,9 @@
 	let listening = $state<GreetingKind | null>(null);
 	let uploading = $state<GreetingKind | null>(null);
 	let files = $state<FileList | null>(null);
+	let speaking = $state<GreetingKind | null>(null);
+	/** The longest greeting recorded here in seconds, as by phone */
+	const RECORD_LIMIT = 120;
 	let busy = $state(false);
 	let uploadError = $state('');
 
@@ -108,6 +112,13 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	async function saveRecording(kind: GreetingKind, file: File) {
+		await uploadGreeting(box.id, kind, file);
+		toast.success(t('voicemail.greeting_uploaded', { greeting: t(GREETING_KEY[kind]) }));
+		speaking = null;
+		changed();
 	}
 
 	async function record(kind: GreetingKind) {
@@ -166,6 +177,9 @@
 			<MenuItem class="act-upload" icon={ICONS.upload} onselect={() => (uploading = r.kind)}
 				>{t('voicemail.greeting_upload')}</MenuItem
 			>
+			<MenuItem class="act-speak" icon="mic" onselect={() => (speaking = r.kind)}
+				>{t('voicemail.greeting_record_browser')}</MenuItem
+			>
 			<MenuItem class="act-record" icon="radio_button_checked" onselect={() => void record(r.kind)}
 				>{t('voicemail.greeting_record')}</MenuItem
 			>
@@ -202,6 +216,16 @@
 			<Button variant="primary" onclick={() => (listening = null)}>{t('common.close')}</Button>
 		{/snippet}
 	</Dialog>
+{/if}
+
+{#if speaking}
+	{@const kind = speaking}
+	<RecordDialog
+		title={t('voicemail.greeting_record_title', { greeting: t(GREETING_KEY[kind]) })}
+		limit={RECORD_LIMIT}
+		onsave={(file) => saveRecording(kind, file)}
+		onclose={() => (speaking = null)}
+	/>
 {/if}
 
 {#if uploading}

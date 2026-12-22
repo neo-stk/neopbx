@@ -111,6 +111,7 @@ class _FakeVoicemailServer {
     'mail_address': mailAddress,
     'operator': {'kind': '', 'id': ''},
     'max_messages': 50,
+    'dial_out': false,
     'members': <String>[],
     'new_messages': newMessages,
     'total_messages': totalMessages,

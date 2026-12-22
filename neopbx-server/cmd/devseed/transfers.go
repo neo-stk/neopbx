@@ -131,7 +131,8 @@ func seedTransfers(ctx context.Context, s *seeder, tx *store.Tx) (string, error)
 	if err := calling.WriteCalls(ctx, tx, recs); err != nil {
 		return "", err
 	}
-	if err := s.calling.SetCallHandling(ctx, tx, calling.CallHandling{MusicClass: "default", TransferRingSeconds: 25, TransferRingBack: true}); err != nil {
+	if err := s.calling.SetCallHandling(ctx, tx, calling.CallHandling{MusicClass: "default", TransferRingSeconds: 25, TransferRingBack: true,
+		DialByNamePerDay: calling.DefaultDialByNamePerDay}); err != nil {
 		return "", err
 	}
 	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "devseed.transfers_seeded", TargetType: "call",

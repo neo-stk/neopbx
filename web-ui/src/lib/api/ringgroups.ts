@@ -95,6 +95,7 @@ export const ExtensionChoice = v.object({
 	outbound_calls: v.string(),
 	show_number: v.string(),
 	hide_in_phonebook: v.boolean(),
+	recording_mail: v.boolean(),
 	ring_seconds: v.number(),
 	devices: v.number(),
 	created_at: v.string(),

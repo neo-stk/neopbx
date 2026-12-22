@@ -71,13 +71,38 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callActionNotSent => 'Dat is niet gelukt. De server is niet bereikbaar.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name is in gesprek';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name weigerde';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name nam niet op';
+  }
+
+  @override
   String get callAddNow => 'Aan gesprek toevoegen';
 
   @override
   String get callAddPerson => 'Persoon toevoegen';
 
   @override
+  String callAddRinging(String name) {
+    return 'Gaat over bij $name…';
+  }
+
+  @override
   String get callAddTitle => 'Een persoon aan het gesprek toevoegen';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name was niet bereikbaar';
+  }
 
   @override
   String callAnd(String first, String second) {

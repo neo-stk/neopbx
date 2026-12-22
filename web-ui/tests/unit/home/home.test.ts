@@ -304,6 +304,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'voicemail_wrong_pins',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/incoming-calls/voicemail',
+				details: { names: 'Sales (200)' }
+			},
+			title: 'Wrong voicemail PINs, again and again',
+			detail: 'Locked for now: Sales (200). If nobody of yours mistyped, set a longer PIN.',
+			action: 'Open voicemail'
+		},
+		{
+			item: {
 				kind: 'backup_failed',
 				severity: 'critical',
 				count: 1,
@@ -555,6 +567,19 @@ describe('attentionCopy describes each condition', () => {
 			detail:
 				'Asterisk cannot read sounds/music-default-2/music in the media folder, so callers on hold and in queues hear nothing. The server puts its own files right when it starts; give anything else in the media folder the server as owner.',
 			action: 'Open music on hold'
+		},
+		{
+			item: {
+				kind: 'recordings_behind',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/incoming-calls/announcements',
+				details: {}
+			},
+			title: 'A change of the recordings does not play yet',
+			detail:
+				'The server could not read the recordings of prompts and announcements. It tries again each time this page opens.',
+			action: 'Open announcements'
 		},
 		{
 			item: {

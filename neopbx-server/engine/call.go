@@ -481,7 +481,7 @@ type Call struct {
 	afterGiveUp func(outcome Outcome) Application
 	// rebounds are asked before voicemail and afterGiveUp, the last one
 	// first, when nobody takes a call people sent elsewhere (AddRebound).
-	rebounds []func(outcome Outcome) Application
+	rebounds []rebound
 	// ringBackTo is the extension afterGiveUp rings again, for the
 	// adoption snapshot.
 	ringBackTo string
@@ -1361,22 +1361,58 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	c.End(outcome, EndedBySystem, cause)
 }
 
-// AddRebound adds where the call goes when nobody takes it where it is sent
-// now: f answers the application, nil for none, and is asked once. When the
-// one it was sent to sent it on with a rebound of their own, theirs comes
-// first. A person who answers, a transfer and a parked call end them all.
-func (c *Call) AddRebound(f func(outcome Outcome) Application) { c.rebounds = append(c.rebounds, f) }
+// rebound is the destination that sent the call on and takes it back.
+type rebound struct {
+	Ref Ref `json:"ref"`
+	// RingFor is the ring time the destination was given (TimedRing).
+	RingFor time.Duration `json:"ring_for,omitempty"`
+	// app takes the call when the registry cannot make the destination
+	// anew; a call taken over at a restart has none.
+	app Application
+}
+
+// Rebounder is an application a call can come back to (AddRebound).
+type Rebounder interface {
+	Application
+	// Rebounded makes the application ring where it would have sent the
+	// call on.
+	Rebounded()
+}
+
+// AddRebound sends the call back to the destination from, a Rebounder, when
+// nobody takes it where it is sent now. When the one it was sent to sent it
+// on with a rebound of their own, theirs comes first. A person who answers,
+// a transfer and a parked call end them all. They hold across a server
+// restart. The destination is made anew when the call comes back, because
+// it may have waited long; app takes the call when that fails.
+func (c *Call) AddRebound(from Ref, app Application, ringFor time.Duration) {
+	c.rebounds = append(c.rebounds, rebound{Ref: from, RingFor: ringFor, app: app})
+}
 
 // Rebound sends the call back where the last AddRebound says and reports
 // whether it did.
 func (c *Call) Rebound(outcome Outcome) bool {
 	for len(c.rebounds) > 0 && !c.ended {
-		f := c.rebounds[len(c.rebounds)-1]
+		b := c.rebounds[len(c.rebounds)-1]
 		c.rebounds = c.rebounds[:len(c.rebounds)-1]
-		if next := f(outcome); next != nil {
-			c.Enter(next)
-			return true
+		next := b.app
+		if c.e.dests != nil {
+			if app, err := c.e.dests.Application(c, b.Ref); err == nil && app != nil {
+				next = app
+			} else {
+				c.Logger().Warn("who sent the call on does not resolve", "to", b.Ref, "outcome", outcome, "err", err)
+			}
 		}
+		r, ok := next.(Rebounder)
+		if !ok {
+			continue
+		}
+		r.Rebounded()
+		if t, ok := next.(TimedRing); ok && b.RingFor > 0 {
+			t.SetRingTimeout(b.RingFor)
+		}
+		c.Enter(next)
+		return true
 	}
 	return false
 }
@@ -1855,18 +1891,18 @@ func (c *Call) snapshot() CallSnapshot {
 		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
 		Adding: c.addState(),
 	}
-	if len(s.WakeDevices) > 0 {
+	switch {
+	case c.adding != nil:
+		s.WakeCaller = c.shownParty(c.adding.by)
+	case len(s.WakeDevices) > 0:
 		s.WakeCaller = c.shownCaller(Device{})
-		if c.adding != nil {
-			s.WakeCaller = c.shownParty(c.adding.by)
-		}
 	}
 	if c.rec.AnsweredBy != nil {
 		p := *c.rec.AnsweredBy
 		s.AnsweredBy = &p
 	}
+	s.CallBack = !c.ended && c.MayBeCallBack()
 	if c.state == CallRinging {
-		s.CallBack = c.MayBeCallBack()
 		for _, l := range c.legs {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)

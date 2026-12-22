@@ -176,3 +176,58 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 		}
 	}
 }
+
+// People dial 9 for an outside line, and the only outbound rule takes the 9
+// off: 9 and a national number reaches it on a US and on a German server,
+// with audio both ways, and 9 and the emergency number the sink (#2691).
+// Every number is the carrier simulator's.
+func TestNineAndANationalNumberGoesOut(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ country, number, dialled, emergency string }{
+		{"US", "+12125550123", "92125550123", "9911"},
+		{"US", "+12125550123", "912125550123", "9988"},
+		{"DE", carriersim.PhoneNumber(1), "9" + carriersim.National(carriersim.PhoneNumber(1)), "9112"},
+	} {
+		t.Run(tc.country+" "+tc.dialled, func(t *testing.T) {
+			t.Parallel()
+			setup := outsideSetup(func(r *engine.Routing) {
+				r.Outbound = []engine.OutboundRule{{ID: "line", Prefix: "9", StripDigits: 1, TrunkIDs: []string{calls.TrunkAddress}}}
+				trunk := r.Trunks[calls.TrunkAddress]
+				trunk.DialFormat = numbering.FormatE164
+				r.Trunks[calls.TrunkAddress] = trunk
+			})
+			setup.Country = tc.country
+			setup.Carrier.Phones[0].Number = tc.number
+			pbx := calls.Start(t, setup)
+			ctx := pbx.Context()
+			outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+			must(t, err)
+			a1 := pbx.Phone("a1")
+			out, err := a1.Dial(ctx, tc.dialled)
+			must(t, err)
+			in, err := outside.WaitCall(ctx)
+			must(t, err)
+			must(t, in.Answer(ctx))
+			must(t, out.WaitAnswered(ctx))
+			must(t, out.HearsOnly(ctx, outside.Tone()))
+			must(t, in.HearsOnly(ctx, a1.Tone()))
+			must(t, out.Hangup(ctx))
+			rec, err := pbx.WaitEnded(ctx, "c1")
+			must(t, err)
+			if rec.To.Number != tc.number || rec.OutboundRuleID != "line" || rec.Outcome != engine.OutcomeAnswered {
+				t.Errorf("record %+v", rec)
+			}
+			emergency, err := a1.Dial(ctx, tc.emergency)
+			must(t, err)
+			must(t, emergency.WaitAnswered(ctx))
+			must(t, emergency.HearsOnly(ctx, carriersim.EmergencyTone))
+			must(t, emergency.Hangup(ctx))
+			rec, err = pbx.WaitEnded(ctx, "c2")
+			must(t, err)
+			if !rec.Emergency {
+				t.Errorf("%s was no emergency call: %+v", tc.emergency, rec)
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}

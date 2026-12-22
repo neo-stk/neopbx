@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -533,6 +534,114 @@ func TestAStatusWithPushOffKeepsCallsFromItsBrowsers(t *testing.T) {
 		n.Drain(o.ctx)
 		if got := o.push.received(); len(got) != 2 || got[1].path != "/ben-laptop" {
 			t.Fatalf("pushes %+v, want Ben's for the call-back", got)
+		}
+	})
+}
+
+// A queue offers its caller to agents, and somebody is added to a call that
+// talks: neither sends call.ringing, and both reach the person's closed
+// browser by the rules of a direct call (#2677): the status, an open tab
+// and the emergency service calling back.
+func TestAQueueOfferAndAnAddedPersonReachAClosedBrowser(t *testing.T) {
+	queue := func(o *office, callID string) engine.CallSnapshot {
+		return engine.CallSnapshot{ID: callID, State: engine.CallRouting, From: engine.Party{Number: "+493023125123"},
+			To: engine.Party{Name: "Support", Number: "801"}, Queues: []string{"1"}, RingingForIDs: []string{id(o.benExt)}}
+	}
+	added := func(o *office, callID string) engine.CallSnapshot {
+		return engine.CallSnapshot{ID: callID, State: engine.CallTalking, From: engine.Party{Number: "+493023125123"},
+			To: engine.Party{ExtensionID: id(o.adaExt), Extension: "201"}, AnsweredBy: &engine.Party{ExtensionID: id(o.adaExt)}, AnsweredAt: time.Now(),
+			Ringing: []string{id(o.benDesk)}, RingingForIDs: []string{id(o.benExt)}, WakeCaller: asterisk.Party{Name: "Ada Lang", Number: "201"},
+			Adding: &engine.AddState{Party: engine.Party{ExtensionID: id(o.benExt), Extension: "200"}, State: engine.AddRinging}}
+	}
+	for name, call := range map[string]func(*office, string) engine.CallSnapshot{"a queue offer": queue, "an added person": added} {
+		t.Run(name, func(t *testing.T) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+				o := newOffice(t, db)
+				o.subscribe(o.ben, "/ben-laptop")
+				o.subscribe(o.ada, "/ada-phone")
+				o.tx(func(tx *store.Tx) error {
+					return WriteSettings(o.ctx, tx, Settings{Enabled: true, ShowCaller: true}, time.Now())
+				})
+				n := NewNotifier(o.svc)
+				send := func(typ engine.LiveEventType, c engine.CallSnapshot) []received {
+					t.Helper()
+					before := len(o.push.received())
+					n.Publish(engine.LiveEvent{Type: typ, At: time.Now(), Call: &c})
+					n.Drain(o.ctx)
+					return o.push.received()[before:]
+				}
+				got := send(engine.LiveCallChanged, call(o, "c1"))
+				if len(got) != 1 || got[0].path != "/ben-laptop" || got[0].message.Type != "call" || got[0].message.CallID != "c1" {
+					t.Fatalf("pushes %+v, want Ben's", got)
+				}
+				who := "+493023125123"
+				if name == "an added person" {
+					who = "201"
+				}
+				if got[0].message.FromNumber != who {
+					t.Errorf("the push names %q, want %q", got[0].message.FromNumber, who)
+				}
+				if got := send(engine.LiveCallChanged, call(o, "c1")); len(got) != 0 {
+					t.Errorf("the same ringing is pushed twice: %+v", got)
+				}
+
+				n.SetPushOff(func(x string) bool { return x == id(o.benExt) })
+				if got := send(engine.LiveCallChanged, call(o, "c2")); len(got) != 0 {
+					t.Errorf("pushed although the status has push off: %+v", got)
+				}
+				back := call(o, "c3")
+				back.CallBack = true
+				if got := send(engine.LiveCallChanged, back); len(got) != 1 {
+					t.Errorf("the emergency service calling back is not pushed: %+v", got)
+				}
+				n.SetPushOff(nil)
+				n.SetConnected(func(d string) bool { return d == id(o.benWeb) })
+				if got := send(engine.LiveCallChanged, call(o, "c4")); len(got) != 0 {
+					t.Errorf("pushed although a tab is open: %+v", got)
+				}
+			})
+		})
+	}
+}
+
+// Agents that were offered a queue's caller hear nothing once another took
+// the call, however it changes then, and "missed" when the caller gave up.
+func TestAQueueCallTakenByAnotherAgentIsNotPushedAgain(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		o := newOffice(t, db)
+		o.subscribe(o.ben, "/ben-laptop")
+		n := NewNotifier(o.svc)
+		types := func() string {
+			n.Drain(o.ctx)
+			var out []string
+			for _, p := range o.push.received() {
+				out = append(out, p.message.Type)
+			}
+			return strings.Join(out, " ")
+		}
+		offer := engine.CallSnapshot{ID: "c1", State: engine.CallRouting, From: engine.Party{Number: "+493023125123"},
+			Queues: []string{"1"}, RingingForIDs: []string{id(o.benExt), id(o.adaExt)}}
+		n.Publish(engine.LiveEvent{Type: engine.LiveCallChanged, At: time.Now(), Call: &offer})
+		taken := offer
+		taken.State, taken.AnsweredAt, taken.AnsweredBy = engine.CallTalking, time.Now(), &engine.Party{ExtensionID: id(o.adaExt)}
+		// Ben's phone still stops ringing when these go out
+		for _, typ := range []engine.LiveEventType{engine.LiveCallAnswered, engine.LiveCallChanged} {
+			n.Publish(engine.LiveEvent{Type: typ, At: time.Now(), Call: &taken})
+		}
+		ended := taken
+		ended.State = engine.CallEnded
+		n.Publish(engine.LiveEvent{Type: engine.LiveCallEnded, At: time.Now(), Call: &ended})
+		if got := types(); got != "call" {
+			t.Errorf("pushes %q, want one call", got)
+		}
+		gaveUp := offer
+		gaveUp.ID = "c2"
+		n.Publish(engine.LiveEvent{Type: engine.LiveCallChanged, At: time.Now(), Call: &gaveUp})
+		over := gaveUp
+		over.State, over.RingingForIDs = engine.CallEnded, nil
+		n.Publish(engine.LiveEvent{Type: engine.LiveCallEnded, At: time.Now(), Call: &over})
+		if got := types(); got != "call call missed" {
+			t.Errorf("pushes %q, want a missed call after the caller gave up", got)
 		}
 	})
 }

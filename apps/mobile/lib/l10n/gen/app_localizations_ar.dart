@@ -69,13 +69,38 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callActionNotSent => 'لم يتم ذلك. لا يمكن الوصول إلى الخادم.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name مشغول';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return 'رفض $name';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return 'لم يرد $name';
+  }
+
+  @override
   String get callAddNow => 'إضافة إلى المكالمة';
 
   @override
   String get callAddPerson => 'إضافة شخص';
 
   @override
+  String callAddRinging(String name) {
+    return 'يرن لدى $name…';
+  }
+
+  @override
   String get callAddTitle => 'إضافة شخص إلى المكالمة';
+
+  @override
+  String callAddUnavailable(String name) {
+    return 'تعذر الوصول إلى $name';
+  }
 
   @override
   String callAnd(String first, String second) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -68,16 +69,27 @@ type side struct {
 	ast  *fake.Fake
 	read int
 	now  time.Time
+	// texts is how many the other servers sent.
+	texts int64
 }
 
 func newSide(t *testing.T, list ...Bridge) *side {
 	t.Helper()
 	s := &side{now: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)}
 	s.ast = fake.New(clock.NewManual(s.now), fake.Options{})
-	s.p = NewPresence(func(context.Context) ([]Bridge, bool, error) { return list, false, nil }, func() asterisk.Port { return s.ast })
+	secrets := map[string]string{}
+	for _, b := range list {
+		secrets[b.TrunkID()] = "password of " + b.TrunkID()
+	}
+	s.p = NewPresence(func(context.Context) (Sharing, error) {
+		return Sharing{Bridges: list, Passwords: secrets, ServerID: "here"}, nil
+	}, func() asterisk.Port { return s.ast })
 	s.p.now = func() time.Time { return s.now }
 	return s
 }
+
+// proof is a text's first line, which differs each time.
+var proof = regexp.MustCompile(`neopbx-presence 2 here \d+ [\w-]{43}`)
 
 // messages are the texts this side sent since the last call.
 func (s *side) messages(t *testing.T) (out []string) {
@@ -86,10 +98,17 @@ func (s *side) messages(t *testing.T) (out []string) {
 	defer func() { s.read = len(log) }()
 	for _, l := range log[s.read:] {
 		if rest, ok := strings.CutPrefix(l, "message "); ok {
-			out = append(out, rest)
+			out = append(out, proof.ReplaceAllString(rest, "neopbx-presence"))
 		}
 	}
 	return out
+}
+
+// from is a text with lines as the server at the other end of an endpoint
+// makes it.
+func (s *side) from(endpoint, lines string) string {
+	s.texts++
+	return sign("password of "+trunkOf(endpoint), "there", s.now.UnixMilli()+s.texts, lines)
 }
 
 // hear hands a text to the side as Asterisk does.
@@ -122,7 +141,7 @@ func TestSharedStatesNameNobody(t *testing.T) {
 	s.p.SetEntries(people())
 	s.p.round(ctx)
 	first := s.messages(t)
-	want := `trk-b1 sip:trk-b7@neopbx.invalid "neopbx-presence 1\n201 free\n202 free\n203 ringing\n204 busy\n205 busy"`
+	want := `trk-b1 sip:trk-b7@neopbx.invalid "neopbx-presence\n201 free\n202 free\n203 ringing\n204 busy\n205 busy"`
 	if len(first) != 1 || first[0] != want {
 		t.Fatalf("sent %q, want %q", first, want)
 	}
@@ -134,7 +153,7 @@ func TestSharedStatesNameNobody(t *testing.T) {
 	now[0].Line = presence.LineInCall
 	s.p.SetEntries(now)
 	s.p.round(ctx)
-	if got := s.messages(t); len(got) != 1 || !strings.HasSuffix(got[0], `1\n201 -\n202 busy"`) {
+	if got := s.messages(t); len(got) != 1 || !strings.HasSuffix(got[0], `presence\n201 -\n202 busy"`) {
 		t.Errorf("after a call and an extension that is gone: %q", got)
 	}
 	s.now = s.now.Add(presenceEvery)
@@ -151,19 +170,19 @@ func TestTheOtherSideShowsWhatIsShared(t *testing.T) {
 	s := newSide(t, Bridge{ID: 1, Enabled: true}, Bridge{ID: 2})
 	s.p.round(ctx)
 	for _, m := range [][2]string{
-		{"trk-b2", presenceHeader + "201 busy"}, {"trk-1", presenceHeader + "201 busy"}, {"dev-7", presenceHeader + "201 busy"},
-		{"trk-b9", presenceHeader + "201 busy"}, {"trk-b1", "201 busy"}, {"trk-b1", presenceHeader + "201 lunch\n2x1 busy\nfoo\n 201"},
+		{"trk-b2", s.from("trk-b2", "201 busy")}, {"trk-1", s.from("trk-1", "201 busy")}, {"dev-7", s.from("trk-b1", "201 busy")},
+		{"trk-b9", s.from("trk-b9", "201 busy")}, {"trk-b1", "201 busy"}, {"trk-b1", s.from("trk-b1", "201 lunch\n2x1 busy\nfoo\n 201")},
 	} {
 		s.hear(m[0], m[1])
 	}
 	if got := s.states(t); len(got) != 1 || got[0] != "bridge-none" {
 		t.Fatalf("states %v from texts that count for nothing", got)
 	}
-	s.hear("trk-b1", presenceHeader+"201 busy\n202 free")
+	s.hear("trk-b1", s.from("trk-b1", "201 busy\n202 free"))
 	if d := s.ast.DeviceState("bridge-b1-201"); d != asterisk.DeviceInUse {
 		t.Errorf("201 is %s", d)
 	}
-	s.hear("trk-b1", presenceHeader+"201 ringing\n202 -")
+	s.hear("trk-b1", s.from("trk-b1", "201 ringing\n202 -"))
 	if got := s.states(t); len(got) != 2 || s.ast.DeviceState("bridge-b1-201") != asterisk.DeviceRinging {
 		t.Errorf("states %v", got)
 	}
@@ -191,15 +210,15 @@ func TestNoLampOutlivesTheLine(t *testing.T) {
 	if got := s.states(t); len(got) != 1 {
 		t.Errorf("states %v are from before", got)
 	}
-	s.hear("trk-b1", presenceHeader+"201 free")
-	s.hear("trk-b2", presenceHeader+"201 free")
+	s.hear("trk-b1", s.from("trk-b1", "201 free"))
+	s.hear("trk-b2", s.from("trk-b2", "201 free"))
 	s.p.Observe(asterisk.EndpointStateChange{Endpoint: asterisk.Endpoint{Tech: "PJSIP", Resource: "trk-b1", State: asterisk.EndpointOffline}})
 	s.p.round(ctx)
 	if s.ast.DeviceState("bridge-b2-201") != asterisk.DeviceNotInUse || len(s.states(t)) != 2 {
 		t.Errorf("states %v after bridge 1 went", s.states(t))
 	}
 	// It is back and says so itself
-	s.hear("trk-b1", presenceHeader+"201 busy")
+	s.hear("trk-b1", s.from("trk-b1", "201 busy"))
 	s.p.round(ctx)
 	if s.ast.DeviceState("bridge-b1-201") != asterisk.DeviceInUse {
 		t.Error("the bridge that is back has no lamp")
@@ -226,13 +245,12 @@ func TestAFloodOverABridgeIsDropped(t *testing.T) {
 	s.p.round(context.Background())
 	taken := 0
 	for i := range 2000 {
-		var b strings.Builder
-		b.WriteString(strings.TrimSuffix(presenceHeader, "\n"))
-		for n := range 50 {
-			fmt.Fprintf(&b, "\n%d busy", 10000+50*i+n)
+		lines := make([]string, 50)
+		for n := range lines {
+			lines[n] = fmt.Sprintf("%d busy", 10000+50*i+n)
 		}
 		before := len(s.p.inbox)
-		s.p.Observe(asterisk.TextMessage{Endpoint: "trk-b1", Body: b.String()})
+		s.p.Observe(asterisk.TextMessage{Endpoint: "trk-b1", Body: s.from("trk-b1", strings.Join(lines, "\n"))})
 		taken += len(s.p.inbox) - before
 		s.hear("trk-b1", "")
 	}
@@ -244,7 +262,83 @@ func TestAFloodOverABridgeIsDropped(t *testing.T) {
 	}
 	// A second later the bridge has a little of its budget again
 	s.now = s.now.Add(time.Second)
-	if !s.p.admit(asterisk.TextMessage{Endpoint: "trk-b1", Body: presenceHeader + "10000 free"}) {
+	if _, ok := s.p.admit(asterisk.TextMessage{Endpoint: "trk-b1", Body: s.from("trk-b1", "10000 free")}); !ok {
 		t.Error("the bridge stays shut after the flood")
+	}
+}
+
+// A state counts only when the server the bridge was paired with made it,
+// in every bridge mode (#2716): Asterisk knows two of the three by their
+// address alone.
+func TestAStateNeedsTheBridgesPassword(t *testing.T) {
+	const password = "password of b1"
+	for _, mode := range []string{ModeAccept, ModeRegister, ModeAddress} {
+		b := Bridge{ID: 1, Mode: mode, Enabled: true}
+		if mode != ModeAccept {
+			b.PeerServerID = "there"
+		}
+		s := newSide(t, b, Bridge{ID: 2, Mode: mode, Enabled: true})
+		s.p.round(context.Background())
+		at := s.now.UnixMilli()
+		busy := func() bool { return s.ast.DeviceState("bridge-b1-201") == asterisk.DeviceInUse }
+		good := sign(password, "there", at, "201 free")
+		refused := map[string]string{
+			"no proof":                  "neopbx-presence 1\n201 busy",
+			"an empty proof":            presenceHeader + "there 1 \n201 busy",
+			"another password":          sign("password of b2", "there", at, "201 busy"),
+			"no password":               sign("", "there", at, "201 busy"),
+			"changed on the way":        strings.Replace(good, "free", "busy", 1),
+			"its own text sent back":    sign(password, "here", at, "201 busy"),
+			"made too long ago":         sign(password, "there", at-presenceSkew.Milliseconds()-1000, "201 busy"),
+			"made in the future":        sign(password, "there", at+presenceSkew.Milliseconds()+1000, "201 busy"),
+			"a time that does not read": presenceHeader + "there now x\n201 busy",
+		}
+		if mode != ModeAccept {
+			refused["a third server"] = sign(password, "elsewhere", at, "201 busy")
+		}
+		for name, body := range refused {
+			if s.hear("trk-b1", body); busy() {
+				t.Errorf("%s: %s counts", mode, name)
+			}
+		}
+		text := sign(password, "there", at, "201 busy")
+		if s.hear("trk-b1", text); !busy() {
+			t.Errorf("%s: the other server's own text does not count", mode)
+		}
+		s.hear("trk-b1", sign(password, "there", at+1, "201 free"))
+		if s.hear("trk-b1", text); busy() {
+			t.Errorf("%s: a copy of an old text counts", mode)
+		}
+	}
+	// The network brings a text late: it counts once, for the numbers no
+	// later text named, and not when it is much older
+	s := newSide(t, Bridge{ID: 1, Enabled: true})
+	s.p.round(context.Background())
+	at := s.now.UnixMilli()
+	late := sign(password, "there", at+1, "201 busy\n202 busy")
+	s.hear("trk-b1", sign(password, "there", at+2, "202 free"))
+	s.hear("trk-b1", late)
+	if s.ast.DeviceState("bridge-b1-201") != asterisk.DeviceInUse || s.ast.DeviceState("bridge-b1-202") != asterisk.DeviceNotInUse {
+		t.Errorf("after a late text: 201 %s, 202 %s", s.ast.DeviceState("bridge-b1-201"), s.ast.DeviceState("bridge-b1-202"))
+	}
+	s.hear("trk-b1", sign(password, "there", at+3, "201 -"))
+	s.hear("trk-b1", late)
+	s.hear("trk-b1", sign(password, "there", at+2-presenceLate.Milliseconds(), "201 busy"))
+	if got := s.states(t); len(got) != 2 {
+		t.Errorf("a copy or a much older text counts: %v", got)
+	}
+	// A bridge without a password takes and sends nothing
+	s = newSide(t, Bridge{ID: 1, Mode: ModeAddress, Enabled: true, Inbound: true, SharePresence: true})
+	source := s.p.source
+	s.p.source = func(ctx context.Context) (Sharing, error) {
+		out, err := source(ctx)
+		out.Passwords = nil
+		return out, err
+	}
+	s.p.SetEntries(people())
+	s.p.round(context.Background())
+	s.hear("trk-b1", sign("", "there", s.now.UnixMilli(), "201 busy"))
+	if got := s.messages(t); len(got) != 0 || len(s.states(t)) != 1 {
+		t.Errorf("without a password: sent %q, states %v", got, s.states(t))
 	}
 }

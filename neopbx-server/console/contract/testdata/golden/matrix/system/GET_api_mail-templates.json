@@ -231,6 +231,12 @@
        },
        {
         "changed": 0,
+        "keys": 1,
+        "name": "recording_ready",
+        "subject": "A new recording is ready"
+       },
+       {
+        "changed": 0,
         "keys": 8,
         "name": "recording_storage",
         "subject": "Calls are no longer recorded"
@@ -310,7 +316,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 35
+      "total": 36
      },
      "success": true
     }

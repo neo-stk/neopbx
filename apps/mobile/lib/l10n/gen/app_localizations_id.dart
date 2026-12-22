@@ -70,13 +70,38 @@ class AppLocalizationsId extends AppLocalizations {
   String get callActionNotSent => 'Tidak berhasil. Server tidak dapat dihubungi.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name sedang sibuk';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name menolak';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name tidak menjawab';
+  }
+
+  @override
   String get callAddNow => 'Tambahkan ke panggilan';
 
   @override
   String get callAddPerson => 'Tambah orang';
 
   @override
+  String callAddRinging(String name) {
+    return 'Berdering di $name…';
+  }
+
+  @override
   String get callAddTitle => 'Tambahkan orang ke panggilan';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name tidak bisa dihubungi';
+  }
 
   @override
   String callAnd(String first, String second) {

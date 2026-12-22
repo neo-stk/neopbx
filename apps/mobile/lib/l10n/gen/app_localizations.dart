@@ -253,6 +253,24 @@ abstract class AppLocalizations {
   /// **'That didn\'t go through. The server cannot be reached.'**
   String get callActionNotSent;
 
+  /// Product key supervisor.live_add_busy
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is busy'**
+  String callAddBusy(String name);
+
+  /// Product key supervisor.live_add_declined
+  ///
+  /// In en, this message translates to:
+  /// **'{name} declined'**
+  String callAddDeclined(String name);
+
+  /// Product key supervisor.live_add_no_answer
+  ///
+  /// In en, this message translates to:
+  /// **'{name} did not answer'**
+  String callAddNoAnswer(String name);
+
   /// Product key mobile.call.add_now
   ///
   /// In en, this message translates to:
@@ -265,11 +283,23 @@ abstract class AppLocalizations {
   /// **'Add person'**
   String get callAddPerson;
 
+  /// Product key caller.add.ringing
+  ///
+  /// In en, this message translates to:
+  /// **'Ringing {name}…'**
+  String callAddRinging(String name);
+
   /// Product key mobile.call.add_title
   ///
   /// In en, this message translates to:
   /// **'Add a person to the call'**
   String get callAddTitle;
+
+  /// Product key supervisor.live_add_unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'{name} could not be reached'**
+  String callAddUnavailable(String name);
 
   /// Product key mobile.call.and
   ///

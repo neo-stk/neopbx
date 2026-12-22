@@ -72,6 +72,7 @@ export interface BoxValues {
 	name: string;
 	number: string;
 	max_messages: number;
+	dial_out: boolean;
 }
 
 export function boxValues(b: Box | null): BoxValues {
@@ -87,12 +88,13 @@ export function boxValues(b: Box | null): BoxValues {
 		mail_address: b?.mail_address ?? '',
 		name: b?.name ?? '',
 		number: b?.number ?? '',
-		max_messages: b?.max_messages ?? 0
+		max_messages: b?.max_messages ?? 0,
+		dial_out: b?.dial_out ?? false
 	};
 }
 
 /** The fields only voicemail.edit changes, and only on a shared box for name and number */
-export const ADMIN_FIELDS = ['name', 'number', 'max_messages'] as const;
+export const ADMIN_FIELDS = ['name', 'number', 'max_messages', 'dial_out'] as const;
 
 /** What a save of the box form sends: the changed fields, the name and number only for a shared box */
 export function boxChange(
@@ -126,6 +128,9 @@ export interface ServerValues {
 	callback_outside: boolean;
 	attach_max_mib: number;
 	default_delivery: Delivery;
+	archive_target_id: string;
+	archive_after_days: number;
+	archive_keep: boolean;
 }
 
 const MiB = 1 << 20;
@@ -145,7 +150,10 @@ export function serverValues(s: Settings | null): ServerValues {
 		callback: s?.callback ?? false,
 		callback_outside: s?.callback_outside ?? false,
 		attach_max_mib: Math.round((s?.attach_max_bytes ?? 10 * MiB) / MiB),
-		default_delivery: s?.default_delivery ?? 'notify'
+		default_delivery: s?.default_delivery ?? 'notify',
+		archive_target_id: s?.archive_target_id ?? '',
+		archive_after_days: s?.archive_after_days ?? 0,
+		archive_keep: s?.archive_keep ?? false
 	};
 }
 
@@ -194,6 +202,8 @@ export function serverProblem(values: ServerValues, field: string): string {
 				: 'api_errors.voicemail_quota_invalid';
 		case 'attach_max_mib':
 			return within(field, 0, 25) ? '' : 'api_errors.voicemail_attach_size_invalid';
+		case 'archive_after_days':
+			return within(field, 0, 3650) ? '' : 'api_errors.voicemail_archive_days_invalid';
 	}
 	return '';
 }

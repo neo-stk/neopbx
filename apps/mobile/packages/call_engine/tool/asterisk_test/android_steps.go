@@ -328,7 +328,8 @@ func (c *controlServer) incomingInBackground(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// dialFromB starts a call from phone B and returns when it is answered.
+// dialFromB starts a call from phone B. The channel tells when it is
+// answered, or why it is not.
 func (c *controlServer) dialFromB(target string) <-chan error {
 	done := make(chan error, 1)
 	c.mu.Lock()
@@ -343,6 +344,10 @@ func (c *controlServer) dialFromB(target string) <-chan error {
 			c.mu.Lock()
 			c.activeCallB = call
 			c.mu.Unlock()
+			// Dial returns at once: without this, a call the no-answer rule
+			// took away counted as answered and only its audio was missing
+			// (#1930).
+			err = call.WaitAnswered(dialCtx)
 		}
 		done <- err
 		close(done)

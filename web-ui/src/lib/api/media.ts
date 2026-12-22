@@ -275,7 +275,8 @@ export function setMusicDepartment(id: string, cls: string): Promise<MusicDepart
 export const CallHandling = v.object({
 	music_on_hold_class: v.string(),
 	transfer_ring_seconds: v.number(),
-	transfer_ring_back: v.boolean()
+	transfer_ring_back: v.boolean(),
+	dial_by_name_per_day: v.number()
 });
 export type CallHandling = v.InferOutput<typeof CallHandling>;
 

@@ -69,13 +69,38 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callActionNotSent => 'ดำเนินการไม่สำเร็จ ติดต่อเซิร์ฟเวอร์ไม่ได้';
 
   @override
+  String callAddBusy(String name) {
+    return '$name สายไม่ว่าง';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name ปฏิเสธสาย';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name ไม่รับสาย';
+  }
+
+  @override
   String get callAddNow => 'เพิ่มเข้าสาย';
 
   @override
   String get callAddPerson => 'เพิ่มคน';
 
   @override
+  String callAddRinging(String name) {
+    return 'กำลังเรียกที่ $name…';
+  }
+
+  @override
   String get callAddTitle => 'เพิ่มคนเข้าสาย';
+
+  @override
+  String callAddUnavailable(String name) {
+    return 'ติดต่อ $name ไม่ได้';
+  }
 
   @override
   String callAnd(String first, String second) {

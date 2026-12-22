@@ -78,10 +78,20 @@ as a member of a ring group ([ring-groups.md](ring-groups.md)) and as a person s
 call ([transfers.md](transfers.md)). A ring group still passes a member who is in a call. The mobile
 number follows the status as ever. After the ring time the no-answer rule takes the call as any other.
 
+A person who is on an emergency call themselves is not rung: while it goes on, every call to them, from
+outside or from a colleague, takes their busy rule, whatever their status says about a second call, and
+nobody can add them to one.
+Answering it would put the emergency call on hold. Everyone else rings.
+
 The catch: nobody can tell the emergency service from any other caller, so for that hour every
 outside call to the department, or to everyone, rings through do not disturb. Calls between
 colleagues do not. Queues keep to their agents' log-ins: do not disturb logs an agent out by default,
 and a logged-out agent is not rung for a call-back either ([queues.md](queues.md)).
+
+The web caller and the phone app learn of such a call from `may_be_callback` of `GET /api/me/calls`:
+**Transfer** and **Add person** then let people pick a colleague in do not disturb. Send now hands the call
+over and Add to call goes through `POST /api/calls/{id}/add`, so the phone system rings the colleague for the
+outside call. **Ask first** stays off for them: it is a call between colleagues, which do not disturb refuses.
 
 A target is a destination `{kind, id}`. The kinds are those of `calling.Kinds` (now `extension`),
 and three this part adds:
@@ -121,12 +131,15 @@ are gone later, an exception that follows them takes no call.
 With `rebound` the extension rings when nobody answers where the exception sent the call: by its status
 and rules of then, past the exceptions, and before voicemail. When the one it went to sent it on with a
 rebound too, their extension rings first. A person who answers, a transfer and a parked call
-end it.
+end it; a server restart does not.
 
 A destination is any place of the phone system: `GET /api/extensions/{id}/forwarding/targets` lists the
 queues, ring groups, IVR menus, call flows, fax boxes and other numbers for whoever may change the
 extension's rules. A rule that newly names one the list does not offer is refused
-(`forward_target_invalid`); one the rules had already stays.
+(`forward_target_invalid`); one the rules had already stays. The same holds for a person and a mailbox:
+the account names people of the departments that list covers and its own extension, and besides the
+mailboxes there those it reads (`voicemail.view`, `voicemail.edit`, its own, a shared one it is a member
+of).
 
 ### The status by office hours
 
@@ -150,12 +163,13 @@ call reaches an extension (a dialled number, a DID, an inbound rule, a trunk's d
 forward) rings it by its status:
 
 A call that may be the emergency service calling back skips steps 1 and 3 and rings the devices in step 4
-whatever the status says.
+whatever the status says, except for a person who is on the emergency call.
 
 1. The exceptions, in order. The first that matches forwards the call (segment `forward`, result
    `exception`); with `rebound` the call comes back when nobody answers there.
 2. The status now (a temporary status that ended counts as its successor) and its profile.
-3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule.
+3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule. A
+   call for a person on an emergency call always takes it.
 4. The devices that are online ring for the status's time, and the mobile with them when
    `ring_mobile` is on. A segment `ring` opens for the extension.
 5. The first device or the mobile to answer takes the call; the others stop.
@@ -276,7 +290,7 @@ An extension the account may not see answers 404; one it sees but may not change
 change writes an audit entry: `extension.status_changed`, `extension.forwarding_updated`,
 `extension.forward_exception_created`, `_updated`, `_deleted`,
 `extension.status_schedule_created`, `_deleted`, `settings.feature_code_updated`,
-`settings.status_names_updated`. A change by dial code, schedule, office hours or expiry is written by the system
+`settings.status_names_updated`. A change by dial code, in the voicemail menu, by schedule, office hours or expiry is written by the system
 with `by` in its details.
 
 The command line has the groups `statuses`, `forwarding` and `dial-codes`:
