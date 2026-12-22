@@ -727,7 +727,8 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	}
 	for _, rule := range outbound {
 		er := engine.OutboundRule{ID: idText(rule.ID), Prefix: rule.Prefix, MinLength: rule.MinLength, MaxLength: rule.MaxLength,
-			Extensions: rule.Extensions, StripDigits: rule.StripDigits, Prepend: rule.Prepend, TrunkIDs: rule.TrunkIDs}
+			Extensions: rule.Extensions, StripDigits: rule.StripDigits, Prepend: rule.Prepend, TrunkIDs: rule.TrunkIDs,
+			Shown: rule.engineShown(), CallerID: rule.CallerID}
 		if rule.DepartmentID != nil {
 			er.DepartmentID = idText(*rule.DepartmentID)
 		}

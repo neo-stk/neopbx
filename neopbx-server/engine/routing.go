@@ -164,6 +164,48 @@ type OutboundRule struct {
 	Prepend     string
 	// TrunkIDs are tried in order.
 	TrunkIDs []string
+	// Shown is what the calls the rule takes show (#346): ShownExtension,
+	// ShownMain or ShownNumber. CallerID is the number (E.164) of
+	// ShownNumber.
+	Shown    string
+	CallerID string
+}
+
+// What the calls of an outbound rule show (OutboundRule.Shown). An
+// emergency call and a help line never follow it.
+const (
+	// ShownExtension: the extension's own number where the line has it,
+	// else the line's main number, as without a rule.
+	ShownExtension = ""
+	// ShownMain: the main number of the line that takes the call.
+	ShownMain = "main"
+	// ShownNumber: the rule's own number on the line that has it, the main
+	// number of any other line.
+	ShownNumber = "number"
+)
+
+// shownNumber is the number (E.164) a call of u that the rule takes shows
+// on the line t: always one of the line's own. A number of another
+// department or company (ownsNumber) is not shown for a caller it does not
+// belong to, except by a server's rule where all departments are one
+// company; the line's main number goes out instead.
+func (r *Routing) shownNumber(rule OutboundRule, t Trunk, u Extension) string {
+	switch rule.Shown {
+	case ShownMain:
+		return t.MainNumber
+	case ShownNumber:
+		if t.HasNumber(rule.CallerID) && (rule.DepartmentID == "" && !r.MultiCompany || r.ownsNumber(t, rule.CallerID, u.DepartmentID)) {
+			return rule.CallerID
+		}
+		return t.MainNumber
+	}
+	return presentedNumber(t, u)
+}
+
+// HasNumber reports whether n (E.164) is one of the line's own numbers: its
+// main number or a DID on it.
+func (t Trunk) HasNumber(n string) bool {
+	return n != "" && (n == t.MainNumber || slices.Contains(t.Numbers, n))
 }
 
 // Block is a blocked number or pattern.

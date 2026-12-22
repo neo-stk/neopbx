@@ -14,7 +14,7 @@
 # call (each case brings its own phone system), "slow" the five call tests
 # that took a third of the package's time (the connection tests against the
 # carrier simulator and the real network, the slow provider, the incoming
-# paths), "restart" the tests of calls that go on across a server restart
+# paths) and the session timers' test, which waits 65 seconds, "restart" the tests of calls that go on across a server restart
 # (every test in calls/adopt_test.go, each with a second engine start).
 # "rest-1" and "rest-2" run everything else: the calls package's other
 # tests in two halves, by the last byte of the MD5 of each test's name (read
@@ -38,7 +38,7 @@ export NEOPBX_ASTERISK_IMAGE=${NEOPBX_ASTERISK_IMAGE:-neopbx-asterisk:dev}
 go=${GO:-go}
 part=${CALLS_PART:-}
 tryout='^TestTheTryOutTakesTheWayARealCallTakes$'
-slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying|TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister|TestAnExplicitUnregisterCancelsTheDeferredSignIn|TestChangingThePasswordWhileTheUnregisterWaits|TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider)$'
+slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying|TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister|TestAnExplicitUnregisterCancelsTheDeferredSignIn|TestChangingThePasswordWhileTheUnregisterWaits|TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider|TestSessionTimersKeepACallUp)$'
 # Every test calls/adopt_test.go defines, so a new one there is in the part
 restart="^($(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' calls/adopt_test.go | paste -sd '|'))\$"
 # A part has 12 of the step's 15 minutes per test binary; "$@" may say

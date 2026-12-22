@@ -23,6 +23,10 @@ type natPeer struct {
 	front net.PacketConn // gets the INVITE and sends everything the peer sends
 	back  net.PacketConn // the Contact: gets every request inside the call
 	rtp   net.PacketConn // the address in the SDP; nobody reads it
+	// agreeTimer is the Session-Expires header of its answers.
+	agreeTimer string
+	// reliable is the RSeq of its answers; set, it asks for a PRACK.
+	reliable string
 }
 
 func newNATPeer(t *testing.T) *natPeer {
@@ -95,7 +99,46 @@ func (p *natPeer) answer(conn net.PacketConn, req *sip.Request, from string, cod
 	if sdp != "" {
 		res.AppendHeader(sip.NewHeader("Content-Type", "application/sdp"))
 	}
+	if p.reliable != "" {
+		res.AppendHeader(sip.NewHeader("Require", "100rel"))
+		res.AppendHeader(sip.NewHeader("RSeq", p.reliable))
+	}
+	if p.agreeTimer != "" {
+		res.AppendHeader(sip.NewHeader("Session-Expires", p.agreeTimer))
+	}
 	p.send(conn, res, from)
+}
+
+// rtpFrom sends the phone that sent the INVITE a second of RTP from conn, as
+// a NAT makes it, and tells whether the phone's RTP came back to conn.
+func (p *natPeer) rtpFrom(conn net.PacketConn, invite *sip.Request) bool {
+	p.t.Helper()
+	var to int
+	for _, line := range strings.Split(string(invite.Body()), "\n") {
+		if _, err := fmt.Sscanf(line, "m=audio %d ", &to); err == nil {
+			break
+		}
+	}
+	pkt := make([]byte, 12+160)
+	pkt[0], pkt[11] = 0x80, 1
+	buf := make([]byte, 2048)
+	for i := range 50 {
+		pkt[3], pkt[7] = byte(i), byte(i)
+		if _, err := conn.WriteTo(pkt, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: to}); err != nil {
+			p.t.Fatal(err)
+		}
+		_ = conn.SetReadDeadline(time.Now().Add(20 * time.Millisecond))
+		for {
+			n, from, err := conn.ReadFrom(buf)
+			if err != nil {
+				break
+			}
+			if n == 172 && buf[0] == 0x80 && from.(*net.UDPAddr).Port == to {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (p *natPeer) sdp(dir string) string {

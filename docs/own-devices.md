@@ -147,6 +147,20 @@ mobile number of their forwarding settings:
   `device_offline` (409), `call_not_found` (404), `device_not_found` (404). Desk phones and the web
   caller keep directed pickup as before.
 
+### From a desk phone
+
+The dial code `*88` (`call.take`, [forwarding.md](forwarding.md#dial-codes)) takes the person's own answered call from another of
+their devices to the phone that dials it (#678). The phone's call takes the old device's place at once
+(`engine/take.go`), with the same steps as an answered move below, so nothing rings and the other
+party hears no music. With several calls the one that talks comes over before one the other phone
+holds, and among those the one answered last. Only calls of the extension the phone belongs to
+count, never a colleague's, one that still rings, or one the extension listens to. Without such a call
+the phone's call ends with `nothing_to_pick_up`. An emergency call is taken like any other. When a take
+fails, the call stays on the device it is on.
+
+An installation where another code starts `*88` (an administrator's `*8`) has the code switched off, as
+`#88#`, until someone gives it one that fits.
+
 ### The engine's steps
 
 1. The engine finds the person's leg in the call: a party of an answered call on a device of their
@@ -235,10 +249,7 @@ journal has the outcome.
 | `forwarding/engine_test.go` | a decline on one device stops the others and the mobile, and the busy rule takes the call |
 | `recording/move_test.go`, `monitor/monitor_test.go`, `queues/move_test.go` | one recording in stereo and mixed, the pause kept, listening follows, the queue's numbers |
 | `console/own_devices_routes_test.go` | the routes through the whole server with the engine on the fake Asterisk |
+| `engine/take_test.go`, `calls/take_test.go` | the dial code: callee and caller, with a phone's send key, nobody else's call, the talking call of two, an emergency call and a take that fails; on the real Asterisk with audio both ways |
 | `calls/move_test.go` | through the real Asterisk with audio checked both ways before and after: internal, inbound and outbound trunk calls, a queue call, a recorded call read back from the file, and the Reason other devices get |
 | `web-ui/e2e/calls/devices.spec.ts` | in Chromium against the real Asterisk: two browsers ring, the other stops as answered elsewhere, a decline in one, Move this call and Take it here with audio |
 | `web-ui/e2e/webcaller/devices.spec.ts` | Your devices and the line about a call on another device against seeded servers |
-
-## Not built yet
-
-- A take from a desk phone (a dial code) is not built; desk phones can be the target of a move.

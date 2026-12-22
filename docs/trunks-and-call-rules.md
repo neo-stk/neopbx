@@ -79,7 +79,9 @@ once it reserves numbers.
   other conditions and what it does to the number below. The order changes by dragging a rule or with its
   arrow buttons; the buttons keep the keyboard focus on the moved rule and a status line says
   where it went. `PUT /api/outbound-rules/order` takes the ids of every rule the person sees; an
-  order made from an old list is refused (`rule_order_stale`) and the list loads again. **Try a
+  order made from an old list is refused (`rule_order_stale`) and the list loads again. The sheet
+  picks the trunks and bridges the rule tries, up to five, and **Number shown**: the extension's
+  number, the trunk's main number, or one of the trunks' numbers ([calling.md](calling.md)). **Try a
   number** runs the engine's dry run for an extension and a number and shows the decision, the
   rule, and each trunk with the number and caller ID it would send or why it is skipped. A number
   with a bridge's prefix shows that it goes across the bridge ([bridges.md](bridges.md)).

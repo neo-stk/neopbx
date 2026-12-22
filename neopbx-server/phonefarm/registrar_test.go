@@ -34,6 +34,8 @@ type testRegistrar struct {
 	closed   bool // set before cleanup waits for wg
 	lastUA   string
 	subTags  []string // the To tag of each SUBSCRIBE, "" for a new one
+	grant    int      // the longest lifetime granted in seconds, 0 for any
+	regs     int      // accepted REGISTERs
 }
 
 // NewTestRegistrar starts a registrar for the self-tests. The external
@@ -144,7 +146,9 @@ func (r *testRegistrar) handleRegister(req *sip.Request, tx sip.ServerTransactio
 	if h := req.GetHeader("Expires"); h != nil {
 		expires, _ = strconv.Atoi(h.Value())
 	}
+	expires = r.granted(expires)
 	r.mu.Lock()
+	r.regs++
 	if expires == 0 {
 		delete(r.bindings, user)
 	} else if c := req.Contact(); c != nil {
@@ -153,9 +157,36 @@ func (r *testRegistrar) handleRegister(req *sip.Request, tx sip.ServerTransactio
 	r.mu.Unlock()
 	res := sip.NewResponseFromRequest(req, 200, "OK", nil)
 	if c := req.Contact(); c != nil {
-		res.AppendHeader(c)
+		granted := *c
+		granted.Params = sip.NewParams()
+		granted.Params.Add("expires", strconv.Itoa(expires))
+		res.AppendHeader(&granted)
 	}
 	_ = tx.Respond(res)
+}
+
+// GrantAtMost makes the registrar grant registrations and subscriptions for
+// at most that many seconds.
+func (r *testRegistrar) GrantAtMost(seconds int) {
+	r.mu.Lock()
+	r.grant = seconds
+	r.mu.Unlock()
+}
+
+func (r *testRegistrar) granted(asked int) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.grant > 0 {
+		return min(asked, r.grant)
+	}
+	return asked
+}
+
+// Registers counts the accepted REGISTER requests.
+func (r *testRegistrar) Registers() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.regs
 }
 
 // ChallengeWith sets the digest algorithm of the registrar's challenges,
@@ -204,6 +235,7 @@ func (r *testRegistrar) handleSubscribe(req *sip.Request, tx sip.ServerTransacti
 	if h := req.GetHeader("Expires"); h != nil {
 		expires, _ = strconv.Atoi(h.Value())
 	}
+	expires = r.granted(expires)
 	res := sip.NewResponseFromRequest(req, 200, "OK", nil)
 	tag := "reg" + strconv.Itoa(int(time.Now().UnixNano()%1e6))
 	if t, ok := req.To().Params.Get("tag"); ok {

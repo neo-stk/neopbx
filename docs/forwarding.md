@@ -152,6 +152,8 @@ number and a number with the anonymous prefix are never dial codes.
 | `*10*` | `park.retrieve`: takes a parked call ([parking.md](parking.md)) |
 | `*77*` | `hotdesk`: logs in at a shared phone or out ([hot-desking.md](hot-desking.md)) |
 | `*97` | `voicemail.menu`: the dial-in menu of voicemail ([voicemail.md](voicemail.md)) |
+| `*88` | `call.take`: brings the person's own call from another of their devices to the phone that dials it ([own-devices.md](own-devices.md#from-a-desk-phone)); the engine runs it itself |
+| `*80`, `*81`, `*82` | `monitor.listen`, `monitor.whisper`, `monitor.barge`: followed by an extension's number ([supervisor.md](supervisor.md)) |
 | `*4` | `voicemail.leave`: followed by an extension's or a shared box's number, leaves a message there without ringing |
 | `*90` | `intercom`: followed by an extension's or a paging group's number, calls it over intercom ([ring-groups.md](ring-groups.md#intercom)) |
 | `*51*` | `officehours.open`: followed by a schedule's code, opens its office hours ([office-hours.md](office-hours.md)) |

@@ -440,7 +440,7 @@ func (c *Call) moveEvent(leg *Leg, ev asterisk.Event) {
 	if !leg.Gone {
 		return
 	}
-	if m.req.Number != "" && leg.State != LegUp && failover(leg.Cause, leg.DialStatus) {
+	if m.req.Number != "" && leg.State != LegUp && leg.Failover() {
 		if c.dialMoveTrunk(m) == "" {
 			return
 		}

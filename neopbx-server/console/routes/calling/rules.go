@@ -252,6 +252,8 @@ type outboundFields struct {
 	StripDigits  *int      `json:"strip_digits"`
 	Prepend      *string   `json:"prepend"`
 	TrunkIDs     *[]string `json:"trunk_ids"`
+	Shows        *string   `json:"shows"`
+	CallerID     *string   `json:"caller_id"`
 }
 
 // apply puts the fields onto x; an empty department_id makes the rule the
@@ -295,6 +297,15 @@ func (f outboundFields) apply(x *calling.OutboundRule) error {
 	if f.TrunkIDs != nil {
 		x.TrunkIDs = *f.TrunkIDs
 	}
+	if f.Shows != nil {
+		x.Shows = *f.Shows
+		if x.Shows != calling.ShowsNumber && f.CallerID == nil {
+			x.CallerID = ""
+		}
+	}
+	if f.CallerID != nil {
+		x.CallerID = *f.CallerID
+	}
 	return nil
 }
 
@@ -310,7 +321,7 @@ func (h *handlers) createOutbound(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	x := calling.OutboundRule{TrunkIDs: []string{}}
+	x := calling.OutboundRule{TrunkIDs: []string{}, Shows: calling.ShowsExtension}
 	if err := in.apply(&x); err != nil {
 		problem(w, r, err)
 		return
@@ -435,6 +446,9 @@ type dryRunTrunk struct {
 	// as lines.EmergencyHop says it: "after", "first" (emergency calls,
 	// while the line runs on it) or left out for a line without one.
 	SecondServer string `json:"second_server,omitempty"`
+	// Bridge marks a bridge: the other phone system places the call and
+	// shows a number of its own.
+	Bridge bool `json:"bridge,omitempty"`
 }
 
 // onSecond reports a line that runs on its second server, from the phone
@@ -547,10 +561,10 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 	}
 	out := dryRunAnswer{Kind: string(d.Kind), Dialled: d.Dialled, Number: d.Number, Emergency: d.Kind == engine.DecideEmergency,
 		Anonymous: d.Anonymous, RuleID: d.RuleID, Trunks: []dryRunTrunk{}, PassedRules: []dryRunPassedRule{}}
-	// Outbound rules cannot name a bridge: a bridge among the trunks
-	// means the number went to the bridge by its prefix.
+	// A bridge among the trunks without a rule means the number went to
+	// the bridge by its prefix.
 	for _, candidate := range d.Trunks {
-		if t, ok := routing.Trunks[candidate.TrunkID]; ok && t.Bridge != nil && !out.Emergency {
+		if t, ok := routing.Trunks[candidate.TrunkID]; ok && t.Bridge != nil && d.RuleID == "" {
 			out.Bridge = true
 		}
 	}
@@ -577,7 +591,7 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 			if trunk, found := routing.Trunks[candidate.TrunkID]; found && live.AccessToTrunk(trunk, routing.MultiCompany).VisibleTo(grants, "trunk.view") {
 				row.TrunkID, row.TrunkName, row.Number = candidate.TrunkID, trunk.Name, candidate.Number
 				row.CallerID, row.CallerIDE164 = candidate.CallerID, candidate.CallerIDE164
-				row.CarriesCallerID = !trunk.HidesCallerID
+				row.CarriesCallerID, row.Bridge = !trunk.HidesCallerID, trunk.Bridge != nil
 				// An outside call tries the second server after the line;
 				// an emergency call first while the line runs on it
 				var on func(string) bool

@@ -19,8 +19,8 @@ func openFiles(t *testing.T) int {
 	return len(entries)
 }
 
-// TestNoLeaks runs a farm through calls, hold, DTMF, a transfer, TCP and a
-// registration, lets it clean up, and checks that every goroutine and
+// TestNoLeaks runs a farm through calls, hold, DTMF, a transfer, TCP,
+// WebSocket, DTLS-SRTP and a registration, lets it clean up, and checks that every goroutine and
 // socket it started is gone. It does not run in parallel, so nothing else
 // starts goroutines meanwhile.
 func TestNoLeaks(t *testing.T) {
@@ -65,6 +65,10 @@ func TestNoLeaks(t *testing.T) {
 		w1, w2 := fw.Phone("walter"), fw.Phone("wanda")
 		wo, _ := connect(t, ctx, w1, w2)
 		must(t, wo.HearsOnly(ctx, w2.Tone()))
+
+		d1, d2 := fw.Phone("dora", webRTC(t)), fw.Phone("dirk", webRTC(t))
+		do, _ := connect(t, ctx, d1, d2)
+		must(t, do.HearsOnly(ctx, d2.Tone()))
 	})
 
 	deadline := time.Now().Add(10 * time.Second)

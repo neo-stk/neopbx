@@ -192,6 +192,26 @@ func TestDryRunShowsTheRuleTrunkAndCallerID(t *testing.T) {
 			first["caller_id"] != "03023125001" || first["caller_id_e164"] != "+493023125001" || first["skipped"] != "" {
 			t.Fatalf("dry run %v", got)
 		}
+		// The rule sets the number its calls show, one of its lines' (#346)
+		rule := owner.do("GET", "/api/outbound-rules", nil).want(t, 200, "rules").data()["items"].([]any)[0].(map[string]any)["id"].(string)
+		shows := func(body map[string]any) string {
+			t.Helper()
+			owner.do("PATCH", "/api/outbound-rules/"+rule, body).want(t, 200, "rule shows")
+			d := owner.do("POST", "/api/outbound-rules/dry-run", map[string]any{"extension_id": ext, "number": "040 66969123"}).want(t, 200, "dry run").data()
+			return d["trunks"].([]any)[0].(map[string]any)["caller_id_e164"].(string)
+		}
+		if got := shows(map[string]any{"shows": "main"}); got != "+493023125000" {
+			t.Errorf("a rule with the main number shows %s", got)
+		}
+		if a := owner.do("PATCH", "/api/outbound-rules/"+rule, map[string]any{"shows": "number", "caller_id": "+493023125777"}); a.code() != "rule_caller_id_invalid" {
+			t.Errorf("a number of no line: %s", a.raw)
+		}
+		if got := shows(map[string]any{"shows": "number", "caller_id": "+493023125000"}); got != "+493023125000" {
+			t.Errorf("a rule with a number shows %s", got)
+		}
+		if got := shows(map[string]any{"shows": "extension"}); got != "+493023125001" {
+			t.Errorf("a rule back to the extension's number shows %s", got)
+		}
 		owner.do("POST", "/api/blocked-numbers", map[string]any{"pattern": "+494066969*", "direction": "outbound"}).want(t, 201, "block")
 		if got := owner.do("POST", "/api/outbound-rules/dry-run", map[string]any{"extension_id": ext, "number": "040 66969123"}).want(t, 200, "blocked").data(); got["kind"] != "blocked" {
 			t.Fatalf("a blocked number: %v", got)

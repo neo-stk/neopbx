@@ -141,3 +141,62 @@ func TestDryRunShowsABridgeCall(t *testing.T) {
 		}
 	})
 }
+
+// An outbound rule names a bridge (#443): the dry run shows it as the way
+// out, a deleted bridge leaves the rules, and a department role names only
+// one its people may call across. Whether the other side may call out over
+// this server's lines is off until a system role turns it on, and the audit
+// log says so.
+func TestAnOutboundRuleNamesABridge(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		main := defaultDepartment(t, owner)
+		bridge := func(name, dept string) string {
+			return owner.do("POST", "/api/bridges", map[string]any{"name": name, "department_id": dept}).want(t, 201, name).data()["id"].(string)
+		}
+		all, theirs, ours := bridge("Hamburg office", ""), bridge("Head office", main), bridge("Sales link", sales)
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Anna"}).want(t, 201, "extension").data()["id"].(string)
+		rule := owner.do("POST", "/api/outbound-rules", map[string]any{"name": "Out", "trunk_ids": []string{"b" + all, "b" + theirs}}).want(t, 201, "rule").data()["id"].(string)
+		got := owner.do("POST", "/api/outbound-rules/dry-run", map[string]any{"extension_id": ext, "number": "040 66969123"}).want(t, 200, "dry run").data()
+		first := got["trunks"].([]any)[0].(map[string]any)
+		if got["kind"] != "outbound" || got["bridge"] != false || first["trunk_id"] != "b"+all || first["bridge"] != true ||
+			first["number"] != "+494066969123" {
+			t.Fatalf("dry run %v", got)
+		}
+		if got := owner.do("POST", "/api/outbound-rules/dry-run", map[string]any{"extension_id": ext, "number": "116117"}).want(t, 200, "help line").data(); got["kind"] != "no_route" ||
+			got["trunks"].([]any)[0].(map[string]any)["skipped"] != "help_line" {
+			t.Errorf("a help line: %v", got)
+		}
+		owner.do("DELETE", "/api/bridges/"+all, nil).want(t, 200, "delete")
+		if r := owner.do("GET", "/api/outbound-rules/"+rule, nil).want(t, 200, "rule").data()["trunk_ids"].([]any); len(r) != 1 || r[0] != "b"+theirs {
+			t.Errorf("after the delete the rule names %v", r)
+		}
+		if r := owner.do("POST", "/api/outbound-rules", map[string]any{"name": "Gone", "trunk_ids": []string{"b" + all}}); r.status != 404 || r.code() != "trunk_not_found" {
+			t.Errorf("a bridge that is gone: %d %s", r.status, r.raw)
+		}
+
+		s.addUser(owner, "gina", sales, "group_admin")
+		gina := s.login("gina", "gina-password", "192.0.2.171")
+		own := map[string]any{"name": "Sales out", "department_id": sales, "trunk_ids": []string{"b" + ours}}
+		gina.do("POST", "/api/outbound-rules", own).want(t, 201, "a rule of Sales over its bridge")
+		own["trunk_ids"] = []string{"b" + theirs}
+		if r := gina.do("POST", "/api/outbound-rules", own); r.status != 400 || r.code() != "trunk_not_assigned" {
+			t.Errorf("a rule of Sales over another department's bridge: %d %s", r.status, r.raw)
+		}
+
+		if b := owner.do("GET", "/api/bridges/"+ours, nil).want(t, 200, "bridge").data(); b["outside_calls"] != false {
+			t.Errorf("a new bridge lets the other side call out: %v", b)
+		}
+		if r := gina.do("PATCH", "/api/bridges/"+ours, map[string]any{"outside_calls": true}); r.status != 403 {
+			t.Errorf("a department role let the other side call out: %d %s", r.status, r.raw)
+		}
+		if b := owner.do("PATCH", "/api/bridges/"+ours, map[string]any{"outside_calls": true}).want(t, 200, "on").data(); b["outside_calls"] != true {
+			t.Errorf("turned on: %v", b)
+		}
+		if raw := string(owner.do("GET", "/api/audit-log?limit=5", nil).want(t, 200, "audit").raw); !strings.Contains(raw, "outside_calls") {
+			t.Errorf("no audit entry names the change: %s", raw)
+		}
+	})
+}

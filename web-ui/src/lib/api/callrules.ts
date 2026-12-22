@@ -64,6 +64,9 @@ export const OutboundRule = v.object({
 	strip_digits: v.number(),
 	prepend: v.string(),
 	trunk_ids: v.array(v.string()),
+	/** What the rule's calls show; caller_id is the number of `number` */
+	shows: v.picklist(['extension', 'main', 'number']),
+	caller_id: v.string(),
 	created_at: v.string(),
 	updated_at: v.string()
 });
@@ -89,6 +92,8 @@ export interface OutboundFields {
 	strip_digits?: number;
 	prepend?: string;
 	trunk_ids?: string[];
+	shows?: OutboundRule['shows'];
+	caller_id?: string;
 }
 
 export function createOutboundRule(body: OutboundFields): Promise<OutboundRule> {
@@ -131,7 +136,9 @@ export const DryRunTrunk = v.object({
 	/** An emergency call's line with outgoing calls off, tried after every line with them on */
 	outgoing_off: v.optional(v.boolean()),
 	/** after: the line's second server right after it; first: first while the line runs on it */
-	second_server: v.optional(v.picklist(['after', 'first']))
+	second_server: v.optional(v.picklist(['after', 'first'])),
+	/** A bridge: the other phone system places the call and shows a number of its own */
+	bridge: v.optional(v.boolean())
 });
 export type DryRunTrunk = v.InferOutput<typeof DryRunTrunk>;
 

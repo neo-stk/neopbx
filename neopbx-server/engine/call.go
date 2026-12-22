@@ -86,9 +86,12 @@ type Leg struct {
 	anonymous bool
 	e164      string
 	mobileOf  Extension
-	call      *Call
-	bridge    asterisk.BridgeID
-	index     int // position in the call record's Legs
+	// outsideOverBridge marks a leg that asks another server to place an
+	// outside call (Failover).
+	outsideOverBridge bool
+	call              *Call
+	bridge            asterisk.BridgeID
+	index             int // position in the call record's Legs
 	// onTrunk counts the leg against its trunk's call limit, and against
 	// trunkDept's share of the trunk, while it is not gone
 	// (Engine.trunkCalls).
@@ -567,6 +570,10 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	pcancel()
 	if pickup {
 		e.pickup(c, from, ch.Dialplan.Extension, strings.TrimPrefix(ch.Dialplan.Extension, code))
+		return
+	}
+	if e.dialsTake(ch.Dialplan.Extension, from, dev) {
+		e.takeOwnCall(c, from, ch.Dialplan.Extension)
 		return
 	}
 	c.publish(LiveCallStarted)

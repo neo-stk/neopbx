@@ -446,6 +446,19 @@ func TestCodecs(t *testing.T) {
 	must(t, out.HearsOnly(ctx, frank.Tone()))
 	must(t, in.HearsOnly(ctx, erin.Tone()))
 
+	olga := f.Phone("olga", phonefarm.Codecs(phonefarm.Opus, phonefarm.PCMU))
+	oscar := f.Phone("oscar", phonefarm.Codecs(phonefarm.Opus))
+	out, in = connect(t, ctx, olga, oscar)
+	must(t, out.HearsOnly(ctx, oscar.Tone()))
+	must(t, in.HearsOnly(ctx, olga.Tone()))
+	// Keys go out on Opus's clock, and the stream goes on after them.
+	must(t, out.SendDTMF(ctx, "42#"))
+	must(t, in.WaitDTMF(ctx, "42#"))
+	must(t, in.HearsOnly(ctx, olga.Tone()))
+	if log := oscar.Log(); !strings.Contains(log, "opus/48000/2") || !strings.Contains(log, "media: opus/111") {
+		t.Error("oscar did not speak Opus")
+	}
+
 	carol := f.Phone("carol", phonefarm.Codecs(phonefarm.PCMU))
 	dave := f.Phone("dave", phonefarm.Codecs(phonefarm.PCMA))
 	c, err := carol.Dial(ctx, dave.URI())

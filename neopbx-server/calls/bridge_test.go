@@ -43,10 +43,20 @@ func startBridged(t *testing.T) (hamburg, berlin *calls.PBX) {
 // startBridgedWith is startBridged with more for Hamburg's setup.
 func startBridgedWith(t *testing.T, more func(*calls.Setup)) (hamburg, berlin *calls.PBX) {
 	t.Helper()
+	return startBridgedAs(t, nil, more, nil)
+}
+
+// startBridgedAs is startBridgedWith with changes to Hamburg's bridge and
+// more for Berlin's setup.
+func startBridgedAs(t *testing.T, change func(*bridges.Bridge), more, moreBerlin func(*calls.Setup)) (hamburg, berlin *calls.PBX) {
+	t.Helper()
 	// Hamburg's bridge as its admin makes it: the other server registers
 	// here, people in Hamburg dial 8 before a Berlin number.
 	master := bridges.Bridge{ID: 1, Name: "Berlin office", Mode: bridges.ModeAccept, Prefix: "8", Transport: "udp",
 		Codecs: []string{"alaw", "ulaw"}, Enabled: true, Inbound: true, Outbound: true}
+	if change != nil {
+		change(&master)
+	}
 	setup := calls.Setup{
 		Extensions: []calls.Extension{{ID: "hanna", Number: "201", Name: "Hanna Hamburg", Devices: []calls.Device{{ID: "h1"}}}},
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
@@ -67,7 +77,7 @@ func startBridgedWith(t *testing.T, more func(*calls.Setup)) (hamburg, berlin *c
 	slave, password, err := bridges.FromCode(decoded, "berlin")
 	must(t, err)
 	slave.ID, slave.Prefix, slave.Codecs, slave.Name = 1, "9", []string{"alaw", "ulaw"}, "Hamburg office"
-	berlin = calls.Start(t, calls.Setup{
+	setup = calls.Setup{
 		Extensions: []calls.Extension{{ID: "bernd", Number: "301", Name: "Bernd Berlin", Devices: []calls.Device{{ID: "b1"}}}},
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
 			cfg.Trunks = append(cfg.Trunks, bridges.TrunkConfig(slave, password))
@@ -75,7 +85,11 @@ func startBridgedWith(t *testing.T, more func(*calls.Setup)) (hamburg, berlin *c
 		},
 		Routing: bridgeRouting(slave, "berlin"),
 		Peers:   []string{hamburg.Asterisk.IP},
-	})
+	}
+	if moreBerlin != nil {
+		moreBerlin(&setup)
+	}
+	berlin = calls.Start(t, setup)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	// Berlin registers one to ten seconds after its Asterisk started.
