@@ -93,6 +93,7 @@ function sampleCall(overrides: Partial<Call> = {}): Call {
 		trunk_name: 'Main line',
 		did: '+493023125100',
 		outbound_rule_id: '',
+		inbound_rule_id: '',
 		caller_id_received: '+493023125417',
 		caller_id_presented: '',
 		anonymous: false,

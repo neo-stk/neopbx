@@ -5,7 +5,7 @@
  */
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { EventPage, LogSettings } from '../../../src/lib/api/logs.ts';
+import { CallRecordOutput, EventPage, LogSettings } from '../../../src/lib/api/logs.ts';
 import {
 	ReportDefinitionPage,
 	ReportFilters,
@@ -26,7 +26,8 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['schedules', 'get', '/api/report-schedules', ReportSchedulePage],
 	['runs', 'get', '/api/report-schedules/{id}/runs', ReportRunPage],
 	['events', 'get', '/api/event-log', EventPage],
-	['log-settings', 'get', '/api/settings/logs', LogSettings]
+	['log-settings', 'get', '/api/settings/logs', LogSettings],
+	['call-records', 'get', '/api/settings/call-records', CallRecordOutput]
 ];
 
 describe('the fixtures of the reports pages', () => {

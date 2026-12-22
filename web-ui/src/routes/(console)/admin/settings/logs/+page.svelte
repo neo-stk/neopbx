@@ -3,7 +3,8 @@
   changed what) or the event log (log.view, what the server did), one at a
   time with a switch between them when the person may read both
   (?log=events), and how long the logs are kept under More (log.view;
-  saving needs server.config). Each list keeps its filters in the address.
+  saving needs server.config), and the call record output (server.config).
+  Each list keeps its filters in the address.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -16,6 +17,7 @@
 	import { can } from '#lib/state/session.svelte.ts';
 	import SegmentedFilter from '#lib/ui/SegmentedFilter.svelte';
 	import AuditPart from './AuditPart.svelte';
+	import CallRecordsPart from './CallRecordsPart.svelte';
 	import EventsTab from './events/EventsTab.svelte';
 	import RetentionTab from './events/RetentionTab.svelte';
 
@@ -62,6 +64,11 @@
 		{#if events}
 			<SettingsMore id="logs-more" title={t('settings.logs.more')}>
 				<RetentionTab />
+			</SettingsMore>
+		{/if}
+		{#if can('server.config')}
+			<SettingsMore id="call-records" title={t('call_records.title')}>
+				<CallRecordsPart />
 			</SettingsMore>
 		{/if}
 	</SettingsSection>

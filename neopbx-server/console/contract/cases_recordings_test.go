@@ -50,6 +50,13 @@ func init() {
 		contract.Case{Name: "read-own", Path: "/api/recordings/5eed000000000003"},
 		contract.Case{Name: "play-part", Path: "/api/recordings/5eed000000000003/audio", Headers: map[string]string{"Range": "bytes=0-99"}},
 		contract.Case{Name: "download", Path: "/api/recordings/5eed000000000002/download"},
+		contract.Case{Name: "download-none", Path: "/api/recordings/download"},
+		contract.Case{Name: "download-unknown", Path: "/api/recordings/download", Query: url.Values{"ids": {"5eed000000000001,nope"}}},
+		contract.Case{Name: "delete-many-count", Method: "POST", Path: "/api/recordings/delete",
+			Body: map[string]any{"direction": "inbound", "to": "2099-01-01T00:00:00.000Z", "dry_run": true}},
+		contract.Case{Name: "delete-many-unknown", Method: "POST", Path: "/api/recordings/delete", Body: map[string]any{"ids": []any{"nope"}}},
+		contract.Case{Name: "delete-many-without-time", Method: "POST", Path: "/api/recordings/delete", Roles: contract.Roles("owner"),
+			Body: map[string]any{"direction": "inbound"}},
 		contract.Case{Name: "settings", Path: "/api/recordings/settings", Volatile: []string{"data.storage.free_bytes"}},
 		contract.Case{
 			Name: "settings-without-step-up", Method: "PATCH", Path: "/api/recordings/settings", Roles: contract.Roles("system_admin"),

@@ -401,7 +401,7 @@ func (b *builder) path(d calling.DID) (Path, error) {
 		hours := trackHours(ed.Hours.Schedule, state)
 		// The path of a caller no caller rule picks out: only rules for
 		// every caller apply.
-		ref := b.s.Routing.InboundDestination(t, ed, true, func(pattern string) bool { return pattern == "*" }, hours)
+		ref, _ := b.s.Routing.InboundDestination(t, ed, true, func(pattern string) bool { return pattern == "*" }, hours)
 		steps, err := b.follow(ref, hours, 0)
 		if err != nil {
 			return p, err

@@ -41,6 +41,9 @@ const (
 	RunSent    = "sent"
 	RunFailed  = "failed"
 	RunSkipped = "skipped"
+	// RunEmpty is an hourly run that sent nothing: nothing happened in its
+	// hour.
+	RunEmpty = "empty"
 )
 
 // CheckEvery is how often the scheduler looks for due reports.
@@ -135,6 +138,9 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 	run := ScheduleRun{ScheduleID: sched.ID, Kind: kind, Status: RunSent}
 	first, last := sched.RunPeriod(now, sched.Location(s.zone()))
 	run.PeriodFrom.Time, run.PeriodTo.Time = first, last.AddDate(0, 0, 1)
+	if sched.Frequency == Hourly {
+		run.PeriodFrom.Time, run.PeriodTo.Time = RunHour(now, sched.Location(s.zone()))
+	}
 	def, ok := Get(sched.ReportID)
 	fail := func(status, code string) {
 		run.Status, run.Error = status, code
@@ -190,10 +196,14 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 	var mails []pbxmail.Mail
 	if run.Status == RunSent {
 		for _, a := range accounts {
-			m, rows, err := s.render(ctx, sched, def, scope, a, now)
+			m, rows, empty, err := s.render(ctx, sched, def, scope, a, now)
 			if err != nil {
 				logging.Logf("reports", "WARN: scheduled report %d for account %d: %v", sched.ID, a.id, err)
 				fail(RunFailed, "report_failed")
+				break
+			}
+			if empty && sched.Frequency == Hourly && kind == "schedule" {
+				run.Status = RunEmpty
 				break
 			}
 			run.RowCount = max(run.RowCount, rows)
@@ -224,6 +234,11 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 		run.StartedAt = httpx.Time{Time: now}
 		done := httpx.Time{Time: finished}
 		run.FinishedAt = &done
+		if run.Status == RunEmpty {
+			// Nothing went out: the run history says so, the audit log
+			// needs no entry an hour
+			return nil
+		}
 		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "report_schedule.sent",
 			TargetType: "report_schedule", TargetID: strconv.FormatInt(sched.ID, 10), DepartmentID: sched.DepartmentID,
 			Details: map[string]any{"kind": kind, "status": run.Status, "error": run.Error, "recipients": run.RecipientCount, "rows": run.RowCount,
@@ -272,8 +287,9 @@ func (s *Scheduler) recipients(ctx context.Context, sched Schedule) ([]recipient
 }
 
 // render runs the report for one recipient, in their time zone and
-// language, and writes the mail with the file.
-func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition, scope access.Scope, a recipientAccount, now time.Time) (pbxmail.Mail, int, error) {
+// language, and writes the mail with the file. empty says that nothing
+// happened in the period.
+func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition, scope access.Scope, a recipientAccount, now time.Time) (mail pbxmail.Mail, count int, empty bool, err error) {
 	lang := a.language
 	if lang == "" || s.I18n == nil || !s.I18n.Has(lang) {
 		lang = i18n.Fallback
@@ -298,11 +314,14 @@ func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition,
 	vals[string(ParamTimeZone)] = loc.String()
 	p, err := Parse(def, func(k string) string { return vals[k] }, now, loc)
 	if err != nil {
-		return pbxmail.Mail{}, 0, err
+		return pbxmail.Mail{}, 0, false, err
+	}
+	if sched.Frequency == Hourly {
+		p = p.Within(RunHour(now, sched.Location(s.zone())))
 	}
 	res, err := Run(ctx, s.DB, def, p, scope, MaxRows(sched.Format), 0, now)
 	if err != nil {
-		return pbxmail.Mail{}, 0, err
+		return pbxmail.Mail{}, 0, false, err
 	}
 	t := func(key string, vars i18n.Vars) string {
 		if s.I18n == nil {
@@ -315,17 +334,21 @@ func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition,
 	period := x.Period(p)
 	var file pbxmail.Attachment
 	stem := exportfile.PeriodName("report-"+strings.ReplaceAll(def.ID, "_", "-"), sched.Format, first, last, loc)
+	if sched.Frequency == Hourly {
+		// One file an hour, each with a name of its own
+		stem = exportfile.HourName("report-"+strings.ReplaceAll(def.ID, "_", "-"), sched.Format, p.From())
+	}
 	switch sched.Format {
 	case FormatPDF:
 		body, err := x.PDF(res, x.Filters(def, p, nil), now)
 		if err != nil {
-			return pbxmail.Mail{}, 0, err
+			return pbxmail.Mail{}, 0, false, err
 		}
 		file = pbxmail.Attachment{Name: stem, ContentType: "application/pdf", Data: body}
 	default:
 		body, err := x.CSV(res)
 		if err != nil {
-			return pbxmail.Mail{}, 0, err
+			return pbxmail.Mail{}, 0, false, err
 		}
 		file = pbxmail.Attachment{Name: stem, ContentType: "text/csv", Data: body}
 	}
@@ -354,10 +377,10 @@ func (s *Scheduler) render(ctx context.Context, sched Schedule, def *Definition,
 	c.Preheader = c.Paragraphs[0]
 	text, html, err := brandmail.Render(c)
 	if err != nil {
-		return pbxmail.Mail{}, 0, err
+		return pbxmail.Mail{}, 0, false, err
 	}
 	return pbxmail.Mail{Kind: "scheduled_report", AccountID: a.id, To: strings.TrimSpace(a.email), Lang: lang, Subject: subject,
-		Text: text, HTML: html, Attachments: []pbxmail.Attachment{file}}, len(res.Rows), nil
+		Text: text, HTML: html, Attachments: []pbxmail.Attachment{file}}, len(res.Rows), res.empty(), nil
 }
 
 // isRTL reports a language read right to left.

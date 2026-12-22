@@ -4,7 +4,9 @@
   reaches, newest first. Search by number or name, filter by direction and
   state (in the address: ?number=&direction=&state=&page=). A click on a
   row opens the recording with its player; the row menu downloads it and,
-  with recording.delete, deletes it.
+  with recording.delete, deletes it. Ticked rows go into one ZIP file or are
+  deleted together; with every row of a page ticked, everything the search
+  and the filters match can be deleted.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -14,16 +16,21 @@
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import {
 		deleteRecording,
+		deleteRecordings,
 		downloadHref,
+		downloadManyHref,
 		getRecording,
 		listRecordings,
-		type Recording
+		type Recording,
+		type RecordingsChoice
 	} from '#lib/api/recordings.ts';
-	import { formatClock } from '#lib/i18n/format.ts';
-	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import { formatBytes, formatClock } from '#lib/i18n/format.ts';
+	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
 	import EntryTabs from '#lib/shell/EntryTabs.svelte';
+	import SelectionBar from '#lib/shell/SelectionBar.svelte';
 	import { entryTitle } from '#lib/shell/nav-model.ts';
+	import { ZIP_MAX_BYTES, deleteAll } from '#lib/recordings/bulk.ts';
 	import {
 		DIRECTION_KEY,
 		directionKey,
@@ -41,6 +48,7 @@
 		type ListView
 	} from '#lib/recordings/recordings.ts';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
@@ -87,6 +95,7 @@
 			if (gen !== generation) return;
 			rows = result.items;
 			total = result.total;
+			selection = new Set();
 			loadError = null;
 		} catch (err) {
 			if (gen !== generation) return;
@@ -180,6 +189,72 @@
 		}
 	}
 
+	/* ── Several at once ── */
+
+	let selection = $state(new Set<string>());
+	let deleting = $state(false);
+	const selected = $derived(rows.filter((r) => selection.has(r.id)));
+	const downloadable = $derived(selected.filter(playable));
+
+	function downloadSelected() {
+		const size = downloadable.reduce((sum, r) => sum + r.size_bytes, 0);
+		if (size > ZIP_MAX_BYTES) {
+			toast.error(
+				t('api_errors.recordings_too_large', { size: formatBytes(size), max: formatBytes(ZIP_MAX_BYTES) })
+			);
+			return;
+		}
+		location.assign(downloadManyHref(downloadable.map((r) => r.id)));
+	}
+
+	/** Asks with the number that goes, deletes, and says how many went and how many did not */
+	async function removeMany(count: number, choice: RecordingsChoice) {
+		const ok = await confirm({
+			title: tn('recordings.delete_many_title_one', 'recordings.delete_many_title_other', count),
+			message: t('recordings.delete_many_confirm'),
+			confirmLabel: t('recordings.delete'),
+			confirmIcon: ICONS.delete,
+			danger: true
+		});
+		if (!ok) return;
+		const r = await deleteAll(choice);
+		const done =
+			r.deleted > 0 ? tn('recordings.deleted_many_one', 'recordings.deleted_many_other', r.deleted) : '';
+		// One message for both: a second toast would wait behind the first
+		if (r.left > 0) toast.error(`${done} ${t('recordings.not_deleted', { count: r.left })}`.trim());
+		else toast.success(done);
+		void load();
+	}
+
+	async function busy(work: () => Promise<void>) {
+		if (deleting) return;
+		deleting = true;
+		try {
+			await work();
+		} catch (err) {
+			toast.error(err instanceof Error && err.message ? err.message : t('recordings.action_failed'));
+			void load();
+		} finally {
+			deleting = false;
+		}
+	}
+
+	const removeSelected = () => busy(() => removeMany(selection.size, { ids: [...selection] }));
+
+	/** What the search and the filters match now; a recording made later stays */
+	const removeMatching = () =>
+		busy(async () => {
+			const choice = {
+				...(view.number && { number: view.number }),
+				...(view.direction && { direction: view.direction }),
+				...(view.state && { state: view.state }),
+				to: new Date().toISOString()
+			};
+			const { matched } = await deleteRecordings({ ...choice, dry_run: true });
+			if (matched > 0) await removeMany(matched, choice);
+			else toast.error(t('recordings.not_deleted', { count: total }));
+		});
+
 	const columns = $derived<Column<Recording>[]>([
 		{ id: 'started', label: t('recordings.col_started'), cell: startedCell, class: 'col-nowrap' },
 		{ id: 'from', label: t('recordings.col_from'), cell: fromCell, primary: true, minWidth: '10rem' },
@@ -271,9 +346,49 @@
 				/>
 			</div>
 		{/if}
+		{#if selection.size > 0}
+			<SelectionBar
+				text={tn('recordings.selected_one', 'recordings.selected_other', selection.size)}
+				count={selection.size}
+				onclear={() => (selection = new Set())}
+			>
+				<Button
+					class="act-download-many"
+					icon={ICONS.download}
+					disabled={downloadable.length === 0}
+					onclick={downloadSelected}>{t('recordings.download')}</Button
+				>
+				{#if canDelete}
+					<Button
+						class="act-delete-many"
+						icon={ICONS.delete}
+						busy={deleting}
+						onclick={() => void removeSelected()}>{t('recordings.delete_ask')}</Button
+					>
+					{#if selection.size === rows.length && total > rows.length}
+						<Button
+							class="act-delete-matching"
+							size="sm"
+							variant="ghost"
+							disabled={deleting}
+							onclick={() => void removeMatching()}>{t('recordings.delete_matching')}</Button
+						>
+					{/if}
+				{/if}
+			</SelectionBar>
+		{/if}
 		<Table
 			{rows}
 			{columns}
+			selectable
+			bind:selection
+			selectLabel={(r) =>
+				t('table.select_row', {
+					name: t('recordings.player_label', {
+						from: partyText(r.from),
+						to: toText(r, t('callrules.kind_conference_room'))
+					})
+				})}
 			key={(r) => r.id}
 			label={t('server.nav.recordings')}
 			onrowclick={(r) => (opened = r)}

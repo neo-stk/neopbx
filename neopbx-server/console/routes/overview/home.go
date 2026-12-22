@@ -217,6 +217,10 @@ const (
 	// fetch (provisioning.ReasonIdentity), so they keep working with old
 	// settings (#1433). Details: name (one phone) and names.
 	AttentionPhoneRefused = "phone_identity_changed"
+	// AttentionCallRecords: the call record output gave records up (count,
+	// they can be sent again) or its target has taken none for a while
+	// (#536). Details waiting, dropped and error, the reason (cdr.Err...).
+	AttentionCallRecords = "call_records_not_written"
 )
 
 // Setup step keys.
@@ -383,6 +387,19 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 
 	// 1. Server-level checks (server.config)
 	if g.Has("server.config") {
+		if h.d.CallRecords != nil {
+			st, err := h.d.CallRecords.Status(ctx)
+			if err != nil {
+				routeutil.Internal(w, r, "home call records", err)
+				return
+			}
+			if st.Failing(now) {
+				attention = append(attention, AttentionItem{
+					Kind: AttentionCallRecords, Severity: SeverityWarning, Count: max(st.Dropped, 1), Href: "/admin/settings/logs#call-records",
+					Details: map[string]string{"waiting": strconv.Itoa(st.Waiting), "dropped": strconv.Itoa(st.Dropped), "error": st.LastError},
+				})
+			}
+		}
 		if h.d.PBX == nil {
 			attention = append(attention, AttentionItem{
 				Kind: AttentionPhoneEngineOff, Severity: SeverityWarning, Count: 1,

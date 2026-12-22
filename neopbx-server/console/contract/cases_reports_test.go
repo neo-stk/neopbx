@@ -27,6 +27,10 @@ func init() {
 		contract.Case{Name: "abandoned-queue-calls", Path: "/api/reports/queue_abandoned", Query: url.Values{"limit": {"2"}}, Volatile: period},
 		contract.Case{Name: "by-period", Path: "/api/reports/calls_by_period", Query: url.Values{"group_by": {"week"}},
 			Volatile: append(period, "data.items", "data.total")},
+		contract.Case{Name: "inbound-by-rule", Path: "/api/reports/calls_by_did", Query: url.Values{"group_by": {"rule"}, "limit": {"3"}}, Volatile: period},
+		contract.Case{Name: "by-tag", Path: "/api/reports/calls_by_direction", Query: url.Values{"tag": {"no such tag"}}, Volatile: period},
+		contract.Case{Name: "call-quality", Path: "/api/reports/call_quality", Query: url.Values{"group_by": {"reason"}}, Volatile: period},
+		contract.Case{Name: "call-quality-worst", Path: "/api/reports/call_quality_worst", Query: url.Values{"limit": {"2"}}, Volatile: period},
 		contract.Case{Name: "bad-period", Path: "/api/reports/calls_by_extension", Query: url.Values{"from": {"2026-12-05"}, "to": {"2026-12-01"}}},
 		contract.Case{Name: "bad-group", Path: "/api/reports/calls_by_period", Query: url.Values{"group_by": {"year"}}},
 		contract.Case{Name: "unknown", Path: "/api/reports/no_such_report"},
@@ -47,6 +51,11 @@ func init() {
 			Name: "schedule-create-without-recipients", Method: "POST", Path: "/api/report-schedules", Roles: contract.Roles("owner"),
 			Body: map[string]any{"name": "No one", "report_id": "calls_by_extension", "frequency": "daily", "recipient_ids": []any{}},
 		},
+		contract.Case{
+			Name: "schedule-create-hourly-for-too-many", Method: "POST", Path: "/api/report-schedules", Roles: contract.Roles("owner"),
+			Body: map[string]any{"name": "Hourly", "report_id": "calls_by_extension", "frequency": "hourly",
+				"recipient_ids": []any{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"}},
+		},
 		contract.Case{Name: "schedule-read", Path: "/api/report-schedules/{schedule}"},
 		contract.Case{Name: "schedule-update", Method: "PATCH", Path: "/api/report-schedules/{schedule}",
 			Body: map[string]any{"format": "pdf", "hour": 7}},
@@ -63,5 +72,15 @@ func init() {
 		contract.Case{Name: "log-settings", Path: "/api/settings/logs"},
 		contract.Case{Name: "log-settings-without-step-up", Method: "PUT", Path: "/api/settings/logs",
 			Body: map[string]any{"event_retention_days": 30}},
+
+		// The call record output is off on a new server and stays off: a
+		// session without a step-up changes, tests and sends nothing
+		contract.Case{Name: "call-records", Path: "/api/settings/call-records", Volatile: []string{"data.folder"}},
+		contract.Case{Name: "call-records-change-without-step-up", Method: "PATCH", Path: "/api/settings/call-records",
+			Roles: contract.Roles("system_admin", "manager"), Body: map[string]any{"enabled": true}},
+		contract.Case{Name: "call-records-test-without-step-up", Method: "POST", Path: "/api/settings/call-records/test",
+			Roles: contract.Roles("system_admin", "manager"), Body: map[string]any{"mode": "file"}},
+		contract.Case{Name: "call-records-resend-without-step-up", Method: "POST", Path: "/api/settings/call-records/resend",
+			Roles: contract.Roles("system_admin", "manager")},
 	)
 }

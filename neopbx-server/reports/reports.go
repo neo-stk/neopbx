@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // ColumnType is the kind of value a column holds, with its unit.
@@ -39,6 +40,8 @@ const (
 	// TypeWord is a stable word the console shows in the reader's
 	// language, such as a direction or an outcome.
 	TypeWord ColumnType = "word"
+	// TypeScore is a call quality score (MOS) from 1 to 4.5.
+	TypeScore ColumnType = "score"
 )
 
 // Agg says how a column's values combine when rows fold into one (weeks
@@ -67,6 +70,9 @@ type Column struct {
 	Agg  Agg
 	// Hidden columns feed derived ones and are not answered.
 	Hidden bool
+	// Groups shows the column only when the report groups by one of these
+	// values; empty always.
+	Groups []string
 	// Derive computes an AggDerived value from the row.
 	Derive func(Row) any
 }
@@ -92,11 +98,13 @@ const (
 	ParamShortAbandon  Param = "short_abandon_seconds"
 	ParamAction        Param = "action"
 	ParamOutcomeFilter Param = "outcome"
+	ParamInboundRule   Param = "inbound_rule_id"
+	ParamTag           Param = "tag"
 )
 
 // AllParams lists every parameter in the order the console shows them.
 var AllParams = []Param{ParamFrom, ParamTo, ParamTimeZone, ParamDepartment, ParamExtension, ParamQueue, ParamTrunk,
-	ParamRingGroup, ParamIVRMenu, ParamDirection, ParamOutcomeFilter, ParamGroupBy, ParamSLASeconds, ParamShortAbandon, ParamAction}
+	ParamInboundRule, ParamRingGroup, ParamIVRMenu, ParamDirection, ParamOutcomeFilter, ParamTag, ParamGroupBy, ParamSLASeconds, ParamShortAbandon, ParamAction}
 
 // Definition is one report.
 type Definition struct {
@@ -155,6 +163,19 @@ func (d *Definition) Takes(p Param) bool {
 	return false
 }
 
+// grouped is the report as it answers when it groups by a value: without
+// the columns that belong to another grouping.
+func (d *Definition) grouped(by string) *Definition {
+	out := *d
+	out.Columns = nil
+	for _, c := range d.Columns {
+		if len(c.Groups) == 0 || contains(c.Groups, by) {
+			out.Columns = append(out.Columns, c)
+		}
+	}
+	return &out
+}
+
 // Visible are the columns the answer holds.
 func (d *Definition) Visible() []Column {
 	out := make([]Column, 0, len(d.Columns))
@@ -199,26 +220,49 @@ func All() []*Definition {
 type Params struct {
 	// From and To are the first and the last day (inclusive) in Location.
 	FromDay, ToDay time.Time
-	Location       *time.Location
-	Department     int64
-	Extension      int64
-	Queue          int64
-	Trunk          int64
-	RingGroup      int64
-	IVRMenu        int64
-	Direction      string
-	Outcome        string
-	GroupBy        string
-	SLASeconds     int
-	ShortAbandon   int
-	Action         string
+	// start and end narrow the days to a stretch within them, the hour of
+	// an hourly schedule (Within); zero for whole days.
+	start, end  time.Time
+	Location    *time.Location
+	Department  int64
+	Extension   int64
+	Queue       int64
+	Trunk       int64
+	InboundRule int64
+	RingGroup   int64
+	IVRMenu     int64
+	Direction   string
+	Outcome     string
+	// Tag keeps the calls a call flow gave this tag, without case.
+	Tag          string
+	GroupBy      string
+	SLASeconds   int
+	ShortAbandon int
+	Action       string
 }
 
 // From is the period's first instant, To the instant after its end.
-func (p Params) From() time.Time { return p.FromDay }
+func (p Params) From() time.Time {
+	if !p.start.IsZero() {
+		return p.start
+	}
+	return p.FromDay
+}
 
 // To is the first instant after the period.
-func (p Params) To() time.Time { return p.ToDay.AddDate(0, 0, 1) }
+func (p Params) To() time.Time {
+	if !p.end.IsZero() {
+		return p.end
+	}
+	return p.ToDay.AddDate(0, 0, 1)
+}
+
+// Within is p for the stretch from start to end only.
+func (p Params) Within(start, end time.Time) Params {
+	p.start, p.end = start.In(p.Location), end.In(p.Location)
+	p.FromDay, p.ToDay = day(p.start), day(p.end.Add(-time.Nanosecond))
+	return p
+}
 
 // MaxDays is the longest period a report covers.
 const MaxDays = 400
@@ -226,6 +270,9 @@ const MaxDays = 400
 // DefaultDays is the period a report covers when it names none: the last
 // seven days with today.
 const DefaultDays = 7
+
+// maxTag is the longest tag a report filters by, in bytes.
+const maxTag = 400
 
 // ParamError is a parameter that does not read. Param names it, Code is
 // the answer's code.
@@ -287,7 +334,7 @@ func Parse(def *Definition, get func(string) string, now time.Time, loc *time.Lo
 		name Param
 		to   *int64
 	}{{ParamDepartment, &p.Department}, {ParamExtension, &p.Extension}, {ParamQueue, &p.Queue}, {ParamTrunk, &p.Trunk},
-		{ParamRingGroup, &p.RingGroup}, {ParamIVRMenu, &p.IVRMenu}}
+		{ParamInboundRule, &p.InboundRule}, {ParamRingGroup, &p.RingGroup}, {ParamIVRMenu, &p.IVRMenu}}
 	for _, f := range ids {
 		v := strings.TrimSpace(get(string(f.name)))
 		if v == "" || !def.Takes(f.name) {
@@ -310,6 +357,12 @@ func Parse(def *Definition, get func(string) string, now time.Time, loc *time.Lo
 			return p, &ParamError{ParamOutcomeFilter, "report_filter_invalid"}
 		}
 		p.Outcome = v
+	}
+	if v := strings.TrimSpace(get(string(ParamTag))); v != "" && def.Takes(ParamTag) {
+		if len(v) > maxTag || !utf8.ValidString(v) || strings.ContainsRune(v, 0) {
+			return p, &ParamError{ParamTag, "report_filter_invalid"}
+		}
+		p.Tag = v
 	}
 	if len(def.GroupBy) > 0 {
 		p.GroupBy = def.GroupBy[0]
@@ -364,10 +417,12 @@ func (p Params) Values(def *Definition) map[string]string {
 	set(ParamExtension, id(p.Extension))
 	set(ParamQueue, id(p.Queue))
 	set(ParamTrunk, id(p.Trunk))
+	set(ParamInboundRule, id(p.InboundRule))
 	set(ParamRingGroup, id(p.RingGroup))
 	set(ParamIVRMenu, id(p.IVRMenu))
 	set(ParamDirection, p.Direction)
 	set(ParamOutcomeFilter, p.Outcome)
+	set(ParamTag, p.Tag)
 	if len(def.GroupBy) > 0 {
 		set(ParamGroupBy, p.GroupBy)
 	}
