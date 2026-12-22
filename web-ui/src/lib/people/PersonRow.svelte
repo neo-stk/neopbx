@@ -4,7 +4,8 @@
   the devices (or which devices are offline, in amber), and at the end the
   state with the direct number or the role. The line never repeats the
   state. The row is one link to the person's page; actions, when given,
-  are the row menu at its end, outside the link (#1244).
+  are the row menu at its end, and select the checkbox before it, both
+  outside the link (#1244).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -16,7 +17,15 @@
 	import PersonMark from './PersonMark.svelte';
 	import { deviceWords, markOf, personState } from './reach.ts';
 
-	let { person, href, actions }: { person: Person; href: string; actions?: Snippet<[Person]> } = $props();
+	interface Props {
+		person: Person;
+		href: string;
+		actions?: Snippet<[Person]>;
+		/** The checkbox of a list whose rows can be selected */
+		select?: Snippet<[Person]>;
+	}
+
+	let { person, href, actions, select }: Props = $props();
 
 	const shown = $derived(personState(person));
 	const warn = $derived(
@@ -48,7 +57,8 @@
 	const mark = $derived(markOf(person));
 </script>
 
-<li class={['person-row', actions && 'has-actions']}>
+<li class={['person-row', actions && 'has-actions', select && 'has-select']}>
+	{#if select}<span class="select">{@render select(person)}</span>{/if}
 	<a class="row" {href}>
 		<PersonMark name={person.user.display_name} {mark} id={person.user.id} />
 		<span class="main">
@@ -80,6 +90,23 @@
 	.person-row.has-actions .row {
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		border-bottom: none;
+	}
+	.person-row.has-select {
+		display: grid;
+		grid-template-columns: 2.25rem minmax(0, 1fr);
+		align-items: center;
+		border-bottom: 1px solid var(--np-line);
+	}
+	.person-row.has-select.has-actions {
+		grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+	}
+	.person-row.has-select .row {
+		border-bottom: none;
+	}
+	.select {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.actions {
 		display: flex;

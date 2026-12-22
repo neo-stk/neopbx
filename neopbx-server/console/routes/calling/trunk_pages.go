@@ -25,6 +25,7 @@ func (h *handlers) registerTrunkPages() {
 	d := h.d
 	d.Router.Get("/api/destinations", h.listDestinations, d.RequireAuth)
 	d.Router.Post("/api/dids/range", h.createDIDRange, d.RequirePermission("number.edit"))
+	d.Router.Post("/api/dids/import", h.importDIDs, d.RequirePermission("number.edit"), routeutil.ImportUpload())
 	d.Router.Put("/api/outbound-rules/order", h.orderOutbound, d.RequirePermission("route.edit"))
 	d.Router.Post("/api/trunks/{id}/register", h.registerTrunk, d.RequirePermission("trunk.edit"))
 	d.Router.Get("/api/calling/countries", h.listCountries, d.RequirePermission("server.config"))

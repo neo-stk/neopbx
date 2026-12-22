@@ -1,23 +1,14 @@
 /**
  * The extension pages' logic without DOM: the list's view in the address,
- * CSV in 3CX's layout both ways, the softphone QR text, "Add several", the
+ * the CSV export in 3CX's layout, the softphone QR text, "Add several", the
  * preview of a bulk change and which accounts an extension may link to.
  */
 import { describe, expect, test } from 'vitest';
-import type { DID, Extension } from '../../../src/lib/api/extensions.ts';
+import type { Extension } from '../../../src/lib/api/extensions.ts';
 import type { User } from '../../../src/lib/api/users.ts';
 import { byEmail, linkable } from '../../../src/lib/extensions/accounts.ts';
-import { itemsToMake, previewRows, problemText } from '../../../src/lib/extensions/bulk.ts';
-import {
-	EXPORT_COLUMNS,
-	e164,
-	extensionsCsv,
-	matchDID,
-	parseCsv,
-	planImport,
-	splitName,
-	toCsv
-} from '../../../src/lib/extensions/csv.ts';
+import { itemsToMake, previewRows } from '../../../src/lib/extensions/bulk.ts';
+import { EXPORT_COLUMNS, extensionsCsv, splitName, toCsv } from '../../../src/lib/extensions/csv.ts';
 import { defaultTransport, softphoneKind, transportsFor } from '../../../src/lib/extensions/labels.ts';
 import { serverAddress, severalItems, softphoneUri } from '../../../src/lib/extensions/sip.ts';
 import {
@@ -29,8 +20,14 @@ import {
 	planViewSearch
 } from '../../../src/lib/extensions/view.ts';
 
+/** Written rows, for files whose cells hold no comma or line end */
+const lines = (csv: string) =>
+	csv
+		.trimEnd()
+		.split('\r\n')
+		.map((l) => l.split(',').map((c) => c.replace(/^"(.*)"$/, '$1').replaceAll('""', '"')));
+
 const params = (s: string) => new URLSearchParams(s);
-const t = (key: string, p?: Record<string, string | number>) => (p ? `${key} ${JSON.stringify(p)}` : key);
 
 const ext = (over: Partial<Extension>): Extension => ({
 	id: '1',
@@ -49,22 +46,6 @@ const ext = (over: Partial<Extension>): Extension => ({
 	created_at: '2026-12-05T09:00:00.000Z',
 	updated_at: '2026-12-05T09:00:00.000Z',
 	...over
-});
-
-const did = (id: string, number: string, dest: string | null = null, department = '1'): DID => ({
-	id,
-	number,
-	trunk_id: '1',
-	department_id: department,
-	name: '',
-	destination: dest ? { kind: 'extension', id: dest } : null,
-	schedule_id: '',
-	closed_destination: null,
-	break_destination: null,
-	holiday_destination: null,
-	created_at: '2026-12-05T09:00:00.000Z',
-	updated_at: '2026-12-05T09:00:00.000Z',
-	fax_detection: null
 });
 
 describe('the extension list in the address', () => {
@@ -115,51 +96,18 @@ describe('the extension list in the address', () => {
 });
 
 describe('CSV in 3CX layout', () => {
-	test('reads quotes, doubled quotes, CRLF, a byte order mark and semicolons', () => {
-		expect(
-			parseCsv(
-				String.fromCharCode(0xfeff) + 'Number,FirstName\r\n200,"Fernhill, ""Clara"""\r\n\r\n201,Jonas\n'
-			)
-		).toEqual([
-			['Number', 'FirstName'],
-			['200', 'Fernhill, "Clara"'],
-			['201', 'Jonas']
-		]);
-		expect(parseCsv('Number;FirstName\n200;Clara')).toEqual([
-			['Number', 'FirstName'],
-			['200', 'Clara']
-		]);
-		expect(parseCsv('a,b\n"line\nbreak",x')).toEqual([
-			['a', 'b'],
-			['line\nbreak', 'x']
-		]);
-	});
-
-	test('writes fields that need quotes with them, and what it writes reads back', () => {
+	test('writes fields that need quotes with them', () => {
 		const rows = [
 			['Number', 'FirstName'],
 			['200', 'Fernhill, "Clara"']
 		];
 		const text = toCsv(rows);
 		expect(text).toBe('Number,FirstName\r\n200,"Fernhill, ""Clara"""\r\n');
-		expect(parseCsv(text)).toEqual(rows);
 	});
 
-	test('splits a name as 3CX keeps it and reads numbers as 3CX writes them', () => {
+	test('splits a name as 3CX keeps it', () => {
 		expect(splitName('  Clara   von Fernhill ')).toEqual(['Clara', 'von Fernhill']);
 		expect(splitName('Lager')).toEqual(['Lager', '']);
-		expect(e164('+49 30 23125001')).toBe('+493023125001');
-		expect(e164('0049 (30) 23125-001')).toBe('+493023125001');
-		expect(e164('030 23125001')).toBe('03023125001');
-	});
-
-	test('matches a DID exactly, by a 3CX mask, or not at all when two fit', () => {
-		const dids = [did('1', '+493023125001'), did('2', '+493023125002'), did('3', '+493000125002')];
-		expect(matchDID('+49 30 23125001', dids)?.id).toBe('1');
-		expect(matchDID('*493023125002', dids)?.id).toBe('2');
-		expect(matchDID('23125002', dids)?.id).toBe('2');
-		expect(matchDID('5002', dids)).toBeNull();
-		expect(matchDID('12', dids)).toBeNull();
 	});
 
 	test('exports the 3CX columns with the DIDs joined by colons', () => {
@@ -188,7 +136,7 @@ describe('CSV in 3CX layout', () => {
 				dids: (id) => (id === '7' ? ['+493023125000', '+493023125009'] : [])
 			}
 		);
-		const rows = parseCsv(text);
+		const rows = lines(text);
 		expect(rows[0]).toEqual([...EXPORT_COLUMNS]);
 		expect(rows[1]).toEqual([
 			'202',
@@ -207,7 +155,7 @@ describe('CSV in 3CX layout', () => {
 		expect(rows[2]?.slice(6)).toEqual(['Fernhill IT', '1', 'internal', '', '20', 'never']);
 	});
 
-	test('writes names a spreadsheet would run as formulas as text, and reads them back', () => {
+	test('writes names a spreadsheet would run as formulas as text', () => {
 		const ctx = {
 			departmentName: () => '@Sales',
 			email: () => '=x@fernhill.example',
@@ -223,7 +171,7 @@ describe('CSV in 3CX layout', () => {
 			],
 			ctx
 		);
-		const row = parseCsv(text)[1];
+		const row = lines(text)[1];
 		expect(row?.slice(1, 7)).toEqual([
 			`'=HYPERLINK("http://example.com")`,
 			`'-1`,
@@ -232,155 +180,24 @@ describe('CSV in 3CX layout', () => {
 			'',
 			`'@Sales`
 		]);
-		const plan = planImport(parseCsv(text), {
-			departments: [{ id: '3', name: '@Sales' }],
-			defaultDepartment: '1',
-			accounts: new Map([['=x@fernhill.example', { id: '4', name: 'X' }]]),
-			dids: []
-		});
-		expect(plan.rows[0]?.item).toMatchObject({
-			name: '=HYPERLINK("http://example.com") -1',
-			department_id: '3',
-			account_id: '4',
-			outbound_caller_id: '+493023125000'
-		});
-		expect(
-			planImport(parseCsv("Number,FirstName\n200,'Clara"), {
-				departments: [],
-				defaultDepartment: '1',
-				accounts: new Map(),
-				dids: []
-			}).rows[0]?.item.name
-		).toBe("'Clara");
-	});
-
-	test('plans an import: departments, accounts by address, DIDs, and what keeps a row out', () => {
-		const table = parseCsv(
-			[
-				'Number,FirstName,LastName,EmailAddress,OutboundCallerID,DID,Department,Disabled,MAC,BLF',
-				'210,Meeting,room,,+49 30 23125001,+493023125001:+493023125999,Support,1,0011,x',
-				'211,,,l.brandt@fernhill.example,,,,,,',
-				',No,number,,,,,,,',
-				'212,Store,,,,,Nowhere,,,'
-			].join('\n')
-		);
-		const plan = planImport(table, {
-			departments: [
-				{ id: '1', name: 'Fernhill IT' },
-				{ id: '2', name: 'Support' }
-			],
-			defaultDepartment: '1',
-			accounts: new Map([['l.brandt@fernhill.example', { id: '4', name: 'Lea Brandt' }]]),
-			dids: [did('9', '+493023125001')]
-		});
-		expect(plan.ignored).toEqual(['MAC', 'BLF']);
-		expect(plan.noNumberColumn).toBe(false);
-		const [room, lea, none, store] = plan.rows;
-		expect(room).toMatchObject({
-			line: 2,
-			usable: true,
-			department: 'Support',
-			item: {
-				number: '210',
-				name: 'Meeting room',
-				department_id: '2',
-				outbound_caller_id: '+493023125001',
-				enabled: false
-			}
-		});
-		expect(room?.dids.map((d) => d.id)).toEqual(['9']);
-		expect(room?.problems).toEqual([{ code: 'did_unknown', entry: '+493023125999' }]);
-		expect(lea).toMatchObject({
-			usable: true,
-			person: 'Lea Brandt',
-			department: 'Fernhill IT',
-			item: { name: 'Lea Brandt', account_id: '4' }
-		});
-		expect(none?.usable).toBe(false);
-		expect(none?.problems).toEqual([{ code: 'no_number' }]);
-		expect(store?.usable).toBe(false);
-		expect(store?.problems).toEqual([{ code: 'department_unknown', name: 'Nowhere' }]);
-	});
-
-	test('says when the file has no Number column', () => {
-		const plan = planImport(parseCsv('FirstName\nClara'), {
-			departments: [],
-			defaultDepartment: '1',
-			accounts: new Map(),
-			dids: []
-		});
-		expect(plan.noNumberColumn).toBe(true);
-		expect(plan.rows[0]?.usable).toBe(false);
 	});
 });
 
-describe('the bulk preview', () => {
-	const planned = [
-		{
-			line: 2,
-			item: { number: '210', name: 'A' },
-			department: '',
-			person: '',
-			dids: [],
-			problems: [],
-			usable: true
-		},
-		{
-			line: 3,
-			item: { number: '', name: 'B' },
-			department: '',
-			person: '',
-			dids: [],
-			problems: [{ code: 'no_number' as const }],
-			usable: false
-		},
-		{
-			line: 4,
-			item: { number: '210', name: 'C' },
-			department: '',
-			person: '',
-			dids: [],
-			problems: [],
-			usable: true
-		},
-		{
-			line: 5,
-			item: { number: '212', name: 'D' },
-			department: '',
-			person: '',
-			dids: [],
-			problems: [],
-			usable: true
-		}
-	];
-	// The server saw only the usable rows, in order
+describe('the preview of Add several', () => {
+	const items = ['210', '211', '212'].map((number) => ({ number, name: `Room ${number}` }));
 	const verdicts = [
 		{ index: 0, number: '210', ok: true, code: '', error: '' },
-		{ index: 1, number: '210', ok: false, code: 'number_taken', error: 'This internal number is taken.' },
+		{ index: 1, number: '211', ok: false, code: 'number_taken', error: 'This internal number is taken.' },
 		{ index: 2, number: '212', ok: true, code: '', error: '' }
 	];
 
-	test('puts the server verdicts next to the rows that were sent', () => {
-		const rows = previewRows(planned, verdicts, t);
-		expect(rows.map((r) => [r.line, r.ok, r.note])).toEqual([
-			[2, true, ''],
-			[3, false, 'extensions.problem_no_number'],
-			[4, false, 'This internal number is taken.'],
-			[5, true, '']
+	test('puts the server verdicts next to the rows and makes only the ones it would make', () => {
+		expect(previewRows(items, verdicts).map((r) => [r.number, r.ok, r.note])).toEqual([
+			['210', true, ''],
+			['211', false, 'This internal number is taken.'],
+			['212', true, '']
 		]);
-	});
-
-	test('makes only the rows the server would make', () => {
-		expect(itemsToMake(planned, verdicts).map((r) => r.line)).toEqual([2, 5]);
-	});
-
-	test('names each problem', () => {
-		expect(problemText({ code: 'department_unknown', name: 'Lab' }, t)).toBe(
-			'extensions.problem_department {"name":"Lab"}'
-		);
-		expect(problemText({ code: 'did_unknown', entry: '+4930' }, t)).toBe(
-			'extensions.problem_did {"number":"+4930"}'
-		);
+		expect(itemsToMake(items, verdicts).map((i) => i.number)).toEqual(['210', '212']);
 	});
 });
 
@@ -488,29 +305,5 @@ describe('the recorded answer', () => {
 		const recorded = (await import('../../fixtures/extensions/extension-of-account.json')).default;
 		const page = v.parse(wrapped(ExtensionPage), recorded);
 		expect(page.items[0]).toMatchObject({ number: '202', account_name: 'Lea Brandt', devices: 3 });
-	});
-});
-
-describe('the number on outside calls in CSV (#1873)', () => {
-	const ctx = { departments: [], defaultDepartment: '1', accounts: new Map(), dids: [] };
-	const t = (key: string, p?: Record<string, string | number>) => (p ? `${key} ${JSON.stringify(p)}` : key);
-
-	test('reads always, never and department, and names any other value', () => {
-		const plan = planImport(
-			parseCsv(
-				[
-					'Number,FirstName,ShowNumber',
-					'200,Clara,Never',
-					'201,Ben,department',
-					'202,Lea,',
-					'203,Max,hidden'
-				].join('\n')
-			),
-			ctx
-		);
-		expect(plan.rows.map((r) => r.item.show_number)).toEqual(['never', 'department', undefined, undefined]);
-		expect(plan.rows[3]?.problems.map((p) => problemText(p, t))).toEqual([
-			'extensions.problem_show_number {"value":"hidden"}'
-		]);
 	});
 });

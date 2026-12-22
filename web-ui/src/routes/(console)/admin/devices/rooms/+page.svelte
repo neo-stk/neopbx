@@ -13,13 +13,15 @@
   sheet; Add several and Import CSV open their sheets, which check every
   row with the server before anything is made; Export CSV writes the list
   as it is filtered, in 3CX's column layout. The row menu edits, switches
-  on or off and deletes. With device.edit the rows can be selected, and New
-  SIP passwords gives every device of the selected extensions a new one
+  on or off and deletes. The rows can be selected: Change several
+  (extension.edit) opens the sheet that changes all of them, and New SIP
+  passwords (device.edit) gives every device of the selected extensions a new one
   (POST /api/devices/passwords) and shows each login once. The number plan (/admin/devices/rooms/plan) shows
   what is free.
 -->
 <script lang="ts">
 	import EntryTabs from '#lib/shell/EntryTabs.svelte';
+	import SelectionBar from '#lib/shell/SelectionBar.svelte';
 	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -38,7 +40,8 @@
 		type Extension
 	} from '#lib/api/extensions.ts';
 	import NewPasswordsDialog from '#lib/extensions/NewPasswordsDialog.svelte';
-	import { withStepUp } from '#lib/people/step-up.svelte.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { allUsers } from '#lib/extensions/accounts.ts';
 	import { extensionsCsv } from '#lib/extensions/csv.ts';
 	import { OUTBOUND_KEY } from '#lib/extensions/labels.ts';
@@ -71,6 +74,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import ChangeSeveralSheet from './ChangeSeveralSheet.svelte';
 	import AddSeveralSheet from './AddSeveralSheet.svelte';
 	import ExtensionSheet from '#lib/extensions/ExtensionSheet.svelte';
 	import ImportSheet from './ImportSheet.svelte';
@@ -171,7 +175,11 @@
 	/* ── Actions ── */
 
 	let sheet = $state<
-		{ kind: 'edit'; extension: Extension | null } | { kind: 'several' } | { kind: 'import' } | null
+		| { kind: 'edit'; extension: Extension | null }
+		| { kind: 'several' }
+		| { kind: 'import' }
+		| { kind: 'change'; ids: string[] }
+		| null
 	>(null);
 
 	/** A person's extension opens the person's page, where their account, devices and forwarding are */
@@ -263,7 +271,8 @@
 				)
 			);
 		} catch (err) {
-			failed(err);
+			const text = failureText(err, t('extensions.action_failed'));
+			if (text) toast.error(text);
 		}
 	}
 
@@ -457,18 +466,25 @@
 				{/if}
 			</Toolbar>
 			{#if selection.size > 0}
-				<div class="selection-bar" aria-live="polite">
-					<CountLine
-						text={t(pluralKey('extensions.selected_one', 'extensions.selected_other', selection.size))}
-						values={{ count: selection.size }}
-					/>
-					<Button class="act-new-passwords" icon={ICONS.password} onclick={() => void newPasswords()}
-						>{t('extensions.passwords_menu')}</Button
-					>
-					<Button size="sm" variant="ghost" onclick={() => (selection = new Set())}
-						>{t('extensions.selection_clear')}</Button
-					>
-				</div>
+				<SelectionBar
+					text={t(pluralKey('extensions.selected_one', 'extensions.selected_other', selection.size))}
+					count={selection.size}
+					onclear={() => (selection = new Set())}
+				>
+					{#if canEdit}
+						<Button
+							class="act-change-several"
+							icon={ICONS.edit}
+							onclick={() => (sheet = { kind: 'change', ids: [...selection] })}
+							>{t('imports.change_menu')}</Button
+						>
+					{/if}
+					{#if canDevices}
+						<Button class="act-new-passwords" icon={ICONS.password} onclick={() => void newPasswords()}
+							>{t('extensions.passwords_menu')}</Button
+						>
+					{/if}
+				</SelectionBar>
 			{:else if !loading && !loadError && (filtered || total > PAGE_SIZE)}
 				<div class="list-count" aria-live="polite">
 					<CountLine
@@ -484,7 +500,7 @@
 					key={(x) => x.id}
 					label={t('server.nav.extensions')}
 					onrowclick={openRow}
-					selectable={canDevices}
+					selectable={canDevices || canEdit}
 					bind:selection
 					selectLabel={(x) => t('extensions.select_row', { number: x.number })}
 					selectAllLabel={t('extensions.select_all')}
@@ -516,9 +532,17 @@
 		/>
 	{:else if sheet?.kind === 'several'}
 		<AddSeveralSheet {departments} onclose={() => (sheet = null)} onsaved={() => void load()} />
+	{:else if sheet?.kind === 'change'}
+		<ChangeSeveralSheet
+			ids={sheet.ids}
+			{departments}
+			onclose={() => (sheet = null)}
+			onsaved={() => void load()}
+		/>
 	{:else if sheet?.kind === 'import'}
 		<ImportSheet {departments} onclose={() => (sheet = null)} onsaved={() => void load()} />
 	{/if}
+	<StepUpHost />
 	{#if passwords}
 		{@const numbers = passwords.numbers}
 		<NewPasswordsDialog
@@ -532,12 +556,6 @@
 <style>
 	.list-count {
 		margin: 0;
-	}
-	.selection-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-3);
 	}
 	.extensions-table :global(.ext-number) {
 		font-weight: 600;

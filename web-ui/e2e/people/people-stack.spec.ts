@@ -7,6 +7,7 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test e2e/people/people-stack.spec.ts
  */
+import fs from 'node:fs';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI } from '../roles.ts';
 import { uniqueName, write } from '../stack.ts';
@@ -90,6 +91,69 @@ test('Add a person makes the account and the next free extension, and the page s
 	} finally {
 		await cleanUp(baseURL!, username);
 	}
+});
+
+test('imports people, changes them together and exports the list', async ({ page, baseURL }) => {
+	const [ida, jan] = [uniqueName('ida'), uniqueName('jan')];
+	const family = uniqueName('Probe');
+	try {
+		await page.goto(`${UI}/admin/people`);
+		await page.locator('.page-actions').getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: 'Import CSV…' }).click();
+		const s = dialog(page, 'Import people');
+		await s.getByLabel('CSV file').setInputFiles({
+			name: 'people.csv',
+			mimeType: 'text/csv',
+			buffer: Buffer.from(
+				`username,first_name,last_name,role\n${ida},Ida,${family},user\n${jan},Jan,${family},user\n${uniqueName('kim')},Kim,${family},owner\n`
+			)
+		});
+		await expect(s.getByText('1 row is left out. Rows to import: 2.')).toBeVisible();
+		await expect(s.getByRole('row', { name: /Kim/ }).getByText(/^role: /)).toBeVisible();
+		await expectNoAxeViolations(page);
+		await s.getByRole('button', { name: 'Import 2 rows' }).click();
+		const links = dialog(page, 'Password links');
+		await expect(links.getByRole('row', { name: new RegExp(ida) }).getByText(/set-password#/)).toBeVisible();
+		await links.getByRole('button', { name: 'Done' }).click();
+
+		await page.getByRole('searchbox', { name: 'Search name or extension' }).fill(family);
+		const rows = page.getByRole('list', { name: 'People' });
+		await expect(rows.getByRole('listitem')).toHaveCount(2);
+		await rows.getByRole('checkbox', { name: `Select Ida ${family}` }).check();
+		await page.getByRole('button', { name: 'Select all on this page' }).click();
+		await expect(page.getByText('2 people selected')).toBeVisible();
+		await expectNoAxeViolations(page);
+		await page.getByRole('button', { name: 'Change…' }).click();
+		const change = dialog(page, 'Change 2 people');
+		await change.getByRole('combobox', { name: 'Sign-in' }).selectOption({ label: 'Disabled' });
+		await change.getByRole('combobox', { name: 'Department' }).selectOption({ label: 'Sales' });
+		await change.getByRole('checkbox', { name: 'Take them out of their other departments' }).check();
+		await expectNoAxeViolations(page);
+		await change.getByRole('button', { name: 'Change', exact: true }).click();
+		await expect(page.locator('.toast-message', { hasText: '2 people changed.' })).toBeVisible();
+		await expect(rows.getByText('Disabled')).toHaveCount(2);
+		await expect(rows.getByText('Sales')).toHaveCount(2);
+
+		const download = page.waitForEvent('download');
+		await page.locator('.page-actions').getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: 'Export CSV' }).click();
+		const text = fs.readFileSync((await (await download).path())!, 'utf8');
+		expect(text.trim().split('\r\n')).toHaveLength(3);
+		expect(text).toContain(`${ida},,Ida,${family},Sales,user,`);
+
+		await page.getByRole('combobox', { name: 'Sort by' }).selectOption({ label: 'By extension' });
+		await expect(page).toHaveURL(/sort=extension/);
+	} finally {
+		await cleanUp(baseURL!, ida);
+		await cleanUp(baseURL!, jan);
+	}
+});
+
+test('Your account shows the own sign-ins', async ({ page }) => {
+	await page.goto(`${UI}/account`);
+	const events = page.getByRole('list', { name: 'Recent activity' });
+	await expect(events.getByText('Signed in', { exact: true }).first()).toBeVisible();
+	await expectNoAxeViolations(page);
 });
 
 test.describe('a group admin of Sales', () => {

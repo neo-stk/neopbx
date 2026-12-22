@@ -232,6 +232,9 @@ func needsLines(c *Command) []string {
 	} else {
 		out = append(out, "Changes something: needs a token with read and write access.")
 	}
+	if c.ChecksFirst {
+		out = append(out, "Shows what it would do with each row and asks first; --check stops there, --yes imports at once.")
+	}
 	if c.Destructive {
 		out = append(out, "Deletes or ends something for good: asks first, or pass --yes.")
 	}

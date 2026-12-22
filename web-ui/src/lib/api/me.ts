@@ -9,7 +9,7 @@
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
 import { PasskeyOptions, browserGet } from './passkeys.ts';
-import { AvatarState, Ended, SessionPage, User, type Session, type UserChange } from './users.ts';
+import { AvatarState, Ended, SessionPage, User, type Session, type UserChange, pageOf } from './users.ts';
 
 export const Me = v.object({
 	...User.entries,
@@ -89,6 +89,24 @@ export function changePassword(current: string, next: string): Promise<number> {
 
 export function listMySessions(signal?: AbortSignal): Promise<Session[]> {
 	return api(wrapped(SessionPage), '/api/me/sessions', { signal }).then((p) => p.items);
+}
+
+export const SecurityEvent = v.object({
+	id: v.string(),
+	at: v.string(),
+	action: v.string(),
+	/** The person did it themselves */
+	own: v.boolean(),
+	/** Who else did it; '' for a refused sign-in */
+	by_name: v.string(),
+	ip: v.string()
+});
+export type SecurityEvent = v.InferOutput<typeof SecurityEvent>;
+export const OwnSecurityEventPage = pageOf(SecurityEvent);
+
+/** The newest sign-ins and security changes of the own account, newest first */
+export function listMySecurityEvents(signal?: AbortSignal): Promise<SecurityEvent[]> {
+	return api(wrapped(OwnSecurityEventPage), '/api/me/security-events', { signal }).then((p) => p.items);
 }
 
 export function endMySession(id: string): Promise<unknown> {

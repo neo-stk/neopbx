@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1239,5 +1240,44 @@ func TestFaxSendTakesSeveralFiles(t *testing.T) {
 	}
 	if code, _, _ := cli.run(t, "oidc", "set-icon", "1", "--file", paths[0], "--file", paths[1]); code != ExitUsage {
 		t.Errorf("a raw upload with two files: %d", code)
+	}
+}
+
+// An import shows what the server would do with each row and imports only
+// after a yes; the refused cells are named with their row and column.
+func TestImportsCheckFirst(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "numbers.csv")
+	if err := os.WriteFile(file, []byte("number\n+493023125100\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"dids", "import", "--file", file, "--trunk", "2"}
+	answer := `{"success":true,"data":{"read":1,"valid":0,"created":0,"rows":[{"row":2,"ok":false,"number":"+493023125100"}],
+		"refused":[{"row":2,"column":"number","code":"did_taken","error":"This number is on a trunk already."}],"left_out":[],"ignored_columns":[]}}`
+	for _, c := range []struct {
+		name   string
+		run    cliRun
+		more   []string
+		checks []string
+	}{
+		{"a script", cliRun{}, nil, []string{"true"}},
+		{"no", cliRun{terminal: true, stdin: "no\n"}, nil, []string{"true"}},
+		{"yes", cliRun{terminal: true, stdin: "yes\n"}, nil, []string{"true", ""}},
+		{"--yes", cliRun{}, []string{"--yes"}, []string{""}},
+		{"--check", cliRun{terminal: true, stdin: "yes\n"}, []string{"--check"}, []string{"true"}},
+	} {
+		f := newFake(t)
+		f.answer = func(*http.Request) (int, string) { return 200, answer }
+		c.run.env = envFor(f)
+		code, out, stderr := c.run.run(t, append(append([]string{}, args...), c.more...)...)
+		if code != ExitOK || !strings.Contains(out, "row 2, number: This number is on a trunk already.") {
+			t.Errorf("%s: %d %s %s", c.name, code, out, stderr)
+		}
+		var checks []string
+		for _, r := range f.reqs {
+			checks = append(checks, r.URL.Query().Get("check"))
+		}
+		if !slices.Equal(checks, c.checks) {
+			t.Errorf("%s: requests with check %q, want %q", c.name, checks, c.checks)
+		}
 	}
 }
