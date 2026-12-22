@@ -39,6 +39,14 @@ func TestCodeClash(t *testing.T) {
 	if !ch.CodeClash("*31#117", false) || de.CodeClash("*31*117", false) {
 		t.Error("*31#117 is Switzerland's police after the code that shows the number")
 	}
+	nl, err := Get("NL")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// *31* before an emergency number on a Dutch server (#2687)
+	if !nl.CodeClash("*31*", true) || !nl.CodeClash("*31*5", false) || nl.CodeClash("*31", false) {
+		t.Error("the Dutch *31* does not clash with a code that goes on after it, or clashes with *31")
+	}
 	defaults := map[string]bool{"*20*": true, "*30": false, "*31": false, "*32": false, "*33": false, "*34": false, "*35": false,
 		"*97": false, "*4": true, "*00*": true, "*10*": true, "*77*": true, "*80": true, "*81": true, "*82": true}
 	for _, country := range Countries() {

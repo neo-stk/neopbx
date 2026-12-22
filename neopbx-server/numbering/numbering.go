@@ -116,6 +116,11 @@ type Plan struct {
 		// number out of habit, such as an outside-line 0 ("0112"). The
 		// number goes out without them.
 		DialledPrefixes []string `json:"dialled_prefixes"`
+		// Codes are codes people dial before a number out of habit that
+		// count before an emergency number only: the Dutch landlines'
+		// "*31*", which hides the caller's number, starts like NeoPBX's
+		// dial code *31 and is no code before an ordinary number (#2687).
+		Codes []string `json:"codes,omitempty"`
 		// Basis names, for each number, the regulator's text and article
 		// that makes it one.
 		Basis map[string]string `json:"basis"`
