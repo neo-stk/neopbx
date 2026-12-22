@@ -161,16 +161,9 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 			}
 			return assign(strconv.FormatInt(id, 10))
 		}
-	} else {
-		if err := assign(*in.DeviceID); err != nil {
-			engineError(w, r, "set handset", err)
-			return
-		}
-		var err error
-		if create, err = h.takeBaseTransport(r, ph, *in.DeviceID); err != nil {
-			engineError(w, r, "set handset", err)
-			return
-		}
+	} else if err := assign(*in.DeviceID); err != nil {
+		engineError(w, r, "set handset", err)
+		return
 	}
 	if err := h.changeAssignment(r, before, &ph, "phone.handset_set", details, create); err != nil {
 		engineError(w, r, "set handset", err)
@@ -303,7 +296,21 @@ func (h *handlers) changeAssignment(r *http.Request, before prov.Phone, after *p
 		return err
 	}
 	var released []releasedLogin
+	// A base with one SIP setting for all its handsets takes their devices
+	// along to its transport, and refuses one that encrypts otherwise
+	// (#2574, #2616)
+	shared := false
+	if after != nil && len(after.Handsets) > 0 && h.d.Calling != nil {
+		m := h.svc.Catalog.Model(after.Model)
+		shared = m != nil && m.SharesSIPSettings()
+	}
+	endpoints := routeutil.PhoneEndpointsOf(h.d)
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if shared {
+			if err := endpoints.Before(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if create != nil {
 			if err := create(tx); err != nil {
 				return err
@@ -311,6 +318,18 @@ func (h *handlers) changeAssignment(r *http.Request, before prov.Phone, after *p
 		}
 		if err := phones.ChangePhoneInTx(ctx, tx, *write, after == nil); err != nil {
 			return err
+		}
+		if shared {
+			reason := "handset_set"
+			if action == "phone.updated" {
+				reason = "base_changed"
+			}
+			if err := routeutil.HandsetsFollow(r, tx, h.d, reason, func(phone, _ int64) bool { return routeutil.IDText(phone) == before.ID }); err != nil {
+				return err
+			}
+			if err := endpoints.After(ctx, tx); err != nil {
+				return err
+			}
 		}
 		released = releasedLogins(before, after)
 		for _, login := range released {
@@ -321,7 +340,7 @@ func (h *handlers) changeAssignment(r *http.Request, before prov.Phone, after *p
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: action, TargetType: "phone",
 			TargetID: write.ID, DepartmentID: write.DepartmentID, Details: details})
 	})
-	if err == nil && (create != nil || len(released) > 0) {
+	if err == nil && (create != nil || shared || len(released) > 0) {
 		h.d.Calling.Changed()
 	}
 	return err
@@ -429,43 +448,6 @@ func (h *handlers) tellPhones(r *http.Request, phones []calling.MovedPhone) {
 		told, code := h.tellBase(r, ph)
 		h.audit(r, "phone.handset_removed", told, map[string]any{"reason": "extension_moved", "resync": resyncResult(code)})
 	}
-}
-
-// takeBaseTransport moves an existing device to the base's transport with
-// its assignment, on a base with one transport for all its handsets: the
-// handset registers on that one, so the device's endpoint must be on it
-// too (#2574). nil when nothing has to move; other bases take each
-// handset's own.
-func (h *handlers) takeBaseTransport(r *http.Request, ph prov.Phone, deviceID string) (func(*store.Tx) error, error) {
-	m := h.svc.Catalog.Model(ph.Model)
-	id, err := strconv.ParseInt(deviceID, 10, 64)
-	if m == nil || !m.SharesSIPSettings() || err != nil || h.d.Calling == nil {
-		return nil, nil
-	}
-	transport, err := h.baseTransport(r, ph)
-	if err != nil {
-		return nil, err
-	}
-	if d, err := calling.GetDevice(r.Context(), h.d.Store, id); errors.Is(err, calling.ErrDeviceNotFound) || err == nil && d.Transport == transport {
-		return nil, nil
-	} else if err != nil {
-		return nil, err
-	}
-	return func(tx *store.Tx) error {
-		ctx := r.Context()
-		d, err := calling.GetDevice(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		before := d.Transport
-		d.Transport = transport
-		if err := h.d.Calling.UpdateDevice(ctx, tx, d); err != nil {
-			return err
-		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "device.updated", TargetType: "device",
-			TargetID: deviceID, DepartmentID: d.DepartmentID,
-			Details: map[string]any{"reason": "handset_set", "phone_id": ph.ID, "transport_before": before, "transport": transport}})
-	}, nil
 }
 
 // baseTransport is the transport of a DECT base's own device, which its

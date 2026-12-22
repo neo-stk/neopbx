@@ -84,6 +84,11 @@
 <section class="section handsets" aria-labelledby="phone-handsets-title">
 	<h2 id="phone-handsets-title">{t('phones.handsets_title')}</h2>
 	<p class="hint">{t('phones.handsets_hint')}</p>
+	{#if phone.handsets_over_sets?.length}
+		<p class="over-sets">
+			{t('phones.handsets_over_sets', { slots: phone.handsets_over_sets.join(', ') })}
+		</p>
+	{/if}
 	<ul class="rows">
 		{#each rows as r (r.slot)}
 			<li data-slot={r.slot}>
@@ -127,6 +132,7 @@
 		{onstale}
 		{phone}
 		slot={editing}
+		follows={model.shared_sip_settings}
 		pick={compact && !taken.has(editing) ? { max: model.dect_handsets, taken } : undefined}
 		onclose={() => (editing = null)}
 		onsaved={onchanged}
@@ -138,6 +144,12 @@
 		margin: 0;
 		max-width: var(--measure);
 		color: var(--text-muted);
+	}
+	.over-sets {
+		margin: 0;
+		max-width: var(--measure);
+		color: var(--np-amber);
+		font-weight: 500;
 	}
 	.rows {
 		margin: 0;

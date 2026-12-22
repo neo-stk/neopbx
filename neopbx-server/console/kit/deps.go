@@ -115,6 +115,12 @@ type Deps struct {
 	// reason; set by the provisioning routes, nil without them.
 	ResyncPhones func(r *http.Request, phones []string, reason string)
 
+	// SharedBases are the models of DECT bases with one SIP setting for
+	// all their handsets (provisioning.Model.SharesSIPSettings), whose
+	// handsets' devices do what the base's does (#2616); set by the
+	// provisioning routes.
+	SharedBases []string
+
 	// Certs holds the server's certificate (package certs). nil in tests
 	// that do not need it.
 	Certs *certs.Manager

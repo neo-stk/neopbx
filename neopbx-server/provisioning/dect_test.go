@@ -3,6 +3,8 @@ package provisioning
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -158,6 +160,36 @@ func TestAHandsetGetsItsOwnTransportSRTPAndCodecs(t *testing.T) {
 				t.Log(body)
 			}
 		})
+	}
+}
+
+// A Snom base holds ten sets of transport, SRTP and codecs: the handsets
+// whose device has a further one are named for the base's page (#2616).
+func TestASnomBaseNamesTheHandsetsPastItsTenSets(t *testing.T) {
+	e := newTestEnv(t)
+	ph := e.phone("000413000040", "snom-m900", "17")
+	var sets [][]string
+	for _, a := range []string{CodecPCMA, CodecPCMU, CodecG722} {
+		for _, b := range []string{CodecPCMA, CodecPCMU, CodecG722} {
+			if a != b {
+				sets = append(sets, []string{a, b})
+			}
+		}
+	}
+	for i := range 12 {
+		id := strconv.Itoa(50 + i)
+		// Six codec orders on two transports: twelve sets besides the base's
+		e.store.AddDevice(Device{ID: id, DepartmentID: 1, Username: "dev-" + id, Password: "sip-pass-" + id, Extension: "2" + id, Enabled: true,
+			Transport: []string{TransportUDP, TransportTCP}[i/6], SRTP: SRTPOff, Codecs: sets[i%6]})
+		ph.Handsets = append(ph.Handsets, Handset{Slot: i + 2, DeviceID: id})
+	}
+	over, err := e.svc.HandsetsOverSets(context.Background(), e.set, ph)
+	if err != nil || !slices.Equal(over, []int{11, 12, 13}) {
+		t.Errorf("handsets past the ten sets: %v, %v", over, err)
+	}
+	ph.Handsets = ph.Handsets[:9]
+	if over, err := e.svc.HandsetsOverSets(context.Background(), e.set, ph); err != nil || len(over) != 0 {
+		t.Errorf("ten sets fit, got %v, %v", over, err)
 	}
 }
 
