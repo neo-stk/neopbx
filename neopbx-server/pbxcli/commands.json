@@ -20287,6 +20287,27 @@
           "type": "int",
           "help": "how many faxes a person forwards in an hour",
           "field": "forwards_per_hour"
+        },
+        {
+          "name": "archive-target-id",
+          "in": "body",
+          "type": "string",
+          "help": "the backup target faxes are copied to; empty for none (needs backup.view)",
+          "field": "archive_target_id"
+        },
+        {
+          "name": "archive-after-days",
+          "in": "body",
+          "type": "int",
+          "help": "copy faxes this old; 0 at the next hourly run",
+          "field": "archive_after_days"
+        },
+        {
+          "name": "archive-keep",
+          "in": "body",
+          "type": "bool",
+          "help": "keep the copies when the faxes get too old for the server",
+          "field": "archive_keep"
         }
       ],
       "examples": [

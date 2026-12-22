@@ -24,7 +24,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -75,7 +75,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 		d.Mail.SetAttachmentSource(vm.MailSource, h.s.MailAttachment)
 	}
 	h.backups = backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})
-	h.s.SetArchive(vm.Archive{Target: h.archiveTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }})
+	h.s.SetArchive(copies.Targets{Target: h.backups.CopyTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }})
 	if d.Jobs != nil {
 		d.Job("voicemail housekeeping", h.housekeeping)
 	}
@@ -1164,7 +1164,7 @@ func (h *handlers) recordGreeting(w http.ResponseWriter, r *http.Request) {
 // settingsOut are the settings with how the archive's last run went.
 type settingsOut struct {
 	vm.Settings
-	Archive vm.ArchiveStatus `json:"archive"`
+	Archive copies.Status `json:"archive"`
 }
 
 // archiveFailed stands for the archive's error for a reader without
@@ -1182,22 +1182,6 @@ func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set vm
 		st.LastError = archiveFailed
 	}
 	kit.OK(w, r, settingsOut{Settings: set, Archive: st})
-}
-
-// archiveTarget reads the settings of the archive's backup target: one
-// that is gone, off or whose secrets do not open is an error.
-func (h *handlers) archiveTarget(ctx context.Context, id int64) (target.Settings, error) {
-	t, err := h.backups.Target(ctx, id)
-	if err != nil {
-		return target.Settings{}, err
-	}
-	if !t.Enabled {
-		return target.Settings{}, errors.New("the archive's backup target is switched off")
-	}
-	if t.LastError == "secrets_unreadable" {
-		return target.Settings{}, errors.New("the secrets of the archive's backup target do not open with this server's secret")
-	}
-	return t.Settings, nil
 }
 
 func (h *handlers) getSettings(w http.ResponseWriter, r *http.Request) {
@@ -1267,7 +1251,7 @@ func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if set.ArchiveTargetID != "" {
 			id, _ := routeutil.ParseID(set.ArchiveTargetID)
-			if _, err := h.archiveTarget(r.Context(), id); err != nil {
+			if _, err := h.backups.CopyTarget(r.Context(), id); err != nil {
 				fail(w, r, "", vm.ErrArchiveTarget)
 				return
 			}
