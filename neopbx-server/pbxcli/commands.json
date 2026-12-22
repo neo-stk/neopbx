@@ -17511,6 +17511,38 @@
       ]
     },
     {
+      "name": "calls pickup",
+      "summary": "Pick up a call that rings at a colleague: your own devices ring, and the one that answers takes it.",
+      "route": "POST /api/calls/pickup",
+      "flags": [
+        {
+          "name": "call",
+          "in": "body",
+          "type": "string",
+          "help": "the ringing call, from neopbx calls live",
+          "field": "call_id"
+        },
+        {
+          "name": "ringing-extension",
+          "in": "body",
+          "type": "string",
+          "help": "the extension it rings at, from neopbx extensions list; without a call or an extension, the call that has rung longest",
+          "field": "ringing_extension_id"
+        },
+        {
+          "name": "device",
+          "in": "body",
+          "type": "string",
+          "help": "only this device of yours rings",
+          "field": "device_id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx calls pickup --ringing-extension 6"
+      ]
+    },
+    {
       "name": "calls dtmf",
       "summary": "Send DTMF digits into a call: the other parties hear them.",
       "route": "POST /api/calls/{id}/dtmf",

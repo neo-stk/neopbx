@@ -327,6 +327,9 @@ func (c *Call) StopRecordingLater(name string, done func(err error)) {
 func (e *Engine) stepDone() {
 	defer e.busyChanged()
 	defer e.confCompanions()
+	if len(e.pickups) > 0 {
+		e.endPickups()
+	}
 	if len(e.held) > 0 {
 		// A destination whose configuration a takeover waited for may be
 		// ready now (Destinations.Ready)

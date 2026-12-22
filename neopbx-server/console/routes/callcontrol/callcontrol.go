@@ -53,6 +53,7 @@ func Register(d *kit.Deps, rt *routepoints.Runtime) {
 	d.Router.Post("/api/route-points/{id}/calls/{call_id}/route", h.route, d.RequirePermission("call.control"))
 	d.Router.Post("/api/route-points/{id}/calls/{call_id}/reject", h.reject, d.RequirePermission("call.control"))
 	d.Router.Post("/api/calls/{id}/dtmf", h.dtmf, d.RequireAuth)
+	d.Router.Post("/api/calls/pickup", h.pickUp, d.RequireAuth)
 	d.Router.Get("/api/call-control/state", h.state, d.RequireAuth)
 }
 
@@ -442,6 +443,77 @@ func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, nil)
 }
 
+// Picked is what POST /api/calls/pickup answers.
+type Picked struct {
+	// ID is the call that rings the person's own devices, CallID the
+	// ringing call the device that answers takes.
+	ID     string `json:"id"`
+	CallID string `json:"call_id"`
+}
+
+// pickUp rings the person's own devices for a call that rings at a
+// colleague; the one that answers takes it. Who may pick up what is the
+// rule of the pickup code (docs/presence.md), for the account's own
+// extension only: nobody picks up for someone else through the API.
+func (h *handlers) pickUp(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		CallID             string `json:"call_id"`
+		RingingExtensionID string `json:"ringing_extension_id"`
+		DeviceID           string `json:"device_id"`
+	}
+	if !kit.BindOptional(w, r, &in) {
+		return
+	}
+	own, ok := h.actor(w, r, "")
+	if !ok {
+		return
+	}
+	p, err := h.d.PBX.PickUp(r.Context(), engine.PickupRequest{ExtensionID: strconv.FormatInt(own.ID, 10), DeviceID: in.DeviceID,
+		CallID: in.CallID, TargetID: in.RingingExtensionID})
+	if errors.Is(err, engine.ErrPickupRefused) && in.CallID != "" && !h.sees(r, in.CallID) {
+		// A call the person does not see is not told from none
+		err = engine.ErrNothingToPickUp
+	}
+	switch {
+	case errors.Is(err, engine.ErrPickupRefused):
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.pickup_refused", "pickup_refused")
+		return
+	case errors.Is(err, engine.ErrNothingToPickUp):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.nothing_to_pick_up", "nothing_to_pick_up")
+		return
+	case errors.Is(err, engine.ErrNoDevice):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
+		return
+	case err != nil:
+		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
+		return
+	}
+	dept, _ := strconv.ParseInt(p.DepartmentID, 10, 64)
+	routeutil.AuditAfter(r, h.d, "call.picked_up", p.CallID, func(tx *store.Tx) error {
+		return audit(r, tx, auditlog.Entry{Action: "call.picked_up", TargetType: "call", TargetID: p.CallID, DepartmentID: dept,
+			Details: map[string]any{"extension": own.Number}})
+	})
+	kit.Created(w, r, Picked{ID: p.ID, CallID: p.CallID})
+}
+
+// sees reports whether the person may see a live call.
+func (h *handlers) sees(r *http.Request, id string) bool {
+	calls, err := h.d.PBX.Calls(r.Context())
+	if err != nil {
+		return false
+	}
+	own, isOwn := h.ownExtension(r)
+	return slices.ContainsFunc(calls, func(c engine.CallSnapshot) bool { return c.ID == id && seen(r, c, own, isOwn) })
+}
+
+// seen reports whether the person may see a call: with call.view in its
+// department, or as one of its own people, those on it now and those it
+// rings for (decision P144), as in every other view.
+func seen(r *http.Request, c engine.CallSnapshot, own calling.Extension, isOwn bool) bool {
+	dept, _ := strconv.ParseInt(c.DepartmentID, 10, 64)
+	return authn.Grants(r).HasIn("call.view", dept) || isOwn && slices.Contains(c.Audience(), strconv.FormatInt(own.ID, 10))
+}
+
 // visibleCall finds a live call the person may see, or answers 404.
 func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string) (engine.CallSnapshot, bool) {
 	notFound := func() { routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found") }
@@ -452,16 +524,7 @@ func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string
 	}
 	own, isOwn := h.ownExtension(r)
 	for _, c := range calls {
-		if c.ID != id {
-			continue
-		}
-		dept, _ := strconv.ParseInt(c.DepartmentID, 10, 64)
-		if authn.Grants(r).HasIn("call.view", dept) {
-			return c, true
-		}
-		// The call's own people are those on it now and those it rings for
-		// (decision P144), as in every other view
-		if isOwn && slices.Contains(c.Audience(), strconv.FormatInt(own.ID, 10)) {
+		if c.ID == id && seen(r, c, own, isOwn) {
 			return c, true
 		}
 	}

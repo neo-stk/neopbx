@@ -357,6 +357,9 @@ type Call struct {
 	// precall is set while a call the API made rings the extension's own
 	// devices; the caller leg is then the first of them.
 	precall bool
+	// placed is set for a call the API made: it is published and in the
+	// journal before its caller's device answered (joinCall).
+	placed bool
 	// handedOn is set once someone else put the call where it is: a
 	// transfer (also into a park slot), a join, a divert, a pick-up by
 	// another extension, or a call the server placed for the extension

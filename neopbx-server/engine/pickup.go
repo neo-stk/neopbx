@@ -304,8 +304,21 @@ func (e *Engine) takeOver(c *Call, t *Call) bool {
 // joinCall answers the caller's channel of c and makes it a leg of t with
 // the role; c disappears with it. It reports false when the channel could
 // not be answered: c is then still the device's call and t is untouched.
+// A call the API placed (c.placed) stays in the journal and ends instead.
 func (e *Engine) joinCall(c, t *Call, role LegRole) (*Leg, bool) {
 	leg := c.caller
+	if c.placed {
+		// The device answered already, and everyone knows of its call: it
+		// ends as a used feature code does, once its leg is out of it
+		c.moveOut(leg, LegTransferred)
+		c.caller = &Leg{call: c, Device: leg.Device, index: leg.index, Gone: true, Result: LegTransferred}
+		leg.Result = ""
+		leg.Role = role
+		t.addLeg(leg)
+		t.syncLeg(leg)
+		c.End(OutcomeFeature, EndedBySystem, asterisk.CauseNormal)
+		return leg, true
+	}
 	err := c.Do("answer pickup", func(ctx context.Context, p asterisk.Port) error {
 		return p.Answer(ctx, leg.Channel)
 	})
