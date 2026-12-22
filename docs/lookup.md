@@ -29,10 +29,12 @@ Every lookup goes through one place, `lookup.Service.Resolve`, in this order:
 
 1. the phonebooks: for the web caller the asker's personal phonebook and the company phonebook of
    the departments they can read, for the engine the company phonebook of the call's department
-   ([phonebook.md](phonebook.md));
+   ([phonebook.md](phonebook.md)), by the whole number;
 2. the providers that serve the department, all asked at once; the first in the list's order that
    knows the number names it. A provider that fails, or has not answered when the asker stops
-   waiting, counts as not knowing it.
+   waiting, counts as not knowing it;
+3. the phonebooks again by the last digits, when the settings compare by them
+   ([phonebook.md](phonebook.md#the-settings)): a guess never comes before a whole number.
 
 The engine, the web caller's lookup (`GET /api/phonebook/lookup`, which waits at most 4 seconds and
 answers `source: provider` with the `contact`), the call log and the phones' caller name all use

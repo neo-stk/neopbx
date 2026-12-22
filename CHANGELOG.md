@@ -194,6 +194,8 @@
   the emergency service may be calling back; the phone system then rings them (#2690).
 - An agent a queue offers a call to, and a person added to a call, get a push in browsers without an open web
   caller, by the same rules as for a direct call (#2677).
+- With callers matched by the last digits, a lookup provider that knows the whole number names the caller
+  before a phonebook entry that only ends in the same digits (#2676).
 - Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
   message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
   while SIP over IPv6 is off.

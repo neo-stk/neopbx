@@ -14,10 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeneodesk"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonebook"
 )
 
 const testSecret = "a-test-secret-that-is-long-enough"
@@ -402,6 +404,51 @@ func TestResolveAsksThePhonebookFirst(t *testing.T) {
 	r, _ = f.s.Resolve(ctx, Query{E164: "+493023125701", Departments: []int64{support}, Book: book, NoProviders: true})
 	if r.Source != "" {
 		t.Fatalf("without providers %+v", r)
+	}
+}
+
+// The settings compare by the last 7 digits, and the company phonebook has
+// another number that ends like the caller's. A provider that knows the
+// whole number names the caller, on the phones and in every lookup (#2676);
+// the phonebook's guess is shown when no provider does.
+func TestAWholeNumberAtAProviderWinsOverTheLastDigits(t *testing.T) {
+	f := newFixture(t)
+	const caller, other = "+13035550123", "+14155550123"
+	ctx := context.Background()
+	if err := f.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := phonebook.WriteSettings(ctx, tx, phonebook.Settings{MatchDigits: 7, Sort: phonebook.SortLastName}, f.now); err != nil {
+			return err
+		}
+		editor := phonebook.Viewer{Grants: access.TestGrants(map[int64][]string{support: {"phonebook.edit"}})}
+		o, err := phonebook.Place(ctx, tx, editor, phonebook.ScopeCompany, support)
+		if err != nil {
+			return err
+		}
+		_, err = phonebook.Create(ctx, tx, o, phonebook.Entry{Company: "Fernhill Supplies", Numbers: []phonebook.Number{{Kind: "work", Number: "+12025550123"}}}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	name := func(number string) string { return f.s.EngineNames().CallerName(ctx, "1", number) }
+	if got := name(caller); got != "Fernhill Supplies" {
+		t.Fatalf("without a provider the last digits name %q", got)
+	}
+	nd := fakeneodesk.Start("t", fakeneodesk.Person{ID: "d1", Name: "Nora in Denver", Phone: caller})
+	defer nd.Close()
+	f.neoDesk("NeoDesk", nd.URL, "t", func(p *Provider) { p.TimeoutMS = 300; p.CacheSeconds = 0 })
+	if got := name(caller); got != "Nora in Denver" {
+		t.Errorf("the provider has the whole number, yet the call shows %q", got)
+	}
+	if got := name(other); got != "Fernhill Supplies" {
+		t.Errorf("a number no provider knows shows %q, want the last digits' entry", got)
+	}
+	q := Query{E164: caller, Departments: []int64{support}, Book: f.s.CompanyBook(support), NoProviders: true}
+	if r, err := f.s.Resolve(ctx, q); err != nil || r.Source != "company" {
+		t.Errorf("with the phonebooks only %+v %v", r, err)
+	}
+	nd.SetDelay(5 * time.Second)
+	if got := name(caller); got != "Fernhill Supplies" {
+		t.Errorf("a provider that does not answer leaves %q, want the last digits' entry", got)
 	}
 }
 
