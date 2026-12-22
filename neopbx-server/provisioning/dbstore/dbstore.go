@@ -678,7 +678,7 @@ func (s *Store) OtherCompany(ctx context.Context, department int64, numbers []st
 // status (forwarding.StatusCodes, #294), which every model's speed dial key
 // can.
 var keyKinds = map[presence.KeyKind]prov.KeyKind{
-	presence.KeyQueueLogin: prov.KeyBLF, presence.KeyStatus: prov.KeySpeedDial,
+	presence.KeyBridge: prov.KeyBLF, presence.KeyQueueLogin: prov.KeyBLF, presence.KeyStatus: prov.KeySpeedDial,
 	presence.KeyLine: prov.KeyLine, presence.KeyBLF: prov.KeyBLF, presence.KeySpeedDial: prov.KeySpeedDial,
 	presence.KeyIntercom: prov.KeyIntercom, presence.KeyPark: prov.KeyPark, presence.KeyVoicemail: prov.KeyVoicemail,
 	presence.KeyDTMF: prov.KeyDTMF, presence.KeyNone: prov.KeyNone,
@@ -703,6 +703,8 @@ func keysOf(keys []presence.Key, number string, statusCodes map[string]string) [
 				if number == "" {
 					pk = prov.Key{Index: k.Position, Kind: prov.KeyNone}
 				}
+			} else if k.Kind == presence.KeyBridge {
+				pk.Value = k.Value
 			} else if k.ExtensionID == nil || k.Number == "" {
 				pk = prov.Key{Index: k.Position, Kind: prov.KeyNone}
 			} else {

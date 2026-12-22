@@ -295,7 +295,7 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if _, err := h.s.CreateDIDs(r.Context(), tx, in.Numbers, calling.DID{TrunkID: id, DepartmentID: dept}); err != nil {
-			return err
+			return takenNumbers(r, err)
 		}
 		return audit(r, tx, auditlog.Entry{Action: "trunk.created", TargetType: "trunk", TargetID: idText(id),
 			Details: map[string]any{"name": t.Name, "template": t.TemplateID, "numbers": len(in.Numbers)}})

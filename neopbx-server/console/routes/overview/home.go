@@ -1906,11 +1906,13 @@ func isActivityNoise(action string) bool {
 	return false
 }
 
+// activitySummary names what an entry is about. A reason is a code
+// (endpoint_changed), so it never stands in for a name.
 func activitySummary(details map[string]any) string {
 	for _, key := range []string{
 		"name", "label", "title", "number", "username", "email",
 		"target", "host", "domain", "address", "filename", "version",
-		"to", "from", "reason", "error",
+		"to", "from", "error", "mac",
 	} {
 		if v, ok := details[key]; ok {
 			if s := strings.TrimSpace(fmt.Sprint(v)); s != "" && s != "<nil>" && s != "[redacted]" {

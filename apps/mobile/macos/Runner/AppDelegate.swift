@@ -998,8 +998,9 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     guard FileManager.default.isReadableFile(atPath: path) else {
       throw NSError(domain: "org.neopbx.app.desktop_sound", code: -3)
     }
-    // One player and one item, played again from the start at its end, as just_audio loops: no looper
-    let item = AVPlayerItem(url: url)
+    // One player and one item. A ring's rounds lie back to back in the item: going back to the start at the
+    // end of each one is silent for a third of a second, and longer while an output goes away (#2702)
+    let item = (loop ? Self.rounds(of: url) : nil) ?? AVPlayerItem(url: url)
     let player = AVPlayer(playerItem: item)
     // On the chosen output by its UID, only when one is chosen: just_audio never sets it
     if there { player.audioOutputDeviceUniqueID = uid }
@@ -1029,6 +1030,21 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
       }
     }
     return fallback
+  }
+
+  /// The sound of [url] over and over without a pause, for ten minutes; the
+  /// player starts again at its end. nil when the file has no sound to
+  /// repeat: it then plays as it is.
+  private static func rounds(of url: URL) -> AVPlayerItem? {
+    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    let sound = AVMutableComposition()
+    guard let track = asset.tracks(withMediaType: .audio).first, track.timeRange.duration.seconds > 0.05,
+          let rounds = sound.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+    else { return nil }
+    for _ in 0..<Int((600 / track.timeRange.duration.seconds).rounded(.up)) {
+      do { try rounds.insertTimeRange(track.timeRange, of: track, at: rounds.timeRange.end) } catch { return nil }
+    }
+    return AVPlayerItem(asset: sound)
   }
 
   /// Whether a ring still plays: not stopped and not failed (waiting for its

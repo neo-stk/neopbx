@@ -53,7 +53,7 @@ func (h *handlers) tellOldFiles(s oldFiles, offer astconf.Offer) {
 			continue
 		}
 		if err := auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "phone.resynced", TargetType: "phone",
-			TargetID: ph.ID, DepartmentID: ph.DepartmentID, Details: map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": "endpoint_changed"}}); err != nil {
+			TargetID: ph.ID, DepartmentID: ph.DepartmentID, Details: named(ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": "endpoint_changed"})}); err != nil {
 			logging.Logf("provisioning", "ERROR: %v", err)
 		}
 	}

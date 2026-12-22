@@ -11,13 +11,17 @@
 	import CertificatesTab from '#lib/settings/tabs/CertificatesTab.svelte';
 	import MediaTab from '#lib/settings/tabs/MediaTab.svelte';
 	import NetworkTab from '#lib/settings/tabs/NetworkTab.svelte';
+	import { needsRestart } from '#lib/settings/tabs/server-values.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { can } from '#lib/state/session.svelte.ts';
 	import PhoneEnginePart from './PhoneEnginePart.svelte';
 </script>
 
 {#if can('server.config')}
-	<SettingsSection applies={t('settings.applies_now')}>
+	<SettingsSection
+		applies={t('settings.applies_now')}
+		appliesFor={(fields) => (needsRestart(fields) ? t('settings.network.after_restart') : '')}
+	>
 		<CertificatesTab />
 		<NetworkTab />
 		<PhoneEnginePart />

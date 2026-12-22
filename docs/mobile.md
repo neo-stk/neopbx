@@ -1226,7 +1226,8 @@ Who else can use the install key and the session on the same computer:
     app does not have the microphone permission (not asked, or denied), a ring on an output that also
     takes sound in plays on the computer's own output, and Settings says under Ring on that ringing on
     a headset needs the microphone permission, with the one action that gets it. With the permission
-    the chosen output rings; an output without an input side rings either way. The app only reads the
+    the chosen output rings; an output without an input side rings either way. A ring's rounds lie back to back in what
+    the player plays (an `AVMutableComposition`), so no round ends in a pause (#2702). The app only reads the
     permission at a ring, never asks. On the default output the ring is checked no more than
     `just_audio`'s was (coreaudiod checks a process's first sound, whichever player plays it; the
     macOS job counts both). An output that is not there rings on the default. While it

@@ -3,6 +3,7 @@ package provisioning
 import (
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -769,9 +770,25 @@ func (h *handlers) audit(r *http.Request, action string, ph prov.Phone, details 
 		return
 	}
 	if err := auditlog.Write(r.Context(), h.d.Store, authn.Actor(r), auditlog.Entry{Action: action, TargetType: "phone",
-		TargetID: ph.ID, DepartmentID: ph.DepartmentID, Details: details}); err != nil {
+		TargetID: ph.ID, DepartmentID: ph.DepartmentID, Details: named(ph, details)}); err != nil {
 		logging.Logf("provisioning", "ERROR: %v", err)
 	}
+}
+
+// named adds to an audit entry's details whose phone it is ("Clara Fernhill
+// (200)"), else the name of its device, for the lists that name what an
+// entry is about.
+func named(ph prov.Phone, details map[string]any) map[string]any {
+	name := ph.DeviceName
+	if ph.ExtensionName != "" && ph.ExtensionNumber != "" {
+		name = ph.ExtensionName + " (" + ph.ExtensionNumber + ")"
+	}
+	if _, there := details["name"]; there || name == "" {
+		return details
+	}
+	out := map[string]any{"name": name}
+	maps.Copy(out, details)
+	return out
 }
 
 // provisioningView is how a phone finds its files.

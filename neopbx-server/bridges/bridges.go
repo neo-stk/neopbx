@@ -109,9 +109,12 @@ type Bridge struct {
 	Outbound     bool     `json:"outbound"`
 	// OutsideCalls lets the other side place outside calls over this
 	// server's lines (#443); off by default.
-	OutsideCalls bool       `json:"outside_calls"`
-	CreatedAt    httpx.Time `json:"created_at"`
-	UpdatedAt    httpx.Time `json:"updated_at"`
+	OutsideCalls bool `json:"outside_calls"`
+	// SharePresence lets the other side see on its phones' keys whether an
+	// extension it reaches is free, ringing or busy (#445); off by default.
+	SharePresence bool       `json:"share_presence"`
+	CreatedAt     httpx.Time `json:"created_at"`
+	UpdatedAt     httpx.Time `json:"updated_at"`
 
 	sealed string
 }
@@ -283,15 +286,15 @@ func newPassword() string {
 }
 
 const bridgeColumns = `id, name, mode, prefix, send_prepend, exposed, host, port, transport, username, password, peer_server_id,
-	peer_name, codecs, srtp, call_limit, max_hops, department_id, enabled, inbound, outbound, outside_calls, created_at, updated_at`
+	peer_name, codecs, srtp, call_limit, max_hops, department_id, enabled, inbound, outbound, outside_calls, share_presence, created_at, updated_at`
 
 func scan(s interface{ Scan(...any) error }) (Bridge, error) {
 	var b Bridge
 	var codecs string
 	var dept sql.NullInt64
-	var enabled, inbound, outbound, outside int
+	var enabled, inbound, outbound, outside, share int
 	err := s.Scan(&b.ID, &b.Name, &b.Mode, &b.Prefix, &b.SendPrepend, &b.Exposed, &b.Host, &b.Port, &b.Transport, &b.Username,
-		&b.sealed, &b.PeerServerID, &b.PeerName, &codecs, &b.SRTP, &b.CallLimit, &b.MaxHops, &dept, &enabled, &inbound, &outbound, &outside,
+		&b.sealed, &b.PeerServerID, &b.PeerName, &codecs, &b.SRTP, &b.CallLimit, &b.MaxHops, &dept, &enabled, &inbound, &outbound, &outside, &share,
 		&b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		return b, err
@@ -302,6 +305,7 @@ func scan(s interface{ Scan(...any) error }) (Bridge, error) {
 		b.DepartmentID = &v
 	}
 	b.Enabled, b.Inbound, b.Outbound, b.OutsideCalls = enabled == 1, inbound == 1, outbound == 1, outside == 1
+	b.SharePresence = share == 1
 	b.HasPassword = b.sealed != ""
 	if b.Mode == ModeAccept {
 		b.Username = astconf.TrunkEndpoint(b.TrunkID())
@@ -619,11 +623,11 @@ func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password stri
 	}
 	now := store.TimeValue(time.Now())
 	return tx.Insert(ctx, `INSERT INTO bridges (name, mode, prefix, send_prepend, exposed, host, port, transport, username, password,
-		peer_server_id, peer_name, codecs, srtp, call_limit, max_hops, department_id, enabled, inbound, outbound, outside_calls, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		peer_server_id, peer_name, codecs, srtp, call_limit, max_hops, department_id, enabled, inbound, outbound, outside_calls, share_presence, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		b.Name, b.Mode, b.Prefix, b.SendPrepend, b.Exposed, b.Host, b.Port, b.Transport, b.Username, sealed,
 		b.PeerServerID, b.PeerName, strings.Join(b.Codecs, ","), b.SRTP, b.CallLimit, b.MaxHops, deptValue(b.DepartmentID),
-		boolInt(b.Enabled), boolInt(b.Inbound), boolInt(b.Outbound), boolInt(b.OutsideCalls), now, now)
+		boolInt(b.Enabled), boolInt(b.Inbound), boolInt(b.Outbound), boolInt(b.OutsideCalls), boolInt(b.SharePresence), now, now)
 }
 
 func deptValue(d *int64) any {
@@ -650,10 +654,10 @@ func Update(ctx context.Context, tx *store.Tx, b Bridge) error {
 		return err
 	}
 	res, err := tx.Exec(ctx, `UPDATE bridges SET name = ?, prefix = ?, send_prepend = ?, exposed = ?, host = ?, port = ?, transport = ?,
-		codecs = ?, srtp = ?, call_limit = ?, max_hops = ?, department_id = ?, enabled = ?, inbound = ?, outbound = ?, outside_calls = ?, updated_at = ?
+		codecs = ?, srtp = ?, call_limit = ?, max_hops = ?, department_id = ?, enabled = ?, inbound = ?, outbound = ?, outside_calls = ?, share_presence = ?, updated_at = ?
 		WHERE id = ?`,
 		b.Name, b.Prefix, b.SendPrepend, b.Exposed, b.Host, b.Port, b.Transport, strings.Join(b.Codecs, ","), b.SRTP, b.CallLimit,
-		b.MaxHops, deptValue(b.DepartmentID), boolInt(b.Enabled), boolInt(b.Inbound), boolInt(b.Outbound), boolInt(b.OutsideCalls),
+		b.MaxHops, deptValue(b.DepartmentID), boolInt(b.Enabled), boolInt(b.Inbound), boolInt(b.Outbound), boolInt(b.OutsideCalls), boolInt(b.SharePresence),
 		store.TimeValue(time.Now()), b.ID)
 	if err != nil {
 		return err
