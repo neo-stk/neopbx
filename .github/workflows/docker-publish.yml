@@ -251,7 +251,12 @@ jobs:
               --annotation "org.opencontainers.image.version=$version" \
               --annotation "org.opencontainers.image.description=The NeoPBX server $version for linux/$arch; its source is the commit it names" \
               "$f:application/octet-stream"
-            got=$(oras manifest fetch "$IMAGE:$version-linux-$arch" | jq -r '[.layers[] | .digest] | join(" ")')
+            # The registry can answer "not found" for a moment after a push
+            got=
+            for try in 1 2 3 4 5; do
+              got=$(oras manifest fetch "$IMAGE:$version-linux-$arch" | jq -r '[.layers[] | .digest] | join(" ")') && [ -n "$got" ] && break
+              sleep 5
+            done
             want=sha256:$(cut -d' ' -f1 "$f.sha256")
             if [ "$got" != "$want" ]; then
               echo "$IMAGE:$version-linux-$arch holds $got, the binary is $want"
@@ -278,7 +283,12 @@ jobs:
               --annotation "org.opencontainers.image.version=$version" \
               --annotation "org.opencontainers.image.description=The NeoPBX remote site gateway $version for linux/$arch" \
               "$f:application/octet-stream"
-            got=$(oras manifest fetch "$IMAGE:$version-sbc-linux-$arch" | jq -r '[.layers[] | .digest] | join(" ")')
+            # The registry can answer "not found" for a moment after a push
+            got=
+            for try in 1 2 3 4 5; do
+              got=$(oras manifest fetch "$IMAGE:$version-sbc-linux-$arch" | jq -r '[.layers[] | .digest] | join(" ")') && [ -n "$got" ] && break
+              sleep 5
+            done
             want=sha256:$(cut -d' ' -f1 "$f.sha256")
             if [ "$got" != "$want" ]; then
               echo "$IMAGE:$version-sbc-linux-$arch holds $got, the binary is $want"
