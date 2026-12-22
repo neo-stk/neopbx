@@ -1987,6 +1987,7 @@
   "caller": {
     "add": {
       "add": "Dodaj do rozmowy",
+      "ringing": "Dzwoni u {name}…",
       "title": "Dodaj osobę do rozmowy"
     },
     "call": {

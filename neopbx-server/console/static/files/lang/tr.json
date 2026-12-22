@@ -1987,6 +1987,7 @@
   "caller": {
     "add": {
       "add": "Aramaya ekle",
+      "ringing": "{name} çalıyor…",
       "title": "Aramaya bir kişi ekle"
     },
     "call": {

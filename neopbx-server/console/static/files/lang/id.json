@@ -1987,6 +1987,7 @@
   "caller": {
     "add": {
       "add": "Tambahkan ke panggilan",
+      "ringing": "Berdering di {name}…",
       "title": "Tambahkan orang ke panggilan"
     },
     "call": {

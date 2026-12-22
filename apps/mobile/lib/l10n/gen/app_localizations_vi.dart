@@ -69,13 +69,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callActionNotSent => 'Không thực hiện được. Không thể kết nối tới máy chủ.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name đang bận';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name đã từ chối';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name không trả lời';
+  }
+
+  @override
   String get callAddNow => 'Thêm vào cuộc gọi';
 
   @override
   String get callAddPerson => 'Thêm người';
 
   @override
+  String callAddRinging(String name) {
+    return 'Đang đổ chuông tại $name…';
+  }
+
+  @override
   String get callAddTitle => 'Thêm người vào cuộc gọi';
+
+  @override
+  String callAddUnavailable(String name) {
+    return 'Không liên lạc được với $name';
+  }
 
   @override
   String callAnd(String first, String second) {

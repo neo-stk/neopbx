@@ -3,6 +3,7 @@ package webpush
 import (
 	"context"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,7 +74,7 @@ func (n *Notifier) Publish(ev engine.LiveEvent) {
 		return
 	}
 	switch ev.Type {
-	case engine.LiveCallRinging, engine.LiveCallEnded, engine.LiveCallAnswered:
+	case engine.LiveCallRinging, engine.LiveCallChanged, engine.LiveCallEnded, engine.LiveCallAnswered:
 	default:
 		return
 	}
@@ -120,6 +121,15 @@ func (n *Notifier) handle(ctx context.Context, ev engine.LiveEvent) error {
 	switch ev.Type {
 	case engine.LiveCallRinging:
 		return n.ringing(ctx, c, ev.At)
+	case engine.LiveCallChanged:
+		// A queue offers its caller to agents, and someone is added to a
+		// call that talks, without a call.ringing.
+		if offered(c) || joining(c) {
+			return n.ringing(ctx, c, ev.At)
+		}
+		if c.State == engine.CallTalking {
+			n.forget(c.ID)
+		}
 	case engine.LiveCallAnswered:
 		// Taken: nothing more to say about it; the app learns it from the
 		// live calls when someone opens the notification. A call fax
@@ -128,9 +138,7 @@ func (n *Notifier) handle(ctx context.Context, ev engine.LiveEvent) error {
 		if c.FaxDiverted {
 			return nil
 		}
-		n.mu.Lock()
-		delete(n.pushed, c.ID)
-		n.mu.Unlock()
+		n.forget(c.ID)
 	case engine.LiveCallEnded:
 		n.mu.Lock()
 		p := n.pushed[c.ID]
@@ -152,6 +160,26 @@ func (n *Notifier) handle(ctx context.Context, ev engine.LiveEvent) error {
 		return err
 	}
 	return nil
+}
+
+// offered reports whether a queue rings agents for the call now: the call
+// waits in the queue, or a queue it went through, and is not answered.
+func offered(c *engine.CallSnapshot) bool {
+	return len(c.Queues) > 0 && c.State != engine.CallTalking && c.State != engine.CallEnded &&
+		len(c.RingingForIDs)+len(c.WakeDevices) > 0
+}
+
+// joining reports whether someone rings to join the answered call.
+func joining(c *engine.CallSnapshot) bool {
+	return c.Adding != nil && c.Adding.State == engine.AddRinging
+}
+
+// forget drops whom a call was pushed to: it was taken, or the person who
+// rang to join it did or did not, and the next one gets a push of their own.
+func (n *Notifier) forget(callID string) {
+	n.mu.Lock()
+	delete(n.pushed, callID)
+	n.mu.Unlock()
 }
 
 // target is an account a ringing call is for, with its web devices.
@@ -219,15 +247,26 @@ func (n *Notifier) forgetOld() {
 }
 
 // targets are the accounts whose extension the call rings at: the called
-// extension and the extensions of the ringing devices, without the
-// caller's own and those whose status has push off.
+// extension, the extensions of the ringing and the woken devices and the
+// agents a queue offers the call to, without the caller's own and those
+// whose status has push off. Of an answered call only the person who rings
+// to join it.
 func (n *Notifier) targets(ctx context.Context, c *engine.CallSnapshot) ([]target, error) {
 	exts := map[string]bool{}
-	if c.To.ExtensionID != "" {
+	switch {
+	case joining(c):
+		if c.Adding.Party.ExtensionID != "" {
+			exts[c.Adding.Party.ExtensionID] = true
+		}
+	case offered(c):
+		for _, x := range c.RingingForIDs {
+			exts[x] = true
+		}
+	case c.To.ExtensionID != "":
 		exts[c.To.ExtensionID] = true
 	}
 	var ids []any
-	for _, d := range c.Ringing {
+	for _, d := range slices.Concat(c.Ringing, c.WakeDevices) {
 		if id, err := strconv.ParseInt(d, 10, 64); err == nil {
 			ids = append(ids, id)
 		}
@@ -305,6 +344,10 @@ func (n *Notifier) message(ctx context.Context, kind string, c *engine.CallSnaps
 		m.FromNumber = c.From.Number
 		if m.FromNumber == "" {
 			m.FromNumber = c.From.Extension
+		}
+		if joining(c) {
+			// The person who adds them, as their phones show it
+			m.FromName, m.FromNumber = c.WakeCaller.Name, c.WakeCaller.Number
 		}
 	}
 	return m, nil

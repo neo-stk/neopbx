@@ -1987,6 +1987,7 @@
   "caller": {
     "add": {
       "add": "添加到通话",
+      "ringing": "正在振铃 {name}…",
       "title": "将某人添加到通话"
     },
     "call": {

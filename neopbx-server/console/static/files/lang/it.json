@@ -1987,6 +1987,7 @@
   "caller": {
     "add": {
       "add": "Aggiungi alla chiamata",
+      "ringing": "Squilla su {name}…",
       "title": "Aggiungi una persona alla chiamata"
     },
     "call": {

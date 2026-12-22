@@ -89,6 +89,17 @@ func (c *Call) EndWake(ids []string) {
 	}
 }
 
+// wakesFor reports whether one of the extension's sleeping devices is
+// offered the call now.
+func (c *Call) wakesFor(extensionID string) bool {
+	for _, dev := range c.wakeDevices {
+		if dev.ExtensionID == extensionID {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Call) clearWake() {
 	if len(c.wakeDevices) != 0 {
 		clear(c.wakeDevices)

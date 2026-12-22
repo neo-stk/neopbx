@@ -76250,6 +76250,10 @@
             "type": "boolean"
           },
           "help_line": { "type": "boolean", "description": "Set for a call to a help line of the server's country (decision P86): the dialled number is stored and shown nowhere, people see \"Help line\"." },
+          "may_be_callback": {
+            "type": "boolean",
+            "description": "The emergency service may be on the call, calling back after an emergency call: transferred to a colleague or with one added, it rings them in do not disturb too."
+          },
           "shown_number": {
             "type": "string",
             "description": "The number an outside call you placed shows, as the line it went out on sends it (anonymous for a hidden call), once a line took it; empty otherwise."

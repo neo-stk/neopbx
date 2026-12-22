@@ -1987,6 +1987,7 @@
   "caller": {
     "add": {
       "add": "Hozzáadás a híváshoz",
+      "ringing": "Csörög itt: {name}…",
       "title": "Személy hozzáadása a híváshoz"
     },
     "call": {

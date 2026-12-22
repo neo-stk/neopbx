@@ -377,6 +377,9 @@ func Delete(ctx context.Context, tx *store.Tx, id int64) error {
 type Match struct {
 	Entry Entry
 	Kind  string
+	// LastDigits: no entry has the whole number, this one's number ends in
+	// the same digits (Settings.MatchDigits).
+	LastDigits bool
 }
 
 // Lookup finds the entry with an E.164 number that the viewer sees: the
@@ -406,7 +409,7 @@ func Lookup(ctx context.Context, q store.Querier, v Viewer, e164 string) (Match,
 			if err != nil {
 				return Match{}, false, err
 			}
-			return Match{Entry: e, Kind: kind}, true, nil
+			return Match{Entry: e, Kind: kind, LastDigits: by != ""}, true, nil
 		}
 	}
 	return Match{}, false, nil
@@ -483,9 +486,9 @@ func Book(ctx context.Context, q store.Querier, v Viewer, scope string, departme
 // to a person.
 func CompanyLookup(ctx context.Context, q store.Querier, department int64, e164 string) (Match, bool, error) {
 	const cond = `p.scope = 'company' AND p.department_id = ?`
+	var digits string
 	id, kind, found, err := find(ctx, q, e164, "", cond, []any{department})
 	if err == nil && !found {
-		var digits string
 		if digits, err = lastDigits(ctx, q, e164); err == nil && digits != "" {
 			id, kind, found, err = find(ctx, q, e164, digits, cond, []any{department})
 		}
@@ -497,5 +500,5 @@ func CompanyLookup(ctx context.Context, q store.Querier, department int64, e164 
 	if err != nil {
 		return Match{}, false, err
 	}
-	return Match{Entry: e, Kind: kind}, true, nil
+	return Match{Entry: e, Kind: kind, LastDigits: digits != ""}, true, nil
 }

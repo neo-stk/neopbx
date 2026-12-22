@@ -69,13 +69,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callActionNotSent => 'That didn\'t go through. The server cannot be reached.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name is busy';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name declined';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name did not answer';
+  }
+
+  @override
   String get callAddNow => 'Add to call';
 
   @override
   String get callAddPerson => 'Add person';
 
   @override
+  String callAddRinging(String name) {
+    return 'Ringing $name…';
+  }
+
+  @override
   String get callAddTitle => 'Add a person to the call';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name could not be reached';
+  }
 
   @override
   String callAnd(String first, String second) {

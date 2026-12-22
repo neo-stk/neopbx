@@ -35,6 +35,6 @@ func (s *Service) CompanyBook(department int64) func(ctx context.Context, e164 s
 		if err != nil || !found {
 			return BookMatch{}, false, err
 		}
-		return BookMatch{Source: m.Entry.Scope, EntryID: m.Entry.ID, Name: m.Entry.Name(), Company: m.Entry.Company, Kind: m.Kind}, true, nil
+		return BookMatch{Source: m.Entry.Scope, EntryID: m.Entry.ID, Name: m.Entry.Name(), Company: m.Entry.Company, Kind: m.Kind, LastDigits: m.LastDigits}, true, nil
 	}
 }

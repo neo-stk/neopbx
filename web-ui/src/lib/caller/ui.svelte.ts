@@ -34,6 +34,16 @@ export type Selection =
 	| { kind: 'person'; extensionId: string }
 	| { kind: 'voicemail'; message: Message };
 
+/** Why nobody joined the call (AddState of the live calls) */
+const ADD_FAILED_KEY = {
+	'': 'supervisor.live_add_unavailable',
+	no_answer: 'supervisor.live_add_no_answer',
+	busy: 'supervisor.live_add_busy',
+	declined: 'supervisor.live_add_declined',
+	unavailable: 'supervisor.live_add_unavailable',
+	failed: 'supervisor.live_add_unavailable'
+} as const;
+
 /** Calls that are up: not ringing here and not over */
 export function upCalls(s: Snapshot | null): CallSnapshot[] {
 	return s?.calls.filter((c) => c.state !== 'ended' && c.state !== 'ringing_in') ?? [];
@@ -291,6 +301,20 @@ class CallerUi {
 					target: name || number
 				})
 			);
+		} catch (err) {
+			this.say(this.errorText(err));
+		}
+	}
+
+	/**
+	 * Has the phone system ring somebody to join the call, without a call
+	 * from here first: it rings a colleague in do not disturb when the
+	 * emergency service may be on the call.
+	 */
+	async addPerson(call: CallSnapshot, number: string, name: string): Promise<void> {
+		try {
+			await caller.addPerson(call, number, (reason) => this.say(t(ADD_FAILED_KEY[reason], { name })));
+			this.say(t('caller.add.ringing', { name }));
 		} catch (err) {
 			this.say(this.errorText(err));
 		}

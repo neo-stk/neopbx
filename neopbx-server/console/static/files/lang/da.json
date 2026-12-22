@@ -1987,6 +1987,7 @@
   "caller": {
     "add": {
       "add": "Føj til opkaldet",
+      "ringing": "Ringer hos {name}…",
       "title": "Føj en person til opkaldet"
     },
     "call": {

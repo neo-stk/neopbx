@@ -17,6 +17,7 @@ class DialContact {
     this.presence,
     this.presenceLabel,
     this.recentRank,
+    this.doNotDisturb = false,
   });
 
   final String id;
@@ -29,6 +30,10 @@ class DialContact {
   /// A colleague's extension; null for others.
   final String? extension;
   final PresenceKind? presence;
+
+  /// Their status is do not disturb, also while [presence] says offline or
+  /// on a call.
+  final bool doNotDisturb;
 
   /// "Available".
   final String? presenceLabel;
@@ -105,6 +110,7 @@ class FakeDialContacts implements DialContactsRepository {
       extension: '301',
       source: DialSource.colleague,
       presence: PresenceKind.doNotDisturb,
+      doNotDisturb: true,
       presenceLabel: 'Do not disturb',
     ),
     DialContact(

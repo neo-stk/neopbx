@@ -1987,6 +1987,7 @@
   "caller": {
     "add": {
       "add": "Lägg till i samtalet",
+      "ringing": "Ringer hos {name}…",
       "title": "Lägg till en person i samtalet"
     },
     "call": {
