@@ -30,9 +30,9 @@ const (
 	AsteriskFile    = "neopbx-tls.pem"
 )
 
-// Notifier is told when the certificate in use is about to end. It is the
-// seam for the console's notifications and, once the server sends mail,
-// a mail to the admins. The manager calls it at most once a day.
+// Notifier is told when the certificate in use is about to end, at most once
+// a day. The server's log hears of it this way; the mails to the admins come
+// from the event log (eventlog.Watcher, package alerts).
 type Notifier interface {
 	CertificateExpiring(ctx context.Context, w Warning)
 }
@@ -590,13 +590,25 @@ func (m *Manager) takeFromAsterisk() {
 	}
 }
 
+// warnWithin is how long before its end a certificate raises the warning:
+// the warning days, but for an ACME certificate at most a quarter of its
+// time. Those renew themselves with a third left (dueAt), so a short-lived
+// one would otherwise warn before its renewal is even due.
+func warnWithin(src Source, i Info, days int) time.Duration {
+	w := time.Duration(days) * 24 * time.Hour
+	if src == SourceACME {
+		w = min(w, i.NotAfter.Sub(i.NotBefore)/4)
+	}
+	return max(w, 0)
+}
+
 // warn tells the Notifier, once a day, when the certificate in use ends
-// within the warning days.
+// within the warning time.
 func (m *Manager) warn(ctx context.Context, now time.Time) {
 	m.mu.Lock()
 	b, src, days := m.active.Load(), m.activeSource, m.settings.WarnDays
 	day := now.UTC().Format("2006-01-02")
-	if b == nil || src == SourceSelfSigned || days <= 0 || b.Info.NotAfter.Sub(now) > time.Duration(days)*24*time.Hour || m.lastWarnDay == day {
+	if b == nil || src == SourceSelfSigned || days <= 0 || b.Info.NotAfter.Sub(now) > warnWithin(src, b.Info, days) || m.lastWarnDay == day {
 		m.mu.Unlock()
 		return
 	}

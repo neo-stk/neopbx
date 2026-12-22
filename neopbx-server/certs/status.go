@@ -16,6 +16,9 @@ type Status struct {
 	Active       *Info
 	PublicHost   string
 	WarnDays     int
+	// WarnWithin is how long before its end the certificate in use raises
+	// the warning (warnWithin), 0 for never.
+	WarnWithin time.Duration
 	// Warning is "" or one of the Warning* constants.
 	Warning string
 	Sources []SourceStatus
@@ -42,7 +45,7 @@ const (
 	// WarningSelfSigned: the certificate in use is self-signed; browsers
 	// and phones warn about it.
 	WarningSelfSigned = "self_signed"
-	// WarningExpiring: the certificate in use ends within WarnDays.
+	// WarningExpiring: the certificate in use ends within WarnWithin.
 	WarningExpiring = "expiring"
 	// WarningUntrusted: the certificate in use does not lead to an
 	// authority the system trusts.
@@ -118,6 +121,7 @@ func (m *Manager) Status() Status {
 	if b := m.active.Load(); b != nil {
 		info := b.Info
 		st.Active = &info
+		st.WarnWithin = warnWithin(m.activeSource, info, s.WarnDays)
 	}
 	for _, src := range Sources {
 		ss := SourceStatus{Source: src}
@@ -142,7 +146,7 @@ func (m *Manager) Status() Status {
 		st.Warning = WarningFallback
 	case a.SelfSigned:
 		st.Warning = WarningSelfSigned
-	case s.WarnDays > 0 && a.NotAfter.Sub(now) <= time.Duration(s.WarnDays)*24*time.Hour:
+	case st.WarnWithin > 0 && a.NotAfter.Sub(now) <= st.WarnWithin:
 		st.Warning = WarningExpiring
 	case !a.Trusted:
 		st.Warning = WarningUntrusted
