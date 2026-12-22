@@ -165,6 +165,18 @@ by then, they hear that too. Someone whose phone had the room on hold for a part
 has not heard it: when they come back, the recording stops, the room hears the announcement again, and
 the recording goes on in a new file; at the door it plays to them again (#2721). The same happens
 when the server restarted or lost its connection to Asterisk meanwhile, as nobody saw whether they came back.
+What was recorded in such a gap is cut from the file, the others' words too: while someone who missed the
+announcement has the room on hold, the recorder checks every two seconds that they still do and keeps that
+moment in the recording's row (`limit_ms`), and the file ends there, also when everybody left before the
+server was back (#2760). So up to about four seconds from before the gap go as well.
+
+When the same person makes the announcement start again for the third time, the room is not recorded for
+the rest of the conference: the recording stops, the room hears `recording.stopped`, the room's page says why
+(`halted`), and a moderator cannot start it again (409 `conference_recording_halted`). A person is their
+extension or their number, so hanging up and dialling in again starts no new count; the count holds across a
+restart and ends when the last person leaves. A key somebody presses during the announcement, such as 1 to
+mute themselves, works at once, but its spoken answer waits until the announcement is over, so they hear all
+of it. An announcement that may have ended while the connection to Asterisk was lost plays again.
 The server knows of a hold only when the phone tells it (a hold in SIP); one that plays music of its own
 into the call instead counts as somebody who hears the room. When a person in the room moves their call to their mobile, the recording
 stops before that phone can be heard and goes on after a new announcement; when it does not stop, the

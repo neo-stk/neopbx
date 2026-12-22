@@ -66,12 +66,12 @@ func newRoomWorldWith(t *testing.T, change func(*engine.Config), rules ...Rule) 
 	w := &roomWorld{stops: &stopFailer{}}
 	w.harness = newEngineHarness(t, rules, func(c *engine.Config) {
 		w.stops.install(c)
-		change(c)
 		c.Directory = roomNumber{c.Directory}
 		c.Conferences = &engine.Conferences{
 			Source:    &oneRoom{engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1"}},
 			Companion: func() engine.ConferenceCompanion { return w.svc.Room() },
 		}
+		change(c)
 	})
 	if _, err := w.db.Exec(context.Background(), `INSERT INTO conference_rooms (id, department_id, number, name, created_at, updated_at)
 		VALUES (1, (SELECT MIN(id) FROM departments), '800', 'Weekly call', ?, ?)`, store.TimeValue(start), store.TimeValue(start)); err != nil {
@@ -725,5 +725,301 @@ func TestWhoeverComesBackFromHoldUnseenHearsTheNotice(t *testing.T) {
 	w.wantRecorded(true, "after the second notice")
 	if n := w.said("recording.notice"); n != 2 {
 		t.Errorf("the notice played %d times, want 2", n)
+	}
+}
+
+// back starts the server again after stop, as restart does at once.
+func (w *roomWorld) back() {
+	w.t.Helper()
+	w.startWith(w.newService())
+	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
+	w.advance(100 * time.Millisecond) // the room is rebuilt in a step of its own
+	w.settle()
+}
+
+func (w *roomWorld) down() {
+	w.t.Helper()
+	w.stop()
+	<-w.done
+}
+
+// wantFirst checks how long the first recording's file is: up to seconds,
+// and at most a few seconds less (holdCheck).
+func (w *roomWorld) wantFirst(seconds int64, when string) {
+	w.t.Helper()
+	rows := w.recordings()
+	if len(rows) == 0 {
+		w.t.Fatalf("%s: no recording", when)
+	}
+	first := rows[0]
+	for _, r := range rows {
+		if r.StartedAt.Before(first.StartedAt.Time) {
+			first = r
+		}
+	}
+	if ms := first.DurationMS; first.State != StateReady || ms > seconds*1000 || ms < seconds*1000-5000 {
+		w.t.Errorf("%s: the file is %s with %d ms, want up to %d s", when, first.State, ms, seconds)
+	}
+}
+
+// Bob misses the notice on hold and comes back while nobody sees it: what
+// he says until he has heard the notice is in no file, whether the server
+// or its connection was down, and whether he is still there afterwards
+// (#2760).
+func TestWhatSomeoneSaysUnseenBeforeTheNoticeIsCut(t *testing.T) {
+	onHold := func(t *testing.T) *roomWorld {
+		w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+		w.a.Dial("800")
+		w.b.Dial("800")
+		w.settle()
+		w.b.Hold()
+		w.advance(4 * time.Second)
+		w.wantRecorded(true, "bob is on hold")
+		w.advance(20 * time.Second) // heard from here on
+		return w
+	}
+	t.Run("the server was down", func(t *testing.T) {
+		w := onHold(t)
+		w.down()
+		w.b.Resume()
+		w.clk.Advance(30 * time.Second)
+		w.back()
+		if s, _ := w.state(); s.Recording || !s.Announcing {
+			t.Fatalf("the notice does not play again: %+v", s)
+		}
+		w.advance(10 * time.Second)
+		w.wantRecorded(true, "after the notice")
+		w.a.HangUp()
+		w.b.HangUp()
+		w.advance(2 * time.Second)
+		w.wantFirst(20, "with a restart")
+		if n := len(w.recordings()); n != 2 {
+			t.Errorf("%d recordings, want one more after the notice", n)
+		}
+	})
+	t.Run("everyone left before the server was back", func(t *testing.T) {
+		w := onHold(t)
+		w.down()
+		w.b.Resume()
+		w.clk.Advance(30 * time.Second)
+		w.a.HangUp()
+		w.b.HangUp()
+		w.clk.Advance(time.Second)
+		w.back()
+		// Asterisk ends the recording of a bridge everyone left; the fake
+		// has to be told
+		if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+"-m"); err != nil {
+			t.Fatal(err)
+		}
+		w.svc.recover(context.Background())
+		w.wantFirst(20, "ended without the server")
+	})
+	t.Run("the connection was lost", func(t *testing.T) {
+		w := onHold(t)
+		w.ast.Disconnect()
+		w.settle()
+		w.b.Resume()
+		w.advance(30 * time.Second)
+		w.ast.Reconnect()
+		w.settle()
+		w.settle()
+		w.advance(10 * time.Second)
+		w.a.HangUp()
+		w.b.HangUp()
+		w.advance(2 * time.Second)
+		w.wantFirst(20, "with a lost connection")
+	})
+	t.Run("they left before the connection was back", func(t *testing.T) {
+		w := onHold(t)
+		w.c.Dial("800")
+		w.advance(5 * time.Second)
+		w.ast.Disconnect()
+		w.settle()
+		w.b.Resume()
+		w.advance(30 * time.Second)
+		w.b.HangUp()
+		w.ast.Reconnect()
+		w.settle()
+		w.settle()
+		w.advance(10 * time.Second)
+		w.a.HangUp()
+		w.c.HangUp()
+		w.advance(2 * time.Second)
+		w.wantFirst(25, "left unseen")
+	})
+	t.Run("the server saw everything", func(t *testing.T) {
+		w := onHold(t)
+		w.b.HangUp() // he never came back: nothing is cut
+		w.settle()
+		w.a.HangUp()
+		w.advance(2 * time.Second)
+		if rows := w.recordings(); len(rows) != 1 || rows[0].DurationMS < 19900 {
+			t.Errorf("a file was cut although nobody came back unseen: %+v", rows)
+		}
+	})
+	t.Run("whoever missed it left long before the restart", func(t *testing.T) {
+		w := onHold(t)
+		w.c.Dial("800")
+		w.advance(5 * time.Second)
+		w.b.HangUp()
+		w.advance(10 * time.Second)
+		w.down()
+		w.clk.Advance(30 * time.Second)
+		w.back()
+		w.advance(5 * time.Second)
+		w.wantRecorded(true, "nobody in the room missed the notice")
+		w.a.HangUp()
+		w.c.HangUp()
+		w.advance(2 * time.Second)
+		if rows := w.recordings(); len(rows) != 1 || rows[0].DurationMS < 60000 {
+			t.Errorf("the file was cut although everyone heard the notice: %+v", rows)
+		}
+	})
+}
+
+// missNotice has a phone put the room on hold while the notice plays, and
+// come back once the recording runs.
+func (w *roomWorld) missNotice(p *fake.Phone) {
+	w.t.Helper()
+	p.Hold()
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "someone is on hold")
+	p.Resume()
+	w.settle()
+	w.settle()
+}
+
+// The third time the same person makes the notice start again, also from
+// another call and across a restart, the room is not recorded any more
+// until everybody left. The room hears it, and a moderator cannot start it
+// again.
+func TestOnePersonDoesNotRestartTheNoticeWithoutEnd(t *testing.T) {
+	rule := roomRule(ModeAlways, AnnounceNotice)
+	rule.AllowControl = true
+	w := newRoomWorld(t, rule)
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.c.Dial("800")
+	w.settle()
+	w.missNotice(w.b)
+	// Another person's turn does not count for bob
+	w.missNotice(w.c)
+	w.missNotice(w.b)
+	if s, _ := w.state(); s.Halted || !s.Announcing {
+		t.Fatalf("after bob's second time: %+v", s)
+	}
+	w.advance(5 * time.Second)
+	w.restart()
+	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "after the restart")
+	// He dials in again, and has the notice at the door on hold too
+	w.b.HangUp()
+	w.settle()
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "bob is in the room on hold")
+	w.b.Resume()
+	w.settle()
+	w.settle()
+	if s, n := w.state(); s.Recording || s.Announcing || !s.Halted || s.MayStart || n != 3 {
+		t.Fatalf("after bob's third time: %+v with %d people", s, n)
+	}
+	if w.said("recording.stopped") != 1 {
+		t.Error("the room does not hear that the recording stopped")
+	}
+	if err := w.control(ActionStart); !errors.Is(err, ErrRoomHalted) {
+		t.Errorf("a moderator starts it again: %v", err)
+	}
+	w.b.HangUp()
+	w.advance(20 * time.Second)
+	w.wantRecorded(false, "bob left")
+	w.restart()
+	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
+	w.advance(5 * time.Second)
+	if s, _ := w.state(); s.Recording || !s.Halted {
+		t.Errorf("a restart forgot it: %+v", s)
+	}
+	w.a.HangUp()
+	w.c.HangUp()
+	w.advance(time.Second)
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "the next conference")
+}
+
+// speaker says each prompt by its key.
+type speaker struct{}
+
+func (speaker) Speak(_ *engine.Call, items ...engine.Say) ([]string, error) {
+	var out []string
+	for _, i := range items {
+		out = append(out, "sound:"+i.Key)
+	}
+	return out, nil
+}
+
+// A key works while the notice plays, but what it says waits until the
+// notice is over: nobody misses a part of it.
+func TestAKeyDuringTheNoticeIsAnsweredAfterIt(t *testing.T) {
+	w := newRoomWorldWith(t, func(c *engine.Config) { c.Conferences.Speak = speaker{}.Speak }, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.advance(10 * time.Second)
+	w.b.Dial("800")
+	w.advance(4 * time.Second)
+	for i := 0; w.said("recording.notice") == 0; i++ {
+		if i > 20 {
+			t.Fatal("no notice")
+		}
+		w.advance(500 * time.Millisecond)
+	}
+	w.b.SendDTMF("1")
+	w.settle()
+	st, err := w.eng.Conference(context.Background(), "1")
+	if err != nil || !st.Members[1].Muted || !st.Recording.Announcing {
+		t.Fatalf("the key does not mute at once: %+v %v", st, err)
+	}
+	if w.said("conference.muted") != 0 {
+		t.Error("bob hears his own prompt over the notice")
+	}
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "after the notice")
+	if n := w.said("conference.muted"); n != 1 {
+		t.Errorf("the answer to the key played %d times after the notice", n)
+	}
+	if n := w.said("recording.notice"); n != 1 {
+		t.Errorf("the notice played %d times", n)
+	}
+	w.b.SendDTMF("1")
+	w.settle()
+	if n := w.said("conference.unmuted"); n != 1 {
+		t.Errorf("without a notice the answer comes at once, not %d times", n)
+	}
+}
+
+// A notice that ends while the connection to Asterisk is down tells nobody
+// that it ended: it plays again instead of holding up the room and the
+// people at its door for ever.
+func TestANoticeThatEndedUnseenPlaysAgain(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.ast.Disconnect()
+	w.advance(10 * time.Second)
+	w.ast.Reconnect()
+	w.advance(10 * time.Second)
+	w.wantRecorded(true, "the room's notice ended unseen")
+	w.c.Dial("800")
+	w.settle()
+	w.ast.Disconnect()
+	w.advance(10 * time.Second)
+	w.ast.Reconnect()
+	w.advance(10 * time.Second)
+	if _, n := w.state(); n != 3 {
+		t.Errorf("%d people in the room: carol waits at the door", n)
 	}
 }

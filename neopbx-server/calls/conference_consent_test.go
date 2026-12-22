@@ -1,0 +1,206 @@
+//go:build calls
+
+package calls_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+)
+
+// recordedRoom is a phone system with the room 800, which is always
+// recorded after a notice, and new services on each engine start, as a
+// restarted server has.
+type recordedRoom struct {
+	t   *testing.T
+	pbx *calls.PBX
+	src *roomSource
+	svc func() *recordingSvc
+	a1  *phonefarm.Phone
+	b1  *phonefarm.Phone
+	// ctx is longer than the phone system's own: these conferences last.
+	ctx context.Context
+	// alice and bob are in the room.
+	alice, bob *phonefarm.Call
+}
+
+// newRecordedRoom starts it with alice in the room and bob, who had the
+// room on hold for a part of the notice, and waits for the recording.
+func newRecordedRoom(t *testing.T) *recordedRoom {
+	t.Helper()
+	src := &roomSource{room: engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1", Announce: engine.AnnounceNone}}
+	setup, svc := recordingRestartSetup(t, nil, func(*recording.Settings) {})
+	setup.Resolve = func(n string) (engine.Destination, bool) {
+		return engine.Destination{Kind: engine.DestinationConferenceRoom, ID: src.room.ID, Number: n}, n == src.room.Number
+	}
+	services := setup.RunInEngine
+	setup.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
+		started := services(cfg)
+		s := svc()
+		cfg.Conferences = &engine.Conferences{Source: src, Companion: func() engine.ConferenceCompanion { return s.Room() },
+			OnChange: func(st engine.ConferenceState) {
+				src.mu.Lock()
+				src.last = st
+				src.mu.Unlock()
+			}}
+		return started
+	}
+	r := &recordedRoom{t: t, pbx: calls.Start(t, setup), src: src, svc: svc}
+	r.pbx.WaitRegistered()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	t.Cleanup(cancel)
+	r.ctx = ctx
+	db, now := svc().db, store.TimeValue(time.Now())
+	_, err := db.Exec(ctx, `INSERT INTO conference_rooms (id, department_id, number, name, created_at, updated_at) VALUES (1, 1, '800', 'Weekly call', ?, ?)`, now, now)
+	must(t, err)
+	rule := recording.RuleRow{Name: "Weekly call", Enabled: true, AppliesTo: recording.AppliesConferenceRoom, TargetID: "1", Mode: recording.ModeAlways,
+		Announcement: recording.AnnounceNotice}
+	must(t, recording.CheckRule(ctx, db, &rule))
+	_, err = recording.CreateRule(ctx, db, rule, time.Now())
+	must(t, err)
+	must(t, svc().Reload(ctx))
+
+	r.a1, r.b1 = r.pbx.Phone("a1"), r.pbx.Phone("b1")
+	r.alice, err = r.a1.Dial(ctx, "800")
+	must(t, err)
+	must(t, r.alice.WaitAnswered(ctx))
+	r.bob, err = r.b1.Dial(ctx, "800")
+	must(t, err)
+	must(t, r.bob.WaitAnswered(ctx))
+	r.missNotice()
+	return r
+}
+
+// missNotice has bob put the room on hold while the notice plays, and
+// waits until the recording runs.
+func (r *recordedRoom) missNotice() {
+	r.t.Helper()
+	ctx := r.ctx
+	must(r.t, r.alice.Hears(ctx, noticeTone))
+	must(r.t, r.bob.Hold(ctx))
+	must(r.t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
+}
+
+// files waits until n recordings are ready and answers them, oldest first.
+func (r *recordedRoom) files(n int) ([]recording.Row, [][]int16) {
+	r.t.Helper()
+	var rows []recording.Row
+	for deadline := time.Now().Add(100 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		var err error
+		rows, _, err = recording.List(context.Background(), r.svc().db, recording.Filter{Scope: "1=1", Limit: 10})
+		must(r.t, err)
+		if len(rows) == n && !slices.ContainsFunc(rows, func(x recording.Row) bool { return x.State != recording.StateReady }) {
+			break
+		}
+		if time.Now().After(deadline) {
+			r.t.Fatalf("want %d ready recordings: %+v", n, rows)
+		}
+		r.svc().Changed()
+	}
+	slices.SortFunc(rows, func(a, b recording.Row) int { return a.StartedAt.Compare(b.StartedAt.Time) })
+	var out [][]int16
+	for i, row := range rows {
+		file := channels(r.t, r.svc(), row)[0]
+		if anyHeard(file, noticeTone) {
+			r.t.Errorf("file %d holds the notice", i+1)
+		}
+		out = append(out, file)
+	}
+	return rows, out
+}
+
+// Bob, who missed the notice, comes back and speaks while the server is
+// down. The file ends before that, though alice talks on, and he is in the
+// next one only after he heard the notice (#2760).
+func TestWhatBobSaysWhileTheServerIsDownIsCut(t *testing.T) {
+	t.Parallel()
+	r := newRecordedRoom(t)
+	ctx := r.ctx
+	time.Sleep(8 * time.Second)
+	r.pbx.StopEngine()
+	must(t, r.bob.Resume(ctx))
+	must(t, r.alice.Hears(ctx, r.b1.Tone()))
+	time.Sleep(3 * time.Second)
+	r.pbx.StartEngine()
+	must(t, r.bob.Hears(ctx, noticeTone))
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
+	time.Sleep(3 * time.Second)
+	must(t, r.bob.Hangup(ctx))
+	must(t, r.alice.Hangup(ctx))
+
+	rows, files := r.files(2)
+	if !anyHeard(files[0], r.a1.Tone()) || anyHeard(files[0], r.b1.Tone()) {
+		t.Error("the first file must hold alice and not bob, who had not heard the notice")
+	}
+	if ms := rows[0].DurationMS; ms < 3000 || ms > 9000 {
+		t.Errorf("the first file lasts %d ms, want most of the 8 s before the server stopped and nothing after", ms)
+	}
+	if !anyHeard(files[1], r.b1.Tone()) {
+		t.Error("the second file does not hold bob, who heard the notice")
+	}
+	r.pbx.AssertIdle(ctx)
+}
+
+// The same when everybody has left before the server is back: nobody hears
+// a notice any more, and the file still ends before bob came back.
+func TestWhatBobSaysIsCutWhenTheConferenceEndsWithoutTheServer(t *testing.T) {
+	t.Parallel()
+	r := newRecordedRoom(t)
+	ctx := r.ctx
+	time.Sleep(8 * time.Second)
+	r.pbx.StopEngine()
+	must(t, r.bob.Resume(ctx))
+	must(t, r.alice.Hears(ctx, r.b1.Tone()))
+	time.Sleep(2 * time.Second)
+	must(t, r.bob.Hangup(ctx))
+	must(t, r.alice.Hangup(ctx))
+	r.pbx.StartEngine()
+
+	rows, files := r.files(1)
+	if !anyHeard(files[0], r.a1.Tone()) || anyHeard(files[0], r.b1.Tone()) {
+		t.Error("the file must hold alice and not bob, who never heard the notice")
+	}
+	if ms := rows[0].DurationMS; ms < 3000 || ms > 9000 {
+		t.Errorf("the file lasts %d ms, want most of the 8 s before the server stopped and nothing after", ms)
+	}
+}
+
+// Bob misses the notice three times. The third time he comes back the
+// recording stops for the rest of the conference: no notice plays, no file
+// holds him, and nothing is recorded while they talk on (#2760).
+func TestTheThirdMissedNoticeEndsTheRecording(t *testing.T) {
+	t.Parallel()
+	r := newRecordedRoom(t)
+	ctx := r.ctx
+	for range 2 {
+		time.Sleep(2 * time.Second)
+		must(t, r.bob.Resume(ctx))
+		r.missNotice()
+	}
+	time.Sleep(2 * time.Second)
+	must(t, r.bob.Resume(ctx))
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Halted && !s.Recording.Recording }))
+	for until := time.Now().Add(6 * time.Second); time.Now().Before(until); {
+		must(t, r.alice.HearsOnly(ctx, r.b1.Tone()))
+		must(t, r.bob.HearsOnly(ctx, r.a1.Tone()))
+	}
+	if s := r.src.state().Recording; s.Recording || s.Announcing {
+		t.Errorf("the room is recorded again: %+v", s)
+	}
+	must(t, r.bob.Hangup(ctx))
+	must(t, r.alice.Hangup(ctx))
+	_, files := r.files(3)
+	for i, file := range files {
+		if !anyHeard(file, r.a1.Tone()) || anyHeard(file, r.b1.Tone()) {
+			t.Errorf("file %d must hold alice and not bob, who never heard the whole notice", i+1)
+		}
+	}
+	r.pbx.AssertIdle(ctx)
+}

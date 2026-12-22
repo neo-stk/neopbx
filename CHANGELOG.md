@@ -231,6 +231,12 @@
   another is refused.
 
 ### Fixed
+- Recorded conference rooms (#2760): what somebody says who missed the notice, and came back while the server
+  was down or had lost Asterisk, is cut from the file. When the same person makes the notice start again for
+  the third time, the recording ends for the rest of the conference, and the room and its page say so. A key
+  pressed during the notice is answered after it, so everyone hears the whole notice. A notice that ended while
+  the connection to Asterisk was lost plays again; until now the room was never recorded, and people at the
+  door waited for ever.
 - With several companies, two lines that name one provider's server by different host names count as the
   same provider while both names lead to the same addresses, so a call for the other company's number reaches
   its own line (#2728).

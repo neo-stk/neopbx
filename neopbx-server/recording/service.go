@@ -540,6 +540,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 				p.done[t] = true
 			}
 		}
+	case roomLimit:
+		if err := writeLimit(ctx, s.o.Store, m); err != nil && !errors.Is(err, ErrRecordingNotFound) {
+			s.log.Error("could not save the limit of a room's recording", "recording", m.ID, "err", err)
+		}
 	case ended:
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()
