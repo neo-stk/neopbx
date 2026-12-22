@@ -29,6 +29,7 @@ const (
 	keyRTPEnd          = "rtp.port_end"
 	keyExternalAddress = "nat.external_address"
 	keyLocalNetworks   = "nat.local_networks"
+	keySIPIPv6         = "sip.ipv6"
 )
 
 // Network is Settings › Network as the API answers it. The SIP ports and
@@ -40,6 +41,7 @@ type Network struct {
 	SIPTLSPort             int      `json:"sip_tls_port"`
 	RTPPortStart           int      `json:"rtp_port_start"`
 	RTPPortEnd             int      `json:"rtp_port_end"`
+	SIPIPv6                string   `json:"sip_ipv6"`
 	ExternalAddress        string   `json:"external_address"`
 	LocalNetworks          []string `json:"local_networks"`
 	AutomaticLocalNetworks []string `json:"automatic_local_networks"`
@@ -48,7 +50,7 @@ type Network struct {
 func networkOf(cfg *config.Config) Network {
 	n := Network{
 		SIPPort: cfg.SIPPort, SIPTLSPort: cfg.SIPTLSPort, RTPPortStart: cfg.RTPPortStart, RTPPortEnd: cfg.RTPPortEnd,
-		ExternalAddress: cfg.ExternalAddress, LocalNetworks: append([]string{}, cfg.LocalNetworks...),
+		SIPIPv6: cfg.SIPIPv6, ExternalAddress: cfg.ExternalAddress, LocalNetworks: append([]string{}, cfg.LocalNetworks...),
 	}
 	return n
 }
@@ -114,6 +116,9 @@ func (h *handlers) checkNetwork(cfg *config.Config, n Network) (key, code string
 			return "api_errors.network_port_in_rtp", "port_in_rtp_range", kit.Vars{"port": strconv.Itoa(p)}
 		}
 	}
+	if !slices.Contains([]string{"off", "auto", "on"}, n.SIPIPv6) {
+		return "api_errors.network_ipv6_invalid", "sip_ipv6_invalid", nil
+	}
 	if n.ExternalAddress != "" && !hostOrIP(n.ExternalAddress) {
 		return "api_errors.network_external_invalid", "external_address_invalid", nil
 	}
@@ -159,6 +164,7 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 		SIPTLSPort      *int      `json:"sip_tls_port"`
 		RTPPortStart    *int      `json:"rtp_port_start"`
 		RTPPortEnd      *int      `json:"rtp_port_end"`
+		SIPIPv6         *string   `json:"sip_ipv6"`
 		ExternalAddress *string   `json:"external_address"`
 		LocalNetworks   *[]string `json:"local_networks"`
 	}
@@ -182,6 +188,9 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 			*f.dst = *f.v
 		}
 	}
+	if in.SIPIPv6 != nil {
+		next.SIPIPv6 = *in.SIPIPv6
+	}
 	if in.ExternalAddress != nil {
 		next.ExternalAddress = strings.TrimSpace(*in.ExternalAddress)
 	}
@@ -195,6 +204,12 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	}
 	if key, code, vars := h.checkNetwork(cfg, next); key != "" {
 		fail(w, r, http.StatusBadRequest, key, code, vars)
+		return
+	}
+	// A server bound to one address has no second transport on IPv6 (#278):
+	// a change that could do nothing is refused with the reason
+	if next.SIPIPv6 != old.SIPIPv6 && next.SIPIPv6 != "off" && cfg.SIPBind != "" {
+		fail(w, r, http.StatusBadRequest, "api_errors.network_ipv6_one_address", "sip_ipv6_one_address", kit.Vars{"address": cfg.SIPBind})
 		return
 	}
 	// A new range must leave out the port browsers never send to. A range
@@ -238,6 +253,7 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	// Asterisk's configuration must pass its check.
 	try := *cfg
 	try.SIPPort, try.SIPTLSPort, try.RTPPortStart, try.RTPPortEnd = next.SIPPort, next.SIPTLSPort, next.RTPPortStart, next.RTPPortEnd
+	try.SIPIPv6 = next.SIPIPv6
 	try.ExternalAddress, try.LocalNetworks = next.ExternalAddress, next.LocalNetworks
 	model := link.SystemConfig(&try, strings.Repeat("0", 64), link.Modules())
 	if err := astconf.Validate(model); err != nil {
@@ -270,6 +286,7 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	if rangeChanged && old.RTPPortEnd == next.RTPPortEnd {
 		rows = append(rows, [2]string{keyRTPEnd, strconv.Itoa(next.RTPPortEnd)})
 	}
+	add("sip_ipv6", keySIPIPv6, old.SIPIPv6, next.SIPIPv6, next.SIPIPv6)
 	add("external_address", keyExternalAddress, old.ExternalAddress, next.ExternalAddress, next.ExternalAddress)
 	add("local_networks", keyLocalNetworks, strings.Join(old.LocalNetworks, ","), strings.Join(next.LocalNetworks, ","), strings.Join(next.LocalNetworks, ","))
 	next.AutomaticLocalNetworks = model.System.AutomaticLocalNetworks()

@@ -7,7 +7,7 @@
   "sources": [
     {
       "url": "https://www.m-net.de/fileadmin/0_Allgemein/9_Hilfe_Service/Dokumente/Aktuell/SIP-Trunk_Technische_Hinweise.pdf",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
     }
   ],
   "variants": [
@@ -16,6 +16,10 @@
       "mode": "register",
       "registrar": {
         "host": "business.mnet-voip.de",
+        "dns": "srv"
+      },
+      "outbound_proxy": {
+        "input": "proxy",
         "dns": "srv"
       },
       "transports": [
@@ -42,6 +46,7 @@
           }
         }
       ],
+      "recommended_transport": "udp",
       "auth": {
         "username": {
           "input": "login"
@@ -110,7 +115,7 @@
       },
       "quirks": [
         "The PBX must support user=phone. M-net ignores PPI for outgoing caller identity.",
-        "M-net publishes separate outbound proxies for several accounts on a PBX. The correct proxy depends on Contact handling."
+        "Leave the proxy empty for the first M-net account. Every further account on the same server needs its own: business02.mnet-voip.de for the second to business09.mnet-voip.de for the ninth, then business11, business12 and business13.mnet-voip.de."
       ],
       "media": {
         "codecs": [
@@ -132,6 +137,11 @@
           "id": "password",
           "label_key": "providers.fields.sip_password",
           "required": true
+        },
+        {
+          "id": "proxy",
+          "label_key": "providers.fields.account_proxy",
+          "required": false
         },
         {
           "id": "numbers",
@@ -158,6 +168,9 @@
         "/inbound": [
           "https://www.m-net.de/fileadmin/0_Allgemein/9_Hilfe_Service/Dokumente/Aktuell/SIP-Trunk_Technische_Hinweise.pdf"
         ],
+        "/limits": [
+          "https://www.m-net.de/fileadmin/0_Allgemein/9_Hilfe_Service/Dokumente/Aktuell/SIP-Trunk_Technische_Hinweise.pdf"
+        ],
         "/media": [
           "https://www.m-net.de/fileadmin/0_Allgemein/9_Hilfe_Service/Dokumente/Aktuell/SIP-Trunk_Technische_Hinweise.pdf"
         ],
@@ -167,7 +180,13 @@
         "/nat": [
           "https://www.m-net.de/fileadmin/0_Allgemein/9_Hilfe_Service/Dokumente/Aktuell/SIP-Trunk_Technische_Hinweise.pdf"
         ],
+        "/outbound_proxy": [
+          "https://www.m-net.de/fileadmin/0_Allgemein/9_Hilfe_Service/Dokumente/Aktuell/SIP-Trunk_Technische_Hinweise.pdf"
+        ],
         "/quirks": [
+          "https://www.m-net.de/fileadmin/0_Allgemein/9_Hilfe_Service/Dokumente/Aktuell/SIP-Trunk_Technische_Hinweise.pdf"
+        ],
+        "/recommended_transport": [
           "https://www.m-net.de/fileadmin/0_Allgemein/9_Hilfe_Service/Dokumente/Aktuell/SIP-Trunk_Technische_Hinweise.pdf"
         ],
         "/registrar": [
@@ -179,13 +198,13 @@
       },
       "unknown": [
         "/keep_alive",
-        "/limits",
         "/media/opus",
-        "/outbound_proxy",
-        "/recommended_transport",
         "/registration",
         "/session_timers"
-      ]
+      ],
+      "limits": {
+        "notes": "One server can hold up to 12 M-net accounts this way."
+      }
     }
   ]
 }

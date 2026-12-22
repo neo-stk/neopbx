@@ -249,6 +249,12 @@ tool's behaviour; NeoPBX's own behaviour is never dialplan.
 | Address-based | sends to the simulator's address, port 5060, no login | any address of the sandbox network that is not known by its user, from the start; `ConnectPBX` sets where the simulator sends its calls |
 | Provider (`Options.Provider`) | registers as the provider's login at its SIP domain (`ProviderDomain`, `sip.provider.invalid`), which resolves nowhere, with the simulator's address as the outbound proxy | the login in From, or the login it answers a challenge with; the address of record is `<login>@<domain>`, so a REGISTER for any other domain is refused |
 
+`sim.NewBulkRegistrar(ip)` puts a registrar for blocks of numbers (RFC 6140) in front of the
+registration trunk, on an address of the test process. It takes a REGISTER only with a Contact
+without a user and with `bnc`, and `gin` in Require and Proxy-Require and `path` in Supported, and
+refuses any other with 400 (`Refused` says why). A call to a number of the block goes to the
+registered Contact with the number as its user and without `bnc`, as section 5.2 asks.
+
 NeoPBX's Asterisk registers one to ten seconds after it started; a test that needs the
 registration waits for it with `sim.WaitRegistered`.
 
@@ -335,6 +341,8 @@ result. The dialplan writes them as `SIMREC` lines to `carrier.log`, and `Record
 | `calls/faxcalls/fax_printed_test.go` | two documents printed to the desktop app's fax printer and joined into one fax, sent from NeoPBX to the simulator over T.38 and as audio and compared page by page with the printer's pages ([desktop-fax.md](desktop-fax.md)) |
 | `calls/parkconf_test.go` | a phone parks a call by transfer and another takes it by dialling the slot, a parked call comes back to the parker's phone, three phones in a conference room hear each other and a muted person goes quiet, a room's PIN, a shared desk phone that logs in by code and PIN and then rings for the extension ([parking.md](parking.md), [conferences.md](conferences.md), [hot-desking.md](hot-desking.md)) |
 | `calls/failsafe_test.go` | with the engine stopped: an emergency call reaches the emergency trunk with the device's or the server's caller ID and audio both ways, other numbers are refused, inbound calls through either trunk ring the fallback with audio |
+| `calls/bulk_registration_test.go` | a line signs in for a block of numbers at a registrar that takes nothing else, calls to two numbers of the block reach their extensions, a call out shows a number of the block; an ordinary registration is refused there (#211) |
+| `calls/block_lines_test.go` | two blocks of numbers as two lines at the same address, the second from Plusnet's template: each call comes over its block's line and goes out over it (#104) |
 | `calls/emergency_ring_test.go` | the carrier simulator's emergency sink rings without answering on the address line (`carriersim.Options.RingEmergency`): with the engine up and in the failsafe an emergency call leaves it after the ring time per line and reaches the sink on the registration line; with the sink answering late there (`AnswerEmergencyAfter`) and the registration line refusing, the call goes back to the address line and is answered ([lines.md](lines.md#emergency-calls), #2264) |
 | `calls/emergency_forms_test.go` | every form of 110 and 112 (`+49112`, `0049112`, `+49 (0) 112`, `#31#112`, ...) reaches the emergency sink as the bare number from a device that may not call outside, with the engine and through the failsafe; also with tones, URI parameters, a pause, a wait or `ext`, or a send key after it, also a run of them (`112,1`, `112;phone-context=+49`, `112p4`, `112ext5`, `112#`, `112##`, `#31#112##`, `9112##`), and after any number of codes that hide or show the number (`#31#*31#112`, `#31#*31#9112`, `9#31#*31#112`); numbers that only look like one (`1120`, `+491120`, `+43112`, `49112`, `112a`, `11##2`, `11p2`, `11ext2`, `112e5`) do not ([calling.md](calling.md)) |
 | `calls/store_failsafe_test.go` | with the engine stopped and the configuration calling.Part writes from a store: an emergency call through a department's own trunk on a server without one (in the 0112 form), the next trunk after a 503, and the server's trunk once it has one |

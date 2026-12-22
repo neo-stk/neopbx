@@ -31,7 +31,11 @@ type Variant struct {
 	// LoginPerNumber marks an account where every number signs in by
 	// itself (a consumer line, one login per number): a line carries one
 	// number, and the console adds one line per number.
-	LoginPerNumber       bool                `json:"login_per_number,omitempty"`
+	LoginPerNumber bool `json:"login_per_number,omitempty"`
+	// LoginPerBlock marks an account where every block of numbers signs in
+	// by itself, with a login of its own: a line carries one block, and
+	// the console adds one line per block.
+	LoginPerBlock        bool                `json:"login_per_block,omitempty"`
 	Registrar            *Server             `json:"registrar,omitempty"`
 	Peer                 *Server             `json:"peer,omitempty"`
 	OutboundProxy        *Server             `json:"outbound_proxy,omitempty"`
@@ -178,6 +182,7 @@ type Field struct {
 	LabelKey string `json:"label_key"`
 	Required bool   `json:"required"`
 	// PerNumber marks a value the provider hands out for each number of a
-	// variant with LoginPerNumber (each number's own password).
+	// variant with LoginPerNumber (each number's own password), or for each
+	// block of one with LoginPerBlock.
 	PerNumber bool `json:"per_number,omitempty"`
 }

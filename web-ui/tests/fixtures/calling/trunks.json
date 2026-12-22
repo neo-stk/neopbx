@@ -35,6 +35,7 @@
 					"outbound_proxy_port": 0,
 					"inbound_source": "",
 					"inbound_header": "",
+					"bulk_registration": false,
 					"second_server": null
 				},
 				"has_password": true,
@@ -93,6 +94,7 @@
 					"outbound_proxy_port": 0,
 					"inbound_source": "",
 					"inbound_header": "",
+					"bulk_registration": false,
 					"second_server": null
 				},
 				"has_password": true,

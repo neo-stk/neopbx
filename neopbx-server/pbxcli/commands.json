@@ -1740,7 +1740,7 @@
     {
       "name": "settings network-set",
       "summary": "Change the network settings for calls. Give only what changes.",
-      "description": "The server checks the values, saves them and applies Asterisk's configuration at once. The SIP ports, the external address and the local networks take effect after a restart of Asterisk: the answer's apply.restart_needed says so; run neopbx pbx restart.",
+      "description": "The server checks the values, saves them and applies Asterisk's configuration at once. The SIP ports, IPv6, the external address and the local networks take effect after a restart of Asterisk: the answer's apply.restart_needed says so; run neopbx pbx restart.",
       "route": "PATCH /api/settings/network",
       "permission": "server.config",
       "flags": [
@@ -1771,6 +1771,13 @@
           "type": "int",
           "help": "the last UDP port for audio",
           "field": "rtp_port_end"
+        },
+        {
+          "name": "ipv6",
+          "in": "body",
+          "type": "string",
+          "help": "SIP and audio over IPv6 too: off, on, or auto (on when the server has a public IPv6 address)",
+          "field": "sip_ipv6"
         },
         {
           "name": "external-address",
@@ -6500,7 +6507,7 @@
           "name": "inputs",
           "in": "body",
           "type": "json",
-          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy",
+          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy; bulk_registration (true or false) where the variant signs in for all numbers at once",
           "secret": true
         },
         {
@@ -6612,7 +6619,7 @@
           "name": "inputs",
           "in": "body",
           "type": "json",
-          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy",
+          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy; bulk_registration (true or false) where the variant signs in for all numbers at once",
           "secret": true
         },
         {

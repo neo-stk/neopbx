@@ -120,12 +120,15 @@ func (t Template) Validate() error {
 type catalog struct {
 	byID      map[string]string
 	byCountry map[string][]string
+	// blocks are the variants that register a whole block of numbers (RFC
+	// 6140), as "<id>/<variant>", and "<id>/" where it is the first one.
+	blocks map[string]bool
 }
 
 var readCatalog = sync.OnceValues(func() (catalog, error) { return loadCatalog(templates) })
 
 func loadCatalog(files fs.FS) (catalog, error) {
-	c := catalog{byID: map[string]string{}, byCountry: map[string][]string{}}
+	c := catalog{byID: map[string]string{}, byCountry: map[string][]string{}, blocks: map[string]bool{}}
 	names := newNameIndex()
 	paths, err := fs.Glob(files, "templates/*/*.json")
 	if err != nil {
@@ -153,6 +156,14 @@ func loadCatalog(files fs.FS) (catalog, error) {
 			return catalog{}, fmt.Errorf("%s: %w", name, err)
 		}
 		c.byID[t.ID] = name
+		for i, v := range t.Variants {
+			if v.Registration != nil && v.Registration.Method == "rfc6140" {
+				c.blocks[t.ID+"/"+v.ID] = true
+				if i == 0 {
+					c.blocks[t.ID+"/"] = true
+				}
+			}
+		}
 		c.byCountry[t.Country] = append(c.byCountry[t.Country], name)
 	}
 	return c, nil
@@ -192,6 +203,13 @@ var extraTemplates sync.Map
 func AddForTest(tb interface{ Cleanup(func()) }, t Template) {
 	extraTemplates.Store(t.ID, t)
 	tb.Cleanup(func() { extraTemplates.Delete(t.ID) })
+}
+
+// RegistersBlock reports whether a variant ("" for the first) of a template
+// of the catalogue registers a whole block of numbers at once (RFC 6140).
+func RegistersBlock(id, variant string) bool {
+	c, err := readCatalog()
+	return err == nil && c.blocks[id+"/"+variant]
 }
 
 // Get returns the product with the given ID, or an error wrapping fs.ErrNotExist.

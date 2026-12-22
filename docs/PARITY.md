@@ -153,9 +153,9 @@ it names exist and pass.
 
 | ID | Feature | Status | Phase | Tests | Note |
 |---|---|---|---|---|---|
-| TRK-01 | SIP trunk from template | done | 1 | `go:TestPlusnetAndTelekomTemplatesHaveNoGaps`<br>`e2e:adds a line from a known provider with only the fields the provider names`<br>`web:a template sends only the fields its variant names, and the first number as main number` | Guided Add trunk: country, provider search, variant, the template fields in the provider words, its notes as hints. |
+| TRK-01 | SIP trunk from template | done | 1 | `go:TestPlusnetAndTelekomTemplatesHaveNoGaps`<br>`e2e:adds a line from a known provider with only the fields the provider names`<br>`web:a template sends only the fields its variant names, and the first number as main number`<br>`go:TestGermanTemplatesFollowTheirGuides`<br>`go:TestEveryBlockOfNumbersHasItsOwnLine`<br>`e2e:sets up an account with one login per block as one line per block` | Guided Add trunk: country, provider search, variant, the template fields in the provider words, its notes as hints. |
 | TRK-02 | Supported provider list | planned | 1 |  |  |
-| TRK-03 | Generic trunks | done | 1 | `go:TestTrunksDIDsAndRules`<br>`e2e:adds a line by hand and refuses a port that is none`<br>`web:a generic trunk sends every setting, lists split` | Generic SIP trunks by registration or by address, every field in the console, API and CLI. |
+| TRK-03 | Generic trunks | done | 1 | `go:TestTrunksDIDsAndRules`<br>`e2e:adds a line by hand and refuses a port that is none`<br>`web:a generic trunk sends every setting, lists split`<br>`go:TestALineRegistersAWholeBlockOfNumbersAtOnce`<br>`go:TestAnOrdinaryRegistrationIsRefusedWhereABlockIsExpected` | Generic SIP trunks by registration or by address, every field in the console, API and CLI. |
 | TRK-04 | Auth types | planned | 1 |  |  |
 | TRK-05 | Registrar, proxy, alternative proxy | planned | 1 | `go:TestTelekomTrunkTakesItsProxyTimersAndProfile`<br>`go:TestGenericTrunkTakesAProxyAndTheInboundNumbersPlace` | Registrar and outbound proxy from templates, on generic trunks and in astconf; no alternative proxy yet. |
 | TRK-06 | DNS NAPTR/SRV failover | planned | 1 |  |  |

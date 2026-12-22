@@ -41,12 +41,14 @@ test('the network values, and the request names only the changed fields', () => 
 		sip_port: 5070,
 		local_networks: ['192.168.10.0/24', '10.20.0.0/16', '172.16.0.0/12']
 	});
+	expect(networkChange({ ...v, sip_ipv6: 'on' }, ['sip_ipv6'])).toEqual({ sip_ipv6: 'on' });
 	expect(networkChange(v, [])).toEqual({});
 });
 
 test('which changes need a restart of Asterisk', () => {
 	expect(needsRestart(['sip_port'])).toBe(true);
 	expect(needsRestart(['external_address'])).toBe(true);
+	expect(needsRestart(['sip_ipv6'])).toBe(true);
 	expect(needsRestart(['rtp_port_start', 'rtp_port_end'])).toBe(false);
 });
 

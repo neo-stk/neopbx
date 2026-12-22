@@ -164,7 +164,7 @@ func TestNetworkSettings(t *testing.T) {
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
 		n := owner.do("GET", "/api/settings/network", nil).want(t, 200, "network").data()
-		if n["sip_port"] != 5060.0 || n["rtp_port_start"] != 10082.0 || n["rtp_port_end"] != 10999.0 || n["external_address"] != "" || len(n["local_networks"].([]any)) != 0 || len(toStrings(n["automatic_local_networks"])) != 0 {
+		if n["sip_port"] != 5060.0 || n["rtp_port_start"] != 10082.0 || n["rtp_port_end"] != 10999.0 || n["sip_ipv6"] != "off" || n["external_address"] != "" || len(n["local_networks"].([]any)) != 0 || len(toStrings(n["automatic_local_networks"])) != 0 {
 			t.Fatalf("defaults %v", n)
 		}
 		for _, tc := range []struct {
@@ -186,6 +186,7 @@ func TestNetworkSettings(t *testing.T) {
 			{map[string]any{"sip_port": 8088}, "port_taken"},
 			{map[string]any{"sip_port": 10500}, "port_in_rtp_range"},
 			{map[string]any{"rtp_port_start": 5000, "rtp_port_end": 6000}, "port_in_rtp_range"},
+			{map[string]any{"sip_ipv6": "maybe"}, "sip_ipv6_invalid"},
 			{map[string]any{"external_address": "pbx..example"}, "external_address_invalid"},
 			{map[string]any{"external_address": "-a.example"}, "external_address_invalid"},
 			{map[string]any{"external_address": "2001:db8::9"}, "external_address_requires_ipv4"},
@@ -196,11 +197,11 @@ func TestNetworkSettings(t *testing.T) {
 			}
 		}
 		a := owner.do("PATCH", "/api/settings/network", map[string]any{
-			"sip_port": 5070, "rtp_port_start": 12000, "rtp_port_end": 12999, "external_address": "203.0.113.10",
+			"sip_port": 5070, "rtp_port_start": 12000, "rtp_port_end": 12999, "external_address": "203.0.113.10", "sip_ipv6": "on",
 			"local_networks": []string{" 192.168.10.0/24", "10.0.0.0/8", "192.168.10.0/24"},
 		}).want(t, 200, "save").data()
 		set := a["settings"].(map[string]any)
-		if set["sip_port"] != 5070.0 || set["rtp_port_end"] != 12999.0 || set["external_address"] != "203.0.113.10" ||
+		if set["sip_port"] != 5070.0 || set["rtp_port_end"] != 12999.0 || set["external_address"] != "203.0.113.10" || set["sip_ipv6"] != "on" ||
 			strings.Join(toStrings(set["local_networks"]), ",") != "192.168.10.0/24,10.0.0.0/8" {
 			t.Errorf("saved %v", set)
 		}
@@ -212,7 +213,7 @@ func TestNetworkSettings(t *testing.T) {
 		}
 
 		ctx := context.Background()
-		for k, want := range map[string]string{"sip.port": "5070", "rtp.port_start": "12000", "nat.external_address": "203.0.113.10", "nat.local_networks": "192.168.10.0/24,10.0.0.0/8"} {
+		for k, want := range map[string]string{"sip.port": "5070", "rtp.port_start": "12000", "sip.ipv6": "on", "nat.external_address": "203.0.113.10", "nat.local_networks": "192.168.10.0/24,10.0.0.0/8"} {
 			if v, _, _ := db.GetConfig(ctx, k); v != want {
 				t.Errorf("%s = %q, want %q", k, v, want)
 			}
@@ -305,6 +306,18 @@ func TestNetworkSettingsRequireIPv4BindForNAT(t *testing.T) {
 		t.Fatalf("IPv6 bind with NAT: %d %s", a.status, a.raw)
 	}
 	owner.do("PATCH", "/api/settings/network", map[string]any{"local_networks": []string{"fd00::/8"}}).want(t, 200, "IPv6 without NAT")
+}
+
+// A server bound to one address has no transports on IPv6 besides it, so
+// turning them on is refused with the reason (#154).
+func TestNetworkSettingsRefuseIPv6OnOneAddress(t *testing.T) {
+	t.Setenv("NEOPBX_SIP_BIND", "192.0.2.8")
+	owner := newServer(t, storetest.Migrated(t), nil).setup()
+	owner.stepUp(ownerPassword)
+	if a := owner.do("PATCH", "/api/settings/network", map[string]any{"sip_ipv6": "on"}); a.status != 400 || a.code() != "sip_ipv6_one_address" {
+		t.Fatalf("IPv6 with one address: %d %s", a.status, a.raw)
+	}
+	owner.do("PATCH", "/api/settings/network", map[string]any{"sip_ipv6": "off"}).want(t, 200, "off stays off")
 }
 
 func toStrings(v any) []string {
