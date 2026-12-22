@@ -84276,9 +84276,9 @@
               "live_chat_widget_full",
               "chat_archive_behind",
               "voicemail_archive_failed",
+              "fax_archive_failed",
               "voicemail_wrong_pins",
-              "phone_identity_changed",
-              "fax_archive_failed"
+              "phone_identity_changed"
             ]
           },
           "severity": {
