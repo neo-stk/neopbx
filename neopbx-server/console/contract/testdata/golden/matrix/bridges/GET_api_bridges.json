@@ -140,7 +140,7 @@
         "department_id": "<id>",
         "enabled": false,
         "exposed": "",
-        "has_password": false,
+        "has_password": true,
         "host": "198.51.100.40",
         "id": "<id>",
         "inbound": true,

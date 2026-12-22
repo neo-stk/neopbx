@@ -19,6 +19,14 @@ set to another country. After the update a server in Austria, Switzerland, Franc
 gets that country's premium ranges once (Outgoing rules, **Refused ranges**). If your people call one of them,
 remove the range there; it does not come back.
 
+## Bridges by address need pairing again to show who is free
+
+Only for a bridge to another NeoPBX server that was made with **By address** before this version, when you
+want keys that show who is free, ringing or busy over there (**Show the other side who is free, ringing or
+busy**). Update both servers, delete the bridge on both, make a new one and pair with its code. Until
+then such a bridge shows nothing; calls over it go on as before. Bridges where one server registers at the
+other need nothing.
+
 ## Lines at Telekom, Placetel, fonial and Vodafone
 
 - A Telekom DeutschlandLAN line with **All numbers in one registration** can now sign in that way (RFC

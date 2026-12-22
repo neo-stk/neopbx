@@ -248,14 +248,18 @@ type BoxFilter struct {
 	AccountID int64
 }
 
+// ownBoxSQL keeps an account's own box and the shared boxes its extension is
+// a member of; it takes the account's id twice.
+var ownBoxSQL = `(b.account_id = ? OR (b.kind = 'shared' AND EXISTS (SELECT 1 FROM voicemail_box_members x
+	JOIN extensions member ON member.id = x.extension_id WHERE x.box_id = b.id AND member.account_id = ?
+	AND ` + access.ExtensionInCompanySQL("x.extension_id", "b.department_id") + `)))`
+
 // ListBoxes lists the boxes in scope, by number.
 func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFilter, limit, offset int) ([]Box, int, error) {
 	scoped, args := scope.SQL("b.department_id")
 	cond := "(b.extension_id IS NOT NULL OR b.account_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
 	if f.AccountID != 0 {
-		cond = scoped + ` AND (b.account_id = ? OR (b.kind = 'shared' AND EXISTS (SELECT 1 FROM voicemail_box_members x
-			JOIN extensions member ON member.id = x.extension_id WHERE x.box_id = b.id AND member.account_id = ?
-			AND ` + access.ExtensionInCompanySQL("x.extension_id", "b.department_id") + `)))`
+		cond = scoped + ` AND ` + ownBoxSQL
 		args = append(args, f.AccountID, f.AccountID)
 	}
 	if f.Kind != "" {
@@ -294,6 +298,20 @@ func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFi
 		return nil, 0, err
 	}
 	return out, total, fillBoxes(ctx, q, out)
+}
+
+// SeesBox reports whether an account reads a box: one of the departments in
+// scope, its own, or a shared one its extension is a member of. accountID 0
+// has the scope alone.
+func SeesBox(ctx context.Context, q store.Querier, scope access.Scope, accountID, id int64) (bool, error) {
+	scoped, args := scope.SQL("b.department_id")
+	if accountID != 0 {
+		scoped = `(` + scoped + ` OR ` + ownBoxSQL + `)`
+		args = append(args, accountID, accountID)
+	}
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM voicemail_boxes b WHERE b.id = ? AND `+scoped, append([]any{id}, args...)...).Scan(&n)
+	return n > 0, err
 }
 
 // ForwardTarget is a minimal view of an enabled mailbox that a caller may

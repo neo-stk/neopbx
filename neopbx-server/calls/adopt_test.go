@@ -181,6 +181,51 @@ func TestACallThatRingsAtARestartIsAnsweredAfterIt(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
+// A call that waits where an exception with a rebound sent it still rings
+// back to the person after a server restart (#2705): Carol's phone rings
+// over the restart, she does not answer, and Bob's own phone rings.
+func TestACallRingsBackAfterAnExceptionAcrossARestart(t *testing.T) {
+	t.Parallel()
+	src := forwarding.NewMemorySource()
+	bob := forwarding.DefaultState("bob")
+	bob.Exceptions = []forwarding.Exception{{ID: 1, Destination: forwarding.Target{Kind: "extension", ID: "carol"}, Rebound: true}}
+	// Bob's own rule for a call he does not answer is not Carol's
+	own := forwarding.DefaultProfile(forwarding.Available)
+	own.Forward.NoAnswer.Internal = &forwarding.Target{Kind: "extension", ID: "alice"}
+	bob.Profiles = map[forwarding.Status]forwarding.Profile{forwarding.Available: own}
+	src.Set(bob)
+	rules(src, "carol", forwarding.Available, func(p *forwarding.Profile) { p.NoAnswerSeconds = 12 })
+	pbx := calls.Start(t, forwardingSetup(t, src))
+	ctx := pbx.WaitRegistered()
+	a1, b1, c1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
+	out, err := a1.Dial(ctx, "202")
+	must(t, err)
+	carol, err := c1.WaitCall(ctx)
+	must(t, err)
+	must(t, carol.Ring(ctx))
+	must(t, out.WaitRinging(ctx))
+	time.Sleep(500 * time.Millisecond)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+
+	must(t, carol.WaitEnded(ctx))
+	in, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, in.HearsOnly(ctx, a1.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if got := segmentsOf(rec); !strings.HasPrefix(got, "forward:bob:exception ring:carol:no_answer ring:bob:answered") {
+		t.Errorf("segments %s", got)
+	}
+	pbx.AssertIdle(ctx)
+}
+
 // The server stopped after it had made the call's bridge, with only the
 // answering phone or nobody in it: the call goes on after the restart, with
 // audio both ways (#2652). The test connects the call, stops the engine and

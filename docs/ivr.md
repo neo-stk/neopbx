@@ -91,7 +91,10 @@ cannot be read, nobody is found. The call goes to the extension by its id; what 
 never dialled as a number, so it reaches no emergency number and no outside number.
 
 A caller looks for ten names in one call (`MaxNameSearches`), over every menu of it; the next one ends
-like too many wrong keys. A menu with such a key tells whoever calls it that a name exists, and the
+like too many wrong keys. An outside caller looks for 30 names in 24 hours over every call and menu
+(`dial_by_name_per_day`, [transfers.md](transfers.md#settings); 0 is no limit), counted by their number;
+callers who hide it count as one caller per line. The names after that end the same way. The counts are in
+memory: a restarted server counts anew. A menu with such a key tells whoever calls it that a name exists, and the
 recorded name or the number of everyone who fits: hide people in the phonebook who should not be found.
 
 ### Across a restart
