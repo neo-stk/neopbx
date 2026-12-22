@@ -174,11 +174,21 @@
 		overflow: hidden;
 		block-size: 6px;
 		border-radius: 3px;
-		background: var(--border);
+		background: var(--hover);
 	}
 	.meter i {
 		display: block;
 		block-size: 100%;
 		background: var(--accent);
+	}
+	/* Windows contrast themes drop backgrounds: the level keeps its own colour */
+	@media (forced-colors: active) {
+		.meter {
+			border: 1px solid CanvasText;
+		}
+		.meter i {
+			background: CanvasText;
+			forced-color-adjust: none;
+		}
 	}
 </style>
