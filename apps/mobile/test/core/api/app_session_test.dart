@@ -1384,9 +1384,15 @@ void main(List<String> args) {
 
     Future<String> said(Process p) => p.stdout.transform(utf8.decoder).transform(const LineSplitter()).first;
 
+    // Its files stay open until it has ended, and Windows removes no open file
+    Future<void> end(Process p) async {
+      p.kill(ProcessSignal.sigkill);
+      await p.exitCode;
+    }
+
     test('when the other process is suspended, and takes over at once when it is gone (#2660)', () async {
       final other = await otherProcess('sys-1', 1, 'hold');
-      addTearDown(other.kill);
+      addTearDown(() => end(other));
       expect(await said(other), 'holds');
       final waiting = FileSessionRefreshLock(
         () async => dir.path,
@@ -1397,8 +1403,7 @@ void main(List<String> args) {
       );
       await expectLater(waiting.runExclusive('sys-1', () async {}), throwsA(isA<ApiException>()));
 
-      other.kill(ProcessSignal.sigkill);
-      await other.exitCode;
+      await end(other);
       // The lease alone would say an hour
       final next = FileSessionRefreshLock(
         () async => dir.path,
@@ -1410,13 +1415,16 @@ void main(List<String> args) {
     });
 
     test('as another process sees while this one holds it (#2660)', () async {
+      late final Future<void> second;
       await owner().runExclusive('sys-1', () async {
         // A second holder in this process looks too, and gives nothing up
-        final second = owner(lease: const Duration(hours: 1)).runExclusive('sys-1', () async {});
+        second = owner(lease: const Duration(hours: 1)).runExclusive('sys-1', () async {});
         await Future<void>.delayed(const Duration(milliseconds: 100));
-        expect(await said(await otherProcess('sys-1', 1, 'try')), 'held');
-        unawaited(second);
+        final other = await otherProcess('sys-1', 1, 'try');
+        expect(await said(other), 'held');
+        await end(other);
       });
+      await second;
       await owner().runExclusive('sys-1', () async {});
       expect(dir.listSync().where((f) => f.path.endsWith('.alive')), isEmpty);
     });
