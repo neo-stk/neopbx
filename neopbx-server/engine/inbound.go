@@ -347,7 +347,11 @@ func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
 	if user == "" || slices.Contains(t.AccountUsers, user) {
 		return Trunk{}, false
 	}
-	return r.foreignAmong(t, func(o Trunk) bool { return t.sameProvider(o) && slices.Contains(o.AccountUsers, user) })
+	// Also at a provider that may be t's: the call is refused then, but not
+	// when it may be the emergency service calling back
+	return r.foreignAmong(t, func(o Trunk) bool {
+		return (t.sameProvider(o) || slices.Contains(t.MayBeSame, o.ID)) && slices.Contains(o.AccountUsers, user)
+	})
 }
 
 // namesNoLine reports whether a call on line t names, in multi-company
