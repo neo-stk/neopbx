@@ -4195,6 +4195,7 @@
     "f_listen": "Lyt med",
     "f_park": "Parkerede opkald",
     "f_pickup": "Overtag opkald",
+    "f_take": "Hent mit opkald hertil",
     "f_voicemail_leave": "Læg en besked",
     "f_voicemail_menu": "Telefonsvarer",
     "f_whisper": "Hvisk",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Et opkald, der stilles videre hertil, parkeres: alene på den første ledige plads, efterfulgt af en parkeringsplads på den plads.",
     "w_pickup": "Efterfulgt af et lokalnummer overtager den opkaldet, der ringer dér; alene det opkald, der har ringet længst hos et lokalnummer, den kaldende må overtage.",
     "w_status": "Sætter den kaldendes status til {status}.",
+    "w_take": "Flytter den opkaldendes egen igangværende samtale fra en anden af vedkommendes enheder til denne telefon.",
     "w_voicemail_leave": "Efterfulgt af et lokalnummer eller en delt postkasse lægger den en besked dér uden at ringe.",
     "w_voicemail_menu": "Åbner telefonsvarerens menu.",
     "w_whisper": "Efterfulgt af et lokalnummer går den ind i dets nyeste besvarede opkald, kun hørt af det lokalnummer."

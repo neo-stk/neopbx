@@ -4195,6 +4195,7 @@
     "f_listen": "Medlyssning",
     "f_park": "Parkerade samtal",
     "f_pickup": "Plocka samtal",
+    "f_take": "Hämta mitt samtal hit",
     "f_voicemail_leave": "Lämna ett meddelande",
     "f_voicemail_menu": "Röstbrevlåda",
     "f_whisper": "Viska",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Parkerar ett samtal som kopplas hit: ensam på den första lediga platsen, följd av en parkeringsplats på den platsen.",
     "w_pickup": "Följd av ett anknytningsnummer plockar den samtalet som ringer där; ensam samtalet som ringt längst hos en anknytning den ringande får plocka.",
     "w_status": "Sätter den ringandes status till {status}.",
+    "w_take": "Flyttar den uppringandes eget pågående samtal från en annan av dennes enheter till den här telefonen.",
     "w_voicemail_leave": "Följd av en anknytning eller en delad låda lämnar den ett meddelande där utan att det ringer.",
     "w_voicemail_menu": "Öppnar röstbrevlådans meny.",
     "w_whisper": "Följd av en anknytning går den in i dess senaste besvarade samtal, hörd bara av den anknytningen."

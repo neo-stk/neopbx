@@ -4195,6 +4195,7 @@
     "f_listen": "Escuchar",
     "f_park": "Llamadas aparcadas",
     "f_pickup": "Captura de llamadas",
+    "f_take": "Traer mi llamada aquí",
     "f_voicemail_leave": "Dejar un mensaje",
     "f_voicemail_menu": "Buzón de voz",
     "f_whisper": "Susurrar",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Aparca una llamada transferida a él: solo en la primera plaza libre, seguido de una plaza de aparcamiento en esa plaza.",
     "w_pickup": "Seguido de una extensión, captura la llamada que suena allí; solo, la llamada que lleva más tiempo sonando en una extensión que quien llama puede capturar.",
     "w_status": "Pone el estado de quien llama en {status}.",
+    "w_take": "Pasa a este teléfono la llamada en curso que la persona tiene en otro de sus dispositivos.",
     "w_voicemail_leave": "Seguido de una extensión o un buzón compartido, deja un mensaje allí sin que suene.",
     "w_voicemail_menu": "Abre el menú del buzón de voz.",
     "w_whisper": "Seguido de una extensión, entra en su llamada contestada más reciente, oído solo por esa extensión."

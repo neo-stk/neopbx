@@ -4195,6 +4195,7 @@
     "f_listen": "Belehallgatás",
     "f_park": "Parkoltatott hívások",
     "f_pickup": "Hívásátvétel",
+    "f_take": "Saját hívás áthozása ide",
     "f_voicemail_leave": "Üzenet hagyása",
     "f_voicemail_menu": "Hangposta",
     "f_whisper": "Súgás",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Parkoltatja az ide kapcsolt hívást: önmagában az első szabad helyre, parkolóhellyel arra a helyre.",
     "w_pickup": "Mellékkel az ott csengő hívást veszi át; egyedül azt a hívást, amely a leghosszabban csöng egy olyan melléken, amelyet a hívó átvehet.",
     "w_status": "A hívó állapotát {status} értékre állítja.",
+    "w_take": "A hívó saját, folyamatban lévő hívását egy másik készülékéről erre a telefonra hozza át.",
     "w_voicemail_leave": "Mellékkel vagy közös postafiókkal ott hagy üzenetet csengetés nélkül.",
     "w_voicemail_menu": "Megnyitja a hangposta menüjét.",
     "w_whisper": "Mellékkel bekapcsolódik annak legújabb fogadott hívásába, csak az a mellék hallja."

@@ -4195,6 +4195,7 @@
     "f_listen": "Mithören",
     "f_park": "Geparkte Anrufe",
     "f_pickup": "Anrufübernahme",
+    "f_take": "Eigenen Anruf herholen",
     "f_voicemail_leave": "Nachricht hinterlassen",
     "f_voicemail_menu": "Mailbox",
     "f_whisper": "Einflüstern",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Parkt einen hierher weitergeleiteten Anruf: allein auf dem ersten freien Parkplatz, gefolgt von einem Parkplatz auf diesem.",
     "w_pickup": "Gefolgt von einer Nebenstelle, übernimmt den Anruf, der dort klingelt; allein den Anruf, der am längsten bei einer Nebenstelle klingelt, die man übernehmen darf.",
     "w_status": "Setzt den Status des Anrufenden auf {status}.",
+    "w_take": "Holt das laufende Gespräch von einem anderen eigenen Gerät auf dieses Telefon.",
     "w_voicemail_leave": "Gefolgt von einer Nebenstelle oder einer geteilten Mailbox, hinterlässt dort eine Nachricht, ohne dass es klingelt.",
     "w_voicemail_menu": "Öffnet das Menü der Mailbox.",
     "w_whisper": "Gefolgt von einer Nebenstelle, schaltet sich in ihren neuesten angenommenen Anruf, nur von ihr gehört."

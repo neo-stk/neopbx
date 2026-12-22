@@ -4195,6 +4195,7 @@
     "f_listen": "Dinle",
     "f_park": "Park edilmiş aramalar",
     "f_pickup": "Arama yakalama",
+    "f_take": "Çağrımı buraya al",
     "f_voicemail_leave": "Mesaj bırak",
     "f_voicemail_menu": "Sesli posta",
     "f_whisper": "Fısılda",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Buraya aktarılan aramayı park eder: tek başına ilk boş yere, ardından bir park yeri gelirse o yere.",
     "w_pickup": "Ardından bir dahili gelirse orada çalan aramayı alır; tek başına, arayanın alabileceği bir dahilide en uzun süredir çalan aramayı alır.",
     "w_status": "Arayanın durumunu {status} yapar.",
+    "w_take": "Arayanın kendi görüşmesini başka bir cihazından bu telefona alır.",
     "w_voicemail_leave": "Ardından bir dahili veya ortak kutu gelirse çaldırmadan oraya mesaj bırakır.",
     "w_voicemail_menu": "Sesli posta menüsünü açar.",
     "w_whisper": "Ardından bir dahili gelirse onun en yeni yanıtlanmış aramasına katılır, yalnızca o dahili duyar."

@@ -4195,6 +4195,7 @@
     "f_listen": "Dengarkan",
     "f_park": "Panggilan diparkir",
     "f_pickup": "Ambil panggilan",
+    "f_take": "Pindahkan panggilan saya ke sini",
     "f_voicemail_leave": "Tinggalkan pesan",
     "f_voicemail_menu": "Kotak suara",
     "f_whisper": "Bisikan",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Memarkir panggilan yang ditransfer ke sini: sendiri di slot kosong pertama, diikuti slot parkir di slot itu.",
     "w_pickup": "Diikuti ekstensi, mengangkat panggilan yang berdering di sana; sendiri, panggilan yang paling lama berdering di ekstensi yang boleh diambil penelepon.",
     "w_status": "Mengatur status penelepon menjadi {status}.",
+    "w_take": "Memindahkan panggilan pengguna sendiri dari perangkatnya yang lain ke telepon ini.",
     "w_voicemail_leave": "Diikuti ekstensi atau kotak bersama, meninggalkan pesan di sana tanpa berdering.",
     "w_voicemail_menu": "Membuka menu kotak suara.",
     "w_whisper": "Diikuti ekstensi, bergabung ke panggilan terjawab terbarunya, hanya terdengar oleh ekstensi itu."

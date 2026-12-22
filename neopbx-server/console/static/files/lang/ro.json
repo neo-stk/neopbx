@@ -4195,6 +4195,7 @@
     "f_listen": "Ascultare",
     "f_park": "Apeluri parcate",
     "f_pickup": "Preluare apel",
+    "f_take": "Adu apelul meu aici",
     "f_voicemail_leave": "Lasă un mesaj",
     "f_voicemail_menu": "Mesagerie vocală",
     "f_whisper": "Șoaptă",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Parchează un apel transferat aici: singur pe primul loc liber, urmat de un loc de parcare pe acel loc.",
     "w_pickup": "Urmat de un interior, preia apelul care sună acolo; singur, apelul care sună de cel mai mult timp la un interior pe care apelantul îl poate prelua.",
     "w_status": "Pune starea apelantului pe {status}.",
+    "w_take": "Mută pe acest telefon apelul în curs al persoanei de pe un alt dispozitiv al ei.",
     "w_voicemail_leave": "Urmat de un interior sau o căsuță comună, lasă acolo un mesaj fără să sune.",
     "w_voicemail_menu": "Deschide meniul mesageriei vocale.",
     "w_whisper": "Urmat de un interior, intră în cel mai nou apel preluat al lui, auzit doar de acel interior."

@@ -4195,6 +4195,7 @@
     "f_listen": "Écouter",
     "f_park": "Appels parqués",
     "f_pickup": "Interception d'appel",
+    "f_take": "Récupérer mon appel ici",
     "f_voicemail_leave": "Laisser un message",
     "f_voicemail_menu": "Messagerie",
     "f_whisper": "Chuchoter",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Parque un appel transféré vers lui : seul sur la première place libre, suivi d'une place de parking sur cette place.",
     "w_pickup": "Suivi d'un poste, intercepte l'appel qui y sonne ; seul, l'appel qui sonne depuis le plus longtemps à un poste que l'appelant peut intercepter.",
     "w_status": "Met le statut de l'appelant sur {status}.",
+    "w_take": "Transfère sur ce téléphone l'appel en cours de la personne depuis un autre de ses appareils.",
     "w_voicemail_leave": "Suivi d'un poste ou d'une boîte partagée, y laisse un message sans faire sonner.",
     "w_voicemail_menu": "Ouvre le menu de la messagerie vocale.",
     "w_whisper": "Suivi d'un poste, rejoint son dernier appel décroché, entendu seulement par ce poste."

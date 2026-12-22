@@ -572,6 +572,10 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 		e.pickup(c, from, ch.Dialplan.Extension, strings.TrimPrefix(ch.Dialplan.Extension, code))
 		return
 	}
+	if e.dialsTake(ch.Dialplan.Extension, from, dev) {
+		e.takeOwnCall(c, from, ch.Dialplan.Extension)
+		return
+	}
 	c.publish(LiveCallStarted)
 	e.routeNumber(c, dev, from, ch.Dialplan.Extension, false)
 }

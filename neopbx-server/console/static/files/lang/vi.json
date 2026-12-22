@@ -4195,6 +4195,7 @@
     "f_listen": "Nghe lén",
     "f_park": "Cuộc gọi đang giữ chỗ",
     "f_pickup": "Nhận cuộc gọi hộ",
+    "f_take": "Chuyển cuộc gọi của tôi về đây",
     "f_voicemail_leave": "Để lại lời nhắn",
     "f_voicemail_menu": "Hộp thư thoại",
     "f_whisper": "Thì thầm",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Giữ cuộc gọi được chuyển đến đây: dùng riêng thì giữ ở ô trống đầu tiên, theo sau là ô giữ cuộc gọi thì giữ ở ô đó.",
     "w_pickup": "Theo sau là số máy lẻ, nhận cuộc gọi đang đổ chuông ở đó; quay riêng mã, nhận cuộc gọi đổ chuông lâu nhất ở máy lẻ mà người gọi được nhận hộ.",
     "w_status": "Đặt trạng thái của người gọi thành {status}.",
+    "w_take": "Chuyển cuộc gọi đang diễn ra của chính người gọi từ thiết bị khác của họ sang điện thoại này.",
     "w_voicemail_leave": "Theo sau là số máy lẻ hoặc hộp dùng chung, để lại lời nhắn ở đó mà không đổ chuông.",
     "w_voicemail_menu": "Mở menu hộp thư thoại.",
     "w_whisper": "Theo sau là số máy lẻ, tham gia cuộc gọi đã trả lời mới nhất, chỉ máy đó nghe thấy."

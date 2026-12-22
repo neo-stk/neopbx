@@ -4195,6 +4195,7 @@
     "f_listen": "Ascolto",
     "f_park": "Chiamate parcheggiate",
     "f_pickup": "Risposta per assente",
+    "f_take": "Porta qui la mia chiamata",
     "f_voicemail_leave": "Lascia un messaggio",
     "f_voicemail_menu": "Segreteria",
     "f_whisper": "Suggerimento",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Parcheggia una chiamata trasferita qui: da solo sul primo posto libero, seguito da un posto di parcheggio su quel posto.",
     "w_pickup": "Seguito da un interno, risponde alla chiamata che squilla lì; da solo, alla chiamata che squilla da più tempo a un interno che chi chiama può prendere.",
     "w_status": "Imposta lo stato di chi chiama su {status}.",
+    "w_take": "Porta su questo telefono la chiamata in corso della persona da un altro suo dispositivo.",
     "w_voicemail_leave": "Seguito da un interno o una casella condivisa, lascia lì un messaggio senza squillare.",
     "w_voicemail_menu": "Apre il menu della segreteria.",
     "w_whisper": "Seguito da un interno, entra nella sua chiamata risposta più recente, sentito solo da quell'interno."

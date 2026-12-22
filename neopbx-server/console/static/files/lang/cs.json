@@ -4195,6 +4195,7 @@
     "f_listen": "Odposlech",
     "f_park": "Zaparkované hovory",
     "f_pickup": "Převzetí hovoru",
+    "f_take": "Převzít vlastní hovor sem",
     "f_voicemail_leave": "Zanechat vzkaz",
     "f_voicemail_menu": "Hlasová schránka",
     "f_whisper": "Našeptávání",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Přepojený hovor zaparkuje: samotný na první volnou pozici, s parkovací pozicí na tu pozici.",
     "w_pickup": "S linkou převezme hovor, který tam zvoní; samotný převezme hovor, který nejdéle zvoní na lince, kterou volající smí převzít.",
     "w_status": "Nastaví stav volajícího na {status}.",
+    "w_take": "Převezme probíhající hovor volajícího z jeho jiného zařízení na tento telefon.",
     "w_voicemail_leave": "S linkou nebo sdílenou schránkou tam zanechá vzkaz, aniž by zvonilo.",
     "w_voicemail_menu": "Otevře nabídku hlasové schránky.",
     "w_whisper": "S linkou se připojí k jejímu nejnovějšímu přijatému hovoru a slyší ho jen ta linka."

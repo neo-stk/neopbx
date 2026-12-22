@@ -4195,6 +4195,7 @@
     "f_listen": "Meeluisteren",
     "f_park": "Geparkeerde gesprekken",
     "f_pickup": "Gesprek overnemen",
+    "f_take": "Mijn gesprek hierheen halen",
     "f_voicemail_leave": "Bericht inspreken",
     "f_voicemail_menu": "Voicemail",
     "f_whisper": "Fluisteren",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Parkeert een gesprek dat hierheen wordt doorverbonden: alleen op de eerste vrije plaats, gevolgd door een parkeerplaats op die plaats.",
     "w_pickup": "Gevolgd door een toestel neemt hij het gesprek over dat daar overgaat; alleen het gesprek dat het langst overgaat bij een toestel dat de beller mag overnemen.",
     "w_status": "Zet de status van de beller op {status}.",
+    "w_take": "Haalt het lopende eigen gesprek van een ander eigen apparaat naar deze telefoon.",
     "w_voicemail_leave": "Gevolgd door een toestel of een gedeelde box spreekt hij daar een bericht in zonder dat het overgaat.",
     "w_voicemail_menu": "Opent het menu van de voicemail.",
     "w_whisper": "Gevolgd door een toestel gaat hij het nieuwste beantwoorde gesprek ervan in, alleen gehoord door dat toestel."

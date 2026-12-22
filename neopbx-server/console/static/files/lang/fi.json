@@ -4195,6 +4195,7 @@
     "f_listen": "Kuuntele",
     "f_park": "Pysäköidyt puhelut",
     "f_pickup": "Puhelun poiminta",
+    "f_take": "Siirrä oma puhelu tähän",
     "f_voicemail_leave": "Jätä viesti",
     "f_voicemail_menu": "Vastaaja",
     "f_whisper": "Kuiskaa",
@@ -4217,6 +4218,7 @@
     "w_park_call": "Pysäköi tähän siirretyn puhelun: yksinään ensimmäiselle vapaalle paikalle, pysäköintipaikan kanssa sille paikalle.",
     "w_pickup": "Alanumeron kanssa poimii siellä soivan puhelun; yksin pisimpään soineen puhelun alanumerossa, jonka soittaja saa poimia.",
     "w_status": "Asettaa soittajan tilaksi {status}.",
+    "w_take": "Siirtää soittajan oman käynnissä olevan puhelun hänen toiselta laitteeltaan tähän puhelimeen.",
     "w_voicemail_leave": "Alanumeron tai jaetun laatikon kanssa jättää sinne viestin soittamatta.",
     "w_voicemail_menu": "Avaa vastaajan valikon.",
     "w_whisper": "Alanumeron kanssa liittyy sen uusimpaan vastattuun puheluun, vain sen alanumeron kuultavana."

@@ -954,7 +954,7 @@ func RegisterCountryCheck(c CountryCheck) { countryChecks = append(countryChecks
 // every other code (pick-up, park, voicemail, listening in, hot desk)
 // takes an extension's or a slot's digits.
 var noDigitFeatures = map[string]bool{"status.available": true, "status.away": true, "status.dnd": true, "status.custom_1": true,
-	"status.custom_2": true, "status.dnd_toggle": true, "voicemail.menu": true}
+	"status.custom_2": true, "status.dnd_toggle": true, "voicemail.menu": true, engine.FeatureTake: true}
 
 // FeatureTakesDigits reports whether a feature's dial code takes digits
 // after it.
