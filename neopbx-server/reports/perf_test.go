@@ -134,7 +134,7 @@ func fillYear(t *testing.T, db *store.DB, n int, end time.Time) {
 		times[i] = start.Add(time.Duration(rnd.Int64N(int64(span)))).Truncate(time.Millisecond)
 	}
 	slices.SortFunc(times, func(a, b time.Time) int { return a.Compare(b) })
-	var calls, segs, legs, states []string
+	var calls, segs, legs, states, quality []string
 	flush := func(tx *store.Tx) {
 		t.Helper()
 		write := func(head string, list *[]string) {
@@ -150,6 +150,7 @@ func fillYear(t *testing.T, db *store.DB, n int, end time.Time) {
 			answered_extension_id, trunk_id, did, started_at, answered_at, ended_at, ring_ms, talk_ms, outcome, ended_by) VALUES `, &calls)
 		write(`INSERT INTO call_segments (call_id, position, kind, extension_id, target_kind, target_id, started_at, ended_at, duration_ms, result) VALUES `, &segs)
 		write(`INSERT INTO call_legs (call_id, position, channel_id, role, extension_id, started_at, ended_at, result) VALUES `, &legs)
+		write(`INSERT INTO call_quality (call_id, channel_id, device_id, reported_at, level, summary) VALUES `, &quality)
 		write(`INSERT INTO queue_agent_states (queue_id, extension_id, state, started_at, ended_at) VALUES `, &states)
 	}
 	q := func(s string) string { return "'" + s + "'" }
@@ -215,6 +216,16 @@ func fillYear(t *testing.T, db *store.DB, n int, end time.Time) {
 					segs = append(segs, fmt.Sprintf("(%s, %d, 'ring_group_member', '%d', 'ring_group', '%s', %s, %s, %d, '%s')",
 						q(id), m, 1+(from+m)%40, group, q(ts(at)), q(ts(at.Add(ring))), ring.Milliseconds(), res))
 				}
+			}
+			if fromExt != "" && answered {
+				// the caller's web caller measured the call, and a call flow tagged some
+				legs = append(legs, fmt.Sprintf("(%s, 0, '%s-0', 'caller', '%s', %s, %s, 'answered')", q(id), id, fromExt, q(ts(at)), endedAt))
+				level := []string{"good", "good", "fair", "poor"}[rnd.IntN(4)]
+				quality = append(quality, fmt.Sprintf(`(%s, '%s-0', '%s', %s, '%s', '{"mos":3.4,"level":"%s","reason":"jitter","relayed":true}')`,
+					q(id), id, fromExt, endedAt, level, level))
+			}
+			if i%10 == 0 {
+				segs = append(segs, fmt.Sprintf("(%s, 9, 'tag', '', '', '', %s, %s, 0, '')", q(id), q(ts(at)), q(ts(at))))
 			}
 			calls = append(calls, fmt.Sprintf("(%s, %d, '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', %s, %s, %s, %d, %d, '%s', 'caller')",
 				q(id), dept, direction, fromNum, fromExt, toNum, toExt, ansExt, trunk, did, q(ts(at)), answeredAt, endedAt,

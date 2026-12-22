@@ -1,0 +1,57 @@
+{
+ "id": "reports/schedule-create-hourly-for-too-many",
+ "request": {
+  "method": "POST",
+  "path": "/api/report-schedules",
+  "body": {
+   "frequency": "hourly",
+   "name": "Hourly",
+   "recipient_ids": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11"
+   ],
+   "report_id": "calls_by_extension"
+  }
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 400,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "report_schedule_hourly_recipients",
+     "error": "An hourly report goes to at most 10 people.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

@@ -120,7 +120,8 @@ var matrixVolatile = map[string][]string{
 	"POST /api/meetings/personal": {"data.link", "data.number", "data.url"},
 	// The backup folder of the instance, its free space and the sizes of
 	// what a backup would hold
-	"GET /api/backups/status": {"data.folder", "data.free_bytes", "data.contents"},
+	"GET /api/settings/call-records": {"data.folder"},
+	"GET /api/backups/status":        {"data.folder", "data.free_bytes", "data.contents"},
 	// The seeded target writes into the instance's folder
 	"GET /api/backup-targets": {"data.items[*].path"},
 	// The seeded kiosk link's token is random, and its hint with it

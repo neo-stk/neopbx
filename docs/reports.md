@@ -132,7 +132,9 @@ and page in the database; the others answer one row per group with the totals ov
 | `user_activity` | calls | department, extension, direction, group by day, week, month | each extension per period: received, answered, not answered, made | REP-21 |
 | `call_minutes_by_destination` | calls | department, extension, trunk, group by class, extension, department | outbound minutes by national, mobile, international, special, emergency | REP-23 (minutes only) |
 | `calls_by_trunk` | trunks | department, trunk | each trunk: inbound and outbound, answered, talk time, started minutes | REP-03 |
-| `calls_by_did` | trunks | department, trunk | each number called: calls by class, ring and talk times | REP-02 |
+| `calls_by_did` | trunks | department, trunk, inbound rule, group by number or rule | each number called, or each number and the inbound rule its calls took: calls by class, ring and talk times | REP-02 |
+| `call_quality` | calls | department, extension, direction, group by day, extension, device, network or reason | the calls web and app devices measured: good, fair and poor, poor %, average score | REP-01 |
+| `call_quality_worst` (list) | calls | department, extension, direction | each measured call that was not good, the worst first, with device, network and reason | REP-01 |
 | `outbound_by_rule` | trunks | department, extension, trunk | each outbound rule and trunk: answered, not answered, failed | REP-03 |
 | `trunk_usage` | trunks | department, trunk | each trunk: calls, minutes, the most calls at once against its limit | |
 | `concurrent_calls` | trunks | department, trunk, direction, group by hour or day | each hour or day: calls that started, most calls at once | |
@@ -155,6 +157,24 @@ and page in the database; the others answer one row per group with the totals ov
 | `did_routing` | system | department, trunk | each number: its trunk, where it goes and its inbound rules | REP-06 |
 | `audit` (list) | system | department, action | the audit log's entries; needs `audit.view` too | REP-05 |
 
+The reports of the group calls, `calls_by_trunk` and `calls_by_did` also take `tag`, the calls a call
+flow gave this tag, whatever its case.
+
+**The inbound rule** of a call (`calls.inbound_rule_id`) is the rule that picked its destination, by
+office hours too; it is empty when the number's own destination or the trunk's default did, and for
+calls from before it was kept. A rule that was deleted, or that belongs to a department the reader
+does not reach, shows as `#` and its id.
+
+**Call quality** counts measured legs ([call-quality.md](call-quality.md)): a call between two web
+callers was measured twice, desk phones and lines measure nothing. A leg belongs to the department of
+its extension; a row of `call_quality_worst` also needs the call's department, since it names both
+numbers. The calls of supervisors who listen in are left out.
+
+**A call to a help line** has no number in any report. The columns for a called number say "Help line"
+(`help_line` in the API, named in `words`), as the call log does (decision P86). A new report takes
+such a column from `calledNumber` in `reports/query.go`, and
+`TestNoReportNamesTheHelpLineSomebodyCalled` holds every report, its CSV and its PDF to it.
+
 `call_minutes_by_destination` counts minutes, never money: NeoPBX has no call prices yet, and the
 answer's `note` says so. A started minute counts as a minute. The destination class comes from the
 server's number plan: the country's refused ranges are special numbers, its mobile prefixes mobile.
@@ -166,8 +186,8 @@ server's number plan: the country's refused ranges are special numbers, its mobi
 - The audit report needs `audit.view` as well and reads the departments that reaches (entries
   outside any department for a system role only).
 - A report the account may not run answers 404 `report_not_found`.
-- `GET /api/reports/filters` names the departments, extensions, queues, ring groups and IVR menus
-  of the departments `report.view` reaches, and the trunks those departments may use, as the trunk
+- `GET /api/reports/filters` names the departments, extensions, queues, ring groups, IVR menus,
+  inbound rules and tags of the departments `report.view` reaches, and the trunks those departments may use, as the trunk
   list shows them.
 
 ## Exports
@@ -190,11 +210,17 @@ rows and the parameters).
 
 A schedule mails a report with its parameters to accounts as a CSV or PDF file:
 
-- daily at an hour, weekly on a weekday or monthly on a day (1 to 28), in the schedule's time zone
+- every hour, daily at an hour, weekly on a weekday or monthly on a day (1 to 28), in the schedule's time zone
   (the server's when it names none);
 - each run covers the day, the week (Monday to Sunday) or the month before it, in **each
   recipient's** time zone, and goes to each recipient in their language through the mail queue
   ([mail.md](mail.md)), with the console's link to the schedule when the console address is set;
+- an **hourly** run covers the full hour before it by the clock of the schedule's time zone, the same
+  hour for every recipient. An hour in which nothing happened sends no mail; its run has the status
+  `empty` and no audit entry. A report counts the calls that started in its period and have ended, so
+  a call still up at the full hour is in no hourly report, only in the daily one. So that nobody's
+  mailbox floods, an hourly report has at most 10 recipients and a department at most 5 of them
+  switched on;
 - the report runs with what the schedule's **owner** (the account that made it or changed it
   last) may see when it runs, and in multi-company mode only over the schedule's company. When the
   owner's account is gone, disabled or lost `report.view` or `report.schedule`, the run sends
@@ -204,7 +230,7 @@ A schedule mails a report with its parameters to accounts as a CSV or PDF file:
   account without a mail address gets nothing;
 - a schedule belongs to a department, which decides who sees and changes it (`report.schedule`).
 
-Each run is a row of the run history: `sent`, `failed` or `skipped`, the period, the rows, the
+Each run is a row of the run history: `sent`, `failed`, `skipped` or `empty`, the period, the rows, the
 mails queued and why it sent nothing (`owner_gone`, `owner_no_permission`, `mail_not_configured`,
 `no_recipients`, `report_failed`). A failed run also writes an event. The job "scheduled reports"
 looks for due schedules every 30 seconds; a run sets the next time first, so a failing report is not
@@ -344,10 +370,10 @@ npx playwright test e2e/reports --project chromium   # with the stacks of test-s
 ## Not built yet
 
 - Call prices and the rate table (REP-23 costs, REP-27): reports count minutes only.
-- CDR output to files and sockets (REP-28).
+- A call record output that waits for programs to connect (REP-28); files and a TCP address are built
+  ([call-records.md](call-records.md)).
 - The chat log and chat reports per agent (REP-04, REP-24): only the queues' chats have a report
   (`queue_chats`).
 - The per-call activity log of the server (REP-30); the call log's timeline shows a call's steps.
-- Inbound rules in the journal, for the inbound report per rule (REP-02).
 - Charts of the reports, and the sentiment and summaries of 3CX's reports (they come with speech).
   Mail alerts for events are built ([system.md](system.md)).

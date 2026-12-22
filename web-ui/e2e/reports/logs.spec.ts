@@ -78,3 +78,40 @@ test.describe('the manager of Support', () => {
 		expect(asked).toEqual([]);
 	});
 });
+
+test.describe('the call record output', () => {
+	/** The step-up's first refusal is no failure */
+	test.use({ allowProblems: /http 403: (PATCH|POST) .*\/api\/settings\/call-records|status of 403/ });
+
+	test('is set up, tested and saved after the password is confirmed', async ({ page }) => {
+		await open(page, '/admin/settings/logs#call-records', 'Settings');
+		const part = page.getByRole('region', { name: 'Call record output' }).last();
+		const on = part.getByRole('checkbox', { name: 'Write a record of every call that ends' });
+		await expect(on).not.toBeChecked();
+		await expectNoAxeViolations(page);
+
+		// Nothing listens on port 1 of the server itself
+		await part.getByRole('combobox', { name: 'Where to' }).selectOption({ label: 'A TCP address' });
+		await part.getByRole('textbox', { name: 'Host' }).fill('127.0.0.1');
+		await part.getByRole('spinbutton', { name: 'Port' }).fill('1');
+		await part.getByRole('button', { name: 'Test' }).click();
+		const asked = page.getByRole('dialog', { name: 'Confirm it is you' });
+		const answer = part.getByText('Nothing answers at this address.');
+		await expect(asked.or(answer)).toBeVisible();
+		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await expect(answer).toBeVisible();
+
+		await part.getByRole('combobox', { name: 'Where to' }).selectOption({ label: 'One file' });
+		const names = part.getByRole('group', { name: 'Fields' }).getByRole('listitem');
+		await expect(names.first()).toContainText('id');
+		await part.getByRole('button', { name: 'Move started_at up' }).click();
+		await expect(names.first()).toContainText('started_at');
+		await part.getByRole('combobox', { name: 'Add a field' }).selectOption('cause');
+		await expect(names.last()).toContainText('cause');
+		await part.getByRole('button', { name: 'Save' }).click();
+		await expect(part.getByRole('status').filter({ hasText: /saved/i })).toBeVisible();
+		await page.reload();
+		await expect(names.first()).toContainText('started_at');
+		await expect(names.last()).toContainText('cause');
+	});
+});

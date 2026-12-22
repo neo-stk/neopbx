@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/cdr"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"net/http"
 	"strings"
@@ -146,6 +147,9 @@ type Deps struct {
 	Secret string
 	// Recording records calls (package recording). Nil without a store.
 	Recording *recording.Service
+	// CallRecords writes the ended calls to a file or a socket (package
+	// cdr); nil without a store.
+	CallRecords *cdr.Service
 	// Lookup asks the lookup providers who a number belongs to (package
 	// lookup). Nil without a store.
 	Lookup *lookup.Service

@@ -121,6 +121,7 @@ export const Call = v.object({
 	trunk_name: v.optional(v.string()),
 	did: v.string(),
 	outbound_rule_id: v.string(),
+	inbound_rule_id: v.string(),
 	caller_id_received: v.string(),
 	caller_id_presented: v.string(),
 	anonymous: v.boolean(),

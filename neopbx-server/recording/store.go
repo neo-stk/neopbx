@@ -547,8 +547,11 @@ type Filter struct {
 	Number      string
 	CallID      string
 	From, To    time.Time
-	Limit       int
-	Offset      int
+	// Also is one more condition on r, the scope of a delete.
+	Also     string
+	AlsoArgs []any
+	Limit    int
+	Offset   int
 }
 
 func (f Filter) where() (string, []any) {
@@ -597,6 +600,10 @@ func (f Filter) where() (string, []any) {
 	if !f.To.IsZero() {
 		where = append(where, "r.started_at < ?")
 		args = append(args, store.TimeValue(f.To))
+	}
+	if f.Also != "" {
+		where = append(where, f.Also)
+		args = append(args, f.AlsoArgs...)
 	}
 	return strings.Join(where, " AND "), args
 }

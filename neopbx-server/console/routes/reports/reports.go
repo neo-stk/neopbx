@@ -252,13 +252,13 @@ func (h *handlers) run(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	x := texts(r)
-	desc := describe(x, def)
+	desc := describe(x, res.Def)
 	out := runAnswer{Report: def.ID, Name: desc.Name, From: p.FromDay.Format("2006-01-02"), To: p.ToDay.Format("2006-01-02"),
 		TimeZone: p.Location.String(), Columns: desc.Columns, Items: res.Rows, Totals: res.Totals, Total: res.Total, Limit: limit, Offset: offset}
 	if out.Items == nil {
 		out.Items = []reports.Row{}
 	}
-	out.Words = words(x, def, res)
+	out.Words = words(x, res.Def, res)
 	if def.ID == "call_minutes_by_destination" {
 		out.Note = x.T("server.reports.no_prices", nil)
 	}
@@ -266,15 +266,14 @@ func (h *handlers) run(w http.ResponseWriter, r *http.Request) {
 }
 
 // words names the values of the word columns of a page in the request
-// language, so the console needs no texts of its own for them.
+// language, and "Help line" in a number column, so the console needs no
+// texts of its own for them.
 func words(x reports.Texts, def *reports.Definition, res *reports.Result) map[string]string {
 	out := map[string]string{}
 	add := func(r reports.Row) {
 		for _, c := range def.Visible() {
-			if c.Type != reports.TypeWord {
-				continue
-			}
-			if w, ok := r[c.Key].(string); ok && w != "" {
+			w, ok := r[c.Key].(string)
+			if c.Type == reports.TypeWord && ok && w != "" || c.Type == reports.TypeNumber && w == reports.HelpLine {
 				out[w] = x.Word(w)
 			}
 		}
@@ -365,6 +364,8 @@ func (h *handlers) nameOf(r *http.Request, kind string, id int64) string {
 		sqlText, dept = `SELECT name FROM departments WHERE id = ?`, "id"
 	case "extension":
 		sqlText, dept = `SELECT number || ' ' || name FROM extensions WHERE id = ?`, "department_id"
+	case "inbound_rule":
+		sqlText, dept = `SELECT CASE WHEN name = '' THEN caller_pattern ELSE name END FROM inbound_rules WHERE id = ?`, "department_id"
 	case "queue":
 		sqlText, dept = `SELECT number || ' ' || name FROM queues WHERE id = ?`, "department_id"
 	case "ring_group":
@@ -395,6 +396,11 @@ type filterChoices struct {
 	Trunks      []named `json:"trunks"`
 	RingGroups  []named `json:"ring_groups"`
 	IVRMenus    []named `json:"ivr_menus"`
+	// InboundRules are named by their name, else their caller pattern,
+	// with the number they belong to
+	InboundRules []named `json:"inbound_rules"`
+	// Tags are those call flows gave calls of these departments
+	Tags []string `json:"tags"`
 }
 
 // filterMax bounds each list of choices.
@@ -432,6 +438,14 @@ func (h *handlers) filters(w http.ResponseWriter, r *http.Request) {
 			if out.Queues, err = read(`SELECT id, name, number FROM queues`, "department_id"); err == nil {
 				if out.RingGroups, err = read(`SELECT id, name, number FROM ring_groups`, "department_id"); err == nil {
 					if out.IVRMenus, err = read(`SELECT id, name, number FROM ivr_menus`, "department_id"); err == nil {
+						out.InboundRules, err = read(`SELECT r.id, CASE WHEN r.name = '' THEN r.caller_pattern ELSE r.name END, d.number
+							FROM inbound_rules r JOIN dids d ON d.id = r.did_id`, "r.department_id")
+					}
+					if err == nil {
+						if out.Tags, err = reports.Tags(ctx, h.d.Store, scope, filterMax); err != nil {
+							routeutil.Internal(w, r, "report filters", err)
+							return
+						}
 						out.Trunks = []named{}
 						if !scope.None() {
 							out.Trunks, err = h.trunkChoices(r, scope)

@@ -180,6 +180,11 @@
           "choices": [],
           "label": "Trunk",
           "name": "trunk_id"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -308,6 +313,11 @@
           ],
           "label": "Direction",
           "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -416,6 +426,11 @@
           ],
           "label": "Direction",
           "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -544,6 +559,11 @@
           ],
           "label": "Direction",
           "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -672,6 +692,11 @@
           ],
           "label": "Direction",
           "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -802,6 +827,11 @@
           "name": "direction"
          },
          {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
+         },
+         {
           "choices": [
            {
             "label": "Day",
@@ -883,6 +913,11 @@
           "choices": [],
           "label": "Trunk",
           "name": "trunk_id"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -976,6 +1011,11 @@
           ],
           "label": "Direction",
           "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -1066,6 +1106,11 @@
           "name": "direction"
          },
          {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
+         },
+         {
           "choices": [
            {
             "label": "Day",
@@ -1082,6 +1127,253 @@
           ],
           "label": "Group by",
           "name": "group_by"
+         }
+        ]
+       },
+       {
+        "columns": [
+         {
+          "key": "period",
+          "label": "Period",
+          "type": "period"
+         },
+         {
+          "key": "extension_id",
+          "label": "Extension",
+          "type": "text"
+         },
+         {
+          "key": "extension",
+          "label": "Extension",
+          "type": "text"
+         },
+         {
+          "key": "name",
+          "label": "Name",
+          "type": "text"
+         },
+         {
+          "key": "device",
+          "label": "Device",
+          "type": "text"
+         },
+         {
+          "key": "network",
+          "label": "Connection",
+          "type": "word"
+         },
+         {
+          "key": "quality_reason",
+          "label": "Why",
+          "type": "word"
+         },
+         {
+          "key": "measured",
+          "label": "Measured calls",
+          "type": "count"
+         },
+         {
+          "key": "quality_good",
+          "label": "Good",
+          "type": "count"
+         },
+         {
+          "key": "quality_fair",
+          "label": "Fair",
+          "type": "count"
+         },
+         {
+          "key": "quality_poor",
+          "label": "Poor",
+          "type": "count"
+         },
+         {
+          "key": "poor_percent",
+          "label": "Poor %",
+          "type": "percent"
+         },
+         {
+          "key": "mos_avg",
+          "label": "Score (MOS, 1 to 4.5)",
+          "type": "score"
+         }
+        ],
+        "group": "calls",
+        "group_name": "Calls",
+        "id": "<id>",
+        "list": false,
+        "name": "Call quality",
+        "params": [
+         {
+          "choices": [],
+          "label": "Department",
+          "name": "department_id"
+         },
+         {
+          "choices": [],
+          "label": "Extension",
+          "name": "extension_id"
+         },
+         {
+          "choices": [
+           {
+            "label": "Internal",
+            "value": "internal"
+           },
+           {
+            "label": "Inbound",
+            "value": "inbound"
+           },
+           {
+            "label": "Outbound",
+            "value": "outbound"
+           },
+           {
+            "label": "Emergency",
+            "value": "emergency"
+           }
+          ],
+          "label": "Direction",
+          "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
+         },
+         {
+          "choices": [
+           {
+            "label": "Day",
+            "value": "day"
+           },
+           {
+            "label": "Extension",
+            "value": "extension"
+           },
+           {
+            "label": "Device",
+            "value": "device"
+           },
+           {
+            "label": "Connection",
+            "value": "network"
+           },
+           {
+            "label": "Why",
+            "value": "reason"
+           }
+          ],
+          "label": "Group by",
+          "name": "group_by"
+         }
+        ]
+       },
+       {
+        "columns": [
+         {
+          "key": "call_id",
+          "label": "Call",
+          "type": "text"
+         },
+         {
+          "key": "started_at",
+          "label": "Started",
+          "type": "time"
+         },
+         {
+          "key": "extension",
+          "label": "Extension",
+          "type": "text"
+         },
+         {
+          "key": "name",
+          "label": "Name",
+          "type": "text"
+         },
+         {
+          "key": "device",
+          "label": "Device",
+          "type": "text"
+         },
+         {
+          "key": "network",
+          "label": "Connection",
+          "type": "word"
+         },
+         {
+          "key": "from_number",
+          "label": "Caller",
+          "type": "phone_number"
+         },
+         {
+          "key": "to_number",
+          "label": "Called number",
+          "type": "phone_number"
+         },
+         {
+          "key": "quality",
+          "label": "Quality",
+          "type": "word"
+         },
+         {
+          "key": "quality_reason",
+          "label": "Why",
+          "type": "word"
+         },
+         {
+          "key": "mos",
+          "label": "Score (MOS, 1 to 4.5)",
+          "type": "score"
+         },
+         {
+          "key": "talk_ms",
+          "label": "Talk time",
+          "type": "duration_ms"
+         }
+        ],
+        "group": "calls",
+        "group_name": "Calls",
+        "id": "<id>",
+        "list": true,
+        "name": "Worst calls by quality",
+        "params": [
+         {
+          "choices": [],
+          "label": "Department",
+          "name": "department_id"
+         },
+         {
+          "choices": [],
+          "label": "Extension",
+          "name": "extension_id"
+         },
+         {
+          "choices": [
+           {
+            "label": "Internal",
+            "value": "internal"
+           },
+           {
+            "label": "Inbound",
+            "value": "inbound"
+           },
+           {
+            "label": "Outbound",
+            "value": "outbound"
+           },
+           {
+            "label": "Emergency",
+            "value": "emergency"
+           }
+          ],
+          "label": "Direction",
+          "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -1148,6 +1440,11 @@
           "choices": [],
           "label": "Trunk",
           "name": "trunk_id"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          },
          {
           "choices": [
@@ -2438,6 +2735,11 @@
           "choices": [],
           "label": "Trunk",
           "name": "trunk_id"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -2451,6 +2753,16 @@
          {
           "key": "did_name",
           "label": "Name of the number",
+          "type": "text"
+         },
+         {
+          "key": "rule_id",
+          "label": "Rule",
+          "type": "text"
+         },
+         {
+          "key": "rule",
+          "label": "Rule",
           "type": "text"
          },
          {
@@ -2529,6 +2841,30 @@
           "choices": [],
           "label": "Trunk",
           "name": "trunk_id"
+         },
+         {
+          "choices": [],
+          "label": "Inbound rule",
+          "name": "inbound_rule_id"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
+         },
+         {
+          "choices": [
+           {
+            "label": "Number",
+            "value": "number"
+           },
+           {
+            "label": "Rule",
+            "value": "rule"
+           }
+          ],
+          "label": "Group by",
+          "name": "group_by"
          }
         ]
        },
@@ -2866,7 +3202,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 33
+      "total": 35
      },
      "success": true
     }
