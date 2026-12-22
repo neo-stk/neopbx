@@ -143,15 +143,7 @@ func (r *ringer) Enter(c *engine.Call) {
 	for _, x := range r.st.Exceptions {
 		if !r.rebounded && !callBack && x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
 			if x.Rebound {
-				c.AddRebound(func(engine.Outcome) engine.Application {
-					back := &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st, ringFor: r.ringFor, rebounded: true}
-					// The call may have waited long, such as in a queue: the
-					// status is the one of now
-					if ext, st, err := r.o.state(c, r.self.ID); err == nil {
-						back.ext, back.st = ext, st
-					}
-					return back
-				})
+				c.AddRebound(r.self, &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st}, r.ringFor)
 			}
 			r.forward(c, x.Destination, "exception", "", engine.OutcomeNoRoute)
 			return
@@ -563,4 +555,16 @@ var _ engine.TimedRing = (*ringer)(nil)
 // instead of the status's ring time.
 func (r *ringer) SetRingTimeout(d time.Duration) { r.ringFor = d }
 
-var _ engine.RingTakeover = (*ringer)(nil)
+// Rebounded implements engine.Rebounder: the extension rings by its status
+// of now, past the exceptions.
+func (r *ringer) Rebounded() { r.rebounded = true }
+
+// RingsFor implements engine.RingsFor: the extension that rings, which is
+// not the one the call was for when a rule sent it on.
+func (r *ringer) RingsFor() engine.Ref { return r.self }
+
+var (
+	_ engine.RingTakeover = (*ringer)(nil)
+	_ engine.RingsFor     = (*ringer)(nil)
+	_ engine.Rebounder    = (*ringer)(nil)
+)

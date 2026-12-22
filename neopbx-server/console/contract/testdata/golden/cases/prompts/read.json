@@ -128,6 +128,7 @@
       "id": "{set}",
       "is_default": false,
       "name": "Holidays",
+      "plays_unnamed": false,
       "recordings": 0,
       "updated_at": "<time>"
      },

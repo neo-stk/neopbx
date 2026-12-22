@@ -73,6 +73,8 @@ func init() {
 			Body: map[string]any{"name": "Contract box 2", "delivery": "attach", "take_unanswered": false, "language": "de"}},
 		contract.Case{Name: "update-bad-mail", Method: "PATCH", Path: "/api/voicemail/boxes/{box}", Roles: contract.Roles("owner"),
 			Body: map[string]any{"mail_address": "not an address"}},
+		contract.Case{Name: "update-dial-out-shared", Method: "PATCH", Path: "/api/voicemail/boxes/{box}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"dial_out": true}},
 		contract.Case{Name: "pin-simple", Method: "PUT", Path: "/api/voicemail/boxes/{box}/pin", Roles: contract.Roles("owner"),
 			Body: map[string]any{"pin": "1111"}},
 		contract.Case{Name: "pin", Method: "PUT", Path: "/api/voicemail/boxes/{box}/pin", Body: map[string]any{"pin": "48261"}},
@@ -99,5 +101,9 @@ func init() {
 		contract.Case{Name: "settings-set", Method: "PATCH", Path: "/api/voicemail/settings", Body: map[string]any{"retention_days": 365, "callback": true},
 			Roles: contract.Roles("signed-out", "user", "manager", "system_admin")},
 		contract.Case{Name: "usage", Path: "/api/voicemail/usage"},
+		// Go tests show the deletion itself: other groups read the seeded
+		// messages. A session needs a step-up, as settings-set.
+		contract.Case{Name: "purge", Method: "POST", Path: "/api/voicemail/purge", Body: map[string]any{"confirm": true},
+			Roles: contract.Roles("signed-out", "user", "manager", "system_admin")},
 	)
 }

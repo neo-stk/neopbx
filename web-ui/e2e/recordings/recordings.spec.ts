@@ -157,6 +157,31 @@ test.describe('as a user', () => {
 		expect(other.status()).toBe(404);
 	});
 
+	test('the link of the mail about a new recording opens it only after the sign-in, and only their own', async ({
+		page,
+		browser
+	}) => {
+		const own = (await (await page.request.get('/api/recordings')).json()).data.items[0].id as string;
+		await page.goto(`/phone/recordings?id=${own}`);
+		await expect(page.locator('audio')).toHaveAttribute('src', new RegExp(`/api/recordings/${own}/audio$`));
+		await page.goto('/phone/recordings?id=5eed000000000004');
+		await expect(page.getByRole('table')).toBeVisible();
+		await expect(page.locator('audio')).toHaveCount(0);
+
+		const away = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+		const signedOut = await away.newPage();
+		await signedOut.goto(new URL(`/phone/recordings?id=${own}`, page.url()).href);
+		await signedOut.getByLabel(/Username/).fill('e2e_user');
+		await signedOut.getByLabel('Password', { exact: true }).fill(e2ePassword());
+		await expect(signedOut.locator('audio')).toHaveCount(0);
+		await signedOut.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await expect(signedOut.locator('audio')).toHaveAttribute(
+			'src',
+			new RegExp(`/api/recordings/${own}/audio$`)
+		);
+		await away.close();
+	});
+
 	test('has no recording rules page', async ({ page }) => {
 		await page.goto('/recording-rules');
 		await expect(page.getByRole('button', { name: 'Add rule' })).toHaveCount(0);

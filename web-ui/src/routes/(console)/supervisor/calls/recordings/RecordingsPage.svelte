@@ -19,6 +19,7 @@
 		deleteRecordings,
 		downloadHref,
 		downloadManyHref,
+		getRecording,
 		listRecordings,
 		type Recording,
 		type RecordingsChoice
@@ -155,6 +156,20 @@
 	]);
 
 	let opened = $state<Recording | null>(null);
+
+	// ?id= opens one recording, as the mail about a new one links to it. The
+	// server answers it only to who may see it.
+	const wanted = $derived(page.url.searchParams.get('id') ?? '');
+	$effect(() => {
+		const id = wanted;
+		if (!id) return;
+		untrack(() => {
+			getRecording(id).then(
+				(r) => (opened = r),
+				(err) => toast.error(err instanceof ApiError ? err.message : t('recordings.list_failed'))
+			);
+		});
+	});
 
 	async function remove(r: Recording) {
 		const ok = await confirm({

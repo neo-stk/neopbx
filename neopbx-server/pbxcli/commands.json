@@ -5819,6 +5819,13 @@
           "field": "hide_in_phonebook"
         },
         {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -5940,6 +5947,13 @@
           "type": "bool",
           "help": "leave them out of the lists people pick colleagues from",
           "field": "hide_in_phonebook"
+        },
+        {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
         },
         {
           "name": "show-number",
@@ -6122,6 +6136,13 @@
           "type": "bool",
           "help": "leave it out of the lists people pick colleagues from",
           "field": "hide_in_phonebook"
+        },
+        {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
         },
         {
           "name": "show-number",
@@ -8025,13 +8046,14 @@
     },
     {
       "name": "call-rules list-refused",
-      "summary": "List the refused number ranges.",
+      "summary": "List the refused number ranges and the numbers always allowed in them.",
       "route": "GET /api/refused-ranges",
       "permission": "route.view",
       "list": true,
       "columns": [
         "id",
         "prefix",
+        "allowed",
         "note"
       ],
       "examples": [
@@ -8040,7 +8062,7 @@
     },
     {
       "name": "call-rules refuse",
-      "summary": "Refuse outbound calls to a range.",
+      "summary": "Refuse outbound calls to a range, or always allow one number in it.",
       "route": "POST /api/refused-ranges",
       "permission": "route.edit",
       "flags": [
@@ -8048,8 +8070,14 @@
           "name": "prefix",
           "in": "body",
           "type": "string",
-          "help": "the start of the numbers in E.164, +49900",
+          "help": "the start of the numbers in E.164, +49900, an x for any digit; with --allowed the whole number",
           "required": true
+        },
+        {
+          "name": "allowed",
+          "in": "body",
+          "type": "bool",
+          "help": "always allow this one number instead of refusing a range"
         },
         {
           "name": "note",
@@ -8059,12 +8087,13 @@
         }
       ],
       "examples": [
-        "neopbx call-rules refuse --prefix +49137 --note Televoting"
+        "neopbx call-rules refuse --prefix +49137 --note Televoting",
+        "neopbx call-rules refuse --prefix +493023125100 --allowed --note Reception"
       ]
     },
     {
       "name": "call-rules allow-range",
-      "summary": "Remove a refused range.",
+      "summary": "Remove a refused range or an always allowed number.",
       "route": "DELETE /api/refused-ranges/{id}",
       "permission": "route.edit",
       "args": [
@@ -10781,7 +10810,7 @@
     },
     {
       "name": "calls handling",
-      "summary": "Show the call handling settings: music on hold class, transfer ring time, ring back.",
+      "summary": "Show the call handling settings: music on hold class, transfer ring time, ring back, names a day.",
       "route": "GET /api/calling/call-handling",
       "permission": "server.config",
       "examples": [
@@ -10814,6 +10843,13 @@
           "type": "bool",
           "help": "ring the transferring extension again when nobody answers",
           "field": "transfer_ring_back"
+        },
+        {
+          "name": "dial-by-name-per-day",
+          "in": "body",
+          "type": "int",
+          "help": "how many names an outside caller looks for in 24 hours; 0 for no limit",
+          "field": "dial_by_name_per_day"
         }
       ],
       "examples": [
@@ -15541,6 +15577,13 @@
           "help": "messages the box keeps; 0 for the server's setting"
         },
         {
+          "name": "dial-out",
+          "in": "body",
+          "type": "bool",
+          "field": "dial_out",
+          "help": "the dial-in menu calls any number as the box's extension"
+        },
+        {
           "name": "members",
           "in": "body",
           "type": "list",
@@ -15960,6 +16003,27 @@
             "attach_delete"
           ],
           "help": "the delivery of new boxes"
+        },
+        {
+          "name": "archive-target-id",
+          "in": "body",
+          "type": "string",
+          "field": "archive_target_id",
+          "help": "the backup target messages are copied to; empty for none"
+        },
+        {
+          "name": "archive-after-days",
+          "in": "body",
+          "type": "int",
+          "field": "archive_after_days",
+          "help": "copy messages this old; 0 at the next hourly run"
+        },
+        {
+          "name": "archive-keep",
+          "in": "body",
+          "type": "bool",
+          "field": "archive_keep",
+          "help": "keep the copies when the messages get too old for the server"
         }
       ],
       "examples": [
@@ -24473,6 +24537,10 @@
     {
       "route": "PUT /api/system/standby",
       "reason": "A standby with automatic takeover restores the newest backup by itself, so an API token cannot change the standby's settings: change them in the console (Settings, Backup)."
+    },
+    {
+      "route": "POST /api/voicemail/purge",
+      "reason": "Deleting every message needs a step-up in the browser, so an API token cannot do it: delete them in the console (Admin, Incoming calls, Shared voicemail, Settings)."
     },
     {
       "route": "POST /api/system/standby/take-over",

@@ -40,6 +40,7 @@ export const ATTENTION_KINDS = [
 	'rtp_too_small',
 	'music_unreadable',
 	'call_records_not_written',
+	'recordings_behind',
 	'call_flow_messages_capped',
 	'dial_code_emergency',
 	'number_emergency',
@@ -58,6 +59,8 @@ export const ATTENTION_KINDS = [
 	'appliance_update_rolled_back',
 	'live_chat_widget_full',
 	'chat_archive_behind',
+	'voicemail_archive_failed',
+	'voicemail_wrong_pins',
 	'phone_identity_changed'
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];

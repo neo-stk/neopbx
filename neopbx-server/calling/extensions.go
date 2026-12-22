@@ -14,7 +14,7 @@ import (
 )
 
 const extensionColumns = `e.id, e.number, e.department_id, e.account_id, e.name, e.enabled, e.outbound_caller_id,
-	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds, e.hide_in_phonebook,
+	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds, e.hide_in_phonebook, e.recording_mail,
 	(SELECT COUNT(*) FROM devices d WHERE d.extension_id = e.id), e.created_at, e.updated_at,
 	COALESCE(a.first_name, ''), COALESCE(a.last_name, ''), COALESCE(a.username, ''), e.account_since`
 
@@ -25,18 +25,18 @@ const extensionsFrom = ` FROM extensions e LEFT JOIN accounts a ON a.id = e.acco
 func scanExtension(s interface{ Scan(...any) error }) (Extension, error) {
 	var x Extension
 	var account *int64
-	var enabled, hide int
+	var enabled, hide, recordingMail int
 	var first, last, username string
 	var since httpx.Time
 	err := s.Scan(&x.ID, &x.Number, &x.DepartmentID, &account, &x.Name, &enabled, &x.OutboundCallerID,
-		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &hide, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
+		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &hide, &recordingMail, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
 		&first, &last, &username, &since)
 	x.AccountID = account
 	if !since.Time.IsZero() {
 		t := since.Time
 		x.AccountSince = &t
 	}
-	x.Enabled, x.HideInPhonebook = enabled == 1, hide == 1
+	x.Enabled, x.HideInPhonebook, x.RecordingMail = enabled == 1, hide == 1, recordingMail == 1
 	if account != nil {
 		x.AccountName = access.DisplayName(first, last, username)
 	}
@@ -206,9 +206,9 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	// A new extension has no calls of anyone before: its person's own
 	// calls need no start (account_since stays empty)
 	id, err := tx.Insert(ctx, `INSERT INTO extensions (number, department_id, account_id, name, enabled, outbound_caller_id,
-		emergency_caller_id, outbound_calls, show_number, ring_seconds, hide_in_phonebook, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		emergency_caller_id, outbound_calls, show_number, ring_seconds, hide_in_phonebook, recording_mail, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
-		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), store.TimeValue(now), store.TimeValue(now))
+		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
 		return 0, err
 	}
@@ -429,9 +429,9 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE extensions SET number = ?, department_id = ?, account_id = ?, name = ?, enabled = ?,
-		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, show_number = ?, ring_seconds = ?, hide_in_phonebook = ?, updated_at = ? WHERE id = ?`,
+		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, show_number = ?, ring_seconds = ?, hide_in_phonebook = ?, recording_mail = ?, updated_at = ? WHERE id = ?`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
-		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), store.TimeValue(s.now()), x.ID)
+		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), store.TimeValue(s.now()), x.ID)
 	if err != nil {
 		return MoveEffect{}, err
 	}

@@ -94,6 +94,15 @@
     "kind": "json",
     "json": {
      "data": {
+      "archive": {
+       "failed": false,
+       "last_error": "",
+       "last_run_at": null,
+       "waiting": 0
+      },
+      "archive_after_days": 0,
+      "archive_keep": false,
+      "archive_target_id": "",
       "attach_max_bytes": 10485760,
       "callback": true,
       "callback_outside": false,

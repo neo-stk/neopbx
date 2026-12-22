@@ -29,6 +29,8 @@ type HousekeepingResult struct {
 	// the abandoned extension boxes removed, Strays the files no
 	// row names.
 	Expired, Orphans, Strays int
+	// Archived is the number of messages copied to the archive.
+	Archived int
 	// Warned is set when the quota warning went out.
 	Warned bool
 }
@@ -43,12 +45,23 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	if err != nil {
 		return res, err
 	}
+	// Before the retention, so what goes for its age has its copy
+	if res.Archived, err = s.RunArchive(ctx); err != nil {
+		logging.Logf("voicemail", "WARN: the archive: %v", err)
+	}
 	var files []string
 	if set.RetentionDays > 0 {
+		// With the copies kept, a message waits for its copy: a target
+		// that does not answer costs no message
+		keep := set.ArchiveTargetID != "" && set.ArchiveKeep
+		waits := ""
+		if keep {
+			waits = " AND m.archived_at IS NOT NULL"
+		}
 		cutoff := s.o.Now().Add(-time.Duration(set.RetentionDays) * 24 * time.Hour)
 		for {
 			var batch []Message
-			rows, err := s.o.DB.Query(ctx, `SELECT `+messageColumns+` FROM voicemail_messages m WHERE m.received_at < ? ORDER BY m.id LIMIT 200`, store.TimeValue(cutoff))
+			rows, err := s.o.DB.Query(ctx, `SELECT `+messageColumns+` FROM voicemail_messages m WHERE m.received_at < ?`+waits+` ORDER BY m.id LIMIT 200`, store.TimeValue(cutoff))
 			if err != nil {
 				return res, err
 			}
@@ -72,7 +85,11 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 				expired := map[int64]int{}
 				var boxes []int64
 				for _, m := range batch {
-					f, err := deleteMessage(ctx, tx, m.ID)
+					remove := deleteMessage
+					if keep {
+						remove = deleteRow
+					}
+					f, err := remove(ctx, tx, m.ID)
 					if errors.Is(err, ErrMessageNotFound) {
 						continue
 					}
@@ -136,6 +153,9 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	}
 	for _, f := range files {
 		s.removeFile(f)
+	}
+	if err := s.removeCopies(ctx); err != nil && ctx.Err() == nil {
+		logging.Logf("voicemail", "WARN: removing copies of deleted messages from the archive: %v", err)
 	}
 	if res.Strays, err = s.removeStrays(ctx); err != nil {
 		logging.Logf("voicemail", "WARN: looking for stray files: %v", err)

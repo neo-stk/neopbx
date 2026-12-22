@@ -94,6 +94,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "dial_by_name_per_day": 30,
       "music_on_hold_class": "default",
       "transfer_ring_back": true,
       "transfer_ring_seconds": 25

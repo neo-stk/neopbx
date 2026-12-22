@@ -100,7 +100,11 @@ describe('the server settings', () => {
 		callback: true,
 		callback_outside: false,
 		attach_max_bytes: 10 << 20,
-		default_delivery: 'notify'
+		default_delivery: 'notify',
+		archive_target_id: '',
+		archive_after_days: 0,
+		archive_keep: false,
+		archive: { last_run_at: null, failed: false, last_error: '', waiting: 0 }
 	};
 
 	test('calling back from elsewhere is off until it is switched on, and saves alone', () => {

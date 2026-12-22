@@ -17662,7 +17662,7 @@
         "operationId": "deleteBackupTarget",
         "tags": ["backups"],
         "summary": "Remove a backup target",
-        "description": "The files on it stay. A target still in use is refused with 409: the schedule copies to it (`backup_target_in_use`), the chat archive writes to it (`backup_target_used_by_chat_archive`), the recordings archive writes to it (`backup_target_used_by_recordings_archive`), recordings moved to the archive are kept only there (`backup_target_holds_recordings`), or a standby server reads backups from it (`backup_target_used_by_standby`). Needs `backup.restore`.",
+        "description": "The files on it stay. A target still in use is refused with 409: the schedule copies to it (`backup_target_in_use`), the chat archive writes to it (`backup_target_used_by_chat_archive`), the recordings archive writes to it (`backup_target_used_by_recordings_archive`), the voicemail archive writes to it (`backup_target_used_by_voicemail_archive`), recordings moved to the archive are kept only there (`backup_target_holds_recordings`), or a standby server reads backups from it (`backup_target_used_by_standby`). Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -20575,7 +20575,8 @@
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
                   "ring_seconds": { "type": "integer" },
-                  "hide_in_phonebook": { "type": "boolean" }
+                  "hide_in_phonebook": { "type": "boolean" },
+                  "recording_mail": { "type": "boolean" }
                 }
               }
             }
@@ -20649,7 +20650,8 @@
                         "outbound_calls": { "type": "string" },
                         "show_number": { "type": "string" },
                         "ring_seconds": { "type": "integer" },
-                        "hide_in_phonebook": { "type": "boolean" }
+                        "hide_in_phonebook": { "type": "boolean" },
+                        "recording_mail": { "type": "boolean" }
                       }
                     }
                   }
@@ -20776,7 +20778,8 @@
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
                   "ring_seconds": { "type": "integer" },
-                  "hide_in_phonebook": { "type": "boolean" }
+                  "hide_in_phonebook": { "type": "boolean" },
+                  "recording_mail": { "type": "boolean" }
                 }
               }
             }
@@ -25468,7 +25471,7 @@
         "operationId": "listRefusedRanges",
         "tags": ["call_rules"],
         "summary": "List refused ranges",
-        "description": "No outbound call reaches these E.164 prefixes; emergency calls are never refused.",
+        "description": "No outbound call reaches these ranges, except the whole numbers with allowed; emergency calls are never refused.",
         "x-permission": "route.view",
         "security": [
           { "session": [] },
@@ -25516,8 +25519,8 @@
       "post": {
         "operationId": "createRefusedRange",
         "tags": ["call_rules"],
-        "summary": "Refuse a range",
-        "description": "Needs route.edit from a system role.",
+        "summary": "Refuse a range or always allow a number",
+        "description": "Refuses a range or, with allowed, lets one whole number through although a refused range holds it. Needs route.edit from a system role.",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
@@ -25532,7 +25535,14 @@
                 "required": ["prefix"],
                 "additionalProperties": false,
                 "properties": {
-                  "prefix": { "type": "string" },
+                  "prefix": {
+                    "type": "string",
+                    "description": "The start of the numbers in E.164, where an x between digits stands for any digit (+1xxx976); with allowed, one whole number in E.164."
+                  },
+                  "allowed": {
+                    "type": "boolean",
+                    "description": "Always allow this one number instead of refusing a range."
+                  },
                   "note": { "type": "string" }
                 }
               }
@@ -26074,6 +26084,9 @@
                   },
                   "transfer_ring_back": {
                     "type": "boolean"
+                  },
+                  "dial_by_name_per_day": {
+                    "type": "integer"
                   }
                 }
               }
@@ -36226,6 +36239,10 @@
                     "minimum": 0,
                     "maximum": 10000
                   },
+                  "dial_out": {
+                    "type": "boolean",
+                    "description": "The dial-in menu calls any number as the box's extension (voicemail.edit). Refused for a shared box with `voicemail_dial_out_shared`."
+                  },
                   "members": {
                     "type": "array",
                     "items": {
@@ -37485,6 +37502,100 @@
         }
       }
     },
+    "/api/voicemail/purge": {
+      "post": {
+        "operationId": "purgeVoicemail",
+        "tags": [
+          "voicemail"
+        ],
+        "summary": "Delete every voicemail message",
+        "description": "Deletes the messages of every box `voicemail.edit` reaches, or of one department's, with their copies in the archive, all or nothing. Greetings and settings stay. Needs a step-up; an API token cannot use it. Writes voicemail.messages_purged with the count for each box. Without `confirm` nothing is deleted (`voicemail_purge_unconfirmed`).",
+        "x-permission": "voicemail.edit",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "confirm"
+                ],
+                "properties": {
+                  "confirm": {
+                    "type": "boolean",
+                    "description": "Must be true."
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "Only this department's boxes; left out, all in reach."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "messages",
+                        "boxes"
+                      ],
+                      "properties": {
+                        "messages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "The messages deleted."
+                        },
+                        "boxes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "The boxes they were in."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/voicemail/settings": {
       "get": {
         "operationId": "getVoicemailSettings",
@@ -37636,6 +37747,20 @@
                       "attach",
                       "attach_delete"
                     ]
+                  },
+                  "archive_target_id": {
+                    "type": "string",
+                    "description": "The backup target messages are copied to, empty for none. Changing it needs `backup.view` from a system role besides."
+                  },
+                  "archive_after_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3650,
+                    "description": "How old a message gets before it is copied; 0 copies it at the next hourly run."
+                  },
+                  "archive_keep": {
+                    "type": "boolean",
+                    "description": "The copies stay on the target when retention_days deletes the messages, which then wait for their copy. Off, a copy goes with its message."
                   }
                 }
               }
@@ -43171,6 +43296,9 @@
                     "description": "0 to 600; 0 for the server's default."
                   },
                   "hide_in_phonebook": {
+                    "type": "boolean"
+                  },
+                  "recording_mail": {
                     "type": "boolean"
                   },
                   "forwarding": {
@@ -76370,13 +76498,17 @@
       },
       "PromptSet": {
         "type": "object",
-        "required": ["id", "name", "department_id", "is_default", "recordings", "created_at", "updated_at"],
+        "required": ["id", "name", "department_id", "is_default", "plays_unnamed", "recordings", "created_at", "updated_at"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
           "name": { "type": "string" },
           "department_id": { "type": "string", "description": "An id: digits as text." },
           "is_default": { "type": "boolean" },
+          "plays_unnamed": {
+            "type": "boolean",
+            "description": "Whether whatever names no prompt set plays this one: the default set, in multi-company mode none."
+          },
           "recordings": { "type": "integer" },
           "created_at": {
             "type": "string",
@@ -76525,6 +76657,7 @@
           "show_number",
           "ring_seconds",
           "hide_in_phonebook",
+          "recording_mail",
           "devices",
           "created_at",
           "updated_at"
@@ -76593,6 +76726,10 @@
           "hide_in_phonebook": {
             "type": "boolean",
             "description": "The extension is left out of the lists people pick colleagues from: presence, new chats, forwarding a voicemail message and, for people without extension.view, the targets of phone keys. It can be called as before."
+          },
+          "recording_mail": {
+            "type": "boolean",
+            "description": "The extension's person gets a mail about each new recording of their calls, with the parties, the time, the length and a link to the recording in the console. The mail never carries the audio."
           },
           "devices": {
             "type": "integer",
@@ -79294,11 +79431,18 @@
       },
       "RefusedRange": {
         "type": "object",
-        "required": ["id", "prefix", "note", "created_at"],
+        "required": ["id", "prefix", "allowed", "note", "created_at"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
-          "prefix": { "type": "string", "description": "An E.164 prefix." },
+          "prefix": {
+            "type": "string",
+            "description": "The start of the numbers in E.164, an x for any digit; with allowed, the whole number."
+          },
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether this one number is always allowed, as against a refused range."
+          },
           "note": { "type": "string" },
           "created_at": {
             "type": "string",
@@ -79528,7 +79672,8 @@
         "required": [
           "music_on_hold_class",
           "transfer_ring_seconds",
-          "transfer_ring_back"
+          "transfer_ring_back",
+          "dial_by_name_per_day"
         ],
         "additionalProperties": false,
         "properties": {
@@ -79543,6 +79688,10 @@
           "transfer_ring_back": {
             "type": "boolean",
             "description": "Ring the transferring extension again when the target does not take the call."
+          },
+          "dial_by_name_per_day": {
+            "type": "integer",
+            "description": "How many names an outside caller looks for in 24 hours in the menus that dial by name, over every call; 0 for no limit. At most 1000."
           }
         }
       },
@@ -83771,7 +83920,10 @@
               "appliance_update_rolled_back",
               "live_chat_widget_full",
               "chat_archive_behind",
-              "phone_identity_changed"
+              "phone_identity_changed",
+              "recordings_behind",
+              "voicemail_archive_failed",
+              "voicemail_wrong_pins"
             ]
           },
           "severity": {
@@ -89908,6 +90060,7 @@
           "mail_address",
           "operator",
           "max_messages",
+          "dial_out",
           "members",
           "new_messages",
           "total_messages",
@@ -90017,6 +90170,10 @@
             "minimum": 0,
             "description": "How many messages the box keeps; 0 takes the server's setting."
           },
+          "dial_out": {
+            "type": "boolean",
+            "description": "The dial-in menu calls any number with the rights, rules and limits of the box's extension. A caller from outside needs a PIN of at least six digits and reaches neither an emergency number nor a help line this way."
+          },
           "members": {
             "type": "array",
             "items": {
@@ -90085,6 +90242,7 @@
           "mail_address",
           "operator",
           "max_messages",
+          "dial_out",
           "members",
           "new_messages",
           "total_messages",
@@ -90194,6 +90352,10 @@
             "type": "integer",
             "minimum": 0,
             "description": "How many messages the box keeps; 0 takes the server's setting."
+          },
+          "dial_out": {
+            "type": "boolean",
+            "description": "The dial-in menu calls any number with the rights, rules and limits of the box's extension. A caller from outside needs a PIN of at least six digits and reaches neither an emergency number nor a help line this way."
           },
           "members": {
             "type": "array",
@@ -90456,6 +90618,52 @@
               "attach",
               "attach_delete"
             ]
+          },
+          "archive_target_id": {
+            "type": "string",
+            "description": "The backup target messages are copied to, empty for none. Changing it needs `backup.view` from a system role besides."
+          },
+          "archive_after_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "How old a message gets before it is copied; 0 copies it at the next hourly run."
+          },
+          "archive_keep": {
+            "type": "boolean",
+            "description": "The copies stay on the target when retention_days deletes the messages, which then wait for their copy. Off, a copy goes with its message."
+          },
+          "archive": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "last_run_at",
+              "failed",
+              "last_error",
+              "waiting"
+            ],
+            "description": "How the last run of the archive went.",
+            "properties": {
+              "last_run_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "failed": {
+                "type": "boolean"
+              },
+              "last_error": {
+                "type": "string",
+                "description": "Why the last run did not copy everything. Only `backup.view` from a system role reads the error itself."
+              },
+              "waiting": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The messages that are due and have no copy yet. They stay on the server, and every hourly run tries them again."
+              }
+            }
           }
         },
         "required": [
@@ -90472,7 +90680,11 @@
           "callback",
           "callback_outside",
           "attach_max_bytes",
-          "default_delivery"
+          "default_delivery",
+          "archive_target_id",
+          "archive_after_days",
+          "archive_keep",
+          "archive"
         ]
       },
       "VoicemailUsage": {

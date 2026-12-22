@@ -136,6 +136,7 @@
       "number": "250",
       "outbound_caller_id": "",
       "outbound_calls": "national",
+      "recording_mail": false,
       "ring_seconds": 0,
       "show_number": "department",
       "updated_at": "<time>"

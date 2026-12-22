@@ -142,6 +142,7 @@
         "number": "200",
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
+        "recording_mail": false,
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"

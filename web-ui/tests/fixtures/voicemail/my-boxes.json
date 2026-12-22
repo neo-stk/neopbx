@@ -26,6 +26,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 1,
 				"total_messages": 2,
@@ -59,6 +60,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": ["5", "6"],
 				"new_messages": 2,
 				"total_messages": 2,

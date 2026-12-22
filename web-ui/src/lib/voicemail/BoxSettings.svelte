@@ -48,7 +48,8 @@
 			temporary_greeting: { label: t('voicemail.set_temporary') },
 			name: { label: t('voicemail.set_name') },
 			number: { label: t('voicemail.set_number') },
-			max_messages: { label: t('voicemail.set_max_messages') }
+			max_messages: { label: t('voicemail.set_max_messages') },
+			dial_out: { label: t('voicemail.set_dial_out') }
 		}
 	);
 	$effect(() => draft.track());
@@ -311,6 +312,16 @@
 						oninput={(e) => draft.set('max_messages', Number(e.currentTarget.value))}
 					/>{/snippet}
 			</SettingRow>
+			{#if box.kind === 'extension'}
+				<SettingRow
+					id="vm-dial-out"
+					label={t('voicemail.set_dial_out')}
+					help={t('voicemail.set_dial_out_help')}
+					checked={draft.values.dial_out}
+					changed={draft.isChanged('dial_out')}
+					onchange={(on) => draft.set('dial_out', on)}
+				/>
+			{/if}
 		</SettingsGroup>
 	{/if}
 </SettingsBody>

@@ -460,6 +460,26 @@ func TestRewrittenNumbersAreCheckedAgain(t *testing.T) {
 	h.assertClean()
 }
 
+// An always allowed number inside a refused range goes out; the numbers
+// around it and longer ones that start with it stay refused (#2695).
+func TestAnAlwaysAllowedNumberIsThatOneNumber(t *testing.T) {
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.AreaCode = "30"
+		r.Refused = []string{"+49900", "+49xxx471"}
+		r.AlwaysAllowed = []string{"+499000234567"}
+	})
+	for dialled, want := range map[string]DecisionKind{
+		"0900 0234567": DecideOutbound, "0049 900 0234567": DecideOutbound,
+		"0900 0234568": DecideRefused, "0900 02345671": DecideRefused, "0900 023456": DecideRefused,
+		"0221 4710976": DecideRefused, "030 23125471": DecideOutbound,
+	} {
+		d, err := h.eng.Route(context.Background(), "bob", "", dialled, false)
+		if err != nil || d.Kind != want {
+			t.Errorf("%s: %s, want %s (%v)", dialled, d.Kind, want, err)
+		}
+	}
+}
+
 func TestAnonymousCallHidesTheCallerID(t *testing.T) {
 	h := newRoutingHarness(t)
 	h.a1.Dial("#31#04066969123")

@@ -164,6 +164,9 @@ const (
 	// AttentionMusicUnreadable: Asterisk cannot read the default music on
 	// hold, so callers on hold and in queues hear nothing (#1885).
 	AttentionMusicUnreadable = "music_unreadable"
+	// AttentionRecordingsBehind: the server could not read the recordings
+	// of prompts and announcements after a change, so calls miss it (#2717).
+	AttentionRecordingsBehind = "recordings_behind"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -202,6 +205,13 @@ const (
 	// through (the last day written), failed, and error, the last run's
 	// error, only for backup.view from a system role.
 	AttentionChatArchiveBehind = "chat_archive_behind"
+	// AttentionVoicemailArchiveFailed: the last run of the voicemail
+	// archive did not copy everything.
+	AttentionVoicemailArchiveFailed = "voicemail_archive_failed"
+	// AttentionVoicemailPINs: mailboxes that are locked now and were locked
+	// several times without the right PIN in between, so somebody keeps
+	// trying PINs.
+	AttentionVoicemailPINs = "voicemail_wrong_pins"
 	// AttentionPhoneRefused: desk phones whose requests are refused
 	// because they identified themselves differently from their last
 	// fetch (provisioning.ReasonIdentity), so they keep working with old
@@ -450,6 +460,10 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		if item, ok := h.musicAttention(); ok {
 			attention = append(attention, item)
+		}
+		if h.d.Media != nil && h.d.Media.Behind(ctx) {
+			attention = append(attention, AttentionItem{Kind: AttentionRecordingsBehind, Severity: SeverityWarning, Count: 1,
+				Href: "/admin/incoming-calls/announcements", Details: map[string]string{}})
 		}
 		if item, ok := h.diskAttention(ctx); ok {
 			attention = append(attention, item)
@@ -775,6 +789,19 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 7a. Somebody keeps trying the PINs of mailboxes (voicemail.view)
+	if vmScope := g.Scope("voicemail.view"); !vmScope.None() {
+		boxes, err := voicemail.WrongPINs(ctx, h.d.Store, vmScope, now)
+		if err != nil {
+			routeutil.Internal(w, r, "home voicemail PINs", err)
+			return
+		}
+		if len(boxes) > 0 {
+			attention = append(attention, AttentionItem{Kind: AttentionVoicemailPINs, Severity: SeverityWarning, Count: len(boxes),
+				Href: "/admin/incoming-calls/voicemail", Details: map[string]string{"names": joinTop(boxes, 3)}})
+		}
+	}
+
 	// 7b. Messages of call flows that went over a cap (callflow.view)
 	if flowScope := g.Scope("callflow.view"); !flowScope.None() {
 		if item, ok, err := h.flowMessagesAttention(ctx, flowScope, now); err != nil {
@@ -812,6 +839,23 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "home chat archive", err)
 			return
 		} else if ok {
+			attention = append(attention, item)
+		}
+	}
+	// The voicemail archive failing (server.config, which reads its settings)
+	if g.HasSystem("server.config") {
+		st, err := voicemail.ReadArchiveStatus(ctx, h.d.Store, now)
+		if err != nil {
+			routeutil.Internal(w, r, "home voicemail archive", err)
+			return
+		}
+		if st.Failed {
+			item := AttentionItem{Kind: AttentionVoicemailArchiveFailed, Severity: SeverityWarning, Count: st.Waiting,
+				Href: "/admin/incoming-calls/voicemail?tab=settings"}
+			// The error can name the target's path, host or bucket
+			if g.HasSystem("backup.view") {
+				item.Details = map[string]string{"error": st.LastError}
+			}
 			attention = append(attention, item)
 		}
 	}
@@ -890,13 +934,13 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
-	case AttentionVoicemailFull:
+	case AttentionVoicemailFull, AttentionVoicemailPINs:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5

@@ -5,7 +5,9 @@ package calls_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -56,8 +58,10 @@ func newLampServer(t *testing.T, b bridges.Bridge, exts []calls.Extension) *lamp
 	}
 	l := &lampServer{online: map[string]bool{}, pres: presence.New(presence.Options{DB: db})}
 	l.bridge.Store(&b)
-	l.share = bridges.NewPresence(func(context.Context) ([]bridges.Bridge, bool, error) {
-		return []bridges.Bridge{*l.bridge.Load()}, false, nil
+	l.share = bridges.NewPresence(func(context.Context) (bridges.Sharing, error) {
+		b := *l.bridge.Load()
+		return bridges.Sharing{Bridges: []bridges.Bridge{b}, ServerID: string(b.Mode),
+			Passwords: map[string]string{b.TrunkID(): bridgePassword}}, nil
 	}, l.Port)
 	l.pres.OnEntries(l.share.SetEntries)
 	return l
@@ -203,5 +207,70 @@ func TestAKeyShowsTheOtherServersExtension(t *testing.T) {
 		}
 	}
 	hamburg.AssertIdle(ctx)
+	berlin.AssertIdle(ctx)
+}
+
+// Asterisk hands the server only so many texts of an endpoint, and none
+// that is too long, whoever sends them (#2715): a flood of Hamburg's over
+// the bridge does not reach Berlin's event path.
+func TestAsteriskLimitsTheTextsOfABridge(t *testing.T) {
+	t.Parallel()
+	var texts, long, whole atomic.Int64
+	hamburg, berlin := startBridgedAs(t, nil, nil, func(s *calls.Setup) {
+		s.Observe = func(ev asterisk.Event) {
+			if m, ok := ev.(asterisk.TextMessage); ok && m.Endpoint == "trk-b1" {
+				texts.Add(1)
+				switch {
+				case m.Body == strings.Repeat("a", 1000):
+					whole.Add(1)
+				case m.Body != "one more" && !strings.HasPrefix(m.Body, "text "):
+					long.Add(1)
+				}
+			}
+		}
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	// One of 1,000 bytes arrives as it is; one of more than 4,096 with its
+	// headers, which are some hundred bytes, does not arrive at all
+	for _, size := range []int{3900, 1000} {
+		must(t, hamburg.ARI().SendMessage(ctx, "trk-b1", "sip:neopbx@neopbx.invalid", strings.Repeat("a", size)))
+	}
+	for whole.Load() == 0 {
+		if ctx.Err() != nil {
+			t.Fatal("a text of 1,000 bytes does not arrive")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	const sent = 600
+	begin := time.Now()
+	var wg sync.WaitGroup
+	for w := range 10 {
+		wg.Go(func() {
+			for n := range sent / 10 {
+				must(t, hamburg.ARI().SendMessage(ctx, "trk-b1", "sip:neopbx@neopbx.invalid", fmt.Sprintf("text %d of %d", n, w)))
+			}
+		})
+	}
+	wg.Wait()
+	time.Sleep(time.Second)
+	if n := long.Load(); n != 0 {
+		t.Errorf("%d texts longer than Asterisk takes reached the server", n)
+	}
+	// 100 at once and 20 a second, and what may still be on its way
+	most := int64(100 + 20*time.Since(begin).Seconds() + 1)
+	if got := texts.Load(); got < 90 || got > most || most >= sent {
+		t.Errorf("%d of %d texts reached the server, want at most %d", got, sent, most)
+	}
+	// The endpoint is not shut: a moment later it may send again
+	time.Sleep(time.Second)
+	before := texts.Load()
+	must(t, hamburg.ARI().SendMessage(ctx, "trk-b1", "sip:neopbx@neopbx.invalid", "one more"))
+	for texts.Load() == before {
+		if ctx.Err() != nil {
+			t.Fatal("no text arrives after the flood")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	berlin.AssertIdle(ctx)
 }

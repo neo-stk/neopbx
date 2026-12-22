@@ -196,3 +196,71 @@ func TestAForwardGoesOnlyToPlacesTheAccountSees(t *testing.T) {
 		u.do("PATCH", "/api/extensions/"+mine+"/forwarding", rule(hidden)).want(t, 200, "uma saves the form")
 	})
 }
+
+// A rule newly names only people and mailboxes the person sees (#2707): a
+// colleague of Support, which Uma does not, and that colleague's mailbox are
+// refused in an exception, in a status rule and when several extensions are
+// changed at once. What an admin set stays, and her own mailbox and a shared
+// one she reads are hers to name.
+func TestAForwardNamesOnlyPeopleAndMailboxesTheAccountSees(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales, support := s.department(owner, "Sales"), s.department(owner, "Support")
+		uma := s.addUser(owner, "uma", sales, "user")
+		s.addUser(owner, "rita", sales, "receptionist")
+		extension := func(number, department string, more map[string]any) string {
+			body := map[string]any{"number": number, "name": "Extension " + number, "department_id": department}
+			for k, v := range more {
+				body[k] = v
+			}
+			return owner.do("POST", "/api/extensions", body).want(t, 201, "extension "+number).data()["id"].(string)
+		}
+		mine := extension("301", sales, map[string]any{"account_id": uma})
+		near, far := extension("302", sales, nil), extension("401", support, nil)
+		shared := owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "701", "name": "Support team", "department_id": support,
+			"members": []string{mine}}).want(t, 201, "shared box").data()["id"].(string)
+		boxes := map[string]string{}
+		for _, b := range owner.do("GET", "/api/voicemail/boxes?limit=100", nil).want(t, 200, "boxes").items() {
+			b := b.(map[string]any)
+			boxes[b["number"].(string)] = b["id"].(string)
+		}
+		to := func(kind, id string) map[string]any {
+			if id == "" {
+				t.Fatalf("no %s to name", kind)
+			}
+			return map[string]any{"kind": kind, "id": id}
+		}
+		rule := func(target map[string]any) map[string]any {
+			none := map[string]any{"internal": nil, "external": nil}
+			return map[string]any{"profiles": []any{map[string]any{"status": "away", "no_answer_seconds": 0, "ring_devices": true, "ring_mobile": false,
+				"accept_multiple_calls": true, "push": true, "ignore_ring_group_calls": false, "queues": "keep",
+				"forward": map[string]any{"no_answer": map[string]any{"internal": nil, "external": target}, "busy": none, "unregistered": none}}}}
+		}
+		u, r := s.login("uma", "uma-password", "192.0.2.181"), s.login("rita", "rita-password", "192.0.2.182")
+		forwarding := "/api/extensions/" + mine + "/forwarding"
+		for name, hidden := range map[string]map[string]any{"a person of Support": to("extension", far), "their mailbox": to("voicemail", boxes["401"])} {
+			for by, c := range map[string]*client{"uma": u, "rita": r} {
+				if a := c.do("POST", forwarding+"/exceptions", map[string]any{"destination": hidden}); a.status != 400 || a.code() != "forward_target_invalid" {
+					t.Errorf("%s: an exception to %s: %d %s", by, name, a.status, a.raw)
+				}
+				if a := c.do("PATCH", forwarding, rule(hidden)); a.status != 400 || a.code() != "forward_target_invalid" {
+					t.Errorf("%s: a status rule to %s: %d %s", by, name, a.status, a.raw)
+				}
+			}
+			id := owner.do("POST", forwarding+"/exceptions", map[string]any{"destination": hidden}).want(t, 201, "the owner's").data()["id"].(string)
+			owner.do("PATCH", forwarding, rule(hidden)).want(t, 200, "the owner's rule")
+			u.do("PATCH", forwarding+"/exceptions/"+id, map[string]any{"name": "Evenings", "destination": hidden}).want(t, 200, "uma renames it")
+			u.do("PATCH", forwarding, rule(hidden)).want(t, 200, "uma saves the form")
+		}
+		for name, seen := range map[string]map[string]any{"a person of Sales": to("extension", near), "their mailbox": to("voicemail", boxes["302"]),
+			"her own mailbox": to("voicemail", boxes["301"]), "a shared mailbox she reads": to("voicemail", shared)} {
+			if a := u.do("POST", forwarding+"/exceptions", map[string]any{"destination": seen}); a.status != 201 {
+				t.Errorf("an exception to %s: %d %s", name, a.status, a.raw)
+			}
+		}
+		// Published, Support is in everyone's directory
+		owner.do("PATCH", "/api/departments/"+support, map[string]any{"published": true}).want(t, 200, "publish Support")
+		u.do("POST", forwarding+"/exceptions", map[string]any{"destination": to("extension", far)}).want(t, 201, "a person of a published department")
+	})
+}

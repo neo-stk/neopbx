@@ -68,6 +68,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/calls/{id}/recording", h.control, d.RequireAuth)
 
 	h.svc.SetAlert(alert(d))
+	h.svc.SetReady(mailReady(d, a))
 	// The archive goes to a backup target, whose settings and sealed
 	// secrets the backup part keeps.
 	targets := backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})

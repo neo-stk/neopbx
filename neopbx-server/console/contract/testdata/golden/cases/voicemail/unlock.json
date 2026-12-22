@@ -97,6 +97,7 @@
       "created_at": "<time>",
       "delivery": "attach",
       "department_id": "{ownerbox}",
+      "dial_out": false,
       "enabled": true,
       "extension_id": null,
       "greetings": [],

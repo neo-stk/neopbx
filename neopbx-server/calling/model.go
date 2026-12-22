@@ -190,10 +190,13 @@ type Extension struct {
 	RingSeconds int    `json:"ring_seconds"`
 	// HideInPhonebook leaves the extension out of the directories people
 	// pick colleagues from (EXT-30). It can be called as before.
-	HideInPhonebook bool       `json:"hide_in_phonebook"`
-	Devices         int        `json:"devices"`
-	CreatedAt       httpx.Time `json:"created_at"`
-	UpdatedAt       httpx.Time `json:"updated_at"`
+	HideInPhonebook bool `json:"hide_in_phonebook"`
+	// RecordingMail sends the extension's person a mail about each new
+	// recording of their calls (EXT-26).
+	RecordingMail bool       `json:"recording_mail"`
+	Devices       int        `json:"devices"`
+	CreatedAt     httpx.Time `json:"created_at"`
+	UpdatedAt     httpx.Time `json:"updated_at"`
 	// AccountSince is when the person got the extension, nil before it was
 	// kept (and without a person). A person's own calls and recordings by
 	// extension are those started since then.
@@ -480,10 +483,13 @@ const (
 	BlockBoth     = "both"
 )
 
-// RefusedRange is an E.164 prefix no outbound call reaches.
+// RefusedRange is a range of numbers no outbound call reaches
+// (numbering.ValidRange) or, with Allowed, one whole number calls reach
+// although a range holds it.
 type RefusedRange struct {
 	ID        int64      `json:"id,string"`
 	Prefix    string     `json:"prefix"`
+	Allowed   bool       `json:"allowed"`
 	Note      string     `json:"note"`
 	CreatedAt httpx.Time `json:"created_at"`
 }

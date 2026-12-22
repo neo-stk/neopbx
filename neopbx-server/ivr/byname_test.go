@@ -324,3 +324,48 @@ func TestACallerLooksForOnlySoManyNamesInOneCall(t *testing.T) {
 	h.advance(3 * time.Second)
 	h.clean()
 }
+
+// An outside caller looks for only so many names a day, over every call
+// (#2706): counted by number, a caller who hides theirs with the others who
+// do on the line. The next day they start anew, and a colleague has no limit.
+func TestACallerLooksForOnlySoManyNamesADay(t *testing.T) {
+	h := byNameHarness(t)
+	limit := 2
+	h.res.NameSearchesPerDay = func() int { return limit }
+	// search calls from a number ("" hides it), spells Müller and reports
+	// whether Carl Müller rings
+	search := func(from string) bool {
+		t.Helper()
+		h.trunk.CallIn("+493023125100", asterisk.Party{Number: from}, nil)
+		h.settle()
+		h.trunk.SendDTMF("1")
+		h.settle()
+		h.trunk.SendDTMF("683")
+		h.settle()
+		rings := h.carol.Ringing()
+		if !rings && h.lastPlay() != "2200" {
+			t.Errorf("a caller over the limit hears %s", h.lastPlay())
+		}
+		h.trunk.HangUp()
+		h.advance(3 * time.Second)
+		return rings
+	}
+	for _, from := range []string{"+493023125400", "", "+493023125401"} {
+		for i, want := range []bool{true, true, false, false} {
+			if got := search(from); got != want {
+				t.Errorf("call %d from %q: rings %v, want %v", i+1, from, got, want)
+			}
+		}
+	}
+	h.advance(24 * time.Hour)
+	if !search("+493023125400") {
+		t.Error("the next day the caller finds nobody")
+	}
+	limit = 0
+	for range 3 {
+		if !search("+493023125401") {
+			t.Error("without a limit the caller finds nobody")
+		}
+	}
+	h.clean()
+}
