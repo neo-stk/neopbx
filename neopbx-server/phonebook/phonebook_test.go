@@ -324,6 +324,10 @@ func TestBooksShowPersonalEntriesOnlyToTheirOwnerAndCompanyEntriesByDepartment(t
 		if got := list(b.benV, "", "030 231252"); got != "Fernhill Supplies" {
 			t.Errorf("search by digits: %q", got)
 		}
+		// The digits of a name are no number: 23 is in both numbers.
+		if got := list(b.benV, "", "a2b3c"); got != "" {
+			t.Errorf("search by a name with digits: %q", got)
+		}
 		if got := list(b.benV, "", "nobody"); got != "" {
 			t.Errorf("search for nothing: %q", got)
 		}

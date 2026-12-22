@@ -39,6 +39,8 @@ SET LLDP_ENABLED "1"
 {{- end}}
 {{- if .Syslog}}
 SET LOGSRVR {{q .Syslog}}
+{{- else if .SyslogOff}}
+SET LOGSRVR ""
 {{- end}}
 {{- range .Keys}}
 SET PHONEKEY {{q .}}

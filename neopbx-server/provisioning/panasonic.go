@@ -106,6 +106,7 @@ type panasonicData struct {
 	VLAN, VLANPriority                  int
 	LLDP                                bool
 	Syslog                              string
+	SyslogOff                           bool
 	SyslogPort                          int
 	ProvisioningURL                     string
 	ResyncMinutes                       int
@@ -225,6 +226,7 @@ func panasonicView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, .
 	} else {
 		d.LLDP = p.Network.LLDP
 	}
+	d.SyslogOff = p.SyslogOff()
 	if p.Syslog != nil {
 		d.Syslog, d.SyslogPort = p.Syslog.Host, p.Syslog.Port
 		if d.SyslogPort == 0 {

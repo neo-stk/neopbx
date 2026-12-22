@@ -385,16 +385,22 @@ func (c *grandstreamConfig) desktop(v *Vendor, m *Model, p *Profile, warn func(s
 func (c *grandstreamConfig) desktopDirectory(p *Profile, own grandstreamDialect, warn func(string, ...any)) {
 	// GRP26xx 1.0.15.23, GRP260x 1.0.7.71 and GXP21xx 1.0.11.106
 	// alias templates, Phonebook, Multicast Listening and Syslog.
+	off := p.SyslogOff()
 	if sl := p.Syslog; sl != nil {
 		protocol := map[string]string{TransportUDP: "UDP", TransportTLS: "SSL_TLS"}[sl.Transport]
 		if protocol == "" {
 			warn("Grandstream syslog uses UDP or TLS")
+			off = true
 		} else {
 			levels := []string{"Error", "Error", "Error", "Error", "Warning", "Warning", "Info", "Debug"}
 			c.set("maintain.syslog.protocol", protocol)
 			c.set("maintain.syslog.server", net.JoinHostPort(sl.Host, strconv.Itoa(sl.Port)))
 			c.set("maintain.syslog.level", levels[sl.Level])
 		}
+	}
+	if off {
+		c.set("maintain.syslog.server", "")
+		c.set("maintain.syslog.level", "None")
 	}
 	if own.noPhonebook {
 		if p.Phonebook != nil {

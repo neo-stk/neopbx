@@ -100,6 +100,7 @@ class TelecomCallConnection(
     }
 
     override fun onAnswer(videoState: Int) {
+        CallDiagnostics.record("telecom_answer")
         this.videoState = videoState
         setActive()
         coordinator.onSystemAnswer(callId)

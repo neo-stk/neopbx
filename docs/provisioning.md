@@ -1316,6 +1316,14 @@ audit log names the old and the new target.
   over TLS needs a certificate that names its address, or `syslog_outside`. Otherwise the API answers 400 `syslog_address`. `syslog_outside` in the provisioning
   settings (`server.config`, off by default) allows others.
 - A target that is saved but not allowed now stays out of the file, and the preview says so.
+- Without a log server or phone book in NeoPBX the file switches it off, so one removed here does not
+  live on in the phone, and one typed on the phone itself is gone after the next fetch. Each maker's
+  file says it with the value its guide gives as the default (Yealink `static.syslog.enable = 0`,
+  an empty `remote_phonebook.data.1.url` and `features.remote_phonebook.enable = 0`; Snom an empty
+  `syslog_server`, on the C620 and C520 `log.syslog_enable = 0`; Grandstream the level None and the
+  download mode Disabled; Mitel `0.0.0.0`; Algo `log.method = local`; Avaya, Cisco, Mediatrix and
+  Panasonic an empty server). A log server whose name has no address at that moment is left out
+  instead, so the phone keeps the one it has.
 
 ## Phones found on the network
 
@@ -1323,8 +1331,9 @@ audit log names the old and the new target.
 the network can send one with any MAC address, so the list is a hint and gives nothing away: no phone
 is made of it, and the MAC path answers 404 until an admin adds the phone. It lives in memory, holds
 500 phones and 16 per sender, and when it is full the sender with the most entries loses its oldest.
-What a phone says about itself is cut to 64 printable characters. While 500 senders hold one entry
-each, a new phone is not listed; turning SIP PnP off empties the list. Only senders in the server's
+When every sender holds one entry, the 250 that were there first stay and the oldest of the others
+goes, so a new phone is listed also while made-up ones fill the list. What a phone says about itself
+is cut to 64 printable characters. Turning SIP PnP off empties the list. Only senders in the server's
 networks (private addresses and the local networks of the network settings) are listed and answered,
 20 times a minute each and 1,200 times in all.
 

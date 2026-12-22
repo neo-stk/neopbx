@@ -105,6 +105,12 @@ remote_phonebook.data.1.url = {{v .URL}}
 remote_phonebook.data.1.name = {{v .Name}}
 features.remote_phonebook.enable = 1
 features.remote_phonebook.flash_time = {{$.PhonebookRefresh}}
+{{- else}}
+
+## No remote phone book.
+remote_phonebook.data.1.url =
+remote_phonebook.data.1.name =
+features.remote_phonebook.enable = 0
 {{- end}}
 {{- if .FirmwareURL}}
 
@@ -119,6 +125,11 @@ static.syslog.server = {{v .Host}}
 static.syslog.server_port = {{.Port}}
 static.syslog.transport_type = {{$.SyslogTransport}}
 static.syslog.level = {{$.SyslogLevel}}
+{{- else}}{{if .SyslogOff}}
+
+## No log server.
+static.syslog.enable = 0
+{{- end}}
 {{- end}}
 
 ## Network ("VLAN", "LLDP").
