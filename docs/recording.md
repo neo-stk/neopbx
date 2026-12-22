@@ -273,7 +273,10 @@ mail has no link.
 - **Archive.** With an archive target (a backup target: folder, SFTP or S3) and days, the hourly
   job copies older recordings to the target's folder `recordings/`, or moves them (the file leaves
   the server, and playing fetches it back). The backup part's target interface is used through
-  `target.OpenFiles`, which takes recordings' names and never touches the backups on the target.
+  `target.OpenFiles`, which takes recordings' names and never touches the backups on the target. One
+  that cannot be archived holds none of the others back and is tried again an hour later. When a
+  recording is deleted while it is being archived and its copy cannot be removed, no entry names that
+  copy any more; the audit log does (`recording.archive_copy_left`, with the target and the file).
   The archive's target cannot be deleted while the setting names it (409
   `backup_target_used_by_recordings_archive`) or while recordings moved there are kept only there
   (409 `backup_target_holds_recordings`); copied recordings do not keep it. Deleting a recording

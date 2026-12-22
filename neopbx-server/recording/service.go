@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1113,7 +1114,9 @@ func (s *Service) Remove(ctx context.Context, row Row) error {
 		if err := s.removeCopy(ctx, row); err != nil {
 			return err
 		}
-		if row.File != "" && row.Location != LocationArchive {
+		if row.File != "" {
+			// Also of a recording moved to the archive: a server that
+			// stopped at that moment left the file here
 			if err := os.Remove(filepath.Join(s.o.MediaDir, filepath.Clean("/"+row.File))); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
@@ -1148,10 +1151,16 @@ func (s *Service) removeCopy(ctx context.Context, row Row) error {
 		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
 	}
 	defer t.Close()
-	if err := t.Delete(ctx, row.ArchiveName); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%w: %w", ErrArchiveCopy, err)
+	err = t.Delete(ctx, row.ArchiveName)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return nil
 	}
-	return nil
+	if ue := (*url.Error)(nil); errors.As(err, &ue) {
+		// An S3 target opens without a connection: no answer shows here.
+		// A refusal is one file's and says nothing about the others.
+		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
+	}
+	return fmt.Errorf("%w: %w", ErrArchiveCopy, err)
 }
 
 // transcribe tells the transcriber about a ready recording, when there

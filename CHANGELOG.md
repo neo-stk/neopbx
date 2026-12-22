@@ -236,11 +236,13 @@
 - Call record files are deleted with the call journal's retention, up to a day after their calls. **Keep
   records for** (`keep_days`) keeps them for a time of their own, for billing programs that need them longer.
   A file holds the calls of at most a day and begins anew after a restart or a change of the settings, so its
-  first line always fits its records (#2756).
+  first line always fits its records. An API token cannot make files go sooner (#2756).
 - A recording whose copy in the archive cannot be removed is not deleted and says so
   (`recording_archive_copy_failed`). One deleted while it was being archived leaves no copy behind, and
   expired recordings that have to stay do not hold back the others (#2758).
-- The call journal deletes nothing while its retention setting cannot be read, instead of going by 365 days.
+- The call journal and meeting recordings delete nothing while their retention setting cannot be read,
+  instead of going by the default number of days (#2781).
+- Recordings that cannot be archived do not hold back the ones after them (#2780).
 - A search in the phonebook and the list of numbers takes digits for a phone number only when no letters
   were typed with them: a name like `ezb2f6` no longer finds a number with 26 in it. The list of numbers
   finds `030 2312` as the phonebook does, and the web caller's search finds `030.2312` (#2750).

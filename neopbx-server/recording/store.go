@@ -25,8 +25,9 @@ var (
 	// ErrArchiveCopy: the recording stays, because its copy in the archive
 	// could not be removed.
 	ErrArchiveCopy = errors.New("recording: the copy in the archive could not be removed")
-	// errTargetDown comes with ErrArchiveCopy when the target did not open.
-	errTargetDown = errors.New("the archive target does not open")
+	// errTargetDown comes with ErrArchiveCopy when the target did not open
+	// or answer.
+	errTargetDown = errors.New("the archive target does not answer")
 )
 
 // RuleField is ErrRuleValue with the field's name.

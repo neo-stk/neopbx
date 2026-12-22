@@ -94,6 +94,8 @@ func (h *handlers) systemAudit(ctx context.Context, action string, details map[s
 	switch action {
 	case "recording.expired":
 		err = auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording.expired", TargetType: "recording", Details: details})
+	case "recording.archive_copy_left":
+		err = auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording.archive_copy_left", TargetType: "recording", Details: details})
 	case "recording.archived":
 		err = auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording.archived", TargetType: "recording", Details: details})
 	}
