@@ -83,6 +83,8 @@ export const OwnCall = v.object({
 	emergency: v.boolean(),
 	/** A call to a help line (decision P86): the server sends no number; show "Help line" */
 	help_line: v.boolean(),
+	/** The emergency service may be calling back: a transfer or an added person rings a colleague in do not disturb too */
+	may_be_callback: v.optional(v.boolean()),
 	/** The number an outside call you placed shows, as its line sends it ('anonymous' for a hidden one); '' until a line took it */
 	shown_number: v.optional(v.string()),
 	/** The call may carry video now (#396); when it clears, the camera goes off and the call stays */

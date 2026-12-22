@@ -1949,6 +1949,7 @@
   "caller": {
     "add": {
       "add": "加入通話",
+      "ringing": "正在響鈴 {name}…",
       "title": "將某人加入通話"
     },
     "call": {

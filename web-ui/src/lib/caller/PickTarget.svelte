@@ -2,13 +2,16 @@
   The body of Transfer and Add a person: a field that finds a colleague or
   takes a number, and the colleagues with their presence as choices. A
   colleague who does not take calls (do not disturb) stays in the list,
-  greyed out. `picked` is what the person chose: a colleague's number or
-  the typed number.
+  greyed out, unless the emergency service may be on the call (`callBack`):
+  such a call rings them too. `picked` is what the person chose: a
+  colleague's number or the typed number.
 -->
 <script module lang="ts">
 	export interface Target {
 		number: string;
 		name: string;
+		/** In do not disturb: only the call itself rings them, no call from this phone */
+		quiet?: boolean;
 	}
 </script>
 
@@ -27,10 +30,11 @@
 	interface Props {
 		colleagues: readonly PresenceEntry[];
 		picked: Target | null;
+		callBack?: boolean;
 		onpick: (target: Target | null) => void;
 	}
 
-	let { colleagues, picked, onpick }: Props = $props();
+	let { colleagues, picked, callBack = false, onpick }: Props = $props();
 
 	let query = $state('');
 	const q = $derived(query.trim().toLowerCase());
@@ -66,8 +70,8 @@
 		<Option
 			title={c.name}
 			checked={picked?.number === c.number}
-			unavailable={p.mark === 'dnd'}
-			onpick={() => onpick({ number: c.number, name: c.name })}
+			unavailable={p.mark === 'dnd' && !callBack}
+			onpick={() => onpick({ number: c.number, name: c.name, quiet: p.mark === 'dnd' })}
 		>
 			{#snippet start()}<Avatar name={c.name} number={c.number} size="s" />{/snippet}
 			{#snippet sub()}<PresenceMark mark={p.mark} label={t(p.key)} />{/snippet}

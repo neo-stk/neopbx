@@ -81,6 +81,33 @@
   "@callActionNotSent": {
     "description": "Product key mobile.call.action_not_sent"
   },
+  "callAddBusy": "{name} is busy",
+  "@callAddBusy": {
+    "description": "Product key supervisor.live_add_busy",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callAddDeclined": "{name} declined",
+  "@callAddDeclined": {
+    "description": "Product key supervisor.live_add_declined",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callAddNoAnswer": "{name} did not answer",
+  "@callAddNoAnswer": {
+    "description": "Product key supervisor.live_add_no_answer",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "callAddNow": "Add to call",
   "@callAddNow": {
     "description": "Product key mobile.call.add_now"
@@ -89,9 +116,27 @@
   "@callAddPerson": {
     "description": "Product key mobile.call.add_person"
   },
+  "callAddRinging": "Ringing {name}…",
+  "@callAddRinging": {
+    "description": "Product key caller.add.ringing",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "callAddTitle": "Add a person to the call",
   "@callAddTitle": {
     "description": "Product key mobile.call.add_title"
+  },
+  "callAddUnavailable": "{name} could not be reached",
+  "@callAddUnavailable": {
+    "description": "Product key supervisor.live_add_unavailable",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "callAnd": "{first} and {second}",
   "@callAnd": {

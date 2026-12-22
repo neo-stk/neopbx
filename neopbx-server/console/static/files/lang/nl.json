@@ -1949,6 +1949,7 @@
   "caller": {
     "add": {
       "add": "Aan gesprek toevoegen",
+      "ringing": "Gaat over bij {name}…",
       "title": "Een persoon aan het gesprek toevoegen"
     },
     "call": {

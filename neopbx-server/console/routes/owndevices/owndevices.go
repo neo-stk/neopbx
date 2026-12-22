@@ -276,6 +276,9 @@ type ownCall struct {
 	Emergency bool        `json:"emergency"`
 	// HelpLine marks a call to a help line: Remote has no number.
 	HelpLine bool `json:"help_line"`
+	// MayBeCallback: the emergency service may be calling back, so people
+	// may hand the call to a colleague in do not disturb.
+	MayBeCallback bool `json:"may_be_callback"`
 	// ShownNumber is the number an outside call the person placed shows,
 	// as the line it went out on sends it ("anonymous" for a hidden one),
 	// once a line took it (#402); "" otherwise.
@@ -355,7 +358,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		c := oc.Call
 		v := ownCall{ID: c.ID, State: string(c.State), Direction: string(c.Direction), DeviceID: oc.DeviceID,
 			DeviceName: names[oc.DeviceID], SIPCallID: oc.SIPCallID, RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), Called: calledOf(c, ext), OnHold: c.Held,
-			Emergency: c.Emergency, HelpLine: c.HelpLine, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
+			Emergency: c.Emergency, HelpLine: c.HelpLine, MayBeCallback: oc.MayBeCallBack, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
 			Kind: live.KindOf(c.Fax), Fax: live.CallFaxOf(c.Fax)}
 		if c.From.ExtensionID == ext {
 			v.ShownNumber = c.CallerIDPresented

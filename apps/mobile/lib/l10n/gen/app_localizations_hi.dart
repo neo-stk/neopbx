@@ -70,13 +70,38 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callActionNotSent => 'यह नहीं हो सका। सर्वर तक नहीं पहुँचा जा सकता।';
 
   @override
+  String callAddBusy(String name) {
+    return '$name व्यस्त है';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name ने अस्वीकार किया';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name ने जवाब नहीं दिया';
+  }
+
+  @override
   String get callAddNow => 'कॉल में जोड़ें';
 
   @override
   String get callAddPerson => 'व्यक्ति जोड़ें';
 
   @override
+  String callAddRinging(String name) {
+    return '$name पर घंटी बज रही है…';
+  }
+
+  @override
   String get callAddTitle => 'कॉल में एक व्यक्ति जोड़ें';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name से संपर्क नहीं हो सका';
+  }
 
   @override
   String callAnd(String first, String second) {

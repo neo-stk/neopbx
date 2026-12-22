@@ -69,13 +69,38 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callActionNotSent => 'Nepodařilo se to. Server není dostupný.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name: obsazeno';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name: odmítnuto';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name nebere hovor';
+  }
+
+  @override
   String get callAddNow => 'Přidat do hovoru';
 
   @override
   String get callAddPerson => 'Přidat osobu';
 
   @override
+  String callAddRinging(String name) {
+    return 'Zvoní u $name…';
+  }
+
+  @override
   String get callAddTitle => 'Přidat osobu do hovoru';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name: nedostupné';
+  }
 
   @override
   String callAnd(String first, String second) {

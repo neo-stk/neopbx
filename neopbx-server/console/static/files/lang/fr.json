@@ -1949,6 +1949,7 @@
   "caller": {
     "add": {
       "add": "Ajouter à l’appel",
+      "ringing": "Sonne chez {name}…",
       "title": "Ajouter une personne à l’appel"
     },
     "call": {

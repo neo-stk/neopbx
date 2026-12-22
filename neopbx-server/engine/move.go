@@ -727,6 +727,10 @@ type OwnCall struct {
 	Movable bool
 	// Move is the move that rings, nil when none does.
 	Move *MoveState
+	// MayBeCallBack: the emergency service may be on the call, calling
+	// back (Call.MayBeCallBack). Someone it is handed to rings whatever
+	// their status says.
+	MayBeCallBack bool
 }
 
 // OwnCalls returns the live calls an extension takes part in on its
@@ -772,7 +776,7 @@ func (e *Engine) OwnCalls(ctx context.Context, extensionID string) ([]OwnCall, e
 				st.At = m.started
 				oc.Move = &st
 			}
-			oc.Call = c.snapshot()
+			oc.Call, oc.MayBeCallBack = c.snapshot(), c.MayBeCallBack()
 			out = append(out, oc)
 		}
 		return nil

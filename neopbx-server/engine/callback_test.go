@@ -205,3 +205,44 @@ func TestACallBackJoinedIntoAnotherCallStaysOne(t *testing.T) {
 		t.Errorf("handed on after the window it is no call-back any more: %+v %v", live, err)
 	}
 }
+
+// The person's own live calls say which of them may be the emergency
+// service calling back, so their apps let them hand it to a colleague in do
+// not disturb; a colleague's call does not.
+func TestOwnCallsSayWhichMayBeACallBack(t *testing.T) {
+	h := callBackHarness(t)
+	may := func() bool {
+		t.Helper()
+		calls, err := h.eng.OwnCalls(t.Context(), "bob")
+		if err != nil || len(calls) != 1 {
+			t.Fatalf("Bob's calls %+v %v", calls, err)
+		}
+		return calls[0].MayBeCallBack
+	}
+	fromOutside := func() {
+		h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+		h.b1.Answer()
+		h.settle()
+	}
+	fromOutside()
+	if may() {
+		t.Error("before any emergency call an outside call may be a call-back")
+	}
+	h.b1.HangUp()
+	h.settle()
+	emergencyCall(t, h)
+	fromOutside()
+	if !may() {
+		t.Error("after the emergency call an outside call to its department is no possible call-back")
+	}
+	h.b1.HangUp()
+	h.settle()
+	h.a1.Dial("202")
+	h.settle()
+	h.b1.Answer()
+	h.settle()
+	if may() {
+		t.Error("a colleague's call may be a call-back")
+	}
+}

@@ -1949,6 +1949,7 @@
   "caller": {
     "add": {
       "add": "Add to call",
+      "ringing": "Ringing {name}…",
       "title": "Add a person to the call"
     },
     "call": {

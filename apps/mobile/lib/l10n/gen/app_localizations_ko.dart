@@ -69,13 +69,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callActionNotSent => '처리되지 않았습니다. 서버에 연결할 수 없습니다.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name 님이 통화 중입니다';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name 님이 거절했습니다';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name 님이 받지 않았습니다';
+  }
+
+  @override
   String get callAddNow => '통화에 추가';
 
   @override
   String get callAddPerson => '사람 추가';
 
   @override
+  String callAddRinging(String name) {
+    return '$name에서 울리는 중…';
+  }
+
+  @override
   String get callAddTitle => '통화에 사람 추가';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name 님에게 연결할 수 없었습니다';
+  }
 
   @override
   String callAnd(String first, String second) {

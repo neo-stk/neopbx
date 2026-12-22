@@ -684,6 +684,7 @@ class _FakeApiCaller implements ApiCaller {
       if (takeFaxError != null) throw takeFaxError!;
       return null;
     }
+    if (method == 'POST' && path.startsWith('/api/calls/') && path.endsWith('/add')) return null;
     if (method == 'GET' && path == '/api/fax/boxes') {
       return <String, Object?>{
         'items': [
@@ -3210,6 +3211,46 @@ void main() {
       service.takeAsFax();
       await _pumpMicrotasks();
       expect(api.requests.where((r) => r.method == 'POST' && r.path == '/api/calls/srv-fax-1/fax'), hasLength(1));
+    });
+
+    test('a colleague in do not disturb is added to a possible call-back by the phone system (#2690)', () async {
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [
+          {...ownCall(id: 'srv-back-1', number: '201'), 'may_be_callback': true},
+        ];
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+      await _pumpMicrotasks();
+      expect(service.current?.mayBeCallBack, isTrue);
+
+      final told = <CallNotice>[];
+      final sub = service.notices.listen(told.add);
+      addTearDown(sub.cancel);
+      final calls = uas['fernhill']!.sessions.length;
+      service.addPerson('203', name: 'Lukas Meyer', quiet: true);
+      await _pumpMicrotasks();
+      expect(api.requests.where((r) => r.method == 'POST' && r.path == '/api/calls/srv-back-1/add'), hasLength(1));
+      expect(uas['fernhill']!.sessions, hasLength(calls), reason: 'no call from here: it would not ring them');
+      LiveMessage change(String state, String reason) => LiveMessage('call.changed', now, {
+        'type': 'call.changed',
+        'call': <String, Object?>{
+          'id': 'srv-back-1',
+          'adding': <String, Object?>{'state': state, 'reason': reason},
+        },
+      });
+      service.handleLiveMessage('fernhill', change('ringing', ''));
+      service.handleLiveMessage('fernhill', change('failed', 'no_answer'));
+      service.handleLiveMessage('fernhill', change('failed', 'no_answer'));
+      await _pumpMicrotasks();
+      expect(told.map((n) => (n.kind, n.targetName)), [
+        (CallNoticeKind.addRinging, 'Lukas Meyer'),
+        (CallNoticeKind.addNoAnswer, 'Lukas Meyer'),
+      ]);
     });
 
     test('two calls from this phone to one number: the Call-ID of its INVITE tells which (#761)', () async {

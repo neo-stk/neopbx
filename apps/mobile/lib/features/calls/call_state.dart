@@ -209,6 +209,14 @@ enum CallNoticeKind {
 
   /// The server refused to take the call as a fax; [CallNotice.detail] says why.
   faxTakeFailed,
+
+  /// The phone system rings [CallNotice.targetName] to join the call, and
+  /// why they did not join.
+  addRinging,
+  addNoAnswer,
+  addBusy,
+  addDeclined,
+  addFailed,
 }
 
 /// One transient notice emitted by the call service for the UI to display.
@@ -270,6 +278,7 @@ class CallViewState {
     this.others = const [],
     this.fax,
     this.takeFaxAllowed = false,
+    this.mayBeCallBack = false,
   });
 
   final CallParty party;
@@ -380,6 +389,10 @@ class CallViewState {
   /// "Take as fax" can work: an answered call of two with someone from
   /// outside, on a NeoPBX account (docs/fax.md, "Take as fax").
   final bool takeFaxAllowed;
+
+  /// The emergency service may be on the call, calling back: the call can
+  /// be handed to a colleague in do not disturb too (#2690).
+  final bool mayBeCallBack;
 }
 
 /// What the call screens can ask for. The call engine implements it; the
@@ -404,7 +417,11 @@ abstract interface class CallActions {
   /// Send now ([askFirst] false) or ask first.
   void transfer(String target, {required bool askFirst});
   void completeTransfer();
-  void addPerson(String target);
+
+  /// Calls [target] to join the call. With [quiet], a colleague in do not
+  /// disturb, the phone system rings them for the call itself; [name] is
+  /// who the notices then speak of.
+  void addPerson(String target, {String name = '', bool quiet = false});
   void moveTo(String deviceId);
   void moveBack();
   void swap();
@@ -451,7 +468,7 @@ class _NoActions implements CallActions {
   @override
   void completeTransfer() {}
   @override
-  void addPerson(String target) {}
+  void addPerson(String target, {String name = '', bool quiet = false}) {}
   @override
   void moveTo(String deviceId) {}
   @override
