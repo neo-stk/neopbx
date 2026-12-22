@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Toate numerele ies prin {lines}",
     "rule_sentence_prefix": "Numerele care încep cu {prefix} ies prin {lines}",
     "rule_then": ", apoi ",
+    "same_provider": "Același furnizor",
+    "same_provider_parted": "Numele serverelor nu mai duc la aceleași adrese. Apelurile către numerele celeilalte linii sunt refuzate.",
     "save": "Salvează modificările",
     "saved": "Salvat",
     "second_register": "Înregistrare la al doilea server",

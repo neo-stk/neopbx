@@ -135,6 +135,7 @@
       "registered": null,
       "registers": false,
       "registration": "",
+      "same_provider": [],
       "server": "",
       "server_since": null,
       "since": null,

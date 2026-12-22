@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Alle numre går ud over {lines}",
     "rule_sentence_prefix": "Numre, der starter med {prefix}, går ud over {lines}",
     "rule_then": ", derefter ",
+    "same_provider": "Samme udbyder",
+    "same_provider_parted": "Servernavnene fører ikke længere til de samme adresser. Opkald til den anden linjes numre afvises.",
     "save": "Gem ændringer",
     "saved": "Gemt",
     "second_register": "Registrér på den anden server",

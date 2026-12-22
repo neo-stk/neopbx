@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "所有號碼經由 {lines} 撥出",
     "rule_sentence_prefix": "以 {prefix} 開頭的號碼經由 {lines} 撥出",
     "rule_then": "，然後 ",
+    "same_provider": "相同服務商",
+    "same_provider_parted": "伺服器名稱不再指向相同的位址。撥給另一條線路號碼的來電會被拒絕。",
     "save": "儲存變更",
     "saved": "已儲存",
     "second_register": "在第二伺服器註冊",

@@ -220,7 +220,17 @@ export const TrunkStatus = v.object({
 	port: v.number(),
 	transport: v.string(),
 	/** Whether the line signs in at the provider, so that Test connection signs it in again */
-	registers: v.boolean()
+	registers: v.boolean(),
+	/** In multi-company mode: the other lines at the same provider, and those that no longer count as it */
+	same_provider: v.array(
+		v.object({
+			trunk_id: v.string(),
+			name: v.string(),
+			agrees: v.boolean(),
+			/** When they stopped agreeing; null while they agree, or when it was so as the server started */
+			since: v.nullable(v.string())
+		})
+	)
 });
 export type TrunkStatus = v.InferOutput<typeof TrunkStatus>;
 

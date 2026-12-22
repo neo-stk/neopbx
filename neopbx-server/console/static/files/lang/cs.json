@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Každé číslo jde ven přes {lines}",
     "rule_sentence_prefix": "Čísla začínající {prefix} jdou ven přes {lines}",
     "rule_then": ", pak ",
+    "same_provider": "Stejný poskytovatel",
+    "same_provider_parted": "Názvy serverů už nevedou na stejné adresy. Hovory na čísla druhé linky se odmítají.",
     "save": "Uložit změny",
     "saved": "Uloženo",
     "second_register": "Registrovat na druhém serveru",

@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "모든 번호는 {lines}을 통해 나갑니다",
     "rule_sentence_prefix": "{prefix}로 시작하는 번호는 {lines}을 통해 나갑니다",
     "rule_then": ", 그다음 ",
+    "same_provider": "같은 제공업체",
+    "same_provider_parted": "서버 이름이 더 이상 같은 주소로 연결되지 않습니다. 다른 회선 번호로 온 전화는 거부됩니다.",
     "save": "변경 사항 저장",
     "saved": "저장됨",
     "second_register": "두 번째 서버에 등록",

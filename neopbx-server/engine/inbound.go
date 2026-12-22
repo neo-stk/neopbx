@@ -215,7 +215,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	if owner, foreign := routing.foreignLine(t, called, user); foreign {
 		of := routing.DIDs[called]
 		callBack := e.mayCallBack(routing.companiesOf(owner, of)...)
-		if !callBack && !t.sameProvider(owner) {
+		if !callBack && !t.SameProvider(owner) {
 			// The number's own provider did not send this call (#2708)
 			refused = "call for a number another company has at another provider refused"
 		} else {
@@ -327,7 +327,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 // with at t's provider, whose call came without what names the line (the
 // contact's line parameter). Such a call never takes t's default
 // destination: it goes where its own line sends it when both lines are at
-// one provider (Trunk.sameProvider), and is refused otherwise. A number of t
+// one provider (Trunk.SameProvider), and is refused otherwise. A number of t
 // itself, one whose company t's default destination belongs to, one of a
 // line of no company and one no line has are not foreign, and without
 // multi-company mode no number is.
@@ -351,7 +351,7 @@ func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
 	// Also at a provider that may be t's: the call is refused then, but not
 	// when it may be the emergency service calling back
 	return r.foreignAmong(t, func(o Trunk) bool {
-		return (t.sameProvider(o) || slices.Contains(t.MayBeSame, o.ID)) && slices.Contains(o.AccountUsers, user)
+		return (t.SameProvider(o) || slices.Contains(t.MayBeSame, o.ID)) && slices.Contains(o.AccountUsers, user)
 	})
 }
 
@@ -367,7 +367,7 @@ func (r *Routing) namesNoLine(t Trunk, number, raw string) bool {
 		return false
 	}
 	for _, o := range r.Trunks {
-		if o.HasNumber(number) || t.sameProvider(o) && slices.Contains(o.AccountUsers, raw) {
+		if o.HasNumber(number) || t.SameProvider(o) && slices.Contains(o.AccountUsers, raw) {
 			return false
 		}
 	}
@@ -383,7 +383,7 @@ func (r *Routing) mayBeAnothers(t Trunk) bool {
 		return true
 	}
 	for _, o := range r.Trunks {
-		if o.ID == t.ID || o.Bridge != nil || !t.sameProvider(o) && !slices.Contains(t.MayBeSame, o.ID) {
+		if o.ID == t.ID || o.Bridge != nil || !t.SameProvider(o) && !slices.Contains(t.MayBeSame, o.ID) {
 			continue
 		}
 		for d := range o.Departments {

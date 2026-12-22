@@ -78288,7 +78288,8 @@
           "host",
           "port",
           "transport",
-          "registers"
+          "registers",
+          "same_provider"
         ],
         "additionalProperties": false,
         "properties": {
@@ -78373,6 +78374,25 @@
           "registers": {
             "type": "boolean",
             "description": "Whether the line signs in at the provider, so that a connection test signs it in again."
+          },
+          "same_provider": {
+            "type": "array",
+            "description": "In multi-company mode the other lines that count as at this line's provider, and those that no longer do, of the ones the reader may see. A call for a number of one may arrive on the other. Empty otherwise.",
+            "items": {
+              "type": "object",
+              "required": ["trunk_id", "name", "agrees", "since"],
+              "additionalProperties": false,
+              "properties": {
+                "trunk_id": { "type": "string", "description": "An id: digits as text." },
+                "name": { "type": "string" },
+                "agrees": { "type": "boolean", "description": "False for a line whose server's name led to the same addresses as this line's when one of them was saved and does not any more. No call crosses between the two." },
+                "since": {
+                  "type": ["string", "null"],
+                  "format": "date-time",
+                  "description": "When the server saw that they stopped agreeing; null while they agree and when it was so as the server started."
+                }
+              }
+            }
           }
         }
       },

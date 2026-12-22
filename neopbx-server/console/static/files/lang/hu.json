@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Minden szám ezen megy ki: {lines}",
     "rule_sentence_prefix": "A(z) {prefix} kezdetű számok ezen mennek ki: {lines}",
     "rule_then": ", aztán ",
+    "same_provider": "Ugyanaz a szolgáltató",
+    "same_provider_parted": "A szervernevek már nem ugyanazokra a címekre vezetnek. A másik vonal számaira érkező hívásokat a szerver elutasítja.",
     "save": "Módosítások mentése",
     "saved": "Mentve",
     "second_register": "Regisztráció a második szerveren",

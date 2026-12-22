@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "所有号码经由 {lines} 呼出",
     "rule_sentence_prefix": "以 {prefix} 开头的号码经由 {lines} 呼出",
     "rule_then": "，然后 ",
+    "same_provider": "同一服务商",
+    "same_provider_parted": "服务器名称不再指向相同的地址。打给另一条线路号码的来电会被拒绝。",
     "save": "保存更改",
     "saved": "已保存",
     "second_register": "在第二服务器注册",

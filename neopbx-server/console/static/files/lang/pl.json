@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Każdy numer wychodzi przez {lines}",
     "rule_sentence_prefix": "Numery zaczynające się od {prefix} wychodzą przez {lines}",
     "rule_then": ", potem ",
+    "same_provider": "Ten sam dostawca",
+    "same_provider_parted": "Nazwy serwerów nie prowadzą już do tych samych adresów. Połączenia na numery drugiej linii są odrzucane.",
     "save": "Zapisz zmiany",
     "saved": "Zapisano",
     "second_register": "Rejestruj na drugim serwerze",

@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Her numara şu hat üzerinden çıkar: {lines}",
     "rule_sentence_prefix": "{prefix} ile başlayan numaralar şu hat üzerinden çıkar: {lines}",
     "rule_then": ", sonra ",
+    "same_provider": "Aynı sağlayıcı",
+    "same_provider_parted": "Sunucu adları artık aynı adreslere gitmiyor. Diğer hattın numaralarına gelen aramalar reddedilir.",
     "save": "Değişiklikleri kaydet",
     "saved": "Kaydedildi",
     "second_register": "İkinci sunucuya kaydol",

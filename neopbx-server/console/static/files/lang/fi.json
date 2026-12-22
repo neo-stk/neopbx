@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Kaikki numerot lähtevät linjan {lines} kautta",
     "rule_sentence_prefix": "Numerot, jotka alkavat {prefix}, lähtevät linjan {lines} kautta",
     "rule_then": ", sitten ",
+    "same_provider": "Sama palveluntarjoaja",
+    "same_provider_parted": "Palvelinten nimet eivät enää johda samoihin osoitteisiin. Puhelut toisen linjan numeroihin hylätään.",
     "save": "Tallenna muutokset",
     "saved": "Tallennettu",
     "second_register": "Rekisteröidy toiselle palvelimelle",

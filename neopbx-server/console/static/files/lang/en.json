@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Every number goes out over {lines}",
     "rule_sentence_prefix": "Numbers starting with {prefix} go out over {lines}",
     "rule_then": ", then ",
+    "same_provider": "Same provider",
+    "same_provider_parted": "The server names no longer lead to the same addresses. Calls for the other line's numbers are refused.",
     "save": "Save changes",
     "saved": "Saved",
     "second_register": "Register at the second server",

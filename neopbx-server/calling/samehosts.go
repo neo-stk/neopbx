@@ -1,6 +1,7 @@
 package calling
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -243,8 +244,10 @@ func (s *Store) joinSameHosts(ctx context.Context, snap *snapshot) {
 	}
 }
 
-// noteSameHosts writes into the log which pairs changed between readings.
-func noteSameHosts(before, now *snapshot) {
+// noteSameHosts writes into the log which pairs changed between readings, and
+// keeps when names stopped agreeing.
+func noteSameHosts(before, now *snapshot, at time.Time) {
+	now.parted = map[hostPair]time.Time{}
 	if before != nil {
 		for p := range before.agreed {
 			if !slices.Contains(now.sameHosts, p) {
@@ -255,12 +258,66 @@ func noteSameHosts(before, now *snapshot) {
 	for _, p := range now.sameHosts {
 		was := before == nil || before.agreed[p]
 		switch {
+		case before != nil && !was && !now.agreed[p]:
+			if t, ok := before.parted[p]; ok {
+				now.parted[p] = t
+			}
 		case was && !now.agreed[p]:
+			if before != nil {
+				now.parted[p] = at
+			}
 			logging.Logf("calling", "WARN: the lines at %s and %s no longer lead to the same addresses: a call on one for a number of another company on the other is refused", p[0], p[1])
 		case !was && now.agreed[p]:
 			logging.Logf("calling", "The lines at %s and %s lead to the same addresses again and count as one provider", p[0], p[1])
 		}
 	}
+}
+
+// ProviderMate is another line at a line's provider.
+type ProviderMate struct {
+	TrunkID string
+	// Agrees is false for one that counted as the same provider until the
+	// names of the two servers led to different addresses. Since is when the
+	// server saw that, zero when it was so as it started.
+	Agrees bool
+	Since  time.Time
+}
+
+// ProviderMates are the other lines that count as at the provider of a line,
+// and those that did under another name, by their id. It matters in
+// multi-company mode only and is empty without.
+func (d *Directory) ProviderMates(ctx context.Context, trunk string) ([]ProviderMate, error) {
+	view, err := d.Fresh(ctx)
+	if err != nil {
+		return nil, err
+	}
+	snap := view.snap
+	t, ok := snap.routing.Trunks[trunk]
+	if !ok || t.Bridge != nil || !snap.routing.MultiCompany {
+		return nil, nil
+	}
+	var out []ProviderMate
+	for id, o := range snap.routing.Trunks {
+		switch {
+		case id == trunk || o.Bridge != nil:
+		case t.SameProvider(o):
+			out = append(out, ProviderMate{TrunkID: id, Agrees: true})
+		case slices.Contains(t.MayBeSame, id):
+			m := ProviderMate{TrunkID: id}
+			for _, own := range hostNames(t.Servers) {
+				for _, theirs := range hostNames(o.Servers) {
+					if at := snap.parted[pairOf(own, theirs)]; at.After(m.Since) {
+						m.Since = at
+					}
+				}
+			}
+			out = append(out, m)
+		}
+	}
+	slices.SortFunc(out, func(a, b ProviderMate) int {
+		return cmp.Or(cmp.Compare(len(a.TrunkID), len(b.TrunkID)), cmp.Compare(a.TrunkID, b.TrunkID))
+	})
+	return out, nil
 }
 
 // watchSameHosts reads the tables again when the names' addresses changed,

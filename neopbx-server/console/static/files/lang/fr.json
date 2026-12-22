@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Tous les numéros sortent par {lines}",
     "rule_sentence_prefix": "Les numéros commençant par {prefix} sortent par {lines}",
     "rule_then": ", puis ",
+    "same_provider": "Même opérateur",
+    "same_provider_parted": "Les noms des serveurs ne mènent plus aux mêmes adresses. Les appels vers les numéros de l'autre ligne sont refusés.",
     "save": "Enregistrer les modifications",
     "saved": "Enregistré",
     "second_register": "S'enregistrer sur le second serveur",

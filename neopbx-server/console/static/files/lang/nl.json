@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Elk nummer gaat naar buiten via {lines}",
     "rule_sentence_prefix": "Nummers die met {prefix} beginnen gaan naar buiten via {lines}",
     "rule_then": ", daarna ",
+    "same_provider": "Zelfde provider",
+    "same_provider_parted": "De servernamen leiden niet meer naar dezelfde adressen. Oproepen voor de nummers van de andere lijn worden geweigerd.",
     "save": "Wijzigingen opslaan",
     "saved": "Opgeslagen",
     "second_register": "Registreren bij de tweede server",

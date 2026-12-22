@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "كل رقم يخرج عبر {lines}",
     "rule_sentence_prefix": "الأرقام التي تبدأ بـ {prefix} تخرج عبر {lines}",
     "rule_then": "، ثم ",
+    "same_provider": "المزوّد نفسه",
+    "same_provider_parted": "لم تعد أسماء الخوادم تؤدي إلى العناوين نفسها. تُرفض المكالمات الواردة لأرقام الخط الآخر.",
     "save": "حفظ التغييرات",
     "saved": "تم الحفظ",
     "second_register": "التسجيل لدى الخادم الثاني",

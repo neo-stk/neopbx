@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Setiap nomor keluar lewat {lines}",
     "rule_sentence_prefix": "Nomor yang diawali {prefix} keluar lewat {lines}",
     "rule_then": ", lalu ",
+    "same_provider": "Penyedia yang sama",
+    "same_provider_parted": "Nama server tidak lagi mengarah ke alamat yang sama. Panggilan untuk nomor saluran lain ditolak.",
     "save": "Simpan perubahan",
     "saved": "Tersimpan",
     "second_register": "Daftar di server kedua",

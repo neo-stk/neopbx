@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "Mọi số đi ra qua {lines}",
     "rule_sentence_prefix": "Các số bắt đầu bằng {prefix} đi ra qua {lines}",
     "rule_then": ", rồi ",
+    "same_provider": "Cùng nhà cung cấp",
+    "same_provider_parted": "Tên máy chủ không còn dẫn đến cùng địa chỉ. Các cuộc gọi đến số của đường dây kia bị từ chối.",
     "save": "Lưu thay đổi",
     "saved": "Đã lưu",
     "second_register": "Đăng ký tại máy chủ thứ hai",

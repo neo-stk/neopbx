@@ -6213,6 +6213,8 @@
     "rule_sentence_any": "すべての番号は {lines} から発信されます",
     "rule_sentence_prefix": "{prefix} で始まる番号は {lines} から発信されます",
     "rule_then": "、次に ",
+    "same_provider": "同じプロバイダー",
+    "same_provider_parted": "サーバー名が同じアドレスを指さなくなりました。もう一方の回線の番号への着信は拒否されます。",
     "save": "変更を保存",
     "saved": "保存しました",
     "second_register": "第2サーバーに登録",
