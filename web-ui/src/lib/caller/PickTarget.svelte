@@ -10,7 +10,7 @@
 	export interface Target {
 		number: string;
 		name: string;
-		/** In do not disturb: only the call itself rings them, no call from this phone */
+		/** In do not disturb, for a call that may be a call-back: only the call itself rings them, no call from this phone */
 		quiet?: boolean;
 	}
 </script>
@@ -71,7 +71,7 @@
 			title={c.name}
 			checked={picked?.number === c.number}
 			unavailable={p.mark === 'dnd' && !callBack}
-			onpick={() => onpick({ number: c.number, name: c.name, quiet: p.mark === 'dnd' })}
+			onpick={() => onpick({ number: c.number, name: c.name, quiet: callBack && c.status === 'dnd' })}
 		>
 			{#snippet start()}<Avatar name={c.name} number={c.number} size="s" />{/snippet}
 			{#snippet sub()}<PresenceMark mark={p.mark} label={t(p.key)} />{/snippet}

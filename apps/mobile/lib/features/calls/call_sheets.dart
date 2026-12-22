@@ -42,7 +42,7 @@ Future<void> showTransferSheet(
         height: bottom ? 48 : 44,
         // Asking first is a call between colleagues, which do not disturb
         // refuses
-        onPressed: picked == null || _quiet(picked)
+        onPressed: picked == null || callBack && picked.doNotDisturb
             ? null
             : () {
                 actions.transfer(picked.number, askFirst: true);
@@ -74,15 +74,13 @@ Future<void> showAddPersonSheet(
         onPressed: picked == null
             ? null
             : () {
-                actions.addPerson(picked.number, name: picked.name, quiet: _quiet(picked));
+                actions.addPerson(picked.number, name: picked.name, quiet: callBack && picked.doNotDisturb);
                 Navigator.of(context).pop();
               },
       ),
     ],
   ),
 );
-
-bool _quiet(DialContact c) => c.presence == PresenceKind.doNotDisturb;
 
 /// The sheet of transfer and add a person: a search field and the
 /// colleagues as radio rows; people on do not disturb cannot be picked,
@@ -151,7 +149,7 @@ class _ColleagueSheetState extends ConsumerState<ColleagueSheet> {
                   : PresenceLabel(kind: c.presence!, label: c.presenceLabel ?? ''),
               end: c.extension,
               selected: _picked?.id == c.id,
-              disabled: _quiet(c) && !widget.callBack,
+              disabled: c.presence == PresenceKind.doNotDisturb && !widget.callBack,
               onPressed: () => setState(() => _picked = c),
             ),
           if (dialableNumber != null)
