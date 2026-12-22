@@ -52,7 +52,14 @@
 					ipui: phone.ipui ?? ''
 				};
 			const h = phone.handsets.find((x) => x.slot === slot);
-			return { slot, number: h?.extension_number ?? '', name: h?.extension_name ?? '', own: false, set: !!h, ipui: h?.ipui ?? '' };
+			return {
+				slot,
+				number: h?.extension_number ?? '',
+				name: h?.extension_name ?? '',
+				own: false,
+				set: !!h,
+				ipui: h?.ipui ?? ''
+			};
 		});
 	});
 

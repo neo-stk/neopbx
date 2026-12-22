@@ -13100,6 +13100,15 @@
         "has_code",
         "has_camera"
       ],
+      "flags": [
+        {
+          "name": "extension",
+          "in": "query",
+          "type": "string",
+          "help": "only this extension's id",
+          "field": "extension_id"
+        }
+      ],
       "examples": [
         "neopbx doors list"
       ]

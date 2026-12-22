@@ -213,9 +213,13 @@ func people(ctx context.Context, q store.Querier, doors ...string) (map[string][
 	return out, rows.Err()
 }
 
-// List lists the doors whose department the scope reaches, by number.
-func List(ctx context.Context, q store.Querier, scope access.Scope, limit, offset int) ([]Door, int, error) {
+// List lists the doors whose department the scope reaches, by number;
+// extension, when not 0, is the one to answer alone.
+func List(ctx context.Context, q store.Querier, scope access.Scope, extension int64, limit, offset int) ([]Door, int, error) {
 	cond, args := scope.SQL("x.department_id")
+	if extension != 0 {
+		cond, args = `(`+cond+`) AND d.extension_id = ?`, append(args, extension)
+	}
 	var total int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*)`+from+` WHERE `+cond, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count doors: %w", err)

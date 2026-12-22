@@ -84,7 +84,11 @@
 			{#snippet children(f)}<Input {...f} type="time" bind:value={form.values.logout_time} />{/snippet}
 		</Field>
 		<Field label={t('hotdesk.idle_calls')} width="medium">
-			{#snippet children(f)}<Select {...f} options={idleOptions} bind:value={form.values.idle_calls} />{/snippet}
+			{#snippet children(f)}<Select
+					{...f}
+					options={idleOptions}
+					bind:value={form.values.idle_calls}
+				/>{/snippet}
 		</Field>
 		<FormStatus message={form.status.state === 'error' ? form.status.message : ''} tone="error" />
 	</form>

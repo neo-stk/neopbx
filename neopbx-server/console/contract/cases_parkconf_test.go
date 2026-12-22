@@ -199,7 +199,7 @@ func init() {
 		contract.Case{Name: "share", Method: "PUT", Path: "/api/hotdesk/devices/{desk}", Body: map[string]any{"logout_time": "18:00"}},
 		contract.Case{
 			Name: "share-idle-calls", Method: "PUT", Path: "/api/hotdesk/devices/{desk}", Roles: contract.Roles("owner"),
-			Body: map[string]any{"idle_calls": "colleagues"},
+			Body: map[string]any{"idle_calls": "colleagues"}, BadBody: "a rule the server does not know",
 		},
 		contract.Case{Name: "logout", Method: "POST", Path: "/api/hotdesk/devices/{desk}/logout"},
 		contract.Case{Name: "login", Method: "POST", Path: "/api/hotdesk/devices/{desk}/login", Body: map[string]any{"extension_id": "{ext300}"}},

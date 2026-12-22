@@ -99,7 +99,14 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	items, total, err := doors.List(r.Context(), h.d.Store, authn.Grants(r).Scope("extension.view"), limit, offset)
+	var extension int64
+	if v := r.URL.Query().Get("extension_id"); v != "" {
+		if extension, ok = routeutil.ParseID(v); !ok {
+			routeutil.BadFilter(w, r, "extension_id")
+			return
+		}
+	}
+	items, total, err := doors.List(r.Context(), h.d.Store, authn.Grants(r).Scope("extension.view"), extension, limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "list", err)
 		return

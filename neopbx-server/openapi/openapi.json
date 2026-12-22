@@ -44156,6 +44156,7 @@
         "x-permission": "extension.view",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
+          { "name": "extension_id", "in": "query", "schema": { "type": "string" }, "description": "Only this extension: an empty list when it is no door station." },
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 500, "default": 50 }, "description": "How many to answer." },
           { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 }, "description": "How many to skip." }
         ],
@@ -76700,12 +76701,12 @@
           "movable",
           "move",
           "started_at",
-          "answered_at", "door"
+          "answered_at"
         ],
         "properties": {
           "door": {
             "type": ["object", "null"],
-            "description": "The door station on the call when you may open it, also while the call rings; null otherwise.",
+            "description": "The door station on the call when you may open it, also while the call rings; null otherwise. An older server leaves it out.",
             "additionalProperties": false,
             "required": ["extension_id", "name", "can_open", "camera"],
             "properties": {

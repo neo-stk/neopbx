@@ -85,7 +85,8 @@
 					? undefined
 					: t('api_errors.phone_ipui_invalid'),
 			extension: v.extension || ipuiAlone ? undefined : t('phones.extension_required'),
-			device: v.extension && v.device_choice === 'existing' && !v.device ? t('phones.device_required') : undefined
+			device:
+				v.extension && v.device_choice === 'existing' && !v.device ? t('phones.device_required') : undefined
 		}),
 		submit: async (v) => {
 			const slot = Number(v.slot);

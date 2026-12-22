@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 353 |
-| done | 127 |
+| planned | 352 |
+| done | 128 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -25,7 +25,7 @@ it names exist and pass.
 | 2 | Web caller | 22 | 7 |
 | 3 | Groups and call centre | 73 | 32 |
 | 4 | Voicemail, recording, fax | 31 | 8 |
-| 5 | Desk phones | 34 | 2 |
+| 5 | Desk phones | 34 | 3 |
 | 6 | Reports and logs | 29 | 21 |
 | 7 | Security and system | 40 | 5 |
 | 8 | Chat and messaging | 26 | 0 |
@@ -136,11 +136,11 @@ it names exist and pass.
 | PHN-22 | DND key remap | planned | 5 | `go:TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys` | A status key (kind status) dials the code of its status on every model. Not built yet: the phone's own DND button. |
 | PHN-23 | BLF keys | planned | 5 | `e2e:adds a BLF key, moves it up and removes it again`<br>`go:TestAChangeOfModelChangesTheFiles`<br>`go:TestDeviceKeysBelongToTheirPersonAndShowOnlyWhatTheyMaySee`<br>`go:TestKeysAreCheckedNumberedAndKeptInOrder`<br>`go:TestNewKeysTellThePhoneAndOpenNoWindow` | Line, BLF, speed dial, DTMF, intercom, voicemail, park, queue login and status keys, expansion modules. Provisioning writes the device's keys and tells the phone when they change. |
 | PHN-24 | Default BLF transfer method | done | 5 | `go:TestTheTransferMethodReachesEachMakersFile` | Blind or attended for every phone and per phone, on Yealink, Snom and Grandstream desk phones; a real phone has to confirm it. |
-| PHN-25 | Hot desking phones | planned | 5 | `go:TestAPhoneLogsInWithTheCodeAndThePINAndOutWithTheCodeAlone`<br>`go:TestASharedDeskPhoneRingsForWhoLoggedIn`<br>`go:TestWrongPINsLockTheExtensionOut` | Shared desk phones log in with *77*&lt;extension> and PIN, out with *77*; the endpoint stays dev-&lt;id>, the directory and Asterisk follow the person; provisioning of the person's keys is open. |
+| PHN-25 | Hot desking phones | done | 5 | `e2e:says what a desk calls while nobody is logged in`<br>`go:TestAPhoneLogsInWithTheCodeAndThePINAndOutWithTheCodeAlone`<br>`go:TestASharedDeskPhoneRingsForWhoLoggedIn`<br>`go:TestASharedPhoneHoldsItsPersonAndNothingOfThemAfterwards`<br>`go:TestASharedPhoneIsToldWhoUsesIt`<br>`go:TestASharedPhoneSubscribesAsItsPerson`<br>`go:TestAnIdleSharedPhoneCallsEmergencyNumbersAlone`<br>`go:TestWrongPINsLockTheExtensionOut` | Shared desk phones log in with *77*&lt;extension> and PIN or the first key, out with *77* or that key. The phone's files hold the person's keys, name and language while they are logged in; idle it shows its hot desk number and calls emergency numbers alone, unless an admin lets it call what its extension may. |
 | PHN-26 | Hot desking admin | done | 5 | `e2e:changes the logout time of a desk`<br>`e2e:shows a login made elsewhere at once, because the server pushes it`<br>`go:TestParkingConferenceAndHotDeskMessagesReachWhoMaySeeThem`<br>`e2e:lists the shared phones, who is logged in and the dial code, and axe finds nothing`<br>`e2e:logs Jonas in at the free desk and out again`<br>`e2e:shares a new desk phone and stops sharing it`<br>`go:TestOnlyDeskPhonesAreSharedAndALoginNeedsThePermission`<br>`go:TestTheLogoutTimeLogsThePhoneOutOnceADay`<br>`web:only desk phones, adapters and SIP devices that are not shared yet can be shared`<br>`web:the logout time and who is logged in` | Hot desking page with who is logged in, log in or out remotely and a daily logout time. |
-| PHN-27 | DECT | planned | 5 |  |  |
+| PHN-27 | DECT | planned | 5 | `go:TestAMultiCellManagerBindsItsHandsetsByIPUI`<br>`go:TestEveryHandsetGetsItsOwnLine` | Yealink W70B and the multi-cell W75DM, W80DM and W90DM (handsets by IPUI), Snom M300 to M900, Grandstream DP75x; a real multi-cell system has to confirm the managers' file. |
 | PHN-28 | ATAs (FXS) | planned | 5 |  |  |
-| PHN-29 | Door phones, PA, conference phones | planned | 5 |  |  |
+| PHN-29 | Door phones, PA, conference phones | planned | 5 | `e2e:an extension becomes a door station, changes, and becomes an ordinary one again`<br>`go:TestADoorOpensForAListedPersonInAnAnsweredCallOnly`<br>`go:TestADoorStationGetsItsCodeFromTheEngineAlone`<br>`go:TestAPersonOnACallWithADoorOpensItAndSeesItsCamera`<br>`go:TestAnOutsidePhoneOpensTheDoorOnlyWhenAllowed`<br>`web:a door opens with one large key, which rests while the code goes out (#1197)` | Door stations open from a call with a key or a button for the people listed, and their camera shows to whoever answers. Files for Grandstream GDS, Fanvil i, Algo and Snom PA1+; a real station has to confirm the code. |
 | PHN-30 | Router phones | planned | 14 |  |  |
 | PHN-31 | Supported vendors | planned | 5 | `e2e:lists the supported phones with their capabilities and what each vendor leaves unconfirmed` | Yealink, Snom, Fanvil and Grandstream built; the console lists what each still has to confirm on a real phone. |
 | PHN-32 | Hotel phones | deferred by owner | none |  | The hotel and PMS module is left out for now. |

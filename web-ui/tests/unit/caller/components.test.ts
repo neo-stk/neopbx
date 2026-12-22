@@ -228,6 +228,52 @@ describe('the sheet', () => {
 });
 
 describe('the call screen', () => {
+	test('a door opens with one large key, which rests while the code goes out (#1197)', async () => {
+		const on = { ...handlers(), openDoor: vi.fn() };
+		const door = { call: 'c1', name: 'Front door', canOpen: true, camera: false, state: 'shut' as const };
+		const { rerender } = render(CallPanel, { call: base, features, on, door });
+		await fireEvent.click(screen.getByRole('button', { name: 'Open the door' }));
+		expect(on.openDoor).toHaveBeenCalledTimes(1);
+		await rerender({ door: { ...door, state: 'opened' } });
+		expect(screen.getByRole('button', { name: 'Door opened' })).toBeDisabled();
+		// Neither on hold nor for a call whose door this person may not open
+		await rerender({ door, call: { ...base, held: true, heldSeconds: 3 } });
+		expect(screen.queryByRole('button', { name: 'Open the door' })).toBeNull();
+		await rerender({ door: { ...door, canOpen: false }, call: base });
+		expect(screen.queryByRole('button', { name: 'Open the door' })).toBeNull();
+	});
+
+	test("the door's camera stands where the caller's picture would, and gives way without one (#1198)", async () => {
+		vi.useFakeTimers();
+		const answers = [200, 502];
+		const fetched = vi.fn(() => Promise.resolve(new Response('x', { status: answers.shift() ?? 404 })));
+		vi.stubGlobal('fetch', fetched);
+		vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:door');
+		vi.spyOn(URL, 'revokeObjectURL').mockReturnValue();
+		try {
+			render(CallPanel, {
+				call: base,
+				features,
+				on: handlers(),
+				door: { call: 'c1', name: 'Front door', canOpen: false, camera: true, state: 'shut' }
+			});
+			await vi.advanceTimersByTimeAsync(10);
+			expect(screen.getByRole('img', { name: 'Camera of Front door' })).toHaveAttribute('src', 'blob:door');
+			expect(fetched).toHaveBeenCalledWith('/api/calls/c1/door/picture', expect.anything());
+			// A second later the camera does not answer; then the call is over
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(screen.queryByRole('img', { name: 'Camera of Front door' })).toBeNull();
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(fetched).toHaveBeenCalledTimes(3);
+			await vi.advanceTimersByTimeAsync(20000);
+			expect(fetched).toHaveBeenCalledTimes(3);
+		} finally {
+			vi.restoreAllMocks();
+			vi.unstubAllGlobals();
+			vi.useRealTimers();
+		}
+	});
+
 	test('in a call: who, the number, the timer, the controls and Hang up', async () => {
 		const on = handlers();
 		render(CallPanel, { call: base, features, on });

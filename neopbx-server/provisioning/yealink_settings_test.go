@@ -95,6 +95,12 @@ var yealinkGuide = map[string]yealinkGuideModel{
 	"W73P": {10, 0, 0, 0, ylCodecsDECT, false},
 	"W76P": {10, 0, 0, 0, ylCodecsDECT, false},
 	"W79P": {10, 0, 0, 0, ylCodecsDECT, false},
+	// The multi-cell managers (W80 guide V85.10, Account Registration of
+	// the W90DM): one account per handset, no keys. The W75's datasheet
+	// has no Opus
+	"W75DM": {20, 0, 0, 0, slices.DeleteFunc(slices.Clone(ylCodecsDECT), func(c string) bool { return c == "opus" }), false},
+	"W80DM": {100, 0, 0, 0, ylCodecsDECT, false},
+	"W90DM": {250, 0, 0, 0, ylCodecsDECT, false},
 }
 
 // ylCommon are the parameters every firmware line knows (the parameter
@@ -143,6 +149,10 @@ var _ = readsFirmwareSettings("yealink", func(t *testing.T, body []byte) []strin
 // lang.gui and no account.X.auto_answer (DECT guide V85.30).
 var ylDECT = map[string]bool{"W70B": true, "W73P": true, "W76P": true, "W79P": true}
 
+// ylMultiCell are the managers of multi-cell systems: their accounts name a
+// server template and their handsets register by IPUI (W80 guide V85.10).
+var ylMultiCell = map[string]bool{"W75DM": true, "W80DM": true, "W90DM": true}
+
 // ylAllowedFor checks a parameter of a model: the DECT rules, then the
 // guide's tables.
 func ylAllowedFor(model string, g yealinkGuideModel, param string) error {
@@ -150,7 +160,18 @@ func ylAllowedFor(model string, g yealinkGuideModel, param string) error {
 	for ylNumber.MatchString(generic) {
 		generic = ylNumber.ReplaceAllString(generic, ".N$1")
 	}
-	if ylDECT[model] {
+	if ylMultiCell[model] {
+		n, _ := strconv.Atoi(strings.Split(param, ".")[1])
+		switch {
+		case (generic == "handset.N.ipui" || generic == "handset.N.reg.enable" || generic == "account.N.sip_server.template") && n <= g.accounts:
+			return nil
+		case strings.HasPrefix(generic, "template.N.") && n <= 10 && slices.Contains([]string{"template.N.name", "template.N.sip_server.N.address",
+			"template.N.sip_server.N.port", "template.N.sip_server.N.transport_type", "template.N.sip_server.N.expires"}, generic):
+			return nil
+		case strings.HasPrefix(generic, "account.N.sip_server.N."), generic == "account.N.auto_answer", generic == "lang.gui", strings.HasPrefix(generic, "multicast."):
+			return fmt.Errorf("a multi-cell manager has no %s", generic)
+		}
+	} else if ylDECT[model] {
 		switch generic {
 		case "handset.N.name", "handset.N.incoming_lines", "handset.N.dial_out_lines", "handset.N.dial_out_default_line":
 			return nil

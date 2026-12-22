@@ -1,7 +1,7 @@
 /**
  * Door stations (docs/doors.md): Door and DoorPage in openapi.json.
  *
- *   GET    /api/doors                       the door stations (extension.view)
+ *   GET    /api/doors                       the door stations, or an extension's alone (extension.view)
  *   GET    /api/doors/{extension_id}        one
  *   PUT    /api/doors/{extension_id}        make an extension one, or change it (extension.edit, step-up)
  *   DELETE /api/doors/{extension_id}        make it an ordinary extension again
@@ -10,7 +10,7 @@
  */
 
 import * as v from 'valibot';
-import { api, ApiError, Ok, wrapped } from './client.ts';
+import { api, Ok, wrapped } from './client.ts';
 import { pageOf } from './users.ts';
 
 export const DOOR_KEYS = ['#', '*', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
@@ -57,12 +57,8 @@ const path = (id: string) => `/api/doors/${encodeURIComponent(id)}`;
 
 /** The door of an extension, null when it is none */
 export async function getDoor(extensionId: string, signal?: AbortSignal): Promise<Door | null> {
-	try {
-		return await api(wrapped(Door), path(extensionId), { signal });
-	} catch (err) {
-		if (err instanceof ApiError && err.status === 404) return null;
-		throw err;
-	}
+	const page = await api(wrapped(DoorPage), '/api/doors', { query: { extension_id: extensionId }, signal });
+	return page.items[0] ?? null;
 }
 
 export function saveDoor(extensionId: string, body: DoorInput): Promise<Door> {

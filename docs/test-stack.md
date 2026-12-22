@@ -115,7 +115,7 @@ other than available (Mira Novak is on do not disturb, Ben Schulz at lunch until
 the seed), and extension 200 has forwarding rules, a mobile number from +49 30 23125, two
 exceptions and a status schedule (forwarding.md). The step `extension-pages`
 adds extensions of rooms and things without a person (210 Meeting room, 211 Door phone switched
-off, 212 Warehouse, 310 Support hotline desk) with call barring and devices of every kind, and gives
+off that is a door Clara, Jonas and Mira may open ([doors.md](doors.md)), 212 Warehouse, 310 Support hotline desk) with call barring and devices of every kind, and gives
 200, 202 and 400 an outbound caller ID from their DIDs. Desk phones (provisioning.md): a Yealink T54W on
 Lea's desk phone and a Snom D385 on Clara's that fetched their files, a Fanvil X303 on Lukas's
 waiting for its first fetch with its window open, and a Grandstream GRP2624 without a device; the

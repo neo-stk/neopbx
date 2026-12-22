@@ -310,6 +310,11 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 			prio[c] = j + 1
 		}
 		for _, c := range set.Codecs {
+			if c == CodecOpus && yealinkMultiCell(m) && !m.Supports(c) {
+				// The W75DM shares the settings of the larger managers but
+				// has no Opus (its datasheet)
+				continue
+			}
 			s := yealinkCodecSetting{Name: c}
 			if n, ok := prio[c]; ok {
 				s.Enable, s.Priority = 1, n

@@ -1,0 +1,121 @@
+# Door stations
+
+A door station is an extension without a person whose station opens a door when it hears a code during
+a call. The people the administrator listed for the door open it from an answered call with one key on
+any phone, or with a button in the web caller, the desktop app and the phone app. The picture of the
+station's camera shows while it rings and during the call.
+
+| Package | What it is |
+|---|---|
+| `neopbx-server/doors` | The doors, the people, the sealed code, the camera's picture, the audit entries, the `pbx.Part` |
+| `neopbx-server/engine` (`door.go`) | Who opens a door in a call, the code as tones, the parties' tones kept from the station |
+| `neopbx-server/recording` (`companion.go`, `SecretTones`) | Silence in the recording meanwhile |
+| `neopbx-server/console/routes/doors` | The API |
+| `web-ui/src/lib/extensions/DoorSection.svelte`, `DoorSheet.svelte` | The console: **Admin › Devices › Rooms and doors**, an extension's page |
+| `web-ui/src/lib/caller` (`DoorPicture.svelte`, `CallPanel.svelte`), `apps/mobile/lib/features/calls` (`door_camera.dart`) | The call screens |
+
+## Who opens a door
+
+All of this holds for every opening, whatever asks for it:
+
+- The call is answered and the station is one of its parties.
+- The person's own extension is a party too, on any of its devices. Nobody opens a door for someone
+  else: neither `call.control` nor an API token of a department does.
+- The door lists the extension, the extension is turned on and, in multi-company mode, in the door's
+  company. A move to another company takes it off the list.
+- The person's last opening of the door is three seconds ago, and they opened it fewer than six times
+  in the last minute; all people together fewer than twenty times.
+
+A phone number opens nothing. The setting `outside`, off for a new door, lets the number a listed
+person's call goes on to press the key: their mobile, or one they transfer the door to. A caller from
+outside who is put through to the door never opens it.
+
+## How the code reaches the station
+
+The engine sends the code to the station's channel alone, 160 ms per tone and 120 ms between them, as
+telephone events (RFC 4733) or SIP INFO (`tones`, which sets the DTMF mode of the station's endpoint in
+Asterisk). In a call with a door station every other party joins the bridge with `absorbDTMF`, so nothing
+anybody presses reaches the station, the code itself included: a party who knows it opens nothing.
+`POST /api/calls/{id}/dtmf` is refused on such a call. When the station leaves the call, the parties'
+tones pass again.
+
+The code is a secret:
+
+- It is sealed in the database with a key made from the server secret (`doors.SealPurpose`), and no answer
+  of the API holds it, only `has_code`. A restore under another server secret leaves the door without a
+  code until it is entered again.
+- It is in no log line and no audit entry; an error of Asterisk's REST interface leaves the query out.
+- Telephone events and SIP INFO are no sound, so nobody on the call hears it. The recording of the call is
+  muted from before the first tone until half a second after the last: it keeps its length and holds
+  silence there, about 1.6 seconds for a code of four digits.
+- The live board and the call log show nothing of an opening.
+
+Every opening writes `door.opened` into the audit log: which door, who, on which call, and through what
+(`via`: `key`, `api` for the apps, `outside_phone`). `door.added`, `door.updated` and `door.removed` say what
+an administrator changed, without the code, the camera's password or its whole address.
+
+A room for conferences that passes tones on (`dtmf_passthrough`) passes them to a door station in it too.
+
+## Two stations' settings
+
+| Station | The code | How it takes the code |
+|---|---|---|
+| Grandstream GDS3710, GDS3712, GDS3702, GDS3705, GDS372x | Remote PIN to Open the Door (`P10457`), up to 8 digits; Enable DTMF Open Door (`P14858`) | Telephone events or SIP INFO; NeoPBX writes both settings into the station's file |
+| Akuvox | `Config.DoorSetting.DTMF.Option` (1 to 4 digits) and its code | Telephone events or SIP INFO, by the account's DTMF type; set the code on the station |
+
+The Grandstream settings are in the Configuration Template archive (GDS3710 1.0.13.15, GDS3702 and
+GDS3705 1.0.3.18, GDS372x 1.0.3.9). On another model the phone's page warns that the code is to be set on
+the station too (`door_code`). A station that listens for tones in the sound itself (in-band) hears what
+the people on the call play into it: turn that off on the station.
+
+## The camera
+
+`camera_url` is where the server fetches the picture: a JPEG, a PNG, or an MJPEG stream, of which it takes
+the first picture. The GDS37xx answers one at `/snapshot/view0.jpg`. The server signs in with
+`camera_user` and `camera_password` (Digest with MD5 or SHA-256, or Basic). The password is sealed and
+never answered; the address and the user name are answered to people who may change the door. A new host
+in the address drops the password, so it is not sent there.
+
+`GET /api/calls/{id}/door/picture` answers the picture of this second to a person whose own call with the
+door rings or is up and whom the door lists, and 404 to everyone else and after the call. The caller learns
+neither the address nor the login.
+
+| Limit | Value |
+|---|---|
+| The camera is asked | at most once a second, for all viewers together; three seconds after a failure |
+| One person asks | at most six times in two seconds |
+| A picture | up to 2 MB and 8192 pixels a side, and it has to be a JPEG or PNG |
+| One fetch | 5 seconds; a redirect is refused |
+| Where it may be | `https` anywhere, `http` only in the server's networks (private addresses and the local networks of the server settings); never the server itself or a link-local address. The address is checked when the connection is made, whatever the name said before |
+
+An `https` address that is an IP address in the server's networks is taken with any certificate: no
+authority signs for one, and `http` is allowed there too.
+
+The phone app and the desktop app show the same picture as the web caller. A desk phone shows the video of
+the SIP call when the phone and the station both have it; NeoPBX writes no camera address into desk
+phones' files.
+
+## The API
+
+| Route | Permission |
+|---|---|
+| `GET /api/doors` (`extension_id` for one), `GET /api/doors/{extension_id}` | extension.view |
+| `PUT`, `DELETE /api/doors/{extension_id}` | extension.edit; a browser session steps up |
+| `POST /api/calls/{id}/door/open`, `GET /api/calls/{id}/door/picture` | a person listed for the door, on their own call |
+
+`GET /api/me/calls` names the door in `door` (`name`, `can_open`, `camera`) for the people listed. The command
+line has `neopbx doors` and `neopbx my-calls open-door`.
+
+## Tests
+
+```sh
+cd neopbx-server
+go test ./doors/
+go test -run 'Door|TonesPass' ./engine/ ./recording/
+go test -run ADoor ./console/
+go test -tags calls -run TestADoorStation ./calls/
+```
+
+The call test rings a farm phone that plays the station through the real Asterisk, as telephone events and
+as SIP INFO: what the others press does not arrive, the code arrives once, and the recording holds silence
+and no tones.
