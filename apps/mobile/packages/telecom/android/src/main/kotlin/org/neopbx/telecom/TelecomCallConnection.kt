@@ -74,7 +74,9 @@ class TelecomCallConnection(
 
     private fun destroyConnection() {
         val remainingRoutes = TelecomAudioRoutes.clear(this)
-        destroy()
+        // Android looks a connection up and then uses it, on the main thread. Destroyed on
+        // another thread in between, it is null there and the app crashes.
+        if (Looper.myLooper() == Looper.getMainLooper()) destroy() else mainHandler.post { destroy() }
         onDestroyed(callId, this)
         if (remainingRoutes != null) {
             coordinator.onTelecomAudioRoutesChanged(remainingRoutes)
