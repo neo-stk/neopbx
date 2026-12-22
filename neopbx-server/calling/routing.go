@@ -283,18 +283,21 @@ func (s *Store) DeleteInboundRule(ctx context.Context, tx *store.Tx, id int64) e
 // Outbound rules.
 
 const outboundColumns = `r.id, r.department_id, r.position, r.name, r.prefix, r.min_length, r.max_length, r.extensions,
-	r.strip_digits, r.prepend, r.trunk_ids, r.created_at, r.updated_at`
+	r.strip_digits, r.prepend, r.trunk_ids, r.shown, r.caller_id, r.created_at, r.updated_at`
 
 func scanOutbound(s interface{ Scan(...any) error }) (OutboundRule, error) {
 	var r OutboundRule
 	var dept *int64
-	var trunks string
+	var trunks, shown string
 	err := s.Scan(&r.ID, &dept, &r.Position, &r.Name, &r.Prefix, &r.MinLength, &r.MaxLength, &r.Extensions,
-		&r.StripDigits, &r.Prepend, &trunks, &r.CreatedAt, &r.UpdatedAt)
+		&r.StripDigits, &r.Prepend, &trunks, &shown, &r.CallerID, &r.CreatedAt, &r.UpdatedAt)
 	if err != nil {
 		return r, err
 	}
-	r.DepartmentID = dept
+	r.DepartmentID, r.Shows = dept, shown
+	if r.Shows == "" {
+		r.Shows = ShowsExtension
+	}
 	if err := json.Unmarshal([]byte(trunks), &r.TrunkIDs); err != nil {
 		return r, fmt.Errorf("outbound rule %d trunks: %w", r.ID, err)
 	}
@@ -379,6 +382,7 @@ func checkOutbound(ctx context.Context, q store.Querier, r OutboundRule) error {
 		return ErrRuleInvalid
 	}
 	seen := map[string]bool{}
+	var trunks []Trunk
 	multi, err := access.MultiCompany(ctx, q)
 	if err != nil {
 		return err
@@ -397,6 +401,10 @@ func checkOutbound(ctx context.Context, q store.Querier, r OutboundRule) error {
 			// A department's rule may only use trunks the department may use.
 			return ErrTrunkNotAssigned
 		}
+		trunks = append(trunks, t)
+	}
+	if err := checkShown(ctx, q, r, trunks, multi); err != nil {
+		return err
 	}
 	if r.DepartmentID != nil {
 		return checkDepartment(ctx, q, *r.DepartmentID)
@@ -404,7 +412,58 @@ func checkOutbound(ctx context.Context, q store.Querier, r OutboundRule) error {
 	return nil
 }
 
+// engineShown is what the rule shows as the engine and the store name it.
+func (r OutboundRule) engineShown() string {
+	if r.Shows == ShowsExtension {
+		return engine.ShownExtension
+	}
+	return r.Shows
+}
+
+// checkShown refuses a caller ID the rule's lines cannot show: a number is
+// one of a line of the rule (its main number or a DID on it), and for a
+// department's rule none of another department's, nor in multi-company mode
+// one the engine would not take for the company's (engine.Routing's
+// ownsNumber), so no rule shows a number its people do not own (#346).
+func checkShown(ctx context.Context, q store.Querier, r OutboundRule, trunks []Trunk, multi bool) error {
+	switch r.Shows {
+	case ShowsExtension, ShowsMain:
+		if r.CallerID != "" {
+			return ErrRuleCallerID
+		}
+		return nil
+	case ShowsNumber:
+	default:
+		return ErrRuleInvalid
+	}
+	for _, t := range trunks {
+		var dept *int64
+		err := q.QueryRow(ctx, `SELECT department_id FROM dids WHERE number = ? AND trunk_id = ?`, r.CallerID, t.ID).Scan(&dept)
+		if err != nil && !isNoRows(err) {
+			return err
+		}
+		if err != nil && (r.CallerID == "" || r.CallerID != t.MainNumber) {
+			continue
+		}
+		switch {
+		case r.DepartmentID == nil:
+			// The engine asks whose number it is for each caller
+			return nil
+		case dept != nil:
+			if *dept == *r.DepartmentID {
+				return nil
+			}
+		case !multi, len(t.Departments) == 1 && t.Departments[0].DepartmentID == *r.DepartmentID:
+			return nil
+		}
+	}
+	return ErrRuleCallerID
+}
+
 func (s *Store) writeOutbound(ctx context.Context, tx *store.Tx, r OutboundRule, insert bool) (int64, error) {
+	if r.Shows == "" {
+		r.Shows = ShowsExtension
+	}
 	if err := checkOutbound(ctx, tx, r); err != nil {
 		return 0, err
 	}
@@ -418,14 +477,16 @@ func (s *Store) writeOutbound(ctx context.Context, tx *store.Tx, r OutboundRule,
 	now := store.TimeValue(s.now())
 	if insert {
 		return tx.Insert(ctx, `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length,
-			extensions, strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			extensions, strip_digits, prepend, trunk_ids, shown, caller_id, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.DepartmentID, r.Position, r.Name, r.Prefix, r.MinLength, r.MaxLength, r.Extensions, r.StripDigits, r.Prepend,
-			string(trunks), now, now)
+			string(trunks), r.engineShown(), r.CallerID, now, now)
 	}
 	_, err = tx.Exec(ctx, `UPDATE outbound_rules SET department_id = ?, position = ?, name = ?, prefix = ?, min_length = ?,
-		max_length = ?, extensions = ?, strip_digits = ?, prepend = ?, trunk_ids = ?, updated_at = ? WHERE id = ?`,
+		max_length = ?, extensions = ?, strip_digits = ?, prepend = ?, trunk_ids = ?, shown = ?, caller_id = ?,
+		updated_at = ? WHERE id = ?`,
 		r.DepartmentID, r.Position, r.Name, r.Prefix, r.MinLength, r.MaxLength, r.Extensions, r.StripDigits, r.Prepend,
-		string(trunks), now, r.ID)
+		string(trunks), r.engineShown(), r.CallerID, now, r.ID)
 	return r.ID, err
 }
 

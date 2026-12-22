@@ -23274,6 +23274,11 @@
                     "type": "array",
                     "items": { "type": "string" },
                     "description": "One to five trunks, tried in order."
+                  },
+                  "shows": { "$ref": "#/components/schemas/OutboundRuleShows" },
+                  "caller_id": {
+                    "type": "string",
+                    "description": "With shows number: a number (E.164) of one of the rule's lines, its main number or a DID on it; for a department's rule none of another department's (rule_caller_id_invalid)."
                   }
                 }
               }
@@ -23531,6 +23536,11 @@
                     "type": "array",
                     "items": { "type": "string" },
                     "description": "One to five trunks, tried in order."
+                  },
+                  "shows": { "$ref": "#/components/schemas/OutboundRuleShows" },
+                  "caller_id": {
+                    "type": "string",
+                    "description": "With shows number: a number (E.164) of one of the rule's lines, its main number or a DID on it; for a department's rule none of another department's (rule_caller_id_invalid)."
                   }
                 }
               }
@@ -75609,6 +75619,8 @@
           "strip_digits",
           "prepend",
           "trunk_ids",
+          "shows",
+          "caller_id",
           "created_at",
           "updated_at"
         ],
@@ -75629,6 +75641,8 @@
             "items": { "type": "string" },
             "description": "Tried in order."
           },
+          "shows": { "$ref": "#/components/schemas/OutboundRuleShows" },
+          "caller_id": { "type": "string", "description": "The number (E.164) the rule's calls show with shows number; empty otherwise." },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -75640,6 +75654,11 @@
             "description": "RFC 3339 in UTC with milliseconds."
           }
         }
+      },
+      "OutboundRuleShows": {
+        "type": "string",
+        "enum": ["extension", "main", "number"],
+        "description": "What the rule's calls show: extension, the extension's own number where the line has it, else the line's main number; main, the main number of the line that takes the call; number, caller_id on the line that has it, the main number of any other line. An emergency call and a help line never follow it."
       },
       "OutboundRulePage": {
         "allOf": [{ "$ref": "#/components/schemas/Page" }],

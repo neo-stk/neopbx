@@ -7027,6 +7027,19 @@
           "in": "body",
           "type": "string",
           "help": "digits put before the number"
+        },
+        {
+          "name": "shows",
+          "in": "body",
+          "type": "string",
+          "help": "what the calls show: extension (its own number), main (the line's main number) or number (--caller-id)"
+        },
+        {
+          "name": "caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "with --shows number: a number of one of the rule's lines, like +493023125000",
+          "field": "caller_id"
         }
       ],
       "examples": [
@@ -7195,6 +7208,19 @@
           "in": "body",
           "type": "string",
           "help": "digits put before the number"
+        },
+        {
+          "name": "shows",
+          "in": "body",
+          "type": "string",
+          "help": "what the calls show: extension (its own number), main (the line's main number) or number (--caller-id)"
+        },
+        {
+          "name": "caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "with --shows number: a number of one of the rule's lines, like +493023125000",
+          "field": "caller_id"
         }
       ],
       "examples": [

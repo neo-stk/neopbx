@@ -325,15 +325,22 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 				c.Number = r.Plan.Format(number, t.DialFormat)
 				// An anonymous call still carries the number for the
 				// network, marked as not to be shown (Privacy: id).
-				c.CallerIDE164 = presentedNumber(t, u)
+				if try.HelpLine {
+					// A help line sees what it always saw, never a rule's
+					// number (#346)
+					c.CallerIDE164 = presentedNumber(t, u)
+				} else {
+					c.CallerIDE164 = r.shownNumber(rule, t, u)
+				}
 				c.CallerID = r.Plan.Format(c.CallerIDE164, t.CallerIDFormat)
 			}
 			try.Trunks = append(try.Trunks, c)
 		}
 		// The line that owns the extension's own number goes first, so a
 		// call shows that number where an account has one line per number
-		// (#1076); the others keep the rule's order
-		if u.OutboundCallerID != "" {
+		// (#1076); the others keep the rule's order. A rule that says what
+		// its calls show keeps its own order.
+		if u.OutboundCallerID != "" && (rule.Shown == ShownExtension || try.HelpLine) {
 			slices.SortStableFunc(try.Trunks, func(a, b TrunkChoice) int {
 				return ownsNumber(b, u) - ownsNumber(a, u)
 			})

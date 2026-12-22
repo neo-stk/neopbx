@@ -252,6 +252,8 @@ type outboundFields struct {
 	StripDigits  *int      `json:"strip_digits"`
 	Prepend      *string   `json:"prepend"`
 	TrunkIDs     *[]string `json:"trunk_ids"`
+	Shows        *string   `json:"shows"`
+	CallerID     *string   `json:"caller_id"`
 }
 
 // apply puts the fields onto x; an empty department_id makes the rule the
@@ -295,6 +297,15 @@ func (f outboundFields) apply(x *calling.OutboundRule) error {
 	if f.TrunkIDs != nil {
 		x.TrunkIDs = *f.TrunkIDs
 	}
+	if f.Shows != nil {
+		x.Shows = *f.Shows
+		if x.Shows != calling.ShowsNumber && f.CallerID == nil {
+			x.CallerID = ""
+		}
+	}
+	if f.CallerID != nil {
+		x.CallerID = *f.CallerID
+	}
 	return nil
 }
 
@@ -310,7 +321,7 @@ func (h *handlers) createOutbound(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	x := calling.OutboundRule{TrunkIDs: []string{}}
+	x := calling.OutboundRule{TrunkIDs: []string{}, Shows: calling.ShowsExtension}
 	if err := in.apply(&x); err != nil {
 		problem(w, r, err)
 		return

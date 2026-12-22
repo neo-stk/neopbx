@@ -7,8 +7,9 @@
  */
 
 import type { OutboundRule } from '#lib/api/callrules.ts';
-import type { DestinationOption } from '#lib/api/trunks.ts';
+import type { DID, DestinationOption, Trunk } from '#lib/api/trunks.ts';
 import { formatNumber } from '#lib/i18n/format.ts';
+import { ltr } from '#lib/i18n/phone.ts';
 import type { Tone } from '#lib/util/display.ts';
 
 /** The list with the item at from moved to to; the same list when either is outside it */
@@ -119,6 +120,35 @@ export function ruleChanges(r: OutboundRule): { key: string; values: Record<stri
 	if (r.strip_digits)
 		out.push({ key: 'callrules.change_strip', values: { count: formatNumber(r.strip_digits) } });
 	if (r.prepend) out.push({ key: 'callrules.change_prepend', values: { digits: r.prepend } });
+	if (r.shows === 'main') out.push({ key: 'callrules.change_shows_main', values: {} });
+	if (r.shows === 'number')
+		out.push({ key: 'callrules.change_shows_number', values: { number: ltr(r.caller_id) } });
+	return out;
+}
+
+/**
+ * The numbers an outbound rule may show: the main number of each of its
+ * lines and the numbers on them, for a department's rule without those of
+ * other departments, in the lines' order and each once.
+ */
+export function shownNumbers(
+	trunkIds: readonly string[],
+	departmentId: string,
+	trunks: readonly Pick<Trunk, 'id' | 'name' | 'main_number'>[],
+	dids: readonly Pick<DID, 'number' | 'trunk_id' | 'department_id'>[]
+): { number: string; line: string }[] {
+	const out: { number: string; line: string }[] = [];
+	for (const id of trunkIds) {
+		const line = trunks.find((x) => x.id === id);
+		if (!line) continue;
+		const own = dids.filter((d) => d.trunk_id === id);
+		const other = new Set(
+			departmentId ? own.filter((d) => d.department_id !== departmentId).map((d) => d.number) : []
+		);
+		for (const number of [line.main_number, ...own.map((d) => d.number)])
+			if (number && !other.has(number) && !out.some((x) => x.number === number))
+				out.push({ number, line: line.name });
+	}
 	return out;
 }
 

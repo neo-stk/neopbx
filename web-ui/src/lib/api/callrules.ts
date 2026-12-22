@@ -64,6 +64,9 @@ export const OutboundRule = v.object({
 	strip_digits: v.number(),
 	prepend: v.string(),
 	trunk_ids: v.array(v.string()),
+	/** What the rule's calls show; caller_id is the number of `number` */
+	shows: v.picklist(['extension', 'main', 'number']),
+	caller_id: v.string(),
 	created_at: v.string(),
 	updated_at: v.string()
 });
@@ -89,6 +92,8 @@ export interface OutboundFields {
 	strip_digits?: number;
 	prepend?: string;
 	trunk_ids?: string[];
+	shows?: OutboundRule['shows'];
+	caller_id?: string;
 }
 
 export function createOutboundRule(body: OutboundFields): Promise<OutboundRule> {

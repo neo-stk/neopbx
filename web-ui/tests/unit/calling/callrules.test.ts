@@ -19,6 +19,7 @@ import {
 	patternOk,
 	prefixOk,
 	ruleChanges,
+	shownNumbers,
 	ruleConditions,
 	skippedKey
 } from '../../../src/lib/callrules/callrules.ts';
@@ -60,6 +61,25 @@ describe('a rule in words', () => {
 			['takes off 1 digits', 'puts 0049 in front']
 		);
 		expect(ruleChanges({ ...rule, strip_digits: 0, prepend: '' })).toEqual([]);
+		const says = (r: object) => ruleChanges({ ...rule, ...r }).map((c) => t(c.key, c.values));
+		expect(says({ shows: 'main' })).toEqual(["shows the trunk's main number"]);
+		expect(says({ shows: 'number', caller_id: '+493023125000' })).toEqual(['shows +493023125000']);
+	});
+
+	test('offers the numbers of the lines, without another department\'s', () => {
+		const trunks = [
+			{ id: '1', name: 'Main line', main_number: '+493023125000' },
+			{ id: '2', name: 'Backup', main_number: '' }
+		];
+		const dids = [
+			{ number: '+493023125000', trunk_id: '1', department_id: '1' },
+			{ number: '+493023125001', trunk_id: '1', department_id: '1' },
+			{ number: '+493023125100', trunk_id: '2', department_id: '3' }
+		];
+		const numbers = (ids: string[], dept: string) => shownNumbers(ids, dept, trunks, dids).map((n) => n.number);
+		expect(numbers(['2', '1'], '')).toEqual(['+493023125100', '+493023125000', '+493023125001']);
+		expect(numbers(['1'], '')).toEqual(['+493023125000', '+493023125001']);
+		expect(numbers(['1', '2'], '3')).toEqual(['+493023125100']);
 	});
 
 	test('every decision and skip reason of the engine has its words', () => {
