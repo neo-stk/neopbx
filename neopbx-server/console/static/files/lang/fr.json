@@ -956,6 +956,8 @@
     "phone_not_found": "Ce téléphone n'existe pas.",
     "phone_not_ready": "Le téléphone a besoin d'un appareil actif avant d'être configuré.",
     "phone_number_invalid": "Écrivez le numéro en E.164, avec un plus et l'indicatif du pays, comme +493023125000.",
+    "phone_recording_not_found": "Aucun enregistrement fait par téléphone. Enregistrez de nouveau.",
+    "phone_recordings_busy": "Trop d'enregistrements par téléphone sont en cours. Réessayez dans quelques minutes.",
     "phone_syslog_address": "Ce serveur de journaux est hors des réseaux du serveur, ou son nom est inconnu. Les réglages de provisionnement peuvent autoriser les serveurs de journaux extérieurs.",
     "phone_unreachable": "Asterisk ne connaît pas l'appareil de ce téléphone. Vérifiez que le téléphone est enregistré.",
     "phonebook_department_missing": "Choisissez le service dont l'annuaire reçoit l'entrée.",
@@ -6738,6 +6740,8 @@
     "overrides_failed": "La liste n'a pas pu être chargée.",
     "overrides_loading": "Chargement…",
     "overrides_title": "Appareils et trunks avec leurs propres réglages",
+    "phone_failed": "Rien n'a été enregistré. Réessayez.",
+    "phone_recording": "Enregistrement en cours. Appuyez sur # ou raccrochez quand vous avez fini.",
     "record_again": "Enregistrer à nouveau",
     "record_failed": "L’enregistrement n’a pas fonctionné. Réessayez.",
     "record_save": "Enregistrer",
@@ -9001,6 +9005,20 @@
     "value_hint_queue_login": "Le numéro de la file, ou vide pour toutes les files. Le voyant est allumé tant que l'agent est connecté ; pour toutes les files, tant qu'il est connecté à au moins une.",
     "value_hint_speed_dial": "Un numéro interne ou externe, ou un code comme *20*.",
     "value_hint_status": "Le statut à activer, comme dnd ou away."
+  },
+  "prompt_sets": {
+    "add": "Ajouter un jeu d'annonces",
+    "all_topics": "Tous les sujets",
+    "delete_title": "Supprimer le jeu d'annonces",
+    "delete_used": "Supprimer {name} et ses enregistrements ? Utilisé par : {uses}.",
+    "group_say": "Nombres, dates et heures",
+    "load_failed": "Les annonces n'ont pas pu être chargées.",
+    "name_placeholder": "Voix des jours fériés",
+    "of_department": "Le jeu du service",
+    "own_recordings": "Enregistrements personnels",
+    "search": "Rechercher des annonces",
+    "topic": "Sujet",
+    "used_default": "Tout ce qui n'a pas son propre jeu d'annonces"
   },
   "providers": {
     "fields": {

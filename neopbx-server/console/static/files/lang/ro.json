@@ -956,6 +956,8 @@
     "phone_not_found": "Acest telefon nu există.",
     "phone_not_ready": "Telefonul are nevoie de un dispozitiv activ înainte de a fi configurat.",
     "phone_number_invalid": "Scrie numărul în E.164, cu plus și prefixul țării, de exemplu +493023125000.",
+    "phone_recording_not_found": "Nu există nicio înregistrare făcută la telefon. Înregistrați din nou.",
+    "phone_recordings_busy": "Acum se fac prea multe înregistrări la telefon. Încercați din nou peste câteva minute.",
     "phone_syslog_address": "Acest server de jurnal este în afara rețelelor serverului sau numele lui este necunoscut. Setările de provizionare pot permite servere de jurnal din afară.",
     "phone_unreachable": "Asterisk nu cunoaște dispozitivul acestui telefon. Verifică dacă telefonul este înregistrat.",
     "phonebook_department_missing": "Alege departamentul în a cărui agendă intră.",
@@ -6738,6 +6740,8 @@
     "overrides_failed": "Lista nu a putut fi încărcată.",
     "overrides_loading": "Se încarcă…",
     "overrides_title": "Dispozitive și trunchiuri cu setări proprii",
+    "phone_failed": "Nu s-a înregistrat nimic. Încercați din nou.",
+    "phone_recording": "Se înregistrează. Apăsați # sau închideți când ați terminat.",
     "record_again": "Înregistrează din nou",
     "record_failed": "Înregistrarea nu a reușit. Încearcă din nou.",
     "record_save": "Salvează",
@@ -9001,6 +9005,20 @@
     "value_hint_queue_login": "Numărul cozii, sau gol pentru toate cozile. Lumina este aprinsă cât timp agentul este conectat; pentru toate cozile, cât timp este conectat la cel puțin una.",
     "value_hint_speed_dial": "Un număr intern sau extern, sau un cod precum *20*.",
     "value_hint_status": "Starea în care se trece, de exemplu dnd sau away."
+  },
+  "prompt_sets": {
+    "add": "Adaugă set de anunțuri",
+    "all_topics": "Toate subiectele",
+    "delete_title": "Șterge setul de anunțuri",
+    "delete_used": "Ștergeți {name} și înregistrările sale? În uz: {uses}.",
+    "group_say": "Numere, date și ore",
+    "load_failed": "Anunțurile nu au putut fi încărcate.",
+    "name_placeholder": "Voce de sărbători",
+    "of_department": "Setul departamentului",
+    "own_recordings": "Înregistrări proprii",
+    "search": "Caută anunțuri",
+    "topic": "Subiect",
+    "used_default": "Tot ce nu are un set de anunțuri propriu"
   },
   "providers": {
     "fields": {

@@ -956,6 +956,8 @@
     "phone_not_found": "Bu telefon yok.",
     "phone_not_ready": "Telefonun yapılandırılabilmesi için etkin bir cihaz gerekir.",
     "phone_number_invalid": "Numarayı E.164 biçiminde artı ve ülke koduyla yaz, örneğin +493023125000.",
+    "phone_recording_not_found": "Telefonla yapılmış bir kayıt yok. Yeniden kaydedin.",
+    "phone_recordings_busy": "Şu anda telefonla çok fazla kayıt yapılıyor. Birkaç dakika sonra yeniden deneyin.",
     "phone_syslog_address": "Bu günlük sunucusu sunucunun ağlarının dışında veya adı bilinmiyor. Hazırlama ayarları dışarıdaki günlük sunucularına izin verebilir.",
     "phone_unreachable": "Asterisk bu telefonun cihazını tanımıyor. Telefonun kayıtlı olduğunu kontrol edin.",
     "phonebook_department_missing": "Bunun gireceği departmanın rehberini seç.",
@@ -6738,6 +6740,8 @@
     "overrides_failed": "Liste yüklenemedi.",
     "overrides_loading": "Yükleniyor…",
     "overrides_title": "Kendi ayarları olan cihaz ve hatlar",
+    "phone_failed": "Hiçbir şey kaydedilmedi. Yeniden deneyin.",
+    "phone_recording": "Kaydediliyor. Bitirdiğinizde # tuşuna basın veya telefonu kapatın.",
     "record_again": "Tekrar kaydet",
     "record_failed": "Kayıt yapılamadı. Yeniden deneyin.",
     "record_save": "Kaydet",
@@ -9001,6 +9005,20 @@
     "value_hint_queue_login": "Kuyruğun numarası, tüm kuyruklar için boş. Temsilci oturum açtığı sürece lamba yanar; tüm kuyruklarda, en az birinde oturum açık olduğu sürece.",
     "value_hint_speed_dial": "Dahili veya harici bir numara ya da *20* gibi bir kod.",
     "value_hint_status": "Geçilecek durum, örneğin dnd veya away."
+  },
+  "prompt_sets": {
+    "add": "Anons seti ekle",
+    "all_topics": "Tüm konular",
+    "delete_title": "Anons setini sil",
+    "delete_used": "{name} ve kayıtları silinsin mi? Kullananlar: {uses}.",
+    "group_say": "Sayılar, tarihler ve saatler",
+    "load_failed": "Anonslar yüklenemedi.",
+    "name_placeholder": "Tatil sesi",
+    "of_department": "Departmanın seti",
+    "own_recordings": "Kendi kayıtları",
+    "search": "Anons ara",
+    "topic": "Konu",
+    "used_default": "Kendi anons seti olmayan her şey"
   },
   "providers": {
     "fields": {

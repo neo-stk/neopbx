@@ -871,8 +871,16 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'AnnouncementUse',
 		'Announcement',
 		'AnnouncementPage',
+		'PromptSetUse',
 		'PromptSet',
 		'PromptSetPage'
+	],
+	'prompts.ts': [
+		'PromptRecording',
+		'PromptSound',
+		'CataloguePrompt=Prompt',
+		'CataloguePage=PromptPage',
+		'PhoneRecording'
 	],
 	'appearance.ts': ['ThemePalette', 'Picture=AppearancePicture', 'Theme', 'Appearance'],
 	'backups.ts': [

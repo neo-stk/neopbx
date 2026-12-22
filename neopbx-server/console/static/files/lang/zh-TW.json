@@ -956,6 +956,8 @@
     "phone_not_found": "此電話不存在。",
     "phone_not_ready": "電話需要一個已啟用的裝置才能設定。",
     "phone_number_invalid": "請以 E.164 格式書寫號碼，加上加號與國碼，例如 +493023125000。",
+    "phone_recording_not_found": "沒有透過電話錄製的錄音。請重新錄製。",
+    "phone_recordings_busy": "目前透過電話錄音的人太多。請幾分鐘後再試。",
     "phone_syslog_address": "此記錄伺服器在伺服器的網路之外，或其名稱未知。配置設定可以允許外部記錄伺服器。",
     "phone_unreachable": "Asterisk 不認識這部電話的裝置。請檢查電話是否已註冊。",
     "phonebook_department_missing": "請選擇要放入哪個部門的電話簿。",
@@ -6738,6 +6740,8 @@
     "overrides_failed": "無法載入列表。",
     "overrides_loading": "正在載入…",
     "overrides_title": "有自己設定的裝置和中繼",
+    "phone_failed": "沒有錄到內容。請再試一次。",
+    "phone_recording": "正在錄音。完成後請按 # 鍵或掛斷。",
     "record_again": "重新錄製",
     "record_failed": "錄音失敗。請再試一次。",
     "record_save": "儲存",
@@ -9001,6 +9005,20 @@
     "value_hint_queue_login": "佇列號碼，留空表示所有佇列。專員登入時指示燈亮；所有佇列時，只要登入至少一個佇列即亮。",
     "value_hint_speed_dial": "內部或外部號碼，或像 *20* 這樣的代碼。",
     "value_hint_status": "要切換到的狀態，例如 dnd 或 away。"
+  },
+  "prompt_sets": {
+    "add": "新增提示音集",
+    "all_topics": "所有主題",
+    "delete_title": "刪除提示音集",
+    "delete_used": "要刪除 {name} 及其錄音嗎？使用中：{uses}。",
+    "group_say": "數字、日期與時間",
+    "load_failed": "無法載入提示音。",
+    "name_placeholder": "假日語音",
+    "of_department": "部門的提示音集",
+    "own_recordings": "自有錄音",
+    "search": "搜尋提示音",
+    "topic": "主題",
+    "used_default": "所有沒有自己提示音集的項目"
   },
   "providers": {
     "fields": {

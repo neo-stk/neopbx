@@ -19,6 +19,7 @@
 	import { timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { changedOnly, rangeProblem } from '#lib/people/people.ts';
+	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -68,7 +69,8 @@
 			number_range_start: department?.number_range_start ?? '',
 			number_range_end: department?.number_range_end ?? '',
 			hide_number: department?.hide_number ?? false,
-			video_calls: department?.video_calls ?? true
+			video_calls: department?.video_calls ?? true,
+			prompt_set_id: department?.prompt_set_id ?? ''
 		})),
 		validate: (v) => {
 			const problem = rangeProblem(v.number_range_start, v.number_range_end);
@@ -154,6 +156,7 @@
 					bind:value={form.values.time_zone}
 				/>{/snippet}
 		</Field>
+		<PromptSetField department={department?.id ?? ''} bind:value={form.values.prompt_set_id} />
 		<Checkbox
 			label={t('departments.published')}
 			hint={locked

@@ -956,6 +956,8 @@
     "phone_not_found": "Tätä puhelinta ei ole.",
     "phone_not_ready": "Puhelin tarvitsee käytössä olevan laitteen ennen määrittämistä.",
     "phone_number_invalid": "Kirjoita numero E.164-muodossa plusmerkin ja maatunnuksen kanssa, esimerkiksi +493023125000.",
+    "phone_recording_not_found": "Puhelimella tehtyä tallennetta ei ole. Tallenna uudelleen.",
+    "phone_recordings_busy": "Puhelimella tehdään juuri nyt liian monta tallennetta. Yritä uudelleen muutaman minuutin kuluttua.",
     "phone_syslog_address": "Tämä lokipalvelin on palvelimen verkkojen ulkopuolella tai sen nimeä ei tunneta. Provisiointiasetuksissa voi sallia ulkopuoliset lokipalvelimet.",
     "phone_unreachable": "Asterisk ei tunne tämän puhelimen laitetta. Tarkista, että puhelin on rekisteröitynyt.",
     "phonebook_department_missing": "Valitse osasto, jonka puhelinluetteloon tämä menee.",
@@ -6738,6 +6740,8 @@
     "overrides_failed": "Luetteloa ei voitu ladata.",
     "overrides_loading": "Ladataan…",
     "overrides_title": "Laitteet ja trunkit, joilla on omat asetukset",
+    "phone_failed": "Mitään ei tallentunut. Yritä uudelleen.",
+    "phone_recording": "Tallennetaan. Paina # tai katkaise puhelu, kun olet valmis.",
     "record_again": "Äänitä uudelleen",
     "record_failed": "Äänitys ei onnistunut. Yritä uudelleen.",
     "record_save": "Tallenna",
@@ -9001,6 +9005,20 @@
     "value_hint_queue_login": "Jonon numero, tai tyhjä kaikille jonoille. Merkkivalo palaa, kun agentti on kirjautunut; kaikille jonoille, kun agentti on kirjautunut vähintään yhteen.",
     "value_hint_speed_dial": "Sisäinen tai ulkoinen numero tai koodi, kuten *20*.",
     "value_hint_status": "Tila, johon vaihdetaan, esimerkiksi dnd tai away."
+  },
+  "prompt_sets": {
+    "add": "Lisää tiedotesarja",
+    "all_topics": "Kaikki aiheet",
+    "delete_title": "Poista tiedotesarja",
+    "delete_used": "Poistetaanko {name} ja sen tallenteet? Käytössä: {uses}.",
+    "group_say": "Luvut, päivämäärät ja kellonajat",
+    "load_failed": "Tiedotteita ei voitu ladata.",
+    "name_placeholder": "Juhlapyhien ääni",
+    "of_department": "Osaston sarja",
+    "own_recordings": "Omat tallenteet",
+    "search": "Hae tiedotteita",
+    "topic": "Aihe",
+    "used_default": "Kaikki, millä ei ole omaa tiedotesarjaa"
   },
   "providers": {
     "fields": {

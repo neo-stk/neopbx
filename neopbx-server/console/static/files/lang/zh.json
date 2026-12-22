@@ -956,6 +956,8 @@
     "phone_not_found": "此电话不存在。",
     "phone_not_ready": "电话需要一个已启用的设备才能配置。",
     "phone_number_invalid": "请用 E.164 格式书写号码，带加号和国家代码，例如 +493023125000。",
+    "phone_recording_not_found": "没有通过电话录制的录音。请重新录制。",
+    "phone_recordings_busy": "当前通过电话录音的人太多。请几分钟后再试。",
     "phone_syslog_address": "该日志服务器在服务器的网络之外，或其名称未知。配置设置可以允许外部日志服务器。",
     "phone_unreachable": "Asterisk 不认识这部电话的设备。请检查电话是否已注册。",
     "phonebook_department_missing": "请选择要放入哪个部门的电话簿。",
@@ -6738,6 +6740,8 @@
     "overrides_failed": "无法加载列表。",
     "overrides_loading": "正在加载…",
     "overrides_title": "有自己设置的设备和中继",
+    "phone_failed": "没有录到内容。请重试。",
+    "phone_recording": "正在录音。完成后请按 # 键或挂断。",
     "record_again": "重新录制",
     "record_failed": "录音失败。请重试。",
     "record_save": "保存",
@@ -9001,6 +9005,20 @@
     "value_hint_queue_login": "队列号码，留空表示所有队列。坐席登录时指示灯亮；所有队列时，只要登录至少一个队列即亮。",
     "value_hint_speed_dial": "内部或外部号码，或像 *20* 这样的代码。",
     "value_hint_status": "要切换到的状态，例如 dnd 或 away。"
+  },
+  "prompt_sets": {
+    "add": "添加提示音集",
+    "all_topics": "所有主题",
+    "delete_title": "删除提示音集",
+    "delete_used": "删除 {name} 及其录音？正在使用：{uses}。",
+    "group_say": "数字、日期和时间",
+    "load_failed": "无法加载提示音。",
+    "name_placeholder": "节假日语音",
+    "of_department": "部门的提示音集",
+    "own_recordings": "自有录音",
+    "search": "搜索提示音",
+    "topic": "主题",
+    "used_default": "所有没有自己提示音集的项目"
   },
   "providers": {
     "fields": {
