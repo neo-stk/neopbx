@@ -71861,15 +71861,14 @@
         }
       },
       "DoorPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
         "type": "object",
-        "additionalProperties": false,
-        "required": ["items", "total", "limit", "offset"],
         "properties": {
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Door" } },
-          "total": { "type": "integer" },
-          "limit": { "type": "integer" },
-          "offset": { "type": "integer" }
-        }
+          "items": {
+            "items": { "$ref": "#/components/schemas/Door" }
+          }
+        },
+        "unevaluatedProperties": false
       },
       "HotDeskDevice": {
         "type": "object",

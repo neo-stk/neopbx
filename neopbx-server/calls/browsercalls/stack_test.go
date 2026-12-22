@@ -225,7 +225,9 @@ func startStack(t *testing.T, s calls.Setup) stack {
 	done := make(chan struct{})
 	go func() { defer close(done); journal.Run(jctx) }()
 	t.Cleanup(func() { stop(); <-done })
-	s.Engine = func(_ *calls.PBX, cfg *engine.Config) { cfg.Journal, cfg.Doors = teeJournal{cfg.Journal, journal}, theDoor }
+	s.Engine = func(_ *calls.PBX, cfg *engine.Config) {
+		cfg.Journal, cfg.Doors = teeJournal{cfg.Journal, journal}, theDoor
+	}
 	pbx := calls.Start(t, s)
 	sb := pbx.Sandbox
 	srv := startConsole(t, sb, pbx, ui, db, dir)
