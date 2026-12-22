@@ -92,6 +92,44 @@ func EntryName(ctx context.Context, c Config, d Dialer, dn string) (name, id str
 	return accountName(e.GetEqualFoldAttributeValue(c.AttrUsername), ""), c.EntryID(e), true, nil
 }
 
+// Photos reads the photo of each entry over one connection and hands it to
+// each, one at a time so that they are never all in memory; nil for an
+// entry without one. An entry that is not at its DN, has another id than
+// the ref's, or that the directory refuses, is left out. ErrDirectory
+// (wrapped) when the connection failed.
+func Photos(ctx context.Context, c Config, d Dialer, refs []EntryRef, each func(i int, photo []byte)) error {
+	if len(refs) == 0 {
+		return nil
+	}
+	c = c.Defaults()
+	conn, err := serviceConn(ctx, c, d)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	attrs := append(append([]string{}, c.idAttrs()...), photoAttributes...)
+	for i, ref := range refs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		sr, err := conn.Search(ldapv3.NewSearchRequest(ref.DN, ldapv3.ScopeBaseObject, ldapv3.NeverDerefAliases, 1,
+			int(c.Timeout.Seconds()), false, "(objectClass=*)", attrs, nil))
+		switch {
+		case refused(err):
+			continue
+		case err != nil:
+			return ended(ctx, fmt.Errorf("%w: search: %w", ErrDirectory, err))
+		case len(sr.Entries) != 1:
+			continue
+		}
+		if got := c.EntryID(sr.Entries[0]); SameKindOfID(got, ref.ID) && got != ref.ID {
+			continue
+		}
+		each(i, photoOf(sr.Entries[0]))
+	}
+	return nil
+}
+
 // serviceConn connects and binds the service account, where there is one.
 func serviceConn(ctx context.Context, c Config, d Dialer) (*ldapv3.Conn, error) {
 	conn, err := connect(ctx, c, d)

@@ -516,7 +516,10 @@ A person's picture comes from one of four places. Their own upload on their prof
 the others until they remove it; an admin who may edit the account (`account.edit`) can set or
 remove it on the person's page, and that counts as the person's own. Without one, the picture
 comes from the sign-in provider's `picture` claim or the directory entry's photo
-(`thumbnailPhoto`, else `jpegPhoto`) at each sign-in ([identity.md](identity.md)).
+(`thumbnailPhoto`, else `jpegPhoto`) at each sign-in ([identity.md](identity.md)). The job
+"directory entries" also reads the directory's photos every six hours, so a photo changed or removed
+there changes here without a sign-in. With a direct bind it removes none, since the server may see
+less than the person does.
 
 The server never hands on a file it was given and never sends a viewer to the provider. It
 decodes the image (JPEG, PNG, WebP, or the first frame of a GIF; SVG and everything else is

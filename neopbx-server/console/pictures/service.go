@@ -102,6 +102,21 @@ func (s *Service) Take(accountID int64, source, ref string, get func(ctx context
 	}()
 }
 
+// TakeNow is Take for a picture whose bytes the caller has, and waits for
+// it: for a job that goes through many accounts one by one.
+func (s *Service) TakeNow(ctx context.Context, accountID int64, source string, data []byte) {
+	if s == nil || len(data) == 0 {
+		return
+	}
+	changed, err := s.take(ctx, accountID, source, Ref(source, data), func(context.Context) ([]byte, error) { return data, nil })
+	if err != nil {
+		s.log("picture of account %d from the %s: %v", accountID, source, err)
+	}
+	if changed && s.changed != nil {
+		s.changed(accountID)
+	}
+}
+
 // Drop removes the picture an account has from source, after the source
 // said that it has none any more. A picture of another source stays, a
 // person's own first of all. The same picture is taken again when the

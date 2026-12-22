@@ -167,16 +167,24 @@ func (s *Service) Housekeeping(h *housekeeping.Service) {
 }
 
 // RunEntryChecks asks the directory for the entries of the directory
-// accounts every EntryInterval (CheckEntries).
+// accounts every EntryInterval (CheckEntries), and for their photos every
+// PhotoInterval (RefreshPhotos).
 func (s *Service) RunEntryChecks(ctx context.Context) {
 	t := time.NewTicker(EntryInterval)
 	defer t.Stop()
+	var photos time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 			got, err := CheckEntries(ctx, s.db, s.sealer, s.now())
+			if err == nil && s.now().Sub(photos) >= PhotoInterval {
+				photos = s.now()
+				if perr := RefreshPhotos(ctx, s.db, s.sealer, s.pictures, got); perr != nil {
+					s.log("WARN: directory photos: %v", perr)
+				}
+			}
 			jobs.Ran(ctx, err)
 			switch {
 			case err != nil:

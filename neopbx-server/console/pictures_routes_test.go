@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
@@ -250,6 +252,48 @@ func TestDirectoryPhotoBecomesThePicture(t *testing.T) {
 		}
 		if src := lea.do("GET", "/api/me", nil).data()["avatar_source"]; src != "directory" {
 			t.Errorf("source %v", src)
+		}
+
+		// The job takes a photo changed in the directory without a sign-in,
+		// and removes one that is gone there (#1100)
+		sealer, err := auth.NewSealer("a-test-secret-of-length")
+		if err != nil {
+			t.Fatal(err)
+		}
+		job := func() {
+			t.Helper()
+			got, err := identity.CheckEntries(t.Context(), db, sealer, s.clock.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := identity.RefreshPhotos(t.Context(), db, sealer, pictures.New(db, s.clock.Now), got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		entry := func(attrs map[string][]string) {
+			attrs["uid"], attrs["displayName"], attrs["objectClass"] = []string{"lea"}, []string{"Lea Brandt"}, []string{"person"}
+			d.Put(fakeldap.Entry{DN: "uid=lea,ou=people,dc=fernhill,dc=test", Password: "lea-directory-pass", Attrs: attrs})
+		}
+		version := func() any { return lea.do("GET", "/api/me", nil).data()["avatar_version"] }
+		first := version()
+		job()
+		if v := version(); v != first {
+			t.Errorf("an unchanged photo changed the picture: %v", v)
+		}
+		entry(map[string][]string{"jpegPhoto": {string(colourField(t, color.NRGBA{R: 200, G: 90, B: 20, A: 255}, 80))}})
+		job()
+		if v := version(); v == first || v == nil {
+			t.Errorf("the changed photo was not taken: %v", v)
+		}
+		entry(map[string][]string{})
+		job()
+		if v := version(); v != nil {
+			t.Errorf("the removed photo stayed: %v", v)
+		}
+		entry(map[string][]string{"jpegPhoto": {string(photo)}})
+		job()
+		if v := version(); v != first {
+			t.Errorf("the photo did not come back: %v", v)
 		}
 
 		// Switched off, the taken pictures go
