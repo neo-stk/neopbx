@@ -89,6 +89,12 @@ func AddressDID(n int) string { return plan(800, 50, n) }
 // through the registration trunk (n from 0 to 49).
 func RegistrationDID(n int) string { return plan(850, 50, n) }
 
+// IsRegistrationDID reports whether number is one of the RegistrationDID
+// numbers.
+func IsRegistrationDID(number string) bool {
+	return len(number) == len(RegistrationDID(0)) && number >= RegistrationDID(0) && number <= RegistrationDID(49)
+}
+
 // RingingNumber rings until the caller gives up (n from 0 to 9).
 func RingingNumber(n int) string { return plan(910, 10, n) }
 

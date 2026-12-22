@@ -109,7 +109,7 @@ func TestTheInboundFailsafeRefusesABlockedCaller(t *testing.T) {
 		{from: "03023125151"},
 		{from: "+4930231251500"},
 		{from: "+493023125778"},
-		{from: "+494066969123"},
+		{from: "+496990009123"},
 		// A separator may stand before the plus; a caller with digits is
 		// never anonymous, also one the failsafe cannot read (#1976)
 		{from: "-+493023125150", blocked: true},

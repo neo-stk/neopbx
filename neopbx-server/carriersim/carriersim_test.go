@@ -73,6 +73,17 @@ func TestNumberPlan(t *testing.T) {
 	}
 }
 
+// The routing of the call tests puts a number on the trunk the simulator
+// sends it through, so the two kinds of DID must not be taken for each
+// other.
+func TestIsRegistrationDID(t *testing.T) {
+	for n := range 50 {
+		if !IsRegistrationDID(RegistrationDID(n)) || IsRegistrationDID(AddressDID(n)) {
+			t.Fatalf("n=%d: %s through the address trunk, %s through the registration trunk", n, AddressDID(n), RegistrationDID(n))
+		}
+	}
+}
+
 // Every number the simulator hands out is reserved for made-up numbers.
 func TestTheNumberPlanIsReserved(t *testing.T) {
 	table, err := examplenumbers.Load()
