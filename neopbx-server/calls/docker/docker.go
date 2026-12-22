@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -29,7 +30,9 @@ const DefaultSocket = "/var/run/docker.sock"
 type Client struct {
 	socket string
 	http   *http.Client
-	// only, when set, are the networks containers may join.
+	// only, when set, are the networks containers may join. mu guards it:
+	// tests that run at once share one client and add networks to it.
+	mu   sync.RWMutex
 	only []string
 }
 
@@ -41,14 +44,18 @@ func (c *Client) OnlyNetwork(name string) *Client {
 	return &Client{socket: c.socket, http: c.http, only: []string{name}}
 }
 
-// AlsoNetwork returns a client like c that may also use the network named.
-// The sandbox adds its other internal networks this way.
-func (c *Client) AlsoNetwork(name string) *Client {
-	return &Client{socket: c.socket, http: c.http, only: append(append([]string{}, c.only...), name)}
+// AllowNetwork lets the client also use the network named. The sandbox
+// adds its other internal networks this way.
+func (c *Client) AllowNetwork(name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.only = append(c.only, name)
 }
 
 // allowed reports whether a container may join the network.
 func (c *Client) allowed(network string) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	if len(c.only) == 0 {
 		return true
 	}
