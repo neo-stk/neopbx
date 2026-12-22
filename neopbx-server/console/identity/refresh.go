@@ -246,7 +246,7 @@ func (s *Service) refreshRefused(ctx context.Context, p Provider, d dueToken, no
 			return err
 		}
 		did = true
-		ended, err = endProviderSignIns(ctx, tx, p, d.account, "", "refresh_refused", "", now)
+		ended, err = endProviderSignIns(ctx, tx, p, d.account, "", false, "refresh_refused", "", now)
 		return err
 	})
 	return ended, did, err

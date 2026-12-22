@@ -168,6 +168,40 @@ func TestAProviderSignsAPersonOut(t *testing.T) {
 	})
 }
 
+// Sign-ins from before the server kept the provider's session (#1071) end
+// with a logout token of any session of the person: which one they came from
+// is not known. One that names no person ends none of them, and newer ones
+// from another session stay (#2645).
+func TestAProviderLogoutEndsSignInsFromBeforeTheUpdate(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, nil)
+		old, other, newer := s.client("192.0.2.80"), s.client("192.0.2.81"), s.client("192.0.2.82")
+		providerSignIn(t, old, p, id, mira)
+		providerSignIn(t, other, p, id, ben)
+		app, exchanged := appThroughProvider(t, s, p, id, mira, nil)
+		tokens := phoneTokens(t, exchanged.want(t, 200, "app sign-in").data())
+		for _, q := range []string{`UPDATE sessions SET provider_sid_hash = ''`, `UPDATE app_sessions SET provider_sid_hash = '', identity_provider_id = NULL`} {
+			if _, err := db.Exec(t.Context(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		providerSignIn(t, newer, p, id, mira)
+		logoutAtProvider(t, s, id, p.LogoutToken("", "an-older-session", nil, ""), "192.0.2.90").want(t, 200, "nobody named")
+		if !works(t, old) {
+			t.Fatal("a logout token without the person ended a session it says nothing of")
+		}
+		logoutAtProvider(t, s, id, p.LogoutToken(mira.Subject, "an-older-session", nil, ""), "192.0.2.90").want(t, 200, "logout")
+		if works(t, old) || !works(t, other) || !works(t, newer) {
+			t.Errorf("after the logout: old %v, another person's %v, newer %v", works(t, old), works(t, other), works(t, newer))
+		}
+		app.request("GET", "/api/me", tokens.AccessToken, "", nil).want(t, 401, "the app from before the update")
+	})
+}
+
 // Nothing but a fresh logout token of the configured provider ends a
 // session, and each works once.
 func TestALogoutTokenThatProvesNothingEndsNothing(t *testing.T) {

@@ -22,7 +22,9 @@ import (
 // anything, and only at accounts of that provider:
 //
 //   - with a sid, the browser sessions and app sign-ins that came from that
-//     session of the provider;
+//     session of the provider; with a sub next to it also the person's from
+//     before the server kept the sid (fromBeforeSIDs), any of which may be
+//     from it;
 //   - with a sub alone, every browser session and app sign-in of the
 //     person's account, and its last sign-in at the provider counts as
 //     never: while the provider asks for a fresh sign-in
@@ -182,7 +184,7 @@ func (s *Service) ProviderLogout(ctx context.Context, providerID int64, token, i
 			return err
 		}
 		for _, id := range accounts {
-			ended, err := endProviderSignIns(ctx, tx, p, id, sid, "logout_token", ip, now)
+			ended, err := endProviderSignIns(ctx, tx, p, id, sid, l.Subject != "", "logout_token", ip, now)
 			if err != nil {
 				return err
 			}
@@ -199,6 +201,11 @@ func (s *Service) ProviderLogout(ctx context.Context, providerID int64, token, i
 	return out, err
 }
 
+// fromBeforeSIDs is the condition of a sign-in from before migration 0107,
+// which began to keep the provider's session of each: nothing says which
+// one it came from. An app sign-in from then does not even name a provider.
+const fromBeforeSIDs = `provider_sid_hash = '' AND created_at < (SELECT applied_at FROM schema_migrations WHERE version = 107)`
+
 // signedInThrough lists the accounts of the provider a logout is about:
 // with a sid the ones that hold a sign-in from that session, which a sub
 // next to it must name too; with a sub alone that person's.
@@ -211,8 +218,14 @@ func signedInThrough(ctx context.Context, tx *store.Tx, provider int64, subject,
 	}
 	if sidHash != "" {
 		query += ` AND (id IN (SELECT account_id FROM sessions WHERE identity_provider_id = ? AND provider_sid_hash = ?)
-			OR id IN (SELECT account_id FROM app_sessions WHERE identity_provider_id = ? AND provider_sid_hash = ?))`
+			OR id IN (SELECT account_id FROM app_sessions WHERE identity_provider_id = ? AND provider_sid_hash = ?)`
 		args = append(args, provider, sidHash, provider, sidHash)
+		if subject != "" {
+			query += ` OR id IN (SELECT account_id FROM sessions WHERE identity_provider_id = ? AND ` + fromBeforeSIDs + `)
+				OR id IN (SELECT account_id FROM app_sessions WHERE identity_provider_id IS NULL AND ` + fromBeforeSIDs + `)`
+			args = append(args, provider)
+		}
+		query += `)`
 	}
 	rows, err := tx.Query(ctx, query+` ORDER BY id`, args...)
 	if err != nil {
@@ -231,28 +244,38 @@ func signedInThrough(ctx context.Context, tx *store.Tx, provider int64, subject,
 }
 
 // endProviderSignIns ends the sign-ins of an account on its provider's
-// word: the ones from the provider's session sidHash, or with "" all of
-// them and the account's last sign-in at the provider. reason is what the
+// word: the ones from the provider's session sidHash (with older also those
+// fromBeforeSIDs), or with "" all of them and the account's last sign-in at
+// the provider. reason is what the
 // word was: logout_token or refresh_refused.
-func endProviderSignIns(ctx context.Context, tx *store.Tx, p Provider, account int64, sidHash, reason, ip string, now time.Time) (SignedOut, error) {
+func endProviderSignIns(ctx context.Context, tx *store.Tx, p Provider, account int64, sidHash string, older bool, reason, ip string, now time.Time) (SignedOut, error) {
 	var out SignedOut
 	proof := providerLogoutProof()
 	if err := authn.ProvedFor(ctx, tx, proof, account); err != nil {
 		return out, err
 	}
 	if sidHash != "" {
-		for _, q := range []struct {
-			sql string
-			n   *int64
-		}{
-			{`DELETE FROM sessions WHERE account_id = ? AND identity_provider_id = ? AND provider_sid_hash = ?`, &out.Sessions},
-			{`DELETE FROM app_sessions WHERE account_id = ? AND identity_provider_id = ? AND provider_sid_hash = ?`, &out.AppSessions},
-		} {
-			res, err := tx.Exec(ctx, q.sql, account, p.ID, sidHash)
+		type deletion struct {
+			sql  string
+			args []any
+			n    *int64
+		}
+		list := []deletion{
+			{`DELETE FROM sessions WHERE account_id = ? AND identity_provider_id = ? AND provider_sid_hash = ?`, []any{account, p.ID, sidHash}, &out.Sessions},
+			{`DELETE FROM app_sessions WHERE account_id = ? AND identity_provider_id = ? AND provider_sid_hash = ?`, []any{account, p.ID, sidHash}, &out.AppSessions},
+		}
+		if older {
+			list = append(list,
+				deletion{`DELETE FROM sessions WHERE account_id = ? AND identity_provider_id = ? AND ` + fromBeforeSIDs, []any{account, p.ID}, &out.Sessions},
+				deletion{`DELETE FROM app_sessions WHERE account_id = ? AND identity_provider_id IS NULL AND ` + fromBeforeSIDs, []any{account}, &out.AppSessions})
+		}
+		for _, q := range list {
+			res, err := tx.Exec(ctx, q.sql, q.args...)
 			if err != nil {
 				return out, err
 			}
-			*q.n, _ = res.RowsAffected()
+			n, _ := res.RowsAffected()
+			*q.n += n
 		}
 	} else {
 		if err := tx.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM sessions WHERE account_id = ?), (SELECT COUNT(*) FROM app_sessions WHERE account_id = ?)`,
