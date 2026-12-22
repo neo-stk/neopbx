@@ -722,7 +722,16 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	p.run(l, ss, dev)
 	p.remove(dev.ID, l)
 	p.metrics.Closed(l.reason)
-	logging.Logf("sipws", "device %s: socket closed (%s, #%d)", dev.ID, l.reason, l.n)
+	logging.Logf("sipws", "device %s: socket closed (%s, #%d)%s", dev.ID, l.reason, l.n, endDetail(l.reason))
+}
+
+// endDetail says more about a reason in the log: a PC that went to sleep or
+// lost its network, not an app that closed its socket (#2467).
+func endDetail(reason string) string {
+	if reason == "heartbeat" {
+		return ": no answer to two pings"
+	}
+	return ""
 }
 
 // ms is a duration in whole milliseconds, for the log.
@@ -1080,6 +1089,8 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 				l.setReason("too_big")
 			case errors.Is(err, ws.ErrInvalidText):
 				l.setReason("refused_message")
+			case l.browser.HeartbeatLost():
+				l.setReason("heartbeat")
 			default:
 				l.setReason("browser")
 			}

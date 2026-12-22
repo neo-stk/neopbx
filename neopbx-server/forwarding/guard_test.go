@@ -38,6 +38,8 @@ func (g *guard) Admit(u engine.Extension, e164 string, live []engine.LiveOutside
 
 func (g *guard) MaxDuration(engine.Extension) time.Duration { return g.max }
 
+func (g *guard) OutsideEnded(string, string, engine.LiveOutside) {}
+
 func (g *guard) MaxInternalDuration(engine.Extension) time.Duration { return 0 }
 
 func (g *guard) who() []string {

@@ -121,7 +121,8 @@ of a web caller can be taken for a trunk's.
 
 Metrics (with `NEOPBX_METRICS_ASTERISK`): `neopbx_asterisk_ws_sockets` (open now),
 `neopbx_asterisk_ws_messages_total` and `neopbx_asterisk_ws_bytes_total` by direction,
-`neopbx_asterisk_ws_refused_total` and `neopbx_asterisk_ws_closed_total` by reason. The log
+`neopbx_asterisk_ws_refused_total` and `neopbx_asterisk_ws_closed_total` by reason. `browser` is a
+client that left, `heartbeat` one the server dropped because two pings in a row got no answer. The log
 names a socket's device when it opens and closes, and why; it never logs a message.
 
 ### Across a server restart: the SIP keeper

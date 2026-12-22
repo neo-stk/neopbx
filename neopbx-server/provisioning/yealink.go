@@ -233,12 +233,16 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 	if len(codecs) == 0 {
 		return nil, invalid("codecs", "the %s has none of the codecs", m.Name)
 	}
-	srtp := map[string]int{SRTPOff: 0, SRTPOptional: 1, SRTPRequired: 2}[p.Server.SRTP]
-	if !m.SRTP && srtp != 0 {
-		warn("the %s does not encrypt audio", m.Name)
-		srtp = 0
+	srtpOf := func(mode string) int {
+		n := map[string]int{SRTPOff: 0, SRTPOptional: 1, SRTPRequired: 2}[mode]
+		if !m.SRTP && n != 0 {
+			warn("the %s does not encrypt audio", m.Name)
+			return 0
+		}
+		return n
 	}
-	transport := map[string]int{TransportUDP: 0, TransportTCP: 1, TransportTLS: 2}[p.Server.Transport]
+	srtp := srtpOf(p.Server.SRTP)
+	transports := map[string]int{TransportUDP: 0, TransportTCP: 1, TransportTLS: 2}
 	// On a DECT base account N belongs to handset N (Number Assignment,
 	// handset.X.incoming_lines): a handset without a line keeps a
 	// disabled account and never calls with somebody else's login
@@ -257,7 +261,12 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 			return nil, invalid("lines", "the %s has two lines on account %d", m.Name, n)
 		}
 		used[n] = true
-		a := yealinkAccount{N: n, Line: l, Port: p.Server.Port, Transport: transport, SRTP: srtp, Expires: p.Server.RegisterSeconds}
+		a := yealinkAccount{N: n, Line: l, Port: p.Server.Port, Transport: transports[p.Server.Transport], SRTP: srtp, Expires: p.Server.RegisterSeconds}
+		codecs := codecs
+		if own := p.ForLine(l); l.Media != nil {
+			a.Port, a.Transport, a.SRTP = own.Server.Port, transports[own.Server.Transport], srtpOf(own.Server.SRTP)
+			codecs = codecsFor(own, m, warn)
+		}
 		if a.Label == "" {
 			a.Label = l.Extension
 		}

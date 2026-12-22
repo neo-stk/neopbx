@@ -42,6 +42,8 @@ func (g *limitGuard) spend(e164 string) {
 	g.spent[e164] = true
 }
 
+func (g *limitGuard) OutsideEnded(string, string, engine.LiveOutside) {}
+
 func (g *limitGuard) MaxDuration(engine.Extension) time.Duration { return 0 }
 
 func (g *limitGuard) MaxInternalDuration(engine.Extension) time.Duration { return 0 }

@@ -21,6 +21,15 @@ type testGuard struct {
 	internal time.Duration
 	// live is what the last Admit got.
 	live []LiveOutside
+	// ended are the calls OutsideEnded got, by who they counted for.
+	ended map[string][]LiveOutside
+}
+
+func (g *testGuard) OutsideEnded(_, key string, call LiveOutside) {
+	if g.ended == nil {
+		g.ended = map[string][]LiveOutside{}
+	}
+	g.ended[key] = append(g.ended[key], call)
 }
 
 func (g *testGuard) CountryAllowed(u Extension, e164 string) bool {
@@ -288,6 +297,31 @@ func TestTheCallGuardSeesTheTalkOfLiveCalls(t *testing.T) {
 	h.settle()
 	if len(g.live) != 1 || g.live[0].Number != "+494066969100" || g.live[0].Talk < 9*time.Minute || g.live[0].Talk > 10*time.Minute {
 		t.Fatalf("the guard got %+v", g.live)
+	}
+}
+
+// The guard hears of an answered outside call the moment it ends, so its
+// minutes count before the journal is read again (#2582). A call nobody
+// answered and an emergency call are not among them.
+func TestTheCallGuardHearsOfAnOutsideCallThatEnded(t *testing.T) {
+	g := &testGuard{}
+	h := newRoutingHarness(t, func(r *Routing) { r.Guard = g })
+	h.carrierA.SetNumber("+494066969100", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("040 66969100")
+	h.advance(6 * time.Minute)
+	if len(g.ended) != 0 {
+		t.Fatalf("while the call is up the guard got %+v", g.ended)
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.a1.Dial("112")
+	h.advance(time.Minute)
+	h.a1.HangUp()
+	h.settle()
+	got := g.ended[h.alice.ID]
+	if len(g.ended) != 1 || len(got) != 1 || got[0].Number != "+494066969100" || got[0].StartedAt.IsZero() ||
+		got[0].Talk < 5*time.Minute || got[0].Talk > 6*time.Minute {
+		t.Fatalf("the guard got %+v", g.ended)
 	}
 }
 

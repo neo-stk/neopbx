@@ -104,12 +104,15 @@ func (s *Service) SetPictures(p *pictures.Service) { s.pictures = p }
 
 // takePicture takes the person's picture beside the sign-in: the
 // provider's claim through ssrfguard with the provider's allowed
-// networks, or the directory's photo.
+// networks, or the directory's photo. A provider's picture goes when the
+// provider no longer names one (#1147).
 func (s *Service) takePicture(a authn.Account, p Person, networks []string, providerURLs ...string) {
 	if s.pictures == nil || a.ID == 0 {
 		return
 	}
 	switch {
+	case p.Source == authn.SourceOIDC && p.NoPicture:
+		s.pictures.Drop(a.ID, pictures.SourceProvider)
 	case p.Source == authn.SourceOIDC && p.Picture != "":
 		nets, _ := ssrfguard.ParseNetworks(networks)
 		f := pictures.Fetcher{Policy: ssrfguard.Policy{Allowed: nets}}
@@ -164,16 +167,24 @@ func (s *Service) Housekeeping(h *housekeeping.Service) {
 }
 
 // RunEntryChecks asks the directory for the entries of the directory
-// accounts every EntryInterval (CheckEntries).
+// accounts every EntryInterval (CheckEntries), and for their photos every
+// PhotoInterval (RefreshPhotos).
 func (s *Service) RunEntryChecks(ctx context.Context) {
 	t := time.NewTicker(EntryInterval)
 	defer t.Stop()
+	var photos time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 			got, err := CheckEntries(ctx, s.db, s.sealer, s.now())
+			if err == nil && s.now().Sub(photos) >= PhotoInterval {
+				photos = s.now()
+				if perr := RefreshPhotos(ctx, s.db, s.sealer, s.pictures, got); perr != nil {
+					s.log("WARN: directory photos: %v", perr)
+				}
+			}
 			jobs.Ran(ctx, err)
 			switch {
 			case err != nil:

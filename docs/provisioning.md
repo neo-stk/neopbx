@@ -61,7 +61,10 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    who saves it sees, in the phone's company; any other number is refused with `key_target_hidden`,
    the same answer for a number that is no extension (#2557). A key answered without its number
    comes back empty and keeps it. The audit entry `phone.updated` names the changed key positions,
-   not their targets.
+   not their targets. When the phone gets another device, or its extension or a key's target moves
+   to another department, the keys to an extension of another company go empty in their place, as
+   device keys do; `positions_emptied` of `phone.updated` names them, and the phone is told to fetch
+   its files again (#2576). In one company nothing is emptied.
 3. **Catalog** (`catalog.go`) reads `vendors/*/vendor.json`: the vendor's documents, its maps from
    generic values to its own (languages, tones, time zones, codecs), its redirect service, its
    certificate authority, and its models with their capabilities: lines, keys on the phone,
@@ -761,7 +764,7 @@ Chinese) and no auto answer per account; its firmware line is `85-dect`. The mul
 systems work differently (#1279).
 
 The Snom M300, M400, M700 and M900 hold one account per handset: account N on handset N
-(`subscr_sip_hs_idx`), all on one SIP server, and the M300 also gets handset N's bit in
+(`subscr_sip_hs_idx`), and the M300 also gets handset N's bit in
 `subscr_sip_ua_subscribed_hs`. Every account without a handset is written off with its login,
 name and password emptied, because a base keeps any setting a file leaves out. Every account's
 forwarding, dial-out PIN, preferred outgoing identity and shared-line flag go back to the guide's
@@ -771,6 +774,16 @@ so a slot takes the next handset paired on the base. The M300 and M400 pair 20 h
 and M900 are multicell systems with up to 1000 handsets in the guide's settings (the M900 datasheet
 names 4,000 with a later firmware, #1225): register the primary base, whose file carries every handset's
 login. Secondary bases and repeaters stay set up on the bases (#1224).
+
+A handset's device has an endpoint of its own in Asterisk, and the file says for each handset what
+that endpoint does: its transport, SRTP and codecs (`Line.Media`, set where they differ from the
+base's own device, #2574, #2602). The W70B and the DP755 take them per account. A Snom base takes them
+per SIP server, up to ten: the first is the base's, and each other set of the three gets one more,
+which the handsets that share it use. The DP750 and DP752 have one SIP setting for every handset:
+the file lists the codecs of all of them, the base's own first, so each handset finds one its
+endpoint takes. An existing device given to a handset there moves to the base's transport
+(`device.updated` with the reason `handset_set`). When a handset's device later gets another
+transport or SRTP setting than the base's, the file's preview warns and names the handset.
 
 | Rule | Where |
 |---|---|

@@ -18,17 +18,33 @@ import (
 // returns the devices it took off, so calling gives them new SIP
 // passwords: the base holds the old ones (#1246), and the bases it took
 // them off, so the server tells them to fetch their files (#1382).
-func init() { calling.RegisterMoveHook(dropHandsetsAcross) }
+//
+// The phones' own keys across companies go empty in the same step
+// (keys_move.go).
+func init() { calling.RegisterMoveHook(extensionMoved) }
 
-func dropHandsetsAcross(ctx context.Context, tx *store.Tx, d calling.Destination, dept int64) (calling.MoveEffect, error) {
-	var none calling.MoveEffect
+func extensionMoved(ctx context.Context, tx *store.Tx, d calling.Destination, dept int64) (calling.MoveEffect, error) {
 	if d.Kind != calling.KindExtension {
-		return none, nil
+		return calling.MoveEffect{}, nil
 	}
 	ext, err := strconv.ParseInt(d.ID, 10, 64)
 	if err != nil {
-		return none, nil
+		return calling.MoveEffect{}, nil
 	}
+	// One version for both, which the server compares before it tells a
+	// phone (calling.MovedPhone)
+	version := time.Now().UTC().Truncate(time.Millisecond)
+	keys, err := emptyKeysAcross(ctx, tx, ext, dept, version)
+	if err != nil {
+		return calling.MoveEffect{}, err
+	}
+	e, err := dropHandsetsAcross(ctx, tx, ext, dept, version)
+	e.PhoneKeys = keys
+	return e, err
+}
+
+func dropHandsetsAcross(ctx context.Context, tx *store.Tx, ext, dept int64, version time.Time) (calling.MoveEffect, error) {
+	var none calling.MoveEffect
 	// The department of a device as it is after the move: the moved
 	// extension's devices are in dept already, before calling writes the
 	// extension's own row
@@ -36,7 +52,6 @@ func dropHandsetsAcross(ctx context.Context, tx *store.Tx, d calling.Destination
 		return `(SELECT CASE WHEN dv.extension_id = ? THEN ? ELSE ex.department_id END
 			FROM devices dv JOIN extensions ex ON ex.id = dv.extension_id WHERE dv.id = ` + device + `)`
 	}
-	version := time.Now().UTC().Truncate(time.Millisecond)
 	res, err := tx.Exec(ctx, `UPDATE phones SET updated_at = ? WHERE id IN (
 			SELECT h.phone_id FROM phone_handsets h JOIN phones p ON p.id = h.phone_id
 			WHERE (h.device_id IN (SELECT id FROM devices WHERE extension_id = ?) OR p.device_id IN (SELECT id FROM devices WHERE extension_id = ?))

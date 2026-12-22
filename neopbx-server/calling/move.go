@@ -71,6 +71,17 @@ type MoveEffect struct {
 	// LeftKeyDevices are the devices those keys were on: their phones
 	// are told to fetch their files again.
 	LeftKeyDevices []int64
+	// PhoneKeys are the phones whose own blf and intercom keys to another
+	// company a hook emptied (#2576).
+	PhoneKeys []EmptiedPhoneKeys
+}
+
+// EmptiedPhoneKeys are the positions of a phone's own keys a move emptied,
+// and the phone's department after it.
+type EmptiedPhoneKeys struct {
+	PhoneID      string
+	DepartmentID int64
+	Positions    []int
 }
 
 // RemovedDevice is a device UpdateExtension removed, for the audit.
@@ -109,6 +120,7 @@ func moved(ctx context.Context, tx *store.Tx, d Destination, dept int64) (MoveEf
 		}
 		all.Devices = append(all.Devices, e.Devices...)
 		all.Phones = append(all.Phones, e.Phones...)
+		all.PhoneKeys = append(all.PhoneKeys, e.PhoneKeys...)
 	}
 	slices.Sort(all.Devices)
 	all.Devices = slices.Compact(all.Devices)

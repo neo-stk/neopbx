@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -64,6 +65,9 @@ type Conn struct {
 	out        chan outgoing
 	maxPayload int64
 	protocol   string
+
+	// silent is set when Heartbeat gave up on the peer
+	silent atomic.Bool
 
 	mu      sync.Mutex
 	closing bool
@@ -354,6 +358,10 @@ func (c *Conn) KeepAlive(interval time.Duration) { c.ping(interval, false) }
 // meanwhile, since the answers arrive through Read.
 func (c *Conn) Heartbeat(interval time.Duration) { c.ping(interval, true) }
 
+// HeartbeatLost reports whether Heartbeat dropped the connection: the
+// peer went quiet, it did not leave.
+func (c *Conn) HeartbeatLost() bool { return c.silent.Load() }
+
 func (c *Conn) ping(interval time.Duration, drop bool) {
 	c.wg.Add(1)
 	go func() {
@@ -374,6 +382,7 @@ func (c *Conn) ping(interval time.Duration, drop bool) {
 					return
 				default:
 					if missed++; drop && missed >= 2 {
+						c.silent.Store(true)
 						c.CloseNow()
 						return
 					}

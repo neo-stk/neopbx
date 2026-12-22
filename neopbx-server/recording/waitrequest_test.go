@@ -26,6 +26,7 @@ type limitGuard struct {
 
 func (g limitGuard) CountryAllowed(engine.Extension, string) bool                { return true }
 func (g limitGuard) Admit(engine.Extension, string, []engine.LiveOutside) string { return g.refuse }
+func (g limitGuard) OutsideEnded(string, string, engine.LiveOutside)             {}
 func (g limitGuard) MaxDuration(engine.Extension) time.Duration                  { return g.max }
 func (g limitGuard) MaxInternalDuration(engine.Extension) time.Duration          { return 0 }
 

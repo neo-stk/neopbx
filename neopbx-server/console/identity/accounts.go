@@ -43,6 +43,9 @@ type Person struct {
 	// the sign-in (console/pictures).
 	Picture string
 	Photo   []byte
+	// NoPicture is set when the provider said everything it has of the
+	// person and named no picture (#1147).
+	NoPicture bool
 	// Matches reports whether a group map entry names one of the person's
 	// groups.
 	Matches func(group string) bool

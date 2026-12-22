@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/examplenumbers"
@@ -27,6 +28,19 @@ var phoneNumber = regexp.MustCompile(`(?:\+|%2[Bb])[1-9](?:(?: ?\(0\) ?|[ /()-])
 // code without a plus, where it stands alone in a string or a SIP URI.
 // Other digits that begin with 49 are too often something else.
 var withoutPlus = regexp.MustCompile("(?:sip:|[\"'`])(49[1-9][0-9]{8,11})[\"'`@%]")
+
+// northAmerican finds a number of the North American plan written the
+// national way, set apart as area code, exchange and line (#2607).
+var northAmerican = regexp.MustCompile(`(?:\([2-9][0-9]{2}\) ?|[2-9][0-9]{2}[ .-])[2-9][0-9]{2}[ .-][0-9]{4}`)
+
+// withCountryCode is a North American number after its country code.
+var withCountryCode = regexp.MustCompile(`^1(?:[2-9][0-9]{2}){2}[0-9]{4}$`)
+
+// numberField finds a quoted run of digits that begins with neither a plus
+// nor a 0 where a phone number stands: in a field, or as the argument,
+// whose name says so. Elsewhere such digits are ids, times and amounts.
+var numberField = regexp.MustCompile("(?i)(?:number|phone|mobile|caller_?id|callee|caller|dialled|e164|did|fax|tel|from|to)" +
+	"[\"'`]?[ \t]*(?::=|[:=(,])[ \t]*[\"'`]([1-9][0-9]{7,14})[\"'`]")
 
 // The digits that count: shorter runs are short codes, years, offsets and
 // the like, longer ones lists and counters.
@@ -148,7 +162,49 @@ func (c *numberChecker) findings(line string) []string {
 			found = append(found, m[1])
 		}
 	}
+	for _, at := range northAmerican.FindAllStringIndex(line, -1) {
+		raw := line[at[0]:at[1]]
+		// Next to more digits or letters it is part of something longer: a
+		// row of figures, a number the patterns above read, an identifier
+		if partOfMore(line, at[0], -1) || partOfMore(line, at[1]-1, 1) || c.allowed("1"+onlyDigits(raw)) {
+			continue
+		}
+		found = append(found, raw)
+	}
+	for _, m := range numberField.FindAllStringSubmatch(line, -1) {
+		if !c.allowedUnmarked(m[1]) && !slices.Contains(found, m[1]) {
+			found = append(found, m[1])
+		}
+	}
 	return found
+}
+
+// partOfMore reports whether what is at i in the line goes on in the
+// direction step: directly, or after one separator with a digit.
+func partOfMore(line string, i, step int) bool {
+	at := func(n int) byte {
+		if n < 0 || n >= len(line) {
+			return ' '
+		}
+		return line[n]
+	}
+	next, after := at(i+step), at(i+2*step)
+	return isWordByte(next) || strings.IndexByte(" .-/", next) >= 0 && after >= '0' && after <= '9'
+}
+
+// allowedUnmarked is whether digits without a plus or a leading 0 may stand
+// as a phone number: with their country code, as a North American number,
+// as a national one that lost its 0, or as a line in Berlin. One digit
+// repeated and digits that count up are placeholders.
+func (c *numberChecker) allowedUnmarked(digits string) bool {
+	if strings.Trim(digits, digits[:1]) == "" || strings.HasPrefix("123456789", digits) {
+		return true
+	}
+	if withCountryCode.MatchString(digits) {
+		// Not a national number of another country that lost its 0
+		return c.allowed(digits)
+	}
+	return c.allowed(digits) || c.allowed("1"+digits) || c.allowedNational("0"+digits) || c.allowed("4930"+digits)
 }
 
 // enoughDigits is a quick first look: whether the line has as many digits
@@ -162,7 +218,7 @@ func enoughDigits(line string) bool {
 			if n++; n >= minDigits {
 				return true
 			}
-		case b != ' ' && b != '-' && b != '/' && b != '(' && b != ')':
+		case b != ' ' && b != '-' && b != '/' && b != '(' && b != ')' && b != '.':
 			n = 0
 		}
 	}

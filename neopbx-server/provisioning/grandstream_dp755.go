@@ -126,7 +126,7 @@ func (c *grandstreamConfig) dp755(m *Model, p *Profile, codecs []string, warn fu
 			warn("line %d: set auto answer on the handset", i+1)
 		}
 	}
-	c.numberedAccounts(&q, codecs, dp755Accounts[:min(m.Lines, len(dp755Accounts))], warn)
+	c.numberedAccounts(m, &q, codecs, dp755Accounts[:min(m.Lines, len(dp755Accounts))], warn)
 	for a := range min(m.Lines, len(dp755Accounts)) {
 		for i, param := range dp755AccountReset[a] {
 			c.number(param, dp755ResetValues[i])

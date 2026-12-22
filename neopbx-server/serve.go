@@ -392,7 +392,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	registry.Add("listen-in audit", sup.Run)
 	registry.Add("queue live push", func(ctx context.Context) { supervisor.PushQueues(ctx, db, bus) })
 	hub := live.NewHub(live.Options{Bus: bus, Lookup: feats.liveLookup(calls.Directory())})
-	seedLiveTrunks(ctx, db, hub)
+	seedLiveTrunks(ctx, db, hub, time.Now())
 	registry.Add("live state", hub.Run)
 	// The web caller's push tells a browser without an open tab that a
 	// call rings for its person (docs/web-push.md).

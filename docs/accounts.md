@@ -516,7 +516,10 @@ A person's picture comes from one of four places. Their own upload on their prof
 the others until they remove it; an admin who may edit the account (`account.edit`) can set or
 remove it on the person's page, and that counts as the person's own. Without one, the picture
 comes from the sign-in provider's `picture` claim or the directory entry's photo
-(`thumbnailPhoto`, else `jpegPhoto`) at each sign-in ([identity.md](identity.md)).
+(`thumbnailPhoto`, else `jpegPhoto`) at each sign-in ([identity.md](identity.md)). The job
+"directory entries" also reads the directory's photos every six hours, so a photo changed or removed
+there changes here without a sign-in. With a direct bind it removes none, since the server may see
+less than the person does.
 
 The server never hands on a file it was given and never sends a viewer to the provider. It
 decodes the image (JPEG, PNG, WebP, or the first frame of a GIF; SVG and everything else is
@@ -525,7 +528,8 @@ again at 96 and up to 512 pixels: JPEG, or PNG when the picture has transparent 
 (EXIF, GPS, comments) and anything else hidden in the file is gone. An upload may have 8 MiB; a
 picture from the provider or the directory 2 MiB; neither more than 10,000 pixels on a side or
 24 million pixels, nor a progressive JPEG of more than 64 scans. The server decodes two pictures
-at a time; others wait for their turn. The copy lives in the database (`account_pictures`), so
+at a time; others wait for their turn. One person can upload ten a minute, for themselves and for
+others together (429 `avatar_rate_limited`). The copy lives in the database (`account_pictures`), so
 a backup holds it and a restore brings it back, and it goes when the account is deleted.
 
 **From the provider**: a claim that is a `data:` address of a PNG, JPEG, WebP or GIF is decoded
@@ -537,7 +541,9 @@ host does not answer, the person keeps the picture they had and the next sign-in
 picture refused for what it is (SVG, a broken file) is not read again until the claim changes.
 The server remembers a hash of the last claim and of the last directory photo it saw: the same
 one is not fetched again, also not after the person removed the picture. A new one is taken
-unless the person has their own.
+unless the person has their own. When a sign-in brings no `picture` claim although the provider's
+userinfo endpoint answered, the provider's picture is removed; the person's own stays. Without a
+userinfo endpoint the picture stays, since the claim may only be missing from the ID token.
 
 **Who sees it**: anyone who sees the person's name in a directory. That is the person; the
 members of the departments the team chat reaches (their own, those `presence.view` reaches, and

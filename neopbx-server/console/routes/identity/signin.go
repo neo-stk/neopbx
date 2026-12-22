@@ -336,11 +336,17 @@ func (h *handlers) stepUp(w http.ResponseWriter, r *http.Request) {
 
 // withQuery adds name=value to a path.
 func withQuery(path, name, value string) string {
+	// The query goes before a fragment, which the console would else read
+	// it as a part of
+	path, fragment, found := strings.Cut(path, "#")
+	if found {
+		fragment = "#" + fragment
+	}
 	sep := "?"
 	if strings.Contains(path, "?") {
 		sep = "&"
 	}
-	return path + sep + name + "=" + url.QueryEscape(value)
+	return path + sep + name + "=" + url.QueryEscape(value) + fragment
 }
 
 // callback takes the provider's answer. It works only in the browser

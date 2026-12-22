@@ -1579,6 +1579,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	}
 	c.endCause = cause
 	c.cleanup()
+	c.outsideEnded()
 	c.save()
 	c.publish(LiveCallEnded)
 	c.runOnEnd()

@@ -282,6 +282,17 @@ func LastTrunkStates(ctx context.Context, q store.Querier) (map[string]live.Trun
 	return out, nil
 }
 
+// StoppedAt is when the last server that ran stopped, by the event log:
+// until then the server saw what its lines did. false when the log does
+// not say, as after a crash or before the first start.
+func StoppedAt(ctx context.Context, q store.Querier) (time.Time, bool, error) {
+	last, _, err := List(ctx, q, Filter{Codes: []string{CodeServerStarted, CodeServerStopped}}, 1, 0)
+	if err != nil || len(last) == 0 || last[0].Code != CodeServerStopped {
+		return time.Time{}, false, err
+	}
+	return last[0].At.Time, true, nil
+}
+
 // Purge deletes every event and answers how many there were.
 func Purge(ctx context.Context, q store.Querier) (int64, error) {
 	res, err := q.Exec(ctx, `DELETE FROM event_log`)

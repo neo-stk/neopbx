@@ -45,23 +45,27 @@
   </global>
   <server>
     <!-- One SIP server for every handset: user_outbound carries the port -->
-    <srv_sip_server_alias idx="1">NeoPBX</srv_sip_server_alias>
-    <user_host idx="1">{{x .Server.Host}}</user_host>
-    <user_outbound idx="1">{{x .Outbound}}</user_outbound>
-    <srv_sip_transport idx="1">{{.Transport}}</srv_sip_transport>
-    <user_expiry idx="1">{{.Server.RegisterSeconds}}</user_expiry>
-    <user_srtp idx="1">{{.SRTP}}</user_srtp>
-    <srv_srtp_auth idx="1">{{.SRTP}}</srv_srtp_auth>
-    <codec_priority_list idx="1">{{x .Codecs}}</codec_priority_list>
-    <user_dtmf_info idx="1">off</user_dtmf_info>
+{{- range .Servers}}{{if gt .N 1}}
+    <!-- The same server for handsets whose device has another transport, SRTP or codecs -->
+{{- end}}
+    <srv_sip_server_alias idx="{{.N}}">NeoPBX{{if gt .N 1}} {{.N}}{{end}}</srv_sip_server_alias>
+    <user_host idx="{{.N}}">{{x $.Server.Host}}</user_host>
+    <user_outbound idx="{{.N}}">{{x .Outbound}}</user_outbound>
+    <srv_sip_transport idx="{{.N}}">{{.Transport}}</srv_sip_transport>
+    <user_expiry idx="{{.N}}">{{$.Server.RegisterSeconds}}</user_expiry>
+    <user_srtp idx="{{.N}}">{{.SRTP}}</user_srtp>
+    <srv_srtp_auth idx="{{.N}}">{{.SRTP}}</srv_srtp_auth>
+    <codec_priority_list idx="{{.N}}">{{x .Codecs}}</codec_priority_list>
+    <user_dtmf_info idx="{{.N}}">off</user_dtmf_info>
+{{- end}}
   </server>
   <extension>
     <!-- Every account's forwarding, dial-out PIN, preferred identity and shared line are written:
          set by hand on the base, they would carry over to whoever gets the handset next -->
 {{- range .Accounts}}
-    <!-- Handset {{.Slot}}: account {{.Slot}} on server 1 -->
+    <!-- Handset {{.Slot}}: account {{.Slot}} on server {{.Server}} -->
     <subscr_sip_hs_idx idx="{{.Slot}}">{{.Slot}}</subscr_sip_hs_idx>
-    <subscr_sip_ua_data_server_id idx="{{.Slot}}">1</subscr_sip_ua_data_server_id>
+    <subscr_sip_ua_data_server_id idx="{{.Slot}}">{{.Server}}</subscr_sip_ua_data_server_id>
 {{- if $.SubscribedHS}}
     <subscr_sip_ua_subscribed_hs idx="{{.Slot}}">{{.Bit}}</subscr_sip_ua_subscribed_hs>
 {{- end}}

@@ -109,3 +109,56 @@ func TestLiveCallsCountAgainstTheDailyMinutes(t *testing.T) {
 		}
 	})
 }
+
+// A call counts toward the minutes of the day from the moment it ends,
+// once: before the journal is read again, and after (#2582).
+func TestACallThatJustEndedCountsAgainstTheDailyMinutes(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		now := clk.Now()
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			return SaveServerLimits(ctx, tx, now, Limits{DailyMobileMinutes: 10})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		g := NewCallLimits(db, clk.Now, nil)
+		refresh := func() {
+			if err := g.Refresh(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		refresh()
+		lena, ben := engine.Extension{ID: "lena"}, engine.Extension{ID: "ben"}
+		start := now.Add(-time.Hour)
+		used := func(what string, want int64) {
+			t.Helper()
+			if got := g.Used("lena")[ClassMobile]; got != want {
+				t.Errorf("%s: used %d minutes, want %d", what, got, want)
+			}
+		}
+		g.OutsideEnded("c1", "lena", engine.LiveOutside{Number: "+491713920000", StartedAt: start, Talk: 6 * time.Minute})
+		used("just ended", 6)
+		refresh()
+		used("read before the journal wrote it", 6)
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			return calling.WriteCalls(ctx, tx, []engine.CallRecord{{ID: "c1", Direction: engine.DirectionOutbound, TrunkID: "1",
+				StartedAt: start, AnsweredAt: start.Add(time.Second), EndedAt: start.Add(time.Second + 6*time.Minute),
+				Outcome: engine.OutcomeAnswered, EndedBy: engine.EndedByCaller, Cause: asterisk.CauseNormal,
+				From:       engine.Party{ExtensionID: "lena", Extension: "201", Name: "Lena"},
+				To:         engine.Party{Number: "+491713920000", TrunkID: "1"},
+				OutsideFor: "lena", OutsideNumber: "+491713920000"}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		refresh()
+		used("in the journal", 6)
+		g.OutsideEnded("c2", "lena", engine.LiveOutside{Number: "+491713920000", StartedAt: start, Talk: 4 * time.Minute})
+		if got := g.Admit(lena, "+491713920001", nil); got != engine.GuardDailyMinutes {
+			t.Errorf("10 of 10 minutes used: %q", got)
+		}
+		if got := g.Admit(ben, "+491713920001", nil); got != "" {
+			t.Errorf("ben used none: %q", got)
+		}
+	})
+}

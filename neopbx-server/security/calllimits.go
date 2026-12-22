@@ -200,6 +200,17 @@ type CallLimits struct {
 
 	snap atomic.Pointer[limitsSnapshot]
 	mu   sync.Mutex
+
+	// ended are the calls that ended and that the reading's journal does
+	// not hold yet, by call. endedMu is held while a reading replaces the
+	// last one, so a call is never counted twice or not at all (#2582).
+	endedMu sync.Mutex
+	ended   map[string]endedOutside
+}
+
+type endedOutside struct {
+	key  string
+	call engine.LiveOutside
 }
 
 type limitsSnapshot struct {
@@ -218,7 +229,7 @@ func NewCallLimits(db *store.DB, now func() time.Time, zone func() *time.Locatio
 	if now == nil {
 		now = time.Now
 	}
-	c := &CallLimits{db: db, now: now, Zone: zone}
+	c := &CallLimits{db: db, now: now, Zone: zone, ended: map[string]endedOutside{}}
 	c.snap.Store(&limitsSnapshot{server: Limits{AllowedCountries: []string{}}, depts: map[string]DepartmentLimits{}, used: map[string]map[string]int64{}})
 	return c
 }
@@ -279,10 +290,11 @@ func (c *CallLimits) AllowedCountries(departmentID string) []string {
 }
 
 // Admit implements engine.CallGuard.
-// The minutes of the day are the journal's calls that ended plus the talk
-// so far of the live calls of the same class that started today (#407).
+// The minutes of the day are the journal's calls that ended, those that
+// ended since the journal was read (#2582), and the talk so far of the
+// live calls of the same class that started today (#407).
 func (c *CallLimits) Admit(u engine.Extension, e164 string, live []engine.LiveOutside) string {
-	s := c.snap.Load()
+	s, ended := c.reading(u.ID)
 	l := c.limitsOf(s, u.DepartmentID)
 	if l.MaxOutboundCalls > 0 && len(live) >= l.MaxOutboundCalls {
 		return engine.GuardTooManyCalls
@@ -297,7 +309,7 @@ func (c *CallLimits) Admit(u engine.Extension, e164 string, live []engine.LiveOu
 	if s.day == today {
 		used = s.used[u.ID][class]
 	}
-	for _, o := range live {
+	for _, o := range append(ended, live...) {
 		if o.Talk > 0 && c.dayOf(o.StartedAt) == today && Class(s.plan, o.Number) == class {
 			used += o.Talk.Milliseconds()
 		}
@@ -306,6 +318,26 @@ func (c *CallLimits) Admit(u engine.Extension, e164 string, live []engine.LiveOu
 		return engine.GuardDailyMinutes
 	}
 	return ""
+}
+
+// OutsideEnded implements engine.CallGuard.
+func (c *CallLimits) OutsideEnded(callID, key string, call engine.LiveOutside) {
+	c.endedMu.Lock()
+	defer c.endedMu.Unlock()
+	c.ended[callID] = endedOutside{key: key, call: call}
+}
+
+// reading is the last reading with the calls of key that ended since.
+func (c *CallLimits) reading(key string) (*limitsSnapshot, []engine.LiveOutside) {
+	c.endedMu.Lock()
+	defer c.endedMu.Unlock()
+	var ended []engine.LiveOutside
+	for _, e := range c.ended {
+		if e.key == key {
+			ended = append(ended, e.call)
+		}
+	}
+	return c.snap.Load(), ended
 }
 
 // MaxDuration implements engine.CallGuard.
@@ -485,18 +517,20 @@ func (c *CallLimits) Refresh(ctx context.Context) error {
 	// extension that dialled, transferred or forwarded it, or the
 	// department of a DID or rule that points outside (#461). The talk
 	// with the emergency service counts toward no daily minutes.
-	rows, err := c.db.Query(ctx, `SELECT outside_for, outside_number, talk_ms - emergency_ms FROM calls
+	rows, err := c.db.Query(ctx, `SELECT id, outside_for, outside_number, talk_ms - emergency_ms FROM calls
 		WHERE outside_for <> '' AND talk_ms > emergency_ms AND started_at >= ?`, store.TimeValue(start))
 	if err != nil {
 		return err
 	}
+	read := map[string]bool{}
 	for rows.Next() {
-		var ext, number string
+		var id, ext, number string
 		var ms int64
-		if err := rows.Scan(&ext, &number, &ms); err != nil {
+		if err := rows.Scan(&id, &ext, &number, &ms); err != nil {
 			rows.Close()
 			return err
 		}
+		read[id] = true
 		if used[ext] == nil {
 			used[ext] = map[string]int64{}
 		}
@@ -510,19 +544,35 @@ func (c *CallLimits) Refresh(ctx context.Context) error {
 	for _, dl := range depts {
 		s.depts[dl.DepartmentID] = dl
 	}
+	c.endedMu.Lock()
+	defer c.endedMu.Unlock()
+	for id, e := range c.ended {
+		if read[id] || c.dayOf(e.call.StartedAt) != day {
+			delete(c.ended, id)
+		}
+	}
 	c.snap.Store(s)
 	return nil
 }
 
-// Used returns the minutes an extension spent today per class, from the
-// last reading.
+// Used returns the minutes an extension spent today per class with calls
+// that ended.
 func (c *CallLimits) Used(extensionID string) map[string]int64 {
-	s := c.snap.Load()
-	out := map[string]int64{ClassNational: 0, ClassMobile: 0, ClassInternational: 0}
-	if s.day != c.dayOf(c.now()) {
-		return out
+	s, ended := c.reading(extensionID)
+	today := c.dayOf(c.now())
+	ms := map[string]int64{}
+	if s.day == today {
+		for k, v := range s.used[extensionID] {
+			ms[k] = v
+		}
 	}
-	for k, v := range s.used[extensionID] {
+	for _, o := range ended {
+		if c.dayOf(o.StartedAt) == today {
+			ms[Class(s.plan, o.Number)] += o.Talk.Milliseconds()
+		}
+	}
+	out := map[string]int64{ClassNational: 0, ClassMobile: 0, ClassInternational: 0}
+	for k, v := range ms {
 		out[k] = v / 60000
 	}
 	return out

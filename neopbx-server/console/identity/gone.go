@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 )
@@ -141,6 +142,14 @@ type Checked struct {
 	// Held is set when the directory said of too many entries at once
 	// that they are gone, and nothing was disabled.
 	Held bool
+	// here are the active accounts whose entry is there, for their photos
+	// (RefreshPhotos).
+	here []hereEntry
+}
+
+type hereEntry struct {
+	account int64
+	entry   ldap.EntryRef
 }
 
 // tooMany says whether gone of active entries at once looks like a fault
@@ -325,6 +334,9 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		reason, isGone := goneState(ans.State)
 		switch {
 		case ans.State == ldap.EntryHere:
+			if a.active {
+				out.here = append(out.here, hereEntry{account: a.id, entry: ldap.EntryRef{DN: ans.DN, ID: ans.ID, Name: a.name}})
+			}
 			var back bool
 			if back, err = entryBack(ctx, db, a, actor, now); err == nil && back {
 				out.Enabled = append(out.Enabled, a.name)
@@ -380,6 +392,45 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		}
 	}
 	return out, nil
+}
+
+// PhotoInterval is how often the job reads the photos of the entries: they
+// change rarely, and are far larger than what the check asks for.
+const PhotoInterval = 6 * time.Hour
+
+// RefreshPhotos takes the directory photos that changed since they were
+// last seen, for the accounts whose entry a check found, so that a person
+// who does not sign in with the password for weeks has the new one too
+// (#1100). A photo removed in the directory goes here as well.
+func RefreshPhotos(ctx context.Context, db *store.DB, sealer *auth.Sealer, pics *pictures.Service, got Checked) error {
+	if pics == nil || len(got.here) == 0 {
+		return nil
+	}
+	if on, err := pictures.FromSignIn(ctx, db); err != nil || !on {
+		return err
+	}
+	set, err := LoadDirectory(ctx, db)
+	if err != nil {
+		return err
+	}
+	cfg, err := LDAPConfigOf(sealer, set)
+	if err != nil {
+		return err
+	}
+	refs := make([]ldap.EntryRef, len(got.here))
+	for i, h := range got.here {
+		refs[i] = h.entry
+	}
+	return ldap.Photos(ctx, cfg, Dialer(set), refs, func(i int, photo []byte) {
+		switch {
+		case len(photo) > 0:
+			pics.TakeNow(ctx, got.here[i].account, pictures.SourceDirectory, photo)
+		case cfg.DirectBindDN == "":
+			// With a direct bind the sign-in reads the photo as the person;
+			// what the job may not see is not gone
+			pics.Drop(got.here[i].account, pictures.SourceDirectory)
+		}
+	})
 }
 
 // askEntries asks the directory for the entries of the accounts.

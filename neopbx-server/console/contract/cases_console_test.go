@@ -75,6 +75,8 @@ func init() {
 		contract.Case{Name: "boot-script", Path: "/console-boot.js", Roles: contract.Roles("signed-out", "owner"), Volatile: []string{"$"}},
 		contract.Case{Name: "branding-css", Path: "/css/branding.css", Roles: contract.Roles("signed-out", "owner")},
 		contract.Case{Name: "favicon", Path: "/branding/favicon.svg", Roles: contract.Roles("signed-out", "owner")},
+		contract.Case{Name: "avatars-page", Path: "/api/users/avatars", Query: url.Values{"limit": {"1"}, "offset": {"1"}}},
+		contract.Case{Name: "user-sessions-page", Path: "/api/users/{me}/sessions", Query: url.Values{"limit": {"1"}, "offset": {"1000"}}, Volatile: []string{"data.total"}},
 	)
 }
 
