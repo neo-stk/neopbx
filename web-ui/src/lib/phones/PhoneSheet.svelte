@@ -148,7 +148,10 @@
 						? t('phones.vlan_invalid')
 						: undefined,
 				phonebook_hours:
-					carries.includes('phonebook') && v.phonebook_url.trim() && !wholeFrom(v.phonebook_hours, 1, 360)
+					carries.includes('phonebook') &&
+					v.phonebook_url.trim() &&
+					v.phonebook_hours !== ownSettingsOf(phone?.settings).phonebook_hours &&
+					!wholeFrom(v.phonebook_hours, 1, 360)
 						? t('phones.phonebook_refresh_invalid')
 						: undefined,
 				syslog_port:
