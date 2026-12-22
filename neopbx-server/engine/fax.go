@@ -660,6 +660,12 @@ func (a *faxSend) tryNext(c *Call) {
 		// channel the application made could not continue into the
 		// dialplan.
 		leg, err := c.dialTrunk(choice, false, &asterisk.DialplanTarget{Context: astconf.FaxSendContext, Extension: "s", Priority: 1}, a.vars)
+		if errors.Is(err, ErrLimited) {
+			// The limit is the sender's, whatever the line (#2753)
+			c.Logger().Warn("fax refused by a call limit", "err", err)
+			a.fail(c, OutcomeLimited, asterisk.CauseRejected)
+			return
+		}
 		if err != nil {
 			c.e.noteTrunkFailure(choice.TrunkID, "dial_failed")
 			if c.caller == nil {

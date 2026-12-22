@@ -2214,6 +2214,7 @@
       "queued_other": "Faks {count} halaman sedang dikirim.",
       "reason": {
         "busy": "Sibuk",
+        "call_limit": "Batas panggilan tercapai",
         "failed": "Gagal",
         "fax_failed": "Mesin faks tidak saling memahami",
         "hung_up": "Pihak lain menutup telepon",
@@ -4968,6 +4969,7 @@
       "barred": "Ekstensi ini tidak boleh menelepon nomor tersebut.",
       "blocked": "Nomor diblokir.",
       "busy": "Saluran sedang sibuk.",
+      "call_limit": "Batas panggilan ekstensi pengirim tercapai.",
       "cancelled": "Faks dibatalkan.",
       "document_error": "Dokumen faks tidak dapat dibaca.",
       "failed": "Faks gagal.",

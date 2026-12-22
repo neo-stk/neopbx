@@ -2214,6 +2214,7 @@
       "queued_other": "El fax de {count} páginas va en camino.",
       "reason": {
         "busy": "Ocupado",
+        "call_limit": "Límite de llamadas alcanzado",
         "failed": "Falló",
         "fax_failed": "Los faxes no se entendieron",
         "hung_up": "La otra parte colgó",
@@ -4968,6 +4969,7 @@
       "barred": "Esta extensión no puede llamar al número.",
       "blocked": "El número está bloqueado.",
       "busy": "La línea estaba ocupada.",
+      "call_limit": "Se ha alcanzado un límite de llamadas de la extensión del remitente.",
       "cancelled": "El fax se canceló.",
       "document_error": "No se pudo leer el documento del fax.",
       "failed": "El fax falló.",

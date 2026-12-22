@@ -11,6 +11,7 @@ export const ERROR_KEY: Readonly<Record<string, string>> = {
 	no_answer: 'fax.error.no_answer',
 	unavailable: 'fax.error.unavailable',
 	trunks_failed: 'fax.error.trunks_failed',
+	call_limit: 'fax.error.call_limit',
 	no_route: 'fax.error.no_route',
 	barred: 'fax.error.barred',
 	blocked: 'fax.error.blocked',

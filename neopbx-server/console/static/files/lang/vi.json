@@ -2214,6 +2214,7 @@
       "queued_other": "Fax {count} trang đang được gửi.",
       "reason": {
         "busy": "Bận",
+        "call_limit": "Đã đạt giới hạn cuộc gọi",
         "failed": "Thất bại",
         "fax_failed": "Các máy fax không hiểu nhau",
         "hung_up": "Bên kia đã gác máy",
@@ -4968,6 +4969,7 @@
       "barred": "Máy nhánh này không được phép gọi số đó.",
       "blocked": "Số đã bị chặn.",
       "busy": "Đường dây bận.",
+      "call_limit": "Máy nhánh của người gửi đã đạt giới hạn cuộc gọi.",
       "cancelled": "Bản fax đã bị hủy.",
       "document_error": "Không đọc được tài liệu fax.",
       "failed": "Bản fax bị lỗi.",

@@ -609,6 +609,7 @@ fax show` and `neopbx fax list` print next to the code.
 | `no_answer` | Nobody answered | yes |
 | `unavailable` | The number could not be reached | yes |
 | `trunks_failed` | No line could take the call | yes |
+| `call_limit` | A limit on the sender's outside calls refused it: too many at once, or the day's minutes are used up | yes |
 | `number_not_allowed` | The sender's outbound rules, barring, blocked or refused ranges refuse the number (`detail` names which: `BARRED`, `BLOCKED`, `REFUSED`) | no |
 | `number_unreachable` | No outbound rule covers the number, or it does not exist (`NO_ROUTE`, `UNKNOWN_NUMBER`) | no |
 | `recipient_emergency`, `recipient_internal` | An emergency number; an internal number that is no fax box | no |

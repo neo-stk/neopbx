@@ -2326,6 +2326,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get faxErrorBusy => 'Hat meşguldü.';
 
   @override
+  String get faxErrorCallLimit => 'Gönderenin dahilisinin bir arama sınırına ulaşıldı.';
+
+  @override
   String get faxErrorCancelled => 'Faks iptal edildi.';
 
   @override
@@ -2608,6 +2611,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Meşgul';
+
+  @override
+  String get faxReasonCallLimit => 'Arama sınırına ulaşıldı';
 
   @override
   String get faxReasonFailed => 'Başarısız';

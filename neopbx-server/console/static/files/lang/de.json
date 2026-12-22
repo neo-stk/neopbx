@@ -2214,6 +2214,7 @@
       "queued_other": "Das Fax mit {count} Seiten ist unterwegs.",
       "reason": {
         "busy": "Besetzt",
+        "call_limit": "Anruflimit erreicht",
         "failed": "Fehlgeschlagen",
         "fax_failed": "Die Faxgeräte haben sich nicht verstanden",
         "hung_up": "Die Gegenseite hat aufgelegt",
@@ -4968,6 +4969,7 @@
       "barred": "Diese Nebenstelle darf die Nummer nicht anrufen.",
       "blocked": "Die Nummer ist gesperrt.",
       "busy": "Die Leitung war besetzt.",
+      "call_limit": "Ein Anruflimit der Nebenstelle des Absenders ist erreicht.",
       "cancelled": "Das Fax wurde abgebrochen.",
       "document_error": "Das Faxdokument konnte nicht gelesen werden.",
       "failed": "Das Fax ist fehlgeschlagen.",

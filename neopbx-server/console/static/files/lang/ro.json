@@ -2214,6 +2214,7 @@
       "queued_other": "Faxul de {count} pagini e pe drum.",
       "reason": {
         "busy": "Ocupat",
+        "call_limit": "Limită de apeluri atinsă",
         "failed": "Eșuat",
         "fax_failed": "Faxurile nu s-au înțeles",
         "hung_up": "Cealaltă parte a închis",
@@ -4968,6 +4969,7 @@
       "barred": "Această extensie nu are voie să sune la număr.",
       "blocked": "Numărul este blocat.",
       "busy": "Linia era ocupată.",
+      "call_limit": "S-a atins o limită de apeluri a interiorului expeditorului.",
       "cancelled": "Faxul a fost anulat.",
       "document_error": "Documentul faxului nu a putut fi citit.",
       "failed": "Faxul a eșuat.",

@@ -2214,6 +2214,7 @@
       "queued_other": "Fax se stránkami ({count}) je na cestě.",
       "reason": {
         "busy": "Obsazeno",
+        "call_limit": "Dosažen limit hovorů",
         "failed": "Nezdařilo se",
         "fax_failed": "Faxy se nedorozuměly",
         "hung_up": "Druhá strana zavěsila",
@@ -4968,6 +4969,7 @@
       "barred": "Tato linka nesmí volat na toto číslo.",
       "blocked": "Číslo je blokované.",
       "busy": "Linka byla obsazená.",
+      "call_limit": "Bylo dosaženo limitu hovorů linky odesílatele.",
       "cancelled": "Fax byl zrušen.",
       "document_error": "Dokument faxu nešlo přečíst.",
       "failed": "Fax selhal.",

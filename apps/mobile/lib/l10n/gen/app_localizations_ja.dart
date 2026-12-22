@@ -2293,6 +2293,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get faxErrorBusy => '回線が話し中でした。';
 
   @override
+  String get faxErrorCallLimit => '送信者の内線の通話制限に達しました。';
+
+  @override
   String get faxErrorCancelled => 'ファクスはキャンセルされました。';
 
   @override
@@ -2575,6 +2578,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get faxReasonBusy => '話し中';
+
+  @override
+  String get faxReasonCallLimit => '通話制限に到達';
 
   @override
   String get faxReasonFailed => '失敗';

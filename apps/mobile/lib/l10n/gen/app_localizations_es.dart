@@ -2336,6 +2336,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get faxErrorBusy => 'La línea estaba ocupada.';
 
   @override
+  String get faxErrorCallLimit => 'Se ha alcanzado un límite de llamadas de la extensión del remitente.';
+
+  @override
   String get faxErrorCancelled => 'El fax se canceló.';
 
   @override
@@ -2618,6 +2621,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Ocupado';
+
+  @override
+  String get faxReasonCallLimit => 'Límite de llamadas alcanzado';
 
   @override
   String get faxReasonFailed => 'Falló';

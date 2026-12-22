@@ -2214,6 +2214,7 @@
       "queued_other": "A {count} oldalas fax úton van.",
       "reason": {
         "busy": "Foglalt",
+        "call_limit": "Híváskorlát elérve",
         "failed": "Sikertelen",
         "fax_failed": "A faxgépek nem értették egymást",
         "hung_up": "A másik fél letette",
@@ -4968,6 +4969,7 @@
       "barred": "Ez a mellék nem hívhatja ezt a számot.",
       "blocked": "A szám tiltva van.",
       "busy": "A vonal foglalt volt.",
+      "call_limit": "A feladó melléke elérte az egyik híváskorlátot.",
       "cancelled": "A faxot megszakították.",
       "document_error": "A fax dokumentumát nem lehetett beolvasni.",
       "failed": "A fax sikertelen volt.",

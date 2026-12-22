@@ -2214,6 +2214,7 @@
       "queued_other": "Il fax di {count} pagine è in viaggio.",
       "reason": {
         "busy": "Occupato",
+        "call_limit": "Limite di chiamate raggiunto",
         "failed": "Non riuscito",
         "fax_failed": "I fax non si sono capiti",
         "hung_up": "L'altra parte ha riagganciato",
@@ -4968,6 +4969,7 @@
       "barred": "Questo interno non può chiamare il numero.",
       "blocked": "Il numero è bloccato.",
       "busy": "La linea era occupata.",
+      "call_limit": "È stato raggiunto un limite di chiamate dell'interno del mittente.",
       "cancelled": "Il fax è stato annullato.",
       "document_error": "Non è stato possibile leggere il documento del fax.",
       "failed": "Il fax non è riuscito.",

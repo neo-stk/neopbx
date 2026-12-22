@@ -2214,6 +2214,7 @@
       "queued_other": "Le fax de {count} pages est en route.",
       "reason": {
         "busy": "Occupé",
+        "call_limit": "Limite d'appels atteinte",
         "failed": "Échec",
         "fax_failed": "Les télécopieurs ne se sont pas entendus",
         "hung_up": "L'autre partie a raccroché",
@@ -4968,6 +4969,7 @@
       "barred": "Ce poste ne peut pas appeler ce numéro.",
       "blocked": "Le numéro est bloqué.",
       "busy": "La ligne était occupée.",
+      "call_limit": "Une limite d'appels du poste de l'expéditeur est atteinte.",
       "cancelled": "Le fax a été annulé.",
       "document_error": "Le document du fax n’a pas pu être lu.",
       "failed": "Le fax a échoué.",

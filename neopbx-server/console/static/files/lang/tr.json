@@ -2214,6 +2214,7 @@
       "queued_other": "{count} sayfalık faks yolda.",
       "reason": {
         "busy": "Meşgul",
+        "call_limit": "Arama sınırına ulaşıldı",
         "failed": "Başarısız",
         "fax_failed": "Faks cihazları anlaşamadı",
         "hung_up": "Karşı taraf kapattı",
@@ -4968,6 +4969,7 @@
       "barred": "Bu dahili hat numarayı arayamaz.",
       "blocked": "Numara engellendi.",
       "busy": "Hat meşguldü.",
+      "call_limit": "Gönderenin dahilisinin bir arama sınırına ulaşıldı.",
       "cancelled": "Faks iptal edildi.",
       "document_error": "Faks belgesi okunamadı.",
       "failed": "Faks başarısız oldu.",

@@ -2327,6 +2327,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get faxErrorBusy => 'लाइन व्यस्त थी।';
 
   @override
+  String get faxErrorCallLimit => 'भेजने वाले के एक्सटेंशन की कॉल सीमा पूरी हो गई है।';
+
+  @override
   String get faxErrorCancelled => 'फ़ैक्स रद्द कर दिया गया।';
 
   @override
@@ -2609,6 +2612,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'व्यस्त';
+
+  @override
+  String get faxReasonCallLimit => 'कॉल सीमा पूरी';
 
   @override
   String get faxReasonFailed => 'विफल';

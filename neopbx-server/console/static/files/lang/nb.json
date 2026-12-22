@@ -2214,6 +2214,7 @@
       "queued_other": "Faksen med {count} sider er på vei.",
       "reason": {
         "busy": "Opptatt",
+        "call_limit": "Anropsgrensen er nådd",
         "failed": "Mislyktes",
         "fax_failed": "Faksmaskinene forsto ikke hverandre",
         "hung_up": "Den andre siden la på",
@@ -4968,6 +4969,7 @@
       "barred": "Dette internnummeret får ikke ringe nummeret.",
       "blocked": "Nummeret er sperret.",
       "busy": "Linjen var opptatt.",
+      "call_limit": "En anropsgrense for avsenderens internnummer er nådd.",
       "cancelled": "Fakset ble avbrutt.",
       "document_error": "Faksdokumentet kunne ikke leses.",
       "failed": "Fakset mislyktes.",

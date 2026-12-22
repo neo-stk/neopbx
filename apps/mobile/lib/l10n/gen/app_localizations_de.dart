@@ -2345,6 +2345,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get faxErrorBusy => 'Die Leitung war besetzt.';
 
   @override
+  String get faxErrorCallLimit => 'Ein Anruflimit der Nebenstelle des Absenders ist erreicht.';
+
+  @override
   String get faxErrorCancelled => 'Das Fax wurde abgebrochen.';
 
   @override
@@ -2628,6 +2631,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Besetzt';
+
+  @override
+  String get faxReasonCallLimit => 'Anruflimit erreicht';
 
   @override
   String get faxReasonFailed => 'Fehlgeschlagen';

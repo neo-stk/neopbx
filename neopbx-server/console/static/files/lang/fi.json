@@ -2214,6 +2214,7 @@
       "queued_other": "{count} sivun faksi on matkalla.",
       "reason": {
         "busy": "Varattu",
+        "call_limit": "Puheluraja täynnä",
         "failed": "Epäonnistui",
         "fax_failed": "Faksilaitteet eivät ymmärtäneet toisiaan",
         "hung_up": "Toinen osapuoli katkaisi",
@@ -4968,6 +4969,7 @@
       "barred": "Tämä alanumero ei saa soittaa numeroon.",
       "blocked": "Numero on estetty.",
       "busy": "Linja oli varattu.",
+      "call_limit": "Lähettäjän alanumeron puheluraja on täynnä.",
       "cancelled": "Faksi peruttiin.",
       "document_error": "Faksiasiakirjaa ei voitu lukea.",
       "failed": "Faksi epäonnistui.",

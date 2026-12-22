@@ -2214,6 +2214,7 @@
       "queued_other": "{count} 頁的傳真正在傳送。",
       "reason": {
         "busy": "忙線",
+        "call_limit": "已達通話限制",
         "failed": "失敗",
         "fax_failed": "傳真機之間無法溝通",
         "hung_up": "對方已掛斷",
@@ -4968,6 +4969,7 @@
       "barred": "此分機不得撥打該號碼。",
       "blocked": "該號碼已封鎖。",
       "busy": "線路忙碌。",
+      "call_limit": "寄件者的分機已達到通話限制。",
       "cancelled": "傳真已取消。",
       "document_error": "無法讀取傳真文件。",
       "failed": "傳真失敗。",

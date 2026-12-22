@@ -2214,6 +2214,7 @@
       "queued_other": "Faks ze stronami ({count}) jest w drodze.",
       "reason": {
         "busy": "Zajęte",
+        "call_limit": "Osiągnięto limit połączeń",
         "failed": "Nie udało się",
         "fax_failed": "Faksy się nie porozumiały",
         "hung_up": "Druga strona się rozłączyła",
@@ -4968,6 +4969,7 @@
       "barred": "Ten numer wewnętrzny nie może dzwonić pod ten numer.",
       "blocked": "Numer jest zablokowany.",
       "busy": "Linia była zajęta.",
+      "call_limit": "Osiągnięto limit połączeń numeru wewnętrznego nadawcy.",
       "cancelled": "Faks został anulowany.",
       "document_error": "Nie udało się odczytać dokumentu faksu.",
       "failed": "Faks się nie powiódł.",

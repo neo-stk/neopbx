@@ -2214,6 +2214,7 @@
       "queued_other": "De fax met {count} pagina's is onderweg.",
       "reason": {
         "busy": "In gesprek",
+        "call_limit": "Oproeplimiet bereikt",
         "failed": "Mislukt",
         "fax_failed": "De faxapparaten begrepen elkaar niet",
         "hung_up": "De andere kant heeft opgehangen",
@@ -4968,6 +4969,7 @@
       "barred": "Dit toestel mag het nummer niet bellen.",
       "blocked": "Het nummer is geblokkeerd.",
       "busy": "De lijn was bezet.",
+      "call_limit": "Een oproeplimiet van het toestel van de afzender is bereikt.",
       "cancelled": "De fax is geannuleerd.",
       "document_error": "Het faxdocument kon niet worden gelezen.",
       "failed": "De fax is mislukt.",

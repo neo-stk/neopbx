@@ -2214,6 +2214,7 @@
       "queued_other": "Faxen med {count} sider er på vej.",
       "reason": {
         "busy": "Optaget",
+        "call_limit": "Opkaldsgrænsen er nået",
         "failed": "Mislykkedes",
         "fax_failed": "Faxmaskinerne forstod ikke hinanden",
         "hung_up": "Den anden part lagde på",
@@ -4968,6 +4969,7 @@
       "barred": "Dette lokalnummer må ikke ringe til nummeret.",
       "blocked": "Nummeret er spærret.",
       "busy": "Linjen var optaget.",
+      "call_limit": "En opkaldsgrænse for afsenderens lokalnummer er nået.",
       "cancelled": "Faxen blev annulleret.",
       "document_error": "Faxdokumentet kunne ikke læses.",
       "failed": "Faxen fejlede.",

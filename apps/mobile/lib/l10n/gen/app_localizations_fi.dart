@@ -2331,6 +2331,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get faxErrorBusy => 'Linja oli varattu.';
 
   @override
+  String get faxErrorCallLimit => 'Lähettäjän alanumeron puheluraja on täynnä.';
+
+  @override
   String get faxErrorCancelled => 'Faksi peruttiin.';
 
   @override
@@ -2613,6 +2616,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Varattu';
+
+  @override
+  String get faxReasonCallLimit => 'Puheluraja täynnä';
 
   @override
   String get faxReasonFailed => 'Epäonnistui';
