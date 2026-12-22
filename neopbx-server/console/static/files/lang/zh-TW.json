@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "對方需要時，加在每個轉出號碼前的數字。通常留空。",
     "share_presence": "讓對方看到誰有空、響鈴中或忙線",
     "share_presence_hint": "適用於對方可以撥打的分機。姓名和通話都留在這裡。",
+    "share_presence_pair": "若要顯示，請在兩臺伺服器上刪除此橋接並重新配對：舊的配對沒有用於此功能的密碼。",
     "show_code": "顯示配對碼…",
     "srtp": "加密語音 (SRTP)",
     "srtp_hint": "需要 TLS。設為必需時，會拒絕對方不加密的通話。",

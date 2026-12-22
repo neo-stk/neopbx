@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Dígitos colocados à frente de cada número que passa, se o outro lado precisar deles. Normalmente vazio.",
     "share_presence": "Mostrar ao outro lado quem está livre, a tocar ou ocupado",
     "share_presence_hint": "Para os ramais que ele alcança. Nomes e chamadas ficam aqui.",
+    "share_presence_pair": "Para isto, elimine esta ponte nos dois servidores e volte a emparelhá-los: o emparelhamento antigo não tem palavra-passe para isso.",
     "show_code": "Mostrar código de emparelhamento…",
     "srtp": "Áudio cifrado (SRTP)",
     "srtp_hint": "Precisa de TLS. Obrigatório recusa chamadas que o outro lado não cifra.",

@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Angka di depan setiap nomor yang diteruskan, jika sisi lain membutuhkannya. Biasanya kosong.",
     "share_presence": "Tunjukkan kepada pihak lain siapa yang bebas, berdering, atau sibuk",
     "share_presence_hint": "Untuk ekstensi yang dijangkaunya. Nama dan panggilan tetap di sini.",
+    "share_presence_pair": "Untuk ini, hapus jembatan ini di kedua server lalu pasangkan lagi: pemasangan lama tidak punya kata sandi untuk ini.",
     "show_code": "Tampilkan kode pemasangan…",
     "srtp": "Audio terenkripsi (SRTP)",
     "srtp_hint": "Butuh TLS. Wajib menolak panggilan yang tidak dienkripsi sisi lain.",

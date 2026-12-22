@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Siffror före varje nummer som går över, om den andra sidan behöver dem. Oftast tomt.",
     "share_presence": "Visa den andra sidan vem som är ledig, rings upp eller är upptagen",
     "share_presence_hint": "För de anknytningar den når. Namn och samtal stannar här.",
+    "share_presence_pair": "Ta bort den här bryggan på båda servrarna och koppla dem igen för att visa det: den gamla kopplingen har inget lösenord för det.",
     "show_code": "Visa parkopplingskod…",
     "srtp": "Krypterat ljud (SRTP)",
     "srtp_hint": "Kräver TLS. Obligatoriskt avvisar samtal som den andra sidan inte krypterar.",

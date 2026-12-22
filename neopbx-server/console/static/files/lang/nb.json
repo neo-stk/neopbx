@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Sifre foran hvert nummer som sendes over, hvis den andre siden trenger dem. Som regel tomt.",
     "share_presence": "Vis den andre siden hvem som er ledig, ringer eller er opptatt",
     "share_presence_hint": "For internnumrene den når. Navn og samtaler blir her.",
+    "share_presence_pair": "Slett denne broen på begge serverne og par dem på nytt for å vise det: den gamle paringen har ikke noe passord for det.",
     "show_code": "Vis paringskode…",
     "srtp": "Kryptert lyd (SRTP)",
     "srtp_hint": "Krever TLS. Påkrevd avviser samtaler den andre siden ikke krypterer.",

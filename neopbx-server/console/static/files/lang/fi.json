@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Numerot, jotka lisätään jokaisen välitettävän numeron eteen, jos toinen puoli tarvitsee niitä. Yleensä tyhjä.",
     "share_presence": "Näytä toiselle puolelle, kuka on vapaa, kenelle soi ja kuka on varattu",
     "share_presence_hint": "Koskee alanumeroita, jotka se tavoittaa. Nimet ja puhelut pysyvät täällä.",
+    "share_presence_pair": "Poista tätä varten silta molemmilta palvelimilta ja parita ne uudelleen: vanhassa parituksessa ei ole salasanaa tähän.",
     "show_code": "Näytä parituskoodi…",
     "srtp": "Salattu ääni (SRTP)",
     "srtp_hint": "Vaatii TLS:n. Pakollinen hylkää puhelut, joita toinen puoli ei salaa.",

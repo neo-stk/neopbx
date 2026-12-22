@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Digits put before each number that goes across, when the other side needs them. Usually empty.",
     "share_presence": "Show the other side who is free, ringing or busy",
     "share_presence_hint": "For the extensions it reaches. Names and calls stay here.",
+    "share_presence_pair": "For this, delete this bridge on both servers and pair them again: the old pairing has no password for it.",
     "show_code": "Show pairing code…",
     "srtp": "Encrypted audio (SRTP)",
     "srtp_hint": "Needs TLS. Required refuses calls the other side does not encrypt.",

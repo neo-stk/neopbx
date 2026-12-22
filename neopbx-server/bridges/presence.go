@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,18 +39,18 @@ type Presence struct {
 	now    func() time.Time
 
 	kick  chan struct{}
-	inbox chan asterisk.TextMessage
+	inbox chan told
 
 	mu      sync.Mutex
 	entries []presence.Entry
 	known   bool
 	bridges map[string]Bridge // by trunk id
 	sharing Sharing
-	// heardAt is the time in the newest text of each bridge: an older one
-	// is a copy.
-	heardAt map[string]int64
-	// told is when the log last said why a bridge's texts do not count.
-	told   map[string]time.Time
+	// heard are the times in the last texts of each bridge: a copy of one
+	// does not count (fresh).
+	heard map[string]*stamps
+	// warned is when the log last said why a bridge's texts do not count.
+	warned map[string]time.Time
 	reload bool
 	resync bool
 	// back is set when a bridge's line came or went: everything goes out
@@ -70,6 +71,36 @@ type Presence struct {
 type heard struct {
 	state string
 	at    time.Time
+	// stamp is the time in the text that said so, in milliseconds.
+	stamp int64
+}
+
+// stamps are the times in the texts of a bridge, in milliseconds.
+type stamps struct {
+	newest int64
+	seen   map[int64]bool
+}
+
+// fresh reports whether a text with this time is no copy, and keeps the
+// time. The network may bring a text again or after a later one, which is
+// why one a little older than the newest still counts once.
+func (s *stamps) fresh(stamp int64) bool {
+	oldest := max(s.newest, stamp) - presenceLate.Milliseconds()
+	if stamp <= oldest || s.seen[stamp] {
+		return false
+	}
+	s.newest = max(s.newest, stamp)
+	s.seen[stamp] = true
+	maps.DeleteFunc(s.seen, func(old int64, _ bool) bool { return old <= oldest })
+	return true
+}
+
+// told is a text the other server of a bridge made: its lines, and the time
+// in it.
+type told struct {
+	endpoint string
+	lines    string
+	stamp    int64
 }
 
 // The limits of a bridge.
@@ -92,6 +123,9 @@ const (
 	maxPresenceHead = 110
 	// presenceSkew is how far the clocks of two servers may differ.
 	presenceSkew = 5 * time.Minute
+	// presenceLate is how much older than the newest a text may be: longer
+	// than SIP takes to send one again over a line that loses some.
+	presenceLate = 10 * time.Second
 )
 
 // The states as they go across. gone takes a number back.
@@ -157,42 +191,44 @@ func sign(password, serverID string, stamp int64, lines string) string {
 	return head + " " + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)) + "\n" + lines
 }
 
-// proven answers the lines of a text the other server of the bridge made,
-// and why it does not count otherwise. p.mu is held.
-func (p *Presence) proven(b Bridge, body string) (lines, why string) {
+// proven answers the lines of a text the other server of the bridge made and
+// the time in it, and why it does not count otherwise. p.mu is held.
+func (p *Presence) proven(b Bridge, body string) (lines string, stamp int64, why string) {
 	head, lines, _ := strings.Cut(body, "\n")
 	parts := strings.Split(strings.TrimPrefix(head, presenceHeader), " ")
 	id := b.TrunkID()
 	password := p.sharing.Passwords[id]
 	if password == "" {
-		return "", "it was made before its pairing code carried a password; pair the two servers again"
+		return "", 0, "it was made before its pairing code carried a password; pair the two servers again"
 	}
 	if len(parts) != 3 {
-		return "", "they are not in the known form"
+		return "", 0, "they are not in the known form"
 	}
 	stamp, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil || !hmac.Equal([]byte(sign(password, parts[0], stamp, lines)), []byte(body)) {
-		return "", "they are not made with the password of this bridge; pair the two servers again"
+		return "", 0, "they are not made with the password of this bridge; pair the two servers again"
 	}
 	// This server's own text, sent back, and one of a third server
 	if parts[0] == p.sharing.ServerID || b.PeerServerID != "" && parts[0] != b.PeerServerID {
-		return "", "they are not from the server this bridge was paired with"
+		return "", 0, "they are not from the server this bridge was paired with"
 	}
 	if d := p.now().Sub(time.UnixMilli(stamp)); d > presenceSkew || d < -presenceSkew {
-		return "", "the clocks of the two servers differ by more than five minutes"
+		return "", 0, "the clocks of the two servers differ by more than five minutes"
 	}
-	if stamp <= p.heardAt[id] {
-		return "", "they are older than one that came before"
+	if p.heard[id] == nil {
+		p.heard[id] = &stamps{seen: map[int64]bool{}}
 	}
-	p.heardAt[id] = stamp
-	return lines, ""
+	if !p.heard[id].fresh(stamp) {
+		return "", 0, "they came before, or are older than ones that did"
+	}
+	return lines, stamp, ""
 }
 
 // NewPresence returns the service; port answers nil while Asterisk is not
 // connected.
 func NewPresence(source PresenceSource, port func() asterisk.Port) *Presence {
-	return &Presence{source: source, port: port, now: time.Now, kick: make(chan struct{}, 1), inbox: make(chan asterisk.TextMessage, 64),
-		reload: true, resync: true, heardAt: map[string]int64{}, told: map[string]time.Time{}, down: map[string]bool{}, budgets: map[string]*budget{}, sent: map[string]map[string]string{}, got: map[string]map[string]heard{}}
+	return &Presence{source: source, port: port, now: time.Now, kick: make(chan struct{}, 1), inbox: make(chan told, 64),
+		reload: true, resync: true, heard: map[string]*stamps{}, warned: map[string]time.Time{}, down: map[string]bool{}, budgets: map[string]*budget{}, sent: map[string]map[string]string{}, got: map[string]map[string]heard{}}
 }
 
 func (p *Presence) poke() {
@@ -240,13 +276,12 @@ func (p *Presence) Observe(ev asterisk.Event) {
 			p.poke()
 		}
 	case asterisk.TextMessage:
-		lines, ok := p.admit(ev)
+		text, ok := p.admit(ev)
 		if !ok {
 			return
 		}
-		ev.Body = lines
 		select {
-		case p.inbox <- ev:
+		case p.inbox <- text:
 		default:
 		}
 	}
@@ -256,27 +291,27 @@ func trunkOf(endpoint string) string {
 	return strings.TrimPrefix(endpoint, astconf.TrunkEndpoint(""))
 }
 
-// admit answers the lines of a text the other server of a bridge made, when
-// it is within the bridge's budget.
-func (p *Presence) admit(m asterisk.TextMessage) (string, bool) {
+// admit answers a text the other server of a bridge made, when it is within
+// the bridge's budget.
+func (p *Presence) admit(m asterisk.TextMessage) (told, bool) {
 	if !strings.HasPrefix(m.Body, presenceHeader) || len(m.Body) > maxPresenceBody+maxPresenceHead {
-		return "", false
+		return told{}, false
 	}
 	id := trunkOf(m.Endpoint)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	bridge, ok := p.bridges[id]
 	if !ok || !bridge.Enabled || astconf.TrunkEndpoint(id) != m.Endpoint {
-		return "", false
+		return told{}, false
 	}
 	now := p.now()
-	lines, why := p.proven(bridge, m.Body)
+	lines, stamp, why := p.proven(bridge, m.Body)
 	if why != "" {
-		if now.Sub(p.told[id]) > time.Minute {
-			p.told[id] = now
+		if now.Sub(p.warned[id]) > time.Minute {
+			p.warned[id] = now
 			logging.Logf("bridges", "WARN: states of extensions that came over %s are dropped: %s", bridge, why)
 		}
-		return "", false
+		return told{}, false
 	}
 	b := p.budgets[id]
 	if b == nil {
@@ -286,13 +321,13 @@ func (p *Presence) admit(m asterisk.TextMessage) (string, bool) {
 	b.left, b.at = min(presenceBurst, b.left+now.Sub(b.at).Seconds()*presenceRate), now
 	if cost := float64(strings.Count(lines, "\n") + 1); b.left >= cost {
 		b.left -= cost
-		return lines, true
+		return told{endpoint: m.Endpoint, lines: lines, stamp: stamp}, true
 	}
 	if now.Sub(b.told) > time.Minute {
 		b.told = now
 		logging.Logf("bridges", "WARN: bridge %s sends more states of its extensions than it may; the rest is dropped", id)
 	}
-	return "", false
+	return told{}, false
 }
 
 // Run sends and takes states until ctx ends.
@@ -482,10 +517,11 @@ func (p *Presence) send(ctx context.Context, port asterisk.MessageSender, b Brid
 	return nil
 }
 
-// take sets the states a text carries; admit left its lines.
-func (p *Presence) take(ctx context.Context, m asterisk.TextMessage) {
+// take sets the states a text carries, except where a later text said
+// something else already.
+func (p *Presence) take(ctx context.Context, m told) {
 	port := p.port()
-	id := trunkOf(m.Endpoint)
+	id := trunkOf(m.endpoint)
 	if port == nil {
 		return
 	}
@@ -494,12 +530,15 @@ func (p *Presence) take(ctx context.Context, m asterisk.TextMessage) {
 		numbers = map[string]heard{}
 		p.got[id] = numbers
 	}
-	for _, line := range strings.Split(m.Body, "\n") {
+	for _, line := range strings.Split(m.lines, "\n") {
 		n, state, _ := strings.Cut(strings.TrimSpace(line), " ")
 		if n == "" || len(n) > 20 || strings.Trim(n, "0123456789") != "" {
 			continue
 		}
 		had, ok := numbers[n]
+		if m.stamp < had.stamp {
+			continue
+		}
 		if state == stateGone {
 			if ok {
 				p.drop(ctx, port, id, n)
@@ -515,7 +554,7 @@ func (p *Presence) take(ctx context.Context, m asterisk.TextMessage) {
 				continue
 			}
 		}
-		numbers[n] = heard{state: state, at: p.now()}
+		numbers[n] = heard{state: state, at: p.now(), stamp: m.stamp}
 	}
 }
 

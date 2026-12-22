@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Cifre messe davanti a ogni numero che passa, se l'altro lato ne ha bisogno. Di solito vuoto.",
     "share_presence": "Mostrare all’altro lato chi è libero, squilla o è occupato",
     "share_presence_hint": "Per gli interni che può raggiungere. Nomi e chiamate restano qui.",
+    "share_presence_pair": "Per questo, elimina questo ponte su entrambi i server e abbinali di nuovo: il vecchio abbinamento non ha una password per questo.",
     "show_code": "Mostra codice di abbinamento…",
     "srtp": "Audio cifrato (SRTP)",
     "srtp_hint": "Richiede TLS. Obbligatorio rifiuta le chiamate che l'altro lato non cifra.",

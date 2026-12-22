@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Číslice před každým číslem, které jde dál, pokud je druhá strana potřebuje. Obvykle prázdné.",
     "share_presence": "Ukázat druhé straně, kdo je volný, komu zvoní a kdo hovoří",
     "share_presence_hint": "Pro linky, na které se dovolá. Jména a hovory zůstávají tady.",
+    "share_presence_pair": "Aby se stavy zobrazily, odstraň tento most na obou serverech a znovu je spáruj: staré spárování pro to nemá heslo.",
     "show_code": "Zobrazit párovací kód…",
     "srtp": "Šifrovaný zvuk (SRTP)",
     "srtp_hint": "Potřebuje TLS. Povinné odmítne hovory, které druhá strana nešifruje.",

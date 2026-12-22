@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Cyfry dodawane przed każdym przekazywanym numerem, jeśli druga strona ich potrzebuje. Zwykle puste.",
     "share_presence": "Pokazuj drugiej stronie, kto jest wolny, u kogo dzwoni i kto jest zajęty",
     "share_presence_hint": "Dla numerów wewnętrznych, do których się dodzwoni. Nazwiska i połączenia zostają tutaj.",
+    "share_presence_pair": "W tym celu usuń ten most na obu serwerach i sparuj je ponownie: stare parowanie nie ma do tego hasła.",
     "show_code": "Pokaż kod parowania…",
     "srtp": "Szyfrowany dźwięk (SRTP)",
     "srtp_hint": "Wymaga TLS. Wymagane odrzuca połączenia, których druga strona nie szyfruje.",

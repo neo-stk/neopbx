@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Chữ số thêm trước mỗi số được chuyển đi, nếu bên kia cần. Thường để trống.",
     "share_presence": "Cho phía bên kia thấy ai rảnh, đang đổ chuông hoặc đang bận",
     "share_presence_hint": "Cho các máy nhánh mà bên đó gọi tới được. Tên và cuộc gọi vẫn ở đây.",
+    "share_presence_pair": "Để dùng mục này, hãy xóa cầu nối này trên cả hai máy chủ rồi ghép nối lại: lần ghép nối cũ không có mật khẩu cho việc này.",
     "show_code": "Hiện mã ghép nối…",
     "srtp": "Âm thanh mã hóa (SRTP)",
     "srtp_hint": "Cần TLS. Bắt buộc sẽ từ chối cuộc gọi mà bên kia không mã hóa.",

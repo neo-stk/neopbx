@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Chiffres placés devant chaque numéro transmis, si l'autre côté en a besoin. Généralement vide.",
     "share_presence": "Montrer à l’autre côté qui est libre, sonne ou est occupé",
     "share_presence_hint": "Pour les postes qu’il peut joindre. Les noms et les appels restent ici.",
+    "share_presence_pair": "Pour cela, supprimez ce pont sur les deux serveurs et appairez-les à nouveau : l'ancien appairage n'a pas de mot de passe pour cela.",
     "show_code": "Afficher le code d'appairage…",
     "srtp": "Audio chiffré (SRTP)",
     "srtp_hint": "Demande TLS. Obligatoire refuse les appels que l'autre côté ne chiffre pas.",

@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Az átmenő számok elé tett számjegyek, ha a másik oldalnak kellenek. Többnyire üres.",
     "share_presence": "Mutassa a másik oldalnak, ki szabad, kinél csörög és ki foglalt",
     "share_presence_hint": "Az általa elérhető mellékekre. A nevek és hívások itt maradnak.",
+    "share_presence_pair": "Ehhez töröld ezt a hidat mindkét szerveren, és párosítsd őket újra: a régi párosításnak nincs ehhez jelszava.",
     "show_code": "Párosító kód megjelenítése…",
     "srtp": "Titkosított hang (SRTP)",
     "srtp_hint": "TLS kell hozzá. A Kötelező elutasítja a másik oldal titkosítatlan hívásait.",

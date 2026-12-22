@@ -310,8 +310,25 @@ func TestAStateNeedsTheBridgesPassword(t *testing.T) {
 			t.Errorf("%s: a copy of an old text counts", mode)
 		}
 	}
+	// The network brings a text late: it counts once, for the numbers no
+	// later text named, and not when it is much older
+	s := newSide(t, Bridge{ID: 1, Enabled: true})
+	s.p.round(context.Background())
+	at := s.now.UnixMilli()
+	late := sign(password, "there", at+1, "201 busy\n202 busy")
+	s.hear("trk-b1", sign(password, "there", at+2, "202 free"))
+	s.hear("trk-b1", late)
+	if s.ast.DeviceState("bridge-b1-201") != asterisk.DeviceInUse || s.ast.DeviceState("bridge-b1-202") != asterisk.DeviceNotInUse {
+		t.Errorf("after a late text: 201 %s, 202 %s", s.ast.DeviceState("bridge-b1-201"), s.ast.DeviceState("bridge-b1-202"))
+	}
+	s.hear("trk-b1", sign(password, "there", at+3, "201 -"))
+	s.hear("trk-b1", late)
+	s.hear("trk-b1", sign(password, "there", at+2-presenceLate.Milliseconds(), "201 busy"))
+	if got := s.states(t); len(got) != 2 {
+		t.Errorf("a copy or a much older text counts: %v", got)
+	}
 	// A bridge without a password takes and sends nothing
-	s := newSide(t, Bridge{ID: 1, Mode: ModeAddress, Enabled: true, Inbound: true, SharePresence: true})
+	s = newSide(t, Bridge{ID: 1, Mode: ModeAddress, Enabled: true, Inbound: true, SharePresence: true})
 	source := s.p.source
 	s.p.source = func(ctx context.Context) (Sharing, error) {
 		out, err := source(ctx)

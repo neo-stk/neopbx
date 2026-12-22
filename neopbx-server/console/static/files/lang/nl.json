@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Cijfers vóór elk nummer dat overgaat, als de andere kant ze nodig heeft. Meestal leeg.",
     "share_presence": "De andere kant tonen wie vrij is, gebeld wordt of in gesprek is",
     "share_presence_hint": "Voor de toestellen die hij bereikt. Namen en gesprekken blijven hier.",
+    "share_presence_pair": "Verwijder hiervoor deze brug op beide servers en koppel ze opnieuw: de oude koppeling heeft hier geen wachtwoord voor.",
     "show_code": "Koppelcode tonen…",
     "srtp": "Versleutelde audio (SRTP)",
     "srtp_hint": "Vereist TLS. Verplicht weigert gesprekken die de andere kant niet versleutelt.",

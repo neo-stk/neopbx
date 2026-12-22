@@ -1958,6 +1958,7 @@
     "send_prepend_hint": "Diğer taraf gerektiriyorsa karşıya geçen her numaranın önüne konan rakamlar. Genellikle boş.",
     "share_presence": "Karşı tarafa kimin boşta, çalıyor veya meşgul olduğunu göster",
     "share_presence_hint": "Ulaşabildiği dahililer için. Adlar ve aramalar burada kalır.",
+    "share_presence_pair": "Bunun için bu köprüyü iki sunucuda da sil ve yeniden eşleştir: eski eşleştirmenin bunun için parolası yok.",
     "show_code": "Eşleştirme kodunu göster…",
     "srtp": "Şifreli ses (SRTP)",
     "srtp_hint": "TLS gerekir. Zorunlu, diğer tarafın şifrelemediği çağrıları reddeder.",

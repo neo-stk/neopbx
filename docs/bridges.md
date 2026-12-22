@@ -170,11 +170,12 @@ milliseconds and an HMAC-SHA256 over the text with the bridge's password as the 
 nothing it sends makes this server work. It works between two NeoPBX servers only.
 
 **What the other side takes** (`bridges/presence.go`): texts of a bridge that is on, in this form, made
-with the bridge's password by the server it was paired with, newer than the last one and no more than five
-minutes off this server's clock, whatever the bridge's mode and transport. Texts that do not count leave a
+with the bridge's password by the server it was paired with and no more than five minutes off this server's
+clock, whatever the bridge's mode and transport. A text counts once, and up to ten seconds after a later one,
+as the network may bring it late; a number keeps what the latest text said. Texts that do not count leave a
 line in the log that says why, at most one a minute. A bridge by address from before its code carried a
-password, or one both admins typed in without a code, has no password in common: pair the two servers again
-to get lamps. Asterisk refuses a text longer than 4,096 bytes with its headers and hands on at most 100
+password, or one both admins typed in without a code, has no password in common and shows no lamps: remove
+it on both servers and pair them again with a new code. The bridge's form says so while it has no password. Asterisk refuses a text longer than 4,096 bytes with its headers and hands on at most 100
 texts of one endpoint at once and 20 a second after that (`message-limits.patch`). Of those the server
 takes at most 500 numbers a bridge, and at most 50 states a second after a first 1,500. More is dropped before it
 is read, with one line in the log a minute. A state nobody repeats for three minutes goes away, and all
