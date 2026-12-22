@@ -333,6 +333,7 @@ void main() {
 
     expect(presenceKindFromEntry(entry()), PresenceKind.available);
     expect(presenceKindFromEntry(entry(line: 'on_call')), PresenceKind.onCall);
+    expect(presenceKindFromEntry(entry(line: 'in_call')), PresenceKind.onCall);
     expect(presenceKindFromEntry(entry(status: 'away')), PresenceKind.away);
     expect(presenceKindFromEntry(entry(status: 'dnd')), PresenceKind.doNotDisturb);
     expect(presenceKindFromEntry(entry(line: 'offline', devices: 0)), PresenceKind.offline);
