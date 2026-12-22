@@ -304,6 +304,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'voicemail_wrong_pins',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/incoming-calls/voicemail',
+				details: { names: 'Sales (200)' }
+			},
+			title: 'Wrong voicemail PINs, again and again',
+			detail: 'Locked for now: Sales (200). If nobody of yours mistyped, set a longer PIN.',
+			action: 'Open voicemail'
+		},
+		{
+			item: {
 				kind: 'backup_failed',
 				severity: 'critical',
 				count: 1,

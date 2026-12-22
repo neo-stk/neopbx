@@ -140,6 +140,7 @@ type Service struct {
 	transcriber atomic.Pointer[transcriberBox]
 	rooms       atomic.Pointer[func()]
 	alert       atomic.Pointer[alertBox]
+	ready       atomic.Pointer[func(ctx context.Context, id string)]
 	// recovered is set once the spans a stopped server left are handled.
 	recovered bool
 }
@@ -152,6 +153,17 @@ type alertBox struct {
 // room again (the mail to the admins); it replaces Options.Alert.
 func (s *Service) SetAlert(fn func(ctx context.Context, full bool, st StorageStatus)) {
 	s.alert.Store(&alertBox{fn})
+}
+
+// SetReady sets what is told of each recording that got ready to play: the
+// console mails the people who asked for it.
+func (s *Service) SetReady(fn func(ctx context.Context, id string)) { s.ready.Store(&fn) }
+
+// Ready tells it.
+func (s *Service) Ready(ctx context.Context, id string) {
+	if f := s.ready.Load(); f != nil {
+		(*f)(ctx, id)
+	}
 }
 
 func (s *Service) alertFn() func(ctx context.Context, full bool, st StorageStatus) {
@@ -707,6 +719,7 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, r
 		s.o.Bus.Publish(events.Event{Type: EventReady, Data: map[string]string{"recording_id": id}})
 	}
 	s.transcribe(id)
+	s.Ready(ctx, id)
 	return nil
 }
 

@@ -264,8 +264,32 @@ func (s *Store) SetStatusByCode(extensionID string, st Status, code string) {
 	if err != nil {
 		return
 	}
-	// The engine reads the new status from the cache at once, also when
-	// the cache is read again before the write commits (#369).
+	saved := s.holdStatus(extensionID, st)
+	go func() {
+		defer saved()
+		if s.beforeCodeWrite != nil {
+			s.beforeCodeWrite()
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := s.saveByPhone(ctx, id, st, "dial_code", map[string]any{"dial_code": code}); err != nil {
+			logging.Logf("forwarding", "WARN: status of extension %s by dial code: %v", extensionID, err)
+		}
+	}()
+}
+
+// SetStatusByMenu changes the status the person chose in the voicemail menu
+// on call callID. It returns once the change is written, so the menu says
+// only what holds; the engine's loop must not run it.
+func (s *Store) SetStatusByMenu(ctx context.Context, extensionID int64, st Status, callID string) error {
+	defer s.holdStatus(idText(extensionID), st)()
+	return s.saveByPhone(ctx, extensionID, st, "voicemail_menu", map[string]any{"call_id": callID})
+}
+
+// holdStatus gives the engine the new status from the cache at once, also
+// when the cache is read again before the write commits (#369). The caller
+// runs what it returns after the write.
+func (s *Store) holdStatus(extensionID string, st Status) (saved func()) {
 	s.mu.Lock()
 	if s.byCode == nil {
 		s.byCode = map[string]Status{}
@@ -273,41 +297,41 @@ func (s *Store) SetStatusByCode(extensionID string, st Status, code string) {
 	s.byCode[extensionID] = st
 	s.applyByCodeLocked()
 	s.mu.Unlock()
-	done := func() {
+	return func() {
 		s.mu.Lock()
 		if s.byCode[extensionID] == st {
 			delete(s.byCode, extensionID)
 		}
 		s.mu.Unlock()
+		s.Changed()
 	}
-	go func() {
-		defer s.Changed()
-		defer done()
-		if s.beforeCodeWrite != nil {
-			s.beforeCodeWrite()
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		var info StatusInfo
-		err := s.db.InTx(ctx, func(tx *store.Tx) error {
-			before, err := s.SetStatus(ctx, tx, id, StatusChange{Status: st, By: "dial_code"})
-			if err != nil {
-				return err
-			}
-			if err := auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "extension.status_changed",
-				TargetType: "extension", TargetID: extensionID, DepartmentID: before.DepartmentID,
-				Details: map[string]any{"status": string(st), "previous": string(before.Status), "by": "dial_code", "dial_code": code}}); err != nil {
-				return err
-			}
-			info, err = s.GetStatus(ctx, tx, id)
-			return err
-		})
+}
+
+// saveByPhone writes a status set by phone with its audit entry, and says
+// so on the bus. by goes into both, details into the audit entry.
+func (s *Store) saveByPhone(ctx context.Context, id int64, st Status, by string, details map[string]any) error {
+	var info StatusInfo
+	err := s.db.InTx(ctx, func(tx *store.Tx) error {
+		before, err := s.SetStatus(ctx, tx, id, StatusChange{Status: st, By: by})
 		if err != nil {
-			logging.Logf("forwarding", "WARN: status of extension %s by dial code: %v", extensionID, err)
-			return
+			return err
 		}
-		s.Publish(info, "dial_code")
-	}()
+		d := map[string]any{"status": string(st), "previous": string(before.Status), "by": by}
+		for k, v := range details {
+			d[k] = v
+		}
+		if err := auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "extension.status_changed",
+			TargetType: "extension", TargetID: idText(id), DepartmentID: before.DepartmentID, Details: d}); err != nil {
+			return err
+		}
+		info, err = s.GetStatus(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	s.Publish(info, by)
+	return nil
 }
 
 func parseExt(s string) (int64, error) { return strconv.ParseInt(s, 10, 64) }

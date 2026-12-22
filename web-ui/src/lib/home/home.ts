@@ -292,6 +292,18 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_chat_archive_action')
 			};
 		}
+		case 'voicemail_archive_failed':
+			return {
+				title: t('home.att_voicemail_archive_title'),
+				detail: d.error ?? '',
+				actionLabel: t('home.att_voicemail_archive_action')
+			};
+		case 'voicemail_wrong_pins':
+			return {
+				title: t('home.att_voicemail_pins_title'),
+				detail: t('home.att_voicemail_pins_detail', { names: d.names ?? formatNumber(item.count) }),
+				actionLabel: t('home.att_voicemail_action')
+			};
 		case 'call_flow_messages_capped':
 			return {
 				title: tn('home.att_flow_messages_title_one', 'home.att_flow_messages_title_other', item.count),

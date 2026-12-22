@@ -270,3 +270,22 @@ func TestDetachedBoxKeepsItsMailAndMessages(t *testing.T) {
 		}
 	})
 }
+
+// TestCallingOutOfTheMenuStaysWithTheExtension: the switch gives the box
+// the rights of its extension, so a box that goes to another one has it off
+// until somebody who manages that one switches it on.
+func TestCallingOutOfTheMenuStaysWithTheExtension(t *testing.T) {
+	h := newHarness(t)
+	sales, _ := h.extension("201", "Sales", "sales", fake.Behaviour{})
+	support, _ := h.extension("202", "Support", "support", fake.Behaviour{})
+	first := h.assign(sales, "ben")
+	on := true
+	h.patch(first, Patch{DialOut: &on})
+	if !h.box(sales).DialOut {
+		t.Fatal("the switch is not on")
+	}
+	h.assign(sales, "")
+	if moved := h.assign(support, "ben"); moved.ID != first.ID || moved.DialOut {
+		t.Errorf("Ben's box on the other extension: %d (was %d), dialling out %v", moved.ID, first.ID, moved.DialOut)
+	}
+}

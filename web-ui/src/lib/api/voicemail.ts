@@ -41,6 +41,7 @@ const boxEntries = {
 	mail_address: v.string(),
 	operator: Destination,
 	max_messages: v.number(),
+	dial_out: v.boolean(),
 	members: v.array(v.string()),
 	new_messages: v.number(),
 	total_messages: v.number(),
@@ -107,7 +108,16 @@ export const Settings = v.object({
 	callback: v.boolean(),
 	callback_outside: v.boolean(),
 	attach_max_bytes: v.number(),
-	default_delivery: v.picklist(DELIVERIES)
+	default_delivery: v.picklist(DELIVERIES),
+	archive_target_id: v.string(),
+	archive_after_days: v.number(),
+	archive_keep: v.boolean(),
+	archive: v.object({
+		last_run_at: v.nullable(v.string()),
+		failed: v.boolean(),
+		last_error: v.string(),
+		waiting: v.number()
+	})
 });
 export type Settings = v.InferOutput<typeof Settings>;
 
@@ -118,6 +128,8 @@ export const Usage = v.object({
 	used_percent: v.number()
 });
 export type Usage = v.InferOutput<typeof Usage>;
+
+const Purged = v.object({ messages: v.number(), boxes: v.number() });
 
 const Recording = v.object({ call_id: v.string() });
 
@@ -189,6 +201,7 @@ export interface BoxFields {
 	name?: string;
 	number?: string;
 	max_messages?: number;
+	dial_out?: boolean;
 	members?: string[];
 }
 
@@ -257,6 +270,11 @@ export function moveMessage(messageId: string, boxId: string): Promise<Message> 
 /** Where the player streams a message from (WAV, with ranges) */
 export function messageAudioURL(messageId: string): string {
 	return link(`/api/voicemail/messages/${id(messageId)}/audio`);
+}
+
+/** Deletes every message of every mailbox voicemail.edit reaches */
+export function purgeMessages(): Promise<v.InferOutput<typeof Purged>> {
+	return api(wrapped(Purged), '/api/voicemail/purge', { method: 'POST', body: { confirm: true } });
 }
 
 // Greetings.

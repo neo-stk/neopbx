@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 360 |
-| done | 120 |
+| planned | 354 |
+| done | 126 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -24,7 +24,7 @@ it names exist and pass.
 | 1 | Core calling | 78 | 33 |
 | 2 | Web caller | 22 | 7 |
 | 3 | Groups and call centre | 73 | 32 |
-| 4 | Voicemail, recording, fax | 31 | 2 |
+| 4 | Voicemail, recording, fax | 31 | 8 |
 | 5 | Desk phones | 34 | 1 |
 | 6 | Reports and logs | 29 | 21 |
 | 7 | Security and system | 40 | 5 |
@@ -67,7 +67,7 @@ it names exist and pass.
 | EXT-23 | Missed call email | planned | 1 |  |  |
 | EXT-24 | Per-user language and prompt set | planned | 7 |  |  |
 | EXT-25 | Per-user recording mode | planned | 4 | `go:TestDecideFollowsTheRules`<br>`go:TestAlwaysRuleRecordsTheCallInStereo`<br>`go:TestNeverAndNoRuleRecordNothing`<br>`go:TestRecordingRulesKeepDepartmentsApart`<br>`e2e:adds a rule for an extension, turns it off and deletes it` | Recording rules per extension, queue, trunk, department and server (always, on demand, never; all, external, inbound, outbound, internal, emergency) are built in docs/recording.md; waits for the website docs page. |
-| EXT-26 | Recording rights per user | planned | 4 | `go:TestRecordingsAreSeenByTheirPartiesAndTheirDepartment`<br>`e2e:sees only the recordings of calls of their own extension, and cannot delete` | Own recordings without a permission, recording.view and recording.delete per department are built; the mail with a link to a new recording is missing. |
+| EXT-26 | Recording rights per user | done | 4 | `go:TestRecordingsAreSeenByTheirPartiesAndTheirDepartment`<br>`e2e:sees only the recordings of calls of their own extension, and cannot delete`<br>`go:TestANewRecordingIsMailedToThePeopleWhoAskedForIt`<br>`e2e:the link of the mail about a new recording opens it only after the sign-in, and only their own` | Own recordings without a permission, recording.view and recording.delete per department, and a mail with a link to each new recording (#414). The transcript stays in the console. |
 | EXT-27 | Recording protection | planned | 4 | `go:TestProtectedExtensionIsNotRecordedByOthers`<br>`go:TestDecideFollowsTheRules` | An extension rule with protect keeps others from recording the extension; waits for the website docs page. |
 | EXT-28 | Per-user transcription | planned | 10 |  | Recording transcripts are a server setting (speech.md); the per-extension switch is #602. |
 | EXT-29 | View rights per user | planned | 3 | `go:TestAnExtensionSeesItsDepartmentThePublishedAndTheSharedOnes` | Presence visibility follows presence.view, published departments and per-department shares. |
@@ -316,16 +316,16 @@ it names exist and pass.
 | ID | Feature | Status | Phase | Tests | Note |
 |---|---|---|---|---|---|
 | VM-01 | Voicemail per user | planned | 4 | `go:TestACallNobodyAnswersEndsInTheBoxAndLightsTheLamp`<br>`go:TestAForwardingRuleSendsTheCallToAnotherBox`<br>`go:TestVoicemailBoxesBelongToTheirPersonAndAdminsSeeTheirDepartments`<br>`go:TestThePINIsAskedAndALockoutFollowsWrongOnes`<br>`e2e:changes the mail and refuses a trivial PIN before it takes a good one` | API, CLI, console, all built (#387); the website docs page is missing |
-| VM-02 | Greetings per status | planned | 4 | `go:TestARecordedGreetingPlaysInsteadOfTheDefault`<br>`go:TestABusyExtensionPlaysTheBusyGreeting`<br>`go:TestAGreetingAndANewPINByPhone`<br>`go:TestVoicemailGreetingsAndSettings`<br>`e2e:uploads a busy greeting, then deletes it; the default plays again` | Upload, record by phone and delete built (#387); recording in the browser is not built |
+| VM-02 | Greetings per status | done | 4 | `go:TestARecordedGreetingPlaysInsteadOfTheDefault`<br>`go:TestABusyExtensionPlaysTheBusyGreeting`<br>`go:TestAGreetingAndANewPINByPhone`<br>`go:TestVoicemailGreetingsAndSettings`<br>`e2e:uploads a busy greeting, then deletes it; the default plays again`<br>`e2e:records a greeting with the microphone, listens to it and saves it` | Upload, record in the browser (#425) or by phone, and delete. |
 | VM-03 | Email delivery | planned | 4 | `go:TestMailBuildCarriesAnAttachmentAfterTheText` | None, notice, attachment, attachment and delete built (#387) |
 | VM-04 | Voicemail in clients | planned | 4 | `go:TestVoicemailBoxesBelongToTheirPersonAndAdminsSeeTheirDepartments`<br>`web:playing a new message marks it heard once`<br>`e2e:a message opens with its player; playing it marks it heard` | Console list, player, mark, forward, call back, delete built (#387); web caller and apps not yet |
-| VM-05 | Voicemail menu | planned | 4 | `go:TestTheOwnPhoneListensWithoutAPINAndTheLampGoesOut`<br>`go:TestDeleteForwardAndCallBackFromTheMenu`<br>`go:TestACallerLeavesAToneAndTheOwnerHearsItInTheMenu` | Menu by *97 and from a DID built (#387); changing the status by phone is not in the menu yet |
-| VM-06 | Dial out from voicemail | planned | 4 | `go:TestNoCallBackWhileTheSettingIsOff` | Calling a message's caller back from the menu, off by default (#387); free dial-out from the menu not built |
+| VM-05 | Voicemail menu | done | 4 | `go:TestTheOwnPhoneListensWithoutAPINAndTheLampGoesOut`<br>`go:TestDeleteForwardAndCallBackFromTheMenu`<br>`go:TestACallerLeavesAToneAndTheOwnerHearsItInTheMenu`<br>`go:TestTheMenuChangesTheStatusOfTheOwnPhone`<br>`go:TestTheMenuChangesNoStatusFromElsewhere`<br>`go:TestTheStatusSetInTheVoicemailMenuRulesTheNextCall` | Menu by *97 and from a DID (#387); the status changes from the own phone only (#424, decision P147a). |
+| VM-06 | Dial out from voicemail | done | 4 | `go:TestNoCallBackWhileTheSettingIsOff`<br>`go:TestTheMenuCallsANumberOnlyWhenTheBoxAllowsIt`<br>`go:TestNoEmergencyCallAndNoHelpLineFromOutside`<br>`go:TestTheVoicemailMenuDialsOutAsTheExtension`<br>`go:TestDiallingOutIsAnAdministratorsSwitch`<br>`e2e:an administrator lets the menu of a mailbox call out` | Calling a message's caller back, and any number when an administrator allows it for the box (#426); both off by default. |
 | VM-07 | Leave message directly | planned | 4 | `go:TestTheCallerSendsListensAndRecordsAgain` | Dial code *4 plus the box's number (#387) |
 | VM-08 | Operator from voicemail | planned | 4 | `go:TestTheOperatorKeyLeavesTheGreeting` | * during the greeting goes to the box's operator (#387) |
 | VM-09 | Minimum length | planned | 4 | `go:TestAShortMessageIsDiscarded` | Shortest message setting (#387) |
-| VM-10 | Quota and cleanup | planned | 4 | `go:TestHousekeepingDeletesOldMessagesAndBoxesOfDeletedExtensions`<br>`go:TestAFullBoxSaysSoAndRecordsNothing` | Quota with a warning mail, retention, box limits built (#387); purge all is not built |
-| VM-11 | Remote storage | planned | 4 |  | Not built: voicemail goes into backups, but not into the archive targets of recordings |
+| VM-10 | Quota and cleanup | done | 4 | `go:TestHousekeepingDeletesOldMessagesAndBoxesOfDeletedExtensions`<br>`go:TestAFullBoxSaysSoAndRecordsNothing`<br>`go:TestDeletingAllVoicemailKeepsToTheDepartments`<br>`e2e:deleting all messages asks twice, and the archive needs a backup target` | Quota with a warning mail, retention, box limits (#387), and deleting every message (#426). |
+| VM-11 | Remote storage | done | 4 | `go:TestVoicemailIsCopiedToABackupTarget`<br>`go:TestTheVoicemailArchiveNeedsTheRightToSeeBackupTargets` | Messages are copied to a backup target, as recordings are (#423). |
 | VM-12 | MWI | planned | 4 | `go:TestACallerLeavesAToneAndTheOwnerHearsItInTheMenu`<br>`go:TestASharedBoxTakesMessagesOnItsNumberAndLightsItsMembers` | Lamps through res_mwi_external (#387) |
 | VM-13 | Voicemail transcription | done | 10 | `go:TestAVoicemailTranscriptIsMadeAndMailed`<br>`go:TestTheMailWaitsForTheTranscript`<br>`go:TestVoicemailTranscriptsFollowTheirBox`<br>`web:a failed transcript says why, and asking again says it is being made`<br>`e2e:redirects /supervisor/calls/transcripts, finds a voicemail by what the caller said and shows its transcript and summary; axe finds nothing` | Local whisper.cpp by default or the admin's service; in the console, the API, the command line and the mail (speech.md). The web caller has no voicemail view yet (#604). |
 | VM-14 | Shared voicemail | planned | 4 | `go:TestASharedBoxTakesMessagesOnItsNumberAndLightsItsMembers`<br>`go:TestASharedVoicemailBoxHasANumberAndMembers` | Shared boxes with a number and members built (#387) |
