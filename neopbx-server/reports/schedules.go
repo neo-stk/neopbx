@@ -14,12 +14,13 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
-// A schedule mails a report with its parameters daily, weekly or monthly
+// A schedule mails a report with its parameters hourly, daily, weekly or monthly
 // to accounts, each in their own language and time zone, as a CSV or PDF
 // file through the mail queue.
 
 // The frequencies of a schedule.
 const (
+	Hourly  = "hourly"
 	Daily   = "daily"
 	Weekly  = "weekly"
 	Monthly = "monthly"
@@ -92,6 +93,15 @@ var ErrScheduleNotFound = errors.New("reports: no such schedule")
 // MaxRecipients bounds the recipients of a schedule.
 const MaxRecipients = 50
 
+// An hourly report is a mail to every recipient 24 times a day, so it is
+// held shorter: HourlyMaxRecipients recipients each, HourlyMaxPerDepartment
+// enabled ones in a department, and an hour in which nothing happened sends
+// no mail (RunEmpty).
+const (
+	HourlyMaxRecipients    = 10
+	HourlyMaxPerDepartment = 5
+)
+
 // Check checks a schedule's own fields and fills its defaults. It does not
 // check the recipients' accounts or the report's parameters.
 func (s *Schedule) Check() error {
@@ -109,7 +119,7 @@ func (s *Schedule) Check() error {
 		return &ScheduleError{"format", "report_schedule_invalid"}
 	}
 	switch s.Frequency {
-	case Daily, Weekly, Monthly:
+	case Hourly, Daily, Weekly, Monthly:
 	default:
 		return &ScheduleError{"frequency", "report_schedule_invalid"}
 	}
@@ -136,6 +146,9 @@ func (s *Schedule) Check() error {
 	if len(s.Recipients) == 0 || len(s.Recipients) > MaxRecipients {
 		return &ScheduleError{"recipients", "report_schedule_recipients_invalid"}
 	}
+	if s.Frequency == Hourly && len(s.Recipients) > HourlyMaxRecipients {
+		return &ScheduleError{"recipients", "report_schedule_hourly_recipients"}
+	}
 	if s.Params == nil {
 		s.Params = map[string]string{}
 	}
@@ -161,13 +174,15 @@ func (s *Schedule) Location(def *time.Location) *time.Location {
 	return def
 }
 
-// NextRun is the first time after now the schedule sends: at Hour in its
-// time zone every day, on Weekday (1 Monday) every week, on MonthDay every
+// NextRun is the first time after now the schedule sends: at every full
+// hour of its time zone, at Hour every day, on Weekday (1 Monday) every week, on MonthDay every
 // month.
 func (s *Schedule) NextRun(now time.Time, loc *time.Location) time.Time {
 	local := now.In(loc)
 	at := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, s.Hour, 0, 0, 0, loc) }
 	switch s.Frequency {
+	case Hourly:
+		return hourOf(local).Add(time.Hour)
 	case Weekly:
 		t := at(local.Year(), local.Month(), local.Day())
 		for i := 0; i < 8; i++ {
@@ -192,7 +207,20 @@ func (s *Schedule) NextRun(now time.Time, loc *time.Location) time.Time {
 	return at(local.Year(), local.Month(), local.Day()+1)
 }
 
-// RunPeriod is the period a run at now covers in a reader's time zone:
+// hourOf is the start of the hour t is in, by the clock of its time zone.
+func hourOf(t time.Time) time.Time {
+	return t.Add(-time.Duration(t.Minute())*time.Minute - time.Duration(t.Second())*time.Second - time.Duration(t.Nanosecond()))
+}
+
+// RunHour is the hour a run of an hourly schedule at now covers: the full
+// one before it, by the clock of the schedule's time zone. It is the same
+// hour for every recipient.
+func RunHour(now time.Time, loc *time.Location) (start, end time.Time) {
+	end = hourOf(now.In(loc))
+	return end.Add(-time.Hour), end
+}
+
+// RunPeriod is the period in days a run at now covers in a reader's time zone:
 // the day before for a daily report, the week before (Monday to Sunday)
 // for a weekly one, the month before for a monthly one.
 func (s *Schedule) RunPeriod(now time.Time, loc *time.Location) (first, last time.Time) {
@@ -329,6 +357,16 @@ func SaveSchedule(ctx context.Context, tx *store.Tx, s Schedule, owner int64, no
 		next = store.TimeValue(s.NextRun(now, s.Location(loc)))
 	}
 	ts := store.TimeValue(now)
+	if s.Frequency == Hourly && s.Enabled {
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM report_schedules WHERE frequency = ? AND enabled = 1 AND department_id = ? AND id <> ?`,
+			Hourly, s.DepartmentID, s.ID).Scan(&n); err != nil {
+			return 0, err
+		}
+		if n >= HourlyMaxPerDepartment {
+			return 0, &ScheduleError{"frequency", "report_schedule_hourly_limit"}
+		}
+	}
 	if s.ID == 0 {
 		s.ID, err = tx.Insert(ctx, `INSERT INTO report_schedules (department_id, account_id, name, report_id, params, format, frequency, hour,
 			weekday, month_day, time_zone, enabled, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

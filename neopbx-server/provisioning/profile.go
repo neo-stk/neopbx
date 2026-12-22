@@ -45,12 +45,17 @@ type Profile struct {
 	// Keys are the programmable keys, on the phone and on its expansion
 	// modules.
 	Keys []Key
-	// Phonebook is the remote phone book, nil for none.
+	// Phonebook is the remote phone book, nil for none: the file then
+	// switches it off, so a phone does not keep one removed here.
 	Phonebook *Phonebook
 	// Firmware is the firmware the phone should run, nil to leave it.
 	Firmware *Firmware
-	// Syslog sends the phone's log to a server, nil for none.
+	// Syslog sends the phone's log to a server, nil for none: the file then
+	// switches it off, so a phone does not keep one removed here.
 	Syslog *Syslog
+	// SyslogUnresolved says the log server's name has no address just now:
+	// Syslog is nil and the file says nothing, so the phone keeps its own.
+	SyslogUnresolved bool
 	// Network holds VLAN and LLDP.
 	Network Network
 	// Paging are the multicast paging groups the phone listens to.
@@ -218,6 +223,9 @@ type Firmware struct {
 	// the version it runs.
 	Version string
 }
+
+// SyslogOff reports whether the file switches the phone's log server off.
+func (p *Profile) SyslogOff() bool { return p.Syslog == nil && !p.SyslogUnresolved }
 
 // Syslog is a log server.
 type Syslog struct {

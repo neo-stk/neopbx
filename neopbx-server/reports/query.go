@@ -3,6 +3,7 @@ package reports
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"math"
@@ -22,7 +23,7 @@ import (
 //
 // Every value a report writes into its SQL comes from the code or from a
 // parameter Parse checked (ids are numbers, words come from fixed lists,
-// times are formatted here), so the queries take no arguments.
+// times are formatted here) or is written in hex (free), so the queries take no arguments.
 type query struct {
 	ctx    context.Context
 	db     *store.DB
@@ -85,6 +86,17 @@ func idText(n int64) string { return "'" + strconv.FormatInt(n, 10) + "'" }
 
 // word is a checked word as an SQL text literal.
 func word(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+// free is text a person typed as an SQL literal: written in hex, so no
+// character of it is ever read as SQL.
+func (q *query) free(s string) string {
+	h := hex.EncodeToString([]byte(s))
+	if q.pg {
+		// convert_from answers in the collation C, whose LOWER knows ASCII only
+		return `(convert_from(decode('` + h + `', 'hex'), 'UTF8') COLLATE "default")`
+	}
+	return "CAST(X'" + h + "' AS TEXT)"
+}
 
 // text casts an integer id column to text, to compare with the journal.
 func (q *query) text(col string) string { return "CAST(" + col + " AS TEXT)" }
@@ -172,6 +184,18 @@ func (q *query) localDay(col string) string {
 	}
 	fmt.Fprintf(&b, " ELSE '%s' END)", q.p.ToDay.Format("2006-01-02"))
 	return b.String()
+}
+
+// HelpLine stands in a phone number column for the number of a call to a
+// help line (decision P86). The journal keeps no number for such a call
+// (calling.writeCall); a report says so instead of showing an empty cell.
+// It reads as a word of the reader's language, "Help line".
+const HelpLine = "help_line"
+
+// calledNumber is the number the call in table alias c was made to, as a
+// report may show it. Every column that holds a called number uses it.
+func calledNumber(c string) string {
+	return "CASE WHEN " + c + ".help_line = 1 THEN '" + HelpLine + "' ELSE " + c + ".to_number END"
 }
 
 // localQuarter is the start of a quarter hour quarter wrote, in the
@@ -305,7 +329,7 @@ func normalize(v any, t ColumnType) any {
 	switch t {
 	case TypeCount, TypeDurationMS, TypeHour, TypeWeekday, TypeSeconds, TypeMinutes:
 		return asInt(v)
-	case TypePercent:
+	case TypePercent, TypeScore:
 		return asFloat(v)
 	case TypeText, TypeWord, TypeNumber, TypePeriod, TypeTime:
 		switch x := v.(type) {

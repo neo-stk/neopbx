@@ -131,11 +131,17 @@ describe('cells', () => {
 			queues: [],
 			trunks: [],
 			ring_groups: [],
-			ivr_menus: []
+			ivr_menus: [],
+			inbound_rules: [{ id: '7', name: 'Partners', number: '+493023125101' }],
+			tags: ['VIP']
 		};
 		expect(recordChoices(filters, 'extension_id')).toEqual([{ value: '5', label: '300 Mira Novak' }]);
 		expect(recordChoices(filters, 'department_id')).toEqual([{ value: '2', label: 'Support' }]);
 		expect(recordChoices(filters, 'direction')).toEqual([]);
+		expect(recordChoices(filters, 'inbound_rule_id')).toEqual([
+			{ value: '7', label: '+493023125101 Partners' }
+		]);
+		expect(recordChoices(filters, 'tag')).toEqual([{ value: 'VIP', label: 'VIP' }]);
 	});
 
 	it('groups the catalogue in its order', () => {

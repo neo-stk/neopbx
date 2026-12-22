@@ -1,6 +1,14 @@
 ## [Unreleased]
 
 ### Added
+- Call quality reports over many calls: the share of poor calls per day, extension, device, network and
+  reason, and the worst calls of a period (#650).
+- Write a record of each ended call to a file, a file per call or a TCP address, with the fields you
+  pick, for billing programs. Off by default; a call to a help line reads "Help line" (#536).
+- Reports by mail every hour. An hour without calls sends no mail (#540).
+- Inbound calls by number can be grouped and filtered by the inbound rule they took, which the call log
+  now keeps (#538), and call reports filter by the tag a call flow gave (#1004).
+- Select several recordings to delete them or download them as one ZIP file (#415).
 - A phone's key shows whether an extension of a bridged server is free, ringing or busy (key kind
   `bridge`). The other server allows it per bridge (`share_presence`, off by default) and sends nothing
   else about the extension (#445). Each state is
@@ -232,6 +240,16 @@
 - A voicemail greeting recorded in the console or the phone app shows as recorded, not as uploaded (#2730).
 - A state of a bridged server's extension counts once, also across a server restart (#2726), and texts sent
   inside a running call have the same limit as other texts (#2727).
+- A search in the phonebook and the list of numbers takes digits for a phone number only when no letters
+  were typed with them: a name like `ezb2f6` no longer finds a number with 26 in it. The list of numbers
+  finds `030 2312` as the phonebook does, and the web caller's search finds `030.2312` (#2750).
+- A log server or phone book removed from a phone's settings is switched off on the phone; one typed on the
+  phone itself is gone after its next fetch. Saving the phone's sheet keeps a log level and a phone book
+  interval the form cannot show exactly, and a new phone is listed under **Found on the network** also
+  while made-up ones fill the list (#2744).
+- Android: Answer and Decline on the incoming call screen act at once instead of waiting for Android to
+  deliver a message, which could take seconds. A call that ends just as somebody taps Answer on a locked
+  phone no longer asks for the PIN (#2735).
 - While somebody is on an emergency call, every call to them takes their busy rule instead of ringing, also
   a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
   else still rings (#2697).

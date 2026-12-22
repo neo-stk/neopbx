@@ -69,6 +69,10 @@
       <Syslog_Server_IP>{{x .Syslog.Host}}</Syslog_Server_IP>
       <Syslog_Server_Port>{{.Syslog.Port}}</Syslog_Server_Port>
     </Log_Configuration>
+{{- else if .SyslogOff}}
+    <Log_Configuration>
+      <Syslog_Server_IP></Syslog_Server_IP>
+    </Log_Configuration>
 {{- end}}
 {{- if .AdminPassword}}
     <Web_Login_Admin_Name>admin</Web_Login_Admin_Name>

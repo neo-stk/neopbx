@@ -86,6 +86,68 @@ export function getLogSettings(signal?: AbortSignal): Promise<LogSettings> {
 	return api(wrapped(LogSettings), '/api/settings/logs', { signal });
 }
 
+// The call record output (docs/call-records.md): /api/settings/call-records,
+// /test and /resend, all of it for server.config.
+
+export const CALL_RECORD_MODES = ['file', 'file_per_call', 'socket'] as const;
+export const CALL_RECORD_FORMATS = ['csv', 'json'] as const;
+const CallRecordError = v.picklist([
+	'',
+	'folder_failed',
+	'connect_failed',
+	'tls_failed',
+	'plain_refused',
+	'write_failed'
+]);
+
+export const CallRecordOutput = v.object({
+	enabled: v.boolean(),
+	mode: v.picklist(CALL_RECORD_MODES),
+	format: v.picklist(CALL_RECORD_FORMATS),
+	fields: v.array(v.string()),
+	department_id: v.string(),
+	file_name: v.string(),
+	max_file_mb: v.number(),
+	max_total_mb: v.number(),
+	host: v.string(),
+	port: v.number(),
+	tls: v.boolean(),
+	ca_certificate: v.string(),
+	allow_plain: v.boolean(),
+	available_fields: v.array(v.string()),
+	folder: v.string(),
+	status: v.object({
+		waiting: v.number(),
+		dropped: v.number(),
+		last_written_at: v.nullable(v.string()),
+		last_error: CallRecordError,
+		failing_since: v.nullable(v.string())
+	})
+});
+export type CallRecordOutput = v.InferOutput<typeof CallRecordOutput>;
+export type CallRecordSettings = Omit<CallRecordOutput, 'available_fields' | 'folder' | 'status'>;
+
+export const CallRecordTest = v.object({ ok: v.boolean(), error: CallRecordError });
+export type CallRecordTest = v.InferOutput<typeof CallRecordTest>;
+
+const CALL_RECORDS = '/api/settings/call-records';
+
+export function getCallRecordOutput(signal?: AbortSignal): Promise<CallRecordOutput> {
+	return api(wrapped(CallRecordOutput), CALL_RECORDS, { signal });
+}
+
+export function saveCallRecordOutput(body: Partial<CallRecordSettings>): Promise<CallRecordOutput> {
+	return api(wrapped(CallRecordOutput), CALL_RECORDS, { method: 'PATCH', body });
+}
+
+export function testCallRecordOutput(body: Partial<CallRecordSettings>): Promise<CallRecordTest> {
+	return api(wrapped(CallRecordTest), `${CALL_RECORDS}/test`, { method: 'POST', body });
+}
+
+export function resendCallRecords(): Promise<CallRecordOutput> {
+	return api(wrapped(CallRecordOutput), `${CALL_RECORDS}/resend`, { method: 'POST' });
+}
+
 export function saveLogSettings(body: {
 	event_retention_days?: number;
 	agent_state_retention_days?: number;

@@ -41,6 +41,8 @@
     <syslog_server>{{x .Syslog}}</syslog_server>
     <syslog_server_port>{{.SyslogPort}}</syslog_server_port>
     <syslog_tls>{{.SyslogTLS}}</syslog_tls>
+{{- else if .SyslogOff}}
+    <syslog_server></syslog_server>
 {{- end}}
   </global>
   <server>

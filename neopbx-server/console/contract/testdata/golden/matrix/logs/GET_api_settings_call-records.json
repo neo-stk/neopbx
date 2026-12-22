@@ -1,0 +1,179 @@
+{
+ "id": "GET /api/settings/call-records",
+ "request": {
+  "method": "GET",
+  "path": "/api/settings/call-records"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.folder"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "group_admin",
+    "manager"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.folder"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission server.config.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "system_admin",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.folder"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "allow_plain": false,
+      "available_fields": [
+       "id",
+       "started_at",
+       "answered_at",
+       "ended_at",
+       "direction",
+       "from_number",
+       "from_name",
+       "to_number",
+       "to_name",
+       "answered_extension",
+       "department",
+       "trunk",
+       "did",
+       "caller_id_presented",
+       "ring_ms",
+       "talk_ms",
+       "outcome",
+       "ended_by",
+       "cause",
+       "kind",
+       "anonymous",
+       "emergency",
+       "help_line",
+       "department_id",
+       "from_extension_id",
+       "to_extension_id",
+       "answered_extension_id",
+       "trunk_id",
+       "inbound_rule_id",
+       "outbound_rule_id"
+      ],
+      "ca_certificate": "",
+      "department_id": "",
+      "enabled": false,
+      "fields": [
+       "id",
+       "started_at",
+       "answered_at",
+       "ended_at",
+       "direction",
+       "from_number",
+       "to_number",
+       "answered_extension",
+       "department",
+       "trunk",
+       "did",
+       "talk_ms",
+       "outcome"
+      ],
+      "file_name": "calls",
+      "folder": "<volatile>",
+      "format": "csv",
+      "host": "",
+      "max_file_mb": 10,
+      "max_total_mb": 1000,
+      "mode": "file",
+      "port": 0,
+      "status": {
+       "dropped": 0,
+       "failing_since": null,
+       "last_error": "",
+       "last_written_at": null,
+       "waiting": 0
+      },
+      "tls": true
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

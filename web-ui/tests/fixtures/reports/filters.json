@@ -152,6 +152,19 @@
 				"name": "Support menu",
 				"number": "801"
 			}
-		]
+		],
+		"inbound_rules": [
+			{
+				"id": "1",
+				"name": "Partners",
+				"number": "+493023125101"
+			},
+			{
+				"id": "2",
+				"name": "+4940*",
+				"number": "+493023125101"
+			}
+		],
+		"tags": ["Sales lead", "VIP"]
 	}
 }

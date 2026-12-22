@@ -303,9 +303,19 @@ transcript with the speakers and the summary, and offers to transcribe on demand
 | `GET /api/recordings/{id}` | `neopbx recordings get` | own, recording.view |
 | `GET /api/recordings/{id}/audio` (ranges) | `neopbx recordings play -o file.wav` | own, recording.view |
 | `GET /api/recordings/{id}/download` | `neopbx recordings download -o file.wav` | own, recording.view |
+| `GET /api/recordings/download?ids=` | `neopbx recordings download-many -o calls.zip` | own, recording.view |
+| `POST /api/recordings/delete` | `neopbx recordings delete-many` | recording.delete |
 | `DELETE /api/recordings/{id}` | `neopbx recordings delete` | recording.delete |
 | `GET /api/recordings/settings`, `PATCH` | `neopbx recordings settings`, `update-settings` | server.config; a change from a browser session needs a step-up, an API token does not |
 | `GET /api/calls/{id}/recording`, `POST` | `neopbx calls recording`, `calls record --action` | party, call.view, call.control |
+
+**Several at once.** Each recording is held against the rights in its own department and writes its
+own audit entry. A delete takes up to 200 ids, or the list's filters with `to`, and says for each what
+became of it (`deleted`, `not_found`, `forbidden`, `not_ready`, `failed`, `pending`); while `remaining`
+is more than 0, the same request goes on. `to` is the time the person looked, so a recording made
+after it is never deleted unseen; `dry_run` only counts. A download is all or nothing: one recording
+the person may not open, or one that is not ready, stops it and is named. The ZIP file is built while
+it goes out and holds at most 200 recordings and 2 GiB of audio.
 
 ## Settings
 
@@ -345,7 +355,7 @@ cd ../web-ui && npx vitest run tests/unit/recordings && npx playwright test e2e/
 ## What is not there yet
 
 - Asking callers of a queue to opt in (3CX's "ask to opt in"); the objection key is the opt-out.
-- Bulk actions on recordings.
+- Archiving a selection of recordings.
 - A record button in the web caller and the apps (they use `POST /api/calls/{id}/recording`).
 - The notice is played into the bridge once both parties are in it, not to each party before it
   joins; the recording still starts only after it.

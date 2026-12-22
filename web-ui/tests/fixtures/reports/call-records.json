@@ -1,0 +1,27 @@
+{
+	"success": true,
+	"data": {
+		"enabled": false,
+		"mode": "file",
+		"format": "csv",
+		"fields": ["id", "started_at", "to_number", "talk_ms"],
+		"department_id": "",
+		"file_name": "calls",
+		"max_file_mb": 10,
+		"max_total_mb": 1000,
+		"host": "",
+		"port": 0,
+		"tls": true,
+		"ca_certificate": "",
+		"allow_plain": false,
+		"available_fields": ["id", "started_at", "to_number", "talk_ms", "outcome"],
+		"folder": "/var/lib/neopbx/call-records",
+		"status": {
+			"waiting": 0,
+			"dropped": 0,
+			"last_written_at": null,
+			"last_error": "",
+			"failing_since": null
+		}
+	}
+}

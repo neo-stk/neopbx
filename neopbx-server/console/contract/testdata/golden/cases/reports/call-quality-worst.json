@@ -1,0 +1,227 @@
+{
+ "id": "reports/call-quality-worst",
+ "request": {
+  "method": "GET",
+  "path": "/api/reports/call_quality_worst?limit=2"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "group_admin",
+    "system_admin"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission report.view.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "columns": [
+       {
+        "key": "call_id",
+        "label": "Call",
+        "type": "text"
+       },
+       {
+        "key": "started_at",
+        "label": "Started",
+        "type": "time"
+       },
+       {
+        "key": "extension",
+        "label": "Extension",
+        "type": "text"
+       },
+       {
+        "key": "name",
+        "label": "Name",
+        "type": "text"
+       },
+       {
+        "key": "device",
+        "label": "Device",
+        "type": "text"
+       },
+       {
+        "key": "network",
+        "label": "Connection",
+        "type": "word"
+       },
+       {
+        "key": "from_number",
+        "label": "Caller",
+        "type": "phone_number"
+       },
+       {
+        "key": "to_number",
+        "label": "Called number",
+        "type": "phone_number"
+       },
+       {
+        "key": "quality",
+        "label": "Quality",
+        "type": "word"
+       },
+       {
+        "key": "quality_reason",
+        "label": "Why",
+        "type": "word"
+       },
+       {
+        "key": "mos",
+        "label": "Score (MOS, 1 to 4.5)",
+        "type": "score"
+       },
+       {
+        "key": "talk_ms",
+        "label": "Talk time",
+        "type": "duration_ms"
+       }
+      ],
+      "from": "<volatile>",
+      "items": [
+       {
+        "call_id": "<id>",
+        "device": "Web caller",
+        "extension": "302",
+        "from_number": "300",
+        "mos": 3.12,
+        "name": "Ada Kim",
+        "network": "relayed",
+        "quality": "poor",
+        "quality_reason": "latency",
+        "started_at": "<time>",
+        "talk_ms": 48000,
+        "to_number": "302"
+       },
+       {
+        "call_id": "<id>",
+        "device": "Web caller",
+        "extension": "302",
+        "from_number": "300",
+        "mos": 3.71,
+        "name": "Ada Kim",
+        "network": "not_relayed",
+        "quality": "fair",
+        "quality_reason": "packet_loss",
+        "started_at": "<time>",
+        "talk_ms": 48000,
+        "to_number": "302"
+       }
+      ],
+      "limit": 2,
+      "name": "Worst calls by quality",
+      "note": "",
+      "offset": 0,
+      "report": "call_quality_worst",
+      "time_zone": "Europe/Berlin",
+      "to": "<volatile>",
+      "total": 2,
+      "totals": null,
+      "words": {
+       "fair": "Fair",
+       "latency": "Long delay",
+       "not_relayed": "Direct",
+       "packet_loss": "Packet loss",
+       "poor": "Poor",
+       "relayed": "Through a TURN relay"
+      }
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

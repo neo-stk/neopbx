@@ -31,7 +31,7 @@ export function ownSettingsOf(s: PhoneSettings | undefined): OwnSettings {
 		lldp: s?.lldp ?? true,
 		phonebook_url: s?.phonebook?.url ?? '',
 		phonebook_name: s?.phonebook?.name ?? '',
-		phonebook_hours: String(Math.round((s?.phonebook?.refresh_seconds || 21600) / 3600)),
+		phonebook_hours: String(Number(((s?.phonebook?.refresh_seconds || 21600) / 3600).toFixed(2))),
 		firmware_url: s?.firmware?.url ?? '',
 		firmware_version: s?.firmware?.version ?? '',
 		syslog_host: s?.syslog?.host ?? '',
@@ -76,12 +76,22 @@ export function withOwnSettings(
 ): Partial<PhoneSettings> {
 	const out: Partial<PhoneSettings> = { ...before };
 	const url = v.phonebook_url.trim();
+	// The form shows some values the API took as the nearest it can say: one
+	// nobody changed stays as it was
+	const shown = ownSettingsOf(before as PhoneSettings);
 	if (carries.includes('vlan')) out.vlan_priority = Number(v.vlan_priority);
 	// The default (on) stays the default, not a choice of this phone
 	if (carries.includes('lldp') && v.lldp !== (before.lldp ?? true)) out.lldp = v.lldp;
 	if (carries.includes('phonebook'))
 		out.phonebook = url
-			? { url, name: v.phonebook_name.trim(), refresh_seconds: Number(v.phonebook_hours) * 3600 }
+			? {
+					url,
+					name: v.phonebook_name.trim(),
+					refresh_seconds:
+						before.phonebook && v.phonebook_hours === shown.phonebook_hours
+							? before.phonebook.refresh_seconds
+							: Number(v.phonebook_hours) * 3600
+				}
 			: null;
 	if (carries.includes('firmware'))
 		out.firmware = v.firmware_url.trim()
@@ -93,7 +103,10 @@ export function withOwnSettings(
 					host: v.syslog_host.trim(),
 					port: Number(v.syslog_port),
 					transport: v.syslog_transport,
-					level: Number(v.syslog_level)
+					level:
+						before.syslog && v.syslog_level === shown.syslog_level
+							? before.syslog.level
+							: Number(v.syslog_level)
 				}
 			: null;
 	if (carries.includes('paging')) out.paging = readPaging(v.paging) ?? [];

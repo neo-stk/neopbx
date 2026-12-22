@@ -46,4 +46,6 @@ auto resync mode: 1
 {{- if .LogServer}}
 log server ip: {{v .LogServer}}
 log server port: {{.LogPort}}
+{{- else if .SyslogOff}}
+log server ip: 0.0.0.0
 {{- end}}

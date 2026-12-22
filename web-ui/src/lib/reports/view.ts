@@ -31,10 +31,12 @@ export const PARAM_NAMES = [
 	'extension_id',
 	'queue_id',
 	'trunk_id',
+	'inbound_rule_id',
 	'ring_group_id',
 	'ivr_menu_id',
 	'direction',
 	'outcome',
+	'tag',
 	'group_by',
 	'sla_seconds',
 	'short_abandon_seconds',
@@ -43,11 +45,12 @@ export const PARAM_NAMES = [
 export type ParamName = (typeof PARAM_NAMES)[number];
 
 /** Filters whose choices come from GET /api/reports/filters, with the list they read */
-export const RECORD_PARAMS: Readonly<Partial<Record<ParamName, keyof ReportFilters>>> = {
+export const RECORD_PARAMS: Readonly<Partial<Record<ParamName, Exclude<keyof ReportFilters, 'tags'>>>> = {
 	department_id: 'departments',
 	extension_id: 'extensions',
 	queue_id: 'queues',
 	trunk_id: 'trunks',
+	inbound_rule_id: 'inbound_rules',
 	ring_group_id: 'ring_groups',
 	ivr_menu_id: 'ivr_menus'
 };
@@ -77,7 +80,7 @@ export function reportViewFromParams(p: Pick<URLSearchParams, 'get'>): ReportVie
 	const params: Partial<Record<ParamName, string>> = {};
 	for (const name of PARAM_NAMES) {
 		const v = (p.get(name) ?? '').trim();
-		if (v && v.length <= 64) params[name] = v;
+		if (v && v.length <= (name === 'tag' ? 200 : 64)) params[name] = v;
 	}
 	const page = Number.parseInt(p.get('page') ?? '1', 10);
 	return {
@@ -222,6 +225,8 @@ export function cellText(
 			return formatDuration(Number(value) / 1000);
 		case 'percent':
 			return formatPercent(value, { digits: 1 });
+		case 'score':
+			return formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 		case 'time':
 			return formatDateTime(value);
 		case 'hour':
@@ -231,7 +236,9 @@ export function cellText(
 			return formatWeekday(Number(value) % 7, { words: true });
 		case 'period':
 			return periodText(String(value), weekText);
+		case 'phone_number':
 		case 'word':
+			// A call to a help line has a word in place of its number
 			return words[String(value)] ?? String(value);
 		default:
 			return String(value);
@@ -240,7 +247,7 @@ export function cellText(
 
 /** Whether a column's values are numbers, set at the end of the cell */
 export function numeric(type: ColumnType): boolean {
-	return ['count', 'duration_ms', 'percent', 'seconds', 'minutes'].includes(type);
+	return ['count', 'duration_ms', 'percent', 'seconds', 'minutes', 'score'].includes(type);
 }
 
 /** The columns a person reads: every column but the ids */
@@ -261,11 +268,12 @@ export function totalsRow(
 	return row;
 }
 
-/** Choices of a filter that names records: "201 Clara Fernhill", or the name alone */
+/** Choices of a filter that names records: "201 Clara Fernhill", or the name alone; the tags in use for the tag filter */
 export function recordChoices(
 	filters: ReportFilters | null,
 	name: ParamName
 ): { value: string; label: string }[] {
+	if (name === 'tag') return (filters?.tags ?? []).map((tag) => ({ value: tag, label: tag }));
 	const list = RECORD_PARAMS[name];
 	if (!filters || !list) return [];
 	return filters[list].map((r) => ({ value: r.id, label: r.number ? `${r.number} ${r.name}` : r.name }));

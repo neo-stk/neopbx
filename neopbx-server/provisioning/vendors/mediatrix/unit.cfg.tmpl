@@ -91,4 +91,8 @@ Hoc.StaticSntpServers[Priority=1].HostName = {{q .NTP}}
 
 # Log
 Nlm.SyslogRemoteHost = {{q .Syslog}}
+{{- else if .SyslogOff}}
+
+# Log: no server
+Nlm.SyslogRemoteHost = ""
 {{- end}}

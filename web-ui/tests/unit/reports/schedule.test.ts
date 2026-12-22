@@ -48,6 +48,17 @@ describe('the schedule form', () => {
 		});
 	});
 
+	it('goes out hourly to ten people at most', () => {
+		const f = {
+			...scheduleFormFrom(saved, { report_id: '', params: {}, recipient: '', name: '' }),
+			frequency: 'hourly' as const,
+			recipient_ids: Array.from({ length: 11 }, (_, i) => String(i))
+		};
+		expect(Object.keys(scheduleProblems(f))).toEqual(['recipient_ids']);
+		expect(scheduleProblems({ ...f, recipient_ids: f.recipient_ids.slice(1) })).toEqual({});
+		expect(whenKey({ ...saved, frequency: 'hourly' }).key).toBe('reports.frequency_hourly');
+	});
+
 	it('says what is missing', () => {
 		const f = scheduleFormFrom(null, { report_id: '', params: {}, recipient: '', name: ' ' });
 		expect(Object.keys(scheduleProblems(f)).sort()).toEqual(['name', 'recipient_ids', 'report_id']);

@@ -245,7 +245,7 @@ func (h *handlers) createSchedule(w http.ResponseWriter, r *http.Request) {
 			TargetID: strconv.FormatInt(id, 10), DepartmentID: s.DepartmentID, Details: scheduleDetails(s)})
 	})
 	if err != nil {
-		routeutil.Internal(w, r, "create schedule", err)
+		scheduleFail(w, r, err)
 		return
 	}
 	saved, err := reports.GetSchedule(ctx, h.d.Store, id)
@@ -282,7 +282,7 @@ func (h *handlers) updateSchedule(w http.ResponseWriter, r *http.Request) {
 			TargetID: strconv.FormatInt(s.ID, 10), DepartmentID: s.DepartmentID, Details: scheduleDetails(s)})
 	})
 	if err != nil {
-		routeutil.Internal(w, r, "update schedule", err)
+		scheduleFail(w, r, err)
 		return
 	}
 	saved, err := reports.GetSchedule(ctx, h.d.Store, s.ID)

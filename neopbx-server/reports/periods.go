@@ -45,7 +45,7 @@ func periodLabels(p Params) []string {
 					continue // an hour the clock skips
 				}
 				l := t.Format("2006-01-02 15") + ":00"
-				if !seen[l] {
+				if !seen[l] && t.Before(p.To()) && t.Add(time.Hour).After(p.From()) {
 					seen[l] = true
 					out = append(out, l)
 				}
