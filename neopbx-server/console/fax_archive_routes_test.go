@@ -144,3 +144,38 @@ func TestTheFaxArchiveNeedsTheRightToSeeBackupTargets(t *testing.T) {
 		}
 	})
 }
+
+// With several companies the archive is still the server's: nobody whose
+// role is one of a company's reads or changes it, and the faxes of every
+// company go to the one target.
+func TestTheFaxArchiveIsNotACompanys(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		w := newLinkedCompanies(t, s, db)
+		tgt, dir := faxArchiveTarget(t, w.owner)
+		for i, role := range []string{"manager", "group_admin"} {
+			name := []string{"mara", "gina"}[i]
+			s.addUser(w.owner, name, w.b, role)
+			c := s.login(name, name+"-password", []string{"192.0.2.191", "192.0.2.192"}[i])
+			c.stepUp(name + "-password")
+			for _, change := range []map[string]any{{"archive_target_id": tgt}, {"archive_keep": true}, {"archive_after_days": 1}} {
+				if a := c.do("PATCH", "/api/fax/settings", change); a.status != 403 {
+					t.Errorf("a %s of company B changed %v: %d %s", role, change, a.status, a.raw)
+				}
+			}
+			if a := c.do("GET", "/api/fax/settings", nil); a.status != 403 {
+				t.Errorf("a %s of company B reads the archive's settings: %d %s", role, a.status, a.raw)
+			}
+		}
+		w.owner.do("PATCH", "/api/fax/settings", map[string]any{"archive_target_id": tgt}).want(t, 200, "target")
+		w.owner.do("POST", "/api/fax/boxes", map[string]any{"name": "B fax", "kind": "department", "department_id": w.b, "number": "890"}).want(t, 201, "a box of company B")
+		w.ana.sendFax(map[string]string{"number": "889"}, faxPNG()).want(t, 201, "in company A")
+		w.carl.sendFax(map[string]string{"number": "890"}, faxPNG()).want(t, 201, "in company B")
+		if _, err := s.srv.Deps().Fax.RunArchive(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := copies(t, dir); len(got) != 4 {
+			t.Fatalf("the target holds %v", got)
+		}
+	})
+}
