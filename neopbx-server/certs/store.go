@@ -22,7 +22,16 @@ const Dir = "certs"
 const (
 	CertFile = "cert.pem"
 	KeyFile  = "key.pem"
+	// pairFile holds a new key and its certificate together while Save
+	// puts them into their own files.
+	pairFile = "pair.json"
 )
+
+// pair is what the pair file holds.
+type pair struct {
+	Key  string `json:"key"`
+	Cert string `json:"cert"`
+}
 
 // Store keeps the certificates in the data folder, one folder per source
 // (DATA_DIR/certs/<source>/cert.pem and key.pem), and the ACME account.
@@ -44,8 +53,14 @@ func (s *Store) sourceDir(src Source) string { return filepath.Join(s.dir, strin
 
 // Load reads a source's certificate. It returns (nil, nil) when the
 // source has none.
+//
+// A pair file is there only when a Save was cut off between the key and
+// the certificate: it holds the whole new pair, which counts.
 func (s *Store) Load(src Source) (*Bundle, error) {
 	dir := s.sourceDir(src)
+	if b, err := readPair(dir); b != nil || err != nil {
+		return b, err
+	}
 	certPEM, err := os.ReadFile(filepath.Join(dir, CertFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -63,17 +78,57 @@ func (s *Store) Load(src Source) (*Bundle, error) {
 	return Parse(certPEM, keyPEM)
 }
 
-// Save writes a source's certificate so that the folder holds the old
-// pair or the new one, never a key and a certificate that do not match
-// (#2536): both new files are written in full beside the old ones first,
-// then the key and the certificate are renamed into place, and when the
-// certificate's rename fails the old key goes back.
+// Save writes a source's certificate so that the store has the old pair or
+// the new one, never a key and a certificate that do not match, also when
+// the server is cut off in the middle (#2536). The new pair goes into one
+// file first, whose rename decides: from then on Load reads the new pair.
+// The key and the certificate then get their own files, and the pair file
+// goes. When one of those cannot be written the old key goes back.
 func (s *Store) Save(src Source, b *Bundle) error {
 	dir := s.sourceDir(src)
 	if err := mkdirPrivate(dir); err != nil {
 		return err
 	}
-	keyPath, certPath := filepath.Join(dir, KeyFile), filepath.Join(dir, CertFile)
+	keyPath, certPath, pairPath := filepath.Join(dir, KeyFile), filepath.Join(dir, CertFile), filepath.Join(dir, pairFile)
+	// What a Save that was cut off left behind is the old pair now. A pair
+	// file nobody can read does not stop a new certificate.
+	if left, _ := readPair(dir); left != nil {
+		if err := writePair(keyPath, certPath, left); err != nil {
+			return err
+		}
+	}
+	oldKey, err := os.ReadFile(keyPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", keyPath, err)
+	}
+	both, err := json.Marshal(pair{Key: string(b.KeyPEM), Cert: string(b.CertPEM)})
+	if err != nil {
+		return err
+	}
+	if err := writeAtomic(pairPath, both, 0o600); err != nil {
+		return err
+	}
+	syncDir(dir)
+	if err := writePair(keyPath, certPath, b); err != nil {
+		back := os.Remove(keyPath)
+		if errors.Is(back, fs.ErrNotExist) {
+			back = nil
+		}
+		if oldKey != nil {
+			back = writeAtomic(keyPath, oldKey, 0o600)
+		}
+		return errors.Join(err, back, os.Remove(pairPath))
+	}
+	syncDir(dir)
+	if err := os.Remove(pairPath); err != nil {
+		return fmt.Errorf("remove %s: %w", pairPath, err)
+	}
+	return nil
+}
+
+// writePair writes the key and the certificate into their files, both in
+// full beside the old ones before the first is renamed into place.
+func writePair(keyPath, certPath string, b *Bundle) error {
 	newKey, err := writeTemp(keyPath, b.KeyPEM, 0o600)
 	if err != nil {
 		return err
@@ -84,21 +139,41 @@ func (s *Store) Save(src Source, b *Bundle) error {
 		return err
 	}
 	defer os.Remove(newCert)
-	oldKey, err := os.ReadFile(keyPath)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("read %s: %w", keyPath, err)
-	}
-	if err := os.Rename(newKey, keyPath); err != nil {
+	if err := rename(newKey, keyPath); err != nil {
 		return fmt.Errorf("write %s: %w", keyPath, err)
 	}
-	if err := os.Rename(newCert, certPath); err != nil {
-		back := os.Remove(keyPath)
-		if oldKey != nil {
-			back = writeAtomic(keyPath, oldKey, 0o600)
-		}
-		return errors.Join(fmt.Errorf("write %s: %w", certPath, err), back)
+	if err := rename(newCert, certPath); err != nil {
+		return fmt.Errorf("write %s: %w", certPath, err)
 	}
 	return nil
+}
+
+// readPair reads the pair file, nil without one.
+func readPair(dir string) (*Bundle, error) {
+	data, err := os.ReadFile(filepath.Join(dir, pairFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p pair
+	if err := json.Unmarshal(data, &p); err != nil {
+		return nil, fmt.Errorf("%s holds no key and certificate", filepath.Join(dir, pairFile))
+	}
+	return Parse([]byte(p.Cert), []byte(p.Key))
+}
+
+// rename is os.Rename; a test cuts Save off there.
+var rename = os.Rename
+
+// syncDir flushes a folder's entries where the system can, so the renames
+// reach the disk in their order.
+func syncDir(dir string) {
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
 }
 
 // Remove deletes a source's certificate.
@@ -201,7 +276,7 @@ func writeAtomic(path string, data []byte, perm fs.FileMode) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Rename(name, path); err != nil {
+	if err := rename(name, path); err != nil {
 		os.Remove(name)
 		return fmt.Errorf("write %s: %w", path, err)
 	}

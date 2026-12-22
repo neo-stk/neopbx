@@ -20,10 +20,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/static"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
 	"github.com/neodeskapp/neopbx/neopbx-server/mailtemplates"
 )
 
@@ -232,7 +234,13 @@ func queueLocalTokenNotice(ctx context.Context, db *store.DB, account authn.Acco
 	if err := bundle.Load(); err != nil {
 		return err
 	}
-	sender := securitymail.Sender{Mail: pbxmail.New(pbxmail.Options{Store: db, Sealer: sealer}), I18n: bundle,
+	// The link leads to the console's base path, as the running server's do
+	ui, err := webui.New(webui.Options{Dir: cfg.WebUIDir})
+	if err != nil {
+		return err
+	}
+	links := &kit.Deps{UIBase: ui.Base}
+	sender := securitymail.Sender{Console: links.ConsoleURL, Mail: pbxmail.New(pbxmail.Options{Store: db, Sealer: sealer}), I18n: bundle,
 		Zone: cfg.TimeZone, DefaultLanguage: func() string { return cfg.DefaultLanguage }}
 	language := sender.Language(account)
 	changed, err := mailtemplates.Changed(ctx, db, language)
