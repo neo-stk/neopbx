@@ -86,15 +86,15 @@ describe('phone numbers', () => {
 		expect(formatPhone('030 23125 234')).toBe('030 23125 234');
 		expect(formatPhone('0049 30 23125417')).toBe('+49 30 23125 417');
 		expect(formatPhone('+49 (0)30 23125 417')).toBe('+49 30 23125 417');
-		expect(formatPhone('051211234567')).toBe('05121 1234 567');
-		expect(formatPhone('+491701234567')).toBe('+49 170 1234 567');
+		expect(formatPhone('051210123456')).toBe('05121 0123 456');
+		expect(formatPhone('+491713920045')).toBe('+49 171 3920 045');
 	});
 
 	test('extensions, short numbers and codes stay plain; other countries get groups of three', () => {
 		expect(formatPhone('202')).toBe('202');
 		expect(formatPhone('*20*202')).toBe('*20*202');
 		expect(formatPhone('Lea')).toBe('Lea');
-		expect(formatPhone('+33612345678')).toBe('+33 612 345 678');
+		expect(formatPhone('+33639981234')).toBe('+33 639 981 234');
 		expect(formatPhone('+12025550123')).toBe('+1 202 555 0123');
 	});
 

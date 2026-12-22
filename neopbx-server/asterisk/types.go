@@ -162,7 +162,7 @@ type DialplanTarget struct {
 // OriginateRequest describes an outgoing channel.
 type OriginateRequest struct {
 	ID ChannelID
-	// Endpoint to dial, such as PJSIP/dev-ab12 or PJSIP/+49305550100@trk-x1.
+	// Endpoint to dial, such as PJSIP/dev-ab12 or PJSIP/+493023125100@trk-x1.
 	Endpoint string
 	// Caller is the channel this one is dialled for, if any. Asterisk
 	// takes the connected line and some settings from it.

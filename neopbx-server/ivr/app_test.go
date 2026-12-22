@@ -465,7 +465,7 @@ func TestALanguageRuleReadsThePatternInAnyForm(t *testing.T) {
 			m.Greetings = []Greeting{{Prompt: "ivr.welcome"}, {Language: "de", Prompt: "ivr.welcome"}}
 			m.LanguageRules = []LanguageRule{{CallerPattern: pattern, Language: "de"}}
 			h := newHarness(t, m)
-			h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+4312345678"}, nil)
+			h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+4310345678"}, nil)
 			h.settle()
 			// 2800 is the German greeting's tone
 			if got := h.plays(); len(got) != 1 || !strings.HasPrefix(got[0], "2800") {
@@ -485,7 +485,7 @@ func TestTheLanguageComesFromTheCallersNumberOrAKey(t *testing.T) {
 	m.LanguageRules = []LanguageRule{{CallerPattern: "+43*", Language: "de"}}
 	h := newHarness(t, m)
 	// A caller from Austria hears the German greeting.
-	h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+4312345678"}, nil)
+	h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+4310345678"}, nil)
 	h.settle()
 	if got := h.plays(); len(got) != 1 || got[0] != "2800" {
 		t.Fatalf("an Austrian caller hears %v", got)

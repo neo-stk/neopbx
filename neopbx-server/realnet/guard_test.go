@@ -47,7 +47,7 @@ func TestTheGuardRefusesEverythingThatIsNotExactlyListed(t *testing.T) {
 		// Extensions and feature codes
 		"201", "1001", "*21*+493023125010#", "#31#+493023125010", "*31#+493023125010", "*97", "**201", "#21#",
 		// Premium, mass traffic, directory, foreign
-		"+4990012345678", "+491371234567", "+4911833", "+4412345678901", "+12025550123",
+		"+4990002345678", "+49137123456", "+4911833", "+442079460999", "+12025550123",
 	} {
 		if err := g.Check(hostile); !errors.Is(err, ErrNotListed) {
 			t.Errorf("%q passed the guard: %v", hostile, err)
@@ -68,8 +68,8 @@ func TestTheListRefusesNumbersThatMayNeverBeDialled(t *testing.T) {
 	for _, bad := range []string{
 		"110", "112", "+49110", "+49112", "+490112",
 		"03023125010", "0049 30 23125010", "493023125010",
-		"+4990012345678", "+491371234567", "+4911833", "+491201234567",
-		"+4412345678901", "+12025550123",
+		"+4990002345678", "+49137123456", "+4911833", "+491201234567",
+		"+442079460999", "+12025550123",
 		"+49301", "+4930231250101234567",
 	} {
 		if _, err := NewGuard(plan, []string{bad}, nil); err == nil {
@@ -85,17 +85,17 @@ func TestTheListRefusesNumbersThatMayNeverBeDialled(t *testing.T) {
 // allowed numbers; freephone and national numbers are (#411).
 func TestAllowedNumbersRefuseSharedCostAndPersonalNumbers(t *testing.T) {
 	plan := germany(t)
-	for _, bad := range []string{"+491806123125", "+497001231250"} {
+	for _, bad := range []string{"+491800123125", "+49700123125"} {
 		if _, err := NewGuard(plan, []string{"+493023125010"}, []string{bad}); err == nil {
 			t.Errorf("allowed number %q was taken", bad)
 		}
 	}
-	for _, good := range []string{"+498001231250", "+4932123125000", "+493023125020", "+4915123125000"} {
+	for _, good := range []string{"+49800123125", "+4932123125000", "+493023125020", "+491713920000"} {
 		if _, err := NewGuard(plan, []string{"+493023125010"}, []string{good}); err != nil {
 			t.Errorf("allowed number %q was refused: %v", good, err)
 		}
 	}
-	if plan.Class("+491806123125") != numbering.ClassSharedCost || plan.Class("+497001231250") != numbering.ClassPersonal || plan.Class("+493023125010") != "" {
+	if plan.Class("+491800123125") != numbering.ClassSharedCost || plan.Class("+49700123125") != numbering.ClassPersonal || plan.Class("+493023125010") != "" {
 		t.Error("the country data does not class the ranges")
 	}
 }

@@ -35,7 +35,7 @@ func TestACallShowsOnlyANumberFromThePersonsList(t *testing.T) {
 			t.Fatalf("caller ids %v lack the line's number", got)
 		}
 		// A number sent by hand that is not in the list
-		if a := b.do("POST", "/api/calls", map[string]any{"number": "04066969123", "caller_id": "+491701234567"}); a.status != 400 ||
+		if a := b.do("POST", "/api/calls", map[string]any{"number": "04066969123", "caller_id": "+491713920067"}); a.status != 400 ||
 			a.code() != "caller_id_not_allowed" {
 			t.Fatalf("a number not in the list: %d %s", a.status, a.code())
 		}

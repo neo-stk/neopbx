@@ -27,7 +27,7 @@ func TestTheServerSaysWhichDialledStringsAreEmergencyCallsForThePerson(t *testin
 		owner.do("POST", "/api/outbound-rules", map[string]any{
 			"name": "Outside line", "department_id": berlin, "prefix": "9", "strip_digits": 1, "trunk_ids": []string{trunk},
 		}).want(t, 201, "outside line")
-		owner.do("PUT", "/api/emergency/departments/"+vienna, map[string]any{"trunk_id": trunk, "caller_id": "+431234567"}).want(t, 200, "Vienna's line")
+		owner.do("PUT", "/api/emergency/departments/"+vienna, map[string]any{"trunk_id": trunk, "caller_id": "+431034567"}).want(t, 200, "Vienna's line")
 		site := owner.do("POST", "/api/sites", map[string]any{"name": "Vienna", "department_id": vienna}).want(t, 201, "site").data()["id"].(string)
 		owner.do("PATCH", "/api/sites/"+site, map[string]any{"country": "AT"}).want(t, 200, "Austria")
 

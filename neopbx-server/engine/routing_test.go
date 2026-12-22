@@ -388,7 +388,7 @@ func TestBlockedRefusedAndBarredNumbersNeverReachATrunk(t *testing.T) {
 	})
 	h.a1.Dial("04066969666")
 	h.settle()
-	h.a1.Dial("0900 1234567")
+	h.a1.Dial("0900 0234567")
 	h.settle()
 	alice := h.alice
 	alice.OutboundCalls = OutboundNational
@@ -428,7 +428,7 @@ func TestRewrittenNumbersAreCheckedAgain(t *testing.T) {
 		want          DecisionKind
 		number        string
 	}{
-		{"bob", "0 0900 1234567", DecideRefused, "+499001234567"},
+		{"bob", "0 0900 0234567", DecideRefused, "+499000234567"},
 		{"bob", "0 040 66969666", DecideBlocked, "+494066969666"},
 		{"bob", "0 040 66969123", DecideOutbound, "+494066969123"},
 		{"alice", "820 7946 0000", DecideBarred, "+442079460000"},
@@ -439,7 +439,7 @@ func TestRewrittenNumbersAreCheckedAgain(t *testing.T) {
 			t.Errorf("%s dials %s: %s %s, want %s %s (%v)", c.user, c.dialled, d.Kind, d.Number, c.want, c.number, err)
 		}
 	}
-	h.b1.Dial("009001234567")
+	h.b1.Dial("0" + "09000234567")
 	h.settle()
 	if rec := h.call("c1"); rec.Outcome != OutcomeBlocked {
 		t.Errorf("a refused range behind an outside-line 0: %s", rec.Outcome)

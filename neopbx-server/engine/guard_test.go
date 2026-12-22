@@ -53,18 +53,18 @@ func (g *testGuard) MaxInternalDuration(Extension) time.Duration { return g.inte
 func TestTheCallGuardRefusesCountriesBeforeAnyTrunk(t *testing.T) {
 	g := &testGuard{allowed: []string{"+43"}}
 	h := newRoutingHarness(t, func(r *Routing) { r.Guard = g })
-	h.a1.Dial("0033 1 23125000")
+	h.a1.Dial("0033 1 99005000")
 	h.settle()
-	h.a1.Dial("0043 1 23125000")
+	h.a1.Dial("0043 1 03125000")
 	h.advance(time.Second)
 	if rec := h.call("c1"); rec.Outcome != OutcomeBlocked || rec.Direction != DirectionOutbound {
 		t.Fatalf("France: %+v", rec)
 	}
 	dials := h.carrierA.Dials()
-	if len(dials) != 1 || dials[0].Number != "+43123125000" {
+	if len(dials) != 1 || dials[0].Number != "+43103125000" {
 		t.Fatalf("carrier A got %+v", dials)
 	}
-	d, err := Decide(t.Context(), h.dir, h.r, h.alice, Device{ID: "a1"}, "0033123125000", false)
+	d, err := Decide(t.Context(), h.dir, h.r, h.alice, Device{ID: "a1"}, "0033199005000", false)
 	if err != nil || d.Kind != DecideCountry {
 		t.Fatalf("the dry run says %v %v", d.Kind, err)
 	}

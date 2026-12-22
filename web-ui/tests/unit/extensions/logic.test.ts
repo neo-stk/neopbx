@@ -154,7 +154,7 @@ describe('CSV in 3CX layout', () => {
 	});
 
 	test('matches a DID exactly, by a 3CX mask, or not at all when two fit', () => {
-		const dids = [did('1', '+493023125001'), did('2', '+493023125002'), did('3', '+493023135002')];
+		const dids = [did('1', '+493023125001'), did('2', '+493023125002'), did('3', '+493000125002')];
 		expect(matchDID('+49 30 23125001', dids)?.id).toBe('1');
 		expect(matchDID('*493023125002', dids)?.id).toBe('2');
 		expect(matchDID('23125002', dids)?.id).toBe('2');
@@ -258,7 +258,7 @@ describe('CSV in 3CX layout', () => {
 		const table = parseCsv(
 			[
 				'Number,FirstName,LastName,EmailAddress,OutboundCallerID,DID,Department,Disabled,MAC,BLF',
-				'210,Meeting,room,,+49 30 23125001,+493023125001:+493099999999,Support,1,0011,x',
+				'210,Meeting,room,,+49 30 23125001,+493023125001:+493023125999,Support,1,0011,x',
 				'211,,,l.brandt@fernhill.example,,,,,,',
 				',No,number,,,,,,,',
 				'212,Store,,,,,Nowhere,,,'
@@ -289,7 +289,7 @@ describe('CSV in 3CX layout', () => {
 			}
 		});
 		expect(room?.dids.map((d) => d.id)).toEqual(['9']);
-		expect(room?.problems).toEqual([{ code: 'did_unknown', entry: '+493099999999' }]);
+		expect(room?.problems).toEqual([{ code: 'did_unknown', entry: '+493023125999' }]);
 		expect(lea).toMatchObject({
 			usable: true,
 			person: 'Lea Brandt',

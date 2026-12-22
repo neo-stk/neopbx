@@ -980,7 +980,7 @@ void main() {
       ],
       faxes: [
         sampleFax('1', direction: FaxDirection.outgoing, name: 'Fernhill IT'),
-        sampleFax('2', name: 'Fernhill incoming', number: '030222222'),
+        sampleFax('2', name: 'Fernhill incoming', number: '03023125222'),
       ],
     );
     final contacts = FakeContactsRepository(
@@ -991,8 +991,8 @@ void main() {
             name: 'Fernhill Bakery',
             origin: ContactOrigin.company,
             numbers: [
-              ContactNumber(number: '030 12345', kind: 'fax'),
-              ContactNumber(number: '030 99999', kind: 'mobile'),
+              ContactNumber(number: '030 23125345', kind: 'fax'),
+              ContactNumber(number: '030 23125999', kind: 'mobile'),
             ],
           ),
         ],
@@ -1017,7 +1017,7 @@ void main() {
     await tester.tap(find.text('More options'));
     await _settle(tester);
     expect(repo.previews.last.boxId, '2');
-    expect(repo.previews.last.number, '030 12345');
+    expect(repo.previews.last.number, '030 23125345');
     expect(repo.previews.last.recipientName, 'Fernhill Bakery');
     expect(repo.previews.last.documents.single.name, 'invoice.tif');
     expect(popup.visible, isFalse);

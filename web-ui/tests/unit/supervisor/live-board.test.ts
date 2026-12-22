@@ -242,7 +242,7 @@ function sampleCall(overrides: Partial<SupervisorLiveCall> = {}): SupervisorLive
 			extension: '',
 			name: 'Brandt Logistics',
 			device_id: '',
-			number: '+49301234',
+			number: '+493023125234',
 			trunk_id: '1'
 		},
 		to: { extension_id: '', extension: '', name: 'Support line', device_id: '', number: '700', trunk_id: '' },

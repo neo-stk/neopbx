@@ -64,7 +64,7 @@ func TestAFaxToAListeningNumberWithVoicemailLeavesNoMessage(t *testing.T) {
 			svc.Register(d)
 			d.Register(engine.DestinationFax, engine.ResolverFunc(func(c *engine.Call, _ engine.Ref) (engine.Application, error) {
 				return engine.NewFaxReceive(engine.FaxReceiveSpec{File: "/var/spool/asterisk/fax-in-" + c.ID + ".tif",
-					Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 5550112", MaxDuration: 5 * time.Minute},
+					Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125112", MaxDuration: 5 * time.Minute},
 					Done:     func(r engine.FaxResult) { results <- r }}), nil
 			}))
 			return d
@@ -93,7 +93,7 @@ func TestAFaxToAListeningNumberWithVoicemailLeavesNoMessage(t *testing.T) {
 	}
 	tiff, err := document.WriteTIFF([]*document.Page{page})
 	must(t, err)
-	_, err = pbx.Carrier.SendFax(fctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: number, From: "+49305557012", Pages: tiff, AudioOnly: true})
+	_, err = pbx.Carrier.SendFax(fctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: number, From: "+493023125712", Pages: tiff, AudioOnly: true})
 	must(t, err)
 	var r engine.FaxResult
 	select {

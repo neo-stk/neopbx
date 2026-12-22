@@ -69,7 +69,7 @@ func TestEmergencyCallToAnOutsideTrunkCannotLeave(t *testing.T) {
 	cfg.MusicOnHold = []astconf.MusicOnHoldClass{{Name: "default", Directory: "/var/lib/neopbx/moh/default"}}
 	cfg.Devices = []astconf.Device{{ID: "a1", Extension: "201", Password: "test-only-device-a1", Transport: astconf.TransportUDP, Codecs: []string{"ulaw"}}}
 	cfg.Trunks = []astconf.Trunk{{ID: "real", Mode: astconf.TrunkAddress, Host: outside, Port: 5060, Transport: astconf.TransportUDP, Codecs: []string{"alaw"}}}
-	cfg.Emergency = astconf.Emergency{Countries: []string{"DE"}, Route: []astconf.EmergencyHop{{TrunkID: "real", CallerID: "+49305550100"}}}
+	cfg.Emergency = astconf.Emergency{Countries: []string{"DE"}, Route: []astconf.EmergencyHop{{TrunkID: "real", CallerID: "+493023125100"}}}
 	files, err := astconf.Render(cfg)
 	must(t, err)
 	conf := map[string][]byte{astconf.CustomDir + "/logger_calls.conf": []byte("full.log => notice,warning,error,verbose(3)\n")}

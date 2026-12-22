@@ -254,7 +254,7 @@ func TestRingListsStayShortEnoughForAsterisk(t *testing.T) {
 
 	cfg.InboundFallback.DeviceIDs = ids[:MaxRingDevices]
 	cfg.Hints[2].DeviceIDs = ids[:MaxRingDevices]
-	cfg.InboundFallback.Number = "+491705550123"
+	cfg.InboundFallback.Number = "+491713920023"
 	files, err := Render(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -283,14 +283,14 @@ func TestRingListsStayShortEnoughForAsterisk(t *testing.T) {
 // TestFallbackNumberIsNotAnOwnNumber checks #65: the inbound fallback may
 // not dial one of the trunks' own numbers, in any of its usual forms.
 func TestFallbackNumberIsNotAnOwnNumber(t *testing.T) {
-	for _, n := range []string{"+49305550100", "0049305550100", "49305550100", "0305550100", "+49305550200", "0305550200"} {
+	for _, n := range []string{"+493023125100", "00493023125100", "493023125100", "03023125100", "+493023125200", "03023125200"} {
 		cfg := sampleConfig()
 		cfg.InboundFallback.Number = n
 		if _, ok := fieldErrors(t, cfg)["inbound_fallback.number"]; !ok {
 			t.Errorf("fallback number %s, a trunk's own number, was accepted", n)
 		}
 	}
-	for _, n := range []string{"+491705550123", "01705550123", "05550100", "+49305550199", "+4930555010"} {
+	for _, n := range []string{"+491713920023", "01713920023", "23125100", "+493023125199", "+49302312510"} {
 		cfg := sampleConfig()
 		cfg.InboundFallback.Number = n
 		if errs := fieldErrors(t, cfg); len(errs) > 0 {
@@ -370,7 +370,7 @@ func TestContactUserReachesTheEngine(t *testing.T) {
 		user  string
 		entry bool // an entry of its own; false: the pattern matches it
 	}{
-		{"5550100", false}, {"+495550100", false}, {"1234567e0", false},
+		{"23125100", false}, {"+493023125100", false}, {"1234567e0", false},
 		{"inbound-calls", true}, {"Line1", true}, {".1", true},
 	} {
 		files := renderSample(t, func(c *Config) { c.Trunks[1].ContactUser = tc.user })
@@ -414,7 +414,7 @@ func TestEmergencyTrunkCarriesTheCallerID(t *testing.T) {
 	if _, ok := fieldErrors(t, cfg)["emergency.route[0].trunk_id"]; !ok {
 		t.Error("a chosen emergency trunk with from_user and without send_pai was accepted")
 	}
-	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t2"}, {TrunkID: "t1", CallerID: "+49305550100", Chosen: true}}
+	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t2"}, {TrunkID: "t1", CallerID: "+493023125100", Chosen: true}}
 	if _, ok := fieldErrors(t, cfg)["emergency.route[1].trunk_id"]; !ok {
 		t.Error("a chosen emergency trunk later in the route with from_user and without send_pai was accepted")
 	}
@@ -430,7 +430,7 @@ func TestEmergencyTrunkCarriesTheCallerID(t *testing.T) {
 	// The automatic route: the same trunk first and nothing chosen.
 	cfg = sampleConfig()
 	cfg.Trunks[1].SendPAI = false
-	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t1", CallerID: "+49305550100"}, {TrunkID: "t2"}}
+	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t1", CallerID: "+493023125100"}, {TrunkID: "t2"}}
 	cfg.Devices[2].EmergencyRoute = []EmergencyHop{{TrunkID: "t1"}}
 	if errs := fieldErrors(t, cfg); len(errs) > 0 {
 		t.Errorf("an automatic route through a trunk with from_user was refused: %v", errs)

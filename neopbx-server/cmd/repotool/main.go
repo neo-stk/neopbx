@@ -42,6 +42,10 @@ func init() {
 			about: "fail on tracked JavaScript outside .github/javascript-allowlist.txt",
 			run:   checkJS,
 		},
+		"numbers-check": {
+			about: "fail on an example phone number that could be somebody's line (examplenumbers/numbers.json)",
+			run:   numbersCheck,
+		},
 		"native-pins": {
 			about: "check or write the build install/neopbx.sh downloads [--check | --set --version V ...]",
 			run:   nativePinsCmd,

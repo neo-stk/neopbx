@@ -36,7 +36,7 @@ func TestDIDRangeAddsEveryNumberOrNone(t *testing.T) {
 		if a := owner.do("POST", "/api/dids/range", map[string]any{"first": "+493023125103", "last": "+493023125120", "trunk_id": trunk}); a.code() != "did_taken" {
 			t.Fatalf("a range over taken numbers: %d %s", a.status, a.raw)
 		}
-		for _, bad := range [][2]string{{"+493023125200", "+493023125199"}, {"+49302312520", "+493023125299"}, {"+493023120000", "+493023121000"}} {
+		for _, bad := range [][2]string{{"+493023125200", "+493023125199"}, {"+49302312520", "+493023125299"}, {"+493000000000", "+493000001000"}} {
 			if a := owner.do("POST", "/api/dids/range", map[string]any{"first": bad[0], "last": bad[1], "trunk_id": trunk}); a.code() != "did_range_invalid" {
 				t.Errorf("range %v: %d %s", bad, a.status, a.raw)
 			}

@@ -236,7 +236,7 @@ func runScript(t *testing.T) (played, error) {
 		// C4
 		func() error {
 			until(at("4m"))
-			carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Hamburg"}, nil)
+			carrier.CallIn("03023125001", asterisk.Party{Number: "03023125123", Name: "Karla Weber"}, nil)
 			until(at("4m4s"))
 			return check(alice.Answer(), "Alice answers C4")
 		},
@@ -244,7 +244,7 @@ func runScript(t *testing.T) (played, error) {
 		// C5
 		func() error {
 			until(at("7m"))
-			carrier.CallIn("03023125002", asterisk.Party{Number: "04066969124"}, nil)
+			carrier.CallIn("03023125002", asterisk.Party{Number: "03023125124"}, nil)
 			settle()
 			if err := check(bob.Ringing(), "Bob rings for C5"); err != nil {
 				return err
@@ -260,7 +260,7 @@ func runScript(t *testing.T) (played, error) {
 		// C6
 		func() error {
 			until(at("10m"))
-			carrier.CallIn("03023125002", asterisk.Party{Number: "04066969125"}, nil)
+			carrier.CallIn("03023125002", asterisk.Party{Number: "03023125125"}, nil)
 			until(at("10m15s"))
 			if err := check(dave.Ringing(), "Dave rings for C6"); err != nil {
 				return err
@@ -271,7 +271,7 @@ func runScript(t *testing.T) (played, error) {
 		// C7
 		func() error {
 			until(at("11m"))
-			carrier.CallIn("03023125002", asterisk.Party{Number: "04066969126"}, nil)
+			carrier.CallIn("03023125002", asterisk.Party{Number: "03023125126"}, nil)
 			// After the maximum wait the caller hears why the queue lets
 			// them go (#1484), then the call ends.
 			until(at("12m30s"))
@@ -602,7 +602,7 @@ func TestReportsMatchTheScriptedMorning(t *testing.T) {
 			if res.Total != 1 {
 				t.Errorf("%d abandoned queue calls: %v", res.Total, res.Rows)
 			}
-			check(t, res, expect{"call_id", map[string]map[string]any{"c6": {"wait_ms": 25000, "agents_polled": 2, "from_number": "+494066969125"}}})
+			check(t, res, expect{"call_id", map[string]map[string]any{"c6": {"wait_ms": 25000, "agents_polled": 2, "from_number": "+493023125125"}}})
 		})
 
 		t.Run("agents", func(t *testing.T) {
