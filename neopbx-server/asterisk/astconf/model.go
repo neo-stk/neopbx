@@ -729,6 +729,16 @@ func (t Trunk) ppiDomain() string {
 	return t.Host
 }
 
+// Servers are the hosts the trunk's requests go to and its calls come
+// from: its host and its outbound proxy, and those of its second server.
+func (t Trunk) Servers() []string {
+	out := []string{t.Host, t.OutboundProxy}
+	if t.Second != nil {
+		out = append(out, t.Second.Host, t.Second.OutboundProxy)
+	}
+	return slices.DeleteFunc(out, func(h string) bool { return h == "" })
+}
+
 // IPv6 reports whether the trunk's next hop (its outbound proxy, or else
 // its host) is an IPv6 address. Such a trunk sends on the IPv6 transport
 // and its audio runs over IPv6, so it needs System.IPv6Address. A host

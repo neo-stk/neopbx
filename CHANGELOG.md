@@ -187,6 +187,9 @@
 - An outside number that someone adds or merges into an outside call counts against the calls at once
   and the minutes of the day of whoever added it, beside the first. The call log names both numbers
   (`also_called`) and finds the call by either (#2669).
+- The minutes of the day stop counting for an outside number that leaves a call of three while the other
+  two talk on (#2699).
+- The address block list never blocks a trunk's outbound proxy or second server (#2656).
 - A call keeps its number in the call log when a help line someone adds to it does not answer (#2670).
 - A call goes on when the server restarts at the moment it is being connected, and when it had three
   people on it before and the one who was called left (#2652).
