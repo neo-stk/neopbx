@@ -983,6 +983,7 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'OidcProviderPage=OIDCProviderPage',
 		'OidcDiscovery=OIDCDiscovery',
 		'LdapSettings=LDAPSettings',
+		'LdapSync=LDAPSync',
 		'LdapTest=LDAPTest'
 	],
 	'incoming.ts': ['IncomingStep', 'IncomingSchedule', 'IncomingPath', 'IncomingPathPage'],
@@ -1018,7 +1019,14 @@ const FILE_PAIRS: Record<string, string[]> = {
 	],
 	'owndevices.ts': ['CallReply'],
 	'parking.ts': ['Destination', 'MyParkedCall', 'MyParkedCallPage'],
-	'passkeys.ts': ['PasskeyOptions', 'Passkey', 'PasskeyPage', 'PasskeyAdded'],
+	'passkeys.ts': [
+		'PasskeyOptions',
+		'Passkey',
+		'PasskeyPage',
+		'PasskeyAdded',
+		'UserPasskey',
+		'UserPasskeyPage'
+	],
 	'pbx.ts': ['PBXStatus', 'PBXApply', 'PBXRestart'],
 	'people.ts': [
 		'ReachCounts=PersonPage.counts',

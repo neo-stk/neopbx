@@ -53,7 +53,7 @@ var Topics = []Topic{
 	{Key: "attack", Codes: []string{eventlog.CodeAddressBlocked}},
 	{Key: "updates", Codes: []string{eventlog.CodeUpdateAvailable, eventlog.CodeUpdateRolledBack, eventlog.CodeUpdateFailed}, On: true},
 	{Key: "failover", Codes: []string{eventlog.CodeFailoverSyncFailed, eventlog.CodeFailoverActiveDown, eventlog.CodeFailoverTookOver}, On: true},
-	{Key: "accounts", Codes: []string{eventlog.CodeDirectoryDisabled, eventlog.CodeDirectoryCheckHeld, eventlog.CodeDirectoryUnchecked,
+	{Key: "accounts", Codes: []string{eventlog.CodeDirectoryDisabled, eventlog.CodeDirectoryCheckHeld, eventlog.CodeDirectoryUnchecked, eventlog.CodeDirectorySyncHeld,
 		eventlog.CodeLinkedPhonesKept}, On: true},
 }
 

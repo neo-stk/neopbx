@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // groupRule is a rule of a group map as the API carries it.
@@ -65,11 +66,14 @@ func settingError(w http.ResponseWriter, r *http.Request, err error) bool {
 		identity.ErrClaim:           "api_errors.claim_invalid",
 		identity.ErrScopes:          "api_errors.scopes_invalid",
 		identity.ErrFreshSignIn:     "api_errors.fresh_sign_in_invalid",
+		identity.ErrRefreshCheck:    "api_errors.refresh_check_invalid",
 		identity.ErrDefaultRole:     "api_errors.default_role_invalid",
 		identity.ErrGroupMap:        "api_errors.group_map_invalid",
 		identity.ErrOwnerOnly:       "api_errors.only_owner_assigns",
 		identity.ErrDirectory:       "api_errors.directory_settings_invalid",
 		identity.ErrCACertificate:   "api_errors.ca_certificate_invalid",
+		identity.ErrSyncHours:       "api_errors.refresh_check_invalid",
+		identity.ErrSyncNeedsSearch: "api_errors.directory_sync_needs_search",
 		identity.ErrProviderInUse:   "api_errors.provider_in_use",
 		identity.ErrProviderMissing: "api_errors.provider_not_found",
 		identity.ErrIconInvalid:     "api_errors.icon_invalid",
@@ -131,17 +135,24 @@ type providerView struct {
 	GroupMap            []groupRule `json:"group_map"`
 	SignOutAtProvider   bool        `json:"sign_out_at_provider"`
 	FreshSignInDays     int         `json:"fresh_sign_in_days"`
+	RefreshCheckHours   int         `json:"refresh_check_hours"`
 	LinkedAccounts      int         `json:"linked_accounts"`
 	// AccountsStopping: how many accounts the value of
 	// if_fresh_sign_in_days would stop, only in the answer to a read that
 	// asks
-	AccountsStopping *int       `json:"accounts_stopping,omitempty"`
-	RedirectURL      string     `json:"redirect_url"`
-	CreatedAt        httpx.Time `json:"created_at"`
-	UpdatedAt        httpx.Time `json:"updated_at"`
+	AccountsStopping *int   `json:"accounts_stopping,omitempty"`
+	RedirectURL      string `json:"redirect_url"`
+	// BackchannelLogoutURL is the address to register at the provider for
+	// its sign-outs
+	BackchannelLogoutURL string     `json:"backchannel_logout_url"`
+	CreatedAt            httpx.Time `json:"created_at"`
+	UpdatedAt            httpx.Time `json:"updated_at"`
 	// AuthTimeClaim: whether the last sign-in's ID token carried auth_time
 	// (sent, missing, unknown); confirmations need it
 	AuthTimeClaim string `json:"auth_time_claim"`
+	// RefreshTokenSent: whether the last sign-in brought a refresh token
+	// (sent, missing, unknown); refresh_check_hours needs it
+	RefreshTokenSent string `json:"refresh_token_sent"`
 	// Kind names a provider the help knows by its issuer
 	// (oidc.ProviderKind), "" for others
 	Kind string `json:"kind"`
@@ -162,7 +173,9 @@ func (h *handlers) view(ctx context.Context, r *http.Request, p identity.Provide
 		LinkByEmail: p.LinkByEmail, DefaultDepartmentID: routeutil.IDText(p.Mapping.DefaultDepartmentID),
 		DefaultRole: p.Mapping.DefaultRole, GroupMap: rulesOut(p.Mapping), SignOutAtProvider: p.SignOutAtProvider,
 		FreshSignInDays: p.FreshSignInDays, LinkedAccounts: n, RedirectURL: h.registeredRedirectURL(r), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
-		AuthTimeClaim: p.AuthTimeClaim, Kind: oidc.ProviderKind(p.IssuerURL),
+		RefreshCheckHours: p.RefreshCheckHours, RefreshTokenSent: p.RefreshTokenSent,
+		BackchannelLogoutURL: strings.TrimSuffix(h.registeredRedirectURL(r), CallbackPath) + BackchannelLogoutPath(p.ID),
+		AuthTimeClaim:        p.AuthTimeClaim, Kind: oidc.ProviderKind(p.IssuerURL),
 	}, nil
 }
 
@@ -218,6 +231,7 @@ type providerInput struct {
 	GroupMap            *[]groupRule `json:"group_map"`
 	SignOutAtProvider   *bool        `json:"sign_out_at_provider"`
 	FreshSignInDays     *int         `json:"fresh_sign_in_days"`
+	RefreshCheckHours   *int         `json:"refresh_check_hours"`
 }
 
 // apply puts the members that were sent onto p and names them.
@@ -291,6 +305,10 @@ func (in providerInput) apply(p *identity.Provider, sealer func(string) (string,
 	if in.FreshSignInDays != nil && *in.FreshSignInDays != p.FreshSignInDays {
 		p.FreshSignInDays = *in.FreshSignInDays
 		changed = append(changed, "fresh_sign_in_days")
+	}
+	if in.RefreshCheckHours != nil && *in.RefreshCheckHours != p.RefreshCheckHours {
+		p.RefreshCheckHours = *in.RefreshCheckHours
+		changed = append(changed, "refresh_check_hours")
 	}
 	return changed, nil
 }
@@ -586,6 +604,8 @@ type directoryView struct {
 	AttrEntryID         string      `json:"attr_entry_id"`
 	HoldBackPercent     int         `json:"hold_back_percent"`
 	UncheckedAlertHours int         `json:"unchecked_alert_hours"`
+	SyncHours           int         `json:"sync_hours"`
+	SyncCreate          bool        `json:"sync_create"`
 	TimeoutSeconds      int         `json:"timeout_seconds"`
 	AllowedNetworks     []string    `json:"allowed_networks"`
 	AutoCreate          bool        `json:"auto_create"`
@@ -596,6 +616,8 @@ type directoryView struct {
 	// ReleasedAccounts are the accounts whose entry the server let go
 	// last, and why (identity.FillDNKeys, identity.ReleaseEntry).
 	ReleasedAccounts []identity.Released `json:"released_accounts"`
+	// LastSync is what the last directory sync did, null before the first.
+	LastSync *identity.SyncState `json:"last_sync"`
 }
 
 func directoryOut(d identity.Directory, linked int) directoryView {
@@ -605,7 +627,7 @@ func directoryOut(d identity.Directory, linked int) directoryView {
 		UserFilter: d.UserFilter, DirectBindDN: d.DirectBindDN, AttrUsername: d.AttrUsername, AttrEmail: d.AttrEmail,
 		AttrName: d.AttrName, GroupBaseDN: d.GroupBaseDN, GroupFilter: d.GroupFilter, AttrGroupName: d.AttrGroupName,
 		AttrEntryID: d.AttrEntryID, HoldBackPercent: d.HoldBackPercent, UncheckedAlertHours: d.UncheckedAlertHours,
-		TimeoutSeconds: d.TimeoutSeconds, AllowedNetworks: d.AllowedNetworks, AutoCreate: d.AutoCreate,
+		SyncHours: d.SyncHours, SyncCreate: d.SyncCreate, TimeoutSeconds: d.TimeoutSeconds, AllowedNetworks: d.AllowedNetworks, AutoCreate: d.AutoCreate,
 		DefaultDepartmentID: routeutil.IDText(d.DefaultDepartment), DefaultRole: d.DefaultRole,
 		GroupMap: rulesOut(d.Mapping()), LinkedAccounts: linked,
 	}
@@ -628,7 +650,49 @@ func (h *handlers) answerDirectory(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "directory", err)
 		return
 	}
+	last, ran, err := identity.ReadSyncState(ctx, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "directory", err)
+		return
+	}
+	if ran {
+		out.LastSync = &last
+	}
 	kit.OK(w, r, out)
+}
+
+// syncDirectory runs a directory sync now (identity.SyncDirectory), or with
+// dry_run says what one would do. An admin who saw how many accounts'
+// roles change sends accept_role_changes to let it.
+func (h *handlers) syncDirectory(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		DryRun            bool `json:"dry_run"`
+		AcceptRoleChanges bool `json:"accept_role_changes"`
+	}
+	if !kit.BindOptional(w, r, &in) {
+		return
+	}
+	ctx := r.Context()
+	if !in.DryRun {
+		// Who asked for it; what it changes names the sync as its actor
+		if err := auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "settings.ldap_sync_started", TargetType: "settings",
+			TargetID: "ldap", Details: map[string]any{"accept_role_changes": in.AcceptRoleChanges}}); err != nil {
+			routeutil.Internal(w, r, "directory sync", err)
+			return
+		}
+	}
+	got, err := h.id.SyncDirectory(ctx, identity.SyncRun{Dry: in.DryRun, AcceptRoles: in.AcceptRoleChanges})
+	switch {
+	case errors.Is(err, identity.ErrSyncOff):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.directory_sync_off", "directory_sync_off")
+	case errors.Is(err, authn.ErrDirectoryDown):
+		logging.Logf("identity", "directory sync: %v", err)
+		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.directory_unavailable", "directory_unavailable")
+	case err != nil:
+		routeutil.Internal(w, r, "directory sync", err)
+	default:
+		kit.OK(w, r, got)
+	}
 }
 
 func (h *handlers) getDirectory(w http.ResponseWriter, r *http.Request) { h.answerDirectory(w, r) }
@@ -657,6 +721,8 @@ type directoryInput struct {
 	AttrEntryID         *string      `json:"attr_entry_id"`
 	HoldBackPercent     *int         `json:"hold_back_percent"`
 	UncheckedAlertHours *int         `json:"unchecked_alert_hours"`
+	SyncHours           *int         `json:"sync_hours"`
+	SyncCreate          *bool        `json:"sync_create"`
 	TimeoutSeconds      *int         `json:"timeout_seconds"`
 	AllowedNetworks     *[]string    `json:"allowed_networks"`
 	AutoCreate          *bool        `json:"auto_create"`
@@ -721,6 +787,8 @@ func (in directoryInput) apply(d *identity.Directory, sealer func(string) (strin
 	str("attr_entry_id", in.AttrEntryID, &d.AttrEntryID)
 	num("hold_back_percent", in.HoldBackPercent, &d.HoldBackPercent)
 	num("unchecked_alert_hours", in.UncheckedAlertHours, &d.UncheckedAlertHours)
+	num("sync_hours", in.SyncHours, &d.SyncHours)
+	boolean("sync_create", in.SyncCreate, &d.SyncCreate)
 	num("timeout_seconds", in.TimeoutSeconds, &d.TimeoutSeconds)
 	if in.AllowedNetworks != nil {
 		d.AllowedNetworks = *in.AllowedNetworks

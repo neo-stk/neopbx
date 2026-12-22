@@ -342,6 +342,16 @@ func groups(conn *ldapv3.Conn, c Config, p *Person, rebind bool) {
 			return
 		}
 	}
+	// A sign-in goes on without the groups of a search that failed
+	_ = searchGroups(conn, c, p)
+}
+
+// searchGroups adds the groups the group filter finds for a person whose
+// entry has no memberOf.
+func searchGroups(conn *ldapv3.Conn, c Config, p *Person) error {
+	if len(p.Groups) > 0 || c.GroupFilter == "" {
+		return nil
+	}
 	base := c.GroupBaseDN
 	if base == "" {
 		base = c.BaseDN
@@ -351,7 +361,7 @@ func groups(conn *ldapv3.Conn, c Config, p *Person, rebind bool) {
 	sr, err := conn.Search(ldapv3.NewSearchRequest(base, ldapv3.ScopeWholeSubtree, ldapv3.NeverDerefAliases, 200, 10, false,
 		filter, []string{c.AttrGroupName}, nil))
 	if err != nil {
-		return
+		return err
 	}
 	for _, e := range sr.Entries {
 		p.Groups = append(p.Groups, e.DN)
@@ -361,6 +371,7 @@ func groups(conn *ldapv3.Conn, c Config, p *Person, rebind bool) {
 			}
 		}
 	}
+	return nil
 }
 
 // TestResult is what a connection test found.

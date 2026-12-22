@@ -132,6 +132,7 @@
 		app_setup_finished: 'users.sign_in_change_app_setup_finished',
 		identity_linked: 'users.sign_in_change_identity_linked',
 		second_factor_removed: 'users.sign_in_change_second_factor_removed',
+		passkey_removed: 'users.sign_in_change_passkey_removed',
 		account_created: 'users.sign_in_change_account_created'
 	} as const;
 

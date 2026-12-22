@@ -21,6 +21,8 @@
 		"attr_entry_id": "",
 		"hold_back_percent": 50,
 		"unchecked_alert_hours": 24,
+		"sync_hours": 0,
+		"sync_create": false,
 		"timeout_seconds": 10,
 		"allowed_networks": ["10.20.0.0/16"],
 		"auto_create": true,
@@ -34,6 +36,7 @@
 			}
 		],
 		"linked_accounts": 0,
+		"last_sync": null,
 		"released_accounts": []
 	}
 }

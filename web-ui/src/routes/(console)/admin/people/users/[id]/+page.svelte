@@ -17,6 +17,8 @@
   - Devices (DevicesSection): state, add, passwords, on and off, delete.
   - Sign-in and access (AccessSection): departments and roles, system role,
     panel access, sessions.
+  - Passkeys (PasskeysSection): remove one.
+  - The menu's Change sign-in method (SignInSourceSheet).
   - App invitations (InvitationsSection): Invite to the app for an account
     that never signed in, the invitations with where each stands, withdraw.
   - The menu: change or remove the profile picture (account.edit), a password link, Invite to the app, removing the second factor, Sign in as, the
@@ -93,6 +95,8 @@
 	import AccessSection from './AccessSection.svelte';
 	import DevicesSection from './DevicesSection.svelte';
 	import InvitationsSection from './InvitationsSection.svelte';
+	import PasskeysSection from './PasskeysSection.svelte';
+	import SignInSourceSheet from './SignInSourceSheet.svelte';
 	import SignInAsDialog from './SignInAsDialog.svelte';
 
 	const allowed = can('account.view');
@@ -487,6 +491,8 @@
 	/** Bumped by the menu's Invite to the app; the invitations section opens its dialog */
 	let inviteRequest = $state(0);
 	let signInAs = $state(false);
+	/** The sheet that says where the person signs in */
+	let sourceOpen = $state(false);
 	let extensionSheet = $state(false);
 	let actionBusy = $state('');
 
@@ -822,6 +828,14 @@
 						>{t('users.release_entry_menu')}</MenuItem
 					>
 				{/if}
+				{#if canEditAccount && may.release_directory_entry}
+					<MenuItem
+						class="act-source"
+						icon={ICONS.link}
+						haspopup="dialog"
+						onselect={() => (sourceOpen = true)}>{t('users.source_menu')}</MenuItem
+					>
+				{/if}
 				{#if canEditAccount && p.user.second_factor}
 					<MenuItem class="act-factor" icon={ICONS.password} onselect={() => void dropFactor()}
 						>{t('users.remove_factor_menu')}</MenuItem
@@ -1132,6 +1146,10 @@
 
 		<AccessSection user={p.user} {departments} {self} onchanged={() => void load()} />
 
+		{#if canEditAccount && !self}
+			<PasskeysSection user={p.user} onchanged={() => void load()} />
+		{/if}
+
 		{#if canEditAccount || canDeleteAccount || (p.extension && (canEditExtension || canDeleteExtension))}
 			<DangerZone
 				title={t('users.danger_title')}
@@ -1210,6 +1228,10 @@
 			onsaved={() => void load()}
 		/>
 	{/if}
+	{#if sourceOpen}
+		<SignInSourceSheet user={p.user} onclose={() => (sourceOpen = false)} onsaved={() => void load()} />
+	{/if}
+
 	{#if signInAs}
 		<SignInAsDialog user={p.user} onclose={() => (signInAs = false)} />
 	{/if}

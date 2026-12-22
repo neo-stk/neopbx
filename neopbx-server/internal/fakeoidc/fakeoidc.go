@@ -101,7 +101,8 @@ const (
 // session is a person's sign-in at the provider.
 type session struct {
 	at time.Time
-	// id names the sign-in; last is the one prompt=login remembered
+	// id names the sign-in; last is the one prompt=login remembered. The
+	// ID token's sid is id.
 	id, last string
 }
 
@@ -143,12 +144,21 @@ type Provider struct {
 	noAuthTime  bool
 	takesClaims bool
 	behaviour   Behaviour
+	// refresh are the refresh tokens it takes, each with its person's sub;
+	// refreshes counts the times one was used, and refreshDown makes the
+	// token endpoint answer every one with 503
+	refresh     map[string]string
+	refreshes   int
+	refreshDown bool
+	onToken     func()
 	sessions    map[string]*session
 	signIns     int
 }
 
 type grant struct {
 	person      Person
+	sid         string
+	offline     bool
 	nonce       string
 	challenge   string
 	redirectURI string
@@ -171,7 +181,7 @@ func StartOn(addr, clientID, clientSecret string, people ...Person) *Provider {
 		ClientID: clientID, ClientSecret: clientSecret, People: people,
 		key: key, other: other, kid: "fake-1", now: time.Now,
 		codes: map[string]grant{}, access: map[string]Person{}, infoSpoil: map[string]Spoil{},
-		sessions: map[string]*session{},
+		sessions: map[string]*session{}, refresh: map[string]string{},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", p.discovery)
@@ -346,6 +356,8 @@ func (p *Provider) discovery(w http.ResponseWriter, _ *http.Request) {
 		"token_endpoint_auth_methods_supported": []string{"client_secret_basic", "client_secret_post"},
 		"code_challenge_methods_supported":      []string{"S256"},
 		"claims_supported":                      claims,
+		"backchannel_logout_supported":          true,
+		"backchannel_logout_session_supported":  true,
 	}
 	if takesClaims {
 		doc["claims_parameter_supported"] = true
@@ -466,7 +478,11 @@ func (p *Provider) redirect(w http.ResponseWriter, r *http.Request, q url.Values
 func (p *Provider) answer(w http.ResponseWriter, r *http.Request, q url.Values, person Person, authTime time.Time) {
 	code := base64.RawURLEncoding.EncodeToString(randomBytes(24))
 	p.mu.Lock()
-	p.codes[code] = grant{person: person, nonce: q.Get("nonce"), challenge: q.Get("code_challenge"), redirectURI: q.Get("redirect_uri"), authTime: authTime,
+	sid := ""
+	if s := p.sessions[person.Subject]; s != nil {
+		sid = s.id
+	}
+	p.codes[code] = grant{person: person, sid: sid, offline: slices.Contains(strings.Fields(q.Get("scope")), "offline_access"), nonce: q.Get("nonce"), challenge: q.Get("code_challenge"), redirectURI: q.Get("redirect_uri"), authTime: authTime,
 		askedAuthTime: asksAuthTime(q.Get("claims"))}
 	p.mu.Unlock()
 	back, err := url.Parse(q.Get("redirect_uri"))
@@ -508,6 +524,16 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.mu.Lock()
+	hook := p.onToken
+	p.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	if r.PostForm.Get("grant_type") == "refresh_token" {
+		p.refreshToken(w, r.PostForm.Get("refresh_token"))
+		return
+	}
+	p.mu.Lock()
 	g, ok := p.codes[r.PostForm.Get("code")]
 	delete(p.codes, r.PostForm.Get("code"))
 	spoil := p.spoil
@@ -530,6 +556,9 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(), "auth_time": g.authTime.Unix(),
 		"preferred_username": g.person.Username, "email": g.person.Email, "email_verified": g.person.EmailVerified,
 		"name": g.person.Name, "groups": g.person.Groups,
+	}
+	if g.sid != "" {
+		claims["sid"] = g.sid
 	}
 	p.mu.Lock()
 	if p.noAuthTime && !(p.takesClaims && g.askedAuthTime) {
@@ -563,8 +592,14 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.access[access] = person
 	p.infoSpoil[access] = spoil
+	answer := map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": 300, "id_token": idToken}
+	if g.offline {
+		token := base64.RawURLEncoding.EncodeToString(randomBytes(24))
+		p.refresh[token] = g.person.Subject
+		answer["refresh_token"] = token
+	}
 	p.mu.Unlock()
-	writeJSON(w, 200, map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": 300, "id_token": idToken})
+	writeJSON(w, 200, answer)
 }
 
 // sign makes the JWT, spoiled as asked.

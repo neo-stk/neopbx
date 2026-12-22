@@ -104,6 +104,7 @@ var stateWrites = map[string]string{
 	"(*" + modulePath + "/backup.Service).noteUpload":                    "a target's last upload result",
 	"(*" + modulePath + "/backup.Service).CreateTarget":                  "a new target, which no standby restores from yet",
 	"(*" + modulePath + "/console/identity.Service).noteAuthTime":        "whether a provider's ID tokens carry auth_time",
+	"(*" + modulePath + "/console/identity.Service).noteRefreshToken":    "whether a provider's last sign-in brought a refresh token",
 	modulePath + "/console/access.CreateCustomRole":                      "a new role, which no account holds yet",
 	modulePath + "/console/emailconfirm.Again":                           "the link again for the address the account has or waits for, set or asked for with proof",
 }
@@ -117,6 +118,7 @@ var kindPackages = map[string][]string{
 	"EmailConfirmation": {modulePath + "/console/emailconfirm", modulePath + "/console/routes/signin"},
 	"DirectorySync":     {modulePath + "/console/identity"},
 	"ProviderSignIn":    {modulePath + "/console/identity"},
+	"ProviderLogout":    {modulePath + "/console/identity"},
 	"CommandLine":       {modulePath},
 	"Restore":           {modulePath},
 	"DevSeed":           {modulePath + "/cmd/devseed"},

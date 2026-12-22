@@ -109,6 +109,47 @@ func checkEntryAvailable(ctx context.Context, tx *store.Tx, accountID int64, dn,
 	return rows.Err()
 }
 
+// entryFor finds the entry an account of the name can sign in with: the
+// one at dn, else the only one the directory has for the name. It answers
+// the entry's DN and unique id. The directory's user filter must find it
+// and its name must be the account's.
+func entryFor(ctx context.Context, set Directory, sealer *auth.Sealer, username, dn string) (string, string, error) {
+	if set.Host == "" {
+		return "", "", ErrDirectoryOff
+	}
+	cfg, err := LDAPConfigOf(sealer, set)
+	if err != nil {
+		return "", "", err
+	}
+	dial := Dialer(set)
+	dn = strings.TrimSpace(dn)
+	if dn == "" {
+		list, err := ldap.Candidates(ctx, cfg, dial, username)
+		if err != nil {
+			return "", "", err
+		}
+		switch len(list) {
+		case 0:
+			return "", "", ErrNoEntry
+		case 1:
+			dn = list[0]
+		default:
+			return "", "", &EntryRefusal{Err: ErrSeveralEntries, DNs: list}
+		}
+	}
+	name, id, ok, err := ldap.EntryName(ctx, cfg, dial, dn)
+	if err != nil {
+		return "", "", err
+	}
+	if !ok {
+		return "", "", ErrNoEntry
+	}
+	if name != "" && name != username {
+		return "", "", &EntryRefusal{Err: ErrEntryOfAnotherName, Name: name}
+	}
+	return dn, id, nil
+}
+
 // BindEntry gives a directory account an entry: dn when it is set, else
 // the one entry the directory has for the account's name. The entry must
 // be one the directory's user filter finds and that signs in under the
@@ -136,49 +177,9 @@ func BindEntry(ctx context.Context, db *store.DB, proof signinproof.Proof, seale
 	if err != nil {
 		return out, err
 	}
-	if set.Host == "" {
-		return out, ErrDirectoryOff
-	}
-	cfg, err := LDAPConfigOf(sealer, set)
-	if err != nil {
-		return out, err
-	}
-	dial := Dialer(set)
-	dn = strings.TrimSpace(dn)
 	entryID := ""
-	if dn != "" {
-		name, id, ok, err := ldap.EntryName(ctx, cfg, dial, dn)
-		if err != nil {
-			return out, err
-		}
-		if !ok {
-			return out, ErrNoEntry
-		}
-		if name != "" && name != a.Username {
-			return out, &EntryRefusal{Err: ErrEntryOfAnotherName, Name: name}
-		}
-		entryID = id
-	} else {
-		list, err := ldap.Candidates(ctx, cfg, dial, a.Username)
-		if err != nil {
-			return out, err
-		}
-		switch len(list) {
-		case 0:
-			return out, ErrNoEntry
-		case 1:
-			dn = list[0]
-		default:
-			return out, &EntryRefusal{Err: ErrSeveralEntries, DNs: list}
-		}
-		_, id, ok, err := ldap.EntryName(ctx, cfg, dial, dn)
-		if err != nil {
-			return out, err
-		}
-		if !ok {
-			return out, ErrNoEntry
-		}
-		entryID = id
+	if dn, entryID, err = entryFor(ctx, set, sealer, a.Username, dn); err != nil {
+		return out, err
 	}
 	out.New = dn
 	err = db.InTx(ctx, func(tx *store.Tx) error {

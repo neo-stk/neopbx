@@ -189,6 +189,10 @@ func (h *handlers) stepUpComplete(w http.ResponseWriter, r *http.Request, fin id
 		h.stepUpReturn(w, r, f, url.Values{"error": {answer}})
 		return
 	}
+	if err := identity.FollowAppSession(ctx, h.d.Store, f.AppSessionID, f.ProviderID, fin.SIDHash); err != nil {
+		routeutil.Internal(w, r, "app step-up", err)
+		return
+	}
 	if err := identity.SignedInAtProvider(ctx, h.d.Store, f.AccountID, h.a.Now()); err != nil {
 		routeutil.Internal(w, r, "app step-up", err)
 		return

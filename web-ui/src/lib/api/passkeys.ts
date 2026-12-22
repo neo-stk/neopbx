@@ -1,5 +1,6 @@
 /**
- * Passkeys and security keys: the calls of Your account
+ * Passkeys and security keys: the calls of a person's page
+ * (/api/users/{id}/passkeys) and of Your account
  * (/api/me/passkeys, shapes Passkey, PasskeyPage, PasskeyAdded,
  * PasskeyOptions in openapi.json), and the browser's WebAuthn ceremony
  * between the options the server hands out and the answer it checks. A
@@ -172,6 +173,31 @@ export const PasskeyAdded = v.object({
 	recovery_codes: v.array(v.string())
 });
 export type PasskeyAdded = v.InferOutput<typeof PasskeyAdded>;
+
+/** A passkey as an admin sees it on the person's page */
+export const UserPasskey = v.object({
+	...Passkey.entries,
+	/** The account signs in with nothing else */
+	only_sign_in: v.boolean()
+});
+export type UserPasskey = v.InferOutput<typeof UserPasskey>;
+
+export const UserPasskeyPage = pageOf(UserPasskey);
+
+/** GET /api/users/{id}/passkeys (account.edit) */
+export function listUserPasskeys(user: string, signal?: AbortSignal): Promise<UserPasskey[]> {
+	return api(wrapped(UserPasskeyPage), `/api/users/${encodeURIComponent(user)}/passkeys`, { signal }).then(
+		(p) => p.items
+	);
+}
+
+/** Removes one passkey of an account; needs a step-up. `allowNoSignIn` also when it is the only way to sign in */
+export function removeUserPasskey(user: string, id: string, allowNoSignIn: boolean): Promise<unknown> {
+	return api(Ok, `/api/users/${encodeURIComponent(user)}/passkeys/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		...(allowNoSignIn ? { query: { allow_no_sign_in: 'true' } } : {})
+	});
+}
 
 /** GET /api/me/passkeys */
 export function listPasskeys(signal?: AbortSignal): Promise<Passkey[]> {

@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -83,27 +84,47 @@ func (s *Service) OIDCConfig(p Provider) (oidc.Config, error) {
 	}, nil
 }
 
-// Client is the provider's client, from discovery kept for clientLife.
+// Client is the provider's client, from discovery kept for clientLife. A
+// provider that did not answer is asked again after clientRetry.
 func (s *Service) Client(ctx context.Context, p Provider) (*oidc.Client, error) {
 	updated := p.UpdatedAt.Format(time.RFC3339Nano)
+	if c, ok := s.cached(p.ID, updated); ok {
+		return c.client, c.err
+	}
 	s.mu.Lock()
-	c, ok := s.clients[p.ID]
+	reading := s.reading[p.ID]
+	if reading == nil {
+		reading = &sync.Mutex{}
+		s.reading[p.ID] = reading
+	}
 	s.mu.Unlock()
-	if ok && c.updated == updated && s.now().Sub(c.at) < clientLife {
-		return c.client, nil
+	reading.Lock()
+	defer reading.Unlock()
+	if c, ok := s.cached(p.ID, updated); ok {
+		return c.client, c.err
 	}
 	cfg, err := s.OIDCConfig(p)
 	if err != nil {
 		return nil, err
 	}
-	client, err := oidc.New(ctx, cfg, HTTPClient(p.AllowedNetworks), s.now)
-	if err != nil {
-		return nil, err
-	}
+	// The answer is for everybody, so a caller who hangs up does not end it
+	client, err := oidc.New(context.WithoutCancel(ctx), cfg, HTTPClient(p.AllowedNetworks), s.now)
 	s.mu.Lock()
-	s.clients[p.ID] = cachedClient{updated: updated, client: client, at: s.now()}
+	s.clients[p.ID] = cachedClient{updated: updated, client: client, err: err, at: s.now()}
 	s.mu.Unlock()
-	return client, nil
+	return client, err
+}
+
+// cached is the provider's client, or its failure, while it still counts.
+func (s *Service) cached(id int64, updated string) (cachedClient, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.clients[id]
+	life := clientLife
+	if c.err != nil {
+		life = clientRetry
+	}
+	return c, ok && c.updated == updated && s.now().Sub(c.at) < life
 }
 
 // StartRequest is the start of a sign-in.
@@ -154,7 +175,8 @@ func (s *Service) Start(ctx context.Context, r StartRequest) (authURL, state str
 		store.TimeValue(now), store.TimeValue(now.Add(SignInLifetime))); err != nil {
 		return "", "", err
 	}
-	req := oidc.AuthRequest{RedirectURL: r.RedirectURL, State: state, Nonce: nonce, Verifier: verifier}
+	req := oidc.AuthRequest{RedirectURL: r.RedirectURL, State: state, Nonce: nonce, Verifier: verifier,
+		Offline: p.RefreshCheckHours > 0 && (r.Purpose == PurposeSignIn || r.Purpose == PurposeAppSignIn)}
 	switch r.Purpose {
 	case PurposeStepUp, PurposeAppStepUp:
 		// Both: a provider that honours prompt=login asks every time; one
@@ -179,6 +201,13 @@ type Finished struct {
 	Provider  Provider
 	Account   authn.Account
 	Outcome   Outcome
+	// Subject and Username are the provider's id and name of the person,
+	// for the audit entry of a refused sign-in: an admin links an account
+	// by hand with them (LinkAccount).
+	Subject, Username string
+	// SIDHash is the provider's session the sign-in came from (SIDHash),
+	// "" when its ID token named none.
+	SIDHash string
 }
 
 // pending is a stored sign-in.
@@ -286,6 +315,7 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 	if err != nil {
 		return f, err
 	}
+	f.Subject, f.Username, f.SIDHash = person.ExternalID, person.Username, SIDHash(id.SessionID)
 	if st.purpose == PurposeAppStepUp {
 		// The person's account, if they have one: the app checks it is the
 		// app session's own before it counts
@@ -318,6 +348,9 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 		if err := SignedInAtProvider(ctx, s.db, a.ID, s.now()); err != nil {
 			return f, err
 		}
+		if err := followSession(ctx, s.db, "sessions", f.SessionID, p.ID, f.SIDHash); err != nil {
+			return f, err
+		}
 		f.Account = a
 		return f, nil
 	}
@@ -326,12 +359,19 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 		via = auditlog.ViaApp
 	}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := lockProvider(ctx, tx, p.ID, false); err != nil {
+			return err
+		}
 		var err error
 		f.Account, f.Outcome, err = Account(ctx, tx, signinproof.Server(signinproof.ProviderSignIn), person,
 			Rules{Create: p.AutoProvision, LinkByEmail: p.LinkByEmail, Mapping: p.Mapping, Linked: s.linked, ProviderName: p.Name, Promoted: s.promoted, Moved: s.moved},
 			auditlog.Actor{Via: via, IP: ip}, s.now())
-		return err
+		if err != nil {
+			return err
+		}
+		return s.keepRefreshToken(ctx, tx, p, f.Account.ID, id.RefreshToken, s.now())
 	})
+	s.noteRefreshToken(ctx, p, id.RefreshToken != "")
 	if err == nil {
 		s.appsEnded(f.Outcome)
 		meta := client.Metadata()

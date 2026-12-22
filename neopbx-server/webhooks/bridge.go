@@ -188,7 +188,7 @@ func (s *Service) fromQueue(ctx context.Context, data map[string]string) {
 // for none.
 func AuditType(action string) string {
 	switch action {
-	case "account.created", "account.created_at_sign_in":
+	case "account.created", "account.created_at_sign_in", "account.created_by_directory_sync":
 		return TypeAccountCreated
 	case "account.deleted":
 		return TypeAccountDeleted

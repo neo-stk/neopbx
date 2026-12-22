@@ -686,6 +686,39 @@ test.describe('One person', () => {
 		});
 	});
 
+	test('the sign-in method links the account to a person of a provider', async ({ page }) => {
+		await open(page, '/users/2', 'Jonas Becker');
+		await moreAction(page, 'Change sign-in method…');
+		const sheet = dialog(page, 'How Jonas Becker signs in');
+		await expect(sheet.getByRole('button', { name: 'Change' })).toBeDisabled();
+		const providers = sheet.getByLabel('Signs in with');
+		await providers.selectOption({ index: 2 });
+		await expect(sheet.getByText('is signed out everywhere')).toBeVisible();
+		await sheet.getByRole('button', { name: 'Change' }).click();
+		await expect(
+			sheet.getByText('Enter the person’s ID').or(sheet.getByText("Enter the person's ID"))
+		).toBeVisible();
+		await sheet.getByLabel('ID at the provider (sub)').fill('8f2c1b7e');
+		const sent = nextRequest(page, 'PUT', /^\/api\/users\/2\/sign-in-source$/);
+		await sheet.getByRole('button', { name: 'Change' }).click();
+		expect(bodyOf(await sent)).toMatchObject({ source: 'oidc', subject: '8f2c1b7e' });
+		await expect(page.getByText('Sign-in method of Jonas Becker changed.').first()).toBeVisible();
+	});
+
+	test('removing one passkey says when it is the only way to sign in', async ({ page }) => {
+		const passkeys = JSON.parse(fs.readFileSync('tests/fixtures/accounts/user-passkeys.json', 'utf8'));
+		passkeys.data.items = [{ ...passkeys.data.items[0], id: '7', name: 'Phone', only_sign_in: true }];
+		await page.route('**/api/users/2/passkeys', (route) => route.fulfill({ json: passkeys }));
+		await open(page, '/users/2', 'Jonas Becker');
+		const section = page.getByRole('region', { name: 'Passkeys' });
+		await section.getByRole('button', { name: 'Remove…' }).click();
+		await expect(dialog(page, 'Remove Phone?').getByText('has no other way to sign in')).toBeVisible();
+		const removed = nextRequest(page, 'DELETE', /^\/api\/users\/2\/passkeys\/7$/);
+		await confirm(page, 'Remove Phone?', 'Remove');
+		expect(new URL((await removed).url()).searchParams.get('allow_no_sign_in')).toBe('true');
+		await expect(page.getByText('Passkey Phone removed.').first()).toBeVisible();
+	});
+
 	test('sign in as asks for the password and a reason, then loads the console as the account', async ({
 		page
 	}) => {

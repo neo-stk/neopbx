@@ -12748,6 +12748,106 @@
         }
       }
     },
+    "/api/users/{id}/passkeys": {
+      "get": {
+        "operationId": "listUserPasskeys",
+        "tags": ["users"],
+        "summary": "List an account's passkeys",
+        "description": "Oldest first, for whoever may edit the account.",
+        "x-permission": "account.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The account's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/UserPasskeyPage" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/users/{id}/passkeys/{passkey_id}": {
+      "delete": {
+        "operationId": "removeUserPasskey",
+        "tags": ["users"],
+        "summary": "Remove one passkey of an account",
+        "description": "Needs a step-up in a browser session. The account's other passkeys stay. Its sessions stay too: end them with DELETE /api/users/{id}/sessions. The passkey that is the account's only way to sign in is refused with 409 `passkey_only_sign_in` unless allow_no_sign_in is true. The person gets a mail; writes account.passkey_removed.",
+        "x-permission": "account.edit",
+        "security": [
+          { "session": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The account's id."
+          },
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The passkey's id."
+          },
+          {
+            "name": "allow_no_sign_in",
+            "in": "query",
+            "schema": { "type": "boolean" },
+            "description": "Remove it also when the account can then no longer sign in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/users/{id}/second-factor": {
       "delete": {
         "operationId": "removeUserSecondFactor",
@@ -12993,6 +13093,84 @@
         }
       }
     },
+    "/api/users/{id}/sign-in-source": {
+      "put": {
+        "operationId": "setUserSignInSource",
+        "tags": ["users"],
+        "summary": "Change where an account signs in",
+        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, or `last_local_owner` (one active owner keeps a password here); 503 `directory_unavailable`.",
+        "x-permission": "account.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The account's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source"],
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": ["local", "ldap", "oidc"]
+                  },
+                  "provider_id": {
+                    "type": "string",
+                    "description": "The provider, for oidc."
+                  },
+                  "subject": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "The provider's ID of the person (sub), for oidc. A refused sign-in of the person leaves it in the audit log (auth.provider_sign_in_failed)."
+                  },
+                  "dn": {
+                    "type": "string",
+                    "description": "The directory entry, for ldap; empty finds it by the account's username."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/User" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/users/{id}/system-role": {
       "put": {
         "operationId": "setSystemRole",
@@ -13174,6 +13352,7 @@
                                   "app_setup_finished",
                                   "identity_linked",
                                   "second_factor_removed",
+                                  "passkey_removed",
                                   "account_created"
                                 ]
                               },
@@ -15263,6 +15442,62 @@
         }
       }
     },
+    "/api/auth/oidc/{id}/backchannel-logout": {
+      "post": {
+        "operationId": "providerBackchannelLogout",
+        "tags": ["identity"],
+        "summary": "A provider signs a person out",
+        "description": "OpenID Connect Back-Channel Logout 1.0: the provider's server sends a logout token when a person signs out there or an administrator ends their sessions. The token must be signed by a key of the provider, with its issuer, the client ID as audience, iat (and exp, else at most ten minutes old), the back-channel logout event, a jti that was not used before, no nonce, and a sid or a sub. With a sid the browser sessions and app sign-ins of that session at the provider end; with a sub alone every one of the person's account, and its last sign-in at the provider no longer counts (fresh_sign_in_days). Anything else ends nothing: 400 `invalid_request`, or 503 `provider_unavailable` while the provider's keys cannot be read. Works from outside the console's allow list. Writes auth.provider_logout.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The provider's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["logout_token"],
+                "properties": {
+                  "logout_token": {
+                    "type": "string",
+                    "description": "The signed logout token."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, also when no sign-in was left to end.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/auth/oidc/callback": {
       "get": {
         "operationId": "finishProviderSignIn",
@@ -15488,6 +15723,12 @@
                     "minimum": 0,
                     "maximum": 3650,
                     "description": "0 (default): off. Else an account of the provider must have signed in at the provider within this many days, up to 3650: after that it must sign in there again: passkey sign-in gets 403 provider_sign_in_needed, API tokens 401 provider_sign_in_needed, sessions and app sessions 401 session_provider_sign_in."
+                  },
+                  "refresh_check_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 168,
+                    "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
                   },
                   "client_secret": {
                     "type": "string",
@@ -15770,6 +16011,12 @@
                     "minimum": 0,
                     "maximum": 3650,
                     "description": "0 (default): off. Else an account of the provider must have signed in at the provider within this many days, up to 3650: after that it must sign in there again: passkey sign-in gets 403 provider_sign_in_needed, API tokens 401 provider_sign_in_needed, sessions and app sessions 401 session_provider_sign_in."
+                  },
+                  "refresh_check_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 168,
+                    "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
                   },
                   "client_secret": {
                     "type": "string",
@@ -16065,6 +16312,16 @@
                     "type": "integer",
                     "description": "1 to 720, default 24: accounts whose entry the directory check could not check for longer are shown to admins."
                   },
+                  "sync_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 168,
+                    "description": "0 (default): never. Else names, mail addresses and roles of the directory accounts follow the directory this often, in hours up to 168, without a sign-in. It needs a base DN and no direct bind (400 `directory_sync_needs_search`)."
+                  },
+                  "sync_create": {
+                    "type": "boolean",
+                    "description": "The sync also makes accounts for the people the user filter finds who never signed in. Off by default."
+                  },
                   "timeout_seconds": { "type": "integer", "description": "1 to 60." },
                   "allowed_networks": {
                     "type": "array",
@@ -16111,6 +16368,61 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/settings/ldap/sync": {
+      "post": {
+        "operationId": "syncLDAP",
+        "tags": ["identity"],
+        "summary": "Sync the accounts with the directory now",
+        "description": "Brings names, mail addresses and roles of the directory's accounts up to date as a sign-in of each would, and with sync_create makes the accounts of people who never signed in. It works with the saved settings, never disables or deletes an account and never touches one that is not linked to the directory. It changes nothing when the directory does not answer (503 `directory_unavailable`) or the answer looks incomplete (`held`). 409 `directory_sync_off` while the directory is off or cannot be searched.",
+        "x-permission": "integration.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "dry_run": { "type": "boolean", "description": "Only say what a sync would do." },
+                  "accept_role_changes": {
+                    "type": "boolean",
+                    "description": "Change the roles also when that many accounts' roles change that the sync would hold back."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/LDAPSync" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -16185,6 +16497,16 @@
                   "unchecked_alert_hours": {
                     "type": "integer",
                     "description": "1 to 720, default 24: accounts whose entry the directory check could not check for longer are shown to admins."
+                  },
+                  "sync_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 168,
+                    "description": "0 (default): never. Else names, mail addresses and roles of the directory accounts follow the directory this often, in hours up to 168, without a sign-in. It needs a base DN and no direct bind (400 `directory_sync_needs_search`)."
+                  },
+                  "sync_create": {
+                    "type": "boolean",
+                    "description": "The sync also makes accounts for the people the user filter finds who never signed in. Off by default."
                   },
                   "timeout_seconds": { "type": "integer", "description": "1 to 60." },
                   "allowed_networks": {
@@ -69602,7 +69924,7 @@
             "properties": {
               "edit_account": { "type": "boolean", "description": "PATCH /api/users/{id} and the account's actions: account.edit in every department of the person and a rank above theirs. Never for oneself." },
               "delete_account": { "type": "boolean", "description": "DELETE /api/users/{id}, decided the same way with account.delete." },
-              "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release: edit_account, and account.edit in every department." },
+              "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release and PUT /api/users/{id}/sign-in-source: edit_account, and account.edit in every department." },
               "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department." },
               "delete_extension": { "type": "boolean", "description": "DELETE /api/extensions/{id}: extension.delete in the extension's department." },
               "edit_forwarding": { "type": "boolean", "description": "The extension's status and forwarding: one's own, or status.edit or extension.edit in its department." },
@@ -72020,6 +72342,56 @@
         },
         "unevaluatedProperties": false
       },
+      "UserPasskey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "rp_id", "passwordless", "synced", "created_at", "last_used_at", "only_sign_in"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "rp_id": {
+            "type": "string",
+            "description": "The domain the passkey was made for; it signs in only there."
+          },
+          "passwordless": {
+            "type": "boolean",
+            "description": "The authenticator keeps the passkey and verified the person when it was made: it signs in without a password."
+          },
+          "synced": {
+            "type": "boolean",
+            "description": "Backed up by its provider (a password manager, the phone's account); a security key is not."
+          },
+          "only_sign_in": {
+            "type": "boolean",
+            "description": "The account signs in with nothing else: no password, provider or directory, and no other passkey for this address. Removing it needs allow_no_sign_in."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "last_used_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "RFC 3339 in UTC with milliseconds."
+              },
+              { "type": "null" }
+            ]
+          }
+        }
+      },
+      "UserPasskeyPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/UserPasskey" }
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "PasskeyAdded": {
         "type": "object",
         "additionalProperties": false,
@@ -72134,12 +72506,15 @@
           "group_map",
           "sign_out_at_provider",
           "fresh_sign_in_days",
+          "refresh_check_hours",
           "client_secret_set",
           "linked_accounts",
           "redirect_url",
+          "backchannel_logout_url",
           "created_at",
           "updated_at",
           "auth_time_claim",
+          "refresh_token_sent",
           "kind"
         ],
         "properties": {
@@ -72197,6 +72572,19 @@
           "fresh_sign_in_days": {
             "type": "integer",
             "description": "0 (default): off. Else an account of the provider must have signed in at the provider within this many days, up to 3650: after that it must sign in there again: passkey sign-in gets 403 provider_sign_in_needed, API tokens 401 provider_sign_in_needed, sessions and app sessions 401 session_provider_sign_in."
+          },
+          "refresh_check_hours": {
+            "type": "integer",
+            "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
+          },
+          "backchannel_logout_url": {
+            "type": "string",
+            "description": "The address to register at the provider as its back-channel logout URI (POST /api/auth/oidc/{id}/backchannel-logout)."
+          },
+          "refresh_token_sent": {
+            "type": "string",
+            "enum": ["sent", "missing", "unknown"],
+            "description": "Whether the last sign-in through the provider brought the refresh token refresh_check_hours needs; unknown before the first, and while it is off."
           },
           "client_secret_set": {
             "type": "boolean",
@@ -72309,6 +72697,8 @@
           "attr_entry_id",
           "hold_back_percent",
           "unchecked_alert_hours",
+          "sync_hours",
+          "sync_create",
           "timeout_seconds",
           "allowed_networks",
           "auto_create",
@@ -72316,7 +72706,7 @@
           "default_role",
           "group_map",
           "bind_password_set",
-          "linked_accounts", "released_accounts"
+          "linked_accounts", "released_accounts", "last_sync"
         ],
         "properties": {
           "enabled": { "type": "boolean" },
@@ -72368,6 +72758,14 @@
             "type": "integer",
             "description": "Accounts whose entry the directory check could not check for longer are shown on the Admin home and in the notifications."
           },
+          "sync_hours": {
+            "type": "integer",
+            "description": "0 (default): never. Else names, mail addresses and roles of the directory accounts follow the directory this often, in hours up to 168, without a sign-in. It needs a base DN and no direct bind (400 `directory_sync_needs_search`)."
+          },
+          "sync_create": {
+            "type": "boolean",
+            "description": "The sync also makes accounts for the people the user filter finds who never signed in. Off by default."
+          },
           "timeout_seconds": { "type": "integer", "description": "1 to 60." },
           "allowed_networks": {
             "type": "array",
@@ -72388,8 +72786,37 @@
             "type": "boolean",
             "description": "Whether a bind password is stored. The password itself is never answered."
           },
+          "last_sync": {
+            "description": "What the last directory sync did; null before the first.",
+            "oneOf": [{ "$ref": "#/components/schemas/LDAPSync" }, { "type": "null" }]
+          },
           "released_accounts": { "type": "array", "description": "The accounts whose directory entry the server let go last, newest first: reason shared_dn when an older account held the same DN, admin when an administrator let a disabled account's entry go.", "items": { "type": "object", "required": ["username", "dn", "reason", "at"], "additionalProperties": false, "properties": { "username": { "type": "string" }, "dn": { "type": "string" }, "reason": { "type": "string", "enum": ["shared_dn", "admin"] }, "at": { "type": "string", "format": "date-time" } } } },
           "linked_accounts": { "type": "integer", "description": "Accounts that sign in through the directory." }
+        }
+      },
+      "LDAPSync": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "failed", "held", "people", "accounts", "missing", "updated", "roles", "created", "skipped"],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the last sync that got an answer ran. RFC 3339 in UTC with milliseconds."
+          },
+          "failed": { "type": "boolean", "description": "The directory did not answer the last try, which changed nothing." },
+          "held": {
+            "type": "string",
+            "enum": ["", "empty", "missing", "roles"],
+            "description": "Why the sync changed nothing: the directory answered nobody, left out hold_back_percent of the linked accounts or more, or the roles of that many accounts would change at once. Empty when it did not hold back."
+          },
+          "people": { "type": "integer", "description": "Entries with a username the user filter finds." },
+          "accounts": { "type": "integer", "description": "Active accounts linked to the directory." },
+          "missing": { "type": "integer", "description": "Those not among the people." },
+          "updated": { "type": "integer", "description": "Accounts whose name, address or entry changed." },
+          "roles": { "type": "integer", "description": "Accounts whose roles changed, or with held roles would change." },
+          "created": { "type": "integer", "description": "New accounts (sync_create)." },
+          "skipped": { "type": "integer", "description": "People the sync could not make an account for: the username is taken, unusable or found twice." }
         }
       },
       "LDAPTest": {
