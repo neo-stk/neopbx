@@ -274,3 +274,45 @@ func TestAsteriskLimitsTheTextsOfABridge(t *testing.T) {
 	}
 	berlin.AssertIdle(ctx)
 }
+
+// A text inside a call has the same limits (#2727): it goes on to the
+// call's other side, over a bridge too. The call stays up.
+func TestAsteriskLimitsTheTextsInACall(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{Extensions: []calls.Extension{
+		{ID: "alice", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1", SRTP: true}}},
+		{ID: "bob", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
+	}})
+	ctx := pbx.Context()
+	out, err := pbx.Phone("a1").Dial(ctx, "202")
+	must(t, err)
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	if code, err := out.SendText(ctx, strings.Repeat("a", 4100)); err != nil || code != 413 {
+		t.Errorf("a text that is too long: %d, %v; want 413", code, err)
+	}
+	const sent = 300
+	begin, taken := time.Now(), 0
+	for n := range sent {
+		switch code, err := out.SendText(ctx, fmt.Sprintf("text %d", n)); {
+		case err != nil:
+			t.Fatal(err)
+		case code == 202:
+			taken++
+		case code != 503:
+			t.Fatalf("text %d was answered with %d", n, code)
+		}
+	}
+	if most := int(100 + 20*time.Since(begin).Seconds() + 1); taken < 90 || taken > most || most >= sent {
+		t.Errorf("%d of %d texts were taken, want at most %d", taken, sent, most)
+	}
+	must(t, out.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, in.HearsOnly(ctx, pbx.Phone("a1").Tone()))
+	must(t, out.Hangup(ctx))
+	if _, err := pbx.WaitEnded(ctx, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	pbx.AssertIdle(ctx)
+}
