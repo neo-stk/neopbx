@@ -12,6 +12,11 @@
   to the extension when nobody answers. A status can change with the office hours. A possible call-back of
   the emergency service still rings the person (#322).
 - Forwards can go to a queue, a ring group, a menu, a call flow or a fax box (#324).
+- A server or a site can be in ten more countries: Belgium, Czechia, Denmark, Ireland, Liechtenstein, the
+  Netherlands, Poland, Spain, the United Kingdom and the United States, each with its emergency numbers,
+  help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
+  country missing from the list has no emergency numbers here (#1858).
+- A server that changes its country now also refuses that country's premium numbers, once (#1858).
 - A phonebook page under Admin › People: the company phonebooks of every department, with search, add,
   change, import, export and deleting several contacts at once (`POST /api/phonebook/delete`). Its
   settings name a caller by the last 5 to 15 digits of the number and set the order of the lists (#401).
@@ -193,8 +198,19 @@
   another is refused.
 
 ### Fixed
+- Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
+  message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
+  while SIP over IPv6 is off.
+- `POST /api/trunks` takes at most 1000 numbers, and one answer names every number that is on a trunk
+  already or given twice (#2668). **Add provider** finds blocks that overlap before it adds the first.
+- While Asterisk's Opus module is not loaded, no device, trunk, web caller or live chat visitor is
+  offered Opus, so their calls keep their audio, and Admin Home says so (#2650).
+- The app takes over at once from one of its processes that crashed while it renewed the sign-in, and
+  never from one that is only suspended (#2660).
 - New SIP passwords on Rooms and doors asks for the password when it has to; until now the button did
   nothing then (#331).
+- A call that may be the emergency service calling back, joined into a colleague's call, was ended by
+  the longest internal call. It is not any more (#2581).
 - After Asterisk stalled, the server could take a connection attempt that it or its former process
   had given up for another server and stay away for 30 seconds, while calls took the failsafe. It now
   connects again at once when nobody holds the connection (#2520).

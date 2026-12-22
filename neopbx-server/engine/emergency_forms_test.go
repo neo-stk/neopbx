@@ -89,6 +89,29 @@ func TestEveryFormOfACountrysEmergencyNumberIsAnEmergencyCall(t *testing.T) {
 			[]string{"117", "1515", "1522", "15300", "0111234567", "+390113", "+3315", "110"}},
 		{"LU", []string{"112", "113"},
 			[]string{"15", "17", "110", "1130", "+3520113", "+33112", "47961234"}},
+		{"BE", []string{"112", "100", "101", "102", "103", "104", "106", "107", "108", "110", "1813", "1712"},
+			[]string{"105", "111", "999", "1000", "18130", "116000", "+31112", "079700000"}},
+		{"CZ", []string{"112", "150", "155", "156", "158"},
+			[]string{"110", "151", "1500", "1188", "+4200112", "+48112", "780123456"}},
+		{"DK", []string{"112"},
+			[]string{"114", "1813", "1120", "999", "+450112", "+46112", "20012345"}},
+		// Spain's short emergency numbers begin with a 0 of their own.
+		{"ES", []string{"112", "061", "062", "080", "085", "088", "091", "092", "1006"},
+			[]string{"61", "91", "016", "024", "060", "0610", "10060", "067", "+33061", "+340112"}},
+		// 141 hides the caller's number before a number in both.
+		{"GB", []string{"999", "112", "18000"},
+			[]string{"111", "101", "99", "9990", "911", "110", "141", "+353999", "02079460123"}},
+		{"IE", []string{"112", "999"},
+			[]string{"110", "911", "9990", "116000", "141", "+44999", "0209123456"}},
+		{"LI", []string{"112", "117", "118", "143", "144", "145", "147", "1414"},
+			[]string{"110", "1415", "1170", "+4230112", "+41117", "4001234", "0510123456"}},
+		{"NL", []string{"112"},
+			[]string{"113", "144", "1120", "110", "999", "+32112", "0891234567"}},
+		{"PL", []string{"112", "984", "985", "986", "987", "991", "992", "993", "994", "995", "996", "997", "998", "999"},
+			[]string{"110", "911", "989", "9970", "+480999", "+44999", "901234567"}},
+		// North America dials 011 and 1, and 9 for an outside line.
+		{"US", []string{"911", "988"},
+			[]string{"112", "999", "110", "411", "611", "9110", "00911", "+44911", "12125550123", "2125550123"}},
 	} {
 		t.Run(tc.country, func(t *testing.T) {
 			plan, err := numbering.Get(tc.country)
@@ -108,12 +131,16 @@ func TestEveryFormOfACountrysEmergencyNumberIsAnEmergencyCall(t *testing.T) {
 			forms := plan.EmergencyForms()
 			cc := plan.CountryCode
 			for _, n := range tc.numbers {
-				want := []string{n, "0" + n, "+" + cc + n, "00" + cc + n, "+" + n, "00" + n, "#31#" + n, "*31#+" + cc + n}
+				ip := plan.InternationalPrefix
+				want := []string{n, "0" + n, "+" + cc + n, ip + cc + n, "+" + n, ip + n, "#31#" + n, "*31#+" + cc + n}
+				for _, pre := range plan.EmergencyPlan.DialledPrefixes {
+					want = append(want, pre+n)
+				}
 				if plan.NationalPrefix != "" {
 					want = append(want, "+"+cc+plan.NationalPrefix+n)
 				}
 				for _, pre := range plan.AnonymousPrefixes {
-					want = append(want, pre+n, pre+"00"+cc+n)
+					want = append(want, pre+n, pre+ip+cc+n)
 				}
 				for _, f := range want {
 					if forms[f] != n {

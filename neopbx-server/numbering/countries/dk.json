@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "country": "DK",
+  "name": "Denmark",
+  "country_code": "45",
+  "international_prefix": "00",
+  "national_prefix": "",
+  "national_number_min_digits": 8,
+  "national_number_max_digits": 8,
+  "not_public_prefixes": ["0"],
+  "mobile_prefixes": [],
+  "emergency": {
+    "numbers": ["112"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "112": "BEK nr 1883 of 7 December 2020, § 13: the only emergency number"
+    }
+  },
+  "help_lines": [
+    {"number": "1813", "note": "Akuttelefonen, medical advice in the Capital Region (VEJ nr 9093 of 18 February 2025)"},
+    {"number": "70201201", "note": "Livslinien, suicide prevention (its own page)"},
+    {"number": "116000", "note": "Hotline for missing children (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
+    {"number": "116006", "note": "Helpline for victims of crime (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
+    {"number": "116111", "note": "Helpline for children (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"},
+    {"number": "116123", "note": "Emotional support helpline (BEK nr 1883 of 7 December 2020, § 16: harmonised services of social value)"}
+  ],
+  "short_numbers": [
+    {"prefix": "114", "digits": 3, "note": "Police, non-emergency number (114)"}
+  ],
+  "anonymous_prefixes": [],
+  "refused_by_default": [
+    {"prefix": "+4590", "note": "Paid services (901 to 909)"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+4580", "class": "freephone", "note": "Freephone (801 to 809)"}
+  ],
+  "sources": [
+    {"url": "https://www.retsinformation.dk/eli/lta/2020/1883", "read_date": "2026-12-22"},
+    {"url": "https://www.retsinformation.dk/eli/retsinfo/2025/9093", "read_date": "2026-12-22"},
+    {"url": "https://politi.dk/kontakt-politiet", "read_date": "2026-12-22"},
+    {"url": "https://www.livslinien.dk/", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+  ]
+}

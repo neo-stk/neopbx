@@ -8,7 +8,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { emergencyKey, emergencyNumber, followEmergencyList } from '../../../src/lib/softphone/emergency.ts';
+import {
+	CALLING_CODES,
+	emergencyKey,
+	emergencyNumber,
+	followEmergencyList
+} from '../../../src/lib/softphone/emergency.ts';
 
 const forms = JSON.parse(
 	fs.readFileSync(
@@ -49,12 +54,26 @@ describe('emergencyNumber without the list', () => {
 			'+49 (0) 112': '112',
 			'0112': '112',
 			'17#': '17',
-			'#31#*31#118': '118'
+			'#31#*31#118': '118',
+			'999': '999',
+			'141 999': '999',
+			'+48 997': '997',
+			'067 091': '091',
+			'9911': '911',
+			'011 1 911': '911'
 		})) {
 			expect(emergencyNumber(s, null), s).toBe(n);
 		}
 		expect(emergencyNumber('202', null)).toBeNull();
 	});
+});
+
+test('without the list every calling code of a number plan counts', () => {
+	const dir = path.resolve(__dirname, '../../../../neopbx-server/numbering/countries');
+	const plans = fs
+		.readdirSync(dir)
+		.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as { country_code: string });
+	expect([...CALLING_CODES].sort()).toEqual(plans.map((p) => p.country_code).sort());
 });
 
 describe('emergencyKey', () => {

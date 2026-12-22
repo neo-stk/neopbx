@@ -14,9 +14,6 @@ import { homePlan, PLANS } from './plans.ts';
 import { t } from './texts.ts';
 import { showToast } from './toast.ts';
 
-const plan = homePlan(navigator.languages);
-const links = new Linkifier(document, plan, PLANS, t);
-
 function call(number: string): void {
 	chrome.runtime
 		.sendMessage({ type: 'neopbx-call', number })
@@ -31,6 +28,11 @@ async function start(): Promise<void> {
 		.sendMessage({ type: 'neopbx-server-origin' })
 		.catch(() => null);
 	if (typeof server !== 'string' || server === location.origin) return;
+	const country: unknown = await chrome.runtime
+		.sendMessage({ type: 'neopbx-server-country' })
+		.catch(() => null);
+	const plan = homePlan(navigator.languages, typeof country === 'string' ? country : null);
+	const links = new Linkifier(document, plan, PLANS, t);
 	links.scan(document.body);
 	document.addEventListener(
 		'click',

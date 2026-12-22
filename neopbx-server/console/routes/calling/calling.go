@@ -12,6 +12,7 @@
 package calling
 
 import (
+	"cmp"
 	"net/http"
 	"strconv"
 	"strings"
@@ -64,7 +65,7 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		for k, v := range p.Vars {
 			vars[k] = v
 		}
-		kit.FailCode(w, r, p.Status, kit.T(r, "api_errors."+p.Code, vars), p.Code)
+		kit.FailCode(w, r, p.Status, kit.T(r, "api_errors."+cmp.Or(p.Text, p.Code), vars), p.Code)
 		return
 	}
 	routeutil.Internal(w, r, where, err)

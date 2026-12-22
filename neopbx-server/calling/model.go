@@ -13,6 +13,7 @@ package calling
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -24,6 +25,8 @@ import (
 type Problem struct {
 	Status int
 	Code   string
+	// Text is the text's name in api_errors when it is not Code.
+	Text string
 	// Vars fill the text's placeholders, such as {numbers}.
 	Vars map[string]string
 }
@@ -115,6 +118,9 @@ var (
 	ErrDeviceNotOwn        = conflict("device_not_own")
 )
 
+// ErrTooManyDIDs refuses more than MaxDIDRange numbers in one request.
+var ErrTooManyDIDs error = &Problem{Status: http.StatusBadRequest, Code: "too_many_dids", Vars: map[string]string{"max": strconv.Itoa(MaxDIDRange)}}
+
 // Refusals lists every refusal above, so a test can check that each code
 // has its text.
 var Refusals = []error{
@@ -143,6 +149,7 @@ var Refusals = []error{
 	ErrTrunkInUse,
 	ErrDIDNotFound,
 	ErrDIDTaken,
+	ErrTooManyDIDs,
 	ErrDestinationInvalid,
 	ErrDestinationInUse,
 	ErrRuleNotFound,

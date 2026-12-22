@@ -1141,8 +1141,8 @@ Who else can use the install key and the session on the same computer:
   and 18 are then ordinary extensions. A list of more than 64 numbers, 5,000 forms or a form over
   40 characters counts as none and is not kept (`EmergencyNumbers.listFits`).
   Only as long as one of the person's phone systems has given no list yet, every emergency number
-  of the countries a server can be in counts (Germany, Austria, Switzerland, France, Italy,
-  Luxembourg), on a computer and on a phone, in every form the server takes (`+43 133`, `00112`,
+  of the countries a server can be in counts
+  ([trunks-and-call-rules.md](trunks-and-call-rules.md#settings--calling)), on a computer and on a phone, in every form the server takes (`+43 133`, `00112`,
   `00049 112`, `3651 17`): an emergency call is never held back because the app was unsure (P90).
   `emergency_forms_test.dart` reads those forms from the server's list of them
   (`neopbx-server/numbering/testdata/emergency_forms.json`) and fails when the app misses one or a

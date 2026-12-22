@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "country": "CZ",
+  "name": "Czechia",
+  "country_code": "420",
+  "international_prefix": "00",
+  "national_prefix": "",
+  "national_number_min_digits": 9,
+  "national_number_max_digits": 9,
+  "not_public_prefixes": ["0"],
+  "mobile_prefixes": ["601", "602", "603", "604", "605", "606", "607", "608", "610", "611", "612", "613", "614", "702", "703", "704", "705", "706", "707", "708", "709", "71", "72", "73", "77", "79"],
+  "emergency": {
+    "numbers": ["112", "150", "155", "156", "158"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "112": "Decree 117/2007 Sb., annex 1, 4.1: the European emergency number",
+      "150": "Decree 117/2007 Sb., annex 1, 4.5: fire brigade",
+      "155": "Decree 117/2007 Sb., annex 1, 4.5: ambulance",
+      "156": "Decree 117/2007 Sb., annex 1, 4.5: municipal police",
+      "158": "Decree 117/2007 Sb., annex 1, 4.5: police"
+    }
+  },
+  "help_lines": [
+    {"number": "116000", "note": "Hotline for missing children (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
+    {"number": "116006", "note": "Helpline for victims of crime (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
+    {"number": "116111", "note": "Helpline for children (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"},
+    {"number": "116123", "note": "Emotional support helpline (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"}
+  ],
+  "short_numbers": [
+    {"prefix": "118", "digits": 4, "note": "Directory enquiries (1180 to 1189)"},
+    {"prefix": "120", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1200 to 1239)"},
+    {"prefix": "121", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1200 to 1239)"},
+    {"prefix": "122", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1200 to 1239)"},
+    {"prefix": "123", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1200 to 1239)"},
+    {"prefix": "124", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "1240", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1240)"},
+    {"prefix": "125", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "126", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "127", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "128", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "129", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "140", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "141", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "142", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "143", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "144", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "14500", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "199", "digits": 3, "note": "Anti-corruption line (199)"}
+  ],
+  "anonymous_prefixes": [],
+  "refused_by_default": [
+    {"prefix": "+420900", "note": "Priced services for business, contests and advertising (900)"},
+    {"prefix": "+420905", "note": "Priced services, one price per call (905)"},
+    {"prefix": "+420906", "note": "Priced services for business, contests and advertising (906)"},
+    {"prefix": "+420908", "note": "Priced services, one price per call (908)"},
+    {"prefix": "+420909", "note": "Priced services for adults (909)"},
+    {"prefix": "+420976", "note": "Priced dial-up internet access (976)"},
+    {"prefix": "+420118", "note": "Directory enquiries (118)"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+420800", "class": "freephone", "note": "Freephone (800)"},
+    {"prefix": "+42081", "class": "shared_cost", "note": "Shared cost (81)"},
+    {"prefix": "+42083", "class": "shared_cost", "note": "Shared cost (83)"},
+    {"prefix": "+420843", "class": "shared_cost", "note": "Shared cost (843)"},
+    {"prefix": "+420844", "class": "shared_cost", "note": "Shared cost (844)"},
+    {"prefix": "+420845", "class": "shared_cost", "note": "Shared cost (845)"},
+    {"prefix": "+420846", "class": "shared_cost", "note": "Shared cost (846)"},
+    {"prefix": "+420700", "class": "personal", "note": "Personal numbers (700)"}
+  ],
+  "sources": [
+    {"url": "https://www.zakonyprolidi.cz/cs/2007-117", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/oth/02/02/T02020000350002PDFE.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.ppdistribuce.cz/sluzby/pohotovostni-linka-1239", "read_date": "2026-12-22"}
+  ]
+}

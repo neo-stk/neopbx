@@ -12,9 +12,11 @@ import (
 // toneZonesJSON holds the call progress tones (dial tone, busy, ringing) of
 // each tone zone, as Asterisk's indications.conf names them. The values are
 // the ones in Asterisk's indications.conf.sample, which follow the ITU's
-// list of national tones; Luxembourg, which the sample lacks, comes from
-// that list itself (annex to ITU Operational Bulletin 955, 2010,
+// list of national tones; Ireland, Liechtenstein and Luxembourg, which the
+// sample lacks, come from that list itself (annex to ITU Operational Bulletin 955, 2010,
 // https://www.itu.int/dms_pub/itu-t/opb/sp/T-SP-E.180-2010-PDF-E.pdf).
+// The list has no congestion tone for Ireland, so its busy tone stands in,
+// and several tones for Liechtenstein, of which one is taken.
 // Adding a country is a data change.
 //
 //go:embed tone_zones.json

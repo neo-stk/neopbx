@@ -198,31 +198,51 @@ func (c *controlServer) pushReady(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+// closedFor is how long the app's process must stay gone to count as
+// closed. Telecom keeps its binding to the app's calling service for about
+// two seconds after a call, and Android starts a process that dies within
+// them again a second later, for that service (#2649).
+const closedFor = 3 * time.Second
+
+// closeProcess ends the process as often as something starts it again, and
+// returns once it stayed gone for quiet, looking every poll.
+func closeProcess(ctx context.Context, quiet, poll time.Duration, pidOf func() string, kill func(pid string)) error {
+	gone := time.Time{}
+	var kills []string
+	for {
+		if pid := pidOf(); pid != "" {
+			gone = time.Time{}
+			kills = append(kills, pid)
+			kill(pid)
+		} else if gone.IsZero() {
+			gone = time.Now()
+		} else if time.Since(gone) >= quiet {
+			return nil
+		}
+		if err := sleepCtx(ctx, poll); err != nil {
+			return fmt.Errorf("the app does not stay closed (ended pids %s): %w", strings.Join(kills, ", "), err)
+		}
+	}
+}
+
 // closeApp ends the app's process the way swiping it away does, and waits
 // until the server sees its SIP registration gone, so a call wakes it.
 func (c *controlServer) closeApp(ctx context.Context) error {
 	_ = pressHome(ctx)
 	_ = sleepCtx(ctx, time.Second)
-	// Android may start the process again right after it ended, for a service
-	// of the call before: closed is gone twice, a second apart.
-	gone := 0
-	for range 40 {
-		_, _ = adbShell(ctx, "am", "kill", appPackage)
+	err := closeProcess(ctx, closedFor, 500*time.Millisecond, func() string {
 		pid, _ := adbShell(ctx, "pidof", appPackage)
-		if strings.TrimSpace(pid) == "" {
-			if gone++; gone == 2 {
-				break
-			}
-			_ = sleepCtx(ctx, time.Second)
-			continue
-		}
-		gone = 0
+		return strings.TrimSpace(pid)
+	}, func(pid string) {
+		_, _ = adbShell(ctx, "am", "kill", appPackage)
 		// A process with a foreground activity is not killed by am kill.
-		_, _ = adbShell(ctx, "run-as", appPackage, "kill", "-9", strings.TrimSpace(pid))
-		_ = sleepCtx(ctx, 500*time.Millisecond)
-	}
-	if pid, _ := adbShell(ctx, "pidof", appPackage); strings.TrimSpace(pid) != "" {
-		return fmt.Errorf("the app still runs (pid %s)", strings.TrimSpace(pid))
+		_, _ = adbShell(ctx, "run-as", appPackage, "kill", "-9", pid)
+	})
+	if err != nil {
+		bg, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		services, _ := adbShell(bg, "dumpsys", "activity", "services", appPackage)
+		return fmt.Errorf("%w; what Android keeps it for:\n%s", err, services)
 	}
 	adbLog("the app is closed")
 	if err := c.waitDeviceState(ctx, false); err != nil {

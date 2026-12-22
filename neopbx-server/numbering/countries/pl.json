@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "country": "PL",
+  "name": "Poland",
+  "country_code": "48",
+  "international_prefix": "00",
+  "national_prefix": "",
+  "national_number_min_digits": 9,
+  "national_number_max_digits": 9,
+  "not_public_prefixes": ["0"],
+  "mobile_prefixes": ["45", "50", "51", "53", "57", "60", "66", "69", "72", "73", "78", "79", "88"],
+  "emergency": {
+    "numbers": ["112", "984", "985", "986", "987", "991", "992", "993", "994", "995", "996", "997", "998", "999"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "112": "Dz.U. 2024 poz. 1862, annex § 9 (3) a: the common emergency number",
+      "984": "Dz.U. 2024 poz. 1862, annex § 9 (1) a: water rescue",
+      "985": "Dz.U. 2024 poz. 1862, annex § 9 (1) a: sea and mountain rescue",
+      "986": "Dz.U. 2024 poz. 1862, annex § 9 (1) a: municipal guard",
+      "987": "Dz.U. 2024 poz. 1862, annex § 9 (1) d: crisis management centre of the voivodeship",
+      "991": "Dz.U. 2024 poz. 1862, annex § 9 (1) b: electricity emergencies",
+      "992": "Dz.U. 2024 poz. 1862, annex § 9 (1) b: gas emergencies",
+      "993": "Dz.U. 2024 poz. 1862, annex § 9 (1) b: heating emergencies",
+      "994": "Dz.U. 2024 poz. 1862, annex § 9 (1) b: water supply emergencies",
+      "995": "Dz.U. 2024 poz. 1862, annex § 9 (1) c: Child Alert of the police",
+      "996": "Dz.U. 2024 poz. 1862, annex § 9 (1) c: counter-terrorism centre",
+      "997": "Dz.U. 2024 poz. 1862, annex § 9 (1) a: police",
+      "998": "Dz.U. 2024 poz. 1862, annex § 9 (1) a: fire brigade",
+      "999": "Dz.U. 2024 poz. 1862, annex § 9 (1) a: ambulance"
+    }
+  },
+  "help_lines": [
+    {"number": "116000", "note": "Hotline for missing children (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
+    {"number": "116006", "note": "Helpline for victims of crime (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
+    {"number": "116111", "note": "Helpline for children (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"},
+    {"number": "116123", "note": "Emotional support helpline (Dz.U. 2024 poz. 1862, annex § 9 (3) c: services of social value)"}
+  ],
+  "short_numbers": [
+    {"prefix": "989", "digits": 3, "note": "National Health Fund information (989)"},
+    {"prefix": "19111", "digits": 5, "note": "Road information (19111)"},
+    {"prefix": "19115", "digits": 5, "note": "Local government information (19115)"},
+    {"prefix": "19239", "digits": 5, "note": "e-Health Centre (19239)"},
+    {"prefix": "19457", "digits": 5, "note": "e-Health Centre (19457)"},
+    {"prefix": "118", "digits": 6, "note": "Directory enquiries (118xxx)"}
+  ],
+  "anonymous_prefixes": [],
+  "refused_by_default": [
+    {"prefix": "+48700", "note": "Services with an extra charge (700)"},
+    {"prefix": "+48701", "note": "Services with an extra charge (701)"},
+    {"prefix": "+48703", "note": "Services with an extra charge (703)"},
+    {"prefix": "+48704", "note": "Services with an extra charge (704)"},
+    {"prefix": "+48708", "note": "Services with an extra charge (708)"},
+    {"prefix": "+48118", "note": "Directory enquiries (118)"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+4839", "class": "national", "note": "Internet telephony (39)"}
+  ],
+  "sources": [
+    {"url": "https://eli.gov.pl/api/acts/DU/2024/1862/text.pdf", "read_date": "2026-12-22"}
+  ]
+}

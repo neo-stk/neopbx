@@ -69,13 +69,14 @@ For 60 minutes after an emergency call, an outside call to its department may be
 service calling back (`engine.Call.MayBeCallBack`, the rule of the longest incoming call, #2581).
 When the emergency call showed the server's emergency number or a line's main number, every outside
 call to anyone counts. The time runs from the end of the emergency call, and a call that came in
-within it stays a call-back however long it waits or whoever it is handed to.
+within it stays a call-back however long it waits or whoever it is handed to, also joined into
+another call, until its outside caller leaves: what goes on without them is an ordinary call.
 
 Such a call rings every device of the person, whatever they set: do not disturb, a status that rings
 no device, push off, no second call and the exceptions do not hold it back, as an extension's call,
 as a member of a ring group ([ring-groups.md](ring-groups.md)) and as a person someone adds to the
-call ([transfers.md](transfers.md)). The mobile number follows the
-status as ever. After the ring time the no-answer rule takes the call as any other.
+call ([transfers.md](transfers.md)). A ring group still passes a member who is in a call. The mobile
+number follows the status as ever. After the ring time the no-answer rule takes the call as any other.
 
 The catch: nobody can tell the emergency service from any other caller, so for that hour every
 outside call to the department, or to everyone, rings through do not disturb. Calls between

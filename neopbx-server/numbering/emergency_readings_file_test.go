@@ -54,9 +54,15 @@ func emergencyReadingsJSON(t *testing.T) []byte {
 			n, _ := p.Emergency(s)
 			read[s] = n
 		}
+		// The country's own prefixes; people write "(0)" also where there is
+		// no national prefix
+		ip, np := p.InternationalPrefix, p.NationalPrefix
+		if np == "" {
+			np = "0"
+		}
 		for _, n := range p.EmergencyPlan.Numbers {
 			var bases []string
-			for _, f := range []string{n, "0" + n, "+" + p.CountryCode + n, "00" + p.CountryCode + n, "+" + p.CountryCode + "0" + n,
+			for _, f := range []string{n, "0" + n, "+" + p.CountryCode + n, ip + p.CountryCode + n, "+" + p.CountryCode + np + n,
 				"#31#" + n, "*31#" + n, "#31#+" + p.CountryCode + n, "#31#0" + n} {
 				if forms[f] == n {
 					bases = append(bases, f)
@@ -73,8 +79,8 @@ func emergencyReadingsJSON(t *testing.T) []byte {
 				}
 			}
 			// Written as people and links write them
-			add("+" + p.CountryCode + " (0) " + n + " #")
-			add("00 " + p.CountryCode + "-" + n + "##")
+			add("+" + p.CountryCode + " (" + np + ") " + n + " #")
+			add(ip + " " + p.CountryCode + "-" + n + "##")
 			add("+" + p.CountryCode + " " + n + "#,1")
 			for _, s := range readingStarts {
 				add(s + n)

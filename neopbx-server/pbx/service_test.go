@@ -157,6 +157,13 @@ func (c *testControl) got() []string {
 	return append([]string(nil), c.commands...)
 }
 
+// withoutLooks leaves out the commands that only ask what Asterisk can do.
+func withoutLooks(commands []string) []string {
+	return slices.DeleteFunc(slices.Clone(commands), func(c string) bool {
+		return c == listTransports || c == OpusPaths || c == "core waitfullybooted"
+	})
+}
+
 // testSource is a Source the test edits.
 type testSource struct {
 	mu    sync.Mutex
@@ -633,13 +640,7 @@ func TestATransportChangeNeedsARestart(t *testing.T) {
 	}
 	// After a reload of res_pjsip.so the service reads the transports
 	commands := func() []string {
-		var out []string
-		for _, c := range h.control.got()[mark:] {
-			if c != listTransports {
-				out = append(out, c)
-			}
-		}
-		return out
+		return withoutLooks(h.control.got()[mark:])
 	}
 	if got := commands(); len(got) != 0 {
 		t.Errorf("the service restarted by itself: %v", got)
@@ -742,7 +743,7 @@ func TestLinkLostAndRestored(t *testing.T) {
 
 	mark := len(h.control.got())
 	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 11999 })
-	if got := h.control.got()[mark:]; !reflect.DeepEqual(got, []string{"module reload res_rtp_asterisk.so"}) {
+	if got := withoutLooks(h.control.got()[mark:]); !reflect.DeepEqual(got, []string{"module reload res_rtp_asterisk.so"}) {
 		t.Errorf("control commands %v", got)
 	}
 	h.control.down = true

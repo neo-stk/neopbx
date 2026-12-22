@@ -316,6 +316,16 @@ func TestEachKindOfNumberPerCountry(t *testing.T) {
 		"FR": {{"17", false, true}, {"119", true, true}, {"3114", true, false}},
 		"IT": {{"113", false, true}, {"114", true, true}, {"1522", true, false}},
 		"LU": {{"113", false, true}, {"116123", true, false}},
+		"BE": {{"100", false, true}, {"107", true, true}, {"116000", true, false}},
+		"CZ": {{"158", false, true}, {"116111", true, false}},
+		"DK": {{"112", false, true}, {"1813", true, false}},
+		"ES": {{"062", false, true}, {"024", true, false}},
+		"GB": {{"999", false, true}, {"111", true, false}, {"116123", true, false}},
+		"IE": {{"999", false, true}, {"116123", true, false}},
+		"LI": {{"117", false, true}, {"143", true, true}, {"116111", true, false}},
+		"NL": {{"112", false, true}, {"113", true, false}},
+		"PL": {{"997", false, true}, {"116123", true, false}},
+		"US": {{"911", false, true}, {"988", true, true}},
 	} {
 		for _, k := range kinds {
 			t.Run(country+" "+k.dialled, func(t *testing.T) {
