@@ -2020,6 +2020,8 @@
     "file_name": "Numele fișierului",
     "folder": "Dosar pe server",
     "format": "Format",
+    "keep": "Păstrează înregistrările (zile)",
+    "keep_hint": "0: cât timp jurnalul apelurilor păstrează apelul.",
     "last_written": "Ultima scriere",
     "max_file": "Fișier nou de la (MB)",
     "max_total": "Spațiu pentru toate fișierele (MB)",

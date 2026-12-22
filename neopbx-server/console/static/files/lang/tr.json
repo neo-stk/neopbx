@@ -2020,6 +2020,8 @@
     "file_name": "Dosya adı",
     "folder": "Sunucudaki klasör",
     "format": "Biçim",
+    "keep": "Kayıtları sakla (gün)",
+    "keep_hint": "0: arama günlüğü aramayı sakladığı sürece.",
     "last_written": "Son yazma",
     "max_file": "Yeni dosya sınırı (MB)",
     "max_total": "Tüm dosyalar için yer (MB)",

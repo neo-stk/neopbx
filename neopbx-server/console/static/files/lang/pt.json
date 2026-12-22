@@ -2020,6 +2020,8 @@
     "file_name": "Nome do arquivo",
     "folder": "Pasta no servidor",
     "format": "Formato",
+    "keep": "Guardar os registos (dias)",
+    "keep_hint": "0: enquanto o registo de chamadas guardar a chamada.",
     "last_written": "Última gravação",
     "max_file": "Novo arquivo a partir de (MB)",
     "max_total": "Espaço para todos os arquivos (MB)",

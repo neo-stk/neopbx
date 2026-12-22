@@ -2020,6 +2020,8 @@
     "file_name": "Filnamn",
     "folder": "Mapp på servern",
     "format": "Format",
+    "keep": "Behåll posterna (dagar)",
+    "keep_hint": "0: lika länge som samtalsloggen behåller samtalet.",
     "last_written": "Senast skrivet",
     "max_file": "Ny fil från (MB)",
     "max_total": "Utrymme för alla filer (MB)",

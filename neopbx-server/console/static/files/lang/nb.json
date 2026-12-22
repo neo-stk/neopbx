@@ -2020,6 +2020,8 @@
     "file_name": "Filnavn",
     "folder": "Mappe på serveren",
     "format": "Format",
+    "keep": "Behold postene (dager)",
+    "keep_hint": "0: like lenge som anropsloggen beholder anropet.",
     "last_written": "Sist skrevet",
     "max_file": "Ny fil fra (MB)",
     "max_total": "Plass til alle filer (MB)",

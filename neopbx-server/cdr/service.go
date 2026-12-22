@@ -36,6 +36,9 @@ const (
 	maxWait = time.Minute
 	// failingFor is how long a target fails before Admin home says so.
 	failingFor = 5 * time.Minute
+	// expireEvery is how often the files are checked for their age, as the
+	// journal is.
+	expireEvery = time.Hour
 )
 
 // Service writes the ended calls out.
@@ -47,10 +50,11 @@ type Service struct {
 	maxWaiting int
 
 	// Of Run's goroutine.
-	out     sink
-	outFor  Settings
-	wait    time.Duration
-	retryAt time.Time
+	expireAt time.Time // when expire looks next
+	out      sink
+	outFor   Settings
+	wait     time.Duration
+	retryAt  time.Time
 
 	mu           sync.Mutex
 	lastWritten  time.Time
@@ -157,8 +161,16 @@ func (s *Service) step(ctx context.Context) error {
 	if !same(set, s.outFor) {
 		// New settings are tried at once
 		s.closeSink()
-		s.outFor, s.wait, s.retryAt = set, 0, time.Time{}
+		s.outFor, s.wait, s.retryAt, s.expireAt = set, 0, time.Time{}, time.Time{}
 		s.note(nil)
+	}
+	if !s.now().Before(s.expireAt) {
+		// Also while the output is off or goes to a socket: the files of
+		// before are still there
+		s.expireAt = s.now().Add(expireEvery)
+		if err := s.expire(ctx, set); err != nil {
+			logging.Logf("cdr", "WARN: could not delete old call record files: %v", err)
+		}
 	}
 	if !set.Enabled {
 		return nil
@@ -187,6 +199,25 @@ func (s *Service) step(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// expire deletes the files whose calls are all past their time: the
+// journal's retention, or the output's own setting.
+func (s *Service) expire(ctx context.Context, set Settings) error {
+	keep := time.Duration(set.KeepDays) * 24 * time.Hour
+	if keep == 0 {
+		var err error
+		if keep, err = calling.Retention(ctx, s.db); err != nil || keep == 0 {
+			return err
+		}
+	}
+	before := s.now().Add(-keep)
+	if f, ok := s.out.(*folder); ok {
+		if err := f.finishBefore(before); err != nil {
+			return err
+		}
+	}
+	return expireFiles(s.dir, before)
 }
 
 // note keeps why the target fails, nil once it works; the log gets a line

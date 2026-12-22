@@ -52088,6 +52088,12 @@
                     "maximum": 102400,
                     "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
                   },
+                  "keep_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 36500,
+                    "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
+                  },
                   "host": {
                     "type": "string"
                   },
@@ -52223,6 +52229,12 @@
                     "minimum": 10,
                     "maximum": 102400,
                     "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+                  },
+                  "keep_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 36500,
+                    "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
                   },
                   "host": {
                     "type": "string"
@@ -92977,6 +92989,7 @@
           "file_name",
           "max_file_mb",
           "max_total_mb",
+          "keep_days",
           "host",
           "port",
           "tls",
@@ -93034,6 +93047,12 @@
             "minimum": 10,
             "maximum": 102400,
             "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+          },
+          "keep_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36500,
+            "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
           },
           "host": {
             "type": "string"

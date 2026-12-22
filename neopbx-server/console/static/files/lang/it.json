@@ -2020,6 +2020,8 @@
     "file_name": "Nome del file",
     "folder": "Cartella sul server",
     "format": "Formato",
+    "keep": "Conserva i record (giorni)",
+    "keep_hint": "0: finché il registro delle chiamate conserva la chiamata.",
     "last_written": "Ultima scrittura",
     "max_file": "Nuovo file oltre (MB)",
     "max_total": "Spazio per tutti i file (MB)",

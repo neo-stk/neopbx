@@ -2020,6 +2020,8 @@
     "file_name": "Nom du fichier",
     "folder": "Dossier sur le serveur",
     "format": "Format",
+    "keep": "Conserver les enregistrements (jours)",
+    "keep_hint": "0 : aussi longtemps que le journal des appels garde l'appel.",
     "last_written": "Dernière écriture",
     "max_file": "Nouveau fichier à partir de (Mo)",
     "max_total": "Espace pour tous les fichiers (Mo)",

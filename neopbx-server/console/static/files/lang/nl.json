@@ -2020,6 +2020,8 @@
     "file_name": "Bestandsnaam",
     "folder": "Map op de server",
     "format": "Formaat",
+    "keep": "Records bewaren (dagen)",
+    "keep_hint": "0: even lang als het gesprekslogboek het gesprek bewaart.",
     "last_written": "Laatst geschreven",
     "max_file": "Nieuw bestand vanaf (MB)",
     "max_total": "Ruimte voor alle bestanden (MB)",

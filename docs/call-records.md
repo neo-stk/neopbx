@@ -41,16 +41,26 @@ Files go into `call-records` in the server's data folder and nowhere else. The s
 name without a folder or an ending, and every access goes through an `os.Root`, so no name and no
 link in the folder leads out of it.
 
-- **One file** (`calls.csv`): at `max_file_mb` (10) it is renamed to `calls-<time>.csv` and a new one
-  begins. A program may move or delete it at any time; the next record begins a new file.
+- **One file** (`calls.csv`): at `max_file_mb` (10), or when a call comes that started more than a day
+  before or after another in it, it is renamed to `calls-<time>.csv`, with the time its last call
+  started, and a new one begins. So does the first record after a start of the server or a change of
+  the settings. A program may move or delete the file at any time; the next record begins a new one.
 - **A file for each call** (`<start>-<call id>.csv`): written as `.part` first and renamed when it is
   complete, so a program that fetches the files never sees half of one.
 
 All files together take at most `max_total_mb` (1000) and number at most 100,000: the oldest are
 deleted first.
 
-The files do not follow the call journal's retention: a record stays in them until its file is the
-oldest over the limit or somebody removes it, also after the journal has deleted the call.
+**The files follow the call journal's retention** (Settings, Calling; 365 days by default), counted
+from the call's start as there. `keep_days` sets a time of their own for a billing system that needs
+the records longer (or shorter); 0, the default, follows the journal, and a journal that keeps every
+call keeps every record. The server looks once an hour, and when the settings change, also while the
+output is off or goes to a TCP address.
+
+A file goes as a whole, once every call in it is past its time. It is not rewritten to take out the
+old ones: a program that fetches the files would take the changed file for a new one and bill its
+calls again. Since a file holds the calls of at most a day, a record stays up to a day longer than the
+journal keeps its call; a file for each call goes with its call.
 
 ## A TCP address
 
@@ -107,5 +117,5 @@ neopbx call-records test
 ## Tests
 
 `go test ./cdr` covers the help lines in every mode, format and field, the departments, the folder,
-rotation and size, a dead target and TLS; `go test ./console -run CallRecordOutput` the permission,
+rotation, size and age, a dead target and TLS; `go test ./console -run CallRecordOutput` the permission,
 the checks, the audit log and Admin home.

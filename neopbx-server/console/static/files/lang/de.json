@@ -2020,6 +2020,8 @@
     "file_name": "Dateiname",
     "folder": "Ordner auf dem Server",
     "format": "Format",
+    "keep": "Datensätze behalten (Tage)",
+    "keep_hint": "0: so lange, wie das Anrufjournal den Anruf behält.",
     "last_written": "Zuletzt geschrieben",
     "max_file": "Neue Datei ab (MB)",
     "max_total": "Platz für alle Dateien (MB)",

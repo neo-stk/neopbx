@@ -2020,6 +2020,8 @@
     "file_name": "檔案名稱",
     "folder": "伺服器上的資料夾",
     "format": "格式",
+    "keep": "保留記錄（天）",
+    "keep_hint": "0：與通話日誌保留該通話的時間相同。",
     "last_written": "上次寫出",
     "max_file": "達到此大小時新建檔案 (MB)",
     "max_total": "所有檔案的空間 (MB)",

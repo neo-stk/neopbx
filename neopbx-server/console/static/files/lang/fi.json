@@ -2020,6 +2020,8 @@
     "file_name": "Tiedoston nimi",
     "folder": "Kansio palvelimella",
     "format": "Muoto",
+    "keep": "Säilytä tietueet (päivää)",
+    "keep_hint": "0: yhtä kauan kuin puheluhistoria säilyttää puhelun.",
     "last_written": "Viimeksi kirjoitettu",
     "max_file": "Uusi tiedosto alkaen (Mt)",
     "max_total": "Tila kaikille tiedostoille (Mt)",

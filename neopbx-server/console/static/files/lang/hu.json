@@ -2020,6 +2020,8 @@
     "file_name": "Fájlnév",
     "folder": "Mappa a szerveren",
     "format": "Formátum",
+    "keep": "Rekordok megőrzése (nap)",
+    "keep_hint": "0: ameddig a hívásnapló megőrzi a hívást.",
     "last_written": "Utoljára kiírva",
     "max_file": "Új fájl ettől (MB)",
     "max_total": "Hely az összes fájlnak (MB)",

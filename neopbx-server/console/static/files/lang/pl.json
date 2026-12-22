@@ -2020,6 +2020,8 @@
     "file_name": "Nazwa pliku",
     "folder": "Folder na serwerze",
     "format": "Format",
+    "keep": "Przechowuj rekordy (dni)",
+    "keep_hint": "0: tak długo, jak dziennik połączeń przechowuje połączenie.",
     "last_written": "Ostatni zapis",
     "max_file": "Nowy plik od (MB)",
     "max_total": "Miejsce na wszystkie pliki (MB)",

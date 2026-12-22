@@ -76,6 +76,7 @@ type change struct {
 	FileName      *string  `json:"file_name"`
 	MaxFileMB     *int     `json:"max_file_mb"`
 	MaxTotalMB    *int     `json:"max_total_mb"`
+	KeepDays      *int     `json:"keep_days"`
 	Host          *string  `json:"host"`
 	Port          *int     `json:"port"`
 	TLS           *bool    `json:"tls"`
@@ -112,6 +113,7 @@ func (h *handlers) changed(w http.ResponseWriter, r *http.Request) (s, before cd
 	set(&s.FileName, in.FileName)
 	set(&s.MaxFileMB, in.MaxFileMB)
 	set(&s.MaxTotalMB, in.MaxTotalMB)
+	set(&s.KeepDays, in.KeepDays)
 	set(&s.Host, in.Host)
 	set(&s.Port, in.Port)
 	set(&s.TLS, in.TLS)
@@ -154,7 +156,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	details := map[string]any{"enabled": s.Enabled, "mode": s.Mode, "format": s.Format, "fields": s.Fields, "department_id": s.DepartmentID,
-		"file_name": s.FileName, "max_file_mb": s.MaxFileMB, "max_total_mb": s.MaxTotalMB, "host": s.Host, "port": s.Port, "tls": s.TLS,
+		"file_name": s.FileName, "max_file_mb": s.MaxFileMB, "max_total_mb": s.MaxTotalMB, "keep_days": s.KeepDays, "host": s.Host, "port": s.Port, "tls": s.TLS,
 		"own_ca_certificate": s.CACertificate != "", "allow_plain": s.AllowPlain}
 	action := "call_records.settings_updated"
 	if !s.SameTarget(before) {

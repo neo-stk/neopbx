@@ -2020,6 +2020,8 @@
     "file_name": "파일 이름",
     "folder": "서버의 폴더",
     "format": "형식",
+    "keep": "레코드 보관 기간(일)",
+    "keep_hint": "0: 통화 기록이 통화를 보관하는 기간과 같습니다.",
     "last_written": "마지막 기록",
     "max_file": "새 파일 기준 크기 (MB)",
     "max_total": "전체 파일 공간 (MB)",

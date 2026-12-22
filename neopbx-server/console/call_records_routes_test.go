@@ -37,10 +37,11 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 			body map[string]any
 			code string
 		}{
-			"a file name with a folder":      {map[string]any{"file_name": "../../etc/passwd"}, "call_records_setting_invalid"},
-			"another machine without TLS":    {map[string]any{"mode": "socket", "host": "192.0.2.10", "port": 5000, "tls": false}, "call_records_plain_refused"},
-			"a department that is not there": {map[string]any{"department_id": "999"}, "call_records_setting_invalid"},
-			"a field nobody knows":           {map[string]any{"fields": []string{"id", "caller_id_received"}}, "call_records_setting_invalid"},
+			"a file name with a folder":        {map[string]any{"file_name": "../../etc/passwd"}, "call_records_setting_invalid"},
+			"another machine without TLS":      {map[string]any{"mode": "socket", "host": "192.0.2.10", "port": 5000, "tls": false}, "call_records_plain_refused"},
+			"a department that is not there":   {map[string]any{"department_id": "999"}, "call_records_setting_invalid"},
+			"files kept for less than no days": {map[string]any{"keep_days": -1}, "call_records_setting_invalid"},
+			"a field nobody knows":             {map[string]any{"fields": []string{"id", "caller_id_received"}}, "call_records_setting_invalid"},
 		} {
 			if a := owner.do("PATCH", path, c.body); a.status != 400 || a.code() != c.code {
 				t.Errorf("%s: %d %s", name, a.status, a.raw)
@@ -73,7 +74,7 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 		if got := owner.do("GET", path, nil).want(t, 200, "read").data(); got["enabled"] != false || got["mode"] != "file" {
 			t.Errorf("a test saved the settings: %v", got)
 		}
-		script.do("PATCH", path, map[string]any{"enabled": true, "department_id": sales}).want(t, 200, "save")
+		script.do("PATCH", path, map[string]any{"enabled": true, "department_id": sales, "keep_days": 3650}).want(t, 200, "save")
 
 		attention := func() string { return string(owner.do("GET", "/api/console/home", nil).want(t, 200, "home").raw) }
 		if strings.Contains(attention(), "call_records_not_written") {
@@ -93,6 +94,9 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 			t.Errorf("status after sending again: %v", st)
 		}
 		log := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw)
+		if !strings.Contains(log, `"keep_days":3650`) {
+			t.Errorf("the audit log does not say how long the files are kept: %s", log)
+		}
 		if strings.Count(log, `"call_records.settings_updated"`) != 1 || strings.Count(log, `"call_records.resent"`) != 1 {
 			t.Errorf("audit log: %s", log)
 		}

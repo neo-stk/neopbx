@@ -1620,15 +1620,31 @@ func optional(t httpx.Time) *httpx.Time {
 // RetentionDays is how many days the journal keeps a call: the saved
 // setting, else DefaultRetentionDays; 0 keeps every call.
 func RetentionDays(ctx context.Context, q store.Querier) int {
-	v, err := config(ctx, q, KeyRetentionDays)
-	if err != nil || v == "" {
-		return DefaultRetentionDays
-	}
-	var n int
-	if _, err := fmt.Sscan(v, &n); err != nil || n < 0 {
+	n, err := retentionDays(ctx, q)
+	if err != nil {
 		return DefaultRetentionDays
 	}
 	return n
+}
+
+func retentionDays(ctx context.Context, q store.Querier) (int, error) {
+	v, err := config(ctx, q, KeyRetentionDays)
+	if err != nil || v == "" {
+		return DefaultRetentionDays, err
+	}
+	var n int
+	if _, err := fmt.Sscan(v, &n); err != nil || n < 0 {
+		return DefaultRetentionDays, nil
+	}
+	return n, nil
+}
+
+// Retention is RetentionDays as a time, for who deletes by it: a setting
+// that cannot be read is an error, so nothing goes for a shorter time than
+// the one set. 0 keeps every call.
+func Retention(ctx context.Context, q store.Querier) (time.Duration, error) {
+	n, err := retentionDays(ctx, q)
+	return time.Duration(n) * 24 * time.Hour, err
 }
 
 // JournalRule is the housekeeping rule of the call journal: calls older
@@ -1636,7 +1652,11 @@ func RetentionDays(ctx context.Context, q store.Querier) int {
 func JournalRule(db *store.DB) housekeeping.Rule {
 	return housekeeping.Rule{Name: "call journal", Table: "calls", Column: "started_at", Key: "id",
 		Keep: func(ctx context.Context) time.Duration {
-			return time.Duration(RetentionDays(ctx, db)) * 24 * time.Hour
+			keep, err := Retention(ctx, db)
+			if err != nil {
+				return 0 // the next run reads the setting again
+			}
+			return keep
 		}}
 }
 

@@ -2020,6 +2020,8 @@
     "file_name": "Nama file",
     "folder": "Folder di server",
     "format": "Format",
+    "keep": "Simpan catatan (hari)",
+    "keep_hint": "0: selama jurnal panggilan menyimpan panggilan itu.",
     "last_written": "Terakhir ditulis",
     "max_file": "File baru mulai (MB)",
     "max_total": "Ruang untuk semua file (MB)",

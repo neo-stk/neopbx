@@ -2020,6 +2020,8 @@
     "file_name": "Název souboru",
     "folder": "Složka na serveru",
     "format": "Formát",
+    "keep": "Uchovávat záznamy (dny)",
+    "keep_hint": "0: stejně dlouho, jak deník hovorů uchovává hovor.",
     "last_written": "Naposledy zapsáno",
     "max_file": "Nový soubor od (MB)",
     "max_total": "Místo pro všechny soubory (MB)",

@@ -259,6 +259,16 @@
 									oninput={(e) => form && (form.max_total_mb = Number(e.currentTarget.value))}
 								/>{/snippet}
 						</Field>
+						<Field label={t('call_records.keep')} hint={t('call_records.keep_hint')} width="medium">
+							{#snippet children(f)}<Input
+									{...f}
+									type="number"
+									min={0}
+									max={36500}
+									value={form?.keep_days}
+									oninput={(e) => form && (form.keep_days = Number(e.currentTarget.value))}
+								/>{/snippet}
+						</Field>
 					</div>
 					<p class="folder">{t('call_records.folder')} <code>{output.folder}</code></p>
 				{/if}

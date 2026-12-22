@@ -2020,6 +2020,8 @@
     "file_name": "File name",
     "folder": "Folder on the server",
     "format": "Format",
+    "keep": "Keep records for (days)",
+    "keep_hint": "0: as long as the call journal keeps the call.",
     "last_written": "Last written",
     "max_file": "New file after (MB)",
     "max_total": "Space for all files (MB)",

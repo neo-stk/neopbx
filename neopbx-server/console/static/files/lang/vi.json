@@ -2020,6 +2020,8 @@
     "file_name": "Tên tệp",
     "folder": "Thư mục trên máy chủ",
     "format": "Định dạng",
+    "keep": "Giữ bản ghi (ngày)",
+    "keep_hint": "0: lâu bằng thời gian nhật ký cuộc gọi giữ cuộc gọi.",
     "last_written": "Ghi lần cuối",
     "max_file": "Tệp mới từ (MB)",
     "max_total": "Dung lượng cho mọi tệp (MB)",
