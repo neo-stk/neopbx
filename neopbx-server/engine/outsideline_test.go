@@ -126,3 +126,63 @@ func TestAnOutsideLineAndTheCodesAndHelpLinesItRunsInto(t *testing.T) {
 		h.settle()
 	}
 }
+
+// What a help line keeps next to an outside line (P86, #2691): the number
+// of one of the site's country stays hidden after the prefix too, a number
+// is hidden from the start when the call goes on to the help line because
+// the outside line's trunk is off, and a code that hides the caller's
+// number works after the prefix as before it.
+func TestAHelpLineStaysHiddenNextToAnOutsideLine(t *testing.T) {
+	belgium, err := numbering.Get("BE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.Outbound = []OutboundRule{{ID: "line", Prefix: "9", StripDigits: 1, TrunkIDs: []string{"1"}}}
+	})
+	decide := func(h *routingHarness, dev Device, dialled string) Decision {
+		t.Helper()
+		d, err := Decide(t.Context(), h.dir, h.r, h.alice, dev, dialled, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	// 0561 777447 is a poison centre in France and a Kassel number here
+	if d := decide(h, Device{ID: "a1", Country: "FR"}, "90561777447"); d.Number != "+49"+"561777447" || !d.HelpLine {
+		t.Errorf("a help line of the site's country after the 9: %q, help line %v", d.Number, d.HelpLine)
+	}
+	if d := decide(h, Device{ID: "a1"}, "9#31#116123"); d.Kind != DecideOutbound || d.Number != "+49116123" || !d.HelpLine || !d.Anonymous {
+		t.Errorf("the code after the 9: %s %q, help line %v, hidden %v", d.Kind, d.Number, d.HelpLine, d.Anonymous)
+	}
+	if d := decide(h, Device{ID: "a1"}, "9116123"); d.Anonymous {
+		t.Error("9116123 hides the number without a code")
+	}
+	h = newRoutingHarness(t, func(r *Routing) {
+		off := r.Trunks["2"]
+		off.Enabled = false
+		r.Plan, r.Trunks["2"] = belgium, off
+		r.Outbound = []OutboundRule{{ID: "line", Prefix: "0", StripDigits: 1, TrunkIDs: []string{"2"}}, {ID: "all", TrunkIDs: []string{"1"}}}
+	})
+	if d := decide(h, Device{ID: "a1"}, "0032116000"); d.Number != "+32116000" || !d.HelpLine || h.r.lineLeavesOther("0032116000", h.alice) {
+		t.Errorf("past a line that is off: %q, help line %v, read as another number %v", d.Number, d.HelpLine, h.r.lineLeavesOther("0032116000", h.alice))
+	}
+}
+
+// Spain's 067 before a number across a bridge hides the caller's number,
+// also where 0 and the digits after it make a mobile number.
+func TestTheHideCodeBeforeANumberAcrossABridgeStaysACode(t *testing.T) {
+	spain, err := numbering.Get("ES")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.Plan = spain
+		r.Trunks["b"] = Trunk{ID: "b", Enabled: true, Outbound: true, Bridge: &BridgeLink{Prefix: "88"}}
+		r.Outbound = []OutboundRule{{ID: "line", Prefix: "0", StripDigits: 1, TrunkIDs: []string{"1"}}}
+	})
+	d, err := Decide(t.Context(), h.dir, h.r, h.alice, Device{ID: "a1"}, "067"+"8820100", false)
+	if err != nil || d.Number != "20100" || !d.Anonymous {
+		t.Errorf("067 and 88 20100: %s %q, hidden %v, %v", d.Kind, d.Number, d.Anonymous, err)
+	}
+}

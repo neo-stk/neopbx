@@ -162,7 +162,7 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 	// site is the plan of the country of the device's site when the number
 	// is one of its help lines, siteHelp the help line in E.164 (#2477)
 	var site *numbering.Plan
-	siteHelp := ""
+	siteHelp, siteOurs := "", false
 	if r != nil && r.Plan != nil {
 		if rest, hide, ok := r.Plan.StripPresentation(number); ok {
 			// A prefix of digits (France's 3651) can also begin an
@@ -176,10 +176,9 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		// Where the phone is decides (P156a): a help line of its site's
 		// country is one, also where the server's country has the same
 		// number
-		var ours bool
-		site, siteHelp, ours = r.siteHelpLine(d.Dialled, dev, u.DepartmentID)
+		site, siteHelp, siteOurs = r.siteHelpLine(d.Dialled, dev, u.DepartmentID)
 		d.HelpLine = d.HelpLine || site != nil
-		if ours {
+		if siteOurs {
 			// The server's area code and rules still apply at a site
 			// (P156 (1)): digits its plan reads as one of its own numbers
 			// reach that number, still kept nowhere as a help line
@@ -194,7 +193,7 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		if n, ok := r.EmergencyNumber(dialled, u.DepartmentID, dev); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
-		if d.Dialled != number && r.lineNotCode(ctx, dir, number, d.Dialled, u) {
+		if d.Dialled != number && siteHelp == "" && r.lineNotCode(ctx, dir, number, d.Dialled, u) {
 			d.Dialled, d.Anonymous, shown = number, anonymous, false
 		}
 	}
@@ -300,8 +299,16 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 			// help line. One that leaves another whole number dials that,
 			// also where the digits as dialled read as a help line: 0 and
 			// 03 211 60 00 in Belgium, not 0032 116000 (#2691).
+			// A help line of the country of the device's site stays one (#2477).
 			if _, help := r.Plan.HelpLine(n); help || rule.StripDigits > 0 && r.wholeNumber(rewritten) {
-				try.HelpLine = help
+				try.HelpLine = help || siteOurs
+			}
+			// Only a help line's forms hold a code that hides the number
+			// after the outside line ("9#31#116123"): it hides it too.
+			if rest, hide, ok := r.Plan.StripPresentation(rewritten); ok && hide {
+				if m, err := r.Plan.Dialled(rest, r.AreaCode); err == nil && m == n {
+					try.Anonymous = true
+				}
 			}
 		}
 		// Barring, blocks and refused ranges look at the number that goes
@@ -406,13 +413,18 @@ func (r *Routing) wholeNumber(dialled string) bool {
 
 // throughLine reads a dialled number after the digits the first outbound
 // rule for u takes off it (an outside-line 9), "" when the first rule that
-// matches takes none off or none leaves a whole number.
-func (r *Routing) throughLine(dialled string, u Extension) string {
+// matches takes none off or none leaves a whole number. With carried, a
+// rule counts only when one of its trunks can take any call of u, also a
+// hidden one: decide goes on to the next rule after the others.
+func (r *Routing) throughLine(dialled string, u Extension, carried bool) string {
 	if strings.HasPrefix(dialled, "+") {
 		return ""
 	}
 	for _, rule := range r.Outbound {
-		if !rule.matches(dialled, u) {
+		if !rule.matches(dialled, u) || carried && !slices.ContainsFunc(rule.TrunkIDs, func(id string) bool {
+			t, ok := r.Trunks[id]
+			return ok && t.Enabled && t.Outbound && t.HideMode != HideNone && r.usable(t, u.DepartmentID)
+		}) {
 			continue
 		}
 		if rule.StripDigits <= 0 {
@@ -428,10 +440,13 @@ func (r *Routing) throughLine(dialled string, u Extension) string {
 // lineNotCode reports whether digits that begin like a code that hides
 // the caller's number are an outside line and a number instead: Spain's 0
 // and 676 123 456, not 067 and 6123456 (#2691). The code wins wherever
-// what follows it (rest) reaches anything: an internal number, a number, or
-// one after an outside line.
+// what follows it (rest) reaches anything: an internal number, one across a
+// bridge, a number, or one after an outside line.
 func (r *Routing) lineNotCode(ctx context.Context, dir Directory, dialled, rest string, u Extension) bool {
-	if _, err := r.Plan.Dialled(rest, r.AreaCode); err == nil || r.throughLine(rest, u) != "" || r.throughLine(dialled, u) == "" {
+	if _, err := r.Plan.Dialled(rest, r.AreaCode); err == nil || r.throughLine(rest, u, false) != "" || r.throughLine(dialled, u, false) == "" {
+		return false
+	}
+	if _, ok := decideBridge(r, u, Decision{Dialled: rest}); ok {
 		return false
 	}
 	_, err := dir.ResolveNumber(ctx, rest)
@@ -447,7 +462,7 @@ func (r *Routing) lineLeavesOther(dialled string, u Extension) bool {
 	if rest, _, ok := r.Plan.StripPresentation(number); ok {
 		number = rest
 	}
-	n := r.throughLine(number, u)
+	n := r.throughLine(number, u, true)
 	if n == "" {
 		return false
 	}
