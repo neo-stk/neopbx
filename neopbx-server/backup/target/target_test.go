@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -324,6 +325,31 @@ func TestSFTPTakesEachHostKeyOfAServerThatHasSeveral(t *testing.T) {
 	}
 	if err := open(all, ""); !errors.Is(err, ErrHostKey) {
 		t.Errorf("no trusted key: %v", err)
+	}
+}
+
+// TestTheTrustedHostKeyFieldTakesOnlyKeys: nothing in it stands for "any
+// key", and a line that cannot be read is refused instead of left out.
+func TestTheTrustedHostKeyFieldTakesOnlyKeys(t *testing.T) {
+	key, other := newSigner(t, ssh.KeyAlgoED25519), newSigner(t, ssh.KeyAlgoECDSA256)
+	line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key.PublicKey())))
+	second := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(other.PublicKey())))
+	check := func(hostKey string) error {
+		return (&Settings{Kind: KindSFTP, Host: "nas.fernhill.example", Port: 22, User: "backup", Password: "secret", HostKey: hostKey}).Check("")
+	}
+	for _, ok := range []string{"", line, line + "\r\n\r\n" + second, "# nas:22 SSH-2.0\nnas " + line} {
+		if err := check(ok); err != nil {
+			t.Errorf("%q is refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"*", " \n ", "# nothing", "@cert-authority * " + line, line + "\n*", line + "\n" + second[:40], "ssh-ed25519"} {
+		if err := check(bad); err == nil {
+			t.Errorf("%q is taken", bad)
+		}
+	}
+	got := Settings{HostKey: line + "\n" + second}.HostKeyFingerprints()
+	if want := []string{ssh.FingerprintSHA256(key.PublicKey()), ssh.FingerprintSHA256(other.PublicKey())}; !slices.Equal(got, want) {
+		t.Errorf("the fingerprints are %v, want %v", got, want)
 	}
 }
 

@@ -161,7 +161,7 @@ func (s *Settings) Check(ownBackupDir string) error {
 			}
 		}
 		if s.HostKey != "" {
-			if _, err := parseHostKeys(s.HostKey); err != nil {
+			if err := checkHostKeys(s.HostKey); err != nil {
 				return bad("host_key", "not a public key")
 			}
 		}

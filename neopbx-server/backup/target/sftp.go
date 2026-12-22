@@ -57,6 +57,38 @@ func parseHostKeys(lines string) ([]ssh.PublicKey, error) {
 	}
 }
 
+// checkHostKeys refuses a list with a line that is no key, so nobody takes
+// a key for trusted that the target does not read. Comments may stand in
+// it, and the names before a key as ssh-keyscan prints them.
+func checkHostKeys(lines string) error {
+	n := 0
+	for line := range strings.Lines(lines) {
+		line = strings.TrimSpace(line)
+		if line == "" || line[0] == '#' {
+			continue
+		}
+		if _, err := parseHostKeys(line); err != nil {
+			return err
+		}
+		n++
+	}
+	if n == 0 {
+		return errors.New("no key")
+	}
+	return nil
+}
+
+// HostKeyFingerprints are the SHA256 fingerprints of the trusted host keys,
+// for the audit log.
+func (s Settings) HostKeyFingerprints() []string {
+	out := []string{}
+	keys, _ := parseHostKeys(s.HostKey)
+	for _, k := range keys {
+		out = append(out, ssh.FingerprintSHA256(k))
+	}
+	return out
+}
+
 // hostKeyAlgorithms asks a server for the kinds of the trusted keys first.
 // A server shows one of its keys, the first kind the client asks for, so
 // without this it may show a valid key nobody compared. The other kinds
