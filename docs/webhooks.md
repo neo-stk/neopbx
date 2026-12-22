@@ -836,6 +836,7 @@ The call log's full record of a call that ended.
   "trunk_id": "1",
   "did": "+493023125000",
   "outbound_rule_id": "",
+  "inbound_rule_id": "",
   "caller_id_received": "+493023125017",
   "caller_id_presented": "",
   "anonymous": false,

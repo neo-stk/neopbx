@@ -37,7 +37,7 @@ func (q *query) queueVisits() string {
 		FROM v JOIN calls c ON c.id = v.call_id AND ` + notCalls + ` AND NOT ` + condFaxMachine + `
 		LEFT JOIN call_segments t ON t.call_id = v.call_id AND t.position = v.answered_pos + 1
 		WHERE v.entered_at < ` + q.to() + `),
-	cb AS (SELECT s.target_id AS queue_id, c.id AS call_id, c.started_at AS placed_at, s.extension_id AS agent, c.to_number AS number,
+	cb AS (SELECT s.target_id AS queue_id, c.id AS call_id, c.started_at AS placed_at, s.extension_id AS agent, ` + calledNumber("c") + ` AS number,
 		CASE WHEN c.from_device_id <> '' THEN 1 ELSE 0 END AS taken, CASE WHEN c.answered_at IS NOT NULL THEN 1 ELSE 0 END AS reached
 		FROM call_segments s JOIN calls c ON c.id = s.call_id
 		WHERE ` + cbWhere + `)`

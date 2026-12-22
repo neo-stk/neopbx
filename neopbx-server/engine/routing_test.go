@@ -124,6 +124,9 @@ func TestInboundRulesPickByTheCallersNumber(t *testing.T) {
 	}
 	h.carrierA.HangUp()
 	h.settle()
+	if recs := h.journal.All(); len(recs) != 1 || recs[0].InboundRuleID != "i1" {
+		t.Fatalf("the journal does not name the rule that took the call: %+v", recs)
+	}
 	// A Berlin caller takes the DID's own destination.
 	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "03023125999"}, nil)
 	h.settle()
@@ -131,6 +134,10 @@ func TestInboundRulesPickByTheCallersNumber(t *testing.T) {
 		t.Fatal("a caller the rule does not match did not reach Alice")
 	}
 	h.carrierA.HangUp()
+	h.settle()
+	if recs := h.journal.All(); len(recs) != 2 || recs[1].InboundRuleID != "" {
+		t.Fatalf("the journal names a rule for a call no rule took: %+v", recs)
+	}
 	h.assertClean()
 }
 
@@ -186,7 +193,7 @@ func TestInboundRulesAreTriedInOrder(t *testing.T) {
 			{ID: "i2", DID: "+493023125001", Pattern: "*", Destination: Ref{Kind: DestinationExtension, ID: "alice"}},
 		},
 	}
-	got := r.InboundDestination(
+	got, rule := r.InboundDestination(
 		Trunk{ID: "1"},
 		DID{Number: "+493023125001", TrunkID: "1"},
 		true,
@@ -200,6 +207,9 @@ func TestInboundRulesAreTriedInOrder(t *testing.T) {
 	)
 	if got != (Ref{Kind: DestinationExtension, ID: "alice"}) {
 		t.Fatalf("closed rule without alternate destination chose %+v, want alice", got)
+	}
+	if rule != "i2" {
+		t.Fatalf("the rule that took the call is %q, want i2", rule)
 	}
 }
 

@@ -16,6 +16,7 @@
 		"trunk_id": "1",
 		"did": "+493023125000",
 		"outbound_rule_id": "",
+		"inbound_rule_id": "",
 		"caller_id_received": "03023125010",
 		"caller_id_presented": "",
 		"anonymous": false,

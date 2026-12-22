@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/cdr"
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
@@ -433,6 +434,10 @@ func New(o Options) (*Server, error) {
 		}
 		mediaFolder = media.New(cfg.MediaDir, o.Store, prompts.NewLibrary(cat))
 	}
+	var records *cdr.Service
+	if o.Store != nil {
+		records = cdr.New(o.Store, filepath.Join(cfg.DataDir, "call-records"))
+	}
 	rec := o.Recording
 	if rec == nil && o.Store != nil {
 		if rec, err = recording.New(recording.Options{Store: o.Store, MediaDir: cfg.MediaDir, Secret: o.Secret,
@@ -486,6 +491,7 @@ func New(o Options) (*Server, error) {
 		Media:        mediaFolder,
 		Secret:       o.Secret,
 		Recording:    rec,
+		CallRecords:  records,
 		Sites:        o.Sites,
 		Widgets:      o.Widgets,
 		Speech:       speechService,

@@ -122,6 +122,7 @@
         "number": "310"
        }
       ],
+      "inbound_rules": [],
       "ivr_menus": [],
       "queues": [],
       "ring_groups": [
@@ -131,6 +132,7 @@
         "number": "600"
        }
       ],
+      "tags": [],
       "trunks": [
        {
         "id": "{manager}",
@@ -269,6 +271,13 @@
         "number": "212"
        }
       ],
+      "inbound_rules": [
+       {
+        "id": "<id>",
+        "name": "Anonymous callers",
+        "number": "+493023125000"
+       }
+      ],
       "ivr_menus": [
        {
         "id": "<id>",
@@ -315,6 +324,7 @@
         "number": "600"
        }
       ],
+      "tags": [],
       "trunks": [
        {
         "id": "{manager}",

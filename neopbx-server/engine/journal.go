@@ -139,6 +139,10 @@ type CallRecord struct {
 	TrunkID        string
 	DID            string
 	OutboundRuleID string
+	// InboundRuleID is the inbound rule that picked where the call from
+	// outside went; empty when the number's own destination or the trunk's
+	// default did (#538).
+	InboundRuleID string
 	// CallerIDReceived is the caller's number as the provider sent it;
 	// CallerIDPresented what the call presented to the provider. Anonymous
 	// is set when the caller's number was hidden.
