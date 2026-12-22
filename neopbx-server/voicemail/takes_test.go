@@ -60,3 +60,30 @@ func TestATakeNobodyAnswersIsNoRecording(t *testing.T) {
 		t.Errorf("one take more than the server holds: %v", err)
 	}
 }
+
+// A person records one thing at a time: asking again ends the call of the
+// earlier take, whether it rings or records.
+func TestAnotherTakeEndsTheEarlierCall(t *testing.T) {
+	h := newHarness(t)
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	first, err := h.svc.RequestTake(h.ctx, 7, bob.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := h.svc.RequestTake(h.ctx, 7, bob.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, err := h.eng.Calls(h.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range live {
+		if c.ID == first.CallID {
+			t.Error("the earlier call still rings")
+		}
+	}
+	if now, _, ok := h.svc.TakeOf(7); !ok || now.ID != second.ID || now.State != TakeRinging {
+		t.Errorf("the take is %+v, want the second", now)
+	}
+}

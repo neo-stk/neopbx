@@ -53,6 +53,11 @@ func (h *handlers) recordByPhone(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
 		return
 	}
+	if errors.Is(err, engine.ErrUnknown) {
+		// The extension is switched off
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_extension", "no_extension")
+		return
+	}
 	if err != nil {
 		routeutil.Internal(w, r, "call", err)
 		return

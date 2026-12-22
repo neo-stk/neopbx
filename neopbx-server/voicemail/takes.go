@@ -52,7 +52,8 @@ type take struct {
 }
 
 // RequestTake rings the account's extension and records what the person
-// says when they answer. An earlier take of the account goes.
+// says when they answer. An earlier take of the account goes, with its call
+// when that still rings or records: a person has one at a time.
 func (s *Service) RequestTake(ctx context.Context, accountID, extensionID int64) (Take, error) {
 	t := &take{Take: Take{ID: randomToken(8), State: TakeRinging}}
 	s.mu.Lock()
@@ -65,21 +66,37 @@ func (s *Service) RequestTake(ctx context.Context, accountID, extensionID int64)
 		s.mu.Unlock()
 		return Take{}, ErrTooManyTakes
 	}
+	earlier := ""
 	if old := s.takes[accountID]; old != nil {
 		old.timer.Stop()
+		earlier = old.CallID
 	}
 	s.takes[accountID] = t
 	t.timer = time.AfterFunc(takeKept, func() { s.dropTake(accountID, t) })
 	s.mu.Unlock()
+	if earlier != "" {
+		endTakeCall(ctx, calls, earlier)
+	}
 	id, err := calls.MakeCall(ctx, engine.CallRequest{ExtensionID: idText(extensionID), Own: true, Then: &takeApp{s: s, take: t, extension: extensionID}})
 	if err != nil {
 		s.dropTake(accountID, t)
 		return Take{}, err
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	t.CallID = id
-	return t.Take, nil
+	now, replaced := t.Take, s.takes[accountID] != t
+	s.mu.Unlock()
+	if replaced {
+		// Another request came while this one's phone began to ring
+		endTakeCall(ctx, calls, id)
+	}
+	return now, nil
+}
+
+func endTakeCall(ctx context.Context, calls CallPlacer, id string) {
+	if err := calls.HangUp(ctx, id); err != nil && !errors.Is(err, engine.ErrCallNotFound) {
+		logging.Logf("voicemail", "WARN: an earlier recording by phone did not end: %v", err)
+	}
 }
 
 func (s *Service) dropTake(accountID int64, t *take) {

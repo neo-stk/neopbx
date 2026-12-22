@@ -149,6 +149,7 @@ type Service struct {
 // the call control API does: *pbx.Service has it.
 type CallPlacer interface {
 	MakeCall(ctx context.Context, req engine.CallRequest) (string, error)
+	HangUp(ctx context.Context, id string, opts ...engine.ControlOption) error
 }
 
 // Statuses reads and changes the status of an extension for the dial-in
