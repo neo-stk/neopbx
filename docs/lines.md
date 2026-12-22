@@ -56,7 +56,7 @@ A number whose line is off or carries no incoming calls refuses its calls
 | Route | Permission | Answer |
 |---|---|---|
 | `GET /api/trunks/states` | trunk.view | the state of every line `GET /api/trunks` lists |
-| `GET /api/trunks/{id}/status` | trunk.view | the state with Asterisk's own words and the line's address |
+| `GET /api/trunks/{id}/status` | trunk.view | the state with Asterisk's own words and the line's address; `same_provider` names the other lines at its provider in multi-company mode, of those the reader may see, and says since when a line no longer counts as one |
 | `POST /api/trunks/{id}/test` | trunk.edit (system role) | the connection test |
 | `GET /api/trunks/{id}/history` | trunk.view | when the line went down and came back up, from the event log, with why it went down (`reason`, the rule of its state: `lines.DownReason`) |
 
