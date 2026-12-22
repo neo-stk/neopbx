@@ -49,8 +49,8 @@ func init() {
 			Headers: map[string]string{"If-Match": `"2026-01-01T00:00:00.000Z"`},
 			Body:    map[string]any{"last_name": "Weiß"},
 		},
-		// Several at once (#145): one the role may not change, or that is not
-		// there, refuses the lot without saying which
+		// Several at once (#145): one that is not there refuses the lot
+		// without saying which, one the role sees but may not change by name
 		contract.Case{
 			Name: "bulk-check", Method: "POST", Path: "/api/users/bulk/update",
 			Body: map[string]any{"ids": []string{"{user}"}, "enabled": false, "check": true},
@@ -142,6 +142,15 @@ func init() {
 		contract.Case{Name: "end-sessions", Method: "DELETE", Path: "/api/users/{user}/sessions"},
 		contract.Case{Name: "end-session-missing", Method: "DELETE", Path: "/api/users/{user}/sessions/999999999"},
 		contract.Case{Name: "remove-second-factor", Method: "DELETE", Path: "/api/users/{user}/second-factor"},
+		// Late: an id captured here can equal one a golden shows as <id>
+		contract.Case{
+			Name: "seed-manager", Path: "/api/users", Query: url.Values{"q": {"e2e_manager"}}, As: contract.Role("owner"), Roles: contract.Roles("group_admin", "manager", "system_admin"),
+			Capture: map[string]string{"manager": "data.items[0].id"},
+		},
+		contract.Case{
+			Name: "bulk-update-above", Method: "POST", Path: "/api/users/bulk/update", Roles: contract.Roles("group_admin", "manager", "system_admin"),
+			Body: map[string]any{"ids": []string{"{user}", "{manager}"}, "enabled": true},
+		},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/users/{user}"},
 		contract.Case{Name: "read-deleted", Path: "/api/users/{user}", Roles: contract.Roles("owner")},
 		// What a role made and could not delete goes, so the next turn can
