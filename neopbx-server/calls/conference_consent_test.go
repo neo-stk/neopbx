@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
@@ -35,16 +36,38 @@ type recordedRoom struct {
 // room on hold for a part of the notice, and waits for the recording.
 func newRecordedRoom(t *testing.T) *recordedRoom {
 	t.Helper()
+	r := openRecordedRoom(t)
+	r.missNotice()
+	return r
+}
+
+// The room's answer to a key, a tone of its own.
+const (
+	answerTone = 2100
+	answerFile = "/var/lib/neopbx/notice/answer"
+)
+
+// openRecordedRoom starts it with alice and bob in the room, who are about
+// to hear the notice.
+func openRecordedRoom(t *testing.T) *recordedRoom {
+	t.Helper()
 	src := &roomSource{room: engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1", Announce: engine.AnnounceNone}}
 	setup, svc := recordingRestartSetup(t, nil, func(*recording.Settings) {})
 	setup.Resolve = func(n string) (engine.Destination, bool) {
 		return engine.Destination{Kind: engine.DestinationConferenceRoom, ID: src.room.ID, Number: n}, n == src.room.Number
 	}
+	setup.Uploads[0].Files["neopbx/notice/answer.wav"] = sandbox.ToneWAV([]float64{answerTone}, 2*time.Second)
 	services := setup.RunInEngine
 	setup.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
 		started := services(cfg)
 		s := svc()
 		cfg.Conferences = &engine.Conferences{Source: src, Companion: func() engine.ConferenceCompanion { return s.Room() },
+			Speak: func(_ *engine.Call, items ...engine.Say) ([]string, error) {
+				if items[0].Key == "conference.muted" {
+					return []string{"sound:" + answerFile}, nil
+				}
+				return nil, nil
+			},
 			OnChange: func(st engine.ConferenceState) {
 				src.mu.Lock()
 				src.last = st
@@ -74,7 +97,6 @@ func newRecordedRoom(t *testing.T) *recordedRoom {
 	r.bob, err = r.b1.Dial(ctx, "800")
 	must(t, err)
 	must(t, r.bob.WaitAnswered(ctx))
-	r.missNotice()
 	return r
 }
 
@@ -202,5 +224,30 @@ func TestTheThirdMissedNoticeEndsTheRecording(t *testing.T) {
 			t.Errorf("file %d must hold alice and not bob, who never heard the whole notice", i+1)
 		}
 	}
+	r.pbx.AssertIdle(ctx)
+}
+
+// Bob mutes himself with a key while the notice plays: he is muted at once,
+// hears the notice on, and hears that he is muted once it is over (#2760).
+func TestAKeyDuringTheNoticeLeavesBobTheNotice(t *testing.T) {
+	t.Parallel()
+	r := openRecordedRoom(t)
+	ctx := r.ctx
+	must(t, r.alice.Hears(ctx, noticeTone))
+	must(t, r.bob.SendDTMF(ctx, "1"))
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool {
+		m, ok := memberOf(s, "202")
+		return ok && m.Muted
+	}))
+	if !r.src.state().Recording.Announcing {
+		t.Fatal("the notice was over before the key worked")
+	}
+	must(t, r.bob.Hears(ctx, noticeTone))
+	must(t, r.bob.Hears(ctx, answerTone))
+	if s := r.src.state().Recording; s.Announcing || !s.Recording {
+		t.Errorf("the answer to the key came before the notice was over: %+v", s)
+	}
+	must(t, r.bob.Hangup(ctx))
+	must(t, r.alice.Hangup(ctx))
 	r.pbx.AssertIdle(ctx)
 }
