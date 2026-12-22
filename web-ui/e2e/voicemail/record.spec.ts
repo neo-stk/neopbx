@@ -92,7 +92,10 @@ test('an administrator lets the menu of a mailbox call out', async ({ page }) =>
 	await dialOut.click();
 	const saved = nextRequest(page, 'PATCH', /^\/api\/voicemail\/boxes\/\d+$/);
 	await page.getByRole('button', { name: /Save/ }).first().click();
-	expect(bodyOf(await saved)).toEqual({ dial_out: true });
+	const sent = await saved;
+	expect(bodyOf(sent)).toEqual({ dial_out: true });
+	// The reload must not overtake the save
+	expect((await sent.response())?.ok()).toBe(true);
 	await page.reload();
 	await expect(dialOut).toBeChecked();
 	await dialOut.click();
