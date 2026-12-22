@@ -614,13 +614,15 @@ func (s *Service) DialOut(ctx context.Context, m *Meeting, actor auditlog.Actor,
 }
 
 // CheckDialOut refuses a number an extension may not call from a meeting:
-// emergency numbers, and numbers its rules block, bar or cannot route.
+// emergency numbers and help lines, also those of the countries its phones
+// stand in, and numbers its rules block, bar or cannot route. It runs
+// before anything keeps the number, so a help line's is kept nowhere.
 func (d *DialIn) CheckDialOut(ctx context.Context, extensionID, number string) error {
 	e := d.engine()
 	if e == nil {
 		return ErrDialOutOff
 	}
-	dec, err := e.Route(ctx, extensionID, "", number, false)
+	dec, err := e.RouteCallIn(ctx, extensionID, number)
 	if err != nil {
 		return err
 	}
@@ -628,7 +630,7 @@ func (d *DialIn) CheckDialOut(ctx context.Context, extensionID, number string) e
 	case engine.DecideOutbound, engine.DecideInternal:
 		return nil
 	}
-	return fmt.Errorf("meetings: %s may not be called from a meeting (%s)", number, dec.Kind)
+	return fmt.Errorf("meetings: the number may not be called from a meeting (%s)", dec.Kind)
 }
 
 func (d *DialIn) engine() *engine.Engine {

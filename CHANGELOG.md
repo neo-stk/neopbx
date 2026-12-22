@@ -4,6 +4,18 @@
 - A phone's key shows whether an extension of a bridged server is free, ringing or busy (key kind
   `bridge`). The other server allows it per bridge (`share_presence`, off by default) and sends nothing
   else about the extension (#445).
+- Record conference rooms: a recording rule can apply to one conference room, always or when a moderator
+  starts it on the room's page. The room hears the rule's notice before a recording starts, and whoever
+  comes later hears it before they enter. Only people with the recording permission of the room's
+  department hear it (#452).
+- Call outside numbers into a conference room with your own outbound rules, caller ID and call limits.
+  Whoever answers presses 1 to join. The page shows who was called and did not come in, and calls them
+  again (#453).
+- A conference room with an opening time calls a list of extensions and numbers when it opens, with the
+  rights of whoever set it up. When it could not call them, the room's page says why. **Limits** on the
+  rooms page caps the people in any room and the people called by schedule in 24 hours (#453).
+- Set the status of a colleague from Supervisor › Live, and show its lists with one line per person
+  (#496).
 - Announcements of your own: upload one on Incoming calls, **Announcements**, give it a name
   and pick it by that name in queues, menus, call flows and for a holiday. A recording per language;
   `/api/announcements` and `neopbx announcements` do the same (#2331).
@@ -230,6 +242,7 @@
 - A call keeps its number in the call log when a help line someone adds to it does not answer (#2670).
 - A call goes on when the server restarts at the moment it is being connected, and when it had three
   people on it before and the one who was called left (#2652).
+- A help line is never called into a meeting, and nothing keeps its number (#2712).
 - Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
   message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
   while SIP over IPv6 is off.

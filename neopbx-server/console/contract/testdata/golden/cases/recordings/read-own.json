@@ -65,6 +65,7 @@
       "archived_at": null,
       "call_id": "<id>",
       "channels": 1,
+      "conference_room_id": "",
       "department_id": "<id>",
       "direction": "internal",
       "duration_ms": 18000,

@@ -6,7 +6,7 @@
  */
 import type { WebSocketRoute } from '@playwright/test';
 import { test, expect } from '../fixtures.ts';
-import { open } from '../people/actions.ts';
+import { bodyOf, dialog, nextRequest, open } from '../people/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES !== '1', 'the sample data is the fixture server’s');
 
@@ -41,4 +41,56 @@ test('a reload of the board loads its people again once they are a minute old (#
 	await page.clock.runFor(1_000);
 	await expect.poll(() => boards).toBe(first + 2);
 	await expect.poll(() => people).toBe(2);
+});
+
+test('sets a colleague’s status from the board and shows the list in one line each', async ({ page }) => {
+	const status = (over: Record<string, unknown> = {}) => ({
+		success: true,
+		data: {
+			extension_id: '2',
+			number: '201',
+			name: 'Jonas Weber',
+			department_id: '1',
+			status: 'available',
+			message: '',
+			until: null,
+			revert_to: 'available',
+			on_call: false,
+			names: { custom_1: '', custom_2: '' },
+			changed_at: null,
+			...over
+		}
+	});
+	await page.route(/\/api\/extensions\/\d+\/status$/, (route) =>
+		route.fulfill({
+			json:
+				route.request().method() === 'PUT'
+					? status(route.request().postDataJSON() as Record<string, unknown>)
+					: status()
+		})
+	);
+	await open(page, '/supervisor/live', 'Live');
+	const agents = page.getByRole('region', { name: 'Agents' }).last();
+	await agents
+		.getByRole('button', { name: /^Actions for / })
+		.first()
+		.click();
+	await page.getByRole('menuitem', { name: 'Set status' }).click();
+	const sheet = dialog(page, '201 Jonas Weber');
+	await sheet.getByRole('radio', { name: /^Away/ }).check();
+	await sheet.getByLabel(/^Message/).fill('Back at 2 pm');
+	const saved = nextRequest(page, 'PUT', /^\/api\/extensions\/\d+\/status$/);
+	await sheet.getByRole('button', { name: 'Set status' }).click();
+	expect(bodyOf(await saved)).toEqual({ status: 'away', message: 'Back at 2 pm' });
+	await expect(sheet.getByText('Status set to Away.')).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	const row = agents.locator('.agent-row').first();
+	const tall = (await row.boundingBox())!.height;
+	const compact = page.getByRole('button', { name: 'Compact' });
+	await compact.click();
+	await expect(compact).toHaveAttribute('aria-pressed', 'true');
+	expect((await row.boundingBox())!.height).toBeLessThan(tall);
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Compact' })).toHaveAttribute('aria-pressed', 'true');
 });
