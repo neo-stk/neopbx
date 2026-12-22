@@ -1118,15 +1118,21 @@ func isOwnedCall(c engine.CallSnapshot, ownID string) bool {
 }
 
 func listenTargetExtension(c engine.CallSnapshot, ownID string) string {
-	if c.AnsweredBy != nil && c.AnsweredBy.ExtensionID != "" && c.AnsweredBy.ExtensionID != ownID {
-		return c.AnsweredBy.ExtensionID
-	}
+	// Only someone who talks in the call itself: nobody listens to a person
+	// in a conference room, whose call has no parties (engine.TargetOf)
+	target := ""
 	for _, p := range c.Parties {
-		if p.ExtensionID != "" && p.ExtensionID != ownID {
+		if p.ExtensionID == "" || p.ExtensionID == ownID {
+			continue
+		}
+		if c.AnsweredBy != nil && c.AnsweredBy.ExtensionID == p.ExtensionID {
 			return p.ExtensionID
 		}
+		if target == "" {
+			target = p.ExtensionID
+		}
 	}
-	return ""
+	return target
 }
 
 // queuesInView are the queues whose waiting callers a person sees on the
