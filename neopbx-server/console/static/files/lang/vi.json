@@ -10805,6 +10805,8 @@
       "more": "Thêm cài đặt cuộc gọi",
       "music": "Nhạc chờ",
       "music_help": "Phòng ban và điện thoại có nhạc riêng vẫn giữ nhạc đó.",
+      "names_per_day": "Số tên mỗi người gọi trong 24 giờ",
+      "names_per_day_help": "Người gọi từ bên ngoài có thể tìm bao nhiêu tên. 0 là không giới hạn.",
       "numbers_desc": "Cách đọc và viết số: kế hoạch đánh số của quốc gia, số khẩn cấp và mã vùng.",
       "numbers_title": "Kế hoạch đánh số",
       "retention": "Giữ cuộc gọi (ngày)",

@@ -14,14 +14,16 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
-// Settings keys of hold and transfer in server_config.
+// Settings keys of the call handling in server_config.
 const (
 	KeyMusicClass          = "calling.music_on_hold_class"
 	KeyTransferRingSeconds = "calling.transfer_ring_seconds"
 	KeyTransferRingBack    = "calling.transfer_ring_back"
+	KeyDialByNamePerDay    = "calling.dial_by_name_per_day"
 )
 
-// CallHandling are the server's settings for hold and transfer.
+// CallHandling are the server's settings for hold, transfer and dial by
+// name.
 type CallHandling struct {
 	// MusicClass is the music on hold class held parties hear.
 	MusicClass string `json:"music_on_hold_class"`
@@ -31,12 +33,16 @@ type CallHandling struct {
 	// TransferRingBack rings the transferrer again when the target does
 	// not take the call.
 	TransferRingBack bool `json:"transfer_ring_back"`
+	// DialByNamePerDay is how many names an outside caller looks for in 24
+	// hours, over every call; 0 sets no limit.
+	DialByNamePerDay int `json:"dial_by_name_per_day"`
 }
 
 // DefaultCallHandling is what a server that set nothing uses.
 func DefaultCallHandling() CallHandling {
 	d := engine.DefaultFeatures()
-	return CallHandling{MusicClass: d.MusicClass, TransferRingSeconds: int(d.TransferRingTimeout / time.Second), TransferRingBack: d.TransferRingBack}
+	return CallHandling{MusicClass: d.MusicClass, TransferRingSeconds: int(d.TransferRingTimeout / time.Second), TransferRingBack: d.TransferRingBack,
+		DialByNamePerDay: DefaultDialByNamePerDay}
 }
 
 // The refusals of the settings. Each code has the text api_errors.<code>
@@ -50,8 +56,14 @@ var (
 // has its text.
 var CallHandlingRefusals = []error{ErrMusicClassInvalid, ErrSettingOutOfRange}
 
-// The limits of the settings.
-const MaxTransferRingSeconds = 300
+// The limits of the settings, and how many names a day a caller looks for on
+// a server that set nothing: enough for the people behind one company's
+// number, too few to walk through the staff.
+const (
+	MaxTransferRingSeconds  = 300
+	MaxDialByNamePerDay     = 1000
+	DefaultDialByNamePerDay = 30
+)
 
 var reMusicClass = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
@@ -60,7 +72,7 @@ func (c CallHandling) Check() error {
 	if !reMusicClass.MatchString(c.MusicClass) {
 		return ErrMusicClassInvalid
 	}
-	if c.TransferRingSeconds < 0 || c.TransferRingSeconds > MaxTransferRingSeconds {
+	if c.TransferRingSeconds < 0 || c.TransferRingSeconds > MaxTransferRingSeconds || c.DialByNamePerDay < 0 || c.DialByNamePerDay > MaxDialByNamePerDay {
 		return ErrSettingOutOfRange
 	}
 	return nil
@@ -95,6 +107,12 @@ func GetCallHandling(ctx context.Context, q store.Querier) (CallHandling, error)
 	if b, err := strconv.ParseBool(v); err == nil {
 		out.TransferRingBack = b
 	}
+	if v, err = config(ctx, q, KeyDialByNamePerDay); err != nil {
+		return out, err
+	}
+	if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+		out.DialByNamePerDay = n
+	}
 	return out, nil
 }
 
@@ -107,6 +125,7 @@ func (s *Store) SetCallHandling(ctx context.Context, tx *store.Tx, c CallHandlin
 		KeyMusicClass:          c.MusicClass,
 		KeyTransferRingSeconds: strconv.Itoa(c.TransferRingSeconds),
 		KeyTransferRingBack:    strconv.FormatBool(c.TransferRingBack),
+		KeyDialByNamePerDay:    strconv.Itoa(c.DialByNamePerDay),
 	} {
 		if err := setConfig(ctx, tx, key, value, s.now()); err != nil {
 			return err
@@ -122,6 +141,7 @@ type Features struct {
 	mu    sync.Mutex
 	dirty bool
 	cur   engine.Features
+	names int
 }
 
 var _ engine.FeatureSource = (*Features)(nil)
@@ -129,7 +149,7 @@ var _ engine.FeatureSource = (*Features)(nil)
 // Features returns the store's FeatureSource.
 func (s *Store) Features() *Features {
 	s.featOnce.Do(func() {
-		s.feat = &Features{s: s, dirty: true, cur: engine.DefaultFeatures()}
+		s.feat = &Features{s: s, dirty: true, cur: engine.DefaultFeatures(), names: DefaultDialByNamePerDay}
 		s.OnChange(func() {
 			s.feat.mu.Lock()
 			s.feat.dirty = true
@@ -152,8 +172,18 @@ func (f *Features) Features(ctx context.Context) (engine.Features, error) {
 		logging.Logf("calling", "WARN: the call handling settings could not be read: %v", err)
 		return f.cur, nil
 	}
-	f.cur, f.dirty = c.Features(), false
+	f.cur, f.names, f.dirty = c.Features(), c.DialByNamePerDay, false
 	return f.cur, nil
+}
+
+// DialByNamePerDay is the current setting of that name, for the menus.
+func (f *Features) DialByNamePerDay() int {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, _ = f.Features(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.names
 }
 
 // MusicPart is the pbx.Part that makes every device suggest the music on

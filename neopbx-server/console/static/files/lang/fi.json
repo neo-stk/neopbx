@@ -10805,6 +10805,8 @@
       "more": "Lisää puheluasetuksia",
       "music": "Odotusmusiikki",
       "music_help": "Osastot ja puhelimet, joilla on oma musiikki, säilyttävät sen.",
+      "names_per_day": "Nimiä soittajaa kohden 24 tunnissa",
+      "names_per_day_help": "Kuinka montaa nimeä ulkopuolinen soittaja voi hakea. 0 tarkoittaa, ettei rajaa ole.",
       "numbers_desc": "Miten numerot luetaan ja kirjoitetaan: maan numerointisuunnitelma, sen hätänumerot ja suuntanumero.",
       "numbers_title": "Numerointisuunnitelma",
       "retention": "Säilytä puhelut (päivää)",

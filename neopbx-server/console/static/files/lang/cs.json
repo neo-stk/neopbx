@@ -10806,6 +10806,8 @@
       "more": "Další nastavení hovorů",
       "music": "Hudba při čekání",
       "music_help": "Oddělení a telefony s vlastní hudbou si ji ponechají.",
+      "names_per_day": "Jmen na volajícího za 24 hodin",
+      "names_per_day_help": "Kolik jmen může volající zvenčí hledat. 0 znamená bez omezení.",
       "numbers_desc": "Jak se čísla čtou a zapisují: číslovací plán země, její tísňová čísla a místní předvolba.",
       "numbers_title": "Číslovací plán",
       "retention": "Uchovávat hovory (dny)",

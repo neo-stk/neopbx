@@ -10806,6 +10806,8 @@
       "more": "Mai multe setări de apel",
       "music": "Muzică de așteptare",
       "music_help": "Departamentele și telefoanele cu muzică proprie o păstrează.",
+      "names_per_day": "Nume pe apelant în 24 de ore",
+      "names_per_day_help": "Câte nume poate căuta un apelant din exterior. 0 înseamnă fără limită.",
       "numbers_desc": "Cum sunt citite și scrise numerele: planul de numerotare al țării, numerele ei de urgență și prefixul local.",
       "numbers_title": "Plan de numerotare",
       "retention": "Păstrează apelurile (zile)",

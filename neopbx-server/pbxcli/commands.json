@@ -10777,7 +10777,7 @@
     },
     {
       "name": "calls handling",
-      "summary": "Show the call handling settings: music on hold class, transfer ring time, ring back.",
+      "summary": "Show the call handling settings: music on hold class, transfer ring time, ring back, names a day.",
       "route": "GET /api/calling/call-handling",
       "permission": "server.config",
       "examples": [
@@ -10810,6 +10810,13 @@
           "type": "bool",
           "help": "ring the transferring extension again when nobody answers",
           "field": "transfer_ring_back"
+        },
+        {
+          "name": "dial-by-name-per-day",
+          "in": "body",
+          "type": "int",
+          "help": "how many names an outside caller looks for in 24 hours; 0 for no limit",
+          "field": "dial_by_name_per_day"
         }
       ],
       "examples": [

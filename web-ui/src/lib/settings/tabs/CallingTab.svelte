@@ -44,10 +44,13 @@
 		music_on_hold_class: string;
 		transfer_ring_seconds: string;
 		transfer_ring_back: 'on' | 'off';
+		dial_by_name_per_day: string;
 	};
 
 	/** The most seconds a transfer target rings (calling.TransferRingMax) */
 	const RING_MAX = 300;
+	/** The most names a caller looks for in a day (calling.MaxDialByNamePerDay) */
+	const NAMES_MAX = 1000;
 
 	const valuesOf = (s: CallingSettings | null, tone = false, h: CallHandling | null = null): Values => ({
 		country: s?.country ?? 'DE',
@@ -57,7 +60,8 @@
 		monitor_tone: tone ? 'on' : 'off',
 		music_on_hold_class: h?.music_on_hold_class ?? 'default',
 		transfer_ring_seconds: String(h?.transfer_ring_seconds ?? 20),
-		transfer_ring_back: (h?.transfer_ring_back ?? true) ? 'on' : 'off'
+		transfer_ring_back: (h?.transfer_ring_back ?? true) ? 'on' : 'off',
+		dial_by_name_per_day: String(h?.dial_by_name_per_day ?? 30)
 	});
 
 	const draft = new SettingsDraft<Values>(valuesOf(null), {
@@ -74,7 +78,8 @@
 		transfer_ring_back: {
 			label: t('settings.calling.ring_back'),
 			format: (v) => (v === 'on' ? t('supervisor.tone_on') : t('supervisor.tone_off'))
-		}
+		},
+		dial_by_name_per_day: { label: t('settings.calling.names_per_day') }
 	});
 	$effect(() => draft.track());
 
@@ -133,6 +138,8 @@
 					handling.transfer_ring_seconds = Number(draft.values.transfer_ring_seconds);
 				else if (c.field === 'transfer_ring_back')
 					handling.transfer_ring_back = draft.values.transfer_ring_back === 'on';
+				else if (c.field === 'dial_by_name_per_day')
+					handling.dial_by_name_per_day = Number(draft.values.dial_by_name_per_day);
 			}
 			const saved = Object.keys(body).length ? await saveCallingSettings(body) : await getCallingSettings();
 			const h = await (Object.keys(handling).length ? saveCallHandling(handling) : getCallHandling());
@@ -155,6 +162,12 @@
 		return draft.values.transfer_ring_seconds.trim() && Number.isInteger(n) && n >= 0 && n <= RING_MAX
 			? ''
 			: t('settings.calling.transfer_ring_invalid', { max: formatNumber(RING_MAX) });
+	});
+	const namesError = $derived.by(() => {
+		const n = Number(draft.values.dial_by_name_per_day);
+		return draft.values.dial_by_name_per_day.trim() && Number.isInteger(n) && n >= 0 && n <= NAMES_MAX
+			? ''
+			: t('settings.calling.transfer_ring_invalid', { max: formatNumber(NAMES_MAX) });
 	});
 	const classOptions = $derived(
 		[...new Set([draft.values.music_on_hold_class, ...classes])]
@@ -300,6 +313,34 @@
 							max={3650}
 							value={draft.values.journal_retention_days}
 							oninput={(e) => draft.set('journal_retention_days', e.currentTarget.value)}
+						/>
+					{/snippet}
+				</SettingRow>
+			</SettingsGroup>
+
+			<SettingsGroup
+				id="calling-names-group"
+				title={t('ivr.action_dial_by_name')}
+				consequence={t('settings.calling.applies_now')}
+			>
+				<SettingRow
+					id="calling-names-per-day"
+					label={t('settings.calling.names_per_day')}
+					help={t('settings.calling.names_per_day_help')}
+					changed={draft.isChanged('dial_by_name_per_day')}
+					error={namesError}
+				>
+					{#snippet control(f)}
+						<Input
+							id={f.id}
+							describedby={f.describedby}
+							invalid={f.invalid}
+							width="short"
+							type="number"
+							min={0}
+							max={NAMES_MAX}
+							value={draft.values.dial_by_name_per_day}
+							oninput={(e) => draft.set('dial_by_name_per_day', e.currentTarget.value)}
 						/>
 					{/snippet}
 				</SettingRow>

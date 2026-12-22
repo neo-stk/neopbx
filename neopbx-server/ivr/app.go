@@ -45,6 +45,11 @@ type Resolver struct {
 	// DigitTimeout is how long the menu waits for the next digit of an
 	// extension number; zero means three seconds.
 	DigitTimeout time.Duration
+	// NameSearchesPerDay is how many names an outside caller looks for in 24
+	// hours, over every call and menu; nil and 0 set no limit.
+	NameSearchesPerDay func() int
+
+	names nameCounts
 }
 
 // The journal segment of a menu and its results.

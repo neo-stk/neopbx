@@ -10805,6 +10805,8 @@
       "more": "Fler samtalsinställningar",
       "music": "Pausmusik",
       "music_help": "Avdelningar och telefoner med egen musik behåller den.",
+      "names_per_day": "Namn per uppringare på 24 timmar",
+      "names_per_day_help": "Hur många namn en uppringare utifrån kan söka efter. 0 är utan gräns.",
       "numbers_desc": "Hur nummer läses och skrivs: landets nummerplan, dess nödnummer och riktnumret.",
       "numbers_title": "Nummerplan",
       "retention": "Spara samtal (dagar)",

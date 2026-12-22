@@ -10805,6 +10805,8 @@
       "more": "Altre impostazioni delle chiamate",
       "music": "Musica di attesa",
       "music_help": "I reparti e i telefoni con una propria musica la mantengono.",
+      "names_per_day": "Nomi per chiamante in 24 ore",
+      "names_per_day_help": "Quanti nomi può cercare chi chiama dall'esterno. 0 è senza limite.",
       "numbers_desc": "Come si leggono e scrivono i numeri: il piano di numerazione del paese, i suoi numeri di emergenza e il prefisso locale.",
       "numbers_title": "Piano di numerazione",
       "retention": "Conserva le chiamate (giorni)",

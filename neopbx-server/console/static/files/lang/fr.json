@@ -10805,6 +10805,8 @@
       "more": "Autres paramètres d'appel",
       "music": "Musique d'attente",
       "music_help": "Les services et téléphones qui ont leur propre musique la gardent.",
+      "names_per_day": "Noms par appelant en 24 heures",
+      "names_per_day_help": "Combien de noms un appelant extérieur peut chercher. 0 : sans limite.",
       "numbers_desc": "Comment les numéros sont lus et écrits : le plan de numérotation du pays, ses numéros d'urgence et l'indicatif régional.",
       "numbers_title": "Plan de numérotation",
       "retention": "Conserver les appels (jours)",

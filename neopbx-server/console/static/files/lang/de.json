@@ -10805,6 +10805,8 @@
       "more": "Weitere Anrufeinstellungen",
       "music": "Wartemusik",
       "music_help": "Abteilungen und Telefone mit eigener Musik behalten sie.",
+      "names_per_day": "Namen pro Anrufer in 24 Stunden",
+      "names_per_day_help": "Nach wie vielen Namen ein Anrufer von außen suchen kann. 0 ist ohne Grenze.",
       "numbers_desc": "Wie Nummern gelesen und geschrieben werden: der Rufnummernplan des Landes, seine Notrufnummern und die Ortsvorwahl.",
       "numbers_title": "Rufnummernplan",
       "retention": "Anrufe aufbewahren (Tage)",

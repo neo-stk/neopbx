@@ -10805,6 +10805,8 @@
       "more": "Pengaturan panggilan lainnya",
       "music": "Musik tunggu",
       "music_help": "Departemen dan telepon yang punya musik sendiri tetap memakainya.",
+      "names_per_day": "Nama per penelepon dalam 24 jam",
+      "names_per_day_help": "Berapa banyak nama yang dapat dicari penelepon dari luar. 0 berarti tanpa batas.",
       "numbers_desc": "Cara nomor dibaca dan ditulis: rencana penomoran negara, nomor daruratnya, dan kode area.",
       "numbers_title": "Rencana penomoran",
       "retention": "Simpan panggilan (hari)",

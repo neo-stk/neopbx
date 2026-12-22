@@ -10805,6 +10805,8 @@
       "more": "Meer belinstellingen",
       "music": "Wachtmuziek",
       "music_help": "Afdelingen en telefoons met eigen muziek houden die.",
+      "names_per_day": "Namen per beller in 24 uur",
+      "names_per_day_help": "Hoeveel namen een beller van buiten kan zoeken. 0 is zonder limiet.",
       "numbers_desc": "Hoe nummers worden gelezen en geschreven: het nummerplan van het land, de noodnummers en het netnummer.",
       "numbers_title": "Nummerplan",
       "retention": "Gesprekken bewaren (dagen)",

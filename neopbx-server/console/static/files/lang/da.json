@@ -10805,6 +10805,8 @@
       "more": "Flere opkaldsindstillinger",
       "music": "Ventemusik",
       "music_help": "Afdelinger og telefoner med egen musik beholder den.",
+      "names_per_day": "Navne pr. opkalder på 24 timer",
+      "names_per_day_help": "Hvor mange navne en opkalder udefra kan søge efter. 0 er uden grænse.",
       "numbers_desc": "Hvordan numre læses og skrives: landets nummerplan, dets nødnumre og områdenummeret.",
       "numbers_title": "Nummerplan",
       "retention": "Gem opkald (dage)",

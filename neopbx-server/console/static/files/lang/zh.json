@@ -10805,6 +10805,8 @@
       "more": "更多通话设置",
       "music": "保持音乐",
       "music_help": "自有音乐的部门和话机保持不变。",
+      "names_per_day": "每位来电者 24 小时内的姓名数",
+      "names_per_day_help": "外部来电者可以查找多少个姓名。0 表示不限制。",
       "numbers_desc": "号码如何读写:国家的编号计划、紧急号码和区号。",
       "numbers_title": "编号计划",
       "retention": "保留通话天数",

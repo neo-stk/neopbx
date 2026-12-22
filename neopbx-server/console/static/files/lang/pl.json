@@ -10807,6 +10807,8 @@
       "more": "Więcej ustawień połączeń",
       "music": "Muzyka podczas oczekiwania",
       "music_help": "Działy i telefony z własną muzyką zachowują ją.",
+      "names_per_day": "Nazwiska na dzwoniącego w ciągu 24 godzin",
+      "names_per_day_help": "Ilu nazwisk może szukać osoba dzwoniąca z zewnątrz. 0 oznacza brak limitu.",
       "numbers_desc": "Jak numery są czytane i zapisywane: plan numeracji kraju, jego numery alarmowe i numer kierunkowy.",
       "numbers_title": "Plan numeracji",
       "retention": "Przechowuj połączenia (dni)",

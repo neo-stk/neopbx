@@ -10805,6 +10805,8 @@
       "more": "Flere samtaleinnstillinger",
       "music": "Ventemusikk",
       "music_help": "Avdelinger og telefoner med egen musikk beholder den.",
+      "names_per_day": "Navn per innringer på 24 timer",
+      "names_per_day_help": "Hvor mange navn en innringer utenfra kan søke etter. 0 er uten grense.",
       "numbers_desc": "Hvordan numre leses og skrives: landets nummerplan, nødnumrene og retningsnummeret.",
       "numbers_title": "Nummerplan",
       "retention": "Lagre anrop (dager)",

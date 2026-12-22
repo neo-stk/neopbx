@@ -10805,6 +10805,8 @@
       "more": "Diğer arama ayarları",
       "music": "Bekletme müziği",
       "music_help": "Kendi müziği olan bölümler ve telefonlar onu korur.",
+      "names_per_day": "24 saatte arayan başına ad",
+      "names_per_day_help": "Dışarıdan arayan birinin kaç ad arayabileceği. 0 sınır yok demektir.",
       "numbers_desc": "Numaraların nasıl okunup yazıldığı: ülkenin numaralandırma planı, acil numaraları ve alan kodu.",
       "numbers_title": "Numaralandırma planı",
       "retention": "Aramaları sakla (gün)",

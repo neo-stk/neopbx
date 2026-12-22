@@ -25814,6 +25814,9 @@
                   },
                   "transfer_ring_back": {
                     "type": "boolean"
+                  },
+                  "dial_by_name_per_day": {
+                    "type": "integer"
                   }
                 }
               }
@@ -78469,7 +78472,8 @@
         "required": [
           "music_on_hold_class",
           "transfer_ring_seconds",
-          "transfer_ring_back"
+          "transfer_ring_back",
+          "dial_by_name_per_day"
         ],
         "additionalProperties": false,
         "properties": {
@@ -78484,6 +78488,10 @@
           "transfer_ring_back": {
             "type": "boolean",
             "description": "Ring the transferring extension again when the target does not take the call."
+          },
+          "dial_by_name_per_day": {
+            "type": "integer",
+            "description": "How many names an outside caller looks for in 24 hours in the menus that dial by name, over every call; 0 for no limit. At most 1000."
           }
         }
       },

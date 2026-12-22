@@ -10805,6 +10805,8 @@
       "more": "More calling settings",
       "music": "Music on hold",
       "music_help": "Departments and phones with music of their own keep it.",
+      "names_per_day": "Names per caller in 24 hours",
+      "names_per_day_help": "How many names an outside caller can look for. 0 is no limit.",
       "numbers_desc": "How numbers are read and written: the country's number plan, its emergency numbers and the local area code.",
       "numbers_title": "Number plan",
       "retention": "Keep calls for days",
