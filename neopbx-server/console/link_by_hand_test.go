@@ -167,6 +167,21 @@ func TestWhoLinksAnAccountByHand(t *testing.T) {
 		if a := oliviaC.do("PUT", "/api/users/"+second+"/sign-in-source", link("sub-omar")); a.status != 409 || a.code() != "last_local_owner" {
 			t.Errorf("the last owner with a password here: %d %s", a.status, a.raw)
 		}
+		// An owner put back to a password has none until a password link is
+		// used, so omar is still the last
+		omar.do("PUT", "/api/users/"+olivia+"/sign-in-source", map[string]any{"source": "local"}).want(t, 200, "olivia is local again")
+		third := s.addUser(omar, "pia", dept, "user")
+		omar.do("PUT", "/api/users/"+third+"/system-role", map[string]any{"role": "owner"}).want(t, 200, "pia is an owner")
+		omar.do("PUT", "/api/users/"+third+"/sign-in-source", link("sub-pia")).want(t, 200, "pia signs in at the provider")
+		at.Subject, at.Username = "sub-pia", "pia"
+		piaC := s.client("192.0.2.53")
+		providerSignIn(t, piaC, p, id, at)
+		if _, err := db.Exec(t.Context(), `UPDATE sessions SET step_up_at = created_at WHERE account_id = `+third); err != nil {
+			t.Fatal(err)
+		}
+		if a := piaC.do("PUT", "/api/users/"+second+"/sign-in-source", link("sub-omar")); a.status != 409 || a.code() != "last_local_owner" {
+			t.Errorf("the only owner who has a password here: %d %s", a.status, a.raw)
+		}
 	})
 }
 

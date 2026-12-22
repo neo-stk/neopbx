@@ -198,13 +198,14 @@ func LinkAccount(ctx context.Context, db *store.DB, proof signinproof.Proof, sea
 }
 
 // keepLocalOwner refuses to take the last active owner who signs in with a
-// password here away from it.
+// password here away from it. One who was put back to a password and has
+// none yet does not count.
 func keepLocalOwner(ctx context.Context, tx *store.Tx, id int64) error {
 	lock := ""
 	if tx.Dialect() == store.Postgres {
 		lock = " FOR UPDATE"
 	}
-	rows, err := tx.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = ? AND identity_source = 'local' ORDER BY id`+lock,
+	rows, err := tx.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = ? AND identity_source = 'local' AND password_hash <> '' ORDER BY id`+lock,
 		auth.RoleOwner, access.StatusActive)
 	if err != nil {
 		return err
