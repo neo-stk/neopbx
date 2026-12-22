@@ -51,6 +51,7 @@ Ranks decide who may manage whom:
   and outranks the account's top rank (`access.Grants.CanManage`). Only the owner manages an owner.
 - Only the owner and roles above a role's rank change that role's permissions and panel access.
 - The last active owner who can sign in (a password here, an enabled provider, or the directory while it is on) can be neither disabled, deleted nor lose the owner role.
+  Nor can the provider or the directory they sign in at be switched off, or the owner be put back to a password (`last_owner`).
 
 ### Panel access
 

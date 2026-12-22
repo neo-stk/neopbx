@@ -13098,7 +13098,7 @@
         "operationId": "setUserSignInSource",
         "tags": ["users"],
         "summary": "Change where an account signs in",
-        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, or `last_local_owner` (one active owner keeps a password here); 503 `directory_unavailable`.",
+        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, `last_local_owner` (one active owner keeps a password here), or `last_owner` (back to a password, while no other active owner can sign in); 503 `directory_unavailable`.",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },
@@ -15928,7 +15928,7 @@
         "operationId": "updateOIDCProvider",
         "tags": ["identity"],
         "summary": "Change an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -16245,7 +16245,7 @@
         "operationId": "saveLDAPSettings",
         "tags": ["identity"],
         "summary": "Change the directory's settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
