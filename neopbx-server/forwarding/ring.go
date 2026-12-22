@@ -62,18 +62,18 @@ type ringer struct {
 // RingingLegs reports the devices that ring, for a server restart
 // (engine.RingTakeover): only while devices alone ring, with no mobile, no
 // confirmation or announcement, no winner and no decline.
-func (r *ringer) RingingLegs() ([]*engine.Leg, time.Time, bool, bool) {
+func (r *ringer) RingingLegs() ([]*engine.Leg, time.Time, bool) {
 	if r.mobileOnly || !r.devices || r.mobileLeg != nil || len(r.mobiles) > 0 || r.confirming || r.announce != "" ||
 		r.winner != nil || r.declined {
-		return nil, time.Time{}, false, false
+		return nil, time.Time{}, false
 	}
-	return r.legs, r.ends, false, true
+	return r.legs, r.ends, true
 }
 
 // TakeOver goes on with devices that ring already after a server restart
 // (engine.RingTakeover): the status's profile decides what follows no
 // answer, as if this ringer had dialled them.
-func (r *ringer) TakeOver(c *engine.Call, legs []*engine.Leg, ends time.Time, _ bool) {
+func (r *ringer) TakeOver(c *engine.Call, legs []*engine.Leg, ends time.Time) {
 	r.caller = callerClass(c)
 	r.prof = r.st.Profile(r.st.Current(c.Now()))
 	r.devices = true

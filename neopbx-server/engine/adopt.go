@@ -112,8 +112,9 @@ type adoptSnapshot struct {
 	AppState   json.RawMessage `json:"app_state,omitempty"`
 	HoldBridge string          `json:"hold_bridge,omitempty"`
 	CallState  CallState       `json:"call_state,omitempty"`
-	// Tones is set when the caller hears the ringing tone inside the call
-	// (a menu answered it), so it stops when the ringing does.
+	// Tones is the call's ringingTone: the caller hears the ringing tone
+	// inside the call (a menu answered it), so it stops when the ringing
+	// does.
 	Tones     bool      `json:"tones,omitempty"`
 	EmergFrom time.Time `json:"emergency_from,omitzero"`
 	// Bridges are other bridges the legs are in, such as a conference
@@ -295,7 +296,7 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 	if r, ok := c.app.(RingTakeover); ok && !c.rec.Emergency {
 		// A call that rings an extension's devices, as it came or after a
 		// menu or a flow (#2016)
-		ringing, _, _, ok := r.RingingLegs()
+		ringing, _, ok := r.RingingLegs()
 		if !ok || c.state != CallRinging || c.precall {
 			return nil, ""
 		}
@@ -344,7 +345,7 @@ func (c *Call) keepForAdoption() {
 	if c.bridgeAlive {
 		s.Bridge = string(c.bridge)
 	}
-	s.MOH = c.bridgeMOH
+	s.MOH, s.Tones = c.bridgeMOH, c.ringingTone
 	if c.segment >= 0 && c.segment < len(c.rec.Segments) {
 		seg := c.rec.Segments[c.segment]
 		s.OpenSeg = &seg
@@ -360,9 +361,9 @@ func (c *Call) keepForAdoption() {
 		s.Dial = o.place(c)
 	}
 	if r, ok := c.app.(RingTakeover); ok && state == adoptRinging {
-		_, ends, tones, _ := r.RingingLegs()
+		_, ends, _ := r.RingingLegs()
 		dest := c.dest
-		s.Dest, s.RingEnds, s.Tones = &dest, ends, tones
+		s.Dest, s.RingEnds = &dest, ends
 		_, s.Plain = r.(*RingExtension)
 		if c.afterGiveUp != nil {
 			s.RingBack = c.ringBackTo
@@ -986,6 +987,10 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	c.bridgeMOH = s.MOH && c.bridgeAlive
 	if s.State == adoptRinging {
 		c.state = CallRinging
+		// A caller who is up hears the ringing tone inside the call unless
+		// music plays, also where an older server's snapshot does not say
+		// so: whoever rings on stops it when they leave (#2491)
+		c.ringingTone = s.Tones || c.caller.State == LegUp && !c.bridgeMOH
 		if s.Dest != nil {
 			c.dest = *s.Dest
 			// The destination's own ringer takes the ringing legs over, so
@@ -1021,7 +1026,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				r := ringer
 				c.app = r
 				c.Logger().Info("took over a call that rang at the start", "legs", len(legs)-1, "app", r.Name())
-				r.TakeOver(c, legs[1:], s.RingEnds, s.Tones)
+				r.TakeOver(c, legs[1:], s.RingEnds)
 				if !c.ended {
 					c.dirty = true
 					c.publish(LiveCallChanged)
@@ -1308,15 +1313,15 @@ func (e *Engine) unadopt(c *Call) {
 // ringer of package forwarding.
 type RingTakeover interface {
 	Application
-	// RingingLegs returns the legs that ring, when the ring time ends and
-	// whether the caller hears the ringing tone inside the call; ok is false
-	// outside the plain ringing of devices (a winner, a decline, a mobile,
-	// an announcement).
-	RingingLegs() (legs []*Leg, ends time.Time, tones bool, ok bool)
+	// RingingLegs returns the legs that ring and when the ring time ends;
+	// ok is false outside the plain ringing of devices (a winner, a
+	// decline, a mobile, an announcement).
+	RingingLegs() (legs []*Leg, ends time.Time, ok bool)
 	// TakeOver makes a fresh application of the same destination go on
 	// with legs that ring already, as if it had dialled them, until ends: a
-	// leg that is up wins at once.
-	TakeOver(c *Call, legs []*Leg, ends time.Time, tones bool)
+	// leg that is up wins at once. Its Leave ends the ringing tone the
+	// caller may hear (StopRingingCaller).
+	TakeOver(c *Call, legs []*Leg, ends time.Time)
 }
 
 // adoptedRing is the application of a call that rang at the start: an
@@ -1381,8 +1386,9 @@ func (a *adoptedRing) Timer(c *Call, name string) {
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
 }
 
-// Leave stops the legs that still ring.
+// Leave stops the ringing tone and the legs that still ring.
 func (a *adoptedRing) Leave(c *Call) {
+	c.StopRingingCaller()
 	for _, l := range c.legs {
 		if l == c.caller || l == a.winner || l.Gone {
 			continue
