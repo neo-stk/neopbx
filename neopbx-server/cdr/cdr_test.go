@@ -187,7 +187,7 @@ func TestEachEndedCallGoesOutOnceInTheChosenFields(t *testing.T) {
 		listening := outgoing("listen", "202")
 		listening.Segments = []engine.Segment{{Kind: "listen", StartedAt: start, EndedAt: start}}
 		formula := outgoing("a", "+493023125123")
-		formula.From.Name = "=1+1"
+		formula.From.Name = "=1\r\n+1"
 		f.calls(formula, up, dialCode, listening)
 		f.step()
 		// The journal writes a call again after its end, such as for its quality
@@ -196,7 +196,7 @@ func TestEachEndedCallGoesOutOnceInTheChosenFields(t *testing.T) {
 		f.calls(up)
 		f.step()
 		rows, err := csv.NewReader(strings.NewReader(f.read("calls.csv"))).ReadAll()
-		want := [][]string{{"talk_ms", "id", "to_number", "department", "from_name"}, {"10000", "a", "+493023125123", "Support", "'=1+1"},
+		want := [][]string{{"talk_ms", "id", "to_number", "department", "from_name"}, {"10000", "a", "+493023125123", "Support", "'=1 +1"},
 			{"58000", "up", "+493023125123", "Support", "Alice"}}
 		if err != nil || !slices.EqualFunc(rows, want, slices.Equal[[]string]) {
 			t.Errorf("records %q, want %q (%v)", rows, want, err)

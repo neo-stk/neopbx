@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -142,15 +143,18 @@ func csvLine(cells []string) []byte {
 // it is for the programs that read it; a spreadsheet makes a number of it.
 var rePhone = regexp.MustCompile(`^\+?[0-9*#]+$`)
 
-// cell is a value as CSV: text guarded against spreadsheet formulas as in
-// every export.
+// oneLine keeps a record on one line, whatever a name holds.
+var oneLine = strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ")
+
+// cell is a value as CSV: text on one line and guarded against spreadsheet
+// formulas as in every export.
 func cell(v any) string {
 	switch x := v.(type) {
 	case string:
 		if rePhone.MatchString(x) {
 			return x
 		}
-		return exportfile.Text(x)
+		return exportfile.Text(oneLine.Replace(x))
 	case int64:
 		return strconv.FormatInt(x, 10)
 	case bool:
