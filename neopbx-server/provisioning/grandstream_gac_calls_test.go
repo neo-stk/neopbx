@@ -38,3 +38,23 @@ func TestAGAC2570ProvisionsAndRegisters(t *testing.T) {
 	e.callBob(alice)
 	must(t, alice.Unregister(e.pbx.Context()))
 }
+
+// TestAnAndroidVideoPhoneProvisionsAndRegisters does the same for a
+// GXV3480, which shares the GAC2570's names but not its TLS and codec
+// values.
+func TestAnAndroidVideoPhoneProvisionsAndRegisters(t *testing.T) {
+	t.Parallel()
+	e := startE2E(t)
+	ph := e.env.phone("000b82aa3480", "grandstream-gxv3480", "a1")
+	folder, err := e.env.svc.PhoneURL(e.env.set, ph)
+	must(t, err)
+	gxv := e.phone("Grandstream GXV3480 1.0.5.47 00:0B:82:AA:34:80", nil)
+	status, body := gxv.fetch(folder + "cfg000b82aa3480.xml")
+	if status != http.StatusOK {
+		t.Fatalf("the own file: HTTP %d", status)
+	}
+	_, p := grandstreamParameters(t, []byte(body))
+	alice := e.register(one(t, p, "account.1.sip.subscriber.userId"), one(t, p, "account.1.sip.subscriber.password"), one(t, p, "account.1.sip.server.1.address"))
+	e.callBob(alice)
+	must(t, alice.Unregister(e.pbx.Context()))
+}

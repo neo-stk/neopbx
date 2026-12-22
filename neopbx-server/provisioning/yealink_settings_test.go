@@ -30,6 +30,8 @@ var (
 	ylCodecsG = []string{"g722", "pcma", "pcmu", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}
 	// W70B: one iLBC setting, no G.723
 	ylCodecsDECT = []string{"g722", "pcma", "pcmu", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "opus", "ilbc"}
+	// T56A, T58V on firmware 83: one iLBC setting
+	ylCodecs83Android = []string{"g722", "pcma", "pcmu", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "opus", "ilbc"}
 	// T40P/T40G/T23P/T23G/T21(P) E2/T19(P) E2: no G.723
 	ylCodecsE2 = []string{"g722", "pcma", "pcmu", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "opus", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}
 )
@@ -41,11 +43,18 @@ var yealinkGuide = map[string]yealinkGuideModel{
 	"CP920":  {1, 0, 0, 0, ylCodecsFull, false},
 	"CP925":  {1, 30, 0, 0, ylCodecsFull, false},
 	"CP935W": {1, 30, 0, 0, ylCodecsFull, false},
-	"T57W":   {16, 29, 3, 60, ylCodecsFull, false},
-	"T54W":   {16, 27, 3, 60, ylCodecsFull, false},
-	"T53W":   {12, 21, 3, 60, ylCodecsFull, false},
-	"T53":    {12, 21, 3, 60, ylCodecsFull, false},
-	"T53C":   {12, 21, 3, 60, ylCodecsFull, false},
+	// The Android phones: V86.11 for the T58A, T58W and CP965, V83.25 for
+	// the T56A and T58V
+	"T58A":  {16, 27, 3, 60, ylCodecsFull, false},
+	"T58W":  {16, 27, 3, 60, ylCodecsFull, false},
+	"T58V":  {16, 27, 3, 60, ylCodecs83Android, false},
+	"T56A":  {16, 27, 3, 60, ylCodecs83Android, false},
+	"CP965": {1, 30, 0, 0, ylCodecsFull, false},
+	"T57W":  {16, 29, 3, 60, ylCodecsFull, false},
+	"T54W":  {16, 27, 3, 60, ylCodecsFull, false},
+	"T53W":  {12, 21, 3, 60, ylCodecsFull, false},
+	"T53":   {12, 21, 3, 60, ylCodecsFull, false},
+	"T53C":  {12, 21, 3, 60, ylCodecsFull, false},
 	// The datasheets of the T44U, T44W and T34W: no Opus
 	"T44U": {12, 21, 3, 60, ylCodecsG, false},
 	"T44W": {12, 21, 3, 60, ylCodecsG, false},
@@ -107,7 +116,7 @@ var ylCommon = []string{
 	"account.N.password", "account.N.sip_server.1.address", "account.N.sip_server.1.port",
 	"account.N.sip_server.1.transport_type", "account.N.sip_server.1.expires", "account.N.srtp_encryption",
 	"account.N.dtmf.type", "account.N.auto_answer", "account.N.subscribe_mwi", "account.N.subscribe_mwi_to_vm",
-	"voice_mail.number.N",
+	"voice_mail.number.N", "transfer.dsskey_deal_type",
 }
 
 var ylNumber = regexp.MustCompile(`\.[0-9]+(\.|$)`)

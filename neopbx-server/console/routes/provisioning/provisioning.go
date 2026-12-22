@@ -104,6 +104,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	h := &handlers{d: d, a: a, svc: svc, logins: siplogins.For(d)}
 	d.TellPhones = h.tellPhones
 	d.ResyncPhones = h.resyncPhones
+	d.KeysChanged = h.keysChanged
 	d.SharedBases = nil
 	for _, v := range svc.Catalog.Vendors() {
 		for _, m := range v.Models {
@@ -163,19 +164,32 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 func runPnP(ctx context.Context, svc *prov.Service) {
 	var stop context.CancelFunc
 	listening, iface, lastErr := false, "", ""
+	// ended is closed when the listener stopped by itself
+	var ended chan struct{}
 	check := func() {
 		set, err := svc.Settings(ctx)
 		want := err == nil && set.PnP
+		select {
+		case <-ended:
+			// It is opened again below
+			stop()
+			listening, ended = false, nil
+		default:
+		}
 		if listening && (!want || set.PnPInterface != iface) {
 			stop()
 			listening = false
 			logging.Logf("provisioning", "SIP PnP stopped")
+		}
+		if !want {
+			svc.PnP.SetState(prov.PnPOff)
 		}
 		if !want || listening {
 			return
 		}
 		in, out, err := prov.ListenPnP(set.PnPInterface)
 		if err != nil {
+			svc.PnP.SetState(prov.PnPBlocked)
 			if err.Error() != lastErr {
 				logging.Logf("provisioning", "WARN: SIP PnP cannot listen on %s: %v", prov.PnPGroup, err)
 				lastErr = err.Error()
@@ -186,8 +200,12 @@ func runPnP(ctx context.Context, svc *prov.Service) {
 		var c context.Context
 		c, stop = context.WithCancel(ctx)
 		listening, iface = true, set.PnPInterface
+		over := make(chan struct{})
+		ended = over
+		svc.PnP.SetState(prov.PnPListening)
 		logging.Logf("provisioning", "SIP PnP answers on %s", prov.PnPGroup)
 		go func() {
+			defer close(over)
 			defer out.Close()
 			if err := svc.PnP.Serve(c, in, out); err != nil {
 				logging.Logf("provisioning", "WARN: SIP PnP: %v", err)
@@ -243,6 +261,7 @@ func loadSettings(ctx context.Context, d *kit.Deps) (prov.Settings, error) {
 			set.Language = cfg.DefaultLanguage
 		}
 		set.NTPServers = append([]string(nil), cfg.NTPServers...)
+		set.LocalNetworks = append([]string(nil), cfg.LocalNetworks...)
 		// With the phones' own HTTPS listener and a public host, phones
 		// reach the server there unless an admin sets another address
 		if cfg.ProvisioningPort > 0 && cfg.PublicHost != "" {
@@ -280,6 +299,10 @@ type savedSettings struct {
 	ResyncMinutes      int    `json:"resync_minutes"`
 	PnP                bool   `json:"pnp"`
 	PnPInterface       string `json:"pnp_interface"`
+	KeyTransfer        string `json:"key_transfer"`
+	SyslogOutside      bool   `json:"syslog_outside"`
+	// FirmwareHosts answers a list, never null
+	FirmwareHosts []string `json:"firmware_hosts"`
 }
 
 func (s savedSettings) apply(set *prov.Settings) {
@@ -307,13 +330,16 @@ func (s savedSettings) apply(set *prov.Settings) {
 	}
 	set.ResyncMinutes = s.ResyncMinutes
 	set.PnP, set.PnPInterface = s.PnP, s.PnPInterface
+	set.KeyTransfer, set.SyslogOutside, set.FirmwareHosts = s.KeyTransfer, s.SyslogOutside, s.FirmwareHosts
 }
 
 func savedOf(set prov.Settings) savedSettings {
 	return savedSettings{BaseURL: set.BaseURL, SIPHost: set.SIPHost, Transport: set.Transport,
 		TLSMinVersion: set.TLSMinVersion, RegisterSeconds: set.RegisterSeconds, Country: set.Country,
 		FirstContact: set.FirstContact, WindowSeconds: set.WindowSeconds,
-		ClientCertificates: set.ClientCertificates, ResyncMinutes: set.ResyncMinutes, PnP: set.PnP, PnPInterface: set.PnPInterface}
+		ClientCertificates: set.ClientCertificates, ResyncMinutes: set.ResyncMinutes, PnP: set.PnP, PnPInterface: set.PnPInterface,
+		KeyTransfer: set.KeyTransfer, SyslogOutside: set.SyslogOutside,
+		FirmwareHosts: append([]string{}, set.FirmwareHosts...)}
 }
 
 // rpsAccount is the saved Yealink RPS account; the secret is sealed.
@@ -378,6 +404,10 @@ func engineError(w http.ResponseWriter, r *http.Request, where string, err error
 		return
 	}
 	switch {
+	case errors.As(err, &fe) && fe.Field == "firmware.url":
+		fail(w, r, http.StatusBadRequest, "api_errors.phone_firmware_address", "firmware_address", nil)
+	case errors.As(err, &fe) && fe.Field == "syslog.host":
+		fail(w, r, http.StatusBadRequest, "api_errors.phone_syslog_address", "syslog_address", nil)
 	case errors.As(err, &fe):
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_invalid", "phone_invalid", kit.Vars{"field": fe.Field})
 	case errors.Is(err, prov.ErrUnknownModel):
@@ -421,6 +451,9 @@ type settingsAnswer struct {
 	// MACURL is the URL for DHCP option 66 and SIP PnP, null until the
 	// base URL is set.
 	MACURL *string `json:"mac_url"`
+	// PnPState is what the SIP PnP listener does: off, starting,
+	// listening, or blocked by another program on its port.
+	PnPState string `json:"pnp_state"`
 	// DefaultBaseURL is the address phones get while base_url is empty:
 	// the phones' own HTTPS port on the public host; "" without one.
 	DefaultBaseURL string     `json:"default_base_url"`
@@ -443,7 +476,7 @@ func (h *handlers) settingsOf(ctx context.Context) (settingsAnswer, error) {
 		return settingsAnswer{}, err
 	}
 	out := settingsAnswer{savedSettings: savedOf(set), UntrustedProxySeenAt: routeutil.TimeOrNil(h.svc.UntrustedProxySeen()),
-		DefaultBaseURL: set.DefaultBaseURL}
+		DefaultBaseURL: set.DefaultBaseURL, PnPState: h.svc.PnP.State(set.PnP)}
 	if u, err := h.svc.MACURL(set); err == nil {
 		out.MACURL = &u
 	}
@@ -473,18 +506,21 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		BaseURL            *string `json:"base_url"`
-		SIPHost            *string `json:"sip_host"`
-		Transport          *string `json:"transport"`
-		TLSMinVersion      *string `json:"tls_min_version"`
-		RegisterSeconds    *int    `json:"register_seconds"`
-		Country            *string `json:"country"`
-		FirstContact       *string `json:"first_contact"`
-		WindowSeconds      *int    `json:"window_seconds"`
-		ClientCertificates *string `json:"client_certificates"`
-		ResyncMinutes      *int    `json:"resync_minutes"`
-		PnP                *bool   `json:"pnp"`
-		PnPInterface       *string `json:"pnp_interface"`
+		BaseURL            *string   `json:"base_url"`
+		SIPHost            *string   `json:"sip_host"`
+		Transport          *string   `json:"transport"`
+		TLSMinVersion      *string   `json:"tls_min_version"`
+		RegisterSeconds    *int      `json:"register_seconds"`
+		Country            *string   `json:"country"`
+		FirstContact       *string   `json:"first_contact"`
+		WindowSeconds      *int      `json:"window_seconds"`
+		ClientCertificates *string   `json:"client_certificates"`
+		ResyncMinutes      *int      `json:"resync_minutes"`
+		PnP                *bool     `json:"pnp"`
+		PnPInterface       *string   `json:"pnp_interface"`
+		KeyTransfer        *string   `json:"key_transfer"`
+		SyslogOutside      *bool     `json:"syslog_outside"`
+		FirmwareHosts      *[]string `json:"firmware_hosts"`
 		YealinkRPS         *struct {
 			BaseURL     *string `json:"base_url"`
 			AccessKeyID *string `json:"access_key_id"`
@@ -526,6 +562,18 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		set.PnP = *in.PnP
 	}
 	setStr(&set.PnPInterface, in.PnPInterface)
+	setStr(&set.KeyTransfer, in.KeyTransfer)
+	if in.SyslogOutside != nil {
+		set.SyslogOutside = *in.SyslogOutside
+	}
+	if in.FirmwareHosts != nil {
+		set.FirmwareHosts = nil
+		for _, host := range *in.FirmwareHosts {
+			if host = strings.ToLower(strings.TrimSpace(host)); host != "" {
+				set.FirmwareHosts = append(set.FirmwareHosts, host)
+			}
+		}
+	}
 	if err := set.Check(); err != nil {
 		var fe *prov.FieldError
 		field := ""

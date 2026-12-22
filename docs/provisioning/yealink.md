@@ -47,6 +47,11 @@ NeoPBX provisions these phones: [provisioning.md](../provisioning.md).
 | T44U | T4 | 86 | 12 | 21 | 3 EXP43, 60 keys each | g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
 | T44W | T4 | 86 | 12 | 21 | 3 EXP43, 60 keys each | g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
 | T34W | T3 | 86 | 4 | 12 |  | g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| T58W | T5 | 86 (Android) | 16 | 27 | 3 EXP50, 60 keys each | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| T58A | T5 | 86 (Android) | 16 | 27 | 3 EXP50, 60 keys each | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| T58V | T5 | 83 (Android) | 16 | 27 | 3 EXP50, 60 keys each | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| T56A | T5 | 83 (Android) | 16 | 27 | 3 EXP50, 60 keys each | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| CP965 | CP | 86 (Android) | 1 | 30 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
 | W70B | W7 | 85 (DECT) | 10 | 0 | 10 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | W73P | W7 | 85 (DECT) | 10 | 0 | 10 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | W76P | W7 | 85 (DECT) | 10 | 0 | 10 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |

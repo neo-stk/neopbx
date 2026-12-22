@@ -159,8 +159,15 @@ set of that line (`yealinkSettingSets`):
 | 83 | T48G, T46G, T42G, T41P, T29G | `static.lang.gui`, `static.lang.wui` (V83.10) | Arabic, Czech | no Opus |
 | 84 | T40P, T40G, T23P, T23G, T21P E2, T19P E2 | `lang.gui`, `lang.wui` | Arabic, Czech | Opus, no G.723 |
 | 86 | the T4S, T5S, T27G, T3, the CP920, CP925 and CP935W conference phones and the current models | `lang.gui`, `lang.wui` | none | all |
+| 86 on Android (`86-android`) | T58A, T58W, CP965 | `lang.gui`, `lang.wui` | none | all |
+| 83 on Android (`83-android`) | T56A, T58V | `lang.gui`, `lang.wui` | Arabic, Czech | Opus, one iLBC setting |
 | 86 without Opus (`86-noopus`) | T44U, T44W, T34W | `lang.gui`, `lang.wui` | none | no Opus (their datasheets) |
 | 85 (DECT, `85-dect`) | W70B, W73P, W76P, W79P | `lang.wui` only | Arabic, Czech, Chinese | Opus, one iLBC setting, no G.723 |
+
+The Android phones follow their own guides: V86.11 for the T58A, T58W and CP965, V83.25 for the T56A
+and T58V. The T58A and T58V name themselves T58 and share their common file, so only the model an
+admin picks tells them apart. The CP965's datasheet leaves Opus out and its guide lists it; NeoPBX
+follows the guide.
 
 `TestFilesUseOnlyTheirFirmwaresSettings` checks every Yealink file against its line's list.
 `TestYealinkFilesUseOnlyTheModelsSettings` also holds its own copy of the guides' tables (accounts, line
@@ -300,6 +307,20 @@ their templates lack: the GHP6xx have no language, phone book or programmable ke
 no LLDP, Ethernet VLAN or programmable keys (`grandstreamLacks`); the preview names what it left
 out. The WP810/822/825 write SRTP off as `No`, take seven vocoder choices and their own language
 codes (Czech is `cs`, no Swedish). The GHP6xx and WP8x6 speak TLS up to 1.2.
+
+Five more families differ from the desk phones in names and values (`grandstreamDialects`, each from
+its own alias template; `TestGrandstreamPhonesWriteTheirTemplatesValues` holds the values):
+
+| Family | Template | What differs |
+|---|---|---|
+| GHP630(W), GHP631(W) | 1.0.1.52 | every name in lower case; six soft keys (`pks.vpk.1` to `6`) as speed dial, DTMF or voicemail |
+| WP820 | 1.0.7.90 | `sip.subscriber.userId`, `TlsOrTcp`, `security.tls.minversion` as `TLS1.2`, languages as `de_DE`, codecs as `G_722`, one time server, no LLDP, VLAN or keys |
+| WP856 | 1.0.3.16 | no codec settings, `EnabledButNotForced` for optional SRTP, its automatic time zone switched off, no LLDP, VLAN or keys. Its template says of Validate Server Certificates "alias not working yet": turn it on at the phone |
+| GXV3450, GXV3470, GXV3480 | 1.0.5.47 | the Android names of the WP820, LLDP and a VLAN by tag, up to TLS 1.3 |
+| GXV3350, GXV3370, GXV3380 | 1.0.3.57 | the same up to TLS 1.2, `EnabledButNotForced` for optional SRTP, phone book refresh from two hours on |
+
+Programmable keys and firmware images of the WP820, WP856 and the GXV phones stay on the phone, and
+so does the firmware of the GHP63x: no document read names its image file.
 
 The numbered mappings use DP75x 1.0.21.33, DP755 1.0.3.27, HT80x V2 and HT81x V2 1.0.15.3 and
 GDS372x 1.0.3.9. The DP755 gives every account its own SIP settings block, like the GXP desk phones;
@@ -459,7 +480,14 @@ owner's acceptance run):
   manual's 1.1.6 still reads every setting.
 - SIP PnP: the answer follows Snom's message flow. Whether Asterisk, which listens on port 5060
   too, also answers the multicast SUBSCRIBE and confuses the phone, is not tested. PnP is off by
-  default.
+  default. On one host with Asterisk the listener cannot open the port at all, see
+  [Phones found on the network](#phones-found-on-the-network).
+- Yealink T56A and T58V: that firmware 83 offers an ECDHE cipher suite for TLS 1.2; the V83.25 guide
+  lists none, and without one the phone leaves `tls_refused` lines. That the T56A names itself T56A
+  in its User-Agent.
+- Grandstream GHP63x, WP820, WP856 and GXV: the User-Agent of their requests (taken as
+  `Grandstream <model> <version>`, the default the templates and guides give for SIP), and that the
+  GHP63x reads the lower-case names.
 
 ### Mitel
 
@@ -1211,8 +1239,11 @@ roles reach it.
 - **Fetch log**: every request with its answer and reason in words.
 - **Provisioning settings** (`server.config`): the address for phones and the DHCP option 66 address,
   the SIP host, the transport of new phones and TLS, the first-contact rule and the window, device
-  certificates, the resync interval, SIP PnP and the Yealink RPS account; one save with a step-up, and
-  a warning when phones came through an untrusted proxy.
+  certificates, the resync interval, SIP PnP, what an extension key does during a call, log servers
+  outside the network and the Yealink RPS account; one save with a step-up, and a warning when phones
+  came through an untrusted proxy.
+- **Found on the network** (`device.view` in every department): the phones that asked over SIP PnP,
+  with Add phone, which opens the add sheet with the model and MAC address filled in.
 
 `/admin/devices/phones/by-hand/<device id>` (`device.view`) names under its title whose phone it is
 (the extension) and whether it is registered now, kept current by the `device.registration` events,
@@ -1243,8 +1274,57 @@ warnings about tones and codecs; the drivers' other warnings are in English.
 Where the browser reads barcodes (Chromium on Android, ChromeOS and macOS), the add sheet scans the
 MAC address off the phone's label with the camera; elsewhere the button is not there.
 
-What the console leaves out for now: the phone's own phone book, firmware, syslog, paging and auto answer settings
-(the API takes them), and the phones found over SIP PnP.
+**More settings** in the phone's sheet holds the phone book, firmware, log server, VLAN priority,
+LLDP, paging groups and what an extension key does during a call. It shows what the model's files
+carry: `settings` of the model, which the server finds out by writing the files with and without each
+setting (`Service.Carries`). The console leaves out auto answer, which the API takes.
+
+## Firmware and log servers
+
+A phone runs what its firmware address serves and sends its log, with the numbers it calls, to its
+log server. Both are set with `device.edit` in the phone's department, and `phone.updated` in the
+audit log names the old and the new target.
+
+- The firmware address is on this server (the hosts of the address for phones and the SIP host), or
+  https on a download server of the phone's maker (`firmware_hosts` in `vendor.json`:
+  `downloads.snom.com`, `firmware.grandstream.com`; the other makers name none) or on a host of
+  `firmware_hosts` in the provisioning settings (`server.config`, empty by default). It holds no
+  login, and an address inside its query is held to the same rule. Otherwise the API answers 400
+  `firmware_address`.
+- The log server is inside the server's networks: a private address, one of the local networks of the
+  network settings, or this server. A name is looked up when it is saved and again for every file,
+  and every address of it has to be inside. The file holds the address, not the name, so a log server
+  over TLS needs a certificate that names its address, or `syslog_outside`. Otherwise the API answers 400 `syslog_address`. `syslog_outside` in the provisioning
+  settings (`server.config`, off by default) allows others.
+- A target that is saved but not allowed now stays out of the file, and the preview says so.
+
+## Phones found on the network
+
+`GET /api/provisioning/discovered` lists who sent a SIP PnP SUBSCRIBE in the last 24 hours. Anyone on
+the network can send one with any MAC address, so the list is a hint and gives nothing away: no phone
+is made of it, and the MAC path answers 404 until an admin adds the phone. It lives in memory, holds
+500 phones and 16 per sender, and when it is full the sender with the most entries loses its oldest.
+What a phone says about itself is cut to 64 printable characters. While 500 senders hold one entry
+each, a new phone is not listed; turning SIP PnP off empties the list. Only senders in the server's
+networks (private addresses and the local networks of the network settings) are listed and answered,
+20 times a minute each and 1,200 times in all.
+
+`pnp_state` in the settings says what the listener does: `off`, `starting`, `listening` or `blocked`.
+It is blocked while another program holds UDP port 5060. Asterisk does so on the same host, as in the
+standard installation, because it opens the port without address reuse (#226). DHCP option 66 works
+there.
+
+## Keys
+
+A change of a device's keys (`PUT /api/devices/{id}/keys`) sends the phone of the device the
+check-sync NOTIFY, with `phone.resynced` and `keys_changed` in the audit log. It opens no window: the
+device's own person may change their keys without `device.edit`. The phone is answered at the addresses
+it fetched from before. A model without keys, such as a DECT base, is not told.
+
+`key_transfer` (`blind`, `attended`) is what a BLF or speed dial key does during a call, in the
+provisioning settings for every phone and in a phone's own settings. Empty writes nothing and leaves
+it to the phone. NeoPBX writes it as `transfer.dsskey_deal_type` (Yealink), `quick_transfer` (Snom)
+and `call.transfer.modeViaVpk` or `P8390` (Grandstream).
 
 ## Adding a vendor
 

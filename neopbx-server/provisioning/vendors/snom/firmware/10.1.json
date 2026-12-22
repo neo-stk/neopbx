@@ -25,6 +25,11 @@
       "title": "Snom Service Hub: pa1_nr_to_dial (the number the PA1's small button dials, an XML setting of the D-series firmware)",
       "version": "page of 2026-12-11",
       "url": "https://service.snom.com/display/wiki/pa1_nr_to_dial"
+    },
+    {
+      "title": "Snom Service Hub: quick_transfer (from 10.1: new_call, blind, attended)",
+      "version": "page of 2024-02-16",
+      "url": "https://service.snom.com/display/wiki/quick_transfer"
     }
   ],
   "settings": [
@@ -39,6 +44,7 @@
     "ntp_refresh_timer",
     "ntp_server",
     "pa1_nr_to_dial",
+    "quick_transfer",
     "setting_server",
     "settings_refresh_timer",
     "syslog_server",

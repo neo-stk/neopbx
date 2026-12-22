@@ -7,7 +7,7 @@
   a new desk phone device the server makes with the phone in one request
   (POST /api/phones with new_device), so a refused phone leaves no device
   behind. Editing changes the model, the MAC address, the device and
-  the phone's own language, time zone and VLAN (PATCH /api/phones/{id}).
+  the phone's own settings (PATCH /api/phones/{id}).
   A phone with a device and a move to another device open the window that
   hands out the SIP password, so a browser session proves the password
   first (withStepUp, StepUpHost on the page; #579).
@@ -24,6 +24,7 @@
 		listExtensions,
 		updatePhone,
 		type Device,
+		type DiscoveredPhone,
 		type Extension,
 		type Phone,
 		type PhoneModel,
@@ -40,20 +41,26 @@
 	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Facts, { type Fact } from '#lib/ui/Facts.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
+	import Textarea from '#lib/ui/Textarea.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ApiError } from '#lib/api/client.ts';
+	import { ownSettingsOf, readPaging, wholeFrom, withOwnSettings } from './own-settings.ts';
 	import { readMAC, TONE_COUNTRIES } from './phones.ts';
 
 	interface Props {
 		/** null adds a phone */
 		phone: Phone | null;
+		/** A phone found on the network: the sheet starts with its vendor, model and MAC */
+		found?: DiscoveredPhone | null;
 		models: readonly PhoneModel[];
 		vendors: readonly PhoneVendor[];
 		onclose: () => void;
@@ -64,7 +71,16 @@
 		onstale?: () => void;
 	}
 
-	let { phone: currentPhone, models, vendors, onclose, onsaved, onbyhand, onstale }: Props = $props();
+	let {
+		phone: currentPhone,
+		found = null,
+		models,
+		vendors,
+		onclose,
+		onsaved,
+		onbyhand,
+		onstale
+	}: Props = $props();
 	const phone = untrack(() => currentPhone);
 	/** The vendor choice of a phone NeoPBX does not provision */
 	const OTHER = 'other';
@@ -88,11 +104,24 @@
 	let scanning = $state(false);
 	void barcodeFormats().then((f) => (scanFormats = f));
 
+	/** The catalogue's vendor of the found phone: its model's, else by its name */
+	function foundVendor(): string | undefined {
+		if (!found) return undefined;
+		const name = found.vendor.toLowerCase();
+		return (
+			models.find((m) => m.id === found.model_id)?.vendor ??
+			vendors.find((v) => v.id === name || v.name.toLowerCase() === name)?.id
+		);
+	}
+
+	/** The phone's own settings a model takes from its file */
+	const carriedBy = (model: string): readonly string[] => models.find((m) => m.id === model)?.settings ?? [];
+
 	const form = createForm({
 		initial: untrack(() => ({
-			vendor: phone?.vendor ?? vendors[0]?.id ?? '',
-			model: phone?.model ?? '',
-			mac: phone?.mac ?? '',
+			vendor: phone?.vendor ?? foundVendor() ?? vendors[0]?.id ?? '',
+			model: phone?.model ?? found?.model_id ?? '',
+			mac: phone?.mac ?? found?.mac ?? '',
 			extension: '',
 			name: '',
 			device_choice: 'existing' as 'existing' | 'new',
@@ -100,22 +129,35 @@
 			language: phone?.settings.language ?? '',
 			time_zone: phone?.settings.time_zone ?? '',
 			country: phone?.settings.country ?? '',
-			vlan_id: phone ? String(phone.settings.vlan_id || '') : ''
+			vlan_id: phone ? String(phone.settings.vlan_id || '') : '',
+			...ownSettingsOf(phone?.settings)
 		})),
-		validate: (v) => ({
-			model: v.vendor === OTHER || v.model ? undefined : t('phones.model_required'),
-			mac: v.vendor === OTHER || readMAC(v.mac) ? undefined : t('phones.mac_invalid'),
-			name: v.vendor === OTHER && !v.name.trim() ? t('phones.name_required') : undefined,
-			extension: adding && !v.extension ? t('phones.extension_required') : undefined,
-			device:
-				adding && v.vendor !== OTHER && v.device_choice === 'existing' && !v.device
-					? t('phones.device_required')
-					: undefined,
-			vlan_id:
-				v.vlan_id && !(/^\d{1,4}$/.test(v.vlan_id) && Number(v.vlan_id) <= 4094)
-					? t('phones.vlan_invalid')
-					: undefined
-		}),
+		validate: (v) => {
+			const carries = carriedBy(v.model);
+			return {
+				model: v.vendor === OTHER || v.model ? undefined : t('phones.model_required'),
+				mac: v.vendor === OTHER || readMAC(v.mac) ? undefined : t('phones.mac_invalid'),
+				name: v.vendor === OTHER && !v.name.trim() ? t('phones.name_required') : undefined,
+				extension: adding && !v.extension ? t('phones.extension_required') : undefined,
+				device:
+					adding && v.vendor !== OTHER && v.device_choice === 'existing' && !v.device
+						? t('phones.device_required')
+						: undefined,
+				vlan_id:
+					v.vlan_id && !(/^\d{1,4}$/.test(v.vlan_id) && Number(v.vlan_id) <= 4094)
+						? t('phones.vlan_invalid')
+						: undefined,
+				phonebook_hours:
+					carries.includes('phonebook') && v.phonebook_url.trim() && !wholeFrom(v.phonebook_hours, 1, 360)
+						? t('phones.phonebook_refresh_invalid')
+						: undefined,
+				syslog_port:
+					carries.includes('syslog') && v.syslog_host.trim() && !wholeFrom(v.syslog_port, 1, 65535)
+						? t('backups.port_invalid')
+						: undefined,
+				paging: carries.includes('paging') && !readPaging(v.paging) ? t('phones.paging_invalid') : undefined
+			};
+		},
 		submit: async (v) => {
 			if (adding && v.vendor === OTHER) {
 				let made: DeviceSecret;
@@ -134,7 +176,7 @@
 			}
 			const mac = readMAC(v.mac) ?? '';
 			const settings = {
-				...(phone?.settings ?? {}),
+				...withOwnSettings(phone?.settings ?? {}, v, carriedBy(v.model)),
 				language: v.language,
 				time_zone: v.time_zone,
 				country: v.country,
@@ -225,6 +267,32 @@
 		...models.filter((m) => m.vendor === form.values.vendor).map((m) => ({ value: m.id, label: m.name }))
 	]);
 	const selectedModel = $derived(models.find((m) => m.id === form.values.model) ?? null);
+
+	const carries = $derived(carriedBy(form.values.model));
+	const priorityOptions = $derived(
+		Array.from({ length: 8 }, (_, i) => ({ value: String(i), label: formatNumber(i) }))
+	);
+	const syslogTransports = $derived([
+		{ value: 'udp', label: t('phones.transport_udp') },
+		{ value: 'tcp', label: t('phones.transport_tcp') },
+		{ value: 'tls', label: t('phones.transport_tls') }
+	]);
+	const syslogLevels = $derived([
+		{ value: '3', label: t('phones.syslog_errors') },
+		{ value: '4', label: t('phones.syslog_warnings') },
+		{ value: '6', label: t('phones.syslog_info') },
+		{ value: '7', label: t('phones.syslog_debug') }
+	]);
+	const transferOptions = $derived([
+		{ value: '', label: t('phones.key_transfer_server') },
+		{ value: 'blind', label: t('phones.key_transfer_blind') },
+		{ value: 'attended', label: t('phones.key_transfer_attended') }
+	]);
+	/** A section with an error opens, so the error is not hidden */
+	let moreOpen = $state(false);
+	$effect(() => {
+		if (form.errors.phonebook_hours || form.errors.syslog_port || form.errors.paging) moreOpen = true;
+	});
 
 	// The keys of the device the phone uses, to say which the model will
 	// not show (#1151); a new device has none
@@ -448,6 +516,139 @@
 						/>{/snippet}
 				</Field>
 			</FormSection>
+			{#if carries.length}
+				<Disclosure class="more-settings" title={t('phones.more_settings')} level={3} bind:open={moreOpen}>
+					{#if moreOpen}<div class="more-fields">
+							{#if carries.includes('key_transfer')}
+								<Field label={t('phones.key_transfer')} width="host">
+									{#snippet children(f)}<Select
+											{...f}
+											options={transferOptions}
+											bind:value={form.values.key_transfer}
+										/>{/snippet}
+								</Field>
+							{/if}
+							{#if carries.includes('phonebook')}
+								<Field label={t('phones.phonebook_url')}>
+									{#snippet children(f)}<Input
+											{...f}
+											autocomplete="off"
+											spellcheck="false"
+											type="url"
+											bind:value={form.values.phonebook_url}
+										/>{/snippet}
+								</Field>
+								{#if form.values.phonebook_url.trim()}
+									<Field label={t('phones.phonebook_name')} width="medium">
+										{#snippet children(f)}<Input
+												{...f}
+												autocomplete="off"
+												spellcheck="false"
+												bind:value={form.values.phonebook_name}
+											/>{/snippet}
+									</Field>
+									<Field
+										label={t('phones.phonebook_refresh')}
+										error={form.errors.phonebook_hours}
+										width="short"
+									>
+										{#snippet children(f)}<Input
+												{...f}
+												autocomplete="off"
+												spellcheck="false"
+												inputmode="numeric"
+												bind:value={form.values.phonebook_hours}
+											/>{/snippet}
+									</Field>
+								{/if}
+							{/if}
+							{#if carries.includes('firmware')}
+								<Field label={t('phones.firmware_url')} hint={t('phones.firmware_url_hint')}>
+									{#snippet children(f)}<Input
+											{...f}
+											autocomplete="off"
+											spellcheck="false"
+											type="url"
+											bind:value={form.values.firmware_url}
+										/>{/snippet}
+								</Field>
+								{#if form.values.firmware_url.trim()}
+									<Field
+										label={t('phones.firmware_version')}
+										hint={t('phones.firmware_version_hint')}
+										width="medium"
+									>
+										{#snippet children(f)}<Input
+												{...f}
+												autocomplete="off"
+												spellcheck="false"
+												bind:value={form.values.firmware_version}
+											/>{/snippet}
+									</Field>
+								{/if}
+							{/if}
+							{#if carries.includes('syslog')}
+								<Field label={t('phones.syslog_host')} width="host">
+									{#snippet children(f)}<Input
+											{...f}
+											autocomplete="off"
+											spellcheck="false"
+											bind:value={form.values.syslog_host}
+										/>{/snippet}
+								</Field>
+								{#if form.values.syslog_host.trim()}
+									<Field label={t('phones.byhand_port')} error={form.errors.syslog_port} width="short">
+										{#snippet children(f)}<Input
+												{...f}
+												autocomplete="off"
+												spellcheck="false"
+												inputmode="numeric"
+												bind:value={form.values.syslog_port}
+											/>{/snippet}
+									</Field>
+									<Field label={t('phones.manual_transport')} width="medium">
+										{#snippet children(f)}<Select
+												{...f}
+												options={syslogTransports}
+												bind:value={form.values.syslog_transport}
+											/>{/snippet}
+									</Field>
+									<Field label={t('phones.syslog_level')} width="medium">
+										{#snippet children(f)}<Select
+												{...f}
+												options={syslogLevels}
+												bind:value={form.values.syslog_level}
+											/>{/snippet}
+									</Field>
+								{/if}
+							{/if}
+							{#if carries.includes('vlan') && form.values.vlan_id.trim()}
+								<Field label={t('phones.vlan_priority')} width="short">
+									{#snippet children(f)}<Select
+											{...f}
+											options={priorityOptions}
+											bind:value={form.values.vlan_priority}
+										/>{/snippet}
+								</Field>
+							{/if}
+							{#if carries.includes('lldp')}
+								<Switch label={t('phones.lldp')} bind:checked={form.values.lldp} />
+							{/if}
+							{#if carries.includes('paging')}
+								<Field label={t('phones.paging')} hint={t('phones.paging_hint')} error={form.errors.paging}>
+									{#snippet children(f)}<Textarea
+											{...f}
+											rows={3}
+											spellcheck="false"
+											placeholder="239.1.1.1:5000"
+											bind:value={form.values.paging}
+										/>{/snippet}
+								</Field>
+							{/if}
+						</div>
+					{/if}
+				</Disclosure>
+			{/if}
 		{/if}
 	</form>
 	{#snippet footer()}
@@ -470,6 +671,11 @@
 {/if}
 
 <style>
+	.more-fields {
+		display: grid;
+		gap: var(--space-4);
+		margin-block-start: var(--space-3);
+	}
 	.capabilities {
 		margin-block-start: var(--space-2);
 	}

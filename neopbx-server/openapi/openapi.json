@@ -18097,7 +18097,7 @@
         "operationId": "listDiscoveredPhones",
         "tags": ["phones"],
         "summary": "Phones that asked over SIP PnP",
-        "description": "The phones that sent a SIP PnP SUBSCRIBE since the server started, newest first, and the phone NeoPBX has for each MAC address. They belong to no department until added, so only a system role may list them (403 `permission_denied` for the others).",
+        "description": "The phones that sent a SIP PnP SUBSCRIBE in the last 24 hours, newest first, and the phone NeoPBX has for each MAC address. Anyone on the network can announce a phone, so the list is a hint: it holds up to 500 phones, 16 per sender, and nothing goes to a phone until it is added. They belong to no department until added, so only a system role may list them (403 `permission_denied` for the others).",
         "x-permission": "device.view",
         "security": [
           { "session": [] },
@@ -18219,6 +18219,20 @@
                   "pnp": {
                     "type": "boolean",
                     "description": "Answer SIP PnP: phones that start ask 224.0.1.75 for their provisioning address and get the MAC path."
+                  },
+                  "key_transfer": {
+                    "enum": ["", "blind", "attended"],
+                    "description": "What a BLF or speed dial key does during a call on every phone without its own choice; empty leaves it to the phones."
+                  },
+                  "firmware_hosts": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "maxItems": 50,
+                    "description": "Hosts phones may load firmware from over https, besides this server and the phone's maker: names or addresses in lower case, at most 50."
+                  },
+                  "syslog_outside": {
+                    "type": "boolean",
+                    "description": "Phones may send their log to a server outside the server's networks (private addresses and the local networks of the network settings)."
                   },
                   "pnp_interface": {
                     "type": "string",
@@ -18417,7 +18431,7 @@
         "operationId": "createPhone",
         "tags": ["phones"],
         "summary": "Add a desk phone",
-        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) `phone_invalid` (a key or setting the model cannot carry; the text names the field) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98).",
+        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98).",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -21585,7 +21599,7 @@
           "presence"
         ],
         "summary": "Replace a device's keys",
-        "description": "The list replaces every key; positions follow the order. blf and intercom keys may only show extensions the device's person may see (key_target_hidden). The device's own person changes them without a permission; others need device.edit.",
+        "description": "The list replaces every key; positions follow the order. blf and intercom keys may only show extensions the device's person may see (key_target_hidden). The device's own person changes them without a permission; others need device.edit. A phone NeoPBX provisions is told to fetch its files at once.",
         "security": [
           {
             "session": []
@@ -74867,7 +74881,8 @@
           "min_firmware",
           "firmware",
           "tested_firmware",
-          "dect_handsets"
+          "dect_handsets",
+          "settings"
         ],
         "additionalProperties": false,
         "properties": {
@@ -74931,6 +74946,11 @@
           "dect_handsets": {
             "type": "integer",
             "description": "How many handsets a DECT base pairs, each with its own extension (PUT /api/phones/{id}/handsets/{slot}); 0 for any other phone."
+          },
+          "settings": {
+            "type": "array",
+            "items": { "enum": ["phonebook", "firmware", "syslog", "vlan", "lldp", "paging", "key_transfer"] },
+            "description": "Which of a phone's own settings NeoPBX writes into the model's files; the others are set on the phone."
           },
           "shared_sip_settings": {
             "type": "boolean",
@@ -75079,7 +75099,11 @@
             "type": "boolean",
             "description": "Answer every call at once: door phones and paging stations."
           },
-          "voicemail_number": { "type": "string" }
+          "voicemail_number": { "type": "string" },
+          "key_transfer": {
+            "enum": ["", "blind", "attended"],
+            "description": "What a BLF or speed dial key does during a call: transfer at once, or call first. Empty takes the provisioning settings'."
+          }
         }
       },
       "DeskPhone": {
@@ -75259,7 +75283,8 @@
               "paging",
               "resync_minutes",
               "auto_answer",
-              "voicemail_number"
+              "voicemail_number",
+              "key_transfer"
             ],
             "additionalProperties": false,
             "properties": {
@@ -75355,7 +75380,8 @@
                 "type": "boolean",
                 "description": "Answer every call at once: door phones and paging stations."
               },
-              "voicemail_number": { "type": "string" }
+              "voicemail_number": { "type": "string" },
+              "key_transfer": { "enum": ["", "blind", "attended"] }
             }
           },
           "redirect": {
@@ -75602,7 +75628,7 @@
       },
       "PhoneDiscovered": {
         "type": "object",
-        "required": ["mac", "vendor", "model", "firmware", "address", "at", "phone_id"],
+        "required": ["mac", "vendor", "model", "firmware", "address", "at", "model_id", "phone_id"],
         "additionalProperties": false,
         "properties": {
           "mac": { "type": "string" },
@@ -75614,6 +75640,10 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "model_id": {
+            "type": ["string", "null"],
+            "description": "The catalog model the phone says it is, null when it names none NeoPBX knows. It fills in a form; what a phone says about itself proves nothing."
           },
           "phone_id": {
             "type": ["string", "null"],
@@ -75645,6 +75675,10 @@
           "client_certificates",
           "resync_minutes",
           "pnp",
+          "key_transfer",
+          "syslog_outside",
+          "firmware_hosts",
+          "pnp_state",
           "pnp_interface",
           "mac_url",
           "default_base_url",
@@ -75678,6 +75712,24 @@
           "pnp": {
             "type": "boolean",
             "description": "Answer SIP PnP: phones that start ask 224.0.1.75 for their provisioning address and get the MAC path."
+          },
+          "key_transfer": {
+            "enum": ["", "blind", "attended"],
+            "description": "What a BLF or speed dial key does during a call on every phone without its own choice; empty leaves it to the phones."
+          },
+          "firmware_hosts": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 50,
+            "description": "Hosts phones may load firmware from over https, besides this server and the phone's maker: names or addresses in lower case, at most 50."
+          },
+          "syslog_outside": {
+            "type": "boolean",
+            "description": "Phones may send their log to a server outside the server's networks (private addresses and the local networks of the network settings)."
+          },
+          "pnp_state": {
+            "enum": ["off", "starting", "listening", "blocked"],
+            "description": "What the SIP PnP listener does. `blocked`: another program on the server holds UDP port 5060, usually Asterisk, so no phone is found."
           },
           "pnp_interface": {
             "type": "string",
