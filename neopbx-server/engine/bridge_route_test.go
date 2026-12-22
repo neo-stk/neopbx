@@ -105,7 +105,7 @@ func TestNoRuleSendsAnEmergencyCallOrAHelpLineOverABridge(t *testing.T) {
 // for a rule's bridge as for any line.
 func TestARulesBridgeMeetsTheRulesOfAnyLine(t *testing.T) {
 	h, _ := newBridgeRouteHarness(t, []string{"b7"}, fake.Behaviour{}, func(tr *Trunk) { tr.Departments = map[string]int{"d2": 0} })
-	h.r.Refused = []string{"+49900"}
+	h.r.Refused = []string{"+4930231259"}
 	h.r.Blocked = []Block{{Pattern: "+4940*", Direction: "outbound"}}
 	ofD2 := h.alice
 	ofD2.DepartmentID = "d2"
@@ -116,11 +116,11 @@ func TestARulesBridgeMeetsTheRulesOfAnyLine(t *testing.T) {
 		u            Extension
 		want         DecisionKind
 	}{
-		{"a department that may not call across", "08930901234", h.alice, DecideNoRoute},
-		{"one that may", "08930901234", ofD2, DecideOutbound},
-		{"barred from outside calls", "08930901234", barred, DecideBarred},
+		{"a department that may not call across", "03023125701", h.alice, DecideNoRoute},
+		{"one that may", "03023125701", ofD2, DecideOutbound},
+		{"barred from outside calls", "03023125701", barred, DecideBarred},
 		{"a blocked number", "04066969123", ofD2, DecideBlocked},
-		{"a refused range", "0900123456", ofD2, DecideRefused},
+		{"a refused range", "03023125901", ofD2, DecideRefused},
 	} {
 		if d := h.decide(t, c.u, c.number); d.Kind != c.want {
 			t.Errorf("%s: %+v, want %s", c.name, d, c.want)
@@ -180,8 +180,8 @@ func TestThisServerDecidesWhatTheOtherSidePlacesHere(t *testing.T) {
 		{name: "a free help line", number: "+498001110111", want: OutcomeBridgeRefused},
 		{name: "a help line of a site's country", number: "+333919", want: OutcomeBridgeRefused,
 			change: func(h *routingHarness) { h.r.DepartmentCountry = map[string]string{"d9": "FR"} }},
-		{name: "a refused range", number: "+49900123456", want: OutcomeBlocked,
-			change: func(h *routingHarness) { h.r.Refused = []string{"+49900"} }},
+		{name: "a refused range", number: "+493023125901", want: OutcomeBlocked,
+			change: func(h *routingHarness) { h.r.Refused = []string{"+4930231259"} }},
 		{name: "a blocked number", number: "+494066969123", want: OutcomeBlocked,
 			change: func(h *routingHarness) { h.r.Blocked = []Block{{Pattern: "+4940*", Direction: "outbound"}} }},
 		{name: "a country the department may not call", number: "+33199006000", want: OutcomeBlocked,

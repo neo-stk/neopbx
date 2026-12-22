@@ -3,6 +3,12 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## The dial code *88 takes your own call from another device
+
+`*88` brings the call a person has on another of their devices to the phone that dials it. If one of
+your dial codes starts with `*88`, or `*8` is one, the new code is switched off (`#88#`): give it another
+one under Lines, **Dial codes**.
+
 ## Owners and system admins confirm their address once
 
 A password reset of an account with a system role goes only to an address its holder confirmed

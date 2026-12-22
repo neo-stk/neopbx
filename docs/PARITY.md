@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 388 |
-| done | 92 |
+| planned | 385 |
+| done | 95 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -21,7 +21,7 @@ it names exist and pass.
 | Phase | Name | Rows | Done |
 |---:|---|---:|---:|
 | 0 | Foundation | 20 | 0 |
-| 1 | Core calling | 78 | 22 |
+| 1 | Core calling | 78 | 25 |
 | 2 | Web caller | 22 | 1 |
 | 3 | Groups and call centre | 73 | 24 |
 | 4 | Voicemail, recording, fax | 31 | 1 |
@@ -159,7 +159,7 @@ it names exist and pass.
 | TRK-04 | Auth types | planned | 1 |  |  |
 | TRK-05 | Registrar, proxy, alternative proxy | planned | 1 | `go:TestTelekomTrunkTakesItsProxyTimersAndProfile`<br>`go:TestGenericTrunkTakesAProxyAndTheInboundNumbersPlace` | Registrar and outbound proxy from templates, on generic trunks and in astconf; no alternative proxy yet. |
 | TRK-06 | DNS NAPTR/SRV failover | planned | 1 |  |  |
-| TRK-07 | Main number and default route | planned | 1 | `go:TestUnknownDIDGoesToTheDefaultOrIsRefused` | Main number and default destination of a trunk in the API, CLI and the trunk page; no browser test of the default destination yet. |
+| TRK-07 | Main number and default route | done | 1 | `go:TestUnknownDIDGoesToTheDefaultOrIsRefused`<br>`e2e:sends calls to numbers nobody has to an extension, and back to refusing them (#347)` | Main number and default destination of a trunk in the API, CLI and the trunk page. |
 | TRK-08 | DID list | planned | 1 | `go:TestTrunksDIDsAndRules` | DIDs through the API, CLI and the Numbers page, one or a range; CSV import to come. |
 | TRK-09 | Simultaneous call limit | planned | 1 | `go:TestTrunkCallLimit`<br>`go:TestTrunkCallLimitSendsTheNextCallToTheNextTrunk` | Per trunk and per department, in the engine; inbound over the limit is refused busy. |
 | TRK-10 | Allow inbound/outbound | planned | 1 |  |  |
@@ -181,14 +181,14 @@ it names exist and pass.
 | TRK-26 | Inbound rules with hours | planned | 3 |  |  |
 | TRK-27 | Caller ID rules | done | 1 | `go:TestInboundRulesPickByTheCallersNumber`<br>`e2e:an inbound rule sends callers of a pattern to an extension`<br>`web:caller patterns follow the server: anonymous, *, digits with a * at the start or end` | Inbound rules by caller pattern per DID; office hours are TRK-26. |
 | TRK-28 | Outbound rules | done | 1 | `go:TestDepartmentRulesAndTrunkAssignments`<br>`go:TestDryRunShowsTheRuleTrunkAndCallerID`<br>`go:TestOutboundRulesTakeANewOrder`<br>`e2e:the move buttons change the order on the server, and the focus stays on the rule`<br>`e2e:dragging a rule onto another puts it there`<br>`e2e:a rule added in the sheet takes a number, as Try a number shows, and is deleted after asking`<br>`go:TestARuleWithoutUsableTrunksPassesToTheNext`<br>`go:TestAnE164NumberMatchesRulesWrittenAsDialled` | Ordered rules on prefix, length, extensions and department, reordered by drag or keyboard, with Try a number; a rule without a usable trunk passes to the next. |
-| TRK-29 | Five routes per rule | planned | 1 | `go:TestDepartmentRulesAndTrunkAssignments` | Up to five trunks per rule, strip and prepend, in the console too; no browser test with five trunks yet. |
+| TRK-29 | Five routes per rule | done | 1 | `go:TestDepartmentRulesAndTrunkAssignments`<br>`go:TestAnOutboundRuleSendsACallOverABridgeWhenOurLineFails`<br>`go:TestNoRuleSendsAnEmergencyCallOrAHelpLineOverABridge`<br>`go:TestThisServerDecidesWhatTheOtherSidePlacesHere`<br>`go:TestAnOutsideCallLeavesOverTheOtherServersLine`<br>`e2e:a rule tries five trunks in order, a bridge among them, and takes no sixth (#347, #443)` | Up to five trunks or bridges per rule, strip and prepend, and what the rule's calls show. The other server allows outside calls per bridge, off by default. |
 | TRK-30 | Route failover logic | planned | 1 | `go:TestOutboundFailsOverOn503ButNotOn486`<br>`go:TestOutboundFailsOverOn503AndNotOn486` | Failover on 5xx, 408 and no answer, not on busy or refused; skips unregistered trunks. |
-| TRK-31 | Caller ID reformatting | planned | 1 |  |  |
+| TRK-31 | Caller ID reformatting | planned | 1 | `go:TestAnOutboundRuleSetsTheNumberItsCallsShow`<br>`go:TestARulesNumberNeverShowsOnAnEmergencyCallOrAHelpLine`<br>`go:TestARulesCallerIDIsANumberOfItsLines`<br>`e2e:a rule sets the number its calls show, as Try a number says (#346)` | An outbound rule sets the number its calls show: the extension's, the trunk's main number or one of its lines' numbers (#346). Ordered rules with patterns per trunk, inbound and outbound, to come. |
 | TRK-32 | E.164 processing | planned | 1 | `go:TestGermanDialledNumbersBecomeE164`<br>`go:TestGermanNumbersInEveryProviderFormat` | E.164 everywhere; country data in numbering/countries. |
 | TRK-33 | Call types | planned | 1 |  |  |
 | TRK-34 | Hide caller ID per call | planned | 1 | `go:TestAnonymousCallHidesTheCallerID`<br>`go:TestAnonymousCallHidesTheNumberAtTheSimulator` | #31# from the country data, or anonymous per call through the API. |
 | TRK-35 | Number blacklist | done | 1 | `go:TestBlockedCallerNeverRings`<br>`go:TestBlockedNumberNeverReachesATrunk`<br>`e2e:blocks a number pattern and unblocks it after asking` | Blocked numbers and patterns, inbound, outbound or both, per server or department. |
-| TRK-36 | Allowed country codes | planned | 1 | `go:TestBlockedRefusedAndBarredNumbersNeverReachATrunk`<br>`go:TestTheCallGuardRefusesCountriesBeforeAnyTrunk`<br>`go:TestCallLimitsFollowTheServerAndTheDepartment`<br>`e2e:gives a department its own limit and takes it away again`<br>`go:TestCallLimitsHoldOnRealCalls`<br>`go:TestAForwardToAnOutsideNumberMeetsTheCallLimits`<br>`go:TestCallLimitsHoldOnForwardedCalls`<br>`go:TestEveryPathCountsAgainstTheSameLimit` | Refused ranges (premium rate by default) and national-only barring per extension, and allowed countries per server and department in the call guard (docs/security.md); the console lists and edits refused ranges, no browser test of them yet. Every trunk leg meets the call guard in Call.DialTrunk: dialled, click to call, transfers, forwards, my mobile and DIDs that point outside (#461). |
+| TRK-36 | Allowed country codes | done | 1 | `go:TestBlockedRefusedAndBarredNumbersNeverReachATrunk`<br>`go:TestTheCallGuardRefusesCountriesBeforeAnyTrunk`<br>`go:TestCallLimitsFollowTheServerAndTheDepartment`<br>`e2e:gives a department its own limit and takes it away again`<br>`go:TestCallLimitsHoldOnRealCalls`<br>`go:TestAForwardToAnOutsideNumberMeetsTheCallLimits`<br>`go:TestCallLimitsHoldOnForwardedCalls`<br>`go:TestEveryPathCountsAgainstTheSameLimit`<br>`e2e:refuses a range of numbers and allows it again after asking (#347)` | Refused ranges (premium rate by default) and national-only barring per extension, and allowed countries per server and department in the call guard (docs/security.md); the console lists and edits refused ranges. Every trunk leg meets the call guard in Call.DialTrunk: dialled, click to call, transfers, forwards, my mobile and DIDs that point outside (#461). |
 | TRK-37 | Emergency numbers | done | 1 | `go:TestEmergencyCallFromABarredExtensionTakesTheEmergencyRoute`<br>`go:TestEveryFormOfAnEmergencyNumberReachesTheEmergencySink`<br>`go:TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne`<br>`go:TestInternationalFormsOfAnEmergencyNumberAreEmergencyCalls`<br>`go:TestFailsafeTakesExactlyTheEnginesEmergencyNumbers`<br>`go:TestEmergencyCallFromABarredDeviceThroughTheEngine`<br>`go:TestCountriesNameTheirEmergencyNumbers`<br>`e2e:the emergency tab names the numbers, warns that the emergency trunk is off, and tries 112`<br>`web:with every trunk off it warns that emergency calls cannot go out`<br>`go:TestFailsafeFromTheStorePlacesEmergencyCalls`<br>`go:TestPartRoutesEmergencyCallsWithoutAServerTrunk`<br>`go:TestAnEmergencyCallGoesOutWhileTheStoreHangs`<br>`go:TestACallWithoutDirectoryGoesToTheFailsafe` | Emergency calls skip every rule and limit; server and department routes, numbers from the country plan, a warning and a dry run in the console. |
 | TRK-38 | Emergency notifications | planned | 8 |  |  |
 | TRK-39 | E911 geolocation | planned | 1 |  |  |

@@ -1,6 +1,13 @@
 ## [Unreleased]
 
 ### Added
+- An outbound rule sets the number its calls show: the extension's, the trunk's main number, or one of
+  the trunks' numbers (`shows`, `caller_id`). Emergency calls and help lines never follow it (#346).
+- An outbound rule may name a bridge next to trunks, so calls go out over another server's trunks when
+  ours fail. The other server allows it per bridge (`outside_calls`, off by default) and applies its
+  own rules, blocks and limits; emergency calls and help lines never cross a bridge (#443).
+- The dial code `*88` brings your own call from another of your devices to the phone that dials it
+  (#678).
 - Try a number and Try an emergency call warn when an emergency call goes out without its caller ID
   (#381).
 - `GET /api/roles`, `/api/me/sessions`, `/api/users/{id}/sessions` and `/api/users/avatars` take

@@ -64,6 +64,7 @@ answered by the API.
 | `send_prepend` | Digits put before each number that goes across, for another side whose numbers need a lead digit. Usually empty. |
 | `exposed` | The internal numbers calls from the other side may reach: numbers and ranges such as `200-299,301`. Empty is the extensions, ring groups, queues, menus and call flows; every other kind (paging groups, intercom, voicemail boxes and the voicemail menu, conference rooms, meeting dial-in, park slots and codes, fax numbers, Discord channels, route points, queue and hot desk codes, office hours codes) is reached only when its number is in the list. A number in the list is reached whatever its kind. A menu or call flow the call reaches passes it on as it is built. |
 | `department_id` | A bridge limited to a department: only its people may call across, and calls from there reach only its numbers, by the same rule as `exposed`. Null is every department. Deleting the department deletes the bridge. |
+| `outside_calls` | Whether the other side may place outside calls over this server's trunks (below). Off by default. |
 | `call_limit` | Calls at once in both directions; 0 for no limit. A call over the limit is refused with a busy cause. |
 | `max_hops` | How many servers a call may have passed before it is refused; 0 for the default of 4. |
 | `inbound`, `outbound`, `enabled` | Take calls from the other side, send calls there, and the bridge as a whole. |
@@ -82,6 +83,34 @@ outside calls may still call across. Emergency calls never use a bridge.
 
 The dry run of call routing (**Try a number**, `POST /api/outbound-rules/dry-run`) decides the
 same way: such a number answers `outbound` with the bridge as its one trunk and `bridge` true.
+
+### As a way out
+
+An outbound rule may name a bridge next to trunks (`trunk_ids`: `b` and the bridge's id, #443), so a
+call goes out over the other server's trunks, for example when ours fail. It is an outside call here
+like any other: the extension's barring, the block lists, the refused ranges, the allowed countries
+and the call limits with their daily minutes decide first, and a bridge limited to a department takes
+only its calls. The number goes across in E.164 (`+4940...`), without the prefix and without
+`send_prepend`, with the extension's number as the caller; the other server shows a number of its own
+line. When the other server says it has no route, does not take the number (404) or is full (503), the
+next trunk of the rule is tried; a busy number ends the call.
+
+An emergency call and a help line never go over a bridge, whatever the rule strips or puts in front:
+the bridge is skipped (`help_line` in the dry run) and the rule's trunks or the next rule take the
+help line; without one there is no route. Emergency calls do not use rules at all.
+
+### Outside calls from the other side
+
+`outside_calls` lets the other side place outside calls over this server's trunks. It is off for every
+bridge until a system role turns it on, and the audit log names the change. They are billed here, so
+this server decides about each of them, whatever the other one allowed: its outbound rules (those of
+the bridge's department and of the whole server), block lists, refused ranges, allowed countries, and
+the call limits. The bridge counts as one caller of its department for the calls at once and the daily
+minutes (`bridge:<trunk id>` in the journal's `outside_for`). The call shows the main number of the
+line, or what the rule sets. Only a number in E.164 with its plus is taken. An emergency number or a
+help line, of this server's country or of a site's, is refused with `bridge_refused` and never sent
+out, and its number is kept nowhere. Every refusal answers 404, so the other server tries its next
+trunk. In multi-company mode a bridge without a department has no trunk it may use.
 
 **In.** A call over a bridge goes to the number in the request URI. The engine refuses it when:
 
@@ -164,6 +193,11 @@ makes a new password and deletes.
   the refusals in (not exposed, department, limit), every kind of number with and without
   `exposed`, the path header out, a call that comes back and the hop limit, emergency calls that
   skip bridges.
+- `engine/bridge_route_test.go`: a bridge as a rule's way out, the next trunk after a refusal, no
+  emergency call or help line across in either direction, and what this server decides about outside
+  calls from the other side.
+- `calls/bridge_outside_test.go`: a phone at a server without a trunk calls an outside phone over the
+  other server's trunk, with audio both ways and the number that server's rule sets.
 - `bridges/bridges_test.go`: the checks, the code round trip, the own code, the number space check.
 - `asterisk/astconf`: the `peer` trunk in the sample configuration, checked against Asterisk 24.
 - `console/bridges_routes_test.go`: permissions, step-up, the audit entries, the answers.
@@ -180,5 +214,4 @@ Sales only).
 
 ## What is not there yet
 
-- Outbound rules cannot name a bridge; a bridge is reached by its prefix only (#443).
 - BLF and presence across a bridge (#445).

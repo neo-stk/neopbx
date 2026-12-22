@@ -431,7 +431,8 @@ rule for `0` takes ` 030 23125100`.
 5. The first outbound rule that matches and names a trunk the caller may use wins. A rule matches
    on the number as dialled (prefix, length), the calling extension (`200-299,301`) and its
    department (a rule of a department applies only to its calls; a rule without one to all). It
-   strips digits and prepends some, and names up to five trunks in order; a trunk that owns the
+   strips digits and prepends some, and names up to five trunks or bridges in order (a bridge as `b` and
+   its id, [bridges.md](bridges.md#as-a-way-out));  a trunk that owns the
    extension's own caller ID goes first, so the call shows that number (#1076). Trunks the caller's
    department may not use, that are off or do not carry outbound calls are listed with the reason
    and not tried. A matching rule whose trunks are all skipped does not end the search: the next
@@ -441,8 +442,16 @@ rule for `0` takes ` 030 23125100`.
    dialled in the server's country: nationally for its own numbers (`040...`), with the
    international prefix for the others (`0044...`). It goes out as given; strip and prepend apply
    to dialled numbers only.
-6. The caller ID: the extension's outbound caller ID when it is one of the DIDs of the trunk (or its
-   main number), else the trunk's main number, in the format the trunk's profile says. A hidden
+6. The caller ID: what the rule says its calls show (`shows`, #346). `extension`, the default: the
+   extension's outbound caller ID when it is one of the DIDs of the trunk (or its main number), else
+   the trunk's main number. `main`: the trunk's main number. `number`: the number in `caller_id` on the
+   trunk that has it, the main number of any other trunk of the rule. A rule never shows a number the
+   trunk does not have: saving one is refused with `rule_caller_id_invalid`, and a number that left the
+   trunk later gives way to the main number. A department's rule takes no other department's number,
+   and in multi-company mode a server's rule shows a company's number only on that company's calls
+   (`engine.Routing.CallerIDs`' rule of whose number it is). `main` and `number` win over the number a person picks
+   in the web caller and over the number of a fax box, and keep the rule's order of trunks. An
+   emergency call and a help line never follow the rule. The number goes out in the format the trunk's profile says. A hidden
    call goes out the way the line's provider hides a number (`engine.Trunk.HideMode`, from the
    template's CLIR, P161 (2)):
    - an anonymous From, the default: the presentation is restricted, and Asterisk sends the
