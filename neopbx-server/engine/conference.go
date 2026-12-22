@@ -831,6 +831,12 @@ func (e *Engine) closeRoom(r *confRoom) {
 	if r.companion != nil {
 		r.companion.Closed(e.liveRoom(r))
 	}
+	// The conference is over: who did not come in, or left, is no news
+	for _, p := range slices.Clone(st.callees[r.room.ID]) {
+		if !p.joined && p.State != ConferenceRinging {
+			e.confForgetNow(r.room, p)
+		}
+	}
 	delete(st.rooms, r.room.ID)
 	ctx, cancel := e.command()
 	err := e.port.DestroyBridge(ctx, r.bridge)

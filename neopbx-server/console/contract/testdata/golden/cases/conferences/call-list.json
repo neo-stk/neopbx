@@ -1,0 +1,150 @@
+{
+ "id": "conferences/call-list",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/conference-rooms/{made}",
+  "body": {
+   "call_list": [
+    {
+     "extension_id": "{ext200}"
+    },
+    {
+     "name": "Dana",
+     "number": "+493023125990",
+     "role": "moderator"
+    }
+   ],
+   "closes_at": "2099-01-12T10:00:00Z",
+   "opens_at": "2099-01-12T09:00:00Z"
+  }
+ },
+ "answers": [
+  {
+   "roles": [
+    "receptionist"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission conference.edit.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "group_admin"
+   ],
+   "status": 404,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "conference_room_not_found",
+     "error": "This conference room does not exist.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "announce": "none",
+      "call_list": [
+       {
+        "extension_id": "{ext200}",
+        "name": "",
+        "number": "",
+        "role": "participant"
+       },
+       {
+        "extension_id": "",
+        "name": "Dana",
+        "number": "+493023125990",
+        "role": "moderator"
+       }
+      ],
+      "call_out_extension_id": "{ext200}",
+      "closes_at": "<time>",
+      "created_at": "<time>",
+      "department_id": "{ext200}",
+      "dtmf_passthrough": false,
+      "end_with_moderator": false,
+      "has_moderator_pin": false,
+      "has_participant_pin": false,
+      "id": "{made}",
+      "locked": false,
+      "max_participants": 10,
+      "moderator_extension_ids": [
+       "{ext200}"
+      ],
+      "music_when_alone": true,
+      "mute_on_join": true,
+      "name": "Project review (monthly)",
+      "number": "805",
+      "opens_at": "<time>",
+      "participants": 0,
+      "updated_at": "<time>",
+      "wait_for_moderator": false
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

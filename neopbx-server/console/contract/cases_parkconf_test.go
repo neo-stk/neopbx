@@ -79,6 +79,16 @@ func init() {
 			Name: "settings-clash", Method: "PATCH", Path: "/api/parking/settings", Roles: contract.Roles("owner"),
 			Body: map[string]any{"park_code": "*1"}, Headers: bearer, NoCookies: true,
 		},
+		// The conference rooms' settings take the same token: a revoked one
+		// stays in the token list, which other groups record
+		contract.Case{
+			Name: "conference-settings-set", Method: "PATCH", Path: "/api/conference-rooms/settings", Roles: contract.Roles("owner"),
+			Body: map[string]any{"max_participants": 200, "max_scheduled_calls_per_day": 100}, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "conference-settings-bad-size", Method: "PATCH", Path: "/api/conference-rooms/settings", Roles: contract.Roles("owner"),
+			Body: map[string]any{"max_participants": 1}, Headers: bearer, NoCookies: true,
+		},
 		revoke,
 		contract.Case{Name: "park", Method: "POST", Path: "/api/calls/c1/park", Body: map[string]any{"slot_id": "{slot}"}},
 		contract.Case{Name: "retrieve", Method: "POST", Path: "/api/park-slots/{slot}/retrieve", Body: map[string]any{}},
@@ -138,16 +148,6 @@ func init() {
 			Name: "settings-without-step-up", Method: "PATCH", Path: "/api/conference-rooms/settings", Roles: notOwner,
 			Body: map[string]any{"max_participants": 200, "max_scheduled_calls_per_day": 100},
 		},
-		token,
-		contract.Case{
-			Name: "settings-set", Method: "PATCH", Path: "/api/conference-rooms/settings", Roles: contract.Roles("owner"),
-			Body: map[string]any{"max_participants": 200, "max_scheduled_calls_per_day": 100}, Headers: bearer, NoCookies: true,
-		},
-		contract.Case{
-			Name: "settings-bad-size", Method: "PATCH", Path: "/api/conference-rooms/settings", Roles: contract.Roles("owner"),
-			Body: map[string]any{"max_participants": 1}, Headers: bearer, NoCookies: true,
-		},
-		revoke,
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/conference-rooms/{made}"},
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/conference-rooms/{made}", As: owner},
 	)

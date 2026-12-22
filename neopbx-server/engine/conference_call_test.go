@@ -107,9 +107,9 @@ func TestARoomCallsANumberForWhoeverAsked(t *testing.T) {
 		t.Errorf("record %+v", rec)
 	}
 	w.b1.HangUp()
-	w.advance(conferenceCalleeShown)
+	w.settle()
 	if s = w.state(); len(s.Calling) != 0 {
-		t.Errorf("still shown later: %+v", s.Calling)
+		t.Errorf("still shown after the conference: %+v", s.Calling)
 	}
 	w.assertClean()
 }

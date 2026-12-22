@@ -303,13 +303,17 @@ func (e *Engine) confShowCallee(room ConferenceRoom, who ConferenceCallee) *conf
 
 // confDrop takes a person off those a room called.
 func (e *Engine) confDrop(room ConferenceRoom, p *confCallee) {
+	e.confForgetNow(room, p)
+	e.confPublishRoom(room)
+}
+
+func (e *Engine) confForgetNow(room ConferenceRoom, p *confCallee) {
 	st := e.confs()
 	e.cancel(p.forget)
 	st.callees[room.ID] = slices.DeleteFunc(st.callees[room.ID], func(x *confCallee) bool { return x == p })
 	if len(st.callees[room.ID]) == 0 {
 		delete(st.callees, room.ID)
 	}
-	e.confPublishRoom(room)
 }
 
 // confForget drops a person who is not in the room after a while.
