@@ -275,6 +275,8 @@ JOBS = {
         "apps/mobile/l10n/keys.json",
         PLANS,
         FORMS,
+        # The countries the phone makers have tones for (phones.test.ts)
+        "neopbx-server/provisioning/vendors/**",
     ],
     "calls": [SERVER],
     "browser-calls": [SERVER, WEB],
