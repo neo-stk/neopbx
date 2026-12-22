@@ -61,7 +61,10 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    who saves it sees, in the phone's company; any other number is refused with `key_target_hidden`,
    the same answer for a number that is no extension (#2557). A key answered without its number
    comes back empty and keeps it. The audit entry `phone.updated` names the changed key positions,
-   not their targets.
+   not their targets. When the phone gets another device, or its extension or a key's target moves
+   to another department, the keys to an extension of another company go empty in their place, as
+   device keys do; `positions_emptied` of `phone.updated` names them, and the phone is told to fetch
+   its files again (#2576). In one company nothing is emptied.
 3. **Catalog** (`catalog.go`) reads `vendors/*/vendor.json`: the vendor's documents, its maps from
    generic values to its own (languages, tones, time zones, codecs), its redirect service, its
    certificate authority, and its models with their capabilities: lines, keys on the phone,
