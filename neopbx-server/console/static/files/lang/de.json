@@ -1835,7 +1835,7 @@
     "other_side": "Andere Seite",
     "outbound": "Anrufe an die andere Seite senden",
     "outside_calls": "Die andere Seite darf über die Trunks dieses Servers nach außen telefonieren",
-    "outside_calls_hint": "Sie werden hier abgerechnet. Es gelten die Regeln, gesperrten Nummern und Limits dieses Servers. Notrufe und Hilfetelefone kommen nie über eine Brücke herein.",
+    "outside_calls_hint": "Diese Anrufe werden hier abgerechnet. Es gelten die Regeln, gesperrten Nummern und Limits dieses Servers. Notrufe und Hilfetelefone kommen nie über eine Brücke herein.",
     "pair": "Koppeln",
     "pair_intro": "Füg den Kopplungscode einer Brücke auf dem anderen Server ein. Dieser Server verbindet sich dann mit der Adresse und den Zugangsdaten aus dem Code.",
     "pair_menu": "Mit Code koppeln…",
