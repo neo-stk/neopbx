@@ -339,9 +339,13 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		kit.OK(w, r, out)
 		return
 	}
-	own := routeutil.IDText(x.ID)
-	// Only the extension's own calls, whatever else the account may see
-	items, total, err := calling.ListCalls(ctx, h.d.Store, nothing, calling.CallFilter{Own: own, OwnSince: x.AccountSince}, limit, offset)
+	// Only the person's own calls, whatever else the account may see
+	own, err := calling.OwnOf(ctx, h.d.Store, *x.AccountID)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
+	}
+	items, total, err := calling.ListCalls(ctx, h.d.Store, nothing, calling.CallFilter{Own: own}, limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "calls", err)
 		return
@@ -349,7 +353,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 	for _, c := range items {
 		rc := recentCall{ID: c.ID, Direction: "incoming", Number: c.FromNumber, Name: c.FromName, Outcome: c.Outcome,
 			StartedAt: c.StartedAt, TalkMS: c.TalkMS}
-		if c.FromExtensionID == own {
+		if own.HasExtension(c.FromExtensionID) {
 			rc.Direction, rc.Number, rc.Name = "outgoing", c.ToNumber, c.ToName
 		}
 		out.Items = append(out.Items, rc)

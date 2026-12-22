@@ -212,6 +212,9 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	if err != nil {
 		return 0, err
 	}
+	if err := holdExtension(ctx, tx, id, x.AccountID, nil, now); err != nil {
+		return 0, err
+	}
 	if err := Reserve(ctx, tx, x.Number, KindExtension, id, x.DepartmentID, s.now); err != nil {
 		return 0, err
 	}
@@ -436,10 +439,15 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		return MoveEffect{}, err
 	}
 	if reassigned {
-		// A person's own calls by extension start here (callVisibility)
+		// The new person's own calls start here, the previous person's
+		// end (Own)
+		now := s.now()
 		var since any
 		if x.AccountID != nil {
-			since = store.TimeValue(s.now())
+			since = store.TimeValue(now)
+		}
+		if err := holdExtension(ctx, tx, x.ID, x.AccountID, &now, now); err != nil {
+			return MoveEffect{}, err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE extensions SET account_since = ? WHERE id = ?`, since, x.ID); err != nil {
 			return MoveEffect{}, err
@@ -472,6 +480,9 @@ func (s *Store) DeleteExtension(ctx context.Context, tx *store.Tx, id int64) (Re
 		return rel, err
 	}
 	if err := Release(ctx, tx, KindExtension, id); err != nil {
+		return rel, err
+	}
+	if err := holdExtension(ctx, tx, id, nil, nil, s.now()); err != nil {
 		return rel, err
 	}
 	res, err := tx.Exec(ctx, `DELETE FROM extensions WHERE id = ?`, id)

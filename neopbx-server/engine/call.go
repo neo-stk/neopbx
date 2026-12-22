@@ -705,6 +705,10 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	if c.helpLine {
 		to = Party{}
 	}
+	if d.Kind != DecideOutbound && d.Kind != DecideEmergency {
+		// OutboundDial writes down the decision of a call that goes out
+		c.traceDecision(d)
+	}
 	switch d.Kind {
 	case DecideInternal:
 	case DecideEmergency:
@@ -719,6 +723,8 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		c.rec.Direction, c.rec.OutboundRuleID, c.rec.To = DirectionOutbound, d.RuleID, to
 		if reason := c.AdmitOutside(from, d.Number); reason != "" {
 			e.log.Warn("outside call refused by a call limit", "call", c.ID, "extension", from.Number, "reason", reason)
+			c.traceDecision(d)
+			c.Trace(TraceCallLimit, Ref{}, "")
 			c.Refuse(OutcomeLimited, asterisk.CauseRejected, PromptCallLimit)
 			return
 		}
@@ -754,6 +760,7 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	}
 	dest := d.Destination
 	c.dest = dest
+	c.Trace(TraceDestination, reachRef(dest), "")
 	if dest.Kind == DestinationExtension {
 		c.rec.To = Party{ExtensionID: dest.Extension.ID, Extension: dest.Extension.Number, Name: dest.Extension.Name, Number: d.Dialled}
 		if dest.Extension.ID == dev.ExtensionID {

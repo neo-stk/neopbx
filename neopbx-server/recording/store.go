@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -533,14 +534,11 @@ func optTime(t httpx.Time) *httpx.Time {
 // Filter narrows the recordings list.
 type Filter struct {
 	// Scope is the condition of the caller's grants on r.department_id;
-	// OwnExtension adds the recordings the caller's own extension took
-	// part in, whatever the scope.
-	Scope        string
-	ScopeArgs    []any
-	OwnExtension string
-	// OwnSince limits OwnExtension to recordings started since the person
-	// got the extension; nil for no limit.
-	OwnSince    *time.Time
+	// Own adds the recordings the caller took part in with an extension
+	// they have or had, whatever the scope.
+	Scope       string
+	ScopeArgs   []any
+	Own         calling.Own
 	ExtensionID string
 	Direction   string
 	State       string
@@ -554,23 +552,26 @@ type Filter struct {
 	Offset   int
 }
 
+// IsOwn reports whether a recording is the person's own.
+func IsOwn(ctx context.Context, q store.Querier, id string, own calling.Own) (bool, error) {
+	if own.None() {
+		return false, nil
+	}
+	cond, args := own.RecordingSQL()
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM recordings r WHERE r.id = ? AND `+cond, append([]any{id}, args...)...).Scan(&n)
+	return n > 0, err
+}
+
 func (f Filter) where() (string, []any) {
 	scope := f.Scope
 	if scope == "" {
 		scope = "1=0"
 	}
 	args := append([]any{}, f.ScopeArgs...)
-	vis := "(" + scope
-	if n, ok := parseID(f.OwnExtension); ok {
-		vis += " OR (EXISTS (SELECT 1 FROM recording_parties p WHERE p.recording_id = r.id AND p.extension_id = ?)"
-		args = append(args, n)
-		if f.OwnSince != nil {
-			vis += " AND r.started_at >= ?"
-			args = append(args, store.TimeValue(*f.OwnSince))
-		}
-		vis += ")"
-	}
-	vis += ")"
+	mine, mineArgs := f.Own.RecordingSQL()
+	vis := "(" + scope + " OR " + mine + ")"
+	args = append(args, mineArgs...)
 	where := []string{vis}
 	if n, ok := parseID(f.ExtensionID); ok {
 		where = append(where, "EXISTS (SELECT 1 FROM recording_parties p2 WHERE p2.recording_id = r.id AND p2.extension_id = ?)")

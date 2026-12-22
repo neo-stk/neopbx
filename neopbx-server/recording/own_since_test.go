@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
@@ -27,14 +28,14 @@ func TestOwnRecordingsStartWhenThePersonGotTheExtension(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		rows, _, err := List(ctx, db, Filter{Scope: "1=0", OwnExtension: "7", OwnSince: &since, Limit: 10})
+		rows, _, err := List(ctx, db, Filter{Scope: "1=0", Own: calling.Own{Held: []calling.Held{{ExtensionID: 7, Since: &since}}}, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(rows) != 1 || rows[0].ID != "after" {
 			t.Fatalf("own recordings %+v", rows)
 		}
-		if rows, _, _ := List(ctx, db, Filter{Scope: "1=0", OwnExtension: "7", Limit: 10}); len(rows) != 2 {
+		if rows, _, _ := List(ctx, db, Filter{Scope: "1=0", Own: calling.Own{Held: []calling.Held{{ExtensionID: 7}}}, Limit: 10}); len(rows) != 2 {
 			t.Fatalf("without a time, %d recordings", len(rows))
 		}
 	})

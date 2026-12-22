@@ -463,7 +463,7 @@ func TestJournalWritesInBatchesAndKeepsTheNewestVersion(t *testing.T) {
 		if total != 1 || list[0].ID != "c1" {
 			t.Fatalf("sales sees %+v", list)
 		}
-		list, total, _ = ListCalls(f.ctx, db, access.Scope{}, CallFilter{Own: "3"}, 10, 0)
+		list, total, _ = ListCalls(f.ctx, db, access.Scope{}, CallFilter{Own: Own{Held: []Held{{ExtensionID: 3}}}}, 10, 0)
 		if total != 1 || list[0].ID != "c1" {
 			t.Fatalf("extension 3 sees %+v", list)
 		}

@@ -8347,6 +8347,13 @@
       ],
       "flags": [
         {
+          "name": "own",
+          "in": "query",
+          "type": "bool",
+          "help": "your own calls only, those of an extension you had included",
+          "field": "own"
+        },
+        {
           "name": "extension",
           "in": "query",
           "type": "string",
@@ -8415,6 +8422,13 @@
       "description": "Takes the filters of neopbx calls list and writes at most 100000 calls. Use -o to save the file. The export is written to the audit log.",
       "route": "GET /api/calls/export",
       "flags": [
+        {
+          "name": "own",
+          "in": "query",
+          "type": "bool",
+          "help": "your own calls only, those of an extension you had included",
+          "field": "own"
+        },
         {
           "name": "extension",
           "in": "query",
@@ -8518,6 +8532,30 @@
       ],
       "examples": [
         "neopbx calls show 3f2a9c1e0b7d4a55"
+      ]
+    },
+    {
+      "name": "calls trace",
+      "summary": "Show why a call went where it went.",
+      "description": "The rules that matched, the office hours, the lines tried and why one did not take the call, oldest first. A rule, line or destination you may not see is marked hidden.",
+      "route": "GET /api/calls/{id}/trace",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls list"
+        }
+      ],
+      "columns": [
+        "at",
+        "kind",
+        "target_kind",
+        "target_name",
+        "hidden",
+        "result",
+        "cause"
+      ],
+      "examples": [
+        "neopbx calls trace 3f2a9c1e0b7d4a55"
       ]
     },
     {
