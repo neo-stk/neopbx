@@ -89,6 +89,7 @@ type roomEntrant struct {
 	call      *engine.Call
 	playback  asterisk.PlaybackID
 	objection string
+	level     int
 	enter     func()
 	refuse    func(prompt string)
 }
@@ -394,7 +395,14 @@ func (r *roomRecorder) afterStop(l *engine.LiveRoom, fn func(ok bool)) {
 // that is, they hear the announcement first; someone who keeps the room
 // from being recorded comes in once the recording has stopped.
 func (r *roomRecorder) Entering(l *engine.LiveRoom, c *engine.Call, enter func(), refuse func(prompt string)) {
-	x := &roomEntrant{call: c, enter: enter, refuse: refuse}
+	r.admit(l, &roomEntrant{call: c, enter: enter, refuse: refuse})
+}
+
+// admit decides about a person at the door as the room and the rules are
+// now. One who already heard an announcement hears the next one only when
+// the rules ask for more by now.
+func (r *roomRecorder) admit(l *engine.LiveRoom, x *roomEntrant) {
+	c, enter, heard := x.call, x.enter, x.playback != ""
 	if !r.active() && r.stopping == "" {
 		enter()
 		return
@@ -405,6 +413,10 @@ func (r *roomRecorder) Entering(l *engine.LiveRoom, c *engine.Call, enter func()
 		return
 	}
 	key := noticeKey(d.Announcement)
+	if heard && announceLevel(d.Announcement) <= x.level {
+		enter()
+		return
+	}
 	if key == "" && (r.span != nil && r.span.reason == ReasonOnDemand || r.pending != nil && r.pending.reason == ReasonOnDemand) {
 		key = "recording.started"
 	}
@@ -412,6 +424,7 @@ func (r *roomRecorder) Entering(l *engine.LiveRoom, c *engine.Call, enter func()
 		enter()
 		return
 	}
+	x.playback, x.objection, x.level = "", "", announceLevel(d.Announcement)
 	media, err := r.svc.notice(key, d.ObjectionKey)
 	if err == nil && len(media) > 0 {
 		x.playback, err = l.Play(c, media...)
@@ -447,6 +460,26 @@ func (r *roomRecorder) letInUnrecorded(l *engine.LiveRoom, x *roomEntrant) {
 			return
 		}
 		x.enter()
+	})
+	l.StateChanged()
+}
+
+// Moving stops the recording before the phone number a person moves to can
+// be heard (decision P138a (8)). Once it is in the room, everybody hears
+// the announcement and the recording goes on, as the rules then say.
+func (r *roomRecorder) Moving(l *engine.LiveRoom, _ *engine.Call, done func(ok bool)) {
+	var again *roomPending
+	if sp := r.span; sp != nil {
+		again = &roomPending{reason: sp.reason, by: sp.by}
+	} else if p := r.pending; p != nil {
+		again = &roomPending{reason: p.reason, by: p.by, account: p.account}
+	}
+	r.drop(l, "parties_changed")
+	r.afterStop(l, func(ok bool) {
+		done(ok)
+		if ok && r.span == nil && r.pending == nil {
+			r.pending = again
+		}
 	})
 	l.StateChanged()
 }
@@ -521,8 +554,9 @@ func (r *roomRecorder) Event(l *engine.LiveRoom, ev asterisk.Event) {
 		}
 		for id, x := range r.waiting {
 			if x.playback != "" && x.playback == e.Playback.ID {
+				// Who is in the room and the rules may have changed meanwhile
 				delete(r.waiting, id)
-				x.enter()
+				r.admit(l, x)
 				return
 			}
 		}

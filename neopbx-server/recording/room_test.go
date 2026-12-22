@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // oneRoom is a conference room 800 without a PIN, in the default
@@ -28,8 +30,23 @@ func (d roomNumber) ResolveNumber(ctx context.Context, n string) (engine.Destina
 	if n == "800" {
 		return engine.Destination{Kind: engine.DestinationConferenceRoom, ID: "1", Number: n}, nil
 	}
+	if n == "801" {
+		return engine.Destination{Kind: "detour", Number: n}, nil
+	}
 	return d.Directory.ResolveNumber(ctx, n)
 }
+
+// detour is a destination that leads into the room, as a call flow does.
+type detour struct{}
+
+func (detour) Resolve(*engine.Call, engine.Ref) (engine.Application, error) { return detour{}, nil }
+func (detour) Name() string                                                 { return "detour" }
+func (detour) Enter(c *engine.Call) {
+	c.SendTo(engine.Ref{Kind: engine.DestinationConferenceRoom, ID: "1"})
+}
+func (detour) Event(*engine.Call, *engine.Leg, asterisk.Event) {}
+func (detour) Timer(*engine.Call, string)                      {}
+func (detour) Leave(*engine.Call)                              {}
 
 // roomWorld is the harness with the room, its row in the store, and four
 // phones: 201 to 203 in department 1, 204 in department 2.
@@ -41,9 +58,15 @@ type roomWorld struct {
 
 func newRoomWorld(t *testing.T, rules ...Rule) *roomWorld {
 	t.Helper()
+	return newRoomWorldWith(t, func(*engine.Config) {}, rules...)
+}
+
+func newRoomWorldWith(t *testing.T, change func(*engine.Config), rules ...Rule) *roomWorld {
+	t.Helper()
 	w := &roomWorld{stops: &stopFailer{}}
 	w.harness = newEngineHarness(t, rules, func(c *engine.Config) {
 		w.stops.install(c)
+		change(c)
 		c.Directory = roomNumber{c.Directory}
 		c.Conferences = &engine.Conferences{
 			Source:    &oneRoom{engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1"}},
@@ -395,5 +418,153 @@ func TestDecideRoomFollowsTheRulesOfThePeopleInIt(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
 		}
+	}
+}
+
+// Someone who waits at the door hears again when the rules ask for more
+// than they heard: here someone else came in meanwhile whose line asks for
+// a notice with a key.
+func TestAPersonAtTheDoorHearsWhatTheRoomNeedsByThen(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice),
+		Rule{ID: "2", Enabled: true, AppliesTo: AppliesExtension, TargetID: "4", Direction: DirectionAll, Mode: ModeOnDemand, Announcement: AnnounceNoticeKey})
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(5 * time.Second)
+	w.d.Dial("800") // hears the notice with a key until 4 s
+	w.advance(2 * time.Second)
+	w.c.Dial("800") // the room needs a plain notice for carol, until 6 s
+	w.advance(5 * time.Second)
+	if n := w.said("recording.notice_key"); n < 2 {
+		t.Fatalf("the notice with a key played %d times", n)
+	}
+	if _, n := w.state(); n != 3 || w.a.TalksTo(w.c) {
+		t.Fatalf("carol came in after a notice without the key the room has now (%d people)", n)
+	}
+	w.c.SendDTMF(DefaultObjectionKey)
+	w.advance(10 * time.Second)
+	if _, n := w.state(); n != 4 {
+		t.Fatalf("%d people, want 4", n)
+	}
+	w.wantRecorded(false, "carol objected")
+}
+
+// Someone who becomes protected while they wait at the door comes in once
+// the recording has stopped.
+func TestAPersonProtectedAtTheDoorIsNotRecorded(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(5 * time.Second)
+	w.c.Dial("800")
+	w.advance(time.Second)
+	rules := []Rule{roomRule(ModeAlways, AnnounceNotice),
+		{ID: "2", Enabled: true, AppliesTo: AppliesExtension, TargetID: "3", Direction: DirectionAll, Mode: ModeNever, Protect: true}}
+	Sort(rules)
+	w.svc.rulesV.Store(&rules)
+	w.stops.failAll()
+	w.advance(10 * time.Second)
+	if _, n := w.state(); n != 2 {
+		t.Fatalf("a protected person entered while Asterisk still recorded (%d people)", n)
+	}
+}
+
+// withLine gives the world an outside line, trk-1.
+func withLine(t *testing.T) func(*engine.Config) {
+	plan, err := numbering.Get("DE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(c *engine.Config) {
+		c.Routing = engine.StaticRouting{R: &engine.Routing{Plan: plan,
+			Trunks:    map[string]engine.Trunk{"1": {ID: "1", Name: "Carrier", Enabled: true, Outbound: true, DialFormat: numbering.FormatE164}},
+			Emergency: engine.EmergencyRoute{TrunkID: "1", CallerID: "+493023125000"},
+			Outbound:  []engine.OutboundRule{{ID: "1", TrunkIDs: []string{"1"}}}}}
+		c.Destinations = engine.NewDestinations(30 * time.Second)
+		c.Destinations.Register("detour", detour{})
+	}
+}
+
+// A call to the emergency service or a help line that reaches a room by a
+// detour is never recorded there: the recording stops before it comes in.
+func TestAnEmergencyOrHelpLineCallIsNeverRecordedInARoom(t *testing.T) {
+	for _, number := range []string{"112", "116123"} {
+		t.Run(number, func(t *testing.T) {
+			w := newRoomWorldWith(t, withLine(t), roomRule(ModeAlways, AnnounceNone))
+			line := w.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+			w.a.Dial("800")
+			w.b.Dial("800")
+			w.advance(time.Second)
+			w.wantRecorded(true, "before the call comes in")
+			w.c.Dial(number)
+			w.advance(2 * time.Second)
+			if err := w.eng.Transfer(context.Background(), "c3", "3", "801"); err != nil {
+				t.Fatal(err)
+			}
+			w.advance(5 * time.Second)
+			if _, n := w.state(); n != 3 || !line.TalksTo(w.a) {
+				t.Fatalf("the call did not reach the room (%d people)", n)
+			}
+			w.wantRecorded(false, "with the call in the room")
+			w.advance(time.Minute)
+			w.wantRecorded(false, "later")
+		})
+	}
+}
+
+// Someone in a recorded room moves to a phone number: the recording stops
+// before that phone can be heard, everybody hears the notice, and the
+// recording goes on. When it does not stop, the move is refused.
+func TestAMoveToAPhoneNumberStopsTheRoomsRecordingFirst(t *testing.T) {
+	const mobile = "+493023125990"
+	for _, mode := range []string{ModeAlways, ModeOnDemand} {
+		t.Run(mode, func(t *testing.T) {
+			w := newRoomWorldWith(t, withLine(t), roomRule(mode, AnnounceNotice))
+			line := w.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+			w.a.Dial("800")
+			w.b.Dial("800")
+			w.advance(time.Second)
+			if mode == ModeOnDemand {
+				w.advance(5 * time.Second)
+				if err := w.control(ActionStart); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w.advance(10 * time.Second)
+			w.wantRecorded(true, "before the move")
+			move := func() {
+				t.Helper()
+				if _, err := w.eng.MoveCall(context.Background(), engine.MoveRequest{CallID: "c1", ExtensionID: "1", Number: mobile}); err != nil {
+					t.Fatal(err)
+				}
+				w.advance(1500 * time.Millisecond)
+			}
+			w.stops.failAll()
+			move()
+			if line.TalksTo(w.b) || !w.a.TalksTo(w.b) {
+				t.Fatal("the phone is in the room while Asterisk still records")
+			}
+			w.advance(10 * time.Second)
+			w.stops.fail = nil
+			if mode == ModeOnDemand {
+				// The stop that failed is asked again, then started by hand
+				_ = w.control(ActionStop)
+				w.advance(5 * time.Second)
+				if err := w.control(ActionStart); err != nil {
+					t.Fatal(err)
+				}
+				w.advance(10 * time.Second)
+			}
+			w.advance(10 * time.Second)
+			before := w.said("recording.notice")
+			move()
+			if s, n := w.state(); !line.TalksTo(w.b) || n != 2 || s.Recording {
+				t.Fatalf("after the move: %+v, %d people, bob hears the phone %v", s, n, line.TalksTo(w.b))
+			}
+			w.advance(10 * time.Second)
+			w.wantRecorded(true, "after the notice")
+			if n := w.said("recording.notice"); n != before+1 {
+				t.Errorf("the notice played %d times more, want once", n-before)
+			}
+		})
 	}
 }

@@ -25,6 +25,11 @@ type ConferenceCompanion interface {
 	// calls one of them once, now or later in the loop. Nobody hears the
 	// room or is heard in it before enter.
 	Entering(r *LiveRoom, c *Call, enter func(), refuse func(prompt string))
+	// Moving runs when a person in the room answered at a phone number they
+	// move their call to, before that phone enters the bridge. done is
+	// called once, now or later in the loop: true once nothing records any
+	// more, false when that cannot be reached and the move is refused.
+	Moving(r *LiveRoom, c *Call, done func(ok bool))
 	// Left runs when a person leaves the room, before their call's record
 	// is saved.
 	Left(r *LiveRoom, c *Call)
