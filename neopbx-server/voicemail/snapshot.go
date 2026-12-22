@@ -24,6 +24,9 @@ type snapshot struct {
 	byNumber    map[string]int64
 	// memberOf maps an extension to the shared boxes it listens to.
 	memberOf map[int64][]int64
+	// names maps an extension to the folder of the name its person
+	// recorded.
+	names    map[int64]string
 	deptLang map[int64]string
 	deptZone map[int64]*time.Location
 	// multiCompany is set in multi-company mode: the menu then lets a
@@ -59,6 +62,25 @@ func loadSnapshot(ctx context.Context, q store.Querier, set Settings) (*snapshot
 			}
 		}
 	}
+	snap.names = map[int64]string{}
+	named, err := q.Query(ctx, `SELECT b.extension_id, g.folder FROM voicemail_greetings g JOIN voicemail_boxes b ON b.id = g.box_id
+		WHERE g.kind = ? AND b.extension_id IS NOT NULL`, GreetingName)
+	if err != nil {
+		return nil, err
+	}
+	defer named.Close()
+	for named.Next() {
+		var ext int64
+		var folder string
+		if err := named.Scan(&ext, &folder); err != nil {
+			return nil, err
+		}
+		snap.names[ext] = folder
+	}
+	if err := named.Err(); err != nil {
+		return nil, err
+	}
+	named.Close()
 	rows, err := q.Query(ctx, `SELECT id, language, time_zone FROM departments`)
 	if err != nil {
 		return nil, err

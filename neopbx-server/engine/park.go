@@ -348,7 +348,7 @@ func (a *parkApp) Enter(c *Call) {
 	}
 	// A parked call that comes back does not also ring the parker as a
 	// transfer that was not answered.
-	c.afterGiveUp = nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.state = CallRouting
 	// The transfer started the call handling's music; a slot with a class
 	// of its own (its department's music) switches to it.
@@ -477,7 +477,7 @@ func (a *parkApp) Resume(c *Call, state []byte, _ []*Leg) {
 		}
 		cancel()
 	}
-	c.afterGiveUp = nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.state = CallRouting
 	// The music plays on in the call's bridge
 	c.bridgeMOH = true

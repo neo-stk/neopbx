@@ -244,6 +244,8 @@ class FakeForwardingRepository implements ForwardingRepository {
       custom1Name: '',
       custom2Name: '',
       profiles: FakeStatusRepository.defaultProfiles(),
+      officeHours: const HoursStatuses(enabled: false, open: 'available', closed: 'dnd', breakValue: 'away'),
+      hasOfficeHours: false,
       updatedAt: '2026-12-01T08:00:00.000Z',
     ),
     exceptions:
@@ -256,8 +258,9 @@ class FakeForwardingRepository implements ForwardingRepository {
             name: 'After hours support',
             callerPattern: '+493023125*',
             did: '',
-            hours: ForwardHours(days: [1, 2, 3, 4, 5], from: '18:00', to: '08:00'),
+            hours: ForwardHours(days: [1, 2, 3, 4, 5], from: '18:00', to: '08:00', when: '', skipHolidays: false),
             destination: ForwardTarget(kind: 'voicemail', id: 'vm-200'),
+            rebound: false,
             createdAt: '2026-12-01T08:00:00.000Z',
             updatedAt: '2026-12-01T08:00:00.000Z',
           ),
@@ -316,6 +319,8 @@ class FakeForwardingRepository implements ForwardingRepository {
       custom1Name: body.custom1Name ?? current.custom1Name,
       custom2Name: body.custom2Name ?? current.custom2Name,
       profiles: body.profiles ?? current.profiles,
+      officeHours: body.officeHours ?? current.officeHours,
+      hasOfficeHours: current.hasOfficeHours,
       updatedAt: DateTime.now().toUtc().toIso8601String(),
     );
     _snapshot = _snapshot.copyWith(forwarding: updated);
@@ -333,8 +338,16 @@ class FakeForwardingRepository implements ForwardingRepository {
       name: body.name ?? '',
       callerPattern: body.callerPattern ?? '',
       did: body.did ?? '',
-      hours: body.hours ?? const ForwardHours(days: [], from: '', to: ''),
+      hours: ForwardHours.fromJson({
+        'when': '',
+        'skip_holidays': false,
+        'days': [],
+        'from': '',
+        'to': '',
+        ...?body.hours?.toJson(),
+      }),
       destination: body.destination ?? const ForwardTarget(kind: 'my_mobile', id: ''),
+      rebound: body.rebound ?? false,
       createdAt: '2026-12-07T08:00:00.000Z',
       updatedAt: '2026-12-07T08:00:00.000Z',
     );
@@ -360,8 +373,9 @@ class FakeForwardingRepository implements ForwardingRepository {
             name: body.name ?? ex.name,
             callerPattern: body.callerPattern ?? ex.callerPattern,
             did: body.did ?? ex.did,
-            hours: body.hours ?? ex.hours,
+            hours: ForwardHours.fromJson({...ex.hours.toJson(), ...?body.hours?.toJson()}),
             destination: body.destination ?? ex.destination,
+            rebound: body.rebound ?? ex.rebound,
             createdAt: ex.createdAt,
             updatedAt: '2026-12-07T08:05:00.000Z',
           )

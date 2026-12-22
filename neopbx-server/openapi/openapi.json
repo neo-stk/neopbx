@@ -19001,6 +19001,421 @@
         }
       }
     },
+    "/api/announcements": {
+      "get": {
+        "operationId": "listAnnouncements",
+        "tags": ["prompts"],
+        "summary": "List the announcements",
+        "description": "The admins' own announcements of the departments prompt.view reaches, by name, with their recordings and what plays them.",
+        "x-permission": "prompt.view",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/AnnouncementPage" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "operationId": "createAnnouncement",
+        "tags": ["prompts"],
+        "summary": "Add an announcement",
+        "description": "It plays once it has a recording. 400 `announcement_name_invalid`, 409 `announcement_name_taken`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string" },
+                  "department_id": { "type": "string", "description": "Its department; the default department when left out." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/announcements/{id}": {
+      "get": {
+        "operationId": "getAnnouncement",
+        "tags": ["prompts"],
+        "summary": "An announcement",
+        "description": "",
+        "x-permission": "prompt.view",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "patch": {
+        "operationId": "renameAnnouncement",
+        "tags": ["prompts"],
+        "summary": "Rename an announcement",
+        "description": "What plays it keeps it. 400 `announcement_name_invalid`, 409 `announcement_name_taken`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAnnouncement",
+        "tags": ["prompts"],
+        "summary": "Delete an announcement with its recordings",
+        "description": "409 `announcement_in_use` while a queue, an IVR menu, a published call flow or a holiday plays it.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/announcements/{id}/recordings/{language}": {
+      "get": {
+        "operationId": "getAnnouncementRecording",
+        "tags": ["prompts"],
+        "summary": "Listen to a recording of an announcement",
+        "description": "404 `announcement_recording_not_found`.",
+        "x-permission": "prompt.view",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          },
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "A language of two letters, or default for the recording of every language without one of its own."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recording as 16 kHz mono WAV.",
+            "content": {
+              "audio/wav": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "put": {
+        "operationId": "uploadAnnouncementRecording",
+        "tags": ["prompts"],
+        "summary": "Upload a recording of an announcement",
+        "description": "The form field file, WAV or MP3, becomes the announcement's recording in the language, converted like a prompt: trimmed, levelled and written in every format Asterisk plays. An earlier one is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`, `announcement_language_invalid`; 413 `prompt_upload_too_large`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          },
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "A language of two letters, or default for the recording of every language without one of its own."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A WAV or MP3 file, up to 20 MiB and 10 minutes."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAnnouncementRecording",
+        "tags": ["prompts"],
+        "summary": "Remove a recording of an announcement",
+        "description": "Callers of the language hear the recording for every language then. 404 `announcement_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          },
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "A language of two letters, or default for the recording of every language without one of its own."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/prompts": {
       "get": {
         "operationId": "listPrompts",
@@ -27073,6 +27488,9 @@
                     "items": {
                       "$ref": "#/components/schemas/StatusProfile"
                     }
+                  },
+                  "office_hours": {
+                    "$ref": "#/components/schemas/HoursStatuses"
                   }
                 }
               }
@@ -27121,6 +27539,78 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
+        }
+      }
+    },
+    "/api/extensions/{id}/forwarding/targets": {
+      "get": {
+        "operationId": "listForwardTargets",
+        "tags": ["statuses"],
+        "summary": "List the places a forward can go to",
+        "description": "The queues, ring groups, IVR menus, call flows, fax boxes and other numbers of the phone system a rule or an exception of the extension may name, for whoever may change them. A person sees those of the departments their directory shows, in multi-company mode the extension's company.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The extension's id."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Only this kind."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Part of the number or the name."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/DestinationOptionPage" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
@@ -27238,10 +27728,14 @@
                     "type": "string"
                   },
                   "hours": {
-                    "$ref": "#/components/schemas/ForwardHours"
+                    "$ref": "#/components/schemas/ForwardHoursInput"
                   },
                   "destination": {
                     "$ref": "#/components/schemas/ForwardTarget"
+                  },
+                  "rebound": {
+                    "type": "boolean",
+                    "description": "The extension rings when nobody answers at the destination."
                   }
                 }
               }
@@ -27352,10 +27846,14 @@
                     "type": "string"
                   },
                   "hours": {
-                    "$ref": "#/components/schemas/ForwardHours"
+                    "$ref": "#/components/schemas/ForwardHoursInput"
                   },
                   "destination": {
                     "$ref": "#/components/schemas/ForwardTarget"
+                  },
+                  "rebound": {
+                    "type": "boolean",
+                    "description": "The extension rings when nobody answers at the destination."
                   }
                 }
               }
@@ -29295,7 +29793,7 @@
                   "holidays": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/ScheduleHoliday"
+                      "$ref": "#/components/schemas/ScheduleHolidayInput"
                     }
                   },
                   "holiday_sets": {
@@ -29487,7 +29985,7 @@
                   "holidays": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/ScheduleHoliday"
+                      "$ref": "#/components/schemas/ScheduleHolidayInput"
                     }
                   },
                   "holiday_sets": {
@@ -30160,6 +30658,10 @@
                     "type": "string",
                     "description": "The language for callers no rule and no key gave one; empty takes the department's."
                   },
+                  "prompt_set_id": {
+                    "type": "string",
+                    "description": "The prompt set the menu speaks with; empty takes the sound packs."
+                  },
                   "greetings": {
                     "type": "array",
                     "items": {
@@ -30415,6 +30917,10 @@
                   "language": {
                     "type": "string",
                     "description": "The language for callers no rule and no key gave one; empty takes the department's."
+                  },
+                  "prompt_set_id": {
+                    "type": "string",
+                    "description": "The prompt set the menu speaks with; empty takes the sound packs."
                   },
                   "greetings": {
                     "type": "array",
@@ -30692,7 +31198,7 @@
           "ivr"
         ],
         "summary": "Upload the recording of a greeting",
-        "description": "A WAV file of 8- or 16-bit PCM, mono or stereo, 8 to 48 kHz, up to 50 MB and 10 minutes, as the form field file. It is kept as 16-bit mono WAV at 8 kHz and plays instead of the prompts.",
+        "description": "A WAV or MP3 file, up to 50 MB and 10 minutes, as the form field file. It is kept as 16-bit mono WAV at 8 kHz and plays instead of the prompts.",
         "x-permission": "ivr.edit",
         "security": [
           {
@@ -74726,6 +75232,75 @@
         },
         "unevaluatedProperties": false
       },
+      "Announcement": {
+        "type": "object",
+        "required": ["id", "key", "name", "department_id", "recordings", "created_at", "updated_at", "uses"],
+        "additionalProperties": false,
+        "description": "An announcement an admin recorded, picked by name wherever a prompt is picked.",
+        "properties": {
+          "id": { "type": "string", "description": "An id: digits as text." },
+          "key": { "type": "string", "description": "How a queue, an IVR menu, a call flow or a holiday names it, where it names a prompt: announcement.<id>." },
+          "name": { "type": "string" },
+          "department_id": { "type": "string", "description": "An id: digits as text." },
+          "recordings": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AnnouncementRecording" }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "uses": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AnnouncementUse" }
+          }
+        }
+      },
+      "AnnouncementPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/Announcement" }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "AnnouncementRecording": {
+        "type": "object",
+        "required": ["language", "original_name", "original_type", "original_bytes", "duration_ms", "uploaded_at"],
+        "additionalProperties": false,
+        "properties": {
+          "language": { "type": "string", "description": "A language of two letters; empty plays for every language without a recording of its own." },
+          "original_name": { "type": "string" },
+          "original_type": { "type": "string" },
+          "original_bytes": { "type": "integer" },
+          "duration_ms": { "type": "integer" },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          }
+        }
+      },
+      "AnnouncementUse": {
+        "type": "object",
+        "required": ["kind", "id", "name", "department_id"],
+        "additionalProperties": false,
+        "description": "A record that plays the announcement. One of a department the account does not see has no id and no name.",
+        "properties": {
+          "kind": { "type": "string", "enum": ["queue", "ivr_menu", "call_flow", "schedule"] },
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "department_id": { "type": "string" }
+        }
+      },
       "PromptSet": {
         "type": "object",
         "required": ["id", "name", "department_id", "is_default", "recordings", "created_at", "updated_at"],
@@ -76810,7 +77385,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "A destination kind (extension, ring_group, queue, ivr_menu, voicemail, external_number, my_mobile, ...), or end (the call ends), refuse (the number refuses the call), hang_up, repeat, back and language (what a menu key does), personal_voicemail (an extension's own box; name is the person's)."
+            "description": "A destination kind (extension, ring_group, queue, ivr_menu, voicemail, external_number, my_mobile, ...), or end (the call ends), refuse (the number refuses the call), hang_up, repeat, back, dial_by_name and language (what a menu key does), personal_voicemail (an extension's own box; name is the person's)."
           },
           "id": {
             "type": "string",
@@ -79260,6 +79835,8 @@
           "custom_1_name",
           "custom_2_name",
           "profiles",
+          "office_hours",
+          "has_office_hours",
           "updated_at"
         ],
         "additionalProperties": false,
@@ -79294,11 +79871,70 @@
               "$ref": "#/components/schemas/StatusProfile"
             },
             "description": "One per status, in the order available, away, dnd, custom_1, custom_2."
+          },
+          "office_hours": {
+            "$ref": "#/components/schemas/HoursStatuses"
+          },
+          "has_office_hours": {
+            "type": "boolean",
+            "description": "The extension's department has office hours of its own, which exceptions and the status can follow."
           }
         },
         "description": "The forwarding settings of an extension."
       },
+      "HoursStatuses": {
+        "type": "object",
+        "required": ["enabled", "open", "closed", "break"],
+        "additionalProperties": false,
+        "description": "The statuses the office hours of the extension's department set when they change. A status somebody sets holds until the next change, one that ends at a time until then.",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "open": { "type": "string", "enum": ["available", "away", "dnd", "custom_1", "custom_2"] },
+          "closed": { "type": "string", "enum": ["available", "away", "dnd", "custom_1", "custom_2"] },
+          "break": { "type": "string", "enum": ["available", "away", "dnd", "custom_1", "custom_2"] }
+        }
+      },
       "ForwardHours": {
+        "type": "object",
+        "required": [
+          "days",
+          "from",
+          "to",
+          "when",
+          "skip_holidays"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "description": "ISO weekdays (1 Monday); empty for every day."
+          },
+          "from": {
+            "type": "string",
+            "description": "HH:MM; empty with to for the whole day."
+          },
+          "to": {
+            "type": "string",
+            "description": "HH:MM; before from runs past midnight."
+          },
+          "when": {
+            "type": "string",
+            "enum": ["", "office_hours", "out_of_office", "break", "holiday"],
+            "description": "The office hours of the extension's department instead of days and times; out_of_office is outside them and on holidays. Empty for the days and times."
+          },
+          "skip_holidays": {
+            "type": "boolean",
+            "description": "The days and times leave out the holidays of those office hours."
+          }
+        },
+        "description": "Days and times, in the zone of the extension's department."
+      },
+      "ForwardHoursInput": {
         "type": "object",
         "required": [
           "days",
@@ -79323,6 +79959,15 @@
           "to": {
             "type": "string",
             "description": "HH:MM; before from runs past midnight."
+          },
+          "when": {
+            "type": "string",
+            "enum": ["", "office_hours", "out_of_office", "break", "holiday"],
+            "description": "The office hours of the extension's department instead of days and times; out_of_office is outside them and on holidays. Empty for the days and times. A change that leaves it out keeps it, unless it sends days or times."
+          },
+          "skip_holidays": {
+            "type": "boolean",
+            "description": "The days and times leave out the holidays of those office hours."
           }
         },
         "description": "Days and times, in the zone of the extension's department."
@@ -79338,6 +79983,7 @@
           "did",
           "hours",
           "destination",
+          "rebound",
           "created_at",
           "updated_at"
         ],
@@ -79370,6 +80016,10 @@
           },
           "destination": {
             "$ref": "#/components/schemas/ForwardTarget"
+          },
+          "rebound": {
+            "type": "boolean",
+            "description": "The extension rings when nobody answers at the destination."
           },
           "created_at": {
             "type": "string",
@@ -79838,6 +80488,40 @@
           "name",
           "date",
           "end_date",
+          "yearly",
+          "prompt"
+        ],
+        "additionalProperties": false,
+        "description": "A day or a run of days the schedule is closed.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "YYYY-MM-DD."
+          },
+          "end_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD of the last day; empty for one day."
+          },
+          "yearly": {
+            "type": "boolean",
+            "description": "Comes back on the same month and day every year."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "What an IVR menu plays on the holiday before the call goes on: an announcement's key or a prompt; empty plays nothing."
+          }
+        }
+      },
+      "ScheduleHolidayInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "date",
+          "end_date",
           "yearly"
         ],
         "additionalProperties": false,
@@ -79858,6 +80542,10 @@
           "yearly": {
             "type": "boolean",
             "description": "Comes back on the same month and day every year."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "What an IVR menu plays on the holiday before the call goes on: an announcement's key or a prompt; empty plays nothing."
           }
         }
       },
@@ -80290,7 +80978,8 @@
               "repeat",
               "end_call",
               "back",
-              "language"
+              "language",
+              "dial_by_name"
             ]
           },
           "destination": {
@@ -80364,6 +81053,7 @@
           "department_id",
           "name",
           "language",
+          "prompt_set_id",
           "greetings",
           "options",
           "language_rules",
@@ -80400,6 +81090,10 @@
           "language": {
             "type": "string",
             "description": "The language for callers no rule and no key gave one; empty takes the department's."
+          },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the menu speaks with; empty takes the sound packs."
           },
           "greetings": {
             "type": "array",
@@ -80555,7 +81249,8 @@
               "repeat",
               "end_call",
               "back",
-              "language"
+              "language",
+              "dial_by_name"
             ]
           },
           "destination": {
@@ -84489,6 +85184,8 @@
                 "direct_dial",
                 "language_rule",
                 "greeting",
+                "by_name",
+                "prompt_set",
                 "back"
               ]
             },

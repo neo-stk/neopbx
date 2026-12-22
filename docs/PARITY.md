@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 370 |
-| done | 110 |
+| planned | 364 |
+| done | 116 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -23,8 +23,8 @@ it names exist and pass.
 | 0 | Foundation | 20 | 2 |
 | 1 | Core calling | 78 | 32 |
 | 2 | Web caller | 22 | 7 |
-| 3 | Groups and call centre | 73 | 24 |
-| 4 | Voicemail, recording, fax | 31 | 1 |
+| 3 | Groups and call centre | 73 | 29 |
+| 4 | Voicemail, recording, fax | 31 | 2 |
 | 5 | Desk phones | 34 | 1 |
 | 6 | Reports and logs | 29 | 21 |
 | 7 | Security and system | 40 | 5 |
@@ -58,10 +58,10 @@ it names exist and pass.
 | EXT-14 | Push per status | done | 2 | `go:TestForwardingSettingsRoundTrip`<br>`go:TestThePushOfTheCurrentStatusDecidesWhetherTheAppIsWoken`<br>`go:TestPushOffLeavesTheAppOutButNeverOfAnEmergencyCallBack`<br>`go:TestAStatusWithPushOffKeepsCallsFromItsBrowsers`<br>`go:TestAStatusWithPushOffLeavesTheAppOutButNotOfAnEmergencyCallBack`<br>`go:TestAnEmergencyCallBackRingsThroughDoNotDisturb`<br>`go:TestAnEmergencyCallBackRingsAMemberWhoseStatusRefusesGroupCalls`<br>`go:TestAQueueRingsTheMobileOnceAnOfferWhenTheAppIsKeptAsleep` | Holds for direct calls, ring groups, queues and browser pushes; an emergency call-back always gets through (docs/forwarding.md). |
 | EXT-15 | Ignore ring group calls per status | done | 3 | `go:TestForwardingSettingsRoundTrip`<br>`go:TestRingGroupsLeaveOutMembersWhoseStatusRefusesThem`<br>`go:TestRingAllGroupLeavesOutAMemberInDoNotDisturb` | Stored per status (ignore_ring_group_calls); ring groups leave out a member whose status has it on, and one in do not disturb. |
 | EXT-16 | Queue logout per status | planned | 3 | `go:TestForwardingSettingsRoundTrip` | Stored per status (queues keep, log_in, log_out); queues apply it on extension_status_changed. |
-| EXT-17 | Forwarding exceptions | planned | 3 | `go:TestExceptionsByCallerAndHours`<br>`e2e:adds an exception and a schedule time, and deletes both` | Exceptions by caller, DID, days and hours done; office hours, holidays, breaks and rebound to the extension come with office hours. |
-| EXT-18 | Exception destinations | planned | 3 | `go:TestExceptionsAreKeptInOrder` | Targets extension, my mobile and external number now; queue, ring group, IVR, voicemail and fax follow with their kinds. |
+| EXT-17 | Forwarding exceptions | done | 3 | `go:TestExceptionsByCallerAndHours`<br>`e2e:adds an exception and a schedule time, and deletes both`<br>`go:TestExceptionsFollowTheOfficeHours`<br>`go:TestOwnTimesCanLeaveHolidaysOut`<br>`go:TestAReboundRingsTheExtensionWhenNobodyAnswers`<br>`go:TestOfficeHoursKeepNobodyFromAnEmergencyCallBack`<br>`go:TestAnExceptionByOfficeHoursReboundsAndLeavesAnEmergencyCallBackAlone`<br>`e2e:an exception follows the office hours, goes to a queue and comes back unanswered` | Exceptions by caller, DID, days and hours, or by the department's office hours, breaks and holidays, with rebound (docs/forwarding.md). |
+| EXT-18 | Exception destinations | done | 3 | `go:TestExceptionsAreKeptInOrder`<br>`web:a target becomes a form and back unchanged`<br>`e2e:an exception follows the office hours, goes to a queue and comes back unanswered` | Extension, voicemail, queue, ring group, menu, call flow, fax box, my mobile and outside number. |
 | EXT-19 | Personal office hours | planned | 3 |  |  |
-| EXT-20 | Auto status switching | planned | 3 | `go:TestScheduleChangesTheStatusInTheDepartmentsZone` | A status schedule per extension is done; switching by office hours and breaks comes with office hours. |
+| EXT-20 | Auto status switching | done | 3 | `go:TestScheduleChangesTheStatusInTheDepartmentsZone`<br>`go:TestAStatusFollowsTheOfficeHours`<br>`e2e:the status changes with the office hours` | A status schedule per extension, and a status per state of the department's office hours. |
 | EXT-21 | Boss and secretary screening | planned | 3 |  |  |
 | EXT-22 | Forwarding evaluation order | planned | 3 | `go:TestExceptionsByCallerAndHours` | Exceptions come before the status rules now; Boss-Secretary and allowed direct callers come with EXT-21. |
 | EXT-23 | Missed call email | planned | 1 |  |  |
@@ -286,13 +286,13 @@ it names exist and pass.
 | IVR-04 | Timeout and invalid input | planned | 3 | `go:TestNoKeyRepeatsTheMenuThenTakesTheTimeoutDestination`<br>`go:TestWrongKeysSayInvalidAndEndTheCallAfterTheLastTry` | Timeout and wrong keys with repeat counts and destinations. |
 | IVR-05 | Hours destinations | planned | 3 | `go:TestOutsideItsHoursTheMenuSendsTheCallOnWithoutAGreeting`<br>`go:TestABreakAndAHolidayTakeTheirOwnDestinationOrTheClosedOne` | Closed, break and holiday destinations on menus, DIDs and inbound rules. |
 | IVR-06 | SMS forward from IVR number | planned | 8 |  |  |
-| IVR-07 | Call by name | planned | 4 |  | Not built: needs the recorded names of voicemail (issue filed). |
-| IVR-08 | Prompt recording | planned | 3 | `go:TestUploadsAreConvertedToEightKilohertzMono`<br>`e2e:a greeting recording is uploaded, plays and is removed` | WAV upload converted to 8 kHz mono; recording by phone or browser and MP3 not yet (#234). |
+| IVR-07 | Call by name | done | 4 | `go:TestOneNameThatFitsIsCalled`<br>`go:TestSeveralNamesAreReadOut`<br>`go:TestNobodyIsFoundWhoIsHiddenOrInAnotherCompany`<br>`go:TestSpelledDigitsAreNeverDialledAsANumber`<br>`go:TestAnOutsideCallerDialsByName`<br>`e2e:a menu plays it and dials by name` | A key of a menu (docs/ivr.md). |
+| IVR-08 | Prompt recording | planned | 3 | `go:TestUploadsAreConvertedToEightKilohertzMono`<br>`e2e:a greeting recording is uploaded, plays and is removed`<br>`go:TestAHolidaysAnnouncementTheMenusPromptSetAndAnMP3Greeting` | WAV and MP3 uploads; recording by phone or browser not yet (#234). |
 | IVR-09 | IVR types | planned | 9 |  |  |
 | IVR-10 | Department menu | planned | 3 | `go:TestClosedOfficeHoursSendAnOutsideCallerPastTheMenu` | A menu with a greeting and no keys follows office hours to its closed destination. |
 | IVR-11 | Office hours | planned | 3 | `go:TestStateFollowsHoursBreaksAndTheTimeZone`<br>`e2e:the week grid takes a break on Saturday and saves it with the holidays` | Schedules with weekly hours, breaks, time zone and department hours (docs/office-hours.md). |
 | IVR-12 | Hours applied at destination | planned | 3 | `go:TestOutsideItsHoursTheMenuSendsTheCallOnWithoutAGreeting` | Each DID, rule and menu follows its own schedule. |
-| IVR-13 | Holidays | planned | 3 | `go:TestHolidaysOfTheScheduleAndOfPublicSetsClose`<br>`go:TestPublicHolidaySetsFollowTheirRules`<br>`e2e:new office hours get a holiday of their own and are deleted again` | Own holidays (runs, yearly) and public sets for the German states and six more countries; a holiday prompt per holiday not yet. |
+| IVR-13 | Holidays | done | 3 | `go:TestHolidaysOfTheScheduleAndOfPublicSetsClose`<br>`go:TestPublicHolidaySetsFollowTheirRules`<br>`e2e:new office hours get a holiday of their own and are deleted again`<br>`go:TestAHolidayPlaysItsAnnouncementFirst`<br>`e2e:a holiday offers it, and it stays while something plays it` | Own holidays (runs, yearly) with an announcement each, and public sets for the German states and six more countries. |
 | IVR-14 | Override office hours | planned | 3 | `go:TestFeatureCodesSwitchOfficeHoursForThoseWhoMay`<br>`go:TestAnOverrideHoldsUntilItEnds`<br>`e2e:closing by hand for an hour shows it, and the schedule takes over again` | Open, closed, break or holiday by hand for a while, by API, console and the dial codes of office hours (*51* to *53* by default). |
 | IVR-15 | Holiday call script | planned | 9 |  | Not built: a holiday script is a call flow behind office hours today (date and time component plus office hours component); no 3CX-style holiday script type yet. |
 | IVR-16 | Visual call flow designer | planned | 9 | `go:TestTheNewDocumentHasNoProblems`<br>`go:TestTheJSONSchemaTakesValidDocuments`<br>`e2e:the keyboard goes from step to step, opens one, and undo takes a change back`<br>`e2e:a step added after another is checked at the step, and removed again`<br>`web:names every node, describes its outputs and problems, and gives one tab stop` | Call flow designer page with an SVG canvas, outline, properties panel, keyboard use, live check, import and export (docs/call-flows.md); drafts with published versions and rollback. |
@@ -308,7 +308,7 @@ it names exist and pass.
 | IVR-26 | AI call scripts | planned | 10 |  | Needs a realtime voice agent on a media worker (#600). |
 | IVR-27 | Route points | planned | 9 |  | Not built: a call flow has a number in the number space, but route points that hold calls for an outside application are open. |
 | IVR-28 | Prompt sets | planned | 7 | `go:TestPromptsFromInstalledPacks`<br>`go:TestMediaResolvesInOneLanguageWithCustomRecordingsFirst`<br>`go:TestPromptReachesThePhone` | Sound packs per language (English, German) and prompt sets with recordings are in the API and command line (docs/prompts.md); console page and per-department choice open. |
-| IVR-29 | Custom prompts library | planned | 3 | `go:TestPromptSetsAndRecordings` | Each prompt set keeps its uploaded recordings with the originals (docs/prompts.md); a library of free prompts outside the catalogue is open. |
+| IVR-29 | Custom prompts library | done | 3 | `go:TestPromptSetsAndRecordings`<br>`go:TestAnnouncementsArePickedByName`<br>`go:TestAnnouncementsStayInTheirDepartmentAndCompany`<br>`go:TestAnAnnouncementPlaysTheRecordingThatFits`<br>`e2e:one is added with its recording, and gets another language` | Announcements with a name, for queues, menus, call flows and holidays (docs/prompts.md); recording by phone is #234. |
 | IVR-30 | Exchange Unified Messaging voice menu | deferred by owner | none |  | Voicemail menus are built without a Microsoft Exchange link. |
 
 ## Voicemail (VM)

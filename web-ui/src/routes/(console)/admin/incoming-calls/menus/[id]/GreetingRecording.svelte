@@ -1,6 +1,6 @@
 <!--
   The recording of one greeting: listen to it and remove it, or upload a
-  WAV file that then plays instead of the prompts (ivr.edit). Each action
+  WAV or MP3 file that then plays instead of the prompts (ivr.edit). Each action
   happens at once and says so below.
 -->
 <script lang="ts">
@@ -85,7 +85,7 @@
 			{#snippet children(f)}<FilePicker
 					{...f}
 					class="recording-file"
-					accept="audio/wav,audio/x-wav,.wav"
+					accept="audio/wav,audio/x-wav,audio/mpeg,.wav,.mp3"
 					bind:files
 				/>{/snippet}
 		</Field>

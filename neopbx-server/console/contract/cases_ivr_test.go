@@ -3,33 +3,10 @@
 package contract_test
 
 import (
-	"bytes"
-	"encoding/binary"
 	"net/url"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
 )
-
-// silenceWAV is half a second of 16-bit mono silence at 8 kHz.
-func silenceWAV() []byte {
-	var b bytes.Buffer
-	put := func(v any) { _ = binary.Write(&b, binary.LittleEndian, v) }
-	const n = 4000
-	b.WriteString("RIFF")
-	put(uint32(36 + 2*n))
-	b.WriteString("WAVEfmt ")
-	put(uint32(16))
-	put(uint16(1))
-	put(uint16(1))
-	put(uint32(8000))
-	put(uint32(16000))
-	put(uint16(2))
-	put(uint16(16))
-	b.WriteString("data")
-	put(uint32(2 * n))
-	b.Write(make([]byte, 2*n))
-	return b.Bytes()
-}
 
 // IVR menus. The seed gives Fernhill IT its main menu on 800 with a
 // support menu on 801. Each turn adds a menu on 860 that sends key 1 to
@@ -71,7 +48,7 @@ func init() {
 		},
 		contract.Case{
 			Name: "upload", Method: "PUT", Path: "/api/ivr-menus/{menu}/greetings/de/recording",
-			Multipart: []contract.Part{{Field: "file", FileName: "greeting.wav", ContentType: "audio/wav", Content: silenceWAV()}},
+			Multipart: []contract.Part{{Field: "file", FileName: "greeting.wav", ContentType: "audio/wav", Content: speech()}},
 		},
 		contract.Case{
 			Name: "upload-not-audio", Method: "PUT", Path: "/api/ivr-menus/{menu}/greetings/default/recording", Roles: contract.Roles("owner"),

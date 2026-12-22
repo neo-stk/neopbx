@@ -183,6 +183,8 @@ const forwarding = (mobile: string, updated: string): Forwarding => ({
 		queues: 'keep' as const,
 		forward: { no_answer: rule, busy: rule, unregistered: rule }
 	})),
+	office_hours: { enabled: false, open: 'available', closed: 'dnd', break: 'away' },
+	has_office_hours: false,
 	updated_at: updated
 });
 
