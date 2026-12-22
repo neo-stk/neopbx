@@ -9968,6 +9968,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "لا يوجد تسجيل مرفق بهذه الرسالة.",
+        "recording_too_large": "التسجيل أكبر من أن يُرفق. استمع إليه في NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "طلب {method} لا يحمل متنًا.",
         "branch_invalid": "لا يمكن أن يكون \"{id}\" اسم فرع: استخدم أحرفًا صغيرة وأرقامًا و_، كل اسم مرة واحدة.",
@@ -10169,10 +10173,6 @@
         "reason": "السبب",
         "subject": "فشل إنشاء نسخة احتياطية",
         "targets": "الوجهات دون نسخة"
-      },
-      "call_flow": {
-        "recording_missing": "لا يوجد تسجيل مرفق بهذه الرسالة.",
-        "recording_too_large": "التسجيل أكبر من أن يُرفق. استمع إليه في NeoPBX."
       },
       "chat_waiting": {
         "action": "افتح المحادثة",

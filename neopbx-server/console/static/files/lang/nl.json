@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Bij deze mail zit geen opname.",
+        "recording_too_large": "De opname is te groot om bij te voegen. Beluister haar in NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "Een {method}-verzoek heeft geen inhoud.",
         "branch_invalid": "\"{id}\" kan geen tak benoemen: gebruik kleine letters, cijfers en _, elk één keer.",
@@ -10166,10 +10170,6 @@
         "reason": "Waarom",
         "subject": "Een back-up is mislukt",
         "targets": "Doelen zonder kopie"
-      },
-      "call_flow": {
-        "recording_missing": "Bij deze mail zit geen opname.",
-        "recording_too_large": "De opname is te groot om bij te voegen. Beluister haar in NeoPBX."
       },
       "chat_waiting": {
         "action": "Gesprek openen",

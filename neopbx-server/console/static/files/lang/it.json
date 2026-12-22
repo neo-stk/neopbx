@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "A questa e-mail non è allegata alcuna registrazione.",
+        "recording_too_large": "La registrazione è troppo grande da allegare. Ascoltala in NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "Una richiesta {method} non ha corpo.",
         "branch_invalid": "\"{id}\" non può nominare un ramo: usa lettere minuscole, cifre e _, una volta ciascuno.",
@@ -10166,10 +10170,6 @@
         "reason": "Motivo",
         "subject": "Un backup non è riuscito",
         "targets": "Destinazioni senza copia"
-      },
-      "call_flow": {
-        "recording_missing": "A questa e-mail non è allegata alcuna registrazione.",
-        "recording_too_large": "La registrazione è troppo grande da allegare. Ascoltala in NeoPBX."
       },
       "chat_waiting": {
         "action": "Apri la conversazione",

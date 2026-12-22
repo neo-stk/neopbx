@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Ingen inspelning är bifogad i det här mejlet.",
+        "recording_too_large": "Inspelningen är för stor för att bifogas. Lyssna på den i NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "En {method}-förfrågan har inget innehåll.",
         "branch_invalid": "\"{id}\" kan inte namnge en gren: använd små bokstäver, siffror och _, en gång var.",
@@ -10166,10 +10170,6 @@
         "reason": "Orsak",
         "subject": "En säkerhetskopia misslyckades",
         "targets": "Mål utan kopia"
-      },
-      "call_flow": {
-        "recording_missing": "Ingen inspelning är bifogad i det här mejlet.",
-        "recording_too_large": "Inspelningen är för stor för att bifogas. Lyssna på den i NeoPBX."
       },
       "chat_waiting": {
         "action": "Öppna konversationen",

@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "此郵件沒有附上錄音。",
+        "recording_too_large": "錄音太大，無法附上。請在 NeoPBX 中收聽。"
+      },
       "problem": {
         "body_not_allowed": "{method} 請求沒有內文。",
         "branch_invalid": "\"{id}\" 不能作為分支名稱：請使用小寫字母、數字和 _，且各不相同。",
@@ -10166,10 +10170,6 @@
         "reason": "原因",
         "subject": "備份失敗",
         "targets": "未收到副本的目標"
-      },
-      "call_flow": {
-        "recording_missing": "此郵件沒有附上錄音。",
-        "recording_too_large": "錄音太大，無法附上。請在 NeoPBX 中收聽。"
       },
       "chat_waiting": {
         "action": "開啟對話",

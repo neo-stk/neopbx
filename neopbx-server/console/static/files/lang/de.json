@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "An dieser Mail hängt keine Aufnahme.",
+        "recording_too_large": "Die Aufnahme ist zu groß zum Anhängen. Hör sie in NeoPBX an."
+      },
       "problem": {
         "body_not_allowed": "Eine {method}-Anfrage hat keinen Inhalt.",
         "branch_invalid": "„{id}“ kann keinen Zweig benennen: nutze Kleinbuchstaben, Ziffern und _, jeweils einmal.",
@@ -10166,10 +10170,6 @@
         "reason": "Grund",
         "subject": "Eine Sicherung hat nicht geklappt",
         "targets": "Ziele ohne Kopie"
-      },
-      "call_flow": {
-        "recording_missing": "An dieser Mail hängt keine Aufnahme.",
-        "recording_too_large": "Die Aufnahme ist zu groß zum Anhängen. Hör sie in NeoPBX an."
       },
       "chat_waiting": {
         "action": "Unterhaltung öffnen",

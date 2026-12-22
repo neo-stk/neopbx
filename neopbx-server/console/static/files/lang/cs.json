@@ -9966,6 +9966,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "K tomuto e-mailu není přiložena žádná nahrávka.",
+        "recording_too_large": "Nahrávka je na přiložení příliš velká. Poslechněte si ji v NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "Požadavek {method} nemá tělo.",
         "branch_invalid": "„{id}“ nemůže pojmenovat větev: použij malá písmena, číslice a _, každý název jednou.",
@@ -10167,10 +10171,6 @@
         "reason": "Důvod",
         "subject": "Záloha se nezdařila",
         "targets": "Cíle bez kopie"
-      },
-      "call_flow": {
-        "recording_missing": "K tomuto e-mailu není přiložena žádná nahrávka.",
-        "recording_too_large": "Nahrávka je na přiložení příliš velká. Poslechněte si ji v NeoPBX."
       },
       "chat_waiting": {
         "action": "Otevřít konverzaci",

@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Tidak ada rekaman yang dilampirkan pada email ini.",
+        "recording_too_large": "Rekaman terlalu besar untuk dilampirkan. Dengarkan di NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "Permintaan {method} tidak memiliki isi.",
         "branch_invalid": "\"{id}\" tidak dapat menjadi nama cabang: gunakan huruf kecil, angka, dan _, masing-masing sekali.",
@@ -10166,10 +10170,6 @@
         "reason": "Alasan",
         "subject": "Pencadangan gagal",
         "targets": "Tujuan tanpa salinan"
-      },
-      "call_flow": {
-        "recording_missing": "Tidak ada rekaman yang dilampirkan pada email ini.",
-        "recording_too_large": "Rekaman terlalu besar untuk dilampirkan. Dengarkan di NeoPBX."
       },
       "chat_waiting": {
         "action": "Buka percakapan",

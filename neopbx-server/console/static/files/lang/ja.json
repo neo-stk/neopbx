@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "このメールに録音は添付されていません。",
+        "recording_too_large": "録音が大きすぎて添付できません。NeoPBX で聞いてください。"
+      },
       "problem": {
         "body_not_allowed": "{method} リクエストには本文がありません。",
         "branch_invalid": "\"{id}\" は分岐名にできません。小文字、数字、_ を使い、重複させないでください。",
@@ -10166,10 +10170,6 @@
         "reason": "理由",
         "subject": "バックアップに失敗しました",
         "targets": "コピーできなかった保存先"
-      },
-      "call_flow": {
-        "recording_missing": "このメールに録音は添付されていません。",
-        "recording_too_large": "録音が大きすぎて添付できません。NeoPBX で聞いてください。"
       },
       "chat_waiting": {
         "action": "会話を開く",

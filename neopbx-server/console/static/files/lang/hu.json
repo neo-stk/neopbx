@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Ehhez a levélhez nincs felvétel csatolva.",
+        "recording_too_large": "A felvétel túl nagy a csatoláshoz. Hallgasd meg a NeoPBX-ben."
+      },
       "problem": {
         "body_not_allowed": "Egy {method} kérésnek nincs törzse.",
         "branch_invalid": "A(z) „{id}” nem nevezhet meg ágat: használj kisbetűket, számjegyeket és _-t, mindegyiket egyszer.",
@@ -10166,10 +10170,6 @@
         "reason": "Ok",
         "subject": "Egy biztonsági mentés nem sikerült",
         "targets": "Másolat nélküli célok"
-      },
-      "call_flow": {
-        "recording_missing": "Ehhez a levélhez nincs felvétel csatolva.",
-        "recording_too_large": "A felvétel túl nagy a csatoláshoz. Hallgasd meg a NeoPBX-ben."
       },
       "chat_waiting": {
         "action": "Beszélgetés megnyitása",

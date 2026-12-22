@@ -9967,6 +9967,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Do tej wiadomości nie dołączono nagrania.",
+        "recording_too_large": "Nagranie jest za duże, żeby je dołączyć. Odsłuchaj je w NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "Zapytanie {method} nie ma treści.",
         "branch_invalid": "„{id}” nie może nazywać gałęzi: użyj małych liter, cyfr i _, każdej nazwy raz.",
@@ -10168,10 +10172,6 @@
         "reason": "Powód",
         "subject": "Kopia zapasowa nie powiodła się",
         "targets": "Cele bez kopii"
-      },
-      "call_flow": {
-        "recording_missing": "Do tej wiadomości nie dołączono nagrania.",
-        "recording_too_large": "Nagranie jest za duże, żeby je dołączyć. Odsłuchaj je w NeoPBX."
       },
       "chat_waiting": {
         "action": "Otwórz rozmowę",

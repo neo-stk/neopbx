@@ -9966,6 +9966,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Acest e-mail nu are nicio înregistrare atașată.",
+        "recording_too_large": "Înregistrarea este prea mare pentru a fi atașată. Ascult-o în NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "O cerere {method} nu are conținut.",
         "branch_invalid": "„{id}” nu poate numi o ramură: folosește litere mici, cifre și _, câte o dată.",
@@ -10167,10 +10171,6 @@
         "reason": "Motiv",
         "subject": "O copie de siguranță a eșuat",
         "targets": "Destinații fără copie"
-      },
-      "call_flow": {
-        "recording_missing": "Acest e-mail nu are nicio înregistrare atașată.",
-        "recording_too_large": "Înregistrarea este prea mare pentru a fi atașată. Ascult-o în NeoPBX."
       },
       "chat_waiting": {
         "action": "Deschide conversația",

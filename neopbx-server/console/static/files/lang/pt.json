@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Este e-mail não tem nenhuma gravação anexada.",
+        "recording_too_large": "A gravação é demasiado grande para anexar. Ouça-a no NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "Um pedido {method} não tem corpo.",
         "branch_invalid": "\"{id}\" não pode nomear um ramo: use letras minúsculas, algarismos e _, uma vez cada.",
@@ -10166,10 +10170,6 @@
         "reason": "Motivo",
         "subject": "Uma cópia de segurança falhou",
         "targets": "Destinos sem cópia"
-      },
-      "call_flow": {
-        "recording_missing": "Este e-mail não tem nenhuma gravação anexada.",
-        "recording_too_large": "A gravação é demasiado grande para anexar. Ouça-a no NeoPBX."
       },
       "chat_waiting": {
         "action": "Abrir a conversa",

@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "No recording is attached to this mail.",
+        "recording_too_large": "The recording is too large to attach. Listen to it in NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "A {method} request takes no body.",
         "branch_invalid": "\"{id}\" cannot name a branch: use lower case letters, digits and _, once each.",
@@ -10166,10 +10170,6 @@
         "reason": "Why",
         "subject": "A backup did not work",
         "targets": "Targets without a copy"
-      },
-      "call_flow": {
-        "recording_missing": "No recording is attached to this mail.",
-        "recording_too_large": "The recording is too large to attach. Listen to it in NeoPBX."
       },
       "chat_waiting": {
         "action": "Open the conversation",

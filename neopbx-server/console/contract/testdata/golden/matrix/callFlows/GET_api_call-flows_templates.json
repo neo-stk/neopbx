@@ -230,7 +230,8 @@
           },
           {
            "config": {
-            "body": "{{caller.name}} ({{caller.number}}) left a message: {{message}}",
+            "body": "{{caller.name}} ({{caller.number}}) left a message.",
+            "recording": "message",
             "subject": "Message from {{caller.number}}",
             "to": ""
            },
@@ -1359,7 +1360,8 @@
           },
           {
            "config": {
-            "body": "{{caller.name}} ({{caller.number}}) left a message: {{message}}",
+            "body": "{{caller.name}} ({{caller.number}}) left a message.",
+            "recording": "message",
             "subject": "Message from {{caller.number}}",
             "to": "office@example.com"
            },

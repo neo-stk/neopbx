@@ -233,6 +233,24 @@ neopbx route-points route 1 8b77f6ec61610162 --number 301
 extension's party: the other parties hear them, as when that extension's phone sends them (a menu at
 the far end, a door opener). Digits are 0 to 9, A to D, `*` and `#`, at most 40.
 
+## Picking up a call
+
+`POST /api/calls/pickup` picks up a call that rings at a colleague. Your own devices ring and show the
+caller, and the one that answers takes the call; the colleague's devices ring on until then. When someone
+else answers first or the caller gives up, your devices stop. The body names the call or the extension it
+rings at; without either it is the call that has rung longest anywhere you may pick up:
+
+```json
+{"call_id": "3f2a9c1e0b7d4a55"}
+{"ringing_extension_id": "6", "device_id": "9"}
+```
+
+Who may pick up what is the rule of the pickup code ([presence.md](presence.md#pickup)). It works only for
+the account's own extension: a full API token picks up as its account does, and a token made for named
+permissions gets `token_not_for_self`. `pickup_refused` answers a call you see but may not take;
+`nothing_to_pick_up` also one you may not see. The call that rings your devices is a call of its own in the
+log and ends with the outcome `feature`, or `nothing_to_pick_up` when you came too late.
+
 ## Routes and commands
 
 | Route | Command | Permission |
@@ -243,6 +261,7 @@ the far end, a door opener). Digits are 0 to 9, A to D, `*` and `#`, at most 40.
 | `POST /api/calls/{id}/transfer`, `/merge` | `neopbx calls transfer`, `merge` | own extension, else call.control |
 | `POST /api/calls/{id}/fax` | `neopbx calls fax` | own call only, into one's own fax box ([fax.md](fax.md#take-as-fax)) |
 | `POST /api/calls/{id}/dtmf` | `neopbx calls dtmf` | own extension, else call.control |
+| `POST /api/calls/pickup` | `neopbx calls pickup` | own extension, by the pickup rule of the extension it rings at |
 | `POST /api/calls/{id}/park` | `neopbx parking park` | own call, else call.control ([parking.md](parking.md)) |
 | `GET /api/calls/{id}/recording`, `POST` | `neopbx calls recording`, `calls record` | party, call.view, call.control ([recording.md](recording.md)) |
 | `POST /api/calls/{id}/monitor` | `neopbx monitor start` | listen, whisper or barge; who may is in [supervisor.md](supervisor.md) |
@@ -259,7 +278,7 @@ the far end, a door opener). Digits are 0 to 9, A to D, `*` and `#`, at most 40.
 
 Every change writes an audit entry: `route_point.created`, `route_point.updated`,
 `route_point.deleted`, `route_point.call_routed`, `route_point.call_rejected`, `call.dtmf_sent` (with
-the number of digits, never the digits), and the actions of calls.md and transfers.md.
+the number of digits, never the digits), `call.picked_up`, and the actions of calls.md and transfers.md.
 
 ## The console
 
@@ -303,8 +322,5 @@ go test ./console/ -run 'TestRoutePointRoutes|TestAPIEventsSocketFollowsTheToken
 
 These rows of the inventory stay open, each with an issue:
 
-- Picking up a ringing call through the API: pickup is a dial code of the engine only
-  ([presence.md](presence.md#pickup)).
 - Audio streaming of a participant (3CX's raw PCM) and requests over the socket.
 - Attached data on calls and properties on numbers (3CX's DN properties).
-- The phone farm test of route points through the real Asterisk.

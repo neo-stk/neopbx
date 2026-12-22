@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Det er ikke noe opptak vedlagt denne e-posten.",
+        "recording_too_large": "Opptaket er for stort til å legges ved. Hør på det i NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "En {method}-forespørsel har ikke innhold.",
         "branch_invalid": "«{id}» kan ikke navngi en gren: bruk små bokstaver, sifre og _, én gang hver.",
@@ -10166,10 +10170,6 @@
         "reason": "Hvorfor",
         "subject": "En sikkerhetskopi feilet",
         "targets": "Mål uten kopi"
-      },
-      "call_flow": {
-        "recording_missing": "Det er ikke noe opptak vedlagt denne e-posten.",
-        "recording_too_large": "Opptaket er for stort til å legges ved. Hør på det i NeoPBX."
       },
       "chat_waiting": {
         "action": "Åpne samtalen",

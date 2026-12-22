@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "이 메일에는 녹음이 첨부되어 있지 않습니다.",
+        "recording_too_large": "녹음이 너무 커서 첨부할 수 없습니다. NeoPBX에서 들으세요."
+      },
       "problem": {
         "body_not_allowed": "{method} 요청에는 본문이 없습니다.",
         "branch_invalid": "\"{id}\"은(는) 분기 이름이 될 수 없습니다. 소문자, 숫자, _를 쓰고 각각 한 번만 쓰세요.",
@@ -10166,10 +10170,6 @@
         "reason": "이유",
         "subject": "백업에 실패했습니다",
         "targets": "사본이 없는 대상"
-      },
-      "call_flow": {
-        "recording_missing": "이 메일에는 녹음이 첨부되어 있지 않습니다.",
-        "recording_too_large": "녹음이 너무 커서 첨부할 수 없습니다. NeoPBX에서 들으세요."
       },
       "chat_waiting": {
         "action": "대화 열기",

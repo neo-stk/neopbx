@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Aucun enregistrement n'est joint à cet e-mail.",
+        "recording_too_large": "L'enregistrement est trop volumineux pour être joint. Écoutez-le dans NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "Une requête {method} n'a pas de corps.",
         "branch_invalid": "« {id} » ne peut pas nommer une branche : utilisez des minuscules, chiffres et _, une seule fois chacun.",
@@ -10166,10 +10170,6 @@
         "reason": "Raison",
         "subject": "Une sauvegarde a échoué",
         "targets": "Cibles sans copie"
-      },
-      "call_flow": {
-        "recording_missing": "Aucun enregistrement n'est joint à cet e-mail.",
-        "recording_too_large": "L'enregistrement est trop volumineux pour être joint. Écoutez-le dans NeoPBX."
       },
       "chat_waiting": {
         "action": "Ouvrir la conversation",

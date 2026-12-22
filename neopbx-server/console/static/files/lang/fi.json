@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Tässä sähköpostissa ei ole tallennetta liitteenä.",
+        "recording_too_large": "Tallenne on liian suuri liitettäväksi. Kuuntele se NeoPBX:ssä."
+      },
       "problem": {
         "body_not_allowed": "{method}-pyynnöllä ei ole sisältöä.",
         "branch_invalid": "\"{id}\" ei voi nimetä haaraa: käytä pieniä kirjaimia, numeroita ja _, kutakin kerran.",
@@ -10166,10 +10170,6 @@
         "reason": "Syy",
         "subject": "Varmuuskopiointi epäonnistui",
         "targets": "Kohteet ilman kopiota"
-      },
-      "call_flow": {
-        "recording_missing": "Tässä sähköpostissa ei ole tallennetta liitteenä.",
-        "recording_too_large": "Tallenne on liian suuri liitettäväksi. Kuuntele se NeoPBX:ssä."
       },
       "chat_waiting": {
         "action": "Avaa keskustelu",

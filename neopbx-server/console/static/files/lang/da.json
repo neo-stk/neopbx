@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Der er ingen optagelse vedhæftet denne mail.",
+        "recording_too_large": "Optagelsen er for stor til at vedhæfte. Hør den i NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "En {method}-forespørgsel har intet indhold.",
         "branch_invalid": "\"{id}\" kan ikke navngive en gren: brug små bogstaver, cifre og _, én gang hver.",
@@ -10166,10 +10170,6 @@
         "reason": "Årsag",
         "subject": "En sikkerhedskopi mislykkedes",
         "targets": "Mål uden kopi"
-      },
-      "call_flow": {
-        "recording_missing": "Der er ingen optagelse vedhæftet denne mail.",
-        "recording_too_large": "Optagelsen er for stor til at vedhæfte. Hør den i NeoPBX."
       },
       "chat_waiting": {
         "action": "Åbn samtalen",

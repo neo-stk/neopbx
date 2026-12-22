@@ -3,6 +3,15 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Messages from call flows are recordings now
+
+What callers say at a call flow's record step is kept as a recording from this version on. Whoever may see
+the recordings of the flow's department finds the messages under Recordings, they are deleted after the time
+set for recordings (90 days by default, until now 30), and they are encrypted and archived like the rest. A
+recording rule with a notice now plays it before the message, and a caller whose extension nobody may record
+leaves none. Messages from before the update stay in Asterisk's folder for their 30 days. To send the message
+itself by mail, open the flow's mail step, set **Attach the recording** and publish.
+
 ## Several companies at one provider: enter every number
 
 Only with several companies on one server that share a line or have lines at the same provider. A call that

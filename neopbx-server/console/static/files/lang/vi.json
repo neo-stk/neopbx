@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Thư này không đính kèm bản ghi âm nào.",
+        "recording_too_large": "Bản ghi âm quá lớn để đính kèm. Hãy nghe trong NeoPBX."
+      },
       "problem": {
         "body_not_allowed": "Yêu cầu {method} không có nội dung.",
         "branch_invalid": "\"{id}\" không thể làm tên nhánh: dùng chữ thường, chữ số và _, mỗi tên một lần.",
@@ -10166,10 +10170,6 @@
         "reason": "Lý do",
         "subject": "Sao lưu không thành công",
         "targets": "Đích chưa nhận được bản sao"
-      },
-      "call_flow": {
-        "recording_missing": "Thư này không đính kèm bản ghi âm nào.",
-        "recording_too_large": "Bản ghi âm quá lớn để đính kèm. Hãy nghe trong NeoPBX."
       },
       "chat_waiting": {
         "action": "Mở cuộc trò chuyện",

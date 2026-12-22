@@ -9965,6 +9965,10 @@
   },
   "server": {
     "callflows": {
+      "mail": {
+        "recording_missing": "Bu e-postada ekli kayıt yok.",
+        "recording_too_large": "Kayıt eklenemeyecek kadar büyük. NeoPBX'te dinle."
+      },
       "problem": {
         "body_not_allowed": "{method} isteği gövde almaz.",
         "branch_invalid": "\"{id}\" bir dalın adı olamaz: küçük harf, rakam ve _ kullan, her biri bir kez.",
@@ -10166,10 +10170,6 @@
         "reason": "Neden",
         "subject": "Bir yedekleme başarısız oldu",
         "targets": "Kopyası olmayan hedefler"
-      },
-      "call_flow": {
-        "recording_missing": "Bu e-postada ekli kayıt yok.",
-        "recording_too_large": "Kayıt eklenemeyecek kadar büyük. NeoPBX'te dinle."
       },
       "chat_waiting": {
         "action": "Konuşmayı aç",

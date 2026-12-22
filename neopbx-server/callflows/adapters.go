@@ -54,14 +54,14 @@ func (m MailQueue) attachment(ctx context.Context, x Mail) ([]mail.Attachment, s
 	}
 	if err != nil || row.State != recording.StateReady || row.Reason != recording.ReasonFlowMessage || row.CallID != x.CallID ||
 		row.DepartmentID != strconv.FormatInt(x.DepartmentID, 10) {
-		return nil, "server.mail.call_flow.recording_missing", nil
+		return nil, "server.callflows.mail.recording_missing", nil
 	}
 	set, err := voicemail.LoadSettings(ctx, m.DB)
 	if err != nil {
 		return nil, "", err
 	}
 	if row.SizeBytes > set.AttachMaxBytes {
-		return nil, "server.mail.call_flow.recording_too_large", nil
+		return nil, "server.callflows.mail.recording_too_large", nil
 	}
 	return []mail.Attachment{{Name: "message-" + row.ID + ".wav", ContentType: "audio/wav", Ref: RecordingSource + ":" + row.ID}}, "", nil
 }
