@@ -59,8 +59,11 @@ type CallSnapshot struct {
 	Parties []Party
 	// Held is set while a party holds the call, from its phone or through
 	// the API; HeldBy names that party.
-	Held       bool
-	HeldBy     *Party
+	Held   bool
+	HeldBy *Party
+	// Adding is who rings to join the answered call, and for a moment why
+	// nobody did (AddParty); nil otherwise.
+	Adding     *AddState
 	StartedAt  time.Time
 	AnsweredAt time.Time
 	EndedAt    time.Time

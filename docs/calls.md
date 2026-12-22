@@ -11,7 +11,7 @@ the live events the pages follow are in [live-events.md](live-events.md).
 |---|---|---|
 | Calls in the call log and the live calls | the calls of one's own extension | `call.view`: the calls of the departments it reaches |
 | Resolved names on `GET /api/calls/{id}` | names of one's own extension's devices, plus `queue_name` on queue segments for queues one's extension is an agent or supervisor of | `trunk.view` or `call.view` adds `trunk_name` for trunks open to its departments; `queue.view` or `queue.edit` adds `queue_name` in its departments; `device.view` or `device.edit` adds device names in its departments; callers who may not read the call get 404 |
-| Ending a live call | one's own calls (API and command line) | `call.control`: any call of the departments it reaches |
+| Ending a live call | one's own calls (API and command line) | `call.control`: any call of the departments it reaches, except an emergency call, which only the people on it end |
 | Devices on the overview | one's own extension's devices | `device.view`: the devices of its departments |
 | Trunks on the overview | none | `trunk.view`: the trunks the departments may use |
 
@@ -67,7 +67,7 @@ Asterisk loads the list again. While live updates are paused the list holds stil
 stop, and "New entries, show them" loads it once.
 
 **End call…** in a row's menu (with `call.control`) asks first ("End this call?") and ends the call
-for every side (`POST /api/calls/{id}/hangup`); a toast says it was ended or why not. Each hang-up
+for every side (`POST /api/calls/{id}/hangup`), except someone else's emergency call; a toast says it was ended or why not. Each hang-up
 is written to the audit log (`call.ended`).
 
 The list stays responsive with 200 calls: the table renders only the rows in view above 100 rows,

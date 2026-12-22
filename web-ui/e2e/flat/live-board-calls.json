@@ -63,7 +63,8 @@
 			"recording": false,
 			"may_control": true,
 			"may_listen": true,
-			"may_park": true
+			"may_park": true,
+			"control_extension_ids": ["4", "2"]
 		},
 		{
 			"id": "776ebb8f0a5a0d7f",
@@ -111,7 +112,8 @@
 			"recording": false,
 			"may_control": true,
 			"may_listen": false,
-			"may_park": false
+			"may_park": false,
+			"control_extension_ids": []
 		},
 		{
 			"id": "569c8618d2a4eab9",
@@ -180,7 +182,8 @@
 			"recording": false,
 			"may_control": true,
 			"may_listen": true,
-			"may_park": true
+			"may_park": true,
+			"control_extension_ids": ["9", "6"]
 		}
 	],
 	"waiting": [

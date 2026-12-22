@@ -2,7 +2,8 @@
   Where a forward sends a call: nowhere, an extension, a mailbox, my
   mobile, an outside number or busy. The extension, the mailbox and the
   number get their own control next to the kind. Used for status rules
-  and exceptions.
+  and exceptions, and with `keep` for several extensions at once: a first
+  choice that changes nothing, and Voicemail is each one's own box.
 -->
 <script lang="ts">
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -34,6 +35,8 @@
 		selfId: string;
 		/** Offer "nowhere" and "busy" (status rules); exceptions always send the call somewhere */
 		ruleKinds?: boolean;
+		/** The label of a first choice that leaves the rule as it is (kind 'keep') */
+		keep?: string;
 		error?: string;
 		class?: string;
 	}
@@ -45,12 +48,16 @@
 		boxes = [],
 		selfId,
 		ruleKinds = true,
+		keep = '',
 		error,
 		class: cls = ''
 	}: Props = $props();
 
 	const kinds = $derived(TARGET_KINDS.filter((k) => ruleKinds || (k !== '' && k !== 'busy')));
-	const kindOptions = $derived(kinds.map((k) => ({ value: k, label: t(TARGET_KEY[k]) })));
+	const kindOptions = $derived([
+		...(keep ? [{ value: 'keep', label: keep }] : []),
+		...kinds.map((k) => ({ value: k, label: t(TARGET_KEY[k]) }))
+	]);
 	const extensionOptions = $derived([
 		{ value: '', label: t('forwarding.choose_extension') },
 		...extensions
@@ -90,7 +97,7 @@
 				invalid={!!error}
 				bind:value={value.extension}
 			/>
-		{:else if value.kind === 'voicemail'}
+		{:else if value.kind === 'voicemail' && !keep}
 			<Select
 				class="target-box"
 				aria-label={t('forwarding.target_box_label', { what: label })}

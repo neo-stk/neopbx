@@ -6,6 +6,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -17,13 +18,16 @@ import (
 // Call control: hold, resume, transfer and merge, and the call handling
 // settings. A person controls the calls of their own extension without a
 // permission; acting for another extension needs call.control in that
-// extension's department. A call the person cannot see answers 404.
+// extension's department and in the call's. A call the person cannot see
+// answers 404, and an emergency call only its own people change.
 func (h *handlers) registerControl() {
 	d := h.d
 	d.Router.Post("/api/calls/{id}/hold", h.hold, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/resume", h.resume, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/transfer", h.transfer, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/merge", h.merge, d.RequireAuth)
+	d.Router.Post("/api/calls/{id}/add", h.addParty, d.RequireAuth)
+	d.Router.Post("/api/calls/{id}/add/cancel", h.cancelAdd, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/fax", h.takeAsFax, d.RequireAuth)
 	d.Router.Get("/api/calling/call-handling", h.getCallHandling, d.RequirePermission("server.config"))
 	d.Router.Patch("/api/calling/call-handling", h.setCallHandling, d.RequirePermission("server.config"))
@@ -33,8 +37,8 @@ func (h *handlers) registerControl() {
 // part of the call acts, the person's own when left out.
 type controlIn struct {
 	ExtensionID string `json:"extension_id"`
-	// Number is the target of a blind transfer, CallID the other call of
-	// an attended transfer or a merge.
+	// Number is the target of a blind transfer or the party to add, CallID
+	// the other call of an attended transfer or a merge.
 	Number string `json:"number"`
 	CallID string `json:"call_id"`
 }
@@ -113,12 +117,28 @@ func controlFailed(w http.ResponseWriter, r *http.Request, err error) {
 		code = "call_has_three_parties"
 	case errors.Is(err, engine.ErrHeldByOther):
 		code = "call_held_by_other"
+	case errors.Is(err, engine.ErrHeldByPhone):
+		code = "call_held_by_phone"
 	case errors.Is(err, engine.ErrTransferRefused):
 		code = "transfer_refused"
 	case errors.Is(err, engine.ErrRecordingNotStopped):
 		code = "recording_not_stopped"
 	case errors.Is(err, engine.ErrNotJoinable), errors.Is(err, engine.ErrAlreadyConnected):
 		code = "calls_not_joinable"
+	case errors.Is(err, engine.ErrEmergencyCall):
+		code = "call_is_emergency"
+	case errors.Is(err, engine.ErrAddInProgress):
+		code = "party_being_added"
+	case errors.Is(err, engine.ErrNotAdding):
+		code = "nobody_being_added"
+	case errors.Is(err, engine.ErrNotAddable):
+		code = "number_not_addable"
+	case errors.Is(err, engine.ErrAddEmergency):
+		code = "emergency_not_addable"
+	case errors.Is(err, engine.ErrPartyAway):
+		code = "person_not_reachable"
+	case errors.Is(err, engine.ErrMoveInProgress):
+		code = "move_in_progress"
 	case errors.Is(err, engine.ErrStopped):
 		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
 		return
@@ -129,19 +149,41 @@ func controlFailed(w http.ResponseWriter, r *http.Request, err error) {
 	routeutil.Fail(w, r, http.StatusConflict, "api_errors."+code, code)
 }
 
-// control runs one request: it finds the call, the acting extension, runs
-// the engine's step and writes the audit entry.
+// control runs one request: it finds the call (and the other call the
+// request names), the acting extension, runs the engine's step and writes
+// the audit entry.
 func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn, action string,
-	step func(callID, extensionID string) error, details map[string]any) {
+	step func(callID, extensionID string, opts ...engine.ControlOption) error, details map[string]any) {
 	call, ok := h.visibleCall(w, r, r.PathValue("id"))
 	if !ok {
 		return
+	}
+	calls := []engine.CallSnapshot{call}
+	if in.CallID != "" {
+		other, ok := h.visibleCall(w, r, in.CallID)
+		if !ok {
+			return
+		}
+		calls = append(calls, other)
 	}
 	x, ok := h.actor(w, r, in.ExtensionID)
 	if !ok {
 		return
 	}
-	if err := step(call.ID, idText(x.ID)); err != nil {
+	var opts []engine.ControlOption
+	if own, isOwn := h.ownExtension(r); !isOwn || own.ID != x.ID {
+		// Someone else's part: call.control reaches every call it touches,
+		// and the engine refuses an emergency call
+		for _, c := range calls {
+			dept, _ := routeutil.ParseID(c.DepartmentID)
+			if !authn.Grants(r).HasIn("call.control", dept) {
+				routeutil.Forbidden(w, r, "call.control")
+				return
+			}
+		}
+		opts = append(opts, engine.ForAnother())
+	}
+	if err := step(call.ID, idText(x.ID), opts...); err != nil {
 		controlFailed(w, r, err)
 		return
 	}
@@ -162,6 +204,10 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 			return audit(r, tx, auditlog.Entry{Action: "call.joined", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
 		case "call.merged":
 			return audit(r, tx, auditlog.Entry{Action: "call.merged", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
+		case "call.party_added":
+			return audit(r, tx, auditlog.Entry{Action: "call.party_added", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
+		case "call.party_add_cancelled":
+			return audit(r, tx, auditlog.Entry{Action: "call.party_add_cancelled", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
 		}
 		return nil
 	})
@@ -173,7 +219,7 @@ func (h *handlers) hold(w http.ResponseWriter, r *http.Request) {
 	if !kit.BindOptional(w, r, &in) {
 		return
 	}
-	h.control(w, r, in, "call.held", func(id, ext string) error { return h.d.PBX.Hold(r.Context(), id, ext) }, nil)
+	h.control(w, r, in, "call.held", func(id, ext string, o ...engine.ControlOption) error { return h.d.PBX.Hold(r.Context(), id, ext, o...) }, nil)
 }
 
 func (h *handlers) resume(w http.ResponseWriter, r *http.Request) {
@@ -181,7 +227,9 @@ func (h *handlers) resume(w http.ResponseWriter, r *http.Request) {
 	if !kit.BindOptional(w, r, &in) {
 		return
 	}
-	h.control(w, r, in, "call.resumed", func(id, ext string) error { return h.d.PBX.Resume(r.Context(), id, ext) }, nil)
+	h.control(w, r, in, "call.resumed", func(id, ext string, o ...engine.ControlOption) error {
+		return h.d.PBX.Resume(r.Context(), id, ext, o...)
+	}, nil)
 }
 
 // transfer hands the call on: to a number (blind), or to the other party
@@ -200,15 +248,12 @@ func (h *handlers) transfer(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
 		return
 	case in.Number != "":
-		h.control(w, r, in, "call.transferred", func(id, ext string) error {
-			return h.d.PBX.Transfer(r.Context(), id, ext, in.Number)
+		h.control(w, r, in, "call.transferred", func(id, ext string, o ...engine.ControlOption) error {
+			return h.d.PBX.Transfer(r.Context(), id, ext, in.Number, o...)
 		}, calling.AuditNumber(r.Context(), h.d.Store, nil, in.Number))
 	default:
-		if _, ok := h.visibleCall(w, r, in.CallID); !ok {
-			return
-		}
-		h.control(w, r, in, "call.joined", func(id, ext string) error {
-			return h.d.PBX.JoinCalls(r.Context(), id, in.CallID, ext)
+		h.control(w, r, in, "call.joined", func(id, ext string, o ...engine.ControlOption) error {
+			return h.d.PBX.JoinCalls(r.Context(), id, in.CallID, ext, o...)
 		}, map[string]any{"call_id": in.CallID})
 	}
 }
@@ -223,12 +268,37 @@ func (h *handlers) merge(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.transfer_target_missing", "transfer_target_missing")
 		return
 	}
-	if _, ok := h.visibleCall(w, r, in.CallID); !ok {
+	h.control(w, r, in, "call.merged", func(id, ext string, o ...engine.ControlOption) error {
+		return h.d.PBX.Merge(r.Context(), id, in.CallID, ext, o...)
+	}, map[string]any{"call_id": in.CallID})
+}
+
+// addParty rings a number and joins it to the call once it answers. The
+// call goes on meanwhile; the live call says who rings and why nobody
+// joined.
+func (h *handlers) addParty(w http.ResponseWriter, r *http.Request) {
+	var in controlIn
+	if !kit.Bind(w, r, &in) {
 		return
 	}
-	h.control(w, r, in, "call.merged", func(id, ext string) error {
-		return h.d.PBX.Merge(r.Context(), id, in.CallID, ext)
-	}, map[string]any{"call_id": in.CallID})
+	if in.Number == "" || in.CallID != "" || !numberFits(in.Number) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
+		return
+	}
+	h.control(w, r, in, "call.party_added", func(id, ext string, o ...engine.ControlOption) error {
+		return h.d.PBX.AddParty(r.Context(), id, ext, in.Number, o...)
+	}, calling.AuditNumber(r.Context(), h.d.Store, nil, in.Number))
+}
+
+// cancelAdd stops ringing the party addParty rings.
+func (h *handlers) cancelAdd(w http.ResponseWriter, r *http.Request) {
+	var in controlIn
+	if !kit.BindOptional(w, r, &in) {
+		return
+	}
+	h.control(w, r, controlIn{ExtensionID: in.ExtensionID}, "call.party_add_cancelled", func(id, ext string, o ...engine.ControlOption) error {
+		return h.d.PBX.CancelAdd(r.Context(), id, ext, o...)
+	}, nil)
 }
 
 func (h *handlers) getCallHandling(w http.ResponseWriter, r *http.Request) {

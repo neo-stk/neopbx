@@ -252,6 +252,17 @@ export async function accountsAnswer(
 		send(res, 200, { success: true, data: { tone: true } });
 		return true;
 	}
+	if (method === 'GET' && p === '/api/calling/call-handling') {
+		send(res, 200, {
+			success: true,
+			data: { music_on_hold_class: 'default', transfer_ring_seconds: 20, transfer_ring_back: true }
+		});
+		return true;
+	}
+	if (method === 'GET' && p === '/api/music/classes') {
+		send(res, 200, { success: true, data: { items: [], total: 0, limit: 1000, offset: 0 } });
+		return true;
+	}
 	if (method === 'GET' && p === '/api/settings/logs') {
 		send(res, 200, {
 			success: true,

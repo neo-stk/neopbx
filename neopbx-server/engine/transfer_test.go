@@ -86,6 +86,9 @@ func TestPhoneHoldIsJournalledAsSegments(t *testing.T) {
 	if s.a1.Hears() != "moh" {
 		t.Errorf("alice hears %s while bob holds, want music on hold", s.a1.Hears())
 	}
+	if err := s.eng.Resume(context.Background(), "c1", "bob"); !errors.Is(err, ErrHeldByPhone) {
+		t.Errorf("resuming through the API what the phone holds: %v", err)
+	}
 	s.advance(7 * time.Second)
 	s.b1.Resume()
 	s.advance(3 * time.Second)

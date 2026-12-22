@@ -221,7 +221,8 @@ start again, and on-demand recording answers `call_is_fax`
   only.
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
-  not through the API with `call.control` either.
+  not through the API with `call.control` either. Only the people on an emergency call pause, resume
+  or stop its recording.
 
 Rules of the whole server (`server`, `trunk`) change only with `recording.edit` from a system role;
 department, queue and extension rules with `recording.edit` in their department.

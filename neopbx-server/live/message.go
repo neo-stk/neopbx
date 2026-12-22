@@ -298,6 +298,9 @@ type Call struct {
 	// call, HeldBy names it.
 	Parties []Party `json:"parties"`
 	HeldBy  *Party  `json:"held_by"`
+	// Adding is who rings to join the call (POST /api/calls/{id}/add), or
+	// for a few seconds why nobody joined; null otherwise.
+	Adding *Adding `json:"adding"`
 	// Kind is "fax" for a fax call (received, detected, taken as a fax or
 	// sent from a fax box) and "voice" for every other call; Fax then
 	// says which box, which way and how far the fax got.
@@ -308,6 +311,15 @@ type Call struct {
 	// (engine.CallSnapshot.OnCall and RingsFor): the call's audience.
 	// They are not sent.
 	onCall, ringsFor []string
+}
+
+// Adding is a party being added to a call: State is "ringing", or
+// "failed" with the reason (no_answer, busy, declined, unavailable or
+// failed).
+type Adding struct {
+	Party  Party  `json:"party"`
+	State  string `json:"state"`
+	Reason string `json:"reason"`
 }
 
 // The kinds of a call.
@@ -506,6 +518,9 @@ func CallOf(s engine.CallSnapshot, trunkName func(id string) string) Call {
 	if s.HeldBy != nil {
 		p := partyOf(*s.HeldBy)
 		c.HeldBy = &p
+	}
+	if a := s.Adding; a != nil {
+		c.Adding = &Adding{Party: partyOf(a.Party), State: a.State, Reason: a.Reason}
 	}
 	if c.TrunkID != "" && trunkName != nil {
 		c.TrunkName = trunkName(c.TrunkID)
