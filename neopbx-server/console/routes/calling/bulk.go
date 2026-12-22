@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	forwardroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
@@ -233,6 +234,9 @@ func (m *bulkMore) change(ctx context.Context, tx *store.Tx, x calling.Extension
 			return nil, forwarding.ErrProfileInvalid
 		}
 		if err := m.ownBoxes(ctx, tx, x, &p.Forward); err != nil {
+			return nil, err
+		}
+		if err := forwardroutes.CheckPlaces(m.h.d, m.r, tx, x, forwardroutes.Targets(f.Profiles[i:i+1]), forwardroutes.Targets([]forwarding.Profile{p})); err != nil {
 			return nil, err
 		}
 		if err := m.h.d.Forwarding.UpdateForwarding(ctx, tx, x.ID, forwarding.ForwardingChange{Profiles: []forwarding.Profile{p}}); err != nil {

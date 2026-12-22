@@ -17,6 +17,7 @@ package forwarding
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -147,11 +148,13 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 // directory is the departments whose statuses the account sees: those of the
 // presence list (presence.World.SeenBy), published and shared ones included.
 // A scoped token without presence.view sees none.
-func (h *handlers) directory(r *http.Request) (access.Scope, error) {
-	if h.d.Presence == nil {
+func (h *handlers) directory(r *http.Request) (access.Scope, error) { return directory(h.d, r) }
+
+func directory(d *kit.Deps, r *http.Request) (access.Scope, error) {
+	if d.Presence == nil {
 		return access.Scope{}, nil
 	}
-	w, err := h.d.Presence.World(r.Context())
+	w, err := d.Presence.World(r.Context())
 	if err != nil {
 		return access.Scope{}, err
 	}
@@ -365,6 +368,8 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 			return err
 		} else if !routeutil.Matches(r, now.UpdatedAt) {
 			return routeutil.ErrChangedMeanwhile
+		} else if err := CheckPlaces(h.d, r, tx, x, Targets(now.Profiles), Targets(in.Profiles)); err != nil {
+			return err
 		}
 		if err := h.s.UpdateForwarding(r.Context(), tx, x.ID, ch); err != nil {
 			return err
@@ -421,10 +426,33 @@ func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	scope, err := h.directory(r)
+	scope, err := targetScope(h.d, r, h.d.Store, x)
 	if err != nil {
 		routeutil.Internal(w, r, "directory", err)
 		return
+	}
+	items, total, err := calling.ListDestinations(r.Context(), h.d.Store, scope,
+		calling.DestinationQuery{Kind: r.URL.Query().Get("kind"), Search: r.URL.Query().Get("q")}, limit, offset)
+	if err != nil {
+		routeutil.Internal(w, r, "list", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[calling.DestinationOption]{Items: items, Total: total, Limit: limit, Offset: offset})
+}
+
+// targetScope is the departments whose places listTargets offers for the
+// rules of extension x.
+func targetScope(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extension) (access.Scope, error) {
+	multi, err := access.MultiCompany(r.Context(), q)
+	if err != nil {
+		return access.Scope{}, err
+	}
+	if multi {
+		return access.Scope{IDs: []int64{x.DepartmentID}}, nil
+	}
+	scope, err := directory(d, r)
+	if err != nil {
+		return access.Scope{}, err
 	}
 	g := authn.Grants(r)
 	ids := append([]int64{x.DepartmentID}, scope.IDs...)
@@ -434,22 +462,58 @@ func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
 		all = all || s.All
 		ids = append(ids, s.IDs...)
 	}
-	multi, err := access.MultiCompany(r.Context(), h.d.Store)
+	return access.Scope{All: all, IDs: ids}, nil
+}
+
+// CheckPlaces refuses a rule of extension x that newly sends calls to a
+// place listTargets does not offer the account, such as a queue of a
+// department it does not see. Targets the rules had stay: whoever saves the
+// form need not see all of them. People and mailboxes have checks and lists
+// of their own.
+func CheckPlaces(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extension, had, want []forwarding.Target) error {
+	var refs []calling.Destination
+	for _, t := range want {
+		switch t.Kind {
+		case calling.KindExtension, "voicemail", forwarding.KindExternal, forwarding.KindMyMobile, forwarding.KindBusy:
+			continue
+		}
+		ref := calling.Destination{Kind: t.Kind, ID: t.ID}
+		if !slices.Contains(had, t) && !slices.Contains(refs, ref) {
+			refs = append(refs, ref)
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	scope, err := targetScope(d, r, q, x)
 	if err != nil {
-		routeutil.Internal(w, r, "companies", err)
-		return
+		return err
 	}
-	scope = access.Scope{All: all, IDs: ids}
-	if multi {
-		scope = access.Scope{IDs: []int64{x.DepartmentID}}
-	}
-	items, total, err := calling.ListDestinations(r.Context(), h.d.Store, scope,
-		calling.DestinationQuery{Kind: r.URL.Query().Get("kind"), Search: r.URL.Query().Get("q")}, limit, offset)
+	seen, _, err := calling.ListDestinations(r.Context(), q, scope, calling.DestinationQuery{Refs: refs}, len(refs), 0)
 	if err != nil {
-		routeutil.Internal(w, r, "list", err)
-		return
+		return err
 	}
-	kit.OK(w, r, kit.Page[calling.DestinationOption]{Items: items, Total: total, Limit: limit, Offset: offset})
+	for _, ref := range refs {
+		if !slices.ContainsFunc(seen, func(o calling.DestinationOption) bool { return o.Kind == ref.Kind && o.ID == ref.ID }) {
+			return forwarding.ErrTargetInvalid
+		}
+	}
+	return nil
+}
+
+// Targets lists where the rules of profiles send calls.
+func Targets(profiles []forwarding.Profile) []forwarding.Target {
+	var out []forwarding.Target
+	for _, p := range profiles {
+		for _, cond := range forwarding.Conditions {
+			for _, c := range []forwarding.Caller{forwarding.Internal, forwarding.External} {
+				if t := p.Forward.For(cond).For(c); t != nil {
+					out = append(out, *t)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // Exceptions.
@@ -514,7 +578,10 @@ func (h *handlers) createException(w http.ResponseWriter, r *http.Request) {
 	in.apply(&x)
 	var id int64
 	if !h.write(w, r, "create exception", func(tx *store.Tx) error {
-		var err error
+		err := CheckPlaces(h.d, r, tx, ext, nil, []forwarding.Target{x.Destination})
+		if err != nil {
+			return err
+		}
 		if id, err = h.s.CreateException(r.Context(), tx, x); err != nil {
 			return err
 		}
@@ -559,8 +626,12 @@ func (h *handlers) updateException(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	had := []forwarding.Target{x.Destination}
 	in.apply(&x)
 	if !h.write(w, r, "update exception", func(tx *store.Tx) error {
+		if err := CheckPlaces(h.d, r, tx, ext, had, []forwarding.Target{x.Destination}); err != nil {
+			return err
+		}
 		if err := h.s.UpdateException(r.Context(), tx, x); err != nil {
 			return err
 		}
