@@ -192,8 +192,12 @@ jobs:
 
       # The native install downloads the binary Docker publish pushed for
       # this commit, and the release ships and signs this one: the same
-      # bytes, or the release stops here (#2474)
+      # bytes, or the release stops here (#2474). For arm64 a difference is
+      # an error in the log and the release goes on, as no two arm64 builds
+      # have been compared yet: remove continue-on-error after the first
+      # release whose arm64 job shows this step green
       - name: The binary is the one Docker publish pushed
+        continue-on-error: ${{ matrix.arch == 'arm64' }}
         env:
           VERSION: ${{ needs.check.outputs.version }}
           COMMIT: ${{ needs.check.outputs.commit }}

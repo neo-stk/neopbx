@@ -238,7 +238,8 @@ Release then checks:
 - the signing key against `release-key.pub`, that `CHANGELOG.md` has the version's section, and
   that `install/neopbx.sh` pins the Asterisk recipe of the tag's commit, at once;
 - that each binary it built is, byte for byte, the one Docker publish pushed for the commit
-  (`install/release-native-pins.sh --check-binary`), as soon as it is built;
+  (`install/release-native-pins.sh --check-binary`), as soon as it is built. For arm64 a difference
+  only shows as a failed step and the release goes on, until one release has shown the two equal;
 - that the server's image carries the tag's commit as its revision on both platforms
   (`install/release-images.sh`), and that Asterisk's image for the recipe is there, within ten
   minutes, otherwise it stops and says which commit the image was built from. Asterisk's image
