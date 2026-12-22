@@ -12,6 +12,7 @@
 		recordingPath,
 		removeRecording,
 		renameAnnouncement,
+		byLanguage,
 		uploadRecording,
 		type Announcement
 	} from '#lib/api/announcements.ts';
@@ -192,7 +193,7 @@
 		<FormSection title={t('server.nav.recordings')}>
 			{#if current.recordings.length}
 				<ul class="recordings">
-					{#each current.recordings as r (r.language)}
+					{#each byLanguage(current.recordings) as r (r.language)}
 						<li class="recording" data-language={r.language || 'default'}>
 							<span class="recording-name">{languageName(r.language)}</span>
 							<span class="recording-length">{formatDuration(Math.round(r.duration_ms / 1000))}</span>
@@ -219,13 +220,15 @@
 			{/if}
 			{#if editable}
 				{@render picker()}
-				<Button
-					class="upload-recording"
-					icon={ICONS.upload}
-					{busy}
-					disabled={!files?.length}
-					onclick={() => void add()}>{t('music.upload')}</Button
-				>
+				<div>
+					<Button
+						class="upload-recording"
+						icon={ICONS.upload}
+						{busy}
+						disabled={!files?.length}
+						onclick={() => void add()}>{t('music.upload')}</Button
+					>
+				</div>
 			{/if}
 		</FormSection>
 	{/if}

@@ -52,6 +52,10 @@ export function allAnnouncements(signal?: AbortSignal): Promise<Announcement[]> 
 	);
 }
 
+/** The recordings with the one for every other language last */
+export const byLanguage = (list: readonly AnnouncementRecording[]): AnnouncementRecording[] =>
+	[...list].sort((a, b) => Number(!a.language) - Number(!b.language) || a.language.localeCompare(b.language));
+
 const path = (id: string) => `/api/announcements/${encodeURIComponent(id)}`;
 
 export function createAnnouncement(body: { name: string; department_id?: string }): Promise<Announcement> {

@@ -8,6 +8,7 @@
 	import { untrack } from 'svelte';
 	import {
 		allAnnouncements,
+		byLanguage,
 		deleteAnnouncement,
 		type Announcement,
 		type AnnouncementUse
@@ -61,7 +62,7 @@
 		a.recordings.length === 1 && a.recordings[0]?.language === ''
 			? t('announcements.all_languages')
 			: joinParts(
-					a.recordings.map((r) =>
+					byLanguage(a.recordings).map((r) =>
 						r.language === ''
 							? t('ivr.greeting_default')
 							: (languages.find((l) => l.code === r.language)?.native ?? r.language)

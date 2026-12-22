@@ -538,7 +538,11 @@
 													))}
 											/>{/snippet}
 									</Field>
-									<Field label={t('ivr.greeting_prompt')} hint={t('ivr.greeting_prompt_hint')} width="medium">
+									<Field
+										label={t('ivr.greeting_prompt')}
+										hint={g.prompt.startsWith('announcement.') ? undefined : t('ivr.greeting_prompt_hint')}
+										width="medium"
+									>
 										{#snippet children(f)}<Select
 												{...f}
 												class="greeting-prompt"
