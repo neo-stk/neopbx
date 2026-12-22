@@ -200,10 +200,7 @@
 	}
 
 	function pick(id: string, on: boolean) {
-		const next = new Set(addrPicked);
-		if (on) next.add(id);
-		else next.delete(id);
-		addrPicked = next;
+		addrPicked = new Set(on ? [...addrPicked, id] : [...addrPicked].filter((x) => x !== id));
 	}
 
 	/* ── Check an address ── */

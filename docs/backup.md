@@ -95,6 +95,40 @@ The rules:
   one of them takes it from there without asking. Nothing removes these files: delete one when no
   backup without keys from before that restore is left, here or on a target.
 
+### From a target
+
+A new server restores straight from off-site storage: add the target, choose **Restore from
+here…** in its menu and pick a backup. `GET /api/backup-targets/{id}/backups` reads the start of
+each file with the target's stored credentials and lists the ones this server can open:
+
+- `server_key`: made with this server's secret, or one it keeps in `DATA_DIR/kept-secrets/`.
+- `passphrase`: encrypted, so the backup holds its keys. It may come from another server.
+
+Files without keys from another server, and damaged ones, are only counted (`left_out`). Such a
+backup restores after you upload it, with the old server's secret.
+
+A target is not trusted (`backup/remote.go`):
+
+- Only names of the backups' form are asked for, and the manifest must carry the same name.
+- Before the file is fetched, its start is checked: manifest, version, database kind, signature,
+  passphrase and free disk space. Nothing on the server has changed until then.
+- The fetch ends at the size the manifest names, at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`, after two
+  minutes without data, or when it stays below 128 KiB a second on the whole. The file goes under
+  a temporary name into the backup folder and must be the one that was checked.
+- From there the restore is the one above, with the safety backup first. A fetched file whose
+  restore is refused is removed again.
+- Five wrong passphrases of one person end the tries for 15 minutes. Each writes
+  `backup.passphrase_wrong` into the audit log. The passphrase is never stored or logged.
+
+**Signature.** Every backup carries a signature made with the server secret (`signature.go`): the
+checksums find damage, but whoever writes to the target could write a matching manifest too. A
+backup with a wrong signature is refused everywhere. One without a signature, made before backups
+were signed or changed on the target, restores from a target only after the page said so
+(`accept_unsigned`). An encrypted backup needs none, since its passphrase vouches for it.
+
+The audit log names who, which target and which backup in `backup.restore_started`, and in
+`backup.restored` in the restored database.
+
 ## In the console
 
 Settings › Backups (permission `backup.view`; changes need `backup.run`, which only system roles
@@ -270,6 +304,8 @@ log, so restrict access to that log.
 | `GET /api/backups/{id}/download` | `neopbx backups download -o FILE` | backup.run, and backup.restore for a backup with keys; step-up |
 | `POST /api/backups/upload` | (the raw file; `curl --data-binary`) | backup.restore, step-up |
 | `POST /api/backups/{id}/restore` | (console only; on the server `neopbx-server restore`) | backup.restore, step-up, never an API token |
+| `GET /api/backup-targets/{id}/backups` | `neopbx backups target-backups` | backup.restore |
+| `POST /api/backup-targets/{id}/backups/{backup}/restore` | none: only a signed-in person after a step-up | backup.restore |
 | `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run, and backup.restore to set a passphrase or, while one is saved, to change the targets |
 | `GET /api/backup-targets`, `/{id}` | `neopbx backups target-list`, `target-get` | backup.view |
 | `POST /api/backup-targets`, `PATCH`, `DELETE /{id}`, `POST /{id}/test` | `neopbx backups target-add`, ... | backup.restore |
@@ -309,7 +345,6 @@ image. Start the test server with `-c max_locks_per_transaction=256`: one restor
 
 ## Not there yet
 
-- Restoring a backup that is only on a target: download it from there and upload it.
 - Restoring a SQLite backup into PostgreSQL or the other way round.
 - FTP and SMB targets; S3 uploads over 5 GB (multipart).
 - Restic: the targets give off-site copies; restic's own repository format is not carried over

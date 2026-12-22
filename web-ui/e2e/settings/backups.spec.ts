@@ -11,6 +11,7 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test settings/backups
  */
+import { rmSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
@@ -21,7 +22,8 @@ test.describe.configure({ mode: 'serial' });
 
 /** The step-up's first refusal is no failure */
 test.use({
-	allowProblems: /http 403: (GET|POST) .*\/api\/backups|status of 403|http 403: POST .*\/auth\/step-up/
+	allowProblems:
+		/http (403|422): (GET|POST) .*\/api\/backup(s|-targets)|status of (403|422)|http 403: POST .*\/auth\/step-up/
 });
 
 async function openTab(page: Page) {
@@ -94,6 +96,50 @@ test('a restore with a wrong passphrase is refused and changes nothing', async (
 		timeout: 20_000
 	});
 	await expect(list(page)).toContainText('Before the phone rollout');
+});
+
+test('finds a backup on a target and refuses a wrong passphrase before it is fetched', async ({ page }) => {
+	const folder = '/tmp/neopbx-e2e-offsite';
+	try {
+		await openTab(page);
+		await page.getByRole('button', { name: 'Add target' }).click();
+		const target = dialog(page, 'Add target');
+		await target.getByLabel('Name', { exact: true }).fill('Offsite');
+		await target.getByLabel('Path on the server').fill(folder);
+		await target.getByRole('button', { name: 'Add target' }).click();
+		await expect(page.getByText('The target Offsite is saved.').first()).toBeVisible();
+		// After a failed restore the page offers it twice
+		await page.locator('#backups-list').getByRole('button', { name: 'Back up now' }).click();
+		const sheet = dialog(page, 'Back up now');
+		await sheet.getByLabel('Name', { exact: true }).fill('Kept offsite');
+		await sheet
+			.locator('input')
+			.and(sheet.getByLabel('Passphrase', { exact: true }))
+			.fill('fernhill passphrase');
+		await sheet.getByLabel('Passphrase again').fill('fernhill passphrase');
+		await sheet.getByRole('checkbox', { name: 'Offsite' }).check();
+		await sheet.getByRole('button', { name: 'Start backup' }).click();
+		await expect(list(page)).toContainText('Kept offsite', { timeout: 20_000 });
+
+		await rowMenu(page, 'Actions for Offsite', 'Restore from here…');
+		const found = dialog(page, 'Backups on Offsite');
+		const row = found.getByRole('listitem').filter({ hasText: 'Kept offsite' });
+		await expect(row).toContainText('Opens with its passphrase');
+		await expectNoAxeViolations(page);
+		await row.getByRole('button').click();
+		const d = dialog(page, 'Restore backup');
+		await expect(d.getByText(/Everything on this server is replaced/)).toBeVisible();
+		await d.getByLabel('Passphrase').fill('not the passphrase');
+		await d.getByRole('button', { name: 'Restore' }).click();
+		await stepUpIfAsked(page, d.getByText('The passphrase does not open this backup.'));
+		await expect(d.getByText('The passphrase does not open this backup.')).toBeVisible();
+		await d.getByRole('button', { name: 'Cancel' }).click();
+		await rowMenu(page, 'Actions for Offsite', 'Remove…');
+		await confirm(page, 'Remove target', 'Remove');
+		await expect(page.getByText('The target Offsite is removed.').first()).toBeVisible();
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
 });
 
 test('saves the schedule and puts it back', async ({ page }) => {
