@@ -246,8 +246,9 @@ next language.
 
 A prompt set holds recordings that take the place of the packs' sounds; it belongs to a
 department, and in multi-company mode to that company. The migration makes the default set
-"Standard" in the default department; calls use it until a department or feature names another
-(the setting is part of the departments and phase 3). A recording replaces one sound in one
+"Standard" in the default department. Whatever names no set speaks with it: queues, voicemail, call
+flows, refusals, meetings and the failsafe, in every department and company. Only an IVR menu names a
+set of its own, and then plays that set's recordings and the packs' sounds. A recording replaces one sound in one
 language of one set; reverting removes it and the pack's sound plays again.
 
 An upload is WAV (PCM of 8 to 32 bits, float, mu-law or A-law, 8 to 192 kHz, any number of

@@ -196,7 +196,11 @@ func (s *Service) reloadLocked(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	s.lib.SetCustom(m)
+	standard, err := DefaultSet(ctx, s.db)
+	if err != nil {
+		return fmt.Errorf("media: read the default prompt set: %w", err)
+	}
+	s.lib.SetRecordings(m, standard)
 	return nil
 }
 
