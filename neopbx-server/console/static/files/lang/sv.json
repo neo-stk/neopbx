@@ -10151,6 +10151,13 @@
     "pbx": {
       "nat_media_warning": "Samtal utanför dina lokala nätverk kan fortfarande ange en privat ljudadress."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} har inte {codec}, så den utelämnas i filen.",
+        "no_codec": "{model} har ingen av enhetens kodekar, så samtalen misslyckas. Ge enheten en av {codecs} i medieinställningarna.",
+        "no_tones": "{vendor} har inga toner för {country}, så telefonen spelar sina egna. Redigera den och välj ett land med samma toner, till exempel Tyskland för Luxemburg."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Avbrutna",
@@ -10416,13 +10423,6 @@
       "receptionist": "Reception",
       "system_admin": "Systemadmin",
       "user": "Användare"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "{model} har inte {codec}, så den utelämnas i filen.",
-        "no_codec": "{model} har ingen av enhetens kodekar, så samtalen misslyckas. Ge enheten en av {codecs} i medieinställningarna.",
-        "no_tones": "{vendor} har inga toner för {country}, så telefonen spelar sina egna. Redigera den och välj ett land med samma toner, till exempel Tyskland för Luxemburg."
-      }
     }
   },
   "sessions": {

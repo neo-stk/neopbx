@@ -10152,6 +10152,13 @@
     "pbx": {
       "nat_media_warning": "Apelurile din afara rețelelor tale locale pot anunța în continuare o adresă audio privată."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} nu are {codec}, așa că fișierul său îl omite.",
+        "no_codec": "{model} nu are niciunul dintre codecurile dispozitivului său, așa că apelurile eșuează. Dă-i dispozitivului unul dintre {codecs} în setările media.",
+        "no_tones": "{vendor} nu are tonuri pentru {country}, așa că telefonul le redă pe ale sale. Editează-l și alege o țară cu aceleași tonuri, de exemplu Germania pentru Luxemburg."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Abandonate",
@@ -10417,13 +10424,6 @@
       "receptionist": "Recepție",
       "system_admin": "Admin de sistem",
       "user": "Utilizator"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "{model} nu are {codec}, așa că fișierul său îl omite.",
-        "no_codec": "{model} nu are niciunul dintre codecurile dispozitivului său, așa că apelurile eșuează. Dă-i dispozitivului unul dintre {codecs} în setările media.",
-        "no_tones": "{vendor} nu are tonuri pentru {country}, așa că telefonul le redă pe ale sale. Editează-l și alege o țară cu aceleași tonuri, de exemplu Germania pentru Luxemburg."
-      }
     }
   },
   "sessions": {

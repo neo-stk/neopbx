@@ -10151,6 +10151,13 @@
     "pbx": {
       "nat_media_warning": "與你的區域網路之外通話時，仍可能宣告私人音訊位址。"
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} 不支援 {codec}，因此其檔案中不包含它。",
+        "no_codec": "{model} 不支援其裝置的任何編解碼器，因此通話會失敗。請在媒體設定中為裝置加入 {codecs} 之一。",
+        "no_tones": "{vendor} 沒有 {country} 的提示音，因此此電話播放自帶的提示音。請編輯電話並選擇提示音相同的國家，例如盧森堡可選德國。"
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "放棄",
@@ -10416,13 +10423,6 @@
       "receptionist": "總機",
       "system_admin": "系統管理員",
       "user": "使用者"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "{model} 不支援 {codec}，因此其檔案中不包含它。",
-        "no_codec": "{model} 不支援其裝置的任何編解碼器，因此通話會失敗。請在媒體設定中為裝置加入 {codecs} 之一。",
-        "no_tones": "{vendor} 沒有 {country} 的提示音，因此此電話播放自帶的提示音。請編輯電話並選擇提示音相同的國家，例如盧森堡可選德國。"
-      }
     }
   },
   "sessions": {

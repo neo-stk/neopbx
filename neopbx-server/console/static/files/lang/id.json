@@ -10151,6 +10151,13 @@
     "pbx": {
       "nat_media_warning": "Panggilan di luar jaringan lokal Anda mungkin masih mengumumkan alamat audio pribadi."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} tidak punya {codec}, jadi tidak ada di berkasnya.",
+        "no_codec": "{model} tidak punya satu pun codec perangkatnya, jadi panggilannya gagal. Beri perangkat salah satu dari {codecs} di pengaturan media.",
+        "no_tones": "{vendor} tidak punya nada untuk {country}, jadi telepon ini memakai nadanya sendiri. Edit telepon dan pilih negara dengan nada yang sama, misalnya Jerman untuk Luksemburg."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Ditinggalkan",
@@ -10416,13 +10423,6 @@
       "receptionist": "Resepsionis",
       "system_admin": "Admin sistem",
       "user": "Pengguna"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "{model} tidak punya {codec}, jadi tidak ada di berkasnya.",
-        "no_codec": "{model} tidak punya satu pun codec perangkatnya, jadi panggilannya gagal. Beri perangkat salah satu dari {codecs} di pengaturan media.",
-        "no_tones": "{vendor} tidak punya nada untuk {country}, jadi telepon ini memakai nadanya sendiri. Edit telepon dan pilih negara dengan nada yang sama, misalnya Jerman untuk Luksemburg."
-      }
     }
   },
   "sessions": {

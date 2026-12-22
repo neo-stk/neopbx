@@ -10151,6 +10151,13 @@
     "pbx": {
       "nat_media_warning": "Calls outside your local networks may still advertise a private audio address."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "The {model} has no {codec}, so its file leaves it out.",
+        "no_codec": "The {model} has none of its device's codecs, so its calls fail. Give the device one of {codecs} in the media settings.",
+        "no_tones": "{vendor} has no tones for {country}, so this phone plays its own. Edit it and pick a country with the same tones, for example Germany for Luxembourg."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Abandoned",
@@ -10416,13 +10423,6 @@
       "receptionist": "Receptionist",
       "system_admin": "System admin",
       "user": "User"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "The {model} has no {codec}, so its file leaves it out.",
-        "no_codec": "The {model} has none of its device's codecs, so its calls fail. Give the device one of {codecs} in the media settings.",
-        "no_tones": "{vendor} has no tones for {country}, so this phone plays its own. Edit it and pick a country with the same tones, for example Germany for Luxembourg."
-      }
     }
   },
   "sessions": {

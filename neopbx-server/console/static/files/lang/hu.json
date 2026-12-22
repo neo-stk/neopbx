@@ -10151,6 +10151,13 @@
     "pbx": {
       "nat_media_warning": "A helyi hálózatokon kívüli hívások továbbra is privát hangcímet hirdethetnek."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "A(z) {model} nem ismeri ezt: {codec}, ezért kimarad a fájljából.",
+        "no_codec": "A(z) {model} nem ismeri az eszköze egyik kodekjét sem, ezért a hívásai meghiúsulnak. Adj az eszköznek egyet ezek közül a médiabeállításokban: {codecs}.",
+        "no_tones": "A(z) {vendor} nem ad hangjelzéseket ehhez az országhoz: {country}, ezért a telefon a sajátjait játssza le. Szerkeszd, és válassz egy országot azonos hangokkal, például Luxemburghoz Németországot."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Feladott",
@@ -10416,13 +10423,6 @@
       "receptionist": "Recepció",
       "system_admin": "Rendszergazda",
       "user": "Felhasználó"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "A(z) {model} nem ismeri ezt: {codec}, ezért kimarad a fájljából.",
-        "no_codec": "A(z) {model} nem ismeri az eszköze egyik kodekjét sem, ezért a hívásai meghiúsulnak. Adj az eszköznek egyet ezek közül a médiabeállításokban: {codecs}.",
-        "no_tones": "A(z) {vendor} nem ad hangjelzéseket ehhez az országhoz: {country}, ezért a telefon a sajátjait játssza le. Szerkeszd, és válassz egy országot azonos hangokkal, például Luxemburghoz Németországot."
-      }
     }
   },
   "sessions": {

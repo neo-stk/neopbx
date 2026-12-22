@@ -10153,6 +10153,13 @@
     "pbx": {
       "nat_media_warning": "Połączenia poza Twoimi sieciami lokalnymi mogą nadal ogłaszać prywatny adres audio."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} nie ma kodeka {codec}, więc jego plik go pomija.",
+        "no_codec": "{model} nie ma żadnego kodeka swojego urządzenia, więc połączenia się nie udają. Nadaj urządzeniu jeden z {codecs} w ustawieniach mediów.",
+        "no_tones": "{vendor} nie ma sygnałów dla kraju {country}, więc telefon odtwarza własne. Edytuj go i wybierz kraj z takimi samymi sygnałami, na przykład Niemcy dla Luksemburga."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Porzucone",
@@ -10418,13 +10425,6 @@
       "receptionist": "Recepcja",
       "system_admin": "Admin systemu",
       "user": "Użytkownik"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "{model} nie ma kodeka {codec}, więc jego plik go pomija.",
-        "no_codec": "{model} nie ma żadnego kodeka swojego urządzenia, więc połączenia się nie udają. Nadaj urządzeniu jeden z {codecs} w ustawieniach mediów.",
-        "no_tones": "{vendor} nie ma sygnałów dla kraju {country}, więc telefon odtwarza własne. Edytuj go i wybierz kraj z takimi samymi sygnałami, na przykład Niemcy dla Luksemburga."
-      }
     }
   },
   "sessions": {

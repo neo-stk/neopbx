@@ -10151,6 +10151,13 @@
     "pbx": {
       "nat_media_warning": "Gesprekken buiten je lokale netwerken kunnen nog steeds een privé-adres voor audio aankondigen."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "De {model} heeft geen {codec}, dus het staat niet in zijn bestand.",
+        "no_codec": "De {model} heeft geen van de codecs van zijn apparaat, dus gesprekken mislukken. Geef het apparaat een van {codecs} in de media-instellingen.",
+        "no_tones": "{vendor} heeft geen tonen voor {country}, dus deze telefoon speelt zijn eigen tonen. Bewerk hem en kies een land met dezelfde tonen, bijvoorbeeld Duitsland voor Luxemburg."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Opgehangen",
@@ -10416,13 +10423,6 @@
       "receptionist": "Receptie",
       "system_admin": "Systeembeheerder",
       "user": "Gebruiker"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "De {model} heeft geen {codec}, dus het staat niet in zijn bestand.",
-        "no_codec": "De {model} heeft geen van de codecs van zijn apparaat, dus gesprekken mislukken. Geef het apparaat een van {codecs} in de media-instellingen.",
-        "no_tones": "{vendor} heeft geen tonen voor {country}, dus deze telefoon speelt zijn eigen tonen. Bewerk hem en kies een land met dezelfde tonen, bijvoorbeeld Duitsland voor Luxemburg."
-      }
     }
   },
   "sessions": {

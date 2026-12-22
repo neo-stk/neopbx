@@ -10151,6 +10151,13 @@
     "pbx": {
       "nat_media_warning": "로컬 네트워크 외부 통화에서 여전히 비공개 오디오 주소를 알릴 수 있습니다."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model}에는 {codec}이(가) 없어 파일에서 빠집니다.",
+        "no_codec": "{model}에는 기기의 코덱이 하나도 없어 통화가 실패합니다. 미디어 설정에서 기기에 {codecs} 중 하나를 추가하세요.",
+        "no_tones": "{vendor}에는 {country}의 신호음이 없어 이 전화기는 자체 신호음을 냅니다. 전화기를 편집해 신호음이 같은 국가를 고르세요. 예: 룩셈부르크는 독일"
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "포기",
@@ -10416,13 +10423,6 @@
       "receptionist": "안내 데스크",
       "system_admin": "시스템 관리자",
       "user": "사용자"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "{model}에는 {codec}이(가) 없어 파일에서 빠집니다.",
-        "no_codec": "{model}에는 기기의 코덱이 하나도 없어 통화가 실패합니다. 미디어 설정에서 기기에 {codecs} 중 하나를 추가하세요.",
-        "no_tones": "{vendor}에는 {country}의 신호음이 없어 이 전화기는 자체 신호음을 냅니다. 전화기를 편집해 신호음이 같은 국가를 고르세요. 예: 룩셈부르크는 독일"
-      }
     }
   },
   "sessions": {

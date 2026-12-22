@@ -10152,6 +10152,13 @@
     "pbx": {
       "nat_media_warning": "Hovory mimo vaše místní sítě mohou stále oznamovat soukromou adresu pro zvuk."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} neumí {codec}, takže v jeho souboru chybí.",
+        "no_codec": "{model} neumí žádný z kodeků svého zařízení, takže jeho hovory selžou. Přidej zařízení v nastavení médií jeden z {codecs}.",
+        "no_tones": "{vendor} nemá tóny pro {country}, takže telefon hraje vlastní. Uprav ho a vyber zemi se stejnými tóny, například Německo pro Lucembursko."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Opuštěné",
@@ -10417,13 +10424,6 @@
       "receptionist": "Recepce",
       "system_admin": "Správce systému",
       "user": "Uživatel"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "{model} neumí {codec}, takže v jeho souboru chybí.",
-        "no_codec": "{model} neumí žádný z kodeků svého zařízení, takže jeho hovory selžou. Přidej zařízení v nastavení médií jeden z {codecs}.",
-        "no_tones": "{vendor} nemá tóny pro {country}, takže telefon hraje vlastní. Uprav ho a vyber zemi se stejnými tóny, například Německo pro Lucembursko."
-      }
     }
   },
   "sessions": {

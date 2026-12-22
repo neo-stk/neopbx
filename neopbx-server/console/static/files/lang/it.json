@@ -10151,6 +10151,13 @@
     "pbx": {
       "nat_media_warning": "Le chiamate al di fuori delle tue reti locali possono ancora annunciare un indirizzo audio privato."
     },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "Il {model} non ha {codec}, quindi il suo file lo omette.",
+        "no_codec": "Il {model} non ha nessuno dei codec del suo dispositivo, quindi le chiamate falliscono. Dai al dispositivo uno tra {codecs} nelle impostazioni media.",
+        "no_tones": "{vendor} non ha toni per {country}, quindi questo telefono usa i propri. Modificalo e scegli un paese con gli stessi toni, per esempio la Germania per il Lussemburgo."
+      }
+    },
     "reports": {
       "col": {
         "abandoned": "Abbandonate",
@@ -10416,13 +10423,6 @@
       "receptionist": "Reception",
       "system_admin": "Admin di sistema",
       "user": "Utente"
-    },
-    "provisioning": {
-      "warning": {
-        "codec_missing": "Il {model} non ha {codec}, quindi il suo file lo omette.",
-        "no_codec": "Il {model} non ha nessuno dei codec del suo dispositivo, quindi le chiamate falliscono. Dai al dispositivo uno tra {codecs} nelle impostazioni media.",
-        "no_tones": "{vendor} non ha toni per {country}, quindi questo telefono usa i propri. Modificalo e scegli un paese con gli stessi toni, per esempio la Germania per il Lussemburgo."
-      }
     }
   },
   "sessions": {
