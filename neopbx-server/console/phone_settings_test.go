@@ -39,7 +39,8 @@ func TestNewKeysTellThePhoneAndOpenNoWindow(t *testing.T) {
 		ben := s.addUser(owner, "ben", main, "user")
 		phone, dev := deskPhone(t, owner, "201", main, "001565aabb40", ben)
 		_, other := deskPhone(t, owner, "202", main, "001565aabb41", "")
-		if _, err := db.Exec(context.Background(), `UPDATE phones SET window_until = NULL, window_address = ''`); err != nil {
+		if _, err := db.Exec(context.Background(), `UPDATE phones SET window_until = NULL, window_address = '',
+			last_fetch_at = created_at, last_fetch_address = '198.51.100.7', last_fetch_user_agent = 'Yealink SIP-T54W 96.86.0.100'`); err != nil {
 			t.Fatal(err)
 		}
 		n.take()
@@ -125,6 +126,7 @@ func TestAPhonesFirmwareAndLogServerAreHeldToTheRules(t *testing.T) {
 					t.Errorf("a log server outside: %d %s", a.status, a.raw)
 				}
 				patch(mia, mine, syslog("192.168.1.9")).want(t, 200, "a log server inside")
+				mia.stepUp("mia-password")
 				mia.do("PATCH", "/api/provisioning/settings", map[string]any{"syslog_outside": true}).want(t, 403, "a manager's own exception")
 				owner.do("PATCH", "/api/provisioning/settings", map[string]any{"syslog_outside": true, "key_transfer": "blind"}).want(t, 200, "allow outside")
 				patch(mia, mine, syslog("198.51.100.7")).want(t, 200, "a log server outside, allowed")
