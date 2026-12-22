@@ -268,6 +268,11 @@ func (e *Engine) conferenceRoom(id string) (ConferenceRoom, error) {
 	return room, nil
 }
 
+// open reports whether people get in at now.
+func (r ConferenceRoom) open(now time.Time) bool {
+	return (r.Opens.IsZero() || !now.Before(r.Opens)) && (r.Closes.IsZero() || now.Before(r.Closes))
+}
+
 // confApp is one person's call in a room.
 type confApp struct {
 	room    ConferenceRoom
@@ -335,13 +340,13 @@ func (a *confApp) Enter(c *Call) {
 		c.rec.To.Name = a.room.Name
 	}
 	now := e.now()
-	if (!a.room.Opens.IsZero() && now.Before(a.room.Opens)) || (!a.room.Closes.IsZero() && !now.Before(a.room.Closes)) {
+	if !a.room.open(now) {
 		a.refuse(c, "conference.not_open")
 		return
 	}
 	if r := e.confs().rooms[a.room.ID]; r != nil {
 		switch {
-		case r.locked:
+		case r.locked && !a.invited:
 			a.refuse(c, "conference.locked")
 			return
 		case len(r.members) >= a.room.size():

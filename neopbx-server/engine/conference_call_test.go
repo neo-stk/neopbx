@@ -3,11 +3,14 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 const outsideNumber = "+493023125990"
@@ -277,4 +280,112 @@ func TestAnEmergencyOrHelpLineCallNeverEntersARoom(t *testing.T) {
 		w.settle()
 	}
 	w.assertClean()
+}
+
+// dialledForms are ways to dial a number of a country: as it is, with the
+// country code, after an outside line and after a code that hides the
+// caller's number.
+func dialledForms(p *numbering.Plan, number string) []string {
+	bare := strings.TrimPrefix(number, p.NationalPrefix)
+	return []string{number, "+" + p.CountryCode + bare, p.InternationalPrefix + p.CountryCode + bare, "9" + number, "#31#" + number,
+		"9#31#" + number}
+}
+
+// No emergency number and no help line of any country is called into a
+// room or a meeting, however it is dialled: of the server's country and of
+// a country only one of the person's phones stands in.
+func TestNoCountrysEmergencyNumberOrHelpLineIsCalledIn(t *testing.T) {
+	ctx := context.Background()
+	for _, country := range numbering.Countries() {
+		p, err := numbering.Get(country)
+		if err != nil {
+			t.Fatal(err)
+		}
+		numbers := slices.Clone(p.EmergencyPlan.Numbers)
+		for _, h := range p.HelpLines {
+			numbers = append(numbers, h.Number)
+		}
+		for where, change := range map[string]func(w *callInWorld){
+			"the server's": func(w *callInWorld) { w.r.Plan = p },
+			"a phone's": func(w *callInWorld) {
+				w.dir.AddDevice(Device{ID: "abroad", ExtensionID: "alice", AtSite: true, Country: country})
+			},
+		} {
+			w := newCallInWorld(t, openRoom())
+			w.r.Outbound = []OutboundRule{{ID: "nine", Prefix: "9", StripDigits: 1, TrunkIDs: []string{"1"}}, {ID: "r1", TrunkIDs: []string{"1"}}}
+			change(w)
+			for _, n := range numbers {
+				for _, dialled := range dialledForms(p, n) {
+					if d, err := w.eng.RouteCallIn(ctx, "alice", dialled); !errors.Is(err, ErrConferenceNumber) {
+						t.Errorf("%s, %s country: %s is called in (%s, %v)", country, where, dialled, d.Kind, err)
+					}
+				}
+			}
+		}
+	}
+}
+
+// A schedule that meets a help line calls nobody, and the room does not
+// say that one was on its list.
+func TestAScheduleShowsNoHelpLineInTheRoom(t *testing.T) {
+	w := newCallInWorld(t, openRoom())
+	w.r.Outbound = append([]OutboundRule{{ID: "nine", Prefix: "9", StripDigits: 1, TrunkIDs: []string{"1"}}}, w.r.Outbound...)
+	for _, n := range []string{"116123", "9116123", "112"} {
+		_, err := w.eng.ConferenceCallIn(context.Background(), "r1", ConferenceCall{Number: n, AsExtensionID: "alice", Scheduled: true})
+		if !errors.Is(err, ErrConferenceNumber) {
+			t.Errorf("%s: %v", n, err)
+		}
+	}
+	w.settle()
+	if s := w.state(); len(s.Calling) != 0 || len(w.carrierA.Dials()) != 0 {
+		t.Errorf("the room shows %+v, %d dials", s.Calling, len(w.carrierA.Dials()))
+	}
+}
+
+// Nobody is called into a room that is not open: the call would cost
+// something only to say so. A locked room takes who a moderator calls in.
+func TestARoomCallsPeopleInOnlyWhileItIsOpen(t *testing.T) {
+	room := openRoom()
+	room.Closes = start.Add(time.Minute)
+	w := newCallInWorld(t, room)
+	w.carrierA.SetNumber(outsideNumber, fake.Behaviour{AnswerAfter: time.Second})
+	w.b1.Dial("800")
+	w.settle()
+	if err := w.eng.ConferenceLock(context.Background(), "r1", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.callIn(outsideNumber); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(2 * time.Second)
+	w.carrierA.SendDTMF("1")
+	w.advance(time.Second)
+	if n := len(w.state().Members); n != 2 {
+		t.Errorf("%d people in the locked room, want bob and the one called in", n)
+	}
+	w.advance(time.Minute)
+	if _, err := w.callIn("+493023125991"); !errors.Is(err, ErrConferenceNotOpen) || len(w.carrierA.Dials()) != 1 {
+		t.Errorf("a call into a closed room: %v, %d dials", err, len(w.carrierA.Dials()))
+	}
+}
+
+// Someone a room called moves to another device, which shows the room.
+func TestAMovedPersonARoomCalledSeesTheRoom(t *testing.T) {
+	w := newCallInWorld(t, openRoom())
+	w.b1.Dial("800")
+	w.settle()
+	id, err := w.eng.ConferenceInvite(context.Background(), "r1", "alice", ConferenceParticipant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	w.a1.Answer()
+	w.settle()
+	if _, err := w.eng.MoveCall(context.Background(), MoveRequest{CallID: id, ExtensionID: "alice", DeviceID: "a2"}); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	if got := w.a2.ShownCaller(); got.Name != "Weekly call" || got.Number != "800" {
+		t.Errorf("a2 shows %+v", got)
+	}
 }

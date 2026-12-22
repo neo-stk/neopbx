@@ -28,6 +28,8 @@ var (
 	// ErrConferenceNoRoute: the outbound rules do not allow the number, or
 	// no line can take the call.
 	ErrConferenceNoRoute = errors.New("engine: the rules do not allow this number")
+	// ErrConferenceNotOpen: the room is not open now, so nobody is called.
+	ErrConferenceNotOpen = errors.New("engine: the conference is not open")
 	// ErrConferenceLimited: a call limit refuses the call.
 	ErrConferenceLimited = errors.New("engine: a call limit refuses the call")
 )
@@ -111,6 +113,9 @@ func (e *Engine) ConferenceCallIn(ctx context.Context, roomID string, req Confer
 		if req.Role == "" {
 			req.Role = ConferenceParticipant
 		}
+		if !room.open(e.now()) {
+			return ErrConferenceNotOpen
+		}
 		if e.confTaken(room.ID) >= room.size() {
 			if req.Scheduled {
 				e.confNotCalled(room, req, ErrConferenceFull)
@@ -183,32 +188,12 @@ func (e *Engine) callNumberIn(room ConferenceRoom, req ConferenceCall) (string, 
 	if err != nil {
 		return "", fmt.Errorf("%w: %v", ErrConferenceNoRoute, err)
 	}
-	devices, err := e.cfg.Directory.Devices(ctx, u.ID)
-	if err != nil {
-		return "", err
-	}
-	if e.isHelpLine(req.Number, devices...) {
-		return "", ErrConferenceNumber
-	}
-	// The person's phones may stand in other countries: a number that
-	// calls the emergency service or a help line from any of them is not
-	// called into a room.
-	for _, dev := range devices {
-		d, err := Decide(ctx, e.cfg.Directory, routing, u, dev, req.Number, false)
-		if err != nil {
-			return "", fmt.Errorf("%w: %v", ErrConferenceNoRoute, err)
-		}
-		if d.Kind == DecideEmergency || d.HelpLine {
-			return "", ErrConferenceNumber
-		}
-	}
-	d, err := Decide(ctx, e.cfg.Directory, routing, u, Device{}, req.Number, false)
-	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrConferenceNoRoute, err)
-	}
+	d, err := e.decideCallIn(ctx, routing, u, req.Number)
 	switch {
-	case d.Kind == DecideEmergency, d.HelpLine:
-		return "", ErrConferenceNumber
+	case errors.Is(err, ErrConferenceNumber):
+		return "", err
+	case err != nil:
+		return "", fmt.Errorf("%w: %v", ErrConferenceNoRoute, err)
 	case d.Kind == DecideInternal:
 		if d.Destination.Kind != DestinationExtension {
 			return "", ErrConferenceNumber
@@ -247,6 +232,52 @@ func (e *Engine) callNumberIn(room ConferenceRoom, req ConferenceCall) (string, 
 	c.save()
 	e.confCalled(room, c, Party{Number: d.Number, Name: req.Name}, req.Role)
 	return c.ID, nil
+}
+
+// RouteCallIn is Route for a number that is called into a conference room
+// or a meeting for an extension; ErrConferenceNumber for an emergency
+// number or a help line, which never are.
+func (e *Engine) RouteCallIn(ctx context.Context, extensionID, number string) (Decision, error) {
+	u, err := e.cfg.Directory.Extension(ctx, extensionID)
+	if err != nil {
+		return Decision{}, fmt.Errorf("engine: %w", err)
+	}
+	r, err := e.routing(ctx)
+	if err != nil {
+		return Decision{}, err
+	}
+	return e.decideCallIn(ctx, r, u, number)
+}
+
+// decideCallIn is Decide for a number called into a conference for u. The
+// person's phones may stand in other countries: a number that calls the
+// emergency service or a help line from any of them answers
+// ErrConferenceNumber.
+func (e *Engine) decideCallIn(ctx context.Context, r *Routing, u Extension, number string) (Decision, error) {
+	devices, err := e.cfg.Directory.Devices(ctx, u.ID)
+	if err != nil {
+		return Decision{}, err
+	}
+	if r == nil || r.Plan == nil {
+		// Nothing says which numbers are help lines
+		return Decision{Kind: DecideUnknown}, nil
+	}
+	for _, p := range r.helpLinePlans(devices...) {
+		if _, ok := p.HelpLine(number); ok {
+			return Decision{}, ErrConferenceNumber
+		}
+	}
+	var d Decision
+	for _, dev := range append(slices.Clone(devices), Device{}) {
+		if d, err = Decide(ctx, e.cfg.Directory, r, u, dev, number, false); err != nil {
+			return Decision{}, err
+		}
+		if d.Kind == DecideEmergency || d.HelpLine || r.helpLineAhead(d.Dialled, dev, u.DepartmentID) {
+			return Decision{}, ErrConferenceNumber
+		}
+	}
+	// The last one is without a phone: the room places the call
+	return d, nil
 }
 
 // dialNext rings the number through the next line that can take the call.

@@ -9,8 +9,8 @@
   Whoever answers presses 1 to join. The page shows who was called and did not come in, and calls them
   again (#453).
 - A conference room with an opening time calls a list of extensions and numbers when it opens, with the
-  rights of whoever set it up. **Limits** on the rooms page caps the people in any room and the people
-  called by schedule in 24 hours (#453).
+  rights of whoever set it up. When it could not call them, the room's page says why. **Limits** on the
+  rooms page caps the people in any room and the people called by schedule in 24 hours (#453).
 - Set the status of a colleague from Supervisor › Live, and show its lists with one line per person
   (#496).
 - Announcements of your own: upload one on Incoming calls, **Announcements**, give it a name
@@ -210,6 +210,7 @@
   another is refused.
 
 ### Fixed
+- A help line is never called into a meeting, and nothing keeps its number (#2712).
 - Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
   message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
   while SIP over IPv6 is off.
