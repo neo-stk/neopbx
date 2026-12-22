@@ -16,6 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -173,7 +174,8 @@ func ScopedEnv(ctx context.Context, q store.Querier, flowID, dept int64) (Env, e
 		}
 	}
 	env := Env{
-		Destination: func(d calling.Destination) error { return calling.CheckDestination(ctx, q, &d, dept) },
+		Destination:  func(d calling.Destination) error { return calling.CheckDestination(ctx, q, &d, dept) },
+		Announcement: func(key string) bool { return announcements.Check(ctx, q, dept, key) == nil },
 		Schedule: func(id string) bool {
 			s, err := schedules.GetText(ctx, q, id)
 			return err == nil && (!multi || s.DepartmentID == dept)

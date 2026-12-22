@@ -17,6 +17,37 @@ import (
 // besides the records. Numbers come from the Bundesnetzagentur's range
 // for made-up numbers in Berlin.
 
+// A new trunk takes at most as many numbers as a range, and one answer
+// names every number that is taken or given twice (#2668).
+func TestANewTrunkNamesEveryNumberItCannotHave(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		owner := newServer(t, db, nil).setup()
+		add := func(name string, numbers []string) answer {
+			return owner.do("POST", "/api/trunks", map[string]any{"name": name, "template_id": "generic", "transport": "udp",
+				"numbers": numbers, "settings": map[string]any{"mode": "address", "host": "192.0.2.10"}})
+		}
+		block := func(first, count int) []string {
+			var out []string
+			for i := range count {
+				out = append(out, fmt.Sprintf("+493023125%03d", first+i))
+			}
+			return out
+		}
+		add("First", append(block(100, 10), "+493023125200")).want(t, 201, "first")
+		a := add("Second", append(append(block(105, 20), block(195, 10)...), block(120, 3)...))
+		if a.status != 409 || a.code() != "did_taken" ||
+			!strings.Contains(string(a.raw), "+493023125105 - +493023125109, +493023125120 - +493023125122, +493023125200.") {
+			t.Errorf("overlapping blocks: %d %s", a.status, a.raw)
+		}
+		if a := add("Third", append(block(0, 1000), block(0, 1)...)); a.status != 400 || a.code() != "too_many_dids" || !strings.Contains(string(a.raw), "1000") {
+			t.Errorf("1001 numbers: %d %s", a.status, a.raw)
+		}
+		if n := len(owner.do("GET", "/api/trunks", nil).want(t, 200, "trunks").items()); n != 1 {
+			t.Errorf("%d trunks, want the first only", n)
+		}
+	})
+}
+
 func TestDIDRangeAddsEveryNumberOrNone(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -83,8 +114,17 @@ func TestDIDRangeStaysInTheDepartmentRoleOwnTrunksAndDepartment(t *testing.T) {
 		}
 		gina.do("POST", "/api/dids/range", map[string]any{"first": "+493023125400", "last": "+493023125401", "trunk_id": mine, "department_id": sales}).
 			want(t, 201, "a range of the department on its trunk")
-		if n := len(owner.do("GET", "/api/dids", nil).want(t, 200, "list").items()); n != 2 {
-			t.Errorf("%d DIDs after the refused ranges and one range of two", n)
+		// A range over another department's numbers does not say which they are
+		owner.do("POST", "/api/dids", map[string]any{"number": "+493023125405", "trunk_id": mine, "department_id": support}).want(t, 201, "support's number")
+		over := map[string]any{"first": "+493023125403", "last": "+493023125409", "trunk_id": mine, "department_id": sales}
+		if a := gina.do("POST", "/api/dids/range", over); a.code() != "did_taken" || strings.Contains(string(a.raw), "125405") {
+			t.Errorf("a range over another department's number: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", "/api/dids/range", over); a.code() != "did_taken" || !strings.Contains(string(a.raw), "125405") {
+			t.Errorf("the same range by the owner: %d %s", a.status, a.raw)
+		}
+		if n := len(owner.do("GET", "/api/dids", nil).want(t, 200, "list").items()); n != 3 {
+			t.Errorf("%d DIDs after the refused ranges, one range of two and one number", n)
 		}
 	})
 }
@@ -360,6 +400,16 @@ func TestCountriesNameTheirEmergencyNumbers(t *testing.T) {
 			"FR": "33 [112 15 17 18 114 115 119 191 196 197 116000 116117]",
 			"IT": "39 [112 113 114 115 118 1530]",
 			"LU": "352 [112 113]",
+			"BE": "32 [112 100 101 102 103 104 106 107 108 110 1813 1712]",
+			"CZ": "420 [112 150 155 156 158]",
+			"DK": "45 [112]",
+			"ES": "34 [112 061 062 080 085 088 091 092 1006]",
+			"GB": "44 [999 112 18000]",
+			"IE": "353 [112 999]",
+			"LI": "423 [112 117 118 143 144 145 147 1414]",
+			"NL": "31 [112]",
+			"PL": "48 [112 984 985 986 987 991 992 993 994 995 996 997 998 999]",
+			"US": "1 [911 988]",
 		}
 		for _, it := range items {
 			c := it.(map[string]any)

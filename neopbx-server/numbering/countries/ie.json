@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "country": "IE",
+  "name": "Ireland",
+  "country_code": "353",
+  "international_prefix": "00",
+  "national_prefix": "0",
+  "national_number_min_digits": 7,
+  "national_number_max_digits": 10,
+  "not_dialled": [
+    {"prefix": "15", "digits": 10, "note": "Premium rate services (15XX and six digits). They cannot be a refused range: the same digits start Dublin's numbers (01 5xx xxxx)"}
+  ],
+  "mobile_prefixes": ["83", "85", "86", "87", "89"],
+  "emergency": {
+    "numbers": ["112", "999"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "112": "ComReg 15/136R4, Appendix 10: emergency services",
+      "999": "ComReg 15/136R4, Appendix 10: emergency services"
+    }
+  },
+  "help_lines": [
+    {"number": "116000", "note": "Hotline for missing children (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116006", "note": "Helpline for victims of crime (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116111", "note": "Helpline for children (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"},
+    {"number": "116123", "note": "Emotional support helpline (ComReg 15/136R4, Appendix 10, harmonised codes of social value)"}
+  ],
+  "short_numbers": [
+    {"prefix": "1800", "digits": 10, "note": "Freephone, dialled whole without a 0 (1800 and six digits)"}
+  ],
+  "anonymous_prefixes": ["141"],
+  "refused_by_default": [
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+353818", "class": "national", "note": "Standard rate numbers (0818)"}
+  ],
+  "sources": [
+    {"url": "https://www.comreg.ie/media/2024/04/ComReg-15136R4.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+  ]
+}

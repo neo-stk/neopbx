@@ -23,6 +23,23 @@ type HoursSource interface {
 	HoursState(ctx context.Context, schedule string, at time.Time) (HoursState, error)
 }
 
+// ScheduleState answers the state of a schedule now, without a segment in
+// the call's record; ok is false when there is no such schedule or it does
+// not read.
+func (c *Call) ScheduleState(schedule string) (state HoursState, ok bool) {
+	if schedule == "" {
+		return "", false
+	}
+	ctx, cancel := c.e.command()
+	defer cancel()
+	routing, err := c.e.routing(ctx)
+	if err != nil || routing == nil || routing.Hours == nil {
+		return "", false
+	}
+	state, err = routing.Hours.HoursState(ctx, schedule, c.e.now())
+	return state, err == nil && state != ""
+}
+
 // Hours sends calls by office hours. While Schedule is open, the call
 // goes where it would go anyway; otherwise to the destination of the
 // state. A break or a holiday without a destination of its own takes

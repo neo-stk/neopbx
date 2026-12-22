@@ -77,6 +77,12 @@ func (c *Call) AdmitOutside(u Extension, e164 string) string {
 // not count against u's calls at once: the ringing consultation call a
 // transfer ends before it dials (#1140).
 func (c *Call) outsideRefusal(u Extension, e164 string, except *Call) string {
+	return c.outsideRefusalWith(u, e164, except, false)
+}
+
+// outsideRefusalWith is outsideRefusal; with self the call's own outside
+// leg counts against u's calls at once too, for another one beside it.
+func (c *Call) outsideRefusalWith(u Extension, e164 string, except *Call, self bool) string {
 	// A call over a bridge to another phone system dials that system's
 	// internal number, no number of the phone network: the other system
 	// guards its own trunks.
@@ -84,7 +90,7 @@ func (c *Call) outsideRefusal(u Extension, e164 string, except *Call) string {
 		return ""
 	}
 	key := outsideKey(u)
-	if key == "" || (c.rec.OutsideFor == key && c.rec.OutsideNumber == e164) {
+	if key == "" || !self && c.rec.OutsideFor == key && c.rec.OutsideNumber == e164 {
 		return ""
 	}
 	r, err := c.Routing()
@@ -101,7 +107,7 @@ func (c *Call) outsideRefusal(u Extension, e164 string, except *Call) string {
 	var live []LiveOutside
 	now := c.e.now()
 	for _, o := range c.e.order {
-		if o != c && o != except && !o.ended && !o.rec.Emergency && o.rec.OutsideFor == key {
+		if (o != c || self) && o != except && !o.ended && !o.rec.Emergency && o.rec.OutsideFor == key {
 			l := LiveOutside{Number: o.rec.OutsideNumber, StartedAt: o.rec.StartedAt}
 			if a := o.rec.AnsweredAt; !a.IsZero() && now.After(a) {
 				l.Talk = max(now.Sub(a)-o.rec.EmergencyTime, 0)

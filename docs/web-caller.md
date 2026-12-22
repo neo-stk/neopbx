@@ -708,7 +708,10 @@ from the browser at once and shows what the emergency rules say, also through `P
 
 A choice never picks a line: the outbound rule of the dialled number does. Within the rule the line
 that owns the chosen number goes first; when no line of the rule owns it, the call shows that line's
-main number. The call screen then says which number the call really shows ("Shown: ...", the
+main number. A rule can also set the number its calls show (#346), and that number wins over the
+choice: once a number is typed, the dial pad asks `POST /api/me/caller-ids/shown`, which decides as the
+engine does, and puts "Shown: ..." in place of the select. An emergency number is not asked, and the
+server keeps the number nowhere. The call screen then says which number the call really shows ("Shown: ...", the
 `shown_number` of `GET /api/me/calls`), whenever the person has more than one number. The call log
 keeps it as `caller_id_presented`, and the audit entry `call.started` names the chosen `caller_id`
 and, for Call from, the `device_id`. Calls the dial pad, the phonebook and the desktop app's phone
@@ -874,4 +877,3 @@ states in the test's output.
 
 - QR sign-in for the phone apps (#397).
 - Banners and branding (#402).
-- Push per status for the statuses part (#400).

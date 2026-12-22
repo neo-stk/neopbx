@@ -144,6 +144,17 @@ func (e *Engine) loadEmergencies(ctx context.Context) {
 	}
 }
 
+// MayBeCallBack reports whether the emergency service may be on the call,
+// calling back: an outside caller who came in within the window
+// (routeTrunkCall), however long they wait and whatever call they are
+// handed to, or any outside caller while the window is open. Once that
+// caller left (a conference of three goes on without them) it is an
+// ordinary call. Such a call rings every device of whom it is for, whatever
+// their status says (package forwarding, ring groups).
+func (c *Call) MayBeCallBack() bool {
+	return slices.ContainsFunc(c.legs, func(l *Leg) bool { return l.calledBack && !l.Gone }) || c.emergencyCallBack()
+}
+
 // emergencyCallBack reports whether the call is an incoming outside call
 // that may be the emergency service calling back: one to a department
 // that had an emergency call in the window, or any one after an emergency

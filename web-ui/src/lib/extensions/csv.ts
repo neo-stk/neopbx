@@ -4,8 +4,8 @@
  * through Import CSV (the server's csvfile package): Number, FirstName,
  * LastName, EmailAddress, OutboundCallerID, DID (several joined with ":"),
  * Department and Disabled (1 or 0). Four columns of NeoPBX's own follow:
- * OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. Pure, unit
- * tested.
+ * OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber, then 3CX's
+ * HideInPhonebook (1 or 0). Pure, unit tested.
  */
 
 import type { Extension } from '#lib/api/extensions.ts';
@@ -23,7 +23,8 @@ export const EXPORT_COLUMNS = [
 	'OutboundCalls',
 	'EmergencyCallerID',
 	'RingSeconds',
-	'ShowNumber'
+	'ShowNumber',
+	'HideInPhonebook'
 ] as const;
 
 /** One field for CSV: quoted when it holds a separator, a quote or a line end */
@@ -81,7 +82,8 @@ export function extensionsCsv(list: readonly Extension[], ctx: ExportContext): s
 			x.outbound_calls,
 			x.emergency_caller_id,
 			String(x.ring_seconds),
-			x.show_number
+			x.show_number,
+			x.hide_in_phonebook ? '1' : '0'
 		]);
 	}
 	return toCsv(rows);

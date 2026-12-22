@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -143,7 +144,7 @@ func TestARuleRecordingGoesOnAcrossAMoveToANumber(t *testing.T) {
 // at once (P138a).
 func TestAnEmergencyCallsMoveNeverWaits(t *testing.T) {
 	s := &stopHolder2{}
-	rule := serverRule(ModeAlways, func(r *Rule) { r.Direction = DirectionEmergency })
+	rule := serverRule(ModeAlways, func(r *Rule) { r.Direction, r.AllowControl = DirectionEmergency, true })
 	h := newEngineHarness(t, []Rule{rule}, waitConfig(t, s, nil), func(set *Settings) { set.Stereo = false })
 	caller := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
 	carrier := h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
@@ -154,10 +155,14 @@ func TestAnEmergencyCallsMoveNeverWaits(t *testing.T) {
 	if rec, _ := h.journal.Get("c1"); !rec.Emergency || len(h.recordings()) != 1 {
 		t.Fatal("no recorded emergency call")
 	}
+	// Someone who is not on the call does not touch its recording
+	if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStop, "", 7); !errors.Is(err, engine.ErrEmergencyCall) {
+		t.Fatalf("stopping it from outside the call: %v", err)
+	}
 	release := s.holdStops(t, 1)
 	stopped := make(chan error, 1)
 	go func() {
-		_, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStop, "", 7)
+		_, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStop, "1", 7)
 		stopped <- err
 	}()
 	s.waiting.Wait()

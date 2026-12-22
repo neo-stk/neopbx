@@ -201,13 +201,18 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	return c.ID, nil
 }
 
-// HangUp ends a live call for every party.
-func (e *Engine) HangUp(ctx context.Context, id string) error {
+// HangUp ends a live call for every party. With ForAnother it refuses an
+// emergency call with ErrEmergencyCall: only the people on it end it.
+func (e *Engine) HangUp(ctx context.Context, id string, opts ...ControlOption) error {
 	out := make(chan error, 1)
 	if !e.post(func() {
 		c, ok := e.calls[id]
 		if !ok || c.ended {
 			out <- ErrCallNotFound
+			return
+		}
+		if controlRuleOf(opts).another && c.rec.Emergency {
+			out <- ErrEmergencyCall
 			return
 		}
 		outcome := OutcomeCancelled

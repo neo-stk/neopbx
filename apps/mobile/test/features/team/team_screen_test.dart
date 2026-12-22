@@ -324,4 +324,42 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();
   });
+
+  testWidgets('an extension the list leaves out loads the team once, not on every event', (tester) async {
+    final events = StreamController<LiveMessage>.broadcast();
+    addTearDown(events.close);
+    final repo = _CountingTeamRepository();
+    await pumpApp(
+      tester,
+      overrides: [
+        teamRepositoryProvider.overrideWithValue(repo),
+        liveEventMessagesProvider.overrideWith((ref) => events.stream),
+      ],
+    );
+    await tester.tap(find.text('Team'));
+    await tester.pumpAndSettle();
+    final before = repo.loads;
+    for (final state in ['ringing', 'on_call', 'idle']) {
+      events.add(
+        LiveMessage('extension.presence', DateTime.now(), {
+          'type': 'extension.presence',
+          'extension': {'id': 'ext-hidden', 'extension': '299', 'state': state, 'registered_devices': 1},
+        }),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(repo.loads - before, 1);
+  });
+}
+
+class _CountingTeamRepository extends FakeTeamRepository {
+  _CountingTeamRepository() : super(snapshot: FakeTeamRepository.sample().snapshot);
+
+  int loads = 0;
+
+  @override
+  Future<TeamSnapshot> load() {
+    loads++;
+    return super.load();
+  }
 }

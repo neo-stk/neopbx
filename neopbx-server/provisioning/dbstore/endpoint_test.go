@@ -227,6 +227,7 @@ func TestAPhoneTakesTheCodecsOfItsDevicesEndpoint(t *testing.T) {
 		f.tx(func(tx *store.Tx) error {
 			return mediaconf.SetOverride(f.ctx, tx, mediaconf.OverrideDevice, n, mediaconf.Profile{Codecs: []string{"ulaw"}})
 		})
+		noOpus := false
 		want := func(step string, ph prov.Phone, codecs ...string) {
 			t.Helper()
 			p, err := svc.Profile(f.ctx, set, ph)
@@ -241,6 +242,9 @@ func TestAPhoneTakesTheCodecsOfItsDevicesEndpoint(t *testing.T) {
 				Codecs: calling.DeviceCodecs(false)}}}}
 			if err := (mediaconf.Part{DB: db, Sealer: f.calls}).Fill(f.ctx, &m); err != nil {
 				t.Fatal(err)
+			}
+			if noOpus {
+				m.Asterisk = astconf.WithoutOpus(m.Asterisk) // as the link does
 			}
 			if got := codecsOf(m.Asterisk.Devices[0].Codecs); !slices.Equal(got, p.Codecs) {
 				t.Errorf("%s: the endpoint takes %v, the phone offers %v", step, got, p.Codecs)
@@ -267,6 +271,18 @@ func TestAPhoneTakesTheCodecsOfItsDevicesEndpoint(t *testing.T) {
 		}
 		if got := mediaconf.ChangedPhones(before, after); !slices.Equal(got, []string{follows.ID}) {
 			t.Errorf("phones to resync: %v, want only %s", got, follows.ID)
+		}
+		// While Asterisk has no Opus module, neither the phone's file nor
+		// its endpoint names Opus (#2650)
+		f.calls.SetOffer(func() astconf.Offer { return astconf.Offer{UDP: true, TCP: true, TLS: true, NoOpus: true} })
+		noOpus = true
+		want("no Opus module", follows, prov.CodecG722)
+		without, err := mediaconf.PhoneEndpoints(f.ctx, db, f.calls.Offer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := mediaconf.ChangedPhones(after, without); !slices.Equal(got, []string{follows.ID}) {
+			t.Errorf("phones to resync without Opus: %v, want only %s", got, follows.ID)
 		}
 		deskPhones(mediaconf.Profile{Codecs: []string{"opus"}, SRTP: mediaconf.Required, TLS: mediaconf.Required})
 		want("held to emergency calls", follows, prov.CodecG722, prov.CodecPCMA, prov.CodecPCMU)

@@ -114,7 +114,7 @@ func TestAnEmergencyCallGoesOnWhenItsRecordingCannotBeStopped(t *testing.T) {
 			s.failAll()
 			switch op {
 			case "stop":
-				if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStop, "", 7); !errors.Is(err, ErrStopFailed) {
+				if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStop, "1", 7); !errors.Is(err, ErrStopFailed) {
 					t.Errorf("the failed stop was not reported: %v", err)
 				}
 				h.advance(2 * time.Second)
@@ -256,7 +256,7 @@ func TestAStopThatFailsIsReportedAndTheFileEndsThere(t *testing.T) {
 	h.advance(5 * time.Second)
 	s.failAll()
 	stoppedAt := h.clk.Now()
-	if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStop, "", 7); !errors.Is(err, ErrStopFailed) {
+	if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStop, "1", 7); !errors.Is(err, ErrStopFailed) {
 		t.Errorf("the failed stop was not reported: %v", err)
 	}
 	h.advance(4 * time.Second)

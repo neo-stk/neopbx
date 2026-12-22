@@ -2788,7 +2788,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Stör ej låter ingen enhet ringa. Samtal går dit reglerna nedan säger, eller avslutas.';
+      'Stör ej låter ingen enhet ringa. Samtal går dit reglerna nedan säger, eller avslutas. I en timme efter ett nödsamtal ringer samtal utifrån ändå, eftersom larmcentralen kan ringa tillbaka.';
 
   @override
   String get forwardingDuration => 'Hur länge';

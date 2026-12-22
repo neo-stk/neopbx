@@ -123,6 +123,10 @@ final AsyncNotifierProvider<TeamController, TeamState> teamProvider = AsyncNotif
 );
 
 class TeamController extends AsyncNotifier<TeamState> {
+  /// Extensions with events that a reload did not list (hidden in the
+  /// phonebook): their next events load nothing again.
+  final Set<String> _unlisted = {};
+
   @override
   Future<TeamState> build() async {
     final repo = ref.watch(teamRepositoryProvider);
@@ -134,6 +138,7 @@ class TeamController extends AsyncNotifier<TeamState> {
       _onLiveMessage(msg);
     });
 
+    _unlisted.clear();
     final snapshot = await repo.load();
     return TeamState(snapshot: snapshot);
   }
@@ -153,6 +158,7 @@ class TeamController extends AsyncNotifier<TeamState> {
       unawaited(_refreshQueues());
       return;
     }
+    if (msg.type == LiveMessage.resync) _unlisted.clear();
     if (msg.type == LiveMessage.resync || (msg.type == 'pbx.link' && msg.member('link')?['connected'] == true)) {
       unawaited(refresh());
     }
@@ -175,7 +181,7 @@ class TeamController extends AsyncNotifier<TeamState> {
           c,
     ];
     if (!matched) {
-      unawaited(refresh());
+      if (_unlisted.add(extensionId)) unawaited(refresh());
       return;
     }
     state = AsyncData(current.copyWith(snapshot: current.snapshot.copyWith(colleagues: updated)));

@@ -2793,7 +2793,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'No molestar no hace sonar ningún dispositivo. Las llamadas van adonde dicen las reglas de abajo, o terminan.';
+      'No molestar no hace sonar ningún dispositivo. Las llamadas van adonde dicen las reglas de abajo, o terminan. Durante una hora después de una llamada de emergencia, las llamadas de fuera suenan igualmente, porque podrían devolver la llamada los servicios de emergencia.';
 
   @override
   String get forwardingDuration => 'Durante cuánto tiempo';

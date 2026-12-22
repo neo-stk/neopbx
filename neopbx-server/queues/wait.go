@@ -126,7 +126,7 @@ func (a *waitApp) Enter(c *engine.Call) {
 	if q.cfg.Intro != "" {
 		a.intro = true
 		cl.holdOffers = q.cfg.IntroFull
-		a.play(c, Prompt{ID: q.cfg.Intro})
+		a.play(c, Prompt{ID: q.cfg.Intro, Department: q.cfg.DepartmentID})
 		if a.playback == "" {
 			cl.holdOffers = false
 		}
@@ -429,7 +429,11 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 	q := cl.q
 	if ext, ok := strings.CutPrefix(name, mobileTimer); ok {
 		// No key in time: the mobile leg goes, the devices ring on
+		mo := cl.mobiles[ext]
 		m.dropMobile(c, cl, ext, engine.LegNoAnswer)
+		if mo != nil {
+			m.mobileEnded(cl, ext, mo, engine.LegNoAnswer)
+		}
 		return
 	}
 	if len(name) > len(offerTimer) && name[:len(offerTimer)] == offerTimer {
@@ -526,7 +530,7 @@ func (a *waitApp) playComfort(c *engine.Call) {
 	if a.cl.q.cfg.ComfortRandom {
 		i = a.m.opts.Rand.IntN(len(list))
 	}
-	if a.play(c, Prompt{ID: list[i]}) {
+	if a.play(c, Prompt{ID: list[i], Department: a.cl.q.cfg.DepartmentID}) {
 		a.comfort++
 		c.SnapshotChanged()
 	}

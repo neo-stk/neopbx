@@ -31,12 +31,12 @@ func (s *Service) MakeCall(ctx context.Context, req engine.CallRequest) (string,
 	return s.eng.MakeCall(ctx, req)
 }
 
-// HangUp ends a live call.
-func (s *Service) HangUp(ctx context.Context, id string) error {
+// HangUp ends a live call (engine.HangUp).
+func (s *Service) HangUp(ctx context.Context, id string, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.HangUp(ctx, id)
+	return s.eng.HangUp(ctx, id, opts...)
 }
 
 // TrunkStates returns what the engine knows of each trunk.

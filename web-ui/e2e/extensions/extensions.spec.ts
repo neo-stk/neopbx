@@ -205,7 +205,7 @@ test('changes the selected extensions together, and none when one cannot take it
 	const s = sheet(page, 'Change 2 extensions');
 	await expect(s.getByRole('button', { name: 'Change', exact: true })).toBeDisabled();
 	await s.getByRole('combobox', { name: /^Outside calls/ }).selectOption({ label: 'Internal only' });
-	await s.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Off' });
+	await s.getByRole('combobox', { name: 'Status', exact: true }).selectOption({ label: 'Off' });
 	await expectNoAxeViolations(page);
 
 	// One of them goes meanwhile: nothing changes
@@ -227,6 +227,42 @@ test('changes the selected extensions together, and none when one cannot take it
 			page.getByRole('row', { name: new RegExp(`Together ${name}`) }).getByText('Internal only')
 		).toBeVisible();
 	await deleteNumbers(baseURL!, ['287', '288']);
+});
+
+test('changes where the selected extensions forward calls and their greeting', async ({ page, baseURL }) => {
+	await deleteNumbers(baseURL!, ['285', '286']);
+	await makeExtension(baseURL!, '285', 'Forward one');
+	await makeExtension(baseURL!, '286', 'Forward two');
+	await openExtensions(page, '?q=Forward');
+	await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
+	await page.getByRole('button', { name: 'Change…' }).click();
+	const s = sheet(page, 'Change 2 extensions');
+	await s.getByRole('combobox', { name: 'Forwarding of the status' }).selectOption({ label: 'Away' });
+	// A status alone changes nothing
+	await expect(s.getByRole('button', { name: 'Change', exact: true })).toBeDisabled();
+	await s
+		.getByRole('group', { name: 'When nobody answers' })
+		.getByRole('combobox')
+		.selectOption({ label: 'Voicemail' });
+	const busy = s.getByRole('group', { name: 'When busy' });
+	await busy.getByRole('combobox', { name: /^Where calls go for/ }).selectOption({ label: 'Queue' });
+	const queue = busy.getByRole('combobox', { name: /^Destination for/ });
+	await queue.selectOption({ index: 1 });
+	const place = { kind: 'queue', id: await queue.inputValue() };
+	await s.getByRole('combobox', { name: 'Voicemail greeting' }).selectOption({ label: 'Default prompt' });
+	await expectNoAxeViolations(page);
+	const saved = page.waitForRequest((r) => r.url().endsWith('/api/extensions/bulk/update'));
+	await s.getByRole('button', { name: 'Change', exact: true }).click();
+	const own = { kind: 'voicemail', id: '' };
+	expect((await saved).postDataJSON()).toMatchObject({
+		forwarding: {
+			status: 'away',
+			forward: { no_answer: { internal: own, external: own }, busy: { internal: place, external: place } }
+		},
+		greeting: { kind: 'unavailable', from_extension_id: '' }
+	});
+	await expect(toast(page, '2 extensions changed.')).toBeVisible();
+	await deleteNumbers(baseURL!, ['285', '286']);
 });
 
 test('Add several checks first, leaves out a taken number and adds the rest', async ({ page, baseURL }) => {
@@ -296,10 +332,10 @@ test('exports the filtered list as CSV in 3CX layout', async ({ page }) => {
 	const text = fs.readFileSync((await file.path())!, 'utf8');
 	const lines = text.trim().split('\r\n');
 	expect(lines[0]).toBe(
-		'Number,FirstName,LastName,EmailAddress,OutboundCallerID,DID,Department,Disabled,OutboundCalls,EmergencyCallerID,RingSeconds,ShowNumber'
+		'Number,FirstName,LastName,EmailAddress,OutboundCallerID,DID,Department,Disabled,OutboundCalls,EmergencyCallerID,RingSeconds,ShowNumber,HideInPhonebook'
 	);
-	expect(lines).toContain('210,Meeting,room,,,,Fernhill IT,0,national,,0,department');
-	expect(lines).toContain('211,Door,phone,,,,Fernhill IT,1,internal,,0,department');
+	expect(lines).toContain('210,Meeting,room,,,,Fernhill IT,0,national,,0,department,0');
+	expect(lines).toContain('211,Door,phone,,,,Fernhill IT,1,internal,,0,department,0');
 	expect(text).not.toContain('Clara');
 });
 

@@ -523,3 +523,80 @@ func TestAMembersRedirectDeclinesOnlyTheirPart(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// A member whose only device is a sleeping phone app and whose status has
+// push off cannot be woken (#400): a hunt goes to the next member at once,
+// and a group of nobody else to its no-answer destination.
+func TestAMemberWhoseAppIsNotWokenIsPassedAtOnce(t *testing.T) {
+	for _, strategy := range []string{StrategyHunt, StrategyRingAll} {
+		t.Run(strategy, func(t *testing.T) {
+			h := newHarness(t, func(o *options) {
+				o.intn = func(int) int { return 0 }
+				o.tune = func(c *engine.Config) {
+					c.Wakeable = func(id string) bool { return id == "2a" }
+					c.PushOff = func(id string) bool { return id == "2" }
+				}
+			})
+			caller := h.user("1", "201", fake.Behaviour{})[0]
+			h.user("2", "202", fake.Behaviour{})[0].SetOnline(false)
+			next := h.user("3", "203", fake.Behaviour{})[0]
+			h.ringGroup(RingGroup{ID: 8, Number: "600", Name: "Support", Strategy: strategy, RingSeconds: 20, Members: members(2, 3)})
+			h.ringGroup(RingGroup{ID: 9, Number: "601", Name: "Alone", Strategy: strategy, RingSeconds: 20, Members: members(2),
+				NoAnswer: &calling.Destination{Kind: calling.KindExtension, ID: "3"}})
+			for _, number := range []string{"600", "601"} {
+				caller.Dial(number)
+				h.settle()
+				if !next.Ringing() {
+					t.Errorf("%s: the caller waits for a member nobody wakes", number)
+				}
+				caller.HangUp()
+				h.settle()
+			}
+			h.assertClean()
+		})
+	}
+}
+
+// A member whose status refuses group calls rings for a call that may be
+// the emergency service calling back, and for no other: not before the
+// emergency call, not for a colleague within the hour, not an hour later.
+func TestAnEmergencyCallBackRingsAMemberWhoseStatusRefusesGroupCalls(t *testing.T) {
+	for _, strategy := range []string{StrategyRingAll, StrategyPrioritisedHunt} {
+		t.Run(strategy, func(t *testing.T) {
+			h := newHarness(t, func(o *options) { o.routing, o.availability = true, refusing{"2": true} })
+			caller, m2, m3, m4 := fourPeople(h)
+			h.ringGroup(RingGroup{ID: 7, Number: "600", Name: "Support", Strategy: strategy, Members: members(2, 3)})
+			h.routing.DIDs["+493023125001"] = engine.DID{Number: "+493023125001", TrunkID: "1", DepartmentID: "1",
+				Destination: engine.Ref{Kind: KindRingGroup, ID: "7"}}
+			carrier := h.ast.Phone("trk-1")
+			callIn := func(want bool, when string) {
+				t.Helper()
+				carrier.CallIn("03023125001", asterisk.Party{Number: "03023125999"}, nil)
+				h.settle()
+				if m2.Ringing() != want {
+					t.Errorf("%s: member 2 rings %v, want %v", when, m2.Ringing(), want)
+				}
+				carrier.HangUp()
+				h.settle()
+				if m2.Ringing() || m3.Ringing() {
+					t.Fatalf("%s: a member rings after the caller hung up", when)
+				}
+			}
+			callIn(false, "before any emergency call")
+			m4.Dial("112")
+			h.advance(5 * time.Second)
+			m4.HangUp()
+			h.advance(10 * time.Minute)
+			callIn(true, "the call-back")
+			caller.Dial("600")
+			h.settle()
+			if m2.Ringing() {
+				t.Error("a colleague's call rings member 2")
+			}
+			caller.HangUp()
+			h.advance(51 * time.Minute)
+			callIn(false, "61 minutes later")
+			h.assertClean()
+		})
+	}
+}

@@ -48,6 +48,7 @@
         "devices": 2,
         "emergency_caller_id": "",
         "enabled": true,
+        "hide_in_phonebook": false,
         "id": "{ext202}",
         "name": "Lea Brandt",
         "number": "202",

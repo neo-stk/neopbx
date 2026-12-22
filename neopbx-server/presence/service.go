@@ -883,7 +883,9 @@ type Filter struct {
 }
 
 // List returns the entries an account with these grants may see, by
-// number, and their total.
+// number, and their total. It is the directory of the web caller and the
+// apps, so an extension hidden in the phonebook is in nobody's list but its
+// own person's.
 func (s *Service) List(ctx context.Context, g *access.Grants, f Filter, limit, offset int) ([]Entry, int, error) {
 	w, all, err := s.read(ctx)
 	if err != nil {
@@ -894,6 +896,9 @@ func (s *Service) List(ctx context.Context, g *access.Grants, f Filter, limit, o
 	var items []Entry
 	for _, e := range all {
 		if !seen.Contains(e.DepartmentID) || (f.DepartmentID != 0 && e.DepartmentID != f.DepartmentID) {
+			continue
+		}
+		if x := w.Extensions[e.ExtensionID]; x.Hidden && (x.AccountID == nil || *x.AccountID != g.AccountID) {
 			continue
 		}
 		if q != "" && !strings.Contains(e.Number, q) && !strings.Contains(strings.ToLower(e.Name), q) {

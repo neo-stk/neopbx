@@ -157,6 +157,8 @@ department), its number and one of three states: `free`, `ringing`, `busy`. Do n
 extension without a registered phone is free, so nobody over there learns when a phone is off. No name,
 status, number called or detail of a call is sent. In multi-company mode a bridge without a department
 shares nothing. A bridge that does not take calls shares nothing.
+An extension hidden in the phonebook is shared like any other the bridge reaches: hiding is a matter of
+tidy lists ([phonebook.md](phonebook.md#hiding-an-extension)).
 
 **How.** The sharing server sends the states as text in SIP MESSAGEs over the bridge's own connection,
 which Asterisk authenticates as it does calls: what changed at once, everything again each minute and

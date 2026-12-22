@@ -100,7 +100,10 @@ const (
 	// older build than the server expects (pbx.ExpectedAsteriskLevel, P159);
 	// what needs the newer one stays off until it is updated.
 	AttentionAsteriskOutdated = "asterisk_outdated"
-	AttentionLinesDown        = "lines_down"
+	// AttentionOpusMissing: Asterisk runs without its Opus module, so
+	// calls use the other codecs (#2650).
+	AttentionOpusMissing = "opus_missing"
+	AttentionLinesDown   = "lines_down"
 	// AttentionLinesOnSecondServer: lines that registered at their second
 	// server because the first failed (#213); details names, and name and
 	// since for one.
@@ -406,6 +409,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 				attention = append(attention, AttentionItem{
 					Kind: AttentionAsteriskOutdated, Severity: SeverityWarning, Count: 1,
 					Href: "/admin/settings/network#phone-engine", Details: map[string]string{"build": b.User},
+				})
+			}
+			if h.d.PBX.OpusMissing() {
+				attention = append(attention, AttentionItem{
+					Kind: AttentionOpusMissing, Severity: SeverityWarning, Count: 1,
+					Href: "/admin/settings/network#phone-engine", Details: map[string]string{},
 				})
 			}
 		}
@@ -864,7 +873,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending, AttentionAsteriskOutdated:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2

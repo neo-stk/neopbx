@@ -104,6 +104,7 @@ func newHarness(t *testing.T, change ...func(*engine.Routing)) *harness {
 		DialCodes:    features,
 		Wakeable:     func(id string) bool { return h.wakeable[id] },
 		Silent:       func(id string) bool { return h.silent[id] },
+		PushOff:      forwarding.PushOff(h.src, h.clk.Now),
 		NewID: func() string {
 			h.ids++
 			return fmt.Sprintf("c%d", h.ids)

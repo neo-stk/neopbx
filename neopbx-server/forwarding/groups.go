@@ -18,6 +18,26 @@ type GroupAvailability struct {
 	Now func() time.Time
 }
 
+// PushOff answers the call engine and the browser pushes whether the
+// extension's status leaves its apps without a push for incoming calls now
+// (engine.Config.PushOff, EXT-14), whether the call comes to the person, a
+// ring group or a queue. A state that cannot be read keeps the push.
+func PushOff(src Source, now func() time.Time) func(extensionID string) bool {
+	return func(extensionID string) bool {
+		if src == nil {
+			return false
+		}
+		ctx, cancel := lookupContext()
+		defer cancel()
+		st, err := src.State(ctx, extensionID)
+		if err != nil {
+			logging.Logf("forwarding", "WARN: status of extension %s, whose apps get a push: %v", extensionID, err)
+			return false
+		}
+		return !st.Now(now()).Push
+	}
+}
+
 // TakesGroupCalls reports whether the extension takes ring group calls
 // now. A state that cannot be read lets the member ring, as before.
 func (g GroupAvailability) TakesGroupCalls(extensionID string) bool {

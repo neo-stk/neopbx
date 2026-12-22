@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // testGuard allows countries by prefix, limits live calls and answers a
@@ -143,6 +144,40 @@ func TestEmergencyCallsPassTheCallGuard(t *testing.T) {
 	rec := h.call("c2")
 	if !rec.Emergency || rec.AnsweredAt.IsZero() || !rec.EndedAt.IsZero() {
 		t.Fatalf("emergency call: %+v", rec)
+	}
+}
+
+// No limit holds back an emergency number of any country a server can be
+// in: with the calls at once used up, every outgoing number blocked and
+// the phone barred from outside calls, each of them is placed.
+func TestEveryCountrysEmergencyNumbersPassTheLimits(t *testing.T) {
+	for _, country := range numbering.Countries() {
+		plan, err := numbering.Get(country)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range plan.EmergencyPlan.Numbers {
+			t.Run(country+" "+n, func(t *testing.T) {
+				g := &testGuard{allowed: []string{"+43"}, maxCalls: 1, max: time.Second}
+				h := newRoutingHarness(t, func(r *Routing) { r.Guard, r.Plan = g, plan })
+				h.carrierA.SetNumber("+494066969100", fake.Behaviour{})
+				h.a1.Dial("+494066969100")
+				h.advance(time.Second)
+				h.r.Blocked = []Block{{Pattern: "*", Direction: "outbound"}}
+				alice := h.alice
+				alice.OutboundCalls = OutboundInternal
+				h.dir.AddExtension(alice)
+				h.a2.Dial(n)
+				h.advance(5 * time.Second)
+				rec := h.call("c2")
+				if !rec.Emergency || rec.AnsweredAt.IsZero() || !rec.EndedAt.IsZero() {
+					t.Fatalf("emergency call: %+v", rec)
+				}
+				if d := h.carrierA.Dials(); len(d) != 2 || d[1].Number != n {
+					t.Fatalf("the line got %+v, want %s", d, n)
+				}
+			})
+		}
 	}
 }
 

@@ -818,7 +818,7 @@
   "forwardingDid": "Aranan numara",
   "forwardingDidHint": "Yalnızca bu numaraya gelen aramalar. Tüm aramalar için boş bırakın.",
   "forwardingDidLine": "{number} numarasına",
-  "forwardingDndNote": "Rahatsız etmeyin hiçbir cihazı çaldırmaz. Aramalar aşağıdaki kuralların söylediği yere gider ya da sona erer.",
+  "forwardingDndNote": "Rahatsız etmeyin hiçbir cihazı çaldırmaz. Aramalar aşağıdaki kuralların söylediği yere gider ya da sona erer. Acil aramadan sonraki bir saat boyunca dışarıdan gelen aramalar yine de çalar, çünkü acil servis geri arıyor olabilir.",
   "forwardingDuration": "Ne kadar süreyle",
   "forwardingDurationHint": "Bu sürenin sonunda durum öncekine döner.",
   "forwardingDurationNone": "Ben değiştirene kadar",

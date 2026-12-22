@@ -40,6 +40,7 @@ const ext = (over: Partial<Extension>): Extension => ({
 	outbound_caller_id: '',
 	emergency_caller_id: '',
 	outbound_calls: 'all',
+	hide_in_phonebook: false,
 	show_number: 'department',
 	ring_seconds: 0,
 	devices: 0,
@@ -127,7 +128,8 @@ describe('CSV in 3CX layout', () => {
 					enabled: false,
 					outbound_calls: 'internal',
 					ring_seconds: 20,
-					show_number: 'never'
+					show_number: 'never',
+					hide_in_phonebook: true
 				})
 			],
 			{
@@ -150,9 +152,10 @@ describe('CSV in 3CX layout', () => {
 			'all',
 			'',
 			'0',
-			'department'
+			'department',
+			'0'
 		]);
-		expect(rows[2]?.slice(6)).toEqual(['Fernhill IT', '1', 'internal', '', '20', 'never']);
+		expect(rows[2]?.slice(6)).toEqual(['Fernhill IT', '1', 'internal', '', '20', 'never', '1']);
 	});
 
 	test('writes names a spreadsheet would run as formulas as text', () => {

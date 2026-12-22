@@ -8,6 +8,7 @@
 import * as v from 'valibot';
 import { api, wrapped } from './client.ts';
 import type { OutboundCalls, ShowNumber } from './extensions.ts';
+import type { ForwardRule, StatusValue } from './forwarding.ts';
 import { PasswordLink } from './users.ts';
 
 export const ImportCell = v.object({
@@ -147,6 +148,15 @@ export interface ExtensionsChange {
 	outbound_calls?: OutboundCalls;
 	show_number?: ShowNumber;
 	ring_seconds?: number;
+	hide_in_phonebook?: boolean;
+	/** What one status does with calls: only what is named changes. Voicemail without an id is each one's own box */
+	forwarding?: {
+		status: StatusValue;
+		no_answer_seconds?: number;
+		forward?: Partial<Record<'no_answer' | 'busy' | 'unregistered', ForwardRule>>;
+	};
+	/** A copy of another extension's greeting; '' the standard one */
+	greeting?: { kind: 'unavailable' | 'busy'; from_extension_id: string };
 }
 
 /** All or nothing: the error names the extension that cannot take the change */

@@ -51,13 +51,19 @@ type CallSnapshot struct {
 	// DeclinedWake lists sleeping devices whose extension declined this call on another device.
 	DeclinedWake []string
 	WakeCaller   asterisk.Party
+	// CallBack is set while the call rings when it may be the emergency
+	// service calling back: a status with push off keeps nobody out of it.
+	CallBack bool
 	// Parties are who talk in the answered call now: two, or three in a
 	// conference of three. A transfer changes them.
 	Parties []Party
 	// Held is set while a party holds the call, from its phone or through
 	// the API; HeldBy names that party.
-	Held       bool
-	HeldBy     *Party
+	Held   bool
+	HeldBy *Party
+	// Adding is who rings to join the answered call, and for a moment why
+	// nobody did (AddParty); nil otherwise.
+	Adding     *AddState
 	StartedAt  time.Time
 	AnsweredAt time.Time
 	EndedAt    time.Time

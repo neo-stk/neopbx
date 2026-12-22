@@ -59,6 +59,8 @@ type Library struct {
 	packs  map[string]*pack.Installed // prompt pack by language
 	music  []*pack.Installed
 	custom map[CustomKey]string // path without extension
+	// announcements are the admins' own, by id.
+	announcements map[string]Announcement
 	// changed are called after the packs or the recordings changed.
 	changed []func()
 }
@@ -226,6 +228,9 @@ type Request struct {
 	Languages []string
 	// Set is the prompt set whose custom recordings win; 0 for none.
 	Set int64
+	// Company is the department whose announcements may play, set in
+	// multi-company mode; "" plays every department's.
+	Company string
 	// Now is when dates are seen from, in the caller's time zone.
 	Now time.Time
 }
@@ -238,13 +243,18 @@ var ErrNoSound = errors.New("prompts: no language has every sound")
 // the absolute path of each file without its extension; Asterisk picks
 // the format that suits the call. All items play in one language: the
 // first of the request's that has every sound they need, so a sentence
-// never switches language half way.
+// never switches language half way. An announcement plays the recording
+// that suits the caller best and never keeps the prompts around it from
+// playing.
 func (l *Library) Media(req Request) ([]string, string, error) {
 	var problems []string
 	for _, lang := range req.Languages {
 		media, missing, err := l.mediaIn(req, lang)
 		if err != nil {
 			return nil, "", err
+		}
+		if len(missing) == 0 && len(media) == 0 && len(req.Items) > 0 {
+			return nil, "", fmt.Errorf("%w: the announcement has no recording to play here", ErrNoSound)
 		}
 		if len(missing) == 0 {
 			return media, lang, nil
@@ -257,6 +267,12 @@ func (l *Library) Media(req Request) ([]string, string, error) {
 func (l *Library) mediaIn(req Request, lang string) ([]string, []string, error) {
 	var media, missing []string
 	for _, it := range req.Items {
+		if path, ok, known := l.announcement(it.Key, req.Languages, req.Company); known {
+			if ok {
+				media = append(media, "sound:"+path)
+			}
+			continue
+		}
 		if !l.Catalogue.Has(it.Key, lang) {
 			if l.Catalogue.Prompt(it.Key) == nil {
 				return nil, nil, &Error{Key: it.Key, Language: lang, Reason: "no such prompt"}

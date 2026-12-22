@@ -1,0 +1,24 @@
+{
+	"data": {
+		"items": [
+			{
+				"department_id": "1",
+				"id": "3",
+				"kind": "queue",
+				"name": "Support line",
+				"number": "700"
+			},
+			{
+				"department_id": "1",
+				"id": "4",
+				"kind": "ring_group",
+				"name": "Reception",
+				"number": "600"
+			}
+		],
+		"limit": 500,
+		"offset": 0,
+		"total": 2
+	},
+	"success": true
+}

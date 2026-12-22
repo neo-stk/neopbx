@@ -35,6 +35,7 @@ const ROUTES: Route[] = [
 	['GET', /^\/api\/extensions\/\d+$/, 'extension'],
 	['GET', /^\/api\/extensions\/\d+\/forwarding$/, 'forwarding'],
 	['PATCH', /^\/api\/extensions\/\d+\/forwarding$/, 'forwarding'],
+	['GET', /^\/api\/extensions\/\d+\/forwarding\/targets$/, 'forward-targets'],
 	['GET', /^\/api\/statuses$/, 'statuses'],
 	['GET', /^\/api\/voicemail\/boxes$/, '../voicemail/boxes'],
 	['GET', /^\/api\/voicemail\/boxes\/\d+$/, '../voicemail/box'],
@@ -250,6 +251,17 @@ export async function accountsAnswer(
 	}
 	if (method === 'GET' && p === '/api/settings/monitor') {
 		send(res, 200, { success: true, data: { tone: true } });
+		return true;
+	}
+	if (method === 'GET' && p === '/api/calling/call-handling') {
+		send(res, 200, {
+			success: true,
+			data: { music_on_hold_class: 'default', transfer_ring_seconds: 20, transfer_ring_back: true }
+		});
+		return true;
+	}
+	if (method === 'GET' && p === '/api/music/classes') {
+		send(res, 200, { success: true, data: { items: [], total: 0, limit: 1000, offset: 0 } });
 		return true;
 	}
 	if (method === 'GET' && p === '/api/settings/logs') {

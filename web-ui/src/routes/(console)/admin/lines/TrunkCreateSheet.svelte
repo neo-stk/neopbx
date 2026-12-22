@@ -38,6 +38,7 @@
 		fieldLabelKey,
 		genericBody,
 		parseNumbers,
+		blocksThatOverlap,
 		perNumberBodies,
 		MAX_RANGE,
 		pickProviders,
@@ -203,18 +204,20 @@
 	function checkRows(): boolean {
 		const errors: typeof rowErrors = {};
 		const seen: string[] = [];
-		for (const r of rows) {
+		const runsInto = perBlock ? blocksThatOverlap(rows) : [];
+		for (const [i, r] of rows.entries()) {
 			const e: Partial<Record<RowField, string>> = {};
 			const n = toE164(r.number);
 			if (!r.number.trim()) e.number = t('trunks.field_required');
 			else if (!n) e.number = t('trunks.number_invalid');
 			else if (seen.includes(n)) e.number = t('trunks.number_twice');
-			if (n) seen.push(n);
 			if (perBlock && !e.number) {
 				const { problem } = rangeSize(r.number, r.last);
 				if (!r.last.trim()) e.last = t('trunks.field_required');
 				else if (problem) e.last = t(RANGE_ERROR[problem], { max: formatNumber(MAX_RANGE) });
+				else if (runsInto[i]) e.last = t('trunks.number_twice');
 			}
+			if (n) seen.push(n);
 			for (const id of ['login', 'password'] as const)
 				if (perNumberIds.has(id) && required(id) && !r[id].trim()) e[id] = t('trunks.field_required');
 			if (Object.keys(e).length) errors[r.key] = e;

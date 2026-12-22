@@ -2783,7 +2783,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Không làm phiền không đổ chuông thiết bị nào. Cuộc gọi đi đến nơi các quy tắc bên dưới chỉ định, hoặc kết thúc.';
+      'Không làm phiền không đổ chuông thiết bị nào. Cuộc gọi đi đến nơi các quy tắc bên dưới chỉ định, hoặc kết thúc. Trong một giờ sau cuộc gọi khẩn cấp, cuộc gọi từ bên ngoài vẫn đổ chuông vì có thể là dịch vụ khẩn cấp gọi lại.';
 
   @override
   String get forwardingDuration => 'Trong bao lâu';

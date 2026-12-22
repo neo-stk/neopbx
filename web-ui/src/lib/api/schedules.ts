@@ -28,7 +28,9 @@ export const ScheduleHoliday = v.object({
 	date: v.string(),
 	/** YYYY-MM-DD of the last day; '' for one day */
 	end_date: v.string(),
-	yearly: v.boolean()
+	yearly: v.boolean(),
+	/** What a menu plays on the holiday before the call goes on: an announcement's key, '' for nothing */
+	prompt: v.string()
 });
 export type ScheduleHoliday = v.InferOutput<typeof ScheduleHoliday>;
 

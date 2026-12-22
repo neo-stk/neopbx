@@ -53,6 +53,22 @@ const ID_WORD =
 	/\b(?:iban|bic|swift|ust|vat|steuer|tax|order|bestell|auftrag|invoice|rechnung|kunden|customer|ticket|ref|referenz|isbn|issn|ean|gtin|plz|zip|id|nr|no|art|sku|serial|seriennummer)\w*[\s.:#-]*$/i;
 const PHONE_WORD = /\b(?:tel|phone|fon|mobil|handy|call|anruf|ruf|hotline|zentrale|durchwahl|telefon)/i;
 
+/**
+ * The plan whose national form counts on a page: the country of the paired
+ * server, which reads the numbers this extension dials, else that of the
+ * browser's language ("de-AT" is Austria), else Germany, else the first.
+ */
+export function homeOf(languages: readonly string[], server: string | null, plans: readonly Plan[]): Plan {
+	const own = plans.find((x) => x.country === server);
+	if (own) return own;
+	for (const l of languages) {
+		const region = l.split('-')[1]?.toUpperCase();
+		const p = region && plans.find((x) => x.country === region);
+		if (p) return p;
+	}
+	return plans.find((x) => x.country === 'DE') ?? plans[0]!;
+}
+
 const digitsOf = (s: string) => s.replace(/\D/g, '');
 
 /** The plan whose country code starts an international number, longest code first. */

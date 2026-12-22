@@ -41,6 +41,8 @@ export const Extension = v.object({
 	show_number: v.picklist(SHOW_NUMBER),
 	/** 0 for the server's default */
 	ring_seconds: v.number(),
+	/** Left out of the lists people pick colleagues from */
+	hide_in_phonebook: v.boolean(),
 	devices: v.number(),
 	created_at: Time,
 	updated_at: Time,
@@ -199,6 +201,7 @@ export interface ExtensionFields {
 	outbound_calls?: OutboundCalls;
 	show_number?: ShowNumber;
 	ring_seconds?: number;
+	hide_in_phonebook?: boolean;
 }
 
 export type NewExtension = ExtensionFields & { number: string; name: string };

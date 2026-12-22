@@ -348,7 +348,7 @@ func (a *parkApp) Enter(c *Call) {
 	}
 	// A parked call that comes back does not also ring the parker as a
 	// transfer that was not answered.
-	c.afterGiveUp = nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.state = CallRouting
 	// The transfer started the call handling's music; a slot with a class
 	// of its own (its department's music) switches to it.
@@ -477,7 +477,7 @@ func (a *parkApp) Resume(c *Call, state []byte, _ []*Leg) {
 		}
 		cancel()
 	}
-	c.afterGiveUp = nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.state = CallRouting
 	// The music plays on in the call's bridge
 	c.bridgeMOH = true
@@ -747,7 +747,7 @@ func (e *Engine) Parked(ctx context.Context) (map[string][]ParkedCall, error) {
 // Park parks the other party of an extension's call on a slot (slotID "",
 // the first free slot it may use) by a blind transfer to the slot's
 // number, and returns where it waits.
-func (e *Engine) Park(ctx context.Context, callID, extensionID, slotID string) (ParkedCall, error) {
+func (e *Engine) Park(ctx context.Context, callID, extensionID, slotID string, opts ...ControlOption) (ParkedCall, error) {
 	var parked ParkedCall
 	err := e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error {
 		if e.cfg.Parking == nil {
@@ -769,7 +769,7 @@ func (e *Engine) Park(ctx context.Context, callID, extensionID, slotID string) (
 			return nil
 		}
 		return ErrParkFull
-	})
+	}, opts...)
 	return parked, err
 }
 

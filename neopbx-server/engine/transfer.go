@@ -54,6 +54,7 @@ var (
 	ErrNotAnswered     = errors.New("engine: the call is not answered")
 	ErrNotTwoParties   = errors.New("engine: the call has more than two parties")
 	ErrHeldByOther     = errors.New("engine: another party holds the call")
+	ErrHeldByPhone     = errors.New("engine: the phone holds the call and has to resume it")
 	ErrTransferRefused = errors.New("engine: the number cannot be reached from this extension")
 	// ErrRecordingNotStopped refuses a transfer, a park, a join or a
 	// merge: the call's recording could not be stopped, and nobody else
@@ -342,6 +343,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		c.dest = d.Destination
 	}
 	c.startBridgeMOH()
+	c.rebounds = nil
 	if f.TransferRingBack {
 		c.afterGiveUp = func(Outcome) Application { return c.ringBack(u, r) }
 		c.ringBackTo = u.ID
@@ -505,6 +507,8 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	if phone {
 		c1.progress(x, asterisk.TransferAnswered)
 	}
+	c1.endAdd("")
+	c2.endAdd("")
 	// r2 moves from c2 into c1's bridge.
 	c2.closeSegment(string(result))
 	c2.moveOut(r2, result)
@@ -515,6 +519,12 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		// emergency call while the service is on it (P138b)
 		c1.becomeEmergency()
 		c1.Logger().Warn("emergency call by transfer", "from", c2.ID)
+	}
+	if r2.calledBack && c1.rec.OutsideFor == "" {
+		// The emergency service may have moved in: the longest internal
+		// call does not end the call any more (#2581)
+		c1.stopDurationLimit()
+		c1.limitFor = 0
 	}
 	if c2.helpLine {
 		// The help line joins the first call: it keeps no number, ends its

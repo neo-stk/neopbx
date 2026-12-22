@@ -6,7 +6,12 @@
  */
 
 import { emergencyNumbers, type Fetch } from './api.ts';
-import { isEmergencyNumber, NO_LIST, parseEmergencyList, type EmergencyList } from '../../desktop/src/numbers.ts';
+import {
+	isEmergencyNumber,
+	NO_LIST,
+	parseEmergencyList,
+	type EmergencyList
+} from '../../desktop/src/numbers.ts';
 import { load, type Stored } from './storage.ts';
 
 /** The kept list of the server the extension is paired with, null when there is none. */
@@ -52,6 +57,13 @@ export async function isEmergencyCallNow(
 ): Promise<boolean> {
 	await refreshEmergencyList(f, area, FRESH_LIST_WAIT_MS);
 	return isEmergencyCall(number, area);
+}
+
+/** The paired server's country, null before its list was read. */
+export async function serverCountry(
+	area: chrome.storage.StorageArea = chrome.storage.local
+): Promise<string | null> {
+	return keptList(await load(area))?.country ?? null;
 }
 
 /** Whether a number is an emergency number of the paired server. */

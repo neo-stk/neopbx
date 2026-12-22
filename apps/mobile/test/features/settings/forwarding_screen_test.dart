@@ -92,6 +92,8 @@ void main() {
         custom1Name: loaded.custom1Name,
         custom2Name: loaded.custom2Name,
         profiles: loaded.profiles,
+        officeHours: loaded.officeHours,
+        hasOfficeHours: loaded.hasOfficeHours,
         updatedAt: '2026-12-02T09:00:00.000Z',
       ),
     );

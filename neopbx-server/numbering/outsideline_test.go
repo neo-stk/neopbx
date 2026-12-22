@@ -16,7 +16,8 @@ import (
 // form (it can in any other). #1286 found none of them assigned: for
 // France, Arcep's MAJNUM list of 4 December 2026 has no block under 0330;
 // for Italy, AGCOM's Allegato A to 8/15/CIR, art. 7 (3), gives geographic
-// numbers 10 or 11 digits. A form that is new on this list needs the same
+// numbers 10 or 11 digits. #1858 found none for Ireland: ComReg 15/136R3,
+// Appendix 9, has no area code that begins with 03. A form that is new on this list needs the same
 // check against its regulator's list before it goes in.
 const outsideLineFile = "testdata/emergency_outside_line.json"
 

@@ -67,6 +67,7 @@ type harness struct {
 	ids               int
 	routing           *engine.Routing
 	dests             *engine.Destinations
+	res               *Resolver
 	cfg               engine.Config
 	// users are the extensions callers may dial in a menu; nil is
 	// alice, bob and carol of department 1.
@@ -127,7 +128,7 @@ func newHarness(t *testing.T, ms ...Menu) *harness {
 		}}
 	dests := engine.NewDestinations(30 * time.Second)
 	dests.Register(Kind, res)
-	h.routing, h.dests = routing, dests
+	h.routing, h.dests, h.res = routing, dests, res
 	h.cfg = engine.Config{
 		Asterisk: h.ast, Directory: directory{h.dir, h.menus}, Journal: h.journal, Clock: h.clk,
 		Routing: engine.StaticRouting{R: routing}, Destinations: dests,

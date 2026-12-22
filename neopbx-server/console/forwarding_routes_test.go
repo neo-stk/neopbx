@@ -151,3 +151,48 @@ func TestStatusAndForwardingRoutesFollowOwnershipAndDepartments(t *testing.T) {
 		}
 	})
 }
+
+// A rule newly sends calls only to places of departments the person sees:
+// the ring group of Support, which Uma does not, is refused in an exception
+// and in a status rule. One an admin gave her stays when she saves.
+func TestAForwardGoesOnlyToPlacesTheAccountSees(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales, support := s.department(owner, "Sales"), s.department(owner, "Support")
+		uma := s.addUser(owner, "uma", sales, "user")
+		mine := owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Uma", "department_id": sales, "account_id": uma}).
+			want(t, 201, "extension of uma").data()["id"].(string)
+		group := func(number, department string) map[string]any {
+			id := owner.do("POST", "/api/ring-groups", map[string]any{"number": number, "name": "Group " + number, "department_id": department,
+				"member_ids": []string{mine}}).want(t, 201, "ring group").data()["id"].(string)
+			return map[string]any{"kind": "ring_group", "id": id}
+		}
+		seen, hidden := group("600", sales), group("601", support)
+		u := s.login("uma", "uma-password", "192.0.2.180")
+		exceptions := "/api/extensions/" + mine + "/forwarding/exceptions"
+		listed := u.do("GET", "/api/extensions/"+mine+"/forwarding/targets?kind=ring_group", nil).want(t, 200, "targets").items()
+		if len(listed) != 1 || listed[0].(map[string]any)["id"] != seen["id"] {
+			t.Errorf("uma is offered %v", listed)
+		}
+		if a := u.do("POST", exceptions, map[string]any{"destination": hidden}); a.status != 400 || a.code() != "forward_target_invalid" {
+			t.Errorf("an exception to Support's ring group: %d %s", a.status, a.raw)
+		}
+		rule := func(to map[string]any) map[string]any {
+			none := map[string]any{"internal": nil, "external": nil}
+			return map[string]any{"profiles": []any{map[string]any{"status": "away", "no_answer_seconds": 0, "ring_devices": true, "ring_mobile": false,
+				"accept_multiple_calls": true, "push": true, "ignore_ring_group_calls": false, "queues": "keep",
+				"forward": map[string]any{"no_answer": map[string]any{"internal": nil, "external": to}, "busy": none, "unregistered": none}}}}
+		}
+		if a := u.do("PATCH", "/api/extensions/"+mine+"/forwarding", rule(hidden)); a.status != 400 || a.code() != "forward_target_invalid" {
+			t.Errorf("a status rule to Support's ring group: %d %s", a.status, a.raw)
+		}
+		u.do("PATCH", "/api/extensions/"+mine+"/forwarding", rule(seen)).want(t, 200, "a rule to her own department's")
+		u.do("POST", exceptions, map[string]any{"destination": seen}).want(t, 201, "an exception to her own department's")
+
+		id := owner.do("POST", exceptions, map[string]any{"destination": hidden}).want(t, 201, "the owner's").data()["id"].(string)
+		owner.do("PATCH", "/api/extensions/"+mine+"/forwarding", rule(hidden)).want(t, 200, "the owner's rule")
+		u.do("PATCH", exceptions+"/"+id, map[string]any{"name": "Evenings", "destination": hidden}).want(t, 200, "uma renames it")
+		u.do("PATCH", "/api/extensions/"+mine+"/forwarding", rule(hidden)).want(t, 200, "uma saves the form")
+	})
+}

@@ -81,6 +81,11 @@ type Config struct {
 	// Wakeable reports whether an offline device may receive a mobile wake.
 	// It must never block the engine.
 	Wakeable func(deviceID string) bool
+	// PushOff reports whether the extension's status now leaves its phone
+	// apps without a push for incoming calls (EXT-14): no app of it is
+	// woken then, whatever brings the call. The emergency service calling
+	// back wakes them all the same. It must never block the engine.
+	PushOff func(extensionID string) bool
 	// Silent reports whether a registered device has not been heard from
 	// lately (a phone app the phone froze): it rings and is offered a wake
 	// as well when Wakeable takes it.
@@ -754,6 +759,14 @@ func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 		// The leg that rings for a move is the move's, not the
 		// application's.
 		c.moveEvent(leg, ev)
+		if !c.ended && c.dirty {
+			c.save()
+		}
+		return
+	}
+	if c.adding != nil && c.adding.owns(leg) {
+		// So is the leg that rings to join the call.
+		c.addEvent(leg)
 		if !c.ended && c.dirty {
 			c.save()
 		}

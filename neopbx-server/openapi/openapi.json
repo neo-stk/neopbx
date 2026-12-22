@@ -4767,7 +4767,7 @@
           "parking"
         ],
         "summary": "Park a call",
-        "description": "Parks the other party of the extension's answered call of two on the slot, or on the first free slot the extension may use. 404 call_not_found when the extension takes no part in the call, 409 park_full when no slot is free, park_not_allowed, call_not_answered, call_has_three_parties, call_held_by_other. 409 asterisk_off while the server runs without Asterisk.",
+        "description": "Parks the other party of the extension's answered call of two on the slot, or on the first free slot the extension may use. 404 call_not_found when the extension takes no part in the call, 409 park_full when no slot is free, park_not_allowed, call_not_answered, call_has_three_parties, call_held_by_other, call_is_emergency for someone else's emergency call. 409 asterisk_off while the server runs without Asterisk.",
         "security": [
           {
             "session": []
@@ -4798,7 +4798,7 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension that acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension that acts; your own when left out. Another extension needs call.control in its department and in the call's."
                   },
                   "slot_id": {
                     "type": "string",
@@ -8590,6 +8590,57 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
+        }
+      }
+    },
+    "/api/me/caller-ids/shown": {
+      "post": {
+        "operationId": "showMyCallerID",
+        "tags": ["me"],
+        "summary": "Say which number my call will show",
+        "description": "Decides as the call would be decided which number an outside call from the signed-in account's own extension to number shows, with caller_id as the chosen number. A choice that is not in GET /api/me/caller-ids counts as none, and the number an outbound rule sets wins over the choice. Changes and keeps nothing. Needs no permission. 400 `number_invalid`; 404 without an extension.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["number"],
+                "additionalProperties": false,
+                "properties": {
+                  "number": { "type": "string", "description": "The number as people dial it." },
+                  "caller_id": { "type": "string", "description": "The number the person chose to show; empty for the usual one." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/ShownCallerID" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
@@ -13570,7 +13621,7 @@
         "operationId": "saveNetworkSettings",
         "tags": ["settings"],
         "summary": "Change the network settings for calls",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Checks the values with Asterisk's configuration writer, saves the ones that changed, then applies Asterisk's configuration and says whether Asterisk needs a restart (POST /api/pbx/restart).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Checks the values with Asterisk's configuration writer, saves the ones that changed, then applies Asterisk's configuration and says whether Asterisk needs a restart (POST /api/pbx/restart). Turning SIP over IPv6 off is refused while a line or bridge in use reaches its provider at an IPv6 address, and the answer names them (409 `sip_ipv6_lines`).",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -18950,6 +19001,421 @@
         }
       }
     },
+    "/api/announcements": {
+      "get": {
+        "operationId": "listAnnouncements",
+        "tags": ["prompts"],
+        "summary": "List the announcements",
+        "description": "The admins' own announcements of the departments prompt.view reaches, by name, with their recordings and what plays them.",
+        "x-permission": "prompt.view",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/AnnouncementPage" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "operationId": "createAnnouncement",
+        "tags": ["prompts"],
+        "summary": "Add an announcement",
+        "description": "It plays once it has a recording. 400 `announcement_name_invalid`, 409 `announcement_name_taken`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string" },
+                  "department_id": { "type": "string", "description": "Its department; the default department when left out." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/announcements/{id}": {
+      "get": {
+        "operationId": "getAnnouncement",
+        "tags": ["prompts"],
+        "summary": "An announcement",
+        "description": "",
+        "x-permission": "prompt.view",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "patch": {
+        "operationId": "renameAnnouncement",
+        "tags": ["prompts"],
+        "summary": "Rename an announcement",
+        "description": "What plays it keeps it. 400 `announcement_name_invalid`, 409 `announcement_name_taken`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAnnouncement",
+        "tags": ["prompts"],
+        "summary": "Delete an announcement with its recordings",
+        "description": "409 `announcement_in_use` while a queue, an IVR menu, a published call flow or a holiday plays it.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/announcements/{id}/recordings/{language}": {
+      "get": {
+        "operationId": "getAnnouncementRecording",
+        "tags": ["prompts"],
+        "summary": "Listen to a recording of an announcement",
+        "description": "404 `announcement_recording_not_found`.",
+        "x-permission": "prompt.view",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          },
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "A language of two letters, or default for the recording of every language without one of its own."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recording as 16 kHz mono WAV.",
+            "content": {
+              "audio/wav": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "put": {
+        "operationId": "uploadAnnouncementRecording",
+        "tags": ["prompts"],
+        "summary": "Upload a recording of an announcement",
+        "description": "The form field file, WAV or MP3, becomes the announcement's recording in the language, converted like a prompt: trimmed, levelled and written in every format Asterisk plays. An earlier one is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`, `announcement_language_invalid`; 413 `prompt_upload_too_large`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          },
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "A language of two letters, or default for the recording of every language without one of its own."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A WAV or MP3 file, up to 20 MiB and 10 minutes."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAnnouncementRecording",
+        "tags": ["prompts"],
+        "summary": "Remove a recording of an announcement",
+        "description": "Callers of the language hear the recording for every language then. 404 `announcement_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The announcement's id."
+          },
+          {
+            "name": "language",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "A language of two letters, or default for the recording of every language without one of its own."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Announcement" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/prompts": {
       "get": {
         "operationId": "listPrompts",
@@ -19848,7 +20314,8 @@
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
-                  "ring_seconds": { "type": "integer" }
+                  "ring_seconds": { "type": "integer" },
+                  "hide_in_phonebook": { "type": "boolean" }
                 }
               }
             }
@@ -19921,7 +20388,8 @@
                         "emergency_caller_id": { "type": "string" },
                         "outbound_calls": { "type": "string" },
                         "show_number": { "type": "string" },
-                        "ring_seconds": { "type": "integer" }
+                        "ring_seconds": { "type": "integer" },
+                        "hide_in_phonebook": { "type": "boolean" }
                       }
                     }
                   }
@@ -20047,7 +20515,8 @@
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
-                  "ring_seconds": { "type": "integer" }
+                  "ring_seconds": { "type": "integer" },
+                  "hide_in_phonebook": { "type": "boolean" }
                 }
               }
             }
@@ -20630,7 +21099,7 @@
           "presence"
         ],
         "summary": "List the presence of extensions",
-        "description": "By number: the extensions of one's departments, of those presence.view reaches, and outside multi-company mode of the published departments and those shared with one's departments. A scoped token without presence.view sees none.",
+        "description": "By number: the extensions of one's departments, of those presence.view reaches, and outside multi-company mode of the published departments and those shared with one's departments. A scoped token without presence.view sees none. An extension with hide_in_phonebook is listed for its own person only.",
         "security": [
           {
             "session": []
@@ -21738,7 +22207,8 @@
                   "numbers": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "New trunks only: E.164 numbers that become DIDs."
+                    "maxItems": 1000,
+                    "description": "E.164 numbers that become DIDs, at most 1000 (400 `too_many_dids`). Numbers on a trunk already or given twice refuse the whole request, and the answer names all of them (409 `did_taken`)."
                   },
                   "department_id": { "type": "string", "description": "New trunks only: the DIDs' department." }
                 }
@@ -25854,7 +26324,7 @@
         "operationId": "hangUpCall",
         "tags": ["calls"],
         "summary": "End a live call",
-        "description": "One's own calls, or any call of a department where call.control is held. The person a call rings for and who is not on it yet declines it: their phones stop ringing and the call goes on (audit call.declined).",
+        "description": "One's own calls, or any call of a department where call.control is held. An emergency call is ended only by the people on it: 409 emergency_call_not_yours for anyone else. The person a call rings for and who is not on it yet declines it: their phones stop ringing and the call goes on (audit call.declined).",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -25887,6 +26357,7 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -25929,7 +26400,7 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   }
                 }
               }
@@ -26024,7 +26495,7 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   }
                 }
               }
@@ -26119,7 +26590,7 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   },
                   "number": {
                     "type": "string",
@@ -26313,11 +26784,207 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   },
                   "call_id": {
                     "type": "string",
                     "description": "The extension's other call."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/calls/{id}/add": {
+      "post": {
+        "operationId": "addToCall",
+        "tags": [
+          "calls"
+        ],
+        "summary": "Add a person or an outside number to a call",
+        "description": "Rings the number and joins it to the answered call of two once it answers; the two go on talking meanwhile. The number is dialled with the extension's rights and call limits. A person's devices ring as their status says and for the transfer ring time; their forwarding and voicemail take no part. The call's `adding` says who rings, and for ten seconds why nobody joined. 409 `call_has_three_parties`, `party_being_added`, `number_not_addable` (a menu, a queue, someone in the call), `emergency_not_addable`, `person_not_reachable`, `transfer_refused`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The call's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "number"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "extension_id": {
+                    "type": "string",
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
+                  },
+                  "number": {
+                    "type": "string",
+                    "description": "An extension or an outside number, as the extension would dial it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/calls/{id}/add/cancel": {
+      "post": {
+        "operationId": "cancelAddToCall",
+        "tags": [
+          "calls"
+        ],
+        "summary": "Stop adding someone to a call",
+        "description": "The phone of the person being added stops ringing and the call goes on as it was. 409 `nobody_being_added`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The call's id."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "extension_id": {
+                    "type": "string",
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   }
                 }
               }
@@ -26821,6 +27488,9 @@
                     "items": {
                       "$ref": "#/components/schemas/StatusProfile"
                     }
+                  },
+                  "office_hours": {
+                    "$ref": "#/components/schemas/HoursStatuses"
                   }
                 }
               }
@@ -26869,6 +27539,78 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
+        }
+      }
+    },
+    "/api/extensions/{id}/forwarding/targets": {
+      "get": {
+        "operationId": "listForwardTargets",
+        "tags": ["statuses"],
+        "summary": "List the places a forward can go to",
+        "description": "The queues, ring groups, IVR menus, call flows, fax boxes and other numbers of the phone system a rule or an exception of the extension may name, for whoever may change them. A person sees those of the departments their directory shows, in multi-company mode the extension's company.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The extension's id."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Only this kind."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Part of the number or the name."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer" },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/DestinationOptionPage" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
@@ -26986,10 +27728,14 @@
                     "type": "string"
                   },
                   "hours": {
-                    "$ref": "#/components/schemas/ForwardHours"
+                    "$ref": "#/components/schemas/ForwardHoursInput"
                   },
                   "destination": {
                     "$ref": "#/components/schemas/ForwardTarget"
+                  },
+                  "rebound": {
+                    "type": "boolean",
+                    "description": "The extension rings when nobody answers at the destination."
                   }
                 }
               }
@@ -27100,10 +27846,14 @@
                     "type": "string"
                   },
                   "hours": {
-                    "$ref": "#/components/schemas/ForwardHours"
+                    "$ref": "#/components/schemas/ForwardHoursInput"
                   },
                   "destination": {
                     "$ref": "#/components/schemas/ForwardTarget"
+                  },
+                  "rebound": {
+                    "type": "boolean",
+                    "description": "The extension rings when nobody answers at the destination."
                   }
                 }
               }
@@ -29043,7 +29793,7 @@
                   "holidays": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/ScheduleHoliday"
+                      "$ref": "#/components/schemas/ScheduleHolidayInput"
                     }
                   },
                   "holiday_sets": {
@@ -29235,7 +29985,7 @@
                   "holidays": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/ScheduleHoliday"
+                      "$ref": "#/components/schemas/ScheduleHolidayInput"
                     }
                   },
                   "holiday_sets": {
@@ -29908,6 +30658,10 @@
                     "type": "string",
                     "description": "The language for callers no rule and no key gave one; empty takes the department's."
                   },
+                  "prompt_set_id": {
+                    "type": "string",
+                    "description": "The prompt set the menu speaks with; empty takes the sound packs."
+                  },
                   "greetings": {
                     "type": "array",
                     "items": {
@@ -30163,6 +30917,10 @@
                   "language": {
                     "type": "string",
                     "description": "The language for callers no rule and no key gave one; empty takes the department's."
+                  },
+                  "prompt_set_id": {
+                    "type": "string",
+                    "description": "The prompt set the menu speaks with; empty takes the sound packs."
                   },
                   "greetings": {
                     "type": "array",
@@ -30440,7 +31198,7 @@
           "ivr"
         ],
         "summary": "Upload the recording of a greeting",
-        "description": "A WAV file of 8- or 16-bit PCM, mono or stereo, 8 to 48 kHz, up to 50 MB and 10 minutes, as the form field file. It is kept as 16-bit mono WAV at 8 kHz and plays instead of the prompts.",
+        "description": "A WAV or MP3 file, up to 50 MB and 10 minutes, as the form field file. It is kept as 16-bit mono WAV at 8 kHz and plays instead of the prompts.",
         "x-permission": "ivr.edit",
         "security": [
           {
@@ -39685,7 +40443,7 @@
           "phonebook"
         ],
         "summary": "List phonebook entries",
-        "description": "By name: the signed-in account's own entries and the company entries it sees. A company entry is seen with phonebook.view in its department, and outside multi-company mode by everyone with phonebook.view when its department is published. Needs no permission for the own book.",
+        "description": "In the order of the phonebook settings: the signed-in account's own entries and the company entries it sees. A company entry is seen with phonebook.view in its department, and outside multi-company mode by everyone with phonebook.view when its department is published. Needs no permission for the own book.",
         "security": [
           {
             "session": []
@@ -39716,6 +40474,15 @@
               "type": "string"
             },
             "description": "Part of a name, the company, the mail address, or digits of a number as people type them (030 2312)."
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only the company entries of this department."
           },
           {
             "name": "limit",
@@ -39838,6 +40605,154 @@
         }
       }
     },
+    "/api/phonebook/delete": {
+      "post": {
+        "operationId": "deletePhonebookEntries",
+        "tags": ["phonebook"],
+        "summary": "Delete several phonebook entries",
+        "description": "All or none: each must be an entry of the own book, or a company entry with phonebook.edit in its department. Writes `phonebook.entry_deleted` for each. 400 `phonebook_ids_invalid` for an empty list or more than 500; 404 `phonebook_entry_not_found` when the account does not see one of them.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["ids"],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": { "type": "array", "items": { "type": "string" }, "description": "1 to 500 ids." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["deleted"],
+                      "additionalProperties": false,
+                      "properties": { "deleted": { "type": "integer" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/phonebook/settings": {
+      "get": {
+        "operationId": "getPhonebookSettings",
+        "tags": ["phonebook"],
+        "summary": "Show the phonebook settings",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/PhonebookSettings" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "patch": {
+        "operationId": "updatePhonebookSettings",
+        "tags": ["phonebook"],
+        "summary": "Change the phonebook settings",
+        "description": "Only the members given change. Writes `phonebook.settings_updated`. 400 `phonebook_match_digits_invalid`, `phonebook_sort_invalid`.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "match_digits": { "type": "integer", "description": "0, or 5 to 15." },
+                  "sort": { "type": "string", "enum": ["last_name", "first_name", "company"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/PhonebookSettings" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/phonebook/lookup": {
       "get": {
         "operationId": "lookupPhonebookNumber",
@@ -39845,7 +40760,7 @@
           "phonebook"
         ],
         "summary": "Look up who a number belongs to",
-        "description": "The other party must match one of the account's live calls or a call that ended in the last 24 hours. An unrelated number answers 404 call_not_found. An internal number names its extension when the account sees the extension's department in directories. Any other number is read as people dial it, turned into E.164 and looked up in the account's own book first, then in the company book, then at the lookup providers of the account's extension department (they have four seconds; `providers=off` skips them). Nothing found answers with an empty source. 400 `phonebook_number_invalid`; 403 `token_not_for_self` for a scoped API token, which does not act for the account's own extension (#2558).",
+        "description": "The other party must match one of the account's live calls or a call that ended in the last 24 hours. An unrelated number answers 404 call_not_found. An internal number names its extension when the account sees the extension's department in directories. Any other number is read as people dial it, turned into E.164 and looked up in the account's own book first, then in the company book, then in both by its last digits when the phonebook settings say so, then at the lookup providers of the account's extension department (they have four seconds; `providers=off` skips them). Nothing found answers with an empty source. 400 `phonebook_number_invalid`; 403 `token_not_for_self` for a scoped API token, which does not act for the account's own extension (#2558).",
         "security": [
           {
             "session": []
@@ -41878,6 +42793,9 @@
                         },
                         "ring_seconds": {
                           "type": "integer"
+                        },
+                        "hide_in_phonebook": {
+                          "type": "boolean"
                         }
                       }
                     }
@@ -41933,7 +42851,7 @@
           "extensions"
         ],
         "summary": "Change several extensions at once",
-        "description": "Changes the department, whether they are on, the outside calls, whether they show their number and the ring time of up to 500 extensions, as PATCH /api/extensions/{id} does for one. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited as `extension.updated`. 400 `bulk_no_change`, `bulk_size`.",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`.",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -41991,6 +42909,47 @@
                   "ring_seconds": {
                     "type": "integer",
                     "description": "0 to 600; 0 for the server's default."
+                  },
+                  "hide_in_phonebook": {
+                    "type": "boolean"
+                  },
+                  "forwarding": {
+                    "type": "object",
+                    "required": ["status"],
+                    "additionalProperties": false,
+                    "description": "What one status does with calls. Members left out stay as each extension has them.",
+                    "properties": {
+                      "status": { "type": "string", "enum": ["available", "away", "dnd", "custom_1", "custom_2"] },
+                      "no_answer_seconds": { "type": "integer", "description": "5 to 600; 0 takes the extension's ring time." },
+                      "ring_devices": { "type": "boolean" },
+                      "ring_mobile": { "type": "boolean" },
+                      "accept_multiple_calls": { "type": "boolean" },
+                      "push": { "type": "boolean" },
+                      "ignore_ring_group_calls": { "type": "boolean" },
+                      "queues": { "type": "string", "enum": ["keep", "log_in", "log_out"] },
+                      "forward": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "no_answer": { "$ref": "#/components/schemas/BulkForwardRule" },
+                          "busy": { "$ref": "#/components/schemas/BulkForwardRule" },
+                          "unregistered": { "$ref": "#/components/schemas/BulkForwardRule" }
+                        }
+                      }
+                    }
+                  },
+                  "greeting": {
+                    "type": "object",
+                    "required": ["kind"],
+                    "additionalProperties": false,
+                    "description": "The voicemail greeting every extension gets.",
+                    "properties": {
+                      "kind": { "type": "string", "enum": ["unavailable", "busy"] },
+                      "from_extension_id": {
+                        "type": "string",
+                        "description": "The extension whose greeting is copied; empty for the default prompt. It needs voicemail.view in that extension's department."
+                      }
+                    }
                   }
                 }
               }
@@ -42782,7 +43741,7 @@
         "operationId": "sendCallDTMF",
         "tags": ["calls"],
         "summary": "Send DTMF into a call",
-        "description": "The other parties of an answered call hear the digits, as when the extension's phone sends them. One's own extension, or another with call.control in its department. 400 dtmf_invalid (0-9, A-D, * and #, at most 40); 409 call_party_not_found, call_not_answered.",
+        "description": "The other parties of an answered call hear the digits, as when the extension's phone sends them. One's own extension, or another with call.control in its department and in the call's. 400 dtmf_invalid (0-9, A-D, * and #, at most 40); 409 call_party_not_found, call_not_answered, call_is_emergency for someone else's emergency call.",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           {
@@ -44680,7 +45639,7 @@
           "calls"
         ],
         "summary": "Start, pause, resume or stop a call's recording",
-        "description": "A party controls it as its rules allow; someone else needs call.control in the call's department. A start plays the announcement the rules ask for first. 403 recording_not_allowed; 409 recording_not_running, recording_already_running, recording_announcing, recording_storage_full.",
+        "description": "A party controls it as its rules allow; someone else needs call.control in the call's department. A start plays the announcement the rules ask for first. 403 recording_not_allowed; 409 recording_not_running, recording_already_running, recording_announcing, recording_storage_full, call_is_emergency for someone else's emergency call.",
         "security": [
           {
             "session": []
@@ -59198,7 +60157,7 @@
           "chat"
         ],
         "summary": "List the people one may chat with",
-        "description": "Active accounts in the departments the account reaches (its own, those presence.view reaches, and published ones outside multi-company mode), without itself.",
+        "description": "Active accounts in the departments the account reaches (its own, those presence.view reaches, and published ones outside multi-company mode), without itself and without people whose extension has hide_in_phonebook.",
         "security": [
           {
             "session": []
@@ -74285,6 +75244,75 @@
         },
         "unevaluatedProperties": false
       },
+      "Announcement": {
+        "type": "object",
+        "required": ["id", "key", "name", "department_id", "recordings", "created_at", "updated_at", "uses"],
+        "additionalProperties": false,
+        "description": "An announcement an admin recorded, picked by name wherever a prompt is picked.",
+        "properties": {
+          "id": { "type": "string", "description": "An id: digits as text." },
+          "key": { "type": "string", "description": "How a queue, an IVR menu, a call flow or a holiday names it, where it names a prompt: announcement.<id>." },
+          "name": { "type": "string" },
+          "department_id": { "type": "string", "description": "An id: digits as text." },
+          "recordings": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AnnouncementRecording" }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "uses": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AnnouncementUse" }
+          }
+        }
+      },
+      "AnnouncementPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/Announcement" }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "AnnouncementRecording": {
+        "type": "object",
+        "required": ["language", "original_name", "original_type", "original_bytes", "duration_ms", "uploaded_at"],
+        "additionalProperties": false,
+        "properties": {
+          "language": { "type": "string", "description": "A language of two letters; empty plays for every language without a recording of its own." },
+          "original_name": { "type": "string" },
+          "original_type": { "type": "string" },
+          "original_bytes": { "type": "integer" },
+          "duration_ms": { "type": "integer" },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          }
+        }
+      },
+      "AnnouncementUse": {
+        "type": "object",
+        "required": ["kind", "id", "name", "department_id"],
+        "additionalProperties": false,
+        "description": "A record that plays the announcement. One of a department the account does not see has no id and no name.",
+        "properties": {
+          "kind": { "type": "string", "enum": ["queue", "ivr_menu", "call_flow", "schedule"] },
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "department_id": { "type": "string" }
+        }
+      },
       "PromptSet": {
         "type": "object",
         "required": ["id", "name", "department_id", "is_default", "recordings", "created_at", "updated_at"],
@@ -74441,6 +75469,7 @@
           "outbound_calls",
           "show_number",
           "ring_seconds",
+          "hide_in_phonebook",
           "devices",
           "created_at",
           "updated_at"
@@ -74505,6 +75534,10 @@
           "ring_seconds": {
             "type": "integer",
             "description": "How long the devices ring; 0 for the server's default."
+          },
+          "hide_in_phonebook": {
+            "type": "boolean",
+            "description": "The extension is left out of the lists people pick colleagues from: presence, new chats, forwarding a voicemail message and, for people without extension.view, the targets of phone keys. It can be called as before."
           },
           "devices": {
             "type": "integer",
@@ -76361,7 +77394,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "A destination kind (extension, ring_group, queue, ivr_menu, voicemail, external_number, my_mobile, ...), or end (the call ends), refuse (the number refuses the call), hang_up, repeat, back and language (what a menu key does), personal_voicemail (an extension's own box; name is the person's)."
+            "description": "A destination kind (extension, ring_group, queue, ivr_menu, voicemail, external_number, my_mobile, ...), or end (the call ends), refuse (the number refuses the call), hang_up, repeat, back, dial_by_name and language (what a menu key does), personal_voicemail (an extension's own box; name is the person's)."
           },
           "id": {
             "type": "string",
@@ -78483,6 +79516,17 @@
             "type": "string",
             "description": "caller, callee or system once the call ended, empty while it is up."
           },
+          "adding": {
+            "description": "Who rings to join the call (POST /api/calls/{id}/add), or for ten seconds why nobody joined; null otherwise.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallAdding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -78501,6 +79545,20 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "CallAdding": {
+        "type": "object",
+        "required": ["party", "state", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "party": { "$ref": "#/components/schemas/LiveParty" },
+          "state": { "type": "string", "enum": ["ringing", "failed"] },
+          "reason": {
+            "type": "string",
+            "enum": ["", "no_answer", "busy", "declined", "unavailable", "failed"],
+            "description": "Why nobody joined, once state is failed; empty while it rings."
           }
         }
       },
@@ -78573,6 +79631,15 @@
           }
         },
         "description": "Where one condition sends internal and external callers."
+      },
+      "BulkForwardRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "internal": { "oneOf": [{ "$ref": "#/components/schemas/ForwardTarget" }, { "type": "null" }] },
+          "external": { "oneOf": [{ "$ref": "#/components/schemas/ForwardTarget" }, { "type": "null" }] }
+        },
+        "description": "Where one condition sends internal and external callers; null forwards nowhere, a member left out stays. voicemail with an empty id is each extension's own mailbox."
       },
       "ForwardRules": {
         "type": "object",
@@ -78777,6 +79844,8 @@
           "custom_1_name",
           "custom_2_name",
           "profiles",
+          "office_hours",
+          "has_office_hours",
           "updated_at"
         ],
         "additionalProperties": false,
@@ -78811,11 +79880,70 @@
               "$ref": "#/components/schemas/StatusProfile"
             },
             "description": "One per status, in the order available, away, dnd, custom_1, custom_2."
+          },
+          "office_hours": {
+            "$ref": "#/components/schemas/HoursStatuses"
+          },
+          "has_office_hours": {
+            "type": "boolean",
+            "description": "The extension's department has office hours of its own, which exceptions and the status can follow."
           }
         },
         "description": "The forwarding settings of an extension."
       },
+      "HoursStatuses": {
+        "type": "object",
+        "required": ["enabled", "open", "closed", "break"],
+        "additionalProperties": false,
+        "description": "The statuses the office hours of the extension's department set when they change. A status somebody sets holds until the next change, one that ends at a time until then.",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "open": { "type": "string", "enum": ["available", "away", "dnd", "custom_1", "custom_2"] },
+          "closed": { "type": "string", "enum": ["available", "away", "dnd", "custom_1", "custom_2"] },
+          "break": { "type": "string", "enum": ["available", "away", "dnd", "custom_1", "custom_2"] }
+        }
+      },
       "ForwardHours": {
+        "type": "object",
+        "required": [
+          "days",
+          "from",
+          "to",
+          "when",
+          "skip_holidays"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "description": "ISO weekdays (1 Monday); empty for every day."
+          },
+          "from": {
+            "type": "string",
+            "description": "HH:MM; empty with to for the whole day."
+          },
+          "to": {
+            "type": "string",
+            "description": "HH:MM; before from runs past midnight."
+          },
+          "when": {
+            "type": "string",
+            "enum": ["", "office_hours", "out_of_office", "break", "holiday"],
+            "description": "The office hours of the extension's department instead of days and times; out_of_office is outside them and on holidays. Empty for the days and times."
+          },
+          "skip_holidays": {
+            "type": "boolean",
+            "description": "The days and times leave out the holidays of those office hours."
+          }
+        },
+        "description": "Days and times, in the zone of the extension's department."
+      },
+      "ForwardHoursInput": {
         "type": "object",
         "required": [
           "days",
@@ -78840,6 +79968,15 @@
           "to": {
             "type": "string",
             "description": "HH:MM; before from runs past midnight."
+          },
+          "when": {
+            "type": "string",
+            "enum": ["", "office_hours", "out_of_office", "break", "holiday"],
+            "description": "The office hours of the extension's department instead of days and times; out_of_office is outside them and on holidays. Empty for the days and times. A change that leaves it out keeps it, unless it sends days or times."
+          },
+          "skip_holidays": {
+            "type": "boolean",
+            "description": "The days and times leave out the holidays of those office hours."
           }
         },
         "description": "Days and times, in the zone of the extension's department."
@@ -78855,6 +79992,7 @@
           "did",
           "hours",
           "destination",
+          "rebound",
           "created_at",
           "updated_at"
         ],
@@ -78887,6 +80025,10 @@
           },
           "destination": {
             "$ref": "#/components/schemas/ForwardTarget"
+          },
+          "rebound": {
+            "type": "boolean",
+            "description": "The extension rings when nobody answers at the destination."
           },
           "created_at": {
             "type": "string",
@@ -79355,6 +80497,40 @@
           "name",
           "date",
           "end_date",
+          "yearly",
+          "prompt"
+        ],
+        "additionalProperties": false,
+        "description": "A day or a run of days the schedule is closed.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "YYYY-MM-DD."
+          },
+          "end_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD of the last day; empty for one day."
+          },
+          "yearly": {
+            "type": "boolean",
+            "description": "Comes back on the same month and day every year."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "What an IVR menu plays on the holiday before the call goes on: an announcement's key or a prompt; empty plays nothing."
+          }
+        }
+      },
+      "ScheduleHolidayInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "date",
+          "end_date",
           "yearly"
         ],
         "additionalProperties": false,
@@ -79375,6 +80551,10 @@
           "yearly": {
             "type": "boolean",
             "description": "Comes back on the same month and day every year."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "What an IVR menu plays on the holiday before the call goes on: an announcement's key or a prompt; empty plays nothing."
           }
         }
       },
@@ -79807,7 +80987,8 @@
               "repeat",
               "end_call",
               "back",
-              "language"
+              "language",
+              "dial_by_name"
             ]
           },
           "destination": {
@@ -79881,6 +81062,7 @@
           "department_id",
           "name",
           "language",
+          "prompt_set_id",
           "greetings",
           "options",
           "language_rules",
@@ -79917,6 +81099,10 @@
           "language": {
             "type": "string",
             "description": "The language for callers no rule and no key gave one; empty takes the department's."
+          },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the menu speaks with; empty takes the sound packs."
           },
           "greetings": {
             "type": "array",
@@ -80072,7 +81258,8 @@
               "repeat",
               "end_call",
               "back",
-              "language"
+              "language",
+              "dial_by_name"
             ]
           },
           "destination": {
@@ -81500,6 +82687,7 @@
               "phone_config_not_loaded",
               "site_emergency_line",
               "asterisk_outdated",
+              "opus_missing",
               "emergency_line_caller_id",
               "plain_http_open",
               "devices_without_tls",
@@ -82750,6 +83938,22 @@
           }
         }
       },
+      "PhonebookSettings": {
+        "type": "object",
+        "required": ["match_digits", "sort"],
+        "additionalProperties": false,
+        "properties": {
+          "match_digits": {
+            "type": "integer",
+            "description": "How many last digits of a caller's number name an entry when no entry has the whole number; 0 takes the whole number only. Different numbers that end in the same digits name nobody."
+          },
+          "sort": {
+            "type": "string",
+            "enum": ["last_name", "first_name", "company"],
+            "description": "The order of the lists."
+          }
+        }
+      },
       "PhonebookImport": {
         "type": "object",
         "required": [
@@ -83989,6 +85193,8 @@
                 "direct_dial",
                 "language_rule",
                 "greeting",
+                "by_name",
+                "prompt_set",
                 "back"
               ]
             },
@@ -97910,6 +99116,21 @@
         },
         "description": "The standby server's settings and state."
       },
+      "ShownCallerID": {
+        "type": "object",
+        "required": ["number", "set_by_rule"],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "E.164. Empty for an internal or emergency number, a help line, a hidden call, one over a bridge and one that is refused."
+          },
+          "set_by_rule": {
+            "type": "boolean",
+            "description": "The outbound rule of the number sets what is shown, so the choice changes nothing."
+          }
+        }
+      },
       "MyCallerIDs": {
         "type": "object",
         "required": [
@@ -98695,7 +99916,8 @@
           "recording",
           "may_control",
           "may_listen",
-          "may_park"
+          "may_park",
+          "control_extension_ids"
         ],
         "additionalProperties": false,
         "properties": {
@@ -98814,6 +100036,24 @@
           },
           "may_park": {
             "type": "boolean"
+          },
+          "control_extension_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The extensions on the answered call you may hold, resume, transfer, merge and add for (extension_id of those routes), your own first."
+          },
+          "adding": {
+            "description": "Who rings to join the call (POST /api/calls/{id}/add), or for ten seconds why nobody joined; null otherwise.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallAdding"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "type": "string",

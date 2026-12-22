@@ -52,10 +52,36 @@ Each extension has a profile per status; a status without one has the defaults o
 | `ring_devices` | Ring the extension's devices; off sends every call to the no-answer rule at once. Do not disturb never rings them | on, off for `dnd` |
 | `ring_mobile` | Ring the mobile number together with the devices; a queue that rings mobiles does too ([queues.md](queues.md)) | off |
 | `accept_multiple_calls` | Ring while the extension is on a call (call waiting); off takes the busy rule | on, off for `dnd` |
-| `push` | The apps get a push for incoming calls | on, off for `dnd` |
+| `push` | A call wakes the sleeping phone app and reaches browsers without an open tab (below) | on, off for `dnd` |
 | `ignore_ring_group_calls` | Ring groups leave the extension out (do not disturb always does) | off |
 | `queues` | What a change to this status does to queue logins: `keep`, `log_in`, `log_out` (see below) | `keep`, `log_out` for `away` and `dnd` |
 | `forward` | The rules: `no_answer`, `busy`, `unregistered`, each with a target for `internal` and for `external` callers | none |
+
+With `push` off a call leaves the person's sleeping phone app and closed browsers out, whether it
+comes to the person, to a ring group or to a queue; devices that are connected ring as before. The
+call engine asks `forwarding.PushOff` before it offers a device a wake (`engine.Config.PushOff`), and
+the browser pushes ask the same (`webpush.Notifier.SetPushOff`). A call that may be the emergency
+service calling back is never kept away (next section).
+
+### A call-back after an emergency call
+
+For 60 minutes after an emergency call, an outside call to its department may be the emergency
+service calling back (`engine.Call.MayBeCallBack`, the rule of the longest incoming call, #2581).
+When the emergency call showed the server's emergency number or a line's main number, every outside
+call to anyone counts. The time runs from the end of the emergency call, and a call that came in
+within it stays a call-back however long it waits or whoever it is handed to, also joined into
+another call, until its outside caller leaves: what goes on without them is an ordinary call.
+
+Such a call rings every device of the person, whatever they set: do not disturb, a status that rings
+no device, push off, no second call and the exceptions do not hold it back, as an extension's call,
+as a member of a ring group ([ring-groups.md](ring-groups.md)) and as a person someone adds to the
+call ([transfers.md](transfers.md)). A ring group still passes a member who is in a call. The mobile
+number follows the status as ever. After the ring time the no-answer rule takes the call as any other.
+
+The catch: nobody can tell the emergency service from any other caller, so for that hour every
+outside call to the department, or to everyone, rings through do not disturb. Calls between
+colleagues do not. Queues keep to their agents' log-ins: do not disturb logs an agent out by default,
+and a logged-out agent is not rung for a call-back either ([queues.md](queues.md)).
 
 A target is a destination `{kind, id}`. The kinds are those of `calling.Kinds` (now `extension`),
 and three this part adds:
@@ -86,6 +112,30 @@ one; `anonymous`, `*`, or digits with a `*` at the start or the end, in any form
 call came in on (or empty), and the time lies in its `hours` (ISO weekdays, `from` and `to` as
 `HH:MM`, in the zone of the extension's department; `to` before `from` runs past midnight).
 
+Instead of days and times an exception can follow the office hours of the extension's department (the
+schedule marked as the department's own): `hours.when` is `office_hours`, `out_of_office` (outside them
+and on holidays), `break` or `holiday`. With `hours.skip_holidays` days and times leave the holidays of
+those office hours out. Both need office hours of the department (`department_hours_missing`); when they
+are gone later, an exception that follows them takes no call.
+
+With `rebound` the extension rings when nobody answers where the exception sent the call: by its status
+and rules of then, past the exceptions, and before voicemail. When the one it went to sent it on with a
+rebound too, their extension rings first. A person who answers, a transfer and a parked call
+end it.
+
+A destination is any place of the phone system: `GET /api/extensions/{id}/forwarding/targets` lists the
+queues, ring groups, IVR menus, call flows, fax boxes and other numbers for whoever may change the
+extension's rules. A rule that newly names one the list does not offer is refused
+(`forward_target_invalid`); one the rules had already stays.
+
+### The status by office hours
+
+`office_hours` of the forwarding settings changes the status with the department's office hours: `open`
+when they begin, `break` for a break, `closed` when they end and on holidays (`enabled`; by default
+available, away and do not disturb). The job sets a status only when the state of the hours changes, so
+one set by hand holds until the next change. A temporary status holds until its end, and the status of
+the hours follows. `NEOPBX_STATUS_SCHEDULE=off` stops this too.
+
 ### The status schedule
 
 An entry changes the extension's status at a time of the week, in the zone of the department (the
@@ -99,8 +149,11 @@ still end. The test stack sets it, so a run gives the same answers at every hour
 call reaches an extension (a dialled number, a DID, an inbound rule, a trunk's default, another
 forward) rings it by its status:
 
+A call that may be the emergency service calling back skips steps 1 and 3 and rings the devices in step 4
+whatever the status says.
+
 1. The exceptions, in order. The first that matches forwards the call (segment `forward`, result
-   `exception`).
+   `exception`); with `rebound` the call comes back when nobody answers there.
 2. The status now (a temporary status that ended counts as its successor) and its profile.
 3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule.
 4. The devices that are online ring for the status's time, and the mobile with them when
@@ -208,6 +261,7 @@ dial-codes set`.
 | `PUT /api/extensions/{id}/status` | own extension; else status.edit or extension.edit in its department |
 | `GET /api/extensions/{id}/forwarding`, `.../forwarding/exceptions`, `.../status-schedule` | own extension; else status.edit, extension.view or extension.edit |
 | `PATCH /api/extensions/{id}/forwarding`, `POST`, `PATCH`, `DELETE` of exceptions and schedule entries | own extension; else status.edit or extension.edit |
+| `GET /api/extensions/{id}/forwarding/targets` | own extension; else status.edit or extension.edit; the departments the account's directory shows, in multi-company mode the extension's |
 | `GET /api/feature-codes`, `GET /api/status-settings` | any signed-in account |
 | `PATCH /api/feature-codes/{id}`, `PATCH /api/status-settings` | server.config; a browser session needs a step-up first, an API token does not (#370) |
 
@@ -222,7 +276,7 @@ An extension the account may not see answers 404; one it sees but may not change
 change writes an audit entry: `extension.status_changed`, `extension.forwarding_updated`,
 `extension.forward_exception_created`, `_updated`, `_deleted`,
 `extension.status_schedule_created`, `_deleted`, `settings.feature_code_updated`,
-`settings.status_names_updated`. A change by dial code, schedule or expiry is written by the system
+`settings.status_names_updated`. A change by dial code, schedule, office hours or expiry is written by the system
 with `by` in its details.
 
 The command line has the groups `statuses`, `forwarding` and `dial-codes`:
@@ -250,10 +304,7 @@ neopbx dial-codes set 3 --code "*78"
 - **Ring groups** ask `State.IgnoresRingGroups(now)` before they ring a member.
 - **Queues** read `Profile.Queues` of the new status on `extension_status_changed` and log the agent
   in or out.
-- **Apps** read `Profile.Push` before they send a push.
 - **Voicemail** registers its destination kind; it is then a target of rules and exceptions at once.
-- **Office hours** add hours that follow the department (exceptions and the schedule have their own
-  days and times now).
 
 ## Tests
 
@@ -261,7 +312,7 @@ neopbx dial-codes set 3 --code "*78"
 cd neopbx-server
 go test ./forwarding ./engine
 go test -run TestStatusAndForwarding ./console/
-go test -tags calls -run 'TestNoAnswerForwards|TestDoNotDisturbForwards|TestMyMobileRings|TestStatusDialCode' ./calls/
+go test -tags calls -run 'TestNoAnswerForwards|TestDoNotDisturbForwards|TestMyMobileRings|TestStatusDialCode|TestAnExceptionByOfficeHours' ./calls/
 cd ../web-ui && npx vitest run tests/unit/forwarding
 NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/forwarding
 ```

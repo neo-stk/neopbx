@@ -151,6 +151,7 @@ The body is the payload:
       "ended_by": "caller",
       "parties": [],
       "held_by": null,
+      "adding": null,
       "kind": "",
       "fax": null
     }
@@ -367,6 +368,7 @@ A call started.
   "ended_by": "",
   "parties": [],
   "held_by": null,
+  "adding": null,
   "kind": "",
   "fax": null
 }
@@ -414,6 +416,7 @@ A call rings at a device.
   "ended_by": "",
   "parties": [],
   "held_by": null,
+  "adding": null,
   "kind": "",
   "fax": null
 }
@@ -483,6 +486,7 @@ A call was answered.
     }
   ],
   "held_by": null,
+  "adding": null,
   "kind": "",
   "fax": null
 }
@@ -559,6 +563,7 @@ A party put a call on hold.
     "number": "",
     "trunk_id": ""
   },
+  "adding": null,
   "kind": "",
   "fax": null
 }
@@ -628,6 +633,7 @@ A call was taken off hold.
     }
   ],
   "held_by": null,
+  "adding": null,
   "kind": "",
   "fax": null
 }
@@ -697,6 +703,7 @@ The parties of a call changed, by a transfer or a merge.
     }
   ],
   "held_by": null,
+  "adding": null,
   "kind": "",
   "fax": null
 }
@@ -749,6 +756,7 @@ A phone transferred a call on its own.
   "ended_by": "caller",
   "parties": [],
   "held_by": null,
+  "adding": null,
   "kind": "",
   "fax": null
 }
@@ -801,6 +809,7 @@ A call ended.
   "ended_by": "caller",
   "parties": [],
   "held_by": null,
+  "adding": null,
   "kind": "",
   "fax": null
 }
@@ -1090,6 +1099,7 @@ A call waits at a route point for an application.
     "ended_by": "",
     "parties": [],
     "held_by": null,
+    "adding": null,
     "kind": "",
     "fax": null
   }

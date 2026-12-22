@@ -2806,7 +2806,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Bitte nicht stören lässt kein Gerät klingeln. Anrufe gehen dorthin, wo die Regeln unten es sagen, oder enden.';
+      'Bitte nicht stören lässt kein Gerät klingeln. Anrufe gehen dorthin, wo die Regeln unten es sagen, oder enden. Bis eine Stunde nach einem Notruf klingeln Anrufe von außen trotzdem, weil die Leitstelle zurückrufen könnte.';
 
   @override
   String get forwardingDuration => 'Wie lange';

@@ -73,7 +73,7 @@ is about.
 | `call.move` | `move` | the person whose call moves, and `call.view` in the call's department ([own-devices.md](own-devices.md)) |
 | `device.registration` | `device` | `device.view` in the device's department, and the owner of its extension |
 | `trunk.state`, `trunk.calls`, `trunk.testing` | `trunk` | `trunk.view` in a department the trunk is assigned to, as `GET /api/trunks` lists it; a trunk without departments only for system roles |
-| `extension.presence` | `extension` | whoever sees the extension in `GET /api/presence` ([presence.md](presence.md#who-may-see-whom)), and its owner |
+| `extension.presence` | `extension` | whoever sees the extension in `GET /api/presence` ([presence.md](presence.md#who-may-see-whom)), and its owner; also for an extension hidden in the phonebook, which that list leaves out |
 | `extension.status` | `status` | whoever gets its `extension.presence`, and `extension.view`, `status.edit` or `extension.edit` in its department |
 | `pbx.link` | `link` | everyone signed in |
 | `queue.changed` | `queue` | `queue.view` in the queue's department, the queue's supervisors (full view), and the queue's own agents (only `id`, `waiting`, `logged_in`, `state`) ([supervisor.md](supervisor.md#live-events)) |
@@ -130,6 +130,7 @@ The shape of `GET /api/calls/live` (`LiveCall` in openapi.json):
       {"extension_id": "6", "extension": "301", "name": "Ben Schulz", "device_id": "9", "number": "", "trunk_id": ""}
     ],
     "held_by": null,
+    "adding": null,
     "kind": "voice",
     "fax": null
   }
@@ -138,8 +139,11 @@ The shape of `GET /api/calls/live` (`LiveCall` in openapi.json):
 
 - `state` is `routing`, `ringing`, `talking` or `ended`; `on_hold` is set while a party holds
   the call, from its phone or through the API, and `held_by` names it (`call.held`, `call.resumed`).
-- `call.changed`: the parties changed (`parties`): a transfer, a merge into a call of three, or a
-  party that left a conference ([transfers.md](transfers.md)).
+- `call.changed`: the parties changed (`parties`): a transfer, a merge into a call of three, a
+  person who was added, or a party that left a conference ([transfers.md](transfers.md)).
+- `adding` is set while someone rings to join the call: `party`, `state` `ringing`. When nobody
+  joined, it says so for ten seconds with `state` `failed` and the `reason` (`no_answer`, `busy`,
+  `declined`, `unavailable` or `failed`). Both changes come as `call.changed`.
 - `call.transferred`: Asterisk carried out a phone's transfer itself (a leg without the engine's
   transfer handling), so `call.ended` follows at once.
 - `call.ended` carries `outcome` (as in the call journal), `ended_by` (`caller`, `callee`,

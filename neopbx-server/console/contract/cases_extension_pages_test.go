@@ -63,6 +63,16 @@ func init() {
 			Body: map[string]any{"ids": []string{"{imported}"}, "outbound_calls": "national", "ring_seconds": 30},
 		},
 		contract.Case{
+			Name: "bulk-update-forwarding", Method: "POST", Path: "/api/extensions/bulk/update",
+			Body: map[string]any{"ids": []string{"{imported}"}, "forwarding": map[string]any{"status": "away",
+				"forward": map[string]any{"busy": map[string]any{"internal": map[string]any{"kind": "busy", "id": ""}}}},
+				"greeting": map[string]any{"kind": "unavailable", "from_extension_id": ""}},
+		},
+		contract.Case{
+			Name: "bulk-update-greeting-unknown", Method: "POST", Path: "/api/extensions/bulk/update", Roles: contract.Roles("owner"),
+			Body: map[string]any{"ids": []string{"{imported}"}, "greeting": map[string]any{"kind": "unavailable", "from_extension_id": "999999999"}},
+		},
+		contract.Case{
 			Name: "bulk-update-nothing", Method: "POST", Path: "/api/extensions/bulk/update", Roles: contract.Roles("owner"),
 			Body: map[string]any{"ids": []string{"{imported}"}},
 		},

@@ -636,10 +636,20 @@ abstract interface class SessionRefreshLock {
 /// number that was used is never good again: a waiter that comes late with it
 /// sees a higher one and starts over. A holder touches only its own file.
 ///
-/// A holder renews its file's time while it runs. A waiter takes over when
-/// it saw no renewal for [leaseDuration], or for a fifth of it when the time
-/// is older than [leaseDuration] already. It measures that itself, so a clock
-/// that jumps ends no live lease.
+/// Whether another process still holds the lock is the system's to say: the
+/// holder also has a lock of the system on `refresh_<system>.<n>.alive`,
+/// which ends with its process and stays while that is suspended. So a waiter
+/// takes over from a crashed process at once and from a suspended one never
+/// (#2660). The `.lock` file names the holder's process once that lock is
+/// there. On iOS the app has one process at a time and no such lock: iOS may
+/// end an app that keeps one while suspended. Another process than this one
+/// is gone there.
+///
+/// Between isolates of one process, and where the system gives no lock, the
+/// lease decides: a holder renews its file's time while it runs, and a waiter
+/// takes over when it saw no renewal for [leaseDuration], or for a fifth of
+/// it when the time is older than [leaseDuration] already. It measures that
+/// itself, so a clock that jumps ends no live lease.
 class FileSessionRefreshLock implements SessionRefreshLock {
   FileSessionRefreshLock(
     this._directoryProvider, {
@@ -647,9 +657,14 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     this.acquireTimeout = const Duration(seconds: 35),
     this.pollInterval = const Duration(milliseconds: 25),
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+    bool? oneProcess,
+  }) : _clock = clock ?? DateTime.now,
+       _oneProcess = oneProcess ?? Platform.isIOS;
 
   final Future<String?> Function() _directoryProvider;
+
+  /// Whether the app never has two processes at once (iOS).
+  final bool _oneProcess;
   final Duration leaseDuration;
   final Duration acquireTimeout;
   final Duration pollInterval;
@@ -682,10 +697,12 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     }
     final hash = sha256.convert(utf8.encode(systemId)).toString().substring(0, 24);
     final File held;
+    final RandomAccessFile? alive;
     try {
       final dir = Directory(dirPath);
       if (!dir.existsSync()) await dir.create(recursive: true);
       held = await _acquire(dir, 'refresh_$hash');
+      alive = _showAlive(held);
     } on FileSystemException {
       // Lock directory unavailable (for example read-only test environment):
       // fall back to in-isolate lock only.
@@ -706,6 +723,63 @@ class FileSessionRefreshLock implements SessionRefreshLock {
       } on FileSystemException {
         // Another one took over meanwhile and removed the file.
       }
+      if (alive != null) {
+        try {
+          alive.closeSync();
+        } on FileSystemException {
+          // The lock ends with the process at the latest.
+        }
+        _remove(_aliveOf(held));
+      }
+    }
+  }
+
+  static File _aliveOf(File held) => File('${held.path.substring(0, held.path.length - '.lock'.length)}.alive');
+
+  /// Takes the system's lock that shows this process lives, then names the
+  /// process in [held]. Null, and no name, where the system gives no lock.
+  RandomAccessFile? _showAlive(File held) {
+    RandomAccessFile? alive;
+    try {
+      if (!_oneProcess) {
+        alive = _aliveOf(held).openSync(mode: FileMode.append);
+        alive.lockSync(FileLock.exclusive);
+      }
+      held.writeAsStringSync('$pid', flush: true);
+      _renew(held);
+      return alive;
+    } on FileSystemException {
+      try {
+        alive?.closeSync();
+      } on FileSystemException {
+        // Nothing to give back.
+      }
+      return null;
+    }
+  }
+
+  /// Whether the process that holds [held] is gone; null when the system
+  /// can't say, and the lease decides.
+  bool? _holderGone(File held) {
+    try {
+      final holder = int.tryParse(held.readAsStringSync());
+      // This process's own lock must not be tried: closing the file again
+      // would give it up on Linux, Android and macOS
+      if (holder == null || holder == pid) return null;
+      if (_oneProcess) return true;
+      final file = _aliveOf(held);
+      if (!file.existsSync()) return null;
+      final alive = file.openSync(mode: FileMode.append);
+      try {
+        alive.lockSync(FileLock.exclusive);
+        return true;
+      } on FileSystemException {
+        return false;
+      } finally {
+        alive.closeSync();
+      }
+    } on FileSystemException {
+      return null;
     }
   }
 
@@ -716,12 +790,20 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     (int, DateTime)? seen;
     var unchanged = Duration.zero;
     var lastLook = Duration.zero;
+    // What the system last said of the holder with that number, and when
+    (int, bool?)? holder;
+    var asked = Duration.zero;
     while (true) {
       final top = _highest(dir, name);
       var takeOver = top.free;
       if (!takeOver) {
-        final modified = File('${dir.path}${Platform.pathSeparator}$name.${top.number}.lock').statSync();
+        final held = File('${dir.path}${Platform.pathSeparator}$name.${top.number}.lock');
+        final modified = held.statSync();
         final now = waited.elapsed;
+        if (holder?.$1 != top.number || holder?.$2 == null || now - asked > const Duration(milliseconds: 250)) {
+          holder = (top.number, _holderGone(held));
+          asked = now;
+        }
         if (seen != (top.number, modified.modified)) {
           seen = (top.number, modified.modified);
           unchanged = Duration.zero;
@@ -733,7 +815,8 @@ class FileSessionRefreshLock implements SessionRefreshLock {
         lastLook = now;
         final old = _clock().difference(modified.modified) > leaseDuration;
         takeOver =
-            modified.type != FileSystemEntityType.notFound && unchanged > (old ? leaseDuration ~/ 5 : leaseDuration);
+            modified.type != FileSystemEntityType.notFound &&
+            (holder!.$2 ?? unchanged > (old ? leaseDuration ~/ 5 : leaseDuration));
       }
       if (takeOver) {
         final file = await _take(dir, name, top.number + 1);
@@ -764,7 +847,10 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     }
     _renew(file);
     for (final (path, n, _) in _files(dir, name)) {
-      if (n < number) _remove(File(path));
+      if (n < number) {
+        _remove(File(path));
+        _remove(File('${dir.path}${Platform.pathSeparator}$name.$n.alive'));
+      }
     }
     return file;
   }
@@ -1246,8 +1332,13 @@ class AppSessionManager {
 
     const attemptTimeout = Duration(seconds: 8);
     var clockSkewRetried = false;
+    var late = 0;
 
     while (true) {
+      // The proof counts from before the look at the stored pair: when this
+      // process is suspended after that look and another one renews, the
+      // server refuses the old proof before it looks at the token (#2660).
+      final sentAt = serverNow;
       // Everything up to the request: a failure here sent nothing.
       final AppSessionCredentials? latest;
       try {
@@ -1270,7 +1361,6 @@ class AppSessionManager {
         return latest;
       }
 
-      final sentAt = serverNow;
       final before = note;
       if (before != null) {
         final wait = _resendWait(before);
@@ -1303,6 +1393,12 @@ class AppSessionManager {
       } on Object {
         await giveBack();
         rethrow;
+      }
+      // Suspended or held up since the look at the stored pair: look again
+      if (serverNow.difference(sentAt) > _lookAgainAfter) {
+        await giveBack();
+        if (++late < 3) continue;
+        throw const ApiException(ApiFailure.network, message: 'the renewal was held up', maybeArrived: false);
       }
       final headers = <String, String>{
         'DPoP': proof,
@@ -1378,7 +1474,7 @@ class AppSessionManager {
       if (error.status == 401 &&
           error.code == 'token_invalid' &&
           !clockSkewRetried &&
-          adjustClockIfSkewed(response.headers['date'], sentAt)) {
+          (adjustClockIfSkewed(response.headers['date'], sentAt) || serverNow.difference(sentAt) > _lookAgainAfter)) {
         // The server refused the proof before it looked at the token.
         await giveBack();
         clockSkewRetried = true;
@@ -1434,6 +1530,10 @@ class AppSessionManager {
   /// app adds to it.
   static const proofWindow = Duration(seconds: 60);
   static const proofMargin = Duration(seconds: 10);
+
+  /// How old the look at the stored pair may be when the request goes out:
+  /// less than the refresh lock's lease.
+  static const _lookAgainAfter = Duration(seconds: 20);
 
   /// How long after its last request a noted token may go out again: once
   /// the proof of that request is stale, then doubling from 2 minutes up

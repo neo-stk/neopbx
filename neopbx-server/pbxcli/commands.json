@@ -73,6 +73,10 @@
       "summary": "Desk phones: provisioning, keys, resync and reboot, the fetch log, models and vendors."
     },
     {
+      "name": "announcements",
+      "summary": "Announcements of your own: recordings with a name, played by queues, menus, call flows and holidays."
+    },
+    {
       "name": "prompt-sets",
       "summary": "Prompt sets: recordings admins upload that take the place of the sound packs' prompts."
     },
@@ -5309,6 +5313,165 @@
       ]
     },
     {
+      "name": "announcements list",
+      "summary": "List the announcements with their recordings and what plays them.",
+      "route": "GET /api/announcements",
+      "permission": "prompt.view",
+      "list": true,
+      "columns": [
+        "id",
+        "name",
+        "department_id",
+        "key",
+        "updated_at"
+      ],
+      "examples": [
+        "neopbx announcements list"
+      ]
+    },
+    {
+      "name": "announcements show",
+      "summary": "Show one announcement.",
+      "route": "GET /api/announcements/{id}",
+      "permission": "prompt.view",
+      "args": [
+        {
+          "name": "id",
+          "help": "the announcement's id, from neopbx announcements list"
+        }
+      ],
+      "examples": [
+        "neopbx announcements show 1"
+      ]
+    },
+    {
+      "name": "announcements create",
+      "summary": "Add an announcement; upload its recording next.",
+      "description": "Its key, announcement.<id>, goes where queues, menus, call flows and holidays name a prompt.",
+      "route": "POST /api/announcements",
+      "permission": "prompt.edit",
+      "flags": [
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "help": "the announcement's name, unique in its department",
+          "required": true
+        },
+        {
+          "name": "department-id",
+          "in": "body",
+          "type": "string",
+          "help": "its department; default the default department",
+          "field": "department_id"
+        }
+      ],
+      "examples": [
+        "neopbx announcements create --name \"Stocktaking\""
+      ]
+    },
+    {
+      "name": "announcements rename",
+      "summary": "Rename an announcement; what plays it keeps it.",
+      "route": "PATCH /api/announcements/{id}",
+      "permission": "prompt.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the announcement's id, from neopbx announcements list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "help": "the new name",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx announcements rename 1 --name \"Summer holidays\""
+      ]
+    },
+    {
+      "name": "announcements delete",
+      "summary": "Delete an announcement and its recordings.",
+      "description": "Refused while a queue, a menu, a published call flow or a holiday plays it.",
+      "route": "DELETE /api/announcements/{id}",
+      "permission": "prompt.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the announcement's id, from neopbx announcements list"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx announcements delete 1 --yes"
+      ]
+    },
+    {
+      "name": "announcements listen",
+      "summary": "Save a recording of an announcement as a WAV file to listen to.",
+      "route": "GET /api/announcements/{id}/recordings/{language}",
+      "permission": "prompt.view",
+      "args": [
+        {
+          "name": "id",
+          "help": "the announcement's id, from neopbx announcements list"
+        },
+        {
+          "name": "language",
+          "help": "a language code such as de, or default for the recording of every language"
+        }
+      ],
+      "examples": [
+        "neopbx announcements listen 1 default -o stocktaking.wav"
+      ]
+    },
+    {
+      "name": "announcements upload",
+      "summary": "Upload a WAV or MP3 recording of an announcement.",
+      "description": "The server trims the silence at both ends and levels it to the prompts' loudness. It replaces an earlier recording of the language.",
+      "route": "PUT /api/announcements/{id}/recordings/{language}",
+      "permission": "prompt.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the announcement's id, from neopbx announcements list"
+        },
+        {
+          "name": "language",
+          "help": "a language code such as de, or default for the recording of every language"
+        }
+      ],
+      "upload": "file",
+      "examples": [
+        "neopbx announcements upload 1 default --file stocktaking.mp3"
+      ]
+    },
+    {
+      "name": "announcements remove-recording",
+      "summary": "Remove a recording of an announcement.",
+      "route": "DELETE /api/announcements/{id}/recordings/{language}",
+      "permission": "prompt.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the announcement's id, from neopbx announcements list"
+        },
+        {
+          "name": "language",
+          "help": "a language code such as de, or default for the recording of every language"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx announcements remove-recording 1 de --yes"
+      ]
+    },
+    {
       "name": "prompts languages",
       "summary": "List the prompt languages with their sound packs.",
       "description": "missing_sounds counts the sounds of the catalogue the language's pack lacks.",
@@ -5645,6 +5808,13 @@
           ]
         },
         {
+          "name": "hide-in-phonebook",
+          "in": "body",
+          "type": "bool",
+          "help": "leave it out of the lists people pick colleagues from",
+          "field": "hide_in_phonebook"
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -5761,6 +5931,13 @@
           ]
         },
         {
+          "name": "hide-in-phonebook",
+          "in": "body",
+          "type": "bool",
+          "help": "leave them out of the lists people pick colleagues from",
+          "field": "hide_in_phonebook"
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -5780,6 +5957,18 @@
           "field": "ring_seconds"
         },
         {
+          "name": "forwarding",
+          "in": "body",
+          "type": "json",
+          "help": "what one status does with calls: status and the parts of its profile that change"
+        },
+        {
+          "name": "greeting",
+          "in": "body",
+          "type": "json",
+          "help": "the voicemail greeting: kind (unavailable or busy) and from_extension_id, whose greeting is copied; empty for the default prompt"
+        },
+        {
           "name": "check",
           "in": "body",
           "type": "bool",
@@ -5788,7 +5977,9 @@
       ],
       "examples": [
         "neopbx extensions update-many --ids 5,6,7 --outbound-calls national",
-        "neopbx extensions update-many --ids 5,6,7 --department 2 --check"
+        "neopbx extensions update-many --ids 5,6,7 --department 2 --check",
+        "neopbx extensions update-many --ids 5,6,7 --forwarding '{\"status\":\"away\",\"forward\":{\"no_answer\":{\"internal\":{\"kind\":\"voicemail\",\"id\":\"\"},\"external\":{\"kind\":\"voicemail\",\"id\":\"\"}}}}'",
+        "neopbx extensions update-many --ids 5,6,7 --greeting '{\"kind\":\"unavailable\",\"from_extension_id\":\"5\"}'"
       ]
     },
     {
@@ -5920,6 +6111,13 @@
             "national",
             "internal"
           ]
+        },
+        {
+          "name": "hide-in-phonebook",
+          "in": "body",
+          "type": "bool",
+          "help": "leave it out of the lists people pick colleagues from",
+          "field": "hide_in_phonebook"
         },
         {
           "name": "show-number",
@@ -8321,6 +8519,31 @@
       ]
     },
     {
+      "name": "calls shown-number",
+      "summary": "Say which number your call to a number will show.",
+      "description": "A number an outbound rule sets wins over the one you choose; set_by_rule says so.",
+      "route": "POST /api/me/caller-ids/shown",
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the number you want to call",
+          "required": true
+        },
+        {
+          "name": "caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "the number you want to show, one of neopbx calls caller-ids",
+          "field": "caller_id"
+        }
+      ],
+      "examples": [
+        "neopbx calls shown-number --number 03023125999"
+      ]
+    },
+    {
       "name": "calls hangup",
       "summary": "End a live call.",
       "route": "POST /api/calls/{id}/hangup",
@@ -9988,10 +10211,53 @@
           "in": "body",
           "type": "json",
           "help": "status profiles as a JSON list, as forwarding get shows them"
+        },
+        {
+          "name": "office-hours",
+          "in": "body",
+          "type": "json",
+          "help": "the statuses the department's office hours set, as JSON: {\"enabled\":true,\"open\":\"available\",\"closed\":\"dnd\",\"break\":\"away\"}",
+          "field": "office_hours"
         }
       ],
       "examples": [
         "neopbx forwarding set 5 --mobile-number \"030 23125090\" --mobile-confirm true"
+      ]
+    },
+    {
+      "name": "forwarding targets",
+      "summary": "List the queues, ring groups, menus and other places an extension's rules may send calls to.",
+      "route": "GET /api/extensions/{id}/forwarding/targets",
+      "args": [
+        {
+          "name": "id",
+          "help": "the extension's id, from neopbx extensions list or neopbx statuses mine"
+        }
+      ],
+      "list": true,
+      "columns": [
+        "kind",
+        "id",
+        "number",
+        "name",
+        "department_id"
+      ],
+      "flags": [
+        {
+          "name": "kind",
+          "in": "query",
+          "type": "string",
+          "help": "only this kind, such as queue"
+        },
+        {
+          "name": "q",
+          "in": "query",
+          "type": "string",
+          "help": "part of the number or the name"
+        }
+      ],
+      "examples": [
+        "neopbx forwarding targets 5 --kind queue"
       ]
     },
     {
@@ -10049,7 +10315,7 @@
           "name": "hours",
           "in": "body",
           "type": "json",
-          "help": "days and times as JSON: {\"days\":[1,2,3,4,5],\"from\":\"09:00\",\"to\":\"17:00\"}"
+          "help": "days and times as JSON: {\"days\":[1,2,3,4,5],\"from\":\"09:00\",\"to\":\"17:00\"}, or the department's office hours: {\"when\":\"out_of_office\"}"
         },
         {
           "name": "destination",
@@ -10057,6 +10323,12 @@
           "type": "json",
           "help": "where the calls go as JSON: {\"kind\":\"extension\",\"id\":\"7\"}",
           "required": true
+        },
+        {
+          "name": "rebound",
+          "in": "body",
+          "type": "bool",
+          "help": "the extension rings when nobody answers at the destination"
         }
       ],
       "examples": [
@@ -10114,6 +10386,12 @@
           "in": "body",
           "type": "json",
           "help": "where the calls go as JSON"
+        },
+        {
+          "name": "rebound",
+          "in": "body",
+          "type": "bool",
+          "help": "the extension rings when nobody answers at the destination"
         }
       ],
       "examples": [
@@ -10306,7 +10584,7 @@
     {
       "name": "calls hold",
       "summary": "Put a call on hold: the other party hears music on hold.",
-      "description": "The extension's device hears nothing until neopbx calls resume. In a call of three the extension steps out and the other two go on talking without music. Acting for another extension needs call.control in its department.",
+      "description": "The extension's device hears nothing until neopbx calls resume. In a call of three the extension steps out and the other two go on talking without music. Acting for another extension needs call.control in its department and in the call's; an emergency call only its own people hold.",
       "route": "POST /api/calls/{id}/hold",
       "args": [
         {
@@ -10439,6 +10717,62 @@
       "exec": true,
       "examples": [
         "neopbx calls merge 3f2a9c1e0b7d4a55 --call 9b1d0e7c2a4f6e81"
+      ]
+    },
+    {
+      "name": "calls add",
+      "summary": "Add a person or an outside number to a call of two.",
+      "description": "Rings the number and joins it to the call once it answers; the two go on talking meanwhile. neopbx calls live says who rings and why nobody joined. An emergency number is called on its own.",
+      "route": "POST /api/calls/{id}/add",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls live"
+        }
+      ],
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the extension or outside number to add",
+          "required": true
+        },
+        {
+          "name": "extension",
+          "in": "body",
+          "type": "string",
+          "help": "the extension whose part of the call acts; your own when left out",
+          "field": "extension_id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx calls add 3f2a9c1e0b7d4a55 --number 203"
+      ]
+    },
+    {
+      "name": "calls cancel-add",
+      "summary": "Stop ringing the person being added to a call.",
+      "route": "POST /api/calls/{id}/add/cancel",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls live"
+        }
+      ],
+      "flags": [
+        {
+          "name": "extension",
+          "in": "body",
+          "type": "string",
+          "help": "the extension whose part of the call acts; your own when left out",
+          "field": "extension_id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx calls cancel-add 3f2a9c1e0b7d4a55"
       ]
     },
     {
@@ -10952,6 +11286,13 @@
           "type": "json",
           "help": "where calls go on a holiday, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null for none",
           "field": "holiday_destination"
+        },
+        {
+          "name": "prompt-set",
+          "in": "body",
+          "type": "string",
+          "help": "the prompt set the menu speaks with (from neopbx prompt-sets list); empty for the sound packs",
+          "field": "prompt_set_id"
         }
       ],
       "examples": [
@@ -11097,6 +11438,13 @@
           "type": "json",
           "help": "where calls go on a holiday, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null for none",
           "field": "holiday_destination"
+        },
+        {
+          "name": "prompt-set",
+          "in": "body",
+          "type": "string",
+          "help": "the prompt set the menu speaks with (from neopbx prompt-sets list); empty for the sound packs",
+          "field": "prompt_set_id"
         }
       ],
       "examples": [
@@ -11140,7 +11488,7 @@
     },
     {
       "name": "ivr-menus upload-greeting",
-      "summary": "Upload a WAV recording of a greeting; it plays instead of the prompts.",
+      "summary": "Upload a WAV or MP3 recording of a greeting; it plays instead of the prompts.",
       "route": "PUT /api/ivr-menus/{id}/greetings/{language}/recording",
       "permission": "ivr.edit",
       "args": [
@@ -13475,7 +13823,7 @@
     },
     {
       "name": "phonebook list",
-      "summary": "List the phonebook entries you see, by name.",
+      "summary": "List the phonebook entries you see.",
       "description": "Your own entries and the company entries of the departments you see.",
       "route": "GET /api/phonebook",
       "permission": "",
@@ -13503,6 +13851,13 @@
           "in": "query",
           "type": "string",
           "help": "part of a name, the company or digits of a number"
+        },
+        {
+          "name": "department",
+          "in": "query",
+          "type": "string",
+          "help": "only the company entries of this department",
+          "field": "department_id"
         }
       ],
       "examples": [
@@ -13649,6 +14004,61 @@
       "destructive": true,
       "examples": [
         "neopbx phonebook delete 12 --yes"
+      ]
+    },
+    {
+      "name": "phonebook delete-many",
+      "summary": "Delete several phonebook entries at once, all or none.",
+      "route": "POST /api/phonebook/delete",
+      "permission": "",
+      "destructive": true,
+      "flags": [
+        {
+          "name": "ids",
+          "in": "body",
+          "type": "list",
+          "help": "the entries' ids, comma separated",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx phonebook delete-many --ids 12,13,14 --yes"
+      ]
+    },
+    {
+      "name": "phonebook settings",
+      "summary": "Show how a caller's number is matched and how the lists are sorted.",
+      "route": "GET /api/phonebook/settings",
+      "permission": "server.config"
+    },
+    {
+      "name": "phonebook settings-set",
+      "summary": "Change how a caller's number is matched and how the lists are sorted. Give only what changes.",
+      "description": "With --match-digits 8 a caller whose whole number is in no phonebook gets the name of the entry whose number ends in the same 8 digits.",
+      "route": "PATCH /api/phonebook/settings",
+      "permission": "server.config",
+      "flags": [
+        {
+          "name": "match-digits",
+          "in": "body",
+          "type": "int",
+          "help": "how many last digits name a caller, 5 to 15; 0 for the whole number only",
+          "field": "match_digits"
+        },
+        {
+          "name": "sort",
+          "in": "body",
+          "type": "string",
+          "help": "the order of the lists",
+          "enum": [
+            "last_name",
+            "first_name",
+            "company"
+          ]
+        }
+      ],
+      "examples": [
+        "neopbx phonebook settings-set --match-digits 8 --sort company"
       ]
     },
     {

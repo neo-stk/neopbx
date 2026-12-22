@@ -33,7 +33,7 @@
     "kind": "json",
     "json": {
      "code": "audio_invalid",
-     "error": "Upload a WAV file of 8- or 16-bit PCM, mono or stereo, at 8 to 48 kHz.",
+     "error": "The file is not a WAV or MP3 recording this server can read, or it is silent.",
      "success": false
     }
    }

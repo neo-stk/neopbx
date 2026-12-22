@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strings"
 )
 
 // GuestContext is the dialplan context of the guest endpoints: website
@@ -38,7 +39,7 @@ var reGuestName = regexp.MustCompile(`^gst-[a-z0-9-]{1,40}$`)
 
 // guestCodecs are audio only: a browser offers Opus, and G.711 is there
 // for a browser that does not.
-const guestCodecs = "opus,alaw,ulaw"
+var guestCodecs = []string{"opus", "alaw", "ulaw"}
 
 func (c *checker) guests(list []Guest) {
 	seen := map[string]bool{}
@@ -65,6 +66,10 @@ func renderGuests(w *confWriter, cfg Config) {
 	w.comment("Guest slots of the live chat widgets: calls from website visitors through",
 		"the server's guest socket, to one destination each. Loopback only, no",
 		"password, no registration.")
+	codecs := guestCodecs
+	if cfg.NoOpus {
+		codecs = CodecsWithoutOpus(codecs)
+	}
 	for _, g := range guests {
 		w.section(g.Name)
 		w.set("type", "endpoint")
@@ -73,7 +78,7 @@ func renderGuests(w *confWriter, cfg Config) {
 		w.set("identify_by", "username")
 		w.set("callerid", `"`+g.CallerName+`" <>`)
 		w.set("disallow", "all")
-		w.set("allow", guestCodecs)
+		w.set("allow", strings.Join(codecs, ","))
 		w.set("dtmf_mode", "rfc4733")
 		w.setBool("direct_media", false)
 		w.setBool("allow_overlap", false)

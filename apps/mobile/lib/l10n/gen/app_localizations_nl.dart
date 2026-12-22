@@ -2798,7 +2798,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Niet storen laat geen enkel apparaat bellen. Gesprekken gaan waar de regels hieronder zeggen, of eindigen.';
+      'Niet storen laat geen enkel apparaat bellen. Gesprekken gaan waar de regels hieronder zeggen, of eindigen. Tot een uur na een noodoproep gaan gesprekken van buiten toch over, omdat de meldkamer kan terugbellen.';
 
   @override
   String get forwardingDuration => 'Hoe lang';

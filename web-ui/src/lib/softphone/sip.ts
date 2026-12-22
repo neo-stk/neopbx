@@ -173,7 +173,7 @@ export type CreateUA = (config: SipConfig) => SipUA;
  * emergency number in that form. dial-target.test.ts compares this list
  * with the plans.
  */
-export const PLUS_PREFIXES: readonly string[] = ['#31#', '*31#', '3651'];
+export const PLUS_PREFIXES: readonly string[] = ['#31#', '*31#', '3651', '141', '067'];
 
 const DIALABLE = new RegExp(
 	`^(?:\\+|${PLUS_PREFIXES.map((p) => p.replace(/[*#+]/g, '\\$&') + '\\+').join('|')})?[0-9*#]{1,32}$`

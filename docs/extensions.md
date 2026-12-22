@@ -94,6 +94,7 @@ of 3CX's user export and bulk import (V20), so a list from 3CX imports as it is
 | `Department` | The department by name; a name that does not exist leaves the row out. Rows without the column take the department chosen in the sheet. |
 | `Disabled` | `1` makes the extension off. |
 | `OutboundCalls`, `EmergencyCallerID`, `RingSeconds`, `ShowNumber` | NeoPBX's own columns, as Export CSV writes them. `ShowNumber` is `department`, `always` or `never`. |
+| `HideInPhonebook` | `1` hides the extension in the phonebook ([phonebook.md](phonebook.md#hiding-an-extension)). |
 
 The matched DIDs point at their new extensions in the same transaction. A DID needs number.edit in
 its department, an address account.view of its account; one that does not match is named and left out,
@@ -102,7 +103,7 @@ line.
 
 **Export CSV** writes the list as it is filtered, in the same columns: the 3CX columns `Number`,
 `FirstName`, `LastName`, `EmailAddress`, `OutboundCallerID`, `DID`, `Department`, `Disabled`,
-then `OutboundCalls`, `EmergencyCallerID`, `RingSeconds` and `ShowNumber`. The name is split at its first space;
+then `OutboundCalls`, `EmergencyCallerID`, `RingSeconds`, `ShowNumber` and 3CX's `HideInPhonebook`. The name is split at its first space;
 the address is the linked account's. A name, address or department that starts with `=`, `+`, `-`
 or `@` gets a single quote in front, so a spreadsheet opens it as text and not as a formula;
 Import CSV takes the quote off again.
@@ -110,8 +111,8 @@ Import CSV takes the quote off again.
 ## Change several at once
 
 Select extensions in the list (extension.edit) and **Change…** opens a sheet with the department, on
-or off, outside calls, Show the number on outside calls and the ring time. A field left at No change
-stays as each extension has it. `POST /api/extensions/bulk/update` takes the `ids` (up to 500) and the
+or off, outside calls, Show the number on outside calls, the ring time, where one status forwards calls
+and the voicemail greeting. A field left at No change stays as each extension has it. `POST /api/extensions/bulk/update` takes the `ids` (up to 500) and the
 fields to change; `check` answers what would happen to each and changes nothing. It is all or nothing
 in one transaction: when one extension cannot take the change, such as a move away from its person's
 department, the error names it and none is changed. Each extension is saved and audited as a change of
@@ -119,6 +120,18 @@ one is (`extension.updated` with `bulk`), with everything a move to another depa
 with it. An extension the caller cannot see answers 404 as one that does not exist, and the answer
 does not say which one it was; one they see but may not change answers 403. The command line has
 `neopbx extensions update-many`.
+
+- **Forwarding** (`forwarding`) names a `status` and the parts of its profile that change
+  ([forwarding.md](forwarding.md)); everything else, also a rule for the
+  other callers, stays. `my_mobile` is each extension's own mobile, and `voicemail` with an empty `id`
+  each extension's own mailbox. A target one of them may not have (itself, another company) refuses
+  the change for all.
+- **Greeting** (`greeting`) gives each mailbox a copy of another extension's greeting
+  (`from_extension_id`, `kind` `unavailable` or `busy`), or with an empty `from_extension_id` the
+  default prompt. It needs voicemail.edit in each extension's department and voicemail.view for the
+  greeting copied. The copy is the mailbox's own: a later change of the original leaves it alone.
+
+Both are part of the extension's one audit entry (`forwarding`, `greeting`).
 
 Changing several people at once works the same way ([people.md](people.md#several-people-at-once)).
 

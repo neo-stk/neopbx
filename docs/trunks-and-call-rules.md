@@ -105,8 +105,10 @@ once it reserves numbers.
 The server's country (its number plan reads every number and names the emergency numbers), the
 area code local numbers get, how many days the call journal keeps calls, and the extension the
 failsafe rings while the server is down. `GET /api/calling/countries` lists the countries with a
-number plan: Germany, Austria, Switzerland, France, Italy and Luxembourg. The country also sets the tones the server and the
-phones play, the public holidays new office hours start with and the provider templates the picker
+number plan: Austria, Belgium, Czechia, Denmark, France, Germany, Ireland, Italy, Liechtenstein, Luxembourg, the Netherlands, Poland, Spain, Switzerland, the United Kingdom and the United States.
+Another country is refused (`country_unknown`), and the page says that a country missing from the
+list has no emergency numbers here. A new country's refused ranges (its premium numbers) are added
+once, when the server changes to it. The country also sets the tones the server and the phones play, the public holidays new office hours start with and the provider templates the picker
 shows first.
 
 | Country | Emergency numbers | Source |
@@ -117,6 +119,16 @@ shows first.
 | France | 15, 17, 18, 112, 114, 115, 119, 191, 196, 197, 116000, 116117 | Arcep decision 02-1179, annex as replaced by decision 2022-2372 |
 | Italy | 112, 113, 114, 115, 118, 1530 | AGCOM delibera 8/15/CIR, Allegato A, art. 12 (1530 since delibera 312/20/CIR) |
 | Luxembourg | 112, 113 | ILR regulation 14/174/ILR, art. 64 |
+| Belgium | 112, 100, 101, 102, 103, 104, 106, 107, 108, 110, 1813, 1712 | Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services |
+| Czechia | 112, 150, 155, 156, 158 | Decree 117/2007 Sb., annex 1, 4.1 and 4.5 |
+| Denmark | 112 | BEK nr 1883 of 7 December 2020, § 13 |
+| Ireland | 112, 999 | ComReg 15/136R4, Appendix 10 |
+| Liechtenstein | 112, 117, 118, 143, 144, 145, 147, 1414 | LGBl. 2025 Nr. 54, art. 25; Landespolizei, rescue organisations (1414, air rescue) |
+| Netherlands | 112 | Nummerplan telefoon- en ISDN-diensten, bijlage 1 |
+| Poland | 112, 984, 985, 986, 987, 991, 992, 993, 994, 995, 996, 997, 998, 999 | Dz.U. 2024 poz. 1862, annex § 9 |
+| Spain | 112, 061, 062, 080, 085, 088, 091, 092, 1006 | Resolution BOE-A-2008-19663; Real Decreto 2296/2004 (112) |
+| United Kingdom | 999, 112, 18000 | GOV.UK, 999 and 112; BT price list, Relay UK (18000, the text relay) |
+| United States | 911, 988 | 47 CFR 9.16 (911) and 52.200 (988) |
 
 Each plan names the article behind each of its numbers (`emergency.basis`); the loader refuses a
 number without one.
@@ -135,8 +147,8 @@ France's 114 is the emergency number for people with hearing impairments. NeoPBX
 it like every other emergency number, voice or fax, to the emergency route; text messages are not
 a phone system's matter. France's 3651 before a number hides the caller's number for that call
 (Orange's code; `#31#` works too), also before an emergency number, which still shows it. An
-internal number that starts with 3651 stays internal. Italy and Luxembourg have no national prefix:
-the whole national number is dialled (Italy's `06 12345678`, Luxembourg's `4796 1234`), so the
+internal number that starts with 3651 stays internal. Czechia, Denmark, Italy, Liechtenstein,
+Luxembourg, Poland and Spain have no national prefix: the whole national number is dialled (Italy's `06 12345678`, Luxembourg's `4796 1234`), so the
 forms of their emergency numbers have no `+39 0` or `+352 0`, and in Luxembourg numbers beginning
 with 0 are an operator's own and no number (`not_public_prefixes`), so `0112` there is only 112
 after an outside-line 0.
@@ -151,6 +163,29 @@ The country is the server's: every company, department and site of one server ta
 plan. A site in another country can have that country's emergency numbers, help lines and tones,
 as the next section says; everything else about numbers (the area code, how numbers are written and
 sent, the outbound rules) stays the server's.
+
+What is special in the other countries:
+
+- **United Kingdom and Ireland**: `141` before a number hides the caller's number for that call, as
+  `#31#` does, also before 999. The British six-digit directory numbers (118xxx) are no numbers here:
+  their digits also start Reading's numbers (0118), so the plan could not refuse them.
+- **Ireland**: 15XX premium numbers cannot be dialled in any form, and no refused range turns that off,
+  because the same digits start Dublin's numbers (01 5xx xxxx). 1800 numbers are dialled whole, without a 0.
+- **Spain**: `067` before a number hides the caller's number. The emergency numbers begin with a 0 of
+  their own, so 061 behind an outside-line 0 (`0061`) is an emergency call too.
+- **Belgium**: numbers in the hundreds from 100 to 110 are emergency numbers, so no extension can have
+  them; the four-digit directory numbers (12xx, 13xx, 14xx) are no numbers here.
+- **Poland**: 984 to 987 and 991 to 999 are emergency numbers, gas, power, heating and water included.
+- **Netherlands**: the hiding code `*31*` of some landlines is not read, because `*31` is a dial code of
+  NeoPBX; use `#31#`. The refused range 0900 also holds the police's number for no
+  emergency, 0900-8844.
+- **Liechtenstein**: 0 and a Swiss number without its own 0 reaches Switzerland (`044 251 66 66`), as on
+  a line there. Swiss 0900, 0901 and 0906 numbers are refused on a new server like the country's own.
+- **United States**: `011` is the international prefix, and a number of ten digits goes out with or
+  without the 1. 911 and 988 are also read after a 9 (`9911`). 988 takes the emergency route, because
+  every call to it must be transmitted, and its number is hidden like a help line's. A new server
+  refuses 900 numbers, 411 and the area codes of the other countries of the North American plan except
+  Canada, whose calls cost an international price.
 
 ### A site in another country
 

@@ -2793,7 +2793,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Nie przeszkadzać nie uruchamia dzwonienia żadnego urządzenia. Połączenia trafiają tam, gdzie mówią reguły poniżej, albo się kończą.';
+      'Nie przeszkadzać nie uruchamia dzwonienia żadnego urządzenia. Połączenia trafiają tam, gdzie mówią reguły poniżej, albo się kończą. Przez godzinę po połączeniu alarmowym połączenia z zewnątrz dzwonią mimo to, bo mogą oddzwaniać służby ratunkowe.';
 
   @override
   String get forwardingDuration => 'Na jak długo';

@@ -818,7 +818,7 @@
   "forwardingDid": "Angerufene Nummer",
   "forwardingDidHint": "Nur Anrufe an diese Nummer. Leer für jeden Anruf.",
   "forwardingDidLine": "An {number}",
-  "forwardingDndNote": "Bitte nicht stören lässt kein Gerät klingeln. Anrufe gehen dorthin, wo die Regeln unten es sagen, oder enden.",
+  "forwardingDndNote": "Bitte nicht stören lässt kein Gerät klingeln. Anrufe gehen dorthin, wo die Regeln unten es sagen, oder enden. Bis eine Stunde nach einem Notruf klingeln Anrufe von außen trotzdem, weil die Leitstelle zurückrufen könnte.",
   "forwardingDuration": "Wie lange",
   "forwardingDurationHint": "Danach geht der Status zurück auf den vorherigen.",
   "forwardingDurationNone": "Bis ich ihn ändere",
