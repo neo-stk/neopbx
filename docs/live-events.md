@@ -37,7 +37,8 @@ of another origin, and 503 when the store does not answer. API tokens do not ope
 that must enrol a second factor first gets the socket but no message that needs a permission.
 
 While it is open, the server checks its holder again every 10 seconds, and at once after a change
-of the sign-in settings: the allow list, the session (signed out, ended, idle), the account's
+of the sign-in settings or of who belongs where (a membership, a system role, an extension's person,
+multi-company mode): the allow list, the session (signed out, ended, idle), the account's
 status and the start or end of "sign in as". The check reads the session without ending it, so
 the browser's next request still learns why it ended (idle, expired). A check that fails closes the socket with 1008 and
 the reason `session ended`. The same check reloads the account's permissions and extension, so a
@@ -72,8 +73,8 @@ is about.
 | `call.move` | `move` | the person whose call moves, and `call.view` in the call's department ([own-devices.md](own-devices.md)) |
 | `device.registration` | `device` | `device.view` in the device's department, and the owner of its extension |
 | `trunk.state`, `trunk.calls`, `trunk.testing` | `trunk` | `trunk.view` in a department the trunk is assigned to, as `GET /api/trunks` lists it; a trunk without departments only for system roles |
-| `extension.presence` | `extension` | `presence.view` in the extension's department, and its owner |
-| `extension.status` | `status` | the extension's owner, members of its department, `presence.view`/`extension.view`/`status.edit`/`extension.edit` in its department, and outside multi-company mode members of departments it is shared with or everyone signed in (non-restricted) when its department is published |
+| `extension.presence` | `extension` | whoever sees the extension in `GET /api/presence` ([presence.md](presence.md#who-may-see-whom)), and its owner |
+| `extension.status` | `status` | whoever gets its `extension.presence`, and `extension.view`, `status.edit` or `extension.edit` in its department |
 | `pbx.link` | `link` | everyone signed in |
 | `queue.changed` | `queue` | `queue.view` in the queue's department, the queue's supervisors (full view), and the queue's own agents (only `id`, `waiting`, `logged_in`, `state`) ([supervisor.md](supervisor.md#live-events)) |
 | `parking.changed` | `slot` | `parking.view` in the slot's department |
@@ -219,7 +220,7 @@ Sent when an extension's user-selected status changes (through the API, a dial c
 {"type": "extension.status", "at": "…", "status": {"extension_id": "6", "extension": "301", "department_id": "2", "status": "away", "message": "Back at 14:00", "until": "2026-12-07T13:00:00.000Z"}}
 ```
 
-`until` is null when the status has no expiry. Delivered only to accounts that may read that extension's status over HTTP (its owner, its department's members, holders of `presence.view`/`extension.view`/`status.edit`/`extension.edit` in its department, and outside multi-company mode viewer departments in `presence_shares` or every non-restricted signed-in account when the department is published).
+`until` is null when the status has no expiry. Delivered only to accounts that may read that extension's status over HTTP (the table above).
 
 ### chat.online
 
@@ -352,9 +353,8 @@ lists only the people the reader sees, and otherwise read it once a minute.
   a permission. The softphone's own call state stays the SIP stack's; these events tell about the
   other devices of the extension, and `GET /api/me/calls` says which device each call is on
   ([own-devices.md](own-devices.md)).
-- **BLF panel**: `extension.presence` reaches everyone with `presence.view` in the extension's
-  department, which every built-in role has. A panel across departments needs that permission
-  there.
+- **BLF panel**: `extension.presence` reaches everyone who sees the extension in the presence list,
+  published and shared departments included.
 - **Wallboard and queues**: add their own message types and a member each, with an audience, in
   package `live`; the socket, the coalescing and the checks stay as they are. A new type needs a
   `Key()` so that newer messages replace older ones.

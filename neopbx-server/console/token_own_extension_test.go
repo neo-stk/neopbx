@@ -124,8 +124,15 @@ func TestAScopedTokenDoesNotActForItsOwnExtension(t *testing.T) {
 			if a := phonebook.do("GET", "/api/me/status", nil); a.status != 403 || a.code() != "token_not_for_self" {
 				t.Errorf("%s: the phonebook token reads Mia's status: %d %s", stage, a.status, a.raw)
 			}
-			if a := phonebook.do("PUT", "/api/extensions/"+x301+"/status", map[string]any{"status": "away"}); a.status != 403 {
+			if a := phonebook.do("PUT", "/api/extensions/"+x301+"/status", map[string]any{"status": "away"}); a.status != 404 || a.code() != "extension_not_found" {
 				t.Errorf("%s: the phonebook token sets Mia's status: %d %s", stage, a.status, a.raw)
+			}
+			// Without presence.view it sees nobody's status (#297)
+			if a := phonebook.do("GET", "/api/extensions/"+x301+"/status", nil); a.status != 404 {
+				t.Errorf("%s: the phonebook token reads the status of an extension: %d %s", stage, a.status, a.raw)
+			}
+			if a := phonebook.do("GET", "/api/statuses", nil).want(t, 200, "statuses"); len(a.items()) != 0 {
+				t.Errorf("%s: the phonebook token lists statuses: %s", stage, a.raw)
 			}
 			// The lookup of a caller of Mia's extension (#2558)
 			if a := phonebook.do("GET", "/api/phonebook/lookup?number=302", nil); a.status != 403 || a.code() != "token_not_for_self" {

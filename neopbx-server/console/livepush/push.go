@@ -101,8 +101,6 @@ type Service struct {
 	onlineDraining  bool
 	stopped         bool
 	onlineWG        sync.WaitGroup
-	// recheck asks every socket's watch to check now.
-	recheck chan struct{}
 
 	sent, frames int64
 }
@@ -133,7 +131,6 @@ func New(o Options) *Service {
 		activeByAccount: map[int64]int{},
 		pendingOnline:   map[int64]struct{}{},
 		publishedOnline: map[int64]bool{},
-		recheck:         make(chan struct{}),
 	}
 }
 
@@ -203,6 +200,8 @@ func Sees(a live.Audience, g *access.Grants, extension string) bool {
 type client struct {
 	send          func(text []byte)
 	impersonating bool
+	// recheck asks this socket's watch to check now (recheckAll).
+	recheck chan struct{}
 	// countedAccount is guarded by Service.mu.
 	countedAccount int64
 
@@ -327,7 +326,7 @@ func (s *Service) serve(u *ws.Upgrade) {
 		return
 	}
 	defer conn.Wait()
-	c := &client{send: func(b []byte) { conn.SendText(string(b)) }, impersonating: cs.Impersonating(), grants: g, extension: ext}
+	c := &client{send: func(b []byte) { conn.SendText(string(b)) }, impersonating: cs.Impersonating(), recheck: make(chan struct{}, 1), grants: g, extension: ext}
 	s.add(c)
 	defer s.remove(c)
 	stop := s.watch(conn, c, cs)
@@ -498,7 +497,7 @@ func (s *Service) watch(conn *ws.Conn, c *client, cs authn.ConsoleSocket) (stop 
 			case <-conn.Context().Done():
 				return
 			case <-tick.C:
-			case <-s.recheck:
+			case <-c.recheck:
 			}
 			if !s.check(conn.Context(), c, cs) {
 				conn.Close(CloseRefused, "session ended")
@@ -569,9 +568,9 @@ func (s *Service) Run(ctx context.Context) {
 				s.Handle(m)
 			}
 		case <-settings.Ch:
-			s.recheckAll(ctx)
+			s.recheckAll()
 		case <-moved.Ch:
-			s.recheckAll(ctx)
+			s.recheckAll()
 		case <-tick.C:
 			if now := s.o.Dropped(); now != dropped {
 				dropped = now
@@ -582,19 +581,15 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// recheckAll wakes every socket's watch, without waiting for one that is
-// busy checking.
-func (s *Service) recheckAll(ctx context.Context) {
+// recheckAll asks every socket's watch to check its holder now. A watch
+// that is busy checking checks once more after it.
+func (s *Service) recheckAll() {
 	s.mu.Lock()
-	n := len(s.clients)
-	s.mu.Unlock()
-	for range n {
+	defer s.mu.Unlock()
+	for c := range s.clients {
 		select {
-		case s.recheck <- struct{}{}:
-		case <-ctx.Done():
-			return
-		case <-time.After(100 * time.Millisecond):
-			return
+		case c.recheck <- struct{}{}:
+		default: // it is asked already
 		}
 	}
 }

@@ -155,6 +155,47 @@ func TestAnExtensionSeesItsDepartmentThePublishedAndTheSharedOnes(t *testing.T) 
 	})
 }
 
+// Nobody, a session that must enrol a second factor first and a scoped
+// token without presence.view see no extension, also of a published
+// department; a token with presence.view sees what its person sees.
+func TestOnlyWhoeverMaySeePresenceSeesAPublishedDepartment(t *testing.T) {
+	db := storetest.Migrated(t)
+	o := newOffice(t, db)
+	o.publish(o.sales)
+	w := o.world()
+	grants := func(change func(g *access.Grants)) *access.Grants {
+		g, err := access.Load(o.ctx, db, o.benAcct)
+		if err != nil {
+			t.Fatal(err)
+		}
+		change(g)
+		return g
+	}
+	for name, g := range map[string]*access.Grants{
+		"nobody":              nil,
+		"a restricted one":    grants(func(g *access.Grants) { g.Restricted = true }),
+		"a token for calls":   grants(func(g *access.Grants) { g.Restrict([]string{"call.view"}, false) }),
+		"a token for nothing": grants(func(g *access.Grants) { g.Restrict([]string{}, true) }),
+	} {
+		if got := w.SeenBy(g); got.All || len(got.IDs) != 0 || w.Sight().Sees(g, o.sales) {
+			t.Errorf("%s sees %+v", name, got)
+		}
+	}
+	for name, g := range map[string]*access.Grants{
+		"ben":                  grants(func(*access.Grants) {}),
+		"a token for presence": grants(func(g *access.Grants) { g.Restrict([]string{"presence.view"}, true) }),
+	} {
+		if got := ids(w.SeenBy(g)); !slices.Equal(got, []int64{o.main, o.sales}) || !w.Sight().Sees(g, o.sales) {
+			t.Errorf("%s sees %v", name, got)
+		}
+	}
+	// A token that manages phones knows whom a key may point at
+	phones := grants(func(g *access.Grants) { g.Restrict([]string{"device.view"}, false) })
+	if got := ids(w.DirectoryOf(phones)); !slices.Equal(got, []int64{o.main, o.sales}) || len(w.SeenBy(phones).IDs) != 0 {
+		t.Errorf("a token for phones knows %v and sees %v", got, w.SeenBy(phones))
+	}
+}
+
 func TestMultiCompanyModeKeepsEveryCompanyToItself(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)

@@ -144,8 +144,12 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 
 // directory is the departments whose statuses the account sees, as in
 // every directory: its own, those presence.view reaches, and in
-// single-company mode the published ones.
+// single-company mode the published ones. A scoped token without
+// presence.view sees none (access.Grants.SeesPresence).
 func (h *handlers) directory(r *http.Request) (access.Scope, error) {
+	if !authn.Grants(r).SeesPresence() {
+		return access.Scope{}, nil
+	}
 	published, err := access.PublishedDepartments(r.Context(), h.d.Store)
 	if err != nil {
 		return access.Scope{}, err

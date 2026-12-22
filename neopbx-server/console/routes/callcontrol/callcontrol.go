@@ -524,16 +524,10 @@ func (h *handlers) state(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if h.d.Presence != nil {
-		entries, err := h.d.Presence.Entries(r.Context())
-		if err != nil {
+		var err error
+		if out.Extensions, err = h.d.Presence.LiveSeenBy(r.Context(), g, ext); err != nil {
 			routeutil.Internal(w, r, "presence", err)
 			return
-		}
-		for _, e := range entries {
-			p := e.Live()
-			if livepush.Sees(live.Audience{Permission: "presence.view", Department: e.DepartmentID, Extensions: []string{p.ID}}, g, ext) {
-				out.Extensions = append(out.Extensions, p)
-			}
 		}
 	}
 	kit.OK(w, r, out)

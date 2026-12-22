@@ -151,7 +151,10 @@ type Service struct {
 	worldAt time.Time
 	// stale is set by Invalidate: world is kept for what may wait for the
 	// next step, but a pickup reads the store again first.
-	stale   bool
+	stale bool
+	// changes counts Invalidate, so a reading that began before a change
+	// does not pass for one after it.
+	changes int
 	calls   map[string]engine.CallSnapshot
 	last    map[int64]Entry
 	pushed  map[string]string // extension number -> what Asterisk got
@@ -205,6 +208,7 @@ func (s *Service) poke() {
 func (s *Service) Invalidate() {
 	s.mu.Lock()
 	s.worldAt, s.stale = time.Time{}, true
+	s.changes++
 	s.mu.Unlock()
 	s.poke()
 }
@@ -323,14 +327,26 @@ func (s *Service) World(ctx context.Context) (*World, error) {
 // FreshWorld reads the store now, for a change that must be checked
 // against the current state.
 func (s *Service) FreshWorld(ctx context.Context) (*World, error) {
+	s.mu.Lock()
+	before := s.changes
+	s.mu.Unlock()
 	w, err := Load(ctx, s.o.DB)
 	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
-	s.world, s.worldAt, s.stale = w, s.o.Now(), false
+	s.keepLocked(w, before)
 	s.mu.Unlock()
 	return w, nil
+}
+
+// keepLocked keeps a reading that began when changes was before. After a
+// change since then it stays stale, and the next question reads again.
+func (s *Service) keepLocked(w *World, before int) {
+	s.world = w
+	if s.changes == before {
+		s.worldAt, s.stale = s.o.Now(), false
+	}
 }
 
 // ErrNoExtension is returned for an extension that does not exist.
@@ -396,6 +412,9 @@ func (s *Service) Run(ctx context.Context) error {
 // refresh reads the store again and tells the link when the subscribe
 // scopes changed (a role or membership changed who sees whom).
 func (s *Service) refresh(ctx context.Context) {
+	s.mu.Lock()
+	before := s.changes
+	s.mu.Unlock()
 	w, err := Load(ctx, s.o.DB)
 	if err != nil {
 		logging.Logf("presence", "WARN: read the store: %v", err)
@@ -403,7 +422,7 @@ func (s *Service) refresh(ctx context.Context) {
 	}
 	sig := signature(w)
 	s.mu.Lock()
-	s.world, s.worldAt, s.stale = w, s.o.Now(), false
+	s.keepLocked(w, before)
 	changed := s.sig != "" && s.sig != sig
 	s.sig = sig
 	l := s.link
@@ -415,7 +434,7 @@ func (s *Service) refresh(ctx context.Context) {
 
 // step works out the presence and sends what changed.
 func (s *Service) step(ctx context.Context) {
-	entries, err := s.Entries(ctx)
+	w, entries, err := s.read(ctx)
 	if err != nil {
 		logging.Logf("presence", "WARN: work out presence: %v", err)
 		return
@@ -458,9 +477,9 @@ func (s *Service) step(ctx context.Context) {
 		}
 	}
 	s.mu.Unlock()
+	sight := w.Sight()
 	for _, e := range changed {
-		live.PublishPresence(s.o.Bus, e.Live(), live.Audience{Permission: "presence.view", Department: e.DepartmentID,
-			Extensions: []string{strconv.FormatInt(e.ExtensionID, 10)}})
+		live.PublishPresence(s.o.Bus, e.Live(), sight.Audience(e.ExtensionID, e.DepartmentID))
 	}
 	s.push(ctx, entries, resync)
 }
@@ -538,14 +557,21 @@ func asteriskState(e Entry) (asterisk.DeviceState, asterisk.Presence) {
 
 // Entries works out the presence of every enabled extension, by number.
 func (s *Service) Entries(ctx context.Context) ([]Entry, error) {
+	_, out, err := s.read(ctx)
+	return out, err
+}
+
+// read is Entries with the world they come from, so that who sees an entry
+// is decided on the departments the entry has.
+func (s *Service) read(ctx context.Context) (*World, []Entry, error) {
 	w, err := s.World(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var statuses map[int64]Status
 	if s.o.Statuses != nil {
 		if statuses, err = s.o.Statuses.Statuses(ctx); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	s.mu.Lock()
@@ -568,6 +594,24 @@ func (s *Service) Entries(ctx context.Context) ([]Entry, error) {
 	for i := range out {
 		if out[i].ChangedAt.IsZero() {
 			out[i].ChangedAt = httpx.Time{Time: s.since}
+		}
+	}
+	return w, out, nil
+}
+
+// LiveSeenBy returns every extension an account with these grants may see
+// and its own extension ("" for none), by number, as the live events show
+// them: exactly those whose extension.presence its open socket gets.
+func (s *Service) LiveSeenBy(ctx context.Context, g *access.Grants, own string) ([]live.Presence, error) {
+	w, all, err := s.read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := w.SeenBy(g)
+	out := []live.Presence{}
+	for _, e := range all {
+		if p := e.Live(); seen.Contains(e.DepartmentID) || (own != "" && p.ID == own) {
+			out = append(out, p)
 		}
 	}
 	return out, nil
@@ -716,11 +760,7 @@ type Filter struct {
 // List returns the entries an account with these grants may see, by
 // number, and their total.
 func (s *Service) List(ctx context.Context, g *access.Grants, f Filter, limit, offset int) ([]Entry, int, error) {
-	all, err := s.Entries(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	w, err := s.World(ctx)
+	w, all, err := s.read(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -753,11 +793,7 @@ func (s *Service) List(ctx context.Context, g *access.Grants, f Filter, limit, o
 // list, the switchboard and the supervisor's board show none of them, and
 // working them out reads the phonebooks for every entry.
 func (s *Service) Visible(ctx context.Context, g *access.Grants) ([]Entry, error) {
-	all, err := s.Entries(ctx)
-	if err != nil {
-		return nil, err
-	}
-	w, err := s.World(ctx)
+	w, all, err := s.read(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -774,11 +810,7 @@ func (s *Service) Visible(ctx context.Context, g *access.Grants) ([]Entry, error
 
 // Get returns one extension's entry when the grants may see it.
 func (s *Service) Get(ctx context.Context, g *access.Grants, extensionID int64) (Entry, bool, error) {
-	all, err := s.Entries(ctx)
-	if err != nil {
-		return Entry{}, false, err
-	}
-	w, err := s.World(ctx)
+	w, all, err := s.read(ctx)
 	if err != nil {
 		return Entry{}, false, err
 	}
