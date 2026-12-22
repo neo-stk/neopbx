@@ -1,10 +1,12 @@
 package provisioning
 
 import (
+	"encoding/json"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -343,8 +345,8 @@ func (h *handlers) apply(w http.ResponseWriter, r *http.Request, in phoneInput, 
 		}
 		ph.Keys = keys
 	}
-	if in.Settings != nil {
-		ph.Settings = *in.Settings
+	if in.Settings != nil && !h.applySettings(w, r, *in.Settings, ph) {
+		return false
 	}
 	if in.DeviceID != nil {
 		ph.DeviceID = *in.DeviceID
@@ -390,6 +392,86 @@ func (h *handlers) apply(w http.ResponseWriter, r *http.Request, in phoneInput, 
 		return false
 	}
 	return true
+}
+
+// applySettings puts the phone's own settings on it. A new firmware
+// address and a new log server are checked against the server's rules
+// (prov.Settings.CheckFirmware, CheckSyslog); one the phone has already
+// stays, so another change of an old phone is not refused, and its file
+// leaves it out while the rules do not allow it.
+func (h *handlers) applySettings(w http.ResponseWriter, r *http.Request, in prov.PhoneSettings, ph *prov.Phone) bool {
+	set, err := h.svc.Settings(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "provisioning settings", err)
+		return false
+	}
+	if fw, old := in.Firmware, ph.Settings.Firmware; fw != nil && (old == nil || old.URL != fw.URL) {
+		err = set.CheckFirmware(fw)
+	}
+	if sl, old := in.Syslog, ph.Settings.Syslog; err == nil && sl != nil && (old == nil || old.Host != sl.Host) {
+		err = set.CheckSyslog(r.Context(), sl, nil)
+	}
+	if err != nil {
+		engineError(w, r, "phone settings", err)
+		return false
+	}
+	ph.Settings = in
+	return true
+}
+
+// settingsDetails adds to an audit entry which of the phone's own settings
+// changed, and where a phone now loads its firmware from and sends its
+// log to.
+func settingsDetails(details map[string]any, before, after prov.PhoneSettings) {
+	fields := func(s prov.PhoneSettings) map[string]string {
+		raw, _ := json.Marshal(s)
+		var m map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &m)
+		out := map[string]string{}
+		for k, v := range m {
+			if t := string(v); t != "[]" {
+				out[k] = t
+			} else {
+				out[k] = "null"
+			}
+		}
+		return out
+	}
+	b, a := fields(before), fields(after)
+	changed := []string{}
+	for k, v := range a {
+		if b[k] != v {
+			changed = append(changed, k)
+		}
+	}
+	if len(changed) == 0 {
+		return
+	}
+	slices.Sort(changed)
+	details["settings_changed"] = changed
+	firmware := func(s prov.PhoneSettings) string {
+		if s.Firmware == nil {
+			return ""
+		}
+		u, err := url.Parse(s.Firmware.URL)
+		if err != nil {
+			return ""
+		}
+		u.RawQuery = ""
+		return u.Redacted()
+	}
+	syslog := func(s prov.PhoneSettings) string {
+		if s.Syslog == nil {
+			return ""
+		}
+		return s.Syslog.Host
+	}
+	if slices.Contains(changed, "firmware") {
+		details["firmware_url_before"], details["firmware_url"] = firmware(before), firmware(after)
+	}
+	if slices.Contains(changed, "syslog") {
+		details["syslog_host_before"], details["syslog_host"] = syslog(before), syslog(after)
+	}
 }
 
 // keyTargetsReach reports whether every blf and intercom key names an
@@ -546,8 +628,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if lines > 0 {
 		h.logins.Added(r, created.DeviceID)
 	}
-	h.audit(r, "phone.created", created, map[string]any{"mac": prov.FormatMAC(created.MAC), "model": created.Model, "device_id": created.DeviceID,
-		"lines": lines})
+	details := map[string]any{"mac": prov.FormatMAC(created.MAC), "model": created.Model, "device_id": created.DeviceID, "lines": lines}
+	settingsDetails(details, prov.PhoneSettings{}, created.Settings)
+	h.audit(r, "phone.created", created, details)
 	kit.Created(w, r, h.viewOf(r, created))
 }
 
@@ -605,6 +688,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	details := map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model,
 		"device_id": ph.DeviceID, "model_before": before.Model, "device_id_before": before.DeviceID}
+	settingsDetails(details, before.Settings, ph.Settings)
 	if in.Keys != nil {
 		details["positions_changed"] = changedKeys(before.Keys, ph.Keys)
 	}
@@ -1217,6 +1301,9 @@ type discoveredView struct {
 	Firmware string     `json:"firmware"`
 	Address  string     `json:"address"`
 	At       httpx.Time `json:"at"`
+	// ModelID is the catalog model the phone says it is, null when it
+	// names none NeoPBX knows.
+	ModelID *string `json:"model_id"`
 	// PhoneID is the phone with this MAC address, null for none yet.
 	PhoneID *string `json:"phone_id"`
 }
@@ -1235,6 +1322,9 @@ func (h *handlers) discovered(w http.ResponseWriter, r *http.Request) {
 	var all []discoveredView
 	for _, p := range h.svc.PnP.Seen() {
 		v := discoveredView{MAC: prov.FormatMAC(p.MAC), Vendor: p.Vendor, Model: p.Model, Firmware: p.Firmware, Address: p.Address, At: httpx.TimeOf(p.At)}
+		if m := h.svc.Catalog.DiscoveredModel(p.Vendor, p.Model); m != nil {
+			v.ModelID = &m.ID
+		}
 		if ph, err := h.svc.Store.PhoneByMAC(r.Context(), p.MAC); err == nil {
 			id := ph.ID
 			v.PhoneID = &id

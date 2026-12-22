@@ -13,6 +13,7 @@ package presence
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -294,7 +295,25 @@ func (h *handlers) setKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Calling.Changed()
+	// The phone of the device fetches the new keys now (#293)
+	if h.d.KeysChanged != nil && !sameKeys(old, checked) {
+		h.d.KeysChanged(r, dev.ID)
+	}
 	h.answerKeys(w, r, dev)
+}
+
+// sameKeys reports whether two lists hold the same keys, apart from the
+// names and numbers of the targets, which only answers carry.
+func sameKeys(a, b []presence.Key) bool {
+	return slices.EqualFunc(a, b, func(x, y presence.Key) bool {
+		target := func(k presence.Key) int64 {
+			if k.ExtensionID == nil {
+				return 0
+			}
+			return *k.ExtensionID
+		}
+		return x.Kind == y.Kind && x.Label == y.Label && x.Value == y.Value && x.Line == y.Line && target(x) == target(y)
+	})
 }
 
 // target is an extension a key may point at.

@@ -104,6 +104,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	h := &handlers{d: d, a: a, svc: svc, logins: siplogins.For(d)}
 	d.TellPhones = h.tellPhones
 	d.ResyncPhones = h.resyncPhones
+	d.KeysChanged = h.keysChanged
 	d.SharedBases = nil
 	for _, v := range svc.Catalog.Vendors() {
 		for _, m := range v.Models {
@@ -243,6 +244,7 @@ func loadSettings(ctx context.Context, d *kit.Deps) (prov.Settings, error) {
 			set.Language = cfg.DefaultLanguage
 		}
 		set.NTPServers = append([]string(nil), cfg.NTPServers...)
+		set.LocalNetworks = append([]string(nil), cfg.LocalNetworks...)
 		// With the phones' own HTTPS listener and a public host, phones
 		// reach the server there unless an admin sets another address
 		if cfg.ProvisioningPort > 0 && cfg.PublicHost != "" {
@@ -280,6 +282,8 @@ type savedSettings struct {
 	ResyncMinutes      int    `json:"resync_minutes"`
 	PnP                bool   `json:"pnp"`
 	PnPInterface       string `json:"pnp_interface"`
+	KeyTransfer        string `json:"key_transfer"`
+	SyslogOutside      bool   `json:"syslog_outside"`
 }
 
 func (s savedSettings) apply(set *prov.Settings) {
@@ -307,13 +311,15 @@ func (s savedSettings) apply(set *prov.Settings) {
 	}
 	set.ResyncMinutes = s.ResyncMinutes
 	set.PnP, set.PnPInterface = s.PnP, s.PnPInterface
+	set.KeyTransfer, set.SyslogOutside = s.KeyTransfer, s.SyslogOutside
 }
 
 func savedOf(set prov.Settings) savedSettings {
 	return savedSettings{BaseURL: set.BaseURL, SIPHost: set.SIPHost, Transport: set.Transport,
 		TLSMinVersion: set.TLSMinVersion, RegisterSeconds: set.RegisterSeconds, Country: set.Country,
 		FirstContact: set.FirstContact, WindowSeconds: set.WindowSeconds,
-		ClientCertificates: set.ClientCertificates, ResyncMinutes: set.ResyncMinutes, PnP: set.PnP, PnPInterface: set.PnPInterface}
+		ClientCertificates: set.ClientCertificates, ResyncMinutes: set.ResyncMinutes, PnP: set.PnP, PnPInterface: set.PnPInterface,
+		KeyTransfer: set.KeyTransfer, SyslogOutside: set.SyslogOutside}
 }
 
 // rpsAccount is the saved Yealink RPS account; the secret is sealed.
@@ -378,6 +384,10 @@ func engineError(w http.ResponseWriter, r *http.Request, where string, err error
 		return
 	}
 	switch {
+	case errors.As(err, &fe) && fe.Field == "firmware.url":
+		fail(w, r, http.StatusBadRequest, "api_errors.phone_firmware_address", "firmware_address", nil)
+	case errors.As(err, &fe) && fe.Field == "syslog.host":
+		fail(w, r, http.StatusBadRequest, "api_errors.phone_syslog_address", "syslog_address", nil)
 	case errors.As(err, &fe):
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_invalid", "phone_invalid", kit.Vars{"field": fe.Field})
 	case errors.Is(err, prov.ErrUnknownModel):
@@ -485,6 +495,8 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		ResyncMinutes      *int    `json:"resync_minutes"`
 		PnP                *bool   `json:"pnp"`
 		PnPInterface       *string `json:"pnp_interface"`
+		KeyTransfer        *string `json:"key_transfer"`
+		SyslogOutside      *bool   `json:"syslog_outside"`
 		YealinkRPS         *struct {
 			BaseURL     *string `json:"base_url"`
 			AccessKeyID *string `json:"access_key_id"`
@@ -526,6 +538,10 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		set.PnP = *in.PnP
 	}
 	setStr(&set.PnPInterface, in.PnPInterface)
+	setStr(&set.KeyTransfer, in.KeyTransfer)
+	if in.SyslogOutside != nil {
+		set.SyslogOutside = *in.SyslogOutside
+	}
 	if err := set.Check(); err != nil {
 		var fe *prov.FieldError
 		field := ""

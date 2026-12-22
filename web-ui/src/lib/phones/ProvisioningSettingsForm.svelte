@@ -2,7 +2,8 @@
   Provisioning settings (server.config): the address phones reach the
   server at (empty takes the phones' own HTTPS port on the public host),
   the SIP host, the transport of new phones and the lowest TLS version, the first-contact
-  rule and the window, device certificates, the resync interval, SIP PnP
+  rule and the window, device certificates, the resync interval, SIP PnP,
+  what an extension key does during a call, log servers outside the network
   and the Yealink RPS account. One save (PATCH /api/provisioning/settings);
   a browser session proves the password first (decision P26). A warning
   shows when phones came through a proxy NEOPBX_TRUST_PROXY does not name.
@@ -46,6 +47,8 @@
 		resync_minutes: string;
 		pnp: boolean;
 		pnp_interface: string;
+		key_transfer: ProvisioningSettings['key_transfer'];
+		syslog_outside: boolean;
 		rps_key_id: string;
 		rps_secret: string;
 	}
@@ -61,6 +64,8 @@
 		resync_minutes: '0',
 		pnp: false,
 		pnp_interface: '',
+		key_transfer: '',
+		syslog_outside: false,
 		rps_key_id: '',
 		rps_secret: ''
 	});
@@ -79,6 +84,8 @@
 			resync_minutes: String(s.resync_minutes),
 			pnp: s.pnp,
 			pnp_interface: s.pnp_interface,
+			key_transfer: s.key_transfer,
+			syslog_outside: s.syslog_outside,
 			rps_key_id: s.yealink_rps.access_key_id,
 			rps_secret: ''
 		};
@@ -125,7 +132,9 @@
 			client_certificates: v.client_certificates,
 			resync_minutes: Number(v.resync_minutes),
 			pnp: v.pnp,
-			pnp_interface: v.pnp_interface.trim()
+			pnp_interface: v.pnp_interface.trim(),
+			key_transfer: v.key_transfer,
+			syslog_outside: v.syslog_outside
 		};
 		if (v.rps_key_id.trim() !== current.yealink_rps.access_key_id || v.rps_secret) {
 			input.yealink_rps = { access_key_id: v.rps_key_id.trim() };
@@ -152,6 +161,11 @@
 		{ value: '1.2', label: 'TLS 1.2' },
 		{ value: '1.3', label: 'TLS 1.3' }
 	];
+	const transferOptions = $derived([
+		{ value: '', label: t('phones.key_transfer_phone') },
+		{ value: 'blind', label: t('phones.key_transfer_blind') },
+		{ value: 'attended', label: t('phones.key_transfer_attended') }
+	]);
 	const firstContactOptions = $derived([
 		{ value: 'window', label: t('phones.first_contact_window') },
 		{ value: 'open', label: t('phones.first_contact_open') }
@@ -231,6 +245,14 @@
 							bind:value={values.tls_min_version}
 						/>{/snippet}
 				</Field>
+				<Field label={t('phones.key_transfer')} effect={t('phones.effect_next_fetch')} width="host">
+					{#snippet children(f)}<Select
+							{...f}
+							options={transferOptions}
+							disabled={!writable}
+							bind:value={values.key_transfer}
+						/>{/snippet}
+				</Field>
 			</FormSection>
 			<FormSection title={t('phones.section_security')}>
 				<Field label={t('phones.first_contact')} hint={t('phones.first_contact_hint')} width="host">
@@ -262,6 +284,12 @@
 							bind:value={values.client_certificates}
 						/>{/snippet}
 				</Field>
+				<Switch
+					label={t('phones.syslog_outside')}
+					hint={t('phones.syslog_outside_hint')}
+					disabled={!writable}
+					bind:checked={values.syslog_outside}
+				/>
 			</FormSection>
 			<FormSection title={t('phones.section_resync')}>
 				<Field

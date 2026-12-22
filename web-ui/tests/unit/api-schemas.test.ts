@@ -194,6 +194,8 @@ import {
 	TotpStart as SignInTotpStart
 } from '../../src/lib/api/signin.ts';
 import {
+	DiscoveredPhone,
+	DiscoveredPhonePage,
 	Phone,
 	PhoneConfig,
 	PhoneFetch,
@@ -762,6 +764,8 @@ const PAIRS: [string, unknown, string][] = [
 	['PhoneConfig', PhoneConfig, 'PhoneConfig'],
 	['PhoneFetch', PhoneFetch, 'PhoneFetch'],
 	['PhoneFetchPage', PhoneFetchPage, 'PhoneFetchPage'],
+	['DiscoveredPhone', DiscoveredPhone, 'PhoneDiscovered'],
+	['DiscoveredPhonePage', DiscoveredPhonePage, 'PhoneDiscoveredPage'],
 	['PhoneVendor', PhoneVendor, 'PhoneVendor'],
 	['PhoneModel', PhoneModel, 'PhoneModel'],
 	['ProvisioningSettings', ProvisioningSettings, 'ProvisioningSettings'],

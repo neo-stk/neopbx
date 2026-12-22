@@ -20,6 +20,8 @@
 			"base_url": "https://api-dm.yealink.com:8445",
 			"access_key_id": ""
 		},
-		"untrusted_proxy_seen_at": null
+		"untrusted_proxy_seen_at": null,
+		"key_transfer": "",
+		"syslog_outside": false
 	}
 }
