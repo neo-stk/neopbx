@@ -136,6 +136,11 @@ const (
 	// the TLS listener after its next restart) or "off" (SIP over TLS off
 	// or no certificate for it).
 	AttentionDevicesWithoutTLS = "devices_without_tls"
+	// AttentionHandsetsDiffer: handsets of DECT bases with one SIP setting
+	// for all of them whose devices have another transport or other
+	// encryption than the base's own (#2628). count is the handsets,
+	// details names.
+	AttentionHandsetsDiffer = "handsets_differ"
 	// The VM image's own items (#819), from what its root timer read
 	// (updater.OSStatus) and the update service's last result:
 	// security updates waiting longer than ApplianceSecurityGrace (details
@@ -431,6 +436,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		if item, ok, err := h.tlsAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home devices without TLS", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.handsetsAttention(ctx); err != nil {
+			routeutil.Internal(w, r, "home handsets", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -861,7 +872,7 @@ func kindRank(kind string) int {
 		return 3
 	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind:
 		return 4
-	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDevicesWithoutTLS:
+	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5
 	case AttentionDiskFull, AttentionDiskLow:
 		return 6
@@ -1050,6 +1061,27 @@ func (h *homeHandlers) tlsAttention(ctx context.Context) (AttentionItem, bool, e
 		item.Href, item.Details["cause"] = "/admin/settings/network#phone-engine", "restart"
 	}
 	return item, true, nil
+}
+
+// handsetsAttention names the handsets that cannot work the way their base
+// registers them. A change that would leave one so is refused (#2616), but
+// one from before that stays until somebody changes it.
+func (h *homeHandlers) handsetsAttention(ctx context.Context) (AttentionItem, bool, error) {
+	odd, err := routeutil.HandsetsUnlikeTheirBase(ctx, h.d.Store, h.d)
+	if err != nil || len(odd) == 0 {
+		return AttentionItem{}, false, err
+	}
+	names := make([]string, len(odd))
+	for i, o := range odd {
+		var number, name string
+		if err := h.d.Store.QueryRow(ctx, `SELECT e.number, e.name FROM devices d JOIN extensions e ON e.id = d.extension_id WHERE d.id = ?`,
+			o.Device).Scan(&number, &name); err != nil {
+			return AttentionItem{}, false, err
+		}
+		names[i] = strings.TrimSpace(number + " " + name)
+	}
+	return AttentionItem{Kind: AttentionHandsetsDiffer, Severity: SeverityWarning, Count: len(odd),
+		Href: "/admin/devices/phones/" + routeutil.IDText(odd[0].Phone), Details: map[string]string{"names": joinTop(names, 3)}}, true, nil
 }
 
 // plainHTTPAttention says when the server serves HTTPS and its plain HTTP

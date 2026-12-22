@@ -1,8 +1,11 @@
 package routeutil
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -121,6 +124,27 @@ func (p *PhoneEndpoints) oddHandsets(ctx context.Context, q store.Querier) (map[
 		}
 	}
 	return out, nil
+}
+
+// UnlikeBase is a handset whose device does something else than its base,
+// by the ids of the base's phone and the handset's device.
+type UnlikeBase struct{ Phone, Device int64 }
+
+// HandsetsUnlikeTheirBase lists the handsets of bases with one SIP setting
+// whose devices have another transport or other encryption than the base's
+// own, in the order of the bases.
+func HandsetsUnlikeTheirBase(ctx context.Context, q store.Querier, d *kit.Deps) ([]UnlikeBase, error) {
+	odd, err := PhoneEndpointsOf(d).oddHandsets(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[UnlikeBase]bool{}
+	for h := range odd {
+		seen[UnlikeBase{h.phone, h.device}] = true
+	}
+	return slices.SortedFunc(maps.Keys(seen), func(a, b UnlikeBase) int {
+		return cmp.Or(cmp.Compare(a.Phone, b.Phone), cmp.Compare(a.Device, b.Device))
+	}), nil
 }
 
 // newOddHandset is the refusal of a change that leaves a handset with

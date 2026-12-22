@@ -85,6 +85,16 @@ func (s *Service) ResyncPhone(ctx context.Context, ph Phone, reboot bool) (Resyn
 	return res, nil
 }
 
+// ResyncMoved tells a phone that got another device to fetch its files,
+// through device, the one it is still registered as. It opens no window for
+// the address that one is registered from: somebody else may have signed in
+// with its password, and the files hold the new device's. The phone is
+// answered at the addresses it fetched from before.
+func (s *Service) ResyncMoved(ctx context.Context, ph Phone, device string) error {
+	ph.DeviceID = device
+	return s.Resync(ctx, ph, false)
+}
+
 // phoneAddress is the address key a short window is bound to: the first
 // host the device is registered from, else the address of the phone's
 // last fetch, else "".

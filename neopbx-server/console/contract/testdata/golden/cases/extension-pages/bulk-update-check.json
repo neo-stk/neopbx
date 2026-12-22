@@ -104,8 +104,8 @@
       "changed": 0,
       "items": [
        {
-        "code": "limit_invalid",
-        "error": "A limit is a number from 0 to 10000, given once per department.",
+        "code": "extension_ring_seconds_invalid",
+        "error": "The ring time is 0 to 600 seconds.",
         "id": "{imported}",
         "name": "260",
         "ok": false

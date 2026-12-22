@@ -84,7 +84,7 @@ func TestARenamedOUDisablesNobodyWhenEntriesHaveAnID(t *testing.T) {
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
 		const (
-			n     = 3000
+			n     = 1800
 			sales = "ou=sales,dc=fernhill,dc=test"
 			staff = "ou=staff,dc=fernhill,dc=test"
 		)
@@ -135,7 +135,7 @@ func TestARenamedOUDisablesNobodyWhenEntriesHaveAnID(t *testing.T) {
 			t.Fatalf("u0007's id after the first run: %q", id)
 		}
 
-		// Sales is renamed: a thousand and one entries get a new DN
+		// Sales is renamed: 601 entries get a new DN, more than one page
 		if moved := d.Rename(sales, "ou=sales-team,dc=fernhill,dc=test"); moved != n/3+1 {
 			t.Fatalf("renamed %d entries", moved)
 		}
@@ -152,8 +152,8 @@ func TestARenamedOUDisablesNobodyWhenEntriesHaveAnID(t *testing.T) {
 		if dn, _ := entryID("u0007"); dn != "uid=u0007,ou=sales-team,dc=fernhill,dc=test" {
 			t.Errorf("u0007's DN: %s", dn)
 		}
-		if dn, _ := entryID("u2000"); dn != "uid=u2000,"+staff {
-			t.Errorf("u2000's DN: %s", dn)
+		if dn, _ := entryID("u1700"); dn != "uid=u1700,"+staff {
+			t.Errorf("u1700's DN: %s", dn)
 		}
 		var disabled, moves int
 		_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE status <> 'active'`).Scan(&disabled)

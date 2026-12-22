@@ -555,7 +555,8 @@ class TelecomCoordinator(
 
     fun onSystemConnectionFailed(callId: String) {
         val removed = synchronized(lock) {
-            removeCallLocked(callId)
+            // Telecom never took this call, so it does not count it as one that just ended
+            removeCallLocked(callId, telecomHadIt = false)
         } ?: return
 
         syncForegroundNotification(cancelledCallId = removed.callId)
@@ -1012,12 +1013,12 @@ class TelecomCoordinator(
         cleanupIfIdle()
     }
 
-    private fun removeCallLocked(callId: String): ManagedCall? {
+    private fun removeCallLocked(callId: String, telecomHadIt: Boolean = true): ManagedCall? {
         telecomBacked.remove(callId)
         silencedCalls.remove(callId)
         unconnectedTimeouts.remove(callId)?.close()
         val removed = calls.remove(callId)
-        if (removed != null) lastCallEndedAtMs = clockMs()
+        if (removed != null && telecomHadIt) lastCallEndedAtMs = clockMs()
         val keysToRemove = pushKeyToCallId.filterValues { it == callId }.keys
         for (k in keysToRemove) {
             pushKeyToCallId.remove(k)

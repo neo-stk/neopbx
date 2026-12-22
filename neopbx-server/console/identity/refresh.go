@@ -21,6 +21,11 @@ import (
 // logout token for the person. It stays an active account, since the answer
 // does not prove that the person left; they sign in again if they can. Any
 // other answer, and a provider that cannot be reached, changes nothing.
+//
+// When an answer is lost on the way, the provider may have replaced the
+// token by one the server never got. If it refuses the old one then, the
+// server only forgets it: the person stays signed in, and is asked about
+// again after their next sign-in.
 
 // MaxRefreshCheckHours is the longest RefreshCheckHours: a week.
 const MaxRefreshCheckHours = 168
@@ -62,7 +67,7 @@ func (s *Service) keepRefreshToken(ctx context.Context, tx *store.Tx, p Provider
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO oidc_refresh_tokens (account_id, provider_id, sealed_token, checked_at) VALUES (?, ?, ?, ?)
 		ON CONFLICT (account_id) DO UPDATE SET provider_id = excluded.provider_id, sealed_token = excluded.sealed_token,
-		checked_at = excluded.checked_at`, account, p.ID, sealed, store.TimeValue(now))
+		checked_at = excluded.checked_at, answer_lost = 0`, account, p.ID, sealed, store.TimeValue(now))
 	return err
 }
 
@@ -99,6 +104,8 @@ type RefreshChecked struct {
 type dueToken struct {
 	account          int64
 	username, sealed string
+	// answerLost: the answer to its last use was lost (oidc.ErrAnswerLost).
+	answerLost bool
 }
 
 // CheckPeople asks the providers for the accounts that are due.
@@ -159,6 +166,12 @@ func (s *Service) checkPeopleOf(ctx context.Context, p Provider, out *RefreshChe
 		next, err := client.Refresh(asked, token)
 		now := s.now()
 		switch {
+		case errors.Is(err, oidc.ErrGrantEnded) && d.answerLost:
+			if _, err := s.db.Exec(asked, `DELETE FROM oidc_refresh_tokens WHERE account_id = ? AND sealed_token = ?`, d.account, d.sealed); err != nil {
+				return err
+			}
+			s.log("provider %d: the refresh token of %s was replaced in an answer that was lost; the next sign-in brings a new one", p.ID, d.username)
+			out.Asked++
 		case errors.Is(err, oidc.ErrGrantEnded):
 			ended, did, err := s.refreshRefused(asked, p, d, now)
 			if err != nil {
@@ -170,6 +183,11 @@ func (s *Service) checkPeopleOf(ctx context.Context, p Provider, out *RefreshChe
 			}
 			apps = apps || ended.AppSessions > 0
 		case err != nil:
+			if errors.Is(err, oidc.ErrAnswerLost) {
+				if _, err := s.db.Exec(asked, `UPDATE oidc_refresh_tokens SET answer_lost = 1 WHERE account_id = ? AND sealed_token = ?`, d.account, d.sealed); err != nil {
+					return err
+				}
+			}
 			failed, inARow = err, inARow+1
 			continue
 		default:
@@ -196,7 +214,7 @@ func (s *Service) keepRotated(ctx context.Context, d dueToken, sealed string, no
 	var err error
 	for try := range 4 {
 		time.Sleep(time.Duration(try) * 250 * time.Millisecond)
-		if _, err = s.db.Exec(ctx, `UPDATE oidc_refresh_tokens SET sealed_token = ?, checked_at = ? WHERE account_id = ? AND sealed_token = ?`,
+		if _, err = s.db.Exec(ctx, `UPDATE oidc_refresh_tokens SET sealed_token = ?, checked_at = ?, answer_lost = 0 WHERE account_id = ? AND sealed_token = ?`,
 			sealed, store.TimeValue(now), d.account, d.sealed); err == nil {
 			return nil
 		}
@@ -208,7 +226,7 @@ func (s *Service) keepRotated(ctx context.Context, d dueToken, sealed string, no
 // asked about for RefreshCheckHours, the longest first.
 func (s *Service) dueTokens(ctx context.Context, p Provider) ([]dueToken, error) {
 	before := s.now().Add(-time.Duration(p.RefreshCheckHours) * time.Hour)
-	rows, err := s.db.Query(ctx, `SELECT a.id, a.username, t.sealed_token FROM oidc_refresh_tokens t JOIN accounts a ON a.id = t.account_id
+	rows, err := s.db.Query(ctx, `SELECT a.id, a.username, t.sealed_token, t.answer_lost FROM oidc_refresh_tokens t JOIN accounts a ON a.id = t.account_id
 		WHERE t.provider_id = ? AND a.identity_source = 'oidc' AND a.identity_provider_id = t.provider_id AND a.status = ? AND t.checked_at <= ?
 		ORDER BY t.checked_at, a.id LIMIT ?`, p.ID, access.StatusActive, store.TimeValue(before), refreshBatch)
 	if err != nil {
@@ -218,9 +236,11 @@ func (s *Service) dueTokens(ctx context.Context, p Provider) ([]dueToken, error)
 	var out []dueToken
 	for rows.Next() {
 		var d dueToken
-		if err := rows.Scan(&d.account, &d.username, &d.sealed); err != nil {
+		var lost int
+		if err := rows.Scan(&d.account, &d.username, &d.sealed, &lost); err != nil {
 			return nil, err
 		}
+		d.answerLost = lost != 0
 		out = append(out, d)
 	}
 	return out, rows.Err()
@@ -246,7 +266,7 @@ func (s *Service) refreshRefused(ctx context.Context, p Provider, d dueToken, no
 			return err
 		}
 		did = true
-		ended, err = endProviderSignIns(ctx, tx, p, d.account, "", "refresh_refused", "", now)
+		ended, err = endProviderSignIns(ctx, tx, p, d.account, "", false, "refresh_refused", "", now)
 		return err
 	})
 	return ended, did, err

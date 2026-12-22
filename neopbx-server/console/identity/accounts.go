@@ -290,7 +290,7 @@ func findExternal(ctx context.Context, q store.Querier, p Person) (authn.Account
 		return authn.GetAccount(ctx, q, id)
 	}
 	if p.EntryID != "" {
-		id, ok, err := accountID(ctx, q, `SELECT id FROM accounts WHERE identity_source = 'ldap' AND directory_entry_id = ?`, p.EntryID)
+		id, ok, err := accountID(ctx, q, `SELECT id FROM accounts WHERE identity_source = 'ldap' AND directory_entry_id = ? AND directory_entry_id <> ''`, p.EntryID)
 		if err != nil {
 			return authn.Account{}, false, err
 		}
