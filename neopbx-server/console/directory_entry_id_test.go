@@ -135,7 +135,7 @@ func TestARenamedOUDisablesNobodyWhenEntriesHaveAnID(t *testing.T) {
 			t.Fatalf("u0007's id after the first run: %q", id)
 		}
 
-		// Sales is renamed: a thousand and one entries get a new DN
+		// Sales is renamed: 601 entries get a new DN, more than one page
 		if moved := d.Rename(sales, "ou=sales-team,dc=fernhill,dc=test"); moved != n/3+1 {
 			t.Fatalf("renamed %d entries", moved)
 		}
