@@ -171,6 +171,138 @@ func TestBulkExtensionChangeIsAllOrNothing(t *testing.T) {
 	})
 }
 
+// What a status does with calls and the voicemail greeting of several
+// extensions change in one step (#2630): only what the request names, with
+// one audit entry per extension, and nothing at all when one of them, or
+// the caller's rights, cannot take it.
+func TestBulkForwardingAndGreeting(t *testing.T) {
+	eachBulkWorld(t, func(t *testing.T, w *bulkWorld) {
+		a, b, other := w.extension("301", w.sales), w.extension("302", w.sales), w.extension("401", w.support)
+		hidden := w.extension("501", w.department(w.owner, "Depot"))
+		box := func(ext string) string {
+			if err := w.srv.Deps().Voicemail.Refresh(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			for _, it := range w.owner.do("GET", "/api/voicemail/boxes?limit=100", nil).want(t, 200, "boxes").items() {
+				if m := it.(map[string]any); m["extension_id"] == ext {
+					return m["id"].(string)
+				}
+			}
+			t.Fatalf("no box of %s", ext)
+			return ""
+		}
+		greet := func(ext string) {
+			w.owner.uploadWith("PUT", "/api/voicemail/boxes/"+box(ext)+"/greetings/unavailable", "file", "hello.wav", voicemailTone(2)).want(t, 200, "greeting")
+		}
+		change := func(c *client, ids []string, more map[string]any) answer {
+			body := map[string]any{"ids": ids}
+			for k, v := range more {
+				body[k] = v
+			}
+			return c.do("POST", "/api/extensions/bulk/update", body)
+		}
+		available := func(ext string) map[string]any {
+			for _, p := range w.owner.do("GET", "/api/extensions/"+ext+"/forwarding", nil).want(t, 200, "forwarding").data()["profiles"].([]any) {
+				if m := p.(map[string]any); m["status"] == "available" {
+					return m
+				}
+			}
+			return nil
+		}
+		entries := func() int {
+			return w.count(`SELECT COUNT(*) FROM audit_log WHERE target_type IN ('extension', 'voicemail_box') AND details LIKE '%"bulk":true%'`)
+		}
+		all := func() int {
+			return w.count(`SELECT COUNT(*) FROM audit_log WHERE target_type IN ('extension', 'voicemail_box')`)
+		}
+
+		// 301 has a rule of its own, which a change of another one keeps
+		mine := available(a)
+		mine["forward"].(map[string]any)["busy"].(map[string]any)["internal"] = map[string]any{"kind": "extension", "id": b}
+		w.owner.do("PATCH", "/api/extensions/"+a+"/forwarding", map[string]any{"profiles": []any{mine}}).want(t, 200, "301's own rule")
+		before, everything := entries(), all()
+		set := map[string]any{"forwarding": map[string]any{"status": "available", "no_answer_seconds": 15,
+			"forward": map[string]any{"no_answer": map[string]any{"external": map[string]any{"kind": "my_mobile"}},
+				"unregistered": map[string]any{"internal": map[string]any{"kind": "voicemail"}}}}}
+		if got := change(w.mia, []string{a, b}, set).want(t, 200, "forwarding").data(); got["changed"] != 2.0 {
+			t.Errorf("forwarding: %v", got)
+		}
+		for _, x := range []string{a, b} {
+			p := available(x)
+			rule := p["forward"].(map[string]any)["no_answer"].(map[string]any)
+			if p["no_answer_seconds"] != 15.0 || p["ring_devices"] != true || rule["internal"] != nil || rule["external"].(map[string]any)["id"] != x {
+				t.Errorf("the profile of %s: %v", x, p)
+			}
+			if to := p["forward"].(map[string]any)["unregistered"].(map[string]any)["internal"].(map[string]any); to["kind"] != "voicemail" || to["id"] != box(x) {
+				t.Errorf("%s does not go to its own mailbox: %v", x, to)
+			}
+		}
+		if kept := available(a)["forward"].(map[string]any)["busy"].(map[string]any)["internal"]; kept == nil {
+			t.Error("the change took 301's own rule for busy")
+		}
+		if got, more := entries()-before, all()-everything; got != 2 || more != 2 {
+			t.Errorf("%d audit entries, %d in all, want one per extension", got, more)
+		}
+
+		// A target one of them may not have refuses it for both: itself, or
+		// a colleague in another company
+		self := map[string]any{"forwarding": map[string]any{"status": "away", "no_answer_seconds": 20,
+			"forward": map[string]any{"busy": map[string]any{"internal": map[string]any{"kind": "extension", "id": b}}}}}
+		if r := change(w.mia, []string{a, b}, self); r.code() != "forward_target_invalid" || !strings.Contains(string(r.raw), "302: ") {
+			t.Errorf("forwarding 302 to itself: %d %s", r.status, r.raw)
+		}
+		self["forwarding"].(map[string]any)["forward"].(map[string]any)["busy"].(map[string]any)["internal"].(map[string]any)["id"] = other
+		if r := change(w.mia, []string{a, b}, self); w.multi && r.code() != "forward_target_invalid" || !w.multi && r.status != 200 {
+			t.Errorf("forwarding to Support: %d %s", r.status, r.raw)
+		}
+		for _, bad := range []map[string]any{{"status": "asleep", "ring_devices": true}, {"status": "away", "ring_everything": true}, {"status": "away", "no_answer_seconds": 2}} {
+			if r := change(w.mia, []string{a}, map[string]any{"forwarding": bad}); r.code() != "status_profile_invalid" {
+				t.Errorf("%v: %d %s", bad, r.status, r.raw)
+			}
+		}
+		if r := change(w.mia, []string{a}, map[string]any{"forwarding": map[string]any{"status": "away"}}); r.code() != "bulk_no_change" {
+			t.Errorf("a status with no change: %d %s", r.status, r.raw)
+		}
+
+		// The greeting of 301 for both. The copy is the box's own
+		greet(a)
+		greet(hidden)
+		copyOf := func(ext string) map[string]any {
+			return map[string]any{"greeting": map[string]any{"kind": "unavailable", "from_extension_id": ext}}
+		}
+		sameAsUnknown(t, "the greeting of another department", "voicemail_greeting_not_found", change(w.mia, []string{b}, copyOf(hidden)), change(w.mia, []string{b}, copyOf("999999")))
+		checking := copyOf(a)
+		checking["check"] = true
+		change(w.mia, []string{a, b}, checking).want(t, 200, "check")
+		if n := w.count(`SELECT COUNT(*) FROM voicemail_greetings`); n != 2 {
+			t.Fatalf("a check left %d greetings", n)
+		}
+		before = entries()
+		change(w.mia, []string{a, b}, copyOf(a)).want(t, 200, "greeting")
+		if got := entries() - before; got != 2 {
+			t.Errorf("%d audit entries for the greeting", got)
+		}
+		w.owner.do("DELETE", "/api/voicemail/boxes/"+box(a)+"/greetings/unavailable", nil).want(t, 200, "301 drops its own")
+		if r := w.owner.do("GET", "/api/voicemail/boxes/"+box(b)+"/greetings/unavailable/audio", nil); r.status != 200 || !strings.HasPrefix(string(r.raw), "RIFF") {
+			t.Errorf("302's copy: %d", r.status)
+		}
+		change(w.mia, []string{a, b}, copyOf("")).want(t, 200, "standard greeting")
+		if n := w.count(`SELECT COUNT(*) FROM voicemail_greetings`); n != 1 {
+			t.Errorf("%d greetings after the standard one", n)
+		}
+
+		// Changing extensions is not changing their voicemail
+		w.owner.do("POST", "/api/roles", map[string]any{"key": "editor", "name": "Editor", "base_role": "manager",
+			"permissions": []string{"extension.view", "extension.edit"}}).want(t, 201, "editor role")
+		w.addUser(w.owner, "eve", w.sales, "editor")
+		eve := w.login("eve", "eve-password", "192.0.2.42")
+		if r := change(eve, []string{a}, copyOf("")); r.status != 403 {
+			t.Errorf("a greeting without voicemail.edit: %d %s", r.status, r.raw)
+		}
+		change(eve, []string{a}, map[string]any{"forwarding": map[string]any{"status": "away", "ring_devices": false}}).want(t, 200, "eve's forwarding")
+	})
+}
+
 func refusedCells(t *testing.T, data map[string]any, member string) string {
 	t.Helper()
 	var out []string

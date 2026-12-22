@@ -88,7 +88,10 @@ export const TARGET_KEY: Record<TargetKind, string> = {
 
 /** A target as the form edits it: the kind and the value a kind may need */
 export interface TargetForm {
-	/** One of TARGET_KINDS, or the kind of a target this page does not offer, kept as it is */
+	/**
+	 * One of TARGET_KINDS, or the kind of a target this page does not offer, kept as it is; 'keep'
+	 * leaves a rule as it is, in a change of several extensions
+	 */
 	kind: string;
 	extension: string;
 	number: string;

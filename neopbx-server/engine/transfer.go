@@ -54,6 +54,7 @@ var (
 	ErrNotAnswered     = errors.New("engine: the call is not answered")
 	ErrNotTwoParties   = errors.New("engine: the call has more than two parties")
 	ErrHeldByOther     = errors.New("engine: another party holds the call")
+	ErrHeldByPhone     = errors.New("engine: the phone holds the call and has to resume it")
 	ErrTransferRefused = errors.New("engine: the number cannot be reached from this extension")
 	// ErrRecordingNotStopped refuses a transfer, a park, a join or a
 	// merge: the call's recording could not be stopped, and nobody else
@@ -506,6 +507,8 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	if phone {
 		c1.progress(x, asterisk.TransferAnswered)
 	}
+	c1.endAdd("")
+	c2.endAdd("")
 	// r2 moves from c2 into c1's bridge.
 	c2.closeSegment(string(result))
 	c2.moveOut(r2, result)

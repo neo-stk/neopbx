@@ -1,8 +1,10 @@
 <!--
   Where a forward sends a call: nowhere, an extension, a mailbox, a queue
   or another place of the phone system, my mobile, an outside number or
-  busy. What a kind needs gets its own control next to the kind. Used for status rules
-  and exceptions.
+  busy. What a kind needs gets its own control next to the kind. Used for
+  status rules and exceptions, and with `keep` for several extensions at
+  once: a first choice that changes nothing, and Voicemail is each one's
+  own box.
 -->
 <script lang="ts">
 	import { KIND_KEY } from '#lib/callrules/callrules.ts';
@@ -38,6 +40,8 @@
 		selfId: string;
 		/** Offer "nowhere" and "busy" (status rules); exceptions always send the call somewhere */
 		ruleKinds?: boolean;
+		/** The label of a first choice that leaves the rule as it is (kind 'keep') */
+		keep?: string;
 		error?: string;
 		class?: string;
 	}
@@ -50,6 +54,7 @@
 		places = [],
 		selfId,
 		ruleKinds = true,
+		keep = '',
 		error,
 		class: cls = ''
 	}: Props = $props();
@@ -62,8 +67,9 @@
 		)
 	);
 	const kindOptions = $derived([
+		...(keep ? [{ value: 'keep', label: keep }] : []),
 		...kinds.map((k) => ({ value: k as string, label: t(TARGET_KEY[k]) })),
-		...(TARGET_KINDS.some((k) => k === value.kind)
+		...(value.kind === 'keep' || TARGET_KINDS.some((k) => k === value.kind)
 			? []
 			: [{ value: value.kind, label: t(KIND_KEY[value.kind] ?? 'ivr.target_unknown') }])
 	]);
@@ -123,7 +129,7 @@
 				invalid={!!error}
 				bind:value={value.extension}
 			/>
-		{:else if value.kind === 'voicemail'}
+		{:else if value.kind === 'voicemail' && !keep}
 			<Select
 				class="target-box"
 				aria-label={t('forwarding.target_box_label', { what: label })}

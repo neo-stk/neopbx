@@ -748,6 +748,30 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'calling',
+		'calling-music',
+		'settings.calling.music',
+		'settings.calling.handling_title',
+		['settings.calling.music_help'],
+		'server.config'
+	],
+	[
+		'calling',
+		'calling-transfer-ring',
+		'settings.calling.transfer_ring',
+		'settings.calling.handling_title',
+		['settings.calling.transfer_ring_help'],
+		'server.config'
+	],
+	[
+		'calling',
+		'calling-ring-back',
+		'settings.calling.ring_back',
+		'settings.calling.handling_title',
+		['settings.calling.ring_back_help'],
+		'server.config'
+	],
+	[
+		'calling',
 		'calling-retention',
 		'settings.calling.retention',
 		'settings.calling.journal_title',
@@ -1762,7 +1786,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	mail: 'mail-test mail-outbox mail-server-group mail-sender-group mail-notices-group mail-more',
 	general: 'server-group address-group formats-group companies general-more',
 	calling:
-		'calling-numbers-group calling-journal-group calling-failsafe-group calling-monitor-group calling-more',
+		'calling-numbers-group calling-handling-group calling-journal-group calling-failsafe-group calling-monitor-group calling-more',
 	certificates:
 		'certificate-in-use certificate-host certificate-source certificate-use cert-acme-order certificates-more',
 	backups: 'backups-list backup-schedule backup-targets',

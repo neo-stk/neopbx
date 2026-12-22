@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -260,6 +261,61 @@ func TestAQueueRingsTheMobileOnceAnOfferWhenTheAppIsKeptAsleep(t *testing.T) {
 	}
 	must(t, out.Hangup(ctx))
 	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	pbx.AssertIdle(ctx)
+}
+
+// Bob is in do not disturb and Alice adds him to her call from outside.
+// Before an emergency call he is refused as away; to the emergency
+// service's call-back his desk phone rings, and all three hear each other.
+func TestAPersonInDoNotDisturbIsAddedToAnEmergencyCallBack(t *testing.T) {
+	t.Parallel()
+	src := forwarding.NewMemorySource()
+	src.SetStatus("bob", forwarding.DND)
+	pbx := calls.Start(t, forwardingSetup(t, src))
+	ctx := pbx.WaitRegistered()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+
+	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	in, err := a1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, a1.Tone()))
+	if err := pbx.Engine().AddParty(ctx, "c1", "alice", "202"); !errors.Is(err, engine.ErrPartyAway) {
+		t.Errorf("adding Bob in do not disturb: %v, want %v", err, engine.ErrPartyAway)
+	}
+	must(t, out.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+
+	emergency, err := a1.Dial(ctx, "112")
+	must(t, err)
+	must(t, emergency.WaitAnswered(ctx))
+	must(t, emergency.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c2")
+	must(t, err)
+
+	ctx = pbx.Context()
+	out, err = outside.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	in, err = a1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, a1.Tone()))
+	must(t, pbx.Engine().AddParty(ctx, "c3", "alice", "202"))
+	bob, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, bob.Answer(ctx))
+	must(t, bob.Hears(ctx, a1.Tone()))
+	must(t, bob.Hears(ctx, outside.Tone()))
+	must(t, out.Hears(ctx, b1.Tone()))
+	must(t, in.Hears(ctx, b1.Tone()))
+	must(t, in.Hangup(ctx))
+	must(t, out.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c3")
 	must(t, err)
 	pbx.AssertIdle(ctx)
 }

@@ -1,6 +1,8 @@
 package forwarding_test
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -155,5 +157,50 @@ func TestAnEmergencyCallBackIsCallWaitingWhateverTheStatusSays(t *testing.T) {
 	h.settle()
 	h.b1.HangUp()
 	h.settle()
+	h.assertClean()
+}
+
+// Alice is in do not disturb and somebody adds her to a call. To a call
+// that may be the emergency service calling back she is rung like for a
+// call straight to her, desk phone and app; to the same call before the
+// emergency call, and to a colleague's call within the hour, she is not.
+func TestAPersonAddedToAnEmergencyCallBackRingsWhateverTheStatusSays(t *testing.T) {
+	h := newHarness(t)
+	h.device(h.alice, "a-app", fake.Behaviour{}).SetOnline(false)
+	h.wakeable["a-app"] = true
+	h.state("alice", func(st *forwarding.State) { st.Status = forwarding.DND })
+	h.routing.DIDs["+493023125000"] = engine.DID{Number: "+493023125000", TrunkID: "1", DepartmentID: "d1",
+		Destination: engine.Ref{Kind: engine.DestinationExtension, ID: "bob"}}
+	n := 0
+	add := func(begin func(), want bool, when string) {
+		t.Helper()
+		n++
+		begin()
+		h.settle()
+		h.b1.Answer()
+		h.settle()
+		id := fmt.Sprintf("c%d", n)
+		err := h.eng.AddParty(t.Context(), id, "bob", "201")
+		h.settle()
+		live, _ := h.eng.Calls(t.Context())
+		woken := len(live) == 1 && len(live[0].WakeDevices) == 1
+		if (err == nil) != want || h.a1.Ringing() != want || woken != want || !want && !errors.Is(err, engine.ErrPartyAway) {
+			t.Errorf("%s: %v, alice's desk phone rings %v, app woken %v, want %v", when, err, h.a1.Ringing(), woken, want)
+		}
+		h.b1.HangUp()
+		h.carrier.HangUp()
+		h.c1.HangUp()
+		h.settle()
+	}
+	fromOutside := func() { h.carrier.CallIn("03023125000", asterisk.Party{Number: "04066969123"}, nil) }
+	add(fromOutside, false, "before any emergency call")
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	n++
+	h.d1.Dial("112")
+	h.advance(5 * time.Second)
+	h.d1.HangUp()
+	h.advance(time.Minute)
+	add(fromOutside, true, "the call-back")
+	add(func() { h.c1.Dial("202") }, false, "a colleague's call within the hour")
 	h.assertClean()
 }

@@ -71,6 +71,7 @@
        {
         "description": "A call started.",
         "example": {
+         "adding": null,
          "answered_at": null,
          "answered_by": null,
          "department_id": "<id>",
@@ -115,6 +116,7 @@
        {
         "description": "A call rings at a device.",
         "example": {
+         "adding": null,
          "answered_at": null,
          "answered_by": null,
          "department_id": "<id>",
@@ -161,6 +163,7 @@
        {
         "description": "A call was answered.",
         "example": {
+         "adding": null,
          "answered_at": "<time>",
          "answered_by": {
           "device_id": "<id>",
@@ -229,6 +232,7 @@
        {
         "description": "A party put a call on hold.",
         "example": {
+         "adding": null,
          "answered_at": "<time>",
          "answered_by": {
           "device_id": "<id>",
@@ -304,6 +308,7 @@
        {
         "description": "A call was taken off hold.",
         "example": {
+         "adding": null,
          "answered_at": "<time>",
          "answered_by": {
           "device_id": "<id>",
@@ -372,6 +377,7 @@
        {
         "description": "The parties of a call changed, by a transfer or a merge.",
         "example": {
+         "adding": null,
          "answered_at": "<time>",
          "answered_by": {
           "device_id": "<id>",
@@ -440,6 +446,7 @@
        {
         "description": "A phone transferred a call on its own.",
         "example": {
+         "adding": null,
          "answered_at": "<time>",
          "answered_by": {
           "device_id": "<id>",
@@ -491,6 +498,7 @@
        {
         "description": "A call ended.",
         "example": {
+         "adding": null,
          "answered_at": "<time>",
          "answered_by": {
           "device_id": "<id>",
@@ -761,6 +769,7 @@
         "description": "A call waits at a route point for an application.",
         "example": {
          "call": {
+          "adding": null,
           "answered_at": null,
           "answered_by": null,
           "department_id": "<id>",

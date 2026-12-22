@@ -5,9 +5,12 @@
   sit on the neutral fill. A mode (listen, whisper, join) passes `pressed`:
   its on-state fills the key with ink. `icon` is a Material Symbols name;
   Park passes `park` instead: its P is drawn, as the font subset has none.
+  With `menu` (MenuItems) the key opens that menu instead of acting.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import Menu from '#lib/ui/Menu.svelte';
 
 	interface Props {
 		label: string;
@@ -17,18 +20,35 @@
 		tone?: 'lime' | 'red';
 		pressed?: boolean;
 		disabled?: boolean;
-		onclick: () => void;
+		onclick?: () => void;
+		menu?: Snippet;
 	}
 
-	let { label, icon = '', park = false, tone, pressed, disabled = false, onclick }: Props = $props();
+	let { label, icon = '', park = false, tone, pressed, disabled = false, onclick, menu }: Props = $props();
+
+	const uid = $props.id();
+	let key = $state<HTMLButtonElement | null>(null);
+	let open = $state(false);
+	const popup = $derived(
+		menu
+			? ({
+					'aria-haspopup': 'menu',
+					'aria-expanded': open,
+					'aria-controls': open ? `${uid}-menu` : undefined
+				} as const)
+			: {}
+	);
 </script>
 
 <button
+	bind:this={key}
+	id={`${uid}-key`}
 	type="button"
 	class={['call-key', tone]}
 	aria-pressed={pressed === undefined ? undefined : pressed}
 	{disabled}
-	{onclick}
+	onclick={menu ? () => (open = !open) : onclick}
+	{...popup}
 >
 	<span class="face" aria-hidden="true">
 		{#if park}
@@ -44,6 +64,19 @@
 	</span>
 	<span class="word">{label}</span>
 </button>
+{#if menu}
+	<Menu
+		bind:open
+		anchor={key}
+		id={`${uid}-menu`}
+		labelledby={`${uid}-key`}
+		onclose={(back) => {
+			if (back) key?.focus();
+		}}
+	>
+		{@render menu()}
+	</Menu>
+{/if}
 
 <style>
 	.call-key {
