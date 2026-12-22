@@ -333,13 +333,45 @@ func (s *Service) companyKeys(ctx context.Context, department int64, keys []Key)
 	if err != nil || len(other) == 0 {
 		return keys, err
 	}
+	out, _ := EmptyKeys(keys, func(number string) bool { return other[number] })
+	return out, nil
+}
+
+// EmptyKeys empties the blf and intercom keys whose number gone reports,
+// and names their positions. A key keeps its place, so the others stay
+// where they are.
+func EmptyKeys(keys []Key, gone func(number string) bool) ([]Key, []int) {
 	out := slices.Clone(keys)
+	positions := []int{}
 	for i, k := range out {
-		if (k.Kind == KeyBLF || k.Kind == KeyIntercom) && other[k.Value] {
+		if (k.Kind == KeyBLF || k.Kind == KeyIntercom) && k.Value != "" && gone(k.Value) {
 			out[i] = Key{Index: k.Index, Kind: KeyNone}
+			positions = append(positions, k.Index)
 		}
 	}
-	return out, nil
+	return out, positions
+}
+
+// EmptyCompanyKeys empties a phone's own keys to extensions of another
+// company than its department, for a phone that changed its device, and
+// names their positions (#2576). A phone without a department is in no
+// company.
+func (s *Service) EmptyCompanyKeys(ctx context.Context, ph *Phone) ([]int, error) {
+	if ph.DepartmentID == 0 {
+		return nil, nil
+	}
+	keys, err := s.companyKeys(ctx, ph.DepartmentID, ph.Keys)
+	if err != nil {
+		return nil, err
+	}
+	var positions []int
+	for i, k := range keys {
+		if k != ph.Keys[i] {
+			positions = append(positions, k.Index)
+		}
+	}
+	ph.Keys = keys
+	return positions, nil
 }
 
 // sipHost is the host phones register to.

@@ -557,6 +557,16 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// The stored keys were checked for the phone as it was: those to an
+	// extension of another company than the new device's go empty (#2576)
+	var emptied []int
+	if ph.DeviceID != before.DeviceID || ph.DepartmentID != before.DepartmentID {
+		var err error
+		if emptied, err = h.svc.EmptyCompanyKeys(r.Context(), &ph); err != nil {
+			routeutil.Internal(w, r, "phone keys", err)
+			return
+		}
+	}
 	ph.UpdatedAt = h.now().UTC()
 	// A phone that moves to another device gets a new URL: the old one
 	// carried the old device's password
@@ -567,6 +577,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		"device_id": ph.DeviceID, "model_before": before.Model, "device_id_before": before.DeviceID}
 	if in.Keys != nil {
 		details["positions_changed"] = changedKeys(before.Keys, ph.Keys)
+	}
+	if len(emptied) > 0 {
+		details["positions_emptied"] = emptied
 	}
 	if err := h.changeAssignment(r, before, &ph, "phone.updated", details, nil); err != nil {
 		engineError(w, r, "update phone", err)
@@ -579,6 +592,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if added != "" {
 		h.logins.Added(r, added)
+	}
+	if len(emptied) > 0 {
+		h.resyncPhones(r, []string{updated.ID}, "keys_emptied")
 	}
 	code := h.syncRedirect(r, before, updated)
 	if again, err := h.svc.Store.Phone(r.Context(), ph.ID); err == nil {

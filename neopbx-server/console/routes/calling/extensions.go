@@ -361,6 +361,15 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		if err := keys.Emptied(r.Context(), tx, moved.LeftKeyDevices); err != nil {
 			return err
 		}
+		// The phones' own keys across companies, by position: a reader of
+		// the log may not see every key's target (#2576)
+		for _, p := range moved.PhoneKeys {
+			keys.Told(p.PhoneID)
+			if err := audit(r, tx, auditlog.Entry{Action: "phone.updated", TargetType: "phone", TargetID: p.PhoneID, DepartmentID: p.DepartmentID,
+				Details: map[string]any{"reason": "extension_moved", "positions_emptied": p.Positions}}); err != nil {
+				return err
+			}
+		}
 		// A device the move took off a DECT base of the department it
 		// left, or off its own base, got a new SIP password (#1246). One
 		// left behind on a base stays in its own department
