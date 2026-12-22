@@ -231,6 +231,7 @@
   another is refused.
 
 ### Fixed
+- Texts a phone sends inside a call over a bridge no longer delay the lamps of that bridge (#2762).
 - With several companies, two lines that name one provider's server by different host names count as the
   same provider while both names lead to the same addresses, so a call for the other company's number reaches
   its own line (#2728).
