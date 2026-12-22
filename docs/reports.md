@@ -219,8 +219,9 @@ A schedule mails a report with its parameters to accounts as a CSV or PDF file:
   hour for every recipient. An hour in which nothing happened sends no mail; its run has the status
   `empty` and no audit entry. It counts the calls that ended in its hour, whenever they started, so every
   call that ended is in exactly one hourly report; the other reports count a call on the day it
-  started. The mail goes out half a minute after the full hour. A server that was away makes up for the
-  hours it missed, up to a day of them. So that nobody's
+  started. The mail goes out half a minute after the full hour. A server that was away for less than
+  a day sends the mails of the hours it missed one after the other, half a minute apart; after a longer
+  time only the one of the last hour. So that nobody's
   mailbox floods, an hourly report has at most 10 recipients and a department at most 5 of them
   switched on;
 - the report runs with what the schedule's **owner** (the account that made it or changed it
