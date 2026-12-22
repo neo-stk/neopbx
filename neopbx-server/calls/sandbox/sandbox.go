@@ -27,6 +27,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -200,7 +201,7 @@ func runInside(o Options) (int, error) {
 		Name:       Prefix + run + "-tests",
 		Image:      image,
 		Entrypoint: []string{binPath},
-		Cmd:        append([]string{}, os.Args[1:]...),
+		Cmd:        testArgs(os.Args[1:]),
 		Env:        env,
 		User:       fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		WorkingDir: cwd,
@@ -284,6 +285,13 @@ var passEnv = map[string]bool{
 	// Which CI event runs the tests: a pull request's run takes fewer of the
 	// slowest comparisons than the nightly run (calls/callflows_try_test.go)
 	"GITHUB_EVENT_NAME": true,
+}
+
+// testArgs are the arguments for the test binary in the container. Go's
+// log for its test cache (-test.testlogfile) lies in a folder the container
+// does not have, and a run against a real Asterisk is never cached.
+func testArgs(args []string) []string {
+	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, "-test.testlogfile=") })
 }
 
 // writableDirs returns the folders that flags of the test binary name for

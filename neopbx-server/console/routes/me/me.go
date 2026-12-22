@@ -35,6 +35,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 type handlers struct {
@@ -980,6 +981,12 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	// Multi-company mode decides which lines a department may use and the
 	// emergency order (decision P71): the calling directory, the engine
 	// and the failsafe read it again.
+	if in.MultiCompany != nil && h.d.Media != nil {
+		// The default prompt set speaks for everyone or for no one
+		if err := h.d.Media.Reload(ctx); err != nil {
+			logging.Logf("media", "WARN: %v", err)
+		}
+	}
 	if in.MultiCompany != nil && h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}

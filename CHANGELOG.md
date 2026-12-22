@@ -20,6 +20,10 @@
   help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
   country missing from the list has no emergency numbers here (#1858).
 - A server that changes its country now also refuses that country's premium numbers, once (#1858).
+- Recordings uploaded into the prompt set Standard now play in every call: queues, voicemail, call flows,
+  refusals and meetings, not only in an IVR menu that names the set (#2679). With several companies on
+  one server the set stays with the menus that name it.
+- The desktop app on a Mac rings without a pause between the rounds of a ring tone (#2702).
 - A phonebook page under Admin › People: the company phonebooks of every department, with search, add,
   change, import, export and deleting several contacts at once (`POST /api/phonebook/delete`). Its
   settings name a caller by the last 5 to 15 digits of the number and set the order of the lists (#401).

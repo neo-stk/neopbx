@@ -91,7 +91,7 @@ func TestPhonesMoveWithSIPOverTLSAndHomeSaysWhileItIsOff(t *testing.T) {
 		entries := 0
 		audited := func() (n int) {
 			t.Helper()
-			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.resynced' AND target_id = ? AND details LIKE '%endpoint_changed%'`,
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.resynced' AND target_id = ? AND details LIKE '%endpoint_changed%' AND details LIKE '%"name":%'`,
 				onTLS).Scan(&n); err != nil {
 				t.Fatal(err)
 			}

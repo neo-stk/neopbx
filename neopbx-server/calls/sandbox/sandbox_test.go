@@ -56,6 +56,15 @@ func TestWritableDirsNamesOutputFolders(t *testing.T) {
 	}
 }
 
+// Without -count=1 go test names a log for its cache, in a folder that is
+// not in the container: the binary stopped before its first test (#2686).
+func TestTheTestCacheLogStaysOutside(t *testing.T) {
+	got := testArgs([]string{"-test.paniconexit0", "-test.testlogfile=/tmp/go-build1/b001/testlog.txt", "-test.run=TestX"})
+	if strings.Join(got, " ") != "-test.paniconexit0 -test.run=TestX" {
+		t.Errorf("arguments %q", got)
+	}
+}
+
 func TestProblemLinesFindsWarningsAndErrors(t *testing.T) {
 	log := "[t] NOTICE[1]: x\n[t] WARNING[2]: y\n[t] ERROR[3]: z\nAsterisk Ready.\n"
 	if got := ProblemLines(log); len(got) != 2 || !strings.Contains(got[0], "y") || !strings.Contains(got[1], "z") {
