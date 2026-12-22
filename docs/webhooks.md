@@ -1135,6 +1135,36 @@ A new voicemail message arrived.
 }
 ```
 
+### Recordings
+
+#### `recording.ready`
+
+A recording is ready to play.
+
+```json
+{
+  "recording_id": "5be0cd19137e2179",
+  "call_id": "8b77f6ec61610162",
+  "conference_room_id": "",
+  "direction": "inbound",
+  "help_line": false,
+  "from": {
+    "number": "+493023125017",
+    "name": "Jana Weber",
+    "extension_id": ""
+  },
+  "to": {
+    "number": "+493023125000",
+    "name": "Ben Schulz",
+    "extension_id": "6"
+  },
+  "reason": "rule",
+  "started_at": "2026-12-05T09:14:03.120Z",
+  "ended_at": "2026-12-05T09:15:26.120Z",
+  "duration_ms": 83000
+}
+```
+
 ### Fax
 
 #### `fax.received`
@@ -1738,8 +1768,6 @@ npx playwright test e2e/integrations --project chromium   # with the stacks of t
 
 ## Not built yet
 
-- The recording event (`recording.ready`) comes with its part, which emits through `Service.Emit`
-  (#498).
 - Notification channels (chat services by name) are left out, as the owner chose generic
   integrations only.
 - Custom request headers per webhook and mutual TLS are not offered.

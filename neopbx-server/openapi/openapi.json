@@ -91211,6 +91211,7 @@
               "supervision",
               "route_points",
               "voicemail",
+              "recordings",
               "fax",
               "chat",
               "reports",
