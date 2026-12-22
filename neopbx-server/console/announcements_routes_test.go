@@ -156,6 +156,27 @@ func TestAnnouncementsStayInTheirDepartmentAndCompany(t *testing.T) {
 			t.Errorf("add to another department: %d", got.status)
 		}
 
+		// Who edits in one department and only sees the other changes nothing
+		// there
+		owner.do("POST", "/api/roles", map[string]any{"key": "listener", "name": "Listener", "base_role": "group_admin",
+			"permissions": []string{"prompt.view"}}).want(t, 201, "a role that sees")
+		lea := s.addUser(owner, "lea", other, "group_admin")
+		owner.do("PUT", "/api/departments/"+home+"/members/"+lea, map[string]any{"role": "listener"}).want(t, 200, "second membership")
+		l := s.login("lea", "lea-password", "192.0.2.33")
+		l.do("GET", path+"/recordings/default", nil).want(t, 200, "lea listens")
+		for method, on := range map[string]string{"PATCH": path, "DELETE": path + "/recordings/default"} {
+			if got := l.do(method, on, map[string]any{"name": "mine"}); got.status != 403 {
+				t.Errorf("%s %s by who only sees it: %d %s", method, on, got.status, got.raw)
+			}
+		}
+		if got := l.upload(path+"/recordings/default", "file", "a.wav", speechWAV(8000)); got.status != 403 {
+			t.Errorf("upload by who only sees it: %d", got.status)
+		}
+		if got := l.do("DELETE", path, nil); got.status != 403 {
+			t.Errorf("delete by who only sees it: %d", got.status)
+		}
+		owner.do("DELETE", "/api/departments/"+home+"/members/"+lea, nil).want(t, 200, "one department again")
+
 		// A record of the other department that plays it is not named
 		menu := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "500", "name": "Secret menu", "department_id": other,
 			"greetings": []any{map[string]any{"language": "", "prompt": key}}}).want(t, 201, "one company: any department").data()["id"].(string)

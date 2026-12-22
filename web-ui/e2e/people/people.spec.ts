@@ -774,6 +774,19 @@ test.describe('One person', () => {
 test.describe('One person, a part the server refuses', () => {
 	test.use({ allowProblems: /http 409: PATCH .*\/api\/extensions\/102|status of 409/ });
 
+	test('sends calls nobody answers to a queue picked by name', async ({ page }) => {
+		await open(page, '/admin/people/users/2', 'Jonas Becker');
+		const rule = page.getByRole('group', { name: 'When nobody answers, callers from inside' });
+		await rule.getByRole('combobox', { name: /^Where calls go for/ }).selectOption({ label: 'Queue' });
+		await rule
+			.getByRole('combobox', { name: /^Destination for/ })
+			.selectOption({ label: '700 Support line' });
+		const sent = nextRequest(page, 'PATCH', /^\/api\/extensions\/102\/forwarding$/);
+		await page.locator('#person-form').getByRole('button', { name: 'Save' }).click();
+		const profiles = bodyOf(await sent).profiles as { forward: Record<string, unknown> }[];
+		expect(profiles[0].forward.no_answer).toMatchObject({ internal: { kind: 'queue', id: '3' } });
+	});
+
 	test('after a refused part a second save sends only what is still unsaved', async ({ page }) => {
 		let refuse = true;
 		await page.route('**/api/extensions/102', (route) => {
