@@ -64,9 +64,25 @@ type Person struct {
 	// Holder is the person whose extension it is now, "" for nobody's: the
 	// door goes with the extension, so its next holder opens it too.
 	Holder string `json:"holder"`
+	// Blocked is why the extension does not open the door now, "" when it
+	// does: BlockedOff or BlockedHolder.
+	Blocked string `json:"blocked"`
 	// Department is for the routes' permission checks.
 	Department int64 `json:"-"`
 }
+
+// Why a listed extension does not open a door.
+const (
+	// BlockedOff: the extension or its person's account is off.
+	BlockedOff = "off"
+	// BlockedHolder: it is no longer whose it was. Saving the door lets it
+	// open again.
+	BlockedHolder = "holder"
+)
+
+// sameHolder is the condition that a door_people row p still has the holder
+// it was listed with, for its extension x.
+const sameHolder = `COALESCE(p.account_id, 0) = COALESCE(x.account_id, 0)`
 
 // How a code goes to a station.
 const (
@@ -202,7 +218,8 @@ func people(ctx context.Context, q store.Querier, doors ...string) (map[string][
 	}
 	in, args := store.In(doors)
 	rows, err := q.Query(ctx, `SELECT p.door_id, x.id, x.number, x.name, x.department_id, COALESCE(a.first_name, ''), COALESCE(a.last_name, ''),
-		COALESCE(a.username, '') FROM door_people p JOIN extensions x ON x.id = p.extension_id LEFT JOIN accounts a ON a.id = x.account_id
+		COALESCE(a.username, ''), CASE WHEN x.enabled = 0 OR a.status <> 'active' THEN '`+BlockedOff+`' WHEN `+sameHolder+` THEN '' ELSE '`+BlockedHolder+`' END
+		FROM door_people p JOIN extensions x ON x.id = p.extension_id LEFT JOIN accounts a ON a.id = x.account_id
 		WHERE p.door_id IN `+in+` ORDER BY x.number, x.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the people of doors: %w", err)
@@ -212,7 +229,7 @@ func people(ctx context.Context, q store.Querier, doors ...string) (map[string][
 		var door, id int64
 		var p Person
 		var first, last, username string
-		if err := rows.Scan(&door, &id, &p.Number, &p.Name, &p.Department, &first, &last, &username); err != nil {
+		if err := rows.Scan(&door, &id, &p.Number, &p.Name, &p.Department, &first, &last, &username, &p.Blocked); err != nil {
 			return nil, err
 		}
 		p.Holder = access.DisplayName(first, last, username)
@@ -280,8 +297,11 @@ type Change struct {
 	Code, OpenKey, Tones                  *string
 	Outside                               *bool
 	CameraURL, CameraUser, CameraPassword *string
-	// People are the extensions, nil keeps them.
+	// People are the extensions, nil keeps them. Each is listed for the
+	// person who has it now; those in Unseen, which the caller may not see,
+	// for whom they were.
 	People *[]int64
+	Unseen []int64
 }
 
 // Save makes an extension a door station or changes it. Only an extension
@@ -365,29 +385,54 @@ func (s *Store) Save(ctx context.Context, tx *store.Tx, x calling.Extension, c C
 	if err != nil || c.People == nil {
 		return created, err
 	}
-	return created, setPeople(ctx, tx, x, *c.People)
+	return created, setPeople(ctx, tx, x, *c.People, c.Unseen)
 }
 
 // setPeople replaces who may open the door: extensions of the door's
 // company, each once, and never the door itself.
-func setPeople(ctx context.Context, tx *store.Tx, x calling.Extension, list []int64) error {
+func setPeople(ctx context.Context, tx *store.Tx, x calling.Extension, list, unseen []int64) error {
 	list = slices.Clone(list)
 	slices.Sort(list)
 	list = slices.Compact(list)
 	if len(list) > maxPeople || slices.Contains(list, x.ID) {
 		return ErrPersonInvalid
 	}
+	was := map[int64]*int64{}
+	rows, err := tx.Query(ctx, `SELECT extension_id, account_id FROM door_people WHERE door_id = ?`, x.ID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var account *int64
+		if err := rows.Scan(&id, &account); err != nil {
+			return err
+		}
+		if slices.Contains(unseen, id) {
+			was[id] = account
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM door_people WHERE door_id = ?`, x.ID); err != nil {
 		return err
 	}
 	for _, id := range list {
-		res, err := tx.Exec(ctx, `INSERT INTO door_people (door_id, extension_id) SELECT CAST(? AS BIGINT), p.id FROM extensions p WHERE p.id = ? AND `+
+		res, err := tx.Exec(ctx, `INSERT INTO door_people (door_id, extension_id, account_id) SELECT CAST(? AS BIGINT), p.id, p.account_id FROM extensions p WHERE p.id = ? AND `+
 			access.ExtensionInCompanySQL("p.id", "?"), x.ID, id, x.DepartmentID)
 		if err != nil {
 			return fmt.Errorf("add to a door: %w", err)
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
 			return ErrPersonInvalid
+		}
+		if account, ok := was[id]; ok {
+			if _, err := tx.Exec(ctx, `UPDATE door_people SET account_id = ? WHERE door_id = ? AND extension_id = ?`, account, x.ID, id); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -463,10 +508,12 @@ func (s *Store) read(ctx context.Context, sealer *auth.Sealer) (map[string]saved
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// Read again at every use whether a person still is in the door's
-	// company, whatever moved meanwhile
-	rows, err = s.db.Query(ctx, `SELECT p.door_id, p.extension_id FROM door_people p JOIN extensions x ON x.id = p.door_id
-		JOIN extensions who ON who.id = p.extension_id WHERE who.enabled = 1 AND `+access.ExtensionInCompanySQL("p.extension_id", "x.department_id"))
+	// Read again at every use whether an extension is on, still has the
+	// person it was listed with and still is in the door's company, whatever
+	// changed meanwhile
+	rows, err = s.db.Query(ctx, `SELECT p.door_id, p.extension_id FROM door_people p JOIN extensions door ON door.id = p.door_id
+		JOIN extensions x ON x.id = p.extension_id LEFT JOIN accounts a ON a.id = x.account_id
+		WHERE x.enabled = 1 AND (a.id IS NULL OR a.status = 'active') AND `+sameHolder+` AND `+access.ExtensionInCompanySQL("p.extension_id", "door.department_id"))
 	if err != nil {
 		return nil, err
 	}

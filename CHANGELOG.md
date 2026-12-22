@@ -7,8 +7,8 @@
   (#454).
 - Door stations: the people you list open the door from an answered call, with one key or with **Open the
   door** in the web caller, the desktop app and the phone app. Every opening is in the audit log. Setting a
-  door up needs the new right `door.edit`, which only the owner and the system administrator hold by default
-  (#1197).
+  door up needs the new right `door.edit`, which only the owner and the system administrator hold by default.
+  So does giving somebody an extension that opens a door, or setting up a phone for it (#1197).
 - The camera of a door station shows while it rings and during the call (#1198).
 - Yealink's multi-cell DECT managers W75DM, W80DM and W90DM, with their handsets by IPUI. A handset taken off
   is dropped by the manager (#1279).

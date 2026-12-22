@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 )
 
@@ -156,7 +157,11 @@ func (h *handlers) loginDesk(w http.ResponseWriter, r *http.Request) {
 	}
 	var moved int64
 	if !h.write(w, r, "login", func(tx *store.Tx) error {
-		var err error
+		// Their own PIN at the phone is theirs to use; this login asks for none
+		err := doors.MayActFor(r.Context(), tx, ext.ID)
+		if err != nil {
+			return err
+		}
 		if moved, err = h.desks.Login(r.Context(), tx, dev.ID, ext.ID); err != nil {
 			return err
 		}
@@ -285,6 +290,11 @@ func (h *handlers) setDeskUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "save", func(tx *store.Tx) error {
+		if !own && in.PIN != nil && *in.PIN != "" {
+			if err := doors.MayActFor(r.Context(), tx, x.ID); err != nil {
+				return err
+			}
+		}
 		if err := h.desks.SaveUser(r.Context(), tx, x.ID, in.Allowed, in.PIN); err != nil {
 			return err
 		}

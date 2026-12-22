@@ -72,7 +72,9 @@
 			>{t('parking.extension_option', {
 				number: p.number,
 				name: p.name
-			})}{#if p.holder && p.holder !== p.name}<span class="holder">{p.holder}</span>{/if}</span
+			})}{#if p.holder && p.holder !== p.name}<span class="holder">{p.holder}</span>{/if}{#if p.blocked}<span
+					class="holder">{t(p.blocked === 'off' ? 'common.off' : 'doors.shut')}</span
+				>{/if}</span
 		>{/each}
 	{#if door?.other_people}<span class="person">{t('doors.other_people', { count: door.other_people })}</span
 		>{/if}
@@ -121,7 +123,7 @@
 	.person {
 		display: block;
 	}
-	/* Who has the extension now, when its name does not say it */
+	/* Who has the extension now, when its name does not say it, and why it opens nothing */
 	.holder {
 		margin-inline-start: var(--space-2);
 		color: var(--text-muted);

@@ -21,8 +21,28 @@ door's department. Only the owner and the system administrator hold it by defaul
 decides who gets into the building. `extension.edit` is not enough: a department's manager could list
 themselves. The owner can give it to the manager and group admin roles or to a custom role based on them; a
 custom role made before the right existed does not have it. With `extension.view` a person sees the door, its
-key and its list, without the camera's address and login. Whoever changes extensions still decides whose a
-listed extension is.
+key and its list, without the camera's address and login.
+
+Whoever has a listed extension opens the door, so handing one out needs `door.edit` in the door's department too,
+next to the right it needs anyway. Without it the request is refused with 403 `extension_opens_door`, and nothing
+changes (`doors/holders.go`):
+
+| What | Where |
+|---|---|
+| Giving the extension to a person, also to oneself | `PATCH /api/extensions/{id}`; every change of an extension's person goes through `calling.Store.UpdateExtension`, which asks (`calling.HolderChange`). Bulk changes and imports cannot name the person of an existing extension, and the directory sync does not touch extensions. |
+| A new phone for it, or its SIP login on another phone | `POST /api/devices`, `POST` and `PATCH /api/phones`, `PUT /api/phones/{id}/handsets/{slot}` |
+| Its SIP login shown or renewed | the password routes of `/api/devices`, `/api/phones/{id}/provisioning` with its QR code, rotation and window |
+| A login at a shared phone without the person's PIN, or a PIN set for them | `POST /api/hotdesk/devices/{device_id}/login`, `PATCH /api/extensions/{id}/hotdesk` |
+| Another mobile number or other forwarding, while a door that lists it has `outside` on | `PATCH /api/extensions/{id}/forwarding`, its exceptions, the bulk change |
+
+What people do for themselves needs nothing more: their own phones and apps, their own PIN, a login at a shared
+phone with it, their own mobile. A manager who should set up phones for people on a door's list needs `door.edit`.
+
+An extension opens the door for the person it was listed for (`door_people.account_id`). It stays on the list but
+opens nothing (`blocked`) while it or their account is off (`off`), and after it lost them (`holder`): their account
+was deleted, or somebody took the extension from them, which needs no `door.edit`. It opens the door again once
+somebody with `door.edit` gives it to a person or saves the door's list. An extension that was nobody's when it was
+listed, such as the desk phone at the reception, opens the door as it is.
 
 ## Who opens a door
 
@@ -33,9 +53,8 @@ All of this holds for every opening, whatever asks for it:
   else: neither `call.control` nor an API token of a department does.
 - The door lists the extension, the extension is turned on and, in multi-company mode, in the door's
   company. A move to another company takes it off the list.
-- The right goes with the extension, like a key that hangs at a desk: whoever has the extension next opens
-  the door too. The door's page and the API name who has each one now (`holder`), and take somebody off
-  whose extension goes to a person who should not have the door.
+- The right goes with the extension, like a key that hangs at a desk: whoever somebody with `door.edit` gives
+  it to next opens the door too. The door's page and the API name who has each one now (`holder`).
 - The person's last opening of the door is three seconds ago, and they opened it fewer than six times
   in the last minute; all people together fewer than twenty times.
 

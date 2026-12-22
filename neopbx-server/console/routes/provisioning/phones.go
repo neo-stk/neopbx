@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning/dbstore"
@@ -585,7 +586,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		in.DeviceID, in.newDeviceDept = nil, ext.DepartmentID
 	}
 	ph := prov.Phone{}
-	if !h.apply(w, r, in, &ph) {
+	if !h.apply(w, r, in, &ph) || !h.mayHandOut(w, r, ph.DeviceID) {
 		return
 	}
 	if ph.AdminPassword, err = prov.NewAdminPassword(); err != nil {
@@ -664,6 +665,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	before := ph
 	if !h.apply(w, r, in, &ph) {
+		return
+	}
+	// Another device puts its login on this phone, another MAC address all
+	// of them on another phone
+	if ph.MAC != before.MAC && !h.mayHandOut(w, r, ph.Devices()...) || ph.DeviceID != before.DeviceID && !h.mayHandOut(w, r, ph.DeviceID) {
 		return
 	}
 	// A DECT base's handsets share its department: the base cannot move
@@ -963,7 +969,7 @@ func (h *handlers) provisioningOf(w http.ResponseWriter, r *http.Request, ph pro
 
 func (h *handlers) provisioning(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
-	if !ok {
+	if !ok || !h.mayHandOut(w, r, ph.Devices()...) {
 		return
 	}
 	lines, ok := h.countLogins(w, r, ph, siplogins.PhoneURL)
@@ -982,7 +988,7 @@ func (h *handlers) provisioning(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) qr(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
-	if !ok {
+	if !ok || !h.mayHandOut(w, r, ph.Devices()...) {
 		return
 	}
 	set, err := h.svc.Settings(r.Context())
@@ -1040,6 +1046,10 @@ func (h *handlers) rotate(w http.ResponseWriter, r *http.Request) {
 	// The old URL stops working whatever the limit says: a URL that leaked
 	// must be closed at once. The new one is answered within the limit
 	h.audit(r, "phone.url_rotated", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC)})
+	if !h.mayHandOut(w, r, ph.Devices()...) {
+		h.syncRedirect(r, before, ph)
+		return
+	}
 	lines, ok := h.countLogins(w, r, ph, siplogins.PhoneURL)
 	if !ok {
 		h.syncRedirect(r, before, ph)
@@ -1082,7 +1092,7 @@ func (h *handlers) resetCertificate(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) window(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
-	if !ok {
+	if !ok || !h.mayHandOut(w, r, ph.Devices()...) {
 		return
 	}
 	set, err := h.svc.Settings(r.Context())
@@ -1362,7 +1372,38 @@ func (h *handlers) newDeviceExtension(w http.ResponseWriter, r *http.Request, in
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_device_not_found", "device_not_found", nil)
 		return x, false
 	}
+	if err := doors.MayActFor(r.Context(), h.d.Store, x.ID); err != nil {
+		engineError(w, r, "doors", err)
+		return x, false
+	}
 	return x, true
+}
+
+// mayHandOut refuses to put the logins of these devices on a phone, or to
+// show them, while one of their extensions opens a door the account may not
+// set up (doors.MayActFor).
+func (h *handlers) mayHandOut(w http.ResponseWriter, r *http.Request, devices ...string) bool {
+	if h.d.Store == nil {
+		return true
+	}
+	for _, device := range devices {
+		id, err := strconv.ParseInt(device, 10, 64)
+		if err != nil {
+			continue
+		}
+		dev, err := calling.GetDevice(r.Context(), h.d.Store, id)
+		if errors.Is(err, calling.ErrDeviceNotFound) {
+			continue
+		}
+		if err == nil {
+			err = doors.MayActFor(r.Context(), h.d.Store, dev.ExtensionID)
+		}
+		if err != nil {
+			engineError(w, r, "doors", err)
+			return false
+		}
+	}
+	return true
 }
 
 // makeDevice makes the desk phone device of a new phone. Its SIP

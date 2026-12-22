@@ -185,11 +185,11 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if in.People != nil {
-			people, err := h.people(r, tx, before, *in.People)
+			people, unseen, err := h.people(r, tx, before, *in.People)
 			if err != nil {
 				return err
 			}
-			change.People = &people
+			change.People, change.Unseen = &people, unseen
 		}
 		created, err := h.s.Save(r.Context(), tx, x, change)
 		if err != nil {
@@ -215,30 +215,29 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 
 // people are the extensions a save lists: those the reader may see, and
 // the ones the door has that they may not see, which stay.
-func (h *handlers) people(r *http.Request, tx *store.Tx, before doors.Door, list []string) ([]int64, error) {
+func (h *handlers) people(r *http.Request, tx *store.Tx, before doors.Door, list []string) (out, unseen []int64, err error) {
 	g := authn.Grants(r)
-	var out []int64
 	for _, p := range before.People {
 		if !g.HasIn("extension.view", p.Department) {
 			id, _ := routeutil.ParseID(p.ExtensionID)
-			out = append(out, id)
+			out, unseen = append(out, id), append(unseen, id)
 		}
 	}
 	for _, v := range list {
 		id, ok := routeutil.ParseID(v)
 		if !ok {
-			return nil, doors.ErrPersonInvalid
+			return nil, nil, doors.ErrPersonInvalid
 		}
 		x, err := calling.GetExtension(r.Context(), tx, id)
 		if _, known := calling.AsProblem(err); known || err == nil && !g.HasIn("extension.view", x.DepartmentID) {
-			return nil, doors.ErrPersonInvalid
+			return nil, nil, doors.ErrPersonInvalid
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out = append(out, id)
 	}
-	return out, nil
+	return out, unseen, nil
 }
 
 // changes are the details of the audit entry: what changed, never a code,

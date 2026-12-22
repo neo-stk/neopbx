@@ -32,7 +32,13 @@
 	} from '#lib/api/roles.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
-	import { NO_SECTION_KEY, PERMISSION_KEY, ROLE_ABOUT_KEY, SECTION_KEY } from '#lib/people/labels.ts';
+	import {
+		NO_SECTION_KEY,
+		PERMISSION_HINT_KEY,
+		PERMISSION_KEY,
+		ROLE_ABOUT_KEY,
+		SECTION_KEY
+	} from '#lib/people/labels.ts';
 	import { groupPermissions, rankOf, roleName, undoPermissions } from '#lib/people/people.ts';
 	import PanelAccessEditor from '#lib/people/PanelAccessEditor.svelte';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
@@ -250,7 +256,9 @@
 							<SettingRow
 								id={`perm-${p.name.replace('.', '-')}`}
 								label={t(PERMISSION_KEY[p.name] ?? p.name)}
-								help={p.system ? t('roles.system_permission') : undefined}
+								help={p.system
+									? t('roles.system_permission')
+									: PERMISSION_HINT_KEY[p.name] && t(PERMISSION_HINT_KEY[p.name]!)}
 								keyName={p.name}
 								checked={draft.values[p.name] ?? false}
 								disabled={!editable}

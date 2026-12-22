@@ -206,7 +206,7 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 // gets no other login by it, so a browser session needs no step-up.
 func (h *handlers) setIPUI(w http.ResponseWriter, r *http.Request, ph prov.Phone, slot int, ipui string) {
 	before := ph
-	was := ph.IPUI
+	was, device := ph.IPUI, ph.DeviceID
 	if slot == 1 {
 		ph.IPUI = ipui
 	} else {
@@ -216,10 +216,15 @@ func (h *handlers) setIPUI(w http.ResponseWriter, r *http.Request, ph prov.Phone
 			fail(w, r, http.StatusNotFound, "api_errors.phone_handset_not_found", "handset_not_found", nil)
 			return
 		}
-		was, ph.Handsets[i].IPUI = ph.Handsets[i].IPUI, ipui
+		was, device = ph.Handsets[i].IPUI, ph.Handsets[i].DeviceID
+		ph.Handsets[i].IPUI = ipui
 	}
 	if was == ipui {
 		kit.OK(w, r, h.viewOf(r, ph))
+		return
+	}
+	// Another handset calls as the slot's extension from now on
+	if ipui != "" && !h.mayHandOut(w, r, device) {
 		return
 	}
 	if err := h.svc.CheckPhone(ph); err != nil {
@@ -444,7 +449,7 @@ func (h *handlers) handsetDevice(w http.ResponseWriter, r *http.Request, ph prov
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_handset_department", "handset_department", nil)
 		return false
 	}
-	return true
+	return h.mayHandOut(w, r, id)
 }
 
 func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {

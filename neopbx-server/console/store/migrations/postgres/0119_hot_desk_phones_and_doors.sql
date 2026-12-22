@@ -33,9 +33,14 @@ CREATE TABLE doors (
 );
 
 -- The extensions whose people may open the door and see its camera.
+-- account_id is whose the extension was when it was listed or given on by
+-- somebody who may set the door up, NULL for nobody's. The extension opens
+-- the door only while it is still theirs; it keeps the id of a deleted
+-- account, so it is no reference.
 CREATE TABLE door_people (
     door_id BIGINT NOT NULL REFERENCES doors (extension_id) ON DELETE CASCADE,
     extension_id BIGINT NOT NULL REFERENCES extensions (id) ON DELETE CASCADE,
+    account_id BIGINT,
     PRIMARY KEY (door_id, extension_id)
 );
 

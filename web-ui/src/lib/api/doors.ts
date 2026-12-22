@@ -38,7 +38,9 @@ export const Door = v.object({
 			number: v.string(),
 			name: v.string(),
 			/** Whose extension it is now, empty for nobody's */
-			holder: v.string()
+			holder: v.string(),
+			/** Why it does not open the door now: off, or no longer whose it was when the door was saved */
+			blocked: v.picklist(['', 'off', 'holder'])
 		})
 	),
 	/** People on the list the reader may not see */

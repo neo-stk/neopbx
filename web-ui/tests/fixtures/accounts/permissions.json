@@ -108,7 +108,7 @@
 				"name": "door.edit",
 				"section": "extensions",
 				"system": false,
-				"about": "Set up door stations: the code, the camera and who may open the door."
+				"about": "Set up door stations: the code, the camera and who may open the door; also needed to give an extension of a door's list to somebody or to set up a phone for it."
 			},
 			{
 				"name": "device.view",

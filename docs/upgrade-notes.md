@@ -3,6 +3,15 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Extensions that open a door need the right to set up doors
+
+Only once you set up a door station. Nobody needs to do anything at the update: there are no doors yet. After that,
+whoever may open a door is a matter of who has an extension on its list. So giving such an extension to another
+person, setting up a phone for it, showing its SIP login, logging it in at a shared phone for somebody and setting
+its PIN need the new right `door.edit` as well, for managers too. Only the owner and the system administrator have
+it. If a manager should set up phones for people on a door's list, give the manager role **Set up doors and who may
+open them** under Roles.
+
 ## Shared desk phones keep calling while nobody is logged in
 
 Only with shared desk phones (**Admin**, **Devices**, **Hot desking**). A phone you share after the update calls

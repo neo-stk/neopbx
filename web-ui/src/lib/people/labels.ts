@@ -275,6 +275,11 @@ export const LEVEL_KEY: Readonly<Record<string, string>> = {
 	write: 'access.level_write'
 };
 
+/** What a permission also covers that its name does not say, in the role editor */
+export const PERMISSION_HINT_KEY: Readonly<Record<string, string>> = {
+	'door.edit': 'perm.door_edit_hint'
+};
+
 /** The panel section of each permission ('' for none), as auth/permissions.go has it */
 export const PERMISSION_SECTION: Readonly<Record<string, string>> = {
 	'account.view': 'users',

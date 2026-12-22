@@ -234,6 +234,15 @@ func RegisterPersonLeaving(fn PersonLeaving) {
 	personLeaving = append(personLeaving, fn)
 }
 
+// HolderChange may refuse, inside the transaction, to give an extension to a
+// person. It runs for every change of an extension's person but the one that
+// leaves it without one.
+type HolderChange func(ctx context.Context, tx *store.Tx, extension, account int64) error
+
+var holderChanges []HolderChange
+
+func RegisterHolderChange(fn HolderChange) { holderChanges = append(holderChanges, fn) }
+
 var extensionReassignments []ExtensionReassignment
 
 func RegisterExtensionReassignment(fn ExtensionReassignment) {
@@ -376,6 +385,13 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	var removed []RemovedDevice
 	var renewed []int64
 	reassigned := prevAccount == nil && x.AccountID != nil || prevAccount != nil && (x.AccountID == nil || *prevAccount != *x.AccountID)
+	if reassigned && x.AccountID != nil {
+		for _, may := range holderChanges {
+			if err := may(ctx, tx, x.ID, *x.AccountID); err != nil {
+				return MoveEffect{}, err
+			}
+		}
+	}
 	if prevAccount != nil && reassigned {
 		// The previous person's name goes with them: a name that is not a
 		// person's (a role, a room) stays.

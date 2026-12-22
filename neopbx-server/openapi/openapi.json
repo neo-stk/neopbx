@@ -6558,7 +6558,7 @@
           "hotdesk"
         ],
         "summary": "Log an extension in at a shared phone",
-        "description": "The extension must be allowed to log in at shared phones (and in multi-company mode belong to the phone's company). A login at another phone ends there.",
+        "description": "The extension must be allowed to log in at shared phones (and in multi-company mode belong to the phone's company). A login at another phone ends there. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           {
@@ -6919,7 +6919,7 @@
           "hotdesk"
         ],
         "summary": "Change an extension's hot desking",
-        "description": "You set the PIN of your own extension; allowed and the PIN of others need extension.edit in the extension's department. A new PIN ends a lockout.",
+        "description": "You set the PIN of your own extension; allowed and the PIN of others need extension.edit in the extension's department. A new PIN ends a lockout. Setting another person's PIN for an extension of a door's list also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -18439,7 +18439,7 @@
         "operationId": "createPhone",
         "tags": ["phones"],
         "summary": "Add a desk phone",
-        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98).",
+        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18557,7 +18557,7 @@
         "operationId": "updatePhone",
         "tags": ["phones"],
         "summary": "Change a desk phone",
-        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). The errors of POST /api/phones, and 404 `phone_not_found`. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
+        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). The errors of POST /api/phones, and 404 `phone_not_found`. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18700,7 +18700,7 @@
         "operationId": "setPhoneHandset",
         "tags": ["phones"],
         "summary": "Give a DECT handset an extension",
-        "description": "Puts an existing device (`device_id`) or a new desk phone device on an extension (`new_device`) on handset `slot` of a DECT base. The device must be in the base's department (400 `handset_department`), of a kind a phone may use (400 `device_kind`) and on no other phone or handset (409 `device_taken`). Its SIP password goes into the base's files, so it counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98) and a browser session needs a step-up first (403 `step_up_required`). Another device in place of the handset's old one gives the base a new URL. On a base that takes handsets in by it (`handset_ipui` of the model) `ipui` binds the handset; alone it keeps the device, needs no step-up and also works for handset 1 (400 `ipui_invalid`, 409 `ipui_taken`). 404 `handset_not_found` for a slot the model lacks or a phone that is no DECT base, 409 `phone_not_ready` for a base without a device. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
+        "description": "Puts an existing device (`device_id`) or a new desk phone device on an extension (`new_device`) on handset `slot` of a DECT base. The device must be in the base's department (400 `handset_department`), of a kind a phone may use (400 `device_kind`) and on no other phone or handset (409 `device_taken`). Its SIP password goes into the base's files, so it counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98) and a browser session needs a step-up first (403 `step_up_required`). Another device in place of the handset's old one gives the base a new URL. On a base that takes handsets in by it (`handset_ipui` of the model) `ipui` binds the handset; alone it keeps the device, needs no step-up and also works for handset 1 (400 `ipui_invalid`, 409 `ipui_taken`). 404 `handset_not_found` for a slot the model lacks or a phone that is no DECT base, 409 `phone_not_ready` for a base without a device. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -18794,7 +18794,7 @@
         "operationId": "getPhoneProvisioning",
         "tags": ["phones"],
         "summary": "How the phone finds its files",
-        "description": "The phone's own URL, the MAC path for DHCP option 66, the window, the known addresses, the phone's admin login and what a phone set up by hand needs, without any SIP password: those come one at a time from POST /api/devices/{id}/password/reveal (decision P91). The answer holds the URL and the admin password; reading it is written to the audit log. The URL opens the phone's file, so it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). 409 `no_server_address` until the provisioning settings have a base URL.",
+        "description": "The phone's own URL, the MAC path for DHCP option 66, the window, the known addresses, the phone's admin login and what a phone set up by hand needs, without any SIP password: those come one at a time from POST /api/devices/{id}/password/reveal (decision P91). The answer holds the URL and the admin password; reading it is written to the audit log. The URL opens the phone's file, so it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). 409 `no_server_address` until the provisioning settings have a base URL. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18839,7 +18839,7 @@
         "operationId": "getPhoneProvisioningQR",
         "tags": ["phones"],
         "summary": "The phone's URL as a QR code",
-        "description": "An SVG image. The URL opens the phone's files: show it only to who sets the phone up. Reading it is written to the audit log and counts like GET /api/phones/{id}/provisioning (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not.",
+        "description": "An SVG image. The URL opens the phone's files: show it only to who sets the phone up. Reading it is written to the audit log and counts like GET /api/phones/{id}/provisioning (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18876,7 +18876,7 @@
         "operationId": "rotatePhoneURL",
         "tags": ["phones"],
         "summary": "Give the phone a new URL",
-        "description": "The old URL stops working at once, also when the account is past its hourly SIP login limit; the new one is answered within the limit, counted like GET /api/phones/{id}/provisioning (429 `password_reveal_limited` after the rotation, decision P98). The phone needs the new URL (by hand, a redirect service, or the MAC path in its window). The answer holds the new URL and the phone's secrets: a browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not.",
+        "description": "The old URL stops working at once, also when the account is past its hourly SIP login limit; the new one is answered within the limit, counted like GET /api/phones/{id}/provisioning (429 `password_reveal_limited` after the rotation, decision P98). The phone needs the new URL (by hand, a redirect service, or the MAC path in its window). The answer holds the new URL and the phone's secrets: a browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18958,7 +18958,7 @@
         "operationId": "openPhoneWindow",
         "tags": ["phones"],
         "summary": "Open the phone's provisioning window",
-        "description": "For the window time of the settings the phone gets its files from any address, and the addresses it uses are remembered. Opening it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (#579).",
+        "description": "For the window time of the settings the phone gets its files from any address, and the addresses it uses are remembered. Opening it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (#579). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -20758,7 +20758,7 @@
         "operationId": "updateExtension",
         "tags": ["extensions"],
         "summary": "Change an extension",
-        "description": "A new number or department moves its reservation.",
+        "description": "A new number or department moves its reservation. Giving an extension of a door's list to a person also needs door.edit in the door's department (403 extension_opens_door).",
         "x-permission": "extension.edit",
         "security": [
           { "session": [] },
@@ -20941,7 +20941,7 @@
         "operationId": "createDevice",
         "tags": ["extensions"],
         "summary": "Add a device",
-        "description": "The server makes the SIP password (40 hex digits) and answers it this once. An account adds at most 100 devices an hour (429 `device_add_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "The server makes the SIP password (40 hex digits) and answers it this once. An account adds at most 100 devices an hour (429 `device_add_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -21158,7 +21158,7 @@
           "extensions"
         ],
         "summary": "Make new SIP passwords for the devices of several extensions",
-        "description": "Every device of the extensions gets a new password, except web callers and apps on the ws transport, which get short-lived credentials from the server. All or nothing: an extension the caller cannot see answers 404 `extension_not_found` without naming it, one it may not change 403, and nothing changes. Each device counts against the hourly SIP login limit of the acting account (429 `password_reveal_limited`), is audited as `device.password_regenerated` without the password, and a provisioned phone that uses it is told to fetch its file again. The answer carries each password this once. A browser session needs a step-up first (403 `step_up_required`). At most 100 extensions.",
+        "description": "Every device of the extensions gets a new password, except web callers and apps on the ws transport, which get short-lived credentials from the server. All or nothing: an extension the caller cannot see answers 404 `extension_not_found` without naming it, one it may not change 403, and nothing changes. Each device counts against the hourly SIP login limit of the acting account (429 `password_reveal_limited`), is audited as `device.password_regenerated` without the password, and a provisioned phone that uses it is told to fetch its file again. The answer carries each password this once. A browser session needs a step-up first (403 `step_up_required`). At most 100 extensions. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           {
@@ -21251,7 +21251,7 @@
         "operationId": "regenerateDevicePassword",
         "tags": ["extensions"],
         "summary": "Make a new SIP password",
-        "description": "The old one stops working when Asterisk's configuration is applied, within seconds. Counts against the same hourly limit of the acting account as Show password (429 `password_reveal_limited`, decision P91). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "The old one stops working when Asterisk's configuration is applied, within seconds. Counts against the same hourly limit of the acting account as Show password (429 `password_reveal_limited`, decision P91). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -21339,7 +21339,7 @@
         "operationId": "revealDevicePassword",
         "tags": ["extensions"],
         "summary": "Show a device's SIP password",
-        "description": "A browser session needs a step-up within the last minutes (step_up_required); an API token may read it without. One account gets at most 30 SIP passwords an hour, Show password and New password together, through its sessions and its API tokens; during \"sign in as\" the admin who acts counts. More get 429 password_reveal_limited and an audit entry device.password_reveal_refused (decision P91).",
+        "description": "A browser session needs a step-up within the last minutes (step_up_required); an API token may read it without. One account gets at most 30 SIP passwords an hour, Show password and New password together, through its sessions and its API tokens; during \"sign in as\" the admin who acts counts. More get 429 password_reveal_limited and an audit entry device.password_reveal_refused (decision P91). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -27728,7 +27728,7 @@
           "statuses"
         ],
         "summary": "Change an extension's forwarding settings",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, changed_meanwhile.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -27981,7 +27981,7 @@
           "statuses"
         ],
         "summary": "Add a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. It goes last. Codes: hours_invalid, pattern_invalid, forward_target_invalid, forward_target_emergency, forward_target_help_line, too_many_exceptions.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. It goes last. Codes: hours_invalid, pattern_invalid, forward_target_invalid, forward_target_emergency, forward_target_help_line, too_many_exceptions. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28090,7 +28090,7 @@
           "statuses"
         ],
         "summary": "Change a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28203,7 +28203,7 @@
           "statuses"
         ],
         "summary": "Delete a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -43268,7 +43268,7 @@
           "extensions"
         ],
         "summary": "Change several extensions at once",
-        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`.",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -71870,7 +71870,7 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["extension_id", "number", "name", "holder"],
+              "required": ["extension_id", "number", "name", "holder", "blocked"],
               "properties": {
                 "extension_id": { "type": "string" },
                 "number": { "type": "string" },
@@ -71878,6 +71878,10 @@
                 "holder": {
                   "type": "string",
                   "description": "The person whose extension it is now, empty for nobody's. The door goes with the extension: whoever has it next opens the door too."
+                },
+                "blocked": {
+                  "enum": ["", "off", "holder"],
+                  "description": "Why the extension does not open the door now, empty when it does. off: it or its person's account is off. holder: it lost the person it was listed with; saving the door lets it open again."
                 }
               }
             }
