@@ -12699,6 +12699,7 @@
     "greeting_record": "Telefonla kaydet",
     "greeting_record_browser": "Mikrofonla kaydet…",
     "greeting_record_title": "{greeting} kaydet",
+    "greeting_recorded_state": "Mikrofonla kaydedildi",
     "greeting_ringing": "Telefonun çalıyor. Aç ve sinyal sesinden sonra konuş.",
     "greeting_temporary": "Geçici",
     "greeting_temporary_hint": "Açık olduğu sürece diğerlerinin yerine çalar, örneğin tatilde.",

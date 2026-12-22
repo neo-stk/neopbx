@@ -1319,6 +1319,7 @@
   "voicemailGreetingDeleted": "ลบคำทักทาย {greeting} แล้ว",
   "voicemailGreetingName": "ชื่อของคุณ",
   "voicemailGreetingNameHint": "พูดในข้อความแจ้งเริ่มต้นแทนหมายเลข",
+  "voicemailGreetingRecordedState": "บันทึกเสียงแล้ว",
   "voicemailGreetingTemporary": "ชั่วคราว",
   "voicemailGreetingTemporaryHint": "เล่นแทนคำทักทายอื่นตราบที่เปิดอยู่ เช่น ช่วงวันหยุด",
   "voicemailGreetingUnavailable": "ไม่ว่าง",

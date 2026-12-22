@@ -988,6 +988,10 @@ func (h *handlers) uploadGreeting(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "write the greeting", err)
 		return
 	}
+	source := vm.SourceUpload
+	if r.URL.Query().Get("recorded") == "true" {
+		source = vm.SourceMicrophone
+	}
 	var by int64
 	if p := authn.From(r); p != nil {
 		by = p.Account.ID
@@ -995,7 +999,7 @@ func (h *handlers) uploadGreeting(w http.ResponseWriter, r *http.Request) {
 	var old string
 	if !h.write(w, r, "store the greeting", func(tx *store.Tx) error {
 		var err error
-		if old, err = vm.PutGreeting(r.Context(), tx, b.ID, kind, folder, conv.Ext, vm.SourceUpload, conv.Encoded.DurationMS, by, h.s.Now()); err != nil {
+		if old, err = vm.PutGreeting(r.Context(), tx, b.ID, kind, folder, conv.Ext, source, conv.Encoded.DurationMS, by, h.s.Now()); err != nil {
 			return err
 		}
 		return audit(r, tx, "voicemail.greeting_uploaded", b, map[string]any{"kind": kind, "duration_ms": conv.Encoded.DurationMS, "replaced": old != ""})

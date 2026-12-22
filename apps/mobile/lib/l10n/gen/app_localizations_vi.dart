@@ -4421,6 +4421,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Được đọc trong lời nhắc mặc định thay cho số.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Đã ghi âm';
+
+  @override
   String get voicemailGreetingTemporary => 'Tạm thời';
 
   @override

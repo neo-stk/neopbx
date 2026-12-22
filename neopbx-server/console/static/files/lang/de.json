@@ -12699,6 +12699,7 @@
     "greeting_record": "Am Telefon aufnehmen",
     "greeting_record_browser": "Mit dem Mikrofon aufnehmen…",
     "greeting_record_title": "{greeting} aufnehmen",
+    "greeting_recorded_state": "Aufgenommen",
     "greeting_ringing": "Dein Telefon klingelt. Heb ab und sprich nach dem Ton.",
     "greeting_temporary": "Vorübergehend",
     "greeting_temporary_hint": "Läuft statt der anderen, solange sie eingeschaltet ist, etwa im Urlaub.",

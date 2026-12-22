@@ -12699,6 +12699,7 @@
     "greeting_record": "Enregistrer par téléphone",
     "greeting_record_browser": "Enregistrer avec le micro…",
     "greeting_record_title": "Enregistrer {greeting}",
+    "greeting_recorded_state": "Enregistrée au micro",
     "greeting_ringing": "Ton téléphone sonne. Décroche et parle après le bip.",
     "greeting_temporary": "Temporaire",
     "greeting_temporary_hint": "Diffusée à la place des autres tant qu'elle est activée, par exemple pendant les vacances.",

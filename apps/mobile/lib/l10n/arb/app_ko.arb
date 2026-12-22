@@ -1319,6 +1319,7 @@
   "voicemailGreetingDeleted": "{greeting} 인사말을 삭제했습니다.",
   "voicemailGreetingName": "내 이름",
   "voicemailGreetingNameHint": "기본 안내에서 번호 대신 말합니다.",
+  "voicemailGreetingRecordedState": "녹음됨",
   "voicemailGreetingTemporary": "임시",
   "voicemailGreetingTemporaryHint": "켜져 있는 동안 다른 인사말 대신 재생됩니다. 휴가 때 쓰세요.",
   "voicemailGreetingUnavailable": "부재중",

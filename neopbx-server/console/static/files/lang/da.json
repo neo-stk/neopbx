@@ -12699,6 +12699,7 @@
     "greeting_record": "Indtal på telefonen",
     "greeting_record_browser": "Optag med mikrofonen…",
     "greeting_record_title": "Optag {greeting}",
+    "greeting_recorded_state": "Indtalt",
     "greeting_ringing": "Din telefon ringer. Tag den og tal efter tonen.",
     "greeting_temporary": "Midlertidig",
     "greeting_temporary_hint": "Afspilles i stedet for de andre, så længe den er slået til, fx i ferien.",
