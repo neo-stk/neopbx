@@ -709,7 +709,7 @@ func TestOwnCallVoicemailAndReplyRoutes(t *testing.T) {
 		// barred international, and blocked numbers are refused with 409 reply_unavailable.
 		owner.do("PATCH", "/api/chat/sms", map[string]any{"provider": "test"}).want(t, 200, "enable test sms")
 
-		for _, badFrom := range []string{"112", "+33612345678", "+493023125999"} {
+		for _, badFrom := range []string{"112", "+33639981234", "+493023125999"} {
 			trunkPhone.CallIn("+493023125005", asterisk.Party{Number: badFrom}, nil)
 			waitFor(t, func() bool { return p1.Ringing() })
 			badID := u.do("GET", "/api/me/calls", nil).want(t, 200, "spoofed "+badFrom).items()[0].(map[string]any)["id"].(string)

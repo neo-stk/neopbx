@@ -458,13 +458,13 @@ func TestTrunkCallsMove(t *testing.T) {
 			t.Errorf("move to %s: %v", bad, err)
 		}
 	}
-	h.carrierA.SetNumber("+4917623125999", fake.Behaviour{})
-	if _, err := h.eng.MoveCall(context.Background(), MoveRequest{CallID: "c1", ExtensionID: "alice", Number: "+4917623125999"}); err != nil {
+	h.carrierA.SetNumber("+4917604069099", fake.Behaviour{})
+	if _, err := h.eng.MoveCall(context.Background(), MoveRequest{CallID: "c1", ExtensionID: "alice", Number: "+4917604069099"}); err != nil {
 		t.Fatal(err)
 	}
 	h.settle()
 	dials := h.carrierA.Dials()
-	if len(dials) != 1 || dials[0].Number != "+4917623125999" {
+	if len(dials) != 1 || dials[0].Number != "+4917604069099" {
 		t.Fatalf("dials %+v", dials)
 	}
 	// The call holds two legs on carrier A now, the caller's and the
@@ -497,8 +497,8 @@ func TestTheMobileConfirmsTheMove(t *testing.T) {
 	h.settle()
 	h.b1.Answer()
 	h.settle()
-	h.carrierA.SetNumber("+4917623125999", fake.Behaviour{AnswerAfter: time.Second})
-	if _, err := h.eng.MoveCall(context.Background(), MoveRequest{CallID: "c1", ExtensionID: "alice", Number: "+4917623125999", Confirm: true}); err != nil {
+	h.carrierA.SetNumber("+4917604069099", fake.Behaviour{AnswerAfter: time.Second})
+	if _, err := h.eng.MoveCall(context.Background(), MoveRequest{CallID: "c1", ExtensionID: "alice", Number: "+4917604069099", Confirm: true}); err != nil {
 		t.Fatal(err)
 	}
 	h.advance(time.Second)
@@ -510,7 +510,7 @@ func TestTheMobileConfirmsTheMove(t *testing.T) {
 		t.Fatal("the call did not stay after no 1")
 	}
 	// Again, and press 1.
-	if _, err := h.eng.MoveCall(context.Background(), MoveRequest{CallID: "c1", ExtensionID: "alice", Number: "+4917623125999", Confirm: true}); err != nil {
+	if _, err := h.eng.MoveCall(context.Background(), MoveRequest{CallID: "c1", ExtensionID: "alice", Number: "+4917604069099", Confirm: true}); err != nil {
 		t.Fatal(err)
 	}
 	h.advance(time.Second)

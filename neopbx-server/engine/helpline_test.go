@@ -411,7 +411,7 @@ func newSiteHelpLineHarness(t *testing.T, ownLine bool) *helpLineHarness {
 		// of the server's country
 		r.Outbound = []OutboundRule{{ID: "r0", Prefix: "0", StripDigits: 1, TrunkIDs: []string{"1"}}, {ID: "r1", Prepend: "030", TrunkIDs: []string{"1"}}}
 		if ownLine {
-			r.Trunks["2"] = Trunk{ID: "2", Name: "Carrier FR", Enabled: true, Outbound: true, MainNumber: "+33123456000",
+			r.Trunks["2"] = Trunk{ID: "2", Name: "Carrier FR", Enabled: true, Outbound: true, MainNumber: "+33199006000",
 				CallerIDFormat: numbering.FormatNational, DialFormat: numbering.FormatNational}
 			r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2"}}
 		}
@@ -508,7 +508,7 @@ func TestAnEmergencyHelpLineOfASitesCountryKeepsTheNumberNowhere(t *testing.T) {
 	s := newHelpLineHarness(t, "DE", func(r *Routing) {
 		r.AreaCode = "30"
 		r.DepartmentCountry = map[string]string{"d1": "AT"}
-		r.Trunks["2"] = Trunk{ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, MainNumber: "+43123456000",
+		r.Trunks["2"] = Trunk{ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, MainNumber: "+43103456000",
 			CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational}
 		r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2"}}
 	})

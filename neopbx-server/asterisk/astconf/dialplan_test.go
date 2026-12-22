@@ -336,7 +336,7 @@ func TestFailsafeEmergencyTriesEveryTrunkOfTheRoute(t *testing.T) {
 	route = route[:strings.Index(route, "(done),Hangup()")]
 	for _, want := range []string{
 		"Set(" + EmergencyTrunkVar + "1=trk-t1)",
-		"Set(" + EmergencyCallerIDVar + "1=+49305550100)",
+		"Set(" + EmergencyCallerIDVar + "1=+493023125100)",
 		"Set(" + EmergencyTrunkVar + "2=trk-t2)",
 		"(route),Set(NPBX_HOP=1)",
 		"Set(NPBX_TRUNK=${" + EmergencyTrunkVar + "${NPBX_HOP}})",

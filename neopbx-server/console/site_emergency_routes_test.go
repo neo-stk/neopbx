@@ -18,13 +18,13 @@ func TestASiteKeepsItsEmergencyCallerID(t *testing.T) {
 		main := defaultDepartment(t, owner)
 		trunk := newTrunk(t, owner)
 		owner.do("PUT", "/api/emergency", map[string]any{"trunk_id": trunk, "caller_id": "+493023125000"}).want(t, 200, "server")
-		site := owner.do("POST", "/api/sites", map[string]any{"name": "Hamburg", "department_id": main, "emergency_caller_id": "+494023125900"}).
+		site := owner.do("POST", "/api/sites", map[string]any{"name": "Hamburg", "department_id": main, "emergency_caller_id": "+494066969900"}).
 			want(t, 201, "site").data()
 		id := site["id"].(string)
-		if site["emergency_caller_id"] != "+494023125900" {
+		if site["emergency_caller_id"] != "+494066969900" {
 			t.Fatalf("site %v", site)
 		}
-		if a := owner.do("PATCH", "/api/sites/"+id, map[string]any{"emergency_caller_id": "040 23125900"}); a.status != 400 || a.code() != "phone_number_invalid" {
+		if a := owner.do("PATCH", "/api/sites/"+id, map[string]any{"emergency_caller_id": "040 66969900"}); a.status != 400 || a.code() != "phone_number_invalid" {
 			t.Fatalf("a number that is not E.164: %d %s", a.status, a.raw)
 		}
 		bySite := func() map[string]any {
@@ -37,7 +37,7 @@ func TestASiteKeepsItsEmergencyCallerID(t *testing.T) {
 			t.Fatal("the site is not in site_caller_ids")
 			return nil
 		}
-		if e := bySite(); e["caller_id"] != "+494023125900" || e["source"] != "site" {
+		if e := bySite(); e["caller_id"] != "+494066969900" || e["source"] != "site" {
 			t.Errorf("with the site's number: %v", e)
 		}
 		owner.do("PATCH", "/api/sites/"+id, map[string]any{"emergency_caller_id": ""}).want(t, 200, "cleared")
@@ -56,7 +56,7 @@ func TestASiteKeepsItsEmergencyCallerID(t *testing.T) {
 		}
 		// A role with route.view and no trunk.view sees no site, as on
 		// the Sites page (review 89)
-		owner.do("POST", "/api/sites", map[string]any{"name": "Potsdam", "emergency_caller_id": "+493312312500"}).want(t, 201, "a site of no department")
+		owner.do("POST", "/api/sites", map[string]any{"name": "Potsdam", "emergency_caller_id": "+493310312500"}).want(t, 201, "a site of no department")
 		owner.do("POST", "/api/roles", map[string]any{"key": "routes", "name": "Routes", "base_role": "group_admin",
 			"permissions": []string{"route.view"}}).want(t, 201, "route.view role")
 		s.addUser(owner, "rita", main, "routes")
@@ -77,7 +77,7 @@ func TestASitesLineWithOutgoingCallsOffIsNotOff(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		vienna := s.department(owner, "Vienna office")
 		trunk := newTrunk(t, owner)
-		owner.do("PUT", "/api/emergency/departments/"+vienna, map[string]any{"trunk_id": trunk, "caller_id": "+431234567"}).want(t, 200, "Vienna's line")
+		owner.do("PUT", "/api/emergency/departments/"+vienna, map[string]any{"trunk_id": trunk, "caller_id": "+431034567"}).want(t, 200, "Vienna's line")
 		site := owner.do("POST", "/api/sites", map[string]any{"name": "Vienna", "department_id": vienna}).want(t, 201, "site").data()["id"].(string)
 		owner.do("PATCH", "/api/sites/"+site, map[string]any{"country": "AT"}).want(t, 200, "Austria")
 		line := func() string {

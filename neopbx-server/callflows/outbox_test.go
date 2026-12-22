@@ -113,7 +113,7 @@ func TestAFlowTextsOnlyNumbersItsDepartmentMayText(t *testing.T) {
 			// One blocked number of the first department, one range the
 			// whole server refuses
 			if _, err := cs.CreateBlockedNumber(ctx, tx, calling.BlockedNumber{DepartmentID: &f.first,
-				Pattern: "+4915199999999", Direction: calling.BlockOutbound, Note: "harassment"}); err != nil {
+				Pattern: "+491713920099", Direction: calling.BlockOutbound, Note: "harassment"}); err != nil {
 				return err
 			}
 			_, err := cs.CreateRefusedRange(ctx, tx, calling.RefusedRange{Prefix: "+49176", Note: "a test range"})
@@ -126,22 +126,22 @@ func TestAFlowTextsOnlyNumbersItsDepartmentMayText(t *testing.T) {
 			flow     int64
 			want     string
 		}{
-			{"a German mobile", "+4915112345678", f.a, ""},
-			{"a German mobile as dialled", "015112345678", f.a, ""},
-			{"a premium number", "+499001234567", f.a, RefusedBarred},
-			{"a premium number as dialled", "09001234567", f.a, RefusedBarred},
-			{"a mass traffic number", "+491371234567", f.a, RefusedBarred},
+			{"a German mobile", "+491713920078", f.a, ""},
+			{"a German mobile as dialled", "01713920078", f.a, ""},
+			{"a premium number", "+499000234567", f.a, RefusedBarred},
+			{"a premium number as dialled", "09000234567", f.a, RefusedBarred},
+			{"a mass traffic number", "+49137123456", f.a, RefusedBarred},
 			{"a landline", "+493023125000", f.a, RefusedBarred},
-			{"a shared cost number", "+491801234567", f.a, RefusedBarred},
+			{"a shared cost number", "+491800234567", f.a, RefusedBarred},
 			{"an emergency number", "112", f.a, RefusedBarred},
 			{"no number at all", "call me", f.a, RefusedBarred},
-			{"a satellite number", "+88163123456", f.a, RefusedBarred},
+			{"a satellite number", "+8816000", f.a, RefusedBarred},
 			{"a British mobile, no country allowed", "+447700900123", f.a, RefusedBarred},
 			{"a British mobile, allowed in the second department", "+447700900123", f.b, ""},
-			{"a French number, not allowed in the second department", "+33612345678", f.b, RefusedBarred},
-			{"a number the first department blocked", "+4915199999999", f.a, RefusedBarred},
-			{"the same number in the second department", "+4915199999999", f.b, ""},
-			{"a refused range of the server", "+4917612345678", f.b, RefusedBarred},
+			{"a French number, not allowed in the second department", "+33639981234", f.b, RefusedBarred},
+			{"a number the first department blocked", "+491713920099", f.a, RefusedBarred},
+			{"the same number in the second department", "+491713920099", f.b, ""},
+			{"a refused range of the server", "+4917604069078", f.b, RefusedBarred},
 		} {
 			if got := f.admit(t, tc.flow, MessageSMS, tc.to); got != tc.want {
 				t.Errorf("%s (%s): %q, want %q", tc.name, tc.to, got, tc.want)
@@ -155,7 +155,7 @@ func TestAFlowTextsOnlyNumbersItsDepartmentMayText(t *testing.T) {
 		// A refused text is written down with its reason, the number in E.164
 		var n int
 		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM call_flow_messages WHERE refused = ? AND recipient = ?`,
-			RefusedBarred, "+499001234567").Scan(&n); err != nil || n != 2 {
+			RefusedBarred, "+499000234567").Scan(&n); err != nil || n != 2 {
 			t.Errorf("refused rows for the premium number: %d %v", n, err)
 		}
 	})
@@ -182,7 +182,7 @@ func TestAFlowsMessagesStopAtTheirCaps(t *testing.T) {
 		if err := SaveSettings(ctx, db, set, f.now); err != nil {
 			t.Fatal(err)
 		}
-		mobile := func(i int) string { return "+491511234560" + string(rune('0'+i)) }
+		mobile := func(i int) string { return "+49171392003" + string(rune('0'+i)) }
 		// Per flow and hour
 		var got []string
 		for i := range 4 {
@@ -257,9 +257,9 @@ func TestACallerCannotMakeAFlowTextAPremiumNumber(t *testing.T) {
 		edge("start", "next", "number").edge("number", "valid", "sms").edge("number", "invalid", "no").edge("number", "timeout", "no").
 		edge("sms", "sent", "ok").edge("sms", "failed", "no").Document
 	for _, tc := range []struct{ typed, port, segment string }{
-		{"09001234567#", "sms.failed", "sms:barred"},
+		{"09000234567#", "sms.failed", "sms:barred"},
 		{"004477009001#", "sms.failed", "sms:barred"},
-		{"015112345678#", "sms.sent", ""},
+		{"01713920078#", "sms.sent", ""},
 	} {
 		t.Run(tc.typed, func(t *testing.T) {
 			h := newHarness(t, doc)

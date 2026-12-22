@@ -360,7 +360,7 @@ func TestCallsFromTrunksAreNotRoutedYet(t *testing.T) {
 	h := newHarness(t)
 	// A trunk call: the fake has no trunks, so play the channel in by
 	// hand as an outgoing channel whose StasisStart says "trunk".
-	h.ast.AddPhone("trk-x1", asterisk.Party{Number: "+49305550100"}, fake.Behaviour{AnswerAfter: time.Second})
+	h.ast.AddPhone("trk-x1", asterisk.Party{Number: "+493023125100"}, fake.Behaviour{AnswerAfter: time.Second})
 	if _, err := h.ast.Originate(t.Context(), asterisk.OriginateRequest{ID: "in-1", Endpoint: "PJSIP/trk-x1", AppArgs: []string{"trunk"}}); err != nil {
 		t.Fatal(err)
 	}

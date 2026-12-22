@@ -289,7 +289,7 @@ func (p failsafePart) Fill(_ context.Context, m *Model) error {
 	m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{
 		ID: "t1", Mode: astconf.TrunkAddress, Host: p.trunk.String(), Port: 5099, Transport: astconf.TransportUDP, Codecs: []string{"alaw"},
 	})
-	m.Asterisk.Emergency.Route = []astconf.EmergencyHop{{TrunkID: "t1", CallerID: "+49305550100"}}
+	m.Asterisk.Emergency.Route = []astconf.EmergencyHop{{TrunkID: "t1", CallerID: "+493023125100"}}
 	m.Asterisk.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"d1"}}
 	return nil
 }

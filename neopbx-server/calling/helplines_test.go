@@ -98,14 +98,14 @@ func TestTheStoreKeepsNoNumberOfASitesHelpLine(t *testing.T) {
 				From: engine.Party{ExtensionID: "7", Extension: "201"}, To: engine.Party{Number: number}, OutsideFor: "7", OutsideNumber: number}
 		}
 		f.tx(func(tx *store.Tx) error {
-			return WriteCalls(f.ctx, tx, []engine.CallRecord{rec("help", "+333919"), rec("plain", "+33123456000")})
+			return WriteCalls(f.ctx, tx, []engine.CallRecord{rec("help", "+333919"), rec("plain", "+33199006000")})
 		})
 		help, _, err := GetCall(f.ctx, db, "help")
 		if err != nil || !help.HelpLine || help.ToNumber != "" {
 			t.Errorf("a French help line: %+v %v", help, err)
 		}
 		plain, _, err := GetCall(f.ctx, db, "plain")
-		if err != nil || plain.HelpLine || plain.ToNumber != "+33123456000" {
+		if err != nil || plain.HelpLine || plain.ToNumber != "+33199006000" {
 			t.Errorf("an ordinary French number: %+v %v", plain, err)
 		}
 	})

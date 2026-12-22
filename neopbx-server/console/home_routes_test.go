@@ -1351,7 +1351,7 @@ func TestASiteInAnotherCountryNeedsItsDepartmentsEmergencyLine(t *testing.T) {
 	if got := owner.do("PATCH", "/api/sites/"+id, map[string]any{"country": "AT"}).want(t, 409, "country without a line").code(); got != "site_country_department" {
 		t.Fatalf("refusal %s", got)
 	}
-	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": trunk, "caller_id": "+431234567"}).want(t, 200, "department line")
+	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": trunk, "caller_id": "+431034567"}).want(t, 200, "department line")
 	saved := owner.do("PATCH", "/api/sites/"+id, map[string]any{"country": "at"}).want(t, 200, "country").data()
 	schema.want(saved, "Site")
 	if saved["country"] != "AT" {

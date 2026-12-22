@@ -33,7 +33,7 @@ func TestAnOutsideCallShowsTheNumberThePersonChose(t *testing.T) {
 	if got := call("04066969123", "+493023125002"); got != "+493023125002" {
 		t.Errorf("the chosen number shows %s", got)
 	}
-	if got := call("04066969124", "+491701234567"); got != "+493023125001" {
+	if got := call("04066969124", "+491713920067"); got != "+493023125001" {
 		t.Errorf("a number not in the list shows %s, want the extension's own", got)
 	}
 	if got := call("04066969125", ""); got != "+493023125001" {

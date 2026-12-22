@@ -6,7 +6,7 @@ import "testing"
 // www., or a host followed by a path. Plain dotted names stay (P151b).
 func TestANameHoldsALinkOnlyWhereAMailProgramMakesOne(t *testing.T) {
 	for _, name := range []string{
-		"Open https://elsewhere.example", "HTTP://203.0.113.7", "mailto:help", "tel:+4930123456", "javascript:alert(1)",
+		"Open https://elsewhere.example", "HTTP://203.0.113.7", "mailto:help", "tel:+493023125456", "javascript:alert(1)",
 		"www.elsewhere.example", "Dialer WWW.elsewhere.example", "elsewhere.example/sign-in", "203.0.113.7/reset",
 		"Sales pbx.fernhill-it.example/login", "elsewhere\u200b.example/x", "elsewhere\uFF0Eexample/x", "https\u200b://elsewhere",
 	} {

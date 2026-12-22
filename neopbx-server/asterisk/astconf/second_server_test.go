@@ -44,7 +44,7 @@ func TestALinesSecondServerTakesItsCallsAndRegistersOnlyWhenAsked(t *testing.T) 
 			t.Fatalf("registers %v: no endpoint or AOR of the second server: %v", registers, byType)
 		}
 		for k, v := range map[string]string{"aors": SecondEndpoint("t1"), "outbound_auth": first["outbound_auth"][0],
-			"outbound_proxy": `sip:proxy2.example.net:5080\;lr`, "from_user": "5550100", "send_pai": "yes"} {
+			"outbound_proxy": `sip:proxy2.example.net:5080\;lr`, "from_user": "23125100", "send_pai": "yes"} {
 			if !reflect.DeepEqual(ep[k], []string{v}) {
 				t.Errorf("second endpoint %s = %v, want %s", k, ep[k], v)
 			}
@@ -134,9 +134,9 @@ func TestAnEmergencyHopAtTheSecondServer(t *testing.T) {
 			cfg.Trunks[i].SendPAI, cfg.Trunks[i].SendPPI = false, true
 		}
 	}
-	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t1", CallerID: "+49305550100", Chosen: true},
-		{TrunkID: "t1", CallerID: "+49305550100", Chosen: true, Second: true}, {TrunkID: "t2"}}
-	cfg.Devices[0].EmergencyRoute = []EmergencyHop{{TrunkID: "t1", CallerID: "+49305550101"}, {TrunkID: "t1", CallerID: "+49305550101", Second: true}}
+	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t1", CallerID: "+493023125100", Chosen: true},
+		{TrunkID: "t1", CallerID: "+493023125100", Chosen: true, Second: true}, {TrunkID: "t2"}}
+	cfg.Devices[0].EmergencyRoute = []EmergencyHop{{TrunkID: "t1", CallerID: "+493023125101"}, {TrunkID: "t1", CallerID: "+493023125101", Second: true}}
 	if err := Validate(cfg); err != nil {
 		t.Fatal(err)
 	}
