@@ -139,16 +139,19 @@
       "people": [
        {
         "extension_id": "<id>",
+        "holder": "Clara Fernhill",
         "name": "Clara Fernhill",
         "number": "200"
        },
        {
         "extension_id": "{ext201}",
+        "holder": "Jonas Weber",
         "name": "Jonas Weber",
         "number": "201"
        },
        {
         "extension_id": "<id>",
+        "holder": "Mira Novak",
         "name": "Mira Novak",
         "number": "300"
        }

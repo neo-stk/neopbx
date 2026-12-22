@@ -44331,7 +44331,7 @@
         "operationId": "openCallDoor",
         "tags": ["doors"],
         "summary": "Open the door on a call",
-        "description": "Sends the door's code to the station. Only on your own answered call with the door station, and only when the door lists your extension; anything else is 404 call_not_found. A scoped token gets 403 token_not_for_self. 409 call_not_answered, door_no_code or asterisk_off; 429 door_too_fast within three seconds of your last opening, or after six in a minute; 502 door_not_opened when Asterisk did not take it. Every opening is in the audit log.",
+        "description": "Sends the door's code to the station. Only on your own answered call with the door station, and only when the door lists your extension; anything else is 404 call_not_found. A scoped token gets 403 token_not_for_self. 409 call_not_answered, call_on_hold while you hold the call, door_no_code or asterisk_off; 429 door_too_fast within three seconds of your last opening, or after six in a minute; 502 door_not_opened when Asterisk did not take it. Every opening is in the audit log.",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           {
@@ -71861,11 +71861,15 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["extension_id", "number", "name"],
+              "required": ["extension_id", "number", "name", "holder"],
               "properties": {
                 "extension_id": { "type": "string" },
                 "number": { "type": "string" },
-                "name": { "type": "string" }
+                "name": { "type": "string" },
+                "holder": {
+                  "type": "string",
+                  "description": "The person whose extension it is now, empty for nobody's. The door goes with the extension: whoever has it next opens the door too."
+                }
               }
             }
           },

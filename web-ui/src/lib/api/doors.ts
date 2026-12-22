@@ -32,7 +32,15 @@ export const Door = v.object({
 	camera_url: v.string(),
 	camera_user: v.string(),
 	has_camera_password: v.boolean(),
-	people: v.array(v.object({ extension_id: v.string(), number: v.string(), name: v.string() })),
+	people: v.array(
+		v.object({
+			extension_id: v.string(),
+			number: v.string(),
+			name: v.string(),
+			/** Whose extension it is now, empty for nobody's */
+			holder: v.string()
+		})
+	),
 	/** People on the list the reader may not see */
 	other_people: v.number(),
 	created_at: v.string(),

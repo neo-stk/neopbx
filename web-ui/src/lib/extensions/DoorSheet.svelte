@@ -88,11 +88,17 @@
 		extensions
 			.filter((x) => {
 				const q = search.trim().toLowerCase();
-				return !q || x.number.startsWith(q) || x.name.toLowerCase().includes(q);
+				return (
+					!q ||
+					x.number.startsWith(q) ||
+					x.name.toLowerCase().includes(q) ||
+					!!x.account_name?.toLowerCase().includes(q)
+				);
 			})
 			.map((x) => ({
 				value: x.id,
-				title: t('parking.extension_option', { number: x.number, name: x.name })
+				title: t('parking.extension_option', { number: x.number, name: x.name }),
+				description: x.account_name && x.account_name !== x.name ? x.account_name : undefined
 			}))
 	);
 	// A camera at another address does not get the password of the old one

@@ -61,6 +61,9 @@ type Person struct {
 	ExtensionID string `json:"extension_id"`
 	Number      string `json:"number"`
 	Name        string `json:"name"`
+	// Holder is the person whose extension it is now, "" for nobody's: the
+	// door goes with the extension, so its next holder opens it too.
+	Holder string `json:"holder"`
 	// Department is for the routes' permission checks.
 	Department int64 `json:"-"`
 }
@@ -114,8 +117,10 @@ type Store struct {
 	mu       sync.Mutex
 	sealer   *auth.Sealer
 	networks func(context.Context) []string
-	dirty    bool
-	snap     map[string]saved
+	// writes counts the changes; loaded is the count the doors in memory
+	// were read at, so a slow read never puts back what a later one replaced
+	writes, loaded uint64
+	snap           map[string]saved
 	cameras  cameras
 }
 
@@ -132,7 +137,7 @@ type storeKey struct{}
 // the engine and provisioning.
 func For(c *calling.Store) *Store {
 	return c.Shared(storeKey{}, func() any {
-		s := &Store{calls: c, db: c.DB(), now: time.Now, dirty: true}
+		s := &Store{calls: c, db: c.DB(), now: time.Now, writes: 1}
 		c.OnChange(s.Invalidate)
 		return s
 	}).(*Store)
@@ -145,7 +150,8 @@ func (s *Store) UseSecret(secret string) error {
 		return err
 	}
 	s.mu.Lock()
-	s.sealer, s.dirty = sealer, true
+	s.sealer = sealer
+	s.writes++
 	s.mu.Unlock()
 	return nil
 }
@@ -160,7 +166,7 @@ func (s *Store) UseNetworks(fn func(context.Context) []string) {
 // Invalidate makes the next question read the tables again.
 func (s *Store) Invalidate() {
 	s.mu.Lock()
-	s.dirty = true
+	s.writes++
 	s.mu.Unlock()
 }
 
@@ -195,7 +201,8 @@ func people(ctx context.Context, q store.Querier, doors ...string) (map[string][
 		return out, nil
 	}
 	in, args := store.In(doors)
-	rows, err := q.Query(ctx, `SELECT p.door_id, x.id, x.number, x.name, x.department_id FROM door_people p JOIN extensions x ON x.id = p.extension_id
+	rows, err := q.Query(ctx, `SELECT p.door_id, x.id, x.number, x.name, x.department_id, COALESCE(a.first_name, ''), COALESCE(a.last_name, ''),
+		COALESCE(a.username, '') FROM door_people p JOIN extensions x ON x.id = p.extension_id LEFT JOIN accounts a ON a.id = x.account_id
 		WHERE p.door_id IN `+in+` ORDER BY x.number, x.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the people of doors: %w", err)
@@ -204,9 +211,11 @@ func people(ctx context.Context, q store.Querier, doors ...string) (map[string][
 	for rows.Next() {
 		var door, id int64
 		var p Person
-		if err := rows.Scan(&door, &id, &p.Number, &p.Name, &p.Department); err != nil {
+		var first, last, username string
+		if err := rows.Scan(&door, &id, &p.Number, &p.Name, &p.Department, &first, &last, &username); err != nil {
 			return nil, err
 		}
+		p.Holder = access.DisplayName(first, last, username)
 		p.ExtensionID = idText(id)
 		out[idText(door)] = append(out[idText(door)], p)
 	}
@@ -400,22 +409,22 @@ func Remove(ctx context.Context, tx *store.Tx, extension int64) error {
 // be read the last ones stand.
 func (s *Store) load(ctx context.Context) map[string]saved {
 	s.mu.Lock()
-	dirty, snap, sealer := s.dirty, s.snap, s.sealer
-	s.dirty = false
+	at, loaded, snap, sealer := s.writes, s.loaded, s.snap, s.sealer
 	s.mu.Unlock()
-	if !dirty && snap != nil {
+	if at == loaded {
 		return snap
 	}
 	fresh, err := s.read(ctx, sealer)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil {
-		s.dirty = true
 		logging.Logf("doors", "ERROR: read the doors: %v", err)
 		return s.snap
 	}
-	s.snap = fresh
-	return fresh
+	if at > s.loaded {
+		s.snap, s.loaded = fresh, at
+	}
+	return s.snap
 }
 
 func (s *Store) read(ctx context.Context, sealer *auth.Sealer) (map[string]saved, error) {

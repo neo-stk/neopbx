@@ -69,7 +69,10 @@
 
 {#snippet peopleFact()}
 	{#each door?.people ?? [] as p (p.extension_id)}<span class="person"
-			>{t('parking.extension_option', { number: p.number, name: p.name })}</span
+			>{t('parking.extension_option', {
+				number: p.number,
+				name: p.name
+			})}{#if p.holder && p.holder !== p.name}<span class="holder">{p.holder}</span>{/if}</span
 		>{/each}
 	{#if door?.other_people}<span class="person">{t('doors.other_people', { count: door.other_people })}</span
 		>{/if}
@@ -117,5 +120,10 @@
 <style>
 	.person {
 		display: block;
+	}
+	/* Who has the extension now, when its name does not say it */
+	.holder {
+		margin-inline-start: var(--space-2);
+		color: var(--text-muted);
 	}
 </style>

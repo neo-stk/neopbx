@@ -51,6 +51,11 @@ func Audit(ctx context.Context, q store.Querier, actor auditlog.Actor, doorID, c
 	details["door"], details["call_id"], details["extension_id"] = x.Name, callID, extensionID
 	if who, err := calling.GetExtension(ctx, q, person); err == nil {
 		details["extension"] = who.Number
+		if who.AccountName != "" {
+			// Who held the extension at that moment: the next holder opens
+			// the door too
+			details["person"] = who.AccountName
+		}
 	}
 	if sent != nil {
 		details["result"] = "failed"

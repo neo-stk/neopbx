@@ -49,7 +49,8 @@ export const ExtensionChoice = v.looseObject({
 	id: v.string(),
 	number: v.string(),
 	name: v.string(),
-	department_id: v.string()
+	department_id: v.string(),
+	account_name: v.string()
 });
 export type ExtensionChoice = v.InferOutput<typeof ExtensionChoice>;
 
