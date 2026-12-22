@@ -1992,6 +1992,7 @@
   "caller": {
     "add": {
       "add": "Ajouter à l’appel",
+      "ringing": "Sonne chez {name}…",
       "title": "Ajouter une personne à l’appel"
     },
     "call": {
@@ -3210,6 +3211,14 @@
     "emergency_server_value": "Celui du serveur",
     "emergency_trunk": "Ligne d'urgence",
     "emergency_trunk_hint": "La ligne que les appels d'urgence essaient en premier.",
+    "exception_add": "Autoriser un numéro",
+    "exception_added": "{number} est toujours autorisé.",
+    "exception_note": "Les appels atteignent ces numéros même s'ils sont dans une plage refusée.",
+    "exception_remove": "Supprimer l'exception",
+    "exception_remove_confirm": "Les appels vers {number} seront de nouveau refusés si une plage refusée le contient.",
+    "exception_remove_menu": "Supprimer l'exception…",
+    "exception_removed": "{number} n'est plus toujours autorisé.",
+    "exception_title": "Numéros toujours autorisés",
     "extensions": "Depuis les postes",
     "extensions_hint": "Numéros et plages, par exemple 200-299,301. Vide pour tous les postes.",
     "extensions_invalid": "Écrivez des numéros et des plages comme 200-299,301.",
@@ -3268,7 +3277,7 @@
     "range_add_title": "Refuser une plage",
     "range_added": "{prefix} est refusé.",
     "range_prefix": "Numéros commençant par",
-    "range_prefix_hint": "En E.164, par exemple +49900.",
+    "range_prefix_hint": "En E.164, par exemple +49900. Un x remplace n'importe quel chiffre : +1xxx976.",
     "refused_empty": "Aucune plage refusée.",
     "refused_note": "Aucun appel sortant n'atteint ces numéros, comme les services surtaxés. Seul un rôle système les modifie.",
     "refused_title": "Plages refusées",

@@ -1992,6 +1992,7 @@
   "caller": {
     "add": {
       "add": "Lisää puheluun",
+      "ringing": "Hälyttää: {name}…",
       "title": "Lisää henkilö puheluun"
     },
     "call": {
@@ -3210,6 +3211,14 @@
     "emergency_server_value": "Palvelimen",
     "emergency_trunk": "Hätälinja",
     "emergency_trunk_hint": "Linja, jota hätäpuhelut kokeilevat ensin.",
+    "exception_add": "Salli numero",
+    "exception_added": "{number} on aina sallittu.",
+    "exception_note": "Puhelut tavoittavat nämä numerot, vaikka ne ovat hylätyllä alueella.",
+    "exception_remove": "Poista poikkeus",
+    "exception_remove_confirm": "Puhelut numeroon {number} hylätään taas, jos se on hylätyllä alueella.",
+    "exception_remove_menu": "Poista poikkeus…",
+    "exception_removed": "{number} ei ole enää aina sallittu.",
+    "exception_title": "Aina sallitut numerot",
     "extensions": "Alanumeroista",
     "extensions_hint": "Numerot ja alueet, esimerkiksi 200-299,301. Tyhjä kaikille alanumeroille.",
     "extensions_invalid": "Kirjoita numerot ja alueet näin: 200-299,301.",
@@ -3268,7 +3277,7 @@
     "range_add_title": "Hylkää alue",
     "range_added": "{prefix} hylätään.",
     "range_prefix": "Numerot, jotka alkavat",
-    "range_prefix_hint": "E.164-muodossa, esimerkiksi +49900.",
+    "range_prefix_hint": "E.164-muodossa, esimerkiksi +49900. x tarkoittaa mitä tahansa numeroa: +1xxx976.",
     "refused_empty": "Ei hylättyjä alueita.",
     "refused_note": "Mikään lähtevä puhelu ei saavuta näitä numeroita, kuten maksullisia palvelunumeroita. Vain järjestelmärooli muuttaa niitä.",
     "refused_title": "Hylätyt alueet",

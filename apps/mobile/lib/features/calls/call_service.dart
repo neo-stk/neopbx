@@ -882,6 +882,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       return;
     }
     if (message.type == LiveMessage.resync || message.type.startsWith('call.') || message.type.startsWith('device.')) {
+      _followAdd(message);
       unawaited(_refreshSlotOwnState(systemId));
       unawaited(_refreshConference(systemId));
     }
@@ -2777,11 +2778,67 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   }
 
   @override
-  void addPerson(String target) {
+  void addPerson(String target, {String name = '', bool quiet = false}) {
     final active = _primaryCall();
     if (active == null || target.trim().isEmpty) return;
+    if (quiet) {
+      unawaited(_addOnServer(active, target.trim(), name));
+      return;
+    }
     _consulting = false;
     unawaited(_transferTarget(target.trim(), active.slot).then((t) => _placeCallOnSlot(active.slot, t)));
+  }
+
+  /// The calls the phone system rings somebody for ([_addOnServer]), by the
+  /// server's id: who.
+  final _addingOnServer = <String, String>{};
+
+  /// Has the phone system ring [target] for the call itself
+  /// (`POST /api/calls/{id}/add`): that rings a colleague in do not disturb
+  /// when the emergency service may be on the call; a call from here would
+  /// not.
+  Future<void> _addOnServer(_LiveCallRef call, String target, String name) async {
+    final slot = call.slot;
+    final id = _ownServerCall(slot, call.snapshot)?.id ?? await _resolveServerCallId(slot, call.snapshot);
+    if (id == null) {
+      _emitNotice(CallNotice(kind: CallNoticeKind.addFailed, targetName: name));
+      return;
+    }
+    _addingOnServer[id] = name;
+    try {
+      await slot.connection.api.addToCall(
+        id: id,
+        body: api.AddToCallBody(number: target),
+      );
+      _joinedKeys.add(call.key);
+      _emitNotice(CallNotice(kind: CallNoticeKind.addRinging, targetName: name));
+    } on Object catch (e) {
+      _addingOnServer.remove(id);
+      final detail = e is ApiException && e.message.isNotEmpty ? e.message : null;
+      _emitNotice(CallNotice(kind: CallNoticeKind.addFailed, targetName: name, detail: detail));
+    }
+  }
+
+  /// Says why somebody the phone system rang did not join.
+  void _followAdd(LiveMessage message) {
+    final call = message.member('call');
+    final name = _addingOnServer[call?['id']];
+    if (call == null || name == null) return;
+    final adding = call['adding'];
+    if (adding is Map<String, Object?> && adding['state'] == 'ringing') return;
+    _addingOnServer.remove(call['id']);
+    if (adding is! Map<String, Object?>) return;
+    _emitNotice(
+      CallNotice(
+        kind: switch (adding['reason']) {
+          'no_answer' => CallNoticeKind.addNoAnswer,
+          'busy' => CallNoticeKind.addBusy,
+          'declined' => CallNoticeKind.addDeclined,
+          _ => CallNoticeKind.addFailed,
+        },
+        targetName: name,
+      ),
+    );
   }
 
   /// What a transfer or an added person goes to: the phone system's own
@@ -3310,6 +3367,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     return CallViewState(
       fax: fax,
       takeFaxAllowed: takeFaxAllowed,
+      mayBeCallBack: own?.mayBeCallback ?? false,
       party: conference != null && conference.length == 1 ? CallParty(name: conference.single) : party,
       others: conference != null && conference.length >= 2 ? conference : const [],
       phase: phase,

@@ -238,8 +238,10 @@ type Routing struct {
 	Inbound  []InboundRule
 	Outbound []OutboundRule
 	Blocked  []Block
-	// Refused are E.164 prefixes no outbound call may reach.
-	Refused []string
+	// Refused are ranges no outbound call may reach (numbering.InRange);
+	// AlwaysAllowed are whole E.164 numbers they let through all the same.
+	Refused       []string
+	AlwaysAllowed []string
 	// Emergency is the server's emergency route; DepartmentEmergency a
 	// department's own, whose empty fields take the server's.
 	Emergency           EmergencyRoute
@@ -329,14 +331,10 @@ func (r *Routing) callerBlocked(received, caller string, as numbering.Format, de
 	return ok && lead != caller && r.blocked(lead, "inbound", department)
 }
 
-// refused reports whether an E.164 number lies in a refused range.
+// refused reports whether an E.164 number lies in a refused range and is
+// not always allowed.
 func (r *Routing) refused(number string) bool {
-	for _, p := range r.Refused {
-		if strings.HasPrefix(number, p) {
-			return true
-		}
-	}
-	return false
+	return r.Plan.Refuses(r.Refused, r.AlwaysAllowed, number)
 }
 
 // usable reports whether a department may use a trunk.
@@ -441,6 +439,15 @@ func (r *Routing) LinesThatCannotHide(department, number string) []string {
 		}
 	}
 	return out
+}
+
+// rewrite is a dialled number as the rule sends it on: without the digits
+// it takes off, after those it puts before the rest.
+func (o OutboundRule) rewrite(dialled string) string {
+	if o.StripDigits >= len(dialled) {
+		return o.Prepend
+	}
+	return o.Prepend + dialled[max(o.StripDigits, 0):]
 }
 
 // matches reports whether an outbound rule takes a dialled number from an

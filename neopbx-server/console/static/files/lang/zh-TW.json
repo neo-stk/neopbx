@@ -1992,6 +1992,7 @@
   "caller": {
     "add": {
       "add": "加入通話",
+      "ringing": "正在響鈴 {name}…",
       "title": "將某人加入通話"
     },
     "call": {
@@ -3210,6 +3211,14 @@
     "emergency_server_value": "伺服器的設定",
     "emergency_trunk": "緊急電話線路",
     "emergency_trunk_hint": "緊急電話最先嘗試的線路。",
+    "exception_add": "允許號碼",
+    "exception_added": "{number} 一律允許。",
+    "exception_note": "即使在已拒絕的號段內,仍可撥打這些號碼。",
+    "exception_remove": "移除例外",
+    "exception_remove_confirm": "如果 {number} 在已拒絕的號段內,撥打該號碼將再次被拒絕。",
+    "exception_remove_menu": "移除例外…",
+    "exception_removed": "{number} 不再一律允許。",
+    "exception_title": "一律允許的號碼",
     "extensions": "來自分機",
     "extensions_hint": "號碼和範圍,例如 200-299,301。空白代表所有分機。",
     "extensions_invalid": "請依 200-299,301 的格式填寫號碼和範圍。",
@@ -3268,7 +3277,7 @@
     "range_add_title": "拒絕號段",
     "range_added": "已拒絕 {prefix}。",
     "range_prefix": "號碼開頭",
-    "range_prefix_hint": "E.164 格式,例如 +49900。",
+    "range_prefix_hint": "E.164 格式,例如 +49900。 x 代表任意一位數字:+1xxx976。",
     "refused_empty": "沒有被拒絕的號段。",
     "refused_note": "任何撥出都無法到達這些號碼,例如付費服務號碼。只有系統角色可以修改。",
     "refused_title": "已拒絕的號段",

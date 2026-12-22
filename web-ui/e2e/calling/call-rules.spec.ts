@@ -290,6 +290,47 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		}
 	});
 
+	test('one number stays allowed inside a refused range (#2695)', async ({ page, baseURL }) => {
+		const api = await ownerApi(baseURL!);
+		const [prefix, number] = ['+4922147109', '+492214710901'];
+		const drop = async () => {
+			for (const r of await listOf<{ id: string; prefix?: string }>(api, '/api/refused-ranges'))
+				if (r.prefix === prefix || r.prefix === number)
+					await write(api, 'DELETE', `/api/refused-ranges/${r.id}`);
+		};
+		await drop();
+		try {
+			await write(api, 'POST', '/api/refused-ranges', { prefix, note: 'Test range' });
+			await open(page, '/admin/lines/outgoing-rules?tab=blocked', /^(Lines|Outgoing rules)$/);
+			await page.getByRole('button', { name: 'Allow a number' }).click();
+			const d = dialog(page, 'Allow a number');
+			await d.getByLabel(/^Number/).fill('+4930*');
+			await d.getByRole('button', { name: 'Allow a number' }).click();
+			await expect(d.getByText(/^Write the number in E\.164/)).toBeVisible();
+			await d.getByLabel(/^Number/).fill(number);
+			await d.getByRole('button', { name: 'Allow a number' }).click();
+			await expect(toast(page, `${number} is always allowed.`)).toBeVisible();
+			const allowed = page.getByRole('table', { name: 'Always allowed numbers' });
+			await expect(allowed.getByRole('row', { name: /\+492214710901/ })).toBeVisible();
+			const tryBox = page.getByRole('form', { name: 'Try a number' });
+			await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
+			for (const [dialled, said] of [
+				['0221 4710901', 'Goes out'],
+				['0221 4710902', 'Refused range']
+			] as const) {
+				await tryBox.getByLabel('Number', { exact: true }).fill(dialled);
+				await tryBox.getByRole('button', { name: 'Try' }).click();
+				await expect(tryBox.getByText(said)).toBeVisible();
+			}
+			await page.getByRole('button', { name: `Actions for ${number}` }).click();
+			await page.getByRole('menuitem', { name: 'Remove exception…' }).click();
+			await confirm(page, 'Remove exception', 'Remove exception');
+			await expect(allowed.getByRole('row', { name: /\+492214710901/ })).toHaveCount(0);
+		} finally {
+			await drop();
+		}
+	});
+
 	test('refuses a range of numbers and allows it again after asking (#347)', async ({ page, baseURL }) => {
 		const api = await ownerApi(baseURL!);
 		const prefix = '+4930231258';

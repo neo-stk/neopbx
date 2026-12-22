@@ -1992,6 +1992,7 @@
   "caller": {
     "add": {
       "add": "Dodaj do rozmowy",
+      "ringing": "Dzwoni u {name}…",
       "title": "Dodaj osobę do rozmowy"
     },
     "call": {
@@ -3210,6 +3211,14 @@
     "emergency_server_value": "Serwera",
     "emergency_trunk": "Linia alarmowa",
     "emergency_trunk_hint": "Linia, której połączenia alarmowe próbują najpierw.",
+    "exception_add": "Zezwól na numer",
+    "exception_added": "{number} jest zawsze dozwolony.",
+    "exception_note": "Połączenia docierają do tych numerów, choć leżą w odrzuconym zakresie.",
+    "exception_remove": "Usuń wyjątek",
+    "exception_remove_confirm": "Połączenia z {number} będą znów odrzucane, jeśli numer leży w odrzuconym zakresie.",
+    "exception_remove_menu": "Usuń wyjątek…",
+    "exception_removed": "{number} nie jest już zawsze dozwolony.",
+    "exception_title": "Numery zawsze dozwolone",
     "extensions": "Z numerów wewnętrznych",
     "extensions_hint": "Numery i zakresy, np. 200-299,301. Puste dla wszystkich numerów wewnętrznych.",
     "extensions_invalid": "Wpisz numery i zakresy, np. 200-299,301.",
@@ -3268,7 +3277,7 @@
     "range_add_title": "Odrzuć zakres",
     "range_added": "{prefix} jest odrzucany.",
     "range_prefix": "Numery zaczynające się od",
-    "range_prefix_hint": "W E.164, np. +49900.",
+    "range_prefix_hint": "W E.164, np. +49900. Znak x oznacza dowolną cyfrę: +1xxx976.",
     "refused_empty": "Brak odrzuconych zakresów.",
     "refused_note": "Żadne połączenie wychodzące nie dociera do tych numerów, np. usług o podwyższonej opłacie. Zmienia je tylko rola systemowa.",
     "refused_title": "Odrzucone zakresy",

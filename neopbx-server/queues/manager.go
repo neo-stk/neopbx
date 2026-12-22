@@ -822,6 +822,9 @@ func (m *Manager) offer(cl *caller, mb *member) bool {
 	m.agents[mb.ext].offer = cl
 	c.AfterDials(offerTimer+mb.ext, cl.q.cfg.Ring)
 	cl.app.segment(c)
+	// Whom it rings for now: the push to a browser without an open tab
+	// follows it (#2677)
+	c.PublishChanged()
 	m.publish(cl.q)
 	return true
 }

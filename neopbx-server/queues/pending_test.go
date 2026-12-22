@@ -291,3 +291,29 @@ func TestAnOfferWhoseDevicesStoppedWaitsForTheAgentsAnswerElsewhere(t *testing.T
 	h.settle()
 	h.assertClean()
 }
+
+// An agent whose only device in reach is a sleeping phone app closes that
+// app and answers in the browser the push opened: the browser is rung for
+// the offer although nothing woke it (#2677).
+func TestAnAgentTakesAnOfferInTheBrowserItsPushOpened(t *testing.T) {
+	h := newHarness(t, func(c *engine.Config) { c.Wakeable = func(id string) bool { return id == "da1" } })
+	h.agents(1, fake.Behaviour{})[0].SetOnline(false)
+	h.dir.AddDevice(engine.Device{ID: "da1-web", ExtensionID: "a1"})
+	web := h.ast.AddPhone(engine.EndpointPrefix+"da1-web", asterisk.Party{Number: "201", Name: "Ext 201"}, fake.Behaviour{AnswerAfter: time.Second})
+	web.SetOnline(false)
+	k := h.callers(1)
+	h.load(h.queue("q1", "801", Hunt, 1))
+	k[0].Dial("801")
+	h.settle()
+	web.SetOnline(true)
+	if _, err := h.eng.AnswerPending(context.Background(), engine.AnswerPendingRequest{CallID: "c1", ExtensionID: "a1", DeviceID: "da1-web"}); err != nil {
+		t.Fatalf("AnswerPending: %v", err)
+	}
+	h.advance(2 * time.Second)
+	if !k[0].TalksTo(web) || h.counters("q1").Answered != 1 {
+		t.Errorf("the browser talks %v, counters %+v", k[0].TalksTo(web), h.counters("q1"))
+	}
+	k[0].HangUp()
+	h.settle()
+	h.assertClean()
+}

@@ -1992,6 +1992,7 @@
   "caller": {
     "add": {
       "add": "Tambahkan ke panggilan",
+      "ringing": "Berdering di {name}…",
       "title": "Tambahkan orang ke panggilan"
     },
     "call": {
@@ -3210,6 +3211,14 @@
     "emergency_server_value": "Milik server",
     "emergency_trunk": "Saluran darurat",
     "emergency_trunk_hint": "Saluran yang dicoba pertama oleh panggilan darurat.",
+    "exception_add": "Izinkan nomor",
+    "exception_added": "{number} selalu diizinkan.",
+    "exception_note": "Panggilan mencapai nomor ini meskipun berada dalam rentang yang ditolak.",
+    "exception_remove": "Hapus pengecualian",
+    "exception_remove_confirm": "Panggilan ke {number} ditolak lagi jika nomor itu berada dalam rentang yang ditolak.",
+    "exception_remove_menu": "Hapus pengecualian…",
+    "exception_removed": "{number} tidak lagi selalu diizinkan.",
+    "exception_title": "Nomor yang selalu diizinkan",
     "extensions": "Dari ekstensi",
     "extensions_hint": "Nomor dan rentang, misalnya 200-299,301. Kosong untuk semua ekstensi.",
     "extensions_invalid": "Tulis nomor dan rentang seperti 200-299,301.",
@@ -3268,7 +3277,7 @@
     "range_add_title": "Tolak rentang",
     "range_added": "{prefix} ditolak.",
     "range_prefix": "Nomor yang diawali",
-    "range_prefix_hint": "Dalam E.164, misalnya +49900.",
+    "range_prefix_hint": "Dalam E.164, misalnya +49900. Huruf x mewakili angka apa pun: +1xxx976.",
     "refused_empty": "Tidak ada rentang yang ditolak.",
     "refused_note": "Tidak ada panggilan keluar yang mencapai nomor ini, misalnya layanan premium. Hanya peran sistem yang mengubahnya.",
     "refused_title": "Rentang ditolak",

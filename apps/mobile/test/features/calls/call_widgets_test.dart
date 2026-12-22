@@ -58,7 +58,7 @@ class _SpyActions implements CallActions {
   @override
   void completeTransfer() {}
   @override
-  void addPerson(String target) {}
+  void addPerson(String target, {String name = '', bool quiet = false}) {}
   @override
   void moveTo(String deviceId) {}
   @override
@@ -127,6 +127,45 @@ void main() {
     );
     expect(find.text('Held by the other side'), findsOneWidget);
     expect(find.text('Poor connection: high packet loss'), findsOneWidget);
+  });
+
+  testWidgets('a colleague in do not disturb gets only a possible call-back, and is not asked first (#2690)', (
+    tester,
+  ) async {
+    for (final callBack in [false, true]) {
+      final actions = _SpyActions();
+      await pumpLook(
+        tester,
+        CallView(
+          key: ValueKey(callBack),
+          state: CallViewState(
+            party: const CallParty(name: 'Nordlicht Bäckerei'),
+            phase: CallPhase.active,
+            transferAllowed: true,
+            mayBeCallBack: callBack,
+          ),
+          actions: actions,
+        ),
+        look: Look.light,
+        height: 780,
+      );
+      await tester.tap(find.text('Transfer'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), 'Ben');
+      await tester.pump();
+      await tester.tap(find.text('Ben Schulz'), warnIfMissed: false);
+      await tester.pump();
+      await tester.tap(find.text('Ask first'), warnIfMissed: false);
+      await tester.pump();
+      expect(actions.transferredTarget, isNull, reason: 'a call between colleagues would not ring them');
+      await tester.tap(find.text('Send now'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(actions.transferredTarget, callBack ? '301' : null);
+      if (!callBack) {
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+      }
+    }
   });
 
   testWidgets('a phone keeps Audio in its place, dimmed until it knows the routes', (tester) async {

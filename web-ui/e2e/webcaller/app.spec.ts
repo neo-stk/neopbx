@@ -490,6 +490,124 @@ test.describe('on a phone', () => {
 		await expect.poll(async () => (await demoSessions(page))?.[0]?.referred).toBe('203');
 	});
 
+	/**
+	 * The demo call as one the emergency service may be on, and Lea Brandt in
+	 * do not disturb: the server's answers with that changed. The live calls
+	 * say what became of adding her.
+	 */
+	async function callBackAnswers(page: Page, live: () => { state: string; reason: string } | null) {
+		const party = (extension: string, name: string, number: string, device = '') => ({
+			extension_id: extension ? '2' : '',
+			extension,
+			name,
+			device_id: device,
+			number,
+			trunk_id: ''
+		});
+		const page_ = (items: unknown[]) => ({
+			json: { success: true, data: { items, total: items.length, limit: 500, offset: 0 } }
+		});
+		const now = new Date().toISOString();
+		const far = party('', 'Nordlicht Bäckerei', '+493023125417');
+		await page.route(/\/api\/me\/calls(\?|$)/, (r) =>
+			r.fulfill(
+				page_([
+					{
+						id: 'back-1',
+						state: 'talking',
+						direction: 'inbound',
+						device_id: 'demo',
+						device_name: 'Web caller',
+						ringing_device_ids: [],
+						remote: far,
+						called: null,
+						on_hold: false,
+						emergency: false,
+						help_line: false,
+						may_be_callback: true,
+						movable: true,
+						move: null,
+						started_at: now,
+						answered_at: now
+					}
+				])
+			)
+		);
+		await page.route(/\/api\/calls\/live(\?|$)/, (r) => {
+			const adding = live();
+			return r.fulfill(
+				page_([
+					{
+						id: 'back-1',
+						state: 'talking',
+						direction: 'inbound',
+						on_hold: false,
+						department_id: '1',
+						trunk_id: '1',
+						trunk_name: 'Carrier',
+						emergency: false,
+						help_line: false,
+						from: far,
+						to: party('200', 'Clara Fernhill', '200', 'demo'),
+						answered_by: party('200', 'Clara Fernhill', '200', 'demo'),
+						ringing_device_ids: [],
+						started_at: now,
+						answered_at: now,
+						ended_at: null,
+						outcome: '',
+						ended_by: '',
+						parties: [far, party('200', 'Clara Fernhill', '200', 'demo')],
+						held_by: null,
+						adding: adding && { party: party('202', 'Lea Brandt', '202'), ...adding }
+					}
+				])
+			);
+		});
+		await page.route(/\/api\/presence(\?|$)/, async (r) => {
+			const answer = await r.fetch();
+			const body = (await answer.json()) as {
+				data: { items: { number: string; status: string; line: string }[] };
+			};
+			for (const x of body.data.items)
+				if (x.number === '202') Object.assign(x, { status: 'dnd', line: 'idle' });
+			await r.fulfill({ response: answer, json: body });
+		});
+	}
+
+	test('a possible emergency call-back goes to a colleague in do not disturb: transfer and add (#2690)', async ({
+		page
+	}) => {
+		let adding: { state: string; reason: string } | null = null;
+		const added: unknown[] = [];
+		await callBackAnswers(page, () => adding);
+		await page.route('**/api/calls/back-1/add', (r) => {
+			added.push(r.request().postDataJSON());
+			adding = { state: 'ringing', reason: '' };
+			return r.fulfill({ json: { success: true } });
+		});
+		await openDemo(page, 'active');
+		const controls = page.getByRole('group', { name: 'Call controls' });
+		await controls.getByRole('button', { name: 'Add person' }).click();
+		const add = dialog(page, 'Add a person to the call');
+		await add.getByRole('searchbox').fill('lea');
+		const lea = add.getByRole('radio', { name: /Lea Brandt/ });
+		await expect(lea).toContainText('Do not disturb');
+		await lea.click();
+		await add.getByRole('button', { name: 'Add to call' }).click();
+		await expect(page.getByText('Ringing Lea Brandt…')).toBeVisible();
+		expect(added).toEqual([expect.objectContaining({ number: '202' })]);
+		// No call from this phone: it would not ring her
+		expect(await demoSessions(page)).toHaveLength(1);
+
+		await controls.getByRole('button', { name: 'Transfer' }).click();
+		const sheet = dialog(page, 'Transfer Nordlicht Bäckerei');
+		await sheet.getByRole('searchbox').fill('lea');
+		await sheet.getByRole('radio', { name: /Lea Brandt/ }).click();
+		await expect(sheet.getByRole('button', { name: 'Ask first' })).toBeDisabled();
+		await sheet.getByRole('button', { name: 'Send now' }).click();
+		await expect.poll(async () => (await demoSessions(page))?.[0]?.referred).toBe('202');
+	});
+
 	test('Escape hangs up only when pressed twice', async ({ page }) => {
 		await openDemo(page, 'active');
 		await expect(page.getByRole('button', { name: 'Hang up' })).toBeVisible();

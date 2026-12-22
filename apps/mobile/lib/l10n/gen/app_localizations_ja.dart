@@ -69,13 +69,38 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callActionNotSent => '実行できませんでした。サーバーに接続できません。';
 
   @override
+  String callAddBusy(String name) {
+    return '$nameは通話中です';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$nameが拒否しました';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$nameは応答しませんでした';
+  }
+
+  @override
   String get callAddNow => '通話に追加';
 
   @override
   String get callAddPerson => '人を追加';
 
   @override
+  String callAddRinging(String name) {
+    return '$name で着信中…';
+  }
+
+  @override
   String get callAddTitle => '通話に人を追加';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$nameに連絡できませんでした';
+  }
 
   @override
   String callAnd(String first, String second) {

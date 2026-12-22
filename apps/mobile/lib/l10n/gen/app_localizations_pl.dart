@@ -71,13 +71,38 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callActionNotSent => 'Nie udało się. Nie można połączyć się z serwerem.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name: zajęte';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name: odrzucono';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name nie odbiera';
+  }
+
+  @override
   String get callAddNow => 'Dodaj do połączenia';
 
   @override
   String get callAddPerson => 'Dodaj osobę';
 
   @override
+  String callAddRinging(String name) {
+    return 'Dzwoni u $name…';
+  }
+
+  @override
   String get callAddTitle => 'Dodaj osobę do połączenia';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name: brak połączenia';
+  }
 
   @override
   String callAnd(String first, String second) {

@@ -69,13 +69,38 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callActionNotSent => 'Bu gerçekleşmedi. Sunucuya ulaşılamıyor.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name meşgul';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name reddetti';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name yanıtlamadı';
+  }
+
+  @override
   String get callAddNow => 'Aramaya ekle';
 
   @override
   String get callAddPerson => 'Kişi ekle';
 
   @override
+  String callAddRinging(String name) {
+    return '$name çalıyor…';
+  }
+
+  @override
   String get callAddTitle => 'Aramaya bir kişi ekle';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name kişisine ulaşılamadı';
+  }
 
   @override
   String callAnd(String first, String second) {

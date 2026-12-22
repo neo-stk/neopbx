@@ -483,10 +483,13 @@ const (
 	BlockBoth     = "both"
 )
 
-// RefusedRange is an E.164 prefix no outbound call reaches.
+// RefusedRange is a range of numbers no outbound call reaches
+// (numbering.ValidRange) or, with Allowed, one whole number calls reach
+// although a range holds it.
 type RefusedRange struct {
 	ID        int64      `json:"id,string"`
 	Prefix    string     `json:"prefix"`
+	Allowed   bool       `json:"allowed"`
 	Note      string     `json:"note"`
 	CreatedAt httpx.Time `json:"created_at"`
 }

@@ -43,11 +43,11 @@ API token gets 403 `token_not_for_self`, as it does not act for the account's ow
    extension's department in directories (`Grants.Directory`).
 2. Any other number is read as people dial it and turned into E.164; then the account's own book is
    searched, then the company book. The oldest matching entry wins.
-3. When no book has the whole number and the settings compare by the last digits (below), the own
-   book and then the company book are searched by those.
-4. When no book has it, the lookup providers of the account's extension department are asked, for at most 4
-   seconds; a provider that knows it answers `source: provider` with its `contact`
+3. When no book has the whole number, the lookup providers of the account's extension department are
+   asked, for at most 4 seconds; a provider that knows it answers `source: provider` with its `contact`
    ([lookup.md](lookup.md)). `providers=off` skips them.
+4. When no source has the whole number and the settings compare by the last digits (below), the own
+   book and then the company book name it by those.
 5. Nothing found answers `source: ""` with the number in E.164.
 
 The name of an incoming call on phones and in the call log (`phonebook.CompanyLookup`) follows the
@@ -60,7 +60,7 @@ same rule in the company book of the call's department.
 
 | Member | Meaning | Default |
 |---|---|---|
-| `match_digits` | How many last digits of a caller's number name an entry when no entry has the whole number: 0 for the whole number only, or 5 to 15 (3CX's "match length") | 0 |
+| `match_digits` | How many last digits of a caller's number name an entry when no entry and no lookup provider has the whole number: 0 for the whole number only, or 5 to 15 (3CX's "match length") | 0 |
 | `sort` | The order of the lists: `last_name`, `first_name` or `company`. An entry without that part sorts by the name it shows | `last_name` |
 
 When different numbers in a book end in the same digits, none of them is named: any name would be a

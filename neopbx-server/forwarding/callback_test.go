@@ -241,3 +241,78 @@ func TestACallBackWhoseCallerLeftRingsNobodyInDoNotDisturb(t *testing.T) {
 	h.settle()
 	h.assertClean()
 }
+
+// Alice is on the emergency call itself. A call to her, from outside or
+// from a colleague, takes her busy rule and rings none of her devices, also when her status takes a
+// second call, so answering it cannot put the emergency call on hold; and
+// nobody can add her to one. Bob, in do not disturb, still rings.
+func TestAPersonOnTheEmergencyCallIsNotRungByAnOutsideCall(t *testing.T) {
+	for name, second := range map[string]bool{"a status that takes a second call": true, "a status that takes none": false} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			a2 := h.device(h.alice, "a2", fake.Behaviour{})
+			h.device(h.alice, "a-app", fake.Behaviour{}).SetOnline(false)
+			h.wakeable["a-app"] = true
+			h.state("alice", func(st *forwarding.State) {
+				profile(st, forwarding.Available, func(p *forwarding.Profile) {
+					p.AcceptMultipleCalls = second
+					p.Forward.Busy.External = to("extension", "bob")
+				})
+			})
+			h.state("bob", func(st *forwarding.State) { st.Status = forwarding.DND })
+			h.routing.DIDs["+493023125000"] = engine.DID{Number: "+493023125000", TrunkID: "1", DepartmentID: "d1",
+				Destination: engine.Ref{Kind: engine.DestinationExtension, ID: "carol"}}
+			h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+			h.a1.Dial("112")
+			h.advance(5 * time.Second)
+
+			h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+			h.settle()
+			live, err := h.eng.Calls(t.Context())
+			if err != nil || len(live) != 2 {
+				t.Fatalf("live %+v %v", live, err)
+			}
+			if h.a1.Ringing() || a2.Ringing() || len(live[1].WakeDevices) != 0 {
+				t.Errorf("alice is on the emergency call: her phone rings %v, her other phone %v, woken %v", h.a1.Ringing(), a2.Ringing(), live[1].WakeDevices)
+			}
+			if !h.b1.Ringing() {
+				t.Error("bob, in do not disturb, does not ring for the call-back")
+			}
+			h.b1.HangUp()
+			h.settle()
+
+			h.carrier.CallIn("03023125000", asterisk.Party{Number: "04066969123"}, nil)
+			h.settle()
+			h.c1.Answer()
+			h.settle()
+			if err := h.eng.AddParty(t.Context(), "c3", "carol", "201"); !errors.Is(err, engine.ErrPartyAway) {
+				t.Errorf("adding alice, who is on the emergency call: %v, want %v", err, engine.ErrPartyAway)
+			}
+			h.c1.HangUp()
+			h.settle()
+
+			// Nor does a colleague's call ring her
+			h.c1.Dial("201")
+			h.settle()
+			if h.a1.Ringing() || a2.Ringing() {
+				t.Errorf("a colleague's call rings alice's phones: %v and %v", h.a1.Ringing(), a2.Ringing())
+			}
+			h.c1.HangUp()
+			h.settle()
+
+			// The control room calls back two seconds after she hung up
+			h.a1.HangUp()
+			h.advance(2 * time.Second)
+			h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+			h.settle()
+			if !h.a1.Ringing() || !a2.Ringing() {
+				t.Errorf("after the emergency call: alice's phones ring %v and %v", h.a1.Ringing(), a2.Ringing())
+			}
+			h.a1.HangUp()
+			a2.HangUp()
+			h.carrier.HangUp()
+			h.settle()
+			h.assertClean()
+		})
+	}
+}
