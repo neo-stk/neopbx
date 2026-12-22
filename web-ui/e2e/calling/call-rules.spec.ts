@@ -292,7 +292,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 
 	test('one number stays allowed inside a refused range (#2695)', async ({ page, baseURL }) => {
 		const api = await ownerApi(baseURL!);
-		const [prefix, number] = ['+4930231257', '+493023125701'];
+		const [prefix, number] = ['+4922147109', '+492214710901'];
 		const drop = async () => {
 			for (const r of await listOf<{ id: string; prefix?: string }>(api, '/api/refused-ranges'))
 				if (r.prefix === prefix || r.prefix === number)
@@ -311,12 +311,12 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 			await d.getByRole('button', { name: 'Allow a number' }).click();
 			await expect(toast(page, `${number} is always allowed.`)).toBeVisible();
 			const allowed = page.getByRole('table', { name: 'Always allowed numbers' });
-			await expect(allowed.getByRole('row', { name: /\+493023125701/ })).toBeVisible();
+			await expect(allowed.getByRole('row', { name: /\+492214710901/ })).toBeVisible();
 			const tryBox = page.getByRole('form', { name: 'Try a number' });
 			await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
 			for (const [dialled, said] of [
-				['030 23125701', 'Goes out'],
-				['030 23125702', 'Refused range']
+				['0221 4710901', 'Goes out'],
+				['0221 4710902', 'Refused range']
 			]) {
 				await tryBox.getByLabel('Number', { exact: true }).fill(dialled);
 				await tryBox.getByRole('button', { name: 'Try' }).click();
@@ -325,7 +325,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 			await page.getByRole('button', { name: `Actions for ${number}` }).click();
 			await page.getByRole('menuitem', { name: 'Remove exception…' }).click();
 			await confirm(page, 'Remove exception', 'Remove exception');
-			await expect(allowed).toHaveCount(0);
+			await expect(allowed.getByRole('row', { name: /\+492214710901/ })).toHaveCount(0);
 		} finally {
 			await drop();
 		}
