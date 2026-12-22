@@ -257,7 +257,10 @@ func checkHandsets(m *Model, ph Phone) error {
 // device is gone, turned off or now in another department than the
 // base's (its extension moved) gets no line, so it rings for nobody and
 // its password stays out of a file another department's admin manages.
-func (s *Service) handsetLines(ctx context.Context, m *Model, ph Phone, department int64, lines []Line) ([]Line, error) {
+// A handset registers and calls the way its own device's endpoint does,
+// not the base's (#2574, #2602).
+func (s *Service) handsetLines(ctx context.Context, set Settings, m *Model, ph Phone, department int64, p Profile) ([]Line, error) {
+	lines := p.Lines
 	hs := slices.Clone(ph.Handsets)
 	slices.SortFunc(hs, func(a, b Handset) int { return a.Slot - b.Slot })
 	for _, h := range hs {
@@ -276,9 +279,30 @@ func (s *Service) handsetLines(ctx context.Context, m *Model, ph Phone, departme
 		}
 		name := firstString(dev.Name, dev.Extension)
 		lines = append(lines, Line{Label: dev.Extension, DisplayName: name, User: dev.Username, Password: dev.Password,
-			Extension: dev.Extension, VoicemailNumber: ph.Settings.VoicemailNumber, Handset: h.Slot})
+			Extension: dev.Extension, VoicemailNumber: ph.Settings.VoicemailNumber, Handset: h.Slot,
+			Media: set.handsetMedia(p, dev)})
 	}
 	return lines, nil
+}
+
+// handsetMedia is what a handset's device does where it differs from the
+// base's profile, nil when it does the same.
+func (set Settings) handsetMedia(p Profile, dev Device) *LineMedia {
+	own := LineMedia{Transport: firstString(dev.Transport, p.Server.Transport), SRTP: firstString(dev.SRTP, p.Server.SRTP),
+		Codecs: firstNonEmpty(dev.Codecs, p.Codecs)}
+	own.Port = set.sipPort(own.Transport)
+	if own.Transport == p.Server.Transport && own.SRTP == p.Server.SRTP && slices.Equal(own.Codecs, p.Codecs) {
+		return nil
+	}
+	return &own
+}
+
+// sipPort is the server's port for a transport.
+func (set Settings) sipPort(transport string) int {
+	if transport == TransportTLS {
+		return set.SIPTLSPort
+	}
+	return set.SIPPort
 }
 
 // Companies is what a Store that knows multi-company mode also does
@@ -363,17 +387,13 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 	if srtp == "" {
 		srtp = SRTPOff
 	}
-	port := set.SIPPort
-	if transport == TransportTLS {
-		port = set.SIPTLSPort
-	}
 	p := Profile{
 		MAC: ph.MAC, Model: ph.Model,
 		Lines: []Line{{
 			Label: dev.Extension, DisplayName: dev.Name, User: dev.Username, Password: dev.Password,
 			Extension: dev.Extension, VoicemailNumber: ps.VoicemailNumber, AutoAnswer: ps.AutoAnswer,
 		}},
-		Server: Server{Host: host, Port: port, Transport: transport, SRTP: srtp,
+		Server: Server{Host: host, Port: set.sipPort(transport), Transport: transport, SRTP: srtp,
 			TLSMinVersion: set.TLSMinVersion, RegisterSeconds: set.RegisterSeconds},
 		Codecs:        firstNonEmpty(dev.Codecs, DefaultCodecs),
 		TimeZone:      firstString(ps.TimeZone, set.TimeZone),
@@ -390,7 +410,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 	}
 	if m.DECTHandsets > 0 {
 		p.Lines[0].Handset = 1
-		if p.Lines, err = s.handsetLines(ctx, m, ph, dev.DepartmentID, p.Lines); err != nil {
+		if p.Lines, err = s.handsetLines(ctx, set, m, ph, dev.DepartmentID, p); err != nil {
 			return Profile{}, err
 		}
 	}
