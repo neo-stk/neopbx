@@ -249,6 +249,16 @@ static double steady_level(const char *dev)
 	return v[4];
 }
 
+/* How often the test's audio threads stood still for more than 100 ms. */
+static int stalls(void)
+{
+	static char report[16384];
+
+	if (sipcore_test_hears(report, sizeof(report)))
+		return 0;
+	return (int)jnum(report, "stalls");
+}
+
 static int start_verifying(int *port, int verify);
 
 static int start(int *port)
@@ -428,7 +438,7 @@ static int aec_test(const char *codec)
 {
 	char acall[SIPCORE_HANDLE], bcall[SIPCORE_HANDLE], src[32];
 	double echo_off, echo_on = 0, noise_off, noise_on;
-	int port, m, i;
+	int port, m, i, windows, stalled, now;
 
 	if (start(&port))
 		return failed("start", NULL);
@@ -454,15 +464,23 @@ static int aec_test(const char *codec)
 		return failed("echo path", "b does not hear its echo");
 
 	/* On: the canceller learns the path and takes the echo out, at 48
-	 * kHz within some seconds; the check waits up to 12 for it. */
+	 * kHz within some seconds; the check waits up to 12 for it. When the
+	 * machine stands still, the echo has a hole in it and the canceller
+	 * learns the path again, so the 12 seconds start again too (#1450),
+	 * for a minute at most. */
 	sipcore_audio_processing(1, 0);
-	for (i = 0; i < 6; i++) {
+	stalled = stalls();
+	for (i = 0, windows = 0; i < 6 && windows < 30; i++, windows++) {
 		echo_on = steady_level("b");
 		if (echo_on <= echo_off - 20)
 			break;
+		now = stalls();
+		if (now != stalled)
+			i = -1;
+		stalled = now;
 	}
 	printf("selftest: b hears its echo at %.1f dBFS with echo "
-	       "cancellation\n", echo_on);
+	       "cancellation (%d stalls of the machine)\n", echo_on, stalls());
 	if (echo_on > echo_off - 20)
 		return failed("echo cancellation",
 			      "the echo is not 20 dB quieter");

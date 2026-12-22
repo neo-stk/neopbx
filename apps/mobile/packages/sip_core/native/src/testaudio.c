@@ -13,7 +13,9 @@
  * blocks; for each block they keep the level and the share of the block's
  * energy at each of the phone farm's eight table tones. "hears" reports
  * the last 200 ms of every open player; a block of nothing but zeros is a
- * gap, not a sound (summarise).
+ * gap, not a sound (summarise). "stalls" counts how often a test device's
+ * thread came back more than STALL_MS late: the machine stood still, and the
+ * audio of that time was not there when it was due.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -41,12 +43,14 @@ static const int tones[NTONES] = {1550, 1700, 1900, 2000, 2200, 2500, 2700,
 				  2800};
 
 static RE_ATOMIC int tone_hz;
+static RE_ATOMIC unsigned stalls;
 static struct ausrc *src;
 static struct auplay *play;
 static mtx_t probes_lock;
 static struct list probes;
 static unsigned next_id;
 
+#define STALL_MS 100
 #define RING_SAMPLES (48000 * 2)
 
 /* What a player played lately, for the sources that echo it. */
@@ -209,6 +213,19 @@ static void audio_thread_begin(void)
 }
 
 
+/* Counts a stall when the frame due at ts comes too late. After one the
+ * thread catches up frame by frame, which is the same stall still. */
+static void note_stall(uint64_t ts, bool *late)
+{
+	uint64_t now = tmr_jiffies();
+	bool stalled = now > ts + STALL_MS;
+
+	if (stalled && !*late)
+		re_atomic_rlx_add(&stalls, 1);
+	*late = stalled;
+}
+
+
 static void audio_thread_end(void)
 {
 #ifdef _WIN32
@@ -221,6 +238,7 @@ static int src_thread(void *arg)
 {
 	struct ausrc_st *st = arg;
 	uint64_t ts = tmr_jiffies();
+	bool late = false;
 	int16_t *sampv;
 
 	sampv = mem_zalloc(st->sampc * sizeof(int16_t), NULL);
@@ -237,6 +255,7 @@ static int src_thread(void *arg)
 			sys_msleep(2);
 			continue;
 		}
+		note_stall(ts, &late);
 		for (i = 0; i < frames; i++) {
 			double v = 0;
 			if (hz > 0) {
@@ -398,6 +417,7 @@ static int play_thread(void *arg)
 {
 	struct auplay_st *st = arg;
 	uint64_t ts = tmr_jiffies();
+	bool late = false;
 	int16_t *sampv;
 
 	sampv = mem_zalloc(st->sampc * sizeof(int16_t), NULL);
@@ -413,6 +433,7 @@ static int play_thread(void *arg)
 			sys_msleep(2);
 			continue;
 		}
+		note_stall(ts, &late);
 		auframe_init(&af, AUFMT_S16LE, sampv, st->sampc,
 			     st->prm.srate, st->prm.ch);
 		af.timestamp = ts * 1000;
@@ -532,7 +553,7 @@ static void summarise(const struct block *blocks, size_t nblocks, uint64_t now, 
 }
 
 
-/* {"type":"hears","players":[{"id":1,"blocks":10,"gaps":0,"age_ms":12,
+/* {"type":"hears","stalls":0,"players":[{"id":1,"blocks":10,"gaps":0,"age_ms":12,
  *  "max_dbfs":-12.1,"min_dbfs":-12.3,"tones":{"1550":0.99,...}}]}
  * "tones" holds each tone's smallest share over the blocks that carry
  * sound, "max" its largest; "gaps" counts the blocks without audio (see
@@ -545,7 +566,8 @@ int testaudio_hears_json(struct re_printf *pf, void *arg)
 	bool first = true;
 	(void)arg;
 
-	err |= re_hprintf(pf, "{\"type\":\"hears\",\"players\":[");
+	err |= re_hprintf(pf, "{\"type\":\"hears\",\"stalls\":%u,"
+			  "\"players\":[", re_atomic_rlx(&stalls));
 	mtx_lock(&probes_lock);
 	for (le = probes.head; le; le = le->next) {
 		struct auplay_st *st = le->data;
