@@ -1041,8 +1041,7 @@ func (h *handlers) sessions(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "sessions", err)
 		return
 	}
-	views := Sessions(list, 0)
-	kit.OK(w, r, kit.Page[SessionView]{Items: views, Total: len(views), Limit: len(views)})
+	kit.WholePage(w, r, Sessions(list, 0))
 }
 
 func (h *handlers) endSessions(w http.ResponseWriter, r *http.Request) {

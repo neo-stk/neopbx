@@ -490,8 +490,7 @@ func (h *handlers) sessions(w http.ResponseWriter, r *http.Request) {
 	if p.Session != nil {
 		current = p.Session.ID
 	}
-	views := users.Sessions(list, current)
-	kit.OK(w, r, kit.Page[users.SessionView]{Items: views, Total: len(views), Limit: len(views)})
+	kit.WholePage(w, r, users.Sessions(list, current))
 }
 
 func (h *handlers) endSession(w http.ResponseWriter, r *http.Request) {

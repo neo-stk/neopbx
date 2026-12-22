@@ -280,6 +280,22 @@ func PageParams(w http.ResponseWriter, r *http.Request, def, max int) (limit, of
 	return limit, offset, true
 }
 
+// maxWholePage is the largest limit a WholePage takes.
+const maxWholePage = 1000
+
+// WholePage answers the part of all that the request's limit and offset
+// pick, for a list the server has whole anyway. Without a limit the answer
+// is everything from the offset on.
+func WholePage[T any](w http.ResponseWriter, r *http.Request, all []T) {
+	limit, offset, ok := PageParams(w, r, len(all), maxWholePage)
+	if !ok {
+		return
+	}
+	start := min(offset, len(all))
+	end := start + min(limit, len(all)-start)
+	OK(w, r, Page[T]{Items: all[start:end], Total: len(all), Limit: limit, Offset: offset})
+}
+
 // JSONBytes answers with a body that is JSON already, with the rules of
 // JSON.
 func JSONBytes(w http.ResponseWriter, r *http.Request, status int, body []byte) {

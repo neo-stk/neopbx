@@ -9998,6 +9998,22 @@
           { "session": [] },
           { "appAccess": [], "appProof": [] }
         ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 1000 },
+            "description": "How many items to answer; without it, all of them."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "description": "How many items to skip."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Done.",
@@ -10015,6 +10031,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -10231,6 +10248,22 @@
           { "session": [] },
           { "apiToken": [] }
         ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 1000 },
+            "description": "How many items to answer; without it, all of them."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "description": "How many items to skip."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Done.",
@@ -10248,6 +10281,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -11575,6 +11609,22 @@
           { "session": [] },
           { "apiToken": [] }
         ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 1000 },
+            "description": "How many items to answer; without it, all of them."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "description": "How many items to skip."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Done.",
@@ -11592,6 +11642,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
@@ -12339,6 +12390,20 @@
             "required": true,
             "schema": { "type": "string" },
             "description": "The account's id."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 1000 },
+            "description": "How many items to answer; without it, all of them."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "description": "How many items to skip."
           }
         ],
         "responses": {
@@ -12358,6 +12423,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
