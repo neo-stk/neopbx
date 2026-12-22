@@ -161,6 +161,12 @@
 						"href": "/admin/people/roles",
 						"text": "Roles",
 						"keywords": "permissions"
+					},
+					{
+						"id": "phonebook",
+						"href": "/admin/people/phonebook",
+						"text": "Phonebook",
+						"keywords": "contacts directory"
 					}
 				]
 			},
