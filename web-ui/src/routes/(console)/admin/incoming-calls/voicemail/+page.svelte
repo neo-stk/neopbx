@@ -2,7 +2,9 @@
   Mailboxes (/voicemail/boxes, voicemail.view): every box the permission
   reaches, the boxes of extensions and the shared boxes with a number of
   their own. A row opens the box at /voicemail?box=; Add shared mailbox
-  (voicemail.edit) opens the sheet; the row menu deletes a shared box. The
+  (voicemail.edit) opens the sheet, and the menu next to it deletes the
+  messages of every mailbox the person may edit; the row menu deletes a
+  shared box. The
   tab Settings (server.config) holds the server's voicemail settings.
   Search, filter, page and tab are in the address.
 -->
@@ -15,10 +17,12 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
-	import { deleteBox, listBoxes, type Box } from '#lib/api/voicemail.ts';
+	import { deleteBox, listBoxes, purgeMessages, type Box } from '#lib/api/voicemail.ts';
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
+	import { withStepUp } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -152,6 +156,28 @@
 		}
 	}
 
+	/** Deletes the messages of every mailbox voicemail.edit reaches */
+	async function purge() {
+		const ok = await confirm({
+			title: t('voicemail.purge_title'),
+			message: t('voicemail.purge_text'),
+			check: { label: t('voicemail.purge_check'), required: true },
+			confirmLabel: t('voicemail.purge_confirm'),
+			confirmIcon: ICONS.delete,
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			const { messages } = await withStepUp(() => purgeMessages());
+			toast.success(
+				t(pluralKey('voicemail.purge_done_one', 'voicemail.purge_done_other', messages), { count: messages })
+			);
+			void load();
+		} catch (err) {
+			toast.error(err instanceof Error && err.message ? err.message : t('voicemail.action_failed'));
+		}
+	}
+
 	const kinds = $derived([
 		{ value: '' as Kind, label: t('voicemail.kind_all') },
 		{ value: 'extension' as Kind, label: t('voicemail.kind_extension') },
@@ -213,6 +239,15 @@
 					<Button class="add-shared-box" variant="primary" icon={ICONS.add} onclick={startAdding}
 						>{t('voicemail.box_add')}</Button
 					>
+					<MenuButton class="more-actions" label={t('extensions.more')}>
+						<MenuItem
+							class="vm-purge"
+							icon={ICONS.delete}
+							danger
+							haspopup="dialog"
+							onselect={() => void purge()}>{t('voicemail.purge')}</MenuItem
+						>
+					</MenuButton>
 				</div>
 			{/if}
 		</div>
@@ -285,6 +320,7 @@
 	{#if adding}
 		<SharedBoxSheet {extensions} {departments} onclose={() => (adding = false)} onsaved={() => void load()} />
 	{/if}
+	{#if tab === 'boxes'}<StepUpHost />{/if}
 {/if}
 
 <style>

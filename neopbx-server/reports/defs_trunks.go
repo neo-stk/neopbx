@@ -48,20 +48,20 @@ func init() {
 			keyCol("trunk", TypeText), keyCol("department", TypeText)},
 			withoutKeys(callColumns(), "failed")),
 		rows: func(q *query) ([]Row, int, error) {
-			rule, groupBy := "", ""
+			rule, extra, groupBy := "", "", ""
 			if q.p.GroupBy == "rule" {
 				// A rule that is gone, or that now belongs to a department the
 				// reader does not reach, shows by its id
-				rule, groupBy = `c.inbound_rule_id AS rule_id, CASE WHEN c.inbound_rule_id = '' THEN ''
+				rule, extra, groupBy = `c.inbound_rule_id AS rule_id, CASE WHEN c.inbound_rule_id = '' THEN ''
 					ELSE COALESCE((SELECT CASE WHEN r.name = '' THEN r.caller_pattern ELSE r.name END FROM inbound_rules r
 						WHERE `+q.text("r.id")+` = c.inbound_rule_id AND `+q.inScope("r.department_id")+`), '#' || c.inbound_rule_id) END AS rule, `,
-					`, c.inbound_rule_id`
+					`, c.inbound_rule_id`, `, c.inbound_rule_id`
 			}
-			rows, err := q.readRows(`SELECT c.did AS did, COALESCE(MAX(n.name), '') AS did_name, ` + rule + `COALESCE(MAX(t.name), '') AS trunk,
+			rows, err := q.readRows(callsWith(`c.did, c.trunk_id, c.department_id`+extra, q.callWhere("")+` AND c.direction = 'inbound' AND c.did <> ''`) +
+				`SELECT c.did AS did, COALESCE(MAX(n.name), '') AS did_name, ` + rule + `COALESCE(MAX(t.name), '') AS trunk,
 				COALESCE(MAX(d.name), '') AS department, ` + q.callMeasures() + `
-				FROM calls c LEFT JOIN dids n ON n.number = c.did LEFT JOIN trunks t ON ` + q.text("t.id") + ` = c.trunk_id
-				LEFT JOIN departments d ON d.id = c.department_id
-				WHERE ` + q.callWhere("") + ` AND c.direction = 'inbound' AND c.did <> '' GROUP BY c.did` + groupBy)
+				FROM c LEFT JOIN dids n ON n.number = c.did LEFT JOIN trunks t ON ` + q.text("t.id") + ` = c.trunk_id
+				LEFT JOIN departments d ON d.id = c.department_id GROUP BY c.did` + groupBy)
 			return rows, len(rows), err
 		},
 		sort: byText("did", "rule"),

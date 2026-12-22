@@ -67,9 +67,9 @@ const (
 )
 
 // dialOutPIN is the shortest PIN that lets a caller from outside call out
-// of the menu. The lockouts leave a caller who keeps trying a few thousand
-// tries a year, enough to find a PIN of four digits and make calls on the
-// company's bill.
+// of the menu, a message's caller back included. The lockouts leave a
+// caller who keeps trying a few thousand tries a year, enough to find a PIN
+// of four digits and make calls on the company's bill.
 const dialOutPIN = 6
 
 // menu is the dial-in menu: the caller logs in to a box with its number
@@ -355,10 +355,18 @@ func (m *menu) listMessages(c *engine.Call, which string) {
 // caller back: the setting is on, the caller left a number, the call has
 // an extension whose rights the call back takes, and the menu was reached
 // from a phone of the box's own extension, or from elsewhere while the
-// setting for that is on.
-func (m *menu) callBackAllowed(msg Message) bool {
+// setting for that is on. A caller who is not at a phone of this system
+// needs a PIN that is hard to guess, as for dialling out.
+func (m *menu) callBackAllowed(c *engine.Call, msg Message) bool {
 	s := m.snap.settings
-	return s.Callback && msg.CallerNumber != "" && m.rightsExtension() != 0 && (m.fromOwnExtension() || s.CallbackOutside)
+	return s.Callback && callableBack(msg.CallerNumber) && m.rightsExtension() != 0 && (m.fromOwnExtension() || s.CallbackOutside) &&
+		(m.atOwnPhone(c) || m.pinLen >= dialOutPIN)
+}
+
+// callableBack reports whether a message's number is one to call. The
+// sender chose it, so no dial code starts from it.
+func callableBack(number string) bool {
+	return number != "" && !strings.ContainsAny(number, "*#")
 }
 
 // fromOwnExtension reports whether the menu was reached from a device of
@@ -429,7 +437,7 @@ func (m *menu) playMessage(c *engine.Call, envelope bool) {
 	parts = append(parts, sayWith("voicemail.message_menu", map[string]prompts.Value{
 		"key_repeat": key(keyRepeat), "key_delete": key(keyDelete), "key_save": key(keySave), "key_next": key(keyNext)}),
 		sayWith("voicemail.forward_option", map[string]prompts.Value{"key": key(keyForward)}))
-	if m.callBackAllowed(msg) {
+	if m.callBackAllowed(c, msg) {
 		parts = append(parts, sayWith("voicemail.callback_option", map[string]prompts.Value{"key": key(keyCallBack)}))
 	}
 	parts = append(parts, sayWith("voicemail.back_to_menu", map[string]prompts.Value{"key": key(keyBack)}))
@@ -455,12 +463,12 @@ func (m *menu) messageKey(c *engine.Call, k string) {
 		m.silences = 0
 		m.forward(c, msg)
 	case keyCallBack:
-		if m.callBackAllowed(msg) {
+		if m.callBackAllowed(c, msg) {
 			m.callBack(c, msg)
 			return
 		}
 		if m.snap.settings.Callback && msg.CallerNumber != "" {
-			m.callBackRefused(c, msg)
+			m.callBackRefused(c, msg, "not_allowed", say("error.no_permission"))
 			return
 		}
 		m.playMessage(c, false)
@@ -570,19 +578,32 @@ func (m *menu) forward(c *engine.Call, msg Message) {
 }
 
 // callBack places a call to the message's caller as the menu's extension
-// would dial it: its barring, the block lists and its outbound rules.
+// would dial it: its barring, the block lists and its outbound rules. The
+// sender of a message chose its number, so no phone calls an emergency
+// number or a help line back, the person's own neither, nor any number
+// without the data to tell. The person dials those themselves.
 func (m *menu) callBack(c *engine.Call, msg Message) {
 	extID := m.rightsExtension()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	u, err := c.Directory().Extension(ctx, idText(extID))
-	cancel()
+	u, err := m.extension(c, idText(extID))
 	if err != nil {
-		m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, say("error.call_failed"))
+		m.callBackRefused(c, msg, "not_reachable", say("error.call_failed"))
 		return
 	}
 	dev := m.callerDev
 	if dev.ID == "" {
 		dev = engine.Device{ExtensionID: u.ID}
+	}
+	read, known := c.ReadNumber(dev, u, msg.CallerNumber)
+	switch {
+	case !known:
+		m.callBackRefused(c, msg, "not_reachable", say("error.call_failed"))
+		return
+	case read.Emergency:
+		m.callBackRefused(c, msg, "emergency", say("voicemail.dial_emergency"))
+		return
+	case read.HelpLine:
+		m.callBackRefused(c, msg, "not_allowed", say("voicemail.dial_directly"))
+		return
 	}
 	m.auditCallBack(c, "voicemail.call_back", msg, map[string]any{"as_extension_id": idText(extID)})
 	m.stop(c)
@@ -590,14 +611,13 @@ func (m *menu) callBack(c *engine.Call, msg Message) {
 	c.DialAs(dev, u, msg.CallerNumber)
 }
 
-// callBackRefused answers a call back the menu does not allow from where
-// it was reached: the journal and the audit log keep it, and the caller
-// hears that it is not allowed.
-func (m *menu) callBackRefused(c *engine.Call, msg Message) {
-	m.auditCallBack(c, "voicemail.call_back_refused", msg, nil)
+// callBackRefused answers a call back the menu does not place: the journal
+// and the audit log keep it with the reason, and the caller hears why.
+func (m *menu) callBackRefused(c *engine.Call, msg Message, reason string, why any) {
+	m.auditCallBack(c, "voicemail.call_back_refused", msg, map[string]any{"reason": reason})
 	c.EndSegment("call_back_refused")
 	c.StartSegment(SegmentKind, "")
-	m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, say("error.no_permission"))
+	m.say(c, func(c *engine.Call) { m.playMessage(c, false) }, why)
 }
 
 func (m *menu) auditCallBack(c *engine.Call, action string, msg Message, extra map[string]any) {

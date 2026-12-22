@@ -417,6 +417,15 @@
 						message={t('voicemail.srv_archive_failed', { error: faxSaved.archive.last_error })}
 					/>
 				{/if}
+				{#if faxSaved?.archive.copies_not_removed}
+					<FormStatus
+						tone="error"
+						message={t('settings.fax.archive_copies_stay', {
+							count: faxSaved.archive.copies_not_removed,
+							error: faxSaved.archive.removal_error
+						})}
+					/>
+				{/if}
 				<SettingRow
 					id="fax-archive-target"
 					label={t('voicemail.srv_archive_target')}

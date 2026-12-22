@@ -936,9 +936,13 @@ company go to the same target, and only system roles choose it or read its state
   shows the error, and Admin home lists **Faxes are not being archived**.
 - A fax somebody deletes takes its copy with it, also when the target does not answer at that
   moment: the table `fax_archive_removals` keeps what is still to remove. So do the faxes of a
-  deleted box or account.
+  deleted box or account. A copy the last run could not remove shows on the settings page with the
+  reason (`copies_not_removed` and `removal_error` in `archive`), also after the archive is switched
+  off, and every run tries it again.
 - A fax `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the copies
   stay on the target, and a fax waits past its time until it has its copy.
+  One whose document is missing on the server never gets one: it goes at its time, unless the whole
+  folder `fax` is missing, such as on a drive that is not mounted.
 - The archive's target cannot be deleted (409 `backup_target_used_by_fax_archive`). A target the
   archive no longer writes to can, and then the copies on it stay there: NeoPBX cannot remove them
   any more.

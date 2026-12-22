@@ -16,6 +16,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite" // the SQLite driver
@@ -147,6 +148,15 @@ func OpenPostgres(ctx context.Context, dsn string) (*DB, error) {
 // OpenPostgresConfig is OpenPostgres with a parsed configuration, for a
 // caller that sets more (the tests' search_path).
 func OpenPostgresConfig(ctx context.Context, cfg *pgxpool.Config) (*DB, error) {
+	// The JIT compiles a report's many aggregates for seconds to save
+	// milliseconds (#2734). Set on the connection and not in its startup
+	// message, which PgBouncer refuses; an address that names jit wins.
+	if _, named := cfg.ConnConfig.RuntimeParams["jit"]; !named && cfg.AfterConnect == nil {
+		cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+			_, err := conn.Exec(ctx, "SET jit = off")
+			return err
+		}
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("connect to PostgreSQL: %w", err)

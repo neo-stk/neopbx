@@ -7,7 +7,9 @@ package voicemail
 
 import (
 	"context"
+	"fmt"
 	"path"
+	"path/filepath"
 	"regexp"
 	"time"
 
@@ -52,11 +54,15 @@ func (set Settings) archiveDue(now time.Time) any {
 	return store.TimeValue(now.Add(-time.Duration(set.ArchiveAfterDays) * 24 * time.Hour))
 }
 
-// ReadArchiveStatus reads the archive's state; the zero one while it is off.
+// ReadArchiveStatus reads the archive's state. While the archive is off
+// only the copies that are still to be removed count.
 func ReadArchiveStatus(ctx context.Context, q store.Querier, now time.Time) (copies.Status, error) {
 	set, err := LoadSettings(ctx, q)
-	if err != nil || set.ArchiveTargetID == "" {
+	if err != nil {
 		return copies.Status{}, err
+	}
+	if set.ArchiveTargetID == "" {
+		return archive.ReadRemovals(ctx, q)
 	}
 	return archive.ReadStatus(ctx, q, dueSQL, set.archiveDue(now))
 }
@@ -86,10 +92,6 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 	if !ok {
 		return 0, ErrArchiveTarget
 	}
-	list, err := s.dueMessages(ctx, set)
-	if err != nil {
-		return 0, err
-	}
 	// Opened without a message to copy too, so a target that is gone shows
 	// before the first message needs it
 	t, err := archive.Open(ctx, s.archiveTargets(), id)
@@ -98,33 +100,56 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 	}
 	defer t.Close()
 	copied, boxes, numbers := map[int64]int{}, []int64{}, map[int64]Box{}
-	n := 0
-	var failed error
-	for _, m := range list {
-		b, known := numbers[m.BoxID]
-		if !known {
-			if b, err = GetBox(ctx, s.o.DB, m.BoxID); err != nil {
-				continue // deleted a moment ago
-			}
-			numbers[m.BoxID] = b
-			boxes = append(boxes, m.BoxID)
-		}
-		local, err := s.mediaPath(m.file)
-		did := false
-		if err == nil {
-			did, err = archive.Put(ctx, s.o.DB, t, id, m.ID, archiveName(m, b.Number), local, s.o.Now())
-		}
-		if ctx.Err() != nil {
-			return n, ctx.Err()
-		}
+	n, tried := 0, 0
+	var failed, missing error
+	for after := int64(0); tried < copies.Batch; {
+		list, err := s.dueMessages(ctx, set, after)
 		if err != nil {
-			failed = err
-			continue
+			return n, err
 		}
-		if did {
-			copied[m.BoxID]++
-			n++
+		if len(list) == 0 {
+			break
 		}
+		for _, m := range list {
+			after = m.ID
+			if tried == copies.Batch {
+				break
+			}
+			// Not a try: however many messages lost their recording, the
+			// others get their copy
+			if s.audioMissing(m) {
+				missing = fmt.Errorf("the recording of message %d is missing on the server", m.ID)
+				continue
+			}
+			b, known := numbers[m.BoxID]
+			if !known {
+				if b, err = GetBox(ctx, s.o.DB, m.BoxID); err != nil {
+					continue // deleted a moment ago
+				}
+				numbers[m.BoxID] = b
+				boxes = append(boxes, m.BoxID)
+			}
+			tried++
+			local, err := s.mediaPath(m.file)
+			did := false
+			if err == nil {
+				did, err = archive.Put(ctx, s.o.DB, t, id, m.ID, archiveName(m, b.Number), local, s.o.Now())
+			}
+			if ctx.Err() != nil {
+				return n, ctx.Err()
+			}
+			if err != nil {
+				failed = err
+				continue
+			}
+			if did {
+				copied[m.BoxID]++
+				n++
+			}
+		}
+	}
+	if failed == nil {
+		failed = missing
 	}
 	for _, box := range boxes {
 		if copied[box] == 0 {
@@ -138,9 +163,9 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 	return n, failed
 }
 
-func (s *Service) dueMessages(ctx context.Context, set Settings) ([]Message, error) {
+func (s *Service) dueMessages(ctx context.Context, set Settings, after int64) ([]Message, error) {
 	rows, err := s.o.DB.Query(ctx, `SELECT `+messageColumns+` FROM voicemail_messages m WHERE m.id IN
-		(SELECT x.id FROM voicemail_messages x WHERE `+dueSQL+`) ORDER BY m.id LIMIT ?`, set.archiveDue(s.o.Now()), copies.Batch)
+		(SELECT x.id FROM voicemail_messages x WHERE `+dueSQL+` AND x.id > ?) ORDER BY m.id LIMIT ?`, set.archiveDue(s.o.Now()), after, copies.Batch)
 	if err != nil {
 		return nil, err
 	}
@@ -154,6 +179,14 @@ func (s *Service) dueMessages(ctx context.Context, set Settings) ([]Message, err
 		list = append(list, m)
 	}
 	return list, rows.Err()
+}
+
+// audioMissing reports a message whose recording is gone. It is not while
+// the whole folder is, such as a drive that is not mounted: its messages
+// come back.
+func (s *Service) audioMissing(m Message) bool {
+	local, err := s.mediaPath(m.file)
+	return err == nil && copies.Missing(local, filepath.Join(s.o.MediaDir, Folder, "messages"))
 }
 
 // dropCopies notes the copies of the messages x that cond picks for

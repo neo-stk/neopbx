@@ -51,9 +51,19 @@ const (
 // that are no calls: dial codes and pickup codes that found nothing.
 const notCalls = "c.outcome NOT IN ('', 'feature', 'nothing_to_pick_up', 'pickup_refused')"
 
-// callFields are the columns of a call the measures read, for a subquery
-// aliased c.
-const callFields = "c.id, c.outcome, c.direction, c.ring_ms, c.talk_ms"
+// callsWith starts a query over the calls where picks, as the table c with
+// what callMeasures and directionCounts read and the columns extra. Whether
+// a call is a fax takes a look into its segments, which the measures ask
+// two dozen times: it is worked out once a call here, and MATERIALIZED
+// keeps the database from putting it back into every measure.
+func callsWith(extra, where string) string {
+	return `WITH c AS MATERIALIZED (SELECT ` + extra + `, c.outcome, c.ring_ms, c.talk_ms,
+		CASE WHEN ` + condFax + ` THEN 1 ELSE 0 END AS fax, CASE WHEN ` + condMissedAsFax + ` THEN 1 ELSE 0 END AS missed_as_fax
+		FROM calls c WHERE ` + where + `) `
+}
+
+// flags reads the classes of a call from the columns of callsWith.
+var flags = strings.NewReplacer(condFax, "c.fax = 1", condMissedAsFax, "c.missed_as_fax = 1")
 
 // callWhere is the condition every call report starts from: calls that
 // started in the period and ended, no dial codes, in the reader's
@@ -100,9 +110,9 @@ func (q *query) callWhere(dept string) string {
 	return strings.Join(w, " AND ")
 }
 
-// callMeasures are the numbers of a group of calls.
+// callMeasures are the numbers of a group of calls (callsWith).
 func (q *query) callMeasures() string {
-	return strings.Join([]string{
+	return flags.Replace(strings.Join([]string{
 		q.count(condVoice) + " AS calls",
 		q.count(condFax) + " AS faxes",
 		q.count(condAnswered) + " AS answered",
@@ -113,17 +123,17 @@ func (q *query) callMeasures() string {
 		q.max("CASE WHEN "+condAnswered+" THEN c.ring_ms ELSE 0 END") + " AS ring_ms_max",
 		q.sum("CASE WHEN "+condTalk+" THEN c.talk_ms ELSE 0 END") + " AS talk_ms",
 		q.max("CASE WHEN "+condTalk+" THEN c.talk_ms ELSE 0 END") + " AS talk_ms_max",
-	}, ", ")
+	}, ", "))
 }
 
-// directionCounts count a group's calls by direction.
+// directionCounts count a group's calls by direction (callsWith).
 func (q *query) directionCounts() string {
-	return strings.Join([]string{
+	return flags.Replace(strings.Join([]string{
 		q.count("c.direction = 'inbound' AND "+condVoice) + " AS inbound",
 		q.count("c.direction = 'outbound' AND "+condVoice) + " AS outbound",
 		q.count("c.direction = 'internal' AND "+condVoice) + " AS internal",
 		q.count("c.direction = 'emergency' AND "+condVoice) + " AS emergency",
-	}, ", ")
+	}, ", "))
 }
 
 // callColumns are the columns of callMeasures.
@@ -207,8 +217,8 @@ func fillDirections(def **Definition) func(q *query, rows []Row) []Row {
 // them by what label makes of the reader's local time (an hour, a weekday,
 // a period).
 func (q *query) byLocalTime(def *Definition, label func(time.Time) Row) ([]Row, error) {
-	rows, err := q.readRows(`SELECT quarter, ` + q.directionCounts() + `, ` + q.callMeasures() + ` FROM (SELECT ` + q.quarter("c.started_at") +
-		` AS quarter, ` + callFields + ` FROM calls c WHERE ` + q.callWhere("") + `) c GROUP BY quarter`)
+	rows, err := q.readRows(callsWith(q.quarter("c.started_at")+` AS quarter, c.direction`, q.callWhere("")) +
+		`SELECT quarter, ` + q.directionCounts() + `, ` + q.callMeasures() + ` FROM c GROUP BY quarter`)
 	if err != nil {
 		return nil, err
 	}
@@ -222,8 +232,8 @@ func init() {
 		Params:  []Param{ParamDepartment, ParamExtension, ParamTrunk, ParamTag},
 		Columns: cols([]Column{keyCol("direction", TypeWord)}, callColumns()),
 		rows: func(q *query) ([]Row, int, error) {
-			rows, err := q.readRows(`SELECT c.direction AS direction, ` + q.callMeasures() +
-				` FROM calls c WHERE ` + q.callWhere("") + ` GROUP BY c.direction`)
+			rows, err := q.readRows(callsWith(`c.direction`, q.callWhere("")) +
+				`SELECT c.direction AS direction, ` + q.callMeasures() + ` FROM c GROUP BY c.direction`)
 			return rows, len(rows), err
 		},
 		sort: byDirection,
@@ -236,9 +246,8 @@ func init() {
 		Params:  []Param{ParamDepartment, ParamDirection, ParamTrunk, ParamTag},
 		Columns: cols([]Column{keyCol("department_id", TypeText), keyCol("department", TypeText)}, directionColumns(), callColumns()),
 		rows: func(q *query) ([]Row, int, error) {
-			rows, err := q.readRows(`SELECT ` + q.text("c.department_id") + ` AS department_id, COALESCE(MAX(d.name), '') AS department, ` +
-				q.directionCounts() + `, ` + q.callMeasures() + ` FROM calls c LEFT JOIN departments d ON d.id = c.department_id WHERE ` +
-				q.callWhere("") + ` GROUP BY c.department_id`)
+			rows, err := q.readRows(callsWith(`c.department_id, c.direction`, q.callWhere("")) + `SELECT ` + q.text("c.department_id") + ` AS department_id, COALESCE(MAX(d.name), '') AS department, ` +
+				q.directionCounts() + `, ` + q.callMeasures() + ` FROM c LEFT JOIN departments d ON d.id = c.department_id GROUP BY c.department_id`)
 			return rows, len(rows), err
 		},
 		sort: byText("department"),
@@ -341,8 +350,8 @@ func init() {
 			maxCol("talk_ms_max", TypeDurationMS),
 		},
 		rows: func(q *query) ([]Row, int, error) {
-			rows, err := q.readRows(`SELECT c.direction AS direction, ` + q.callMeasures() +
-				` FROM calls c WHERE ` + q.callWhere("") + ` GROUP BY c.direction`)
+			rows, err := q.readRows(callsWith(`c.direction`, q.callWhere("")) +
+				`SELECT c.direction AS direction, ` + q.callMeasures() + ` FROM c GROUP BY c.direction`)
 			return rows, len(rows), err
 		},
 		sort: byDirection,

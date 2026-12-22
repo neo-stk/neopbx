@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,9 +39,83 @@ func parsePrivateKey(pemText string) (ssh.Signer, error) {
 	return ssh.ParsePrivateKey([]byte(pemText))
 }
 
-func parseHostKey(line string) (ssh.PublicKey, error) {
-	key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(strings.TrimSpace(line)))
-	return key, err
+// parseHostKeys reads the trusted host keys, one a line: a server has one
+// of each kind.
+func parseHostKeys(lines string) ([]ssh.PublicKey, error) {
+	var keys []ssh.PublicKey
+	rest := []byte(strings.TrimSpace(lines))
+	for {
+		key, _, _, next, err := ssh.ParseAuthorizedKey(rest)
+		if err != nil && len(keys) == 0 {
+			return nil, err
+		}
+		if err != nil {
+			return keys, nil
+		}
+		keys = append(keys, key)
+		rest = next
+	}
+}
+
+// checkHostKeys refuses a list with a line that is no key, so nobody takes
+// a key for trusted that the target does not read. Comments may stand in
+// it, and the names before a key as ssh-keyscan prints them.
+func checkHostKeys(lines string) error {
+	n := 0
+	for line := range strings.Lines(lines) {
+		line = strings.TrimSpace(line)
+		if line == "" || line[0] == '#' {
+			continue
+		}
+		if _, err := parseHostKeys(line); err != nil {
+			return err
+		}
+		n++
+	}
+	if n == 0 {
+		return errors.New("no key")
+	}
+	return nil
+}
+
+// HostKeyFingerprints are the SHA256 fingerprints of the trusted host keys,
+// for the audit log.
+func (s Settings) HostKeyFingerprints() []string {
+	out := []string{}
+	keys, _ := parseHostKeys(s.HostKey)
+	for _, k := range keys {
+		out = append(out, ssh.FingerprintSHA256(k))
+	}
+	return out
+}
+
+// hostKeyAlgorithms asks a server for the kinds of the trusted keys first.
+// A server shows one of its keys, the first kind the client asks for, so
+// without this it may show a valid key nobody compared. The other kinds
+// follow, so a server without a trusted key still names the one it has and
+// the callback refuses it. Certificates are asked for only when one is
+// trusted, because no authority is checked.
+func hostKeyAlgorithms(trusted []ssh.PublicKey) []string {
+	var first []string
+	for _, k := range trusted {
+		switch k.Type() {
+		case ssh.KeyAlgoRSA:
+			first = append(first, ssh.KeyAlgoRSASHA256, ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSA)
+		case ssh.CertAlgoRSAv01:
+			first = append(first, ssh.CertAlgoRSASHA256v01, ssh.CertAlgoRSASHA512v01, ssh.CertAlgoRSAv01)
+		default:
+			first = append(first, k.Type())
+		}
+	}
+	// ssh-rsa last, for old servers that sign with nothing newer
+	out := []string{}
+	for _, a := range append(append(first, ssh.SupportedAlgorithms().HostKeys...), ssh.KeyAlgoRSA) {
+		if slices.Contains(out, a) || strings.Contains(a, "-cert-v01@") && !slices.Contains(first, a) {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
 }
 
 // sftpTarget is a folder on an SFTP server.
@@ -67,18 +142,21 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if s.Password != "" {
 		auth = append(auth, ssh.Password(s.Password))
 	}
-	var trusted ssh.PublicKey
+	var trusted []ssh.PublicKey
 	if s.HostKey != "" {
-		if trusted, err = parseHostKey(s.HostKey); err != nil {
+		if trusted, err = parseHostKeys(s.HostKey); err != nil {
 			return nil, bad("host_key", "not a public key")
 		}
 	}
 	cfg := &ssh.ClientConfig{
-		User: s.User,
-		Auth: auth,
+		User:              s.User,
+		Auth:              auth,
+		HostKeyAlgorithms: hostKeyAlgorithms(trusted),
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
-			if trusted != nil && bytes.Equal(trusted.Marshal(), key.Marshal()) {
-				return nil
+			for _, k := range trusted {
+				if bytes.Equal(k.Marshal(), key.Marshal()) {
+					return nil
+				}
 			}
 			return &HostKeyError{
 				Presented:   strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))),
@@ -94,9 +172,16 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Neither the handshake nor the start of SFTP takes a context: closing
+	// the connection ends both when the server does not answer
+	stop := context.AfterFunc(dctx, func() { raw.Close() })
+	defer stop()
 	c, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
 	if err != nil {
 		raw.Close()
+		if dctx.Err() != nil {
+			return nil, dctx.Err()
+		}
 		var hk *HostKeyError
 		if errors.As(err, &hk) {
 			return nil, hk
@@ -107,6 +192,9 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	client, err := sftp.NewClient(conn)
 	if err != nil {
 		conn.Close()
+		if dctx.Err() != nil {
+			return nil, dctx.Err()
+		}
 		return nil, err
 	}
 	dir := s.Folder
@@ -190,9 +278,17 @@ func (t *sftpTarget) Delete(ctx context.Context, name string) error {
 	if !validName(t.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
+	// A request takes no context: closing the connection ends one the
+	// server does not answer
+	stop := context.AfterFunc(ctx, func() { t.conn.Close() })
+	defer stop()
 	// What a copy that was cut off left goes too
 	_ = t.client.Remove(path.Join(t.dir, "."+name+".partial"))
-	return t.client.Remove(path.Join(t.dir, name))
+	err := t.client.Remove(path.Join(t.dir, name))
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }
 
 func (t *sftpTarget) Close() error {

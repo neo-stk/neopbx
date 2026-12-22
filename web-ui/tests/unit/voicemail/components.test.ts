@@ -16,6 +16,7 @@ import MessageSheet from '../../../src/lib/voicemail/MessageSheet.svelte';
 import MessagesPanel from '../../../src/lib/voicemail/MessagesPanel.svelte';
 import DialogHost from '#lib/ui/DialogHost.svelte';
 import Player from '../../../src/lib/voicemail/Player.svelte';
+import BoxesPage from '../../../src/routes/(console)/admin/incoming-calls/voicemail/+page.svelte';
 import ServerSettings from '../../../src/lib/voicemail/ServerSettings.svelte';
 import boxFixture from '../../fixtures/voicemail/box.json';
 import greetings from '../../fixtures/voicemail/greetings.json';
@@ -25,6 +26,9 @@ import settings from '../../fixtures/voicemail/settings.json';
 import usage from '../../fixtures/voicemail/usage.json';
 import me from '../../fixtures/accounts/me.json';
 import stepUp from '../../fixtures/accounts/step-up.json';
+
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/admin/incoming-calls/voicemail') } }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 type Strings = Parameters<typeof setStrings>[2];
 const vm = en.voicemail;
@@ -310,24 +314,34 @@ describe('ServerSettings', () => {
 });
 
 describe('Delete all messages', () => {
-	test('sends the confirmation once the box is ticked, and says how many went', async () => {
-		session.isOwner = true;
+	test('a manager without server.config finds it, sends the confirmation once the box is ticked', async () => {
+		session.permissions = ['voicemail.view', 'voicemail.edit'];
 		const calls = server({
-			'GET /api/voicemail/settings': () => json(settings),
-			'GET /api/voicemail/usage': () => json(usage),
-			'GET /api/backup-targets': () =>
+			'GET /api/voicemail/boxes': () =>
 				json({ success: true, data: { items: [], total: 0, limit: 50, offset: 0 } }),
 			'POST /api/voicemail/purge': () => json({ success: true, data: { messages: 8, boxes: 3 } })
 		});
 		render(DialogHost);
-		render(ServerSettings);
-		await fireEvent.click(await screen.findByRole('button', { name: vm.purge }));
+		render(BoxesPage);
+		await fireEvent.click(await screen.findByRole('button', { name: en.extensions.more }));
+		await fireEvent.click(await screen.findByRole('menuitem', { name: vm.purge }));
 		const go = await screen.findByRole('button', { name: vm.purge_confirm });
 		expect(go).toBeDisabled();
 		expect(calls.some((c) => c.method === 'POST')).toBe(false);
 		await fireEvent.click(screen.getByRole('checkbox', { name: vm.purge_check }));
 		await fireEvent.click(go);
 		await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ confirm: true }));
+	});
+
+	test('is not there for someone who may only see the mailboxes', async () => {
+		session.permissions = ['voicemail.view'];
+		server({
+			'GET /api/voicemail/boxes': () =>
+				json({ success: true, data: { items: [], total: 0, limit: 50, offset: 0 } })
+		});
+		render(BoxesPage);
+		await screen.findByText(vm.boxes_empty);
+		expect(screen.queryByRole('button', { name: en.extensions.more })).toBeNull();
 	});
 });
 

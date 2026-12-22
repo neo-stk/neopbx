@@ -22,7 +22,9 @@
 			"last_run_at": null,
 			"failed": false,
 			"last_error": "",
-			"waiting": 0
+			"waiting": 0,
+			"copies_not_removed": 0,
+			"removal_error": ""
 		}
 	}
 }

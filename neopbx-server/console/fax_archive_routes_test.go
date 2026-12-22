@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -135,12 +136,19 @@ func TestTheFaxArchiveNeedsTheRightToSeeBackupTargets(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "fax"), []byte("in the way"), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := db.Exec(t.Context(), `INSERT INTO fax_archive_removals (target_id, name, created_at) VALUES (?, 'fax-20261201-080000-in-box1-0123456789abcdef0123456789abcdef.pdf', ?)`,
+			vmID(t, tgt), store.TimeValue(time.Now())); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := s.srv.Deps().Fax.RunArchive(t.Context()); err == nil {
 			t.Fatal("the archive ran without its folder")
 		}
 		a := limited.do("GET", "/api/fax/settings", nil).want(t, 200, "settings")
 		if a.data()["archive"].(map[string]any)["failed"] != true || strings.Contains(string(a.raw), dir) {
 			t.Errorf("the state without backup.view: %s", a.raw)
+		}
+		if st := a.data()["archive"].(map[string]any); st["copies_not_removed"].(float64) != 1 || st["removal_error"] == "" {
+			t.Errorf("the copy that stays: %v", st)
 		}
 	})
 }

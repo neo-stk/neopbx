@@ -166,10 +166,15 @@ outside (a DID to `voicemail_menu`) or from another extension's phone it is refu
 `callback_outside` is on too, which is off by default: a caller who knows a PIN could otherwise make
 the server call the number a message came from. The call goes out as the caller's own extension
 would dial it (the box's extension from outside), with its barring, block lists, refused ranges and
-outbound rules. A call back writes the audit entry `voicemail.call_back` and ends the voicemail
+outbound rules. The sender of a message chose the number, so no phone calls an emergency number or a
+help line back, in any form an outbound rule makes of it, the person's own neither: the menu says to
+hang up and dial it directly. A number with * or # is never called back, so no dial code runs, and a
+caller from outside needs a PIN of at least six digits, as for dialling out. A call back writes the
+audit entry `voicemail.call_back` and ends the voicemail
 segment of the call with `call_back`; a refused one says so, writes `voicemail.call_back_refused`
-and a segment that ends with `call_back_refused`. Both name where the menu was reached from
-(`own_extension`, `other_extension` or `outside`). A greeting recorded in the menu is converted
+and a segment that ends with `call_back_refused`. The refusal has the `reason` (`not_allowed`, `emergency` or
+`not_reachable`). Both name where the menu was reached from (`own_extension`, `other_extension` or
+`outside`) and an outside caller's number. A greeting recorded in the menu is converted
 like an upload. Every change by phone writes its audit entry with `by: phone`.
 
 ## Greetings by upload and by phone
@@ -247,9 +252,13 @@ stays on the server.
   shows the error, and Admin home lists **Voicemail is not being archived**.
 - A message somebody deletes takes its copy with it, also when the target does not answer at that
   moment: the table `voicemail_archive_removals` keeps what is still to remove. So do the messages
-  of a deleted mailbox or account.
+  of a deleted mailbox or account. A copy the last run could not remove shows on the settings page
+  with the reason (`copies_not_removed` and `removal_error` in `archive`), also after the archive is
+  switched off, and every run tries it again.
 - A message `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the
   copies stay on the target, and a message waits past its time until it has its copy.
+  One whose recording is missing on the server never gets one: it goes at its time, unless the whole
+  folder `voicemail/messages` is missing, such as on a drive that is not mounted.
 - The archive's target cannot be deleted (409 `backup_target_used_by_voicemail_archive`).
 
 A run writes `voicemail.messages_archived` with the count for each box.
@@ -258,8 +267,8 @@ A run writes `voicemail.messages_archived` with the count for each box.
 
 `POST /api/voicemail/purge` with `confirm: true` deletes the messages of every box
 `voicemail.edit` reaches, or of one department's (`department_id`), with their copies in the
-archive, all or nothing. Greetings and settings stay. The console asks twice (the button, then a box
-to tick) and for the password. An API token cannot do it, so the command line has no command for it. `voicemail.messages_purged` names each box and its count.
+archive, all or nothing. Greetings and settings stay. The console has it under **More** above the list of
+mailboxes (voicemail.edit), and asks twice (the entry, then a box to tick) and for the password. An API token cannot do it, so the command line has no command for it. `voicemail.messages_purged` names each box and its count.
 
 The backup registry holds `voicemail` (the folder `voicemail/` of the media folder) as an optional
 group; the rows are in the database.
@@ -317,7 +326,7 @@ neopbx voicemail set-settings --archive-target-id 2 --archive-after-days 7
   owner or voicemail.edit): the box's settings, the PIN and the lockout. `?box=` opens another box
   the account reaches, `?message=` one message (the mail's link).
 - **Shared voicemail** (`/admin/incoming-calls/voicemail`, voicemail.view, under **Admin › Incoming calls**): every box, Add shared mailbox
-  (voicemail.edit), and the tab Settings (server.config) with the server's settings and the usage.
+  and Delete all messages (voicemail.edit), and the tab Settings (server.config) with the server's settings and the usage.
 - **Status and forwarding** (`/phone/status`) and an extension's status page: a forwarding rule or an exception can send calls
   to Voicemail and a mailbox. The list holds every box with voicemail.view, else the account's own
   boxes; a box the list lacks stays as it is and shows as a mailbox the account cannot see.
