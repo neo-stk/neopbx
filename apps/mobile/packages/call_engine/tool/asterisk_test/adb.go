@@ -225,6 +225,17 @@ func findUINode(xml, label string) (int, int, bool) {
 	return 0, 0, false
 }
 
+// dumpUI reads the screen's elements. Now and then uiautomator never returns
+// on a busy emulator, and one hung dump took a step's whole time (#1850).
+func dumpUI(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	if _, err := adbShell(ctx, "uiautomator", "dump", "/sdcard/neopbx-ui.xml"); err != nil {
+		return "", err
+	}
+	return adbShell(ctx, "cat", "/sdcard/neopbx-ui.xml")
+}
+
 // tapLabel taps the first element on screen labelled label, waiting up to
 // the context's end for it to appear. Notifications count: the shade is
 // opened first when shade is true.
@@ -235,9 +246,7 @@ func tapLabel(ctx context.Context, label string, shade bool) error {
 			_, _ = adbShell(ctx, "cmd", "statusbar", "expand-notifications")
 			_ = sleepCtx(ctx, 700*time.Millisecond)
 		}
-		if _, err := adbShell(ctx, "uiautomator", "dump", "/sdcard/neopbx-ui.xml"); err != nil {
-			lastErr = err
-		} else if xml, err := adbShell(ctx, "cat", "/sdcard/neopbx-ui.xml"); err != nil {
+		if xml, err := dumpUI(ctx); err != nil {
 			lastErr = err
 		} else if x, y, ok := findUINode(xml, label); ok {
 			adbLog("tap %q at %d,%d", label, x, y)
