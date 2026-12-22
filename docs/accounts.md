@@ -537,7 +537,9 @@ host does not answer, the person keeps the picture they had and the next sign-in
 picture refused for what it is (SVG, a broken file) is not read again until the claim changes.
 The server remembers a hash of the last claim and of the last directory photo it saw: the same
 one is not fetched again, also not after the person removed the picture. A new one is taken
-unless the person has their own.
+unless the person has their own. When a sign-in brings no `picture` claim although the provider's
+userinfo endpoint answered, the provider's picture is removed; the person's own stays. Without a
+userinfo endpoint the picture stays, since the claim may only be missing from the ID token.
 
 **Who sees it**: anyone who sees the person's name in a directory. That is the person; the
 members of the departments the team chat reaches (their own, those `presence.view` reaches, and

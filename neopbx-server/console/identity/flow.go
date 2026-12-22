@@ -375,9 +375,12 @@ func personOf(p Provider, id oidc.Identity) (Person, error) {
 		return Person{}, ErrUnusableName
 	}
 	groups := oidc.Texts(c, p.ClaimGroups)
+	picture := oidc.Text(c, "picture")
 	return Person{
 		Source: authn.SourceOIDC, ProviderID: p.ID, ExternalID: id.Subject, Username: name,
-		Email: email, EmailVerified: verified, DisplayName: oidc.Text(c, p.ClaimName), Picture: oidc.Text(c, "picture"),
+		Email: email, EmailVerified: verified, DisplayName: oidc.Text(c, p.ClaimName), Picture: picture,
+		// Some providers send the claim in the userinfo answer only
+		NoPicture: id.Userinfo && strings.TrimSpace(picture) == "",
 		Matches: func(group string) bool {
 			for _, g := range groups {
 				if strings.EqualFold(strings.TrimSpace(g), strings.TrimSpace(group)) {

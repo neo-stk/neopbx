@@ -104,12 +104,15 @@ func (s *Service) SetPictures(p *pictures.Service) { s.pictures = p }
 
 // takePicture takes the person's picture beside the sign-in: the
 // provider's claim through ssrfguard with the provider's allowed
-// networks, or the directory's photo.
+// networks, or the directory's photo. A provider's picture goes when the
+// provider no longer names one (#1147).
 func (s *Service) takePicture(a authn.Account, p Person, networks []string, providerURLs ...string) {
 	if s.pictures == nil || a.ID == 0 {
 		return
 	}
 	switch {
+	case p.Source == authn.SourceOIDC && p.NoPicture:
+		s.pictures.Drop(a.ID, pictures.SourceProvider)
 	case p.Source == authn.SourceOIDC && p.Picture != "":
 		nets, _ := ssrfguard.ParseNetworks(networks)
 		f := pictures.Fetcher{Policy: ssrfguard.Policy{Allowed: nets}}

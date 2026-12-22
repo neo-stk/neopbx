@@ -147,6 +147,46 @@ func TestProviderPictureIsFetchedReencodedAndServedByTheServer(t *testing.T) {
 	})
 }
 
+// A person who removed their picture at the provider loses the copy here at
+// the next sign-in (#1147); a picture they set here stays.
+func TestAProvidersPictureGoesWithItsClaim(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, nil)
+		person := mira
+		person.Picture = "data:image/png;base64," + base64.StdEncoding.EncodeToString(colourField(t, color.NRGBA{G: 200, A: 255}, 64))
+		c := s.client("192.0.2.44")
+		providerSignIn(t, c, p, id, person)
+		first := avatarVersion(t, c)
+		if first == "" {
+			t.Fatal("no picture after the sign-in")
+		}
+		person.Picture = ""
+		c = s.client("192.0.2.45")
+		providerSignIn(t, c, p, id, person)
+		if v := c.do("GET", "/api/me", nil).data()["avatar_version"]; v != nil {
+			t.Errorf("the picture stayed: %v", v)
+		}
+		// The same picture named again is taken again
+		person.Picture = "data:image/png;base64," + base64.StdEncoding.EncodeToString(colourField(t, color.NRGBA{G: 200, A: 255}, 64))
+		c = s.client("192.0.2.46")
+		providerSignIn(t, c, p, id, person)
+		if v := avatarVersion(t, c); v != first {
+			t.Errorf("the picture did not come back: %q, want %q", v, first)
+		}
+		upload(c, "/api/me/avatar", colourField(t, color.NRGBA{R: 200, A: 255}, 40)).want(t, 200, "own picture")
+		person.Picture = ""
+		c = s.client("192.0.2.47")
+		providerSignIn(t, c, p, id, person)
+		if src := c.do("GET", "/api/me", nil).data()["avatar_source"]; src != "upload" {
+			t.Errorf("the own picture is %v", src)
+		}
+	})
+}
+
 func TestProviderSignInDoesNotWaitForASlowPictureHost(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		t.Cleanup(func() { pictures.SetTestTLS(nil) })

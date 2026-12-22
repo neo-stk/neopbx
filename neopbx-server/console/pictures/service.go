@@ -102,6 +102,25 @@ func (s *Service) Take(accountID int64, source, ref string, get func(ctx context
 	}()
 }
 
+// Drop removes the picture an account has from source, after the source
+// said that it has none any more. A picture of another source stays, a
+// person's own first of all. The same picture is taken again when the
+// source names it again.
+func (s *Service) Drop(accountID int64, source string) {
+	if s == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	dropped, err := drop(ctx, s.db, accountID, source, s.now())
+	if err != nil {
+		s.log("picture of account %d from the %s: %v", accountID, source, err)
+	}
+	if dropped && s.changed != nil {
+		s.changed(accountID)
+	}
+}
+
 func (s *Service) take(ctx context.Context, accountID int64, source, ref string, get func(ctx context.Context) ([]byte, error)) (bool, error) {
 	on, err := FromSignIn(ctx, s.db)
 	if err != nil || !on {

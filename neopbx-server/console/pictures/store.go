@@ -108,6 +108,18 @@ func Remove(ctx context.Context, q store.Querier, accountID int64, now time.Time
 	return n > 0, err
 }
 
+// drop takes an account's picture away when it is from source, and
+// forgets what was seen of it. It reports whether there was one.
+func drop(ctx context.Context, q store.Querier, accountID int64, source string, now time.Time) (bool, error) {
+	res, err := q.Exec(ctx, `UPDATE account_pictures SET source = '', version = '', content_type = '', small = NULL, large = NULL,
+		source_ref = '', updated_at = ? WHERE account_id = ? AND source = ? AND version <> ''`, store.TimeValue(now), accountID, source)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 // RemoveTaken takes away every picture that came from the provider or the
 // directory and forgets what was seen, for when the system stops taking
 // them. It answers how many went.
