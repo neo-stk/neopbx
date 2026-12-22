@@ -528,7 +528,8 @@ again at 96 and up to 512 pixels: JPEG, or PNG when the picture has transparent 
 (EXIF, GPS, comments) and anything else hidden in the file is gone. An upload may have 8 MiB; a
 picture from the provider or the directory 2 MiB; neither more than 10,000 pixels on a side or
 24 million pixels, nor a progressive JPEG of more than 64 scans. The server decodes two pictures
-at a time; others wait for their turn. The copy lives in the database (`account_pictures`), so
+at a time; others wait for their turn. One person can upload ten a minute, for themselves and for
+others together (429 `avatar_rate_limited`). The copy lives in the database (`account_pictures`), so
 a backup holds it and a restore brings it back, and it goes when the account is deleted.
 
 **From the provider**: a claim that is a `data:` address of a PNG, JPEG, WebP or GIF is decoded

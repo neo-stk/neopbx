@@ -211,6 +211,7 @@
     "audio_too_large": "O înregistrare are cel mult 50 MB și 10 minute.",
     "avatar_broken": "Imaginea nu a putut fi citită.",
     "avatar_not_found": "Nu există nicio imagine de profil.",
+    "avatar_rate_limited": "Prea multe imagini. Așteaptă un minut și încearcă din nou.",
     "avatar_size": "Imaginea este prea lată sau prea înaltă.",
     "avatar_too_large": "Fișierul este mai mare de {max_mib} MiB.",
     "avatar_type": "Folosește o imagine JPEG, PNG, WebP sau GIF.",

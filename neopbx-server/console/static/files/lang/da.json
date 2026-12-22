@@ -211,6 +211,7 @@
     "audio_too_large": "En optagelse må fylde højst 50 MB og vare højst 10 minutter.",
     "avatar_broken": "Billedet kunne ikke læses.",
     "avatar_not_found": "Der er intet profilbillede.",
+    "avatar_rate_limited": "For mange billeder. Vent et minut, og prøv igen.",
     "avatar_size": "Billedet er for bredt eller for højt.",
     "avatar_too_large": "Filen er større end {max_mib} MiB.",
     "avatar_type": "Brug et billede i JPEG, PNG, WebP eller GIF.",

@@ -211,6 +211,7 @@
     "audio_too_large": "Nagranie ma najwyżej 50 MB i 10 minut.",
     "avatar_broken": "Nie udało się odczytać obrazu.",
     "avatar_not_found": "Brak zdjęcia profilowego.",
+    "avatar_rate_limited": "Zbyt wiele obrazów. Poczekaj minutę i spróbuj ponownie.",
     "avatar_size": "Obraz jest za szeroki lub za wysoki.",
     "avatar_too_large": "Plik jest większy niż {max_mib} MiB.",
     "avatar_type": "Użyj obrazu JPEG, PNG, WebP lub GIF.",

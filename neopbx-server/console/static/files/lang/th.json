@@ -211,6 +211,7 @@
     "audio_too_large": "ไฟล์บันทึกเสียงมีขนาดได้สูงสุด 50 MB และยาวได้ 10 นาที",
     "avatar_broken": "อ่านรูปภาพไม่ได้",
     "avatar_not_found": "ไม่มีรูปโปรไฟล์",
+    "avatar_rate_limited": "มีรูปภาพมากเกินไป รอหนึ่งนาทีแล้วลองอีกครั้ง",
     "avatar_size": "รูปภาพกว้างหรือสูงเกินไป",
     "avatar_too_large": "ไฟล์มีขนาดใหญ่กว่า {max_mib} MiB",
     "avatar_type": "ใช้รูปภาพ JPEG, PNG, WebP หรือ GIF",

@@ -211,6 +211,7 @@
     "audio_too_large": "Una registrazione ha al massimo 50 MB e 10 minuti.",
     "avatar_broken": "Non è stato possibile leggere l'immagine.",
     "avatar_not_found": "Non c’è alcuna immagine del profilo.",
+    "avatar_rate_limited": "Troppe immagini. Attendi un minuto e riprova.",
     "avatar_size": "L'immagine è troppo larga o troppo alta.",
     "avatar_too_large": "Il file supera {max_mib} MiB.",
     "avatar_type": "Usa un'immagine JPEG, PNG, WebP o GIF.",

@@ -211,6 +211,7 @@
     "audio_too_large": "Rekaman paling besar 50 MB dan paling lama 10 menit.",
     "avatar_broken": "Gambar tidak dapat dibaca.",
     "avatar_not_found": "Tidak ada foto profil.",
+    "avatar_rate_limited": "Terlalu banyak gambar. Tunggu satu menit lalu coba lagi.",
     "avatar_size": "Gambar terlalu lebar atau terlalu tinggi.",
     "avatar_too_large": "Berkas lebih besar dari {max_mib} MiB.",
     "avatar_type": "Gunakan gambar JPEG, PNG, WebP, atau GIF.",

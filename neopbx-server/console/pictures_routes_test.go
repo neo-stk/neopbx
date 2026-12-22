@@ -308,6 +308,31 @@ func TestDirectoryPhotoBecomesThePicture(t *testing.T) {
 	})
 }
 
+// One person's uploads, for themselves and for others together, stop at ten
+// a minute, so that nobody keeps both decoding places busy (#1148).
+func TestOnePersonsPictureUploadsAreLimited(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		benID := s.addUser(owner, "ben", main, "user")
+		pic := colourField(t, color.NRGBA{R: 200, A: 255}, 40)
+		for i := range 10 {
+			path := "/api/me/avatar"
+			if i%2 == 1 {
+				path = "/api/users/" + benID + "/avatar"
+			}
+			upload(owner, path, pic).want(t, 200, "picture")
+		}
+		for _, path := range []string{"/api/me/avatar", "/api/users/" + benID + "/avatar"} {
+			if a := upload(owner, path, pic); a.status != 429 || a.code() != "avatar_rate_limited" || a.header.Get("Retry-After") == "" {
+				t.Errorf("%s: %d %s", path, a.status, a.raw)
+			}
+		}
+		upload(s.login("ben", "ben-password", "192.0.2.72"), "/api/me/avatar", pic).want(t, 200, "another person's picture")
+	})
+}
+
 func TestOwnAndAdminPicturesAndWhoMayChangeThem(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)

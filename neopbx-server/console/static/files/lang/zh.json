@@ -211,6 +211,7 @@
     "audio_too_large": "录音最多 50 MB、10 分钟。",
     "avatar_broken": "无法读取图片。",
     "avatar_not_found": "没有头像。",
+    "avatar_rate_limited": "图片过多。请等待一分钟后重试。",
     "avatar_size": "图片太宽或太高。",
     "avatar_too_large": "文件大于 {max_mib} MiB。",
     "avatar_type": "请使用 JPEG、PNG、WebP 或 GIF 图片。",

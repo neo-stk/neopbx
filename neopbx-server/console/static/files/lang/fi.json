@@ -211,6 +211,7 @@
     "audio_too_large": "Tallenne on enintään 50 Mt ja 10 minuuttia.",
     "avatar_broken": "Kuvaa ei voitu lukea.",
     "avatar_not_found": "Profiilikuvaa ei ole.",
+    "avatar_rate_limited": "Liian monta kuvaa. Odota minuutti ja yritä uudelleen.",
     "avatar_size": "Kuva on liian leveä tai liian korkea.",
     "avatar_too_large": "Tiedosto on suurempi kuin {max_mib} MiB.",
     "avatar_type": "Käytä JPEG-, PNG-, WebP- tai GIF-kuvaa.",

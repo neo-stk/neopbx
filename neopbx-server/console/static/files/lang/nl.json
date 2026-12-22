@@ -211,6 +211,7 @@
     "audio_too_large": "Een opname is hoogstens 50 MB en 10 minuten.",
     "avatar_broken": "De afbeelding kon niet worden gelezen.",
     "avatar_not_found": "Er is geen profielfoto.",
+    "avatar_rate_limited": "Te veel afbeeldingen. Wacht een minuut en probeer het opnieuw.",
     "avatar_size": "De afbeelding is te breed of te hoog.",
     "avatar_too_large": "Het bestand is groter dan {max_mib} MiB.",
     "avatar_type": "Gebruik een JPEG-, PNG-, WebP- of GIF-afbeelding.",

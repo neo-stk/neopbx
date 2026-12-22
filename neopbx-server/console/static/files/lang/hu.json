@@ -211,6 +211,7 @@
     "audio_too_large": "Egy felvétel legfeljebb 50 MB és 10 perc.",
     "avatar_broken": "A képet nem sikerült beolvasni.",
     "avatar_not_found": "Nincs profilkép.",
+    "avatar_rate_limited": "Túl sok kép. Várj egy percet, és próbáld újra.",
     "avatar_size": "A kép túl széles vagy túl magas.",
     "avatar_too_large": "A fájl nagyobb, mint {max_mib} MiB.",
     "avatar_type": "JPEG, PNG, WebP vagy GIF képet használj.",

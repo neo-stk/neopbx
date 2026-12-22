@@ -8275,7 +8275,7 @@
         "operationId": "setOwnAvatar",
         "tags": ["me"],
         "summary": "Set your profile picture",
-        "description": "Send a JPEG, PNG, WebP or GIF (its first frame) of at most 8 MiB as the body; SVG is refused. The server decodes it, cuts the middle square and stores its own copy without the file's metadata. Your picture wins over the sign-in provider's and the directory's until you remove it.",
+        "description": "Send a JPEG, PNG, WebP or GIF (its first frame) of at most 8 MiB as the body; SVG is refused. The server decodes it, cuts the middle square and stores its own copy without the file's metadata. Your picture wins over the sign-in provider's and the directory's until you remove it. 429 `avatar_rate_limited` after ten uploads in a minute.",
         "security": [{ "session": [] }],
         "requestBody": {
           "required": true,
@@ -11813,7 +11813,7 @@
         "operationId": "setUserAvatar",
         "tags": ["users"],
         "summary": "Set a person's profile picture",
-        "description": "Send a JPEG, PNG, WebP or GIF (its first frame) of at most 8 MiB as the body; SVG is refused. The server decodes it, cuts the middle square and stores its own copy without the file's metadata. It counts as the person's own picture: it wins over the sign-in provider's until it is removed.",
+        "description": "Send a JPEG, PNG, WebP or GIF (its first frame) of at most 8 MiB as the body; SVG is refused. The server decodes it, cuts the middle square and stores its own copy without the file's metadata. It counts as the person's own picture: it wins over the sign-in provider's until it is removed. 429 `avatar_rate_limited` after ten uploads in a minute, your own and those you set for others together.",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },

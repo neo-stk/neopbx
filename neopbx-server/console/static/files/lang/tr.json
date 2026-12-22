@@ -211,6 +211,7 @@
     "audio_too_large": "Bir kayıt en fazla 50 MB ve 10 dakikadır.",
     "avatar_broken": "Resim okunamadı.",
     "avatar_not_found": "Profil resmi yok.",
+    "avatar_rate_limited": "Çok fazla resim. Bir dakika bekleyip tekrar deneyin.",
     "avatar_size": "Resim çok geniş veya çok yüksek.",
     "avatar_too_large": "Dosya {max_mib} MiB'tan büyük.",
     "avatar_type": "JPEG, PNG, WebP veya GIF bir resim kullan.",
