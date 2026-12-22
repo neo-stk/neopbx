@@ -472,7 +472,11 @@ class TelecomCoordinatorTest {
         TelecomLabels.apply(mapOf("answer" to "Answer", "onHold" to "On hold"))
     }
 
-    private fun createHarness(pushCompiledIn: Boolean = false, fcmToken: String? = null): TestHarness {
+    private fun createHarness(
+        pushCompiledIn: Boolean = false,
+        fcmToken: String? = null,
+        clockMs: () -> Long = System::currentTimeMillis,
+    ): TestHarness {
         val telecomPort = FakeTelecomPort()
         val notificationPort = FakeNotificationPort()
         val audioRouterPort = FakeAudioRouterPort()
@@ -486,6 +490,7 @@ class TelecomCoordinatorTest {
             proximityPort = proximityPort,
             permissionsPort = permissionsPort,
             pushBackend = pushBackend,
+            clockMs = clockMs,
         )
         return TestHarness(
             coordinator = coordinator,
@@ -682,7 +687,7 @@ class TelecomCoordinatorTest {
             TelecomConnectionService.shouldDeferIncomingConnectionFailure(
                 retryCount = 0,
                 hasCall = h.coordinator.getCall("c2") != null,
-                hasOtherConnectedCall = h.coordinator.hasOtherConnectedCall("c2"),
+                mayBlockBriefly = h.coordinator.mayBlockIncomingBriefly("c2"),
             ),
         )
 
@@ -694,7 +699,7 @@ class TelecomCoordinatorTest {
             TelecomConnectionService.shouldDeferIncomingConnectionFailure(
                 retryCount = 0,
                 hasCall = h.coordinator.getCall("c2") != null,
-                hasOtherConnectedCall = h.coordinator.hasOtherConnectedCall("c2"),
+                mayBlockBriefly = h.coordinator.mayBlockIncomingBriefly("c2"),
             ),
         )
         h.coordinator.setHeld("c1", true)
@@ -705,16 +710,31 @@ class TelecomCoordinatorTest {
             TelecomConnectionService.shouldDeferIncomingConnectionFailure(
                 retryCount = 2,
                 hasCall = true,
-                hasOtherConnectedCall = true,
+                mayBlockBriefly = true,
             ),
         )
         assertFalse(
             TelecomConnectionService.shouldDeferIncomingConnectionFailure(
                 retryCount = 0,
                 hasCall = false,
-                hasOtherConnectedCall = true,
+                mayBlockBriefly = true,
             ),
         )
+    }
+
+    @Test
+    fun incomingConnectionFailureDefersRightAfterAnotherCallEnded() {
+        var now = 1_000_000L
+        val h = createHarness(clockMs = { now })
+        h.coordinator.reportIncomingCall(
+            WireIncomingCallRequest("c1", "+493023125101", WireHandleType.PHONE_NUMBER, "Anna Weber", false, null),
+        )
+        assertFalse(h.coordinator.mayBlockIncomingBriefly("c2"))
+        h.coordinator.endCall("c1", WireEndReason.REMOTE_ENDED)
+        now += 200
+        assertTrue(h.coordinator.mayBlockIncomingBriefly("c2"))
+        now += 10_000
+        assertFalse(h.coordinator.mayBlockIncomingBriefly("c2"))
     }
 
     @Test
