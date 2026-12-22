@@ -20,22 +20,43 @@ import (
 //     one it has (MayActFor);
 //   - sending its calls to another phone number, while a door lets that
 //     number open it (MayForward).
+//
+// The door station's own extension takes the same right: its login and its
+// phone's file bring the code, and the department it is in says who may set
+// it up (mayMove).
 
 // ErrOpensDoor refuses to hand out an extension of a door's list.
 var ErrOpensDoor = problem(403, "extension_opens_door")
 
-func init() { calling.RegisterHolderChange(mayGive) }
+func init() {
+	calling.RegisterHolderChange(mayGive)
+	calling.RegisterDepartmentChange(mayMove)
+}
 
-// needsRight answers ErrOpensDoor when a door lists the extension and the
-// request's account may not change that door. A change nobody stands behind
-// (a background job) may not.
+// needsRight answers ErrOpensDoor when a door lists the extension or is the
+// extension, and the request's account may not change that door. A change
+// nobody stands behind (a background job) may not. outsideOnly asks only for
+// doors that list it and let the number its calls go on to open them.
 func needsRight(ctx context.Context, q store.Querier, extension int64, outsideOnly bool) error {
-	query := `SELECT DISTINCT x.department_id FROM door_people p JOIN doors d ON d.extension_id = p.door_id JOIN extensions x ON x.id = p.door_id
-		WHERE p.extension_id = ?`
+	query, args := `SELECT DISTINCT x.department_id FROM doors d JOIN extensions x ON x.id = d.extension_id WHERE d.extension_id = ? OR
+		EXISTS (SELECT 1 FROM door_people p WHERE p.door_id = d.extension_id AND p.extension_id = ?)`, []any{extension, extension}
 	if outsideOnly {
-		query += ` AND d.outside = 1`
+		query, args = `SELECT DISTINCT x.department_id FROM door_people p JOIN doors d ON d.extension_id = p.door_id JOIN extensions x ON x.id = p.door_id
+			WHERE p.extension_id = ? AND d.outside = 1`, []any{extension}
 	}
-	rows, err := q.Query(ctx, query, extension)
+	return mayChange(ctx, q, query, args...)
+}
+
+// mayMove refuses to take a door station to another department without the
+// right in the one it is in: the other's administrators set it up from then on.
+func mayMove(ctx context.Context, tx *store.Tx, extension int64) error {
+	return mayChange(ctx, tx, `SELECT x.department_id FROM doors d JOIN extensions x ON x.id = d.extension_id WHERE d.extension_id = ?`, extension)
+}
+
+// mayChange answers ErrOpensDoor when the request's account does not hold
+// door.edit in every department the query answers.
+func mayChange(ctx context.Context, q store.Querier, query string, args ...any) error {
+	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("the doors of an extension: %w", err)
 	}

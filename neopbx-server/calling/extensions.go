@@ -243,6 +243,16 @@ var holderChanges []HolderChange
 
 func RegisterHolderChange(fn HolderChange) { holderChanges = append(holderChanges, fn) }
 
+// DepartmentChange may refuse, inside the transaction, to move an extension
+// out of its department.
+type DepartmentChange func(ctx context.Context, tx *store.Tx, extension int64) error
+
+var departmentChanges []DepartmentChange
+
+func RegisterDepartmentChange(fn DepartmentChange) {
+	departmentChanges = append(departmentChanges, fn)
+}
+
 var extensionReassignments []ExtensionReassignment
 
 func RegisterExtensionReassignment(fn ExtensionReassignment) {
@@ -327,6 +337,11 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		return MoveEffect{}, err
 	}
 	if prevDept != 0 && x.DepartmentID != prevDept {
+		for _, may := range departmentChanges {
+			if err := may(ctx, tx, x.ID); err != nil {
+				return MoveEffect{}, err
+			}
+		}
 		// Each department is a company in multi-company mode
 		multi, err := access.MultiCompany(ctx, tx)
 		if err != nil {

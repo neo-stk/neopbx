@@ -397,6 +397,7 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by := ownID
+	var opts []engine.ControlOption
 	if in.ExtensionID != "" && in.ExtensionID != ownID {
 		id, ok := routeutil.ParseID(in.ExtensionID)
 		if !ok {
@@ -408,13 +409,13 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, "", calling.ErrExtensionNotFound)
 			return
 		}
-		by = in.ExtensionID
+		by, opts = in.ExtensionID, append(opts, engine.ForAnother())
 	}
 	if by == "" {
 		fail(w, r, "", calling.ErrExtensionNotFound)
 		return
 	}
-	if err := h.d.PBX.Engine().Divert(r.Context(), call.ID, in.Number, by); err != nil {
+	if err := h.d.PBX.Engine().Divert(r.Context(), call.ID, in.Number, by, opts...); err != nil {
 		engineFailed(w, r, err)
 		return
 	}

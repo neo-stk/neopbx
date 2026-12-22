@@ -431,6 +431,9 @@ type Call struct {
 	// companionsAsked says Config.Companions was asked.
 	companions    []Companion
 	companionsDue bool
+	// steered: somebody else sent the call on for one of its people
+	// (steer), so no phone number on it opens a door.
+	steered bool
 	// tonesOut counts the door codes on their way (openDoor).
 	tonesOut        int
 	companionsAsked bool

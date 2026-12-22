@@ -74,6 +74,7 @@ func TestADoorNeedsARightOfItsOwnForEveryHandover(t *testing.T) {
 			{"their phone's files for another phone", "PATCH", "/api/phones/" + phone, map[string]any{"mac": "001565aabb05"}},
 			{"the phone's address", "GET", "/api/phones/" + phone + "/provisioning", nil},
 			{"the phone's address as a picture", "GET", "/api/phones/" + phone + "/provisioning/qr", nil},
+			{"a new address for the phone", "POST", "/api/phones/" + phone + "/provisioning/rotate", nil},
 			{"the phone's window", "POST", "/api/phones/" + phone + "/provisioning/window", nil},
 			{"a DECT handset", "PUT", "/api/phones/" + base + "/handsets/2", map[string]any{"new_device": map[string]any{"extension_id": theirs}, "ipui": "02A1B2C3D4"}},
 			{"a login at a shared phone", "POST", "/api/hotdesk/devices/" + shared + "/login", map[string]any{"extension_id": theirs}},
@@ -87,7 +88,7 @@ func TestADoorNeedsARightOfItsOwnForEveryHandover(t *testing.T) {
 			var out string
 			for _, q := range []string{
 				`SELECT COUNT(*) FROM devices`, `SELECT COUNT(*) FROM phones`, `SELECT COUNT(*) FROM phone_handsets`,
-				`SELECT COUNT(*) FROM hotdesk_devices WHERE extension_id IS NOT NULL`, `SELECT COALESCE(SUM(login_generation), 0) FROM devices`,
+				`SELECT COUNT(*) FROM hotdesk_devices WHERE extension_id IS NOT NULL`, `SELECT COALESCE(SUM(login_generation), 0) FROM devices`, `SELECT COALESCE(SUM(token_generation), 0) FROM phones`,
 				`SELECT COUNT(*) FROM extension_status WHERE mobile_number <> ''`, `SELECT COUNT(*) FROM hotdesk_users WHERE pin_hash <> ''`,
 				`SELECT COALESCE(SUM(account_id * id), 0) FROM extensions`,
 			} {
@@ -113,10 +114,6 @@ func TestADoorNeedsARightOfItsOwnForEveryHandover(t *testing.T) {
 			if a := x.do("PATCH", "/api/extensions/"+desk, map[string]any{"account_id": lead}); a.status != 403 || a.code() != "extension_opens_door" {
 				t.Errorf("for oneself: %d %s", a.status, a.raw)
 			}
-		}
-		// A renewed address stops the old one and shows none
-		if a := c.do("POST", "/api/phones/"+phone+"/provisioning/rotate", nil); a.status != 403 || a.code() != "extension_opens_door" {
-			t.Errorf("a new address: %d %s", a.status, a.raw)
 		}
 		// These cannot name whose an existing extension is
 		if a := c.do("POST", "/api/extensions/bulk/update", map[string]any{"ids": []string{desk}, "account_id": lead}); a.status < 400 {
@@ -209,5 +206,62 @@ func TestAnExtensionWithoutItsPersonOpensNoDoor(t *testing.T) {
 		check("another change of the door", false, "holder")
 		owner.do("PUT", "/api/doors/"+door, map[string]any{"people": []string{theirs, desk}}).want(t, 200, "save the list")
 		check("the list saved again", true, "")
+	})
+}
+
+// The door station itself needs the right too: its login and its phone's
+// file bring the door's code, and the department it is in says who may set
+// it up. An extension with the number of a deleted one is not the listed one.
+func TestADoorStationItselfNeedsTheRightOfItsDoor(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		sales := owner.do("POST", "/api/departments", map[string]any{"name": "Sales", "number_range_start": "300", "number_range_end": "399"}).want(t, 201, "sales").data()["id"].(string)
+		manager, _ := auth.BuiltIn("manager")
+		owner.do("POST", "/api/roles", map[string]any{"key": "porter", "name": "Porter", "base_role": "manager",
+			"permissions": append([]string{"door.edit"}, manager.Defaults...)}).want(t, 201, "role")
+		mia := s.addUser(owner, "mia", main, "manager")
+		owner.do("PUT", "/api/departments/"+sales+"/members/"+mia, map[string]any{"role": "porter"}).want(t, 200, "door.edit in the other department")
+		uma := s.addUser(owner, "uma", main, "user")
+		ext := func(number, account string) string {
+			in := map[string]any{"number": number, "name": "Extension " + number}
+			if account != "" {
+				in["account_id"] = account
+			}
+			return owner.do("POST", "/api/extensions", in).want(t, 201, number).data()["id"].(string)
+		}
+		door, listed, plain := ext("211", ""), ext("201", uma), ext("212", "")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.fernhill.example"})
+		dev := owner.do("POST", "/api/devices", map[string]any{"extension_id": door, "name": "Station", "kind": "desk_phone"}).want(t, 201, "device").data()["id"].(string)
+		phone := owner.do("POST", "/api/phones", map[string]any{"mac": "c074ad000001", "model": "grandstream-gds3710", "device_id": dev}).want(t, 201, "station").data()["id"].(string)
+		owner.do("PUT", "/api/doors/"+door, map[string]any{"code": "7391", "people": []string{listed}}).want(t, 200, "door")
+		c := s.login("mia", "mia-password", "192.0.2.171")
+		c.stepUp("mia-password")
+		for _, x := range []struct {
+			name, method, url string
+			body              map[string]any
+		}{
+			{"its login", "POST", "/api/devices/" + dev + "/password/reveal", nil},
+			{"its phone's address", "GET", "/api/phones/" + phone + "/provisioning", nil},
+			{"another device", "POST", "/api/devices", map[string]any{"extension_id": door, "name": "Second", "kind": "sip"}},
+			{"a person for it", "PATCH", "/api/extensions/" + door, map[string]any{"account_id": mia}},
+			{"another department", "PATCH", "/api/extensions/" + door, map[string]any{"department_id": sales, "number": "311"}},
+		} {
+			if a := c.do(x.method, x.url, x.body); a.status != 403 || a.code() != "extension_opens_door" {
+				t.Errorf("%s: %d %s", x.name, a.status, a.raw)
+			}
+		}
+		c.do("PATCH", "/api/extensions/"+plain, map[string]any{"department_id": sales, "number": "312"}).want(t, 200, "an extension that is no door moves")
+
+		owner.do("DELETE", "/api/extensions/"+listed, nil).want(t, 200, "delete the listed extension")
+		again := ext("201", uma)
+		if d, _ := doors.For(s.srv.Deps().Calling).Engine(door); len(d.People) != 0 || d.People[again] {
+			t.Errorf("a new extension with the number opens the door: %v", d.People)
+		}
+		if n := len(owner.do("GET", "/api/doors/"+door, nil).want(t, 200, "door").data()["people"].([]any)); n != 0 {
+			t.Errorf("the door still lists %d people", n)
+		}
 	})
 }

@@ -296,3 +296,50 @@ func TestADoorOnHoldStaysShut(t *testing.T) {
 		t.Errorf("after it: %v, the station got %q", err, w.station.ReceivedDTMF())
 	}
 }
+
+// Somebody who acts for a listed person sends the call with the door on, or
+// brings a phone number into it: that number opens nothing, also where the
+// listed person's own would (ForAnother).
+func TestANumberSomebodyElseChoseOpensNoDoor(t *testing.T) {
+	const number = "030 23125100"
+	for name, send := range map[string]func(w *doorWorld, opts []ControlOption) error{
+		"transferred": func(w *doorWorld, opts []ControlOption) error {
+			w.a1.Answer()
+			w.advance(time.Second)
+			return w.eng.Transfer(context.Background(), "c1", "alice", number, opts...)
+		},
+		"added": func(w *doorWorld, opts []ControlOption) error {
+			w.a1.Answer()
+			w.advance(time.Second)
+			return w.eng.AddParty(context.Background(), "c1", "alice", number, opts...)
+		},
+		"diverted while it rings": func(w *doorWorld, opts []ControlOption) error {
+			return w.eng.Divert(context.Background(), "c1", number, "alice", opts...)
+		},
+	} {
+		for who, opts := range map[string][]ControlOption{"herself": nil, "somebody else": {ForAnother()}} {
+			t.Run(name+" by "+who, func(t *testing.T) {
+				w := newDoorWorld(t)
+				w.door.Outside = true
+				w.station.Dial("201")
+				w.settle()
+				if err := send(w, opts); err != nil {
+					t.Fatal(err)
+				}
+				w.advance(2 * time.Second)
+				if !w.station.TalksTo(w.carrierA) {
+					t.Fatal("the door does not talk to the number")
+				}
+				w.carrierA.SendDTMF("#")
+				w.settle()
+				want := "7391"
+				if opts != nil {
+					want = ""
+				}
+				if got := w.station.ReceivedDTMF(); got != want {
+					t.Errorf("the station got %q, want %q", got, want)
+				}
+			})
+		}
+	}
+}

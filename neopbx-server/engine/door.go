@@ -211,6 +211,19 @@ type doorUse struct {
 	at     time.Time
 }
 
+// steer runs a request that sends the call on or brings somebody in. Made
+// for the extension by somebody else (ForAnother), the number it leads to is
+// not one the extension's person chose, so it opens no door for them.
+func (c *Call) steer(opts []ControlOption, fn func() error) error {
+	was := c.steered
+	c.steered = was || controlRuleOf(opts).another
+	err := fn()
+	if err != nil && !errors.Is(err, errStopPending) {
+		c.steered = was
+	}
+	return err
+}
+
 // doorKey opens the door when a party who may presses its key. Anybody
 // else's key does nothing.
 func (c *Call) doorKey(l *Leg, digit string) {
@@ -222,7 +235,7 @@ func (c *Call) doorKey(l *Leg, digit string) {
 		return
 	}
 	person, outside := c.doorPerson(l)
-	if person == "" || !d.People[person] || outside && !d.Outside {
+	if person == "" || !d.People[person] || outside && (!d.Outside || c.steered) {
 		return
 	}
 	err := c.openDoor(station, d, person)

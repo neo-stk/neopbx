@@ -35,6 +35,13 @@ changes (`doors/holders.go`):
 | A login at a shared phone without the person's PIN, or a PIN set for them | `POST /api/hotdesk/devices/{device_id}/login`, `PATCH /api/extensions/{id}/hotdesk` |
 | Another mobile number or other forwarding, while a door that lists it has `outside` on | `PATCH /api/extensions/{id}/forwarding`, its exceptions, the bulk change |
 
+The door station's own extension takes the same right for all but the forwarding, since its login and its phone's
+file bring the code, and so does moving it to another department (`calling.DepartmentChange`): `door.edit` there
+decides about the door from then on.
+
+The right does not reach a person's sign-in. Whoever signs in as a person has their extension, so give `account.edit`
+in a department with people on a door's list only to somebody who may let people in.
+
 What people do for themselves needs nothing more: their own phones and apps, their own PIN, a login at a shared
 phone with it, their own mobile. A manager who should set up phones for people on a door's list needs `door.edit`.
 
@@ -61,7 +68,8 @@ All of this holds for every opening, whatever asks for it:
 A phone number opens nothing. The setting `outside`, off for a new door, lets the number a listed
 person's call goes on to press the key: their mobile, or one they transfer the door to. A mobile counts as
 the extension it belongs to, also when several rang at once in a queue. A caller from outside who is put
-through to the door never opens it, whatever number they show, nor does a phone of another phone system.
+through to the door never opens it, whatever number they show, nor does a phone of another phone system, nor a
+number that somebody else sent the call to or added for the listed person (`call.control`).
 
 ## How the code reaches the station
 

@@ -1022,7 +1022,7 @@ func (h *handlers) qr(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) rotate(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
-	if !ok {
+	if !ok || !h.mayHandOut(w, r, ph.Devices()...) {
 		return
 	}
 	// Without the server's address there is no new URL to answer: refuse
@@ -1046,10 +1046,6 @@ func (h *handlers) rotate(w http.ResponseWriter, r *http.Request) {
 	// The old URL stops working whatever the limit says: a URL that leaked
 	// must be closed at once. The new one is answered within the limit
 	h.audit(r, "phone.url_rotated", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC)})
-	if !h.mayHandOut(w, r, ph.Devices()...) {
-		h.syncRedirect(r, before, ph)
-		return
-	}
 	lines, ok := h.countLogins(w, r, ph, siplogins.PhoneURL)
 	if !ok {
 		h.syncRedirect(r, before, ph)

@@ -20758,7 +20758,7 @@
         "operationId": "updateExtension",
         "tags": ["extensions"],
         "summary": "Change an extension",
-        "description": "A new number or department moves its reservation. Giving an extension of a door's list to a person also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "A new number or department moves its reservation. Giving an extension of a door's list to a person, or moving a door station to another department, also needs door.edit in the door's department (403 extension_opens_door).",
         "x-permission": "extension.edit",
         "security": [
           { "session": [] },
