@@ -654,6 +654,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 			// Before the calls that ended meanwhile leave their rooms. A
 			// notice may have ended too: no answer to a key waits for it
 			r.unseen, r.notice = true, ""
+			e.forgetGreetings(r)
 		}
 		e.scanBaseline()
 		e.sink.Publish(LiveEvent{Type: LiveAsteriskRestored, At: e.now()})

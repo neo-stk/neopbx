@@ -793,6 +793,7 @@ func TestWhatSomeoneSaysUnseenBeforeTheNoticeIsCut(t *testing.T) {
 		w.b.HangUp()
 		w.advance(2 * time.Second)
 		w.wantFirst(20, "with a restart")
+		w.wantAudited("recording.cut", `"reason":"notice_missed"`)
 		if n := len(w.recordings()); n != 2 {
 			t.Errorf("%d recordings, want one more after the notice", n)
 		}
@@ -813,6 +814,7 @@ func TestWhatSomeoneSaysUnseenBeforeTheNoticeIsCut(t *testing.T) {
 		}
 		w.svc.recover(context.Background())
 		w.wantFirst(20, "ended without the server")
+		w.wantAudited("recording.cut", `"reason":"notice_missed"`)
 	})
 	t.Run("the connection was lost", func(t *testing.T) {
 		w := onHold(t)
@@ -930,6 +932,7 @@ func TestOnePersonDoesNotRestartTheNoticeWithoutEnd(t *testing.T) {
 	if w.said("recording.stopped") != 1 {
 		t.Error("the room does not hear that the recording stopped")
 	}
+	w.wantAudited("recording.halted", `"extension_id":"2"`)
 	if err := w.control(ActionStart); !errors.Is(err, ErrRoomHalted) {
 		t.Errorf("a moderator starts it again: %v", err)
 	}
@@ -1022,4 +1025,160 @@ func TestANoticeThatEndedUnseenPlaysAgain(t *testing.T) {
 	if _, n := w.state(); n != 3 {
 		t.Errorf("%d people in the room: carol waits at the door", n)
 	}
+}
+
+// limitOf is where the row of the running recording ends its file.
+func (w *roomWorld) limitOf() int64 {
+	w.t.Helper()
+	var ms int64
+	if err := w.db.QueryRow(context.Background(), `SELECT limit_ms FROM recordings WHERE state = 'recording'`).Scan(&ms); err != nil {
+		w.t.Fatal(err)
+	}
+	return ms
+}
+
+// The moment the row keeps is always at least one check old, whoever comes
+// and goes: an event that says somebody is back may still be on its way.
+func TestTheMomentKeptIsNeverTheLatest(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.c.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.advance(4 * time.Second)
+	began := w.clk.Now()
+	w.wantRecorded(true, "bob is on hold")
+	// Dave hears the notice at the door on hold and comes in as bob goes
+	w.d.Dial("800")
+	w.settle()
+	w.d.Hold()
+	w.advance(3900 * time.Millisecond)
+	w.b.HangUp()
+	w.settle()
+	w.advance(200 * time.Millisecond)
+	if _, n := w.state(); n != 3 {
+		t.Fatalf("%d people in the room, want dave", n)
+	}
+	entered := w.limitOf()
+	for range 100 {
+		w.advance(100 * time.Millisecond)
+		ms := w.limitOf()
+		if old := w.clk.Now().Sub(began) - time.Duration(ms)*time.Millisecond; ms != entered && old < holdCheck {
+			t.Fatalf("the moment kept is %v old, want at least %v", old, holdCheck)
+		}
+	}
+	if w.limitOf() == entered {
+		t.Error("the moment kept does not move on")
+	}
+}
+
+// Without a moment kept nothing says which part of the file is clean: none
+// of it stays.
+func TestAFileWithoutAMomentIsCutWhole(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.advance(10 * time.Second)
+	w.down()
+	if _, err := w.db.Exec(context.Background(), `UPDATE recordings SET limit_ms = 0`); err != nil {
+		t.Fatal(err)
+	}
+	w.b.Resume()
+	w.clk.Advance(30 * time.Second)
+	w.back()
+	w.advance(10 * time.Second)
+	w.a.HangUp()
+	w.b.HangUp()
+	w.advance(2 * time.Second)
+	w.wantFirst(1, "no moment kept")
+}
+
+// A greeting that ended while the connection to Asterisk was lost does not
+// hold up the room's notice for ever.
+func TestAGreetingThatEndedUnseenHoldsNothingUp(t *testing.T) {
+	w := newRoomWorldWith(t, func(c *engine.Config) { c.Conferences.Speak = speaker{}.Speak }, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.advance(20 * time.Second)
+	w.b.Dial("800")
+	w.settle()
+	if w.said("recording.notice") != 0 {
+		t.Fatal("the notice does not wait for bob's greeting")
+	}
+	w.ast.Disconnect()
+	w.advance(30 * time.Second)
+	w.ast.Reconnect()
+	w.advance(20 * time.Second)
+	w.wantRecorded(true, "bob's greeting ended unseen")
+}
+
+// wantAudited checks that the audit log has one entry with the action and
+// this in its details.
+func (w *roomWorld) wantAudited(action, details string) {
+	w.t.Helper()
+	w.settle()
+	var n int
+	var got string
+	if err := w.db.QueryRow(context.Background(), `SELECT COUNT(*), COALESCE(MAX(CAST(details AS TEXT)), '') FROM audit_log WHERE action = ?`, action).Scan(&n, &got); err != nil {
+		w.t.Fatal(err)
+	}
+	if n != 1 || !strings.Contains(strings.ReplaceAll(got, " ", ""), details) {
+		w.t.Errorf("%d audit entries %s with %s, want one with %s", n, action, got, details)
+	}
+}
+
+// Callers without a number count as one person: hanging up and dialling in
+// again starts no new count.
+func TestCallersWithoutANumberCountTogether(t *testing.T) {
+	plan, err := numbering.Get("DE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	routing := &engine.Routing{Plan: plan,
+		Trunks: map[string]engine.Trunk{"1": {ID: "1", Name: "Carrier", Enabled: true, Inbound: true,
+			Numbers: []string{"+493023125001"}, InboundFormat: numbering.FormatNational, InboundSource: "request_uri"}},
+		DIDs: map[string]engine.DID{"+493023125001": {Number: "+493023125001", TrunkID: "1", DepartmentID: "1",
+			Destination: engine.Ref{Kind: engine.DestinationConferenceRoom, ID: "1"}}}}
+	w := newRoomWorldWith(t, func(c *engine.Config) { c.Routing = engine.StaticRouting{R: routing} }, roomRule(ModeAlways, AnnounceNotice))
+	carrier := w.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
+	w.a.Dial("800")
+	w.c.Dial("800")
+	w.advance(10 * time.Second)
+	for i := range maxRestarts {
+		carrier.CallIn("03023125001", asterisk.Party{Number: "anonymous"}, nil)
+		w.settle()
+		if _, n := w.state(); n != 2 {
+			t.Fatalf("%d people in the room before the notice at the door is over", n)
+		}
+		w.missNotice(carrier)
+		if s, n := w.state(); n != 3 || s.Halted != (i == maxRestarts-1) {
+			t.Fatalf("after %d missed notices: %+v with %d people", i+1, s, n)
+		}
+		carrier.HangUp()
+		w.advance(10 * time.Second)
+	}
+	w.wantAudited("recording.halted", `"call_id":`)
+}
+
+// The file ends when the phone came back, not when a busy server heard of
+// it.
+func TestTheFileEndsWhenThePhoneCameBack(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.advance(14 * time.Second) // recorded for ten
+	if err := w.eng.WithConference(context.Background(), "1", func(*engine.LiveRoom, engine.ConferenceCompanion) error {
+		w.b.Resume()
+		w.clk.Set(w.clk.Now().Add(3 * time.Second))
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	w.advance(10 * time.Second)
+	w.wantFirst(10, "the server heard of it three seconds late")
 }

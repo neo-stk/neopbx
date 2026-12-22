@@ -6,10 +6,12 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
@@ -71,6 +73,8 @@ type roomRecorder struct {
 	// start again; halted says that one did so maxRestarts times.
 	restarts map[string]int
 	halted   bool
+	// back is when the first of those who come back now did (returned).
+	back time.Time
 	// stopped: a moderator stopped it, so it starts again only by hand.
 	// failed: a start failed or the storage is full; it is not tried again
 	// until the room empties or a moderator starts it.
@@ -104,6 +108,7 @@ type roomSpan struct {
 	// while nobody in the room missed it. The row keeps silent as the file's
 	// end (limit_ms) in case nobody sees them come back.
 	silent, checked time.Time
+	watched         bool // checkHold runs
 }
 
 // roomPending is a recording that waits for its announcement.
@@ -199,7 +204,8 @@ func (r *roomRecorder) Changed(l *engine.LiveRoom) {
 }
 
 // personKey is a person across the calls they make into the room: their
-// extension, else their number, else this call.
+// extension, else their number. Callers without a number are one person: each
+// could be the one who called before.
 func personKey(c *engine.Call) string {
 	leg, number := c.Caller(), c.Record().From.Number
 	if leg != nil && leg.Device.ExtensionID != "" {
@@ -208,27 +214,36 @@ func personKey(c *engine.Call) string {
 	if leg != nil && leg.Number != "" {
 		number = leg.Number
 	}
-	if number != "" {
+	if number != "" && !(c.Record().Anonymous && c.Record().Direction == engine.DirectionInbound) {
 		return "number " + number
 	}
-	return "call " + c.ID
+	return "hidden"
 }
 
 // countRestart counts the people who make the notice start again now, and
 // reports whether one of them did so too often: then the recording stops
 // for the rest of the conference, and the room hears it.
 func (r *roomRecorder) countRestart(l *engine.LiveRoom) bool {
+	var by *engine.Call
 	for _, c := range l.Calls() {
 		if r.missed[c.ID] && !l.OnHold(c) {
 			key := personKey(c)
 			r.restarts[key]++
-			r.halted = r.halted || r.restarts[key] >= maxRestarts
+			if r.restarts[key] >= maxRestarts && by == nil {
+				by = c
+			}
 		}
 	}
-	if !r.halted {
+	if by == nil {
 		return false
 	}
-	l.Logger().Warn("the same person missed the recording notice too often; the conference is not recorded any more")
+	r.halted = true
+	l.Logger().Warn("the same person missed the recording notice too often; the conference is not recorded any more", "call", by.ID)
+	who := map[string]any{"call_id": by.ID, "missed": maxRestarts}
+	if kind, id, ok := strings.Cut(personKey(by), " "); ok {
+		who[map[string]string{"extension": "extension_id", "number": "number"}[kind]] = id
+	}
+	r.svc.enqueue(note{action: "recording.halted", target: "conference_room", id: l.Room().ID, department: l.Room().DepartmentID, details: who})
 	r.drop(l, "stopped")
 	r.sayStopped(l, func(bool) {})
 	return true
@@ -271,14 +286,19 @@ func (r *roomRecorder) watchHold(l *engine.LiveRoom) {
 	now := l.Now()
 	sp.silent, sp.checked = now, now
 	r.svc.saveLimit(roomLimit{sp.id, sp.limit(now)})
-	r.checkHold(l, sp)
+	if !sp.watched {
+		sp.watched = true
+		r.checkHold(l, sp)
+	}
 }
 
 // checkHold moves the moment on. An event may still be on its way, so each
-// check vouches for the time of the one before.
+// check vouches for the time of the one before. Only one of it runs at a
+// time (watched), or that would be no whole holdCheck ago.
 func (r *roomRecorder) checkHold(l *engine.LiveRoom, sp *roomSpan) {
 	l.After(holdCheck, func() {
 		if r.span != sp || sp.silent.IsZero() {
+			sp.watched = false
 			return
 		}
 		if l.Reachable() {
@@ -325,10 +345,16 @@ func (r *roomRecorder) returned(l *engine.LiveRoom) bool {
 		r.again = true
 	}
 	again := r.again
+	r.back = time.Time{}
 	for _, c := range l.Calls() {
 		switch {
 		case !l.OnHold(c):
-			again = again || r.missed[c.ID]
+			if r.missed[c.ID] {
+				again = true
+				if at := l.OffHoldAt(c); !at.IsZero() && (r.back.IsZero() || at.Before(r.back)) {
+					r.back = at
+				}
+			}
 		case r.pending != nil && r.pending.playback != "":
 			r.missed[c.ID] = true
 		}
@@ -514,9 +540,15 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 	r.span = nil
 	now := l.Now()
 	end := now
+	if !r.back.IsZero() && r.back.Before(end) && r.back.After(sp.start) {
+		// Not when the engine heard of it: it may be behind with its events
+		end = r.back
+	}
 	if (r.again || l.Blind()) && !sp.silent.IsZero() {
 		// Someone who missed the notice may have come back unseen
 		end = sp.silent
+		l.Logger().Warn("the recording ends where someone who missed the notice was surely on hold; the rest is cut", "recording", sp.id, "cut", now.Sub(end))
+		r.svc.enqueue(noteCut(sp.id, l.Room().DepartmentID, sp.limit(end)))
 	}
 	e := ended{ID: sp.id, At: now, Result: result}
 	if !sp.began.IsZero() {
@@ -992,6 +1024,10 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	if limit > 0 {
 		sp.silent = sp.began.Add(time.Duration(limit) * time.Millisecond)
 		sp.checked = sp.silent
+	} else if slices.ContainsFunc(s.Missed, func(id string) bool { _, in := ts.Segments[id]; return in }) {
+		// Someone in the room missed the notice and no moment was kept:
+		// nothing says which part of the file is clean
+		sp.silent, sp.checked = sp.began, sp.began
 	}
 	l.AdoptRecording(sp.track)
 	for _, c := range l.Calls() {
@@ -1029,13 +1065,37 @@ type roomLimit struct {
 }
 
 // saveLimit writes a limit in the engine's step, so it holds whenever the
-// server stops; one that cannot be written is left to the queue.
+// server stops. The queue writes it once more: an older one may wait there.
 func (s *Service) saveLimit(m roomLimit) {
 	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
 	defer cancel()
 	if err := writeLimit(ctx, s.o.Store, m); err != nil {
 		s.log.Warn("could not save the limit of a room's recording; the queue tries again", "recording", m.ID, "err", err)
-		s.enqueue(m)
+	}
+	s.enqueue(m)
+}
+
+// note is an entry for the audit log about what the recorder of a room did
+// by itself.
+type note struct {
+	action, target, id, department string
+	details                        map[string]any
+}
+
+// noteCut says that a file ends after keptMS because someone who missed the
+// notice may have been heard after that.
+func noteCut(id, department string, keptMS int64) note {
+	return note{action: "recording.cut", target: "recording", id: id, department: department,
+		details: map[string]any{"reason": "notice_missed", "kept_ms": keptMS}}
+}
+
+func (s *Service) writeNote(ctx context.Context, n note) {
+	dept, _ := strconv.ParseInt(n.department, 10, 64)
+	if err := s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: n.action, TargetType: n.target,
+			TargetID: n.id, DepartmentID: dept, Details: n.details})
+	}); err != nil {
+		s.log.Error("could not write the audit log", "action", n.action, "target", n.id, "err", err)
 	}
 }
 

@@ -168,12 +168,16 @@ when the server restarted or lost its connection to Asterisk meanwhile, as nobod
 What was recorded in such a gap is cut from the file, the others' words too: while someone who missed the
 announcement has the room on hold, the recorder checks every two seconds that they still do and keeps that
 moment in the recording's row (`limit_ms`), and the file ends there, also when everybody left before the
-server was back (#2760). So up to about four seconds from before the gap go as well.
+server was back (#2760). So up to about four seconds from before the gap go as well, more while the server
+is behind with its events. When no moment was kept, nothing of that file stays. Each cut is in the audit log
+(`recording.cut`, with the length kept). The file is cut before anything archives, sends or transcribes it.
 
 When the same person makes the announcement start again for the third time, the room is not recorded for
 the rest of the conference: the recording stops, the room hears `recording.stopped`, the room's page says why
 (`halted`), and a moderator cannot start it again (409 `conference_recording_halted`). A person is their
-extension or their number, so hanging up and dialling in again starts no new count; the count holds across a
+extension or their number, so hanging up and dialling in again starts no new count; callers without a number
+count as one person. The audit log names who it was (`recording.halted`). This also ends a recording the
+room's rule starts by itself and lets nobody stop. The count holds across a
 restart and ends when the last person leaves. A key somebody presses during the announcement, such as 1 to
 mute themselves, works at once, but its spoken answer waits until the announcement is over, so they hear all
 of it. An announcement that may have ended while the connection to Asterisk was lost plays again.

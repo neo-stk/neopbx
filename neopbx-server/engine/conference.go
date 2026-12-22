@@ -338,7 +338,26 @@ func (a *confApp) answerKey(c *Call, r *confRoom, item Say) {
 		a.later = &item
 		return
 	}
+	a.later = nil
 	a.say(c, func() {}, item)
+}
+
+// forgetGreetings ends what plays to the people in the room after the
+// connection to Asterisk was lost: it may have ended unseen, and the room's
+// notice would wait for it for ever.
+func (e *Engine) forgetGreetings(r *confRoom) {
+	for _, a := range r.members {
+		id := a.playback
+		if id == "" || a.step != "joined" {
+			continue
+		}
+		a.playback, a.then = "", nil
+		ctx, cancel := e.command()
+		if err := e.port.StopPlayback(ctx, id); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			a.call.Logger().Warn("could not stop a prompt", "err", err)
+		}
+		cancel()
+	}
 }
 
 // noticeEnded says the answers that waited for the room's notice.

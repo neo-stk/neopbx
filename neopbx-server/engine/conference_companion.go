@@ -97,6 +97,15 @@ func (l *LiveRoom) Prompted() bool {
 // hear nothing of it.
 func (l *LiveRoom) OnHold(c *Call) bool { return c.caller != nil && c.caller.held }
 
+// OffHoldAt is when a person's phone took the room off hold last, zero when
+// it did not.
+func (l *LiveRoom) OffHoldAt(c *Call) time.Time {
+	if c.caller == nil {
+		return time.Time{}
+	}
+	return c.caller.unheldAt
+}
+
 // Unseen reports whether the connection to Asterisk was lost since the
 // companion last looked: a phone may have taken the room off hold
 // meanwhile, and OnHold does not know it.
@@ -107,7 +116,8 @@ func (l *LiveRoom) Unseen() bool { return l.r.unseen }
 func (l *LiveRoom) Blind() bool { return l.r.unseen || !l.e.connected }
 
 // Reachable asks Asterisk for the room's bridge: true says that what the
-// engine knows of its people is what Asterisk says now.
+// engine knows of its people is what Asterisk said until a moment ago. An
+// engine that is behind with its events does not know it.
 func (l *LiveRoom) Reachable() bool {
 	if l.Blind() {
 		return false
@@ -115,7 +125,7 @@ func (l *LiveRoom) Reachable() bool {
 	ctx, cancel := l.e.command()
 	defer cancel()
 	_, err := l.e.port.Bridge(ctx, l.r.bridge)
-	return err == nil
+	return err == nil && len(l.e.port.Events()) == 0
 }
 
 // After runs fn in the loop once d has passed, also when the room closed
