@@ -48,6 +48,33 @@ function countRequests(page: Page): Map<string, number> {
 }
 
 test.describe('Providers', () => {
+	test('sends calls to numbers nobody has to an extension, and back to refusing them (#347)', async ({
+		page,
+		baseURL
+	}) => {
+		const api = await ownerApi(baseURL!);
+		const id = await trunkId(api, 'Fernhill backup line');
+		await write(api, 'PATCH', `/api/trunks/${id}`, { default_destination: null });
+		try {
+			await open(page, `/admin/lines/providers/${id}`, 'Fernhill backup line');
+			const picker = page.getByRole('combobox', { name: 'Calls to numbers nobody has' });
+			await expect(picker).toHaveValue('');
+			await picker.selectOption({ label: 'Extension 301, Ben Schulz' });
+			const set = nextRequest(page, 'PATCH', /^\/api\/trunks\/\d+$/);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			expect(bodyOf(await set)).toMatchObject({ default_destination: { kind: 'extension' } });
+			await expect(toast(page, 'Fernhill backup line saved.')).toBeVisible();
+			await page.reload();
+			await expect(picker.locator('option:checked')).toHaveText('Extension 301, Ben Schulz');
+			await picker.selectOption({ label: 'Refuse the call' });
+			const back = nextRequest(page, 'PATCH', /^\/api\/trunks\/\d+$/);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			expect(bodyOf(await back)).toEqual({ default_destination: null });
+		} finally {
+			await write(api, 'PATCH', `/api/trunks/${id}`, { default_destination: null });
+		}
+	});
+
 	test('lists the lines with their state in words, and axe finds nothing', async ({ page }) => {
 		await open(page, '/admin/lines', LIST);
 		await expect(row(page, 'Main line')).toContainText('Off');

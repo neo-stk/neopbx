@@ -128,6 +128,11 @@ test.describe('Bridges', () => {
 		const s = dialog(page, 'Edit bridge');
 		await s.getByRole('spinbutton', { name: /^Call limit/ }).fill('3');
 		await s.getByRole('checkbox', { name: /^On/ }).uncheck();
+		// Off until someone turns it on (#443)
+		const outside = s.getByRole('checkbox', { name: /^Let the other side call outside numbers/ });
+		await expect(outside).not.toBeChecked();
+		await outside.check();
+		await expectNoAxeViolations(page);
 		await s.locator('summary', { hasText: 'Codecs' }).click();
 		await s.getByRole('checkbox', { name: 'Opus (wideband)' }).uncheck();
 		const sent = nextRequest(page, 'PATCH', /^\/api\/bridges\/\d+$/);
@@ -135,6 +140,7 @@ test.describe('Bridges', () => {
 		expect(bodyOf(await sent)).toMatchObject({
 			call_limit: 3,
 			enabled: false,
+			outside_calls: true,
 			codecs: ['g722', 'alaw', 'ulaw']
 		});
 		await expect(links(page).getByRole('row', { name: /Leipzig office/ })).toContainText('Off');

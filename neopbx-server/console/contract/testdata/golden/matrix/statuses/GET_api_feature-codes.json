@@ -222,6 +222,15 @@
         "updated_at": "<time>"
        },
        {
+        "code": "*88",
+        "emergency_clash": false,
+        "enabled": true,
+        "feature": "call.take",
+        "id": "<id>",
+        "overlaps": "",
+        "updated_at": "<time>"
+       },
+       {
         "code": "*90",
         "emergency_clash": false,
         "enabled": true,
@@ -240,9 +249,9 @@
         "updated_at": "<time>"
        }
       ],
-      "limit": 19,
+      "limit": 20,
       "offset": 0,
-      "total": 19
+      "total": 20
      },
      "success": true
     }

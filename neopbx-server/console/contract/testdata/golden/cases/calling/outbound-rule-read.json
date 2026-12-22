@@ -123,6 +123,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "caller_id": "",
       "created_at": "<time>",
       "department_id": null,
       "extensions": "",
@@ -133,6 +134,7 @@
       "position": 50,
       "prefix": "0",
       "prepend": "",
+      "shows": "extension",
       "strip_digits": 0,
       "trunk_ids": [
        "{outbound}"
