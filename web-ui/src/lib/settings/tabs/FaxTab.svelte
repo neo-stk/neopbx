@@ -411,23 +411,21 @@
 				title={t('voicemail.srv_archive_title')}
 				consequence={t('voicemail.srv_hourly')}
 			>
-				<div class="archive-state">
-					{#if faxSaved?.archive.failed}
-						<FormStatus
-							tone="error"
-							message={t('voicemail.srv_archive_failed', { error: faxSaved.archive.last_error })}
-						/>
-					{/if}
-					{#if faxSaved?.archive.copies_not_removed}
-						<FormStatus
-							tone="error"
-							message={t('settings.fax.archive_copies_stay', {
-								count: faxSaved.archive.copies_not_removed,
-								error: faxSaved.archive.removal_error
-							})}
-						/>
-					{/if}
-				</div>
+				{#if faxSaved?.archive.failed}
+					<FormStatus
+						tone="error"
+						message={t('voicemail.srv_archive_failed', { error: faxSaved.archive.last_error })}
+					/>
+				{/if}
+				{#if faxSaved?.archive.copies_not_removed}
+					<FormStatus
+						tone="error"
+						message={t('settings.fax.archive_copies_stay', {
+							count: faxSaved.archive.copies_not_removed,
+							error: faxSaved.archive.removal_error
+						})}
+					/>
+				{/if}
 				<SettingRow
 					id="fax-archive-target"
 					label={t('voicemail.srv_archive_target')}
@@ -798,10 +796,6 @@
 {/if}
 
 <style>
-	/* In line with the text of the rows below */
-	.archive-state {
-		padding-inline: var(--space-3);
-	}
 	.note {
 		margin: 0;
 		color: var(--text-muted);
