@@ -56,22 +56,12 @@ func OwnOf(ctx context.Context, q store.Querier, accountID int64) (Own, error) {
 // None reports whether nothing is the person's own.
 func (o Own) None() bool { return len(o.Held) == 0 }
 
-// HasExtension reports whether the extension is or was the person's.
-func (o Own) HasExtension(id string) bool {
-	for _, h := range o.Held {
-		if idText(h.ExtensionID) == id {
-			return true
-		}
-	}
-	return false
-}
-
 // SQL is the condition that a row is the person's own: party says, for one
-// extension, whether it took part, and started and department are the row's
-// columns. In multi-company mode what is left of an extension they had
+// extension, whether it took part, started since when, and department is the
+// row's column. In multi-company mode what is left of an extension they had
 // counts only while they belong to the company it happened in. It holds for
 // no row when there is nothing.
-func (o Own) SQL(started, department string, party func(extensionID int64) (string, []any)) (string, []any) {
+func (o Own) SQL(started func(extensionID int64) string, department string, party func(extensionID int64) (string, []any)) (string, []any) {
 	var parts []string
 	var args []any
 	for _, h := range o.Held {
@@ -79,11 +69,11 @@ func (o Own) SQL(started, department string, party func(extensionID int64) (stri
 		cond = "(" + cond + ")"
 		args = append(args, a...)
 		if h.Since != nil {
-			cond += " AND " + started + " >= ?"
+			cond += " AND " + started(h.ExtensionID) + " >= ?"
 			args = append(args, store.TimeValue(*h.Since))
 		}
 		if h.Until != nil {
-			cond += " AND " + started + " < ? AND " + access.AccountInCompanySQL("?", department)
+			cond += " AND " + started(h.ExtensionID) + " < ? AND " + access.AccountInCompanySQL("?", department)
 			args = append(args, store.TimeValue(*h.Until), o.AccountID)
 		}
 		parts = append(parts, "("+cond+")")
@@ -94,18 +84,30 @@ func (o Own) SQL(started, department string, party func(extensionID int64) (stri
 	return "(" + strings.Join(parts, " OR ") + ")", args
 }
 
+func callStarted(int64) string { return "c.started_at" }
+
 // callSQL is SQL for calls c the person called from, was called at or
 // answered.
 func (o Own) callSQL() (string, []any) {
-	return o.SQL("c.started_at", "c.department_id", func(id int64) (string, []any) {
+	return o.SQL(callStarted, "c.department_id", func(id int64) (string, []any) {
 		x := idText(id)
 		return "c.from_extension_id = ? OR c.to_extension_id = ? OR c.answered_extension_id = ?", []any{x, x, x}
 	})
 }
 
+// RecordingJoinedSQL is when an extension joined the call of recording r, as
+// SQL. A recording may start in the middle of a call: it is of the person
+// who had the extension when it joined, not of the one who had it when the
+// recording started. extension is a number or a column as text. A recording
+// of no single call, or whose call is gone, counts from its own start.
+func RecordingJoinedSQL(extension string) string {
+	return `COALESCE((SELECT MAX(jl.started_at) FROM call_legs jl WHERE jl.call_id = r.call_id
+		AND jl.extension_id = CAST(` + extension + ` AS TEXT) AND jl.started_at <= r.started_at), r.started_at)`
+}
+
 // RecordingSQL is SQL for recordings r the person took part in.
 func (o Own) RecordingSQL() (string, []any) {
-	return o.SQL("r.started_at", "r.department_id", func(id int64) (string, []any) {
+	return o.SQL(func(id int64) string { return RecordingJoinedSQL(idText(id)) }, "r.department_id", func(id int64) (string, []any) {
 		return "EXISTS (SELECT 1 FROM recording_parties op WHERE op.recording_id = r.id AND op.extension_id = ?)", []any{id}
 	})
 }

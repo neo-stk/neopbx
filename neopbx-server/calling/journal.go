@@ -676,7 +676,7 @@ func callVisibility(scope, listen access.Scope, own Own) (string, []any) {
 		AND s.kind IN ('listen', 'whisper', 'barge')`
 	if !own.None() {
 		// The calls the person listened with are their own
-		by, a := own.SQL("c.started_at", "c.department_id", func(id int64) (string, []any) { return "c.from_extension_id = ?", []any{idText(id)} })
+		by, a := own.SQL(callStarted, "c.department_id", func(id int64) (string, []any) { return "c.from_extension_id = ?", []any{idText(id)} })
 		cond += ` AND NOT ` + by
 		args = append(args, a...)
 	}

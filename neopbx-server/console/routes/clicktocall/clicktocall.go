@@ -353,7 +353,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 	for _, c := range items {
 		rc := recentCall{ID: c.ID, Direction: "incoming", Number: c.FromNumber, Name: c.FromName, Outcome: c.Outcome,
 			StartedAt: c.StartedAt, TalkMS: c.TalkMS}
-		if own.HasExtension(c.FromExtensionID) {
+		if c.OwnExtensionID != "" && c.FromExtensionID == c.OwnExtensionID {
 			rc.Direction, rc.Number, rc.Name = "outgoing", c.ToNumber, c.ToName
 		}
 		out.Items = append(out.Items, rc)

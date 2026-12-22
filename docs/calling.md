@@ -810,7 +810,8 @@ in the transaction that changes the person; `calling.Own` makes the condition of
 extension goes to someone else, the previous person keeps their calls, also with another extension,
 without one, or once the extension is deleted, and the new person sees none of them: in the list, one by
 one, in click to call's list and in the export. Recordings (list, player, download, transcripts and
-their search) follow the same rule. The unseen missed calls and the caller lookup of the phone book look
+their search) are of whoever had the extension when it joined the recorded call, so one that starts after the
+extension changed hands in the middle of a call stays the previous person's. The unseen missed calls and the caller lookup of the phone book look
 at the extension the person has now, from when they got it (`extensions.account_since`). Voicemail boxes,
 fax boxes and chats belong to the account and never moved with the extension. In multi-company mode the
 calls of an extension a person had count only while they belong to the company the call was in. The
