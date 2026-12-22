@@ -378,7 +378,7 @@ func (r *Routing) mayBeAnothers(t Trunk) bool {
 		return true
 	}
 	for _, o := range r.Trunks {
-		if o.ID == t.ID || o.Bridge != nil || !t.sameProvider(o) {
+		if o.ID == t.ID || o.Bridge != nil || !t.sameProvider(o) && !slices.Contains(t.MayBeSame, o.ID) {
 			continue
 		}
 		for d := range o.Departments {

@@ -101,6 +101,32 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 			line("2", func(tr *Trunk) { tr.Servers = append(tr.Servers, "PROXY.example") })(r)
 		}, rings: "bob", line: "2"},
 
+		// The other company's line names the same server otherwise (#2728)
+		{name: "a number of another company, one provider under two names", on: "1", called: "04066969002", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.SameAs = []string{"2"} })(r)
+		}, rings: "bob", line: "2"},
+		{name: "a number nobody has, one provider under two names", on: "1", called: "03023125777", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.SameAs = []string{"2"} })(r)
+		}},
+		{name: "a number of another company, the names lead elsewhere now", on: "1", called: "04066969002", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
+		}},
+		{name: "the account of another company, the names lead elsewhere now", on: "1", called: "s", to: "account2", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
+		}},
+		{name: "a number nobody has, the names lead elsewhere now", on: "1", called: "03023125777", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
+		}},
+		{name: "a number of this line, the names lead elsewhere now", on: "1", called: "03023125001", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
+		}, rings: "alice"},
+
 		// This company's calls take the default
 		{name: "a number of another line of the same company", on: "1", called: "03023125301", rings: "alice"},
 		{name: "the main number of another line of the same company", on: "1", called: "03023125300", rings: "alice"},
