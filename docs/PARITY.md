@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 351 |
-| done | 129 |
+| planned | 349 |
+| done | 131 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
