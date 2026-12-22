@@ -1167,10 +1167,13 @@ type settingsOut struct {
 	Archive vm.ArchiveStatus `json:"archive"`
 }
 
-// archiveFailed stands for the archive's error for a reader without
+// archiveFailed and removalFailed stand for the errors for a reader without
 // backup.view from a system role: the error may name the target's path,
 // host or bucket, which only backup.view shows.
-const archiveFailed = "The last archive run failed."
+const (
+	archiveFailed = "The last archive run failed."
+	removalFailed = "Copies could not be removed."
+)
 
 func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set vm.Settings) {
 	st, err := vm.ReadArchiveStatus(r.Context(), h.d.Store, h.s.Now())
@@ -1180,6 +1183,9 @@ func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set vm
 	}
 	if st.Failed && !authn.Grants(r).HasSystem("backup.view") {
 		st.LastError = archiveFailed
+	}
+	if st.RemovalError != "" && !authn.Grants(r).HasSystem("backup.view") {
+		st.RemovalError = removalFailed
 	}
 	kit.OK(w, r, settingsOut{Settings: set, Archive: st})
 }

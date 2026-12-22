@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -63,6 +64,9 @@ func (s *Service) SetArchive(a Archive) {
 const (
 	keyArchiveRunAt = "voicemail.archive_last_run_at"
 	keyArchiveError = "voicemail.archive_last_error"
+	// keyRemovalError is why the last run could not remove every copy of a
+	// deleted message.
+	keyRemovalError = "voicemail.archive_removal_error"
 )
 
 // ArchiveStatus says how the last run of the archive went.
@@ -73,6 +77,11 @@ type ArchiveStatus struct {
 	LastError string `json:"last_error"`
 	// Waiting are the messages that are due and have no copy yet.
 	Waiting int `json:"waiting"`
+	// CopiesNotRemoved are the copies of deleted messages that the last run
+	// could not remove from their target, RemovalError why; 0 while all is
+	// well or the next run has yet to try.
+	CopiesNotRemoved int    `json:"copies_not_removed"`
+	RemovalError     string `json:"removal_error"`
 }
 
 // dueSQL picks the messages the archive takes that have no copy.
@@ -82,14 +91,15 @@ func (set Settings) archiveDue(now time.Time) any {
 	return store.TimeValue(now.Add(-time.Duration(set.ArchiveAfterDays) * 24 * time.Hour))
 }
 
-// ReadArchiveStatus reads the archive's state; the zero one while it is off.
+// ReadArchiveStatus reads the archive's state. While the archive is off
+// only the copies that are still to be removed count.
 func ReadArchiveStatus(ctx context.Context, q store.Querier, now time.Time) (ArchiveStatus, error) {
 	var st ArchiveStatus
 	set, err := LoadSettings(ctx, q)
-	if err != nil || set.ArchiveTargetID == "" {
+	if err != nil {
 		return st, err
 	}
-	rows, err := q.Query(ctx, `SELECT key, value FROM server_config WHERE key IN (?, ?)`, keyArchiveRunAt, keyArchiveError)
+	rows, err := q.Query(ctx, `SELECT key, value FROM server_config WHERE key IN (?, ?, ?)`, keyArchiveRunAt, keyArchiveError, keyRemovalError)
 	if err != nil {
 		return st, err
 	}
@@ -99,19 +109,46 @@ func ReadArchiveStatus(ctx context.Context, q store.Querier, now time.Time) (Arc
 		if err := rows.Scan(&k, &v); err != nil {
 			return st, err
 		}
-		if k == keyArchiveError {
+		switch {
+		case k == keyRemovalError:
+			st.RemovalError = v
+		case set.ArchiveTargetID == "":
+		case k == keyArchiveError:
 			st.LastError, st.Failed = v, v != ""
-		} else if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
-			at := httpx.TimeOf(t)
-			st.LastRunAt = &at
+		default:
+			if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+				at := httpx.TimeOf(t)
+				st.LastRunAt = &at
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return st, err
 	}
 	rows.Close()
+	if st.RemovalError != "" {
+		if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM voicemail_archive_removals`).Scan(&st.CopiesNotRemoved); err != nil {
+			return st, err
+		}
+		if st.CopiesNotRemoved == 0 {
+			// Its target was deleted, which keeps the files
+			st.RemovalError = ""
+		}
+	}
+	if set.ArchiveTargetID == "" {
+		return st, nil
+	}
 	err = q.QueryRow(ctx, `SELECT COUNT(*)`+dueSQL, set.archiveDue(now)).Scan(&st.Waiting)
 	return st, err
+}
+
+// errorText is an error as server_config keeps it.
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	r := []rune(err.Error())
+	return string(r[:min(len(r), 500)])
 }
 
 func (s *Service) openArchive(ctx context.Context, id int64) (target.Target, error) {
@@ -155,19 +192,12 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 	if ctx.Err() != nil {
 		return n, ctx.Err()
 	}
-	text := ""
-	if err != nil {
-		text = err.Error()
-		if r := []rune(text); len(r) > 500 {
-			text = string(r[:500])
-		}
-	}
 	now := s.o.Now()
 	if nerr := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		if err := store.PutConfig(ctx, tx, keyArchiveRunAt, now.UTC().Format(time.RFC3339Nano), now); err != nil {
 			return err
 		}
-		return store.PutConfig(ctx, tx, keyArchiveError, text, now)
+		return store.PutConfig(ctx, tx, keyArchiveError, errorText(err), now)
 	}); nerr != nil && err == nil {
 		err = nerr
 	}
@@ -179,10 +209,6 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 	if !ok {
 		return 0, ErrArchiveTarget
 	}
-	list, err := s.dueMessages(ctx, set)
-	if err != nil {
-		return 0, err
-	}
 	// Opened without a message to copy too, so a target that is gone shows
 	// before the first message needs it
 	t, err := s.openArchive(ctx, id)
@@ -191,29 +217,52 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 	}
 	defer t.Close()
 	copied, boxes, numbers := map[int64]int{}, []int64{}, map[int64]Box{}
-	n := 0
-	var failed error
-	for _, m := range list {
-		b, known := numbers[m.BoxID]
-		if !known {
-			if b, err = GetBox(ctx, s.o.DB, m.BoxID); err != nil {
-				continue // deleted a moment ago
-			}
-			numbers[m.BoxID] = b
-			boxes = append(boxes, m.BoxID)
-		}
-		did, err := s.archiveMessage(ctx, t, id, m, b.Number)
-		if ctx.Err() != nil {
-			return n, ctx.Err()
-		}
+	n, tried := 0, 0
+	var failed, missing error
+	for after := int64(0); tried < archiveBatch; {
+		list, err := s.dueMessages(ctx, set, after)
 		if err != nil {
-			failed = err
-			continue
+			return n, err
 		}
-		if did {
-			copied[m.BoxID]++
-			n++
+		if len(list) == 0 {
+			break
 		}
+		for _, m := range list {
+			after = m.ID
+			if tried == archiveBatch {
+				break
+			}
+			// Not a try: however many messages lost their recording, the
+			// others get their copy
+			if s.audioMissing(m) {
+				missing = fmt.Errorf("the recording of message %d is missing on the server", m.ID)
+				continue
+			}
+			b, known := numbers[m.BoxID]
+			if !known {
+				if b, err = GetBox(ctx, s.o.DB, m.BoxID); err != nil {
+					continue // deleted a moment ago
+				}
+				numbers[m.BoxID] = b
+				boxes = append(boxes, m.BoxID)
+			}
+			tried++
+			did, err := s.archiveMessage(ctx, t, id, m, b.Number)
+			if ctx.Err() != nil {
+				return n, ctx.Err()
+			}
+			if err != nil {
+				failed = err
+				continue
+			}
+			if did {
+				copied[m.BoxID]++
+				n++
+			}
+		}
+	}
+	if failed == nil {
+		failed = missing
 	}
 	for _, box := range boxes {
 		if copied[box] == 0 {
@@ -227,8 +276,8 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 	return n, failed
 }
 
-func (s *Service) dueMessages(ctx context.Context, set Settings) ([]Message, error) {
-	rows, err := s.o.DB.Query(ctx, `SELECT `+messageColumns+dueSQL+` ORDER BY m.id LIMIT ?`, set.archiveDue(s.o.Now()), archiveBatch)
+func (s *Service) dueMessages(ctx context.Context, set Settings, after int64) ([]Message, error) {
+	rows, err := s.o.DB.Query(ctx, `SELECT `+messageColumns+dueSQL+` AND m.id > ? ORDER BY m.id LIMIT ?`, set.archiveDue(s.o.Now()), after, archiveBatch)
 	if err != nil {
 		return nil, err
 	}
@@ -244,15 +293,27 @@ func (s *Service) dueMessages(ctx context.Context, set Settings) ([]Message, err
 	return list, rows.Err()
 }
 
+// audioMissing reports a message whose recording is gone. It is not while
+// the whole folder is, such as a drive that is not mounted: its messages
+// come back.
+func (s *Service) audioMissing(m Message) bool {
+	local, err := s.mediaPath(m.file)
+	if err != nil {
+		return false
+	}
+	if _, err := os.Stat(local); !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(s.o.MediaDir, Folder, "messages"))
+	return err == nil
+}
+
 // archiveMessage copies one message and notes where. A message deleted
 // while it was copied takes the copy with it.
 func (s *Service) archiveMessage(ctx context.Context, t target.Target, targetID int64, m Message, number string) (bool, error) {
 	local, err := s.mediaPath(m.file)
 	if err != nil {
 		return false, err
-	}
-	if _, err := os.Stat(local); errors.Is(err, os.ErrNotExist) {
-		return false, fmt.Errorf("the recording of message %d is missing on the server", m.ID)
 	}
 	name := archiveName(m, number)
 	if err := t.Put(ctx, name, local); err != nil {
@@ -283,75 +344,103 @@ func dropCopies(ctx context.Context, q store.Querier, cond string, args ...any) 
 	return err
 }
 
-// removeCopies removes the copies of deleted messages from their targets.
-// What fails stays noted for the next run, and a target that fails does not
-// keep the others back.
+// removeCopies removes the copies of deleted messages from their targets
+// and notes for the settings page why one stayed. What fails stays noted
+// for the next run, and a target that fails does not keep the others back.
 func (s *Service) removeCopies(ctx context.Context) error {
-	var targets []int64
+	failed, err := s.removeAllCopies(ctx)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err == nil {
+		err = failed
+	}
+	return errors.Join(err, store.PutConfig(ctx, s.o.DB, keyRemovalError, errorText(err), s.o.Now()))
+}
+
+func (s *Service) removeAllCopies(ctx context.Context) (failed, err error) {
 	rows, err := s.o.DB.Query(ctx, `SELECT DISTINCT target_id FROM voicemail_archive_removals ORDER BY target_id`)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	defer rows.Close()
+	var targets []int64
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
+			return nil, err
 		}
 		targets = append(targets, id)
 	}
-	rows.Close()
 	if err := rows.Err(); err != nil {
-		return err
+		return nil, err
 	}
-	var failed error
+	rows.Close()
 	for _, id := range targets {
 		if err := s.removeCopiesFrom(ctx, id); err != nil {
 			failed = err
 		}
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
 	}
-	return failed
+	return failed, nil
 }
 
-func (s *Service) removeCopiesFrom(ctx context.Context, targetID int64) error {
-	rows, err := s.o.DB.Query(ctx, `SELECT id, name FROM voicemail_archive_removals WHERE target_id = ? ORDER BY id LIMIT ?`, targetID, archiveBatch)
+type removal struct {
+	id   int64
+	name string
+}
+
+func (s *Service) removals(ctx context.Context, targetID, after int64) ([]removal, error) {
+	rows, err := s.o.DB.Query(ctx, `SELECT id, name FROM voicemail_archive_removals WHERE target_id = ? AND id > ? ORDER BY id LIMIT ?`,
+		targetID, after, archiveBatch)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	type removal struct {
-		id   int64
-		name string
-	}
+	defer rows.Close()
 	var list []removal
 	for rows.Next() {
 		var r removal
 		if err := rows.Scan(&r.id, &r.name); err != nil {
-			rows.Close()
-			return err
+			return nil, err
 		}
 		list = append(list, r)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
+	return list, rows.Err()
+}
+
+func (s *Service) removeCopiesFrom(ctx context.Context, targetID int64) error {
 	t, err := s.openArchive(ctx, targetID)
 	if err != nil {
 		return err
 	}
 	defer t.Close()
 	var failed error
-	for _, r := range list {
-		// A copy somebody removed on the target is gone, as it should be
-		if err := t.Delete(ctx, r.name); err != nil && !errors.Is(err, os.ErrNotExist) {
-			failed = err
-			continue
-		}
-		if _, err := s.o.DB.Exec(ctx, `DELETE FROM voicemail_archive_removals WHERE id = ?`, r.id); err != nil {
+	// Up to archiveBatch copies a run; the ones that stay do not count, so
+	// they never keep the others back
+	for after, n := int64(0), 0; n < archiveBatch; {
+		list, err := s.removals(ctx, targetID, after)
+		if err != nil {
 			return err
+		}
+		if len(list) == 0 {
+			break
+		}
+		for _, r := range list {
+			after = r.id
+			// A copy somebody removed on the target is gone, as it should be
+			if err := t.Delete(ctx, r.name); err != nil && !errors.Is(err, os.ErrNotExist) {
+				failed = err
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				continue
+			}
+			if _, err := s.o.DB.Exec(ctx, `DELETE FROM voicemail_archive_removals WHERE id = ?`, r.id); err != nil {
+				return err
+			}
+			n++
 		}
 	}
 	return failed
