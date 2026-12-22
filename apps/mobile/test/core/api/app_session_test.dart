@@ -334,6 +334,20 @@ class _StoppingFile implements File {
   void setLastModifiedSync(DateTime time) => _file.setLastModifiedSync(time);
 
   @override
+  RandomAccessFile openSync({FileMode mode = FileMode.read}) => _file.openSync(mode: mode);
+
+  @override
+  String readAsStringSync({Encoding encoding = utf8}) => _file.readAsStringSync(encoding: encoding);
+
+  @override
+  void writeAsStringSync(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) => _file.writeAsStringSync(contents, mode: mode, encoding: encoding, flush: flush);
+
+  @override
   Future<String> readAsString({Encoding encoding = utf8}) => _file.readAsString(encoding: encoding);
 
   @override
@@ -1338,6 +1352,87 @@ void main() {
       expect(most, 1);
     });
 
+    // Another process, as the system sees it: it holds the lock's files as
+    // the app does and renews nothing, as a suspended one, or says whether
+    // it could take them
+    Future<Process> otherProcess(String system, int number, String mode) async {
+      final script = File('${dir.path}${Platform.pathSeparator}other.dart')
+        ..writeAsStringSync("""
+import 'dart:io';
+void main(List<String> args) {
+  final alive = File('\${args[0]}.alive').openSync(mode: FileMode.append);
+  try {
+    alive.lockSync(FileLock.exclusive);
+  } on FileSystemException {
+    print('held');
+    return;
+  }
+  if (args[1] == 'hold') {
+    File('\${args[0]}.lock').writeAsStringSync('\$pid');
+    print('holds');
+    stdin.readLineSync();
+  } else {
+    print('free');
+  }
+}
+""");
+      final hash = sha256.convert(utf8.encode(system)).toString().substring(0, 24);
+      final bin =
+          '${Platform.environment['FLUTTER_ROOT']}/bin/cache/dart-sdk/bin/dart${Platform.isWindows ? '.exe' : ''}';
+      return Process.start(bin, [script.path, '${dir.path}${Platform.pathSeparator}refresh_$hash.$number', mode]);
+    }
+
+    Future<String> said(Process p) => p.stdout.transform(utf8.decoder).transform(const LineSplitter()).first;
+
+    test('when the other process is suspended, and takes over at once when it is gone (#2660)', () async {
+      final other = await otherProcess('sys-1', 1, 'hold');
+      addTearDown(other.kill);
+      expect(await said(other), 'holds');
+      final waiting = FileSessionRefreshLock(
+        () async => dir.path,
+        leaseDuration: const Duration(milliseconds: 100),
+        acquireTimeout: const Duration(seconds: 1),
+        clock: () => DateTime.now().add(const Duration(minutes: 5)),
+        oneProcess: false,
+      );
+      await expectLater(waiting.runExclusive('sys-1', () async {}), throwsA(isA<ApiException>()));
+
+      other.kill(ProcessSignal.sigkill);
+      await other.exitCode;
+      // The lease alone would say an hour
+      final next = FileSessionRefreshLock(
+        () async => dir.path,
+        leaseDuration: const Duration(hours: 1),
+        acquireTimeout: const Duration(seconds: 10),
+        oneProcess: false,
+      );
+      expect(await next.runExclusive('sys-1', () async => 'taken over'), 'taken over');
+    });
+
+    test('as another process sees while this one holds it (#2660)', () async {
+      await owner().runExclusive('sys-1', () async {
+        // A second holder in this process looks too, and gives nothing up
+        final second = owner(lease: const Duration(hours: 1)).runExclusive('sys-1', () async {});
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(await said(await otherProcess('sys-1', 1, 'try')), 'held');
+        unawaited(second);
+      });
+      await owner().runExclusive('sys-1', () async {});
+      expect(dir.listSync().where((f) => f.path.endsWith('.alive')), isEmpty);
+    });
+
+    test('and on iOS another process is gone (#2660)', () async {
+      final hash = sha256.convert(utf8.encode('sys-1')).toString().substring(0, 24);
+      File('${dir.path}${Platform.pathSeparator}refresh_$hash.1.lock').writeAsStringSync('${pid + 1}');
+      final lock = FileSessionRefreshLock(
+        () async => dir.path,
+        leaseDuration: const Duration(hours: 1),
+        acquireTimeout: const Duration(seconds: 1),
+        oneProcess: true,
+      );
+      expect(await lock.runExclusive('sys-1', () async => 'taken over'), 'taken over');
+    });
+
     test('when the clock jumps ahead', () async {
       final first = owner().runExclusive('sys-1', () => hold(const Duration(seconds: 1)));
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -1458,6 +1553,53 @@ void main() {
     expect(server.revoked, isFalse);
     expect(revokedA, isFalse);
     expect(revokedB, isFalse);
+  });
+
+  // Suspended between the look at the stored pair and the request while
+  // another one renews: the token it read is spent (#2660)
+  test('a renewal suspended after its look at the store looks again', () async {
+    var now = DateTime.utc(2026, 12, 7, 15, 0);
+    final server = await _AppSessionServer.start(() => now);
+    addTearDown(server.close);
+    final keys = MemoryInstallKeyStore();
+    await keys.ensureKey('key-1');
+    var shared = server.initialCredentials();
+    AppSignOutReason? signedOut;
+    final factory = HttpConnectionFactory(client: HttpClient.new);
+    ServerConnection connect(Future<AppSessionCredentials?> Function() read) => factory.connectApp(
+      systemId: 'sys-1',
+      address: server.address,
+      session: shared,
+      keyStore: keys,
+      readStored: read,
+      writeStored: (next) async {
+        shared = next;
+        return true;
+      },
+      onRevoked: (reason, _) async => signedOut = reason,
+      lock: MemorySessionRefreshLock(),
+      clock: () => now,
+    );
+    final other = connect(() async => shared);
+    var looks = 0;
+    final suspended = connect(() async {
+      final read = shared;
+      if (++looks == 3) {
+        now = now.add(const Duration(seconds: 40));
+        await other.caller.json('GET', '/api/me');
+      }
+      return read;
+    });
+    addTearDown(() {
+      other.close(force: true);
+      suspended.close(force: true);
+    });
+    now = now.add(const Duration(minutes: 11));
+    expect(await suspended.caller.json('GET', '/api/me'), {'id': '1', 'username': 'e2e_owner'});
+    expect(looks, greaterThan(3));
+    expect(server.refreshHits, 1);
+    expect(server.revoked, isFalse);
+    expect(signedOut, isNull);
   });
 
   test('permanent OS install key loss (key_not_found) triggers clean session revocation', () async {
