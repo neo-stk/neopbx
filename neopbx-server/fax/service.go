@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
@@ -170,6 +171,8 @@ type Service struct {
 	push atomic.Pointer[PushFunc]
 	// arrivedPush tells the browsers of a fax that arrived (push.go).
 	arrivedPush atomic.Pointer[PushFunc]
+	// archive is the backup part's targets (archive.go).
+	archive atomic.Pointer[copies.Targets]
 }
 
 type senderBox struct{ s Sender }
@@ -900,18 +903,10 @@ func (s *Service) sweep(ctx context.Context) {
 	}
 	set := s.Settings()
 	if set.RetentionDays > 0 {
-		cut := now.Add(-time.Duration(set.RetentionDays) * 24 * time.Hour)
-		old, err := folders(ctx, s.o.DB, `SELECT file FROM faxes WHERE created_at < ? AND status IN ('received', 'sent', 'failed', 'cancelled')`, store.TimeValue(cut))
-		if err == nil {
-			res, err := s.o.DB.Exec(ctx, `DELETE FROM faxes WHERE created_at < ? AND status IN ('received', 'sent', 'failed', 'cancelled')`, store.TimeValue(cut))
-			if err == nil {
-				for _, token := range old {
-					_ = s.removeFolder(token)
-				}
-				if n, _ := res.RowsAffected(); n > 0 {
-					logging.Logf("fax", "deleted %d faxes older than %d days", n, set.RetentionDays)
-				}
-			}
+		if n, err := s.expire(ctx, set, now); err != nil {
+			logging.Logf("fax", "WARN: retention: %v", err)
+		} else if n > 0 {
+			logging.Logf("fax", "deleted %d faxes older than %d days", n, set.RetentionDays)
 		}
 	}
 	if files, n, err := s.removeOrphanBoxes(ctx); err != nil {

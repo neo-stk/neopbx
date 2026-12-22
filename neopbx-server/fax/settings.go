@@ -67,6 +67,13 @@ type Settings struct {
 	ForwardAddresses int `json:"forward_addresses"`
 	// ForwardsPerHour is how many forwards a person makes in an hour.
 	ForwardsPerHour int `json:"forwards_per_hour"`
+	// ArchiveTargetID is the backup target faxes are copied to, "" for
+	// none, once they are ArchiveAfterDays old (0 at the next run).
+	// ArchiveKeep leaves the copies there when RetentionDays deletes the
+	// faxes; else they go with them.
+	ArchiveTargetID  string `json:"archive_target_id"`
+	ArchiveAfterDays int    `json:"archive_after_days"`
+	ArchiveKeep      bool   `json:"archive_keep"`
 }
 
 // The values of Forward: to any address, only to listed domains, never.
@@ -129,8 +136,14 @@ func (s Settings) Check() error {
 		s.Forward == ForwardDomains && len(s.ForwardDomainList) == 0,
 		len(s.ForwardDomainList) > MaxForwardDomains,
 		s.ForwardAddresses < 1, s.ForwardAddresses > 20,
-		s.ForwardsPerHour < 1, s.ForwardsPerHour > 1000:
+		s.ForwardsPerHour < 1, s.ForwardsPerHour > 1000,
+		s.ArchiveAfterDays < 0, s.ArchiveAfterDays > 3650:
 		return ErrSettingsInvalid
+	}
+	if s.ArchiveTargetID != "" {
+		if _, ok := parseID(s.ArchiveTargetID); !ok {
+			return ErrArchiveTarget
+		}
 	}
 	if BadForwardDomain(s.ForwardDomainList) != "" {
 		return ErrSettingsInvalid

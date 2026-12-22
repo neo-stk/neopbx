@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route, type WebSocketRoute } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { CONTROL, logConsole, phone, serveAdasProfile, shot, signIn, waitIdle } from './harness.ts';
+import { CONTROL, logConsole, openApp, phone, shot, signIn, waitIdle } from './harness.ts';
 
 /**
  * A door station (docs/doors.md) with the web caller in Chromium against
@@ -18,8 +18,6 @@ test.beforeEach(async ({ page }) => {
 	logConsole(page);
 	await waitIdle();
 	await signIn(page);
-	await serveAdasProfile(page);
-	await page.addInitScript(() => window.localStorage.setItem('neopbx_caller_first_run', 'done'));
 });
 
 test.afterEach(async () => {
@@ -97,11 +95,10 @@ async function serveDoor(page: Page): Promise<(type: string) => void> {
 
 test('the door rings with its camera, and Open the door sends its code to the station', async ({ page }) => {
 	const event = await serveDoor(page);
-	await page.goto('/phone');
+	await openApp(page, '7001');
 	const station = phone('door1');
 	const camera = page.getByRole('img', { name: 'Camera of Front door' });
 	const open = page.getByRole('button', { name: 'Open the door' });
-	await expect(page.getByRole('button', { name: '5', exact: true })).toBeVisible();
 
 	const call = await station.dial('201');
 	const answer = page.getByRole('button', { name: 'Answer', exact: true });

@@ -624,6 +624,9 @@ func DeleteBox(ctx context.Context, tx *store.Tx, id int64) ([]string, calling.R
 	if err := calling.Release(ctx, tx, NumberKind, id); err != nil {
 		return nil, rel, err
 	}
+	if err := archive.Drop(ctx, tx, time.Now(), `x.box_id = ?`, id); err != nil {
+		return nil, rel, err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM faxes WHERE box_id = ?`, id); err != nil {
 		return nil, rel, err
 	}
@@ -777,6 +780,9 @@ func DeleteFax(ctx context.Context, tx *store.Tx, id int64) (string, error) {
 	}
 	if f.Status == StatusSending || f.Status == StatusReceiving || f.Status == StatusConnecting {
 		return "", ErrBoxInUse
+	}
+	if err := archive.Drop(ctx, tx, time.Now(), `x.id = ?`, id); err != nil {
+		return "", err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM faxes WHERE id = ?`, id); err != nil {
 		return "", err

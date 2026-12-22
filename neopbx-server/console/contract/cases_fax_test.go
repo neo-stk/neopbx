@@ -81,8 +81,20 @@ func init() {
 			BadBody: "a value of detect_new_numbers that does not exist, which the server refuses",
 		},
 		contract.Case{
+			Name: "settings-archive-target-invalid", Method: "PATCH", Path: "/api/fax/settings",
+			Body: map[string]any{"archive_target_id": "999999999"}, Roles: contract.Roles("owner"),
+		},
+		contract.Case{
+			Name: "settings-archive-without-backup-view", Method: "PATCH", Path: "/api/fax/settings",
+			Body: map[string]any{"archive_target_id": "1"}, Roles: admin, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "settings-archive", Method: "PATCH", Path: "/api/fax/settings",
+			Body: map[string]any{"archive_after_days": 14, "archive_keep": true}, Roles: admin, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
 			Name: "settings-back", Method: "PATCH", Path: "/api/fax/settings",
-			Body: map[string]any{"retry_minutes": 5, "cover_template": "", "detect_new_numbers": "all"}, Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"retry_minutes": 5, "cover_template": "", "detect_new_numbers": "all", "archive_after_days": 0, "archive_keep": false}, Roles: admin, Headers: bearer, NoCookies: true,
 		},
 		// Mail to fax: the settings with the token (no step-up reaches the
 		// groups after this one), a check while no mailbox is stored, a

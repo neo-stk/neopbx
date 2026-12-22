@@ -376,6 +376,42 @@ test.describe('fax as the owner', () => {
 			await save({ forward: 'any', forward_addresses: 5 });
 		});
 
+		test('faxes are archived to a backup target', async ({ page }) => {
+			await open(page, '/settings?tab=fax', 'Settings');
+			const archive = page.locator('#fax-archive');
+			const target = archive.getByLabel('Archive to');
+			await expect(target).toHaveValue('');
+			await expect(archive.getByLabel('Archive after (days)')).toBeHidden();
+			await target.selectOption({ index: 1 });
+			await archive.getByLabel('Archive after (days)').fill('7');
+			await archive.getByRole('checkbox', { name: 'Keep the copies when faxes get too old' }).check();
+			const save = async () => {
+				const sent = nextRequest(page, 'PATCH', /^\/api\/fax\/settings$/);
+				const saved = page.waitForResponse(
+					(r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/fax/settings') && r.ok()
+				);
+				await page.getByRole('button', { name: /^Save/ }).click();
+				const ask = dialog(page, 'Confirm it is you');
+				await Promise.race([saved, ask.waitFor()]);
+				if (await ask.isVisible()) await stepUp(page, e2ePassword());
+				await saved;
+				return bodyOf(await sent);
+			};
+			expect(await save()).toEqual({
+				archive_target_id: expect.stringMatching(/^\d+$/),
+				archive_after_days: 7,
+				archive_keep: true
+			});
+			await page.reload();
+			await expect(target).not.toHaveValue('');
+			await expect(archive.getByLabel('Archive after (days)')).toHaveValue('7');
+			await expectNoAxeViolations(page);
+			// Back to no archive, as the other tests expect
+			await target.selectOption('');
+			expect(await save()).toEqual({ archive_target_id: '' });
+			await expect(archive.getByLabel('Archive after (days)')).toBeHidden();
+		});
+
 		test('mail to fax saves its own settings and never shows the password', async ({ page }) => {
 			await open(page, '/settings?tab=fax', 'Settings');
 			await openMore(page, 'Mail to fax');
