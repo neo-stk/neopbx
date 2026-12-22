@@ -49,7 +49,6 @@ type Hub struct {
 	calls     map[string]Call
 	devices   map[string]Device // by device id
 	trunks    map[string]Trunk
-	presence  map[string]Presence
 	connected *bool
 	// seeds are the trunks that existed when the server started, with
 	// their last change in the event log (SeedTrunks); each is used once.
@@ -73,7 +72,7 @@ func NewHub(o Options) *Hub {
 	}
 	return &Hub{
 		bus: o.Bus, look: o.Lookup, now: o.Now, in: make(chan func(), QueueSize),
-		calls: map[string]Call{}, devices: map[string]Device{}, trunks: map[string]Trunk{}, presence: map[string]Presence{},
+		calls: map[string]Call{}, devices: map[string]Device{}, trunks: map[string]Trunk{},
 	}
 }
 
@@ -295,13 +294,6 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 			h.trunkCalls(ctx, c.TrunkID)
 		}
 	}
-	exts := c.Extensions()
-	if had {
-		exts = append(exts, before.Extensions()...)
-	}
-	for _, x := range exts {
-		h.presenceOf(ctx, x)
-	}
 }
 
 // fillAnswered names the extension that answered: the engine knows only
@@ -348,7 +340,6 @@ func (h *Hub) device(resource string, online bool) {
 	}
 	h.publish(&Message{Type: TypeDevice, Device: &d,
 		Audience: Audience{Permission: "device.view", Department: parseID(u.DepartmentID), Extensions: []string{dev.ExtensionID}}})
-	h.presenceOf(ctx, dev.ExtensionID)
 }
 
 func (h *Hub) trunk(resource string, reg Registration) {
@@ -483,69 +474,11 @@ func sameTrunk(a, b Trunk) bool {
 	return a.Reachable == nil || *a.Reachable == *b.Reachable
 }
 
-// presenceOf works an extension's presence out again and publishes it
-// when it changed.
-func (h *Hub) presenceOf(ctx context.Context, ext string) {
-	if ext == "" {
-		return
-	}
-	p := Presence{ID: ext}
-	if h.look != nil {
-		if u, err := h.look.Extension(ctx, ext); err == nil {
-			p.Extension, p.DepartmentID = u.Number, u.DepartmentID
-		}
-	}
-	h.mu.Lock()
-	for _, d := range h.devices {
-		if d.ExtensionID == ext && d.Registered {
-			p.RegisteredDevices++
-		}
-	}
-	ringing, talking, held := false, false, false
-	for _, c := range h.calls {
-		switch {
-		case c.OnCall(ext):
-			// Calling out counts as busy from the first moment; whoever
-			// handed the call on is no longer on it.
-			p.Calls++
-			if c.OnHold {
-				held = true
-			} else {
-				talking = true
-			}
-		case c.RingsFor(ext):
-			p.Calls++
-			ringing = true
-		}
-	}
-	switch {
-	case talking:
-		p.State = PresenceOnCall
-	case held:
-		p.State = PresenceOnHold
-	case ringing:
-		p.State = PresenceRinging
-	case p.RegisteredDevices > 0 || p.Calls > 0:
-		p.State = PresenceIdle
-	default:
-		p.State = PresenceOffline
-	}
-	before, had := h.presence[ext]
-	h.presence[ext] = p
-	h.mu.Unlock()
-	if (had && before == p) || (!had && p.State == PresenceOffline) {
-		return
-	}
-	h.publish(&Message{Type: TypePresence, Extension: &p,
-		Audience: Audience{Permission: "presence.view", Department: parseID(p.DepartmentID), Extensions: []string{ext}}})
-}
-
 // State is the live state at one moment.
 type State struct {
 	Calls     []Call
 	Devices   []Device
 	Trunks    []Trunk
-	Presence  []Presence
 	Connected *bool
 }
 
@@ -565,9 +498,6 @@ func (h *Hub) Snapshot() State {
 	for _, t := range h.trunks {
 		s.Trunks = append(s.Trunks, t)
 	}
-	for _, p := range h.presence {
-		s.Presence = append(s.Presence, p)
-	}
 	if h.connected != nil {
 		up := *h.connected
 		s.Connected = &up
@@ -576,7 +506,6 @@ func (h *Hub) Snapshot() State {
 	sort.Slice(s.Calls, func(i, j int) bool { return s.Calls[i].ID < s.Calls[j].ID })
 	sort.Slice(s.Devices, func(i, j int) bool { return s.Devices[i].ID < s.Devices[j].ID })
 	sort.Slice(s.Trunks, func(i, j int) bool { return s.Trunks[i].ID < s.Trunks[j].ID })
-	sort.Slice(s.Presence, func(i, j int) bool { return s.Presence[i].ID < s.Presence[j].ID })
 	return s
 }
 

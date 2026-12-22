@@ -86528,7 +86528,8 @@
       },
       "LivePresence": {
         "type": "object",
-        "required": ["id", "extension", "department_id", "state", "registered_devices", "calls"],
+        "description": "What an extension does and its status, as extension.presence sends it.",
+        "required": ["id", "extension", "department_id", "state", "ringing", "status", "status_message", "registered_devices", "calls"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
@@ -86538,6 +86539,9 @@
             "type": "string",
             "enum": ["offline", "idle", "ringing", "on_call", "on_hold"]
           },
+          "ringing": { "type": "boolean", "description": "A call rings at the extension now, also during another call." },
+          "status": { "type": "string", "description": "available, away, dnd, or the name of another status the person set." },
+          "status_message": { "type": "string" },
           "registered_devices": { "type": "integer", "minimum": 0 },
           "calls": { "type": "integer", "minimum": 0 }
         }

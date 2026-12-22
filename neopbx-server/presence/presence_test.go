@@ -3,6 +3,7 @@ package presence
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
@@ -291,7 +293,7 @@ func TestTheServicePushesDoNotDisturbAndAwayToAsterisk(t *testing.T) {
 	db := storetest.Migrated(t)
 	o := newOffice(t, db)
 	bus := events.NewBus()
-	sub := bus.Subscribe(TypeChanged)
+	sub := bus.Subscribe(live.BusType)
 	defer bus.Unsubscribe(sub)
 	st := statuses{o.ben: {State: StatusDND}, o.mira: {State: "lunch", Message: "Back at one"}}
 	s := New(Options{DB: db, Bus: bus, Statuses: st})
@@ -321,13 +323,8 @@ func TestTheServicePushesDoNotDisturbAndAwayToAsterisk(t *testing.T) {
 	if got := l.port.DeviceState("ext-200"); got != asterisk.DeviceUnavailable {
 		t.Errorf("after do not disturb 200 has the state %q", got)
 	}
-	select {
-	case ev := <-sub.Ch:
-		if ev.Data["number"] != "200" || ev.Data["status"] != StatusAvailable || ev.Data["line"] != LineIdle {
-			t.Errorf("event %+v", ev)
-		}
-	default:
-		t.Error("no presence_changed event")
+	if ev := presenceEvents(t, sub); len(ev) != 1 || ev[0].Extension != "200" || ev[0].Status != StatusAvailable || ev[0].State != live.PresenceIdle {
+		t.Errorf("events %+v", ev)
 	}
 }
 
@@ -337,12 +334,13 @@ func TestEntriesFollowTheCallsAndTheRegistrations(t *testing.T) {
 	w := o.world()
 	dev := func(x int64) string { return strconv.FormatInt(o.dev[x], 10) }
 	ext := func(x int64) string { return strconv.FormatInt(x, 10) }
-	online := map[string]bool{"dev-" + dev(o.ben): true, "dev-" + dev(o.mira): true, "dev-" + dev(o.x400): true}
+	online := map[int64]int{o.ben: 1, o.mira: 1, o.x400: 1}
 	calls := []engine.CallSnapshot{
 		// 400 calls Ben, Ben's phone rings.
-		{ID: "c1", State: engine.CallRinging, From: engine.Party{ExtensionID: ext(o.x400)}, Ringing: []string{dev(o.ben)}},
+		{ID: "c1", State: engine.CallRinging, From: engine.Party{ExtensionID: ext(o.x400)}, Ringing: []string{dev(o.ben)}, RingingForIDs: []string{ext(o.ben)}},
 		// Mira talks to someone outside and holds the call.
-		{ID: "c2", State: engine.CallTalking, From: engine.Party{ExtensionID: ext(o.mira)}, AnsweredBy: &engine.Party{TrunkID: "1"}, Held: true, HeldBy: &engine.Party{ExtensionID: ext(o.mira), DeviceID: dev(o.mira)}},
+		{ID: "c2", State: engine.CallTalking, From: engine.Party{ExtensionID: ext(o.mira)}, AnsweredBy: &engine.Party{TrunkID: "1"},
+			Parties: []engine.Party{{ExtensionID: ext(o.mira)}, {TrunkID: "1"}}, Held: true, HeldBy: &engine.Party{ExtensionID: ext(o.mira), DeviceID: dev(o.mira)}},
 	}
 	got := map[string]Entry{}
 	for _, e := range entries(w, nil, calls, online, nil) {
@@ -358,7 +356,8 @@ func TestEntriesFollowTheCallsAndTheRegistrations(t *testing.T) {
 	check("400", LineCalling, false)
 	check("300", LineOnHold, false)
 	check("201", LineOffline, false)
-	calls[0].State, calls[0].Ringing, calls[0].AnsweredBy = engine.CallTalking, nil, &engine.Party{ExtensionID: ext(o.ben)}
+	calls[0].State, calls[0].Ringing, calls[0].RingingForIDs, calls[0].AnsweredBy = engine.CallTalking, nil, nil, &engine.Party{ExtensionID: ext(o.ben)}
+	calls[0].Parties = []engine.Party{calls[0].From, *calls[0].AnsweredBy}
 	calls[1].Held, calls[1].HeldBy = false, nil
 	got = map[string]Entry{}
 	for _, e := range entries(w, nil, calls, online, nil) {
@@ -367,6 +366,20 @@ func TestEntriesFollowTheCallsAndTheRegistrations(t *testing.T) {
 	check("200", LineInCall, false)
 	check("400", LineInCall, false)
 	check("300", LineInCall, false)
+
+	// Ben hands the call on to 201, whose phone rings: Ben is off it, 400
+	// stays on the line (decision P144).
+	calls[0].State, calls[0].Parties, calls[0].OnCallIDs, calls[0].RingingForIDs = engine.CallRinging, nil, []string{ext(o.x400)}, []string{ext(o.ada)}
+	got = map[string]Entry{}
+	for _, e := range entries(w, nil, calls, online, nil) {
+		got[e.Number] = e
+	}
+	check("200", LineIdle, false)
+	check("201", LineRinging, true)
+	check("400", LineCalling, false)
+	if got["201"].Calls != 1 || got["200"].Calls != 0 || got["400"].Calls != 1 {
+		t.Errorf("calls: 201 %d, 200 %d, 400 %d", got["201"].Calls, got["200"].Calls, got["400"].Calls)
+	}
 
 	// A fax Mira sends is a call of her extension, dialling and then
 	// sending, but no phone of hers is in it: her line stays idle (#1523)
@@ -383,6 +396,96 @@ func TestEntriesFollowTheCallsAndTheRegistrations(t *testing.T) {
 		}
 		check("300", LineIdle, false)
 	}
+}
+
+// presenceEvents takes the extension.presence messages published so far.
+func presenceEvents(t *testing.T, sub *events.Subscriber) []live.Presence {
+	t.Helper()
+	var out []live.Presence
+	for {
+		select {
+		case ev := <-sub.Ch:
+			if m := ev.Payload.(*live.Message); m.Type == live.TypePresence {
+				out = append(out, *m.Extension)
+			}
+		default:
+			return out
+		}
+	}
+}
+
+// The live events say what the API and the lamps say, because the service
+// makes all three: a phone that holds, a status, a shared phone someone
+// logs in at, a new connection to Asterisk during a call, and an extension
+// that is switched off (#429).
+func TestTheLiveEventsComeFromTheServicesOneReckoning(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		o := newOffice(t, db)
+		bus := events.NewBus()
+		sub := bus.SubscribeBuffered(live.BusType, 100)
+		defer bus.Unsubscribe(sub)
+		text := func(id int64) string { return strconv.FormatInt(id, 10) }
+		st, loggedIn := statuses{}, map[string]string{}
+		s := New(Options{DB: db, Bus: bus, Statuses: st, LoggedIn: func(_ context.Context, dev string) string { return loggedIn[dev] }})
+		l := &link{port: fake.New(clock.NewManual(time.Now()), fake.Options{}),
+			online: map[string]bool{"dev-" + text(o.dev[o.ben]): true, "dev-" + text(o.dev[o.mira]): true, "dev-" + text(o.dev[o.x400]): true}}
+		s.Attach(l)
+		s.step(o.ctx)
+		if ev := presenceEvents(t, sub); len(ev) != 0 {
+			t.Fatalf("the first reading is no change: %+v", ev)
+		}
+		step := func(what string, want map[string]string) {
+			t.Helper()
+			s.step(o.ctx)
+			got := map[string]string{}
+			for _, p := range presenceEvents(t, sub) {
+				got[p.Extension] = p.State + " " + p.Status
+			}
+			if !maps.Equal(got, want) {
+				t.Errorf("%s: events %v, want %v", what, got, want)
+			}
+			all, err := s.Entries(o.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range all {
+				if w, ok := want[e.Number]; ok && e.Live().State+" "+e.Status != w {
+					t.Errorf("%s: the API says %s is %s %s, the event %s", what, e.Number, e.Live().State, e.Status, w)
+				}
+				if got := s.LiveState(text(e.ExtensionID)); got != e.Live().State {
+					t.Errorf("%s: a call flow reads %s as %s, the API %s", what, e.Number, got, e.Live().State)
+				}
+			}
+		}
+		// Mira talks to Ben, and her phone holds the call: she holds, he hears music.
+		call := engine.CallSnapshot{ID: "c1", State: engine.CallTalking, From: engine.Party{ExtensionID: text(o.mira)}, AnsweredBy: &engine.Party{ExtensionID: text(o.ben)}}
+		call.Parties = []engine.Party{call.From, *call.AnsweredBy}
+		s.Publish(engine.LiveEvent{Type: engine.LiveCallAnswered, Call: &call})
+		step("answered", map[string]string{"200": "on_call available", "300": "on_call available"})
+		held := call
+		held.Held, held.HeldBy = true, &engine.Party{ExtensionID: text(o.mira)}
+		s.Publish(engine.LiveEvent{Type: engine.LiveCallHeld, Call: &held})
+		step("held", map[string]string{"300": "on_hold available"})
+		// The connection to Asterisk comes back and the call goes on.
+		s.Observe(asterisk.ConnectionRestored{})
+		step("reconnected", map[string]string{})
+		st[o.mira] = Status{State: StatusAway, Message: "Lunch"}
+		s.StatusChanged()
+		step("a status", map[string]string{"300": "on_hold away"})
+		ended := held
+		ended.State = engine.CallEnded
+		s.Publish(engine.LiveEvent{Type: engine.LiveCallEnded, Call: &ended})
+		step("ended", map[string]string{"200": "idle available", "300": "idle away"})
+		// Ada logs in at 400's phone.
+		loggedIn[text(o.dev[o.x400])] = text(o.ada)
+		step("a login at a shared phone", map[string]string{"201": "idle available", "400": "offline available"})
+		o.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(o.ctx, `UPDATE extensions SET enabled = 0 WHERE id = ?`, o.ben)
+			return err
+		})
+		s.Invalidate()
+		step("switched off", map[string]string{"200": "offline available"})
+	})
 }
 
 func TestSetMessagesSetsTheMailboxOfTheExtension(t *testing.T) {

@@ -39,14 +39,12 @@
    "roles": [
     "user",
     "receptionist",
-    "group_admin",
-    "manager",
-    "system_admin",
-    "owner"
+    "group_admin"
    ],
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -58,6 +56,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -68,7 +67,691 @@
       "calls": [],
       "connected": false,
       "devices": [],
-      "extensions": []
+      "extensions": [
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "200",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "201",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "202",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "away",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "203",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "custom_2",
+        "status_message": "At a customer in Potsdam"
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "210",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "212",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "290",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "300",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "dnd",
+        "status_message": "In the quarterly review"
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "301",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "302",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "310",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "400",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "500",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       }
+      ]
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "calls": [],
+      "connected": false,
+      "devices": [],
+      "extensions": [
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "200",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "201",
+        "id": "{seeded}",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "202",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "away",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "203",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "custom_2",
+        "status_message": "At a customer in Potsdam"
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "210",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "212",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "290",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "300",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "dnd",
+        "status_message": "In the quarterly review"
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "301",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "302",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "310",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "400",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "500",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       }
+      ]
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "calls": [],
+      "connected": false,
+      "devices": [],
+      "extensions": [
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "200",
+        "id": "{seeded}",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "201",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "202",
+        "id": "{rp}",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "away",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "203",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "custom_2",
+        "status_message": "At a customer in Potsdam"
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "210",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "212",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "290",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "300",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "dnd",
+        "status_message": "In the quarterly review"
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "301",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "302",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "310",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{rp}",
+        "extension": "400",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "500",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       }
+      ]
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "calls": [],
+      "connected": false,
+      "devices": [],
+      "extensions": [
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "200",
+        "id": "{seeded}",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "201",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "202",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "away",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "203",
+        "id": "{rp}",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "custom_2",
+        "status_message": "At a customer in Potsdam"
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "210",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "212",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{seeded}",
+        "extension": "290",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "300",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "dnd",
+        "status_message": "In the quarterly review"
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "301",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "302",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "310",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "<id>",
+        "extension": "400",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       },
+       {
+        "calls": 0,
+        "department_id": "{rp}",
+        "extension": "500",
+        "id": "<id>",
+        "registered_devices": 0,
+        "ringing": false,
+        "state": "offline",
+        "status": "available",
+        "status_message": ""
+       }
+      ]
      },
      "success": true
     }

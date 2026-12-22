@@ -152,7 +152,7 @@ var Catalogue = []EventType{
 		return live.Trunk{ID: "1", Name: "Main line", State: live.TrunkUp, Registration: "Registered", Reachable: &yes, Since: &since, CallsUp: 2}
 	}},
 	{TypePresence, groupPresence, true, func() any {
-		return live.Presence{ID: "6", Extension: "301", DepartmentID: "2", State: live.PresenceOnCall, RegisteredDevices: 1, Calls: 1}
+		return live.Presence{ID: "6", Extension: "301", DepartmentID: "2", State: live.PresenceOnCall, Status: "available", RegisteredDevices: 1, Calls: 1}
 	}},
 	{TypeLink, groupSystem, true, func() any { return live.LinkState{Connected: false} }},
 	{TypeQueueChanged, groupQueues, true, func() any {

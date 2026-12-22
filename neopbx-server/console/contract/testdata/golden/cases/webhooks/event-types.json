@@ -697,7 +697,10 @@
          "extension": "301",
          "id": "<id>",
          "registered_devices": 1,
-         "state": "on_call"
+         "ringing": false,
+         "state": "on_call",
+         "status": "available",
+         "status_message": ""
         },
         "group": "presence",
         "subscribable": true,

@@ -78,6 +78,7 @@
 		longestWaitSeconds,
 		partyLabel,
 		partyNumber,
+		lineInUse,
 		personPresenceKind,
 		secondsLeft,
 		secondsSince,
@@ -408,7 +409,7 @@
 	}
 
 	function agentStatusWord(a: SupervisorLivePerson): string {
-		if (a.calls.length > 0 || a.line === 'on_call' || a.line === 'on_hold' || a.line === 'ringing') {
+		if (lineInUse(a)) {
 			return t('supervisor.live_agent_on_call');
 		}
 		if (a.line === 'offline') return t('supervisor.live_agent_offline');

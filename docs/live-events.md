@@ -18,9 +18,12 @@ Asterisk --ARI--> call engine --live events--> live.Hub --bus "live"--> livepush
 - The link to Asterisk (`pbx`) passes on each device's registration (ARI's endpoint events, and
   every device's state after a connect) and each trunk's registration (the poll of
   `pjsip show registrations` every 15 seconds) and reachability (the trunk endpoint's events).
-- `live.Hub` keeps the current state, works out each extension's presence from the calls and the
-  registrations, and publishes every change on the event bus as a `live.Message` (bus type
-  `live`). It publishes only what changed: the same registration twice is one message.
+- `live.Hub` keeps the current state of calls, devices and trunks and publishes every change on the
+  event bus as a `live.Message` (bus type `live`). It publishes only what changed: the same
+  registration twice is one message.
+- `presence.Service` works out what each extension does, for the presence API, the lamps of desk
+  phones, call flows and `extension.presence` alike ([presence.md](presence.md)), and publishes each
+  change as a `live.Message` too.
 - `console/livepush` sends each message to the sockets whose account may see it.
 
 ## The socket
@@ -188,20 +191,25 @@ line's state in words again on `trunk.state` ([lines.md](lines.md)). Webhooks he
 ### extension
 
 ```json
-{"type": "extension.presence", "at": "…", "extension": {"id": "6", "extension": "301", "department_id": "2", "state": "on_call", "registered_devices": 1, "calls": 1}}
+{"type": "extension.presence", "at": "…", "extension": {"id": "6", "extension": "301", "department_id": "2", "state": "on_call", "ringing": false, "status": "available", "status_message": "", "registered_devices": 1, "calls": 1}}
 ```
 
-`state` is what the engine knows:
+The presence service sends it when the line, the status, the calls or the registered devices of an
+extension change. `state` is the `line` of `GET /api/presence` in these words:
 
 | State | When |
 |---|---|
 | `offline` | none of the extension's devices is registered and it has no call |
 | `idle` | a device is registered and there is no call |
-| `ringing` | a call for the extension rings |
-| `on_call` | the extension calls out or talks |
-| `on_hold` | its only calls are held |
+| `ringing` | a call rings at the extension |
+| `on_call` | the extension calls out (`calling`) or talks (`in_call`), also while the other side holds the call |
+| `on_hold` | the extension holds its only call |
 
-Statuses people set (away, do not disturb) are sent separately as `extension.status` and do not change these line states.
+`ringing` is true while a call rings there, also during another call. `status` is the status the
+person set (`available`, `away`, `dnd`, `custom_1`, `custom_2`) and `status_message` its text; they do
+not change `state`. `extension.status` says the same change with its end (`until`). `calls` counts the
+calls the extension is on or that ring there; a fax is none. An extension that is switched off or
+deleted is sent once more as `offline`.
 
 ### status
 
