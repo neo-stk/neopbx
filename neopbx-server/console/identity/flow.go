@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -83,27 +84,47 @@ func (s *Service) OIDCConfig(p Provider) (oidc.Config, error) {
 	}, nil
 }
 
-// Client is the provider's client, from discovery kept for clientLife.
+// Client is the provider's client, from discovery kept for clientLife. A
+// provider that did not answer is asked again after clientRetry.
 func (s *Service) Client(ctx context.Context, p Provider) (*oidc.Client, error) {
 	updated := p.UpdatedAt.Format(time.RFC3339Nano)
+	if c, ok := s.cached(p.ID, updated); ok {
+		return c.client, c.err
+	}
 	s.mu.Lock()
-	c, ok := s.clients[p.ID]
+	reading := s.reading[p.ID]
+	if reading == nil {
+		reading = &sync.Mutex{}
+		s.reading[p.ID] = reading
+	}
 	s.mu.Unlock()
-	if ok && c.updated == updated && s.now().Sub(c.at) < clientLife {
-		return c.client, nil
+	reading.Lock()
+	defer reading.Unlock()
+	if c, ok := s.cached(p.ID, updated); ok {
+		return c.client, c.err
 	}
 	cfg, err := s.OIDCConfig(p)
 	if err != nil {
 		return nil, err
 	}
-	client, err := oidc.New(ctx, cfg, HTTPClient(p.AllowedNetworks), s.now)
-	if err != nil {
-		return nil, err
-	}
+	// The answer is for everybody, so a caller who hangs up does not end it
+	client, err := oidc.New(context.WithoutCancel(ctx), cfg, HTTPClient(p.AllowedNetworks), s.now)
 	s.mu.Lock()
-	s.clients[p.ID] = cachedClient{updated: updated, client: client, at: s.now()}
+	s.clients[p.ID] = cachedClient{updated: updated, client: client, err: err, at: s.now()}
 	s.mu.Unlock()
-	return client, nil
+	return client, err
+}
+
+// cached is the provider's client, or its failure, while it still counts.
+func (s *Service) cached(id int64, updated string) (cachedClient, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.clients[id]
+	life := clientLife
+	if c.err != nil {
+		life = clientRetry
+	}
+	return c, ok && c.updated == updated && s.now().Sub(c.at) < life
 }
 
 // StartRequest is the start of a sign-in.

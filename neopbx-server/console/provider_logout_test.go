@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -352,5 +355,54 @@ func TestTheServerAsksTheProviderWhetherAPersonMaySignIn(t *testing.T) {
 		if rows() != 0 {
 			t.Errorf("%d refresh tokens after it was switched off", rows())
 		}
+	})
+}
+
+// While a provider's discovery cannot be read, logout tokens answer 503
+// and make the server ask it again every few seconds at most.
+func TestLogoutTokensAskAProviderThatIsDownOnce(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		var asked atomic.Int64
+		var down atomic.Bool
+		to, err := url.Parse(p.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pass := httputil.NewSingleHostReverseProxy(to)
+		front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			asked.Add(1)
+			if down.Load() {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			pass.ServeHTTP(w, r)
+		}))
+		t.Cleanup(front.Close)
+		p.URL = front.URL
+		id := addProvider(t, owner, p, nil)
+		down.Store(true)
+		s.clock.Add(2 * time.Hour)
+		asked.Store(0)
+		var wg sync.WaitGroup
+		for range 20 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if a := logoutAtProvider(t, s, id, p.LogoutToken(mira.Subject, "", nil, ""), "192.0.2.90"); a.status != 503 {
+					t.Errorf("a logout while the provider is down: %d %s", a.status, a.raw)
+				}
+			}()
+		}
+		wg.Wait()
+		if n := asked.Load(); n > 1 {
+			t.Errorf("20 logout tokens made %d requests to the provider", n)
+		}
+		down.Store(false)
+		s.clock.Add(10 * time.Second)
+		logoutAtProvider(t, s, id, p.LogoutToken(mira.Subject, "", nil, ""), "192.0.2.90").want(t, 200, "the provider is up again")
 	})
 }

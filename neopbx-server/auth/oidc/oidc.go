@@ -175,18 +175,26 @@ func getJSON(ctx context.Context, client *http.Client, u, bearer string, v any) 
 // Client signs people in through one provider. It is safe for concurrent
 // use; console/identity keeps one per provider and setting.
 type Client struct {
-	cfg    Config
-	meta   Metadata
-	http   *http.Client
-	now    func() time.Time
-	mu     sync.Mutex
-	keys   *jose.JSONWebKeySet
-	keysAt time.Time
+	cfg  Config
+	meta Metadata
+	http *http.Client
+	now  func() time.Time
+	mu   sync.Mutex
+	keys *jose.JSONWebKeySet
+	// keysAt is when the keys were last asked for, and keysErr why that
+	// failed, nil when it did not
+	keysAt  time.Time
+	keysErr error
 }
 
 // keyRefresh is how often the keys are read again at most when a token
-// names a key the client does not know.
-const keyRefresh = time.Minute
+// names a key the client does not know, and keyRetry after a read that
+// failed. Anyone can send a logout token, so what it says never makes the
+// server ask the provider more often.
+const (
+	keyRefresh = time.Minute
+	keyRetry   = 5 * time.Second
+)
 
 // New makes a client: discovery unless every endpoint it needs was typed,
 // then the endpoints typed win. now is the clock of the token checks.
@@ -465,13 +473,20 @@ func (c *Client) Verify(ctx context.Context, raw, nonce string, maxAge time.Dura
 }
 
 // signedClaims reads the claims of a token one key of the provider signed.
-func (c *Client) signedClaims(ctx context.Context, raw string) (map[string]any, error) {
+// With types, a token that names its type (typ) must name one of them.
+func (c *Client) signedClaims(ctx context.Context, raw string, types ...string) (map[string]any, error) {
 	jws, err := jose.ParseSigned(raw, SigningAlgorithms)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrToken, err)
 	}
 	if len(jws.Signatures) != 1 {
 		return nil, fmt.Errorf("%w: not one signature", ErrToken)
+	}
+	if typ, has := jws.Signatures[0].Header.ExtraHeaders[jose.HeaderType]; has && len(types) > 0 {
+		s, _ := typ.(string)
+		if !slices.Contains(types, strings.TrimPrefix(strings.ToLower(s), "application/")) {
+			return nil, fmt.Errorf("%w: another type of token", ErrToken)
+		}
 	}
 	kid := jws.Signatures[0].Header.KeyID
 	payload, err := c.verifySignature(ctx, jws, kid)
@@ -516,21 +531,31 @@ func (c *Client) verifySignature(ctx context.Context, jws *jose.JSONWebSignature
 }
 
 // keySet is the provider's JWKS, read at the first use and again when
-// fresh is set and the last read is older than keyRefresh.
+// fresh is set, at most every keyRefresh, or keyRetry after a failure.
 func (c *Client) keySet(ctx context.Context, fresh bool) (*jose.JSONWebKeySet, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.keys != nil && (!fresh || c.now().Sub(c.keysAt) < keyRefresh) {
+	wait := keyRefresh
+	if c.keysErr != nil {
+		wait = keyRetry
+	}
+	recent := !c.keysAt.IsZero() && c.now().Sub(c.keysAt) < wait
+	if c.keys != nil && (!fresh || recent) {
 		return c.keys, nil
 	}
-	var set jose.JSONWebKeySet
-	if err := getJSON(ctx, c.http, c.meta.JWKSURI, "", &set); err != nil {
-		if c.keys != nil {
-			return c.keys, nil
-		}
-		return nil, err
+	if recent {
+		return nil, c.keysErr
 	}
-	c.keys, c.keysAt = &set, c.now()
+	var set jose.JSONWebKeySet
+	// The answer is for everybody, so a caller who hangs up does not end it
+	c.keysErr = getJSON(context.WithoutCancel(ctx), c.http, c.meta.JWKSURI, "", &set)
+	c.keysAt = c.now()
+	if c.keysErr == nil {
+		c.keys = &set
+	}
+	if c.keys == nil {
+		return nil, c.keysErr
+	}
 	return c.keys, nil
 }
 

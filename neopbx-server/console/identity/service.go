@@ -45,6 +45,9 @@ type Service struct {
 
 	mu      sync.Mutex
 	clients map[int64]cachedClient
+	// reading holds one lock per provider: one request at a time reads its
+	// discovery, the others wait for that answer
+	reading map[int64]*sync.Mutex
 	// syncing lets one directory sync run at a time
 	syncing sync.Mutex
 
@@ -139,19 +142,26 @@ func (s *Service) SetLinked(fn func(ctx context.Context, tx *store.Tx, a authn.A
 	s.linked = fn
 }
 
+// cachedClient is a provider's client, or why there is none.
 type cachedClient struct {
 	updated string
 	client  *oidc.Client
+	err     error
 	at      time.Time
 }
 
-// clientLife is how long a provider's discovery is kept.
-const clientLife = time.Hour
+// clientLife is how long a provider's discovery is kept, and clientRetry
+// how long a failed one is: anyone can call the logout address, which must
+// not make the server ask a provider more often.
+const (
+	clientLife  = time.Hour
+	clientRetry = 5 * time.Second
+)
 
 // New builds the service and plugs the directory into a's password
 // sign-in.
 func New(a *authn.Service) *Service {
-	s := &Service{db: a.Store(), sealer: a.Sealer(), now: a.Now, clients: map[int64]cachedClient{}}
+	s := &Service{db: a.Store(), sealer: a.Sealer(), now: a.Now, clients: map[int64]cachedClient{}, reading: map[int64]*sync.Mutex{}}
 	a.SetDirectory(directory{s: s})
 	return s
 }

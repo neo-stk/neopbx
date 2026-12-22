@@ -33,18 +33,19 @@ type Logout struct {
 }
 
 // VerifyLogout checks a logout token: signed by a key of the provider with
-// one of SigningAlgorithms, iss the provider's issuer, aud the client ID,
+// one of SigningAlgorithms, typ, when it has one, logout+jwt or the plain
+// JWT, iss the provider's issuer, aud the client ID,
 // iat not in the future, exp not past (without one, iat at most
 // LogoutLifetime ago), the events claim with the back-channel logout event,
 // a jti, no nonce (an ID token is never a logout token), and a sub or a
 // sid. A refusal wraps ErrToken; a provider whose keys cannot be read is
 // ErrProvider. No reason holds anything the token said.
 func (c *Client) VerifyLogout(ctx context.Context, raw string) (Logout, error) {
-	claims, err := c.signedClaims(ctx, raw)
+	claims, err := c.signedClaims(ctx, raw, "logout+jwt", "jwt")
 	if errors.Is(err, ErrToken) {
 		// Anyone can send one: what it says stays out of the reason, which
 		// goes to the log
-		return Logout{}, fmt.Errorf("%w: it does not read, or no key of the provider signed it", ErrToken)
+		return Logout{}, fmt.Errorf("%w: it does not read, is another type of token, or no key of the provider signed it", ErrToken)
 	}
 	if err != nil {
 		return Logout{}, err
