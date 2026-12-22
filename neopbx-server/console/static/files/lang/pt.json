@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "O servidor não consegue escrever na pasta de multimédia. O registo do servidor indica o motivo.",
     "prompt_recording_not_found": "Este conjunto de anúncios não tem gravação própria para este anúncio.",
     "prompt_set_default": "O conjunto de anúncios predefinido não pode ser eliminado.",
+    "prompt_set_invalid": "Este conjunto de anúncios não existe ou pertence a outra empresa.",
     "prompt_set_name_invalid": "Um conjunto de anúncios precisa de um nome de 1 a {max} caracteres.",
     "prompt_set_name_taken": "Este departamento já tem um conjunto de anúncios com este nome.",
     "prompt_set_not_found": "Este conjunto de anúncios não existe.",

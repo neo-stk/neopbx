@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Server nemůže zapisovat do složky médií. Příčinu najdete v záznamu serveru.",
     "prompt_recording_not_found": "Tato sada hlášení nemá pro toto hlášení vlastní nahrávku.",
     "prompt_set_default": "Výchozí sadu hlášení nelze smazat.",
+    "prompt_set_invalid": "Tato sada hlášení neexistuje nebo patří jiné firmě.",
     "prompt_set_name_invalid": "Sada hlášení potřebuje název o délce 1 až {max} znaků.",
     "prompt_set_name_taken": "Toto oddělení už sadu hlášení s tímto názvem má.",
     "prompt_set_not_found": "Tato sada hlášení neexistuje.",

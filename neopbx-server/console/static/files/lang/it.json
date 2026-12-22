@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Il server non può scrivere nella cartella dei file multimediali. Il log del server indica il motivo.",
     "prompt_recording_not_found": "Questo set di annunci non ha una registrazione propria per questo annuncio.",
     "prompt_set_default": "Il set di annunci predefinito non può essere eliminato.",
+    "prompt_set_invalid": "Questo set di annunci non esiste o appartiene a un'altra azienda.",
     "prompt_set_name_invalid": "Un set di annunci richiede un nome da 1 a {max} caratteri.",
     "prompt_set_name_taken": "Questo reparto ha già un set di annunci con questo nome.",
     "prompt_set_not_found": "Questo set di annunci non esiste.",

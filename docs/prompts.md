@@ -369,6 +369,8 @@ A set prompt.view does not reach answers 404. Every change writes an audit entry
   set and an MP3 greeting through the real Asterisk, by their tones.
 - `calls`, `TestAMenuSpeaksWithItsDepartmentsPromptSet`: two companies' menus say one prompt, each in its own
   set's voice, by their tones.
+- `calls`, `TestAPromptRecordedByPhoneIsWhatThePersonSaid`: a prompt and a greeting recorded by phone hold
+  every second the phone sent.
 - `e2e/announcements/prompt-sets.spec.ts`: the page, both ways to record, and a department's choice.
 - The contract suite's groups `prompts` and `announcements`.
 

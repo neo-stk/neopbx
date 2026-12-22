@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "서버가 미디어 폴더에 쓸 수 없습니다. 서버 로그에서 원인을 확인하세요.",
     "prompt_recording_not_found": "이 안내 멘트 세트에는 해당 멘트의 자체 녹음이 없습니다.",
     "prompt_set_default": "기본 안내 멘트 세트는 삭제할 수 없습니다.",
+    "prompt_set_invalid": "이 안내 멘트 세트는 없거나 다른 회사의 것입니다.",
     "prompt_set_name_invalid": "안내 멘트 세트 이름은 1자에서 {max}자 사이여야 합니다.",
     "prompt_set_name_taken": "이 부서에 같은 이름의 안내 멘트 세트가 이미 있습니다.",
     "prompt_set_not_found": "이 안내 멘트 세트가 없습니다.",

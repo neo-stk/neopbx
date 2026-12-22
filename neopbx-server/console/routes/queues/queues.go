@@ -7,7 +7,6 @@
 package queues
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -74,7 +73,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 // fail answers a refusal of the store with its code, anything else as 500.
 func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 	if p, ok := calling.AsProblem(err); ok {
-		routeutil.Fail(w, r, p.Status, "api_errors."+cmp.Or(p.Text, p.Code), p.Code)
+		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
 		return
 	}
 	routeutil.Internal(w, r, where, err)

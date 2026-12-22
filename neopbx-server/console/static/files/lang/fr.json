@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Le serveur ne peut pas écrire dans son dossier média. Le journal du serveur indique pourquoi.",
     "prompt_recording_not_found": "Ce jeu d'annonces n'a pas d'enregistrement propre pour cette annonce.",
     "prompt_set_default": "Le jeu d'annonces par défaut ne peut pas être supprimé.",
+    "prompt_set_invalid": "Ce jeu d'annonces n'existe pas ou appartient à une autre entreprise.",
     "prompt_set_name_invalid": "Un jeu d'annonces doit avoir un nom de 1 à {max} caractères.",
     "prompt_set_name_taken": "Ce service possède déjà un jeu d'annonces portant ce nom.",
     "prompt_set_not_found": "Ce jeu d'annonces n'existe pas.",

@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Serveren kan ikke skrive til mediemappen. Serverloggen viser hvorfor.",
     "prompt_recording_not_found": "Dette meddelelsessæt har ingen egen optagelse for denne meddelelse.",
     "prompt_set_default": "Standardmeddelelsessættet kan ikke slettes.",
+    "prompt_set_invalid": "Meddelelsessættet findes ikke eller tilhører et andet firma.",
     "prompt_set_name_invalid": "Et meddelelsessæt skal have et navn på 1 til {max} tegn.",
     "prompt_set_name_taken": "Denne afdeling har allerede et meddelelsessæt med dette navn.",
     "prompt_set_not_found": "Dette meddelelsessæt findes ikke.",

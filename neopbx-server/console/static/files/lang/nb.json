@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Serveren kan ikke skrive til mediamappen sin. Serverloggen viser hvorfor.",
     "prompt_recording_not_found": "Dette meldingssettet har ingen egen innspilling for denne talemeldingen.",
     "prompt_set_default": "Standard meldingssett kan ikke slettes.",
+    "prompt_set_invalid": "Meldingssettet finnes ikke eller tilhører et annet firma.",
     "prompt_set_name_invalid": "Et meldingssett trenger et navn på 1 til {max} tegn.",
     "prompt_set_name_taken": "Denne avdelingen har allerede et meldingssett med dette navnet.",
     "prompt_set_not_found": "Dette meldingssettet finnes ikke.",

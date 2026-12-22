@@ -137,7 +137,9 @@ func (a *takeApp) Enter(c *engine.Call) {
 		return
 	}
 	c.StartSegment(SegmentKind, "")
-	a.say(c, a.record, say("voicemail.record_after_tone"), say("tone.beep"))
+	a.alone(c, func(c *engine.Call) {
+		a.say(c, a.record, say("voicemail.record_after_tone"), say("tone.beep"))
+	})
 }
 
 func (a *takeApp) fail(c *engine.Call) {

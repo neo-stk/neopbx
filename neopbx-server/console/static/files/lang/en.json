@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "The server cannot write to its media folder. The server log says why.",
     "prompt_recording_not_found": "This prompt set has no recording of its own for this prompt.",
     "prompt_set_default": "The default prompt set cannot be deleted.",
+    "prompt_set_invalid": "This prompt set does not exist or belongs to another company.",
     "prompt_set_name_invalid": "A prompt set needs a name of 1 to {max} characters.",
     "prompt_set_name_taken": "This department already has a prompt set with this name.",
     "prompt_set_not_found": "This prompt set does not exist.",

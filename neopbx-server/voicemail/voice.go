@@ -32,10 +32,39 @@ type voice struct {
 	digits  string
 	wait    time.Duration
 	onInput func(c *engine.Call, digits string)
+	// settled runs once the leg of alone left the bridge.
+	settled func(c *engine.Call)
 }
 
 // timerInput is the voice's timer for the caller's keys.
 const timerInput = "voicemail.input"
+
+// timerAlone gives up on the bridge events alone waits for.
+const (
+	timerAlone = "voicemail.alone"
+	aloneLimit = 2 * time.Second
+)
+
+// alone runs then with a phone the server dialled to itself: such a leg
+// loses about half of its audio and keys to Asterisk's own dial bridge
+// until it was in a bridge of the call, so it goes through one first
+// (measured on Asterisk 24, ASTERISK-BUGS.md).
+func (v *voice) alone(c *engine.Call, then func(c *engine.Call)) {
+	if err := c.BridgeLeg(c.Caller()); err != nil {
+		c.Logger().Warn("the phone did not go through a bridge before it is recorded", "err", err)
+		then(c)
+		return
+	}
+	v.settled = then
+	c.After(timerAlone, aloneLimit)
+}
+
+func (v *voice) settle(c *engine.Call) {
+	then := v.settled
+	v.settled = nil
+	c.Cancel(timerAlone)
+	then(c)
+}
 
 // interDigit is how long the caller has between two digits.
 const interDigit = 5 * time.Second
@@ -130,6 +159,20 @@ func (v *voice) stop(c *engine.Call) {
 // event handles the voice's events: it reports true for one it took.
 func (v *voice) event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) bool {
 	switch e := ev.(type) {
+	case asterisk.ChannelEnteredBridge:
+		if v.settled == nil || leg != c.Caller() {
+			return false
+		}
+		if err := c.LeaveBridge(leg); err != nil {
+			c.Logger().Warn("the phone did not leave the bridge", "err", err)
+		}
+		return true
+	case asterisk.ChannelLeftBridge:
+		if v.settled == nil || leg != c.Caller() {
+			return false
+		}
+		v.settle(c)
+		return true
 	case asterisk.PlaybackFinished:
 		if e.Playback.ID == v.playback && v.playback != "" {
 			v.played(c)
@@ -160,6 +203,10 @@ func (v *voice) event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) bool {
 
 // timer handles the voice's timer.
 func (v *voice) timer(c *engine.Call, name string) bool {
+	if name == timerAlone && v.settled != nil {
+		v.settle(c)
+		return true
+	}
 	if name != timerInput {
 		return false
 	}

@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Servern kan inte skriva till sin mediamapp. Serverloggen visar varför.",
     "prompt_recording_not_found": "Den här meddelandeuppsättningen har ingen egen inspelning för det här meddelandet.",
     "prompt_set_default": "Standarduppsättningen med meddelanden kan inte tas bort.",
+    "prompt_set_invalid": "Meddelandeuppsättningen finns inte eller tillhör ett annat företag.",
     "prompt_set_name_invalid": "En meddelandeuppsättning behöver ett namn på 1 till {max} tecken.",
     "prompt_set_name_taken": "Den här avdelningen har redan en meddelandeuppsättning med det här namnet.",
     "prompt_set_not_found": "Den här meddelandeuppsättningen finns inte.",

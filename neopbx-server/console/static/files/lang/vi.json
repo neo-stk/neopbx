@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Máy chủ không thể ghi vào thư mục phương tiện. Nhật ký máy chủ cho biết lý do.",
     "prompt_recording_not_found": "Bộ lời nhắc này không có bản ghi âm riêng cho lời nhắc này.",
     "prompt_set_default": "Không thể xóa bộ lời nhắc mặc định.",
+    "prompt_set_invalid": "Bộ lời nhắc này không tồn tại hoặc thuộc công ty khác.",
     "prompt_set_name_invalid": "Bộ lời nhắc cần tên từ 1 đến {max} ký tự.",
     "prompt_set_name_taken": "Phòng ban này đã có bộ lời nhắc trùng tên.",
     "prompt_set_not_found": "Bộ lời nhắc này không tồn tại.",

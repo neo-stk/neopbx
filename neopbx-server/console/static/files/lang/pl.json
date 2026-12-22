@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Serwer nie może zapisywać w swoim folderze multimediów. Powód znajdziesz w dzienniku serwera.",
     "prompt_recording_not_found": "Ten zestaw komunikatów nie ma własnego nagrania dla tego komunikatu.",
     "prompt_set_default": "Domyślnego zestawu komunikatów nie można usunąć.",
+    "prompt_set_invalid": "Ten zestaw komunikatów nie istnieje lub należy do innej firmy.",
     "prompt_set_name_invalid": "Zestaw komunikatów wymaga nazwy od 1 do {max} znaków.",
     "prompt_set_name_taken": "Ten dział ma już zestaw komunikatów o tej nazwie.",
     "prompt_set_not_found": "Ten zestaw komunikatów nie istnieje.",

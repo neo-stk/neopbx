@@ -60,7 +60,10 @@
 			: t('announcements.used_elsewhere');
 	const uses = (s: PromptSet) => [...new Set(s.uses.map(useText))];
 
-	const open = (s: PromptSet) => void goto(link(`/admin/incoming-calls/announcements/sets/${s.id}`));
+	function open(s: PromptSet) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(link(`/admin/incoming-calls/announcements/sets/${s.id}`));
+	}
 
 	async function remove(s: PromptSet) {
 		const ok = await confirm({

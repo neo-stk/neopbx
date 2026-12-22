@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "サーバーがメディアフォルダーに書き込めません。サーバーログに理由が記録されています。",
     "prompt_recording_not_found": "この音声ガイダンスセットには、このガイダンス用の独自録音がありません。",
     "prompt_set_default": "既定の音声ガイダンスセットは削除できません。",
+    "prompt_set_invalid": "この音声ガイダンスセットは存在しないか、別の会社のものです。",
     "prompt_set_name_invalid": "音声ガイダンスセットの名前は 1〜{max} 文字にしてください。",
     "prompt_set_name_taken": "この部署には同じ名前の音声ガイダンスセットがすでにあります。",
     "prompt_set_not_found": "この音声ガイダンスセットは存在しません。",

@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Der Server kann nicht in seinen Medienordner schreiben. Im Serverprotokoll steht, warum.",
     "prompt_recording_not_found": "Dieser Ansagensatz hat für diese Ansage keine eigene Aufnahme.",
     "prompt_set_default": "Den Standard-Ansagensatz kannst du nicht löschen.",
+    "prompt_set_invalid": "Diesen Ansagensatz gibt es nicht, oder er gehört einer anderen Firma.",
     "prompt_set_name_invalid": "Ein Ansagensatz braucht einen Namen mit 1 bis {max} Zeichen.",
     "prompt_set_name_taken": "Diese Abteilung hat schon einen Ansagensatz mit diesem Namen.",
     "prompt_set_not_found": "Diesen Ansagensatz gibt es nicht.",

@@ -60,7 +60,7 @@ var (
 	ErrNameInvalid        = invalid("name_invalid")
 	// ErrPromptSetInvalid refuses a prompt set that does not exist, is
 	// another company's or is one the account may not see.
-	ErrPromptSetInvalid     = &Problem{Status: http.StatusBadRequest, Code: "prompt_set_invalid", Text: "ivr_prompt_set_invalid"}
+	ErrPromptSetInvalid     = &Problem{Status: http.StatusBadRequest, Code: "prompt_set_invalid"}
 	ErrExtensionNotFound    = notFound("extension_not_found")
 	ErrAccountHasExtension  = conflict("account_has_extension")
 	ErrAccountNotInDept     = invalid("account_not_in_department")

@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "De server kan niet naar zijn mediamap schrijven. In het serverlog staat waarom.",
     "prompt_recording_not_found": "Deze meldingenset heeft geen eigen opname voor deze melding.",
     "prompt_set_default": "De standaard meldingenset kan niet worden verwijderd.",
+    "prompt_set_invalid": "Deze meldingenset bestaat niet of hoort bij een ander bedrijf.",
     "prompt_set_name_invalid": "Een meldingenset heeft een naam van 1 tot {max} tekens nodig.",
     "prompt_set_name_taken": "Deze afdeling heeft al een meldingenset met deze naam.",
     "prompt_set_not_found": "Deze meldingenset bestaat niet.",

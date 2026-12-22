@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Palvelin ei voi kirjoittaa mediakansioonsa. Palvelimen loki kertoo syyn.",
     "prompt_recording_not_found": "Tällä tiedotesarjalla ei ole omaa tallennetta tälle tiedotteelle.",
     "prompt_set_default": "Oletustiedotesarjaa ei voi poistaa.",
+    "prompt_set_invalid": "Tiedotesarjaa ei ole tai se kuuluu toiselle yritykselle.",
     "prompt_set_name_invalid": "Tiedotesarjan nimen on oltava 1–{max} merkkiä pitkä.",
     "prompt_set_name_taken": "Tällä osastolla on jo samanniminen tiedotesarja.",
     "prompt_set_not_found": "Tätä tiedotesarjaa ei ole.",

@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Serverul nu poate scrie în folderul său media. Jurnalul serverului arată motivul.",
     "prompt_recording_not_found": "Acest set de anunțuri nu are propria înregistrare pentru acest anunț.",
     "prompt_set_default": "Setul implicit de anunțuri nu poate fi șters.",
+    "prompt_set_invalid": "Acest set de anunțuri nu există sau aparține altei firme.",
     "prompt_set_name_invalid": "Un set de anunțuri are nevoie de un nume între 1 și {max} caractere.",
     "prompt_set_name_taken": "Acest departament are deja un set de anunțuri cu acest nume.",
     "prompt_set_not_found": "Acest set de anunțuri nu există.",

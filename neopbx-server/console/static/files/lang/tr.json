@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "Sunucu medya klasörüne yazamıyor. Nedeni sunucu günlüğünde yer alıyor.",
     "prompt_recording_not_found": "Bu anons setinin bu anons için kendi kaydı yok.",
     "prompt_set_default": "Varsayılan anons seti silinemez.",
+    "prompt_set_invalid": "Bu anons seti yok veya başka bir şirkete ait.",
     "prompt_set_name_invalid": "Bir anons seti 1 ile {max} karakter arasında bir ad gerektirir.",
     "prompt_set_name_taken": "Bu departmanda bu adda bir anons seti zaten var.",
     "prompt_set_not_found": "Bu anons seti yok.",

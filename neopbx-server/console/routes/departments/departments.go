@@ -80,7 +80,7 @@ func departmentError(w http.ResponseWriter, r *http.Request, err error) bool {
 	case errors.Is(err, access.ErrNumberRange):
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_range_invalid", "number_range_invalid")
 	case errors.Is(err, access.ErrPromptSet), errors.Is(err, calling.ErrPromptSetInvalid):
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.ivr_prompt_set_invalid", "prompt_set_invalid")
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.prompt_set_invalid", "prompt_set_invalid")
 	case errors.Is(err, access.ErrRangesOverlap):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.number_ranges_overlap", "number_ranges_overlap")
 	case errors.Is(err, access.ErrDefaultDepartment):

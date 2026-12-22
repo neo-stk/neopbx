@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "伺服器無法寫入媒體資料夾，請查看伺服器紀錄了解原因。",
     "prompt_recording_not_found": "此提示音集沒有該提示音的自訂錄音。",
     "prompt_set_default": "無法刪除預設提示音集。",
+    "prompt_set_invalid": "此提示音集不存在或屬於其他公司。",
     "prompt_set_name_invalid": "提示音集名稱須為 1 到 {max} 個字元。",
     "prompt_set_name_taken": "此部門已有同名的提示音集。",
     "prompt_set_not_found": "此提示音集不存在。",

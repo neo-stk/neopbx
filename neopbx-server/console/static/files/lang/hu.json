@@ -996,6 +996,7 @@
     "prompt_media_unavailable": "A szerver nem tud írni a médiamappájába. A szervernapló mutatja az okát.",
     "prompt_recording_not_found": "Ennek a bemondáskészletnek nincs saját felvétele ehhez a bemondáshoz.",
     "prompt_set_default": "Az alapértelmezett bemondáskészlet nem törölhető.",
+    "prompt_set_invalid": "Ez a bemondáskészlet nem létezik, vagy másik cégé.",
     "prompt_set_name_invalid": "A bemondáskészlet neve 1 és {max} karakter közötti legyen.",
     "prompt_set_name_taken": "Ebben a részlegben már van ilyen nevű bemondáskészlet.",
     "prompt_set_not_found": "Ez a bemondáskészlet nem létezik.",
