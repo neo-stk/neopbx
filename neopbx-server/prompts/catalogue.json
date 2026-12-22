@@ -821,6 +821,23 @@
    }
   },
   {
+   "id": "voicemail.status_option",
+   "group": "voicemail",
+   "about": "Dial-in: changing the status, on the person's own phone.",
+   "vars": {
+    "key": "key"
+   }
+  },
+  {
+   "id": "voicemail.status_choice",
+   "group": "voicemail",
+   "about": "Dial-in: the key of one status.",
+   "vars": {
+    "key": "key",
+    "status": "prompt"
+   }
+  },
+  {
    "id": "status.is",
    "group": "status",
    "about": "Says the current status.",
@@ -860,6 +877,16 @@
    "id": "status.business_trip",
    "group": "status",
    "about": "A status name."
+  },
+  {
+   "id": "status.custom_1",
+   "group": "status",
+   "about": "The first own status, when it has a name of its own."
+  },
+  {
+   "id": "status.custom_2",
+   "group": "status",
+   "about": "The second own status, when it has a name of its own."
   },
   {
    "id": "status.monitor_no_call",

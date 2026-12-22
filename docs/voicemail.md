@@ -121,12 +121,20 @@ is asked for its PIN all the same, so nobody learns which numbers have a box.
 | 2 | saved (heard) messages | call the caller back | on a call | |
 | 3 | greetings | | your name | |
 | 4 | settings | | for a while | |
-| 5 | | | switch the temporary greeting off | |
+| 5 | change the status | | switch the temporary greeting off | |
 | 6 | | next message | | |
 | 7 | | delete | | |
 | 8 | | forward to another box | | |
 | 9 | | save, next | | |
 | * | | back to the main menu | back | back |
+
+The status part says the status of the extension and sets another: 1 available, 2 away, 3 do not
+disturb, 4 and 5 the two own statuses. A status that has a name of its own is called the first or
+second own status, because nothing speaks a typed name. The menu offers it only on a call the
+box's own phone dialled and that reached the menu directly; from outside, from another
+extension's phone or after a transfer the key is refused, also with the right PIN. The change is
+saved before the menu says it, and the audit entry `extension.status_changed` names
+`voicemail_menu` and the call.
 
 A message counts as heard once it starts playing. The envelope says the message's number, when it
 came and who left it, as the box says. Calling back is offered only with the server's setting

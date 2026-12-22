@@ -75,7 +75,7 @@ const (
 
 // EventStatusChanged is the bus event of a status change. Data:
 // extension_id, department_id, status, message, until (RFC 3339 or "")
-// and by ("api", "dial_code", "schedule" or "expiry").
+// and by ("api", "dial_code", "voicemail_menu", "schedule" or "expiry").
 const EventStatusChanged events.Type = "extension_status_changed"
 
 // MaxMessage is the longest status message, in characters.
@@ -664,7 +664,8 @@ type StatusChange struct {
 	Message  string
 	Until    time.Time
 	RevertTo Status
-	// By says what made the change: "api", "dial_code", "schedule" or
+	// By says what made the change: "api", "dial_code", "voicemail_menu",
+	// "schedule" or
 	// "expiry". It goes into the bus event.
 	By string
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 )
@@ -20,6 +21,7 @@ const (
 	keySaved     = "2"
 	keyGreetings = "3"
 	keySettings  = "4"
+	keyStatus    = "5"
 	keyBack      = "*"
 
 	keyRepeat   = "1"
@@ -37,6 +39,18 @@ const (
 
 	keyChangePIN = "1"
 )
+
+// statusKeys are the keys of the statuses in the menu's status part.
+var statusKeys = []struct {
+	key    string
+	status forwarding.Status
+}{
+	{"1", forwarding.Available},
+	{"2", forwarding.Away},
+	{"3", forwarding.DND},
+	{"4", forwarding.Custom1},
+	{"5", forwarding.Custom2},
+}
 
 // The times of the menu.
 const (
@@ -249,6 +263,9 @@ func (m *menu) loggedIn(c *engine.Call) {
 func (m *menu) mainMenu(c *engine.Call, before ...any) {
 	parts := append(before, sayWith("voicemail.main_menu", map[string]prompts.Value{
 		"key_new": key(keyNew), "key_saved": key(keySaved), "key_greetings": key(keyGreetings), "key_settings": key(keySettings)}))
+	if m.statusAllowed(c) {
+		parts = append(parts, sayWith("voicemail.status_option", map[string]prompts.Value{"key": key(keyStatus)}))
+	}
 	m.ask(c, 1, false, menuWait, func(c *engine.Call, k string) {
 		switch k {
 		case keyNew:
@@ -263,6 +280,13 @@ func (m *menu) mainMenu(c *engine.Call, before ...any) {
 		case keySettings:
 			m.silences = 0
 			m.settingsMenu(c)
+		case keyStatus:
+			m.silences = 0
+			if !m.statusAllowed(c) {
+				m.mainMenu(c, say("error.no_permission"))
+				return
+			}
+			m.statusMenu(c)
 		case "":
 			m.silence(c, func(c *engine.Call) { m.mainMenu(c) })
 		default:
@@ -665,6 +689,100 @@ func (m *menu) settingsMenu(c *engine.Call, before ...any) {
 			m.settingsMenu(c, say("general.invalid_choice"))
 		}
 	}, parts...)
+}
+
+// statusAllowed reports whether the menu may change the status of the
+// box's extension: only on a call its own phone dialled and that reached
+// the menu directly (P147a). A caller who knows the PIN but calls from
+// elsewhere changes nobody's status.
+func (m *menu) statusAllowed(c *engine.Call) bool {
+	return m.s.statusStore() != nil && m.fromOwnExtension() && c.DialledBy() == idText(m.callerExt)
+}
+
+// statusMenu says the extension's status and lets the caller pick one.
+func (m *menu) statusMenu(c *engine.Call, before ...any) {
+	ext, statuses := m.callerExt, m.s.statusStore()
+	var info forwarding.StatusInfo
+	m.s.background(c, 5*time.Second, func(ctx context.Context) error {
+		var err error
+		info, err = statuses.GetStatus(ctx, m.s.o.DB, ext)
+		return err
+	}, func(c *engine.Call, err error) {
+		if err != nil {
+			c.Logger().Warn("voicemail could not read the status", "err", err)
+			m.mainMenu(c, say("error.technical"))
+			return
+		}
+		parts := append(before, sayWith("status.is", map[string]prompts.Value{"status": prompts.PromptValue(statusPrompt(info.Status, info.Names))}))
+		m.askStatus(c, info.Names, parts...)
+	})
+}
+
+func (m *menu) askStatus(c *engine.Call, names forwarding.Names, before ...any) {
+	parts := before
+	for _, k := range statusKeys {
+		parts = append(parts, sayWith("voicemail.status_choice", map[string]prompts.Value{
+			"status": prompts.PromptValue(statusPrompt(k.status, names)), "key": key(k.key)}))
+	}
+	parts = append(parts, sayWith("voicemail.back_to_menu", map[string]prompts.Value{"key": key(keyBack)}))
+	m.ask(c, 1, false, menuWait, func(c *engine.Call, k string) {
+		switch k {
+		case keyBack:
+			m.silences = 0
+			m.mainMenu(c)
+			return
+		case "":
+			m.silence(c, func(c *engine.Call) { m.askStatus(c, names) })
+			return
+		}
+		for _, s := range statusKeys {
+			if s.key == k {
+				m.silences = 0
+				m.setStatus(c, s.status, names)
+				return
+			}
+		}
+		m.askStatus(c, names, say("general.invalid_choice"))
+	}, parts...)
+}
+
+func (m *menu) setStatus(c *engine.Call, st forwarding.Status, names forwarding.Names) {
+	if !m.statusAllowed(c) {
+		m.mainMenu(c, say("error.no_permission"))
+		return
+	}
+	ext, statuses, callID := m.callerExt, m.s.statusStore(), c.Record().ID
+	m.s.background(c, 5*time.Second, func(ctx context.Context) error {
+		return statuses.SetStatusByMenu(ctx, ext, st, callID)
+	}, func(c *engine.Call, err error) {
+		if err != nil {
+			c.Logger().Warn("voicemail could not change the status", "err", err)
+			m.mainMenu(c, say("error.technical"))
+			return
+		}
+		m.mainMenu(c, sayWith("status.now", map[string]prompts.Value{"status": prompts.PromptValue(statusPrompt(st, names))}))
+	})
+}
+
+// statusPrompt is the prompt that names a status. A status with a name of
+// its own is called the first or second own status: nothing speaks a name
+// somebody typed.
+func statusPrompt(st forwarding.Status, names forwarding.Names) string {
+	switch {
+	case st == forwarding.Away:
+		return "status.away"
+	case st == forwarding.DND:
+		return "status.do_not_disturb"
+	case st == forwarding.Custom1 && names.Custom1 == "":
+		return "status.lunch"
+	case st == forwarding.Custom1:
+		return "status.custom_1"
+	case st == forwarding.Custom2 && names.Custom2 == "":
+		return "status.business_trip"
+	case st == forwarding.Custom2:
+		return "status.custom_2"
+	}
+	return "status.available"
 }
 
 func (m *menu) askNewPIN(c *engine.Call) {
