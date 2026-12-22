@@ -103,6 +103,56 @@ test('the live board shows who talks to whom and opens the transfer drawer', asy
 	await expect(jonas.getByText(/^Talking to/)).toHaveCount(0, { timeout: 30_000 });
 });
 
+test('a call is held, gets a third person and merges with another from the live board', async ({
+	page,
+	context
+}) => {
+	test.slow();
+	await signIn(context, 'owner');
+	const id = await talkingCall();
+	const live = async () =>
+		(await liveCalls(owner)).find((c) => c.id === id) as unknown as
+			{ on_hold: boolean; parties: { name: string }[] } | undefined;
+	await open(page, '/supervisor/live', 'Live');
+	const card = page.locator(`.call-card[data-call-id="${id}"]`);
+
+	await card.getByRole('button', { name: 'Hold' }).click();
+	await expect.poll(async () => (await live())?.on_hold).toBe(true);
+	await card.getByRole('button', { name: 'Resume' }).click();
+	await expect.poll(async () => (await live())?.on_hold).toBe(false);
+
+	// Lea joins without a call of her own first; then nobody else can
+	await card.getByRole('button', { name: 'More' }).click();
+	await page.getByRole('menuitem', { name: 'Add person' }).click();
+	const sheet = page.getByRole('dialog', { name: 'Add a person to the call' });
+	await expect(sheet).toBeVisible();
+	await expectNoAxeViolations(page);
+	await sheet.getByRole('button', { name: /Lea Brandt/ }).click();
+	await expect(card.getByText(/ringing Lea Brandt/)).toBeVisible();
+	await expect(card.getByText('Jonas Weber with Lukas Meyer and Lea Brandt')).toBeVisible({
+		timeout: 30_000
+	});
+	await expect(card.getByRole('button', { name: 'Transfer' })).toHaveCount(0);
+	await expect(card.getByRole('button', { name: 'More' })).toHaveCount(0);
+	await endAll(owner);
+
+	// Two calls of Jonas become one
+	const first = await talkingCall();
+	const second = await makeCall(owner, '204', await extensionId(owner, '201'));
+	await expect
+		.poll(async () => (await liveCalls(owner)).find((c) => c.id === second)?.state, { timeout: 30_000 })
+		.toBe('talking');
+	const merged = page.locator(`.call-card[data-call-id="${first}"]`);
+	// The transfer sheet connects the other two, without Jonas
+	await merged.getByRole('button', { name: 'Transfer' }).click();
+	await expect(page.getByRole('button', { name: /^Connect Lukas Meyer with / })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await merged.getByRole('button', { name: 'More' }).click();
+	await page.getByRole('menuitem', { name: /^Merge with / }).click();
+	await expect.poll(async () => (await liveCalls(owner)).map((c) => c.id)).toEqual([first]);
+	await endAll(owner);
+});
+
 test('the board loads the people once and keeps them through its reloads (#850)', async ({
 	page,
 	context

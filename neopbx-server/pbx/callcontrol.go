@@ -7,43 +7,60 @@ import (
 )
 
 // Hold puts a live call on hold for an extension's party (engine.Hold).
-func (s *Service) Hold(ctx context.Context, callID, extensionID string) error {
+func (s *Service) Hold(ctx context.Context, callID, extensionID string, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.Hold(ctx, callID, extensionID)
+	return s.eng.Hold(ctx, callID, extensionID, opts...)
 }
 
 // Resume takes a call off the hold Hold put it on.
-func (s *Service) Resume(ctx context.Context, callID, extensionID string) error {
+func (s *Service) Resume(ctx context.Context, callID, extensionID string, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.Resume(ctx, callID, extensionID)
+	return s.eng.Resume(ctx, callID, extensionID, opts...)
 }
 
 // Transfer hands the other party of an extension's call to a number.
-func (s *Service) Transfer(ctx context.Context, callID, extensionID, number string) error {
+func (s *Service) Transfer(ctx context.Context, callID, extensionID, number string, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.Transfer(ctx, callID, extensionID, number)
+	return s.eng.Transfer(ctx, callID, extensionID, number, opts...)
 }
 
 // JoinCalls connects the other parties of two calls of an extension.
-func (s *Service) JoinCalls(ctx context.Context, callID, otherID, extensionID string) error {
+func (s *Service) JoinCalls(ctx context.Context, callID, otherID, extensionID string, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.JoinCalls(ctx, callID, otherID, extensionID)
+	return s.eng.JoinCalls(ctx, callID, otherID, extensionID, opts...)
 }
 
 // Merge makes a conference of three from two calls of an extension.
-func (s *Service) Merge(ctx context.Context, callID, otherID, extensionID string) error {
+func (s *Service) Merge(ctx context.Context, callID, otherID, extensionID string, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.Merge(ctx, callID, otherID, extensionID)
+	return s.eng.Merge(ctx, callID, otherID, extensionID, opts...)
+}
+
+// AddParty rings a number and joins it to an extension's call once it
+// answers (engine.AddParty).
+func (s *Service) AddParty(ctx context.Context, callID, extensionID, number string, opts ...engine.ControlOption) error {
+	if s == nil {
+		return ErrOff
+	}
+	return s.eng.AddParty(ctx, callID, extensionID, number, opts...)
+}
+
+// CancelAdd stops ringing the party AddParty rings.
+func (s *Service) CancelAdd(ctx context.Context, callID, extensionID string, opts ...engine.ControlOption) error {
+	if s == nil {
+		return ErrOff
+	}
+	return s.eng.CancelAdd(ctx, callID, extensionID, opts...)
 }
 
 // TakeAsFax receives a fax from the other party of an extension's call
@@ -56,11 +73,11 @@ func (s *Service) TakeAsFax(ctx context.Context, callID, extensionID string, box
 }
 
 // SendDTMF plays digits into a call for an extension's party.
-func (s *Service) SendDTMF(ctx context.Context, callID, extensionID, digits string) error {
+func (s *Service) SendDTMF(ctx context.Context, callID, extensionID, digits string, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.SendDTMF(ctx, callID, extensionID, digits)
+	return s.eng.SendDTMF(ctx, callID, extensionID, digits, opts...)
 }
 
 // MoveCall moves an extension's part of a live call to another of its

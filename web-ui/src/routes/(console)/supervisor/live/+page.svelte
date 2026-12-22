@@ -15,11 +15,17 @@
 	import { hangUpCall } from '#lib/api/calls.ts';
 	import { parkCall, retrieveCall } from '#lib/api/parking.ts';
 	import {
+		addToCall,
+		cancelAdd,
+		connectCalls,
 		divertCall,
 		endMonitorSession,
 		getSupervisorLiveBoard,
+		holdCall,
 		listMonitorQueues,
 		listSupervisorLivePeople,
+		mergeInto,
+		resumeCall,
 		setMonitorAgent,
 		setMonitorMode,
 		setOwnBreak,
@@ -34,7 +40,7 @@
 		type SupervisorLivePerson,
 		type SupervisorLiveWaiting
 	} from '#lib/api/supervisor.ts';
-	import { formatDuration, formatNumber, formatRelative } from '#lib/i18n/format.ts';
+	import { formatDuration, formatNumber, formatRelative, formatWords } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
 	import { i18n, pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
@@ -67,6 +73,7 @@
 		peopleDue,
 		everyPage,
 		boardWaitingCount,
+		callActor,
 		callCounterparty,
 		callTargetExtension,
 		filterActiveCalls,
@@ -75,7 +82,9 @@
 		filterWaitingCalls,
 		formatTimer,
 		isLiveBoardEvent,
+		joinableCalls,
 		longestWaitSeconds,
+		otherParty,
 		partyLabel,
 		partyNumber,
 		lineInUse,
@@ -148,7 +157,7 @@
 	let peopleOpen = $state(false);
 	let transferState = $state<
 		| { kind: 'waiting'; call: SupervisorLiveWaiting }
-		| { kind: 'active'; call: SupervisorLiveCall; actingExtensionId: string }
+		| { kind: 'active' | 'add'; call: SupervisorLiveCall; actingExtensionId: string }
 		| null
 	>(null);
 
@@ -365,9 +374,16 @@
 		return partyLabel(callCounterparty(c)) || t('switchboard.anonymous');
 	}
 
+	/** Who is on the call: the parties while it talks, also after a transfer, else who calls whom */
+	function peopleOn(c: SupervisorLiveCall): readonly SupervisorLiveCall['from'][] {
+		return c.state === 'talking' && c.parties.length > 1 ? c.parties : [c.from, callCounterparty(c)];
+	}
+
 	function callTitle(c: SupervisorLiveCall): string {
-		const from = partyLabel(c.from) || t('switchboard.anonymous');
-		const to = counterpartyLabel(c);
+		const [first, ...others] = peopleOn(c);
+		const label = (p: SupervisorLiveCall['from']) => partyLabel(p) || t('switchboard.anonymous');
+		const from = first ? label(first) : t('switchboard.anonymous');
+		const to = c.help_line ? t('calls.help_line') : formatWords(others.map(label));
 		if (c.state === 'talking') return t('supervisor.live_call_with', { from, to });
 		return t('supervisor.live_call_calling', { from, to });
 	}
@@ -388,10 +404,10 @@
 		// A fax call: its box and direction and how far the fax got
 		if (isFaxCall(c)) return faxCallLine(c.fax, faxBoxNames.get(c.fax?.box_id ?? '') ?? '', t);
 		const parts: string[] = [];
-		const fromNum = partyNumber(c.from);
-		if (fromNum && fromNum !== c.from.name) parts.push(fromNum);
-		const other = callCounterparty(c);
-		const extNum = other.extension || (other.extension_id ? other.number : '');
+		const [first, other, third] = peopleOn(c);
+		const fromNum = first ? partyNumber(first) : '';
+		if (fromNum && fromNum !== first?.name) parts.push(fromNum);
+		const extNum = third ? '' : other?.extension || (other?.extension_id ? other.number : '');
 		if (extNum) parts.push(t('supervisor.live_ext_short', { number: extNum }));
 		// The queue and the line a call came in on: a misbehaving line shows here
 		if (c.queue?.name) parts.push(c.queue.name);
@@ -401,7 +417,23 @@
 		else if (c.state === 'ringing') parts.push(t('live_calls.state_ringing'));
 		else if (c.state === 'routing') parts.push(t('live_calls.state_routing'));
 		else if (c.state === 'talking') parts.push(t('live_calls.state_talking'));
+		if (c.adding) parts.push(addingLine(c.adding));
 		return joinParts(parts);
+	}
+
+	const ADD_FAILED_KEY = {
+		'': 'supervisor.live_add_unavailable',
+		no_answer: 'supervisor.live_add_no_answer',
+		busy: 'supervisor.live_add_busy',
+		declined: 'supervisor.live_add_declined',
+		unavailable: 'supervisor.live_add_unavailable',
+		failed: 'supervisor.live_add_unavailable'
+	} as const;
+
+	/** Who rings to join the call, or why nobody joined */
+	function addingLine(a: NonNullable<SupervisorLiveCall['adding']>): string {
+		const name = partyLabel(a.party) || t('calls.help_line');
+		return t(a.state === 'ringing' ? 'supervisor.live_ringing_at' : ADD_FAILED_KEY[a.reason], { name });
 	}
 
 	function queueNameById(id: string): string {
@@ -630,8 +662,31 @@
 		}
 	}
 
+	/** Runs a control of a live call and says what the server refused */
+	async function control(c: SupervisorLiveCall, run: () => Promise<void>, done = ''): Promise<boolean> {
+		busyKey = `control:${c.id}`;
+		try {
+			await run();
+			if (done) toast.success(done);
+			scheduleSync();
+			return true;
+		} catch (err) {
+			toast.error(
+				err instanceof ApiError && err.status !== 500 ? err.message : t('switchboard.action_failed')
+			);
+			return false;
+		} finally {
+			busyKey = null;
+		}
+	}
+
+	/** Who a call is with, beside the extension the person acts for */
+	function withName(c: SupervisorLiveCall, actor: string): string {
+		return partyLabel(otherParty(c, actor)) || t('switchboard.anonymous');
+	}
+
 	async function onParkCall(c: SupervisorLiveCall) {
-		const targetExt = callTargetExtension(c, board?.own_extension?.extension_id ?? '');
+		const targetExt = callActor(c) || callTargetExtension(c, board?.own_extension?.extension_id ?? '');
 		const caller = partyLabel(c.from) || t('switchboard.anonymous');
 		busyKey = `park:${c.id}`;
 		try {
@@ -683,8 +738,34 @@
 	}
 
 	function openTransferForCall(c: SupervisorLiveCall) {
-		const actingExtensionId = callTargetExtension(c, board?.own_extension?.extension_id ?? '');
+		const actingExtensionId =
+			callActor(c) || callTargetExtension(c, board?.own_extension?.extension_id ?? '');
 		transferState = { kind: 'active', call: c, actingExtensionId };
+	}
+
+	/** The calls the transfer sheet offers to connect with: those of someone on this one */
+	const transferOthers = $derived.by(() => {
+		const s = transferState;
+		if (!board || s?.kind !== 'active') return [];
+		return joinableCalls(board.calls, s.call).map((x) => ({
+			id: x.call.id,
+			// Who is connected with whom: the person on both calls leaves them
+			from: withName(s.call, x.actor),
+			label: withName(x.call, x.actor),
+			actor: x.actor
+		}));
+	});
+
+	async function onConnect(otherId: string, label: string) {
+		const s = transferState;
+		const other = transferOthers.find((o) => o.id === otherId);
+		if (s?.kind !== 'active' || !other) return;
+		const ok = await control(
+			s.call,
+			() => connectCalls(s.call.id, other.actor, otherId),
+			t('supervisor.transfer_done', { call: other.from, target: label })
+		);
+		if (ok) transferState = null;
 	}
 
 	async function onTransferSelect(number: string, targetLabel: string) {
@@ -692,7 +773,9 @@
 		if (!current) return;
 		busyKey = 'transfer';
 		try {
-			if (current.kind === 'waiting') {
+			if (current.kind === 'add') {
+				await addToCall(current.call.id, current.actingExtensionId, number);
+			} else if (current.kind === 'waiting') {
 				const caller =
 					current.call.from.name || phoneText(current.call.from.number) || t('switchboard.anonymous');
 				await divertCall(current.call.call_id, number);
@@ -702,7 +785,7 @@
 				await divertCall(current.call.id, number);
 				toast.success(t('switchboard.sent_done', { call: caller, name: targetLabel }));
 			} else {
-				const caller = partyLabel(current.call.from) || t('switchboard.anonymous');
+				const caller = withName(current.call, current.actingExtensionId);
 				await transferCall(current.call.id, current.actingExtensionId, number);
 				toast.success(t('supervisor.transfer_done', { call: caller, target: targetLabel }));
 			}
@@ -1084,6 +1167,11 @@
 											{@const callSessions = fax ? [] : sessionsForCall(board.sessions, c.id)}
 											{@const ownSess = callSessions.find((s) => s.own) ?? null}
 											{@const otherSess = callSessions.filter((s) => !s.own)}
+											{@const actor = fax ? '' : callActor(c)}
+											{@const two = c.parties.length === 2}
+											{@const joinable = joinableCalls(board.calls, c)}
+											{@const held = !!c.held_by && c.control_extension_ids.includes(c.held_by.extension_id)}
+											{@const busy = busyKey === `control:${c.id}`}
 											{@const hasActions =
 												!!ownSess || (c.may_listen && !fax) || c.may_control || (c.may_park && !fax)}
 											<article
@@ -1159,20 +1247,67 @@
 																label={t('supervisor.live_transfer')}
 																onclick={() => openTransferForCall(c)}
 															/>
-														{:else if c.may_control && c.state === 'talking'}
-															<CallKey
-																icon="phone_forwarded"
-																label={t('supervisor.live_transfer')}
-																onclick={() => openTransferForCall(c)}
-															/>
+														{:else if actor}
+															{#if held}
+																<CallKey
+																	icon="play_arrow"
+																	label={t('caller.call.resume')}
+																	disabled={busy}
+																	onclick={() => void control(c, () => resumeCall(c.id, actor))}
+																/>
+															{:else if !c.on_hold}
+																<CallKey
+																	icon="pause"
+																	label={t('caller.call.hold')}
+																	disabled={busy}
+																	onclick={() => void control(c, () => holdCall(c.id, actor))}
+																/>
+															{/if}
+															{#if two}
+																<CallKey
+																	icon="phone_forwarded"
+																	label={t('supervisor.live_transfer')}
+																	disabled={busy}
+																	onclick={() => openTransferForCall(c)}
+																/>
+															{/if}
 														{/if}
-														{#if c.may_park && c.state === 'talking' && faxCallAllows(c, 'park')}
+														{#if c.may_park && two && c.state === 'talking' && faxCallAllows(c, 'park')}
 															<CallKey
 																park
 																label={t('supervisor.live_park')}
 																disabled={busyKey === `park:${c.id}`}
 																onclick={() => void onParkCall(c)}
 															/>
+														{/if}
+														{#if actor && c.adding?.state === 'ringing'}
+															<CallKey
+																icon="close"
+																label={t('supervisor.live_add_stop')}
+																disabled={busy}
+																onclick={() => void control(c, () => cancelAdd(c.id, actor))}
+															/>
+														{:else if actor && two && !c.emergency}
+															<CallKey icon="more_vert" label={t('phone.more')} disabled={busy}>
+																{#snippet menu()}
+																	<MenuItem
+																		onselect={() =>
+																			(transferState = { kind: 'add', call: c, actingExtensionId: actor })}
+																	>
+																		{t('caller.call.add')}
+																	</MenuItem>
+																	{#each joinable as other (other.call.id)}
+																		<MenuItem
+																			onselect={() =>
+																				void control(c, () => mergeInto(c.id, other.actor, other.call.id))}
+																		>
+																			{t('supervisor.live_merge_with', {
+																				name: withName(other.call, other.actor)
+																			})}
+																		</MenuItem>
+																	{/each}
+																{/snippet}
+															</CallKey>
 														{/if}
 														{#if c.may_control}
 															<CallKey
@@ -1710,7 +1845,10 @@
 			people={boardPeople.length > 0 ? boardPeople : board.agents}
 			excludeExtensionIds={excludeIds}
 			listedOf={boardPeople.length > 0 ? peopleTotal : 0}
-			busy={busyKey === 'transfer'}
+			busy={busyKey === 'transfer' || !!busyKey?.startsWith('control:')}
+			add={transferState.kind === 'add'}
+			others={transferOthers}
+			onconnect={onConnect}
 			onselect={onTransferSelect}
 			onclose={() => (transferState = null)}
 		/>

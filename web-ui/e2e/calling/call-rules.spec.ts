@@ -390,6 +390,38 @@ test.describe('Settings › Calling', () => {
 	});
 });
 
+test('the hold and transfer settings save and show after a reload', async ({ page, baseURL }) => {
+	const api = await ownerApi(baseURL!);
+	const path = '/api/calling/call-handling';
+	const before = ((await (await api.ctx.get(path)).json()) as { data: Record<string, unknown> }).data;
+	try {
+		await open(page, '/settings?tab=calling', 'Settings');
+		const ring = page.getByLabel('Ring time for transfers in seconds');
+		await expect(ring).toHaveValue(String(before.transfer_ring_seconds));
+		await ring.fill('301');
+		await expect(page.getByText('Enter 0 to 300.')).toBeVisible();
+		await ring.fill('35');
+		const back = page.getByRole('checkbox', { name: 'Ring back after a failed transfer' });
+		await back.click();
+		const saved = page.waitForResponse(
+			(r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === path
+		);
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		expect(bodyOf((await saved).request())).toEqual({
+			transfer_ring_seconds: 35,
+			transfer_ring_back: !before.transfer_ring_back
+		});
+		await page.reload();
+		await expect(ring).toHaveValue('35');
+		await expect(back).toBeChecked({ checked: !before.transfer_ring_back });
+	} finally {
+		await write(api, 'PATCH', path, {
+			transfer_ring_seconds: before.transfer_ring_seconds,
+			transfer_ring_back: before.transfer_ring_back
+		});
+	}
+});
+
 test.describe('Call rules for a department role', () => {
 	test.use({ role: 'manager' });
 
