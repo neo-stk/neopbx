@@ -238,6 +238,31 @@ describe('Directory', () => {
 		expect(server.posted('PATCH /api/settings/ldap')[0]).toEqual({ hold_back_percent: 10 });
 	});
 
+	test('says why the last directory sync changed nothing, and refuses hours it cannot keep', async () => {
+		const sync = {
+			at: '2026-12-05T09:00:00.000Z',
+			failed: false,
+			held: 'roles',
+			people: 12,
+			accounts: 9,
+			missing: 0
+		};
+		serve({
+			ldap: ok({
+				...ldap.data,
+				last_sync: { ...sync, updated: 0, roles: 7, created: 0, skipped: 0 }
+			}).body
+		});
+		render(SecurityPage);
+		expect(await screen.findByText(/the roles of 7 of 9 accounts would change at once/)).toBeInTheDocument();
+		const hours = screen.getByLabelText('Update accounts from the directory every (hours)');
+		await fireEvent.input(hours, { target: { value: '169' } });
+		expect(await screen.findByText('Type a whole number of hours from 0 to 168.')).toBeInTheDocument();
+		await fireEvent.input(hours, { target: { value: '6' } });
+		await fireEvent.input(screen.getByRole('textbox', { name: 'Base DN' }), { target: { value: '' } });
+		expect(await screen.findByText(/The directory sync needs a base DN/)).toBeInTheDocument();
+	});
+
 	test('Test connection comes after the switch, the host and every other setting it tests', async () => {
 		serve();
 		render(SecurityPage);

@@ -96,6 +96,10 @@ const (
 	// The directory check could not check the entries of accounts for
 	// longer than the directory's unchecked_alert_hours.
 	CodeDirectoryUnchecked = "accounts.directory_unchecked"
+	// The directory sync changed nothing: the directory's answer looks
+	// incomplete, or it would change the roles of too many accounts at once
+	// (console/identity, SyncDirectory).
+	CodeDirectorySyncHeld = "accounts.directory_sync_held"
 	// A provider's person took over an account whose extension has
 	// phones that sign in with their own password and kept working
 	// (console/identity, rule 2).
@@ -132,6 +136,7 @@ var Codes = map[string][2]string{
 	CodeDirectoryEnabled:     {LevelInfo, SourceAccounts},
 	CodeDirectoryCheckHeld:   {LevelWarning, SourceAccounts},
 	CodeDirectoryUnchecked:   {LevelWarning, SourceAccounts},
+	CodeDirectorySyncHeld:    {LevelWarning, SourceAccounts},
 	CodeLinkedPhonesKept:     {LevelWarning, SourceAccounts},
 }
 

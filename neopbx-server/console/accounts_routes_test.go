@@ -43,9 +43,11 @@ var publicRoutes = map[string]bool{
 	"GET /api/auth/oidc/{id}/icon":       true,
 	"GET /api/auth/oidc/{id}/start":      true,
 	"GET /api/auth/oidc/callback":        true,
-	"POST /api/auth/password-reset":      true,
-	"POST /api/auth/passkey/options":     true,
-	"POST /api/auth/passkey":             true,
+	// The provider's server proves itself with the signed logout token
+	"POST /api/auth/oidc/{id}/backchannel-logout": true,
+	"POST /api/auth/password-reset":               true,
+	"POST /api/auth/passkey/options":              true,
+	"POST /api/auth/passkey":                      true,
 	// The kiosk screen shows one wallboard with the token of its kiosk
 	// link instead of a sign-in (docs/supervisor.md)
 	"GET /api/kiosk/wallboard": true,

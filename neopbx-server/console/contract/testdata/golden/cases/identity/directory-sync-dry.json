@@ -1,0 +1,59 @@
+{
+ "id": "identity/directory-sync-dry",
+ "request": {
+  "method": "POST",
+  "path": "/api/settings/ldap/sync",
+  "body": {
+   "dry_run": true
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.at"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "accounts": 0,
+      "at": "<volatile>",
+      "created": 0,
+      "failed": false,
+      "held": "",
+      "missing": 0,
+      "people": 2,
+      "roles": 0,
+      "skipped": 0,
+      "updated": 0
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

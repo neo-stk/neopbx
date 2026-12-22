@@ -145,6 +145,12 @@ type SignIn struct {
 	Thumbprint                    string
 	Method                        string
 	IP                            string
+	// ProviderID and ProviderSIDHash are the identity provider the sign-in
+	// came through and that provider's session (identity.SIDHash), 0 and ""
+	// for the other ways: a provider's logout ends the sign-ins of its
+	// session.
+	ProviderID      int64
+	ProviderSIDHash string
 	// Setup makes a session that may only set the person's own sign-in:
 	// it lasts SetupLifetime and does not count as the account's sign-in
 	// until FinishSetup.
@@ -213,6 +219,10 @@ func (s *Store) create(ctx context.Context, tx *store.Tx, in SignIn) (Pair, stri
 			return Pair{}, "", "", false, err
 		}
 	}
+	var provider any
+	if in.ProviderID > 0 {
+		provider = in.ProviderID
+	}
 	lifetime, setup := RefreshLifetime, 0
 	if in.Setup {
 		lifetime, setup = SetupLifetime, 1
@@ -231,13 +241,16 @@ func (s *Store) create(ctx context.Context, tx *store.Tx, in SignIn) (Pair, stri
 		}
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO app_sessions
-		(id, account_id, name, kind, thumbprint, access_hash, access_used, created_at, last_used_at, access_expires_at, expires_at, setup_required)
-		VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET
+		(id, account_id, name, kind, thumbprint, access_hash, access_used, created_at, last_used_at, access_expires_at, expires_at, setup_required,
+		identity_provider_id, provider_sid_hash)
+		VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET
 		name = excluded.name, kind = excluded.kind, access_hash = excluded.access_hash, access_used = 0, created_at = excluded.created_at,
 		last_used_at = excluded.last_used_at, access_expires_at = excluded.access_expires_at, expires_at = excluded.expires_at, step_up_at = NULL,
-		setup_required = excluded.setup_required`,
+		setup_required = excluded.setup_required, identity_provider_id = excluded.identity_provider_id,
+		provider_sid_hash = excluded.provider_sid_hash`,
 		id, in.AccountID, name, in.Install.Kind, in.Thumbprint, digest(pair.AccessToken),
-		store.TimeValue(now), store.TimeValue(now), store.TimeValue(pair.AccessExpiresAt.Time), store.TimeValue(pair.RefreshExpiresAt.Time), setup); err != nil {
+		store.TimeValue(now), store.TimeValue(now), store.TimeValue(pair.AccessExpiresAt.Time), store.TimeValue(pair.RefreshExpiresAt.Time), setup,
+		provider, in.ProviderSIDHash); err != nil {
 		return Pair{}, "", "", false, err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM app_refresh_tokens WHERE session_id = ?`, id); err != nil {

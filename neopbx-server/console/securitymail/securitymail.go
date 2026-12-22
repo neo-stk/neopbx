@@ -131,7 +131,8 @@ type Notice struct {
 	// IP and Browser describe a sign-in; At is when it happened.
 	IP, Browser string
 	At          time.Time
-	// By is the admin who sent the test mail or the invitation.
+	// By is the admin who sent the test mail or the invitation, or who
+	// linked the account by hand (identity_linked).
 	By string
 	// About is the account a change of a system role is about, for the
 	// owners' notice: its address and what others changed about how one
@@ -365,14 +366,22 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
 		c.Note = []string{notYou}
 	case KindIdentityLinked:
+		// An admin links by hand (By), also to the directory (no Name)
+		if n.Name == "" {
+			n.Name = t("server.mail.fact_directory", nil)
+		}
 		provider := i18n.Vars{"username": n.Account.Username, "provider": n.Name}
 		subject = t("server.mail.identity_linked.subject", provider)
-		c.Paragraphs = []string{t("server.mail.identity_linked.lead", provider), t("server.mail.identity_linked.ended", nil)}
+		lead, unexpected := "server.mail.identity_linked.lead", "server.mail.identity_linked.not_you"
+		if n.By != "" {
+			lead, unexpected = "server.mail.identity_linked.lead_by_admin", "server.mail.identity_linked.not_you_by_admin"
+		}
+		c.Paragraphs = []string{t(lead, provider), t("server.mail.identity_linked.ended", nil)}
 		if n.PINsReset {
 			c.Paragraphs = append(c.Paragraphs, t("server.mail.identity_linked.pins_reset", nil))
 		}
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
-		c.Note = []string{t("server.mail.identity_linked.not_you", provider)}
+		c.Note = []string{t(unexpected, provider)}
 	case KindTest:
 		subject = t("server.mail.test.subject", nil)
 		c.Paragraphs = []string{t("server.mail.test.lead", i18n.Vars{"username": n.By})}

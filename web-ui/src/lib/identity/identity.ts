@@ -10,6 +10,7 @@ import type {
 	GroupRule,
 	LdapInput,
 	LdapSettings,
+	LdapSync,
 	OidcProvider,
 	OidcProviderInput
 } from '#lib/api/identity.ts';
@@ -191,6 +192,7 @@ export interface ProviderValues {
 	group_map: RuleRow[];
 	sign_out_at_provider: boolean;
 	fresh_sign_in_days: number;
+	refresh_check_hours: number;
 }
 
 const URL_FIELDS = ['authorization_url', 'token_url', 'userinfo_url', 'jwks_url', 'end_session_url'] as const;
@@ -222,7 +224,8 @@ export function providerValues(p: OidcProvider | null, defaultDepartment: string
 		default_role: p?.default_role ?? 'user',
 		group_map: (p?.group_map ?? []).map((r) => ({ ...r })),
 		sign_out_at_provider: p?.sign_out_at_provider ?? false,
-		fresh_sign_in_days: p?.fresh_sign_in_days ?? 0
+		fresh_sign_in_days: p?.fresh_sign_in_days ?? 0,
+		refresh_check_hours: p?.refresh_check_hours ?? 0
 	};
 }
 
@@ -246,6 +249,9 @@ export function providerProblems(v: ProviderValues): Partial<Record<string, stri
 	const days = Number(v.fresh_sign_in_days);
 	if (!Number.isInteger(days) || days < 0 || days > 3650)
 		out.fresh_sign_in_days = 'identity.fresh_sign_in_days_invalid';
+	const hours = Number(v.refresh_check_hours);
+	if (!Number.isInteger(hours) || hours < 0 || hours > 168)
+		out.refresh_check_hours = 'api_errors.refresh_check_invalid';
 	return out;
 }
 
@@ -282,7 +288,8 @@ export function providerBody(
 		default_role: v.default_role,
 		group_map: cleanRules(v.group_map, systemRoles),
 		sign_out_at_provider: v.sign_out_at_provider,
-		fresh_sign_in_days: Math.round(Number(v.fresh_sign_in_days))
+		fresh_sign_in_days: Math.round(Number(v.fresh_sign_in_days)),
+		refresh_check_hours: Math.round(Number(v.refresh_check_hours))
 	};
 	const out: OidcProviderInput = {};
 	if (!loaded) Object.assign(out, next);
@@ -320,6 +327,8 @@ export interface DirectoryValues {
 	attr_entry_id: string;
 	hold_back_percent: number;
 	unchecked_alert_hours: number;
+	sync_hours: number;
+	sync_create: boolean;
 	timeout_seconds: number;
 	allowed_networks: string[];
 	auto_create: boolean;
@@ -351,6 +360,8 @@ export function directoryValues(s: LdapSettings | null): DirectoryValues {
 		attr_entry_id: s?.attr_entry_id ?? '',
 		hold_back_percent: s?.hold_back_percent ?? 50,
 		unchecked_alert_hours: s?.unchecked_alert_hours ?? 24,
+		sync_hours: s?.sync_hours ?? 0,
+		sync_create: s?.sync_create ?? false,
 		timeout_seconds: s?.timeout_seconds ?? 10,
 		allowed_networks: [...(s?.allowed_networks ?? [])],
 		auto_create: s?.auto_create ?? false,
@@ -388,8 +399,32 @@ export function directoryProblems(v: DirectoryValues): Partial<Record<string, st
 		v.unchecked_alert_hours > 720
 	)
 		out.unchecked_alert_hours = 'identity.unchecked_alert_invalid';
+	if (!Number.isInteger(v.sync_hours) || v.sync_hours < 0 || v.sync_hours > 168)
+		out.sync_hours = 'api_errors.refresh_check_invalid';
+	else if (v.sync_hours > 0 && (!v.base_dn.trim() || v.direct_bind_dn.trim()))
+		out.sync_hours = 'api_errors.directory_sync_needs_search';
 	if (v.allowed_networks.some((n) => networkProblem(n))) out.allowed_networks = 'identity.network_invalid';
 	return out;
+}
+
+/** What a sync counted, as the values of its sentence */
+export function syncCounts(s: LdapSync): Record<'people' | 'updated' | 'roles' | 'created', number> {
+	return { people: s.people, updated: s.updated, roles: s.roles, created: s.created };
+}
+
+/** Whether a sync changes nothing */
+export function syncIsEmpty(s: LdapSync): boolean {
+	return s.updated + s.roles + s.created === 0;
+}
+
+/** Why a sync changed nothing, as the key of the sentence and its values; null when it did not hold back */
+export function syncHeld(s: LdapSync): { key: string; values: Record<string, number> } | null {
+	if (s.held === 'empty') return { key: 'identity.sync_held_empty', values: {} };
+	if (s.held === 'missing')
+		return { key: 'identity.sync_held_missing', values: { missing: s.missing, accounts: s.accounts } };
+	if (s.held === 'roles')
+		return { key: 'identity.sync_held_roles', values: { roles: s.roles, accounts: s.accounts } };
+	return null;
 }
 
 /** What the tab sends: the changed fields, and the bind password only when one was typed */
@@ -417,11 +452,13 @@ export function directoryBody(
 			case 'timeout_seconds':
 			case 'hold_back_percent':
 			case 'unchecked_alert_hours':
+			case 'sync_hours':
 				set(field, Math.round(Number(v[field])));
 				break;
 			case 'enabled':
 			case 'skip_verify':
 			case 'auto_create':
+			case 'sync_create':
 				set(field, Boolean(v[field]));
 				break;
 			case 'security':
@@ -444,6 +481,7 @@ export const FIELD_OF_CODE: Readonly<Record<string, string>> = {
 	scopes_invalid: 'scopes',
 	default_role_invalid: 'default_role',
 	group_map_invalid: 'group_map',
+	refresh_check_invalid: 'refresh_check_hours',
 	only_owner_assigns: 'group_map',
 	ca_certificate_invalid: 'ca_certificate'
 };

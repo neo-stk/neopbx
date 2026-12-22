@@ -26,6 +26,8 @@ const (
 	ChangeAppSetupFinished   = "app_setup_finished"
 	ChangeIdentityLinked     = "identity_linked"
 	ChangeSecondFactorRemove = "second_factor_removed"
+	// Someone other than the holder removed one passkey
+	ChangePasskeyRemoved = "passkey_removed"
 	// Someone made the account with a password they chose
 	ChangeAccountCreated = "account_created"
 )
@@ -45,7 +47,7 @@ type SignInChange struct {
 }
 
 // signInChangesSQL finds the changes, one row per kind and party: a
-// password link, an app invitation and a removed second factor by someone
+// password link, an app invitation, a removed second factor or passkey by someone
 // other than the holder; the account made with a password its maker chose;
 // a password set through a link or on the server, a provider's identity
 // linked, an app invitation used and its set-up finished, whoever did it;
@@ -55,7 +57,8 @@ const signInChangesSQL = `SELECT MAX(at), actor_name, via, action, email_changed
 		CASE WHEN action = 'account.updated' AND details LIKE '%"email_changed":true%' THEN 1 ELSE 0 END AS email_changed
 	FROM audit_log
 	WHERE (target_type = 'account' AND target_id = ? AND (
-		(action IN ('account.password_link_created', 'app_invitation.created', 'account.second_factor_removed')
+		(action IN ('account.password_link_created', 'app_invitation.created', 'account.second_factor_removed',
+			'account.passkey_removed')
 			AND (actor_id IS NULL OR actor_id <> ?))
 		OR (action = 'account.created' AND details LIKE '%"maker_set_sign_in":true%' AND (actor_id IS NULL OR actor_id <> ?))
 		OR action IN ('account.password_set_by_link', 'account.password_reset_locally', 'account.identity_linked',
@@ -78,6 +81,7 @@ var changeKinds = map[string]string{
 	"app_invitation.used":            ChangeAppInvitationUsed,
 	"app_invitation.setup_finished":  ChangeAppSetupFinished,
 	"account.second_factor_removed":  ChangeSecondFactorRemove,
+	"account.passkey_removed":        ChangePasskeyRemoved,
 }
 
 // SignInChanges lists what other parties did to how one signs in as the

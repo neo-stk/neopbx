@@ -354,6 +354,16 @@ with the last factor. The mandatory second factor counts a passkey, and while it
 account cannot remove its last factor. An admin's removal of the second factor removes the passkeys
 too.
 
+Whoever may edit an account (`account.edit` over all of its departments) sees its passkeys on the
+person's page (`GET /api/users/{id}/passkeys`) and removes one, such as a lost phone's, after a
+step-up (`DELETE /api/users/{id}/passkeys/{passkey_id}`; an API token cannot). The others stay, and so
+do the browsers and apps that are signed in. An account with a system role follows the rules of the
+sign-in settings ([identity.md](identity.md)). A passkey that is a local account's only way to sign in
+(no password, no other passkey for this address) is marked `only_sign_in`, the console says so before
+it goes, and the API refuses it with 409 `passkey_only_sign_in` unless `allow_no_sign_in=true` is sent;
+a password link lets the person in again. The person gets the notice of a removed passkey, and the
+audit log `account.passkey_removed` with the passkey's name and whether a way to sign in was left.
+
 Passkeys are bound to the host of the page (read with the trusted proxy rules), or to the host of
 the public URL (`NEOPBX_PUBLIC_URL`, saved `server.public_url`) when one is set; an IP address and
 plain HTTP other than localhost cannot use them. Each ceremony waits in `passkey_ceremonies` under a

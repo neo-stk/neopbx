@@ -460,7 +460,8 @@ func TestTheAuditFeedStartsAtTheNewestEntry(t *testing.T) {
 
 func TestAuditActionsMapToTheirTypes(t *testing.T) {
 	cases := map[string]string{
-		"account.created": TypeAccountCreated, "account.created_at_sign_in": TypeAccountCreated, "account.updated": TypeAccountUpdated,
+		"account.created": TypeAccountCreated, "account.created_at_sign_in": TypeAccountCreated, "account.created_by_directory_sync": TypeAccountCreated,
+		"account.directory_synced": TypeAccountUpdated, "account.updated": TypeAccountUpdated,
 		"account.second_factor_removed": TypeAccountUpdated, "account.disabled": TypeAccountDisabled, "auth.signed_in": TypeSignInSucceeded,
 		"auth.provider_sign_in_failed": TypeSignInFailed, "token.revoked_locally": TypeTokenRevoked, "trunk.updated": "",
 		"voicemail.message_received": TypeVoicemailReceived,

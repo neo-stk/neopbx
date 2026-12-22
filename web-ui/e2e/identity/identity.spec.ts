@@ -166,6 +166,29 @@ test.describe('Settings › Directory', () => {
 		await expectNoAxeViolations(page);
 	});
 
+	test.describe('the sync', () => {
+		// The first request may ask for the password again
+		test.use({ allowProblems: /http 403: POST .*\/api\/settings\/ldap\/sync|status of 403/ });
+
+		test('Sync now says what the directory gives', async ({ page }) => {
+			await open(page, '/settings?tab=directory', 'Settings');
+			await page.locator('details#ldap-more > summary').click();
+			await page.getByRole('button', { name: 'Sync now…' }).click();
+			const nothing = page.locator('#ldap-sync').getByText('Everything is up to date.');
+			const plan = dialog(page, 'Sync the accounts with the directory?');
+			// Asked only when nobody confirmed the password in the last minutes
+			const confirmFirst = dialog(page, 'Confirm it is you');
+			await expect(confirmFirst.or(nothing).or(plan)).toBeVisible();
+			if (await confirmFirst.isVisible()) await stepUp(page, e2ePassword());
+			await expect(nothing.or(plan)).toBeVisible();
+			if (await plan.isVisible()) {
+				await expect(plan.getByText(/People found: \d+\./)).toBeVisible();
+				await confirm(page, 'Sync the accounts with the directory?', 'Sync');
+				await expect(page.locator('#ldap-sync').getByText('Last sync')).toBeVisible();
+			}
+		});
+	});
+
 	test('a user without the permission does not get the tabs', async ({ browser }) => {
 		const ctx = await browser.newContext({ storageState: 'e2e/.auth/manager.json' });
 		const page = await ctx.newPage();

@@ -29,6 +29,10 @@ func init() {
 			Name: "callback-without-cookie", Path: "/api/auth/oidc/callback",
 			Query: url.Values{"state": {"started-elsewhere"}, "code": {"a-code"}}, Roles: signedOut,
 		},
+		contract.Case{
+			Name: "backchannel-logout-refused", Method: "POST", Path: "/api/auth/oidc/1/backchannel-logout", Roles: signedOut, NoCookies: true,
+			RawBody: "logout_token=not-a-token", ContentType: "application/x-www-form-urlencoded",
+		},
 		contract.Case{Name: "step-up-local-account", Path: "/api/auth/oidc/step-up"},
 
 		contract.Case{Name: "providers", Path: "/api/settings/oidc/providers", Volatile: providerAddresses},
@@ -126,6 +130,10 @@ func init() {
 		contract.Case{
 			Name: "directory-save", Method: "PATCH", Path: "/api/settings/ldap",
 			Body: map[string]any{"timeout_seconds": 10}, Roles: owner, Headers: bearer, NoCookies: true, Volatile: []string{"data.port"},
+		},
+		contract.Case{
+			Name: "directory-sync-dry", Method: "POST", Path: "/api/settings/ldap/sync", Body: map[string]any{"dry_run": true},
+			Roles: owner, Headers: bearer, NoCookies: true, Volatile: []string{"data.at"},
 		},
 		contract.Case{
 			Name: "directory-test-blocked", Method: "POST", Path: "/api/settings/ldap/test",

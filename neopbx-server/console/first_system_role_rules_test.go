@@ -62,6 +62,7 @@ func TestTheSignInChangesListEveryWayInSinceTheAccountWasMade(t *testing.T) {
 		write(self, "app_invitation.setup_finished", "app_session", "app-1", map[string]any{"method": "password", "account_id": target})
 		write(self, "account.identity_linked", "account", target, map[string]any{"identity_source": "oidc"})
 		write(other, "account.second_factor_removed", "account", target, nil)
+		write(other, "account.passkey_removed", "account", target, map[string]any{"name": "Phone"})
 		// Not ways in: the holder's own address, others' changes of the
 		// name, and another account's link
 		write(self, "account.updated", "account", target, map[string]any{"email_changed": true, "email_confirmed": true})
@@ -94,7 +95,7 @@ func TestTheSignInChangesListEveryWayInSinceTheAccountWasMade(t *testing.T) {
 			}
 			return strings.Join(whats, ",")
 		}
-		want := "second_factor_removed 1,identity_linked 1,app_setup_finished 1,app_invitation_used 1,app_invitation 1,email_confirmed 1,email 1," +
+		want := "passkey_removed 1,second_factor_removed 1,identity_linked 1,app_setup_finished 1,app_invitation_used 1,app_invitation 1,email_confirmed 1,email 1," +
 			"password_reset 1,password_set 1,password_link 1,account_created 1"
 		if got := list(); got != want {
 			t.Errorf("changes %s, want %s", got, want)
@@ -104,7 +105,7 @@ func TestTheSignInChangesListEveryWayInSinceTheAccountWasMade(t *testing.T) {
 		for range 60 {
 			write(other, "account.updated", "account", target, map[string]any{"email_changed": true, "email_confirmed": false})
 		}
-		want = "email 61,second_factor_removed 1,identity_linked 1,app_setup_finished 1,app_invitation_used 1,app_invitation 1,email_confirmed 1," +
+		want = "email 61,passkey_removed 1,second_factor_removed 1,identity_linked 1,app_setup_finished 1,app_invitation_used 1,app_invitation 1,email_confirmed 1," +
 			"password_reset 1,password_set 1,password_link 1,account_created 1"
 		if got := list(); got != want {
 			t.Errorf("after a run of address changes: %s, want %s", got, want)
