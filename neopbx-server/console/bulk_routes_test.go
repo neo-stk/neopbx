@@ -441,3 +441,22 @@ func TestOwnSecurityEvents(t *testing.T) {
 		}
 	})
 }
+
+// A help line or an emergency number is nobody's own number, however the
+// file writes it: also as the digits a spreadsheet leaves of its E.164 form.
+func TestNumberImportTakesNoHelpLineOrEmergencyNumber(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		w := newBulkWorld(t, db, false)
+		cells := []string{"112", "0112", "+49112", "0049112", "49112", "110", "116117", "+49116117", "0049116117", "49116117",
+			"08001110111", "+498001110111", "498001110111"}
+		r := w.owner.importCSV("/api/dids/import?trunk_id="+w.trunk, "Number\n"+strings.Join(cells, "\n")+"\n")
+		if r.status != 422 {
+			t.Fatalf("import: %d %s", r.status, r.raw)
+		}
+		for _, row := range r.data()["rows"].([]any) {
+			if m := row.(map[string]any); m["ok"] != false {
+				t.Errorf("%s is imported as %v", cells[int(m["row"].(float64))-2], m["number"])
+			}
+		}
+	})
+}

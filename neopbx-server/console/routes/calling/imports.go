@@ -36,16 +36,18 @@ func phoneCell(plan *numbering.Plan, row csvfile.Row, field string) (string, err
 		return "", routeutil.Cell(field, "import_number_rounded", nil)
 	}
 	digits := numbering.WithoutSeparators(cell)
-	// A short number (110, 116 117) is nobody's own number
-	_, emergency := plan.Emergency(digits)
-	if _, help := plan.HelpLine(digits); emergency || help || plan.ShortNumber(digits) {
-		return "", routeutil.Cell(field, "phone_number_invalid", nil)
-	}
-	if e, err := plan.Dialled(digits, ""); err == nil {
-		return e, nil
-	}
+	forms := []string{digits}
 	if strings.HasPrefix(digits, plan.CountryCode) {
-		if e, err := plan.Dialled("+"+digits, ""); err == nil {
+		forms = append(forms, "+"+digits)
+	}
+	for _, form := range forms {
+		// A short number (110, 116 117) and a help line are nobody's own
+		// number, also as the digits that start with the country code
+		_, emergency := plan.Emergency(form)
+		if _, help := plan.HelpLine(form); emergency || help || plan.ShortNumber(form) {
+			break
+		}
+		if e, err := plan.Dialled(form, ""); err == nil {
 			return e, nil
 		}
 	}

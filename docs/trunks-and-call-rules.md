@@ -66,7 +66,7 @@ one department's numbers are a link of their own. **Add numbers** takes one numb
 (`POST /api/dids/range`, at most 1000 numbers, all or none). **Import CSV** under More reads a list
 with the columns number, name, trunk, department and destination (`POST /api/dids/import`); trunk and
 department are names, the destination is an internal number, and rows without a trunk or department
-take the ones chosen in the sheet. [CSV imports](extensions.md#csv-imports) has the rules. Where calls go is picked from the
+take the ones chosen in the sheet. An emergency number or a help line is refused in every form. [CSV imports](extensions.md#csv-imports) has the rules. Where calls go is picked from the
 destinations the person may see (`GET /api/destinations`). That list reads the number space and
 the voicemail boxes, which mostly have no number of their own, so a
 destination kind a later feature adds (ring group, queue, voicemail) shows up in every picker
