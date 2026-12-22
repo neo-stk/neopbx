@@ -327,6 +327,7 @@ func EndCredentials(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 		`DELETE FROM password_links WHERE account_id = ?`,
 		`DELETE FROM email_confirmations WHERE account_id = ?`,
 		`DELETE FROM push_subscriptions WHERE account_id = ?`,
+		`DELETE FROM oidc_refresh_tokens WHERE account_id = ?`,
 		`DELETE FROM fax_mail_secrets WHERE account_id = ?`,
 		// A pairing approved but not yet polled would make a token
 		`DELETE FROM click_to_call_pairings WHERE account_id = ?`,

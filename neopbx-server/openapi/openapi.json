@@ -14972,6 +14972,61 @@
         }
       }
     },
+    "/api/auth/oidc/{id}/backchannel-logout": {
+      "post": {
+        "operationId": "providerBackchannelLogout",
+        "tags": ["identity"],
+        "summary": "A provider signs a person out",
+        "description": "OpenID Connect Back-Channel Logout 1.0: the provider's server sends a logout token when a person signs out there or an administrator ends their sessions. The token must be signed by a key of the provider, with its issuer, the client ID as audience, iat (and exp, else at most ten minutes old), the back-channel logout event, a jti that was not used before, no nonce, and a sid or a sub. With a sid the browser sessions and app sign-ins of that session at the provider end; with a sub alone every one of the person's account, and its last sign-in at the provider no longer counts (fresh_sign_in_days). Anything else ends nothing: 400 `invalid_request`, or 503 `provider_unavailable` while the provider's keys cannot be read. Works from outside the console's allow list. Writes auth.provider_logout.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The provider's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["logout_token"],
+                "properties": {
+                  "logout_token": {
+                    "type": "string",
+                    "description": "The signed logout token."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, also when no sign-in was left to end.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/auth/oidc/callback": {
       "get": {
         "operationId": "finishProviderSignIn",
@@ -15197,6 +15252,12 @@
                     "minimum": 0,
                     "maximum": 3650,
                     "description": "0 (default): off. Else an account of the provider must have signed in at the provider within this many days, up to 3650: after that it must sign in there again: passkey sign-in gets 403 provider_sign_in_needed, API tokens 401 provider_sign_in_needed, sessions and app sessions 401 session_provider_sign_in."
+                  },
+                  "refresh_check_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 168,
+                    "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
                   },
                   "client_secret": {
                     "type": "string",
@@ -15479,6 +15540,12 @@
                     "minimum": 0,
                     "maximum": 3650,
                     "description": "0 (default): off. Else an account of the provider must have signed in at the provider within this many days, up to 3650: after that it must sign in there again: passkey sign-in gets 403 provider_sign_in_needed, API tokens 401 provider_sign_in_needed, sessions and app sessions 401 session_provider_sign_in."
+                  },
+                  "refresh_check_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 168,
+                    "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
                   },
                   "client_secret": {
                     "type": "string",
@@ -71410,12 +71477,15 @@
           "group_map",
           "sign_out_at_provider",
           "fresh_sign_in_days",
+          "refresh_check_hours",
           "client_secret_set",
           "linked_accounts",
           "redirect_url",
+          "backchannel_logout_url",
           "created_at",
           "updated_at",
           "auth_time_claim",
+          "refresh_token_sent",
           "kind"
         ],
         "properties": {
@@ -71473,6 +71543,19 @@
           "fresh_sign_in_days": {
             "type": "integer",
             "description": "0 (default): off. Else an account of the provider must have signed in at the provider within this many days, up to 3650: after that it must sign in there again: passkey sign-in gets 403 provider_sign_in_needed, API tokens 401 provider_sign_in_needed, sessions and app sessions 401 session_provider_sign_in."
+          },
+          "refresh_check_hours": {
+            "type": "integer",
+            "description": "0 (default): off. Else sign-ins ask for a refresh token (scope offline_access), kept sealed, and the server asks the provider with it this often, in hours up to 168. When the provider no longer takes it (invalid_grant), the person is signed out here (auth.provider_logout); the account stays active."
+          },
+          "backchannel_logout_url": {
+            "type": "string",
+            "description": "The address to register at the provider as its back-channel logout URI (POST /api/auth/oidc/{id}/backchannel-logout)."
+          },
+          "refresh_token_sent": {
+            "type": "string",
+            "enum": ["sent", "missing", "unknown"],
+            "description": "Whether the last sign-in through the provider brought the refresh token refresh_check_hours needs; unknown before the first, and while it is off."
           },
           "client_secret_set": {
             "type": "boolean",

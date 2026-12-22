@@ -37,10 +37,13 @@
 				],
 				"sign_out_at_provider": false,
 				"fresh_sign_in_days": 0,
+				"refresh_check_hours": 0,
 				"auth_time_claim": "unknown",
+				"refresh_token_sent": "unknown",
 				"kind": "",
 				"linked_accounts": 0,
 				"redirect_url": "https://pbx.fernhill.example/api/auth/oidc/callback",
+				"backchannel_logout_url": "https://pbx.fernhill.example/api/auth/oidc/1/backchannel-logout",
 				"created_at": "2026-12-05T12:43:52.303Z",
 				"updated_at": "2026-12-05T12:43:52.303Z"
 			}

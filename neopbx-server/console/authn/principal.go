@@ -298,6 +298,14 @@ func PurposeAllows(purpose, method, path string) bool {
 // openPaths stay open whatever the allow list says.
 var openPaths = map[string]bool{"/api/health": true, "/api/openapi.json": true, "/metrics": true}
 
+// providerLogout reports whether an identity provider's server tells of a
+// sign-out (console/identity.ProviderLogout). It stays open too: a provider
+// outside the allow list still ends sign-ins, and the token it sends proves
+// who it is.
+func providerLogout(r *http.Request) bool {
+	return r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/auth/oidc/") && strings.HasSuffix(r.URL.Path, "/backchannel-logout")
+}
+
 // enrolPaths are what a session that must enrol a second factor may use.
 var enrolPaths = []string{
 	"/api/console/bootstrap", "/api/console/strings/", "/api/console/language",
@@ -314,7 +322,7 @@ func (s *Service) Access(next http.Handler) http.Handler {
 			kit.FailCode(w, r, http.StatusServiceUnavailable, kit.T(r, "api_errors.internal", nil), "internal")
 			return
 		}
-		if !openPaths[r.URL.Path] && !allowfrom.Allowed(set.AllowFrom, kit.ClientIP(r)) {
+		if !openPaths[r.URL.Path] && !providerLogout(r) && !allowfrom.Allowed(set.AllowFrom, kit.ClientIP(r)) {
 			kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.address_not_allowed", nil), "address_not_allowed")
 			return
 		}

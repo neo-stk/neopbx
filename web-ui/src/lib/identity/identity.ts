@@ -191,6 +191,7 @@ export interface ProviderValues {
 	group_map: RuleRow[];
 	sign_out_at_provider: boolean;
 	fresh_sign_in_days: number;
+	refresh_check_hours: number;
 }
 
 const URL_FIELDS = ['authorization_url', 'token_url', 'userinfo_url', 'jwks_url', 'end_session_url'] as const;
@@ -222,7 +223,8 @@ export function providerValues(p: OidcProvider | null, defaultDepartment: string
 		default_role: p?.default_role ?? 'user',
 		group_map: (p?.group_map ?? []).map((r) => ({ ...r })),
 		sign_out_at_provider: p?.sign_out_at_provider ?? false,
-		fresh_sign_in_days: p?.fresh_sign_in_days ?? 0
+		fresh_sign_in_days: p?.fresh_sign_in_days ?? 0,
+		refresh_check_hours: p?.refresh_check_hours ?? 0
 	};
 }
 
@@ -246,6 +248,9 @@ export function providerProblems(v: ProviderValues): Partial<Record<string, stri
 	const days = Number(v.fresh_sign_in_days);
 	if (!Number.isInteger(days) || days < 0 || days > 3650)
 		out.fresh_sign_in_days = 'identity.fresh_sign_in_days_invalid';
+	const hours = Number(v.refresh_check_hours);
+	if (!Number.isInteger(hours) || hours < 0 || hours > 168)
+		out.refresh_check_hours = 'api_errors.refresh_check_invalid';
 	return out;
 }
 
@@ -282,7 +287,8 @@ export function providerBody(
 		default_role: v.default_role,
 		group_map: cleanRules(v.group_map, systemRoles),
 		sign_out_at_provider: v.sign_out_at_provider,
-		fresh_sign_in_days: Math.round(Number(v.fresh_sign_in_days))
+		fresh_sign_in_days: Math.round(Number(v.fresh_sign_in_days)),
+		refresh_check_hours: Math.round(Number(v.refresh_check_hours))
 	};
 	const out: OidcProviderInput = {};
 	if (!loaded) Object.assign(out, next);
@@ -444,6 +450,7 @@ export const FIELD_OF_CODE: Readonly<Record<string, string>> = {
 	scopes_invalid: 'scopes',
 	default_role_invalid: 'default_role',
 	group_map_invalid: 'group_map',
+	refresh_check_invalid: 'refresh_check_hours',
 	only_owner_assigns: 'group_map',
 	ca_certificate_invalid: 'ca_certificate'
 };

@@ -352,6 +352,13 @@
 				{#if callback}<ValueCopy value={callback} label={t('identity.redirect_url')} />{/if}
 				<p class="note">{t('identity.redirect_hint')}</p>
 			</div>
+			{#if editing}
+				<div class="callback">
+					<span class="callback-label">{t('identity.backchannel_logout_url')}</span>
+					<ValueCopy value={editing.backchannel_logout_url} label={t('identity.backchannel_logout_url')} />
+					<p class="note">{t('identity.backchannel_logout_hint')}</p>
+				</div>
+			{/if}
 		</FormSection>
 
 		<FormSection title={t('identity.section_accounts')}>
@@ -396,6 +403,23 @@
 						: '')}
 				tone={stoppingError ? 'error' : 'neutral'}
 			/>
+			<Field
+				label={t('identity.refresh_check_hours')}
+				hint={t('identity.refresh_check_hours_hint')}
+				error={form.errors.refresh_check_hours}
+				width="short"
+			>
+				{#snippet children(f)}<Input
+						{...f}
+						type="number"
+						min={0}
+						max={168}
+						bind:value={form.values.refresh_check_hours}
+					/>{/snippet}
+			</Field>
+			{#if editing?.refresh_token_sent === 'missing'}
+				<Notice tone="warning" message={t('identity.refresh_token_missing', { name: editing.name })} />
+			{/if}
 		</FormSection>
 
 		<FormSection title={t('identity.section_roles')}>

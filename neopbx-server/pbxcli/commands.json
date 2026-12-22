@@ -3090,6 +3090,13 @@
           "type": "int",
           "help": "make accounts sign in at the provider again within this many days, else their passkeys, sessions and tokens stop; 0 is off",
           "field": "fresh_sign_in_days"
+        },
+        {
+          "name": "refresh-check-hours",
+          "in": "body",
+          "type": "int",
+          "help": "ask the provider this often, in hours up to 168, whether each person may still sign in, and sign out whoever may not; 0 is off",
+          "field": "refresh_check_hours"
         }
       ],
       "examples": [
@@ -3281,6 +3288,13 @@
           "type": "int",
           "help": "make accounts sign in at the provider again within this many days, else their passkeys, sessions and tokens stop; 0 is off",
           "field": "fresh_sign_in_days"
+        },
+        {
+          "name": "refresh-check-hours",
+          "in": "body",
+          "type": "int",
+          "help": "ask the provider this often, in hours up to 168, whether each person may still sign in, and sign out whoever may not; 0 is off",
+          "field": "refresh_check_hours"
         }
       ],
       "examples": [
@@ -23474,6 +23488,10 @@
     {
       "route": "GET /api/auth/oidc/{id}/start",
       "reason": "Starts a sign-in through a provider in the browser; neopbx oidc options lists the providers."
+    },
+    {
+      "route": "POST /api/auth/oidc/{id}/backchannel-logout",
+      "reason": "The identity provider's server calls it with a signed logout token; nobody calls it by hand."
     },
     {
       "route": "GET /api/auth/oidc/callback",

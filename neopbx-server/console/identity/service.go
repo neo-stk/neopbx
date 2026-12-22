@@ -66,14 +66,14 @@ type Service struct {
 	// its commit; set by the routes, which have calling (#766)
 	moved         func(ctx context.Context, tx *store.Tx, account int64, actor auditlog.Actor) error
 	accessChanged func()
-	// endedApps runs after the commit of a sign-in whose group mapping
-	// gave the account its first system role: its app sign-ins ended, and
-	// calling lets their devices go
+	// endedApps runs after the commit of what ended app sign-ins, and
+	// calling lets their devices go: a sign-in whose group mapping gave the
+	// account its first system role, and a provider's sign-out
 	endedApps func()
 }
 
-// SetEndedApps sets what runs after a sign-in's first system role ended
-// the account's app sign-ins.
+// SetEndedApps sets what runs after a sign-in's first system role or a
+// provider's sign-out ended app sign-ins.
 func (s *Service) SetEndedApps(fn func()) { s.endedApps = fn }
 
 func (s *Service) appsEnded(out Outcome) {
@@ -160,9 +160,12 @@ func (s *Service) Sealer() *auth.Sealer { return s.sealer }
 // Now is the service's clock.
 func (s *Service) Now() time.Time { return s.now() }
 
-// Housekeeping deletes sign-ins that did not come back.
+// Housekeeping deletes sign-ins that did not come back, and logout tokens
+// that would be refused by their age.
 func (s *Service) Housekeeping(h *housekeeping.Service) {
 	h.Add(housekeeping.Rule{Name: "provider sign-ins", Table: "oidc_sign_ins", Column: "expires_at",
+		Keep: func(context.Context) time.Duration { return time.Millisecond }})
+	h.Add(housekeeping.Rule{Name: "provider logouts", Table: "oidc_logouts", Key: "token_hash", Column: "expires_at",
 		Keep: func(context.Context) time.Duration { return time.Millisecond }})
 }
 

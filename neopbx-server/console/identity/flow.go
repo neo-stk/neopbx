@@ -154,7 +154,8 @@ func (s *Service) Start(ctx context.Context, r StartRequest) (authURL, state str
 		store.TimeValue(now), store.TimeValue(now.Add(SignInLifetime))); err != nil {
 		return "", "", err
 	}
-	req := oidc.AuthRequest{RedirectURL: r.RedirectURL, State: state, Nonce: nonce, Verifier: verifier}
+	req := oidc.AuthRequest{RedirectURL: r.RedirectURL, State: state, Nonce: nonce, Verifier: verifier,
+		Offline: p.RefreshCheckHours > 0 && (r.Purpose == PurposeSignIn || r.Purpose == PurposeAppSignIn)}
 	switch r.Purpose {
 	case PurposeStepUp, PurposeAppStepUp:
 		// Both: a provider that honours prompt=login asks every time; one
@@ -183,6 +184,9 @@ type Finished struct {
 	// for the audit entry of a refused sign-in: an admin links an account
 	// by hand with them (LinkAccount).
 	Subject, Username string
+	// SIDHash is the provider's session the sign-in came from (SIDHash),
+	// "" when its ID token named none.
+	SIDHash string
 }
 
 // pending is a stored sign-in.
@@ -290,7 +294,7 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 	if err != nil {
 		return f, err
 	}
-	f.Subject, f.Username = person.ExternalID, person.Username
+	f.Subject, f.Username, f.SIDHash = person.ExternalID, person.Username, SIDHash(id.SessionID)
 	if st.purpose == PurposeAppStepUp {
 		// The person's account, if they have one: the app checks it is the
 		// app session's own before it counts
@@ -323,6 +327,9 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 		if err := SignedInAtProvider(ctx, s.db, a.ID, s.now()); err != nil {
 			return f, err
 		}
+		if err := followSession(ctx, s.db, "sessions", f.SessionID, p.ID, f.SIDHash); err != nil {
+			return f, err
+		}
 		f.Account = a
 		return f, nil
 	}
@@ -335,8 +342,12 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 		f.Account, f.Outcome, err = Account(ctx, tx, signinproof.Server(signinproof.ProviderSignIn), person,
 			Rules{Create: p.AutoProvision, LinkByEmail: p.LinkByEmail, Mapping: p.Mapping, Linked: s.linked, ProviderName: p.Name, Promoted: s.promoted, Moved: s.moved},
 			auditlog.Actor{Via: via, IP: ip}, s.now())
-		return err
+		if err != nil {
+			return err
+		}
+		return s.keepRefreshToken(ctx, tx, p, f.Account.ID, id.RefreshToken, s.now())
 	})
+	s.noteRefreshToken(ctx, p, id.RefreshToken != "")
 	if err == nil {
 		s.appsEnded(f.Outcome)
 		meta := client.Metadata()

@@ -71,15 +71,21 @@ export const OidcProvider = v.object({
 	group_map: v.array(GroupRule),
 	sign_out_at_provider: v.boolean(),
 	fresh_sign_in_days: v.number(),
+	/** How often the server asks the provider about each person, in hours; 0: never */
+	refresh_check_hours: v.number(),
 	linked_accounts: v.number(),
 	/** Only in accountsStopping's answer: how many accounts a value of fresh_sign_in_days would stop */
 	accounts_stopping: v.optional(v.number()),
 	/** The callback to register at the provider */
 	redirect_url: v.string(),
+	/** The address to register at the provider for its sign-outs */
+	backchannel_logout_url: v.string(),
 	created_at: v.string(),
 	updated_at: v.string(),
 	/** Whether the last sign-in's ID token carried auth_time; confirmations need it */
 	auth_time_claim: v.picklist(['sent', 'missing', 'unknown']),
+	/** Whether the last sign-in brought a refresh token; refresh_check_hours needs it */
+	refresh_token_sent: v.picklist(['sent', 'missing', 'unknown']),
 	/** A provider the help knows by its issuer; '' otherwise */
 	kind: v.string()
 });
@@ -97,6 +103,8 @@ export type OidcProviderInput = Partial<
 		| 'client_secret_set'
 		| 'linked_accounts'
 		| 'redirect_url'
+		| 'backchannel_logout_url'
+		| 'refresh_token_sent'
 		| 'created_at'
 		| 'updated_at'
 		| 'auth_time_claim'

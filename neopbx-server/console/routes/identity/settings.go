@@ -65,6 +65,7 @@ func settingError(w http.ResponseWriter, r *http.Request, err error) bool {
 		identity.ErrClaim:           "api_errors.claim_invalid",
 		identity.ErrScopes:          "api_errors.scopes_invalid",
 		identity.ErrFreshSignIn:     "api_errors.fresh_sign_in_invalid",
+		identity.ErrRefreshCheck:    "api_errors.refresh_check_invalid",
 		identity.ErrDefaultRole:     "api_errors.default_role_invalid",
 		identity.ErrGroupMap:        "api_errors.group_map_invalid",
 		identity.ErrOwnerOnly:       "api_errors.only_owner_assigns",
@@ -131,17 +132,24 @@ type providerView struct {
 	GroupMap            []groupRule `json:"group_map"`
 	SignOutAtProvider   bool        `json:"sign_out_at_provider"`
 	FreshSignInDays     int         `json:"fresh_sign_in_days"`
+	RefreshCheckHours   int         `json:"refresh_check_hours"`
 	LinkedAccounts      int         `json:"linked_accounts"`
 	// AccountsStopping: how many accounts the value of
 	// if_fresh_sign_in_days would stop, only in the answer to a read that
 	// asks
-	AccountsStopping *int       `json:"accounts_stopping,omitempty"`
-	RedirectURL      string     `json:"redirect_url"`
-	CreatedAt        httpx.Time `json:"created_at"`
-	UpdatedAt        httpx.Time `json:"updated_at"`
+	AccountsStopping *int   `json:"accounts_stopping,omitempty"`
+	RedirectURL      string `json:"redirect_url"`
+	// BackchannelLogoutURL is the address to register at the provider for
+	// its sign-outs
+	BackchannelLogoutURL string     `json:"backchannel_logout_url"`
+	CreatedAt            httpx.Time `json:"created_at"`
+	UpdatedAt            httpx.Time `json:"updated_at"`
 	// AuthTimeClaim: whether the last sign-in's ID token carried auth_time
 	// (sent, missing, unknown); confirmations need it
 	AuthTimeClaim string `json:"auth_time_claim"`
+	// RefreshTokenSent: whether the last sign-in brought a refresh token
+	// (sent, missing, unknown); refresh_check_hours needs it
+	RefreshTokenSent string `json:"refresh_token_sent"`
 	// Kind names a provider the help knows by its issuer
 	// (oidc.ProviderKind), "" for others
 	Kind string `json:"kind"`
@@ -162,7 +170,9 @@ func (h *handlers) view(ctx context.Context, r *http.Request, p identity.Provide
 		LinkByEmail: p.LinkByEmail, DefaultDepartmentID: routeutil.IDText(p.Mapping.DefaultDepartmentID),
 		DefaultRole: p.Mapping.DefaultRole, GroupMap: rulesOut(p.Mapping), SignOutAtProvider: p.SignOutAtProvider,
 		FreshSignInDays: p.FreshSignInDays, LinkedAccounts: n, RedirectURL: h.registeredRedirectURL(r), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
-		AuthTimeClaim: p.AuthTimeClaim, Kind: oidc.ProviderKind(p.IssuerURL),
+		RefreshCheckHours: p.RefreshCheckHours, RefreshTokenSent: p.RefreshTokenSent,
+		BackchannelLogoutURL: strings.TrimSuffix(h.registeredRedirectURL(r), CallbackPath) + BackchannelLogoutPath(p.ID),
+		AuthTimeClaim:        p.AuthTimeClaim, Kind: oidc.ProviderKind(p.IssuerURL),
 	}, nil
 }
 
@@ -218,6 +228,7 @@ type providerInput struct {
 	GroupMap            *[]groupRule `json:"group_map"`
 	SignOutAtProvider   *bool        `json:"sign_out_at_provider"`
 	FreshSignInDays     *int         `json:"fresh_sign_in_days"`
+	RefreshCheckHours   *int         `json:"refresh_check_hours"`
 }
 
 // apply puts the members that were sent onto p and names them.
@@ -291,6 +302,10 @@ func (in providerInput) apply(p *identity.Provider, sealer func(string) (string,
 	if in.FreshSignInDays != nil && *in.FreshSignInDays != p.FreshSignInDays {
 		p.FreshSignInDays = *in.FreshSignInDays
 		changed = append(changed, "fresh_sign_in_days")
+	}
+	if in.RefreshCheckHours != nil && *in.RefreshCheckHours != p.RefreshCheckHours {
+		p.RefreshCheckHours = *in.RefreshCheckHours
+		changed = append(changed, "refresh_check_hours")
 	}
 	return changed, nil
 }

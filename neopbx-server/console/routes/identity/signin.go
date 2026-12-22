@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -50,6 +51,7 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	}
 	if d.Jobs != nil {
 		d.Job("directory entries", id.RunEntryChecks)
+		d.Job("provider people", id.RunPeopleChecks)
 	}
 	h := &handlers{d: d, a: a, id: id, appComplete: appComplete}
 	a.SetProviderSignOut(h.signOutURL)
@@ -77,6 +79,10 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	d.Router.Get("/api/auth/oidc/{id}/icon", h.getIcon(true))
 	d.Router.Get("/api/auth/oidc/{id}/start", h.start, login)
 	d.Router.Get("/api/auth/oidc/callback", h.callback)
+	// The provider's own call: no session, no cookie; the logout token
+	// proves who sent it
+	d.Router.Post("/api/auth/oidc/{id}/backchannel-logout", h.backchannelLogout, kit.MachineCall,
+		kit.TakesUpload("application/x-www-form-urlencoded"))
 	d.Router.Get("/api/auth/oidc/step-up", h.stepUp, d.RequireAuth, a.SessionOnly)
 
 	view, edit := d.RequirePermission("integration.view"), d.RequirePermission("integration.edit")
@@ -440,8 +446,10 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor.ID, actor.Name = a.ID, a.Username
+	bound := false
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE sessions SET identity_provider_id = ? WHERE id = ?`, f.Provider.ID, sess.ID); err != nil {
+		var err error
+		if bound, err = identity.BindSession(ctx, tx, a.ID, sess.ID, f.Provider.ID, f.SIDHash); err != nil || !bound {
 			return err
 		}
 		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "auth.signed_in", TargetType: "session", TargetID: routeutil.IDText(sess.ID),
@@ -450,6 +458,13 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "session", err)
+		return
+	}
+	if !bound {
+		// The person signed out at the provider before this sign-in was
+		// done
+		session.ClearCookie(w, kit.Secure(r))
+		refuse(identity.ErrSignInEnded.Error(), f.Provider.ID)
 		return
 	}
 	http.Redirect(w, r, SafeReturn(f.ReturnTo, UIBase(h.d)), http.StatusFound)

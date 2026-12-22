@@ -72,9 +72,16 @@ type Provider struct {
 	// the provider within this many days, else its passkeys, sessions,
 	// app sessions and API tokens stop until it does (0: off).
 	FreshSignInDays int
-	CreatedAt       httpx.Time
-	UpdatedAt       httpx.Time
-	IconSHA256      string
+	// RefreshCheckHours: the server asks the provider this often whether
+	// each person may still sign in, with the refresh token of their last
+	// sign-in (0: never; refresh.go).
+	RefreshCheckHours int
+	// RefreshTokenSent says whether the last sign-in brought one:
+	// RefreshTokenSent, RefreshTokenMissing or RefreshTokenUnknown.
+	RefreshTokenSent string
+	CreatedAt        httpx.Time
+	UpdatedAt        httpx.Time
+	IconSHA256       string
 	// AuthTimeClaim says whether the ID token of the last sign-in through
 	// the provider carried auth_time: AuthTimeSent, AuthTimeMissing, or
 	// AuthTimeUnknown before the first. Nothing else of the token is kept.
@@ -91,7 +98,8 @@ const (
 const providerColumns = `id, name, enabled, position, issuer_url, client_id, client_secret, scopes, use_pkce,
 	authorization_url, token_url, userinfo_url, jwks_url, end_session_url, allowed_networks,
 	claim_username, claim_email, claim_name, claim_groups, auto_provision, link_by_email,
-	default_department_id, default_role, group_map, sign_out_at_provider, created_at, updated_at, icon_sha256, fresh_sign_in_days, auth_time_claim`
+	default_department_id, default_role, group_map, sign_out_at_provider, created_at, updated_at, icon_sha256, fresh_sign_in_days, auth_time_claim,
+	refresh_check_hours, refresh_token_sent`
 
 func scanProvider(s interface{ Scan(...any) error }) (Provider, error) {
 	var p Provider
@@ -101,7 +109,8 @@ func scanProvider(s interface{ Scan(...any) error }) (Provider, error) {
 	err := s.Scan(&p.ID, &p.Name, &enabled, &p.Position, &p.IssuerURL, &p.ClientID, &p.SealedSecret, &p.Scopes, &pkce,
 		&p.AuthorizationURL, &p.TokenURL, &p.UserinfoURL, &p.JWKSURL, &p.EndSessionURL, &networks,
 		&p.ClaimUsername, &p.ClaimEmail, &p.ClaimName, &p.ClaimGroups, &auto, &link,
-		&dept, &p.Mapping.DefaultRole, &groupMap, &signOut, &p.CreatedAt, &p.UpdatedAt, &p.IconSHA256, &p.FreshSignInDays, &p.AuthTimeClaim)
+		&dept, &p.Mapping.DefaultRole, &groupMap, &signOut, &p.CreatedAt, &p.UpdatedAt, &p.IconSHA256, &p.FreshSignInDays, &p.AuthTimeClaim,
+		&p.RefreshCheckHours, &p.RefreshTokenSent)
 	if err != nil {
 		return Provider{}, err
 	}
@@ -206,6 +215,7 @@ var (
 	ErrClaim           = errors.New("claim_invalid")
 	ErrScopes          = errors.New("scopes_invalid")
 	ErrFreshSignIn     = errors.New("fresh_sign_in_invalid")
+	ErrRefreshCheck    = errors.New("refresh_check_invalid")
 	ErrDefaultRole     = errors.New("default_role_invalid")
 	ErrGroupMap        = errors.New("group_map_invalid")
 	ErrOwnerOnly       = errors.New("only_owner_assigns")
@@ -392,6 +402,9 @@ func checkProvider(ctx context.Context, q store.Querier, p Provider, c Checker) 
 	if p.FreshSignInDays < 0 || p.FreshSignInDays > MaxFreshSignInDays {
 		return p, ErrFreshSignIn
 	}
+	if p.RefreshCheckHours < 0 || p.RefreshCheckHours > MaxRefreshCheckHours {
+		return p, ErrRefreshCheck
+	}
 	if p.Mapping, err = checkMapping(ctx, q, p.Mapping, c); err != nil {
 		return p, err
 	}
@@ -421,12 +434,12 @@ func CreateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 	return tx.Insert(ctx, `INSERT INTO oidc_providers (name, enabled, position, issuer_url, client_id, client_secret, scopes, use_pkce,
 		authorization_url, token_url, userinfo_url, jwks_url, end_session_url, allowed_networks,
 		claim_username, claim_email, claim_name, claim_groups, auto_provision, link_by_email,
-		default_department_id, default_role, group_map, sign_out_at_provider, fresh_sign_in_days, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		default_department_id, default_role, group_map, sign_out_at_provider, fresh_sign_in_days, refresh_check_hours, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Name, flag(p.Enabled), pos, p.IssuerURL, p.ClientID, p.SealedSecret, p.Scopes, flag(p.UsePKCE),
 		p.AuthorizationURL, p.TokenURL, p.UserinfoURL, p.JWKSURL, p.EndSessionURL, strings.Join(p.AllowedNetworks, ","),
 		p.ClaimUsername, p.ClaimEmail, p.ClaimName, p.ClaimGroups, flag(p.AutoProvision), flag(p.LinkByEmail),
-		p.Mapping.DefaultDepartmentID, p.Mapping.DefaultRole, encodeRules(p.Mapping.Rules), flag(p.SignOutAtProvider), p.FreshSignInDays, t, t)
+		p.Mapping.DefaultDepartmentID, p.Mapping.DefaultRole, encodeRules(p.Mapping.Rules), flag(p.SignOutAtProvider), p.FreshSignInDays, p.RefreshCheckHours, t, t)
 }
 
 // UpdateProvider saves a provider. Only the owner may change the rules
@@ -467,12 +480,23 @@ func UpdateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 		scopes = ?, use_pkce = ?, authorization_url = ?, token_url = ?, userinfo_url = ?, jwks_url = ?, end_session_url = ?,
 		allowed_networks = ?, claim_username = ?, claim_email = ?, claim_name = ?, claim_groups = ?, auto_provision = ?,
 		link_by_email = ?, default_department_id = ?, default_role = ?, group_map = ?, sign_out_at_provider = ?, fresh_sign_in_days = ?,
-		updated_at = ? WHERE id = ?`,
+		refresh_check_hours = ?, updated_at = ? WHERE id = ?`,
 		p.Name, flag(p.Enabled), p.Position, p.IssuerURL, p.ClientID, p.SealedSecret, p.Scopes, flag(p.UsePKCE),
 		p.AuthorizationURL, p.TokenURL, p.UserinfoURL, p.JWKSURL, p.EndSessionURL, strings.Join(p.AllowedNetworks, ","),
 		p.ClaimUsername, p.ClaimEmail, p.ClaimName, p.ClaimGroups, flag(p.AutoProvision), flag(p.LinkByEmail),
 		p.Mapping.DefaultDepartmentID, p.Mapping.DefaultRole, encodeRules(p.Mapping.Rules), flag(p.SignOutAtProvider),
-		p.FreshSignInDays, store.TimeValue(now), p.ID)
+		p.FreshSignInDays, p.RefreshCheckHours, store.TimeValue(now), p.ID)
+	if err != nil {
+		return err
+	}
+	// A refresh token goes only to the provider and client that made it,
+	// and none is kept while the server does not ask
+	if p.RefreshCheckHours == 0 || p.IssuerURL != old.IssuerURL || p.ClientID != old.ClientID || p.TokenURL != old.TokenURL {
+		if _, err := tx.Exec(ctx, `DELETE FROM oidc_refresh_tokens WHERE provider_id = ?`, p.ID); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE oidc_providers SET refresh_token_sent = ? WHERE id = ?`, RefreshTokenUnknown, p.ID)
+	}
 	return err
 }
 

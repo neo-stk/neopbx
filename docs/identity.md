@@ -375,21 +375,55 @@ AUTHENTIK_ENV="$(.github/authentik/up.sh env-file stepup)" NEOPBX_URL=... E2E_SE
 .github/authentik/up.sh stop stepup
 ```
 
-**When a person leaves the provider.** The server cannot ask a provider whether a person is still
-there: OpenID Connect has no lookup by `sub` like the directory's search. A provider account signs in
-through the provider each time it uses the provider's button, but a passkey, a session, an app
-session or an API token never asks the provider. So without more, a person removed or disabled at
-the provider keeps using what they set up here until an admin disables the account. The standards
-offer three ways for the provider to tell, none of which the server takes yet:
+**When a person signs out at the provider or leaves it.** A provider account signs in through the
+provider each time it uses the provider's button, but a passkey, a session, an app session or an API
+token never asks the provider by itself, and OpenID Connect has no lookup by `sub` like the
+directory's search. Three things tell the server; the last one needs nothing from the provider:
 
-- a refresh token (scope `offline_access`) the server would use now and then; a provider refuses it
-  for a person it disabled. Providers also end refresh tokens after their own idle times, so a
-  refused one does not prove that the person left;
-- OpenID Connect Back-Channel Logout, where the provider posts a signed logout token for a `sub` or
-  a session; it says the person signed out at the provider, not that they left;
-- SCIM, where the provider's directory deactivates the user here.
+*Back-channel logout* (OpenID Connect Back-Channel Logout 1.0, `identity.ProviderLogout`). The
+provider's server posts a signed logout token to `POST /api/auth/oidc/{id}/backchannel-logout`, the
+**Back-channel logout URI** of the provider's settings, to be registered at the provider. The token is
+checked in full before anything ends (`oidc.VerifyLogout`): one asymmetric signature by a key of the
+provider's JWKS (no `none`, no HMAC), `iss` the provider's issuer, `aud` the client ID, `iat` not
+ahead, `exp` not past (without `exp`, `iat` at most ten minutes ago), the back-channel logout event in
+`events`, no `nonce`, a `jti` this server did not take before (`oidc_logouts`, kept until the token
+would be refused by its age), and a `sid` or a `sub`.
 
-What the server has is **Sign in at the provider again after (days)** per provider
+- With a `sid`, the browser sessions and app sign-ins that came from that session of the provider end.
+  The server keeps the SHA-256 of the ID token's `sid` with each (`provider_sid_hash`). A `sub` next to
+  it must be the account's. A sign-in from that session that is still on its way is refused.
+- With a `sub` alone, every browser session and app sign-in of the account ends, whatever way it came,
+  and `provider_signed_in_at` is cleared: while the sign-in age below is set, its passkeys and API
+  tokens stop until the person signs in at the provider again. Without a sign-in age they keep
+  working, because a sign-out is not proof that the person left.
+
+Anything else ends nothing and answers 400 `invalid_request`, the same for every reason; the server's
+log says which check failed, never what the token held. While the provider's keys cannot be read the
+answer is 503. A provider that is switched off here is not heard. The route needs no session and stays
+open whatever the console's allow list says. The audit log has `auth.provider_logout` with the
+provider as the actor, the scope and how many sign-ins ended. A closed session closes its sockets
+within five seconds; a call on them ends after the grace time, an emergency call does not
+([web-caller.md](web-caller.md)). Keycloak and authentik send logout tokens; Microsoft Entra ID sends
+none.
+
+*Front-channel logout* is not taken: there the provider's page loads an address of the console in the
+person's browser, without a signature, so the server could not tell the provider from anybody else.
+
+*Refresh tokens* (`identity.CheckPeople`, the job "provider people"). With **Ask the provider about
+each person every (hours)** set (`refresh_check_hours`, 0 to 168, 0 by default: off), sign-ins ask for
+the scope `offline_access`, and the server keeps the refresh token of each account's last sign-in,
+sealed with its secret (`oidc_refresh_tokens`). It uses each one that often. When the provider answers
+`invalid_grant`, the account's sign-ins end as with a `sub` alone, audited with the reason
+`refresh_refused`. The account is not disabled: a provider also ends refresh tokens after times of its
+own (Keycloak an offline session after 30 idle days), and the person then only signs in again. Any
+other answer, and a provider that is down, change nothing. The tokens go when the setting is switched
+off, when the issuer, the client ID or the token address changes, and with everything else that ends
+when an account changes hands. `refresh_token_sent` says whether the last sign-in brought one; the
+provider's settings warn when it did not.
+
+SCIM, where the provider's directory deactivates the user here, is not built (#1071).
+
+*A sign-in age*: **Sign in at the provider again after (days)** per provider
 (`fresh_sign_in_days`, 0 to 3650, 0 by default: off). With it set, an account of the provider must
 have signed in or stepped up at the provider within that many days
 (`accounts.provider_signed_in_at`). After that, until it does:
@@ -402,7 +436,7 @@ have signed in or stepped up at the provider within that many days
 - the person cannot send faxes by mail.
 
 A person the provider no longer has cannot sign in there, so their account stops within that many
-days of leaving. Turn it on when people can leave the provider without an admin here hearing of it.
+days of leaving. A logout token for the person and a refused refresh token stop it at once. Turn it on when people can leave the provider without an admin here hearing of it.
 The shorter the days, the sooner the account stops, and the more often everyone signs in at the
 provider. The audit log records each refused passkey sign-in with `provider_sign_in_needed`. Local
 and directory accounts are never asked.
@@ -475,6 +509,7 @@ fields that changed, never their values.
 |---|---|
 | `GET /api/auth/sign-in-options` | none |
 | `GET /api/auth/oidc/{id}/start`, `GET /api/auth/oidc/callback` | none |
+| `POST /api/auth/oidc/{id}/backchannel-logout` | none, the provider's signed logout token |
 | `GET /api/auth/oidc/step-up` | a session |
 | `GET /api/auth/oidc/{id}/icon` | none, enabled providers only |
 | `GET /api/settings/oidc/providers`, `GET /api/settings/oidc/providers/{id}` | integration.view |
