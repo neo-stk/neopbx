@@ -318,11 +318,11 @@ func writeCall(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
 		r.CallerIDReceived, presented, boolInt(r.Anonymous), boolInt(r.Emergency), store.TimeValue(r.StartedAt),
 		timeOrNil(r.AnsweredAt), timeOrNil(r.EndedAt), r.RingDuration().Milliseconds(), r.TalkDuration().Milliseconds(),
 		string(r.Outcome), string(r.EndedBy), int(r.Cause), r.OutsideFor, r.OutsideNumber, boolInt(r.HelpLine),
-		r.EmergencyTime.Milliseconds()}
+		r.EmergencyTime.Milliseconds(), r.InboundRuleID}
 	if _, err := tx.Exec(ctx, `INSERT INTO calls (id, department_id, direction, from_number, from_name, from_extension_id,
 		from_device_id, to_number, to_name, to_extension_id, answered_extension_id, answered_device_id, trunk_id, did,
 		outbound_rule_id, caller_id_received, caller_id_presented, anonymous, emergency, started_at, answered_at, ended_at,
-		ring_ms, talk_ms, outcome, ended_by, cause, outside_for, outside_number, help_line, emergency_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ring_ms, talk_ms, outcome, ended_by, cause, outside_for, outside_number, help_line, emergency_ms, inbound_rule_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET department_id = excluded.department_id, direction = excluded.direction,
 		from_number = excluded.from_number, from_name = excluded.from_name, from_extension_id = excluded.from_extension_id,
 		from_device_id = excluded.from_device_id, to_number = excluded.to_number, to_name = excluded.to_name,
@@ -333,7 +333,7 @@ func writeCall(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
 		started_at = excluded.started_at, answered_at = excluded.answered_at, ended_at = excluded.ended_at,
 		ring_ms = excluded.ring_ms, talk_ms = excluded.talk_ms, outcome = excluded.outcome, ended_by = excluded.ended_by,
 		cause = excluded.cause, outside_for = excluded.outside_for, outside_number = excluded.outside_number,
-		help_line = excluded.help_line, emergency_ms = excluded.emergency_ms`, args...); err != nil {
+		help_line = excluded.help_line, emergency_ms = excluded.emergency_ms, inbound_rule_id = excluded.inbound_rule_id`, args...); err != nil {
 		return err
 	}
 	for i, l := range r.Legs {
@@ -381,6 +381,7 @@ type Call struct {
 	TrunkName           string `json:"trunk_name,omitempty"`
 	DID                 string `json:"did"`
 	OutboundRuleID      string `json:"outbound_rule_id"`
+	InboundRuleID       string `json:"inbound_rule_id"`
 	CallerIDReceived    string `json:"caller_id_received"`
 	CallerIDPresented   string `json:"caller_id_presented"`
 	Anonymous           bool   `json:"anonymous"`
@@ -591,7 +592,7 @@ type CallFilter struct {
 const callColumns = `c.id, c.department_id, c.direction, c.from_number, c.from_name, c.from_extension_id, c.from_device_id,
 	c.to_number, c.to_name, c.to_extension_id, c.answered_extension_id, c.answered_device_id, c.trunk_id, c.did,
 	c.outbound_rule_id, c.caller_id_received, c.caller_id_presented, c.anonymous, c.emergency, c.started_at,
-	c.answered_at, c.ended_at, c.ring_ms, c.talk_ms, c.outcome, c.ended_by, c.cause, c.help_line,
+	c.answered_at, c.ended_at, c.ring_ms, c.talk_ms, c.outcome, c.ended_by, c.cause, c.help_line, c.inbound_rule_id,
 	CASE WHEN ` + FaxCallCond + ` THEN (SELECT s.target_id FROM call_segments s WHERE s.call_id = c.id AND s.kind = 'fax' ORDER BY s.position LIMIT 1) END,
 	CASE WHEN ` + MissedAsFaxCond + ` THEN 1 ELSE 0 END`
 
@@ -621,7 +622,7 @@ func scanCall(s interface{ Scan(...any) error }) (Call, error) {
 	err := s.Scan(&c.ID, &dept, &c.Direction, &c.FromNumber, &c.FromName, &c.FromExtensionID, &c.FromDeviceID,
 		&c.ToNumber, &c.ToName, &c.ToExtensionID, &c.AnsweredExtensionID, &c.AnsweredDeviceID, &c.TrunkID, &c.DID,
 		&c.OutboundRuleID, &c.CallerIDReceived, &c.CallerIDPresented, &anon, &emerg, &c.StartedAt, &answered, &ended,
-		&c.RingMS, &c.TalkMS, &c.Outcome, &c.EndedBy, &c.Cause, &help, &faxBox, &missedFax)
+		&c.RingMS, &c.TalkMS, &c.Outcome, &c.EndedBy, &c.Cause, &help, &c.InboundRuleID, &faxBox, &missedFax)
 	c.Kind, c.FaxBoxID = "voice", ""
 	if faxBox.Valid {
 		c.Kind, c.FaxBoxID = "fax", faxBox.String
@@ -750,7 +751,7 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 		add(`EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.target_kind = 'queue' AND s.target_id = ?)`, f.QueueID)
 	}
 	if tag := strings.TrimSpace(f.Tag); tag != "" {
-		add(`EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.kind = 'tag' AND LOWER(s.detail) = ?)`, strings.ToLower(tag))
+		add(`EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.kind = 'tag' AND LOWER(s.detail) = LOWER(?))`, tag)
 	}
 	if !f.From.IsZero() {
 		add("c.started_at >= ?", store.TimeValue(f.From))

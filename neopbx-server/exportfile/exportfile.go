@@ -205,6 +205,12 @@ func PeriodName(what, ext string, first, last time.Time, loc *time.Location) str
 	return what + "-" + from + "--" + to + "." + ext
 }
 
+// HourName is the file name of an export that covers the hour from start,
+// by the clock of start's time zone: "calls-report-2026-12-07-1000.csv".
+func HourName(what, ext string, start time.Time) string {
+	return what + "-" + start.Format(DateLayout+"-1504") + "." + ext
+}
+
 // Day is the day of now in the server's time zone, as a file name or a
 // CSV writes it: "2026-12-02".
 func Day(now time.Time) string {

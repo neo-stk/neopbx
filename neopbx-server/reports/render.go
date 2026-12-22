@@ -86,8 +86,14 @@ func (x Texts) Value(c Column, v any) string {
 			return fmt.Sprint(v)
 		}
 		return x.H.DateTime(t)
+	case TypeScore:
+		return x.H.Number(toFloat(v), 1)
 	case TypeWord:
 		return x.Word(fmt.Sprint(v))
+	case TypeNumber:
+		if v == HelpLine {
+			return x.Word(HelpLine)
+		}
 	}
 	return fmt.Sprint(v)
 }
@@ -104,7 +110,7 @@ func (x Texts) csvValue(c Column, v any) string {
 		return strconv.FormatInt(int64(toFloat(v)), 10)
 	case TypeDurationMS:
 		return strconv.FormatInt(int64(math.Round(toFloat(v)/1000)), 10)
-	case TypePercent:
+	case TypePercent, TypeScore:
 		return strconv.FormatFloat(toFloat(v), 'f', 1, 64)
 	case TypeTime:
 		t, err := time.Parse(time.RFC3339Nano, fmt.Sprint(v))
@@ -114,6 +120,10 @@ func (x Texts) csvValue(c Column, v any) string {
 		return t.In(x.H.Zone()).Format("2006-01-02T15:04:05-07:00")
 	case TypeWord:
 		return exportfile.Text(x.Word(fmt.Sprint(v)))
+	case TypeNumber:
+		if v == HelpLine {
+			return exportfile.Text(x.Word(HelpLine))
+		}
 	}
 	return exportfile.Text(fmt.Sprint(v))
 }
@@ -159,6 +169,13 @@ func (x Texts) CSV(res *Result) ([]byte, error) {
 // Period is the report's period in words.
 func (x Texts) Period(p Params) string {
 	from, to := x.H.Date(p.FromDay), x.H.Date(p.ToDay)
+	if !p.start.IsZero() {
+		from = x.H.DateTime(p.start)
+		if to = x.H.Time(p.end); !p.FromDay.Equal(day(p.end)) {
+			to = x.H.DateTime(p.end)
+		}
+		return x.T("server.reports.period_range", i18n.Vars{"from": from, "to": to})
+	}
 	if from == to {
 		return from
 	}
@@ -189,10 +206,12 @@ func (x Texts) Filters(def *Definition, p Params, names func(kind string, id int
 	add(ParamExtension, named("extension", p.Extension))
 	add(ParamQueue, named("queue", p.Queue))
 	add(ParamTrunk, named("trunk", p.Trunk))
+	add(ParamInboundRule, named("inbound_rule", p.InboundRule))
 	add(ParamRingGroup, named("ring_group", p.RingGroup))
 	add(ParamIVRMenu, named("ivr_menu", p.IVRMenu))
 	add(ParamDirection, x.Word(p.Direction))
 	add(ParamOutcomeFilter, x.Word(p.Outcome))
+	add(ParamTag, p.Tag)
 	if len(def.GroupBy) > 1 {
 		add(ParamGroupBy, x.Word("group_"+p.GroupBy))
 	}
@@ -269,7 +288,7 @@ func (x Texts) PDF(res *Result, filters []string, made time.Time) ([]byte, error
 
 func numeric(t ColumnType) bool {
 	switch t {
-	case TypeCount, TypeDurationMS, TypePercent, TypeSeconds, TypeMinutes:
+	case TypeCount, TypeDurationMS, TypePercent, TypeSeconds, TypeMinutes, TypeScore:
 		return true
 	}
 	return false
