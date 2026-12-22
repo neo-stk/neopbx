@@ -179,8 +179,8 @@ describe('numbers as people type them', () => {
 		expect(rangeSize('+493023125100', '+493023125100')).toEqual({ count: 1, problem: '' });
 		expect(rangeSize('+493023125199', '+493023125100').problem).toBe('order');
 		expect(rangeSize('+49302312510', '+493023125100').problem).toBe('length');
-		expect(rangeSize('+493023120000', '+493023121000').problem).toBe('size');
-		expect(rangeSize('+493023120000', '+493023120999')).toEqual({ count: 1000, problem: '' });
+		expect(rangeSize('+493000000000', '+493000001000').problem).toBe('size');
+		expect(rangeSize('+493000000000', '+493000000999')).toEqual({ count: 1000, problem: '' });
 		expect(rangeSize('abc', '+493023125100').problem).toBe('invalid');
 	});
 });

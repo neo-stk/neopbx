@@ -703,7 +703,7 @@
 	}
 	const numRows: NumRow[] = [
 		{
-			caller: '+49 30 5550100',
+			caller: '+49 30 23125100',
 			answeredBy: 'Erika Mustermann',
 			secs: 542,
 			size: 4337664,
@@ -711,7 +711,7 @@
 			waitShare: 41,
 			rec: true
 		},
-		{ caller: '+49 30 5550199', answeredBy: 'Reception', secs: 1839, size: 0, transfers: 0, waitShare: 7.5, rec: false }
+		{ caller: '+49 30 23125199', answeredBy: 'Reception', secs: 1839, size: 0, transfers: 0, waitShare: 7.5, rec: false }
 	];
 
 	const extensionColumns: Column<ExtensionRow>[] = [

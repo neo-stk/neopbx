@@ -131,7 +131,7 @@ void main() {
     final got = <CarCommand>[];
     bridge.commands.listen(got.add);
     bridge.handleAction(tap(const CallNumber('201', name: 'Jonas Weber').id));
-    bridge.handleAction(tap(const CallNumber('0900 666 666').id));
+    bridge.handleAction(tap(const CallNumber('0900 066 666').id));
     bridge.handleAction(tap('format|disk'));
     await settle();
     expect(got, [const CallNumber('201', name: 'Jonas Weber')]);

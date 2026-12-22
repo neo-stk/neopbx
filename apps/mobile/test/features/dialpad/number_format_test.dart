@@ -52,7 +52,7 @@ void main() {
     expect(formatNumber('03023125417'), '030 23125 417');
     expect(formatNumber('+49 (0)30 23125-417'), '+49 30 23125 417');
     expect(formatNumber('030/23125-417'), '030 23125 417');
-    expect(formatNumber('+49221123'), '+49 221 123');
+    expect(formatNumber('+49221012'), '+49 221 012');
     expect(formatNumber('202'), '202');
     expect(formatNumber('+4930'), '+49 30');
     expect(formatNumber('12345678'), '123 456 78');
