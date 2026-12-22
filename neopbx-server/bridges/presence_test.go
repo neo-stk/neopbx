@@ -389,3 +389,35 @@ func TestACopyOfAStateDoesNotCountAfterARestart(t *testing.T) {
 		t.Error("a new text does not count after the restart")
 	}
 }
+
+// Two servers that ran with a clock far ahead share states again once their
+// clocks are right, although the time saved is still ahead.
+func TestStatesCountAgainAfterTheClocksWereSetBack(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.SQLite(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const password = "password of b1"
+	busy := func(s *side) bool { return s.ast.DeviceState("bridge-b1-201") == asterisk.DeviceInUse }
+	start := func() *side {
+		s := newSide(t, Bridge{ID: 1, Enabled: true})
+		s.p.memory = MemoryInStore(db)
+		s.p.round(ctx)
+		return s
+	}
+	s := start()
+	text := sign(password, "there", s.now.UnixMilli(), "201 busy")
+	if err := MemoryInStore(db).Save(ctx, map[string]int64{"b1": s.now.Add(24 * time.Hour).UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	s = start()
+	if s.hear("trk-b1", text); !busy(s) {
+		t.Error("no text counts until the clocks are where they were")
+	}
+	// The time saved is the right one now: a copy does not count
+	s = start()
+	if s.hear("trk-b1", text); busy(s) {
+		t.Error("the text counts again after the restart")
+	}
+}

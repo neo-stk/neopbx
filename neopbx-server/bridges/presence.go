@@ -91,6 +91,9 @@ type stamps struct {
 // time. The network may bring a text again or after a later one, which is
 // why one a little older than the newest still counts once.
 func (s *stamps) fresh(stamp int64) bool {
+	if turnedBack(max(s.newest, s.before), stamp) {
+		*s = stamps{seen: map[int64]bool{}}
+	}
 	oldest := max(s.newest, stamp) - presenceLate.Milliseconds()
 	if stamp <= oldest || stamp <= s.before || s.seen[stamp] {
 		return false
@@ -100,6 +103,12 @@ func (s *stamps) fresh(stamp int64) bool {
 	maps.DeleteFunc(s.seen, func(old int64, _ bool) bool { return old <= oldest })
 	return true
 }
+
+// turnedBack reports whether the clocks of both servers were set back since
+// the text with the time newest: it is further ahead of stamp than two texts
+// that counted can be. Without this no text would count until the clocks are
+// there again.
+func turnedBack(newest, stamp int64) bool { return newest-stamp > 2*presenceSkew.Milliseconds() }
 
 // told is a text the other server of a bridge made: its lines, and the time
 // in it.
@@ -607,6 +616,9 @@ func (p *Presence) keep(ctx context.Context, texts []told) bool {
 	maps.DeleteFunc(newest, func(id string, _ int64) bool { _, ok := bridges[id]; return !ok })
 	for _, m := range texts {
 		id := trunkOf(m.endpoint)
+		if turnedBack(newest[id], m.stamp) {
+			newest[id] = 0
+		}
 		newest[id] = max(newest[id], m.stamp)
 	}
 	if maps.Equal(newest, p.saved) {

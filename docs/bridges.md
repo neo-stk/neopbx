@@ -173,7 +173,8 @@ nothing it sends makes this server work. It works between two NeoPBX servers onl
 with the bridge's password by the server it was paired with and no more than five minutes off this server's
 clock, whatever the bridge's mode and transport. A text counts once, and up to ten seconds after a later one,
 as the network may bring it late; a number keeps what the latest text said. The time of the newest text of
-each bridge is saved before its states show, so none counts again after a restart (`bridges.presence_heard`). Texts that do not count leave a
+each bridge is saved before its states show, so none counts again after a restart (`bridges.presence_heard`). One further ahead than two
+clocks may differ is left out, so states count again after both servers' clocks were set back. Texts that do not count leave a
 line in the log that says why, at most one a minute. A bridge by address from before its code carried a
 password, or one both admins typed in without a code, has no password in common and shows no lamps: remove
 it on both servers and pair them again with a new code. The bridge's form says so while it has no password. Asterisk refuses a text longer than 4,096 bytes with its headers and hands on at most 100
