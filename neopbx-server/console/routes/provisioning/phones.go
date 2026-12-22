@@ -625,28 +625,23 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	// The handsets of a base that got another device are on its transport
 	// at once, so the base fetches its file now too (#2628). It is still
 	// registered as the device it had, which the NOTIFY goes to
-	var untold *string
-	if moved := updated.DeviceID != before.DeviceID && len(updated.Handsets) > 0; moved || len(emptied) > 0 {
-		reason := "keys_emptied"
-		if moved {
-			reason = "device_changed"
+	var notTold *string
+	if updated.DeviceID != before.DeviceID && len(updated.Handsets) > 0 {
+		device := before.DeviceID
+		if device == "" {
+			device = updated.DeviceID
 		}
-		to := updated
-		if before.DeviceID != "" {
-			to.DeviceID = before.DeviceID
-		}
-		_, code := h.tellBase(r, to)
-		h.audit(r, "phone.resynced", updated, map[string]any{"mac": prov.FormatMAC(updated.MAC), "reason": reason, "resync": resyncResult(code)})
-		if moved {
-			untold = code
-		}
+		notTold = untold(updated, h.svc.ResyncMoved(r.Context(), updated, device))
+		h.audit(r, "phone.resynced", updated, map[string]any{"mac": prov.FormatMAC(updated.MAC), "reason": "device_changed", "resync": resyncResult(notTold)})
+	} else if len(emptied) > 0 {
+		h.resyncPhones(r, []string{updated.ID}, "keys_emptied")
 	}
 	code := h.syncRedirect(r, before, updated)
 	if again, err := h.svc.Store.Phone(r.Context(), ph.ID); err == nil {
 		updated = again
 	}
 	v := h.viewOf(r, updated)
-	v.RedirectError, v.ResyncError = code, untold
+	v.RedirectError, v.ResyncError = code, notTold
 	kit.OK(w, r, v)
 }
 

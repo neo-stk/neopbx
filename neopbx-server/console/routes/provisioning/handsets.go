@@ -194,21 +194,30 @@ func (h *handlers) answerHandsetChange(w http.ResponseWriter, r *http.Request, u
 func (h *handlers) tellBase(r *http.Request, ph prov.Phone) (prov.Phone, *string) {
 	res, err := h.svc.ResyncPhone(r.Context(), ph, false)
 	if err != nil {
-		code := "resync_failed"
-		switch {
-		case errors.Is(err, prov.ErrNoNotifier):
-			code = "asterisk_off"
-		case errors.Is(err, link.ErrNoContact):
-			code = "phone_unreachable"
-		case errors.Is(err, link.ErrNotRunning):
-			code = "asterisk_not_running"
-		default:
-			logging.Logf("provisioning", "WARN: phone %s: resync_failed", ph.ID)
-		}
-		return ph, &code
+		return ph, untold(ph, err)
 	}
 	ph.WindowUntil, ph.WindowAddress = res.WindowUntil, res.WindowAddress
 	return ph, nil
+}
+
+// untold is the resync_error of a phone that could not be told, nil
+// without an error.
+func untold(ph prov.Phone, err error) *string {
+	if err == nil {
+		return nil
+	}
+	code := "resync_failed"
+	switch {
+	case errors.Is(err, prov.ErrNoNotifier):
+		code = "asterisk_off"
+	case errors.Is(err, link.ErrNoContact):
+		code = "phone_unreachable"
+	case errors.Is(err, link.ErrNotRunning):
+		code = "asterisk_not_running"
+	default:
+		logging.Logf("provisioning", "WARN: phone %s: resync_failed", ph.ID)
+	}
+	return &code
 }
 
 type assignmentStore interface {
