@@ -358,7 +358,24 @@ func writeCall(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
 			return err
 		}
 	}
+	if !r.EndedAt.IsZero() {
+		return queueForOutput(ctx, tx, r.ID)
+	}
 	return nil
+}
+
+// OutputKey is the setting that switches the call record output on ("1",
+// package cdr).
+const OutputKey = "cdr.enabled"
+
+// queueForOutput puts an ended call into the queue of the call record
+// output, once, while the output is on. It is part of the call's own
+// write, so a call the journal has is one the output has or had; whatever
+// happens to the output's target never reaches the journal.
+func queueForOutput(ctx context.Context, tx *store.Tx, callID string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO cdr_queue (call_id) SELECT c.id FROM calls c WHERE c.id = ? AND c.ended_at IS NOT NULL
+		AND EXISTS (SELECT 1 FROM server_config WHERE key = ? AND value = '1') ON CONFLICT (call_id) DO NOTHING`, callID, OutputKey)
+	return err
 }
 
 // Call is a call of the journal as the API answers it.
@@ -782,6 +799,48 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 		return nil, 0, err
 	}
 	return out, total, readAlsoCalled(ctx, q, out)
+}
+
+// CallsByID reads calls of the journal as the call log lists them, in the
+// order of ids; one that is gone is left out. It asks for no permission:
+// the caller answers for who gets to see them.
+func CallsByID(ctx context.Context, q store.Querier, ids []string) ([]Call, error) {
+	if len(ids) == 0 {
+		return []Call{}, nil
+	}
+	ph, args := inStringPlaceholders(ids)
+	rows, err := q.Query(ctx, `SELECT `+callColumns+` FROM calls c WHERE c.id IN (`+ph+`)`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("read calls: %w", err)
+	}
+	defer rows.Close()
+	found := map[string]Call{}
+	for rows.Next() {
+		c, err := scanCall(rows)
+		if err != nil {
+			return nil, err
+		}
+		found[c.ID] = c
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]Call, 0, len(found))
+	for _, id := range ids {
+		if c, ok := found[id]; ok {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+// CalledNumber is the number the call was made to as people may see it:
+// helpLine in place of the number of a help line (decision P86).
+func (c Call) CalledNumber(helpLine string) string {
+	if c.HelpLine {
+		return helpLine
+	}
+	return c.ToNumber
 }
 
 // readAlsoCalled fills in Call.AlsoCalled.
@@ -1689,7 +1748,7 @@ func CloseInterrupted(ctx context.Context, db *store.DB, before time.Time) (int,
 					return err
 				}
 			}
-			return nil
+			return queueForOutput(ctx, tx, o.id)
 		})
 		if err != nil {
 			return done, err
