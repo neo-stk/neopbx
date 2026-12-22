@@ -313,6 +313,30 @@ abstract class AppLocalizations {
   /// **'Call controls'**
   String get callControls;
 
+  /// Product key caller.door.camera
+  ///
+  /// In en, this message translates to:
+  /// **'Camera of {name}'**
+  String callDoorCamera(String name);
+
+  /// Product key api_errors.door_not_opened
+  ///
+  /// In en, this message translates to:
+  /// **'The door could not be opened. Try again.'**
+  String get callDoorNotOpened;
+
+  /// Product key caller.door.open
+  ///
+  /// In en, this message translates to:
+  /// **'Open the door'**
+  String get callDoorOpen;
+
+  /// Product key caller.door.opened
+  ///
+  /// In en, this message translates to:
+  /// **'Door opened'**
+  String get callDoorOpened;
+
   /// Product key caller.move.on_device
   ///
   /// In en, this message translates to:

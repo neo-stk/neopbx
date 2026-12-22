@@ -113,6 +113,20 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callControls => 'Przyciski rozmowy';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Nie udało się otworzyć drzwi. Spróbuj ponownie.';
+
+  @override
+  String get callDoorOpen => 'Otwórz drzwi';
+
+  @override
+  String get callDoorOpened => 'Drzwi otwarte';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'W rozmowie na urządzeniu: $device';
   }

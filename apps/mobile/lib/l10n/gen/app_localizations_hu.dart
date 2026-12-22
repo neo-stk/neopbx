@@ -113,6 +113,20 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callControls => 'Hívásvezérlők';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name kamerája';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Az ajtót nem sikerült kinyitni. Próbáld újra.';
+
+  @override
+  String get callDoorOpen => 'Ajtó nyitása';
+
+  @override
+  String get callDoorOpened => 'Ajtó kinyitva';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Hívásban ezen: $device';
   }

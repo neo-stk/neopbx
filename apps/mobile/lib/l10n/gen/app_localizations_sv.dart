@@ -112,6 +112,20 @@ class AppLocalizationsSv extends AppLocalizations {
   String get callControls => 'Samtalsknappar';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera för $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Dörren kunde inte öppnas. Försök igen.';
+
+  @override
+  String get callDoorOpen => 'Öppna dörren';
+
+  @override
+  String get callDoorOpened => 'Dörren öppnad';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'I ett samtal på din $device';
   }

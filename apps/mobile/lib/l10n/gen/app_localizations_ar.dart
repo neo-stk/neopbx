@@ -111,6 +111,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callControls => 'عناصر التحكم في المكالمة';
 
   @override
+  String callDoorCamera(String name) {
+    return 'كاميرا $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'تعذّر فتح الباب. حاول مرة أخرى.';
+
+  @override
+  String get callDoorOpen => 'افتح الباب';
+
+  @override
+  String get callDoorOpened => 'فُتح الباب';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'في مكالمة على $device';
   }

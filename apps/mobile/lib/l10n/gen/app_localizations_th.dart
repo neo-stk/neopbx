@@ -111,6 +111,20 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callControls => 'ปุ่มควบคุมการโทร';
 
   @override
+  String callDoorCamera(String name) {
+    return 'กล้องของ $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'เปิดประตูไม่ได้ ลองอีกครั้ง';
+
+  @override
+  String get callDoorOpen => 'เปิดประตู';
+
+  @override
+  String get callDoorOpened => 'เปิดประตูแล้ว';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'กำลังคุยบน $device ของคุณ';
   }

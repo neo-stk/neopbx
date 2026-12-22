@@ -111,6 +111,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callControls => '通话控制';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name 的摄像头';
+  }
+
+  @override
+  String get callDoorNotOpened => '无法开门。请重试。';
+
+  @override
+  String get callDoorOpen => '开门';
+
+  @override
+  String get callDoorOpened => '门已打开';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '正在你的 $device 上通话';
   }
@@ -4691,6 +4705,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callControls => '通話控制';
+
+  @override
+  String callDoorCamera(String name) {
+    return '$name 的攝影機';
+  }
+
+  @override
+  String get callDoorNotOpened => '無法開門。請重試。';
+
+  @override
+  String get callDoorOpen => '開門';
+
+  @override
+  String get callDoorOpened => '門已開啟';
 
   @override
   String callElsewhereOnDevice(String device) {

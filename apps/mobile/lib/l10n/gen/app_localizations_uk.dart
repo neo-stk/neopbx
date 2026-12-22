@@ -111,6 +111,20 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callControls => 'Керування викликом';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Камера: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Не вдалося відчинити двері. Спробуйте ще раз.';
+
+  @override
+  String get callDoorOpen => 'Відчинити двері';
+
+  @override
+  String get callDoorOpened => 'Двері відчинено';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Виклик на пристрої $device';
   }

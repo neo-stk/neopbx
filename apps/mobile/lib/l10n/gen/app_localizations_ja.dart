@@ -111,6 +111,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callControls => '通話の操作';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name のカメラ';
+  }
+
+  @override
+  String get callDoorNotOpened => 'ドアを開けられませんでした。もう一度お試しください。';
+
+  @override
+  String get callDoorOpen => 'ドアを開ける';
+
+  @override
+  String get callDoorOpened => 'ドアを開けました';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '$device で通話中';
   }
