@@ -294,8 +294,8 @@ func (s *Service) handsetLines(ctx context.Context, set Settings, m *Model, ph P
 		if len(lines) == m.Lines {
 			return nil, invalid("handsets", "the %s holds %d accounts", m.Name, m.Lines)
 		}
-		name := firstString(dev.Name, dev.Extension)
-		lines = append(lines, Line{Label: dev.Extension, DisplayName: name, User: dev.Username, Password: dev.Password,
+		name, label := firstString(dev.Name, dev.Extension), s.idleLabel(dev, firstString(dev.Language, p.Language))
+		lines = append(lines, Line{Label: label, DisplayName: name, User: dev.Username, Password: dev.Password,
 			Extension: dev.Extension, VoicemailNumber: ph.Settings.VoicemailNumber, Handset: h.Slot,
 			Media: set.handsetMedia(p, dev)})
 	}
@@ -465,9 +465,22 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		}
 	}
 	// The device's keys (presence's device_keys, which the device's own
-	// person may change) win over the phone's own when it has any (#293)
-	if len(dev.Keys) > 0 {
+	// person may change) win over the phone's own when it has any (#293).
+	// The phone's own are not the person's who is logged in at it.
+	if len(dev.Keys) > 0 || dev.Shared != nil && dev.Shared.Person {
 		p.Keys = FitKeys(dev.Keys, m, len(p.Lines))
+	}
+	if sh := dev.Shared; sh != nil {
+		p.Shared = true
+		p.Lines[0].Label = s.idleLabel(dev, p.Language)
+		key := Key{Kind: KeySpeedDial, Value: sh.Code}
+		if s.Text != nil {
+			key.Label = s.Text(p.Language, "server.provisioning.shared_login", nil)
+			if sh.Person {
+				key.Label = s.Text(p.Language, "server.provisioning.shared_logout", nil)
+			}
+		}
+		p.Keys = FitKeys(withLoginKey(p.Keys, m, len(p.Lines), key), m, len(p.Lines))
 	}
 	if p.Keys, err = s.companyKeys(ctx, dev.DepartmentID, p.Keys); err != nil {
 		return Profile{}, err
@@ -508,6 +521,45 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		return Profile{}, err
 	}
 	return p, nil
+}
+
+// idleLabel is what a line shows: its extension, on a shared phone nobody
+// is logged in at with the words that say so.
+func (s *Service) idleLabel(dev Device, lang string) string {
+	if dev.Shared == nil || dev.Shared.Person || s.Text == nil {
+		return dev.Extension
+	}
+	return s.Text(lang, "server.provisioning.shared_idle", map[string]any{"number": dev.Extension})
+}
+
+// withLoginKey puts the key that logs a person in or out on a shared
+// phone's first key that is no line key; the keys from there on move up by
+// one. A phone whose only key is its line's has none, and is logged in with
+// the dial code.
+func withLoginKey(keys []Key, m *Model, lines int, login Key) []Key {
+	kinds := map[int]KeyKind{}
+	for _, k := range keys {
+		kinds[k.Index] = k.Kind
+	}
+	at := 1
+	for at <= lines {
+		if kind, ok := kinds[at]; ok && kind != KeyLine {
+			break
+		}
+		at++
+	}
+	if login.Value == "" || at > m.LineKeys {
+		return keys
+	}
+	out := make([]Key, 0, len(keys)+1)
+	for _, k := range keys {
+		if k.Index >= at {
+			k.Index++
+		}
+		out = append(out, k)
+	}
+	login.Index = at
+	return append(out, login)
 }
 
 // RenderedFile is a file as the API previews it.
@@ -556,19 +608,53 @@ func (s *Service) Preview(ctx context.Context, set Settings, ph Phone) ([]Render
 	return s.PreviewFor(ctx, set, ph, nil)
 }
 
+// Reader is who reads a preview.
+type Reader struct {
+	// Hidden reports the numbers of extensions they may not see.
+	Hidden func(number string) bool
+	// Devices reports whether they may read the devices of a department,
+	// and so the keys people there have.
+	Devices func(department int64) bool
+}
+
 // PreviewFor is Preview for a reader who may not see every extension: a
-// blf or intercom key whose number hidden reports is shown as an empty
-// key, without its number and label (#1052). A nil hidden hides nothing.
-func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, hidden func(number string) bool) ([]RenderedFile, error) {
+// blf or intercom key to one is shown as an empty key, without its number
+// and label (#1052), and so is every key of a person logged in at a shared
+// phone whose own devices the reader may not see. A nil reader sees
+// everything.
+func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, reader *Reader) ([]RenderedFile, error) {
 	p, err := s.Profile(ctx, set, ph)
 	if err != nil {
 		return nil, err
 	}
-	if hidden != nil {
-		p.Keys = slices.Clone(p.Keys)
+	if reader != nil {
+		p.Keys, p.Lines = slices.Clone(p.Keys), slices.Clone(p.Lines)
 		for i, k := range p.Keys {
-			if (k.Kind == KeyBLF || k.Kind == KeyIntercom) && k.Value != "" && hidden(k.Value) {
+			if (k.Kind == KeyBLF || k.Kind == KeyIntercom) && k.Value != "" && reader.Hidden(k.Value) {
 				p.Keys[i] = Key{Index: k.Index, Kind: KeyNone}
+			}
+		}
+		for _, id := range ph.Devices() {
+			dev, err := s.Store.Device(ctx, id)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			sh := dev.Shared
+			if sh == nil || !sh.Person || reader.Devices(sh.PersonDepartment) {
+				continue
+			}
+			for i, k := range p.Keys {
+				if id == ph.DeviceID && k.Value != sh.Code {
+					p.Keys[i] = Key{Index: k.Index, Kind: KeyNone}
+				}
+			}
+			for i, l := range p.Lines {
+				if l.User == dev.Username && reader.Hidden(dev.Extension) {
+					p.Lines[i].Label, p.Lines[i].DisplayName, p.Lines[i].Extension = "", redactedPassword, ""
+				}
 			}
 		}
 	}

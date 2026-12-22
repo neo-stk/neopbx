@@ -241,6 +241,27 @@ func (s *Service) CheckTargets(ctx context.Context, set Settings, model string, 
 // warning code and the value.
 type LeftOut struct{ Code, Value string }
 
+// writesCallHistory reports whether the model's file says if the phone keeps
+// a list of its calls: Yealink's features.save_call_history (V80.14 for the
+// T5 Android phones, V83.10, V86.60 and the DECT guide V85.30, "Call Log
+// Configuration") and Grandstream's
+// account.N.call.callLog or P182 ("Call Log": All, Disable). Snom's
+// record_dialed_calls only merges repeated numbers (Service Hub), and the
+// others document none.
+func writesCallHistory(m *Model) bool {
+	switch m.VendorID {
+	case "yealink":
+		// Not confirmed for the T58A, T58W and CP965 (V86.11)
+		return m.Firmware != "86-android"
+	case "grandstream":
+		// The GHP6xx template and those of the door stations and adapters
+		// have none
+		return contains([]string{"GRP26xx", "GRP26xx Pro", "GRP260x", "GXP21xx", "GXP16xx", "GXP17xx", "GHP63x",
+			"WP8x6", "WP8xx", "WP820", "WP856", "GAC2570", "GXV34x0", "GXV33xx"}, m.Family)
+	}
+	return false
+}
+
 // writesKeyTransfer reports whether NeoPBX writes KeyTransfer into the
 // model's files: the makers whose documents name the setting, on the
 // models with keys to press.

@@ -58,6 +58,7 @@
     "expansion_module.X.key.X.value",
     "features.remote_phonebook.enable",
     "features.remote_phonebook.flash_time",
+    "features.save_call_history",
     "lang.gui",
     "lang.wui",
     "linekey.X.label",

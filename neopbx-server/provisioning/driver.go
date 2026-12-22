@@ -172,6 +172,9 @@ func (d *templateDriver) Render(spec FileSpec, in RenderInput) (Rendered, error)
 		for _, l := range in.Profile.LeftOut {
 			warnCode(warn, l.Code, l.Value)
 		}
+		if in.Profile.Shared && !writesCallHistory(in.Model) {
+			warnCode(warn, WarnHistoryStays, in.Model.Name)
+		}
 		if in.Profile.KeyTransfer != "" && in.Model.KeyCapacity() > 0 && !writesKeyTransfer(in.Model) {
 			warn("set on the phone what a key does during a call: NeoPBX writes no such setting for the %s", in.Model.Name)
 		}
@@ -205,7 +208,8 @@ type keySlot struct {
 // Every key of the phone is listed: a key the profile leaves out is a
 // line key for line n at position n while there are lines, and empty
 // after that, so a key removed in NeoPBX is removed on the phone too.
-// Module keys are listed up to the last module a key uses.
+// Module keys are listed up to the last module a key uses, on a shared
+// phone all of them.
 func placeKeys(p *Profile, m *Model) ([]keySlot, error) {
 	set := map[int]Key{}
 	lastModule := 0
@@ -219,6 +223,9 @@ func placeKeys(p *Profile, m *Model) ([]keySlot, error) {
 				lastModule = mod
 			}
 		}
+	}
+	if p.Shared {
+		lastModule = expansionModules(m)
 	}
 	total := m.LineKeys
 	if lastModule > 0 {

@@ -6392,7 +6392,7 @@
           "hotdesk"
         ],
         "summary": "Share a desk phone",
-        "description": "Makes a desk phone, adapter or SIP device a shared desk phone, or changes its logout time. 409 hotdesk_device_kind for a web caller or an app.",
+        "description": "Makes a desk phone, adapter or SIP device a shared desk phone, or changes its logout time and what it calls while nobody is logged in. The phone fetches its files again. 400 idle_calls_invalid for another rule. 409 hotdesk_device_kind for a web caller or an app.",
         "x-permission": "device.edit",
         "security": [
           {
@@ -6425,6 +6425,13 @@
                   "logout_time": {
                     "type": "string",
                     "description": "HH:MM, or empty for none."
+                  },
+                  "idle_calls": {
+                    "enum": [
+                      "emergency",
+                      "all"
+                    ],
+                    "description": "What the phone may call while nobody is logged in. Left out, a shared phone keeps what it has and a new one gets emergency."
                   }
                 }
               }
@@ -70981,6 +70988,7 @@
           "home_extension",
           "department_id",
           "logout_time",
+          "idle_calls",
           "extension_id",
           "extension",
           "extension_name",
@@ -71011,6 +71019,13 @@
           "logout_time": {
             "type": "string",
             "description": "HH:MM in the department's time zone (else the server's): the phone logs out every day then; empty for none."
+          },
+          "idle_calls": {
+            "enum": [
+              "emergency",
+              "all"
+            ],
+            "description": "What the phone may call while nobody is logged in: emergency numbers and the hot desking code alone, or whatever its home extension may call."
           },
           "extension_id": {
             "type": [

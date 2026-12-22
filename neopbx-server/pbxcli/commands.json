@@ -13109,7 +13109,7 @@
     },
     {
       "name": "hot-desking share",
-      "summary": "Make a desk phone a shared desk phone, or change its logout time.",
+      "summary": "Make a desk phone a shared desk phone, or change its logout time and what it calls while nobody is logged in.",
       "route": "PUT /api/hotdesk/devices/{device_id}",
       "permission": "device.edit",
       "args": [
@@ -13125,10 +13125,18 @@
           "type": "string",
           "help": "HH:MM: the phone logs out every day then; empty for none",
           "field": "logout_time"
+        },
+        {
+          "name": "idle-calls",
+          "in": "body",
+          "type": "string",
+          "help": "what it may call while nobody is logged in: emergency (emergency numbers alone, for a new shared phone) or all (what its home extension may call)",
+          "field": "idle_calls"
         }
       ],
       "examples": [
-        "neopbx hot-desking share 12 --logout-time 18:00"
+        "neopbx hot-desking share 12 --logout-time 18:00",
+        "neopbx hot-desking share 12 --idle-calls all"
       ]
     },
     {

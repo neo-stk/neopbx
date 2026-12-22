@@ -56,6 +56,9 @@ func NewService(d *kit.Deps, store prov.Store, secret string, sealer *auth.Seale
 		return nil, err
 	}
 	svc.Settings = func(ctx context.Context) (prov.Settings, error) { return loadSettings(ctx, d) }
+	if d.I18n != nil {
+		svc.Text = func(lang, key string, vars map[string]any) string { return d.I18n.T(lang, key, vars) }
+	}
 	if d.PBX != nil {
 		svc.Notifier = pbxNotifier{d.PBX}
 		svc.Contacts = d.PBX
@@ -156,6 +159,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.Router.Get("/api/phones/{id}/fetches", h.fetches, view)
 	if d.Jobs != nil {
 		d.Job("provisioning-pnp", func(ctx context.Context) { runPnP(ctx, svc) })
+		d.Job("shared-phones", h.runSharedPhones)
 	}
 }
 

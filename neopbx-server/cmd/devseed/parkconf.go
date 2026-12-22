@@ -109,7 +109,7 @@ func seedParkingConferences(ctx context.Context, s *seeder, tx *store.Tx) (strin
 		if err != nil {
 			return "", err
 		}
-		if _, err := desks.Enable(ctx, tx, dev, ""); err != nil {
+		if _, err := desks.Enable(ctx, tx, dev, "", ""); err != nil {
 			return "", err
 		}
 		phones = append(phones, dev)

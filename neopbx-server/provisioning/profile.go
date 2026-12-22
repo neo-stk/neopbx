@@ -58,6 +58,11 @@ type Profile struct {
 	// KeyTransfer is what a BLF or speed dial key does during a call:
 	// KeyTransferBlind, KeyTransferAttended, or "" to leave it to the phone.
 	KeyTransfer string
+	// Shared says people take turns at the phone (hot desking): it keeps no
+	// list of calls, where the model's file can say so, and every key of
+	// every expansion module is written, so nothing of the person before is
+	// left on it (#454).
+	Shared bool
 	// LeftOut are the settings the server's rules took out.
 	LeftOut []LeftOut
 

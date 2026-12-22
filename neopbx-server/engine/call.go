@@ -583,6 +583,16 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	}
 	c.setCaller(dev, from)
 	e.readSIPCallID(c.caller)
+	if !e.mayPlace(dev, from, ch.Dialplan.Extension) {
+		if e.isHelpLine(ch.Dialplan.Extension, dev) {
+			c.markHelpLine()
+		} else {
+			c.rec.To = Party{Number: ch.Dialplan.Extension}
+		}
+		c.publish(LiveCallStarted)
+		c.Refuse(OutcomeBarred, asterisk.CauseRejected, PromptBarred)
+		return
+	}
 	pctx, pcancel := e.command()
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
@@ -599,6 +609,33 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	}
 	c.publish(LiveCallStarted)
 	e.routeNumber(c, dev, from, ch.Dialplan.Extension, false)
+}
+
+// mayPlace reports whether the device may dial the number at all
+// (Device.Only): an emergency number always, and what cannot be looked up
+// goes on, so the failsafe sees it.
+func (e *Engine) mayPlace(dev Device, from Extension, number string) bool {
+	if dev.Only == "" {
+		return true
+	}
+	ctx, cancel := e.command()
+	defer cancel()
+	r, err := e.routing(ctx)
+	if err != nil {
+		return true
+	}
+	if _, ok := r.EmergencyNumber(number, from.DepartmentID, dev); ok {
+		return true
+	}
+	// As dialled, then without a phone's send key, as routeNumber reads it
+	dialled, _, _ := numbering.SplitDialled(number)
+	for _, n := range []string{number, dialled} {
+		dest, err := e.cfg.Directory.ResolveNumber(ctx, n)
+		if err == nil && dest.Kind == dev.Only || err != nil && !errors.Is(err, ErrUnknown) {
+			return true
+		}
+	}
+	return false
 }
 
 // sipCallIDVar is the channel function that gives the Call-ID of the

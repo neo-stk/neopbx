@@ -41,6 +41,9 @@ type Service struct {
 	// short window of a resync; nil without Asterisk.
 	Contacts ContactLocator
 	Now      func() time.Time
+	// Text translates what a shared phone shows (console/i18n.Bundle.T);
+	// nil keeps the numbers alone.
+	Text func(lang, key string, vars map[string]any) string
 
 	// names looks up the log servers of the phones' files
 	names resolverCache

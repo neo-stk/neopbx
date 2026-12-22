@@ -2,7 +2,6 @@ package provisioning
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
@@ -451,18 +450,40 @@ func (h *handlers) resyncPhones(r *http.Request, phones []string, reason string)
 // and the files of a base hold every handset's login. The phone is
 // answered at the addresses it fetched from before, else it takes the
 // keys at its next own fetch.
+//
+// A shared phone the device's person is logged in at shows their keys too
+// (#454), so it is told with it.
 func (h *handlers) keysChanged(r *http.Request, device int64) {
-	var id int64
-	err := h.d.Store.QueryRow(r.Context(), `SELECT id FROM phones WHERE device_id = ?`, device).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return
-	}
-	var ph prov.Phone
+	rows, err := h.d.Store.Query(r.Context(), `SELECT p.id FROM phones p WHERE p.device_id = ? OR p.device_id IN
+		(SELECT h.device_id FROM hotdesk_devices h JOIN devices d ON d.extension_id = h.extension_id WHERE d.id = ?) ORDER BY p.id`, device, device)
+	var phones []int64
 	if err == nil {
-		ph, err = h.svc.Store.Phone(r.Context(), strconv.FormatInt(id, 10))
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			if err = rows.Scan(&id); err != nil {
+				break
+			}
+			phones = append(phones, id)
+		}
+		if err == nil {
+			err = rows.Err()
+		}
+		rows.Close()
 	}
 	if err != nil {
 		logging.Logf("provisioning", "WARN: device %d: its phone is not told of its keys: %v", device, err)
+		return
+	}
+	for _, id := range phones {
+		h.tellKeys(r, id)
+	}
+}
+
+func (h *handlers) tellKeys(r *http.Request, id int64) {
+	ph, err := h.svc.Store.Phone(r.Context(), strconv.FormatInt(id, 10))
+	if err != nil {
+		logging.Logf("provisioning", "WARN: phone %d is not told of its keys: %v", id, err)
 		return
 	}
 	if m := h.svc.Catalog.Model(ph.Model); m == nil || m.KeyCapacity() == 0 {

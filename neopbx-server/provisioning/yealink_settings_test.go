@@ -116,7 +116,7 @@ var ylCommon = []string{
 	"account.N.password", "account.N.sip_server.1.address", "account.N.sip_server.1.port",
 	"account.N.sip_server.1.transport_type", "account.N.sip_server.1.expires", "account.N.srtp_encryption",
 	"account.N.dtmf.type", "account.N.auto_answer", "account.N.subscribe_mwi", "account.N.subscribe_mwi_to_vm",
-	"voice_mail.number.N", "transfer.dsskey_deal_type",
+	"voice_mail.number.N", "transfer.dsskey_deal_type", "features.save_call_history",
 }
 
 var ylNumber = regexp.MustCompile(`\.[0-9]+(\.|$)`)

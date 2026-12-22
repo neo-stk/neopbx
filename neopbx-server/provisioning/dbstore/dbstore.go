@@ -601,14 +601,27 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	if err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: %w", n, err)
 	}
+	shared, person, err := s.sharedPhone(ctx, n)
+	if err != nil {
+		return prov.Device{}, fmt.Errorf("device %d: hot desking: %w", n, err)
+	}
+	extension := d.ExtensionID
+	if person != 0 {
+		extension = person
+	}
 	var name, number, language string
 	var extEnabled int
 	if err := s.db.QueryRow(ctx, `SELECT e.name, e.number, COALESCE(a.language, ''), e.enabled
-		FROM extensions e LEFT JOIN accounts a ON a.id = e.account_id WHERE e.id = ?`, d.ExtensionID).
+		FROM extensions e LEFT JOIN accounts a ON a.id = e.account_id WHERE e.id = ?`, extension).
 		Scan(&name, &number, &language, &extEnabled); err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: extension: %w", n, err)
 	}
-	keys, err := presence.Keys(ctx, s.db, n)
+	var keys []presence.Key
+	if person != 0 {
+		keys, err = s.personKeys(ctx, person)
+	} else {
+		keys, err = presence.Keys(ctx, s.db, n)
+	}
 	if err != nil {
 		return prov.Device{}, err
 	}
@@ -630,7 +643,7 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	if err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: media: %w", n, err)
 	}
-	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
+	return prov.Device{ID: id, Shared: shared, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
 		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind,
 		Transport: ep.Transport, SRTP: ep.SRTP, Codecs: codecsOf(ep.Codecs), Keys: keysOf(keys, number, statusCodes)}, nil
 }

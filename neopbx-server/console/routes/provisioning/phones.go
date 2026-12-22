@@ -1123,7 +1123,9 @@ func (h *handlers) config(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
-	files, err := h.svc.PreviewFor(r.Context(), set, ph, hidden)
+	grants := authn.Grants(r)
+	files, err := h.svc.PreviewFor(r.Context(), set, ph, &prov.Reader{Hidden: hidden,
+		Devices: func(department int64) bool { return grants.HasIn("device.view", department) }})
 	if err != nil {
 		engineError(w, r, "preview", err)
 		return

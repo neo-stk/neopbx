@@ -246,8 +246,23 @@ type Device struct {
 	// names; none takes DefaultCodecs.
 	Codecs []string
 	// Keys are the device's programmable keys (the presence part's
-	// device_keys). When there are any they replace the phone's own.
+	// device_keys). When there are any they replace the phone's own. On a
+	// shared phone with a person logged in they are that person's.
 	Keys []Key
+	// Shared is set on a phone people take turns at (hot desking). Name,
+	// Extension, Language and Keys are those of the person logged in, or
+	// of the device's own extension while nobody is.
+	Shared *Shared
+}
+
+// Shared is what a shared phone's file needs besides the person's.
+type Shared struct {
+	// Person says somebody is logged in; PersonDepartment is the
+	// department of their extension.
+	Person           bool
+	PersonDepartment int64
+	// Code logs in and out, "" while hot desking has no dial code.
+	Code string
 }
 
 // PhoneFilter narrows a list of phones.

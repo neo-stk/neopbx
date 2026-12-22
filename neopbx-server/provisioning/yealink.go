@@ -202,6 +202,7 @@ type yealinkData struct {
 	PhonebookRefresh                           int
 	NTP1, NTP2                                 string
 	KeyTransfer                                int
+	WritesCallHistory                          bool
 	FirmwareURL, PhoneURL, CommonFile, MACFile string
 }
 
@@ -374,6 +375,7 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 			d.PhonebookRefresh = 21600
 		}
 	}
+	d.WritesCallHistory = writesCallHistory(m)
 	if writesKeyTransfer(m) {
 		// transfer.dsskey_deal_type: 1 Attended Transfer, 2 Blind Transfer
 		d.KeyTransfer = map[string]int{KeyTransferAttended: 1, KeyTransferBlind: 2}[p.KeyTransfer]

@@ -92,6 +92,12 @@ expansion_module.{{.Module}}.key.{{.Position}}.label = {{v .Label}}
 {{- end}}
 {{- end}}
 {{- end}}
+
+{{- if .WritesCallHistory}}
+
+## Calls the phone lists ("Call Log Configuration"): none on a phone people share.
+features.save_call_history = {{if .Shared}}0{{else}}1{{end}}
+{{- end}}
 {{- with .Phonebook}}
 
 ## Remote phone book ("Remote Phone Book"); flash_time is the refresh in seconds.
