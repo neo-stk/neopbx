@@ -926,7 +926,9 @@ the backup part keeps); empty for none. Changing it needs `backup.view` from a s
 ended `archive_after_days` ago (0 at the next run) into `fax/<server id>/` on the target, as
 `fax-<time>-<in or out>-box<id>-<random>.pdf`. The name holds no number and nothing a sender or a
 file says. The fax stays on the server. A fax that failed, was cancelled or waits in the queue gets
-no copy. The copies are plain PDF files: the target's own access rules protect them.
+no copy. The copies are plain PDF files: the target's own access rules are their only protection.
+In multi-company mode there is one archive for the server, as with backups: the faxes of every
+company go to the same target, and only system roles choose it or read its state.
 
 - A fax that cannot be copied stays, the others are copied, and the next run tries it again.
   `archive` in the settings' answer says when the last run was, whether it failed, why (the error
@@ -937,7 +939,9 @@ no copy. The copies are plain PDF files: the target's own access rules protect t
   deleted box or account.
 - A fax `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the copies
   stay on the target, and a fax waits past its time until it has its copy.
-- The archive's target cannot be deleted (409 `backup_target_used_by_fax_archive`).
+- The archive's target cannot be deleted (409 `backup_target_used_by_fax_archive`). A target the
+  archive no longer writes to can, and then the copies on it stay there: NeoPBX cannot remove them
+  any more.
 
 A run writes `fax.archived` with the count for each box. The job is separate from the queue, so a
 slow target holds up no fax. Voicemail uses the same mechanism (`backup/copies`,
