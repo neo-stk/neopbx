@@ -78,6 +78,7 @@
 			outbound_calls: (extension?.outbound_calls ?? 'all') as OutboundCalls,
 			show_number: (extension?.show_number ?? 'department') as ShowNumber,
 			ring_seconds: String(extension?.ring_seconds ?? 0),
+			hide_in_phonebook: extension?.hide_in_phonebook ?? false,
 			enabled: extension?.enabled ?? true,
 			dids: [] as string[]
 		})),
@@ -104,6 +105,7 @@
 				outbound_calls: v.outbound_calls,
 				show_number: v.show_number,
 				ring_seconds: Number(v.ring_seconds),
+				hide_in_phonebook: v.hide_in_phonebook,
 				enabled: v.enabled
 			};
 			let saved: Extension;
@@ -436,6 +438,11 @@
 						bind:value={form.values.ring_seconds}
 					/>{/snippet}
 			</Field>
+			<Switch
+				label={t('extensions.hide_in_phonebook')}
+				hint={t('extensions.hide_in_phonebook_hint')}
+				bind:checked={form.values.hide_in_phonebook}
+			/>
 			<Switch
 				label={t('extensions.enabled')}
 				hint={t('extensions.enabled_hint')}

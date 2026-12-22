@@ -1,6 +1,7 @@
 package console
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -126,5 +127,142 @@ func TestPhonebookImportSkipsWhatDoesNotCheckOutAndExportsWhatItHas(t *testing.T
 		if a := owner.send("GET", "/api/phonebook/export?format=pdf", nil, ""); a.status != 400 || a.code() != "phonebook_format_invalid" {
 			t.Errorf("export as pdf: %d %s", a.status, a.raw)
 		}
+	})
+}
+
+// Deleting several entries needs the right in the department of each, in
+// one company and in several, and is all or nothing (#401).
+func TestDeletingSeveralPhonebookEntriesFollowsEachDepartment(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		main := defaultDepartment(t, owner)
+		sales := s.department(owner, "Sales")
+		s.addUser(owner, "ben", main, "user")
+		s.addUser(owner, "mia", sales, "manager")
+		ben := s.login("ben", "ben-password", "192.0.2.183")
+		mia := s.login("mia", "mia-password", "192.0.2.184")
+		n := 0
+		add := func(c *client, scope, dept string) string {
+			t.Helper()
+			n++
+			body := map[string]any{"scope": scope, "company": "Contact " + strconv.Itoa(n),
+				"numbers": []any{map[string]any{"kind": "work", "number": "+49302312520" + strconv.Itoa(n)}}}
+			if dept != "" {
+				body["department_id"] = dept
+			}
+			return c.do("POST", "/api/phonebook", body).want(t, 201, "add").data()["id"].(string)
+		}
+		del := func(c *client, ids ...string) answer {
+			return c.do("POST", "/api/phonebook/delete", map[string]any{"ids": ids})
+		}
+		left := func() int {
+			t.Helper()
+			var n int
+			if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM phonebook_entries`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		head, bens, mias := add(owner, "company", main), add(ben, "personal", ""), add(mia, "company", sales)
+		check := func(mode string) {
+			t.Helper()
+			if a := del(mia, mias, head); a.status != 404 {
+				t.Errorf("%s: mia deletes another department's entry: %d %s", mode, a.status, a.raw)
+			}
+			if a := del(owner, head, bens); a.status != 404 {
+				t.Errorf("%s: the owner deletes ben's own entry: %d %s", mode, a.status, a.raw)
+			}
+			if a := del(ben, bens, head); a.status != 403 {
+				t.Errorf("%s: ben deletes a company entry: %d %s", mode, a.status, a.raw)
+			}
+			if got := left(); got != 3 {
+				t.Fatalf("%s: %d entries left of 3 after refused requests", mode, got)
+			}
+		}
+		check("one company")
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company on")
+		check("two companies")
+		if a := del(owner); a.status != 400 || a.code() != "phonebook_ids_invalid" {
+			t.Errorf("no ids: %d %s", a.status, a.raw)
+		}
+		if got := del(owner, head, mias, head).want(t, 200, "delete").data(); got["deleted"] != float64(2) {
+			t.Errorf("deleted %v", got)
+		}
+		if got := left(); got != 1 {
+			t.Errorf("%d entries left, want ben's own", got)
+		}
+		var audited int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action = 'phonebook.entry_deleted'`).Scan(&audited); err != nil || audited != 2 {
+			t.Errorf("%d audit entries for two deletions, %v", audited, err)
+		}
+	})
+}
+
+func TestPhonebookSettingsAreTheServersAndChecked(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		s.addUser(owner, "mia", defaultDepartment(t, owner), "manager")
+		mia := s.login("mia", "mia-password", "192.0.2.185")
+		if a := mia.do("PATCH", "/api/phonebook/settings", map[string]any{"match_digits": 8}); a.status != 403 {
+			t.Errorf("a manager changes the server's phonebook settings: %d", a.status)
+		}
+		for code, body := range map[string]map[string]any{"phonebook_match_digits_invalid": {"match_digits": 3}, "phonebook_sort_invalid": {"sort": "size"}} {
+			if a := owner.do("PATCH", "/api/phonebook/settings", body); a.status != 400 || a.code() != code {
+				t.Errorf("%v: %d %s", body, a.status, a.raw)
+			}
+		}
+		owner.do("PATCH", "/api/phonebook/settings", map[string]any{"match_digits": 8}).want(t, 200, "save")
+		if got := owner.do("GET", "/api/phonebook/settings", nil).want(t, 200, "read").data(); got["match_digits"] != float64(8) || got["sort"] != "last_name" {
+			t.Errorf("settings %v", got)
+		}
+	})
+}
+
+// An extension hidden in the phonebook is in no list people pick
+// colleagues from, except its own person's (EXT-30).
+func TestAHiddenExtensionIsInNoDirectory(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		main := defaultDepartment(t, owner)
+		ben, mia := s.addUser(owner, "ben", main, "user"), s.addUser(owner, "mia", main, "user")
+		benExt := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "201").data()["id"].(string)
+		miaExt := owner.do("POST", "/api/extensions", map[string]any{"number": "202", "name": "Mia", "account_id": mia}).want(t, 201, "202").data()["id"].(string)
+		dev := owner.do("POST", "/api/devices", map[string]any{"extension_id": benExt, "name": "Desk", "kind": "desk_phone"}).want(t, 201, "phone").data()["id"].(string)
+		b, m := s.login("ben", "ben-password", "192.0.2.186"), s.login("mia", "mia-password", "192.0.2.187")
+		lists := func(c *client, path, key, value string) bool {
+			t.Helper()
+			for _, it := range c.do("GET", path, nil).want(t, 200, path).items() {
+				if it.(map[string]any)[key] == value {
+					return true
+				}
+			}
+			return false
+		}
+		check := func(want bool) {
+			t.Helper()
+			for path, key := range map[string]string{"/api/presence": "number", "/api/chat/people": "extension",
+				"/api/devices/" + dev + "/keys/targets": "number", "/api/voicemail/forward-targets": "number"} {
+				if got := lists(b, path, key, "202"); got != want {
+					t.Errorf("%s lists Mia for Ben: %v, want %v", path, got, want)
+				}
+			}
+			if !lists(m, "/api/presence", "number", "202") {
+				t.Error("Mia lost her own entry")
+			}
+			if !lists(owner, "/api/devices/"+dev+"/keys/targets", "number", "202") {
+				t.Error("an administrator can no longer put Mia on a key")
+			}
+		}
+		check(true)
+		x := owner.do("PATCH", "/api/extensions/"+miaExt, map[string]any{"hide_in_phonebook": true}).want(t, 200, "hide").data()
+		if x["hide_in_phonebook"] != true {
+			t.Errorf("the extension reads back as %v", x)
+		}
+		check(false)
 	})
 }

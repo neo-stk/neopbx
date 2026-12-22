@@ -5638,6 +5638,13 @@
           ]
         },
         {
+          "name": "hide-in-phonebook",
+          "in": "body",
+          "type": "bool",
+          "help": "leave it out of the lists people pick colleagues from",
+          "field": "hide_in_phonebook"
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -5752,6 +5759,13 @@
             "national",
             "internal"
           ]
+        },
+        {
+          "name": "hide-in-phonebook",
+          "in": "body",
+          "type": "bool",
+          "help": "leave them out of the lists people pick colleagues from",
+          "field": "hide_in_phonebook"
         },
         {
           "name": "show-number",
@@ -5913,6 +5927,13 @@
             "national",
             "internal"
           ]
+        },
+        {
+          "name": "hide-in-phonebook",
+          "in": "body",
+          "type": "bool",
+          "help": "leave it out of the lists people pick colleagues from",
+          "field": "hide_in_phonebook"
         },
         {
           "name": "show-number",
@@ -8311,6 +8332,31 @@
       "route": "GET /api/me/caller-ids",
       "examples": [
         "neopbx calls caller-ids"
+      ]
+    },
+    {
+      "name": "calls shown-number",
+      "summary": "Say which number your call to a number will show.",
+      "description": "A number an outbound rule sets wins over the one you choose; set_by_rule says so.",
+      "route": "POST /api/me/caller-ids/shown",
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the number you want to call",
+          "required": true
+        },
+        {
+          "name": "caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "the number you want to show, one of neopbx calls caller-ids",
+          "field": "caller_id"
+        }
+      ],
+      "examples": [
+        "neopbx calls shown-number --number 03023125999"
       ]
     },
     {
@@ -13468,7 +13514,7 @@
     },
     {
       "name": "phonebook list",
-      "summary": "List the phonebook entries you see, by name.",
+      "summary": "List the phonebook entries you see.",
       "description": "Your own entries and the company entries of the departments you see.",
       "route": "GET /api/phonebook",
       "permission": "",
@@ -13496,6 +13542,13 @@
           "in": "query",
           "type": "string",
           "help": "part of a name, the company or digits of a number"
+        },
+        {
+          "name": "department",
+          "in": "query",
+          "type": "string",
+          "help": "only the company entries of this department",
+          "field": "department_id"
         }
       ],
       "examples": [
@@ -13642,6 +13695,61 @@
       "destructive": true,
       "examples": [
         "neopbx phonebook delete 12 --yes"
+      ]
+    },
+    {
+      "name": "phonebook delete-many",
+      "summary": "Delete several phonebook entries at once, all or none.",
+      "route": "POST /api/phonebook/delete",
+      "permission": "",
+      "destructive": true,
+      "flags": [
+        {
+          "name": "ids",
+          "in": "body",
+          "type": "list",
+          "help": "the entries' ids, comma separated",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx phonebook delete-many --ids 12,13,14 --yes"
+      ]
+    },
+    {
+      "name": "phonebook settings",
+      "summary": "Show how a caller's number is matched and how the lists are sorted.",
+      "route": "GET /api/phonebook/settings",
+      "permission": "server.config"
+    },
+    {
+      "name": "phonebook settings-set",
+      "summary": "Change how a caller's number is matched and how the lists are sorted. Give only what changes.",
+      "description": "With --match-digits 8 a caller whose whole number is in no phonebook gets the name of the entry whose number ends in the same 8 digits.",
+      "route": "PATCH /api/phonebook/settings",
+      "permission": "server.config",
+      "flags": [
+        {
+          "name": "match-digits",
+          "in": "body",
+          "type": "int",
+          "help": "how many last digits name a caller, 5 to 15; 0 for the whole number only",
+          "field": "match_digits"
+        },
+        {
+          "name": "sort",
+          "in": "body",
+          "type": "string",
+          "help": "the order of the lists",
+          "enum": [
+            "last_name",
+            "first_name",
+            "company"
+          ]
+        }
+      ],
+      "examples": [
+        "neopbx phonebook settings-set --match-digits 8 --sort company"
       ]
     },
     {

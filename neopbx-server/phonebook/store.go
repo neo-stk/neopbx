@@ -84,6 +84,8 @@ type Filter struct {
 	// Search matches the names, the company, the mail address and the
 	// digits of the numbers.
 	Search string
+	// DepartmentID keeps the company entries of one department.
+	DepartmentID int64
 }
 
 const entryColumns = `p.id, p.scope, p.account_id, p.department_id, p.first_name, p.last_name, p.company, p.email, p.created_at, p.updated_at`
@@ -128,7 +130,15 @@ func List(ctx context.Context, q store.Querier, v Viewer, f Filter, limit, offse
 	if f.Scope != "" && f.Scope != ScopePersonal && f.Scope != ScopeCompany {
 		return nil, 0, ErrScopeInvalid
 	}
+	st, err := ReadSettings(ctx, q)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read the phonebook settings: %w", err)
+	}
 	cond, args := v.visible(f.Scope)
+	if f.DepartmentID != 0 {
+		cond += ` AND p.department_id = ?`
+		args = append(args, f.DepartmentID)
+	}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(s)) + "%"
 		match := `lower(p.first_name || ' ' || p.last_name) LIKE ? ESCAPE '\' OR lower(p.company) LIKE ? ESCAPE '\' OR lower(p.email) LIKE ? ESCAPE '\'`
@@ -144,7 +154,7 @@ func List(ctx context.Context, q store.Querier, v Viewer, f Filter, limit, offse
 		return nil, 0, fmt.Errorf("count phonebook: %w", err)
 	}
 	rows, err := q.Query(ctx, `SELECT `+entryColumns+` FROM phonebook_entries p WHERE `+cond+
-		` ORDER BY lower(CASE WHEN p.last_name = '' AND p.first_name = '' THEN p.company ELSE p.last_name END), lower(p.first_name), p.id LIMIT ? OFFSET ?`,
+		` ORDER BY `+st.orderBy()+` LIMIT ? OFFSET ?`,
 		append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list phonebook: %w", err)
@@ -370,27 +380,74 @@ type Match struct {
 }
 
 // Lookup finds the entry with an E.164 number that the viewer sees: the
-// personal book first, then the company book; the oldest entry wins.
+// personal book first, then the company book; the oldest entry wins. When
+// no book has the whole number, the last digits decide the same way
+// (Settings.MatchDigits).
 func Lookup(ctx context.Context, q store.Querier, v Viewer, e164 string) (Match, bool, error) {
-	for _, scope := range []string{ScopePersonal, ScopeCompany} {
-		cond, args := v.visible(scope)
-		var id int64
-		var kind string
-		err := q.QueryRow(ctx, `SELECT p.id, n.kind FROM phonebook_numbers n JOIN phonebook_entries p ON p.id = n.entry_id
-			WHERE n.number = ? AND `+cond+` ORDER BY p.id LIMIT 1`, append([]any{e164}, args...)...).Scan(&id, &kind)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
+	digits, err := lastDigits(ctx, q, e164)
+	if err != nil {
+		return Match{}, false, err
+	}
+	tries := []string{""}
+	if digits != "" {
+		tries = append(tries, digits)
+	}
+	for _, by := range tries {
+		for _, scope := range []string{ScopePersonal, ScopeCompany} {
+			cond, args := v.visible(scope)
+			id, kind, found, err := find(ctx, q, e164, by, cond, args)
+			if err != nil {
+				return Match{}, false, err
+			}
+			if !found {
+				continue
+			}
+			e, err := Get(ctx, q, v, id)
+			if err != nil {
+				return Match{}, false, err
+			}
+			return Match{Entry: e, Kind: kind}, true, nil
 		}
-		if err != nil {
-			return Match{}, false, err
-		}
-		e, err := Get(ctx, q, v, id)
-		if err != nil {
-			return Match{}, false, err
-		}
-		return Match{Entry: e, Kind: kind}, true, nil
 	}
 	return Match{}, false, nil
+}
+
+// lastDigits are the last digits of e164 the settings compare numbers by,
+// "" when only the whole number counts or e164 has no more digits than
+// that.
+func lastDigits(ctx context.Context, q store.Querier, e164 string) (string, error) {
+	st, err := ReadSettings(ctx, q)
+	if err != nil {
+		return "", fmt.Errorf("read the phonebook settings: %w", err)
+	}
+	d := strings.TrimPrefix(e164, "+")
+	if st.MatchDigits == 0 || len(d) <= st.MatchDigits || strings.Trim(d, "0123456789") != "" {
+		return "", nil
+	}
+	return d[len(d)-st.MatchDigits:], nil
+}
+
+// find returns the oldest entry under cond with the number e164, or with
+// digits set the one whose number ends in them. Different numbers that end
+// in the same digits name nobody: any of them would be a guess.
+func find(ctx context.Context, q store.Querier, e164, digits, cond string, args []any) (id int64, kind string, found bool, err error) {
+	match, arg := `n.number = ?`, e164
+	if digits != "" {
+		match, arg = `n.number LIKE ?`, "%"+digits
+	}
+	from := ` FROM phonebook_numbers n JOIN phonebook_entries p ON p.id = n.entry_id WHERE ` + match + ` AND ` + cond
+	args = append([]any{arg}, args...)
+	if digits != "" {
+		var numbers int
+		if err := q.QueryRow(ctx, `SELECT COUNT(DISTINCT n.number)`+from, args...).Scan(&numbers); err != nil || numbers != 1 {
+			return 0, "", false, err
+		}
+	}
+	err = q.QueryRow(ctx, `SELECT p.id, n.kind`+from+` ORDER BY p.id LIMIT 1`, args...).Scan(&id, &kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, "", false, nil
+	}
+	return id, kind, err == nil, err
 }
 
 // Book lists every entry of one book the viewer sees, for an export.
@@ -425,14 +482,15 @@ func Book(ctx context.Context, q store.Querier, v Viewer, scope string, departme
 // It sees no personal book, because a call belongs to a department, not
 // to a person.
 func CompanyLookup(ctx context.Context, q store.Querier, department int64, e164 string) (Match, bool, error) {
-	var id int64
-	var kind string
-	err := q.QueryRow(ctx, `SELECT p.id, n.kind FROM phonebook_numbers n JOIN phonebook_entries p ON p.id = n.entry_id
-		WHERE n.number = ? AND p.scope = 'company' AND p.department_id = ? ORDER BY p.id LIMIT 1`, e164, department).Scan(&id, &kind)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Match{}, false, nil
+	const cond = `p.scope = 'company' AND p.department_id = ?`
+	id, kind, found, err := find(ctx, q, e164, "", cond, []any{department})
+	if err == nil && !found {
+		var digits string
+		if digits, err = lastDigits(ctx, q, e164); err == nil && digits != "" {
+			id, kind, found, err = find(ctx, q, e164, digits, cond, []any{department})
+		}
 	}
-	if err != nil {
+	if err != nil || !found {
 		return Match{}, false, err
 	}
 	e, err := scanEntry(q.QueryRow(ctx, `SELECT `+entryColumns+` FROM phonebook_entries p WHERE p.id = ?`, id))

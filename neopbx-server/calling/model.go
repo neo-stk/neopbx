@@ -179,11 +179,14 @@ type Extension struct {
 	OutboundCalls     string `json:"outbound_calls"`
 	// ShowNumber says whether its outside calls show its number:
 	// ShowDepartment, ShowAlways or ShowNever (#1873).
-	ShowNumber  string     `json:"show_number"`
-	RingSeconds int        `json:"ring_seconds"`
-	Devices     int        `json:"devices"`
-	CreatedAt   httpx.Time `json:"created_at"`
-	UpdatedAt   httpx.Time `json:"updated_at"`
+	ShowNumber  string `json:"show_number"`
+	RingSeconds int    `json:"ring_seconds"`
+	// HideInPhonebook leaves the extension out of the directories people
+	// pick colleagues from (EXT-30). It can be called as before.
+	HideInPhonebook bool       `json:"hide_in_phonebook"`
+	Devices         int        `json:"devices"`
+	CreatedAt       httpx.Time `json:"created_at"`
+	UpdatedAt       httpx.Time `json:"updated_at"`
 	// AccountSince is when the person got the extension, nil before it was
 	// kept (and without a person). A person's own calls and recordings by
 	// extension are those started since then.

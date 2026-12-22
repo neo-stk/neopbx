@@ -366,3 +366,86 @@ func TestLookupPrefersThePersonalBookAndRefusesDuplicates(t *testing.T) {
 		}
 	})
 }
+
+// The last digits name a caller only when the setting is on, after every
+// whole number, and never when two different numbers end in them (#401).
+func TestLookupByTheLastDigits(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		b := newBook(t, db)
+		company := func(name, number string) int64 {
+			id, err := b.add(b.adaV, ScopeCompany, 0, Input{Company: name, Numbers: []Number{{"work", number}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		supplies := company("Fernhill Supplies", "+12025550123")
+		look := func(v Viewer, number string) int64 {
+			t.Helper()
+			m, ok, err := Lookup(b.ctx, db, v, number)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, dok, err := CompanyLookup(b.ctx, db, b.main, number)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v.AccountID == b.ada && (dok != ok || d.Entry.ID != m.Entry.ID) {
+				t.Errorf("%s: a call's name is entry %d, the lookup's %d", number, d.Entry.ID, m.Entry.ID)
+			}
+			return m.Entry.ID
+		}
+		const abroad = "+13035550123"
+		if got := look(b.adaV, abroad); got != 0 {
+			t.Errorf("the whole number only, yet %s names entry %d", abroad, got)
+		}
+		b.tx(func(tx *store.Tx) error {
+			return WriteSettings(b.ctx, tx, Settings{MatchDigits: 7, Sort: SortLastName}, time.Now())
+		})
+		if got := look(b.adaV, abroad); got != supplies {
+			t.Errorf("the last 7 digits name entry %d, want %d", got, supplies)
+		}
+		if got := look(b.miraV, abroad); got != 0 {
+			t.Errorf("Mira sees entry %d of a department that is not hers", got)
+		}
+		if got := look(b.adaV, "+13035550124"); got != 0 {
+			t.Errorf("another number names entry %d", got)
+		}
+		exact := company("Fernhill Denver", abroad)
+		if got := look(b.adaV, abroad); got != exact {
+			t.Errorf("the whole number names entry %d, want %d", got, exact)
+		}
+		if got := look(b.adaV, "+14155550123"); got != 0 {
+			t.Errorf("two numbers end in the same digits, yet entry %d is named", got)
+		}
+	})
+}
+
+func TestTheListFollowsTheChosenOrder(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		b := newBook(t, db)
+		for _, in := range []Input{
+			{FirstName: "Ada", LastName: "Zorn", Company: "Mill", Numbers: []Number{{"work", "030 23125201"}}},
+			{FirstName: "Zoe", LastName: "Adler", Company: "Tannery", Numbers: []Number{{"work", "030 23125202"}}},
+			{Company: "Kiosk", Numbers: []Number{{"work", "030 23125203"}}},
+		} {
+			if _, err := b.add(b.adaV, ScopeCompany, 0, in); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for sort, want := range map[string]string{
+			SortLastName:  "Zoe Adler,Kiosk,Ada Zorn",
+			SortFirstName: "Ada Zorn,Kiosk,Zoe Adler",
+			SortCompany:   "Kiosk,Ada Zorn,Zoe Adler",
+		} {
+			b.tx(func(tx *store.Tx) error { return WriteSettings(b.ctx, tx, Settings{Sort: sort}, time.Now()) })
+			es, _, err := List(b.ctx, db, b.adaV, Filter{}, 50, 0)
+			if err != nil || names(es) != want {
+				t.Errorf("%s: %q %v, want %q", sort, names(es), err, want)
+			}
+		}
+		if es, n, err := List(b.ctx, db, b.adaV, Filter{DepartmentID: b.support}, 50, 0); err != nil || n != 0 || len(es) != 0 {
+			t.Errorf("the entries of another department: %v %d %v", names(es), n, err)
+		}
+	})
+}

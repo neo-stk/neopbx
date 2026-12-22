@@ -27,19 +27,20 @@ func refusal(err error, field string) error {
 
 // bulkUpdateExtensions changes several extensions at once (EXT-42, #330):
 // the department, whether they are on, the outside calls, whether they
-// show their number and the ring time. All or nothing in one transaction,
+// show their number, the ring time and whether directories list them. All or nothing in one transaction,
 // each extension saved and audited as PATCH /api/extensions/{id} does.
 // An extension the caller may not see refuses the request as one that does
 // not exist, one they see but may not change with 403.
 func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		IDs           []string `json:"ids"`
-		Check         bool     `json:"check"`
-		DepartmentID  *string  `json:"department_id"`
-		Enabled       *bool    `json:"enabled"`
-		OutboundCalls *string  `json:"outbound_calls"`
-		ShowNumber    *string  `json:"show_number"`
-		RingSeconds   *int     `json:"ring_seconds"`
+		IDs             []string `json:"ids"`
+		Check           bool     `json:"check"`
+		DepartmentID    *string  `json:"department_id"`
+		Enabled         *bool    `json:"enabled"`
+		OutboundCalls   *string  `json:"outbound_calls"`
+		ShowNumber      *string  `json:"show_number"`
+		RingSeconds     *int     `json:"ring_seconds"`
+		HideInPhonebook *bool    `json:"hide_in_phonebook"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -50,7 +51,7 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	change := extensionFields{DepartmentID: in.DepartmentID, Enabled: in.Enabled, OutboundCalls: in.OutboundCalls,
-		ShowNumber: in.ShowNumber, RingSeconds: in.RingSeconds}
+		ShowNumber: in.ShowNumber, RingSeconds: in.RingSeconds, HideInPhonebook: in.HideInPhonebook}
 	if change == (extensionFields{}) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.bulk_no_change", "bulk_no_change")
 		return

@@ -43,13 +43,38 @@ API token gets 403 `token_not_for_self`, as it does not act for the account's ow
    extension's department in directories (`Grants.Directory`).
 2. Any other number is read as people dial it and turned into E.164; then the account's own book is
    searched, then the company book. The oldest matching entry wins.
-3. When no book has it, the lookup providers of the account's extension department are asked, for at most 4
+3. When no book has the whole number and the settings compare by the last digits (below), the own
+   book and then the company book are searched by those.
+4. When no book has it, the lookup providers of the account's extension department are asked, for at most 4
    seconds; a provider that knows it answers `source: provider` with its `contact`
    ([lookup.md](lookup.md)). `providers=off` skips them.
-4. Nothing found answers `source: ""` with the number in E.164.
+5. Nothing found answers `source: ""` with the number in E.164.
 
-The match is exact on E.164. A match on the last digits of a number (3CX's "match length") is not
-built yet.
+The name of an incoming call on phones and in the call log (`phonebook.CompanyLookup`) follows the
+same rule in the company book of the call's department.
+
+## The settings
+
+`GET` and `PATCH /api/phonebook/settings` (`server.config`), for the whole server; a change writes
+`phonebook.settings_updated`:
+
+| Member | Meaning | Default |
+|---|---|---|
+| `match_digits` | How many last digits of a caller's number name an entry when no entry has the whole number: 0 for the whole number only, or 5 to 15 (3CX's "match length") | 0 |
+| `sort` | The order of the lists: `last_name`, `first_name` or `company`. An entry without that part sorts by the name it shows | `last_name` |
+
+When different numbers in a book end in the same digits, none of them is named: any name would be a
+guess.
+
+## Hiding an extension
+
+An extension with `hide_in_phonebook` (**Hide in the phonebook** on its sheet, in Change several and
+as `HideInPhonebook` in the CSV import) is left out of the lists people pick colleagues from: the
+colleagues of the web caller and the apps (`GET /api/presence`), the people for a new chat, the
+people a voicemail message can be forwarded to, and the targets of phone keys, except for people
+with `extension.view` in its department. Its own person still sees it. It can be called as before,
+a call still shows its name, and administrators see it on their pages. It is a matter of tidy
+lists, not of secrecy: a request for the one extension by its id still answers.
 
 ## Import and export
 
@@ -74,9 +99,11 @@ front, which the import takes off again) or as vCard 3.0.
 
 | Route | Command |
 |---|---|
-| `GET /api/phonebook` (`scope`, `search`, `limit`, `offset`) | `neopbx phonebook list` |
+| `GET /api/phonebook` (`scope`, `department_id`, `search`, `limit`, `offset`) | `neopbx phonebook list` |
 | `POST /api/phonebook` | `neopbx phonebook add` |
 | `GET`, `PATCH`, `DELETE /api/phonebook/{id}` | `neopbx phonebook show`, `update`, `delete` |
+| `POST /api/phonebook/delete` (`ids`, 1 to 500, all or none) | `neopbx phonebook delete-many` |
+| `GET`, `PATCH /api/phonebook/settings` | `neopbx phonebook settings`, `settings-set` |
 | `GET /api/phonebook/lookup` | `neopbx phonebook lookup` |
 | `POST /api/phonebook/import` | `neopbx phonebook import --file contacts.csv` |
 | `GET /api/phonebook/export` | `neopbx phonebook export -o phonebook.vcf` |
@@ -91,11 +118,18 @@ in a sheet, Edit and Delete in each row's menu, Import from a file and Export as
 company tab offers changes only with `phonebook.edit`. The dial pad's search and the transfer
 dialog search the books too, and every incoming and outgoing call is looked up once.
 
+## In the console
+
+Admin › People › **Phonebook** (`/admin/people/phonebook`, `phonebook.edit`) lists the company
+phonebooks of the departments the account sees, with search and a department filter. A click on a
+row changes the contact; the selected rows are deleted together. More holds the import into a
+department, the export and, with `server.config`, the settings. Personal books are not shown here.
+
 ## Not built yet
 
-Bulk delete, contact types beyond the number kinds, the match length and sort order options of
-3CX (SYS-26), hiding an extension from directories (EXT-30), a phonebook page in the console and
-the phonebook for desk phones (provisioning).
+Contact types beyond the number kinds, and a queue's or number's name in front of the caller ID
+(SYS-26). Desk phones load a remote phone book from an address set in their template
+([provisioning.md](provisioning.md)); NeoPBX's own books are not served to them.
 
 ## Tests
 
