@@ -575,7 +575,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	switch reach {
 	case "", ReachReachable, ReachUnreachable, ReachNoDevice:
 	default:
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "reach")
 		return
 	}
 	ctx := r.Context()
@@ -604,7 +604,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if f := q.Get("flag"); f != "" {
 		cond, a, ok := FlagFilter(f, scope)
 		if !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "flag")
 			return
 		}
 		conds = append(conds, cond)

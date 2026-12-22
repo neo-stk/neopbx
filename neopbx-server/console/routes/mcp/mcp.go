@@ -63,7 +63,7 @@ func (e *Endpoint) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	// a page of another origin must not reach the endpoint (DNS rebinding)
 	if ok, _ := e.origin.Allow(r); !ok {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "")
 		return
 	}
 	if e.handler() == nil {

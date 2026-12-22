@@ -118,7 +118,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	for name, into := range map[string]*int64{"trunk_id": &f.TrunkID, "department_id": &f.DepartmentID} {
 		if v := q.Get(name); v != "" {
 			if *into, ok = routeutil.ParseID(v); !ok {
-				routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+				routeutil.BadFilter(w, r, name)
 				return
 			}
 		}

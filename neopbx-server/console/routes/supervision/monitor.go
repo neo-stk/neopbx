@@ -393,7 +393,7 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !mine && !g.HasIn("call.control", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "call.control")
 		return
 	}
 	by := ownID

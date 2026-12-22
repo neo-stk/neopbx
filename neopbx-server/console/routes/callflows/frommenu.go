@@ -82,7 +82,7 @@ func (h *handlers) fromMenu(w http.ResponseWriter, r *http.Request) {
 		f.DepartmentID = m.DepartmentID
 	}
 	if !g.HasIn("callflow.edit", f.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "callflow.edit")
 		return
 	}
 	doc, left := callflows.FromMenu(m)

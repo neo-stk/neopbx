@@ -209,7 +209,7 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) (chat.Viewer, 
 func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 	if p, ok := chat.AsProblem(err); ok {
 		if p == chat.ErrForbidden {
-			routeutil.Forbidden(w, r)
+			routeutil.Forbidden(w, r, "")
 			return
 		}
 		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
@@ -239,7 +239,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	blocked, ok := widget.ParseBlocked(q.Get("blocked"))
 	if !ok {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "blocked")
 		return
 	}
 	f := chat.Filter{Show: show, Search: q.Get("search"), SetHidden: blocked == widget.BlockedHidden, SetOnly: blocked == widget.BlockedOnly}
@@ -459,7 +459,7 @@ func (h *handlers) messages(w http.ResponseWriter, r *http.Request) {
 		after = n
 	}
 	if before > 0 && after > 0 {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "before_id")
 		return
 	}
 	v, ok := h.viewer(w, r)
@@ -1190,7 +1190,7 @@ type settingsInput struct {
 
 func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if !authn.Grants(r).HasSystem(chat.PermSupervisor) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, chat.PermSupervisor)
 		return
 	}
 	var in settingsInput
@@ -1379,7 +1379,7 @@ func (h *handlers) smsSettings(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) saveSMSSettings(w http.ResponseWriter, r *http.Request) {
 	if !authn.Grants(r).HasSystem(chat.PermSupervisor) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, chat.PermSupervisor)
 		return
 	}
 	var in sms.Input

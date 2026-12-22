@@ -86,7 +86,7 @@ func reach(w http.ResponseWriter, r *http.Request, need string, department int64
 		return false
 	}
 	if !g.HasIn(need, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return false
 	}
 	return true
@@ -157,7 +157,7 @@ func filter(w http.ResponseWriter, r *http.Request) (ringgroups.Filter, bool) {
 	if v := r.URL.Query().Get("department_id"); v != "" {
 		id, ok := routeutil.ParseID(v)
 		if !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return f, false
 		}
 		f.DepartmentID = id
@@ -275,7 +275,7 @@ func (h *handlers) createRingGroup(w http.ResponseWriter, r *http.Request) {
 	g := ringgroups.RingGroup{DepartmentID: dept}
 	in.DepartmentID = nil
 	if !authn.Grants(r).HasIn("ringgroup.edit", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "ringgroup.edit")
 		return
 	}
 	if !h.applyRingGroup(w, r, in, &g) {
@@ -342,7 +342,7 @@ func (h *handlers) updateRingGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g.DepartmentID != from && !authn.Grants(r).HasIn("ringgroup.edit", g.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "ringgroup.edit")
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
@@ -464,7 +464,7 @@ func (h *handlers) createPagingGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	in.DepartmentID = nil
 	if !authn.Grants(r).HasIn("ringgroup.edit", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "ringgroup.edit")
 		return
 	}
 	g := ringgroups.PagingGroup{DepartmentID: dept, Senders: ringgroups.SendersDepartment, MaxSeconds: ringgroups.DefaultMaxSeconds}
@@ -532,7 +532,7 @@ func (h *handlers) updatePagingGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g.DepartmentID != from && !authn.Grants(r).HasIn("ringgroup.edit", g.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "ringgroup.edit")
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
@@ -577,7 +577,7 @@ func (h *handlers) getIntercom(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) setIntercom(w http.ResponseWriter, r *http.Request) {
 	if !authn.Grants(r).Scope("ringgroup.edit").All {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "ringgroup.edit")
 		return
 	}
 	var in struct {

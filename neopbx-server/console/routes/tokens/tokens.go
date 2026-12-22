@@ -62,13 +62,13 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	account := g.AccountID
 	if all := r.URL.Query().Get("all"); all == "1" || all == "true" {
 		if !g.HasSystem("token.manage") {
-			routeutil.Forbidden(w, r)
+			routeutil.Forbidden(w, r, "token.manage")
 			return
 		}
 		account = 0
 	} else if !mayHandleOwn(p) {
 		if p.Token == nil {
-			routeutil.Forbidden(w, r)
+			routeutil.Forbidden(w, r, "token.create")
 			return
 		}
 		h.listSelf(w, r, p.Token.ID, limit, offset)
@@ -235,7 +235,7 @@ func (h *handlers) audit(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("actor_id"); v != "" {
 		id, ok := routeutil.ParseID(v)
 		if !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "actor_id")
 			return
 		}
 		f.ActorID = id
@@ -247,7 +247,7 @@ func (h *handlers) audit(w http.ResponseWriter, r *http.Request) {
 		if v := q.Get(t.name); v != "" {
 			at, err := time.Parse(time.RFC3339Nano, v)
 			if err != nil {
-				routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+				routeutil.BadFilter(w, r, t.name)
 				return
 			}
 			*t.dst = at

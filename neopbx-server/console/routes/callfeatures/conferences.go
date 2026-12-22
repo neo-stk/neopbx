@@ -172,7 +172,7 @@ func (h *handlers) createRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("conference.edit", parseID(x.DepartmentID)) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "conference.edit")
 		return
 	}
 	var id int64
@@ -215,7 +215,7 @@ func (h *handlers) updateRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("conference.edit", parseID(x.DepartmentID)) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "conference.edit")
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
@@ -297,7 +297,7 @@ func (h *handlers) moderated(w http.ResponseWriter, r *http.Request) (conference
 		return x, nil, false
 	}
 	if !h.mayModerate(r, x) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "conference.moderate")
 		return x, nil, false
 	}
 	eng := h.engineOf()

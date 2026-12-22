@@ -99,7 +99,7 @@ func reach(w http.ResponseWriter, r *http.Request, need string, department int64
 		return false
 	}
 	if !g.HasIn(need, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return false
 	}
 	return true
@@ -160,7 +160,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("department_id"); v != "" {
 		id, ok := routeutil.ParseID(v)
 		if !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 		f.DepartmentID = id
@@ -349,7 +349,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("queue.edit", x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "queue.edit")
 		return
 	}
 	var id int64
@@ -389,7 +389,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if x.DepartmentID != old.DepartmentID && !authn.Grants(r).HasIn("queue.edit", x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "queue.edit")
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {

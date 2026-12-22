@@ -63,7 +63,7 @@ func idText(id int64) string { return strconv.FormatInt(id, 10) }
 // department: bridges belong to the whole server.
 func system(w http.ResponseWriter, r *http.Request, permission string) bool {
 	if !authn.Grants(r).Scope(permission).All {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, permission)
 		return false
 	}
 	return true

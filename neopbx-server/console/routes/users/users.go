@@ -269,7 +269,7 @@ func (h *handlers) checkAccount(w http.ResponseWriter, r *http.Request, in accou
 		}
 	}
 	if !g.HasIn("account.create", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "account.create")
 		return newAccount{}, false
 	}
 	if _, found, err := access.GetDepartment(ctx, h.d.Store, dept); err != nil || !found {
@@ -672,7 +672,7 @@ func (h *handlers) releaseEntry(w http.ResponseWriter, r *http.Request) {
 	// its entry go takes the right to administer accounts on the whole
 	// server, not a department's (decision P151)
 	if !authn.Grants(r).Scope("account.edit").All {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "account.edit")
 		return
 	}
 	// How one signs in as an account with a system role (P151d)

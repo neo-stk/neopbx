@@ -270,11 +270,11 @@ func (h *handlers) setDeskUser(w http.ResponseWriter, r *http.Request) {
 	// A person sets their own PIN; whether an extension may log in at shared
 	// phones is an admin's call.
 	if in.Allowed != nil && !authn.Grants(r).HasIn(need, x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return
 	}
 	if !own && !authn.Grants(r).HasIn(need, x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return
 	}
 	if !h.write(w, r, "save", func(tx *store.Tx) error {

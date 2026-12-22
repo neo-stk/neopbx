@@ -243,7 +243,7 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("trunk.edit").All {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "trunk.edit")
 		return
 	}
 	t := calling.Trunk{TemplateID: calling.GenericTemplate, Enabled: true, Inbound: true, Outbound: true}
@@ -325,7 +325,7 @@ func (h *handlers) trunk(w http.ResponseWriter, r *http.Request, need string) (c
 		return t, false
 	}
 	if need != "trunk.view" && !g.Scope(need).All {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return t, false
 	}
 	return t, true
@@ -521,13 +521,13 @@ func (h *handlers) listDIDs(w http.ResponseWriter, r *http.Request) {
 	for name, into := range map[string]*int64{"trunk_id": &f.TrunkID, "department_id": &f.DepartmentID} {
 		if v := q.Get(name); v != "" {
 			if *into, ok = routeutil.ParseID(v); !ok {
-				routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+				routeutil.BadFilter(w, r, name)
 				return
 			}
 		}
 	}
 	if dest, ok, valid := didDestinationFilter(r); !valid {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "destination_kind")
 		return
 	} else if ok {
 		h.listDIDsTo(w, r, dest, limit, offset)
@@ -597,7 +597,7 @@ func (h *handlers) createDID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("number.edit", d.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "number.edit")
 		return
 	}
 	if !h.trunkUsable(w, r, "number.edit", d.TrunkID, d.DepartmentID) {
@@ -656,7 +656,7 @@ func (h *handlers) updateDID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if d.DepartmentID != from && !authn.Grants(r).HasIn("number.edit", d.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "number.edit")
 		return
 	}
 	if !h.trunkUsable(w, r, "number.edit", d.TrunkID, d.DepartmentID) {

@@ -517,7 +517,7 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	source := q.Get("source")
 	if source != "" && source != transcripts.SourceVoicemail && source != transcripts.SourceRecording {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "source")
 		return
 	}
 	g := authn.Grants(r)

@@ -32,7 +32,7 @@ func (h *handlers) removeOwn(w http.ResponseWriter, r *http.Request) {
 	if id, ok := ownAccount(w, r); ok {
 		p := authn.From(r)
 		if p.Token != nil && !p.Token.Full && !p.Grants.Has("account.sessions") {
-			routeutil.Forbidden(w, r)
+			routeutil.Forbidden(w, r, "account.sessions")
 			return
 		}
 		// The app ends itself freely; another install of the person only

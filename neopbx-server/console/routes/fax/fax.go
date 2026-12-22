@@ -178,7 +178,7 @@ func (h *handlers) editable(w http.ResponseWriter, r *http.Request, department i
 		return true
 	}
 	if authn.Grants(r).HasIn("fax.view", department) && kind != fax.KindUser {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "fax.edit")
 	} else {
 		fail(w, r, "", fax.ErrBoxNotFound)
 	}
@@ -203,7 +203,7 @@ func (h *handlers) listBoxes(w http.ResponseWriter, r *http.Request) {
 		edit = access.Scope{}
 		own = sendsOwnBoxes(r)
 	default:
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "sendable")
 		return
 	}
 	f := fax.BoxFilter{Scope: scope, EditScope: edit, AccountID: accountID(r), Kind: r.URL.Query().Get("kind"), Sending: r.URL.Query().Get("sendable") == "true"}
@@ -216,12 +216,12 @@ func (h *handlers) listBoxes(w http.ResponseWriter, r *http.Request) {
 	}
 	if v := r.URL.Query().Get("department_id"); v != "" {
 		if f.DepartmentID, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 	}
 	if f.Kind != "" && f.Kind != fax.KindUser && f.Kind != fax.KindDepartment && f.Kind != fax.KindShared {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "kind")
 		return
 	}
 	items, total, err := fax.ListBoxes(r.Context(), h.d.Store, f, limit, offset)
@@ -371,7 +371,7 @@ func (h *handlers) createBox(w http.ResponseWriter, r *http.Request) {
 	// A department out of reach is refused like the other create routes
 	// refuse it: there is no box yet whose existence a 404 would hide.
 	if !authn.Grants(r).HasIn("fax.edit", b.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "fax.edit")
 		return
 	}
 	var id int64
@@ -478,18 +478,18 @@ func (h *handlers) listFaxes(w http.ResponseWriter, r *http.Request) {
 	}
 	if v := q.Get("box_id"); v != "" {
 		if f.BoxID, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "box_id")
 			return
 		}
 	}
 	if f.Direction != "" && f.Direction != fax.DirectionIn && f.Direction != fax.DirectionOut {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "direction")
 		return
 	}
 	switch f.Status {
 	case "", fax.StatusReceiving, fax.StatusReceived, fax.StatusQueued, fax.StatusSending, fax.StatusSent, fax.StatusFailed, fax.StatusCancelled:
 	default:
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "status")
 		return
 	}
 	items, total, err := fax.ListFaxes(r.Context(), h.d.Store, f, limit, offset)
@@ -575,7 +575,7 @@ func (h *handlers) deleteOne(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !may {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "fax.edit")
 		return
 	}
 	err = h.s.Delete(r.Context(), []fax.Fax{f}, func(tx *store.Tx, f fax.Fax) error {
@@ -624,7 +624,7 @@ func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !may {
-			routeutil.Forbidden(w, r)
+			routeutil.Forbidden(w, r, "fax.edit")
 			return
 		}
 		list = append(list, f)
@@ -738,7 +738,7 @@ func (h *handlers) allows(w http.ResponseWriter, r *http.Request, b fax.Box, rul
 		return false
 	}
 	if !rule(r, b, reads) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "fax.send")
 		return false
 	}
 	return true
@@ -1015,7 +1015,7 @@ func (h *handlers) did(w http.ResponseWriter, r *http.Request) (calling.DID, boo
 		return d, false
 	}
 	if !g.HasIn("number.edit", d.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "number.edit")
 		return d, false
 	}
 	return d, true

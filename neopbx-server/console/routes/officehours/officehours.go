@@ -85,7 +85,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	var dept int64
 	if v := r.URL.Query().Get("department_id"); v != "" {
 		if dept, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 	}
@@ -169,7 +169,7 @@ func reach(w http.ResponseWriter, r *http.Request, need string, department int64
 		return false
 	}
 	if !g.HasIn(need, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return false
 	}
 	return true
@@ -244,7 +244,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		x.DepartmentID = dept
 	}
 	if !authn.Grants(r).HasIn("officehours.edit", x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "officehours.edit")
 		return
 	}
 	var id int64
@@ -283,7 +283,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	// A schedule that moves needs the permission in both departments.
 	if x.DepartmentID != from && !authn.Grants(r).HasIn("officehours.edit", x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "officehours.edit")
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
@@ -350,7 +350,7 @@ func yearParam(w http.ResponseWriter, r *http.Request, loc *time.Location, now t
 	}
 	y, err := strconv.Atoi(v)
 	if err != nil || y < 1900 || y > 2200 {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "year")
 		return 0, false
 	}
 	return y, true

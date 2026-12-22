@@ -179,7 +179,7 @@ func (h *handlers) listAddresses(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := security.Filter{Action: q.Get("action"), Source: q.Get("source"), Query: strings.TrimSpace(q.Get("q")), Contains: strings.TrimSpace(q.Get("contains"))}
 	if f.Action != "" && f.Action != security.ActionAllow && f.Action != security.ActionBlock {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "action")
 		return
 	}
 	items, total, err := security.ListEntries(r.Context(), h.d.Store, h.now(), f, limit, offset)

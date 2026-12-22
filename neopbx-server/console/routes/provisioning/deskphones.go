@@ -68,11 +68,11 @@ func (h *handlers) deskPhones(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	setup, vendor := q.Get("setup"), q.Get("vendor")
 	if setup != "" && setup != SetupAutomatic && setup != SetupManual {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "setup")
 		return
 	}
 	if vendor != "" && h.svc.Catalog.Vendor(vendor) == nil {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "vendor")
 		return
 	}
 	scope := authn.Grants(r).Scope("device.view")

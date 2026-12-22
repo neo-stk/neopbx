@@ -110,7 +110,7 @@ func (h *handlers) switchboard(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	g := authn.Grants(r)
 	if !g.Has("presence.view") {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "presence.view")
 		return
 	}
 	out := switchboardOut{Extensions: []boardExtension{}, Waiting: []waitingCall{}, At: httpx.TimeOf(h.now())}

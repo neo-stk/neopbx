@@ -176,23 +176,23 @@ func (h *handlers) CallFilter(w http.ResponseWriter, r *http.Request) (calling.C
 	}
 	if f.DepartmentID != "" {
 		if _, ok := routeutil.ParseID(f.DepartmentID); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return f, false
 		}
 	}
 	if f.QueueID != "" {
 		if _, ok := routeutil.ParseID(f.QueueID); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "queue_id")
 			return f, false
 		}
 	}
 	var ok bool
 	if f.Missed, ok = parseBoolFilter(q.Get("missed")); !ok {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "missed")
 		return f, false
 	}
 	if f.Recorded, ok = parseBoolFilter(q.Get("recorded")); !ok {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "recorded")
 		return f, false
 	}
 	for _, t := range []struct {
@@ -202,7 +202,7 @@ func (h *handlers) CallFilter(w http.ResponseWriter, r *http.Request) (calling.C
 		if v := q.Get(t.name); v != "" {
 			var at httpx.Time
 			if err := at.UnmarshalText([]byte(v)); err != nil {
-				routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+				routeutil.BadFilter(w, r, t.name)
 				return f, false
 			}
 			*t.to = at.Time
@@ -508,7 +508,7 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !authn.Grants(r).HasIn("call.control", dept) {
-			routeutil.Forbidden(w, r)
+			routeutil.Forbidden(w, r, "call.control")
 			return
 		}
 	}

@@ -108,7 +108,7 @@ func (h *handlers) wallboard(w http.ResponseWriter, r *http.Request, need string
 		return b, false
 	}
 	if need != "" && !g.HasIn(need, b.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return b, false
 	}
 	return b, true

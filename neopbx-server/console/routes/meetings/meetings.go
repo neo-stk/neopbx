@@ -194,7 +194,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 // (#2104). The meeting would be made and then out of its reach.
 func mayMakeOwn(w http.ResponseWriter, r *http.Request) bool {
 	if !authn.Grants(r).ActsForSelfWith("meeting.edit") {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "meeting.edit")
 		return false
 	}
 	return true
@@ -501,7 +501,7 @@ func (h *handlers) deleteRecording(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !mayAccessRecording(r, m, "recording.delete") {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "recording.delete")
 		return
 	}
 	if err := h.svc.DeleteRecording(r.Context(), rec, authn.Actor(r)); err != nil {

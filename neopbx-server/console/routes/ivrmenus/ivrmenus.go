@@ -153,7 +153,7 @@ func reach(w http.ResponseWriter, r *http.Request, need string, department int64
 		return false
 	}
 	if !g.HasIn(need, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return false
 	}
 	return true
@@ -218,7 +218,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		m.DepartmentID = dept
 	}
 	if !authn.Grants(r).HasIn("ivr.edit", m.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "ivr.edit")
 		return
 	}
 	var id int64
@@ -256,7 +256,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if m.DepartmentID != from && !authn.Grants(r).HasIn("ivr.edit", m.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "ivr.edit")
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {

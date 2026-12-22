@@ -53,7 +53,7 @@ func Register(d *kit.Deps) {
 
 func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 	if phonebook.IsForbidden(err) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "phonebook.edit")
 		return
 	}
 	if p, ok := phonebook.AsProblem(err); ok {
@@ -577,7 +577,7 @@ func (h *handlers) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if scope == phonebook.ScopeCompany && v.CompanyScope().None() {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "phonebook.view")
 		return
 	}
 	entries, err := phonebook.Book(r.Context(), h.d.Store, v, scope, dept)

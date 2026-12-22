@@ -289,7 +289,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 			DepartmentID: deptOf(out.DepartmentID), Details: ruleDetails(out)})
 	})
 	if errors.Is(err, errForbidden) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "recording.edit")
 		return
 	}
 	if err != nil {
@@ -333,7 +333,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			DepartmentID: deptOf(out.DepartmentID), Details: ruleDetails(out)})
 	})
 	if errors.Is(err, errForbidden) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "recording.edit")
 		return
 	}
 	if err != nil {
@@ -363,7 +363,7 @@ func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
 			DepartmentID: deptOf(row.DepartmentID), Details: map[string]any{"name": row.Name}})
 	})
 	if errors.Is(err, errForbidden) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "recording.edit")
 		return
 	}
 	if err != nil {
@@ -395,7 +395,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		if v := q.Get(t.name); v != "" {
 			var at httpx.Time
 			if err := at.UnmarshalText([]byte(v)); err != nil {
-				routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+				routeutil.BadFilter(w, r, t.name)
 				return
 			}
 			*t.to = at.Time
@@ -404,7 +404,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	switch f.Direction {
 	case "", "internal", "inbound", "outbound", "emergency":
 	default:
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "direction")
 		return
 	}
 	rows, total, err := recording.List(r.Context(), h.d.Store, f)
@@ -510,7 +510,7 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 	}
 	g := authn.Grants(r)
 	if n, ok := routeutil.ParseID(row.DepartmentID); (ok && !g.HasIn("recording.delete", n)) || (!ok && !g.Scope("recording.delete").All) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "recording.delete")
 		return
 	}
 	if err := h.svc.Remove(r.Context(), row); err != nil {
@@ -703,7 +703,7 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request) {
 	}
 	dept, _ := routeutil.ParseID(c.DepartmentID)
 	if ext == "" && !authn.Grants(r).HasIn("call.control", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "call.control")
 		return
 	}
 	st, err := h.svc.Control(r.Context(), h.d.PBX.WithCall, c.ID, in.Action, ext, accountID(r))

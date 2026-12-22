@@ -247,7 +247,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	canWallboards := g.Has("queue.view") || len(sup) > 0
 
 	if !canCalls && !canQueues && !canAgents && !canParking {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "")
 		return
 	}
 
@@ -832,7 +832,7 @@ func (h *handlers) livePeople(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	g := authn.Grants(r)
 	if !g.Has("presence.view") || !access.HasSupervisorRole(g) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "presence.view")
 		return
 	}
 	own, hasOwn, err := h.own(r)

@@ -21,11 +21,11 @@ func (h *handlers) parameters(w http.ResponseWriter, r *http.Request) {
 	switch source {
 	case "", config.SourceSaved, config.SourceEnvironment, config.SourceDefault:
 	default:
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "source")
 		return
 	}
 	if len(q) > 100 {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "q")
 		return
 	}
 	limit, offset, ok := kit.PageParams(w, r, 200, 500)

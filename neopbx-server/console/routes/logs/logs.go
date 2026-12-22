@@ -49,13 +49,25 @@ func Register(d *kit.Deps, a *authn.Service) {
 	}
 }
 
+// badLogFilter names the filter of f that does not read.
+func badLogFilter(f eventlog.Filter) string {
+	switch {
+	case f.Level != "" && !slices.Contains(eventlog.Levels, f.Level):
+		return "level"
+	case f.Source != "" && !slices.Contains(eventlog.Sources, f.Source):
+		return "source"
+	case len(f.Search) > 100:
+		return "search"
+	}
+	return ""
+}
+
 // filter reads the filters of the event log from the query.
 func filter(w http.ResponseWriter, r *http.Request) (eventlog.Filter, bool) {
 	q := r.URL.Query()
 	f := eventlog.Filter{Level: q.Get("level"), Source: q.Get("source"), Search: q.Get("search")}
-	if (f.Level != "" && !slices.Contains(eventlog.Levels, f.Level)) || (f.Source != "" && !slices.Contains(eventlog.Sources, f.Source)) ||
-		len(f.Search) > 100 {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+	if bad := badLogFilter(f); bad != "" {
+		routeutil.BadFilter(w, r, bad)
 		return f, false
 	}
 	for _, t := range []struct {
@@ -65,7 +77,7 @@ func filter(w http.ResponseWriter, r *http.Request) (eventlog.Filter, bool) {
 		if v := q.Get(t.name); v != "" {
 			var at httpx.Time
 			if err := at.UnmarshalText([]byte(v)); err != nil {
-				routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+				routeutil.BadFilter(w, r, t.name)
 				return f, false
 			}
 			*t.to = at.Time

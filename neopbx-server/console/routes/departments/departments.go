@@ -68,7 +68,7 @@ func (h *handlers) department(w http.ResponseWriter, r *http.Request, permission
 		return d, false
 	}
 	if !g.HasIn(permission, id) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, permission)
 		return d, false
 	}
 	return d, true
