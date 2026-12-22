@@ -34,7 +34,9 @@ server sends the sign-in after the reload (`pbx.Service.signInNewLogins`).
 `testing` and `no_engine`. For a change the server sees, that is when it saw it. For the state a
 line is in when the server starts, it is the time of the line's last `trunk.up` or `trunk.down` in
 the event log when that is the same state (`eventlog.LastTrunkStates`, `live.Hub.SeedTrunks`), so
-a restart does not move it. Otherwise nothing tells when the state began: `since` is when the
+a restart or an update does not move it. That holds only when the server was away for two minutes at
+most, by the event log's last `server.stopped`: nobody watched the line meanwhile. After a longer
+break or a crash, and for a line whose state is another one now, nothing tells when the state began: `since` is when the
 server first saw it, `since_at_least` is true, and the console says "since at least". A line made
 while the server runs starts when the server first sees it. The event log's watcher starts from
 the same last states, so a line still down after a restart writes no second `trunk.down`.
