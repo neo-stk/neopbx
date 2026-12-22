@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Onbekende beller",
     "answered_at": "Opgenomen",
+    "bridge_refused_hint": "Voeg het nummer bij de brug toe onder \"{field}\" en controleer de afdelingen.",
     "call_id": "Gesprek-ID",
     "caller_id_presented": "Verzonden nummer",
     "caller_id_received": "Ontvangen nummer",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Elke afloop",
     "outcome_barred": "Geweigerd door beperking",
     "outcome_blocked": "Geblokkeerd",
+    "outcome_bridge_refused": "Niet bereikbaar via de brug",
     "outcome_busy": "Bezet",
     "outcome_cancelled": "Afgebroken",
     "outcome_cannot_hide": "Nummer kon niet verborgen worden",

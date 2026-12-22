@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Appelant inconnu",
     "answered_at": "Répondu",
+    "bridge_refused_hint": "Sur le pont, ajoutez le numéro sous « {field} » et vérifiez les services.",
     "call_id": "ID de l'appel",
     "caller_id_presented": "Numéro envoyé",
     "caller_id_received": "Numéro reçu",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Toute issue",
     "outcome_barred": "Interdit",
     "outcome_blocked": "Bloqué",
+    "outcome_bridge_refused": "Non joignable par le pont",
     "outcome_busy": "Occupé",
     "outcome_cancelled": "Annulé",
     "outcome_cannot_hide": "Numéro impossible à masquer",

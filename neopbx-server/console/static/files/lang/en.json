@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Unknown caller",
     "answered_at": "Answered",
+    "bridge_refused_hint": "On the bridge, add the number under \"{field}\" and check the departments.",
     "call_id": "Call ID",
     "caller_id_presented": "Caller ID sent",
     "caller_id_received": "Caller ID received",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Any outcome",
     "outcome_barred": "Barred",
     "outcome_blocked": "Blocked",
+    "outcome_bridge_refused": "Not reached by the bridge",
     "outcome_busy": "Busy",
     "outcome_cancelled": "Cancelled",
     "outcome_cannot_hide": "Number could not be hidden",

@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Okänd uppringare",
     "answered_at": "Besvarat",
+    "bridge_refused_hint": "Lägg till numret på bryggan under \"{field}\" och kontrollera avdelningarna.",
     "call_id": "Samtals-ID",
     "caller_id_presented": "Skickat nummer",
     "caller_id_received": "Mottaget nummer",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Alla utfall",
     "outcome_barred": "Spärrat",
     "outcome_blocked": "Blockerat",
+    "outcome_bridge_refused": "Nås inte via bryggan",
     "outcome_busy": "Upptaget",
     "outcome_cancelled": "Avbrutet",
     "outcome_cannot_hide": "Numret kunde inte döljas",

@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Невідомий абонент",
     "answered_at": "Прийнято",
+    "bridge_refused_hint": "У мосту додай номер у полі «{field}» і перевір відділи.",
     "call_id": "ID дзвінка",
     "caller_id_presented": "Надісланий номер",
     "caller_id_received": "Отриманий номер",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Будь-який результат",
     "outcome_barred": "Заборонено",
     "outcome_blocked": "Заблоковано",
+    "outcome_bridge_refused": "Міст до нього не дістає",
     "outcome_busy": "Зайнято",
     "outcome_cancelled": "Скасовано",
     "outcome_cannot_hide": "Номер не вдалося приховати",

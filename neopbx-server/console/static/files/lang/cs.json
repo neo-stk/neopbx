@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Neznámý volající",
     "answered_at": "Přijato",
+    "bridge_refused_hint": "Přidej číslo u mostu do pole „{field}“ a zkontroluj oddělení.",
     "call_id": "ID hovoru",
     "caller_id_presented": "Odeslané číslo",
     "caller_id_received": "Přijaté číslo",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Jakýkoli výsledek",
     "outcome_barred": "Zakázáno",
     "outcome_blocked": "Blokováno",
+    "outcome_bridge_refused": "Most na něj nedosáhne",
     "outcome_busy": "Obsazeno",
     "outcome_cancelled": "Zrušeno",
     "outcome_cannot_hide": "Číslo nešlo skrýt",

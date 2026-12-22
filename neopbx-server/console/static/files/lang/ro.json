@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Apelant necunoscut",
     "answered_at": "Preluat",
+    "bridge_refused_hint": "La punte, adaugă numărul la „{field}” și verifică departamentele.",
     "call_id": "ID-ul apelului",
     "caller_id_presented": "Număr trimis",
     "caller_id_received": "Număr primit",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Orice rezultat",
     "outcome_barred": "Restricționat",
     "outcome_blocked": "Blocat",
+    "outcome_bridge_refused": "Nu este accesibil prin punte",
     "outcome_busy": "Ocupat",
     "outcome_cancelled": "Anulat",
     "outcome_cannot_hide": "Numărul nu a putut fi ascuns",

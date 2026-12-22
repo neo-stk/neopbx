@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Ismeretlen hívó",
     "answered_at": "Fogadva",
+    "bridge_refused_hint": "A hídnál add hozzá a számot itt: „{field}”, és nézd meg a részlegeket.",
     "call_id": "Hívásazonosító",
     "caller_id_presented": "Küldött szám",
     "caller_id_received": "Kapott szám",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Bármilyen kimenetel",
     "outcome_barred": "Tiltva",
     "outcome_blocked": "Letiltva",
+    "outcome_bridge_refused": "A híd nem éri el",
     "outcome_busy": "Foglalt",
     "outcome_cancelled": "Megszakítva",
     "outcome_cannot_hide": "A számot nem lehetett elrejteni",

@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "अज्ञात कॉलर",
     "answered_at": "उत्तर दिया",
+    "bridge_refused_hint": "ब्रिज में \"{field}\" के नीचे नंबर जोड़ें और विभाग जाँचें।",
     "call_id": "कॉल ID",
     "caller_id_presented": "भेजा गया नंबर",
     "caller_id_received": "मिला नंबर",
@@ -3258,6 +3259,7 @@
     "outcome_any": "कोई भी नतीजा",
     "outcome_barred": "रोकी गई",
     "outcome_blocked": "ब्लॉक की गई",
+    "outcome_bridge_refused": "ब्रिज इस तक नहीं पहुँचता",
     "outcome_busy": "व्यस्त",
     "outcome_cancelled": "रद्द",
     "outcome_cannot_hide": "नंबर छिपाया नहीं जा सका",

@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "متصل غير معروف",
     "answered_at": "تم الرد",
+    "bridge_refused_hint": "أضف الرقم في الجسر تحت \"{field}\" وتحقق من الأقسام.",
     "call_id": "معرّف المكالمة",
     "caller_id_presented": "الرقم المرسل",
     "caller_id_received": "الرقم المستلم",
@@ -3258,6 +3259,7 @@
     "outcome_any": "أي نتيجة",
     "outcome_barred": "ممنوعة",
     "outcome_blocked": "محظورة",
+    "outcome_bridge_refused": "لا يصل إليه الجسر",
     "outcome_busy": "مشغول",
     "outcome_cancelled": "أُلغيت",
     "outcome_cannot_hide": "تعذر إخفاء الرقم",

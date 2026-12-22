@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Bilinmeyen arayan",
     "answered_at": "Cevaplandı",
+    "bridge_refused_hint": "Köprüde numarayı \"{field}\" altına ekle ve departmanları kontrol et.",
     "call_id": "Arama kimliği",
     "caller_id_presented": "Gönderilen numara",
     "caller_id_received": "Alınan numara",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Her sonuç",
     "outcome_barred": "Kısıtlandı",
     "outcome_blocked": "Engellendi",
+    "outcome_bridge_refused": "Köprü buna ulaşmıyor",
     "outcome_busy": "Meşgul",
     "outcome_cancelled": "İptal edildi",
     "outcome_cannot_hide": "Numara gizlenemedi",

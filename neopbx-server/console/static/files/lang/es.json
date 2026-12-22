@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Llamante desconocido",
     "answered_at": "Contestada",
+    "bridge_refused_hint": "En el puente, añade el número en «{field}» y revisa los departamentos.",
     "call_id": "ID de la llamada",
     "caller_id_presented": "Número enviado",
     "caller_id_received": "Número recibido",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Cualquier resultado",
     "outcome_barred": "Restringida",
     "outcome_blocked": "Bloqueada",
+    "outcome_bridge_refused": "Fuera del alcance del puente",
     "outcome_busy": "Ocupado",
     "outcome_cancelled": "Cancelada",
     "outcome_cannot_hide": "No se pudo ocultar el número",

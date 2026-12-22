@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "ผู้โทรที่ไม่รู้จัก",
     "answered_at": "รับสาย",
+    "bridge_refused_hint": "ที่บริดจ์ ให้เพิ่มหมายเลขใน \"{field}\" และตรวจสอบแผนก",
     "call_id": "รหัสการโทร",
     "caller_id_presented": "หมายเลขที่ส่ง",
     "caller_id_received": "หมายเลขที่ได้รับ",
@@ -3258,6 +3259,7 @@
     "outcome_any": "ผลลัพธ์ใดก็ได้",
     "outcome_barred": "ถูกห้าม",
     "outcome_blocked": "ถูกบล็อก",
+    "outcome_bridge_refused": "บริดจ์เข้าไม่ถึง",
     "outcome_busy": "สายไม่ว่าง",
     "outcome_cancelled": "ยกเลิก",
     "outcome_cannot_hide": "ซ่อนหมายเลขไม่ได้",

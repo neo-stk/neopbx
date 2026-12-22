@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Nieznany dzwoniący",
     "answered_at": "Odebrane",
+    "bridge_refused_hint": "W moście dodaj numer w polu „{field}” i sprawdź działy.",
     "call_id": "ID połączenia",
     "caller_id_presented": "Wysłany numer",
     "caller_id_received": "Odebrany numer",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Dowolny wynik",
     "outcome_barred": "Zablokowane uprawnieniami",
     "outcome_blocked": "Zablokowane",
+    "outcome_bridge_refused": "Most do niego nie sięga",
     "outcome_busy": "Zajęte",
     "outcome_cancelled": "Przerwane",
     "outcome_cannot_hide": "Nie udało się ukryć numeru",

@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Người gọi không xác định",
     "answered_at": "Đã trả lời",
+    "bridge_refused_hint": "Trên cầu nối, thêm số vào \"{field}\" và kiểm tra các phòng ban.",
     "call_id": "Mã cuộc gọi",
     "caller_id_presented": "Số đã gửi",
     "caller_id_received": "Số đã nhận",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Mọi kết quả",
     "outcome_barred": "Bị cấm",
     "outcome_blocked": "Bị chặn",
+    "outcome_bridge_refused": "Cầu nối không tới được",
     "outcome_busy": "Máy bận",
     "outcome_cancelled": "Đã hủy",
     "outcome_cannot_hide": "Không thể ẩn số",

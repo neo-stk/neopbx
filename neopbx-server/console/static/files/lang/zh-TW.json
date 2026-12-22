@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "未知來電者",
     "answered_at": "已接聽",
+    "bridge_refused_hint": "在橋接的「{field}」中加入該號碼，並檢查部門。",
     "call_id": "通話 ID",
     "caller_id_presented": "送出的號碼",
     "caller_id_received": "收到的號碼",
@@ -3258,6 +3259,7 @@
     "outcome_any": "任何結果",
     "outcome_barred": "受限",
     "outcome_blocked": "已封鎖",
+    "outcome_bridge_refused": "橋接無法到達",
     "outcome_busy": "忙線",
     "outcome_cancelled": "已取消",
     "outcome_cannot_hide": "無法隱藏號碼",

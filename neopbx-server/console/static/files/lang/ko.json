@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "알 수 없는 발신자",
     "answered_at": "응답",
+    "bridge_refused_hint": "브리지의 \"{field}\"에 번호를 추가하고 부서를 확인하세요.",
     "call_id": "통화 ID",
     "caller_id_presented": "보낸 번호",
     "caller_id_received": "받은 번호",
@@ -3258,6 +3259,7 @@
     "outcome_any": "모든 결과",
     "outcome_barred": "발신 제한",
     "outcome_blocked": "차단됨",
+    "outcome_bridge_refused": "브리지가 연결하지 않음",
     "outcome_busy": "통화 중",
     "outcome_cancelled": "취소됨",
     "outcome_cannot_hide": "번호를 숨길 수 없음",

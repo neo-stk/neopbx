@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Tuntematon soittaja",
     "answered_at": "Vastattu",
+    "bridge_refused_hint": "Lisää numero sillan kohtaan \"{field}\" ja tarkista osastot.",
     "call_id": "Puhelun tunnus",
     "caller_id_presented": "Lähetetty numero",
     "caller_id_received": "Vastaanotettu numero",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Mikä tahansa lopputulos",
     "outcome_barred": "Estetty käyttöoikeudella",
     "outcome_blocked": "Estetty",
+    "outcome_bridge_refused": "Silta ei tavoita sitä",
     "outcome_busy": "Varattu",
     "outcome_cancelled": "Peruttu",
     "outcome_cannot_hide": "Numeroa ei voitu piilottaa",

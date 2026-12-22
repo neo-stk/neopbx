@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Unbekannter Anrufer",
     "answered_at": "Angenommen",
+    "bridge_refused_hint": "Trag die Nummer bei der Brücke unter „{field}“ ein und prüf die Abteilungen.",
     "call_id": "Anruf-ID",
     "caller_id_presented": "Gesendete Rufnummer",
     "caller_id_received": "Empfangene Rufnummer",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Jeder Ausgang",
     "outcome_barred": "Gesperrt",
     "outcome_blocked": "Blockiert",
+    "outcome_bridge_refused": "Von der Brücke nicht erreichbar",
     "outcome_busy": "Besetzt",
     "outcome_cancelled": "Abgebrochen",
     "outcome_cannot_hide": "Rufnummer nicht unterdrückbar",

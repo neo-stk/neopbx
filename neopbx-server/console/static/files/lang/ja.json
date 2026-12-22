@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "不明な発信者",
     "answered_at": "応答",
+    "bridge_refused_hint": "ブリッジの「{field}」に番号を追加し、部署を確認してください。",
     "call_id": "通話 ID",
     "caller_id_presented": "送信した番号",
     "caller_id_received": "受信した番号",
@@ -3258,6 +3259,7 @@
     "outcome_any": "すべての結果",
     "outcome_barred": "発信制限",
     "outcome_blocked": "ブロック",
+    "outcome_bridge_refused": "ブリッジからは届かない",
     "outcome_busy": "話し中",
     "outcome_cancelled": "キャンセル",
     "outcome_cannot_hide": "番号を非通知にできませんでした",

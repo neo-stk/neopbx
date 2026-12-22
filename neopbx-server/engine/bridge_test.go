@@ -144,6 +144,18 @@ func TestCallFromABridgeToAHiddenNumberIsRefused(t *testing.T) {
 	if h.a1.Ringing() || h.a2.Ringing() {
 		t.Fatal("a number the bridge does not expose rang")
 	}
+	if rec := h.call("c1"); rec.Outcome != OutcomeBridgeRefused || rec.Cause != asterisk.CauseUnallocated {
+		t.Fatalf("record %+v", rec)
+	}
+	h.assertClean()
+}
+
+// A number nobody has is unknown, listed for the bridge or not: a hint to
+// list it would lead nowhere.
+func TestCallFromABridgeToANumberNobodyHasIsUnknown(t *testing.T) {
+	h, other := newBridgeHarness(t, func(t *Trunk) { t.Bridge.Exposed = "202" })
+	other.CallIn("299", asterisk.Party{Number: "301"}, nil)
+	h.settle()
 	if rec := h.call("c1"); rec.Outcome != OutcomeUnknownNumber || rec.Cause != asterisk.CauseUnallocated {
 		t.Fatalf("record %+v", rec)
 	}
@@ -157,7 +169,7 @@ func TestCallFromABridgeOfAnotherDepartmentIsRefused(t *testing.T) {
 	if h.b1.Ringing() {
 		t.Fatal("a bridge limited to another department reached Bob")
 	}
-	if rec := h.call("c1"); rec.Outcome != OutcomeUnknownNumber || rec.Cause != asterisk.CauseUnallocated {
+	if rec := h.call("c1"); rec.Outcome != OutcomeBridgeRefused || rec.Cause != asterisk.CauseUnallocated {
 		t.Fatalf("record %+v", rec)
 	}
 	h.assertClean()
@@ -332,7 +344,7 @@ func TestABridgeWithoutExposedNumbersReachesOnlyThePeopleKinds(t *testing.T) {
 			switch {
 			case want && (len(reached) != 1 || reached[0].Kind != k.kind):
 				t.Errorf("exposed %q: %s (%s) reached %v (%s), want it reached", exposed, number, k.kind, reached, rec.Outcome)
-			case !want && (len(reached) != 0 || rec.Outcome != OutcomeUnknownNumber || rec.Cause != asterisk.CauseUnallocated):
+			case !want && (len(reached) != 0 || rec.Outcome != OutcomeBridgeRefused || rec.Cause != asterisk.CauseUnallocated):
 				t.Errorf("exposed %q: %s (%s) reached %v (%s), want it refused", exposed, number, k.kind, reached, rec.Outcome)
 			}
 			other.HangUp()

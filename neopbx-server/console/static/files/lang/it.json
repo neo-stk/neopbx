@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Chiamante sconosciuto",
     "answered_at": "Risposta",
+    "bridge_refused_hint": "Nel ponte, aggiungi il numero in \"{field}\" e controlla i reparti.",
     "call_id": "ID della chiamata",
     "caller_id_presented": "Numero inviato",
     "caller_id_received": "Numero ricevuto",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Qualsiasi esito",
     "outcome_barred": "Vietata",
     "outcome_blocked": "Bloccata",
+    "outcome_bridge_refused": "Non raggiunto dal ponte",
     "outcome_busy": "Occupato",
     "outcome_cancelled": "Annullata",
     "outcome_cannot_hide": "Impossibile nascondere il numero",

@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Ukjent innringer",
     "answered_at": "Besvart",
+    "bridge_refused_hint": "Legg til nummeret på broen under «{field}», og sjekk avdelingene.",
     "call_id": "Samtale-ID",
     "caller_id_presented": "Sendt nummer",
     "caller_id_received": "Mottatt nummer",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Alle utfall",
     "outcome_barred": "Sperret",
     "outcome_blocked": "Blokkert",
+    "outcome_bridge_refused": "Nås ikke via broen",
     "outcome_busy": "Opptatt",
     "outcome_cancelled": "Avbrutt",
     "outcome_cannot_hide": "Nummeret kunne ikke skjules",

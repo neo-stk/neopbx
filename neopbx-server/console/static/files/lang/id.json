@@ -3211,6 +3211,7 @@
   "calls": {
     "anonymous": "Penelepon tidak dikenal",
     "answered_at": "Dijawab",
+    "bridge_refused_hint": "Di jembatan, tambahkan nomor di \"{field}\" dan periksa departemennya.",
     "call_id": "ID panggilan",
     "caller_id_presented": "Nomor yang dikirim",
     "caller_id_received": "Nomor yang diterima",
@@ -3258,6 +3259,7 @@
     "outcome_any": "Hasil apa pun",
     "outcome_barred": "Dilarang",
     "outcome_blocked": "Diblokir",
+    "outcome_bridge_refused": "Tidak dijangkau jembatan",
     "outcome_busy": "Sibuk",
     "outcome_cancelled": "Dibatalkan",
     "outcome_cannot_hide": "Nomor tidak bisa disembunyikan",

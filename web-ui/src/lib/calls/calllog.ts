@@ -121,6 +121,7 @@ export const OUTCOME_KEY: Readonly<Record<string, string>> = {
 	cancelled: 'calls.outcome_cancelled',
 	unavailable: 'calls.outcome_unavailable',
 	unknown_number: 'calls.outcome_unknown_number',
+	bridge_refused: 'calls.outcome_bridge_refused',
 	self_call: 'calls.outcome_self_call',
 	no_route: 'calls.outcome_no_route',
 	cannot_hide: 'calls.outcome_cannot_hide',
