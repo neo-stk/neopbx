@@ -44,7 +44,8 @@ A greeting's or a key's `prompt` is a prompt of the catalogue or an announcement
 2. Office hours: outside them the call goes to the destination of the state without a greeting. On a
    holiday of the schedule's own that names a prompt or an announcement
    ([office-hours.md](office-hours.md)), the menu answers, plays it to its end and then sends the call
-   there; without a destination for holidays the menu follows.
+   there; without a destination for holidays the menu follows. Colleagues and a call that may be the
+   emergency service calling back do not hear it: their call goes on at once.
 3. The menu answers the call and chooses the languages: the call's (`engine.ValueLanguage`, set by
    a key or a rule of an earlier menu), a rule of this menu by the caller's number, the menu's, the
    department's, English.
@@ -88,6 +89,10 @@ Who can be found: the extensions direct dialling reaches (in multi-company mode 
 a bridge what the bridge reaches), without the ones an admin hid in the phonebook. When who is hidden
 cannot be read, nobody is found. The call goes to the extension by its id; what the caller spells is
 never dialled as a number, so it reaches no emergency number and no outside number.
+
+A caller looks for ten names in one call (`MaxNameSearches`), over every menu of it; the next one ends
+like too many wrong keys. A menu with such a key tells whoever calls it that a name exists, and the
+recorded name or the number of everyone who fits: hide people in the phonebook who should not be found.
 
 ### Across a restart
 

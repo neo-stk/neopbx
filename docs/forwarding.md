@@ -119,12 +119,14 @@ those office hours out. Both need office hours of the department (`department_ho
 are gone later, an exception that follows them takes no call.
 
 With `rebound` the extension rings when nobody answers where the exception sent the call: by its status
-and rules, past the exceptions, and before voicemail. A person who answers, a transfer and a parked call
+and rules of then, past the exceptions, and before voicemail. When the one it went to sent it on with a
+rebound too, their extension rings first. A person who answers, a transfer and a parked call
 end it.
 
 A destination is any place of the phone system: `GET /api/extensions/{id}/forwarding/targets` lists the
 queues, ring groups, IVR menus, call flows, fax boxes and other numbers for whoever may change the
-extension's rules.
+extension's rules. A rule that newly names one the list does not offer is refused
+(`forward_target_invalid`); one the rules had already stays.
 
 ### The status by office hours
 
