@@ -45,6 +45,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -661,6 +662,35 @@ func Update(ctx context.Context, tx *store.Tx, b Bridge) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+func init() {
+	// A department that is deleted takes its bridges with it, and outbound
+	// rules forget them too.
+	access.RegisterDepartmentCleanup(func(ctx context.Context, tx *store.Tx, department int64) error {
+		rows, err := tx.Query(ctx, `SELECT id FROM bridges WHERE department_id = ? ORDER BY id`, department)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var ids []int64
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := Delete(ctx, tx, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // Delete removes a bridge. Outbound rules forget it, as they forget a
