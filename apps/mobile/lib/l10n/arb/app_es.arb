@@ -1319,6 +1319,7 @@
   "voicemailGreetingDeleted": "Se ha eliminado el saludo {greeting}.",
   "voicemailGreetingName": "Tu nombre",
   "voicemailGreetingNameHint": "Se dice en la locución predeterminada en lugar del número.",
+  "voicemailGreetingRecordedState": "Grabado",
   "voicemailGreetingTemporary": "Temporal",
   "voicemailGreetingTemporaryHint": "Suena en lugar de los demás mientras está activado, por ejemplo en vacaciones.",
   "voicemailGreetingUnavailable": "No disponible",

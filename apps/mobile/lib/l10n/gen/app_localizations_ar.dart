@@ -4396,6 +4396,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voicemailGreetingNameHint => 'يُقال في الإعلان الافتراضي بدلًا من الرقم.';
 
   @override
+  String get voicemailGreetingRecordedState => 'مسجلة';
+
+  @override
   String get voicemailGreetingTemporary => 'مؤقتة';
 
   @override

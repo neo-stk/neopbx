@@ -12838,6 +12838,7 @@
     "greeting_record": "Spela in via telefon",
     "greeting_record_browser": "Spela in med mikrofonen…",
     "greeting_record_title": "Spela in {greeting}",
+    "greeting_recorded_state": "Inspelad",
     "greeting_ringing": "Din telefon ringer. Svara och tala efter tonen.",
     "greeting_temporary": "Tillfällig",
     "greeting_temporary_hint": "Spelas i stället för de andra medan den är påslagen, till exempel under semestern.",

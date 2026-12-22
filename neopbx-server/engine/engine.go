@@ -663,6 +663,9 @@ func (e *Engine) handle(ev asterisk.Event) {
 			}
 		}
 		e.reconcile(!e.replaced)
+		for _, r := range e.confs().rooms {
+			r.unseen, r.companionDue = true, true
+		}
 		e.discordReconcile()
 		e.replaced = false
 		e.syncParkLamps()

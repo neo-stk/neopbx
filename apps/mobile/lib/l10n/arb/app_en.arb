@@ -6342,6 +6342,10 @@
   "@voicemailGreetingNameHint": {
     "description": "Product key voicemail.greeting_name_hint"
   },
+  "voicemailGreetingRecordedState": "Recorded",
+  "@voicemailGreetingRecordedState": {
+    "description": "Product key voicemail.greeting_recorded_state"
+  },
   "voicemailGreetingTemporary": "For a while",
   "@voicemailGreetingTemporary": {
     "description": "Product key voicemail.greeting_temporary"

@@ -4441,6 +4441,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Detto nell\'annuncio predefinito al posto del numero.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Registrato';
+
+  @override
   String get voicemailGreetingTemporary => 'Temporaneo';
 
   @override

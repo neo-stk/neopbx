@@ -12838,6 +12838,7 @@
     "greeting_record": "Nauhoita puhelimella",
     "greeting_record_browser": "Äänitä mikrofonilla…",
     "greeting_record_title": "Äänitä {greeting}",
+    "greeting_recorded_state": "Nauhoitettu",
     "greeting_ringing": "Puhelimesi soi. Vastaa ja puhu äänimerkin jälkeen.",
     "greeting_temporary": "Tilapäinen",
     "greeting_temporary_hint": "Soi muiden sijaan niin kauan kuin se on päällä, esimerkiksi lomalla.",

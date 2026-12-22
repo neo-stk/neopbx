@@ -4395,6 +4395,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get voicemailGreetingNameHint => 'พูดในข้อความแจ้งเริ่มต้นแทนหมายเลข';
 
   @override
+  String get voicemailGreetingRecordedState => 'บันทึกเสียงแล้ว';
+
+  @override
   String get voicemailGreetingTemporary => 'ชั่วคราว';
 
   @override

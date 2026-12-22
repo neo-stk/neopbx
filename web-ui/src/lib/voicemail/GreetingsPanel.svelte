@@ -83,6 +83,11 @@
 		onchanged?.();
 	}
 
+	const SOURCE_KEY = {
+		upload: 'voicemail.greeting_uploaded_state',
+		microphone: 'voicemail.greeting_recorded_state',
+		phone: 'voicemail.greeting_by_phone'
+	};
 	let listening = $state<GreetingKind | null>(null);
 	let uploading = $state<GreetingKind | null>(null);
 	let files = $state<FileList | null>(null);
@@ -115,7 +120,7 @@
 	}
 
 	async function saveRecording(kind: GreetingKind, file: File) {
-		await uploadGreeting(box.id, kind, file);
+		await uploadGreeting(box.id, kind, file, true);
 		toast.success(t('voicemail.greeting_uploaded', { greeting: t(GREETING_KEY[kind]) }));
 		speaking = null;
 		changed();
@@ -160,9 +165,7 @@
 	>{/snippet}
 {#snippet stateCell(r: Row)}{#if r.greeting}<Status
 			tone="good"
-			label={t(
-				r.greeting.source === 'phone' ? 'voicemail.greeting_by_phone' : 'voicemail.greeting_uploaded_state'
-			)}
+			label={t(SOURCE_KEY[r.greeting.source])}
 		/><span class="cell-sub">{formatClock(Math.round(r.greeting.duration_ms / 1000))}</span><span
 			class="cell-sub"><Time value={r.greeting.created_at} relative /></span
 		>{:else}<Status tone="neutral" label={t('voicemail.greeting_default')} />{/if}{/snippet}

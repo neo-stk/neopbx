@@ -12838,6 +12838,7 @@
     "greeting_record": "บันทึกทางโทรศัพท์",
     "greeting_record_browser": "บันทึกด้วยไมโครโฟน…",
     "greeting_record_title": "บันทึก{greeting}",
+    "greeting_recorded_state": "บันทึกเสียงแล้ว",
     "greeting_ringing": "โทรศัพท์ของคุณกำลังดัง รับสายแล้วพูดหลังเสียงสัญญาณ",
     "greeting_temporary": "ชั่วคราว",
     "greeting_temporary_hint": "เล่นแทนคำทักทายอื่นตราบที่เปิดอยู่ เช่น ช่วงวันหยุด",

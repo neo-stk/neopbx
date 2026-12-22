@@ -12838,6 +12838,7 @@
     "greeting_record": "전화로 녹음",
     "greeting_record_browser": "마이크로 녹음…",
     "greeting_record_title": "{greeting} 녹음",
+    "greeting_recorded_state": "녹음됨",
     "greeting_ringing": "전화가 울립니다. 받은 뒤 신호음 후에 말하세요.",
     "greeting_temporary": "임시",
     "greeting_temporary_hint": "켜져 있는 동안 다른 인사말 대신 재생됩니다. 휴가 때 쓰세요.",
