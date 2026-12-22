@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -103,15 +104,27 @@ func (c *Client) VerifyLogout(ctx context.Context, raw string) (Logout, error) {
 // their sessions, or the token's own time ran out.
 var ErrGrantEnded = errors.New("oidc: the provider no longer takes the refresh token")
 
+// ErrAnswerLost is a use of a refresh token whose answer did not arrive
+// whole: the provider may have replaced the token. It comes with
+// ErrProvider.
+var ErrAnswerLost = errors.New("oidc: the answer to the refresh token was lost")
+
 // Refresh asks the provider with a person's refresh token whether they may
 // still sign in, and answers the refresh token to use next (the same one
 // when the provider does not rotate it). Only the provider's own
 // invalid_grant is ErrGrantEnded; everything else that is no success is
-// ErrProvider and says nothing of the person.
+// ErrProvider and says nothing of the person, with ErrAnswerLost when the
+// request may have reached the provider: the connection broke after it was
+// made, a gateway answered in the provider's place, or a success does not
+// read.
 func (c *Client) Refresh(ctx context.Context, token string) (string, error) {
 	status, body, err := c.askToken(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {token}})
 	if err != nil {
-		return "", err
+		var op *net.OpError
+		if errors.As(err, &op) && op.Op == "dial" {
+			return "", err
+		}
+		return "", fmt.Errorf("%w: %w", ErrAnswerLost, err)
 	}
 	var answer struct {
 		AccessToken  string `json:"access_token"`
@@ -122,6 +135,9 @@ func (c *Client) Refresh(ctx context.Context, token string) (string, error) {
 	switch {
 	case status == http.StatusBadRequest && jsonErr == nil && answer.Error == "invalid_grant":
 		return "", ErrGrantEnded
+	case status == http.StatusOK && (jsonErr != nil || answer.AccessToken == ""),
+		status == http.StatusBadGateway, status == http.StatusGatewayTimeout:
+		return "", fmt.Errorf("%w: %w: the token endpoint answered %d", ErrAnswerLost, ErrProvider, status)
 	case status != http.StatusOK || jsonErr != nil || answer.AccessToken == "":
 		return "", fmt.Errorf("%w: the token endpoint answered %d", ErrProvider, status)
 	case answer.RefreshToken == "":

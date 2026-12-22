@@ -63,6 +63,11 @@ func (p *Provider) refreshToken(w http.ResponseWriter, token string) {
 	}
 	next := base64.RawURLEncoding.EncodeToString(randomBytes(24))
 	p.refresh[next] = subject
+	if p.loseAnswer {
+		// The token is replaced, and the connection breaks before the answer
+		p.loseAnswer = false
+		panic(http.ErrAbortHandler)
+	}
 	writeJSON(w, 200, map[string]any{"access_token": base64.RawURLEncoding.EncodeToString(randomBytes(24)), "token_type": "Bearer",
 		"expires_in": 300, "refresh_token": next})
 }
@@ -83,6 +88,14 @@ func (p *Provider) EndRefresh(subject string) {
 func (p *Provider) RefreshDown(down bool) {
 	p.mu.Lock()
 	p.refreshDown = down
+	p.mu.Unlock()
+}
+
+// LoseRefreshAnswer makes the next refresh replace its token and break the
+// connection before the answer.
+func (p *Provider) LoseRefreshAnswer() {
+	p.mu.Lock()
+	p.loseAnswer = true
 	p.mu.Unlock()
 }
 

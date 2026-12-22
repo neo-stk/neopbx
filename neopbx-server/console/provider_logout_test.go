@@ -484,6 +484,47 @@ func TestARefreshTokenIsKeptOnlyAndAlwaysWhileItIsUsed(t *testing.T) {
 	})
 }
 
+// An answer lost on the way may have replaced the refresh token. The
+// provider's refusal of the old one signs nobody out then; after a new
+// sign-in a refusal counts again (#2645).
+func TestALostRefreshAnswerSignsNobodyOut(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, map[string]any{"refresh_check_hours": 4})
+		c := s.client("192.0.2.83")
+		providerSignIn(t, c, p, id, mira)
+		svc := identityService(t, s)
+		s.clock.Add(4*time.Hour + time.Minute)
+		p.LoseRefreshAnswer()
+		if _, err := svc.CheckPeople(t.Context()); err == nil {
+			t.Fatal("the lost answer is no error")
+		}
+		if got, err := svc.CheckPeople(t.Context()); err != nil || len(got.SignedOut) != 0 {
+			t.Errorf("the check after the lost answer: %+v %v", got, err)
+		}
+		var sessions int
+		count := func() int {
+			t.Helper()
+			if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE a.username = 'mira.novak'`).Scan(&sessions); err != nil {
+				t.Fatal(err)
+			}
+			return sessions
+		}
+		if count() != 1 {
+			t.Errorf("%d sessions after the lost answer, want 1", sessions)
+		}
+		providerSignIn(t, s.client("192.0.2.84"), p, id, mira)
+		p.EndRefresh(mira.Subject)
+		s.clock.Add(4*time.Hour + time.Minute)
+		if got, err := svc.CheckPeople(t.Context()); err != nil || len(got.SignedOut) != 1 || count() != 0 {
+			t.Errorf("a refusal after a new sign-in: %+v %v, %d sessions", got, err, sessions)
+		}
+	})
+}
+
 // Sign-ins and sign-outs of one person at the same moment all end: no
 // sign-out is lost because the two waited for each other.
 func TestSignInsAndLogoutsOfOnePersonAtOnce(t *testing.T) {
