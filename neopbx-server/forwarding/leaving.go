@@ -26,7 +26,7 @@ func personLeaving(ctx context.Context, tx *store.Tx, extensionID int64, now tim
 		args  []any
 	}{
 		{`UPDATE extension_status SET status = 'available', message = '', until_at = NULL, revert_to = '', mobile_number = '',
-			mobile_confirm = 0, custom_1_name = '', custom_2_name = '', changed_at = ?, updated_at = ? WHERE extension_id = ?`,
+			mobile_confirm = 0, custom_1_name = '', custom_2_name = '', hours_follow = 0, hours_applied = '', hours_set = 0, changed_at = ?, updated_at = ? WHERE extension_id = ?`,
 			[]any{at, at, extensionID}},
 		{`UPDATE status_profiles SET ring_mobile = 0, updated_at = ? WHERE extension_id = ?`, []any{at, extensionID}},
 		{`DELETE FROM status_forwards WHERE extension_id = ? AND target_kind IN (?, ?)`, []any{extensionID, KindExternal, KindMyMobile}},
@@ -61,8 +61,8 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 	type rule struct{ status, condition, caller, kind, id string }
 	var rules []rule
 	type exception struct {
-		id                                                  int64
-		name, kind, to, caller, did, days, fromTime, toTime string
+		id                                                        int64
+		name, kind, to, caller, did, days, fromTime, toTime, when string
 	}
 	var exceptions []exception
 	inside := []any{extension, KindExternal, KindMyMobile, KindBusy}
@@ -83,13 +83,13 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 	if err := rows.Err(); err != nil {
 		return calling.CompanyLeft{}, err
 	}
-	if rows, err = tx.Query(ctx, `SELECT id, name, target_kind, target_id, caller_pattern, did, days, from_time, to_time FROM forward_exceptions
+	if rows, err = tx.Query(ctx, `SELECT id, name, target_kind, target_id, caller_pattern, did, days, from_time, to_time, hours_when FROM forward_exceptions
 		WHERE extension_id = ? AND target_kind NOT IN (?, ?, ?) ORDER BY position, id`, inside...); err != nil {
 		return calling.CompanyLeft{}, err
 	}
 	for rows.Next() {
 		var e exception
-		if err := rows.Scan(&e.id, &e.name, &e.kind, &e.to, &e.caller, &e.did, &e.days, &e.fromTime, &e.toTime); err != nil {
+		if err := rows.Scan(&e.id, &e.name, &e.kind, &e.to, &e.caller, &e.did, &e.days, &e.fromTime, &e.toTime, &e.when); err != nil {
 			rows.Close()
 			return calling.CompanyLeft{}, err
 		}
@@ -126,7 +126,7 @@ func companyMove(ctx context.Context, tx *store.Tx, extension, department int64,
 		}
 		left.Left = append(left.Left, calling.LeftMembership{Kind: "forward_exception", ID: idText(e.id), Name: e.name,
 			Details: map[string]any{"caller_pattern": e.caller, "did": e.did, "days": e.days, "from_time": e.fromTime,
-				"to_time": e.toTime, "target_kind": e.kind, "target_id": e.to}})
+				"to_time": e.toTime, "hours_when": e.when, "target_kind": e.kind, "target_id": e.to}})
 	}
 	return left, nil
 }

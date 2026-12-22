@@ -39,6 +39,9 @@ type ringer struct {
 	// blind transfer's; zero takes the status's.
 	ringFor time.Duration
 	caller  Caller
+	// rebounded: nobody took the call where an exception sent it, and it
+	// rings here now, past the exceptions.
+	rebounded bool
 	// unregistered is set when the devices should ring but none is
 	// online.
 	unregistered bool
@@ -75,7 +78,7 @@ func (r *ringer) RingingLegs() ([]*engine.Leg, time.Time, bool) {
 // answer, as if this ringer had dialled them.
 func (r *ringer) TakeOver(c *engine.Call, legs []*engine.Leg, ends time.Time) {
 	r.caller = callerClass(c)
-	r.prof = r.st.Profile(r.st.Current(c.Now()))
+	r.prof = r.st.Profile(r.status(c))
 	r.devices = true
 	r.legs, r.ends = append([]*engine.Leg(nil), legs...), ends
 	for _, l := range legs {
@@ -123,17 +126,31 @@ func (r *ringer) Enter(c *engine.Call) {
 		number = rec.From.Extension
 	}
 	local := r.st.local(now)
+	state, known := c.ScheduleState(r.st.Schedule)
+	callBack := c.MayBeEmergencyCallBack()
 	var plan *numbering.Plan
 	if routing, err := c.Routing(); err == nil && routing != nil {
 		plan = routing.Plan
 	}
 	for _, x := range r.st.Exceptions {
-		if x.matches(plan, number, rec.DID, local) {
+		if r.rebounded {
+			break
+		}
+		if x.Hours.When != "" && callBack {
+			// The emergency service may be calling the person back
+			continue
+		}
+		if x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
+			if x.Rebound {
+				c.SetRebound(func(engine.Outcome) engine.Application {
+					return &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st, ringFor: r.ringFor, rebounded: true}
+				})
+			}
 			r.forward(c, x.Destination, "exception", "", engine.OutcomeNoRoute)
 			return
 		}
 	}
-	status := r.st.Current(now)
+	status := r.status(c)
 	r.prof = r.st.Profile(status)
 	if !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
 		r.apply(c, Busy, "")
@@ -152,6 +169,16 @@ func (r *ringer) Enter(c *engine.Call) {
 		r.timeout = r.ringFor
 	}
 	r.ring(c)
+}
+
+// status is the extension's status for the call. One the office hours set
+// does not hold for a call that may be the emergency service calling back:
+// it rings as if the person were available.
+func (r *ringer) status(c *engine.Call) Status {
+	if r.st.ByHours && c.MayBeEmergencyCallBack() {
+		return Available
+	}
+	return r.st.Current(c.Now())
 }
 
 // ring dials the devices that are online and the mobile.
@@ -454,6 +481,9 @@ func (r *ringer) apply(c *engine.Call, cond Condition, closing string) {
 	}
 	if t.Kind == KindBusy {
 		c.AddSegment(engine.SegmentForward, r.ext.ID, closing, string(cond))
+		if c.Rebound(engine.OutcomeBusy) {
+			return
+		}
 		c.End(engine.OutcomeBusy, engine.EndedBySystem, asterisk.CauseBusy)
 		return
 	}
@@ -494,17 +524,13 @@ func (r *ringer) forward(c *engine.Call, t Target, reason, closing string, outco
 }
 
 // matches reports whether an exception takes a call from a caller (an
-// E.164 number, an extension number or "" for anonymous) to a DID at a
-// time in the extension's zone. The caller pattern reads in any form, as a
+// E.164 number, an extension number or "" for anonymous) to a DID. The caller pattern reads in any form, as a
 // block's does (plan.MatchAnyForm).
-func (x Exception) matches(plan *numbering.Plan, caller, did string, local time.Time) bool {
+func (x Exception) matches(plan *numbering.Plan, caller, did string) bool {
 	if x.CallerPattern != "" && !plan.MatchAnyForm(x.CallerPattern, caller) {
 		return false
 	}
-	if x.DID != "" && x.DID != did {
-		return false
-	}
-	return x.Hours.Contains(local)
+	return x.DID == "" || x.DID == did
 }
 
 var _ engine.TimedRing = (*ringer)(nil)

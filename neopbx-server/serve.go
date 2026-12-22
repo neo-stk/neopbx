@@ -329,6 +329,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		log.Printf("WARN: the refused number ranges: %v", err)
 	}
 	statuses := forwarding.New(db, bus)
+	statuses.SetHours(calls.Schedules())
 	calls.OnChange(statuses.Changed)
 	// BLF and presence follow the engine's live state and write their
 	// hints into Asterisk's configuration after core calling's.

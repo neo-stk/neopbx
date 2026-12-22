@@ -144,6 +144,10 @@ func (e *Engine) loadEmergencies(ctx context.Context) {
 	}
 }
 
+// MayBeEmergencyCallBack reports whether the call may be the emergency
+// service calling back (#2581): office hours then keep nobody from it.
+func (c *Call) MayBeEmergencyCallBack() bool { return c.calledBack || c.emergencyCallBack() }
+
 // emergencyCallBack reports whether the call is an incoming outside call
 // that may be the emergency service calling back: one to a department
 // that had an emergency call in the window, or any one after an emergency

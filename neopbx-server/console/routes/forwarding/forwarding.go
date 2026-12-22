@@ -55,6 +55,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	r.Post("/api/extensions/{id}/forwarding/exceptions", h.createException, d.RequireAuth)
 	r.Patch("/api/extensions/{id}/forwarding/exceptions/{exception_id}", h.updateException, d.RequireAuth)
 	r.Delete("/api/extensions/{id}/forwarding/exceptions/{exception_id}", h.deleteException, d.RequireAuth)
+	r.Get("/api/extensions/{id}/forwarding/targets", h.listTargets, d.RequireAuth)
 	r.Get("/api/extensions/{id}/status-schedule", h.listSchedule, d.RequireAuth)
 	r.Post("/api/extensions/{id}/status-schedule", h.createSchedule, d.RequireAuth)
 	r.Delete("/api/extensions/{id}/status-schedule/{entry_id}", h.deleteSchedule, d.RequireAuth)
@@ -325,11 +326,12 @@ func (h *handlers) getForwarding(w http.ResponseWriter, r *http.Request) {
 }
 
 type forwardingBody struct {
-	MobileNumber  *string              `json:"mobile_number"`
-	MobileConfirm *bool                `json:"mobile_confirm"`
-	Custom1Name   *string              `json:"custom_1_name"`
-	Custom2Name   *string              `json:"custom_2_name"`
-	Profiles      []forwarding.Profile `json:"profiles"`
+	MobileNumber  *string                   `json:"mobile_number"`
+	MobileConfirm *bool                     `json:"mobile_confirm"`
+	Custom1Name   *string                   `json:"custom_1_name"`
+	Custom2Name   *string                   `json:"custom_2_name"`
+	Profiles      []forwarding.Profile      `json:"profiles"`
+	OfficeHours   *forwarding.HoursStatuses `json:"office_hours"`
 }
 
 func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
@@ -352,7 +354,7 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ch := forwarding.ForwardingChange{MobileNumber: in.MobileNumber, MobileConfirm: in.MobileConfirm,
-		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles}
+		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles, OfficeHours: in.OfficeHours}
 	if !h.write(w, r, "update forwarding", func(tx *store.Tx) error {
 		// Again inside the transaction, with the extension held: two
 		// saves on one copy that arrive together do not both pass (#892)
@@ -369,7 +371,7 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 		}
 		changed := []string{}
 		for name, set := range map[string]bool{"mobile_number": in.MobileNumber != nil, "mobile_confirm": in.MobileConfirm != nil,
-			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil} {
+			"custom_1_name": in.Custom1Name != nil, "custom_2_name": in.Custom2Name != nil, "office_hours": in.OfficeHours != nil} {
 			if set {
 				changed = append(changed, name)
 			}
@@ -401,6 +403,55 @@ func (h *handlers) write(w http.ResponseWriter, r *http.Request, where string, f
 	return true
 }
 
+// targetViews are the permissions whose pages list destinations.
+var targetViews = []string{"number.view", "route.view", "trunk.view", "extension.view"}
+
+// listTargets lists the places in the phone system a rule of the extension
+// may send calls to, for whoever changes its rules: queues, ring groups,
+// IVR menus, fax boxes and the rest of the number space, as
+// GET /api/destinations lists them. A person sees those of the departments
+// their directory shows and their permissions reach, in multi-company mode
+// of the extension's company only.
+func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
+	x, ok := h.extension(w, r, writeStatus)
+	if !ok {
+		return
+	}
+	limit, offset, ok := kit.PageParams(w, r, 100, 500)
+	if !ok {
+		return
+	}
+	scope, err := h.directory(r)
+	if err != nil {
+		routeutil.Internal(w, r, "directory", err)
+		return
+	}
+	g := authn.Grants(r)
+	ids := append([]int64{x.DepartmentID}, scope.IDs...)
+	all := scope.All
+	for _, p := range targetViews {
+		s := g.Scope(p)
+		all = all || s.All
+		ids = append(ids, s.IDs...)
+	}
+	multi, err := access.MultiCompany(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "companies", err)
+		return
+	}
+	scope = access.Scope{All: all, IDs: ids}
+	if multi {
+		scope = access.Scope{IDs: []int64{x.DepartmentID}}
+	}
+	items, total, err := calling.ListDestinations(r.Context(), h.d.Store, scope,
+		calling.DestinationQuery{Kind: r.URL.Query().Get("kind"), Search: r.URL.Query().Get("q")}, limit, offset)
+	if err != nil {
+		routeutil.Internal(w, r, "list", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[calling.DestinationOption]{Items: items, Total: total, Limit: limit, Offset: offset})
+}
+
 // Exceptions.
 
 func (h *handlers) listExceptions(w http.ResponseWriter, r *http.Request) {
@@ -423,6 +474,7 @@ type exceptionBody struct {
 	DID           *string            `json:"did"`
 	Hours         *forwarding.Hours  `json:"hours"`
 	Destination   *forwarding.Target `json:"destination"`
+	Rebound       *bool              `json:"rebound"`
 }
 
 func (b exceptionBody) apply(x *forwarding.Exception) {
@@ -443,6 +495,9 @@ func (b exceptionBody) apply(x *forwarding.Exception) {
 	}
 	if b.Destination != nil {
 		x.Destination = *b.Destination
+	}
+	if b.Rebound != nil {
+		x.Rebound = *b.Rebound
 	}
 }
 

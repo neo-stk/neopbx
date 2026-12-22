@@ -28,14 +28,17 @@ import (
 // The refusals of this package, as calling.Problem values: an HTTP status
 // and a code with the text api_errors.<code> in every language file.
 var (
-	ErrStatusInvalid      = &calling.Problem{Status: http.StatusBadRequest, Code: "status_invalid"}
-	ErrMessageInvalid     = &calling.Problem{Status: http.StatusBadRequest, Code: "status_message_invalid"}
-	ErrUntilInvalid       = &calling.Problem{Status: http.StatusBadRequest, Code: "status_until_invalid"}
-	ErrTargetInvalid      = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_invalid"}
-	ErrTargetEmergency    = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_emergency"}
-	ErrTargetHelpLine     = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_help_line"}
-	ErrProfileInvalid     = &calling.Problem{Status: http.StatusBadRequest, Code: "status_profile_invalid"}
-	ErrHoursInvalid       = &calling.Problem{Status: http.StatusBadRequest, Code: "hours_invalid"}
+	ErrStatusInvalid   = &calling.Problem{Status: http.StatusBadRequest, Code: "status_invalid"}
+	ErrMessageInvalid  = &calling.Problem{Status: http.StatusBadRequest, Code: "status_message_invalid"}
+	ErrUntilInvalid    = &calling.Problem{Status: http.StatusBadRequest, Code: "status_until_invalid"}
+	ErrTargetInvalid   = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_invalid"}
+	ErrTargetEmergency = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_emergency"}
+	ErrTargetHelpLine  = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_help_line"}
+	ErrProfileInvalid  = &calling.Problem{Status: http.StatusBadRequest, Code: "status_profile_invalid"}
+	ErrHoursInvalid    = &calling.Problem{Status: http.StatusBadRequest, Code: "hours_invalid"}
+	// ErrNoOfficeHours: the extension's department has no office hours of
+	// its own to follow (#322)
+	ErrNoOfficeHours      = &calling.Problem{Status: http.StatusBadRequest, Code: "department_hours_missing"}
 	ErrExceptionNotFound  = &calling.Problem{Status: http.StatusNotFound, Code: "forward_exception_not_found"}
 	ErrScheduleNotFound   = &calling.Problem{Status: http.StatusNotFound, Code: "status_schedule_not_found"}
 	ErrFeatureCodeInvalid = &calling.Problem{Status: http.StatusBadRequest, Code: "feature_code_invalid"}
@@ -61,7 +64,7 @@ func init() {
 var Refusals = []*calling.Problem{
 	ErrStatusInvalid, ErrMessageInvalid, ErrUntilInvalid, ErrTargetInvalid, ErrProfileInvalid, ErrHoursInvalid,
 	ErrExceptionNotFound, ErrScheduleNotFound, ErrFeatureCodeInvalid, ErrFeatureCodeTaken, ErrFeatureCodeMissing,
-	ErrNoExtension,
+	ErrNoExtension, ErrNoOfficeHours,
 }
 
 // The settings keys of the system-wide names of the two custom statuses.
@@ -109,6 +112,8 @@ type Store struct {
 	// scheduleOff stops the status schedule (NEOPBX_STATUS_SCHEDULE=off);
 	// temporary statuses still end.
 	scheduleOff bool
+	// hours answers the state of the departments' office hours.
+	hours engine.HoursSource
 }
 
 var (
@@ -126,6 +131,14 @@ func New(db *store.DB, bus *events.Bus) *Store {
 func (s *Store) SetSchedule(on bool) {
 	s.mu.Lock()
 	s.scheduleOff = !on
+	s.mu.Unlock()
+}
+
+// SetHours gives the store the office hours statuses follow
+// (HoursStatuses); without them no status follows any.
+func (s *Store) SetHours(h engine.HoursSource) {
+	s.mu.Lock()
+	s.hours = h
 	s.mu.Unlock()
 }
 
@@ -235,7 +248,7 @@ func zone(name string) *time.Location {
 // readStates reads every saved state.
 func readStates(ctx context.Context, q store.Querier) (map[string]State, error) {
 	out := map[string]State{}
-	rows, err := q.Query(ctx, `SELECT s.extension_id, s.status, s.until_at, s.revert_to, s.mobile_number, s.mobile_confirm, d.time_zone
+	rows, err := q.Query(ctx, `SELECT s.extension_id, s.status, s.until_at, s.revert_to, s.mobile_number, s.mobile_confirm, s.hours_set, d.time_zone
 		FROM extension_status s JOIN extensions e ON e.id = s.extension_id JOIN departments d ON d.id = e.department_id`)
 	if err != nil {
 		return nil, err
@@ -245,13 +258,13 @@ func readStates(ctx context.Context, q store.Querier) (map[string]State, error) 
 		var st State
 		var until httpx.Time
 		var status, revert, tz string
-		var confirm int
-		if err := rows.Scan(&id, &status, &until, &revert, &st.MobileNumber, &confirm, &tz); err != nil {
+		var confirm, byHours int
+		if err := rows.Scan(&id, &status, &until, &revert, &st.MobileNumber, &confirm, &byHours, &tz); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		st.ExtensionID, st.Status, st.Until, st.RevertTo = idText(id), Status(status), until.Time, Status(revert)
-		st.MobileConfirm, st.Location = confirm != 0, zone(tz)
+		st.MobileConfirm, st.Location, st.ByHours = confirm != 0, zone(tz), byHours != 0
 		out[st.ExtensionID] = st
 	}
 	rows.Close()
@@ -287,7 +300,44 @@ func readStates(ctx context.Context, q store.Querier) (map[string]State, error) 
 		st.Exceptions = append(st.Exceptions, x)
 		out[st.ExtensionID] = st
 	}
-	return out, nil
+	if len(exc) == 0 {
+		return out, nil
+	}
+	// The zone and the office hours the exceptions are read in, also of an
+	// extension that never had a status of its own
+	rows, err = q.Query(ctx, `SELECT e.id, d.time_zone, COALESCE(s.id, 0) FROM extensions e JOIN departments d ON d.id = e.department_id
+		LEFT JOIN schedules s ON s.department_id = d.id AND s.department_hours = 1
+		WHERE e.id IN (SELECT extension_id FROM forward_exceptions)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, schedule int64
+		var tz string
+		if err := rows.Scan(&id, &tz, &schedule); err != nil {
+			return nil, err
+		}
+		st := get(id)
+		st.Location = zone(tz)
+		if schedule != 0 {
+			st.Schedule = idText(schedule)
+		}
+		out[st.ExtensionID] = st
+	}
+	return out, rows.Err()
+}
+
+// departmentHours is the id of the office hours of an extension's
+// department, 0 when it has none.
+func departmentHours(ctx context.Context, q store.Querier, extensionID int64) (int64, error) {
+	var id int64
+	err := q.QueryRow(ctx, `SELECT s.id FROM schedules s JOIN extensions e ON e.department_id = s.department_id
+		WHERE e.id = ? AND s.department_hours = 1`, extensionID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
 }
 
 // readProfiles reads the saved profiles with their rules, of one
@@ -368,14 +418,15 @@ func readProfiles(ctx context.Context, q store.Querier, extensionID int64) (map[
 	return out, nil
 }
 
-const exceptionColumns = `id, extension_id, position, name, caller_pattern, did, days, from_time, to_time, target_kind, target_id, created_at, updated_at`
+const exceptionColumns = `id, extension_id, position, name, caller_pattern, did, days, from_time, to_time, hours_when, skip_holidays, rebound, target_kind, target_id, created_at, updated_at`
 
 func scanException(s interface{ Scan(...any) error }) (Exception, error) {
 	var x Exception
 	var days string
+	var skip, rebound int
 	err := s.Scan(&x.ID, &x.ExtensionID, &x.Position, &x.Name, &x.CallerPattern, &x.DID, &days, &x.Hours.From, &x.Hours.To,
-		&x.Destination.Kind, &x.Destination.ID, &x.CreatedAt, &x.UpdatedAt)
-	x.Hours.Days = parseDays(days)
+		&x.Hours.When, &skip, &rebound, &x.Destination.Kind, &x.Destination.ID, &x.CreatedAt, &x.UpdatedAt)
+	x.Hours.Days, x.Hours.SkipHolidays, x.Rebound = parseDays(days), skip != 0, rebound != 0
 	return x, err
 }
 
@@ -618,6 +669,9 @@ type StatusChange struct {
 	By string
 }
 
+// ByOfficeHours is StatusChange.By of a status the office hours set.
+const ByOfficeHours = "office_hours"
+
 // ensureRow makes the extension's status row if it has none.
 func ensureRow(ctx context.Context, tx *store.Tx, extensionID int64, now time.Time) error {
 	_, err := tx.Exec(ctx, `INSERT INTO extension_status (extension_id, changed_at, updated_at) VALUES (?, ?, ?)
@@ -659,8 +713,8 @@ func (s *Store) SetStatus(ctx context.Context, tx *store.Tx, extensionID int64, 
 	if err := ensureRow(ctx, tx, extensionID, now); err != nil {
 		return before, err
 	}
-	_, err = tx.Exec(ctx, `UPDATE extension_status SET status = ?, message = ?, until_at = ?, revert_to = ?, changed_at = ?, updated_at = ?
-		WHERE extension_id = ?`, string(ch.Status), ch.Message, until, revert, store.TimeValue(now), store.TimeValue(now), extensionID)
+	_, err = tx.Exec(ctx, `UPDATE extension_status SET status = ?, message = ?, until_at = ?, revert_to = ?, hours_set = ?, changed_at = ?, updated_at = ?
+		WHERE extension_id = ?`, string(ch.Status), ch.Message, until, revert, boolInt(ch.By == ByOfficeHours), store.TimeValue(now), store.TimeValue(now), extensionID)
 	return before, err
 }
 
@@ -685,6 +739,10 @@ type Forwarding struct {
 	Custom1Name   string    `json:"custom_1_name"`
 	Custom2Name   string    `json:"custom_2_name"`
 	Profiles      []Profile `json:"profiles"`
+	// OfficeHours are the statuses the department's office hours set;
+	// HasOfficeHours says whether it has office hours of its own.
+	OfficeHours    HoursStatuses `json:"office_hours"`
+	HasOfficeHours bool          `json:"has_office_hours"`
 	// UpdatedAt is the settings' version for If-Match: when they were
 	// last saved, the extension's creation before the first save (#890).
 	UpdatedAt httpx.Time `json:"updated_at"`
@@ -693,19 +751,26 @@ type Forwarding struct {
 // GetForwarding reads the forwarding settings of an extension, with a
 // profile for every status.
 func GetForwarding(ctx context.Context, q store.Querier, extensionID int64) (Forwarding, error) {
-	f := Forwarding{ExtensionID: extensionID}
+	f := Forwarding{ExtensionID: extensionID, OfficeHours: HoursStatuses{Open: Available, Closed: DND, Break: Away}}
 	x, err := calling.GetExtension(ctx, q, extensionID)
 	if err != nil {
 		return f, err
 	}
-	err = q.QueryRow(ctx, `SELECT mobile_number, mobile_confirm, custom_1_name, custom_2_name, forwarding_updated_at FROM extension_status
-		WHERE extension_id = ?`, extensionID).Scan(&f.MobileNumber, &f.MobileConfirm, &f.Custom1Name, &f.Custom2Name, &f.UpdatedAt)
+	err = q.QueryRow(ctx, `SELECT mobile_number, mobile_confirm, custom_1_name, custom_2_name, hours_follow, hours_open, hours_closed,
+		hours_break, forwarding_updated_at FROM extension_status WHERE extension_id = ?`, extensionID).Scan(&f.MobileNumber,
+		&f.MobileConfirm, &f.Custom1Name, &f.Custom2Name, &f.OfficeHours.Enabled, &f.OfficeHours.Open, &f.OfficeHours.Closed,
+		&f.OfficeHours.Break, &f.UpdatedAt)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return f, err
 	}
 	if f.UpdatedAt.IsZero() {
 		f.UpdatedAt = x.CreatedAt
 	}
+	hours, err := departmentHours(ctx, q, extensionID)
+	if err != nil {
+		return f, err
+	}
+	f.HasOfficeHours = hours != 0
 	saved, err := readProfiles(ctx, q, extensionID)
 	if err != nil {
 		return f, err
@@ -732,6 +797,7 @@ type ForwardingChange struct {
 	Custom1Name   *string
 	Custom2Name   *string
 	Profiles      []Profile
+	OfficeHours   *HoursStatuses
 }
 
 // UpdateForwarding saves a change of an extension's forwarding settings.
@@ -772,8 +838,32 @@ func (s *Store) UpdateForwarding(ctx context.Context, tx *store.Tx, extensionID 
 			}
 		}
 	}
+	if h := ch.OfficeHours; h != nil {
+		if !h.Open.Valid() || !h.Closed.Valid() || !h.Break.Valid() {
+			return ErrStatusInvalid
+		}
+		if h.Enabled {
+			if id, err := departmentHours(ctx, tx, extensionID); err != nil {
+				return err
+			} else if id == 0 {
+				return ErrNoOfficeHours
+			}
+		}
+	}
 	if err := ensureRow(ctx, tx, extensionID, now); err != nil {
 		return err
+	}
+	if h := ch.OfficeHours; h != nil {
+		// The job applies the state of now again after a change
+		if _, err := tx.Exec(ctx, `UPDATE extension_status SET hours_applied = '' WHERE extension_id = ? AND
+			(hours_follow <> ? OR hours_open <> ? OR hours_closed <> ? OR hours_break <> ?)`,
+			extensionID, boolInt(h.Enabled), string(h.Open), string(h.Closed), string(h.Break)); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE extension_status SET hours_follow = ?, hours_open = ?, hours_closed = ?, hours_break = ?
+			WHERE extension_id = ?`, boolInt(h.Enabled), string(h.Open), string(h.Closed), string(h.Break), extensionID); err != nil {
+			return err
+		}
 	}
 	set := func(col string, v any) error {
 		_, err := tx.Exec(ctx, `UPDATE extension_status SET `+col+` = ?, updated_at = ? WHERE extension_id = ?`, v, store.TimeValue(now), extensionID)
@@ -966,6 +1056,9 @@ func checkHours(h *Hours) error {
 	if h.Days == nil {
 		h.Days = []int{}
 	}
+	if !slices.Contains(HoursWhen, h.When) || (h.When != "" && (len(h.Days) > 0 || h.From != "" || h.SkipHolidays)) {
+		return ErrHoursInvalid
+	}
 	return nil
 }
 
@@ -982,6 +1075,13 @@ func (s *Store) checkException(ctx context.Context, q store.Querier, ext calling
 	}
 	if err := checkHours(&x.Hours); err != nil {
 		return err
+	}
+	if x.Hours.When != "" || x.Hours.SkipHolidays {
+		if id, err := departmentHours(ctx, q, ext.ID); err != nil {
+			return err
+		} else if id == 0 {
+			return ErrNoOfficeHours
+		}
 	}
 	if x.Destination.Kind == KindBusy {
 		return ErrTargetInvalid
@@ -1008,9 +1108,9 @@ func (s *Store) CreateException(ctx context.Context, tx *store.Tx, x Exception) 
 	}
 	now := store.TimeValue(s.now())
 	return tx.Insert(ctx, `INSERT INTO forward_exceptions (extension_id, position, name, caller_pattern, did, days, from_time, to_time,
-		target_kind, target_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		hours_when, skip_holidays, rebound, target_kind, target_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.ExtensionID, maxPos+1, x.Name, x.CallerPattern, x.DID, formatDays(x.Hours.Days), x.Hours.From, x.Hours.To,
-		x.Destination.Kind, x.Destination.ID, now, now)
+		x.Hours.When, boolInt(x.Hours.SkipHolidays), boolInt(x.Rebound), x.Destination.Kind, x.Destination.ID, now, now)
 }
 
 // UpdateException saves a changed exception.
@@ -1026,8 +1126,9 @@ func (s *Store) UpdateException(ctx context.Context, tx *store.Tx, x Exception) 
 		return ErrProfileInvalid
 	}
 	_, err = tx.Exec(ctx, `UPDATE forward_exceptions SET position = ?, name = ?, caller_pattern = ?, did = ?, days = ?, from_time = ?,
-		to_time = ?, target_kind = ?, target_id = ?, updated_at = ? WHERE id = ? AND extension_id = ?`,
-		x.Position, x.Name, x.CallerPattern, x.DID, formatDays(x.Hours.Days), x.Hours.From, x.Hours.To, x.Destination.Kind,
+		to_time = ?, hours_when = ?, skip_holidays = ?, rebound = ?, target_kind = ?, target_id = ?, updated_at = ? WHERE id = ? AND extension_id = ?`,
+		x.Position, x.Name, x.CallerPattern, x.DID, formatDays(x.Hours.Days), x.Hours.From, x.Hours.To,
+		x.Hours.When, boolInt(x.Hours.SkipHolidays), boolInt(x.Rebound), x.Destination.Kind,
 		x.Destination.ID, store.TimeValue(s.now()), x.ID, x.ExtensionID)
 	return err
 }
