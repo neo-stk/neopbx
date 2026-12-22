@@ -12901,6 +12901,7 @@
     "greeting_record": "電話で録音",
     "greeting_record_browser": "マイクで録音…",
     "greeting_record_title": "{greeting}を録音",
+    "greeting_recorded_state": "録音済み",
     "greeting_ringing": "電話が鳴っています。受話器を取り、発信音の後に話してください。",
     "greeting_temporary": "一時的",
     "greeting_temporary_hint": "オンの間はほかの挨拶の代わりに流れます。休暇中などに使います。",

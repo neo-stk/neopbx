@@ -1323,6 +1323,7 @@
   "voicemailGreetingDeleted": "Hälsningen {greeting} har tagits bort.",
   "voicemailGreetingName": "Ditt namn",
   "voicemailGreetingNameHint": "Sägs i standardmeddelandet i stället för numret.",
+  "voicemailGreetingRecordedState": "Inspelad",
   "voicemailGreetingTemporary": "Tillfällig",
   "voicemailGreetingTemporaryHint": "Spelas i stället för de andra medan den är påslagen, till exempel under semestern.",
   "voicemailGreetingUnavailable": "Inte tillgänglig",

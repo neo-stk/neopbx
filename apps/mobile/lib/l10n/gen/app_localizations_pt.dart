@@ -4460,6 +4460,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Falado na mensagem padrão no lugar do número.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Gravada';
+
+  @override
   String get voicemailGreetingTemporary => 'Temporária';
 
   @override

@@ -4449,6 +4449,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Wypowiadane w komunikacie domyślnym zamiast numeru.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Nagrane';
+
+  @override
   String get voicemailGreetingTemporary => 'Tymczasowe';
 
   @override

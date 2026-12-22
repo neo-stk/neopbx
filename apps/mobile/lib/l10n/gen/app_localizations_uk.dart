@@ -4440,6 +4440,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Звучить у стандартному оголошенні замість номера.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Записано';
+
+  @override
   String get voicemailGreetingTemporary => 'Тимчасове';
 
   @override

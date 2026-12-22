@@ -1323,6 +1323,7 @@
   "voicemailGreetingDeleted": "Hilsenen {greeting} ble slettet.",
   "voicemailGreetingName": "Navnet ditt",
   "voicemailGreetingNameHint": "Sies i standardmeldingen i stedet for nummeret.",
+  "voicemailGreetingRecordedState": "Spilt inn",
   "voicemailGreetingTemporary": "Midlertidig",
   "voicemailGreetingTemporaryHint": "Spilles i stedet for de andre så lenge den er slått på, for eksempel i ferien.",
   "voicemailGreetingUnavailable": "Ikke tilgjengelig",

@@ -4454,6 +4454,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Spus în mesajul implicit în locul numărului.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Înregistrat';
+
+  @override
   String get voicemailGreetingTemporary => 'Temporar';
 
   @override

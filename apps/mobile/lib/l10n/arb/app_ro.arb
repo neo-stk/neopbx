@@ -1323,6 +1323,7 @@
   "voicemailGreetingDeleted": "Salutul {greeting} a fost șters.",
   "voicemailGreetingName": "Numele tău",
   "voicemailGreetingNameHint": "Spus în mesajul implicit în locul numărului.",
+  "voicemailGreetingRecordedState": "Înregistrat",
   "voicemailGreetingTemporary": "Temporar",
   "voicemailGreetingTemporaryHint": "Se aude în locul celorlalte cât este pornit, de exemplu în concediu.",
   "voicemailGreetingUnavailable": "Indisponibil",

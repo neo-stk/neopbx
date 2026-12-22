@@ -12901,6 +12901,7 @@
     "greeting_record": "以電話錄製",
     "greeting_record_browser": "用麥克風錄製…",
     "greeting_record_title": "錄製{greeting}",
+    "greeting_recorded_state": "已錄製",
     "greeting_ringing": "你的電話正在響。接起後在提示音後說話。",
     "greeting_temporary": "暫時",
     "greeting_temporary_hint": "開啟期間取代其他問候語播放，例如休假時。",

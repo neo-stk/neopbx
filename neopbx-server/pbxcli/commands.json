@@ -16030,6 +16030,14 @@
           "help": "unavailable, busy, temporary or name"
         }
       ],
+      "flags": [
+        {
+          "name": "recorded",
+          "in": "query",
+          "type": "bool",
+          "help": "the file is a recording made just now: the console shows Recorded instead of Uploaded"
+        }
+      ],
       "upload": "file",
       "examples": [
         "neopbx voicemail upload-greeting 3 unavailable --file greeting.wav"

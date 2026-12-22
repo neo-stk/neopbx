@@ -4438,6 +4438,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Varsayılan anonsta numara yerine söylenir.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Mikrofonla kaydedildi';
+
+  @override
   String get voicemailGreetingTemporary => 'Geçici';
 
   @override

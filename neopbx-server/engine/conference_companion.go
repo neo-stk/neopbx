@@ -18,7 +18,8 @@ import (
 // call. The engine calls its methods from its loop, one at a time.
 type ConferenceCompanion interface {
 	// Changed runs after the step that changed who is in the room, the
-	// room's music or what someone in it hears.
+	// room's music or what someone in it hears, and when the phone of a
+	// person in it or at its door takes the room on or off hold.
 	Changed(r *LiveRoom)
 	// Entering runs before a person enters the bridge. enter lets them in,
 	// refuse turns them away with a prompt of the catalogue; the companion
@@ -88,6 +89,15 @@ func (l *LiveRoom) Talks() bool { return len(l.r.members) >= 2 && !l.r.moh }
 func (l *LiveRoom) Prompted() bool {
 	return slices.ContainsFunc(l.r.members, func(m *confApp) bool { return m.playback != "" })
 }
+
+// OnHold reports whether a person's phone has the room on hold, so they
+// hear nothing of it.
+func (l *LiveRoom) OnHold(c *Call) bool { return c.caller != nil && c.caller.held }
+
+// Unseen reports whether the connection to Asterisk was lost since the
+// companion last looked: a phone may have taken the room off hold
+// meanwhile, and OnHold does not know it.
+func (l *LiveRoom) Unseen() bool { return l.r.unseen }
 
 // Now returns the engine clock's time.
 func (l *LiveRoom) Now() time.Time { return l.e.now() }
@@ -183,6 +193,7 @@ func (e *Engine) confCompanions() {
 		}
 		r.companionDue = false
 		r.companion.Changed(e.liveRoom(r))
+		r.unseen = false
 		for _, m := range r.members {
 			if !m.call.ended && m.call.dirty {
 				m.call.save()

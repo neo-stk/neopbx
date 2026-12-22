@@ -4456,6 +4456,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Wordt in de standaardmelding gezegd in plaats van het nummer.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Opgenomen';
+
+  @override
   String get voicemailGreetingTemporary => 'Tijdelijk';
 
   @override

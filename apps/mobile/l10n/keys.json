@@ -1322,6 +1322,7 @@
   "voicemailGreetingDeleted": "voicemail.greeting_deleted",
   "voicemailGreetingName": "voicemail.greeting_name",
   "voicemailGreetingNameHint": "voicemail.greeting_name_hint",
+  "voicemailGreetingRecordedState": "voicemail.greeting_recorded_state",
   "voicemailGreetingTemporary": "voicemail.greeting_temporary",
   "voicemailGreetingTemporaryHint": "voicemail.greeting_temporary_hint",
   "voicemailGreetingUnavailable": "voicemail.greeting_unavailable",

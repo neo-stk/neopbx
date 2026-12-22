@@ -1323,6 +1323,7 @@
   "voicemailGreetingDeleted": "A(z) {greeting} köszöntés törölve.",
   "voicemailGreetingName": "A neved",
   "voicemailGreetingNameHint": "Az alapértelmezett bemondásban hangzik el a szám helyett.",
+  "voicemailGreetingRecordedState": "Felvéve",
   "voicemailGreetingTemporary": "Ideiglenes",
   "voicemailGreetingTemporaryHint": "A többi helyett szól, amíg be van kapcsolva, például szabadság idején.",
   "voicemailGreetingUnavailable": "Nem elérhető",

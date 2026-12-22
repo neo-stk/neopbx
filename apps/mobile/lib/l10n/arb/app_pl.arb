@@ -1323,6 +1323,7 @@
   "voicemailGreetingDeleted": "Powitanie {greeting} zostało usunięte.",
   "voicemailGreetingName": "Twoje imię",
   "voicemailGreetingNameHint": "Wypowiadane w komunikacie domyślnym zamiast numeru.",
+  "voicemailGreetingRecordedState": "Nagrane",
   "voicemailGreetingTemporary": "Tymczasowe",
   "voicemailGreetingTemporaryHint": "Odtwarzane zamiast pozostałych, dopóki jest włączone, na przykład w czasie urlopu.",
   "voicemailGreetingUnavailable": "Niedostępny",

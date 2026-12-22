@@ -187,10 +187,12 @@ type Greeting struct {
 	folder, original string
 }
 
-// The sources of a greeting.
+// The sources of a greeting: a file, a microphone in the console or the
+// phone app, or a call.
 const (
-	SourceUpload = "upload"
-	SourcePhone  = "phone"
+	SourceUpload     = "upload"
+	SourceMicrophone = "microphone"
+	SourcePhone      = "phone"
 )
 
 // Settings are the server's voicemail settings, saved as JSON in

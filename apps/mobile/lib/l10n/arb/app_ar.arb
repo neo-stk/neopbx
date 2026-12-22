@@ -1323,6 +1323,7 @@
   "voicemailGreetingDeleted": "تم حذف التحية {greeting}.",
   "voicemailGreetingName": "اسمك",
   "voicemailGreetingNameHint": "يُقال في الإعلان الافتراضي بدلًا من الرقم.",
+  "voicemailGreetingRecordedState": "مسجلة",
   "voicemailGreetingTemporary": "مؤقتة",
   "voicemailGreetingTemporaryHint": "تُشغَّل بدلًا من الأخريات ما دامت مفعّلة، مثلًا في العطلة.",
   "voicemailGreetingUnavailable": "غير متاح",

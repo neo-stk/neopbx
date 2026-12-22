@@ -12901,6 +12901,7 @@
     "greeting_record": "Record by phone",
     "greeting_record_browser": "Record with the microphone…",
     "greeting_record_title": "Record {greeting}",
+    "greeting_recorded_state": "Recorded",
     "greeting_ringing": "Your phone rings. Pick up and speak after the tone.",
     "greeting_temporary": "For a while",
     "greeting_temporary_hint": "Plays instead of the others while it is switched on, for holidays.",

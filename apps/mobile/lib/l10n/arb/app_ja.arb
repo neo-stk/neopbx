@@ -1323,6 +1323,7 @@
   "voicemailGreetingDeleted": "挨拶「{greeting}」を削除しました。",
   "voicemailGreetingName": "あなたの名前",
   "voicemailGreetingNameHint": "既定のアナウンスで番号の代わりに読み上げられます。",
+  "voicemailGreetingRecordedState": "録音済み",
   "voicemailGreetingTemporary": "一時的",
   "voicemailGreetingTemporaryHint": "オンの間はほかの挨拶の代わりに流れます。休暇中などに使います。",
   "voicemailGreetingUnavailable": "不在",

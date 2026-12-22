@@ -4447,6 +4447,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Diucapkan dalam pengumuman default sebagai ganti nomor.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Direkam';
+
+  @override
   String get voicemailGreetingTemporary => 'Sementara';
 
   @override

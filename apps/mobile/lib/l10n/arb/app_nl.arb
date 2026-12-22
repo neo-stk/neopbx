@@ -1323,6 +1323,7 @@
   "voicemailGreetingDeleted": "De begroeting {greeting} is verwijderd.",
   "voicemailGreetingName": "Je naam",
   "voicemailGreetingNameHint": "Wordt in de standaardmelding gezegd in plaats van het nummer.",
+  "voicemailGreetingRecordedState": "Opgenomen",
   "voicemailGreetingTemporary": "Tijdelijk",
   "voicemailGreetingTemporaryHint": "Speelt in plaats van de andere zolang hij aan staat, bijvoorbeeld tijdens vakantie.",
   "voicemailGreetingUnavailable": "Niet bereikbaar",

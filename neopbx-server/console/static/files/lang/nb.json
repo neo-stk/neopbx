@@ -12901,6 +12901,7 @@
     "greeting_record": "Spill inn på telefonen",
     "greeting_record_browser": "Ta opp med mikrofonen…",
     "greeting_record_title": "Spill inn {greeting}",
+    "greeting_recorded_state": "Spilt inn",
     "greeting_ringing": "Telefonen din ringer. Svar og snakk etter tonen.",
     "greeting_temporary": "Midlertidig",
     "greeting_temporary_hint": "Spilles i stedet for de andre så lenge den er slått på, for eksempel i ferien.",

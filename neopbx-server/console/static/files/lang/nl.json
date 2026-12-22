@@ -12901,6 +12901,7 @@
     "greeting_record": "Via de telefoon opnemen",
     "greeting_record_browser": "Opnemen met de microfoon…",
     "greeting_record_title": "{greeting} opnemen",
+    "greeting_recorded_state": "Opgenomen",
     "greeting_ringing": "Je telefoon gaat over. Neem op en spreek na de toon.",
     "greeting_temporary": "Tijdelijk",
     "greeting_temporary_hint": "Speelt in plaats van de andere zolang hij aan staat, bijvoorbeeld tijdens vakantie.",
