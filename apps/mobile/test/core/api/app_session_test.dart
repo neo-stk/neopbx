@@ -274,6 +274,80 @@ class _AppSessionServer {
   }
 }
 
+/// A process that stops right after it saw the lock file's state, before it
+/// writes anything because of it, until [resume] completes.
+final class _StopsAfterLooking extends IOOverrides {
+  _StopsAfterLooking(this.resume);
+
+  final Future<void> resume;
+  final stopped = Completer<void>();
+  var _looked = false;
+
+  @override
+  File createFile(String path) => _StoppingFile(super.createFile(path), this);
+
+  Future<void> _beforeWrite() async {
+    if (!_looked) return;
+    if (!stopped.isCompleted) stopped.complete();
+    await resume;
+  }
+}
+
+class _StoppingFile implements File {
+  _StoppingFile(this._file, this._process);
+
+  final File _file;
+  final _StopsAfterLooking _process;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  FileStat statSync() {
+    _process._looked = true;
+    return _file.statSync();
+  }
+
+  @override
+  Future<File> create({bool recursive = false, bool exclusive = false}) async {
+    await _process._beforeWrite();
+    await _file.create(recursive: recursive, exclusive: exclusive);
+    return this;
+  }
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) async {
+    await _process._beforeWrite();
+    return _file.delete(recursive: recursive);
+  }
+
+  @override
+  void deleteSync({bool recursive = false}) => _file.deleteSync(recursive: recursive);
+
+  @override
+  File renameSync(String newPath) => _file.renameSync(newPath);
+
+  @override
+  bool existsSync() => _file.existsSync();
+
+  @override
+  void setLastModifiedSync(DateTime time) => _file.setLastModifiedSync(time);
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) => _file.readAsString(encoding: encoding);
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) => _file.writeAsString(contents, mode: mode, encoding: encoding, flush: flush);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Worker entry point for the real cross-isolate [FileSessionRefreshLock] test.
 Future<void> _isolateLockWorker(Map<String, Object?> args) async {
   final sendPort = args['port']! as SendPort;
@@ -1215,6 +1289,36 @@ void main() {
       }
       expect(most, 1);
     });
+
+    // Two see the lock of one that died; the slower one acts on what it saw
+    // only after others took the lock over
+    for (final (what, turns) in [('holds it', 1), ('held it and a third one holds it', 2)]) {
+      test('when one is slow to take over and another $what', () async {
+        final hash = sha256.convert(utf8.encode('sys-1')).toString().substring(0, 24);
+        File('${dir.path}${Platform.pathSeparator}refresh_$hash.1.lock')
+          ..createSync()
+          ..setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 5)));
+        final resume = Completer<void>();
+        final process = _StopsAfterLooking(resume.future);
+        final slow = IOOverrides.runWithIOOverrides(
+          () => owner().runExclusive('sys-1', () => hold(Duration.zero)),
+          process,
+        );
+        await process.stopped.future;
+        for (var turn = 1; turn < turns; turn++) {
+          await owner().runExclusive('sys-1', () => hold(Duration.zero));
+        }
+        final entered = Completer<void>();
+        final other = owner().runExclusive('sys-1', () {
+          entered.complete();
+          return hold(const Duration(milliseconds: 400));
+        });
+        await entered.future;
+        resume.complete();
+        await Future.wait([slow, other]);
+        expect(most, 1);
+      });
+    }
 
     test('when one that was suspended wakes up after another took over', () async {
       // Its next renewal is minutes away, as that of a suspended one
