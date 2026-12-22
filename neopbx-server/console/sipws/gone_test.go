@@ -161,3 +161,29 @@ func TestTheEngineHearsOfTheINVITEsThatWereOnTheirWay(t *testing.T) {
 		t.Fatalf("the engine heard of %v", calls.invites)
 	}
 }
+
+// A page that stays after a bare 1001 (a download in Firefox, a proxy that
+// reloads) or a reload is back in time: the call it is still setting up is
+// not hung up, neither at the close nor later.
+func TestADeviceThatComesBackKeepsTheCallItIsSettingUp(t *testing.T) {
+	for _, code := range []websocket.StatusCode{CloseLeaving, websocket.StatusGoingAway} {
+		r := newRig(t)
+		calls := &hangUps{}
+		r.proxy.EndCallsThrough(calls)
+		r.proxy.leavingWait, r.proxy.goingAwayWait = 300*time.Millisecond, 300*time.Millisecond
+		first, _ := r.dial("account-1", "web1")
+		msg := "INVITE sip:202@pbx.example SIP/2.0\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:202@pbx.example>\r\nCall-ID: open\r\nCSeq: 1 INVITE\r\n\r\n"
+		send(t, first, msg)
+		r.waitArrived(msg)
+		_ = first.Close(code, "")
+		waitFor(t, func() bool { return r.proxy.Open() == 0 })
+		if n := calls.count(); n != 0 {
+			t.Fatalf("close %d: hung up at the close", code)
+		}
+		_, _ = r.dial("account-1", "web1")
+		time.Sleep(500 * time.Millisecond)
+		if n := calls.count(); n != 0 || len(calls.invites) != 0 {
+			t.Errorf("close %d: hung up %d times, the engine heard of %v", code, n, calls.invites)
+		}
+	}
+}

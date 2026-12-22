@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,4 +155,33 @@ func TestHangUpDeviceLeavesTheCallsOfOthers(t *testing.T) {
 			t.Errorf("hung up %d legs, the other two talk: %v", n, w.a1.TalksTo(w.c1))
 		}
 	})
+}
+
+// A Call-ID is the client's own choice: one that names another device's
+// call ends nothing, and a named one is forgotten after goneINVITEWait.
+func TestHangUpDeviceOnlyCancelsTheDevicesOwnLateCall(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	hangUpDevice(t, s.harness, "b1", s.ast.NextSIPCallID())
+	s.a1.Dial("202")
+	s.settle()
+	if !s.b1.Ringing() {
+		t.Fatal("another device's hang-up cancelled the call")
+	}
+	s.a1.HangUp()
+	s.settle()
+	// The fake's Call-IDs hold the time: name the one the next call has then
+	now := s.clk.Now()
+	id := strings.Replace(s.ast.NextSIPCallID(), strconv.FormatInt(now.Unix(), 10), strconv.FormatInt(now.Add(goneINVITEWait).Unix(), 10), 1)
+	hangUpDevice(t, s.harness, "a1", id)
+	s.advance(goneINVITEWait)
+	if next := s.ast.NextSIPCallID(); next != id {
+		t.Fatalf("the next call's Call-ID is %s, not %s", next, id)
+	}
+	s.a1.Dial("202")
+	s.settle()
+	if !s.b1.Ringing() {
+		t.Fatal("a Call-ID named too long ago cancelled the call")
+	}
+	s.a1.HangUp()
+	s.assertClean()
 }
