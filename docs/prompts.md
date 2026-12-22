@@ -246,13 +246,27 @@ next language.
 
 A prompt set holds recordings that take the place of the packs' sounds; it belongs to a
 department, and in multi-company mode to that company. The migration makes the set "Standard" in the
-default department. Whatever names no set speaks with it: queues, voicemail, call flows, refusals,
-meetings and the failsafe. An IVR menu names the set it speaks with (`prompt_set_id`), and then plays
-that set's recordings and the packs' sounds. In multi-company mode "Standard" is one company's, so only
-a menu that names it plays it; it stops for the others the moment the mode goes on, also when reading the
-recordings again fails. Admin Home names such a failure and tries again each time it opens. The menu page
-calls the empty choice by the name of the set it plays. A recording replaces one sound in one
-language of one set; reverting removes it and the pack's sound plays again.
+default department. A recording replaces one sound in one language of one set; reverting removes it and
+the pack's sound plays again.
+
+Which set speaks (`prompts.Sets`), first match wins:
+
+1. the one the menu or the queue names (`prompt_set_id`);
+2. the extension's, for what its person hears (the voicemail menu, dial codes, a refused call) and for
+   its voicemail box's callers;
+3. the department's: the menu's, the queue's, the call flow's or the box's, else the call's;
+4. the default set "Standard", in multi-company mode none: the sound packs.
+
+The failsafe serves the whole server and speaks with "Standard".
+
+In multi-company mode the resolver plays a set only for the department it belongs to, however it came to
+be named, and "Standard" speaks for nobody who did not choose it. That holds from the moment the mode goes
+on, also when reading the recordings again fails: Admin Home names such a failure and tries again each time
+it opens. Switching the mode on also clears every choice of another department's set, and an extension that
+moves to another company leaves its set behind. A record names only a set its editor may see
+(`prompt.view` in the set's department), else 400 `prompt_set_invalid`. Deleting a set that is in use gives
+the word to the next one in the list; `uses` in the API names what names it, without the names of records in
+departments the account does not see.
 
 An upload is WAV (PCM of 8 to 32 bits, float, mu-law or A-law, 8 to 192 kHz, any number of
 channels) or MP3, up to 20 MiB and 10 minutes, recognised by its content and not by its name. The
@@ -263,6 +277,18 @@ time (the longest holds about 300 MB while it is converted); an upload whose req
 while it waits for its turn is not converted. The original is kept next to the
 converted files and can be downloaded. No outside tool such as ffmpeg or sox is
 in the image: nothing to pin and patch, no process to start, and the same code the tests cover.
+
+### Recording in the browser and by phone
+
+The console records with the microphone (`RecordDialog`) and by phone (`PhoneRecordDialog`), for a prompt,
+an announcement and a menu's greeting. Both end in the upload route of what is recorded, with its permission
+check, conversion and audit entry.
+
+By phone, `POST /api/prompts/phone-recording` (prompt.edit) rings the account's own extension. The person
+speaks after the tone, up to 5 minutes, and presses # or hangs up. The server keeps the recording in memory
+for 15 minutes, for that account alone, one per account and 20 in all (package `voicemail`, `takes.go`). It
+changes no prompt: the page plays it and uploads it when the person saves it. No number or dial code leads
+there, so nobody can record a prompt by calling in.
 
 ### Announcements
 
@@ -314,10 +340,12 @@ call plays `error.call_failed`, `error.number_blocked`, `error.not_in_service` o
 | `GET /api/prompts/sets/{id}/sounds/{sound}/original?language=` | `neopbx prompts original` | prompt.view |
 | `GET /api/announcements`, `POST`, `GET /{id}`, `PATCH`, `DELETE` | `neopbx announcements ...` | prompt.view, prompt.edit |
 | `GET`, `PUT` (multipart field `file`), `DELETE` `/api/announcements/{id}/recordings/{language}` | `neopbx announcements listen`, `upload`, `remove-recording` | prompt.view, prompt.edit |
+| `POST`, `GET /api/prompts/phone-recording` | `neopbx prompts record`, `recording` | prompt.edit, the account's own |
+| `GET /api/prompts/phone-recording/audio` | `neopbx prompts recording-audio` | prompt.edit, the account's own |
 
 A set prompt.view does not reach answers 404. Every change writes an audit entry:
 `prompt_set.created`, `prompt_set.updated`, `prompt_set.deleted`, `prompt.recording_uploaded`,
-`prompt.recording_reverted`, `announcement.created`, `announcement.updated`, `announcement.deleted`,
+`prompt.recording_reverted`, `prompt.phone_recording_requested`, `announcement.created`, `announcement.updated`, `announcement.deleted`,
 `announcement.recording_uploaded`, `announcement.recording_deleted`.
 
 ## Tests
@@ -339,12 +367,12 @@ A set prompt.view does not reach answers 404. Every change writes an audit entry
   and its loudness over time follows the file's.
 - `calls`, `TestAHolidaysAnnouncementTheMenusPromptSetAndAnMP3Greeting`: announcements, a menu's prompt
   set and an MP3 greeting through the real Asterisk, by their tones.
+- `calls`, `TestAMenuSpeaksWithItsDepartmentsPromptSet`: two companies' menus say one prompt, each in its own
+  set's voice, by their tones.
+- `e2e/announcements/prompt-sets.spec.ts`: the page, both ways to record, and a department's choice.
 - The contract suite's groups `prompts` and `announcements`.
 
 ## What is not there yet
 
-- A console page for prompt sets (#230).
-- Choosing a prompt set per department, extension or feature other than an IVR menu (#231).
 - The failsafe dialplan playing `emergency.failsafe`.
-- Recording a prompt or an announcement by phone or in the browser (#234).
 - The new console texts are English in the 24 languages besides English and German.

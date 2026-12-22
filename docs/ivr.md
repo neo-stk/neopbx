@@ -18,7 +18,7 @@ The code:
 |---|---|
 | `number`, `name`, `department_id` | The number is reserved in the number space (`calling.Reserve`, kind `ivr_menu`) |
 | `language` | The language for callers no rule and no key gave one; empty takes the department's |
-| `prompt_set_id` | The prompt set whose recordings the menu speaks with; empty takes the default set's recordings ([prompts.md](prompts.md)), then the sound packs |
+| `prompt_set_id` | The prompt set whose recordings the menu speaks with; empty takes its department's ([prompts.md](prompts.md)) |
 | `greetings` | One per language (`""` for every other language): `prompt`, and `has_recording` once a recording was uploaded |
 | `options` | One per key `1`-`9`, `0`, `*`, `#`: `action`, `destination`, `language`, `prompt` |
 | `language_rules` | `caller_pattern` and `language`: callers whose number matches hear that language; the pattern reads in any form a block takes (`0043*` and `+43*` are the same) |
@@ -172,7 +172,3 @@ Asterisk. The call tests (`calls/ivr_test.go`) call a menu through the real Aste
 carrier simulator's phone and press a key as RFC 4733 and as a tone on a trunk with in-band DTMF,
 dial an extension from a phone, and send a caller past the menu while the office hours are closed,
 with the audio checked by frequency both ways.
-
-## Not built yet
-
-Recording a greeting by phone or in the browser (#234).

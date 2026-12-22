@@ -145,6 +145,9 @@
 		gap: var(--space-3);
 		padding-block: var(--space-4);
 	}
+	.sound:first-child {
+		padding-block-start: 0;
+	}
 	.sound + .sound {
 		border-block-start: 1px solid var(--rule);
 	}
