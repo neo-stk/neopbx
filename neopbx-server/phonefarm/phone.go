@@ -33,8 +33,9 @@ const (
 // MediaSecurity chooses how a phone protects its audio.
 type MediaSecurity string
 
-// Media security modes. Plain RTP and SDES-SRTP (RTP/SAVP with a=crypto,
-// RFC 4568) work; DTLS is named so options can list it.
+// Media security modes: plain RTP, SRTP with keys in the SDP (RTP/SAVP
+// with a=crypto, RFC 4568), and SRTP with keys from a DTLS handshake (RFC
+// 5763) over an address ICE agreed on, as WebRTC does it.
 const (
 	PlainRTP MediaSecurity = ""
 	SDESSRTP MediaSecurity = "sdes"
@@ -76,16 +77,48 @@ type Config struct {
 	Codecs []Codec
 	// Media chooses plain RTP or SRTP. A phone with SDESSRTP offers and
 	// takes only RTP/SAVP with an AES_CM_128_HMAC_SHA1_80 key, and refuses
-	// plain RTP with 488, as a desk phone set to SRTP does.
+	// plain RTP with 488, as a desk phone set to SRTP does. A phone with
+	// DTLSSRTP offers and takes only UDP/TLS/RTP/SAVPF with ICE and
+	// rtcp-mux, as a browser does, and needs DTLS.
 	Media MediaSecurity
+	// DTLS does the handshakes of a phone with DTLSSRTP: farmdtls.New().
+	DTLS DTLSStack
 	// Tone is the frequency in Hz the phone plays in every call. Zero means
 	// the first table tone.
 	Tone float64
 	// DTMF chooses how SendDTMF sends keys.
 	DTMF DTMFMode
+	// EarlyMedia lets the phone send its tone before a call it placed is
+	// answered, once the far side sent an SDP with a 180 or 183. Without
+	// it the phone only listens until then.
+	EarlyMedia bool
+	// SymmetricRTP makes the phone send to the address the far side's RTP
+	// comes from, once some came, instead of the address in its SDP, as
+	// phones do whose far side is behind NAT.
+	SymmetricRTP bool
+	// PRACK makes the phone require reliable provisional responses (RFC
+	// 3262) in the calls it places, and send its own reliably when the
+	// caller takes them.
+	PRACK bool
+	// SessionExpires turns on session timers (RFC 4028) and is the time
+	// the phone asks for in the calls it places. In a call it takes, the
+	// caller's time holds. A far side with a higher minimum refuses the
+	// call with 422; the phone does not try again.
+	SessionExpires time.Duration
+	// SessionRefresher is who refreshes where this phone may choose. Empty
+	// leaves it to the far side, or to the caller in a call this phone
+	// takes.
+	SessionRefresher Refresher
 	// RegisterExpires is the registration lifetime asked for. Zero means
-	// 300 seconds. The phone does not refresh its registration.
+	// 300 seconds. The phone renews the registration when half of the
+	// time the registrar granted is over.
 	RegisterExpires time.Duration
+	// SubscribeExpires is the lifetime asked for a subscription, which the
+	// phone renews the same way. Zero means 600 seconds.
+	SubscribeExpires time.Duration
+	// NoRefresh leaves registrations and subscriptions to run out, as a
+	// phone does that lost its power.
+	NoRefresh bool
 	// StableWindow is how long an audio condition must hold before Hears
 	// and friends accept it. Zero means 200 ms.
 	StableWindow time.Duration
@@ -160,6 +193,7 @@ type Phone struct {
 	subs      map[string]*Subscription
 	unsolicit []Notification
 	reg       *registration
+	regFresh  refresher
 }
 
 type registration struct {
@@ -189,11 +223,17 @@ func NewPhone(cfg Config) (*Phone, error) {
 	if cfg.RegisterExpires == 0 {
 		cfg.RegisterExpires = 300 * time.Second
 	}
+	if cfg.SubscribeExpires == 0 {
+		cfg.SubscribeExpires = 600 * time.Second
+	}
 	if cfg.StableWindow == 0 {
 		cfg.StableWindow = 200 * time.Millisecond
 	}
-	if cfg.Media != PlainRTP && cfg.Media != SDESSRTP {
-		return nil, fmt.Errorf("phonefarm: media security %q is not built yet", cfg.Media)
+	switch {
+	case cfg.Media == DTLSSRTP && cfg.DTLS == nil:
+		return nil, errors.New("phonefarm: DTLSSRTP needs Config.DTLS (package phonefarm/farmdtls)")
+	case cfg.Media != PlainRTP && cfg.Media != SDESSRTP && cfg.Media != DTLSSRTP:
+		return nil, fmt.Errorf("phonefarm: unknown media security %q", cfg.Media)
 	}
 	ip := net.ParseIP(cfg.IP)
 	if ip == nil || ip.IsUnspecified() {
@@ -323,6 +363,7 @@ func (p *Phone) start() error {
 	p.srv.OnRefer(p.guard(p.handleRefer))
 	p.srv.OnNotify(p.guard(p.handleNotify))
 	p.srv.OnInfo(p.guard(p.handleInfo))
+	p.srv.OnPrack(p.guard(p.handlePrack))
 	p.srv.OnOptions(p.guard(func(req *sip.Request, tx sip.ServerTransaction) {
 		_ = tx.Respond(sip.NewResponseFromRequest(req, sip.StatusOK, "OK", nil))
 	}))
@@ -618,9 +659,21 @@ func (p *Phone) Unregister(ctx context.Context) error {
 }
 
 func (p *Phone) register(ctx context.Context, expires time.Duration) error {
+	p.regFresh.stop()
+	granted, err := p.registerOnce(ctx, expires)
+	if err != nil || expires == 0 || p.cfg.NoRefresh {
+		return err
+	}
+	p.regFresh.start(p, "registration", granted, func(ctx context.Context) (time.Duration, error) { return p.registerOnce(ctx, expires) })
+	return nil
+}
+
+// registerOnce sends a REGISTER and returns how long the registrar granted
+// the registration.
+func (p *Phone) registerOnce(ctx context.Context, expires time.Duration) (time.Duration, error) {
 	ruri, err := p.registrarURI()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	p.mu.Lock()
 	if p.reg == nil {
@@ -647,26 +700,28 @@ func (p *Phone) register(ctx context.Context, expires time.Duration) error {
 
 	res, err := p.client.Do(ctx, req)
 	if err != nil {
-		return fmt.Errorf("phonefarm: REGISTER %s: %w", p.cfg.User, err)
+		return 0, fmt.Errorf("phonefarm: REGISTER %s: %w", p.cfg.User, err)
 	}
 	if (res.StatusCode == 401 || res.StatusCode == 407) && p.cfg.Password != "" {
 		res, err = p.client.DoDigestAuth(ctx, req, res, sipgo.DigestAuth{Username: p.authUser(), Password: p.cfg.Password})
 		if err != nil {
-			return fmt.Errorf("phonefarm: REGISTER %s: %w", p.cfg.User, err)
+			return 0, fmt.Errorf("phonefarm: REGISTER %s: %w", p.cfg.User, err)
 		}
 		p.mu.Lock()
-		reg.cseq = req.CSeq().SeqNo
+		reg.cseq = max(reg.cseq, req.CSeq().SeqNo)
 		p.mu.Unlock()
 	}
 	if !res.IsSuccess() {
-		return &StatusError{Method: "REGISTER", Code: res.StatusCode, Reason: res.Reason}
+		return 0, &StatusError{Method: "REGISTER", Code: res.StatusCode, Reason: res.Reason}
 	}
 	if expires == 0 {
 		p.logf("unregistered")
 	} else {
-		p.logf("registered at %s", p.cfg.Registrar)
+		granted := p.grantedFor(res, expires)
+		p.logf("registered at %s for %v", p.cfg.Registrar, granted)
+		return granted, nil
 	}
-	return nil
+	return 0, nil
 }
 
 // WaitCall waits for the next incoming call and returns it. Calls are
@@ -753,7 +808,9 @@ func (p *Phone) handleInfo(req *sip.Request, tx sip.ServerTransaction) {
 		respond(tx, req, sip.StatusCallTransactionDoesNotExists, "Call/Transaction Does Not Exist")
 		return
 	}
-	respond(tx, req, sip.StatusOK, "OK")
+	// The answer goes out last: the far side sends the next key after it,
+	// and the keys keep their order.
+	defer respond(tx, req, sip.StatusOK, "OK")
 	ct := req.ContentType()
 	if ct == nil || !strings.EqualFold(ct.Value(), "application/dtmf-relay") {
 		return

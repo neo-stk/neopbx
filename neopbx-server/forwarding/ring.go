@@ -326,7 +326,7 @@ func (r *ringer) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 func (r *ringer) mobileEvent(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	if leg.Gone {
 		r.mobileLeg = nil
-		if leg.State != engine.LegUp && engine.Failover(leg.Cause, leg.DialStatus) {
+		if leg.State != engine.LegUp && leg.Failover() {
 			r.dialMobile(c)
 			if r.mobileLeg != nil {
 				return

@@ -147,7 +147,7 @@ func init() {
 		},
 		contract.Case{Name: "outbound-rules", Path: "/api/outbound-rules"},
 		contract.Case{Name: "outbound-rule-read", Path: "/api/outbound-rules/{outbound}"},
-		contract.Case{Name: "outbound-rule-update", Method: "PATCH", Path: "/api/outbound-rules/{outbound}", Body: map[string]any{"min_length": 4}},
+		contract.Case{Name: "outbound-rule-update", Method: "PATCH", Path: "/api/outbound-rules/{outbound}", Body: map[string]any{"min_length": 4, "shows": "main"}},
 		contract.Case{Name: "outbound-rule-delete", Method: "DELETE", Path: "/api/outbound-rules/{outbound}"},
 		contract.Case{
 			Name: "dry-run", Method: "POST", Path: "/api/outbound-rules/dry-run",

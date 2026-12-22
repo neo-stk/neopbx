@@ -56,6 +56,7 @@
       "mode": "accept",
       "name": "Leipzig office",
       "outbound": true,
+      "outside_calls": true,
       "pairing_code": "<volatile>",
       "peer_name": "",
       "peer_server_id": "",

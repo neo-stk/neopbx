@@ -66,12 +66,18 @@ Rules that keep these tests fast and stable:
 | Start a phone | `f.Phone(user, options...)`, or `NewPhone(Config)` without a farm |
 | Options | `Password`, `AuthUser`, `DisplayName`, `Codecs`, `Tone`, `SendsDTMF`, `UsesTransport`, `Configure(func(*Config))` |
 | Transports | UDP (default), TCP, TLS, and SIP over WebSocket (RFC 7118) as WS and WSS; `Config.WebSocketPath` names the registrar's WebSocket path, `/ws` for Asterisk |
-| Codecs | PCMU and PCMA, and G.722 in its 8 kHz mode: the phone codes its 8 kHz audio as G.722's low band and leaves the high band at rest, and hears the low band of what arrives. Every table tone lies in the low band, so a full G.722 peer such as Asterisk hears it. The code is ported from Asterisk's `codecs/g722` (see `phonefarm/UPSTREAM.md`) |
+| Codecs | PCMU and PCMA, and G.722 in its 8 kHz mode: the phone codes its 8 kHz audio as G.722's low band and leaves the high band at rest, and hears the low band of what arrives. Every table tone lies in the low band, so a full G.722 peer such as Asterisk hears it. The code is ported from Asterisk's `codecs/g722` (see `phonefarm/UPSTREAM.md`). Opus in mono with 20 ms packets, offered as `opus/48000/2` with payload type 111: it codes the phone's 8 kHz audio and hears the part below 4 kHz of what arrives |
 | SRTP | `Config.Media = SDESSRTP`: the phone offers and takes only RTP/SAVP with an `AES_CM_128_HMAC_SHA1_80` key in `a=crypto` (RFC 4568), refuses plain RTP with 488, and drops packets that fail the SRTP check. Keys come from [pion/srtp](https://github.com/pion/srtp) (MIT) |
+| WebRTC media | `Config.Media = DTLSSRTP` with `Config.DTLS = farmdtls.New()` (package `phonefarm/farmdtls`): the phone offers and takes only UDP/TLS/RTP/SAVPF with ICE and `rtcp-mux`, as a browser does. It names one host candidate and answers connectivity checks; the phone that placed the call checks the far side's candidates and nominates one. The SRTP keys come from the DTLS handshake, which fails when the far side's certificate does not have the fingerprint of its SDP. One DTLS connection lasts the whole call, through holds. The phone sends no RTCP and ignores what arrives. In the call tests, `calls.Device{WebRTC: true, FarmPhone: true}` puts such a phone in the browser's place, on Asterisk's WebSocket and with Opus first |
 | Farm defaults | `WithRegistrar`, `WithDomain`, `WithIP`, `WithTransport`, `WithTLSConfig`, `WithStableWindow`, `WithTimeout` |
-| Register | `Register(ctx)`, `Unregister(ctx)`; digest MD5 and SHA-256; a refusal is a `*StatusError` with the code |
+| Register | `Register(ctx)`, `Unregister(ctx)`; digest MD5 and SHA-256; a refusal is a `*StatusError` with the code. The phone renews the registration when half of the time the registrar granted is over (`Config.RegisterExpires`, 300 seconds asked for by default) and stops when the registrar refuses |
+| Leave things to run out | `Config.NoRefresh`: the phone renews neither registrations nor subscriptions, as one that lost its power |
+| Challenges | the phone answers a 401 or 407 to any request once, also inside a call (re-INVITE, REFER, NOTIFY, BYE); the ACK of a re-INVITE carries the same credentials |
 | Place a call | `Dial(ctx, target)`: a number or user goes to the registrar, `user@host` and `sip:` URIs go there directly |
 | Take a call | `WaitCall(ctx)`, then `Ring`, `Answer` or `Reject(ctx, phonefarm.Busy)` (486), `Decline` (603) or any code |
+| Early media | `Progress(ctx)` sends 183 with the phone's SDP before the answer: the phone plays its tone and hears the caller, and `Answer` goes on with the same media. A calling phone hears early media; with `Config.EarlyMedia` it also sends its tone before the answer |
+| Reliable provisional responses | `Config.PRACK`: the phone requires `100rel` in the calls it places and confirms each reliable response with PRACK (RFC 3262). When its caller takes them, `Ring` and `Progress` repeat their response until the PRACK comes, and return then |
+| Session timers | `Config.SessionExpires` and `Config.SessionRefresher` (RFC 4028): the side that refreshes sends a re-INVITE at half of the time, the other hangs up when none came; `SessionRefreshes()` counts them. A 422 ends the call: the phone does not try again with a longer time |
 | Follow a call | `WaitRinging`, `WaitAnswered` (a `*StatusError` with the final code when the call fails), `WaitFailed` (returns the code), `WaitEnded`, `State`, `Status`, `EndedByRemote` |
 | End a call | `Hangup(ctx)`: CANCEL while it rings, BYE once answered |
 | Caller ID and headers | `Remote()` (user, display name, URI), `Header(name)`, `Headers(name)` of the INVITE (incoming) or the newest response (outgoing) |
@@ -79,10 +85,12 @@ Rules that keep these tests fast and stable:
 | Hold | `Hold` (sendonly), `HoldInactive`, `Resume`; with an ended context they fail and send nothing; `RemoteHold()` and `WaitRemoteHold(ctx, held)` for the far side's hold |
 | Transfer | `Transfer(ctx, target)` (blind, REFER), `AttendedTransfer(ctx, consult)` (REFER with Replaces), `AttendedTransferTo(ctx, consult, target)` (Refer-To names the target, a number or a URI, and carries Replaces, as desk phones do; consult may still ring), `WaitTransferResult` (the final code from NOTIFY) |
 | Being transferred | a phone follows a REFER by itself, as a desk phone does; `WaitReferredCall` returns the new call, `Replaces()` names the call an incoming INVITE replaced |
-| DTMF | `SendDTMF` (RFC 4733 by default), `SendDTMFInband`, `WaitDTMF(ctx, keys)`, `DTMF()`; received keys come from RFC 4733 events, in-band tones and SIP INFO |
-| Subscriptions | `SubscribeMWI`, `SubscribeDialog`, `SubscribePresence`, `Subscribe(ctx, event, target, accept)`, then `Wait`, `WaitDialog`, `WaitPresence`, `Latest` and `Notifications`; `Refresh` renews a subscription inside its dialog; `MessagesWaiting`, `Dialog` (state, direction, hold, the other side), `Presence` (basic, note, the person's presence) read the bodies; NOTIFY without a subscription lands in `Phone.Notifications` |
+| DTMF | `SendDTMF` (RFC 4733 by default; `SendsDTMF` or `Config.DTMF` choose in-band tones or SIP INFO with `application/dtmf-relay`), `SendDTMFInband`, `WaitDTMF(ctx, keys)`, `DTMF()`; received keys come from RFC 4733 events, in-band tones and SIP INFO |
+| Subscriptions | `SubscribeMWI`, `SubscribeDialog`, `SubscribePresence`, `Subscribe(ctx, event, target, accept)`, then `Wait`, `WaitDialog`, `WaitPresence`, `Latest` and `Notifications`; the phone renews a subscription inside its dialog like a registration (`Config.SubscribeExpires`, 600 seconds), and `Refresh` does it at once; `MessagesWaiting`, `Dialog` (state, direction, hold, the other side), `Presence` (basic, note, the person's presence) read the bodies; NOTIFY without a subscription lands in `Phone.Notifications` |
 | User agent | `UserAgent(name)`: the User-Agent of every request; Asterisk adds the person's presence to PIDF for Digium and Sangoma phones |
 | RTP | `Stats()`: packets sent, received and lost, the senders' addresses (`LastSource`) and the number of SSRCs |
+| Symmetric RTP | `Config.SymmetricRTP`: the phone sends to the address the far side's RTP comes from, once some came, instead of the one in its SDP |
+| IPv6 | `Config.IP` with an IPv6 address: SIP, SDP and RTP run on it |
 | Break audio on purpose | `Mute(true)` sends silence, `PauseRTP(true)` sends nothing, `SetTone` and `PlayTones` change what the phone plays |
 
 A phone with a registrar sends every request to the registrar, as an outbound proxy. Phones that
@@ -119,7 +127,7 @@ How they were chosen (`TestToneTable` checks all of it):
 - Each is a multiple of 50 Hz, so it fills whole cycles in a 20 ms block and the Goertzel filters
   of two table tones do not see each other.
 - They lie between 1500 and 3000 Hz, well inside the G.711 band, and survive A-law and mu-law
-  with more than 95 % of their energy at the tone (`TestToneSurvivesG711`).
+  with more than 95 % of their energy at the tone (`TestTonesSurviveTheCodecs`).
 - They keep at least 60 Hz from the DTMF frequencies (697 to 1633 Hz), the dial, ring and busy
   tones of Germany and North America (350, 425, 440, 480, 620 Hz), the special information
   tones (950, 1400, 1800 Hz), the 1004 Hz test tone, the fax tones (1100, 2100 Hz) and 2600 Hz.
@@ -128,7 +136,8 @@ How they were chosen (`TestToneTable` checks all of it):
 
 ### DTMF
 
-RFC 4733 events go out with payload type 101 (or what the far side's SDP names): one packet per
+RFC 4733 events go out with payload type 101, or what the far side's SDP names, and on
+Opus's 48 kHz clock when the call uses Opus and the far side takes them there: one packet per
 20 ms for 100 ms with a growing duration, three end packets, then 60 ms of normal audio. In-band
 DTMF plays both frequencies for 100 ms at the same total level, then 60 ms of silence; the
 receiver counts a key after two blocks in a row and again only after a block without it.
@@ -139,6 +148,10 @@ SIP runs on [sipgo](https://github.com/emiago/sipgo) v1.7.4 (BSD-2-Clause): tran
 transaction layer, dialogs and digest authentication. The farm builds its phones on top: SDP
 offer and answer, hold, REFER and NOTIFY, Replaces, SUBSCRIBE, and its own RTP sender and
 receiver with G.711. SRTP packets are protected and checked with pion/srtp v3 (MIT).
+
+Opus is [darui3018823/opus](https://github.com/darui3018823/opus) v1.9.1 (BSD-2-Clause), a port of
+libopus in pure Go that the server already uses for Discord. So the farm adds no module for it, and
+the test binaries build without cgo and without libopus.
 
 sipgo v1.7.4 and v1.7.5 mark a client transaction done before they set its error when it is
 terminated. A phone that closes while a CANCEL of its call waits for an answer ends that
@@ -151,12 +164,17 @@ The plan named [diago](https://github.com/emiago/diago) for media. A spike with 
   (mute, stop RTP, swap the tone), see each packet's source address, count loss per sender and
   hold with sendonly and inactive. diago's readers and writers hide most of that, and its hold
   always offers sendonly.
-- It pulls in Pion WebRTC, DTLS, ICE and an Opus binding that the G.711 farm does not need yet.
+- It pulls in Pion WebRTC, ICE and an Opus binding in cgo that the farm does not need.
+- Its DTLS comes from [pion/dtls](https://github.com/pion/dtls), which the farm uses directly.
 - It is at version 0.x with frequent API changes, and it is MPL-2.0 (compatible, but one more
   licence to track).
 
-A small RTP layer of our own was less code than wrapping diago. diago stays the first candidate
-for SRTP with DTLS and for Opus when the web caller tests need them.
+A small RTP layer of our own was less code than wrapping diago.
+
+The DTLS handshake is pion/dtls v3 (MIT). Only the package `phonefarm/farmdtls` imports it, and only
+tests import that package: `phonefarm` itself is part of the server binary, because the
+[real-network test](real-network-test.md) (`neopbx-server realnet`) calls with its phones. The STUN
+messages ICE needs are a small file of the farm (`ice.go`), checked against the samples of RFC 5769.
 
 ## Running against Asterisk
 
@@ -179,20 +197,10 @@ the self-tests five times in a row with the race detector.
 
 ## Not covered yet
 
-- SRTP with DTLS ([#5](https://github.com/neo-stk/neopbx/issues/5)), with ICE, as WebRTC needs it. The option `Media` names it; a
-  phone configured with it fails to start.
-- Opus ([#7](https://github.com/neo-stk/neopbx/issues/7)). The `Codec` name exists; a phone configured with it fails to start.
-- Refreshing a registration before it expires ([#8](https://github.com/neo-stk/neopbx/issues/8)). Tests run shorter than the
-  300 seconds the phones ask for. Subscriptions refresh by hand (`Subscription.Refresh`).
-- Digest challenges on requests inside a call (re-INVITE, REFER, BYE) ([#8](https://github.com/neo-stk/neopbx/issues/8)). Asterisk does not
-  challenge them by default.
-
-The rest is collected in [#9](https://github.com/neo-stk/neopbx/issues/9):
-
-- Sending DTMF with SIP INFO (receiving works), PRACK and reliable provisional responses, session
-  timers, retrying a re-INVITE after 491, more than one media stream, video.
-- Sending audio before the answer (early media). A calling phone does receive and analyse early
-  media from the far side.
-- Following the far side's RTP source address when it differs from its SDP (symmetric RTP behind
-  NAT). The farm sends to the SDP address; `Stats().Sources` shows where media came from.
-- IPv6 is not tested.
+- ICE beyond one host candidate: STUN and TURN servers, trickled candidates, ICE restarts, IPv6
+  candidates next to IPv4 ones. RTCP is neither sent nor read.
+- Asterisk 24 never challenges a request inside a call, so the answers to such a challenge are proven
+  only against a peer in the self-tests (`TestRequestsInACallAnswerAChallenge`).
+- UPDATE (the phone does not list it in `Allow`, so far sides use a re-INVITE), more than one media
+  stream, video.
+- Keys as SIP INFO before the answer, and offers in a PRACK.

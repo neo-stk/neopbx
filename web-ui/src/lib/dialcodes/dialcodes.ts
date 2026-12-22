@@ -10,6 +10,7 @@ import { STATUS_KEY, statusLabel } from '#lib/forwarding/forwarding.ts';
 export const FEATURE_KEYS: Record<string, { name: string; what: string }> = {
 	'status.dnd_toggle': { name: 'dialcodes.f_dnd_toggle', what: 'dialcodes.w_dnd_toggle' },
 	pickup: { name: 'dialcodes.f_pickup', what: 'dialcodes.w_pickup' },
+	'call.take': { name: 'dialcodes.f_take', what: 'dialcodes.w_take' },
 	park: { name: 'supervisor.live_park', what: 'dialcodes.w_park_call' },
 	'park.retrieve': { name: 'dialcodes.f_park', what: 'dialcodes.w_park' },
 	'voicemail.menu': { name: 'dialcodes.f_voicemail_menu', what: 'dialcodes.w_voicemail_menu' },

@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -29,7 +30,9 @@ const DefaultSocket = "/var/run/docker.sock"
 type Client struct {
 	socket string
 	http   *http.Client
-	// only, when set, are the networks containers may join.
+	// only, when set, are the networks containers may join. mu guards it:
+	// tests that run in parallel share a client.
+	mu   sync.RWMutex
 	only []string
 }
 
@@ -41,14 +44,27 @@ func (c *Client) OnlyNetwork(name string) *Client {
 	return &Client{socket: c.socket, http: c.http, only: []string{name}}
 }
 
-// AlsoNetwork returns a client like c that may also use the network named.
-// The sandbox adds its other internal networks this way.
-func (c *Client) AlsoNetwork(name string) *Client {
-	return &Client{socket: c.socket, http: c.http, only: append(append([]string{}, c.only...), name)}
+// AllowNetwork lets a client of OnlyNetwork use one more network. The
+// sandbox adds its other internal networks this way.
+func (c *Client) AllowNetwork(name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.only) > 0 {
+		c.only = append(c.only, name)
+	}
+}
+
+// networks names the networks the client may use, for messages.
+func (c *Client) networks() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return strings.Join(c.only, ", ")
 }
 
 // allowed reports whether a container may join the network.
 func (c *Client) allowed(network string) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	if len(c.only) == 0 {
 		return true
 	}
@@ -302,7 +318,7 @@ type Ulimit struct {
 // CreateContainer makes a container without starting it and returns its id.
 func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, error) {
 	if !c.allowed(s.Network) {
-		return "", fmt.Errorf("docker: container %s on network %q refused: this client makes containers only on %s", s.Name, s.Network, strings.Join(c.only, ", "))
+		return "", fmt.Errorf("docker: container %s on network %q refused: this client makes containers only on %s", s.Name, s.Network, c.networks())
 	}
 	host := map[string]any{
 		"NetworkMode": s.Network,
@@ -347,7 +363,7 @@ func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, 
 // must be allowed to use the network.
 func (c *Client) ConnectNetwork(ctx context.Context, network, container, ip string) error {
 	if !c.allowed(network) {
-		return fmt.Errorf("docker: joining network %q refused: this client uses only %s", network, strings.Join(c.only, ", "))
+		return fmt.Errorf("docker: joining network %q refused: this client uses only %s", network, c.networks())
 	}
 	endpoint := map[string]any{}
 	if ip != "" {

@@ -47,6 +47,9 @@ const (
 	// SkipCannotHide: the call is hidden and the line's provider has no
 	// way to hide a number (HideNone).
 	SkipCannotHide = "cannot_hide"
+	// SkipHelpLine: the number is a help line or an emergency number, and
+	// the route is a bridge, which takes neither (#1827, #443).
+	SkipHelpLine = "help_line"
 )
 
 // TrunkChoice is one trunk a call would try, in order.
@@ -317,6 +320,16 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 				c.Skipped = SkipOutboundOff
 			case !r.usable(t, u.DepartmentID):
 				c.Skipped = SkipNotAssigned
+			case t.Bridge != nil && (try.HelpLine || r.staysOffBridges(number)):
+				c.Skipped = SkipHelpLine
+			case t.Bridge != nil:
+				// The other side places the call over its own lines, with
+				// one of its numbers: it gets the number in E.164, which
+				// reads the same in every country, and the extension's
+				// number, as on any call across (#443)
+				usable++
+				c.For, c.E164, c.Number = u, number, number
+				c.CallerID, c.CallerIDE164 = u.Number, u.Number
 			case try.Anonymous && t.HideMode == HideNone:
 				c.Skipped = SkipCannotHide
 			default:
@@ -325,15 +338,22 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 				c.Number = r.Plan.Format(number, t.DialFormat)
 				// An anonymous call still carries the number for the
 				// network, marked as not to be shown (Privacy: id).
-				c.CallerIDE164 = presentedNumber(t, u)
+				if try.HelpLine {
+					// A help line sees what it always saw, never a rule's
+					// number (#346)
+					c.CallerIDE164 = presentedNumber(t, u)
+				} else {
+					c.CallerIDE164 = r.shownNumber(rule, t, u)
+				}
 				c.CallerID = r.Plan.Format(c.CallerIDE164, t.CallerIDFormat)
 			}
 			try.Trunks = append(try.Trunks, c)
 		}
 		// The line that owns the extension's own number goes first, so a
 		// call shows that number where an account has one line per number
-		// (#1076); the others keep the rule's order
-		if u.OutboundCallerID != "" {
+		// (#1076); the others keep the rule's order. A rule that says what
+		// its calls show keeps its own order.
+		if u.OutboundCallerID != "" && (rule.Shown == ShownExtension || try.HelpLine) {
 			slices.SortStableFunc(try.Trunks, func(a, b TrunkChoice) int {
 				return ownsNumber(b, u) - ownsNumber(a, u)
 			})

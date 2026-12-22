@@ -18,9 +18,12 @@ import {
 	nextRequest,
 	open,
 	ownerApi,
+	removeNumbers,
 	removeRules,
+	removeTrunk,
 	ruleOrder,
-	toast
+	toast,
+	trunkId
 } from './actions.ts';
 import { openMore } from '../settings/actions.ts';
 
@@ -126,6 +129,100 @@ test.describe('Outbound rules', () => {
 			await removeRules(api, name);
 		}
 	});
+
+	test('a rule tries five trunks in order, a bridge among them, and takes no sixth (#347, #443)', async ({
+		page,
+		baseURL
+	}) => {
+		const api = await ownerApi(baseURL!);
+		const name = 'Five ways out e2e';
+		const extra = ['Spare line 1 e2e', 'Spare line 2 e2e', 'Spare line 3 e2e'];
+		await removeRules(api, name);
+		for (const line of extra) {
+			await removeTrunk(api, line);
+			await write(api, 'POST', '/api/trunks', {
+				name: line,
+				template_id: 'generic',
+				transport: 'udp',
+				settings: { mode: 'address', host: '192.0.2.10', caller_id_mode: 'pai' }
+			});
+		}
+		try {
+			await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+			await page.getByRole('button', { name: 'Add outbound rule' }).click();
+			const sheet = dialog(page, 'Add outbound rule');
+			await sheet.getByLabel(/^Name/).fill(name);
+			await sheet.getByRole('button', { name: /^Remove / }).click();
+			const five = [extra[2]!, 'Hamburg office (bridge)', extra[0]!, 'Fernhill backup line', extra[1]!];
+			for (const line of five) {
+				await sheet.getByRole('combobox', { name: 'Trunk to add' }).selectOption({ label: line });
+				await sheet.getByRole('button', { name: 'Add trunk' }).click();
+			}
+			// Five are in and others are left: there is no way to add a sixth
+			await expect(sheet.getByRole('list', { name: 'Trunks' }).getByRole('listitem')).toHaveCount(5);
+			await expect(sheet.getByRole('combobox', { name: 'Trunk to add' })).toHaveCount(0);
+			await expect(sheet.getByRole('button', { name: 'Add trunk' })).toHaveCount(0);
+			await sheet.getByRole('button', { name: 'Try Hamburg office (bridge) earlier' }).click();
+			await expectNoAxeViolations(page);
+			const sent = nextRequest(page, 'POST', /^\/api\/outbound-rules$/);
+			await sheet.getByRole('button', { name: 'Add outbound rule' }).click();
+			const ids = bodyOf(await sent).trunk_ids as string[];
+			expect(ids).toHaveLength(5);
+			expect(ids[0]).toMatch(/^b\d+$/);
+			await expect(toast(page, `${name} added.`)).toBeVisible();
+			await expect(page.getByRole('listitem', { name: new RegExp(name) })).toContainText(
+				`goes out over ${['Hamburg office (bridge)', ...five.filter((l) => !l.startsWith('Hamburg'))].join(', then ')}`
+			);
+			// The server refuses a sixth too
+			const main = await trunkId(api, 'Main line');
+			const res = await api.ctx.post('/api/outbound-rules', {
+				data: { name: `${name} 6`, trunk_ids: [...ids, main] },
+				headers: { 'X-CSRF-Token': api.csrf }
+			});
+			expect(res.status()).toBe(400);
+			expect(((await res.json()) as { code?: string }).code).toBe('rule_invalid');
+		} finally {
+			await removeRules(api, name);
+			for (const line of extra) await removeTrunk(api, line);
+		}
+	});
+
+	test('a rule sets the number its calls show, as Try a number says (#346)', async ({ page, baseURL }) => {
+		const api = await ownerApi(baseURL!);
+		const name = 'Shown number e2e';
+		await removeRules(api, name);
+		const line = await trunkId(api, 'Fernhill backup line');
+		const number = '+493023125977';
+		await removeNumbers(api, number);
+		await write(api, 'POST', '/api/dids', { number, trunk_id: line });
+		await write(api, 'POST', '/api/outbound-rules', {
+			name,
+			prefix: '030231259',
+			position: 0,
+			trunk_ids: [line]
+		});
+		try {
+			await open(page, '/admin/lines/outgoing-rules', /^(Lines|Outgoing rules)$/);
+			await page.getByRole('button', { name: `Actions for ${name}` }).click();
+			await page.getByRole('menuitem', { name: 'Edit' }).click();
+			const sheet = dialog(page, `Edit ${name}`);
+			const shows = sheet.getByLabel('Number shown');
+			await expect(shows).toHaveValue('extension');
+			await shows.selectOption({ label: '+49 30 23125 977 Fernhill backup line' });
+			const sent = nextRequest(page, 'PATCH', /^\/api\/outbound-rules\/\d+$/);
+			await sheet.getByRole('button', { name: 'Save' }).click();
+			expect(bodyOf(await sent)).toMatchObject({ shows: 'number', caller_id: number });
+			await expect(page.getByRole('listitem', { name: new RegExp(name) })).toContainText(`shows ${number}`);
+			const tryBox = page.getByRole('form', { name: 'Try a number' });
+			await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
+			await tryBox.getByLabel('Number', { exact: true }).fill('030 23125999');
+			await tryBox.getByRole('button', { name: 'Try' }).click();
+			await expect(tryBox.getByText(`caller ID ${number}`)).toBeVisible();
+		} finally {
+			await removeRules(api, name);
+			await removeNumbers(api, number);
+		}
+	});
 });
 
 test.describe('Inbound rules, blocked numbers, emergency calls', () => {
@@ -190,6 +287,44 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		} finally {
 			for (const b of await listOf<{ id: string; pattern?: string }>(api, '/api/blocked-numbers'))
 				if (b.pattern === '+4930231258*') await write(api, 'DELETE', `/api/blocked-numbers/${b.id}`);
+		}
+	});
+
+	test('refuses a range of numbers and allows it again after asking (#347)', async ({ page, baseURL }) => {
+		const api = await ownerApi(baseURL!);
+		const prefix = '+4930231258';
+		const drop = async () => {
+			for (const r of await listOf<{ id: string; prefix?: string }>(api, '/api/refused-ranges'))
+				if (r.prefix === prefix) await write(api, 'DELETE', `/api/refused-ranges/${r.id}`);
+		};
+		await drop();
+		try {
+			await open(page, '/admin/lines/outgoing-rules?tab=blocked', /^(Lines|Outgoing rules)$/);
+			await page.getByRole('button', { name: 'Refuse a range' }).click();
+			const d = dialog(page, 'Refuse a range');
+			await d.getByLabel(/^Numbers starting with/).fill('030');
+			await d.getByRole('button', { name: 'Refuse a range' }).click();
+			await expect(d.getByText('Enter a + and the start of the numbers, like +49900.')).toBeVisible();
+			await d.getByLabel(/^Numbers starting with/).fill(prefix);
+			await d.getByLabel(/^Note/).fill('Test range');
+			await d.getByRole('button', { name: 'Refuse a range' }).click();
+			await expect(toast(page, `${prefix} is refused.`)).toBeVisible();
+			const ranges = page.getByRole('table', { name: 'Refused ranges' });
+			await expect(ranges.getByRole('row', { name: /\+4930231258/ })).toContainText('Test range');
+			// A call into it goes nowhere
+			const tryBox = page.getByRole('form', { name: 'Try a number' });
+			await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
+			await tryBox.getByLabel('Number', { exact: true }).fill('030 23125801');
+			await tryBox.getByRole('button', { name: 'Try' }).click();
+			await expect(tryBox.getByText('Refused range')).toBeVisible();
+			await page.getByRole('button', { name: `Actions for ${prefix}` }).click();
+			await page.getByRole('menuitem', { name: 'Allow range…' }).click();
+			await confirm(page, 'Allow this range?', 'Allow range');
+			await expect(ranges.getByRole('row', { name: /\+4930231258/ })).toHaveCount(0);
+			await tryBox.getByRole('button', { name: 'Try' }).click();
+			await expect(tryBox.getByText('Goes out')).toBeVisible();
+		} finally {
+			await drop();
 		}
 	});
 

@@ -42,20 +42,22 @@ with its licence, and [NOTICE.md](NOTICE.md#asterisk) says where their source bu
 | github.com/thomas-vilte/dave-go | Apache-2.0 | DAVE, the end-to-end encryption Discord requires in voice channels ([docs/discord.md](docs/discord.md)); carried with a small change in neopbx-server/third_party/dave-go ([NOTICE.md](neopbx-server/third_party/dave-go/NOTICE.md)) |
 | github.com/thomas-vilte/mls-go | MIT | Messaging Layer Security (RFC 9420), part of dave-go |
 | github.com/disgoorg/godave | Apache-2.0 | The DAVE session interface dave-go implements |
-| github.com/darui3018823/opus | BSD-2-Clause; a Go port of libopus (BSD-3-Clause, Xiph.Org Foundation and others) | Opus, the codec of Discord voice channels: decodes the people in a channel and encodes the callers |
+| github.com/darui3018823/opus | BSD-2-Clause; a Go port of libopus (BSD-3-Clause, Xiph.Org Foundation and others) | Opus, the codec of Discord voice channels: decodes the people in a channel and encodes the callers; also the virtual phones of the phone farm |
 
 ## Go modules of the phone farm
 
-The phone farm (`neopbx-server/phonefarm`) is a test harness and is not part of the server binary.
+The phone farm (`neopbx-server/phonefarm`) is a test harness. The server binary holds it too, for the
+real-network test (`neopbx-server realnet`), with every module below but pion/dtls, which only tests use.
 
 | Module | Licence | Used for |
 |---|---|---|
 | github.com/emiago/sipgo | BSD-2-Clause | SIP for the virtual phones |
 | github.com/icholy/digest | MIT | Digest authentication |
 | github.com/gobwas/ws, github.com/gobwas/httphead | MIT | Parts of sipgo |
-| github.com/pion/srtp/v3 | MIT | SDES-SRTP for the virtual phones |
+| github.com/pion/srtp/v3 | MIT | SRTP for the virtual phones |
+| github.com/pion/dtls/v3 | MIT (parts CC0-1.0) | The DTLS handshake of WebRTC phones, in `phonefarm/farmdtls` |
 | github.com/pion/rtp, github.com/pion/rtcp, github.com/pion/logging, github.com/pion/randutil | MIT (rtcp also CC0-1.0) | Parts of pion/srtp |
-| github.com/pion/transport/v5 | MIT and BSD-3-Clause | Part of pion/srtp |
+| github.com/pion/transport/v5 | MIT and BSD-3-Clause | Part of pion/srtp and pion/dtls; carries DTLS packets to the handshake |
 
 `neopbx-server/phonefarm/g722.go` is ported from Asterisk's `codecs/g722` (SpanDSP by Steve
 Underwood, public domain, based on the CMU G.722 codec by Chengxiang Lu and Alex Hauptmann);

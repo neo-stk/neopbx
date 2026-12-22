@@ -17,6 +17,7 @@
 	} from '#lib/api/callrules.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
+	import type { Bridge } from '#lib/api/bridges.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
 	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -34,14 +35,15 @@
 	import OutboundRuleSheet from './OutboundRuleSheet.svelte';
 	import TryNumber from './TryNumber.svelte';
 	import { ruleSentence } from '#lib/lines/lines.ts';
-	import { moved, movesOnlyOwn, ruleChanges, ruleConditions } from './callrules.ts';
+	import { moved, movesOnlyOwn, ruleChanges, ruleConditions, ruleRoutes } from './callrules.ts';
 
 	interface Props {
 		trunks: Trunk[];
+		bridges: Bridge[];
 		departments: Department[];
 	}
 
-	let { trunks, departments }: Props = $props();
+	let { trunks, bridges, departments }: Props = $props();
 
 	const canEdit = canWrite('route.edit');
 	/** A system role: may change the server's rules and their order */
@@ -68,10 +70,11 @@
 		untrack(() => void load());
 	});
 
-	const trunkName = (id: string) => trunks.find((x) => x.id === id)?.name ?? id;
+	const routes = $derived(ruleRoutes(trunks, bridges));
+	const trunkName = (id: string) => routes.find((x) => x.id === id)?.name ?? id;
 	/* A line that is off says so in a rule's sentence: the engine skips it (#878) */
 	const ruleLineName = (id: string) => {
-		const line = trunks.find((x) => x.id === id);
+		const line = routes.find((x) => x.id === id);
 		return line && !line.enabled ? t('callrules.trunk_off_name', { name: line.name }) : trunkName(id);
 	};
 	const deptName = (id: string | null) =>
@@ -162,7 +165,7 @@
 <section class="section" aria-labelledby="outbound-title">
 	<div class="section-head">
 		<h2 id="outbound-title">{t('server.nav.outgoing_rules')}</h2>
-		{#if canEdit && trunks.length}
+		{#if canEdit && routes.length}
 			<Button class="add-rule" variant="primary" icon={ICONS.add} onclick={() => (editing = { rule: null })}
 				>{t('callrules.add_rule')}</Button
 			>
@@ -255,6 +258,7 @@
 	<OutboundRuleSheet
 		rule={editing.rule}
 		{trunks}
+		{routes}
 		{departments}
 		{serverWide}
 		{nextPosition}
