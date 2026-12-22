@@ -114,8 +114,17 @@ func TestDIDRangeStaysInTheDepartmentRoleOwnTrunksAndDepartment(t *testing.T) {
 		}
 		gina.do("POST", "/api/dids/range", map[string]any{"first": "+493023125400", "last": "+493023125401", "trunk_id": mine, "department_id": sales}).
 			want(t, 201, "a range of the department on its trunk")
-		if n := len(owner.do("GET", "/api/dids", nil).want(t, 200, "list").items()); n != 2 {
-			t.Errorf("%d DIDs after the refused ranges and one range of two", n)
+		// A range over another department's numbers does not say which they are
+		owner.do("POST", "/api/dids", map[string]any{"number": "+493023125405", "trunk_id": mine, "department_id": support}).want(t, 201, "support's number")
+		over := map[string]any{"first": "+493023125403", "last": "+493023125409", "trunk_id": mine, "department_id": sales}
+		if a := gina.do("POST", "/api/dids/range", over); a.code() != "did_taken" || strings.Contains(string(a.raw), "125405") {
+			t.Errorf("a range over another department's number: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", "/api/dids/range", over); a.code() != "did_taken" || !strings.Contains(string(a.raw), "125405") {
+			t.Errorf("the same range by the owner: %d %s", a.status, a.raw)
+		}
+		if n := len(owner.do("GET", "/api/dids", nil).want(t, 200, "list").items()); n != 3 {
+			t.Errorf("%d DIDs after the refused ranges, one range of two and one number", n)
 		}
 	})
 }
