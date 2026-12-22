@@ -134,6 +134,7 @@
         "id": "{default_set}",
         "is_default": true,
         "name": "Standard",
+        "plays_unnamed": true,
         "recordings": 0,
         "updated_at": "<time>"
        }

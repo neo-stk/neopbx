@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"sync"
 	"sync/atomic"
@@ -226,10 +227,10 @@ func TestAsteriskLimitsTheTextsOfABridge(t *testing.T) {
 	const sent = 600
 	begin := time.Now()
 	var wg sync.WaitGroup
-	for range 10 {
+	for w := range 10 {
 		wg.Go(func() {
-			for range sent / 10 {
-				must(t, hamburg.ARI().SendMessage(ctx, "trk-b1", "sip:neopbx@neopbx.invalid", "one of many"))
+			for n := range sent / 10 {
+				must(t, hamburg.ARI().SendMessage(ctx, "trk-b1", "sip:neopbx@neopbx.invalid", fmt.Sprintf("text %d of %d", n, w)))
 			}
 		})
 	}
