@@ -466,9 +466,9 @@ type Call struct {
 	// afterGiveUp is asked when an application gives up after a blind
 	// transfer, before the call ends: it rings the transferrer again.
 	afterGiveUp func(outcome Outcome) Application
-	// rebound is asked before voicemail and afterGiveUp when nobody takes
-	// a call a person sent elsewhere (SetRebound).
-	rebound func(outcome Outcome) Application
+	// rebounds are asked before voicemail and afterGiveUp, the last one
+	// first, when nobody takes a call people sent elsewhere (AddRebound).
+	rebounds []func(outcome Outcome) Application
 	// ringBackTo is the extension afterGiveUp rings again, for the
 	// adoption snapshot.
 	ringBackTo string
@@ -1345,25 +1345,24 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 	c.End(outcome, EndedBySystem, cause)
 }
 
-// SetRebound sets where the call goes when nobody takes it where it is sent
-// now: f answers the application, nil for none, and is asked once. A
-// person who answers, a transfer and a parked call end it.
-func (c *Call) SetRebound(f func(outcome Outcome) Application) { c.rebound = f }
+// AddRebound adds where the call goes when nobody takes it where it is sent
+// now: f answers the application, nil for none, and is asked once. When the
+// one it was sent to sent it on with a rebound of their own, theirs comes
+// first. A person who answers, a transfer and a parked call end them all.
+func (c *Call) AddRebound(f func(outcome Outcome) Application) { c.rebounds = append(c.rebounds, f) }
 
-// Rebound sends the call back where SetRebound says and reports whether it
-// did.
+// Rebound sends the call back where the last AddRebound says and reports
+// whether it did.
 func (c *Call) Rebound(outcome Outcome) bool {
-	f := c.rebound
-	c.rebound = nil
-	if f == nil || c.ended {
-		return false
+	for len(c.rebounds) > 0 && !c.ended {
+		f := c.rebounds[len(c.rebounds)-1]
+		c.rebounds = c.rebounds[:len(c.rebounds)-1]
+		if next := f(outcome); next != nil {
+			c.Enter(next)
+			return true
+		}
 	}
-	next := f(outcome)
-	if next == nil {
-		return false
-	}
-	c.Enter(next)
-	return true
+	return false
 }
 
 // giveUpWithTone reports whether a call that GiveUp ends hears why first:
@@ -1510,7 +1509,7 @@ func (c *Call) Connect(leg *Leg) {
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)
-	c.afterGiveUp, c.rebound = nil, nil
+	c.afterGiveUp, c.rebounds = nil, nil
 	c.parties = []*Leg{c.caller, leg}
 	c.openTalk()
 	c.dirty = true

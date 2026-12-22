@@ -715,7 +715,35 @@ func (s *Store) SetStatus(ctx context.Context, tx *store.Tx, extensionID int64, 
 	}
 	_, err = tx.Exec(ctx, `UPDATE extension_status SET status = ?, message = ?, until_at = ?, revert_to = ?, changed_at = ?, updated_at = ?
 		WHERE extension_id = ?`, string(ch.Status), ch.Message, until, revert, store.TimeValue(now), store.TimeValue(now), extensionID)
-	return before, err
+	if err != nil || until != nil || slices.Contains(automatic, ch.By) {
+		return before, err
+	}
+	return before, s.holdOverHours(ctx, tx, extensionID, now)
+}
+
+// automatic are the values of StatusChange.By nobody chose at that moment.
+var automatic = []string{ByOfficeHours, "expiry", "schedule"}
+
+// holdOverHours keeps a status somebody set until the office hours next
+// change: the state of now counts as applied, also when the hours changed
+// a moment ago and the job has not seen it yet.
+func (s *Store) holdOverHours(ctx context.Context, tx *store.Tx, extensionID int64, now time.Time) error {
+	s.mu.Lock()
+	source := s.hours
+	s.mu.Unlock()
+	if source == nil {
+		return nil
+	}
+	id, err := departmentHours(ctx, tx, extensionID)
+	if err != nil || id == 0 {
+		return err
+	}
+	state, err := source.HoursState(ctx, idText(id), now)
+	if err != nil {
+		return nil // the job asks again
+	}
+	_, err = tx.Exec(ctx, `UPDATE extension_status SET hours_applied = ? WHERE extension_id = ? AND hours_follow = 1`, string(state), extensionID)
+	return err
 }
 
 // Publish sends the bus event of a status change, after the commit.
@@ -843,9 +871,13 @@ func (s *Store) UpdateForwarding(ctx context.Context, tx *store.Tx, extensionID 
 			return ErrStatusInvalid
 		}
 		if h.Enabled {
-			if id, err := departmentHours(ctx, tx, extensionID); err != nil {
+			// One that follows them already is saved with the rest of the
+			// form, also after the department's office hours are gone
+			before, err := GetForwarding(ctx, tx, extensionID)
+			if err != nil {
 				return err
-			} else if id == 0 {
+			}
+			if !before.HasOfficeHours && !before.OfficeHours.Enabled {
 				return ErrNoOfficeHours
 			}
 		}

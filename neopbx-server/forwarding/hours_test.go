@@ -334,3 +334,115 @@ func TestAnOldClientKeepsTheOfficeHoursOfAnException(t *testing.T) {
 		}
 	}
 }
+
+// Bob, whom Alice's exception calls, sends the call on to Carol. When
+// nobody answers there, Bob rings, and then Alice: each exception that
+// rings again does.
+func TestReboundsOfTwoPeopleComeBackOneAfterTheOther(t *testing.T) {
+	h := newHarness(t)
+	for _, id := range []string{"alice", "bob", "carol"} {
+		h.state(id, func(st *forwarding.State) {
+			profile(st, forwarding.Available, func(p *forwarding.Profile) { p.NoAnswerSeconds = 5 })
+			switch id {
+			case "alice":
+				st.Exceptions = []forwarding.Exception{{ID: 1, Destination: *to("extension", "bob"), Rebound: true}}
+			case "bob":
+				st.Exceptions = []forwarding.Exception{{ID: 2, Destination: *to("extension", "carol"), Rebound: true}}
+			}
+		})
+	}
+	h.d1.Dial("201")
+	h.settle()
+	for i, want := range [][3]bool{{false, false, true}, {false, true, false}, {true, false, false}, {}} {
+		if got := [3]bool{h.a1.Ringing(), h.b1.Ringing(), h.c1.Ringing()}; got != want {
+			t.Errorf("round %d: alice, bob, carol ring %v, want %v", i, got, want)
+		}
+		h.advance(5 * time.Second)
+	}
+	if h.d1.Calls() != 0 {
+		t.Error("the call goes round")
+	}
+	h.assertClean()
+
+	// Two who name each other end too
+	h = newHarness(t)
+	for id, other := range map[string]string{"alice": "bob", "bob": "alice"} {
+		h.state(id, func(st *forwarding.State) {
+			profile(st, forwarding.Available, func(p *forwarding.Profile) { p.NoAnswerSeconds = 5 })
+			st.Exceptions = []forwarding.Exception{{ID: 1, Destination: *to("extension", other), Rebound: true}}
+		})
+	}
+	h.d1.Dial("201")
+	h.advance(time.Minute)
+	if h.d1.Calls() != 0 {
+		t.Error("the call between two people goes round")
+	}
+	h.assertClean()
+}
+
+// A call that comes back rings by the status of then: Alice went into do
+// not disturb while it rang at Bob's.
+func TestAReboundRingsByTheStatusOfNow(t *testing.T) {
+	h := newHarness(t)
+	h.state("bob", func(st *forwarding.State) {
+		profile(st, forwarding.Available, func(p *forwarding.Profile) { p.NoAnswerSeconds = 5 })
+	})
+	h.state("alice", func(st *forwarding.State) {
+		st.Exceptions = []forwarding.Exception{{ID: 1, Destination: *to("extension", "bob"), Rebound: true}}
+	})
+	h.c1.Dial("201")
+	h.settle()
+	h.src.SetStatus("alice", forwarding.DND)
+	h.advance(5 * time.Second)
+	if h.a1.Ringing() {
+		t.Error("alice rings in do not disturb")
+	}
+	h.advance(time.Minute)
+	h.assertClean()
+}
+
+// The hours close at 17:00 and Alice sets a status before the job has seen
+// it: hers holds until the hours change again. Her forwarding is saved
+// also after the department's office hours are gone.
+func TestAStatusSetInTheMinuteTheHoursChangeHolds(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		schedule := f.officeHours()
+		id := itoa(schedule)
+		hours := officeHours{id: engine.HoursOpen}
+		f.s.SetHours(hours)
+		follow := &forwarding.HoursStatuses{Enabled: true, Open: forwarding.Available, Closed: forwarding.DND, Break: forwarding.Away}
+		f.tx(func(tx *store.Tx) error {
+			return f.s.UpdateForwarding(f.ctx, tx, f.alice, forwarding.ForwardingChange{OfficeHours: follow})
+		})
+		tick := func(want forwarding.Status, when string) {
+			t.Helper()
+			if err := f.s.Tick(f.ctx, map[int64]string{}); err != nil {
+				t.Fatal(err)
+			}
+			if st, err := f.s.State(f.ctx, itoa(f.alice)); err != nil || st.Status != want {
+				t.Errorf("%s: %s %v, want %s", when, st.Status, err, want)
+			}
+		}
+		tick(forwarding.Available, "open")
+		hours[id] = engine.HoursClosed
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.SetStatus(f.ctx, tx, f.alice, forwarding.StatusChange{Status: forwarding.Custom1, By: "api"})
+			return err
+		})
+		f.s.Changed()
+		tick(forwarding.Custom1, "set by hand in the minute the hours closed")
+		hours[id] = engine.HoursOpen
+		tick(forwarding.Available, "the next change")
+
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `DELETE FROM schedules WHERE id = ?`, schedule)
+			return err
+		})
+		if err := f.try(func(tx *store.Tx) error {
+			return f.s.UpdateForwarding(f.ctx, tx, f.alice, forwarding.ForwardingChange{OfficeHours: follow})
+		}); err != nil {
+			t.Errorf("saving the form without office hours: %v", err)
+		}
+	})
+}

@@ -142,8 +142,14 @@ func (r *ringer) Enter(c *engine.Call) {
 	for _, x := range r.st.Exceptions {
 		if !r.rebounded && !callBack && x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
 			if x.Rebound {
-				c.SetRebound(func(engine.Outcome) engine.Application {
-					return &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st, ringFor: r.ringFor, rebounded: true}
+				c.AddRebound(func(engine.Outcome) engine.Application {
+					back := &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st, ringFor: r.ringFor, rebounded: true}
+					// The call may have waited long, such as in a queue: the
+					// status is the one of now
+					if ext, st, err := r.o.state(c, r.self.ID); err == nil {
+						back.ext, back.st = ext, st
+					}
+					return back
 				})
 			}
 			r.forward(c, x.Destination, "exception", "", engine.OutcomeNoRoute)
@@ -532,8 +538,8 @@ func (r *ringer) forward(c *engine.Call, t Target, reason, closing string, outco
 }
 
 // matches reports whether an exception takes a call from a caller (an
-// E.164 number, an extension number or "" for anonymous) to a DID. The caller pattern reads in any form, as a
-// block's does (plan.MatchAnyForm).
+// E.164 number, an extension number or "" for anonymous) to a DID. The
+// caller pattern reads in any form, as a block's does (plan.MatchAnyForm).
 func (x Exception) matches(plan *numbering.Plan, caller, did string) bool {
 	if x.CallerPattern != "" && !plan.MatchAnyForm(x.CallerPattern, caller) {
 		return false
