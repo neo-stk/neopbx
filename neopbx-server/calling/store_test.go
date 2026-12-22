@@ -362,7 +362,7 @@ func TestTrunksDIDsAndRules(t *testing.T) {
 		})
 		// By the digits of the number as people type them; the digits of a
 		// name are no number
-		for search, want := range map[string]int{"231 25": 1, "a2b3c": 0} {
+		for search, want := range map[string]int{"231 25": 1, "030 2312": 1, "+49 30": 1, "a2b3c": 0} {
 			if _, n, err := ListDIDsBy(f.ctx, db, access.Scope{All: true}, DIDFilter{Search: search}, 50, 0); err != nil || n != want {
 				t.Errorf("search for %q finds %d numbers, %v", search, n, err)
 			}

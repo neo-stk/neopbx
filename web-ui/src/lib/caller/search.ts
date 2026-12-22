@@ -25,7 +25,7 @@ export function searchAll(
 ): SearchHit[] {
 	const q = query.trim().toLowerCase();
 	const out: SearchHit[] = [];
-	const numberish = /^[\d\s+()/-]+$/.test(q);
+	const numberish = /^[\d\s+()./-]+$/.test(q);
 	const digits = numberish ? matchDigits(q) : '';
 	const typed = numberish ? cleanNumber(q) : null;
 	if (typed && typed.replace(/\D/g, '').length > 2) out.push({ group: 'numbers', key: 'n', number: typed });
