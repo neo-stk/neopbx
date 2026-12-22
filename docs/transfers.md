@@ -210,7 +210,7 @@ line nobody acts for someone else either, except to end it (`not_possible_for_th
 a merge or an added person would put someone else on the line. Whoever acts for a colleague puts
 themselves on the colleague's call only with the right to listen in on it (`call.listen` in the
 colleague's department, or as a supervisor of the queue the call came through): adding their own
-extension or their mobile number, or merging the call with one they are on, answers 403 without it.
+extension, their mobile or their direct number, or merging the call with one they are on, answers 403 without it.
 The live board's
 `control_extension_ids` names the extensions a person may act for on each call. A call the person
 cannot see (not their own, no `call.view` in its department) answers 404. Every change writes an audit entry:

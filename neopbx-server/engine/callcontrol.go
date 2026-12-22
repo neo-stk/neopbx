@@ -39,7 +39,7 @@ func ForAnother() ControlOption { return func(r *controlRule) { r.another = true
 
 // NotListening says that whoever acts for the extension may not listen in on
 // its call. They then cannot put themselves on it, by adding their own
-// extension or mobile number or by merging it with a call they are on:
+// extension, mobile number or direct number, or by merging it with a call they are on:
 // ErrMayNotListen.
 func NotListening(extensionID, mobile string) ControlOption {
 	return func(r *controlRule) { r.asker, r.askerMobile = extensionID, mobile }
@@ -50,7 +50,11 @@ func (r controlRule) isAsker(routing *Routing, d Decision) bool {
 	switch {
 	case d.Kind == DecideInternal:
 		return r.asker != "" && d.Destination.Extension.ID == r.asker
-	case d.Kind != DecideOutbound || r.askerMobile == "" || routing == nil || routing.Plan == nil:
+	case d.Kind != DecideOutbound || r.asker == "" || routing == nil || routing.Plan == nil:
+		return false
+	case routing.DIDs[d.Number].Destination == Ref{Kind: DestinationExtension, ID: r.asker}:
+		return true
+	case r.askerMobile == "":
 		return false
 	}
 	mobile, err := routing.Plan.Dialled(r.askerMobile, routing.AreaCode)

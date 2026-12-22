@@ -396,7 +396,7 @@ func TestAnEmergencyCallBelongsToItsParties(t *testing.T) {
 }
 
 // Carol acts for bob and may not listen in on his call: she cannot put
-// herself on it, by her extension, her mobile number however it is written,
+// herself on it, by her extension, her mobile or direct number however it is written,
 // or a call of her own she merges with it. Others she adds (#2671).
 func TestWhoMayNotListenInCannotJoinAColleaguesCall(t *testing.T) {
 	ctx := context.Background()
@@ -425,10 +425,15 @@ func TestWhoMayNotListenInCannotJoinAColleaguesCall(t *testing.T) {
 	s.settle()
 	s.assertClean()
 
-	h := newRoutingHarness(t)
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.DIDs["+493023125003"] = DID{Number: "+493023125003", TrunkID: "1", Destination: Ref{Kind: DestinationExtension, ID: "carol"}}
+	})
 	h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
 	h.a1.Dial("202")
 	h.advance(time.Second)
+	if err := h.eng.AddParty(ctx, "c1", "bob", "030 23125003", ForAnother(), NotListening("carol", "")); !errors.Is(err, ErrMayNotListen) {
+		t.Errorf("carol adds her direct number: %v", err)
+	}
 	mobile := []ControlOption{ForAnother(), NotListening("carol", "030 23125-099")}
 	if err := h.eng.AddParty(ctx, "c1", "bob", "+493023125099", mobile...); !errors.Is(err, ErrMayNotListen) || len(h.carrierA.Dials()) != 0 {
 		t.Errorf("carol adds her mobile: %v", err)
