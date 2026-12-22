@@ -26382,7 +26382,7 @@
           "calls"
         ],
         "summary": "Add a person or an outside number to a call",
-        "description": "Rings the number and joins it to the answered call of two once it answers; the two go on talking meanwhile. The number is dialled with the extension's rights and call limits. A person's devices ring as their status says and for the transfer ring time; their forwarding and voicemail take no part. The call's `adding` says who rings, and for ten seconds why nobody joined. 409 `call_has_three_parties`, `party_being_added`, `number_not_addable` (a menu, a queue, someone in the call), `emergency_not_addable`, `person_not_reachable`, `transfer_refused`.",
+        "description": "Rings the number and joins it to the answered call of two once it answers; the two go on talking meanwhile. The number is dialled with the extension's rights and call limits. A person's devices ring as their status says and for the transfer ring time; their forwarding and voicemail take no part. The call's `adding` says who rings, and for ten seconds why nobody joined. 409 `call_has_three_parties`, `party_being_added`, `number_not_addable` (a menu, a queue, someone in the call), `emergency_not_addable`, `person_not_reachable`, `transfer_refused`. Whoever acts for another extension adds themselves (their extension or mobile number) only with the right to listen in on the call (`call.listen`), else 403.",
         "security": [
           {
             "session": []

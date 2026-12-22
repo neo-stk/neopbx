@@ -394,6 +394,52 @@ func TestAnEmergencyCallBelongsToItsParties(t *testing.T) {
 	h.assertClean()
 }
 
+// Carol acts for bob and may not listen in on his call: she cannot put
+// herself on it, by her extension, her mobile number however it is written,
+// or a call of her own she merges with it. Others she adds (#2671).
+func TestWhoMayNotListenInCannotJoinAColleaguesCall(t *testing.T) {
+	ctx := context.Background()
+	s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: time.Second})
+	s.talking()
+	carol := []ControlOption{ForAnother(), NotListening("carol", "")}
+	if err := s.eng.AddParty(ctx, "c1", "bob", "203", carol...); !errors.Is(err, ErrMayNotListen) {
+		t.Errorf("carol adds herself: %v", err)
+	}
+	s.b1.Hold()
+	s.c1.Dial("202")
+	s.advance(2 * time.Second)
+	for _, calls := range [][2]string{{"c1", "c2"}, {"c2", "c1"}} {
+		if err := s.eng.Merge(ctx, calls[0], calls[1], "bob", carol...); !errors.Is(err, ErrMayNotListen) {
+			t.Errorf("carol merges %s with %s: %v", calls[0], calls[1], err)
+		}
+	}
+	if s.c1.TalksTo(s.a1) {
+		t.Error("carol is on alice's call")
+	}
+	if err := s.eng.Merge(ctx, "c1", "c2", "bob"); err != nil {
+		t.Errorf("bob merges them himself: %v", err)
+	}
+	s.a1.HangUp()
+	s.b1.HangUp()
+	s.settle()
+	s.assertClean()
+
+	h := newRoutingHarness(t)
+	h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("202")
+	h.advance(time.Second)
+	mobile := []ControlOption{ForAnother(), NotListening("carol", "030 23125-099")}
+	if err := h.eng.AddParty(ctx, "c1", "bob", "+493023125099", mobile...); !errors.Is(err, ErrMayNotListen) || len(h.carrierA.Dials()) != 0 {
+		t.Errorf("carol adds her mobile: %v", err)
+	}
+	if err := h.eng.AddParty(ctx, "c1", "bob", "03023125098", mobile...); err != nil {
+		t.Errorf("carol adds someone else: %v", err)
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
 // Whoever may act for bob puts nobody on his call to a help line, and
 // themselves neither (decision P86). Ending it stays possible.
 func TestNobodyIsPutOnACallToAHelpLineBySomeoneElse(t *testing.T) {

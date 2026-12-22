@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 )
 
 // The call control requests of the API: hold, resume, transfer, join and
@@ -17,7 +18,16 @@ var ErrEmergencyCall = errors.New("engine: not possible for an emergency call")
 // ControlOption says more about who asks for a call control request.
 type ControlOption func(*controlRule)
 
-type controlRule struct{ another bool }
+type controlRule struct {
+	another bool
+	// asker is the extension of whoever asks and askerMobile their mobile
+	// number, set when they may not listen in on the call (NotListening).
+	asker, askerMobile string
+}
+
+// ErrMayNotListen refuses to put someone on a colleague's call who may not
+// listen in on it (#2671).
+var ErrMayNotListen = errors.New("engine: whoever asks may not listen in on this call")
 
 // ForAnother says that the request comes from someone who acts for the
 // extension, not from its own person. An emergency call refuses it with
@@ -26,6 +36,26 @@ type controlRule struct{ another bool }
 // ErrNotPossibleForThisCall, except to end it: a transfer or a merge would
 // put someone else on the line, who may not listen in either (decision P86).
 func ForAnother() ControlOption { return func(r *controlRule) { r.another = true } }
+
+// NotListening says that whoever acts for the extension may not listen in on
+// its call. They then cannot put themselves on it, by adding their own
+// extension or mobile number or by merging it with a call they are on:
+// ErrMayNotListen.
+func NotListening(extensionID, mobile string) ControlOption {
+	return func(r *controlRule) { r.asker, r.askerMobile = extensionID, mobile }
+}
+
+// isAsker reports whether adding d would put whoever asks on the call.
+func (r controlRule) isAsker(routing *Routing, d Decision) bool {
+	switch {
+	case d.Kind == DecideInternal:
+		return r.asker != "" && d.Destination.Extension.ID == r.asker
+	case d.Kind != DecideOutbound || r.askerMobile == "" || routing == nil || routing.Plan == nil:
+		return false
+	}
+	mobile, err := routing.Plan.Dialled(r.askerMobile, routing.AreaCode)
+	return err == nil && mobile == d.Number
+}
 
 func controlRuleOf(opts []ControlOption) controlRule {
 	var r controlRule
@@ -93,6 +123,12 @@ func (e *Engine) Merge(ctx context.Context, callID, otherID, extensionID string,
 		y, err := e.partyLeg(otherID, extensionID)
 		if err != nil {
 			return err
+		}
+		if asker := controlRuleOf(opts).asker; asker != "" {
+			on := func(p *Leg) bool { return !p.Gone && p.Device.ExtensionID == asker }
+			if slices.ContainsFunc(c.parties, on) || slices.ContainsFunc(y.call.parties, on) {
+				return ErrMayNotListen
+			}
 		}
 		return e.join(l, y, false, true)
 	}, opts...)

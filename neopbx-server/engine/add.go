@@ -96,8 +96,8 @@ type adding struct {
 // answers. It returns once the number rings; Call.adding and the live call
 // say how it goes on.
 func (e *Engine) AddParty(ctx context.Context, callID, extensionID, number string, opts ...ControlOption) error {
-	another := controlRuleOf(opts).another
-	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.addParty(l, number, another) }, opts...)
+	rule := controlRuleOf(opts)
+	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.addParty(l, number, rule) }, opts...)
 }
 
 // CancelAdd stops ringing the party AddParty rings.
@@ -114,7 +114,7 @@ func (e *Engine) CancelAdd(ctx context.Context, callID, extensionID string, opts
 	}, opts...)
 }
 
-func (c *Call) addParty(x *Leg, number string, another bool) error {
+func (c *Call) addParty(x *Leg, number string, rule controlRule) error {
 	if err := c.mayControl(x); err != nil {
 		return err
 	}
@@ -149,12 +149,15 @@ func (c *Call) addParty(x *Leg, number string, another bool) error {
 	// A person who adds someone themselves places the call: it follows
 	// their setting for the number on outside calls (P161 (1))
 	decideFn := DecideOwn
-	if another {
+	if rule.another {
 		decideFn = Decide
 	}
 	d, err := decideFn(ctx, c.Directory(), routing, u, x.Device, number, false)
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrTransferRefused, err)
+	}
+	if rule.isAsker(routing, d) {
+		return ErrMayNotListen
 	}
 	a := &adding{by: x, d: d, wasFor: c.rec.OutsideFor, wasNumber: c.rec.OutsideNumber, wasLimit: c.limitFor}
 	timeout := c.e.cfg.OutboundRingTimeout
