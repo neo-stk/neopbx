@@ -710,33 +710,82 @@ func renderTrunks(cfg Config) *confWriter {
 			}
 		}
 
-		w.section(name)
-		w.set("type", "identify")
-		w.set("endpoint", name)
-		w.set("match", t.Host)
-		seen := map[string]bool{t.Host: true}
-		var extra []string
-		matches := t.Match
-		if t.Second != nil {
-			// The second server's calls are the line's, also before any
-			// failover: providers send from either (#213)
-			matches = append([]string{t.Second.Host}, matches...)
-		}
-		for _, m := range matches {
-			if p, err := netip.ParsePrefix(m); err == nil {
-				m = p.Masked().String()
+		for i, matches := range trunkSources(cfg.System, t) {
+			section := name
+			if i > 0 {
+				section = fmt.Sprintf("%s-match%d", name, i+1)
 			}
-			if !seen[m] {
-				seen[m] = true
-				extra = append(extra, m)
+			w.section(section)
+			w.set("type", "identify")
+			w.set("endpoint", name)
+			for _, m := range matches {
+				w.set("match", m)
 			}
-		}
-		sort.Strings(extra)
-		for _, m := range extra {
-			w.set("match", m)
 		}
 	}
 	return w
+}
+
+// trunkSources are the addresses, networks and host names a trunk's calls
+// come from, one group per identify object: the host, the outbound proxy,
+// the same of the second server, whose calls are the line's also before
+// any failover, since providers send from either (#213), and the match
+// entries. Every host name is an object of its own, since Asterisk drops a
+// whole object when one name in it has no DNS records (#2656).
+func trunkSources(s System, t Trunk) [][]string {
+	servers := []string{t.Host}
+	if proxySource(s, t.OutboundProxy) {
+		servers = append(servers, t.OutboundProxy)
+	}
+	if t.Second != nil {
+		servers = append(servers, t.Second.Host)
+		if proxySource(s, t.Second.OutboundProxy) {
+			servers = append(servers, t.Second.OutboundProxy)
+		}
+	}
+	seen := map[string]bool{}
+	var rest []string
+	for i, m := range append(servers, t.Match...) {
+		if p, err := netip.ParsePrefix(m); err == nil {
+			m = p.Masked().String()
+		}
+		if m == "" || seen[m] || slices.Contains(t.NoSource, m) {
+			continue
+		}
+		seen[m] = true
+		if i > 0 {
+			rest = append(rest, m)
+		}
+	}
+	sort.Strings(rest)
+	if seen[t.Host] {
+		rest = append([]string{t.Host}, rest...)
+	}
+	var out [][]string
+	addresses := -1
+	for _, m := range rest {
+		_, notAddr := netip.ParseAddr(m)
+		_, notNet := netip.ParsePrefix(m)
+		switch {
+		case notAddr != nil && notNet != nil:
+			out = append(out, []string{m})
+		case addresses < 0:
+			addresses = len(out)
+			out = append(out, []string{m})
+		default:
+			out[addresses] = append(out[addresses], m)
+		}
+	}
+	return out
+}
+
+// proxySource reports whether calls may come from an outbound proxy: not
+// from one on this server itself, whose address other requests have too
+// (trunkSource). Such a proxy still takes the line's requests.
+func proxySource(s System, proxy string) bool {
+	var c checker
+	c.trunkSource("", proxy, s.HTTP)
+	return proxy != "" && len(c.errs) == 0
 }
 
 // secondSinceComment starts the comment over a second registration that

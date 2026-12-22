@@ -63,6 +63,53 @@ func TestTheTalkWithTheEmergencyServiceCountsTowardNoDailyMinutes(t *testing.T) 
 	})
 }
 
+// A number added or merged into a call uses up the minutes of whoever it
+// counts for, once: until the journal is read again by what the engine said
+// of its end, afterwards by its leg (#2669).
+func TestAnAddedOutsideNumberUsesUpItsOwnMinutes(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		clk := newClock()
+		now := clk.Now()
+		start := now.Add(-time.Hour)
+		g := NewCallLimits(db, clk.Now, nil)
+		if err := g.Refresh(ctx); err != nil {
+			t.Fatal(err)
+		}
+		rec := engine.CallRecord{ID: "c1", Direction: engine.DirectionOutbound, TrunkID: "1",
+			StartedAt: start, AnsweredAt: start, EndedAt: start.Add(12 * time.Minute),
+			Outcome: engine.OutcomeAnswered, EndedBy: engine.EndedByCaller, Cause: asterisk.CauseNormal,
+			From: engine.Party{ExtensionID: "lena"}, To: engine.Party{Number: "+493023125010", TrunkID: "1"},
+			OutsideFor: "lena", OutsideNumber: "+493023125010",
+			Legs: []engine.LegRecord{{Channel: "a", ExtensionID: "lena", StartedAt: start}, {Channel: "b", TrunkID: "1", StartedAt: start},
+				{Channel: "c", TrunkID: "1", StartedAt: start.Add(time.Minute), AnsweredAt: start.Add(2 * time.Minute), EndedAt: start.Add(9 * time.Minute),
+					OutsideFor: "tom", OutsideNumber: "+491713920000", OutsideTime: 7 * time.Minute}}}
+		g.OutsideEnded(engine.OutsideLegID("c1", 2), "tom", engine.LiveOutside{Number: "+491713920000", StartedAt: start, Talk: 7 * time.Minute})
+		g.OutsideEnded("c1", "lena", engine.LiveOutside{Number: "+493023125010", StartedAt: start, Talk: 12 * time.Minute})
+		check := func(when string) {
+			t.Helper()
+			tom, lena := g.Used("tom"), g.Used("lena")
+			if tom[ClassMobile] != 7 || tom[ClassNational] != 0 || lena[ClassNational] != 12 || lena[ClassMobile] != 0 {
+				t.Errorf("%s: tom used %v, lena %v", when, tom, lena)
+			}
+		}
+		check("before the journal is read")
+		if err := db.InTx(ctx, func(tx *store.Tx) error { return calling.WriteCalls(ctx, tx, []engine.CallRecord{rec}) }); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.Refresh(ctx); err != nil {
+			t.Fatal(err)
+		}
+		check("from the journal")
+		// A restarted server knows it from the journal alone
+		g = NewCallLimits(db, clk.Now, nil)
+		if err := g.Refresh(ctx); err != nil {
+			t.Fatal(err)
+		}
+		check("after a restart")
+	})
+}
+
 // A call that is still up counts its talk so far against the minutes of
 // the day of its class (#407): Lena's 2 journal minutes and a live call of
 // 3 minutes to a mobile spend her 5; a live call to a national number,
