@@ -200,6 +200,12 @@
         "system": false
        },
        {
+        "about": "Set up door stations: the code, the camera and who may open the door.",
+        "name": "door.edit",
+        "section": "extensions",
+        "system": false
+       },
+       {
         "about": "See phones and other devices.",
         "name": "device.view",
         "section": "phones",

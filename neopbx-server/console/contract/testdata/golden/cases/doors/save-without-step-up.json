@@ -41,7 +41,9 @@
   {
    "roles": [
     "user",
-    "receptionist"
+    "receptionist",
+    "group_admin",
+    "manager"
    ],
    "status": 403,
    "headers": {
@@ -64,15 +66,13 @@
     "kind": "json",
     "json": {
      "code": "permission_denied",
-     "error": "You do not have the permission extension.edit.",
+     "error": "You do not have the permission door.edit.",
      "success": false
     }
    }
   },
   {
    "roles": [
-    "group_admin",
-    "manager",
     "system_admin"
    ],
    "status": 403,

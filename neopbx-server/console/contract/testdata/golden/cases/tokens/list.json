@@ -668,7 +668,7 @@
         "last_used_ip": "<client-ip>",
         "name": "Door script",
         "permissions": [
-         "extension.edit",
+         "door.edit",
          "extension.view"
         ],
         "purpose": "",
