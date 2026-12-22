@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -36,6 +37,7 @@ import (
 type Presence struct {
 	source PresenceSource
 	port   func() asterisk.Port
+	memory PresenceMemory // nil forgets with the process
 	now    func() time.Time
 
 	kick  chan struct{}
@@ -64,6 +66,8 @@ type Presence struct {
 	sent map[string]map[string]string
 	got  map[string]map[string]heard
 	full time.Time
+	// saved is what memory holds; nil until it was read.
+	saved map[string]int64
 	// stamp is the time in the last text sent, in milliseconds.
 	stamp int64
 }
@@ -79,6 +83,8 @@ type heard struct {
 type stamps struct {
 	newest int64
 	seen   map[int64]bool
+	// before is the newest time a former run of the server took.
+	before int64
 }
 
 // fresh reports whether a text with this time is no copy, and keeps the
@@ -86,7 +92,7 @@ type stamps struct {
 // why one a little older than the newest still counts once.
 func (s *stamps) fresh(stamp int64) bool {
 	oldest := max(s.newest, stamp) - presenceLate.Milliseconds()
-	if stamp <= oldest || s.seen[stamp] {
+	if stamp <= oldest || stamp <= s.before || s.seen[stamp] {
 		return false
 	}
 	s.newest = max(s.newest, stamp)
@@ -158,6 +164,44 @@ type Sharing struct {
 	MultiCompany bool
 }
 
+// PresenceMemory keeps the time in the newest text taken over each bridge,
+// by trunk id in milliseconds, so a copy of one does not count after a
+// restart of the server either (#2726).
+type PresenceMemory interface {
+	Load(ctx context.Context) (map[string]int64, error)
+	Save(ctx context.Context, newest map[string]int64) error
+}
+
+// keyPresenceHeard is the server_config key of PresenceMemory's times, a
+// JSON object.
+const keyPresenceHeard = "bridges.presence_heard"
+
+type storeMemory struct{ db *store.DB }
+
+// MemoryInStore keeps them in the store.
+func MemoryInStore(db *store.DB) PresenceMemory { return storeMemory{db} }
+
+func (m storeMemory) Load(ctx context.Context) (map[string]int64, error) {
+	out := map[string]int64{}
+	v, ok, err := m.db.GetConfig(ctx, keyPresenceHeard)
+	if err != nil || !ok {
+		return out, err
+	}
+	if err := json.Unmarshal([]byte(v), &out); err != nil {
+		logging.Logf("bridges", "WARN: the setting %s does not read and starts again: %v", keyPresenceHeard, err)
+		return map[string]int64{}, nil
+	}
+	return out, nil
+}
+
+func (m storeMemory) Save(ctx context.Context, newest map[string]int64) error {
+	v, err := json.Marshal(newest)
+	if err != nil {
+		return err
+	}
+	return m.db.SetConfig(ctx, keyPresenceHeard, string(v))
+}
+
 // PresenceSource reads the bridges.
 type PresenceSource func(ctx context.Context) (Sharing, error)
 
@@ -226,8 +270,8 @@ func (p *Presence) proven(b Bridge, body string) (lines string, stamp int64, why
 
 // NewPresence returns the service; port answers nil while Asterisk is not
 // connected.
-func NewPresence(source PresenceSource, port func() asterisk.Port) *Presence {
-	return &Presence{source: source, port: port, now: time.Now, kick: make(chan struct{}, 1), inbox: make(chan told, 64),
+func NewPresence(source PresenceSource, port func() asterisk.Port, memory PresenceMemory) *Presence {
+	return &Presence{source: source, port: port, memory: memory, now: time.Now, kick: make(chan struct{}, 1), inbox: make(chan told, 64),
 		reload: true, resync: true, heard: map[string]*stamps{}, warned: map[string]time.Time{}, down: map[string]bool{}, budgets: map[string]*budget{}, sent: map[string]map[string]string{}, got: map[string]map[string]heard{}}
 }
 
@@ -339,7 +383,7 @@ func (p *Presence) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case m := <-p.inbox:
-			p.take(ctx, m)
+			p.takeAll(ctx, m)
 			continue
 		case <-p.kick:
 			// One round for changes that come together
@@ -426,9 +470,22 @@ func (p *Presence) read(ctx context.Context) bool {
 	for _, b := range sharing.Bridges {
 		bridges[b.TrunkID()] = b
 	}
+	var before map[string]int64
+	if p.saved == nil && p.memory != nil {
+		if before, err = p.memory.Load(ctx); err != nil {
+			logging.Logf("bridges", "WARN: what came over the bridges before could not be read; no states are shared until it can: %v", err)
+			return false
+		}
+	}
 	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.saved == nil {
+		p.saved = map[string]int64{}
+		for id, stamp := range before {
+			p.saved[id], p.heard[id] = stamp, &stamps{seen: map[int64]bool{}, before: stamp}
+		}
+	}
 	p.bridges, p.sharing = bridges, sharing
-	p.mu.Unlock()
 	return true
 }
 
@@ -515,6 +572,54 @@ func (p *Presence) send(ctx context.Context, port asterisk.MessageSender, b Brid
 		lines = lines[n:]
 	}
 	return nil
+}
+
+// takeAll takes a text and those that wait behind it, once their times are
+// kept: a text whose time cannot be kept could count again after a restart.
+func (p *Presence) takeAll(ctx context.Context, first told) {
+	texts := []told{first}
+	for len(texts) < cap(p.inbox) {
+		select {
+		case m := <-p.inbox:
+			texts = append(texts, m)
+			continue
+		default:
+		}
+		break
+	}
+	if !p.keep(ctx, texts) {
+		return
+	}
+	for _, m := range texts {
+		p.take(ctx, m)
+	}
+}
+
+// keep saves the newest time of each bridge when these texts bring one.
+func (p *Presence) keep(ctx context.Context, texts []told) bool {
+	if p.memory == nil {
+		return true
+	}
+	p.mu.Lock()
+	bridges := p.bridges
+	p.mu.Unlock()
+	newest := maps.Clone(p.saved)
+	maps.DeleteFunc(newest, func(id string, _ int64) bool { _, ok := bridges[id]; return !ok })
+	for _, m := range texts {
+		id := trunkOf(m.endpoint)
+		newest[id] = max(newest[id], m.stamp)
+	}
+	if maps.Equal(newest, p.saved) {
+		return true
+	}
+	if err := p.memory.Save(ctx, newest); err != nil {
+		if ctx.Err() == nil {
+			logging.Logf("bridges", "WARN: states of extensions that came over a bridge are dropped, their time could not be saved: %v", err)
+		}
+		return false
+	}
+	p.saved = newest
+	return true
 }
 
 // take sets the states a text carries, except where a later text said

@@ -62,7 +62,7 @@ func newLampServer(t *testing.T, b bridges.Bridge, exts []calls.Extension) *lamp
 		b := *l.bridge.Load()
 		return bridges.Sharing{Bridges: []bridges.Bridge{b}, ServerID: string(b.Mode),
 			Passwords: map[string]string{b.TrunkID(): bridgePassword}}, nil
-	}, l.Port)
+	}, l.Port, bridges.MemoryInStore(db))
 	l.pres.OnEntries(l.share.SetEntries)
 	return l
 }

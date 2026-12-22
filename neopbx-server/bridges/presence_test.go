@@ -2,6 +2,7 @@ package bridges
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 )
@@ -83,7 +85,7 @@ func newSide(t *testing.T, list ...Bridge) *side {
 	}
 	s.p = NewPresence(func(context.Context) (Sharing, error) {
 		return Sharing{Bridges: list, Passwords: secrets, ServerID: "here"}, nil
-	}, func() asterisk.Port { return s.ast })
+	}, func() asterisk.Port { return s.ast }, nil)
 	s.p.now = func() time.Time { return s.now }
 	return s
 }
@@ -117,7 +119,7 @@ func (s *side) hear(endpoint, body string) {
 	for {
 		select {
 		case m := <-s.p.inbox:
-			s.p.take(context.Background(), m)
+			s.p.takeAll(context.Background(), m)
 		default:
 			return
 		}
@@ -340,5 +342,50 @@ func TestAStateNeedsTheBridgesPassword(t *testing.T) {
 	s.hear("trk-b1", sign("", "there", s.now.UnixMilli(), "201 busy"))
 	if got := s.messages(t); len(got) != 0 || len(s.states(t)) != 1 {
 		t.Errorf("without a password: sent %q, states %v", got, s.states(t))
+	}
+}
+
+// brokenMemory saves nothing.
+type brokenMemory struct{ PresenceMemory }
+
+func (brokenMemory) Save(context.Context, map[string]int64) error { return errors.New("disk full") }
+
+// A text counts once across a restart of the server too (#2726): the one
+// that came before does not count again, a new one does, also when the
+// other server's clock is behind.
+func TestACopyOfAStateDoesNotCountAfterARestart(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.SQLite(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const password = "password of b1"
+	busy := func(s *side) bool { return s.ast.DeviceState("bridge-b1-201") == asterisk.DeviceInUse }
+	start := func(memory PresenceMemory) *side {
+		s := newSide(t, Bridge{ID: 1, Enabled: true})
+		s.p.memory = memory
+		s.p.round(ctx)
+		return s
+	}
+	s := start(MemoryInStore(db))
+	at := s.now.Add(-4 * time.Minute).UnixMilli()
+	text := sign(password, "there", at, "201 busy")
+	if s.hear("trk-b1", text); !busy(s) {
+		t.Fatal("the text does not count at all")
+	}
+	s.hear("trk-b1", sign(password, "there", at+1, "201 free"))
+
+	s = start(MemoryInStore(db))
+	if s.hear("trk-b1", text); busy(s) {
+		t.Error("the old text counts again after the restart")
+	}
+	next := sign(password, "there", at+2, "201 busy")
+	s.p.memory = brokenMemory{s.p.memory}
+	if s.hear("trk-b1", next); busy(s) {
+		t.Error("a text counts whose time was not saved")
+	}
+	s = start(MemoryInStore(db))
+	if s.hear("trk-b1", next); !busy(s) {
+		t.Error("a new text does not count after the restart")
 	}
 }
