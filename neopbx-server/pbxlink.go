@@ -194,6 +194,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		RecordedName:    vm.RecordedName,
 		HolidayPrompt:   calls.Schedules().HolidayPrompt,
 		DefaultLanguage: menus.DepartmentLanguage,
+
+		NameSearchesPerDay: calls.Features().DialByNamePerDay,
 	})
 	// Call flows are a destination kind of their own (docs/call-flows.md).
 	if flows != nil {
@@ -235,7 +237,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	calls.OnChange(routing.Reload)
 	// The states of extensions the bridges share (#445)
 	var svc *pbx.Service
-	shared := bridges.NewPresence(bridges.PresenceFromStore(db), func() asterisk.Port {
+	shared := bridges.NewPresence(bridges.PresenceFromStore(db, calls), func() asterisk.Port {
 		if svc == nil {
 			return nil
 		}

@@ -2,6 +2,9 @@ package bridges
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"slices"
 	"strconv"
@@ -24,6 +27,11 @@ import (
 // sends makes this one work. The receiving server sets a device state per
 // number, which the hints of its phones' keys follow
 // (astconf.BridgeHint).
+//
+// Every text proves that it comes from the other server: it carries that
+// server's id, the time and an HMAC made with the bridge's password
+// (sign), whatever the bridge's mode and transport, because in two of the
+// three modes Asterisk knows the other side by its address only (#2716).
 type Presence struct {
 	source PresenceSource
 	port   func() asterisk.Port
@@ -36,9 +44,14 @@ type Presence struct {
 	entries []presence.Entry
 	known   bool
 	bridges map[string]Bridge // by trunk id
-	multi   bool
-	reload  bool
-	resync  bool
+	sharing Sharing
+	// heardAt is the time in the newest text of each bridge: an older one
+	// is a copy.
+	heardAt map[string]int64
+	// told is when the log last said why a bridge's texts do not count.
+	told   map[string]time.Time
+	reload bool
+	resync bool
 	// back is set when a bridge's line came or went: everything goes out
 	// again, but not more often than presencePause.
 	back bool
@@ -50,6 +63,8 @@ type Presence struct {
 	sent map[string]map[string]string
 	got  map[string]map[string]heard
 	full time.Time
+	// stamp is the time in the last text sent, in milliseconds.
+	stamp int64
 }
 
 type heard struct {
@@ -72,7 +87,11 @@ const (
 	presenceExpiry = 3 * presenceEvery
 	// maxPresenceBody is the longest text sent; Asterisk takes 1024 bytes.
 	maxPresenceBody = 900
-	presenceHeader  = "neopbx-presence 1\n"
+	presenceHeader  = "neopbx-presence 2 "
+	// maxPresenceHead is the longest first line of a text.
+	maxPresenceHead = 110
+	// presenceSkew is how far the clocks of two servers may differ.
+	presenceSkew = 5 * time.Minute
 )
 
 // The states as they go across. gone takes a number back.
@@ -94,27 +113,86 @@ type budget struct {
 	told time.Time
 }
 
-// PresenceSource reads every bridge and whether the server is in
-// multi-company mode.
-type PresenceSource func(ctx context.Context) (bridges []Bridge, multiCompany bool, err error)
+// Sharing is what Presence works with.
+type Sharing struct {
+	Bridges []Bridge
+	// Passwords are the bridges' passwords by trunk id. One without shares
+	// and takes nothing.
+	Passwords map[string]string
+	// ServerID is this server's id.
+	ServerID     string
+	MultiCompany bool
+}
+
+// PresenceSource reads the bridges.
+type PresenceSource func(ctx context.Context) (Sharing, error)
 
 // PresenceFromStore reads them from the store.
-func PresenceFromStore(db *store.DB) PresenceSource {
-	return func(ctx context.Context) ([]Bridge, bool, error) {
-		list, _, err := List(ctx, db, 1000000, 0)
-		if err != nil {
-			return nil, false, err
+func PresenceFromStore(db *store.DB, s Sealer) PresenceSource {
+	return func(ctx context.Context) (out Sharing, err error) {
+		if out.Bridges, _, err = List(ctx, db, 1000000, 0); err != nil {
+			return out, err
 		}
-		multi, err := access.MultiCompany(ctx, db)
-		return list, multi, err
+		if out.ServerID, err = ServerID(ctx, db); err != nil {
+			return out, err
+		}
+		out.Passwords = map[string]string{}
+		for _, b := range out.Bridges {
+			// One that does not open is left out of Asterisk too (Part)
+			if password, err := Password(s, b); err == nil && password != "" {
+				out.Passwords[b.TrunkID()] = password
+			}
+		}
+		out.MultiCompany, err = access.MultiCompany(ctx, db)
+		return out, err
 	}
+}
+
+// sign is the text that carries lines: the header with the sender's id, the
+// time in milliseconds and the proof, then the lines.
+func sign(password, serverID string, stamp int64, lines string) string {
+	head := presenceHeader + serverID + " " + strconv.FormatInt(stamp, 10)
+	mac := hmac.New(sha256.New, []byte(password))
+	mac.Write([]byte(head + "\n" + lines))
+	return head + " " + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)) + "\n" + lines
+}
+
+// proven answers the lines of a text the other server of the bridge made,
+// and why it does not count otherwise. p.mu is held.
+func (p *Presence) proven(b Bridge, body string) (lines, why string) {
+	head, lines, _ := strings.Cut(body, "\n")
+	parts := strings.Split(strings.TrimPrefix(head, presenceHeader), " ")
+	id := b.TrunkID()
+	password := p.sharing.Passwords[id]
+	if password == "" {
+		return "", "it was made before its pairing code carried a password; pair the two servers again"
+	}
+	if len(parts) != 3 {
+		return "", "they are not in the known form"
+	}
+	stamp, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil || !hmac.Equal([]byte(sign(password, parts[0], stamp, lines)), []byte(body)) {
+		return "", "they are not made with the password of this bridge; pair the two servers again"
+	}
+	// This server's own text, sent back, and one of a third server
+	if parts[0] == p.sharing.ServerID || b.PeerServerID != "" && parts[0] != b.PeerServerID {
+		return "", "they are not from the server this bridge was paired with"
+	}
+	if d := p.now().Sub(time.UnixMilli(stamp)); d > presenceSkew || d < -presenceSkew {
+		return "", "the clocks of the two servers differ by more than five minutes"
+	}
+	if stamp <= p.heardAt[id] {
+		return "", "they are older than one that came before"
+	}
+	p.heardAt[id] = stamp
+	return lines, ""
 }
 
 // NewPresence returns the service; port answers nil while Asterisk is not
 // connected.
 func NewPresence(source PresenceSource, port func() asterisk.Port) *Presence {
 	return &Presence{source: source, port: port, now: time.Now, kick: make(chan struct{}, 1), inbox: make(chan asterisk.TextMessage, 64),
-		reload: true, resync: true, down: map[string]bool{}, budgets: map[string]*budget{}, sent: map[string]map[string]string{}, got: map[string]map[string]heard{}}
+		reload: true, resync: true, heardAt: map[string]int64{}, told: map[string]time.Time{}, down: map[string]bool{}, budgets: map[string]*budget{}, sent: map[string]map[string]string{}, got: map[string]map[string]heard{}}
 }
 
 func (p *Presence) poke() {
@@ -162,9 +240,11 @@ func (p *Presence) Observe(ev asterisk.Event) {
 			p.poke()
 		}
 	case asterisk.TextMessage:
-		if !p.admit(ev) {
+		lines, ok := p.admit(ev)
+		if !ok {
 			return
 		}
+		ev.Body = lines
 		select {
 		case p.inbox <- ev:
 		default:
@@ -176,33 +256,43 @@ func trunkOf(endpoint string) string {
 	return strings.TrimPrefix(endpoint, astconf.TrunkEndpoint(""))
 }
 
-// admit says whether a text comes from a bridge and is within its budget.
-func (p *Presence) admit(m asterisk.TextMessage) bool {
-	if !strings.HasPrefix(m.Body, presenceHeader) || len(m.Body) > maxPresenceBody+len(presenceHeader) {
-		return false
+// admit answers the lines of a text the other server of a bridge made, when
+// it is within the bridge's budget.
+func (p *Presence) admit(m asterisk.TextMessage) (string, bool) {
+	if !strings.HasPrefix(m.Body, presenceHeader) || len(m.Body) > maxPresenceBody+maxPresenceHead {
+		return "", false
 	}
 	id := trunkOf(m.Endpoint)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if b, ok := p.bridges[id]; !ok || !b.Enabled || astconf.TrunkEndpoint(id) != m.Endpoint {
-		return false
+	bridge, ok := p.bridges[id]
+	if !ok || !bridge.Enabled || astconf.TrunkEndpoint(id) != m.Endpoint {
+		return "", false
 	}
 	now := p.now()
+	lines, why := p.proven(bridge, m.Body)
+	if why != "" {
+		if now.Sub(p.told[id]) > time.Minute {
+			p.told[id] = now
+			logging.Logf("bridges", "WARN: states of extensions that came over %s are dropped: %s", bridge, why)
+		}
+		return "", false
+	}
 	b := p.budgets[id]
 	if b == nil {
 		b = &budget{left: presenceBurst, at: now}
 		p.budgets[id] = b
 	}
 	b.left, b.at = min(presenceBurst, b.left+now.Sub(b.at).Seconds()*presenceRate), now
-	if cost := float64(strings.Count(m.Body, "\n") + 1); b.left >= cost {
+	if cost := float64(strings.Count(lines, "\n") + 1); b.left >= cost {
 		b.left -= cost
-		return true
+		return lines, true
 	}
 	if now.Sub(b.told) > time.Minute {
 		b.told = now
 		logging.Logf("bridges", "WARN: bridge %s sends more states of its extensions than it may; the rest is dropped", id)
 	}
-	return false
+	return "", false
 }
 
 // Run sends and takes states until ctx ends.
@@ -250,7 +340,7 @@ func (p *Presence) round(ctx context.Context) {
 	p.down = map[string]bool{}
 	resync := p.resync
 	p.resync = false
-	entries, known, bridges, multi := p.entries, p.known, p.bridges, p.multi
+	entries, known, bridges, sharing := p.entries, p.known, p.bridges, p.sharing
 	full := known && read && (resync || now.Sub(p.full) >= presenceEvery || p.back && now.Sub(p.full) >= presencePause)
 	if full {
 		p.full, p.back = now, false
@@ -271,12 +361,16 @@ func (p *Presence) round(ctx context.Context) {
 		}
 	}
 	for id, b := range bridges {
-		want := shared(b, multi, entries)
+		password := sharing.Passwords[id]
+		if password == "" {
+			continue // the other side takes no text without a proof
+		}
+		want := shared(b, sharing.MultiCompany, entries)
 		lines := changes(p.sent[id], want, full)
 		if len(lines) == 0 {
 			continue
 		}
-		if err := send(ctx, sender, b, lines); err != nil {
+		if err := p.send(ctx, sender, b, password, sharing.ServerID, lines); err != nil {
 			// Not reachable now; the next full round tells everything
 			if !errors.Is(err, asterisk.ErrNotFound) && ctx.Err() == nil {
 				logging.Logf("bridges", "WARN: %s did not get the states of the extensions: %v", b, err)
@@ -288,17 +382,17 @@ func (p *Presence) round(ctx context.Context) {
 }
 
 func (p *Presence) read(ctx context.Context) bool {
-	list, multi, err := p.source(ctx)
+	sharing, err := p.source(ctx)
 	if err != nil {
 		logging.Logf("bridges", "WARN: the bridges could not be read; no states are shared until they can: %v", err)
 		return false
 	}
-	bridges := make(map[string]Bridge, len(list))
-	for _, b := range list {
+	bridges := make(map[string]Bridge, len(sharing.Bridges))
+	for _, b := range sharing.Bridges {
 		bridges[b.TrunkID()] = b
 	}
 	p.mu.Lock()
-	p.bridges, p.multi = bridges, multi
+	p.bridges, p.sharing = bridges, sharing
 	p.mu.Unlock()
 	return true
 }
@@ -361,7 +455,7 @@ func changes(had, want map[string]string, full bool) []string {
 	return out
 }
 
-func send(ctx context.Context, port asterisk.MessageSender, b Bridge, lines []string) error {
+func (p *Presence) send(ctx context.Context, port asterisk.MessageSender, b Bridge, password, serverID string, lines []string) error {
 	// The other server knows a registered one by the From user, as for
 	// calls; elsewhere it must be nobody's name.
 	user := "neopbx"
@@ -374,8 +468,11 @@ func send(ctx context.Context, port asterisk.MessageSender, b Bridge, lines []st
 			size += len(lines[n]) + 1
 			n++
 		}
+		// Each text has a time of its own: the other side takes one once
+		p.stamp = max(p.now().UnixMilli(), p.stamp+1)
 		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		err := port.SendMessage(cctx, astconf.TrunkEndpoint(b.TrunkID()), "sip:"+user+"@neopbx.invalid", presenceHeader+strings.Join(lines[:n], "\n"))
+		err := port.SendMessage(cctx, astconf.TrunkEndpoint(b.TrunkID()), "sip:"+user+"@neopbx.invalid",
+			sign(password, serverID, p.stamp, strings.Join(lines[:n], "\n")))
 		cancel()
 		if err != nil {
 			return err
@@ -385,7 +482,7 @@ func send(ctx context.Context, port asterisk.MessageSender, b Bridge, lines []st
 	return nil
 }
 
-// take sets the states a text carries.
+// take sets the states a text carries; admit left its lines.
 func (p *Presence) take(ctx context.Context, m asterisk.TextMessage) {
 	port := p.port()
 	id := trunkOf(m.Endpoint)
@@ -397,7 +494,7 @@ func (p *Presence) take(ctx context.Context, m asterisk.TextMessage) {
 		numbers = map[string]heard{}
 		p.got[id] = numbers
 	}
-	for _, line := range strings.Split(strings.TrimPrefix(m.Body, presenceHeader), "\n") {
+	for _, line := range strings.Split(m.Body, "\n") {
 		n, state, _ := strings.Cut(strings.TrimSpace(line), " ")
 		if n == "" || len(n) > 20 || strings.Trim(n, "0123456789") != "" {
 			continue

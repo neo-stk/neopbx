@@ -118,6 +118,48 @@ func TestPairingTwoServersInTwoSteps(t *testing.T) {
 	})
 }
 
+// The two sides of an address bridge share the password that signs the
+// lamps' states (#2716), which no trunk uses. A code from before has none,
+// and neither side makes one up.
+func TestTheCodeOfAnAddressBridgeCarriesItsPassword(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		b := berlin()
+		b.Mode, b.Host = ModeAddress, "198.51.100.7"
+		master := f.mustCreate(b, "")
+		pw, err := Password(f.s, master)
+		if err != nil || len(pw) < 20 {
+			t.Fatalf("the password of an address bridge: %d characters, %v", len(pw), err)
+		}
+		if at := TrunkConfig(master, pw); at.Password != "" || at.Mode != astconf.TrunkAddress {
+			t.Errorf("trunk %+v", at)
+		}
+		text, err := MakeCode(f.s, master, Address{Host: "pbx-a.example.net", SIPPort: 5060}, "firstserver")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, want := range map[string]string{"a new code": pw, "a code from before": ""} {
+			c, err := DecodeCode(text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.Password = want
+			if c, err = DecodeCode(c.Encode()); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			slave, password, err := FromCode(c, "otherserver1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			slave.Prefix = map[string]string{pw: "6", "": "7"}[want]
+			slave.Name = name
+			if got, err := Password(f.s, f.mustCreate(slave, password)); err != nil || got != want {
+				t.Errorf("%s: the other side's password fits: %v (%v)", name, got == want, err)
+			}
+		}
+	})
+}
+
 func TestPairingCodeRefusesWhatDoesNotRead(t *testing.T) {
 	good := Code{Mode: ModeRegister, Name: "A", Host: "pbx-a.example.net", Port: 5060, Transport: "udp", Username: "trk-b1",
 		Password: strings.Repeat("a1", 10), ServerID: "abc123"}
@@ -128,6 +170,7 @@ func TestPairingCodeRefusesWhatDoesNotRead(t *testing.T) {
 		"loopback host":     func(c *Code) { c.Host = "127.0.0.1" },
 		"host with a space": func(c *Code) { c.Host = "pbx a" },
 		"short password":    func(c *Code) { c.Password = "short" },
+		"by address, short": func(c *Code) { c.Mode, c.Password = ModeAddress, "short" },
 		"semicolon":         func(c *Code) { c.Password = strings.Repeat("a1", 8) + ";x" },
 		"accept mode":       func(c *Code) { c.Mode = ModeAccept },
 		"server id":         func(c *Code) { c.ServerID = "ABC" },

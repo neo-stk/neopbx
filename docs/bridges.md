@@ -50,7 +50,8 @@ public host name or its external address (Settings › Network); without one the
 the code waits until there is an address. The code carries the bridge's password, so showing it
 needs a step-up from a browser session (decision P26) and writes the audit entry
 `bridge.code_shown`. A new password (`accept` bridges only) cuts the other side off until its admin
-pairs again with the new code. A server refuses its own code: `server_id` is a random id each
+pairs again with the new code. The code of an `address` bridge carries a password too, which signs the
+lamps' states ([below](#lamps-for-the-other-sides-extensions)); calls over such a bridge do not use it. A server refuses its own code: `server_id` is a random id each
 server makes once (`bridges.server_id` in `server_config`).
 
 The password is stored sealed with core calling's key, like the trunk passwords, and never
@@ -161,14 +162,21 @@ An extension hidden in the phonebook ([phonebook.md](phonebook.md#hiding-an-exte
 when `exposed` names its number by itself, as in `200-299,250`; a range that holds it is not enough.
 Calls reach it as before.
 
-**How.** The sharing server sends the states as text in SIP MESSAGEs over the bridge's own connection,
-which Asterisk authenticates as it does calls: what changed at once, everything again each minute and
-when the link comes back. The first line is `neopbx-presence 1`, each further line a number and a state,
+**How.** The sharing server sends the states as text in SIP MESSAGEs over the bridge's own connection:
+what changed at once, everything again each minute and
+when the link comes back. The first line is `neopbx-presence 2 <server id> <time> <proof>`: the sender's server id, the time in
+milliseconds and an HMAC-SHA256 over the text with the bridge's password as the key. Each further line is a number and a state,
 `-` for a number that is no longer shared. There is no request: the other side cannot subscribe or ask, so
 nothing it sends makes this server work. It works between two NeoPBX servers only.
 
-**What the other side takes** (`bridges/presence.go`): texts of a bridge that is on, in this form, at
-most 500 numbers a bridge, and at most 50 states a second after a first 1,500. More is dropped before it
+**What the other side takes** (`bridges/presence.go`): texts of a bridge that is on, in this form, made
+with the bridge's password by the server it was paired with, newer than the last one and no more than five
+minutes off this server's clock, whatever the bridge's mode and transport. Texts that do not count leave a
+line in the log that says why, at most one a minute. A bridge by address from before its code carried a
+password, or one both admins typed in without a code, has no password in common: pair the two servers again
+to get lamps. Asterisk refuses a text longer than 4,096 bytes with its headers and hands on at most 100
+texts of one endpoint at once and 20 a second after that (`message-limits.patch`). Of those the server
+takes at most 500 numbers a bridge, and at most 50 states a second after a first 1,500. More is dropped before it
 is read, with one line in the log a minute. A state nobody repeats for three minutes goes away, and all
 of a bridge's states go as soon as Asterisk sees its line down.
 
