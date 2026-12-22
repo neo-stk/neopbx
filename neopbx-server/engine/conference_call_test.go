@@ -146,6 +146,30 @@ func TestAMailboxDoesNotJoinARoom(t *testing.T) {
 	}
 }
 
+// A person whose phone rings for the room is not called a second time, and
+// ending the conference stops their call.
+func TestEndingAConferenceStopsCallingPeopleIn(t *testing.T) {
+	w := newCallInWorld(t, openRoom())
+	w.carrierA.SetNumber(outsideNumber, fake.Behaviour{})
+	w.b1.Dial("800")
+	w.settle()
+	first, err := w.callIn(outsideNumber)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := w.callIn(outsideNumber); err != nil || again != first || len(w.carrierA.Dials()) != 1 {
+		t.Errorf("called again while it rang: %s, %v, %d calls", again, err, len(w.carrierA.Dials()))
+	}
+	if err := w.eng.ConferenceEnd(context.Background(), "r1"); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(5 * time.Second)
+	if s := w.state(); w.carrierA.Calls() != 0 || len(s.Calling) != 0 || len(s.Members) != 0 {
+		t.Errorf("after the end %+v, %d calls outside", s, w.carrierA.Calls())
+	}
+	w.assertClean()
+}
+
 func TestARoomSaysWhyANumberDidNotComeIn(t *testing.T) {
 	w := newCallInWorld(t, openRoom())
 	w.b1.Dial("800")

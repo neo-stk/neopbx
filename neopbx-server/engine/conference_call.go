@@ -217,6 +217,9 @@ func (e *Engine) callNumberIn(room ConferenceRoom, req ConferenceCall) (string, 
 	case d.Kind != DecideOutbound:
 		return "", ErrConferenceNoRoute
 	}
+	if id := e.confRingingFor(room.ID, Party{Number: d.Number}); id != "" {
+		return id, nil
+	}
 	c := &Call{ID: e.cfg.NewID(), e: e, state: CallRinging, timers: map[string]*timer{}, segment: -1}
 	c.rec = CallRecord{ID: c.ID, StartedAt: e.now(), Direction: DirectionOutbound, DepartmentID: u.DepartmentID,
 		From: Party{ExtensionID: u.ID, Extension: u.Number, Name: u.Name}, To: Party{Number: d.Number, Name: req.Name}}
@@ -366,6 +369,17 @@ func (e *Engine) confJoinedCallee(roomID, callID string) {
 	if p := e.confCalleeOf(roomID, callID); p != nil {
 		p.joined = true
 	}
+}
+
+// confRingingFor is the call that rings a person for a room already, "" for
+// none: they are not called twice at once.
+func (e *Engine) confRingingFor(roomID string, who Party) string {
+	for _, p := range e.confs().callees[roomID] {
+		if p.State == ConferenceRinging && !p.joined && p.Party.ExtensionID == who.ExtensionID && p.Party.Number == who.Number {
+			return p.CallID
+		}
+	}
+	return ""
 }
 
 // confCallees are the people called into a room who are not in it.

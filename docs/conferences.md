@@ -113,7 +113,7 @@ The live answer lists the people who were called and are not in the room (`calli
 of their call: `ringing`, `no_answer`, `busy`, `declined`, `unavailable`, or `left` for one who was in
 the room and hung up. They show for ten minutes, or until the conference ends. The page offers **Call again** and, while they
 ring, **Stop calling** (`DELETE .../participants/{call_id}`). People who ring count toward the room's
-size.
+size. Nobody is called twice at once, and ending the conference stops every call that still rings.
 
 ### A list at the opening time
 

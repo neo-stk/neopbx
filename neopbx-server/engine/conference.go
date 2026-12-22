@@ -945,6 +945,12 @@ func (e *Engine) confMuteAll(r *confRoom, mute bool) {
 // confEnd ends the conference for everyone in the room: each hears that
 // it ended, then hangs up.
 func (e *Engine) confEnd(r *confRoom) {
+	// Nobody whose phone still rings for it comes into an empty room
+	for _, p := range slices.Clone(e.confs().callees[r.room.ID]) {
+		if c := e.calls[p.CallID]; c != nil && !p.joined && !c.ended {
+			c.End(OutcomeCancelled, EndedBySystem, asterisk.CauseNormal)
+		}
+	}
 	for _, m := range append([]*confApp(nil), r.members...) {
 		c := m.call
 		if c.ended {
@@ -1166,6 +1172,10 @@ func (e *Engine) inviteCall(room ConferenceRoom, extensionID string, role Confer
 	if err != nil {
 		cancel()
 		return "", err
+	}
+	if id := e.confRingingFor(room.ID, Party{ExtensionID: x.ID, Number: x.Number}); id != "" {
+		cancel()
+		return id, nil
 	}
 	devices, err := e.cfg.Directory.Devices(ctx, x.ID)
 	cancel()

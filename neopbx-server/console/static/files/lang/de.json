@@ -4049,7 +4049,7 @@
     "limit_calls": "Nach Zeitplan angerufene Personen in 24 Stunden",
     "limit_calls_hint": "Bei 0 ruft kein Zeitplan jemanden an.",
     "limit_people": "Höchstens Personen in jedem Raum",
-    "limits_saved": "Die Limits wurden gespeichert.",
+    "limits_saved": "Die Grenzen wurden gespeichert.",
     "list_failed": "Die Konferenzräume konnten nicht geladen werden.",
     "live_failed": "Wer im Raum ist, konnte nicht geladen werden.",
     "live_loading": "Lade, wer im Raum ist…",
