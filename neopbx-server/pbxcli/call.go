@@ -290,6 +290,9 @@ func callCommand(cmd *Command, o *options, env *Env) int {
 	} else if failed != nil {
 		return show(env, cmd, o, failed)
 	}
+	if cmd.ChecksFirst {
+		return importFile(cmd, o, env, c, req)
+	}
 	if o.follow {
 		if cmd.Follow == nil {
 			fmt.Fprintf(env.Stderr, "neopbx: %s takes no --follow\n", cmd.Name)

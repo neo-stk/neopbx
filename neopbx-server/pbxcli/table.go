@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -70,6 +71,10 @@ type Command struct {
 	// Destructive marks a command that deletes or ends something for good;
 	// it asks for confirmation unless --yes is given.
 	Destructive bool `json:"destructive,omitempty"`
+	// ChecksFirst marks an import, whose route takes check=true and then
+	// says what it would do with each row: without --yes the command shows
+	// that, and asks before it imports.
+	ChecksFirst bool `json:"checks_first,omitempty"`
 	// Exec marks a command that runs something on the server or a phone:
 	// a call, a reboot, a restart. The MCP server offers it only with
 	// --allow-exec.
@@ -229,6 +234,8 @@ func Parse(data []byte) (*Table, error) {
 			return nil, fmt.Errorf("command table: %s only reads, so it destroys nothing", c.Name)
 		case c.List && !c.ReadOnly():
 			return nil, fmt.Errorf("command table: %s: only a read answers a list", c.Name)
+		case c.ChecksFirst && (c.Upload == "" || !slices.ContainsFunc(c.Flags, func(f Flag) bool { return f.Name == "check" && f.In == "query" })):
+			return nil, fmt.Errorf("command table: %s checks first, so it needs a file and the query flag check", c.Name)
 		case c.Merge != "" && (c.ReadOnly() || c.Upload != ""):
 			return nil, fmt.Errorf("command table: %s merges the current settings, so it must change them with JSON", c.Name)
 		}

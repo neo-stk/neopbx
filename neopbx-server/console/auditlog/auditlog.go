@@ -235,11 +235,57 @@ func List(ctx context.Context, q store.Querier, f Filter, limit, offset int) ([]
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE `+where, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count audit entries: %w", err)
 	}
-	rows, err := q.Query(ctx, `SELECT id, at, actor_id, actor_name, impersonator_id, impersonator_name, via, ip, action,
-		target_type, target_id, department_id, details FROM audit_log WHERE `+where+` ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`,
-		append(args, limit, offset)...)
+	out, err := read(ctx, q, where+` ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`, append(args, limit, offset))
+	return out, total, err
+}
+
+// refusedSignIn is the action of a sign-in that did not work.
+const refusedSignIn = "auth.sign_in_failed"
+
+// OfAccount lists the newest entries about one account: the actions own
+// of the account itself, the actions target anybody took on it, and the
+// sign-ins refused under its username since the account was made. An
+// entry WriteForAccount stored once for each department counts once.
+func OfAccount(ctx context.Context, q store.Querier, account int64, username string, since time.Time, own, target []string, limit int) ([]Row, error) {
+	ownIn, ownArgs := store.In(own)
+	targetIn, targetArgs := store.In(target)
+	name, err := json.Marshal(username)
 	if err != nil {
-		return nil, 0, fmt.Errorf("list audit entries: %w", err)
+		return nil, err
+	}
+	id := fmt.Sprint(account)
+	args := append([]any{account}, ownArgs...)
+	args = append(args, id)
+	args = append(args, targetArgs...)
+	args = append(args, refusedSignIn, store.TimeValue(since), `%"username":`+store.EscapeLike(string(name))+`%`)
+	rows, err := read(ctx, q, `(actor_id = ? AND action IN `+ownIn+`) OR (target_type = 'account' AND target_id = ? AND action IN `+targetIn+`)
+		OR (action = ? AND at >= ? AND details LIKE ? ESCAPE '\') ORDER BY at DESC, id DESC LIMIT ?`, append(args, 4*limit))
+	if err != nil {
+		return nil, err
+	}
+	out := []Row{}
+	for _, r := range rows {
+		if n := len(out); n > 0 && r.Action == out[n-1].Action && r.TargetID == out[n-1].TargetID && r.TargetType == "account" &&
+			r.DepartmentID != nil && out[n-1].DepartmentID != nil && *r.DepartmentID != *out[n-1].DepartmentID &&
+			out[n-1].At.Sub(r.At.Time) < time.Second {
+			// Compared with the copy before it, so three departments count once
+			out[n-1].DepartmentID, out[n-1].At = r.DepartmentID, r.At
+			continue
+		}
+		if len(out) == limit {
+			break
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// read reads the entries a condition picks.
+func read(ctx context.Context, q store.Querier, where string, args []any) ([]Row, error) {
+	rows, err := q.Query(ctx, `SELECT id, at, actor_id, actor_name, impersonator_id, impersonator_name, via, ip, action,
+		target_type, target_id, department_id, details FROM audit_log WHERE `+where, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list audit entries: %w", err)
 	}
 	defer rows.Close()
 	out := []Row{}
@@ -250,7 +296,7 @@ func List(ctx context.Context, q store.Querier, f Filter, limit, offset int) ([]
 		var details string
 		if err := rows.Scan(&id, &r.At, &actor, &r.ActorName, &imp, &r.ImpersonatorName, &r.Via, &r.IP, &r.Action,
 			&r.TargetType, &r.TargetID, &dept, &details); err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		r.ID = fmt.Sprint(id)
 		r.ActorID, r.ImpersonatorID, r.DepartmentID = idText(actor), idText(imp), idText(dept)
@@ -258,7 +304,7 @@ func List(ctx context.Context, q store.Querier, f Filter, limit, offset int) ([]
 		_ = json.Unmarshal([]byte(details), &r.Details)
 		out = append(out, r)
 	}
-	return out, total, rows.Err()
+	return out, rows.Err()
 }
 
 func idText(id *int64) *string {
