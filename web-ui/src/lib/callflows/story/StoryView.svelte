@@ -25,7 +25,8 @@
 	import { ICONS } from '#lib/util/display.ts';
 	import type { FlowEditor } from '../editor.svelte.ts';
 	import { componentOf, connect, defaultsOf, portsOf, targetOf } from '../model.ts';
-	import { fieldLabel, smsPermissionReason } from '../labels.ts';
+	import { fieldLabel } from '../labels.ts';
+	import { refusal, restrictedIn, stepReason, type Restricted } from '../restricted.ts';
 	import { saysLine, sentence, wayText, type Names } from '../sentence.ts';
 	import {
 		branchesAbove,
@@ -75,7 +76,8 @@
 		/** The office hours a new office hours step checks; '' leaves it to choose */
 		defaultSchedule?: string;
 		readonly?: boolean;
-		smsDepartment?: string;
+		/** Where the person lacks the permission for some steps */
+		restricted?: Restricted;
 		/** The node ids a tried call passed, in order */
 		path?: readonly string[];
 		/** The step a step-by-step try stands at */
@@ -98,7 +100,7 @@
 		flowId = '',
 		defaultSchedule = '',
 		readonly = false,
-		smsDepartment,
+		restricted = {},
 		path = [],
 		current = '',
 		figures = null
@@ -237,9 +239,9 @@
 
 	function paste(at: Way | null, frag: ReturnType<typeof stepClipboard.take>) {
 		if (!at || !frag || readonly) return;
-		const sms = frag.nodes.find((node) => node.type === 'send_sms');
-		if (sms && smsDepartment) {
-			toast.error(smsPermissionReason(smsDepartment, sms));
+		const refused = frag.nodes.find((node) => restrictedIn(restricted, node));
+		if (refused) {
+			toast.error(refusal(restricted, refused));
 			return;
 		}
 		const res = pasteSteps(editor.doc, catalogue, at, frag, flowId);
@@ -583,7 +585,7 @@
 					{#if r.kind === 'step' && editor.selected === r.node.id}
 						<StepEditor
 							node={r.node}
-							smsReason={r.node.type === 'send_sms' ? smsPermissionReason(smsDepartment, r.node) : ''}
+							reason={stepReason(restricted, r.node)}
 							{editor}
 							{catalogue}
 							{findings}
@@ -620,10 +622,10 @@
 {#if addAt}
 	<AddStep
 		{catalogue}
-		smsReason={smsPermissionReason(smsDepartment)}
+		{restricted}
 		{targets}
 		canPaste={!!stepClipboard.fragment &&
-			!(smsDepartment && stepClipboard.fragment.nodes.some((node) => node.type === 'send_sms'))}
+			!stepClipboard.fragment.nodes.some((node) => restrictedIn(restricted, node))}
 		onpick={pick}
 		onclose={() => (addAt = null)}
 	/>

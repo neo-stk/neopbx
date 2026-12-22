@@ -2,6 +2,7 @@ package callflows
 
 import (
 	"fmt"
+	"net/mail"
 	"slices"
 	"strconv"
 	"strings"
@@ -436,6 +437,7 @@ func (c *checker) configs() {
 					c.template(f.name, f.val, false)
 				}
 			}
+			c.mailRecording(x)
 		case *SendSMSConfig:
 			for _, f := range []struct{ name, val string }{{"to", x.To}, {"text", x.Text}} {
 				if c.required(f.name, f.val) {
@@ -563,4 +565,29 @@ func validDate(s string) bool {
 	}
 	_, err := parseDate(s)
 	return err == nil
+}
+
+// mailRecording checks the recording a mail sends along: a message one of
+// the flow's record steps keeps, to one address typed into the step, never
+// one a caller or another system could choose (#545).
+func (c *checker) mailRecording(x *EmailConfig) {
+	if x.Recording == "" {
+		return
+	}
+	c.variable("recording", x.Recording, false, expr.String)
+	recorded := false
+	for _, n := range c.prog.Nodes {
+		if r, ok := n.Config.(*RecordConfig); ok && r.Variable == x.Recording {
+			recorded = true
+		}
+	}
+	if !recorded {
+		c.err(FindMailRecording, "recording", map[string]string{"name": clip(x.Recording)})
+	}
+	if x.To == "" {
+		return
+	}
+	if a, err := mail.ParseAddress(strings.TrimSpace(x.To)); err != nil || a.Name != "" || strings.Contains(x.To, "{{") {
+		c.err(FindMailRecipient, "to", nil)
+	}
 }

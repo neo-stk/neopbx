@@ -549,6 +549,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 			}
 		}
 		s.maybeFinish(ctx, m.ID, p)
+	case keepMessage:
+		m.done <- s.handleMessage(ctx, m.m)
+	case dropCopy:
+		s.dropCopy(ctx, m.track)
 	case trackDone:
 		id := spanOf(m.Name)
 		p, ok := s.pend[id]
@@ -590,7 +594,7 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	if p.start != nil {
 		retention, start = p.start.RetentionDays, p.start.At
 	}
-	if err := s.makeFile(ctx, id, p.end.Tracks, retention, start, p.end.At, p.end.LimitMS); err != nil {
+	if err := s.makeFile(ctx, id, p.end.Tracks, retention, start, p.end.At, p.end.LimitMS, false); err != nil {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
 	}
@@ -613,8 +617,8 @@ func errorCode(err error) string {
 // makeFile fetches a span's tracks from Asterisk, joins them into one
 // file in the media folder (encrypted when the setting says so) and marks
 // the recording ready. retention -1 keeps what the row has; limitMS > 0
-// cuts the file at that length.
-func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, retention int, start, end time.Time, limitMS int64) error {
+// cuts the file at that length; keepCopy leaves Asterisk's recordings.
+func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, retention int, start, end time.Time, limitMS int64, keepCopy bool) error {
 	port := s.recordings()
 	if port == nil {
 		return errors.New("recording: no link to Asterisk")
@@ -707,6 +711,9 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, r
 	if _, err := s.o.Store.Exec(ctx, q+` WHERE id = ?`, append(args, id)...); err != nil {
 		os.Remove(final)
 		return err
+	}
+	if keepCopy {
+		fetched = nil
 	}
 	for _, name := range fetched {
 		dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -820,7 +827,7 @@ func (s *Service) recover(ctx context.Context) bool {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
 		// A span that ended while the call went on keeps its cut
-		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{}, l.limit)
+		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{}, l.limit, false)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false

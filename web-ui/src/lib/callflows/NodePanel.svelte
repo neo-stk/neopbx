@@ -19,6 +19,7 @@
 	import MenuOptions from './story/MenuOptions.svelte';
 	import { componentOf, connect, portsOf, pruneEdges, targetOf, updateNode } from './model.ts';
 	import { portLabel, textOf, TYPE_ABOUT_KEY, typeName } from './labels.ts';
+	import { isAttachment, messageVariables } from './restricted.ts';
 
 	interface Option {
 		value: string;
@@ -38,7 +39,8 @@
 		promptOptions?: Option[];
 		departmentId: string;
 		readonly?: boolean;
-		smsReason?: string;
+		/** Why settings of the step are not the person's to change */
+		reason?: string;
 		ondelete: (id: string) => void;
 		headingId?: string;
 	}
@@ -54,7 +56,7 @@
 		promptOptions = [],
 		departmentId,
 		readonly = false,
-		smsReason = '',
+		reason = '',
 		ondelete,
 		headingId
 	}: Props = $props();
@@ -97,6 +99,19 @@
 		if (!node) return;
 		editor.apply(connect(editor.doc, node.id, port, to));
 	}
+
+	/** With a recording the whole mail is not the person's to change, but taking the recording off stays possible */
+	function locked(field: string): boolean {
+		if (!reason || !node) return false;
+		if (node.type !== 'email') return true;
+		return isAttachment(node, field) !== !!node.config.recording;
+	}
+
+	function variablesFor(field: string): readonly Variable[] {
+		if (!node || !isAttachment(node, field)) return editor.doc.variables;
+		const messages = messageVariables(editor.doc);
+		return editor.doc.variables.filter((v) => messages.includes(v.name));
+	}
 </script>
 
 <section class="panel" aria-labelledby={headingId}>
@@ -123,14 +138,14 @@
 				</ul>
 			</Notice>
 		{/if}
-		{#if smsReason}<p>{smsReason}</p>{/if}
+		{#if reason}<p>{reason}</p>{/if}
 		<Field label={t('callflows.label')} hint={t('callflows.label_hint')}>
 			{#snippet children(f)}<Input
 					{...f}
 					class="node-label"
 					value={node.label}
 					maxlength={80}
-					disabled={readonly || !!smsReason}
+					disabled={readonly || locked('label')}
 					oninput={(e) => setLabel(e.currentTarget.value)}
 				/>{/snippet}
 		</Field>
@@ -162,7 +177,7 @@
 					{node}
 					{field}
 					value={node.config[field.name]}
-					{variables}
+					variables={variablesFor(field.name)}
 					providers={catalogue?.providers ?? []}
 					{extensions}
 					{schedules}
@@ -171,7 +186,7 @@
 					{promptOptions}
 					{findings}
 					{departmentId}
-					disabled={readonly || !!smsReason}
+					disabled={readonly || locked(field.name)}
 					onchange={(v) => setField(field.name, v)}
 				/>
 			{/if}

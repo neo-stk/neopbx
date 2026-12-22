@@ -22,6 +22,7 @@
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import { parseImport } from '#lib/callflows/model.ts';
+	import { missing } from '#lib/callflows/restricted.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -105,8 +106,8 @@
 		const doc = parseImport(await file.text());
 		if (!doc) throw new FormError(t('callflows.import_invalid'));
 		const result = await checkFlow(doc, { departmentId }, signal);
-		const department = result.sms_permission_required_in;
-		if (department) throw new FormError(t('callflows.sms_permission', { department }));
+		const lacks = missing(result);
+		if (lacks) throw new FormError(lacks);
 		return doc;
 	}
 

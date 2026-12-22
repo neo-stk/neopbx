@@ -43,7 +43,7 @@
 	import Canvas from '#lib/callflows/Canvas.svelte';
 	import DetailsSheet from '#lib/callflows/DetailsSheet.svelte';
 	import DocumentSheet from '#lib/callflows/DocumentSheet.svelte';
-	import { changedText, FlowEditor } from '#lib/callflows/editor.svelte.ts';
+	import { FlowEditor } from '#lib/callflows/editor.svelte.ts';
 	import NodePanel from '#lib/callflows/NodePanel.svelte';
 	import { loadPrompts, makeNames, promptText, type Prompt } from '#lib/callflows/names.ts';
 	import { sentence } from '#lib/callflows/sentence.ts';
@@ -54,7 +54,7 @@
 	import SecretsSheet from '#lib/callflows/SecretsSheet.svelte';
 	import TestSheet from '#lib/callflows/TestSheet.svelte';
 	import VersionsSheet from '#lib/callflows/VersionsSheet.svelte';
-	import { CATEGORY_KEY, smsPermissionReason, textOf, typeName } from '#lib/callflows/labels.ts';
+	import { CATEGORY_KEY, textOf, typeName } from '#lib/callflows/labels.ts';
 	import {
 		addNode,
 		CATEGORIES,
@@ -64,6 +64,15 @@
 		placeFor,
 		removeNode
 	} from '#lib/callflows/model.ts';
+	import {
+		missing,
+		refusal,
+		refusedChange,
+		restrictedIn,
+		stepReason,
+		typeReason,
+		type Restricted
+	} from '#lib/callflows/restricted.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -92,15 +101,22 @@
 	const id = $derived(page.params.id ?? '');
 
 	let flow = $state.raw<CallFlowDetail | null>(null);
-	const smsDepartment = $derived(canEdit ? flow?.sms_permission_required_in : undefined);
-	const editor = new FlowEditor(() => !!smsDepartment);
-	const unsavableText = $derived(smsDepartment && changedText(editor.saved, editor.doc));
-	const firstSMS = $derived(editor.doc.nodes.find((node) => node.type === 'send_sms'));
-	const selectedSMS = $derived(
-		editor.doc.nodes.find((node) => node.id === editor.selected && node.type === 'send_sms')
+	const restricted = $derived<Restricted>(
+		canEdit
+			? { texts: flow?.sms_permission_required_in, recordings: flow?.recording_permission_required_in }
+			: {}
 	);
-	const publishReason = $derived(firstSMS ? smsPermissionReason(smsDepartment, firstSMS, true) : '');
-	const addReason = $derived(smsPermissionReason(smsDepartment));
+	const editor = new FlowEditor(() => restricted);
+	const unsavable = $derived(refusedChange(restricted, editor.saved, editor.doc));
+	const selectedNode = $derived(editor.doc.nodes.find((node) => node.id === editor.selected));
+	const publishReason = $derived(
+		refusal(
+			restricted,
+			editor.doc.nodes.find((node) => restrictedIn(restricted, node)),
+			true
+		)
+	);
+	const blockedReason = $derived(missing(flow ?? {}));
 	let catalogue = $state.raw<Catalogue | null>(null);
 	let findings = $state.raw<Finding[]>([]);
 	let loadError = $state<string | null>(null);
@@ -326,7 +342,7 @@
 	}
 
 	async function save(): Promise<boolean> {
-		if (!flow || unsavableText) return false;
+		if (!flow || unsavable) return false;
 		saving = true;
 		// A change made while the save is under way stays unsaved
 		const sent = editor.doc;
@@ -436,12 +452,10 @@
 			say(t('callflows.import_invalid'), false);
 			return;
 		}
-		if (smsDepartment) {
-			const changed = changedText(editor.saved, doc);
-			if (changed) {
-				say(smsPermissionReason(smsDepartment, changed), false);
-				return;
-			}
+		const refused = refusedChange(restricted, editor.saved, doc as FlowDocument);
+		if (refused) {
+			say(refusal(restricted, refused), false);
+			return;
 		}
 		if (
 			!(await confirm({
@@ -555,7 +569,7 @@
 						class="save-draft"
 						icon={ICONS.save}
 						busy={saving}
-						disabled={!editor.dirty || !!unsavableText}
+						disabled={!editor.dirty || !!unsavable}
 						onclick={() => void save()}>{t('callflows.save_draft')}</Button
 					>
 					<!-- One filled action: saving while there are changes, else publishing; none with nothing to publish -->
@@ -609,7 +623,7 @@
 				{statusLine.join(' ')}
 			</p>
 		</div>
-		{#if unsavableText}<p role="alert">{smsPermissionReason(smsDepartment, unsavableText)}</p>{/if}
+		{#if unsavable}<p role="alert">{refusal(restricted, unsavable)}</p>{/if}
 		{#if publishReason}<p id="publish-reason">{publishReason}</p>{/if}
 		{#if destinationsFailed}<p role="alert">{t('callrules.dest_load_failed')}</p>{/if}
 		<div class="designer-tools">
@@ -638,14 +652,14 @@
 					variant="ghost"
 					icon="undo"
 					disabled={!editor.canUndo}
-					title={editor.undoBlocked ? addReason : undefined}
+					title={editor.undoBlocked ? blockedReason : undefined}
 					onclick={() => editor.undo()}>{t('callflows.undo')}</Button
 				>
 				<Button
 					size="sm"
 					variant="ghost"
 					disabled={!editor.canRedo}
-					title={editor.redoBlocked ? addReason : undefined}
+					title={editor.redoBlocked ? blockedReason : undefined}
 					onclick={() => editor.redo()}>{t('callflows.redo')}</Button
 				>
 			{/if}
@@ -670,9 +684,9 @@
 						{#if comps.length}
 							<MenuGroup label={textOf(CATEGORY_KEY, cat)}>
 								{#each comps as c (c.type)}
-									{@const blocked = c.type === 'send_sms' && !!addReason}
-									<MenuItem disabled={blocked} onselect={() => add(c.type)}
-										>{blocked ? addReason : typeName(c.type)}</MenuItem
+									{@const blocked = typeReason(restricted, c.type)}
+									<MenuItem disabled={!!blocked} onselect={() => add(c.type)}
+										>{blocked || typeName(c.type)}</MenuItem
 									>
 								{/each}
 							</MenuGroup>
@@ -728,7 +742,7 @@
 		{#if view === 'story'}
 			<StoryView
 				{editor}
-				{smsDepartment}
+				{restricted}
 				{catalogue}
 				{findings}
 				{names}
@@ -800,7 +814,7 @@
 				<aside class="page-side">
 					<NodePanel
 						{editor}
-						smsReason={selectedSMS ? smsPermissionReason(smsDepartment, selectedSMS) : ''}
+						reason={selectedNode ? stepReason(restricted, selectedNode) : ''}
 						{catalogue}
 						{findings}
 						{extensions}

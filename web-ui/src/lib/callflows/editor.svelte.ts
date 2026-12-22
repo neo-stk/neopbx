@@ -6,17 +6,10 @@
  * make one step of undo.
  */
 
-import type { FlowDocument, FlowNode } from '#lib/api/callflows.ts';
+import type { FlowDocument } from '#lib/api/callflows.ts';
+import { refusedChange, type Restricted } from './restricted.ts';
 
 const MAX_HISTORY = 100;
-
-export function changedText(saved: FlowDocument, next: FlowDocument): FlowNode | undefined {
-	return next.nodes.find((node) => {
-		if (node?.type !== 'send_sms') return false;
-		const previous = saved.nodes.find((old) => old.type === 'send_sms' && old.id === node.id);
-		return !previous || previous.config.to !== node.config?.to || previous.config.text !== node.config?.text;
-	});
-}
 
 export class FlowEditor {
 	doc = $state.raw<FlowDocument>(emptyDocument());
@@ -30,18 +23,18 @@ export class FlowEditor {
 	readonly dirty = $derived(JSON.stringify(this.doc) !== JSON.stringify(this.saved));
 	readonly canUndo = $derived(this.#allowed(this.#past.at(-1)));
 	readonly canRedo = $derived(this.#allowed(this.#future[0]));
-	/** There is history, but going there would bring back a text step the editor may not save */
+	/** There is history, but going there would bring back a step the editor may not save */
 	readonly undoBlocked = $derived(this.#past.length > 0 && !this.canUndo);
 	readonly redoBlocked = $derived(this.#future.length > 0 && !this.canRedo);
-	readonly #textsRestricted: () => boolean;
+	readonly #restricted: () => Restricted;
 
-	/** textsRestricted says whether the editor lacks the permission to send texts in the flow's department */
-	constructor(textsRestricted: () => boolean = () => false) {
-		this.#textsRestricted = textsRestricted;
+	/** restricted says where the editor lacks the permission for some steps */
+	constructor(restricted: () => Restricted = () => ({})) {
+		this.#restricted = restricted;
 	}
 
 	#allowed(next: FlowDocument | undefined): boolean {
-		return !!next && (!this.#textsRestricted() || !changedText(this.saved, next));
+		return !!next && !refusedChange(this.#restricted(), this.saved, next);
 	}
 
 	/** Starts over with a document from the server */

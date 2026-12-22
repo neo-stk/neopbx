@@ -6,7 +6,13 @@
   show at the setting they are about (FieldEditor).
 -->
 <script lang="ts">
-	import type { Catalogue, Field as CatalogueField, Finding, FlowNode } from '#lib/api/callflows.ts';
+	import type {
+		Catalogue,
+		Field as CatalogueField,
+		Finding,
+		FlowNode,
+		Variable
+	} from '#lib/api/callflows.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -17,6 +23,7 @@
 	import type { FlowEditor } from '../editor.svelte.ts';
 	import FieldEditor from '../FieldEditor.svelte';
 	import { componentOf, findingsOfField, pruneEdges, updateNode } from '../model.ts';
+	import { isAttachment, messageVariables } from '../restricted.ts';
 	import { ensureVariable } from '../story.ts';
 	import { greetingOf, menuOptions, withGreeting } from '../menu.ts';
 	import MenuOptions from './MenuOptions.svelte';
@@ -43,7 +50,8 @@
 		targets?: Option[];
 		departmentId: string;
 		readonly?: boolean;
-		smsReason?: string;
+		/** Why settings of the step are not the person's to change */
+		reason?: string;
 		/** The step has one way on, so a step can be added after it */
 		canAddAfter: boolean;
 		onaddafter: () => void;
@@ -71,7 +79,7 @@
 		targets = [],
 		departmentId,
 		readonly = false,
-		smsReason = '',
+		reason = '',
 		canAddAfter,
 		onaddafter,
 		oncopy,
@@ -156,6 +164,19 @@
 	function setLabel(label: string) {
 		editor.apply(updateNode(editor.doc, node.id, { label }), `label:${node.id}`);
 	}
+
+	/** With a recording the whole mail is not the person's to change, but taking the recording off stays possible */
+	function locked(field: string): boolean {
+		if (!reason) return false;
+		if (node.type !== 'email') return true;
+		return isAttachment(node, field) !== !!node.config.recording;
+	}
+
+	function variablesFor(field: string): readonly Variable[] {
+		if (!isAttachment(node, field)) return editor.doc.variables;
+		const messages = messageVariables(editor.doc);
+		return editor.doc.variables.filter((v) => messages.includes(v.name));
+	}
 </script>
 
 {#snippet fieldOf(field: CatalogueField)}
@@ -163,7 +184,7 @@
 		{node}
 		{field}
 		value={isMenu && field.name === 'prompts' ? greetingOf(node) : node.config[field.name]}
-		variables={editor.doc.variables}
+		variables={variablesFor(field.name)}
 		providers={catalogue?.providers ?? []}
 		{extensions}
 		{schedules}
@@ -173,7 +194,7 @@
 		{queues}
 		{flows}
 		newVariables
-		disabled={readonly || !!smsReason}
+		disabled={readonly || locked(field.name)}
 		onchange={(v) =>
 			isMenu && field.name === 'prompts'
 				? editor.apply(
@@ -185,7 +206,7 @@
 {/snippet}
 
 <div class="step-editor">
-	{#if smsReason}<p>{smsReason}</p>{/if}
+	{#if reason}<p>{reason}</p>{/if}
 	{#if node.type === 'record_call'}<p>{t('callflows.type_about.record_call')}</p>{/if}
 	{#each needed as field (field.name)}{@render fieldOf(field)}{/each}
 	{#if isMenu}
@@ -219,7 +240,7 @@
 						{...f}
 						value={node.label}
 						maxlength={80}
-						disabled={readonly || !!smsReason}
+						disabled={readonly || locked('label')}
 						oninput={(e) => setLabel(e.currentTarget.value)}
 					/>{/snippet}
 			</Field>

@@ -1,0 +1,158 @@
+package callflows
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+)
+
+// What callers say at a record step becomes a recording of the recording
+// part (#546, docs/call-flows.md "Messages callers leave").
+
+// segmentRecording is the kind of the recorder's segments; a message that
+// is not recorded adds one that says why.
+const segmentRecording = "recording"
+
+// recordMessage starts a record step: the rules say whether the message
+// may be recorded and which notice the caller hears first.
+func (a *app) recordMessage(c *engine.Call, prompts []Item) {
+	a.plan = recording.MessagePlan{}
+	if c.StringValue(valueRefused) != "" {
+		a.notRecorded(c, "objected")
+		return
+	}
+	if a.r.Recorder == nil {
+		a.prompt(c, prompts)
+		return
+	}
+	a.plan = a.r.Recorder.PlanMessage(c, strconv.FormatInt(a.run.Flow.DepartmentID, 10))
+	if a.plan.Refused != "" {
+		a.notRecorded(c, a.plan.Refused)
+		return
+	}
+	if len(a.plan.Notice) == 0 || c.StringValue(valueNoticed) != "" {
+		a.prompt(c, prompts)
+		return
+	}
+	id, err := c.Play(c.Caller(), a.plan.Notice...)
+	if err != nil {
+		a.notRecorded(c, recording.MessageNoNotice)
+		return
+	}
+	a.playback, a.st = id, stNotice
+	a.next = func(c *engine.Call) {
+		if a.plan.ConsentKey != "" {
+			// Nobody pressed the key: silence is no yes (P100)
+			a.objected(c)
+			return
+		}
+		c.SetValue(valueNoticed, "1")
+		a.prompt(c, prompts)
+	}
+	if a.plan.ConsentKey != "" {
+		a.agreed = func(c *engine.Call) {
+			c.SetValue(valueNoticed, "1")
+			a.prompt(c, prompts)
+		}
+	}
+}
+
+// noticeKey takes a key pressed while the notice before a message plays.
+func (a *app) noticeKey(c *engine.Call, digit string) {
+	if _, ok := a.node.Config.(*RecordConfig); !ok || a.playback == "" {
+		return
+	}
+	switch digit {
+	case a.plan.ObjectionKey:
+		a.stopPlayback(c)
+		a.next = nil
+		a.waited()
+		a.objected(c)
+	case a.plan.ConsentKey:
+		a.stopPlayback(c)
+		a.next = nil
+		a.waited()
+		a.agreed(c)
+	}
+}
+
+// objected: the caller does not want to be recorded, on this call.
+func (a *app) objected(c *engine.Call) {
+	c.SetValue(valueRefused, "1")
+	a.notRecorded(c, "objected")
+}
+
+// notRecorded leaves a record step that may not record, and says why in
+// the call's record.
+func (a *app) notRecorded(c *engine.Call, why string) {
+	now := c.Now()
+	c.AppendSegment(engine.Segment{Kind: segmentRecording, Result: why, StartedAt: now, EndedAt: now})
+	a.leave(c, "empty", "not recorded: "+why)
+}
+
+// keeper returns what hands the message just recorded to the recording
+// part, nil without one. The call's facts are read here, in the loop; the
+// work runs beside it.
+func (a *app) keeper(c *engine.Call, name string, d time.Duration) func(ctx context.Context) error {
+	rec := a.r.Recorder
+	if rec == nil || a.messageID == "" {
+		return nil
+	}
+	r, from := c.Record(), c.LineCaller()
+	m := recording.Message{ID: a.messageID, Track: name, CallID: c.ID, DepartmentID: strconv.FormatInt(a.run.Flow.DepartmentID, 10),
+		Direction: string(r.Direction), TrunkID: r.TrunkID, At: a.recordStart, End: a.recordStart.Add(d), RetentionDays: a.plan.RetentionDays,
+		From: recording.CallParty{Number: from.Number, Name: from.Name, ExtensionID: from.ExtensionID},
+		To:   recording.CallParty{Number: a.run.Flow.Number, Name: a.run.Flow.Name}}
+	eng := c.Engine()
+	return func(ctx context.Context) error {
+		err := rec.KeepMessage(ctx, m)
+		if err == nil {
+			// The flow may play the message back while the call goes on
+			_ = eng.Exec(context.Background(), func() { c.OnEnd(func(*engine.Call) { rec.DropCopy(name) }) })
+		}
+		return err
+	}
+}
+
+// messageIn is the id of the message a variable names, "" for none: the
+// end of the name startRecording gave it.
+func messageIn(value string) string {
+	i := strings.LastIndexByte(value, '-')
+	if i < 0 || !recording.IsMessageID(value[i+1:]) {
+		return ""
+	}
+	return value[i+1:]
+}
+
+// mailRecording is the id of the message a mail step sends along, "" for
+// none. A mail with a message goes only to an address its author typed.
+// Nothing goes along once the caller objected to being recorded, or on a
+// call nobody may record.
+func (a *app) mailRecording(c *engine.Call, cfg *EmailConfig) (string, error) {
+	if cfg.Recording == "" {
+		return "", nil
+	}
+	if t, err := a.p.Template(cfg.To, false); err != nil || len(t.Names()) > 0 {
+		return "", errors.New("a mail with a recording goes only to an address typed into the step")
+	}
+	if c.StringValue(valueRefused) != "" || c.HelpLine() || c.FaxCall() || c.Record().Emergency {
+		return "", nil
+	}
+	return messageIn(a.vars[cfg.Recording].Text()), nil
+}
+
+// deleteRecording removes a finished recording from Asterisk's folder.
+func (a *app) deleteRecording(ctx context.Context, c *engine.Call, name string) error {
+	return c.Do("delete recording", func(_ context.Context, p asterisk.Port) error {
+		if rec, ok := a.r.storedRecordings(p); ok {
+			return rec.DeleteStoredRecording(ctx, name)
+		}
+		return nil
+	})
+}

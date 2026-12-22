@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"strconv"
 	"strings"
 
@@ -12,6 +13,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 	"github.com/neodeskapp/neopbx/neopbx-server/webhooks"
 )
 
@@ -20,6 +23,9 @@ import (
 type MailQueue struct {
 	Service *mail.Service
 	DB      *store.DB
+	// Text gives a sentence of the server's language, for the note in a
+	// mail whose recording does not go along; nil leaves the note out.
+	Text func(key string) string
 }
 
 // ErrNoMail says the server has no mail settings, so a flow's mail cannot
@@ -29,8 +35,60 @@ var ErrNoMail = errors.New("the server has no mail settings")
 // MailKind is the kind of a flow's mails in the mail queue.
 const MailKind = "call_flow"
 
+// RecordingSource is the name of the mail service's attachment source of
+// messages callers left at record steps (RecordingAttachment).
+const RecordingSource = "call_flow_recording"
+
+// attachment is the file of the message x names, else the note the mail
+// gets in its place. Only a message of the mail's own call and flow
+// department goes along: a variable is text a flow can set to anything.
+// The mail carries a reference, read when it goes out, so a message
+// deleted meanwhile is not sent.
+func (m MailQueue) attachment(ctx context.Context, x Mail) ([]mail.Attachment, string, error) {
+	if x.Recording == "" {
+		return nil, "", nil
+	}
+	row, err := recording.Get(ctx, m.DB, x.Recording)
+	if err != nil && !errors.Is(err, recording.ErrRecordingNotFound) {
+		return nil, "", err
+	}
+	if err != nil || row.State != recording.StateReady || row.Reason != recording.ReasonFlowMessage || row.CallID != x.CallID ||
+		row.DepartmentID != strconv.FormatInt(x.DepartmentID, 10) {
+		return nil, "server.mail.call_flow.recording_missing", nil
+	}
+	set, err := voicemail.LoadSettings(ctx, m.DB)
+	if err != nil {
+		return nil, "", err
+	}
+	if row.SizeBytes > set.AttachMaxBytes {
+		return nil, "server.mail.call_flow.recording_too_large", nil
+	}
+	return []mail.Attachment{{Name: "message-" + row.ID + ".wav", ContentType: "audio/wav", Ref: RecordingSource + ":" + row.ID}}, "", nil
+}
+
+// RecordingAttachment reads a message for a mail going out; ok is false
+// when it was deleted since.
+func RecordingAttachment(db *store.DB, svc *recording.Service) mail.AttachmentSource {
+	return func(ctx context.Context, id string) (mail.Attachment, bool, error) {
+		row, err := recording.Get(ctx, db, id)
+		if errors.Is(err, recording.ErrRecordingNotFound) || (err == nil && row.Reason != recording.ReasonFlowMessage) {
+			return mail.Attachment{}, false, nil
+		}
+		if err != nil {
+			return mail.Attachment{}, false, err
+		}
+		f, _, err := svc.Open(ctx, row)
+		if err != nil {
+			return mail.Attachment{}, false, err
+		}
+		defer f.Close()
+		data, err := io.ReadAll(f)
+		return mail.Attachment{Data: data}, err == nil, err
+	}
+}
+
 // Send queues one mail.
-func (m MailQueue) Send(ctx context.Context, to, subject, body string) error {
+func (m MailQueue) Send(ctx context.Context, x Mail) error {
 	if m.Service == nil {
 		return ErrNoMail
 	}
@@ -39,8 +97,16 @@ func (m MailQueue) Send(ctx context.Context, to, subject, body string) error {
 	} else if !ok {
 		return ErrNoMail
 	}
-	err := m.DB.InTx(ctx, func(tx *store.Tx) error {
-		return m.Service.Enqueue(ctx, tx, mail.Mail{Kind: MailKind, To: to, Subject: subject, Text: body})
+	files, note, err := m.attachment(ctx, x)
+	if err != nil {
+		return err
+	}
+	body := x.Body
+	if note != "" && m.Text != nil {
+		body += "\n\n" + m.Text(note)
+	}
+	err = m.DB.InTx(ctx, func(tx *store.Tx) error {
+		return m.Service.Enqueue(ctx, tx, mail.Mail{Kind: MailKind, To: x.To, Subject: x.Subject, Text: body, Attachments: files})
 	})
 	if err != nil {
 		return err

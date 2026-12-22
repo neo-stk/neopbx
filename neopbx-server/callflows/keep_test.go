@@ -1,0 +1,248 @@
+package callflows
+
+import (
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+)
+
+// recorded is a harness whose flows hand messages to a recording service on
+// a store, as on the server.
+type recorded struct {
+	*harness
+	db    *store.DB
+	svc   *recording.Service
+	media string
+}
+
+func newRecorded(t *testing.T, db *store.DB, d Document, change func(*recording.Settings), rules ...recording.RuleRow) *recorded {
+	t.Helper()
+	ctx := context.Background()
+	h := &recorded{harness: newHarness(t, d), db: db, media: t.TempDir()}
+	set := recording.DefaultSettings()
+	set.MinFreeBytes = 0
+	if change != nil {
+		change(&set)
+	}
+	if err := recording.SaveSettings(ctx, db, set, h.clk.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rules {
+		r.Enabled = true
+		if _, err := recording.CreateRule(ctx, db, r, h.clk.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc, err := recording.New(recording.Options{Store: db, MediaDir: h.media, Secret: strings.Repeat("s", 40), Now: h.clk.Now,
+		Notice: func(key, _ string) ([]string, error) { return []string{"sound:/t/" + key}, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetPort(h.ast)
+	if err := svc.Reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	h.svc = svc
+	run, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { defer close(done); svc.Run(run) }()
+	t.Cleanup(func() { h.rt.Wait(); stop(); <-done })
+	h.rt.Recorder = svc
+	h.flows[1].Flow.Name = "After hours"
+	return h
+}
+
+// kept lists the recordings; it waits for the service's queue first.
+func (h *recorded) kept() []recording.Row {
+	h.t.Helper()
+	h.settle()
+	rows, _, err := recording.List(context.Background(), h.db, recording.Filter{Scope: "1=1", Limit: 10})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return rows
+}
+
+func (h *recorded) mails() []string {
+	h.mailer.mu.Lock()
+	defer h.mailer.mu.Unlock()
+	return slices.Clone(h.mailer.sent)
+}
+
+func messageFlow(rec string) Document {
+	return newFlow().variable("message", "string", "").node("start", TypeStart, StartConfig{}).
+		node("rec", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Variable: "message", MaxSeconds: 60,
+			SilenceSeconds: 5, StopKey: "#"}).
+		node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Message", Body: "From {{caller.number}}", Recording: rec}).
+		node("again", TypePlay, PlayConfig{Prompts: []Item{{Recording: "message"}}}).
+		node("bye", TypeDisconnect, bye()).node("empty", TypeDisconnect, DisconnectConfig{}).
+		edge("start", "next", "rec").edge("rec", "recorded", "mail").edge("rec", "empty", "empty").
+		edge("mail", "sent", "again").edge("mail", "failed", "again").edge("again", "next", "bye").Document
+}
+
+// A message a caller leaves is a recording of the recording part (#546): it
+// belongs to the flow's department, has its retention and encryption, the
+// step's segment names it, the caller can hear it again while the call goes
+// on, and Asterisk's copy goes when the call ends. The mail step hands it to
+// the mail queue (#545).
+func TestAMessageBecomesARecording(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		h := newRecorded(t, db, messageFlow("message"), func(s *recording.Settings) { s.Encrypt, s.RetentionDays = true, 14 })
+		h.callIn()
+		h.advance(3 * time.Second)
+		h.advance(6 * time.Second)
+		h.trunk.SendDTMF("#")
+		h.advance(time.Second)
+		rows := h.kept()
+		if len(rows) != 1 {
+			t.Fatalf("%d recordings", len(rows))
+		}
+		r := rows[0]
+		if r.State != recording.StateReady || r.Reason != recording.ReasonFlowMessage || r.DepartmentID != "1" || r.CallID != "c1" ||
+			r.From.Number != "+493023125017" || r.To.Name != "After hours" || r.To.Number != "700" || !r.Encrypted {
+			t.Errorf("the recording %+v", r)
+		}
+		if r.KeepUntil == nil || r.KeepUntil.Sub(r.StartedAt.Time) != 14*24*time.Hour {
+			t.Errorf("kept until %v, started %v", r.KeepUntil, r.StartedAt)
+		}
+		track := "callflows/1-" + r.ID
+		if got := h.plays(); !slices.Contains(got, "recording:"+track) {
+			t.Errorf("the caller did not hear the message again: %v", got)
+		}
+		if h.ast.Did("delete-stored-recording " + track) {
+			t.Error("Asterisk's copy is gone while the call goes on")
+		}
+		if got := h.mails(); !slices.Equal(got, []string{"office@fernhill.example|Message|From +493023125017|" + r.ID}) {
+			t.Errorf("mails %q", got)
+		}
+		f, _, err := h.svc.Open(context.Background(), r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wav, _ := io.ReadAll(f)
+		f.Close()
+		if len(wav) < 6*16000 {
+			t.Errorf("the file holds %d bytes", len(wav))
+		}
+		if _, err := os.Stat(filepath.Join(h.media, r.File)); err != nil {
+			t.Error(err)
+		}
+		h.trunk.HangUp()
+		h.settle()
+		h.kept()
+		if !h.ast.Did("delete-stored-recording " + track) {
+			t.Error("Asterisk's copy stays after the call")
+		}
+		named := false
+		for _, s := range h.record("c1").Segments {
+			named = named || s.Kind == SegmentNode && s.Detail == "record:rec" && s.Result == "recorded" && s.RecordingID == r.ID
+		}
+		if !named {
+			t.Errorf("no step names the recording: %+v", h.record("c1").Segments)
+		}
+		h.clean()
+	})
+}
+
+// The recording rules hold for a message (#546): a notice they ask for
+// plays first, and a caller who objects to it is not recorded; nor is one
+// who gave no yes to a flow's question on the same call, nor anyone while
+// the storage is full. No mail carries a recording then.
+func TestTheRecordingRulesHoldForAMessage(t *testing.T) {
+	notice := recording.RuleRow{Name: "All", AppliesTo: recording.AppliesServer, Direction: recording.DirectionAll,
+		Mode: recording.ModeOnDemand, Announcement: recording.AnnounceNoticeKey, ObjectionKey: "5"}
+	for _, tc := range []struct {
+		name   string
+		doc    Document
+		change func(*recording.Settings)
+		rules  []recording.RuleRow
+		act    func(h *recorded)
+		first  string
+		kept   int
+		why    string
+	}{
+		{name: "heard the notice", doc: messageFlow("message"), rules: []recording.RuleRow{notice}, act: func(h *recorded) {},
+			first: "recording.notice_key", kept: 1},
+		{name: "objected", doc: messageFlow("message"), rules: []recording.RuleRow{notice}, act: func(h *recorded) { h.trunk.SendDTMF("5") },
+			first: "recording.notice_key", why: "objected"},
+		{name: "another key", doc: messageFlow("message"), rules: []recording.RuleRow{notice}, act: func(h *recorded) { h.trunk.SendDTMF("4") },
+			first: "recording.notice_key", kept: 1},
+		{name: "no yes to the flow's question", doc: askedFlow(), act: func(h *recorded) { h.advance(20 * time.Second) },
+			first: "2100", why: "objected"},
+		{name: "storage full", doc: messageFlow("message"), change: func(s *recording.Settings) { s.QuotaBytes = 1 },
+			act: func(h *recorded) {}, why: recording.MessageStorageFull},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := storetest.Migrated(t)
+			if tc.why == recording.MessageStorageFull {
+				if _, err := db.Exec(context.Background(), `INSERT INTO recordings (id, call_id, reason, started_at, state, size_bytes, created_at)
+					VALUES ('aaaaaaaaaaaaaaaa', 'old', 'rule', '2027-01-01T00:00:00.000Z', 'failed', 100, '2027-01-01T00:00:00.000Z')`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h := newRecorded(t, db, tc.doc, tc.change, tc.rules...)
+			withAsk := map[string]float64{"recording.ask_key": 2100}
+			for k, v := range tones {
+				withAsk[k] = v
+			}
+			h.rt.Speaker = ToneSpeaker{Dir: "/t", Tones: withAsk}
+			h.svc.CheckStorage(context.Background())
+			h.callIn()
+			if tc.first != "" {
+				if got := h.plays(); len(got) != 1 || got[0] != tc.first {
+					t.Fatalf("first plays %v", got)
+				}
+			}
+			tc.act(h)
+			h.advance(12 * time.Second)
+			h.trunk.HangUp()
+			h.settle()
+			kept := 0
+			for _, r := range h.kept() {
+				if r.Reason == recording.ReasonFlowMessage {
+					kept++
+				}
+			}
+			if kept != tc.kept {
+				t.Errorf("%d messages kept, want %d", kept, tc.kept)
+			}
+			why := ""
+			for _, s := range h.record("c1").Segments {
+				if s.Kind == "recording" {
+					why = s.Result
+				}
+			}
+			if why != tc.why {
+				t.Errorf("the call says %q, want %q", why, tc.why)
+			}
+			for _, m := range h.mails() {
+				if tc.kept == 0 && strings.Count(m, "|") > 2 {
+					t.Errorf("a mail with a recording: %q", m)
+				}
+			}
+			h.clean()
+		})
+	}
+}
+
+// askedFlow asks before it records, and leads to the message either way.
+func askedFlow() Document {
+	return newFlow().variable("message", "string", "").node("start", TypeStart, StartConfig{}).
+		node("ask", TypeMenu, MenuConfig{Prompts: []Item{{Prompt: "recording.ask_key", Vars: map[string]string{"key": "'1'"}}},
+			Options: []string{"1"}, TimeoutSeconds: 5, Repeats: 0, MaxInvalid: 1}).
+		node("agreed", TypeRecordCall, RecordCallConfig{Record: "yes"}).edge("agreed", "next", "rec").
+		node("rec", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Variable: "message", MaxSeconds: 60, SilenceSeconds: 5}).
+		node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Message", Body: "x", Recording: "message"}).
+		node("bye", TypeDisconnect, bye()).
+		edge("start", "next", "ask").edge("ask", "1", "agreed").edge("ask", "timeout", "rec").edge("ask", "invalid", "rec").
+		edge("rec", "recorded", "mail").edge("rec", "empty", "mail").edge("mail", "sent", "bye").edge("mail", "failed", "bye").Document
+}
