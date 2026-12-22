@@ -273,3 +273,63 @@ func TestAMergedCallBackLeavesAnAddedNumbersLongestDuration(t *testing.T) {
 	h.settle()
 	h.assertClean()
 }
+
+// A blind transfer splits the minutes (#2709): the first outside number has
+// the talk before it, and only the talk after it is the second one's. The
+// same holds for a caller from outside and a colleague, whose talk before the
+// transfer is no outside number's.
+func TestABlindTransferCountsTheSecondNumberFromItsAnswerOn(t *testing.T) {
+	about := func(d, want time.Duration) bool { return d > want-3*time.Second && d < want+3*time.Second }
+	talk := func(g *testGuard, number string) (sum time.Duration) {
+		for _, e := range g.ended["alice"] {
+			if e.Number == number {
+				sum += e.Talk
+			}
+		}
+		return sum
+	}
+	for _, c := range []struct {
+		name  string
+		start func(h *routingHarness)
+		first string
+	}{
+		{"an outside number she called", func(h *routingHarness) { h.a1.Dial("030 23125010") }, "+493023125010"},
+		{"a caller from outside", func(h *routingHarness) {
+			h.carrierA.CallIn("+493023125001", asterisk.Party{Number: "03023125999"}, nil)
+			h.settle()
+			h.a1.Answer()
+		}, ""},
+		{"a colleague", func(h *routingHarness) { h.b1.Dial("201"); h.settle(); h.a1.Answer() }, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := &testGuard{maxCalls: 1}
+			h := outsideHarness(t, g)
+			c.start(h)
+			h.advance(10 * time.Minute)
+			if err := h.eng.Transfer(context.Background(), "c1", "alice", "04066969101"); err != nil {
+				t.Fatal(err)
+			}
+			h.advance(2 * time.Minute)
+			h.a2.Dial("030 23125012")
+			h.settle()
+			if rec := h.call("c2"); rec.Outcome != OutcomeLimited {
+				t.Errorf("a further outside call at once: %q", rec.Outcome)
+			}
+			h.a2.HangUp()
+			h.carrierB.HangUp()
+			h.settle()
+			rec := h.call("c1")
+			if d := talk(g, "+494066969101"); !about(d, 2*time.Minute) {
+				t.Errorf("the second number counts %s, want two minutes", d)
+			}
+			if c.first != "" {
+				if d := talk(g, c.first); !about(d, 12*time.Minute) || rec.OutsideNumber != c.first || rec.OutsideFor != "alice" {
+					t.Errorf("the first number counts %s, the call %q for %q", d, rec.OutsideNumber, rec.OutsideFor)
+				}
+			} else if rec.OutsideFor != "" || len(g.ended["alice"]) != 1 {
+				t.Errorf("the talk before the transfer counts: %+v, the call for %q", g.ended, rec.OutsideFor)
+			}
+			h.assertClean()
+		})
+	}
+}

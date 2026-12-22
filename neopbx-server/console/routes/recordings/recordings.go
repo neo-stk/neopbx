@@ -57,6 +57,8 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/recordings", h.list, d.RequireAuth)
 	d.Router.Get("/api/recordings/settings", h.getSettings, d.RequirePermission("server.config"))
 	d.Router.Patch("/api/recordings/settings", h.setSettings, d.RequirePermission("server.config"), a.StepUpForSessions)
+	d.Router.Get("/api/recordings/download", h.downloadMany, d.RequireAuth)
+	d.Router.Post("/api/recordings/delete", h.deleteMany, d.RequirePermission("recording.delete"))
 	d.Router.Get("/api/recordings/{id}", h.get, d.RequireAuth)
 	d.Router.Get("/api/recordings/{id}/audio", h.audio, d.RequireAuth)
 	d.Router.Get("/api/recordings/{id}/download", h.download, d.RequireAuth)
@@ -401,12 +403,9 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	cond, args := authn.Grants(r).Scope("recording.view").SQL("r.department_id")
-	f := recording.Filter{Scope: cond, ScopeArgs: args, ExtensionID: q.Get("extension_id"), Direction: q.Get("direction"),
-		State: q.Get("state"), Number: q.Get("number"), CallID: q.Get("call_id"), Limit: limit, Offset: offset}
-	if x, ok := h.ownExtension(r); ok {
-		f.OwnExtension, f.OwnSince = routeutil.IDText(x.ID), x.AccountSince
-	}
+	f := h.filter(r)
+	f.ExtensionID, f.Direction, f.State, f.Number, f.CallID = q.Get("extension_id"), q.Get("direction"), q.Get("state"), q.Get("number"), q.Get("call_id")
+	f.Limit, f.Offset = limit, offset
 	for _, t := range []struct {
 		name string
 		to   *time.Time
@@ -420,9 +419,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 			*t.to = at.Time
 		}
 	}
-	switch f.Direction {
-	case "", "internal", "inbound", "outbound", "emergency":
-	default:
+	if !directionKnown(f.Direction) {
 		routeutil.BadFilter(w, r, "direction")
 		return
 	}
@@ -527,21 +524,17 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "read recording", err)
 		return
 	}
-	g := authn.Grants(r)
-	if n, ok := routeutil.ParseID(row.DepartmentID); ok && !g.HasIn("recording.delete", n) {
-		routeutil.Forbidden(w, r, "recording.delete")
-		return
-	} else if !ok && !g.Scope("recording.delete").All {
-		routeutil.ForbiddenServer(w, r, "recording.delete")
+	if !mayDelete(r, row) {
+		if row.DepartmentID == "" {
+			routeutil.ForbiddenServer(w, r, "recording.delete")
+		} else {
+			routeutil.Forbidden(w, r, "recording.delete")
+		}
 		return
 	}
-	if err := h.svc.Remove(r.Context(), row); err != nil {
+	if err := h.remove(r, row); err != nil {
 		fail(w, r, "delete recording", err)
 		return
-	}
-	if err := h.audit(r, h.d.Store, auditlog.Entry{Action: "recording.deleted", TargetType: "recording", TargetID: row.ID,
-		DepartmentID: deptOf(row.DepartmentID), Details: map[string]any{"call_id": row.CallID, "started_at": row.StartedAt}}); err != nil {
-		log.Printf("WARN: recordings: audit entry recording.deleted: %v", err)
 	}
 	kit.OK(w, r, nil)
 }

@@ -180,6 +180,11 @@
           "choices": [],
           "label": "Trunk",
           "name": "trunk_id"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -308,6 +313,11 @@
           ],
           "label": "Direction",
           "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        },
@@ -416,13 +426,18 @@
           ],
           "label": "Direction",
           "name": "direction"
+         },
+         {
+          "choices": [],
+          "label": "Tag",
+          "name": "tag"
          }
         ]
        }
       ],
       "limit": 3,
       "offset": 0,
-      "total": 33
+      "total": 35
      },
      "success": true
     }

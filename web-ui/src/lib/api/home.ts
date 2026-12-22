@@ -39,6 +39,7 @@ export const ATTENTION_KINDS = [
 	'rtp_blocked_port',
 	'rtp_too_small',
 	'music_unreadable',
+	'call_records_not_written',
 	'recordings_behind',
 	'call_flow_messages_capped',
 	'dial_code_emergency',

@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/callfeatures"
 	callflowroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/callrecords"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/certificates"
 	chatroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/chat"
 	clicktocallroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/clicktocall"
@@ -128,6 +129,7 @@ func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service,
 	speechroutes.Register(d, a)
 	reportroutes.Register(d, a)
 	logs.Register(d, a)
+	callrecords.Register(d, a)
 	updatesSvc := sysadmin.Register(d, a)
 	overview.RegisterHome(d, overview.HomeDeps{Backups: backupSvc, Updates: updatesSvc, Now: a.Now})
 	return chatroutes.Register(d, a, notifier)

@@ -299,6 +299,12 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		if reason := c.outsideRefusal(u, d.Number, nil); reason != "" {
 			return fmt.Errorf("%w: %s", ErrTransferRefused, reason)
 		}
+		// The number counts from its answer on, beside the outside number
+		// the call may have (#2709)
+		d.Trunks = slices.Clone(d.Trunks)
+		for i := range d.Trunks {
+			d.Trunks[i].transferred = true
+		}
 		app = newOutboundDial(d, false)
 	case DecideEmergency:
 		app = newEmergencyDial(d, u, x.Device)
@@ -315,7 +321,9 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		}
 	}
 	if d.Kind == DecideOutbound {
-		if reason := c.AdmitOutside(u, d.Number); reason != "" {
+		// Asked again: the companions may have taken their time. The leg
+		// counts once it is dialled (dialTrunk)
+		if reason := c.outsideRefusal(u, d.Number, nil); reason != "" {
 			c.partiesChanged()
 			return fmt.Errorf("%w: %s", ErrTransferRefused, reason)
 		}

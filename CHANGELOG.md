@@ -1,6 +1,14 @@
 ## [Unreleased]
 
 ### Added
+- Call quality reports over many calls: the share of poor calls per day, extension, device, network and
+  reason, and the worst calls of a period (#650).
+- Write a record of each ended call to a file, a file per call or a TCP address, with the fields you
+  pick, for billing programs. Off by default; a call to a help line reads "Help line" (#536).
+- Reports by mail every hour. An hour without calls sends no mail (#540).
+- Inbound calls by number can be grouped and filtered by the inbound rule they took, which the call log
+  now keeps (#538), and call reports filter by the tag a call flow gave (#1004).
+- Select several recordings to delete them or download them as one ZIP file (#415).
 - A phone's key shows whether an extension of a bridged server is free, ringing or busy (key kind
   `bridge`). The other server allows it per bridge (`share_presence`, off by default) and sends nothing
   else about the extension (#445). Each state is
@@ -251,10 +259,13 @@
   with `*31*`; with the server down and in the apps too (#2687).
 - With the server down, a blocked caller in the United States is refused also when the line sends ten
   digits without the 1 (#2673).
-- With several companies on one server, a call for a number of another company's trunk is refused. It
-  went to the default destination of the trunk it arrived on, when two companies have trunks at one
-  provider address and the provider does not say which one a call is for. With one company nothing
-  changes (#2666).
+- With several companies on one server, a call for a number of another company's trunk goes to that
+  number's own trunk. It went to the default destination of the trunk it arrived on, when two companies
+  have trunks at one provider address and the provider does not say which one a call is for. A call that
+  names no trunk's number or account is refused there, and on a trunk several companies share. With one
+  company nothing changes (#2666, #2708).
+- After a blind transfer to an outside number only the minutes from its answer on count for that number,
+  and the minutes before for the number that was on the call (#2709).
 - A trunk behind an outbound proxy also takes the calls that come from the proxy's address, and a
   registrar name without DNS records, such as Telekom's `sip-trunk.telekom.de`, no longer costs the
   trunk its other addresses or writes errors into Asterisk's log (#2656).

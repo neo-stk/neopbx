@@ -43,6 +43,52 @@ test('a report of calls by hour has every hour of the day', async ({ page }) => 
 	await expect(rows(page).last()).toContainText('Total');
 });
 
+test('the call quality report groups the measured calls, and the worst calls are a list', async ({
+	page
+}) => {
+	await open(page, '/reports?report=call_quality&group_by=extension', 'Reports');
+	const first = rows(page).first();
+	await expect(first).toContainText(/\d+[.,]\d\s?%/);
+	await expectNoAxeViolations(page);
+	await page.getByRole('combobox', { name: 'Group by' }).selectOption({ label: 'Why' });
+	await expect(page).toHaveURL(/group_by=reason/);
+	await expect(rows(page).filter({ hasText: 'None' })).toBeVisible();
+	await page.getByRole('combobox', { name: 'Report' }).selectOption({ label: 'Worst calls by quality' });
+	await expect(rows(page).first()).toContainText(/Poor|Fair/);
+});
+
+test('inbound calls are grouped and filtered by the rule they took', async ({ page }) => {
+	await open(page, '/reports?report=calls_by_did', 'Reports');
+	const table = main(page).getByRole('table');
+	await expect(rows(page).last()).toContainText('Total');
+	await expect(table.getByRole('columnheader', { name: 'Rule' })).toHaveCount(0);
+	await page.getByRole('combobox', { name: 'Group by' }).selectOption({ label: 'Rule' });
+	await expect(table.getByRole('columnheader', { name: 'Rule' })).toBeVisible();
+	const rule = page.getByRole('combobox', { name: 'Inbound rule' });
+	await rule.selectOption({ index: 1 });
+	await expect(page).toHaveURL(/inbound_rule_id=\d+/);
+});
+
+test('a report goes out every hour, without an hour to pick', async ({ page }) => {
+	const name = uniqueName('Hourly calls');
+	await open(page, '/reports?report=calls_by_direction', 'Reports');
+	await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: 'Schedule a report' });
+	await sheet.getByRole('textbox', { name: 'Name' }).fill(name);
+	await sheet.getByRole('combobox', { name: 'How often' }).selectOption({ label: 'Every hour' });
+	await expect(sheet.getByRole('combobox', { name: 'At', exact: true })).toHaveCount(0);
+	await expect(sheet.getByText('Each mail covers the hour before.')).toBeVisible();
+	await sheet.getByRole('button', { name: 'Schedule a report' }).click();
+	await expect(sheet).toHaveCount(0);
+	await open(page, '/reports?tab=scheduled', 'Reports');
+	const row = rows(page).filter({ hasText: name });
+	await expect(row).toContainText('Every hour');
+	await row.getByRole('button').first().click();
+	await page.getByRole('dialog', { name }).getByRole('button', { name: 'Delete schedule…' }).click();
+	await confirm(page, 'Delete this scheduled report?', 'Delete');
+	await expect(row).toHaveCount(0);
+});
+
 test('the export downloads the report as a CSV file with the column names', async ({ page }) => {
 	await open(page, '/reports?report=queue_performance', 'Reports');
 	await expect(rows(page).first()).toBeVisible();

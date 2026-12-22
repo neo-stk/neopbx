@@ -114,7 +114,8 @@ summary as far as it got from the page's `pagehide`, as one request with `keepal
 the page; the server's leg is still open then and counts until now. The call sends no second one
 ([#651](https://github.com/neo-stk/neopbx/issues/651)).
 
-A report over many calls is not built yet (#650).
+The reports **Call quality** and **Worst calls by quality** read the summaries over many calls
+([reports.md](reports.md#the-reports)).
 
 ## Tests
 

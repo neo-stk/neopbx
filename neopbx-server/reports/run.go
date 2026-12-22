@@ -43,6 +43,7 @@ func MaxRows(format string) int {
 // Run runs a report for the departments scope reaches and answers the
 // rows from offset, at most limit of them.
 func Run(ctx context.Context, db *store.DB, def *Definition, p Params, scope access.Scope, limit, offset int, now time.Time) (*Result, error) {
+	def = def.grouped(p.GroupBy)
 	q := &query{ctx: ctx, db: db, pg: db.IsPostgres(), def: def, p: p, scope: scope, limit: limit, offset: offset, now: now}
 	res := &Result{Def: def, Params: p}
 	if def.List {
@@ -123,6 +124,23 @@ func listTotals(def *Definition, rows []Row) Row {
 		return nil
 	}
 	return out
+}
+
+// empty reports whether nothing happened in the period: no rows, or every
+// number of the report 0.
+func (r *Result) empty() bool {
+	if r.Total == 0 {
+		return true
+	}
+	if r.Def.List || r.Totals == nil {
+		return false
+	}
+	for _, c := range r.Def.Visible() {
+		if (c.Agg == AggSum || c.Agg == AggMax) && num(r.Totals, c.Key) != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func hasTotals(def *Definition) bool {

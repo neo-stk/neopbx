@@ -200,7 +200,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		// A trunk brings calls only for its own numbers. Another trunk's
 		// DID would reach another department and count against the wrong
 		// trunk's limits, so it is a number this trunk does not know, and
-		// another company's is refused below (foreignLine).
+		// another company's goes to its own line below (foreignLine).
 		did, hasDID = DID{}, false
 	}
 	// line is whose default destination the call takes
@@ -209,21 +209,44 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	if fromContact {
 		user = raw
 	}
-	owner, foreign := routing.foreignLine(t, called, user)
-	if foreign {
+	// refused says why the call takes no destination: it is another
+	// company's, or nothing says whose it is
+	refused := ""
+	if owner, foreign := routing.foreignLine(t, called, user); foreign {
 		of := routing.DIDs[called]
-		if e.mayCallBack(routing.companiesOf(owner, of)...) {
-			// The emergency service may call back a number the server
-			// showed it (#2581): never refused, and never another
-			// company's, it goes where its own line sends it
-			e.log.Warn("call for a number of another company's line within an hour of an emergency call goes to that number",
-				"call", c.ID, "trunk", t.ID, "number", called, "number_trunk", owner.ID)
-			line, foreign = owner, false
+		callBack := e.mayCallBack(routing.companiesOf(owner, of)...)
+		if !callBack && !t.sameProvider(owner) {
+			// The number's own provider did not send this call (#2708)
+			refused = "call for a number another company has at another provider refused"
+		} else {
+			line = owner
 			did, hasDID = of, called != "" && of.TrunkID == owner.ID
 			if !hasDID {
 				did = DID{}
 			}
+			e.log.Warn("call for a number of another company's line goes to that number's own line",
+				"call", c.ID, "trunk", t.ID, "number", called, "number_trunk", owner.ID)
+			if !isNumber && slices.Contains(owner.AccountUsers, raw) {
+				// The account's name is no called number to show, as on its
+				// own line
+				called = ""
+				c.rec.DID, c.rec.To = "", Party{}
+			}
+			// The emergency service may call back a number the server
+			// showed it (#2581): it is never refused, whatever the
+			// number's own line takes now. Every other call arrives on
+			// that line, with its limits, its switches and its place in
+			// the log (#2708)
+			if !callBack {
+				c.caller.cameOn, t = t.ID, owner
+				c.caller.Trunk, c.rec.TrunkID, c.rec.From.TrunkID = t.ID, t.ID, t.ID
+				c.syncLeg(c.caller)
+			}
 		}
+	} else if routing.namesNoLine(t, called, raw) && routing.mayBeAnothers(t) && !e.mayCallBack(slices.Collect(maps.Keys(t.Departments))...) {
+		// The line's default destination would hand another company's call
+		// to this one's (#2708)
+		refused = "call for a number and an account no line has refused"
 	} else if d, ok := routing.DIDs[called]; ok && called != "" && d.TrunkID != t.ID {
 		e.log.Warn("call for a number of another trunk", "call", c.ID, "trunk", t.ID, "number", called, "did_trunk", d.TrunkID)
 	}
@@ -241,10 +264,8 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		c.End(OutcomeNoRoute, EndedBySystem, refuse)
 		return
 	}
-	if foreign {
-		// Another company's call: the line's default destination would
-		// hand it to this one's (#2666)
-		e.log.Warn("call for a number of another company's line refused", "call", c.ID, "trunk", t.ID, "number", called, "number_trunk", owner.ID)
+	if refused != "" {
+		e.log.Warn(refused, "call", c.ID, "trunk", t.ID, "number", called)
 		c.End(OutcomeUnknownNumber, EndedBySystem, refuse)
 		return
 	}
@@ -269,7 +290,8 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	// A rule's caller pattern reads as a block's does: "030*" and
 	// "+4930*" are the same pattern
-	dest := routing.InboundDestination(line, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
+	dest, rule := routing.InboundDestination(line, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
+	c.rec.InboundRuleID = rule
 	// A DID listens for fax machines by its own detection; a call for a
 	// number no DID knows by the trunk's.
 	detect, seconds := line.FaxDetect, line.FaxDetectSeconds
@@ -303,10 +325,11 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 // (#2666): number (E.164) is that line's, or user, which a call to the
 // registered contact named in place of a number, is the account it signs in
 // with at t's provider, whose call came without what names the line (the
-// contact's line parameter). Such a call is refused: it never takes t's
-// default destination. A number of t itself, one whose company t's default
-// destination belongs to, one of a line of no company and one no line has
-// are not foreign, so those calls go where they always did, and without
+// contact's line parameter). Such a call never takes t's default
+// destination: it goes where its own line sends it when both lines are at
+// one provider (Trunk.sameProvider), and is refused otherwise. A number of t
+// itself, one whose company t's default destination belongs to, one of a
+// line of no company and one no line has are not foreign, and without
 // multi-company mode no number is.
 func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
 	if !r.MultiCompany {
@@ -322,12 +345,50 @@ func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
 			return o, true
 		}
 	}
-	if user == "" || t.Domain == "" || slices.Contains(t.AccountUsers, user) {
+	if user == "" || slices.Contains(t.AccountUsers, user) {
 		return Trunk{}, false
 	}
-	return r.foreignAmong(t, func(o Trunk) bool {
-		return strings.EqualFold(o.Domain, t.Domain) && slices.Contains(o.AccountUsers, user)
-	})
+	return r.foreignAmong(t, func(o Trunk) bool { return t.sameProvider(o) && slices.Contains(o.AccountUsers, user) })
+}
+
+// namesNoLine reports whether a call on line t names, in multi-company
+// mode, neither a number of any line nor the account t or another line at
+// its provider signs in with (raw is what stood in place of the number):
+// nothing says whose call it is.
+func (r *Routing) namesNoLine(t Trunk, number, raw string) bool {
+	if !r.MultiCompany || t.HasNumber(number) || slices.Contains(t.AccountUsers, raw) {
+		return false
+	}
+	if _, ok := r.DIDs[number]; ok && number != "" {
+		return false
+	}
+	for _, o := range r.Trunks {
+		if o.HasNumber(number) || t.sameProvider(o) && slices.Contains(o.AccountUsers, raw) {
+			return false
+		}
+	}
+	return true
+}
+
+// mayBeAnothers reports whether a call on line t that names no line may be
+// for another company than the one that uses t: several companies share t,
+// or one of them has a line at t's provider, so the call may have been
+// taken for t's by its address alone. On every other line it is t's own.
+func (r *Routing) mayBeAnothers(t Trunk) bool {
+	if len(t.Departments) > 1 {
+		return true
+	}
+	for _, o := range r.Trunks {
+		if o.ID == t.ID || o.Bridge != nil || !t.sameProvider(o) {
+			continue
+		}
+		for d := range o.Departments {
+			if _, own := t.Departments[d]; !own {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // foreignAmong is the line among those that match whose company the call
@@ -382,22 +443,23 @@ func (r *Routing) companiesOf(o Trunk, did DID) []string {
 // office hours and the destination of that state, as Call.Hours does. The
 // engine routes every trunk call with it, and the console's incoming
 // paths show what it answers (package incoming), so the two never differ.
-// A zero Ref means the number refuses the call.
-func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func(pattern string) bool, hours func(Hours) (HoursState, Ref)) Ref {
-	dest := t.Default
+// A zero Ref means the number refuses the call. rule is the id of the
+// inbound rule that picked the destination, "" when none did.
+func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func(pattern string) bool, hours func(Hours) (HoursState, Ref)) (dest Ref, rule string) {
+	dest = t.Default
 	if !hasDID {
-		return dest
+		return dest, ""
 	}
-	for _, rule := range r.Inbound {
-		if rule.DID != did.Number || !matches(rule.Pattern) {
+	for _, x := range r.Inbound {
+		if x.DID != did.Number || !matches(x.Pattern) {
 			continue
 		}
-		state, other := hours(rule.Hours)
+		state, other := hours(x.Hours)
 		if state == HoursOpen {
-			return rule.Destination
+			return x.Destination, x.ID
 		}
 		if !other.IsZero() {
-			return other
+			return other, x.ID
 		}
 	}
 	if !did.Destination.IsZero() {
@@ -406,7 +468,7 @@ func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func
 	if _, other := hours(did.Hours); !other.IsZero() {
 		dest = other
 	}
-	return dest
+	return dest, ""
 }
 
 // sendTo sends the call to a destination through the registry.

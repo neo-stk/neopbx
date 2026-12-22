@@ -172,6 +172,36 @@ export function deleteRecording(id: string): Promise<unknown> {
 	return api(Ok, `/api/recordings/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+export const RecordingsDeleted = v.object({
+	matched: v.number(),
+	deleted: v.number(),
+	/** Still waiting: the same request again goes on with them */
+	remaining: v.number(),
+	items: v.array(
+		v.object({
+			id: v.string(),
+			result: v.picklist(['deleted', 'not_found', 'forbidden', 'not_ready', 'failed', 'pending'])
+		})
+	)
+});
+export type RecordingsDeleted = v.InferOutput<typeof RecordingsDeleted>;
+
+/** The most recordings one request names */
+export const RECORDINGS_AT_ONCE = 200;
+
+/** The recordings a delete is about: these, or those a filter matches that started before `to` */
+export type RecordingsChoice =
+	{ ids: string[] } | { number?: string; direction?: string; state?: string; to: string; dry_run?: boolean };
+
+export function deleteRecordings(choice: RecordingsChoice): Promise<RecordingsDeleted> {
+	return api(wrapped(RecordingsDeleted), '/api/recordings/delete', { method: 'POST', body: choice });
+}
+
+/** The address that downloads several recordings as a ZIP file */
+export function downloadManyHref(ids: readonly string[]): string {
+	return link(`/api/recordings/download?ids=${ids.map(encodeURIComponent).join(',')}`);
+}
+
 /** The address the player streams from (ranges; the session cookie signs it) */
 export function audioHref(id: string): string {
 	return link(`/api/recordings/${encodeURIComponent(id)}/audio`);

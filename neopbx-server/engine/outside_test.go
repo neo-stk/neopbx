@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -58,8 +59,10 @@ func TestATransferOutsideMeetsTheCallLimitsOfWhoTransfers(t *testing.T) {
 	if d := h.carrierA.Dials(); len(d) != 1 || d[0].Number != "+494066969123" {
 		t.Fatalf("dials %+v", d)
 	}
-	if rec := h.call("c1"); rec.OutsideFor != "alice" || rec.OutsideNumber != "+494066969123" {
-		t.Fatalf("the transfer counts for %q %q", rec.OutsideFor, rec.OutsideNumber)
+	h.carrierA.Answer()
+	h.settle()
+	if rec := h.call("c1"); !slices.Equal(legsFor(rec), []string{"alice"}) || rec.Legs[len(rec.Legs)-1].OutsideNumber != "+494066969123" {
+		t.Fatalf("the transfer counts for %v, legs %+v", legsFor(rec), rec.Legs)
 	}
 	h.b1.HangUp()
 	h.assertClean()

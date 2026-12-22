@@ -233,6 +233,7 @@ type adoptLeg struct {
 	Emergency bool           `json:"emergency,omitempty"`
 	CallBack  bool           `json:"call_back,omitempty"`
 	OnTrunk   bool           `json:"on_trunk,omitempty"`
+	CameOn    string         `json:"came_on,omitempty"`
 	TrunkDept string         `json:"trunk_dept,omitempty"`
 	Seat      string         `json:"seat,omitempty"`
 	Held      bool           `json:"held,omitempty"`
@@ -402,7 +403,7 @@ func (c *Call) keepForAdoption() {
 		}
 		s.Legs = append(s.Legs, adoptLeg{
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Trunk: l.Trunk,
-			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Emergency: l.emergency, CallBack: l.calledBack, OnTrunk: l.onTrunk,
+			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Emergency: l.emergency, CallBack: l.calledBack, OnTrunk: l.onTrunk, CameOn: l.cameOn,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: l.State, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 		})
@@ -1313,7 +1314,11 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 			return nil, "a channel is not the device's"
 		}
 	case sl.Trunk != "":
-		line, second := TrunkEndpointPrefix+sl.Trunk, TrunkEndpointPrefix+sl.Trunk+SecondServerSuffix
+		on := sl.Trunk
+		if sl.CameOn != "" {
+			on = sl.CameOn
+		}
+		line, second := TrunkEndpointPrefix+on, TrunkEndpointPrefix+on+SecondServerSuffix
 		if ep != "PJSIP/"+line && !strings.HasSuffix(ep, "@"+line) && ep != "PJSIP/"+second && !strings.HasSuffix(ep, "@"+second) {
 			return nil, "a channel is not the line's"
 		}
@@ -1343,7 +1348,7 @@ func legOfSnapshot(sl adoptLeg) *Leg {
 	return &Leg{
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
 		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
-		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, calledBack: sl.CallBack, onTrunk: sl.OnTrunk, trunkDept: sl.TrunkDept,
+		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, calledBack: sl.CallBack, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
 		seat: sl.Seat, held: sl.Held, index: sl.Index,
 	}
 }
