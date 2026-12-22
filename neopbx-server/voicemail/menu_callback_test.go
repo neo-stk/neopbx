@@ -170,11 +170,27 @@ func TestTheOwnPhoneCallsNobodyBackWithoutRoutingData(t *testing.T) {
 	}
 }
 
-// TestACallBackKeepsToTheRefusedRangesAndCountries, from every phone.
-func TestACallBackKeepsToTheRefusedRangesAndCountries(t *testing.T) {
+// refusingGuard refuses every country, or every call by a limit.
+type refusingGuard struct {
+	engine.CallGuard
+	country bool
+}
+
+func (g refusingGuard) CountryAllowed(engine.Extension, string) bool { return !g.country }
+func (g refusingGuard) Admit(engine.Extension, string, []engine.LiveOutside) string {
+	return "calls_at_once"
+}
+func (g refusingGuard) MaxDuration(engine.Extension) time.Duration         { return 0 }
+func (g refusingGuard) MaxInternalDuration(engine.Extension) time.Duration { return 0 }
+
+// TestACallBackKeepsToTheRefusedRangesCountriesAndLimits: the sender chose
+// the number, a costly one too.
+func TestACallBackKeepsToTheRefusedRangesCountriesAndLimits(t *testing.T) {
 	for name, set := range map[string]func(r *engine.Routing){
 		"range":   func(r *engine.Routing) { r.Refused = []string{"+4930231250"} },
 		"blocked": func(r *engine.Routing) { r.Blocked = []engine.Block{{Pattern: "+493023125091", Direction: "outbound"}} },
+		"country": func(r *engine.Routing) { r.Guard = refusingGuard{country: true} },
+		"limit":   func(r *engine.Routing) { r.Guard = refusingGuard{} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := newDialOutOffice(t, "482615")
@@ -182,6 +198,9 @@ func TestACallBackKeepsToTheRefusedRangesAndCountries(t *testing.T) {
 			callBackFromOutside(t, o, "482615", "+493023125091")
 			if d := o.dialled(); len(d) != 0 {
 				t.Fatalf("the line was asked to call %v", d)
+			}
+			if !o.audited("voicemail.call_back") {
+				t.Error("the call back never reached the calling rules")
 			}
 		})
 	}
