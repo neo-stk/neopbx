@@ -1319,6 +1319,7 @@
   "voicemailGreetingDeleted": "L'annuncio {greeting} è stato eliminato.",
   "voicemailGreetingName": "Il tuo nome",
   "voicemailGreetingNameHint": "Detto nell'annuncio predefinito al posto del numero.",
+  "voicemailGreetingRecordedState": "Registrato",
   "voicemailGreetingTemporary": "Temporaneo",
   "voicemailGreetingTemporaryHint": "Si sente al posto degli altri finché è attivo, per esempio in ferie.",
   "voicemailGreetingUnavailable": "Non disponibile",

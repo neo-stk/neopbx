@@ -36731,6 +36731,15 @@
               ]
             },
             "description": "The greeting: unavailable, busy, temporary or name."
+          },
+          {
+            "name": "recorded",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true for a recording made with a microphone just now: the greeting's source is microphone instead of upload."
           }
         ],
         "requestBody": {
@@ -90662,8 +90671,10 @@
             "type": "string",
             "enum": [
               "upload",
+              "microphone",
               "phone"
-            ]
+            ],
+            "description": "upload is a file, microphone a recording made in the console or the phone app, phone one spoken in a call."
           },
           "duration_ms": {
             "type": "integer",

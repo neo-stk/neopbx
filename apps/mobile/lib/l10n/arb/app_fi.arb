@@ -1319,6 +1319,7 @@
   "voicemailGreetingDeleted": "Tervehdys {greeting} poistettiin.",
   "voicemailGreetingName": "Nimesi",
   "voicemailGreetingNameHint": "Sanotaan oletustiedotteessa numeron sijaan.",
+  "voicemailGreetingRecordedState": "Nauhoitettu",
   "voicemailGreetingTemporary": "Tilapäinen",
   "voicemailGreetingTemporaryHint": "Soi muiden sijaan niin kauan kuin se on päällä, esimerkiksi lomalla.",
   "voicemailGreetingUnavailable": "Ei tavoitettavissa",

@@ -243,7 +243,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			return nil
 		}
 		return svc.Port()
-	})
+	}, bridges.MemoryInStore(db))
 	calls.OnChange(shared.Reload)
 	pres.OnEntries(shared.SetEntries)
 	// Callers reach video meetings through a destination kind of their

@@ -12853,6 +12853,7 @@
     "greeting_record": "Grabar por teléfono",
     "greeting_record_browser": "Grabar con el micrófono…",
     "greeting_record_title": "Grabar {greeting}",
+    "greeting_recorded_state": "Grabado",
     "greeting_ringing": "Tu teléfono está sonando. Descuelga y habla después del tono.",
     "greeting_temporary": "Temporal",
     "greeting_temporary_hint": "Suena en lugar de los demás mientras está activado, por ejemplo en vacaciones.",

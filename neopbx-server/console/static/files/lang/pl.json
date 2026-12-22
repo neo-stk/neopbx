@@ -12859,6 +12859,7 @@
     "greeting_record": "Nagraj przez telefon",
     "greeting_record_browser": "Nagraj mikrofonem…",
     "greeting_record_title": "Nagraj {greeting}",
+    "greeting_recorded_state": "Nagrane",
     "greeting_ringing": "Twój telefon dzwoni. Odbierz i mów po sygnale.",
     "greeting_temporary": "Tymczasowe",
     "greeting_temporary_hint": "Odtwarzane zamiast pozostałych, dopóki jest włączone, na przykład w czasie urlopu.",

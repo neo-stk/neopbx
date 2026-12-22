@@ -1319,6 +1319,7 @@
   "voicemailGreetingDeleted": "Die Ansage {greeting} wurde gelöscht.",
   "voicemailGreetingName": "Dein Name",
   "voicemailGreetingNameHint": "Wird in der Standardansage statt der Nummer gesagt.",
+  "voicemailGreetingRecordedState": "Aufgenommen",
   "voicemailGreetingTemporary": "Vorübergehend",
   "voicemailGreetingTemporaryHint": "Läuft statt der anderen, solange sie eingeschaltet ist, etwa im Urlaub.",
   "voicemailGreetingUnavailable": "Nicht erreichbar",
