@@ -16,6 +16,7 @@ import (
 // of "#31#". North America's *67 counts as such a code before an
 // emergency number (P158e (1)): a code that takes digits may not be its
 // start ("*6", "*67"), and no code may start with it and go on ("*671").
+// The plan's own codes for emergency numbers (the Dutch "*31*") are the same.
 // The engine reads emergency numbers and these codes before any dial
 // code, so such a code never runs as itself.
 func (p *Plan) CodeClash(code string, takesDigits bool) bool {
@@ -34,6 +35,12 @@ func (p *Plan) CodeClash(code string, takesDigits bool) bool {
 	}
 	if rest, ok := strings.CutPrefix(code, northAmericanHide); ok && rest != "" {
 		return true
+	}
+	for _, pre := range p.EmergencyPlan.Codes {
+		// As *67: read before an emergency number (#2687)
+		if rest, ok := strings.CutPrefix(code, pre); ok && (rest != "" || takesDigits) {
+			return true
+		}
 	}
 	for _, pre := range PlusPrefixes() {
 		if strings.HasPrefix(code, pre) {

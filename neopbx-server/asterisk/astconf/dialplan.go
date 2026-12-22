@@ -1124,7 +1124,15 @@ func renderCallerCheck(w *confWriter, bl CallerBlocks, version string) {
 		national = fmt.Sprintf(`"${%s:0:%d}" = "%s"`, blockCallerVar, len(np), np)
 	}
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?national)", national))
-	w.dialplan(" same => n,Goto(ring)")
+	// A whole national number without its prefix: ten digits in North
+	// America (#2673)
+	whole := "0"
+	if n := bl.NationalWithoutPrefix; n > 0 {
+		whole = fmt.Sprintf(`${LEN(${%s})} = %d & "${%s:0:1}" != "0"`, blockCallerVar, n, blockCallerVar)
+	}
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?whole:ring)", whole))
+	w.dialplan(fmt.Sprintf(" same => n(whole),Set(%s=+%s%s)", blockE164Var, bl.CountryCode, caller))
+	w.dialplan(" same => n,Goto(check)")
 	w.dialplan(fmt.Sprintf(" same => n(e164),Set(%s=%s)", blockE164Var, caller))
 	w.dialplan(" same => n,Goto(check)")
 	w.dialplan(fmt.Sprintf(" same => n(noplus),Set(%s=+%s)", blockE164Var, caller))

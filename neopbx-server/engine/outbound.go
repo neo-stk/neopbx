@@ -548,8 +548,15 @@ func (c *Call) DialTrunk(choice TrunkChoice, anonymous bool) (*Leg, error) {
 // application but runs that dialplan once answered, with the extra
 // variables set (a fax sent, asterisk.OriginateRequest.Dialplan).
 func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.DialplanTarget, extra map[string]string) (*Leg, error) {
+	var beside *legOutside
 	if !choice.Emergency && choice.E164 != "" {
-		if why := c.AdmitOutside(choice.For, choice.E164); why != "" {
+		var why string
+		if choice.added {
+			beside, why = c.admitLeg(choice.For, choice.E164)
+		} else {
+			why = c.AdmitOutside(choice.For, choice.E164)
+		}
+		if why != "" {
 			return nil, fmt.Errorf("%w: %s", ErrLimited, why)
 		}
 	}
@@ -565,9 +572,13 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		emergency: choice.Emergency,
 		e164:      choice.E164,
 		mobileOf:  choice.MobileOf,
+		outside:   beside,
 	}
-	if c.helpLine {
+	if c.helpLine || choice.helpLine {
 		l.Number, l.e164 = "", ""
+		if beside != nil {
+			beside.Number = ""
+		}
 	}
 	c.addLeg(l)
 	// chan_pjsip writes From and P-Asserted-Identity from the outgoing

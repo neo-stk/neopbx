@@ -550,8 +550,12 @@ type Trunk struct {
 	// Asterisk build of level pbx.LevelBulkRegistration.
 	BulkRegistration bool
 	// Match lists more addresses (IP, CIDR network or host name) the
-	// provider's calls come from. Host always counts.
+	// provider's calls come from. Host and OutboundProxy, and those of the
+	// second server, always count, except the ones in NoSource.
 	Match []string
+	// NoSource are host names of the trunk's servers its calls cannot come
+	// from now (WithTrunkSources).
+	NoSource []string
 	// Codecs in order of preference.
 	Codecs []string
 	// SRTP turns on SDES-SRTP. It needs the TLS transport.
@@ -736,6 +740,16 @@ func (t Trunk) ppiDomain() string {
 	return t.Host
 }
 
+// Servers are the hosts the trunk's requests go to and its calls come
+// from: its host and its outbound proxy, and those of its second server.
+func (t Trunk) Servers() []string {
+	out := []string{t.Host, t.OutboundProxy}
+	if t.Second != nil {
+		out = append(out, t.Second.Host, t.Second.OutboundProxy)
+	}
+	return slices.DeleteFunc(out, func(h string) bool { return h == "" })
+}
+
 // IPv6 reports whether the trunk's next hop (its outbound proxy, or else
 // its host) is an IPv6 address. Such a trunk sends on the IPv6 transport
 // and its audio runs over IPv6, so it needs System.IPv6Address. A host
@@ -798,6 +812,10 @@ type CallerBlocks struct {
 	CountryCode         string
 	NationalPrefix      string
 	InternationalPrefix string
+	// NationalWithoutPrefix is how many digits a whole national number
+	// has where the national prefix may be left out (North America's ten,
+	// numbering.Plan.NationalPrefixOptional), 0 where it may not.
+	NationalWithoutPrefix int
 	// TrunksWithoutPlus are the trunks whose provider sends E.164 numbers
 	// without the plus (numbering.FormatE164NoPlus).
 	TrunksWithoutPlus []string

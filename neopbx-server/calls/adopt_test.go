@@ -226,6 +226,70 @@ func TestACallRingsBackAfterAnExceptionAcrossARestart(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
+// The server stopped after it had made the call's bridge, with only the
+// answering phone or nobody in it: the call goes on after the restart, with
+// audio both ways (#2652). The test connects the call, stops the engine and
+// puts Asterisk back to that moment: the parties out of the bridge again and
+// the snapshots those of the ringing call.
+func TestACallHalfInItsBridgeAtARestartIsConnected(t *testing.T) {
+	t.Parallel()
+	for _, answeredIn := range []bool{true, false} {
+		t.Run(fmt.Sprintf("answered side in the bridge %v", answeredIn), func(t *testing.T) {
+			t.Parallel()
+			src := forwarding.NewMemorySource()
+			rules(src, "bob", forwarding.Available, func(*forwarding.Profile) {})
+			setup := forwardingSetup(t, src)
+			var port asterisk.Port
+			setup.Engine = func(_ *calls.PBX, cfg *engine.Config) { port = cfg.Asterisk }
+			pbx := calls.Start(t, setup)
+			ctx := pbx.WaitRegistered()
+			a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+			out, err := a1.Dial(ctx, "202")
+			must(t, err)
+			in, err := b1.WaitCall(ctx)
+			must(t, err)
+			must(t, in.Ring(ctx))
+			must(t, out.WaitRinging(ctx))
+			rec, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool { return len(r.Legs) >= 2 })
+			must(t, err)
+			time.Sleep(500 * time.Millisecond)
+			ringing := map[asterisk.ChannelID]string{}
+			for _, l := range rec.Legs {
+				ringing[l.Channel], err = port.GlobalVariable(ctx, engine.SnapshotVar(l.Channel))
+				must(t, err)
+			}
+			if ringing[rec.Legs[0].Channel] == "" {
+				t.Fatal("no snapshot of the ringing call")
+			}
+			must(t, in.Answer(ctx))
+			must(t, out.WaitAnswered(ctx))
+			must(t, out.HearsOnly(ctx, b1.Tone()))
+
+			pbx.StopEngine()
+			must(t, port.RemoveFromBridge(ctx, "c1", rec.Legs[0].Channel))
+			if !answeredIn {
+				must(t, port.RemoveFromBridge(ctx, "c1", rec.Legs[1].Channel))
+			}
+			for id, v := range ringing {
+				must(t, port.SetGlobalVariable(ctx, engine.SnapshotVar(id), v))
+			}
+			pbx.StartEngine()
+			// The phones judge what they heard last: only audio from after
+			// the restart may count
+			time.Sleep(2 * time.Second)
+
+			must(t, out.HearsOnly(ctx, b1.Tone()))
+			must(t, in.HearsOnly(ctx, a1.Tone()))
+			must(t, out.Hangup(ctx))
+			must(t, in.WaitEnded(ctx))
+			rec, err = pbx.WaitEnded(ctx, "c1")
+			must(t, err)
+			wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCaller)
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
 // With the server's destinations (an extension rung by its status rules,
 // package forwarding) a talking call survives a restart too (#2016).
 func TestANewEngineAdoptsATalkingCallWithTheServersDestinations(t *testing.T) {

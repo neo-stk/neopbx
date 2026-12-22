@@ -242,6 +242,7 @@ type adoptLeg struct {
 	Started   time.Time      `json:"started"`
 	Ringing   time.Time      `json:"ringing,omitzero"`
 	Answered  time.Time      `json:"answered,omitzero"`
+	Outside   *legOutside    `json:"outside,omitempty"`
 }
 
 // adoptable says whether the call is in the one shape a fresh engine
@@ -403,7 +404,7 @@ func (c *Call) keepForAdoption() {
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Emergency: l.emergency, CallBack: l.calledBack, OnTrunk: l.onTrunk,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: l.State, Result: l.Result, Cause: l.Cause,
-			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt,
+			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 		})
 		if t, ok := c.app.(*Talk); ok && t.Callee == l {
 			s.Callee = string(l.Channel)
@@ -411,6 +412,14 @@ func (c *Call) keepForAdoption() {
 		if l == c.holder && state == adoptTalking {
 			s.Holder = string(l.Channel)
 		}
+	}
+	if state == adoptTalking && s.Callee == "" {
+		// Whoever the call was connected to left a call of three
+		callee := legs[1]
+		if callee == c.caller {
+			callee = legs[0]
+		}
+		s.Callee = string(callee.Channel)
 	}
 	b, err := json.Marshal(s)
 	if err != nil {
@@ -1179,27 +1188,34 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 // bridge with a leg that answered. That engine stopped the ringing tone
 // before it bridged them, and another stop would end the music a phone's
 // hold plays to the caller since. The call takes that bridge and its legs
-// over, so Connect does not make a second one.
+// over, also one that only the answered leg or nobody had entered: Asterisk
+// refuses a second bridge of that id, and the refusal would end the call.
+// Asterisk does not list a bridge nobody is in as the application's, so it is
+// asked for that one once a leg is up.
 //
 // An emergency call takes its bridge in any case, also one that cannot be
-// read or that only one side had entered (#2625): Asterisk refuses a second
-// bridge of that id, and the refusal would end the call.
+// read (#2625).
 func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 	id := asterisk.BridgeID(c.ID)
 	if c.bridgeAlive {
 		id = c.bridge
 	}
-	if !slices.Contains(app.Bridges, id) {
+	listed := slices.Contains(app.Bridges, id)
+	if !listed && c.answeredLeg(c.legs[1:]) == nil {
 		return false
 	}
-	if c.rec.Emergency {
+	if c.rec.Emergency && listed {
 		c.takeBridge(id)
 		return c.caller.bridge == id && slices.ContainsFunc(c.legs, func(l *Leg) bool { return l != c.caller && l.bridge == id })
 	}
 	ctx, cancel := e.command()
 	br, err := e.port.Bridge(ctx, id)
 	cancel()
-	if err != nil || !slices.Contains(br.Channels, c.caller.Channel) {
+	if err != nil {
+		return false
+	}
+	if c.rec.Emergency {
+		c.takeBridge(id)
 		return false
 	}
 	var in []*Leg
@@ -1208,15 +1224,18 @@ func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 			in = append(in, l)
 		}
 	}
-	if len(in) == 0 {
-		return false
-	}
 	c.bridge, c.bridgeAlive = id, true
 	e.bridges[id] = c
-	for _, l := range append(in, c.caller) {
+	for _, l := range in {
 		l.bridge = id
 	}
-	return true
+	if !slices.Contains(br.Channels, c.caller.Channel) {
+		// The former engine stopped before the caller entered: Connect
+		// puts them in (#2652)
+		return false
+	}
+	c.caller.bridge = id
+	return len(in) > 0
 }
 
 // takeBridge makes a bridge the former engine left the emergency call's,
@@ -1323,7 +1342,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 func legOfSnapshot(sl adoptLeg) *Leg {
 	return &Leg{
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
-		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered,
+		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
 		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, calledBack: sl.CallBack, onTrunk: sl.OnTrunk, trunkDept: sl.TrunkDept,
 		seat: sl.Seat, held: sl.Held, index: sl.Index,
 	}

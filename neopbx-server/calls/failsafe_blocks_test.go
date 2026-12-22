@@ -44,6 +44,9 @@ func blockedFallbackSetup(country string, blocks []string) calls.Setup {
 				Patterns: patterns, CountryCode: plan.CountryCode, NationalPrefix: plan.NationalPrefix,
 				InternationalPrefix: plan.InternationalPrefix, TrunksWithoutPlus: []string{calls.TrunkRegistration},
 			}
+			if plan.NationalPrefixOptional {
+				cfg.InboundFallback.Blocks.NationalWithoutPrefix = plan.NationalMax
+			}
 			return nil
 		},
 	}
@@ -221,6 +224,34 @@ func TestTheInboundFailsafeReadsCallersInOpenNumbering(t *testing.T) {
 		rang, _ := fallbackRings(t, pbx, carriersim.CallRequest{From: c.from, Anonymous: c.anon})
 		if rang == c.blocked {
 			t.Errorf("%s: the fallback rang %v, want %v", name, rang, !c.blocked)
+		}
+	}
+	pbx.AssertIdle(pbx.Context())
+}
+
+// In North America a line may send a caller as ten digits without the 1
+// (#2673): the failsafe refuses a blocked one in that form too.
+func TestTheInboundFailsafeReadsTenDigitCallersInTheUnitedStates(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, blockedFallbackSetup("US", []string{"+12125550123", "13125550*"}))
+	pbx.WaitRegistered()
+	for _, c := range []struct {
+		from    string
+		blocked bool
+	}{
+		{from: "2125550123", blocked: true},
+		{from: "212-555-0123", blocked: true},
+		{from: "12125550123", blocked: true},
+		{from: "+12125550123", blocked: true},
+		{from: "01112125550123", blocked: true},
+		{from: "3125550188", blocked: true},
+		{from: "2125550124"},
+		{from: "5550123"},
+		// A digit too many
+		{from: "2125550123" + "0"},
+	} {
+		if rang, _ := fallbackRings(t, pbx, carriersim.CallRequest{From: c.from}); rang == c.blocked {
+			t.Errorf("%s: the fallback rang %v, want %v", c.from, rang, !c.blocked)
 		}
 	}
 	pbx.AssertIdle(pbx.Context())

@@ -85,6 +85,13 @@ class EmergencyNumbers {
     'ES': ['067'],
   };
 
+  /// Codes of [serverCountries] that count before an emergency number only:
+  /// some Dutch landlines hide the caller's number with *31*, which starts
+  /// like the server's dial code *31 (#2687).
+  static const Map<String, List<String>> emergencyCodes = {
+    'NL': ['*31*'],
+  };
+
   /// Countries of [serverCountries] whose numbers have no national prefix
   /// (their plans' national_prefix is empty): after their calling code a
   /// 0 belongs to the number, so "+39 0112" is no form of 112 there.
@@ -267,7 +274,14 @@ class EmergencyNumbers {
     // barge code (P158c (2)). A phone whose country is not known counts as
     // outside North America: *82 then goes to the server, which reads it
     // by its own plan (P158d (5)).
-    final codes = ['#31#', '*31#', '*67', ...anonymous, if (iso == 'US' || iso == 'CA') '*82'];
+    final codes = [
+      '#31#',
+      '*31#',
+      '*67',
+      ...anonymous,
+      for (final c in scope) ...?emergencyCodes[c],
+      if (iso == 'US' || iso == 'CA') '*82',
+    ];
     final northAmerica = scope.contains('US') || scope.contains('CA');
     return _afterCodes(
       cleaned,
@@ -510,6 +524,7 @@ class EmergencyNumbers {
       '*31#',
       '*67',
       ...?anonymousPrefixes[_cleanIso(country)],
+      ...?emergencyCodes[_cleanIso(country)],
       if (iso == 'US' || iso == 'CA') '*82',
     ];
     return _afterCodes(key, codes, (k) => forms[k]);
