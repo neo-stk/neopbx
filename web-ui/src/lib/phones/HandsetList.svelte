@@ -1,7 +1,8 @@
 <!--
   The handsets of a DECT base, one row each: handset 1 rings for the base's
   own device, every further handset for the extension it is given here.
-  Pairing a handset happens on the base. A base with hundreds of slots
+  Pairing a handset happens on the base; a base that takes handsets in by
+  their IPUI (Yealink's multi-cell managers) shows and changes it here. A base with hundreds of slots
   (Snom M700, M900) lists the handsets with an extension and the next free
   one, whose sheet takes any other free number.
 -->
@@ -42,9 +43,16 @@
 			: Array.from({ length: model.dect_handsets }, (_, i) => i + 1);
 		return slots.map((slot) => {
 			if (slot === 1)
-				return { slot, number: phone.extension_number, name: phone.extension_name, own: true, set: false };
+				return {
+					slot,
+					number: phone.extension_number,
+					name: phone.extension_name,
+					own: true,
+					set: false,
+					ipui: phone.ipui ?? ''
+				};
 			const h = phone.handsets.find((x) => x.slot === slot);
-			return { slot, number: h?.extension_number ?? '', name: h?.extension_name ?? '', own: false, set: !!h };
+			return { slot, number: h?.extension_number ?? '', name: h?.extension_name ?? '', own: false, set: !!h, ipui: h?.ipui ?? '' };
 		});
 	});
 
@@ -102,7 +110,8 @@
 				{:else}
 					<span class="who empty">{t('phones.handset_empty')}</span>
 				{/if}
-				{#if canEdit && !r.own}
+				{#if model.handset_ipui && r.ipui}<bdi class="ipui" dir="ltr">{r.ipui}</bdi>{/if}
+				{#if canEdit && (!r.own || model.handset_ipui)}
 					<span class="actions">
 						<Button
 							size="sm"
@@ -133,6 +142,7 @@
 		{phone}
 		slot={editing}
 		follows={model.shared_sip_settings}
+		ipui={model.handset_ipui ? (rows.find((r) => r.slot === editing)?.ipui ?? '') : undefined}
 		pick={compact && !taken.has(editing) ? { max: model.dect_handsets, taken } : undefined}
 		onclose={() => (editing = null)}
 		onsaved={onchanged}
@@ -171,6 +181,10 @@
 	.who {
 		flex: 1;
 		min-inline-size: 10rem;
+	}
+	.ipui {
+		color: var(--text-muted);
+		font-family: var(--mono);
 	}
 	.empty {
 		color: var(--text-muted);

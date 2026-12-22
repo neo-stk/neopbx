@@ -69,7 +69,7 @@ func FetchRule() housekeeping.Rule {
 const phoneColumns = `p.id, p.mac, p.model, p.device_id, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
 	COALESCE(e.number, ''), COALESCE(e.name, ''), p.keys, p.settings, p.token_generation,
 	p.window_until, p.window_address, p.known_addresses, p.admin_password, p.redirect, p.last_fetch_at,
-	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.certified_mac, p.created_at, p.updated_at`
+	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.certified_mac, p.ipui, p.created_at, p.updated_at`
 
 const phoneFrom = ` FROM phones p LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id`
 
@@ -81,7 +81,7 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	var window, lastAt, created, updated httpx.Time
 	var lastAddr, lastUA, lastFW string
 	if err := row.Scan(&id, &p.MAC, &p.Model, &device, &p.DepartmentID, &p.DeviceName, &p.ExtensionNumber, &p.ExtensionName, &keys, &settings, &p.TokenGeneration,
-		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &p.CertifiedMAC, &created, &updated); err != nil {
+		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &p.CertifiedMAC, &p.IPUI, &created, &updated); err != nil {
 		return p, err
 	}
 	p.ID = strconv.FormatInt(id, 10)
@@ -161,7 +161,7 @@ func (s *Store) fillHandsets(ctx context.Context, phones []*prov.Phone) error {
 		byID[n] = p
 		args = append(args, n)
 	}
-	rows, err := s.db.Query(ctx, `SELECT h.phone_id, h.slot, h.device_id, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
+	rows, err := s.db.Query(ctx, `SELECT h.phone_id, h.slot, h.device_id, h.ipui, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
 		COALESCE(e.number, ''), COALESCE(e.name, '') FROM phone_handsets h LEFT JOIN devices d ON d.id = h.device_id
 		LEFT JOIN extensions e ON e.id = d.extension_id
 		WHERE h.phone_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(args)), ",")+`) ORDER BY h.phone_id, h.slot`, args...)
@@ -172,7 +172,7 @@ func (s *Store) fillHandsets(ctx context.Context, phones []*prov.Phone) error {
 	for rows.Next() {
 		var phone, device int64
 		var h prov.Handset
-		if err := rows.Scan(&phone, &h.Slot, &device, &h.DepartmentID, &h.DeviceName, &h.ExtensionNumber, &h.ExtensionName); err != nil {
+		if err := rows.Scan(&phone, &h.Slot, &device, &h.IPUI, &h.DepartmentID, &h.DeviceName, &h.ExtensionNumber, &h.ExtensionName); err != nil {
 			return err
 		}
 		h.DeviceID = strconv.FormatInt(device, 10)
@@ -253,17 +253,18 @@ type values struct {
 	windowAddress, redirect string
 	created, updated        any
 	tokenGeneration         int
-	mac, model              string
+	mac, model, ipui        string
 	handsets                []handsetValue
 }
 
 type handsetValue struct {
 	slot   int
 	device int64
+	ipui   string
 }
 
 func (s *Store) valuesOf(p prov.Phone) (values, error) {
-	v := values{mac: p.MAC, model: p.Model, tokenGeneration: p.TokenGeneration, windowAddress: p.WindowAddress, redirect: p.Redirect}
+	v := values{mac: p.MAC, model: p.Model, ipui: p.IPUI, tokenGeneration: p.TokenGeneration, windowAddress: p.WindowAddress, redirect: p.Redirect}
 	if p.DeviceID != "" {
 		n, ok := parseID(p.DeviceID)
 		if !ok {
@@ -276,7 +277,7 @@ func (s *Store) valuesOf(p prov.Phone) (values, error) {
 		if !ok {
 			return v, prov.ErrNotFound
 		}
-		v.handsets = append(v.handsets, handsetValue{slot: h.Slot, device: n})
+		v.handsets = append(v.handsets, handsetValue{slot: h.Slot, device: n, ipui: h.IPUI})
 	}
 	keys := p.Keys
 	if keys == nil {
@@ -361,7 +362,7 @@ func writeHandsets(ctx context.Context, tx *store.Tx, id int64, v values) error 
 		return err
 	}
 	for _, h := range v.handsets {
-		if _, err := tx.Exec(ctx, `INSERT INTO phone_handsets (phone_id, slot, device_id) VALUES (?, ?, ?)`, id, h.slot, h.device); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO phone_handsets (phone_id, slot, device_id, ipui) VALUES (?, ?, ?, ?)`, id, h.slot, h.device, h.ipui); err != nil {
 			return err
 		}
 	}
@@ -380,10 +381,10 @@ func (s *Store) CreatePhone(ctx context.Context, p prov.Phone) (prov.Phone, erro
 			return err
 		}
 		id, err = tx.Insert(ctx, `INSERT INTO phones (mac, model, device_id, keys, settings, token_generation, window_until,
-			window_address, known_addresses, admin_password, redirect, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			window_address, known_addresses, admin_password, redirect, ipui, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			v.mac, v.model, v.device, v.keys, v.settings, v.tokenGeneration, v.window, v.windowAddress, v.known, v.sealed,
-			v.redirect, v.created, v.updated)
+			v.redirect, v.ipui, v.created, v.updated)
 		if err != nil {
 			return err
 		}
@@ -440,9 +441,9 @@ func (s *Store) ChangePhoneInTx(ctx context.Context, tx *store.Tx, p prov.Phone,
 		return err
 	}
 	_, err = tx.Exec(ctx, `UPDATE phones SET mac = ?, model = ?, device_id = ?, keys = ?, settings = ?, token_generation = ?,
-			window_until = ?, window_address = ?, known_addresses = ?, admin_password = ?, redirect = ?, updated_at = ? WHERE id = ?`,
+			window_until = ?, window_address = ?, known_addresses = ?, admin_password = ?, redirect = ?, ipui = ?, updated_at = ? WHERE id = ?`,
 		v.mac, v.model, v.device, v.keys, v.settings, v.tokenGeneration, v.window, v.windowAddress, v.known, v.sealed,
-		v.redirect, v.updated, id)
+		v.redirect, v.ipui, v.updated, id)
 	if err != nil {
 		return err
 	}

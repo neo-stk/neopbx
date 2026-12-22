@@ -250,8 +250,8 @@ func (set Settings) Base() string {
 // handsets from 2 up to the number it pairs, each slot once, and no more
 // lines than the base has accounts.
 func checkHandsets(m *Model, ph Phone) error {
-	if len(ph.Handsets) == 0 {
-		return nil
+	if err := checkIPUI(m, ph); err != nil || len(ph.Handsets) == 0 {
+		return err
 	}
 	if m.DECTHandsets == 0 {
 		return invalid("handsets", "the %s is no DECT base", m.Name)
@@ -267,6 +267,34 @@ func checkHandsets(m *Model, ph Phone) error {
 		seen[h.Slot] = true
 	}
 	return nil
+}
+
+// checkIPUI holds the handsets' IPUIs to the model and to one handset each:
+// of two with the same one the base registers the smaller number alone
+// (Yealink, "Notes on Configuring IPUI").
+func checkIPUI(m *Model, ph Phone) error {
+	seen := map[string]bool{}
+	for _, id := range append([]string{ph.IPUI}, ipuis(ph.Handsets)...) {
+		switch {
+		case id == "":
+		case !m.HandsetIPUI:
+			return invalid("handsets.ipui", "the %s does not take handsets in by their IPUI", m.Name)
+		case !ipuiPattern.MatchString(id):
+			return invalid("handsets.ipui", "is not 10 letters and digits")
+		case seen[id]:
+			return invalid("handsets.ipui_taken", "another handset has it")
+		}
+		seen[id] = true
+	}
+	return nil
+}
+
+func ipuis(hs []Handset) []string {
+	out := make([]string, len(hs))
+	for i, h := range hs {
+		out[i] = h.IPUI
+	}
+	return out
 }
 
 // handsetLines adds a line per DECT handset past the first, in slot
@@ -296,7 +324,7 @@ func (s *Service) handsetLines(ctx context.Context, set Settings, m *Model, ph P
 		}
 		name, label := firstString(dev.Name, dev.Extension), s.idleLabel(dev, firstString(dev.Language, p.Language))
 		lines = append(lines, Line{Label: label, DisplayName: name, User: dev.Username, Password: dev.Password,
-			Extension: dev.Extension, VoicemailNumber: ph.Settings.VoicemailNumber, Handset: h.Slot,
+			Extension: dev.Extension, VoicemailNumber: ph.Settings.VoicemailNumber, Handset: h.Slot, IPUI: h.IPUI,
 			Media: set.handsetMedia(p, dev)})
 	}
 	return lines, nil
@@ -460,7 +488,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		p.Lines[0].DisplayName = dev.Extension
 	}
 	if m.DECTHandsets > 0 {
-		p.Lines[0].Handset = 1
+		p.Lines[0].Handset, p.Lines[0].IPUI = 1, ph.IPUI
 		if p.Lines, err = s.handsetLines(ctx, set, m, ph, dev.DepartmentID, p); err != nil {
 			return Profile{}, err
 		}
@@ -859,7 +887,7 @@ func (s *Service) FirmwareNeeded(ctx context.Context, ph Phone) (string, error) 
 	}
 	if len(lines) > 0 {
 		if d := s.Drivers[m.VendorID]; d != nil {
-			if ua, ok := d.ParseUserAgent(lines[0].UserAgent); ok && strings.EqualFold(ua.Model, m.UserAgentModel) {
+			if ua, ok := d.ParseUserAgent(lines[0].UserAgent); ok && m.NamesItself(ua.Model) {
 				fw = ua.Firmware
 			}
 		}

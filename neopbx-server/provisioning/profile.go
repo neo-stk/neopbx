@@ -98,6 +98,9 @@ type Line struct {
 	// Handset is the DECT handset the line rings on, from 1; 0 on a
 	// phone that is no DECT base.
 	Handset int
+	// IPUI is the handset's DECT hardware ID on a base that takes handsets
+	// in by it (Model.BindsHandsets), "" while it is not known.
+	IPUI string
 	// Media is what the endpoint of a handset's own device does where it
 	// differs from the base's Server and Codecs; nil takes those.
 	Media *LineMedia
@@ -274,6 +277,9 @@ func invalid(field, format string, args ...any) error {
 }
 
 var (
+	// ipuiPattern: "String within 10 characters (only contain numbers and
+	// letters)" (Yealink, handset.X.ipui); NeoPBX keeps upper case
+	ipuiPattern = regexp.MustCompile(`^[0-9A-Z]{10}$`)
 	macPattern  = regexp.MustCompile(`^[0-9a-f]{12}$`)
 	userPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 	// dialPattern is what a key or voicemail number may hold: digits, *, #
@@ -373,6 +379,9 @@ func (p *Profile) Validate() error {
 		}
 		if l.Password == "" {
 			return invalid(f+".password", "is empty")
+		}
+		if l.IPUI != "" && !ipuiPattern.MatchString(l.IPUI) {
+			return invalid(f+".ipui", "is not 10 letters and digits")
 		}
 		for _, t := range []struct {
 			name, value string

@@ -207,6 +207,7 @@ export const AUDIT_AREA_KEY: Readonly<Record<string, string>> = {
 	fax_box: 'audit.area_fax_box',
 	fax_detection: 'audit.area_fax_detection',
 	fax_settings: 'audit.area_fax_settings',
+	door: 'audit.area_door',
 	hotdesk: 'audit.area_hotdesk',
 	impersonation: 'audit.area_impersonation',
 	inbound_rule: 'audit.area_inbound_rule',

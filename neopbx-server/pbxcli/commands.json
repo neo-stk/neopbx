@@ -169,6 +169,10 @@
       "summary": "Audio conference rooms, who is in them, and the moderator's actions."
     },
     {
+      "name": "doors",
+      "summary": "Door stations: who may open the door from a call, the code it opens on, and its camera."
+    },
+    {
       "name": "hot-desking",
       "summary": "Shared desk phones people log in at with a dial code and their PIN."
     },
@@ -4755,7 +4759,7 @@
     },
     {
       "name": "phones handset",
-      "summary": "Give a handset of a DECT base an extension.",
+      "summary": "Give a handset of a DECT base an extension or its IPUI.",
       "description": "Handset 1 uses the base's own device. The device must be in the base's department and on no other phone or handset. Another device in place of the handset's old one gives the base a new URL.",
       "route": "PUT /api/phones/{id}/handsets/{slot}",
       "permission": "device.edit",
@@ -4766,7 +4770,7 @@
         },
         {
           "name": "slot",
-          "help": "the handset's number on the base, from 2"
+          "help": "the handset's number on the base, from 2; 1 for its IPUI alone"
         }
       ],
       "flags": [
@@ -4783,10 +4787,17 @@
           "type": "json",
           "help": "a new desk phone device for the handset instead of --device-id, as JSON: {\"extension_id\":\"5\",\"name\":\"Warehouse\"}",
           "field": "new_device"
+        },
+        {
+          "name": "ipui",
+          "in": "body",
+          "type": "string",
+          "help": "the handset's IPUI, 10 letters and digits, on a Yealink multi-cell system; alone it keeps the handset's extension"
         }
       ],
       "examples": [
         "neopbx phones handset 7 2 --device-id 18",
+        "neopbx phones handset 7 2 --ipui 02A1B2C3D4",
         "neopbx phones handset 7 3 --new-device '{\"extension_id\":\"5\"}'"
       ]
     },
@@ -13076,6 +13087,131 @@
       ]
     },
     {
+      "name": "doors list",
+      "summary": "List the door stations and who may open them.",
+      "route": "GET /api/doors",
+      "permission": "extension.view",
+      "list": true,
+      "columns": [
+        "extension_id",
+        "number",
+        "name",
+        "open_key",
+        "has_code",
+        "has_camera"
+      ],
+      "examples": [
+        "neopbx doors list"
+      ]
+    },
+    {
+      "name": "doors show",
+      "summary": "Show a door station.",
+      "route": "GET /api/doors/{extension_id}",
+      "permission": "extension.view",
+      "args": [
+        {
+          "name": "extension_id",
+          "help": "the id of the door station's extension, from neopbx extensions list"
+        }
+      ],
+      "examples": [
+        "neopbx doors show 21"
+      ]
+    },
+    {
+      "name": "doors set",
+      "summary": "Make an extension without a person a door station, or change one. Give only what changes.",
+      "route": "PUT /api/doors/{extension_id}",
+      "permission": "extension.edit",
+      "args": [
+        {
+          "name": "extension_id",
+          "help": "the id of the door station's extension, from neopbx extensions list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "code",
+          "in": "body",
+          "type": "string",
+          "help": "what the station opens on, 1 to 8 of 0-9, * and #; empty removes it",
+          "secret": true
+        },
+        {
+          "name": "open-key",
+          "in": "body",
+          "type": "string",
+          "help": "the key people press in the call: 0-9, * or #",
+          "field": "open_key"
+        },
+        {
+          "name": "tones",
+          "in": "body",
+          "type": "string",
+          "help": "how the station gets the code: rfc4733 (telephone events, the default) or info (SIP INFO)",
+          "enum": [
+            "rfc4733",
+            "info"
+          ]
+        },
+        {
+          "name": "outside",
+          "in": "body",
+          "type": "bool",
+          "help": "whether the phone number a listed person's call goes on to may open the door too"
+        },
+        {
+          "name": "camera-url",
+          "in": "body",
+          "type": "string",
+          "help": "where the server fetches the camera's picture; empty for no camera",
+          "field": "camera_url"
+        },
+        {
+          "name": "camera-user",
+          "in": "body",
+          "type": "string",
+          "help": "the camera's login",
+          "field": "camera_user"
+        },
+        {
+          "name": "camera-password",
+          "in": "body",
+          "type": "string",
+          "help": "the password of the camera's login; empty removes it",
+          "field": "camera_password",
+          "secret": true
+        },
+        {
+          "name": "people",
+          "in": "body",
+          "type": "list",
+          "help": "the ids of the extensions whose people may open the door"
+        }
+      ],
+      "examples": [
+        "neopbx doors set 21 --code-stdin < code.txt --people 4,7",
+        "neopbx doors set 21 --camera-url http://192.168.1.20/snapshot.jpg"
+      ]
+    },
+    {
+      "name": "doors remove",
+      "summary": "Make a door station an ordinary extension again.",
+      "route": "DELETE /api/doors/{extension_id}",
+      "permission": "extension.edit",
+      "args": [
+        {
+          "name": "extension_id",
+          "help": "the id of the door station's extension, from neopbx extensions list"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx doors remove 21 --yes"
+      ]
+    },
+    {
       "name": "hot-desking list",
       "summary": "List the shared desk phones and who is logged in.",
       "route": "GET /api/hotdesk/devices",
@@ -13131,7 +13267,11 @@
           "in": "body",
           "type": "string",
           "help": "what it may call while nobody is logged in: emergency (emergency numbers alone, for a new shared phone) or all (what its home extension may call)",
-          "field": "idle_calls"
+          "field": "idle_calls",
+          "enum": [
+            "emergency",
+            "all"
+          ]
         }
       ],
       "examples": [
@@ -14560,6 +14700,34 @@
       ],
       "examples": [
         "neopbx my-calls list"
+      ]
+    },
+    {
+      "name": "my-calls open-door",
+      "summary": "Open the door of the door station on one of your calls.",
+      "route": "POST /api/calls/{id}/door/open",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx my-calls list"
+        }
+      ],
+      "examples": [
+        "neopbx my-calls open-door 8b77f6ec61610162"
+      ]
+    },
+    {
+      "name": "my-calls door-picture",
+      "summary": "Download the picture of the camera of the door on one of your calls (use --output).",
+      "route": "GET /api/calls/{id}/door/picture",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx my-calls list"
+        }
+      ],
+      "examples": [
+        "neopbx my-calls door-picture 8b77f6ec61610162 --output door.jpg"
       ]
     },
     {

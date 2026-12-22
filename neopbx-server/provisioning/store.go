@@ -83,6 +83,8 @@ type Phone struct {
 	// phone that is no DECT base. The store fills in the names like it
 	// does for the phone's device.
 	Handsets []Handset
+	// IPUI is the DECT hardware ID of handset 1 (Handset.IPUI).
+	IPUI string
 	// Keys are the phone's programmable keys.
 	Keys []Key
 	// Settings change the server's defaults for this phone.
@@ -140,6 +142,9 @@ type Handset struct {
 	// Slot is the handset's number on the base, from 2.
 	Slot     int
 	DeviceID string
+	// IPUI is the handset's DECT hardware ID, "" for none: a base with
+	// Model.HandsetIPUI registers the handset by it.
+	IPUI string
 	// DepartmentID, DeviceName, ExtensionNumber and ExtensionName describe
 	// the device; the store fills them in.
 	DepartmentID                               int64

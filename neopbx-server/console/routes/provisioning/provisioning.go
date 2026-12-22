@@ -411,6 +411,10 @@ func engineError(w http.ResponseWriter, r *http.Request, where string, err error
 	switch {
 	case errors.As(err, &fe) && fe.Field == "firmware.url":
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_firmware_address", "firmware_address", nil)
+	case errors.As(err, &fe) && fe.Field == "handsets.ipui":
+		fail(w, r, http.StatusBadRequest, "api_errors.phone_ipui_invalid", "ipui_invalid", nil)
+	case errors.As(err, &fe) && fe.Field == "handsets.ipui_taken":
+		fail(w, r, http.StatusConflict, "api_errors.phone_ipui_taken", "ipui_taken", nil)
 	case errors.As(err, &fe) && fe.Field == "syslog.host":
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_syslog_address", "syslog_address", nil)
 	case errors.As(err, &fe):

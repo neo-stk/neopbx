@@ -35,13 +35,15 @@
 		onstale?: () => void;
 		// A base with many slots: the number is a field, slot its default
 		pick?: { max: number; taken: Set<number> };
+		/** The base takes handsets in by their IPUI: the handset's now, '' for none */
+		ipui?: string;
 		/** The base has one transport for all its handsets: the device moves to it (#2616) */
 		follows?: boolean;
 		onclose: () => void;
 		onsaved: (phone: Phone) => void;
 	}
 
-	let { phone: currentPhone, slot, pick, follows = false, onclose, onsaved, onstale }: Props = $props();
+	let { phone: currentPhone, slot, pick, follows = false, ipui, onclose, onsaved, onstale }: Props = $props();
 	const phone = untrack(() => currentPhone);
 
 	let extensions = $state.raw<Extension[]>([]);
@@ -57,12 +59,19 @@
 		return () => ctrl.abort();
 	});
 
+	/** A handset that has its extension: the IPUI may change alone */
+	const ipuiAlone = untrack(
+		() => ipui !== undefined && (slot === 1 || phone.handsets.some((h) => h.slot === slot))
+	);
+	const ipuiReads = (s: string) => /^[0-9a-z]{10}$/i.test(s.replace(/\s/g, ''));
+
 	const freeSlot = (n: number) =>
 		!pick || (Number.isInteger(n) && n >= 2 && n <= pick.max && !pick.taken.has(n));
 
 	const form = createForm({
 		initial: {
 			slot: untrack(() => String(slot)),
+			ipui: untrack(() => ipui ?? ''),
 			extension: '',
 			device_choice: 'existing' as 'existing' | 'new',
 			device: ''
@@ -71,13 +80,18 @@
 			slot: freeSlot(Number(v.slot))
 				? undefined
 				: t('phones.handset_number_invalid', { max: String(pick?.max ?? 0) }),
-			extension: v.extension ? undefined : t('phones.extension_required'),
-			device: v.device_choice === 'existing' && !v.device ? t('phones.device_required') : undefined
+			ipui:
+				ipui === undefined || v.ipui.trim() === '' || ipuiReads(v.ipui)
+					? undefined
+					: t('api_errors.phone_ipui_invalid'),
+			extension: v.extension || ipuiAlone ? undefined : t('phones.extension_required'),
+			device: v.extension && v.device_choice === 'existing' && !v.device ? t('phones.device_required') : undefined
 		}),
 		submit: async (v) => {
 			const slot = Number(v.slot);
-			const input =
-				v.device_choice === 'new'
+			const device = !v.extension
+				? {}
+				: v.device_choice === 'new'
 					? {
 							new_device: {
 								extension_id: v.extension,
@@ -85,6 +99,7 @@
 							}
 						}
 					: { device_id: v.device };
+			const input = ipui === undefined ? device : { ...device, ipui: v.ipui };
 			let saved: Phone;
 			try {
 				saved = await withStepUp(() => setHandset(phone.id, slot, input, phone.updated_at));
@@ -101,7 +116,10 @@
 			}
 			const h = saved.handsets.find((x) => x.slot === slot);
 			toast.success(
-				t('phones.handset_saved_done', { slot: String(slot), number: h?.extension_number ?? '' })
+				t('phones.handset_saved_done', {
+					slot: String(slot),
+					number: h?.extension_number ?? saved.extension_number
+				})
 			);
 			if (saved.resync_error) toast.info(t('phones.handset_next_fetch'));
 			onsaved(saved);
@@ -170,13 +188,26 @@
 					/>{/snippet}
 			</Field>
 		{/if}
-		<Field label={t('phones.extension')} error={form.errors.extension} required>
-			{#snippet children(f)}<Select
-					{...f}
-					options={extensionOptions}
-					bind:value={form.values.extension}
-				/>{/snippet}
-		</Field>
+		{#if ipui !== undefined}
+			<Field label="IPUI" hint={t('phones.handset_ipui_hint')} error={form.errors.ipui} width="medium">
+				{#snippet children(f)}<Input
+						{...f}
+						class="handset-ipui"
+						autocomplete="off"
+						spellcheck="false"
+						bind:value={form.values.ipui}
+					/>{/snippet}
+			</Field>
+		{/if}
+		{#if slot !== 1}
+			<Field label={t('phones.extension')} error={form.errors.extension} required={!ipuiAlone}>
+				{#snippet children(f)}<Select
+						{...f}
+						options={extensionOptions}
+						bind:value={form.values.extension}
+					/>{/snippet}
+			</Field>
+		{/if}
 		{#if form.values.extension}
 			<ChoiceList
 				type="radio"

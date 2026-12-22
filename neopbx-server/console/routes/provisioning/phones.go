@@ -39,7 +39,9 @@ type phoneView struct {
 	ExtensionNumber string `json:"extension_number"`
 	ExtensionName   string `json:"extension_name"`
 	// Handsets are a DECT base's handsets past the first, by slot.
-	Handsets    []handsetView      `json:"handsets"`
+	Handsets []handsetView `json:"handsets"`
+	// IPUI is handset 1's on a base that takes handsets in by it.
+	IPUI        string             `json:"ipui,omitempty"`
 	Keys        []prov.Key         `json:"keys"`
 	Settings    prov.PhoneSettings `json:"settings"`
 	Redirect    string             `json:"redirect"`
@@ -126,7 +128,7 @@ func (h *handlers) viewOf(r *http.Request, ph prov.Phone) phoneView {
 		CanEdit:             canEdit,
 		CanResetCertificate: canEdit && ph.CertificateBound() && authn.Grants(r).Has("server.config"),
 		DeviceName:          ph.DeviceName, ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
-		Redirect: ph.Redirect, WindowUntil: routeutil.TimeOrNil(ph.WindowUntil), Handsets: handsetViews(ph),
+		Redirect: ph.Redirect, WindowUntil: routeutil.TimeOrNil(ph.WindowUntil), Handsets: handsetViews(ph), IPUI: ph.IPUI,
 		CreatedAt: httpx.TimeOf(ph.CreatedAt), UpdatedAt: httpx.TimeOf(ph.UpdatedAt)}
 	if m := h.svc.Catalog.Model(ph.Model); m != nil {
 		v.Vendor = m.VendorID

@@ -465,7 +465,7 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model, ph *Phone, spec FileSpec, macPath bool) outcome {
 	base := outcome{phone: ph, mac: ph.MAC, cert: CertNone}
 	ua, ok := d.ParseUserAgent(req.UserAgent)
-	if !ok || !strings.EqualFold(ua.Model, m.UserAgentModel) {
+	if !ok || !m.NamesItself(ua.Model) {
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonUserAgent, true
 		return base
 	}
