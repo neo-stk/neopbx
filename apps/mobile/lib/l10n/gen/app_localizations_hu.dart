@@ -4445,6 +4445,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Az alapértelmezett bemondásban hangzik el a szám helyett.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Felvéve';
+
+  @override
   String get voicemailGreetingTemporary => 'Ideiglenes';
 
   @override

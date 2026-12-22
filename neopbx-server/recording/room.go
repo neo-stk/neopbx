@@ -18,7 +18,8 @@ import (
 // stretch, by the room's own rule (DecideRoom): from the moment two people
 // talk, or when a moderator starts it. Nobody is recorded before they heard
 // the announcement the rules ask for: the room hears it before a recording
-// starts, and whoever comes later hears it before they enter. Someone who
+// starts, and whoever comes later hears it before they enter. Whoever had
+// the room on hold meanwhile hears it as they come back. Someone who
 // keeps the room from being recorded (they object, said no before, or a
 // rule protects them) enters only once the recording has stopped.
 //
@@ -44,6 +45,12 @@ type roomRecorder struct {
 	// objected are the calls of people who objected; they hold for as long
 	// as the person is in the room.
 	objected map[string]bool
+	// missed are the calls of people who had the room on hold for a part
+	// of the last announcement they should have heard. again says that one
+	// of them may have come back while the server restarted or had no
+	// connection to Asterisk.
+	missed map[string]bool
+	again  bool
 	// stopped: a moderator stopped it, so it starts again only by hand.
 	// failed: a start failed or the storage is full; it is not tried again
 	// until the room empties or a moderator starts it.
@@ -96,7 +103,7 @@ type roomEntrant struct {
 
 // Room is the engine's Conferences.Companion.
 func (s *Service) Room() engine.ConferenceCompanion {
-	return &roomRecorder{svc: s, waiting: map[string]*roomEntrant{}, objected: map[string]bool{}}
+	return &roomRecorder{svc: s, waiting: map[string]*roomEntrant{}, objected: map[string]bool{}, missed: map[string]bool{}}
 }
 
 // person collects what the rules look at for a person's call.
@@ -161,8 +168,31 @@ func (r *roomRecorder) Changed(l *engine.LiveRoom) {
 	}
 }
 
+// returned notes who has the room on hold while an announcement plays, and
+// reports whether someone who missed one hears the room again.
+func (r *roomRecorder) returned(l *engine.LiveRoom) bool {
+	for id, x := range r.waiting {
+		if x.playback != "" && l.OnHold(x.call) {
+			r.missed[id] = true
+		}
+	}
+	if l.Unseen() && len(r.missed) > 0 {
+		r.again = true
+	}
+	again := r.again
+	for _, c := range l.Calls() {
+		switch {
+		case !l.OnHold(c):
+			again = again || r.missed[c.ID]
+		case r.pending != nil && r.pending.playback != "":
+			r.missed[c.ID] = true
+		}
+	}
+	return again
+}
+
 func (r *roomRecorder) follow(l *engine.LiveRoom) {
-	d := r.decision
+	d, returned := r.decision, r.returned(l)
 	if !l.Talks() {
 		r.drop(l, "parties_changed")
 		return
@@ -174,11 +204,12 @@ func (r *roomRecorder) follow(l *engine.LiveRoom) {
 			r.endSpan(l, "rule_changed")
 			return
 		}
-		if level <= r.span.level {
+		if level <= r.span.level && !returned {
 			return
 		}
-		// Someone's rules ask for more than the room has heard: it hears
-		// that announcement before the recording goes on
+		// Someone's rules ask for more than the room has heard, or someone
+		// comes back from hold who missed it: the room hears the
+		// announcement before the recording goes on
 		reason, by := r.span.reason, r.span.by
 		r.endSpan(l, "parties_changed")
 		r.pending = &roomPending{reason: reason, by: by}
@@ -188,7 +219,7 @@ func (r *roomRecorder) follow(l *engine.LiveRoom) {
 			return
 		}
 		if r.pending.playback != "" {
-			if level > r.pending.level {
+			if level > r.pending.level || returned {
 				l.StopPlayback(r.pending.playback)
 				r.pending.playback = ""
 				break
@@ -214,6 +245,10 @@ func (r *roomRecorder) announce(l *engine.LiveRoom) {
 	}
 	d := r.decision
 	p.level, p.objection = announceLevel(d.Announcement), ""
+	r.again = false
+	for _, c := range l.Calls() {
+		delete(r.missed, c.ID) // not of the people at the door
+	}
 	key := noticeKey(d.Announcement)
 	if key == "" && p.reason == ReasonOnDemand {
 		key = "recording.started"
@@ -238,6 +273,11 @@ func (r *roomRecorder) announce(l *engine.LiveRoom) {
 		return
 	}
 	p.playback = id
+	for _, c := range l.Calls() {
+		if l.OnHold(c) {
+			r.missed[c.ID] = true
+		}
+	}
 	if key == "recording.notice_key" {
 		p.objection = d.ObjectionKey
 	}
@@ -400,9 +440,10 @@ func (r *roomRecorder) Entering(l *engine.LiveRoom, c *engine.Call, enter func()
 
 // admit decides about a person at the door as the room and the rules are
 // now. One who already heard an announcement hears the next one only when
-// the rules ask for more by now.
+// the rules ask for more by now, or when they had it on hold and are back.
 func (r *roomRecorder) admit(l *engine.LiveRoom, x *roomEntrant) {
-	c, enter, heard := x.call, x.enter, x.playback != ""
+	c, enter := x.call, x.enter
+	heard := x.playback != "" && (!r.missed[c.ID] || l.OnHold(c))
 	if !r.active() && r.stopping == "" {
 		enter()
 		return
@@ -443,6 +484,10 @@ func (r *roomRecorder) admit(l *engine.LiveRoom, x *roomEntrant) {
 		x.objection = d.ObjectionKey
 	}
 	r.waiting[c.ID] = x
+	delete(r.missed, c.ID)
+	if l.OnHold(c) {
+		r.missed[c.ID] = true
+	}
 }
 
 // letInUnrecorded stops the recording and lets a person in once Asterisk
@@ -488,6 +533,7 @@ func (r *roomRecorder) Moving(l *engine.LiveRoom, _ *engine.Call, done func(ok b
 func (r *roomRecorder) Left(l *engine.LiveRoom, c *engine.Call) {
 	delete(r.waiting, c.ID)
 	delete(r.objected, c.ID)
+	delete(r.missed, c.ID)
 	if sp := r.span; sp != nil {
 		if i, ok := sp.segments[c.ID]; ok {
 			now := l.Now()
@@ -695,6 +741,7 @@ type roomTakeover struct {
 	Span     *roomSpanState `json:"span,omitempty"`
 	Pending  *roomPendState `json:"pending,omitempty"`
 	Objected []string       `json:"objected,omitempty"`
+	Missed   []string       `json:"missed,omitempty"`
 	Stopped  bool           `json:"stopped,omitempty"`
 	Failed   bool           `json:"failed,omitempty"`
 	Stopping string         `json:"stopping,omitempty"`
@@ -725,6 +772,10 @@ func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
 		s.Objected = append(s.Objected, id)
 	}
 	slices.Sort(s.Objected)
+	for id := range r.missed {
+		s.Missed = append(s.Missed, id)
+	}
+	slices.Sort(s.Missed)
 	if p := r.pending; p != nil {
 		s.Pending = &roomPendState{Reason: p.reason, By: p.by, Account: p.account}
 	}
@@ -749,6 +800,8 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	for _, id := range s.Objected {
 		r.objected[id] = true
 	}
+	// Nobody saw a phone come back while the server was down
+	r.again = len(s.Missed) > 0
 	r.decision = r.decide(l, nil)
 	if p := s.Pending; p != nil {
 		r.pending = &roomPending{reason: p.Reason, by: p.By, account: p.Account}

@@ -12853,6 +12853,7 @@
     "greeting_record": "سجّل بالهاتف",
     "greeting_record_browser": "التسجيل بالميكروفون…",
     "greeting_record_title": "تسجيل {greeting}",
+    "greeting_recorded_state": "مسجلة",
     "greeting_ringing": "هاتفك يرن. ارفع السماعة وتحدث بعد النغمة.",
     "greeting_temporary": "مؤقتة",
     "greeting_temporary_hint": "تُشغَّل بدلًا من الأخريات ما دامت مفعّلة، مثلًا في العطلة.",

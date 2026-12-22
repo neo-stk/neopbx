@@ -189,7 +189,9 @@ The console records a greeting with the computer's microphone too (`web-ui/src/l
 `RecordDialog.svelte` and `recorder.ts`), up to two minutes: start, stop, listen, save. Each
 browser records in a format of its own, which the server does not read, so the browser decodes its
 own recording and sends it as a 16 kHz WAV file through the upload route. Nothing leaves the
-browser before Save, and the server checks and converts the file like any upload. A browser gives
+browser before Save, and the server checks and converts the file like any upload. The console and
+the phone app upload their recordings with `recorded=true`, so the list says Recorded and not
+Uploaded (`source` is `microphone`). A browser gives
 the microphone only to a page on HTTPS or on localhost.
 
 ## Message lamps

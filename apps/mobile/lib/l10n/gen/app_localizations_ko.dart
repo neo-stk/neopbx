@@ -4359,6 +4359,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get voicemailGreetingNameHint => '기본 안내에서 번호 대신 말합니다.';
 
   @override
+  String get voicemailGreetingRecordedState => '녹음됨';
+
+  @override
   String get voicemailGreetingTemporary => '임시';
 
   @override

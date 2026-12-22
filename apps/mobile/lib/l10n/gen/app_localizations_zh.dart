@@ -4355,6 +4355,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voicemailGreetingNameHint => '在默认提示音中代替号码播报。';
 
   @override
+  String get voicemailGreetingRecordedState => '已录制';
+
+  @override
   String get voicemailGreetingTemporary => '临时';
 
   @override
@@ -8941,6 +8944,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get voicemailGreetingNameHint => '在預設提示音中代替號碼念出。';
+
+  @override
+  String get voicemailGreetingRecordedState => '已錄製';
 
   @override
   String get voicemailGreetingTemporary => '暫時';

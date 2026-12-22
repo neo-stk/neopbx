@@ -4357,6 +4357,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voicemailGreetingNameHint => '既定のアナウンスで番号の代わりに読み上げられます。';
 
   @override
+  String get voicemailGreetingRecordedState => '録音済み';
+
+  @override
   String get voicemailGreetingTemporary => '一時的';
 
   @override

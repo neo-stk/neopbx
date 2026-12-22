@@ -4436,6 +4436,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Sanotaan oletustiedotteessa numeron sijaan.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Nauhoitettu';
+
+  @override
   String get voicemailGreetingTemporary => 'Tilapäinen';
 
   @override

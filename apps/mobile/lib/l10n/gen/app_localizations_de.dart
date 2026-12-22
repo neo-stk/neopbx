@@ -4459,6 +4459,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Wird in der Standardansage statt der Nummer gesagt.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Aufgenommen';
+
+  @override
   String get voicemailGreetingTemporary => 'Vorübergehend';
 
   @override

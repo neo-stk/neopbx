@@ -1321,6 +1321,7 @@
   "voicemailGreetingDeleted": "Pozdrav {greeting} byl smazán.",
   "voicemailGreetingName": "Tvoje jméno",
   "voicemailGreetingNameHint": "Řekne se ve výchozím hlášení místo čísla.",
+  "voicemailGreetingRecordedState": "Namluveno",
   "voicemailGreetingTemporary": "Dočasný",
   "voicemailGreetingTemporaryHint": "Hraje místo ostatních, dokud je zapnutý, třeba o dovolené.",
   "voicemailGreetingUnavailable": "Nedostupný",

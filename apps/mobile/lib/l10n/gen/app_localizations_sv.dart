@@ -4436,6 +4436,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Sägs i standardmeddelandet i stället för numret.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Inspelad';
+
+  @override
   String get voicemailGreetingTemporary => 'Tillfällig';
 
   @override

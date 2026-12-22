@@ -1321,6 +1321,7 @@
   "voicemailGreetingDeleted": "L'annonce {greeting} a été supprimée.",
   "voicemailGreetingName": "Ton nom",
   "voicemailGreetingNameHint": "Dit dans l'annonce par défaut à la place du numéro.",
+  "voicemailGreetingRecordedState": "Enregistrée au micro",
   "voicemailGreetingTemporary": "Temporaire",
   "voicemailGreetingTemporaryHint": "Diffusée à la place des autres tant qu'elle est activée, par exemple pendant les vacances.",
   "voicemailGreetingUnavailable": "Indisponible",

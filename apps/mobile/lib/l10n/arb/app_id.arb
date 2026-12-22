@@ -1321,6 +1321,7 @@
   "voicemailGreetingDeleted": "Salam {greeting} telah dihapus.",
   "voicemailGreetingName": "Namamu",
   "voicemailGreetingNameHint": "Diucapkan dalam pengumuman default sebagai ganti nomor.",
+  "voicemailGreetingRecordedState": "Direkam",
   "voicemailGreetingTemporary": "Sementara",
   "voicemailGreetingTemporaryHint": "Diputar sebagai ganti yang lain selama dinyalakan, misalnya saat liburan.",
   "voicemailGreetingUnavailable": "Tidak tersedia",

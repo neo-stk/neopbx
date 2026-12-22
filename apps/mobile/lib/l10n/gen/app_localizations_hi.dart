@@ -4424,6 +4424,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get voicemailGreetingNameHint => 'डिफ़ॉल्ट घोषणा में नंबर की जगह बोला जाता है।';
 
   @override
+  String get voicemailGreetingRecordedState => 'रिकॉर्ड किया गया';
+
+  @override
   String get voicemailGreetingTemporary => 'अस्थायी';
 
   @override

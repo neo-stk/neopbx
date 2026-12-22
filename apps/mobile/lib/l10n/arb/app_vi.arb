@@ -1321,6 +1321,7 @@
   "voicemailGreetingDeleted": "Đã xóa lời chào {greeting}.",
   "voicemailGreetingName": "Tên của bạn",
   "voicemailGreetingNameHint": "Được đọc trong lời nhắc mặc định thay cho số.",
+  "voicemailGreetingRecordedState": "Đã ghi âm",
   "voicemailGreetingTemporary": "Tạm thời",
   "voicemailGreetingTemporaryHint": "Phát thay cho các lời chào khác khi được bật, ví dụ trong kỳ nghỉ.",
   "voicemailGreetingUnavailable": "Không có mặt",

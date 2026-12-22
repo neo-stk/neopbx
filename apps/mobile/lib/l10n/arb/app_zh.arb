@@ -1321,6 +1321,7 @@
   "voicemailGreetingDeleted": "问候语“{greeting}”已删除。",
   "voicemailGreetingName": "你的名字",
   "voicemailGreetingNameHint": "在默认提示音中代替号码播报。",
+  "voicemailGreetingRecordedState": "已录制",
   "voicemailGreetingTemporary": "临时",
   "voicemailGreetingTemporaryHint": "开启期间代替其他问候语播放，例如休假时。",
   "voicemailGreetingUnavailable": "无法接听",

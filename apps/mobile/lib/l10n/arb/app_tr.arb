@@ -1321,6 +1321,7 @@
   "voicemailGreetingDeleted": "{greeting} karşılaması silindi.",
   "voicemailGreetingName": "Adın",
   "voicemailGreetingNameHint": "Varsayılan anonsta numara yerine söylenir.",
+  "voicemailGreetingRecordedState": "Mikrofonla kaydedildi",
   "voicemailGreetingTemporary": "Geçici",
   "voicemailGreetingTemporaryHint": "Açık olduğu sürece diğerlerinin yerine çalar, örneğin tatilde.",
   "voicemailGreetingUnavailable": "Ulaşılamıyor",

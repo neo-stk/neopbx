@@ -4464,6 +4464,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Dit dans l\'annonce par défaut à la place du numéro.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Enregistrée au micro';
+
+  @override
   String get voicemailGreetingTemporary => 'Temporaire';
 
   @override

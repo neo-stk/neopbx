@@ -1321,6 +1321,7 @@
   "voicemailGreetingDeleted": "Привітання {greeting} видалено.",
   "voicemailGreetingName": "Твоє ім'я",
   "voicemailGreetingNameHint": "Звучить у стандартному оголошенні замість номера.",
+  "voicemailGreetingRecordedState": "Записано",
   "voicemailGreetingTemporary": "Тимчасове",
   "voicemailGreetingTemporaryHint": "Звучить замість інших, поки увімкнене, наприклад у відпустці.",
   "voicemailGreetingUnavailable": "Недоступний",

@@ -2,15 +2,18 @@ package bridges
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 )
@@ -83,7 +86,7 @@ func newSide(t *testing.T, list ...Bridge) *side {
 	}
 	s.p = NewPresence(func(context.Context) (Sharing, error) {
 		return Sharing{Bridges: list, Passwords: secrets, ServerID: "here"}, nil
-	}, func() asterisk.Port { return s.ast })
+	}, func() asterisk.Port { return s.ast }, nil)
 	s.p.now = func() time.Time { return s.now }
 	return s
 }
@@ -117,7 +120,7 @@ func (s *side) hear(endpoint, body string) {
 	for {
 		select {
 		case m := <-s.p.inbox:
-			s.p.take(context.Background(), m)
+			s.p.takeAll(context.Background(), m)
 		default:
 			return
 		}
@@ -340,5 +343,217 @@ func TestAStateNeedsTheBridgesPassword(t *testing.T) {
 	s.hear("trk-b1", sign("", "there", s.now.UnixMilli(), "201 busy"))
 	if got := s.messages(t); len(got) != 0 || len(s.states(t)) != 1 {
 		t.Errorf("without a password: sent %q, states %v", got, s.states(t))
+	}
+}
+
+// brokenMemory saves nothing.
+type brokenMemory struct{ PresenceMemory }
+
+func (brokenMemory) Save(context.Context, map[string]int64) error { return errors.New("disk full") }
+
+// A text counts once across a restart of the server too (#2726): the one
+// that came before does not count again, a new one does, also when the
+// other server's clock is behind.
+func TestACopyOfAStateDoesNotCountAfterARestart(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.SQLite(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const password = "password of b1"
+	busy := func(s *side) bool { return s.ast.DeviceState("bridge-b1-201") == asterisk.DeviceInUse }
+	start := func(memory PresenceMemory) *side {
+		s := newSide(t, Bridge{ID: 1, Enabled: true})
+		s.p.memory = memory
+		s.p.round(ctx)
+		return s
+	}
+	s := start(MemoryInStore(db))
+	at := s.now.Add(-4 * time.Minute).UnixMilli()
+	text := sign(password, "there", at, "201 busy")
+	if s.hear("trk-b1", text); !busy(s) {
+		t.Fatal("the text does not count at all")
+	}
+	s.hear("trk-b1", sign(password, "there", at+1, "201 free"))
+
+	s = start(MemoryInStore(db))
+	if s.hear("trk-b1", text); busy(s) {
+		t.Error("the old text counts again after the restart")
+	}
+	next := sign(password, "there", at+2, "201 busy")
+	s.p.memory = brokenMemory{s.p.memory}
+	if s.hear("trk-b1", next); busy(s) {
+		t.Error("a text counts whose time was not saved")
+	}
+	s = start(MemoryInStore(db))
+	if s.hear("trk-b1", next); !busy(s) {
+		t.Error("a new text does not count after the restart")
+	}
+}
+
+// Two servers that ran with a clock far ahead share states again once their
+// clocks are right, although the time saved is still ahead.
+func TestStatesCountAgainAfterTheClocksWereSetBack(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.SQLite(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const password = "password of b1"
+	busy := func(s *side) bool { return s.ast.DeviceState("bridge-b1-201") == asterisk.DeviceInUse }
+	start := func() *side {
+		s := newSide(t, Bridge{ID: 1, Enabled: true})
+		s.p.memory = MemoryInStore(db)
+		s.p.round(ctx)
+		return s
+	}
+	s := start()
+	text := sign(password, "there", s.now.UnixMilli(), "201 busy")
+	if err := MemoryInStore(db).Save(ctx, map[string]int64{"b1": s.now.Add(24 * time.Hour).UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	s = start()
+	if s.hear("trk-b1", text); !busy(s) {
+		t.Error("no text counts until the clocks are where they were")
+	}
+	// The time saved is the right one now: a copy does not count
+	s = start()
+	if s.hear("trk-b1", text); busy(s) {
+		t.Error("the text counts again after the restart")
+	}
+}
+
+// A text that comes before the bridges were read, at the start or after a
+// change, counts once they are: the other server thinks it arrived and says
+// the same only a minute later.
+func TestATextThatComesBeforeTheBridgesAreReadCounts(t *testing.T) {
+	ctx := context.Background()
+	state := func(s *side, id string) asterisk.DeviceState { return s.ast.DeviceState("bridge-" + id + "-201") }
+	s := newSide(t, Bridge{ID: 1, Enabled: true})
+	s.hear("trk-b1", s.from("trk-b1", "201 free"))
+	s.hear("trk-b1", s.from("trk-b1", "201 ringing"))
+	s.p.round(ctx)
+	if got := state(s, "b1"); got != asterisk.DeviceRinging {
+		t.Errorf("after the start the lamp says %q, want ringing", got)
+	}
+
+	// A bridge added since the last reading; the old one goes on meanwhile
+	source := s.p.source
+	s.p.source = func(ctx context.Context) (Sharing, error) {
+		out, err := source(ctx)
+		b := Bridge{ID: 2, Enabled: true}
+		out.Bridges, out.Passwords["b2"] = append(out.Bridges, b), "password of b2"
+		return out, err
+	}
+	s.p.Reload()
+	text := s.from("trk-b2", "201 busy")
+	s.hear("trk-b2", text)
+	s.p.round(ctx)
+	if got := state(s, "b2"); got != asterisk.DeviceInUse {
+		t.Errorf("the lamp of a new bridge says %q, want busy", got)
+	}
+	s.hear("trk-b1", s.from("trk-b1", "201 busy"))
+	if got := state(s, "b1"); got != asterisk.DeviceInUse {
+		t.Errorf("a text after the reading: %q", got)
+	}
+
+	// What waits is bounded, and one of no bridge does not count
+	s.p.Reload()
+	for range 3 * maxHeld {
+		s.hear("trk-b9", s.from("trk-b9", "201 busy"))
+	}
+	if len(s.p.held) != maxHeld || s.p.warned["b9"].IsZero() {
+		t.Errorf("%d texts wait, want %d; the log said so at %v", len(s.p.held), maxHeld, s.p.warned["b9"])
+	}
+	s.p.round(ctx)
+	if got := state(s, "b9"); len(s.p.held) != 0 || got == asterisk.DeviceInUse {
+		t.Errorf("%d texts wait after the reading, the unknown bridge says %q", len(s.p.held), got)
+	}
+}
+
+// Two states of one extension that follow at once both arrive, in their
+// order: each text has a time of its own, also within a millisecond.
+func TestTwoStatesInOneMomentBothCount(t *testing.T) {
+	ctx := context.Background()
+	b := Bridge{ID: 1, Enabled: true, Inbound: true, SharePresence: true}
+	sender, taker := newSide(t, b), newSide(t, b)
+	sharing := taker.p.source
+	taker.p.source = func(ctx context.Context) (Sharing, error) {
+		out, err := sharing(ctx)
+		out.ServerID = "there"
+		return out, err
+	}
+	taker.p.round(ctx)
+	entry := presence.Entry{Number: "201", DepartmentID: 1, Status: presence.StatusAvailable, Line: presence.LineIdle}
+	for _, step := range []struct {
+		line string
+		want asterisk.DeviceState
+	}{{presence.LineIdle, asterisk.DeviceNotInUse}, {presence.LineRinging, asterisk.DeviceRinging}, {presence.LineInCall, asterisk.DeviceInUse}} {
+		entry.Line = step.line
+		sender.p.SetEntries([]presence.Entry{entry})
+		sender.p.round(ctx)
+		log := sender.ast.Actions()
+		_, quoted, _ := strings.Cut(log[len(log)-1], `.invalid `)
+		sent, err := strconv.Unquote(quoted)
+		if err != nil {
+			t.Fatalf("no text went out: %v", log)
+		}
+		taker.hear("trk-b1", sent)
+		if got := taker.ast.DeviceState("bridge-b1-201"); got != step.want {
+			t.Errorf("the lamp says %q, want %q", got, step.want)
+		}
+	}
+}
+
+// What waits for the bridges keeps its order behind what came before, and
+// only a bridge's texts wait: no other line or phone, and no other bridge,
+// takes their places.
+func TestTheTextsThatWaitKeepTheirOrderAndTheirPlaces(t *testing.T) {
+	ctx := context.Background()
+	state := func(s *side, id string) asterisk.DeviceState { return s.ast.DeviceState("bridge-" + id + "-201") }
+	text := func(id, lines string, s *side) asterisk.TextMessage {
+		return asterisk.TextMessage{Endpoint: "trk-" + id, Body: s.from("trk-"+id, lines)}
+	}
+	s := newSide(t, Bridge{ID: 1, Enabled: true}, Bridge{ID: 2, Enabled: true})
+	s.p.round(ctx)
+	s.hear("trk-b1", s.from("trk-b1", "201 free"))
+
+	// One text is taken but not read yet when a bridge changes
+	s.p.Observe(text("b1", "201 busy", s))
+	s.p.Reload()
+	s.p.Observe(text("b1", "201 -", s))
+	s.p.round(ctx)
+	s.hear("trk-b2", s.from("trk-b2", "202 free")) // empties the inbox
+	if got := state(s, "b1"); got == asterisk.DeviceInUse {
+		t.Error("the older text counts after the later one that took the number back")
+	}
+
+	// The bridges are read before the connection to Asterisk is there: what
+	// comes then waits behind what waits already
+	port := s.p.port
+	s.p.port = func() asterisk.Port { return nil }
+	s.p.Reload()
+	s.p.Observe(text("b1", "201 busy", s))
+	s.p.round(ctx)
+	s.hear("trk-b1", s.from("trk-b1", "201 -"))
+	s.p.port = port
+	s.p.round(ctx)
+	if got := state(s, "b1"); got == asterisk.DeviceInUse {
+		t.Error("the text that waited counts after the later one")
+	}
+
+	s.p.Reload()
+	for range 2 * maxHeld {
+		s.p.Observe(asterisk.TextMessage{Endpoint: "dev-1", Body: presenceHeader + "x"})
+		s.p.Observe(asterisk.TextMessage{Endpoint: "trk-1", Body: presenceHeader + "x"})
+		s.p.Observe(asterisk.TextMessage{Endpoint: "trk-b1", Body: presenceHeader + "x"})
+	}
+	s.p.Observe(text("b2", "201 ringing", s))
+	if len(s.p.held) != maxHeld+1 {
+		t.Errorf("%d texts wait, want those of the two bridges only", len(s.p.held))
+	}
+	s.p.round(ctx)
+	if got := state(s, "b2"); got != asterisk.DeviceRinging {
+		t.Errorf("the text of a bridge found no place: %q", got)
 	}
 }

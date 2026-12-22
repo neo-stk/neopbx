@@ -12844,6 +12844,7 @@
     "greeting_record": "Registra al telefono",
     "greeting_record_browser": "Registra con il microfono…",
     "greeting_record_title": "Registra {greeting}",
+    "greeting_recorded_state": "Registrato",
     "greeting_ringing": "Il tuo telefono squilla. Rispondi e parla dopo il segnale.",
     "greeting_temporary": "Temporaneo",
     "greeting_temporary_hint": "Si sente al posto degli altri finché è attivo, per esempio in ferie.",
