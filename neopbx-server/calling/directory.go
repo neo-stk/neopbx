@@ -531,7 +531,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		et := engine.Trunk{
 			ID: idText(t.ID), Name: t.Name, Enabled: t.Enabled, Inbound: t.Inbound, Outbound: t.Outbound,
 			CallLimit: t.CallLimit, Departments: map[string]int{}, MainNumber: t.MainNumber, Numbers: didsOf[t.ID],
-			Domain: orDefault(at.FromDomain, at.Host), NetworkHeader: profile.NetworkHeader,
+			Domain: orDefault(at.FromDomain, at.Host), Servers: append(at.Servers(), at.Match...), NetworkHeader: profile.NetworkHeader,
 			CallerIDFormat: profile.CallerIDFormat, DialFormat: profile.DialFormat, InboundFormat: profile.InboundFormat,
 			InboundSource: profile.InboundSource, InboundHeader: profile.InboundHeader,
 			HidesCallerID:  !at.CarriesCallerID(),

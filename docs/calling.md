@@ -734,11 +734,17 @@ and the provider does not send back the `line` parameter of the registered conta
 the trunk by the address only. The log says so for each such call. The default destination of the trunk
 it arrived on never takes it, because that would hand the call to the wrong company (#2666).
 
-A call that names no number of any trunk and no account of a trunk at that provider is refused in this mode
-(`unknown_number`): nothing says whose it is. So enter every number of a company, as a DID or as the
-trunk's main number, also those that only go to the default destination. That destination still takes the
-trunk's own numbers without a destination of their own, its account name, a number of another trunk of the
-same company and one of a trunk without a company. On a trunk several companies share, a number of one of
+This holds between trunks at the same provider: they have a host, an outbound proxy or another address of
+the provider's calls in common, or the same SIP domain. A call that arrives from one provider for a number
+another company has at a different one is refused (`unknown_number`), and the log names both trunks.
+
+A call that names no number of any trunk and no account of a trunk at that provider goes to the default
+destination of the trunk it arrived on, as with one company, when that trunk is one company's and no
+other company has a trunk at the same provider. On a trunk several companies share, or at a provider where
+another company has a trunk too, nothing says whose call it is, and it is refused (`unknown_number`). So
+enter every number of such trunks, as a DID or as the trunk's main number, also those that only go to the
+default destination. That destination still takes the trunk's own numbers without a destination of their
+own, its account name, a number of another trunk of the same company and one of a trunk without a company. On a trunk several companies share, a number of one of
 them, a main number included, never takes a default destination of another.
 
 The emergency service calling back is never refused: within an hour of an emergency call that can be

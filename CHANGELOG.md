@@ -212,7 +212,8 @@
 - With several companies on one server, a call for a number of another company's trunk goes to that
   number's own trunk. It went to the default destination of the trunk it arrived on, when two companies
   have trunks at one provider address and the provider does not say which one a call is for. A call that
-  names no trunk's number or account is refused. With one company nothing changes (#2666, #2708).
+  names no trunk's number or account is refused there, and on a trunk several companies share. With one
+  company nothing changes (#2666, #2708).
 - After a blind transfer to an outside number only the minutes from its answer on count for that number,
   and the minutes before for the number that was on the call (#2709).
 - A trunk behind an outbound proxy also takes the calls that come from the proxy's address, and a

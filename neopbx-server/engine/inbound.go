@@ -209,33 +209,44 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	if fromContact {
 		user = raw
 	}
-	unnamed := false
+	// refused says why the call takes no destination: it is another
+	// company's, or nothing says whose it is
+	refused := ""
 	if owner, foreign := routing.foreignLine(t, called, user); foreign {
 		of := routing.DIDs[called]
-		line = owner
-		did, hasDID = of, called != "" && of.TrunkID == owner.ID
-		if !hasDID {
-			did = DID{}
+		callBack := e.mayCallBack(routing.companiesOf(owner, of)...)
+		if !callBack && !t.sameProvider(owner) {
+			// The number's own provider did not send this call (#2708)
+			refused = "call for a number another company has at another provider refused"
+		} else {
+			line = owner
+			did, hasDID = of, called != "" && of.TrunkID == owner.ID
+			if !hasDID {
+				did = DID{}
+			}
+			e.log.Warn("call for a number of another company's line goes to that number's own line",
+				"call", c.ID, "trunk", t.ID, "number", called, "number_trunk", owner.ID)
+			if !isNumber && slices.Contains(owner.AccountUsers, raw) {
+				// The account's name is no called number to show, as on its
+				// own line
+				called = ""
+				c.rec.DID, c.rec.To = "", Party{}
+			}
+			// The emergency service may call back a number the server
+			// showed it (#2581): it is never refused, whatever the
+			// number's own line takes now. Every other call arrives on
+			// that line, with its limits, its switches and its place in
+			// the log (#2708)
+			if !callBack {
+				c.caller.cameOn, t = t.ID, owner
+				c.caller.Trunk, c.rec.TrunkID, c.rec.From.TrunkID = t.ID, t.ID, t.ID
+				c.syncLeg(c.caller)
+			}
 		}
-		e.log.Warn("call for a number of another company's line goes to that number's own line",
-			"call", c.ID, "trunk", t.ID, "number", called, "number_trunk", owner.ID)
-		if !isNumber && slices.Contains(owner.AccountUsers, raw) {
-			// The account's name is no called number to show, as on its own
-			// line
-			called = ""
-			c.rec.DID, c.rec.To = "", Party{}
-		}
-		// The emergency service may call back a number the server showed
-		// it (#2581): it is never refused, whatever the number's own line
-		// takes now. Every other call arrives on that line, with its
-		// limits, its switches and its place in the log (#2708)
-		if !e.mayCallBack(routing.companiesOf(owner, of)...) {
-			c.caller.cameOn, t = t.ID, owner
-			c.caller.Trunk, c.rec.TrunkID, c.rec.From.TrunkID = t.ID, t.ID, t.ID
-			c.syncLeg(c.caller)
-		}
-	} else if routing.namesNoLine(t, called, raw) && !e.mayCallBack(slices.Collect(maps.Keys(t.Departments))...) {
-		unnamed = true
+	} else if routing.namesNoLine(t, called, raw) && routing.mayBeAnothers(t) && !e.mayCallBack(slices.Collect(maps.Keys(t.Departments))...) {
+		// The line's default destination would hand another company's call
+		// to this one's (#2708)
+		refused = "call for a number and an account no line has refused"
 	} else if d, ok := routing.DIDs[called]; ok && called != "" && d.TrunkID != t.ID {
 		e.log.Warn("call for a number of another trunk", "call", c.ID, "trunk", t.ID, "number", called, "did_trunk", d.TrunkID)
 	}
@@ -253,10 +264,8 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		c.End(OutcomeNoRoute, EndedBySystem, refuse)
 		return
 	}
-	if unnamed {
-		// It may be any company's call, and the line's default destination
-		// would hand it to this one's (#2708)
-		e.log.Warn("call for a number and an account no line has refused", "call", c.ID, "trunk", t.ID, "number", called)
+	if refused != "" {
+		e.log.Warn(refused, "call", c.ID, "trunk", t.ID, "number", called)
 		c.End(OutcomeUnknownNumber, EndedBySystem, refuse)
 		return
 	}
@@ -315,10 +324,11 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 // (#2666): number (E.164) is that line's, or user, which a call to the
 // registered contact named in place of a number, is the account it signs in
 // with at t's provider, whose call came without what names the line (the
-// contact's line parameter). Such a call goes where that line sends it and
-// never takes t's default destination. A number of t itself, one whose company t's default
-// destination belongs to, one of a line of no company and one no line has
-// are not foreign, so those calls go where they always did, and without
+// contact's line parameter). Such a call never takes t's default
+// destination: it goes where its own line sends it when both lines are at
+// one provider (Trunk.sameProvider), and is refused otherwise. A number of t
+// itself, one whose company t's default destination belongs to, one of a
+// line of no company and one no line has are not foreign, and without
 // multi-company mode no number is.
 func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
 	if !r.MultiCompany {
@@ -334,12 +344,10 @@ func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
 			return o, true
 		}
 	}
-	if user == "" || t.Domain == "" || slices.Contains(t.AccountUsers, user) {
+	if user == "" || slices.Contains(t.AccountUsers, user) {
 		return Trunk{}, false
 	}
-	return r.foreignAmong(t, func(o Trunk) bool {
-		return strings.EqualFold(o.Domain, t.Domain) && slices.Contains(o.AccountUsers, user)
-	})
+	return r.foreignAmong(t, func(o Trunk) bool { return t.sameProvider(o) && slices.Contains(o.AccountUsers, user) })
 }
 
 // namesNoLine reports whether a call on line t names, in multi-company
@@ -354,11 +362,32 @@ func (r *Routing) namesNoLine(t Trunk, number, raw string) bool {
 		return false
 	}
 	for _, o := range r.Trunks {
-		if o.HasNumber(number) || t.Domain != "" && strings.EqualFold(o.Domain, t.Domain) && slices.Contains(o.AccountUsers, raw) {
+		if o.HasNumber(number) || t.sameProvider(o) && slices.Contains(o.AccountUsers, raw) {
 			return false
 		}
 	}
 	return true
+}
+
+// mayBeAnothers reports whether a call on line t that names no line may be
+// for another company than the one that uses t: several companies share t,
+// or one of them has a line at t's provider, so the call may have been
+// taken for t's by its address alone. On every other line it is t's own.
+func (r *Routing) mayBeAnothers(t Trunk) bool {
+	if len(t.Departments) > 1 {
+		return true
+	}
+	for _, o := range r.Trunks {
+		if o.ID == t.ID || o.Bridge != nil || !t.sameProvider(o) {
+			continue
+		}
+		for d := range o.Departments {
+			if _, own := t.Departments[d]; !own {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // foreignAmong is the line among those that match whose company the call

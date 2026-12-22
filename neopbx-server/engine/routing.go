@@ -47,6 +47,9 @@ type Trunk struct {
 	Numbers []string
 	// Domain is the SIP domain of identity headers the engine writes.
 	Domain string
+	// Servers are the hosts, addresses and networks the provider's calls
+	// come from: its servers, their proxies and the extra addresses.
+	Servers []string
 	// NetworkHeader is the header that carries the caller's number for
 	// the network: "pai" (Asterisk's send_pai), "ppi" (the engine adds
 	// P-Preferred-Identity) or "" (From only).
@@ -206,6 +209,16 @@ func (r *Routing) shownNumber(rule OutboundRule, t Trunk, u Extension) string {
 // main number or a DID on it.
 func (t Trunk) HasNumber(n string) bool {
 	return n != "" && (n == t.MainNumber || slices.Contains(t.Numbers, n))
+}
+
+// sameProvider reports whether a call for one of two lines may arrive on
+// the other: they have a server or proxy in common, or sign in at the same
+// domain.
+func (t Trunk) sameProvider(o Trunk) bool {
+	return t.Domain != "" && strings.EqualFold(t.Domain, o.Domain) ||
+		slices.ContainsFunc(t.Servers, func(s string) bool {
+			return slices.ContainsFunc(o.Servers, func(x string) bool { return strings.EqualFold(s, x) })
+		})
 }
 
 // Block is a blocked number or pattern.
