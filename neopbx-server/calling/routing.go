@@ -666,7 +666,7 @@ func ListRefusedRanges(ctx context.Context, q store.Querier, limit, offset int) 
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err := q.Query(ctx, `SELECT id, prefix, note, created_at FROM refused_ranges ORDER BY prefix LIMIT ? OFFSET ?`, limit, offset)
+	rows, err := q.Query(ctx, `SELECT id, prefix, allowed, note, created_at FROM refused_ranges ORDER BY prefix LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -674,17 +674,28 @@ func ListRefusedRanges(ctx context.Context, q store.Querier, limit, offset int) 
 	out := []RefusedRange{}
 	for rows.Next() {
 		var r RefusedRange
-		if err := rows.Scan(&r.ID, &r.Prefix, &r.Note, &r.CreatedAt); err != nil {
+		var allowed int
+		if err := rows.Scan(&r.ID, &r.Prefix, &allowed, &r.Note, &r.CreatedAt); err != nil {
 			return nil, 0, err
 		}
+		r.Allowed = allowed != 0
 		out = append(out, r)
 	}
 	return out, total, rows.Err()
 }
 
-// CreateRefusedRange adds a refused range.
+// CreateRefusedRange adds a refused range or, with Allowed, one whole
+// number that stays reachable inside the ranges.
 func (s *Store) CreateRefusedRange(ctx context.Context, tx *store.Tx, r RefusedRange) (int64, error) {
-	if !numbering.ValidPrefix(r.Prefix) {
+	if r.Allowed {
+		plan, err := Plan(ctx, tx)
+		if err != nil {
+			return 0, err
+		}
+		if !plan.WholeNumber(r.Prefix) {
+			return 0, ErrPhoneNumberInvalid
+		}
+	} else if r.Prefix = strings.ToLower(r.Prefix); !numbering.ValidRange(r.Prefix) {
 		return 0, ErrPhoneNumberInvalid
 	}
 	if len(r.Note) > 200 || strings.ContainsFunc(r.Note, func(c rune) bool { return c < 0x20 }) {
@@ -697,10 +708,23 @@ func (s *Store) CreateRefusedRange(ctx context.Context, tx *store.Tx, r RefusedR
 	if n > 0 {
 		return 0, ErrRangeTaken
 	}
-	return tx.Insert(ctx, `INSERT INTO refused_ranges (prefix, note, created_at) VALUES (?, ?, ?)`, r.Prefix, r.Note, store.TimeValue(s.now()))
+	return tx.Insert(ctx, `INSERT INTO refused_ranges (prefix, allowed, note, created_at) VALUES (?, ?, ?, ?)`, r.Prefix, boolInt(r.Allowed), r.Note, store.TimeValue(s.now()))
 }
 
-// DeleteRefusedRange removes a refused range.
+// GetRefusedRange reads a refused range or an always allowed number.
+func GetRefusedRange(ctx context.Context, q store.Querier, id int64) (RefusedRange, error) {
+	r := RefusedRange{ID: id}
+	var allowed int
+	err := q.QueryRow(ctx, `SELECT prefix, allowed, note, created_at FROM refused_ranges WHERE id = ?`, id).
+		Scan(&r.Prefix, &allowed, &r.Note, &r.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, ErrRangeNotFound
+	}
+	r.Allowed = allowed != 0
+	return r, err
+}
+
+// DeleteRefusedRange removes a refused range or an always allowed number.
 func (s *Store) DeleteRefusedRange(ctx context.Context, tx *store.Tx, id int64) error {
 	res, err := tx.Exec(ctx, `DELETE FROM refused_ranges WHERE id = ?`, id)
 	if err != nil {
@@ -723,11 +747,15 @@ func (s *Store) SeedRefusedRanges(ctx context.Context) error {
 			return err
 		}
 		added, err := s.seedCountryRanges(ctx, tx, plan)
-		if err != nil || len(added) == 0 {
+		if err != nil || len(added.Refused)+len(added.Allowed) == 0 {
 			return err
 		}
+		details := map[string]any{"country": plan.Country, "prefixes": added.Refused}
+		if len(added.Allowed) > 0 {
+			details["always_allowed"] = added.Allowed
+		}
 		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "refused_range.created",
-			TargetType: "refused_range", Details: map[string]any{"country": plan.Country, "prefixes": added}})
+			TargetType: "refused_range", Details: details})
 	})
 }
 
@@ -742,44 +770,59 @@ func (s *Store) SeedRefusedRangesIn(ctx context.Context, tx *store.Tx) error {
 	return err
 }
 
-// seedCountryRanges adds a country's default refused ranges unless this
-// server had them before, and returns the prefixes it added.
-// KeyRangesSeeded lists the countries it had.
-func (s *Store) seedCountryRanges(ctx context.Context, tx *store.Tx, plan *numbering.Plan) ([]string, error) {
+// SeededRanges are the refused ranges and always allowed numbers a country
+// added.
+type SeededRanges struct{ Refused, Allowed []string }
+
+// seedCountryRanges adds a country's default refused ranges and the numbers
+// it allows inside them unless this server had them before, and returns
+// what it added. KeyRangesSeeded lists the countries it had.
+func (s *Store) seedCountryRanges(ctx context.Context, tx *store.Tx, plan *numbering.Plan) (SeededRanges, error) {
+	var added SeededRanges
 	done, err := config(ctx, tx, KeyRangesSeeded)
 	if err != nil {
-		return nil, err
+		return added, err
 	}
 	seeded := strings.FieldsFunc(done, func(r rune) bool { return r == ',' })
 	if slices.Contains(seeded, plan.Country) {
-		return nil, nil
+		return added, nil
 	}
 	// A range an earlier country brought too (+881 is in every plan) is
 	// there or was removed on purpose
 	had := map[string]bool{}
 	for _, c := range seeded {
 		if p, err := numbering.Get(c); err == nil {
-			for _, r := range p.RefusedByDefault {
+			for _, r := range slices.Concat(p.RefusedByDefault, p.AllowedByDefault) {
 				had[r.Prefix] = true
 			}
 		}
 	}
-	var added []string
-	for _, r := range plan.RefusedByDefault {
-		if had[r.Prefix] {
-			continue
-		}
-		n, err := count(ctx, tx, `SELECT COUNT(*) FROM refused_ranges WHERE prefix = ?`, r.Prefix)
-		if err != nil {
-			return nil, err
-		}
-		if n == 0 {
-			if _, err := tx.Exec(ctx, `INSERT INTO refused_ranges (prefix, note, created_at) VALUES (?, ?, ?)`,
-				r.Prefix, r.Note, store.TimeValue(s.now())); err != nil {
+	add := func(ranges []numbering.Range, allowed bool) ([]string, error) {
+		var out []string
+		for _, r := range ranges {
+			if had[r.Prefix] {
+				continue
+			}
+			n, err := count(ctx, tx, `SELECT COUNT(*) FROM refused_ranges WHERE prefix = ?`, r.Prefix)
+			if err != nil {
 				return nil, err
 			}
-			added = append(added, r.Prefix)
+			if n > 0 {
+				continue
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO refused_ranges (prefix, allowed, note, created_at) VALUES (?, ?, ?, ?)`,
+				r.Prefix, boolInt(allowed), r.Note, store.TimeValue(s.now())); err != nil {
+				return nil, err
+			}
+			out = append(out, r.Prefix)
 		}
+		return out, nil
+	}
+	if added.Refused, err = add(plan.RefusedByDefault, false); err != nil {
+		return added, err
+	}
+	if added.Allowed, err = add(plan.AllowedByDefault, true); err != nil {
+		return added, err
 	}
 	return added, setConfig(ctx, tx, KeyRangesSeeded, strings.Join(append(seeded, plan.Country), ","), s.now())
 }
@@ -877,46 +920,46 @@ func (s *Store) SetServerEmergency(ctx context.Context, tx *store.Tx, country, a
 
 // ChangeServerCountry is SetServerEmergency that also returns the refused
 // ranges a new country added, for the audit log.
-func (s *Store) ChangeServerCountry(ctx context.Context, tx *store.Tx, country, areaCode, trunkID, callerID string) ([]string, error) {
+func (s *Store) ChangeServerCountry(ctx context.Context, tx *store.Tx, country, areaCode, trunkID, callerID string) (SeededRanges, error) {
 	plan, err := numbering.Get(country)
 	if err != nil {
-		return nil, ErrCountryUnknown
+		return SeededRanges{}, ErrCountryUnknown
 	}
 	if err := checkCountryChange(ctx, tx, plan); err != nil {
-		return nil, err
+		return SeededRanges{}, err
 	}
 	if areaCode != "" && !reAreaCode.MatchString(areaCode) {
-		return nil, ErrPhoneNumberInvalid
+		return SeededRanges{}, ErrPhoneNumberInvalid
 	}
 	if err := checkE164(callerID); err != nil {
-		return nil, err
+		return SeededRanges{}, err
 	}
 	if trunkID != "" {
 		id, ok := parseID(trunkID)
 		if !ok {
-			return nil, ErrTrunkNotFound
+			return SeededRanges{}, ErrTrunkNotFound
 		}
 		t, err := GetTrunk(ctx, tx, id)
 		if err != nil {
-			return nil, err
+			return SeededRanges{}, err
 		}
 		// Only a new choice is refused: a line chosen before the check
 		// keeps its place, and other settings still save (P42a)
 		cur, err := config(ctx, tx, KeyEmergencyTrunk)
 		if err != nil {
-			return nil, err
+			return SeededRanges{}, err
 		}
 		if cur != trunkID && !carriesCallerID(t) {
-			return nil, ErrEmergencyLineHidesCallerID
+			return SeededRanges{}, ErrEmergencyLineHidesCallerID
 		}
 		if callerID == "" {
-			return nil, ErrPhoneNumberInvalid
+			return SeededRanges{}, ErrPhoneNumberInvalid
 		}
 	}
 	now := s.now()
 	for k, v := range map[string]string{KeyCountry: country, KeyAreaCode: areaCode, KeyEmergencyTrunk: trunkID, KeyEmergencyCallerID: callerID} {
 		if err := setConfig(ctx, tx, k, v, now); err != nil {
-			return nil, err
+			return SeededRanges{}, err
 		}
 	}
 	return s.seedCountryRanges(ctx, tx, plan)

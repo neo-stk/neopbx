@@ -165,6 +165,51 @@ func TestOutboundFailsOverOn503AndNotOn486(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
+// One number of a refused range is always allowed: a call to it reaches the
+// provider, and one to its neighbour does not (#2695).
+func TestAnAlwaysAllowedNumberOfARefusedRangeReachesTheProvider(t *testing.T) {
+	t.Parallel()
+	tone := phonefarm.Tones[4]
+	allowed, refused := carriersim.ToneNumber(tone), carriersim.ToneNumber(phonefarm.Tones[3])
+	pbx := calls.Start(t, outsideSetup(func(r *engine.Routing) {
+		r.Refused, r.AlwaysAllowed = []string{allowed[:len(allowed)-2]}, []string{allowed}
+		if !strings.HasPrefix(refused, r.Refused[0]) {
+			t.Errorf("%s is not in the range of %s", refused, allowed)
+		}
+	}))
+	ctx := pbx.Context()
+	out, err := pbx.Phone("a1").Dial(ctx, carriersim.National(refused))
+	must(t, err)
+	must(t, out.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rec.Outcome != engine.OutcomeBlocked {
+		t.Errorf("the range's number: outcome %s", rec.Outcome)
+	}
+	out, err = pbx.Phone("a1").Dial(ctx, carriersim.National(allowed))
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, tone))
+	must(t, out.Hangup(ctx))
+	rec, err = pbx.WaitEnded(ctx, "c2")
+	must(t, err)
+	if rec.Outcome != engine.OutcomeAnswered || rec.To.Number != allowed {
+		t.Errorf("the allowed number: %+v", rec)
+	}
+	recs, err := pbx.Carrier.Records(ctx)
+	must(t, err)
+	var got []string
+	for _, r := range recs {
+		if r.Source == "pbx" {
+			got = append(got, r.Number)
+		}
+	}
+	if len(got) != 1 || got[0] != carriersim.National(allowed) {
+		t.Errorf("the provider got calls to %v, want the allowed number alone", got)
+	}
+	pbx.AssertIdle(ctx)
+}
+
 func TestBlockedNumberNeverReachesATrunk(t *testing.T) {
 	t.Parallel()
 	blocked := carriersim.ToneNumber(phonefarm.Tones[3])

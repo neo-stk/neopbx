@@ -8036,13 +8036,14 @@
     },
     {
       "name": "call-rules list-refused",
-      "summary": "List the refused number ranges.",
+      "summary": "List the refused number ranges and the numbers always allowed in them.",
       "route": "GET /api/refused-ranges",
       "permission": "route.view",
       "list": true,
       "columns": [
         "id",
         "prefix",
+        "allowed",
         "note"
       ],
       "examples": [
@@ -8051,7 +8052,7 @@
     },
     {
       "name": "call-rules refuse",
-      "summary": "Refuse outbound calls to a range.",
+      "summary": "Refuse outbound calls to a range, or always allow one number in it.",
       "route": "POST /api/refused-ranges",
       "permission": "route.edit",
       "flags": [
@@ -8059,8 +8060,14 @@
           "name": "prefix",
           "in": "body",
           "type": "string",
-          "help": "the start of the numbers in E.164, +49900",
+          "help": "the start of the numbers in E.164, +49900, an x for any digit; with --allowed the whole number",
           "required": true
+        },
+        {
+          "name": "allowed",
+          "in": "body",
+          "type": "bool",
+          "help": "always allow this one number instead of refusing a range"
         },
         {
           "name": "note",
@@ -8070,12 +8077,13 @@
         }
       ],
       "examples": [
-        "neopbx call-rules refuse --prefix +49137 --note Televoting"
+        "neopbx call-rules refuse --prefix +49137 --note Televoting",
+        "neopbx call-rules refuse --prefix +493023125100 --allowed --note Reception"
       ]
     },
     {
       "name": "call-rules allow-range",
-      "summary": "Remove a refused range.",
+      "summary": "Remove a refused range or an always allowed number.",
       "route": "DELETE /api/refused-ranges/{id}",
       "permission": "route.edit",
       "args": [
