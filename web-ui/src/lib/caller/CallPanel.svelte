@@ -166,7 +166,15 @@
 		</div>
 	{/if}
 
-	<div class={['party', call.held && 'held', call.fax && 'fax', video?.far && 'has-pictures']}>
+	<div
+		class={[
+			'party',
+			call.held && 'held',
+			call.fax && 'fax',
+			video?.far && 'has-pictures',
+			door?.camera && 'at-door'
+		]}
+	>
 		{#if call.fax}
 			<span class="fax-mark" aria-hidden="true"><Glyph name="fax" size={40} /></span>
 		{:else if video?.far || video?.own}
@@ -416,6 +424,21 @@
 	}
 	.party > :global(.np-avatar) {
 		margin: 0 auto var(--np-space-4);
+	}
+	/*
+	 * The door's camera takes the height the call screen has left, so Open
+	 * the door and Hang up stay in view, on a phone above the tab bars
+	 */
+	.at-door > :global(.np-door-picture) {
+		max-height: clamp(140px, 100dvh - 680px, 300px);
+	}
+	@media (max-width: 719px) {
+		.party.at-door {
+			padding-top: var(--np-space-4);
+		}
+		.at-door > :global(.np-door-picture) {
+			max-height: clamp(140px, 100dvh - 744px, 300px);
+		}
 	}
 	.pictures {
 		position: relative;

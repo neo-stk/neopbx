@@ -114,6 +114,7 @@ go test ./doors/
 go test -run 'Door|TonesPass' ./engine/ ./recording/
 go test -run ADoor ./console/
 go test -tags calls -run TestADoorStation ./calls/
+go test -tags browsercalls ./calls/browsercalls/ -calls.grep 'the door rings'
 ```
 
 The call test rings a farm phone that plays the station through the real Asterisk, as telephone events and

@@ -23,7 +23,7 @@
 	import { createForm } from '#lib/ui/form.svelte.ts';
 
 	interface Props {
-		extension: { id: string; number: string; name: string };
+		extension: { id: string; name: string };
 		/** null makes the extension a door */
 		door: Door | null;
 		/** The extensions the reader sees, this one left out */
@@ -31,6 +31,9 @@
 		onclose: () => void;
 		onsaved: (d: Door) => void;
 	}
+
+	/** An example of a camera's address */
+	const PICTURE = 'http://192.168.1.20/snapshot.jpg';
 
 	let { extension, door, extensions, onclose, onsaved }: Props = $props();
 	const adding = untrack(() => door === null);
@@ -148,7 +151,7 @@
 						{...f}
 						type="url"
 						autocomplete="off"
-						placeholder="http://192.168.1.20/snapshot.jpg"
+						placeholder={PICTURE}
 						bind:value={form.values.camera_url}
 					/>{/snippet}
 			</Field>

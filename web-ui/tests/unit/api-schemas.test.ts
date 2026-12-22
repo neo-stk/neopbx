@@ -114,6 +114,7 @@ import {
 	Widget,
 	WidgetPage
 } from '../../src/lib/api/livechat.ts';
+import { Door, DoorPage } from '../../src/lib/api/doors.ts';
 import { HotDeskDevice, HotDeskDevicePage, HotDeskSettings, HotDeskUser } from '../../src/lib/api/hotdesk.ts';
 import { ImpersonationStatus } from '../../src/lib/api/impersonation.ts';
 import {
@@ -804,6 +805,8 @@ const PAIRS: [string, unknown, string][] = [
 	['Callee', Callee, 'ConferenceCallee'],
 	['LiveRecording', LiveRecording, 'ConferenceLiveRecording'],
 	['ConferenceSettings', ConferenceSettings, 'ConferenceSettings'],
+	['Door', Door, 'Door'],
+	['DoorPage', DoorPage, 'DoorPage'],
 	['HotDeskDevice', HotDeskDevice, 'HotDeskDevice'],
 	['HotDeskDevicePage', HotDeskDevicePage, 'HotDeskDevicePage'],
 	['HotDeskSettings', HotDeskSettings, 'HotDeskSettings'],

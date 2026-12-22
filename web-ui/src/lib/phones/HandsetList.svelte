@@ -104,7 +104,7 @@
 			{t('phones.handsets_over_sets', { slots: phone.handsets_over_sets.join(', ') })}
 		</p>
 	{/if}
-	<ul class="rows">
+	<ul class={['rows', model.handset_ipui && 'with-ipui']}>
 		{#each rows as r (r.slot)}
 			<li data-slot={r.slot}>
 				<span class="slot" id="handset-slot-{r.slot}"
@@ -150,7 +150,7 @@
 		slot={editing}
 		follows={model.shared_sip_settings}
 		ipui={model.handset_ipui ? (rows.find((r) => r.slot === editing)?.ipui ?? '') : undefined}
-		pick={compact && !taken.has(editing) ? { max: model.dect_handsets, taken } : undefined}
+		pick={compact && editing !== 1 && !taken.has(editing) ? { max: model.dect_handsets, taken } : undefined}
 		onclose={() => (editing = null)}
 		onsaved={onchanged}
 	/>
@@ -189,6 +189,10 @@
 		flex: 1;
 		min-inline-size: 10rem;
 	}
+	/* The IPUIs stand under each other, whatever actions a row has */
+	.with-ipui .who {
+		flex: 0 1 20rem;
+	}
 	.ipui {
 		color: var(--text-muted);
 		font-family: var(--mono);
@@ -199,5 +203,6 @@
 	.actions {
 		display: flex;
 		gap: var(--space-2);
+		margin-inline-start: auto;
 	}
 </style>

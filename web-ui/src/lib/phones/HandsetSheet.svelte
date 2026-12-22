@@ -43,6 +43,9 @@
 		onsaved: (phone: Phone) => void;
 	}
 
+	/** The DECT standard's own word for a handset's ID, the same in every language */
+	const IPUI = 'IPUI';
+
 	let { phone: currentPhone, slot, pick, follows = false, ipui, onclose, onsaved, onstale }: Props = $props();
 	const phone = untrack(() => currentPhone);
 
@@ -190,7 +193,7 @@
 			</Field>
 		{/if}
 		{#if ipui !== undefined}
-			<Field label="IPUI" hint={t('phones.handset_ipui_hint')} error={form.errors.ipui} width="medium">
+			<Field label={IPUI} hint={t('phones.handset_ipui_hint')} error={form.errors.ipui} width="medium">
 				{#snippet children(f)}<Input
 						{...f}
 						class="handset-ipui"

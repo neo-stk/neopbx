@@ -10531,7 +10531,7 @@
         "codec_missing": "Das {model} kann kein {codec}, also fehlt es in seiner Datei.",
         "door_code": "Stelle den Code der Tür auch am {model} selbst ein. NeoPBX schreibt ihn nicht in dessen Datei.",
         "firmware_address": "Die Firmware-Adresse {url} liegt auf keinem Host, von dem Telefone Firmware laden dürfen, deshalb fehlt sie in der Datei des Telefons.",
-        "history_stays": "Das {model} behält seine Anrufliste, wenn sich die nächste Person anmeldet. Sie sieht dann die Anrufe der vorigen. Lösche die Liste am Telefon.",
+        "history_stays": "Das {model} behält seine Anrufliste, wenn sich die nächste Person anmeldet, und zeigt ihr die Anrufe der vorigen. Lösche die Liste am Telefon.",
         "ipui_missing": "Mobilteil {slot} hat noch keine IPUI, deshalb nimmt die Basis es nicht auf. Trage sie auf der Seite der Basis ein.",
         "no_codec": "Das {model} kann keinen der Codecs seines Geräts, also scheitern seine Anrufe. Gib dem Gerät in den Medieneinstellungen einen von {codecs}.",
         "no_tones": "{vendor} hat keine Töne für {country}, also spielt dieses Telefon seine eigenen. Bearbeite es und wähl ein Land mit denselben Tönen, etwa Deutschland für Luxemburg.",

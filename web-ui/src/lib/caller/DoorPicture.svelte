@@ -73,13 +73,10 @@
 <style>
 	.np-door-picture {
 		display: block;
-		width: 100%;
-		max-width: 480px;
-		min-height: 0;
+		width: auto;
+		max-width: min(100%, 480px);
 		max-height: 300px;
 		margin: 0 auto var(--np-space-4);
 		border-radius: var(--np-radius-m);
-		background: var(--np-fill);
-		object-fit: contain;
 	}
 </style>

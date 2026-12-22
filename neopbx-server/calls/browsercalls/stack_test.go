@@ -110,6 +110,17 @@ const (
 	audioDevice   = "7005"
 )
 
+// The door station (#1197): Ada may open its door.
+const (
+	doorStation = "door"
+	doorCode    = "2580"
+)
+
+// theDoor is what the engine knows of an extension that is a door.
+func theDoor(ext string) (engine.Door, bool) {
+	return engine.Door{ExtensionID: doorStation, Code: doorCode, Key: "#", People: map[string]bool{"ada": true}}, ext == doorStation
+}
+
 // emergencyOperator answers emergency calls at the carrier's sink.
 const emergencyOperator = "operator"
 
@@ -126,6 +137,7 @@ func setup() calls.Setup {
 			{ID: "cleo", Number: "203", Name: "Cleo Brandt", Devices: []calls.Device{{ID: "c1"}}},
 			{ID: videoUser, Number: "204", Name: "Dana Wolf", Devices: []calls.Device{{ID: videoDevice, WebRTC: true, Video: true}}},
 			{ID: audioUser, Number: "205", Name: "Erik Sommer", Devices: []calls.Device{{ID: audioDevice, WebRTC: true}}},
+			{ID: doorStation, Number: "206", Name: "Front door", Devices: []calls.Device{{ID: "door1"}}},
 		},
 		RingTimeout:  45 * time.Second,
 		PhoneTimeout: 20 * time.Second,
@@ -213,7 +225,7 @@ func startStack(t *testing.T, s calls.Setup) stack {
 	done := make(chan struct{})
 	go func() { defer close(done); journal.Run(jctx) }()
 	t.Cleanup(func() { stop(); <-done })
-	s.Engine = func(_ *calls.PBX, cfg *engine.Config) { cfg.Journal = teeJournal{cfg.Journal, journal} }
+	s.Engine = func(_ *calls.PBX, cfg *engine.Config) { cfg.Journal, cfg.Doors = teeJournal{cfg.Journal, journal}, theDoor }
 	pbx := calls.Start(t, s)
 	sb := pbx.Sandbox
 	srv := startConsole(t, sb, pbx, ui, db, dir)
