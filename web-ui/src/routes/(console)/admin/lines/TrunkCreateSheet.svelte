@@ -24,7 +24,7 @@
 		type ProviderVariant,
 		type Trunk
 	} from '#lib/api/trunks.ts';
-	import { formatNumber, regionName } from '#lib/i18n/format.ts';
+	import { formatNumber, regionName, formatWords } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		CALLER_ID_MODES,
@@ -275,7 +275,7 @@
 				numbers: perNumber
 					? undefined
 					: nums.bad.length
-						? t('trunks.numbers_bad', { numbers: nums.bad.join(', ') })
+						? t('trunks.numbers_bad', { numbers: formatWords(nums.bad) })
 						: fieldIds.has('numbers') && required('numbers') && !nums.numbers.length
 							? t('trunks.field_required')
 							: undefined
@@ -348,7 +348,7 @@
 						: undefined,
 				username: v.mode === 'register' && !v.username.trim() ? t('trunks.field_required') : undefined,
 				password: v.mode === 'register' && !v.password ? t('trunks.field_required') : undefined,
-				numbers: nums.bad.length ? t('trunks.numbers_bad', { numbers: nums.bad.join(', ') }) : undefined
+				numbers: nums.bad.length ? t('trunks.numbers_bad', { numbers: formatWords(nums.bad) }) : undefined
 			};
 		},
 		submit: async (v) => {

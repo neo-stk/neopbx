@@ -38,6 +38,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import RevealTarget from '#lib/settings/RevealTarget.svelte';
 	import ServerSettings from '#lib/voicemail/ServerSettings.svelte';
 	import { DELIVERY_KEY, boxLabel } from '#lib/voicemail/voicemail.ts';
 	import SharedBoxSheet from './SharedBoxSheet.svelte';
@@ -231,7 +232,8 @@
 		{/if}
 
 		{#if tab === 'settings'}
-			<ServerSettings />
+			<div class="server-settings"><ServerSettings /></div>
+			<RevealTarget />
 		{:else}
 			<section class="section" aria-labelledby="boxes-title">
 				<h2 id="boxes-title" class="sr-only">{t('server.nav.shared_voicemail')}</h2>
@@ -286,6 +288,12 @@
 {/if}
 
 <style>
+	/* A setting reached from the search or a link: outlined for a moment, as on the settings pages */
+	.server-settings :global(.is-found) {
+		outline: 2px solid var(--accent);
+		outline-offset: 4px;
+		border-radius: var(--radius);
+	}
 	.list-count {
 		margin: 0;
 	}

@@ -191,7 +191,8 @@ Svelte:
 - Every control has an accessible name. Touch targets are at least 44 px on coarse pointers.
 
 Live data: `poll()` and `socket()` from `state/live.ts` (backoff, a hidden tab makes no requests,
-"Pause live updates" holds them); the console's event socket is `onConsoleEvents()` in
+"Pause live updates" holds them; only the lobby of a meeting asks on in a hidden tab, because the
+person waits there to be let in); the console's event socket is `onConsoleEvents()` in
 `shell/live-events.svelte.ts`.
 
 Storage: `readPref` / `writePref` from `util/storage.ts` for per-browser preferences only, never

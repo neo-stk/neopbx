@@ -38,6 +38,14 @@
      "data": {
       "display_name": "Nora Berg",
       "expires_at": "<volatile>",
+      "password_policy": {
+       "min_length": 8,
+       "refuse_common": false,
+       "refuse_username": false,
+       "require_digit": false,
+       "require_mixed_case": false,
+       "require_symbol": false
+      },
       "username": "n.berg"
      },
      "success": true

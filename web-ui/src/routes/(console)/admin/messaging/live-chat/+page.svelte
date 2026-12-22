@@ -563,7 +563,7 @@
 		font-size: var(--text-sm);
 	}
 	.live-chat-page :global(.mono) {
-		font-family: var(--font-mono);
+		font-family: var(--mono);
 		overflow-wrap: anywhere;
 	}
 </style>

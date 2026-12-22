@@ -31,7 +31,7 @@ func seedSites(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	gw := sites.Gateway{Host: "warehouse-pi", Version: "0.0.70", Arch: "arm64", Address: "203.0.113.24"}
+	gw := sites.Gateway{Host: "warehouse-pi", Version: "0.0.70", Arch: "arm64", Address: "203.0.113.24", LANAddress: "192.168.20.5"}
 	site, _, err := sites.Redeem(ctx, tx, code, gw, now.Add(-2*time.Hour))
 	if err != nil {
 		return "", fmt.Errorf("potsdam pairing: %w", err)

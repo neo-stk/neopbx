@@ -1639,6 +1639,110 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'settings.fax.limits_title',
 		['settings.fax.forwards_per_hour_help'],
 		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-max-length',
+		'voicemail.srv_max_length',
+		'voicemail.srv_recording_title',
+		['voicemail.srv_max_length_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-min-length',
+		'voicemail.srv_min_length',
+		'voicemail.srv_recording_title',
+		['voicemail.srv_min_length_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-silence',
+		'voicemail.srv_silence',
+		'voicemail.srv_recording_title',
+		['voicemail.srv_silence_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-max-messages',
+		'voicemail.srv_max_messages',
+		'voicemail.srv_boxes_title',
+		['voicemail.srv_max_messages_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-delivery',
+		'voicemail.srv_default_delivery',
+		'voicemail.srv_boxes_title',
+		['voicemail.srv_default_delivery_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-attach',
+		'voicemail.srv_attach_max',
+		'voicemail.srv_boxes_title',
+		['voicemail.srv_attach_max_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-callback',
+		'voicemail.srv_callback',
+		'voicemail.srv_boxes_title',
+		['voicemail.srv_callback_help', 'voicemail.srv_callback_outside'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-pin-length',
+		'voicemail.srv_pin_length',
+		'voicemail.srv_pin_title',
+		[],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-pin-failures',
+		'voicemail.srv_pin_failures',
+		'voicemail.srv_pin_title',
+		[],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-pin-lockout',
+		'voicemail.srv_pin_lockout',
+		'voicemail.srv_pin_title',
+		['voicemail.srv_pin_lockout_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-retention',
+		'voicemail.srv_retention',
+		'voicemail.srv_keeping_title',
+		['voicemail.srv_retention_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-quota',
+		'voicemail.srv_quota',
+		'voicemail.srv_keeping_title',
+		['voicemail.srv_quota_help'],
+		'server.config'
+	],
+	[
+		'voicemail',
+		'vm-srv-warn',
+		'voicemail.srv_warn',
+		'voicemail.srv_keeping_title',
+		['voicemail.srv_warn_help'],
+		'server.config'
 	]
 ];
 
@@ -1667,6 +1771,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	fax: 'fax-settings fax-mail-more fax-mail-group fax-more fax-transfer-group fax-sending-group fax-limits-group',
 	speech:
 		'speech-transcripts-group speech-local-group speech-summaries-group speech-tts-group speech-service-group speech-jobs-group speech-more',
+	voicemail: 'vm-srv-recording vm-srv-boxes vm-srv-pin vm-srv-keeping',
 	media: 'media-more media-ice media-tones media-overrides',
 	integrations: 'mobile-push click-to-call caller-lookup api-tokens webhooks api-reference api-events'
 };

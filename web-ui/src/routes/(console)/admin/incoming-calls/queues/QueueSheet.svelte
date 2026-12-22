@@ -12,9 +12,9 @@
 		ESCALATIONS,
 		RESETS,
 		STRATEGIES,
+		allQueues,
 		createQueue,
 		getQueue,
-		listQueues,
 		searchExtensions,
 		updateQueue,
 		type ExtensionChoice,
@@ -110,13 +110,13 @@
 			const [q, ext, qs, sc] = await Promise.all([
 				id ? getQueue(id) : Promise.resolve(null),
 				searchExtensions('').catch(() => ({ items: [] as ExtensionChoice[] })),
-				listQueues({ limit: 500, offset: 0 }),
+				allQueues(),
 				allSchedules().catch(() => [] as Schedule[])
 			]);
 			queue = q;
 			schedules = sc;
 			extensions = ext.items;
-			others = qs.items.filter((x) => x.id !== id).map((x) => ({ id: x.id, number: x.number, name: x.name }));
+			others = qs.filter((x) => x.id !== id).map((x) => ({ id: x.id, number: x.number, name: x.name }));
 			form.reset(formFrom(q));
 			loadError = null;
 		} catch (err) {

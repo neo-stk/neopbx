@@ -14,6 +14,7 @@
 		type ChatPersonResult
 	} from '#lib/api/chat.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
@@ -101,7 +102,7 @@
 						value={p.id}
 						bind:group={choice}
 						label={p.name}
-						hint={[p.extension, p.departments].filter(Boolean).join(', ')}
+						hint={joinParts([p.extension, p.departments])}
 					/>
 				{/each}
 			</fieldset>

@@ -6,7 +6,6 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { tick, untrack } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { keepPage } from '#lib/state/keep-page.ts';
 	import { page } from '$app/state';
@@ -14,20 +13,12 @@
 	import { appPath, link } from '#lib/nav.ts';
 	import { settingsAlerts } from '#lib/settings/alerts.svelte.ts';
 	import { anyDirty, mayLeave } from '#lib/settings/dirty.ts';
-	import {
-		clearAllReveals,
-		findTarget,
-		highlight,
-		onControlChange,
-		whenPresent
-	} from '#lib/settings/reveal.ts';
-	import { REVEAL_EVENT } from '#lib/settings/reveal-event.ts';
+	import RevealTarget from '#lib/settings/RevealTarget.svelte';
 	import {
 		isSettingsPathAllowed,
 		matchSettingsPath,
 		visibleSettingsSections
 	} from '#lib/settings/sections.ts';
-	import { decodeHash } from '#lib/settings/tabs.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { canPanel, sectionDenied } from '#lib/state/session.svelte.ts';
@@ -46,49 +37,6 @@
 	$effect(() => {
 		if (activeItem) setPageTitle(t(activeItem.labelKey));
 		else setPageTitle(t('server.nav.settings'));
-	});
-
-	/* ── #<id>: scroll to the setting and highlight it ── */
-	let following: AbortController | null = null;
-
-	async function followHash(hash: string): Promise<void> {
-		following?.abort();
-		following = null;
-		if (!hash || hash === '#') return;
-		const ctrl = new AbortController();
-		following = ctrl;
-		const target = await whenPresent(decodeHash(hash), ctrl.signal);
-		if (!target || ctrl.signal.aborted) return;
-		await tick();
-		highlight(target);
-	}
-
-	$effect(() => {
-		const hash = page.url.hash;
-		void path;
-		if (!allowed) return;
-		untrack(() => void followHash(hash));
-	});
-
-	$effect(() => () => {
-		following?.abort();
-		clearAllReveals();
-	});
-
-	$effect(() => {
-		const again = (e: Event) => {
-			const target = (e as CustomEvent<unknown>).detail;
-			const el = typeof target === 'string' ? findTarget(target) : null;
-			if (el) highlight(el);
-		};
-		window.addEventListener(REVEAL_EVENT, again);
-		return () => window.removeEventListener(REVEAL_EVENT, again);
-	});
-
-	$effect(() => {
-		const onChange = (e: Event) => onControlChange(e.target);
-		document.addEventListener('change', onChange);
-		return () => document.removeEventListener('change', onChange);
 	});
 
 	/* ── Unsaved changes ── */
@@ -136,6 +84,7 @@
 	}
 </script>
 
+<RevealTarget active={allowed} />
 {#if !allowed}
 	<NoAccess />
 {:else}

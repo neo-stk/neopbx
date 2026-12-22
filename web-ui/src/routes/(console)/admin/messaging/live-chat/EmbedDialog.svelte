@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { getEmbed, type Embed, type Widget } from '#lib/api/livechat.ts';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
@@ -41,7 +42,7 @@
 	{#if embed}
 		<CodeBlock code={embed.snippet} title={t('live_chat.embed_code')} />
 		<p class="embed-sites">
-			{t('live_chat.embed_sites', { sites: widget.allowed_origins.join(', ') || '-' })}
+			{t('live_chat.embed_sites', { sites: formatWords(widget.allowed_origins) || '-' })}
 		</p>
 	{:else if failed}
 		<p role="alert">{t('live_chat.embed_failed')}</p>

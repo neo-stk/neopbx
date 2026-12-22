@@ -14,6 +14,7 @@
 -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
+	import { passwordHint, passwordProblem } from '#lib/account/password-rules.ts';
 	import { ApiError, setCsrfToken } from '#lib/api/client.ts';
 	import { getAuthState, peekInvitation, useInvitation, type LinkInfo } from '#lib/api/signin.ts';
 	import { formatDateTime } from '#lib/i18n/format.ts';
@@ -29,7 +30,7 @@
 	import PasswordField from './PasswordField.svelte';
 	import PublicFrame from './PublicFrame.svelte';
 	import { appLink } from './invite-token.ts';
-	import { passwordProblem, refusalText } from './login.ts';
+	import { refusalText } from './login.ts';
 
 	interface Props {
 		/** The secret from the link's fragment; '' when the address had none */
@@ -74,9 +75,9 @@
 	const form = createForm({
 		initial: { password: '', again: '' },
 		validate: (v) => {
-			const problem = passwordProblem(v.password);
+			const problem = passwordProblem(v.password, found?.password_policy);
 			return {
-				password: problem ? t(problem) : undefined,
+				password: problem,
 				again: !problem && v.again !== v.password ? t('password_rule.differ') : undefined
 			};
 		},
@@ -149,7 +150,7 @@
 					/>
 					<PasswordField
 						label={t('auth.password')}
-						hint={t('password_rule.hint')}
+						hint={passwordHint(found.password_policy)}
 						error={form.errors.password}
 						autocomplete="new-password"
 						required

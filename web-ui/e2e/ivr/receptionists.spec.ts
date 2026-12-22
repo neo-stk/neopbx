@@ -100,6 +100,19 @@ test.describe('IVR menus as the owner', () => {
 		);
 	});
 
+	test('a key may send callers to a mailbox', async ({ page }) => {
+		await openMain(page);
+		const target = page.getByRole('combobox', { name: 'Where key 3 sends the call' });
+		await target.selectOption({ label: 'Voicemail 200, Clara Fernhill' });
+		const answered = page.waitForResponse(
+			(r) => r.request().method() === 'PATCH' && /\/api\/ivr-menus\/\d+$/.test(r.url())
+		);
+		await page.getByRole('button', { name: 'Save the menu' }).click();
+		expect((await answered).ok()).toBe(true);
+		await page.reload();
+		await expect(target).toHaveValue(/^voicemail:/);
+	});
+
 	test('a greeting recording is uploaded, plays and is removed', async ({ page }) => {
 		await openMain(page);
 		const greeting = page.locator('li.greeting[data-language="default"]');

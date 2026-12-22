@@ -370,7 +370,7 @@
 				id="fax-cover-template"
 				label={t('settings.fax.cover_template')}
 				help={t('settings.fax.cover_template_help', {
-					placeholders: placeholders.map((p) => `{${p}}`).join(', ')
+					placeholders: formatWords(placeholders.map((p) => `{${p}}`))
 				})}
 				changed={draft.isChanged('cover_template')}
 			>

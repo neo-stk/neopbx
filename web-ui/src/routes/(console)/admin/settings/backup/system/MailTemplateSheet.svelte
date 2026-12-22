@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import {
 		getMailTemplate,
 		previewMailTemplate,
@@ -67,7 +68,7 @@
 						return [
 							x.key,
 							bad.length
-								? t('system.mail.variables_unknown', { names: bad.map((b) => `{${b}}`).join(', ') })
+								? t('system.mail.variables_unknown', { names: formatWords(bad.map((b) => `{${b}}`)) })
 								: ''
 						];
 					})
@@ -152,7 +153,7 @@
 				<Field
 					label={textLabel(text, tpl.texts, t)}
 					hint={text.variables.length
-						? t('system.mail.variables', { names: text.variables.map((v) => `{${v}}`).join(', ') })
+						? t('system.mail.variables', { names: formatWords(text.variables.map((v) => `{${v}}`)) })
 						: t('system.mail.no_variables')}
 					error={problems[text.key] || undefined}
 				>

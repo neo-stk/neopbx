@@ -93,7 +93,7 @@
 		<Field
 			label={t('callflows.number')}
 			hint={suggestions.length
-				? t('callflows.number_free', { numbers: suggestions.join(', ') })
+				? t('callflows.number_free', { numbers: formatWords(suggestions) })
 				: t('callflows.number_hint')}
 			error={form.errors.number}
 			required

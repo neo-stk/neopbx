@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import { removePicture, uploadPicture, type Picture, type PictureKind } from '#lib/api/appearance.ts';
-	import { formatBytes } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -40,10 +40,10 @@
 	const accept = $derived(PICTURE_TYPES[kind].join(','));
 	const limits = $derived(
 		t('settings.appearance.picture_limits', {
-			types: PICTURE_TYPES[kind]
-				.map((x) => x.replace('image/', '').replace('+xml', '').toUpperCase())
-				.join(', '),
-			size: formatBytes(PICTURE_MAX_BYTES[kind])
+			types: formatWords(
+				PICTURE_TYPES[kind].map((x) => x.replace('image/', '').replace('+xml', '').toUpperCase())
+			),
+			size: `${formatNumber(PICTURE_MAX_BYTES[kind] / 1024)} KiB`
 		})
 	);
 

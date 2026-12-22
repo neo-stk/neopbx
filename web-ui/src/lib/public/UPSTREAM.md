@@ -27,7 +27,7 @@ behaviour:
   the attestation badge, the client fingerprint, the demo mode. New: the page asks
   `GET /api/auth/state` itself and goes on to the setup or the console.
 - `login.ts`: the address (`return`, `expired`, `reason`), the refusal sentences, the code digits;
-  new is the password rule of the server (`passwordProblem`). Cut: the SSO rules and codes.
+  new is the password rule of the server (`#lib/account/password-rules.ts`). Cut: the SSO rules and codes.
 - `PublicFrame.svelte` replaces NeoDesk's `LoginBrand` and `DownloadFrame`: one frame with the logo,
   the heading, the language menu and the accessibility panel for all three pages.
 - `PasswordField.svelte` replaces NeoDesk's `people/PasswordField.svelte` for these pages, without

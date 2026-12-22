@@ -12,6 +12,7 @@ import type {
 	StatusProfile,
 	StatusValue
 } from '#lib/api/forwarding.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 
 /** The language key of each status's default word */
 export const STATUS_KEY: Record<StatusValue, string> = {
@@ -199,7 +200,7 @@ export function daysText(
 	if (set.length === 0 || set.length === 7) return t('forwarding.days_every');
 	if (set.join() === '1,2,3,4,5') return t('forwarding.days_weekdays');
 	if (set.join() === '6,7') return t('forwarding.days_weekend');
-	return set.map(dayName).join(', ');
+	return joinParts(set.map(dayName));
 }
 
 /** Whether a time is HH:MM */

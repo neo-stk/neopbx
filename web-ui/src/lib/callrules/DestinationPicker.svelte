@@ -68,6 +68,7 @@
 		const p = destinationParts(o);
 		const kind = p.kindKey ? t(p.kindKey) : p.kind;
 		if (!p.name || p.name === p.number) return `${kind} ${p.number}`.trim();
+		if (!p.number) return `${kind} ${p.name}`;
 		return t('callrules.dest_option', {
 			kind,
 			number: p.number,

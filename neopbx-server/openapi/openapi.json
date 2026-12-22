@@ -69430,7 +69430,7 @@
       },
       "LinkInfo": {
         "type": "object",
-        "required": ["username", "display_name", "expires_at"],
+        "required": ["username", "display_name", "expires_at", "password_policy"],
         "additionalProperties": false,
         "properties": {
           "username": { "type": "string" },
@@ -69439,7 +69439,8 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
-          }
+          },
+          "password_policy": { "$ref": "#/components/schemas/SecurityPasswordPolicy" }
         }
       },
       "EmailConfirmations": {
@@ -69852,6 +69853,7 @@
             ]
           },
           "mail_ready": { "type": "boolean", "description": "The server can send mail. The console offers to send links by mail only then." },
+          "password_policy": { "$ref": "#/components/schemas/SecurityPasswordPolicy" },
           "server_name": { "type": "string", "description": "Settings › General's server name, \"\" for none." },
           "default_formats": {
             "type": "string",
@@ -75287,7 +75289,7 @@
           },
           "number": {
             "type": "string",
-            "description": "The internal number it answers on."
+            "description": "The internal number it answers on. For the voicemail box of an extension the extension's number, for a shared box without a number empty."
           },
           "name": {
             "type": "string"
@@ -90447,6 +90449,7 @@
           "gateway_host",
           "gateway_version",
           "gateway_arch",
+          "gateway_lan_address",
           "paired_at",
           "last_seen_at",
           "last_address",
@@ -90502,6 +90505,10 @@
           },
           "gateway_arch": {
             "type": "string"
+          },
+          "gateway_lan_address": {
+            "type": "string",
+            "description": "The gateway's address on the LAN of the site, where phones there connect to; empty until the gateway connected."
           },
           "paired_at": {
             "type": [

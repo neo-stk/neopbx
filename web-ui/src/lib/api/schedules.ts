@@ -10,6 +10,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { allItems } from './pages.ts';
 import { pageOf } from './users.ts';
 
 export const HOURS_STATES = ['open', 'closed', 'break', 'holiday'] as const;
@@ -170,8 +171,20 @@ export function listScheduleHolidays(id: string, year: number, signal?: AbortSig
 	});
 }
 
-export function listHolidaySets(signal?: AbortSignal): Promise<v.InferOutput<typeof HolidaySetPage>> {
-	return api(wrapped(HolidaySetPage), '/api/holiday-sets', { query: { limit: 500, offset: 0 }, signal });
+/** Every holiday set, and the server's country */
+export async function listHolidaySets(
+	signal?: AbortSignal
+): Promise<{ items: v.InferOutput<typeof HolidaySetPage>['items']; country: string }> {
+	let country = '';
+	const items = await allItems(async (limit, offset) => {
+		const page = await api(wrapped(HolidaySetPage), '/api/holiday-sets', {
+			query: { limit, offset },
+			signal
+		});
+		country = page.country;
+		return page;
+	});
+	return { items, country };
 }
 
 export function getHolidaySet(id: string, year: number, signal?: AbortSignal): Promise<HolidaySetYear> {
@@ -233,12 +246,10 @@ export interface HoursFields {
 	holiday_destination: Destination | null;
 }
 
-export function listDIDs(signal?: AbortSignal): Promise<v.InferOutput<typeof DIDPage>> {
-	return api(wrapped(DIDPage), '/api/dids', { query: { limit: 500, offset: 0 }, signal });
-}
-
-export function listInboundRules(signal?: AbortSignal): Promise<v.InferOutput<typeof InboundRulePage>> {
-	return api(wrapped(InboundRulePage), '/api/inbound-rules', { query: { limit: 500, offset: 0 }, signal });
+export function listInboundRules(signal?: AbortSignal): Promise<InboundRule[]> {
+	return allItems((limit, offset) =>
+		api(wrapped(InboundRulePage), '/api/inbound-rules', { query: { limit, offset }, signal })
+	);
 }
 
 export function setDIDHours(id: string, body: HoursFields): Promise<DID> {

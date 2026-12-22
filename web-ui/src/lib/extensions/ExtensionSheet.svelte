@@ -32,7 +32,7 @@
 	import type { User } from '#lib/api/users.ts';
 	import { allUsers, linkable } from '#lib/extensions/accounts.ts';
 	import { OUTBOUND_KEY, SHOW_NUMBER_KEY } from '#lib/extensions/labels.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -311,7 +311,7 @@
 	);
 	const freeHint = $derived(
 		free.length
-			? t('extensions.number_hint_free', { numbers: free.slice(0, 5).join(', ') })
+			? t('extensions.number_hint_free', { numbers: formatWords(free.slice(0, 5)) })
 			: t('extensions.number_hint')
 	);
 </script>

@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { DEFAULT_POLICY } from '../../../src/lib/account/password-rules.ts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { authState, fail, fakeServer, ok } from './fake-server.ts';
 
@@ -27,7 +28,12 @@ describe('the password link page', () => {
 	test('a usable link names the account and sets the password once', async () => {
 		server.reply(
 			'GET /api/auth/password-links/' + token,
-			ok({ username: 'm.hoffmann', display_name: 'Martin Hoffmann', expires_at: '2026-12-08T10:00:00.000Z' })
+			ok({
+				username: 'm.hoffmann',
+				display_name: 'Martin Hoffmann',
+				expires_at: '2026-12-08T10:00:00.000Z',
+				password_policy: DEFAULT_POLICY
+			})
 		);
 		server.reply('POST /api/auth/password-links/' + token, ok());
 		const onspent = vi.fn();
@@ -48,7 +54,12 @@ describe('the password link page', () => {
 	test('an account without names is named by its username', async () => {
 		server.reply(
 			'GET /api/auth/password-links/' + token,
-			ok({ username: 'kiosk', display_name: 'kiosk', expires_at: '2026-12-08T10:00:00.000Z' })
+			ok({
+				username: 'kiosk',
+				display_name: 'kiosk',
+				expires_at: '2026-12-08T10:00:00.000Z',
+				password_policy: DEFAULT_POLICY
+			})
 		);
 		render(SetPasswordView, { token });
 		await waitFor(() => expect(screen.getByText('password_link.intro')).toBeInTheDocument());
@@ -70,7 +81,12 @@ describe('the password link page', () => {
 	test('a link spent in another tab meanwhile says so on saving', async () => {
 		server.reply(
 			'GET /api/auth/password-links/' + token,
-			ok({ username: 'm.hoffmann', display_name: 'Martin Hoffmann', expires_at: '2026-12-08T10:00:00.000Z' })
+			ok({
+				username: 'm.hoffmann',
+				display_name: 'Martin Hoffmann',
+				expires_at: '2026-12-08T10:00:00.000Z',
+				password_policy: DEFAULT_POLICY
+			})
 		);
 		server.reply(
 			'POST /api/auth/password-links/' + token,
@@ -86,7 +102,12 @@ describe('the password link page', () => {
 	test('passwords that differ are refused before sending', async () => {
 		server.reply(
 			'GET /api/auth/password-links/' + token,
-			ok({ username: 'm.hoffmann', display_name: 'Martin Hoffmann', expires_at: '2026-12-08T10:00:00.000Z' })
+			ok({
+				username: 'm.hoffmann',
+				display_name: 'Martin Hoffmann',
+				expires_at: '2026-12-08T10:00:00.000Z',
+				password_policy: DEFAULT_POLICY
+			})
 		);
 		render(SetPasswordView, { token });
 		await waitFor(() => expect(field('auth.password')).toBeInTheDocument());

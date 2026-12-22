@@ -17,9 +17,10 @@
 		type RingGroupFields,
 		type Strategy
 	} from '#lib/api/ringgroups.ts';
+	import type { DestinationOption } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
-	import { destOf, destValue, type Target } from '#lib/ivr/menu.ts';
+	import { destOf, destValue, boxTargets, type Target } from '#lib/ivr/menu.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import DestinationPicker from '#lib/ringgroups/DestinationPicker.svelte';
 	import MemberList from '#lib/ringgroups/MemberList.svelte';
@@ -50,13 +51,15 @@
 		group: RingGroup | null;
 		extensions: readonly ExtensionChoice[];
 		ringGroups: readonly RingGroup[];
+		/** The voicemail boxes calls can go to */
+		boxes: readonly DestinationOption[];
 		/** The departments the account may put a group in; one or none hides the choice */
 		departments: readonly Department[];
 		onclose: () => void;
 		onsaved: (g: RingGroup) => void;
 	}
 
-	let { group, extensions, ringGroups, departments, onclose, onsaved }: Props = $props();
+	let { group, extensions, ringGroups, boxes, departments, onclose, onsaved }: Props = $props();
 
 	const adding = untrack(() => group === null);
 
@@ -87,7 +90,8 @@
 			})),
 			...ringGroups
 				.filter((g) => g.id !== group?.id)
-				.map((g) => ({ value: `ring_group:${g.id}`, kind: 'ring_group', number: g.number, name: g.name }))
+				.map((g) => ({ value: `ring_group:${g.id}`, kind: 'ring_group', number: g.number, name: g.name })),
+			...boxTargets(boxes)
 		].sort((a, b) => a.number.length - b.number.length || a.number.localeCompare(b.number))
 	);
 
@@ -236,6 +240,7 @@
 			bind:value={form.values.destination}
 			{extensions}
 			{ringGroups}
+			{boxes}
 			exclude={group?.id ?? ''}
 			label={t('ring_groups.field_no_answer')}
 			hint={t('ring_groups.no_answer_hint')}

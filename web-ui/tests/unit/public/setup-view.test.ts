@@ -103,7 +103,7 @@ describe('first-run setup', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'setup.save' }));
 		expect(screen.getByText('setup.enter_company')).toBeInTheDocument();
 		expect(screen.getByText('setup.enter_username')).toBeInTheDocument();
-		expect(screen.getByText('password_rule.too_short')).toBeInTheDocument();
+		expect(screen.getByText('api_errors.password_policy_too_short')).toBeInTheDocument();
 		expect(field('setup.company')).toHaveFocus();
 		await userEvent.clear(field('auth.password'));
 		await fill('long-enough-1', 'long-enough-2');

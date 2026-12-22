@@ -16,8 +16,8 @@ import type {
 	RuleDirection,
 	RuleFields
 } from '#lib/api/recordings.ts';
+import { phoneText } from '#lib/i18n/phone.ts';
 import { ANNOUNCEMENTS } from '#lib/api/recordings.ts';
-import { formatPhone } from '#lib/i18n/format.ts';
 
 // The recordings list.
 
@@ -100,7 +100,7 @@ export const ERROR_KEY: Record<string, string> = {
 export function partyText(p: RecordingParty): string {
 	const name = p.name.trim();
 	const raw = p.number.trim();
-	const number = formatPhone(raw);
+	const number = phoneText(raw);
 	if (name && number && name !== raw && name !== number) return `${name} (${number})`;
 	return name || number;
 }

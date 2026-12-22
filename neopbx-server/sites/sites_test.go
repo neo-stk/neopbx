@@ -272,7 +272,7 @@ func (r *relayFixture) connect(s Site, secret string) (sbc.Link, sbc.Frame) {
 	ctx, cancel := context.WithCancel(context.Background())
 	r.t.Cleanup(cancel)
 	go r.svc.Serve(ctx, srv)
-	b, _ := json.Marshal(sbc.Hello{Secret: secret, Version: "0.0.1", Host: "pi"})
+	b, _ := json.Marshal(sbc.Hello{Secret: secret, Version: "0.0.1", Host: "pi", LANAddress: "192.168.1.5"})
 	if err := gw.WriteFrame(sbc.Frame{Type: sbc.FrameHello, Body: b}); err != nil {
 		r.t.Fatal(err)
 	}
@@ -463,6 +463,9 @@ func TestTheRelayPassesOnlyItsSitesDevicesToAsterisk(t *testing.T) {
 	flow, m := readSIP(t, gw)
 	if flow != "192.168.1.20:5060" || m.Status != 200 {
 		t.Fatalf("the answer went to %q: %d", flow, m.Status)
+	}
+	if s, err := Get(r.ctx, r.db, hamburg.ID); err != nil || s.GatewayLANAddress != "192.168.1.5" {
+		t.Fatalf("the site does not say where phones connect to: %q %v", s.GatewayLANAddress, err)
 	}
 	phones, _, err := Phones(r.ctx, r.db, hamburg.ID)
 	if err != nil || len(phones) != 1 || phones[0].LANAddress != "192.168.1.20:5060" || phones[0].UserAgent != "Yealink SIP-T54W" {

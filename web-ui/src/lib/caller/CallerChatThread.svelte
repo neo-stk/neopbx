@@ -26,6 +26,7 @@
 	import { dayBreaks, DELIVERY_KEY, startsGroup, STATE_KEY, systemText } from '#lib/chat/logic.ts';
 	import VisitorFacts from '#lib/livechat/VisitorFacts.svelte';
 	import { dayKey, formatBytes, formatNumber, formatPhone, formatTime } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
@@ -62,7 +63,7 @@
 	);
 	const externalSubtitle = $derived(
 		c?.kind === 'external'
-			? [
+			? joinParts([
 					externalNumber && externalNumber !== title ? externalNumber : '',
 					t(STATE_KEY[c.state] ?? 'chat.state.active'),
 					c.assignee ? t('chat.taken_by', { name: c.assignee.name }) : '',
@@ -73,9 +74,7 @@
 							: c.offered_to
 								? t('chat.offered_to', { name: c.offered_to.name })
 								: ''
-				]
-					.filter(Boolean)
-					.join(', ')
+				])
 			: ''
 	);
 	const me = $derived(session.raw?.user.id ?? '');

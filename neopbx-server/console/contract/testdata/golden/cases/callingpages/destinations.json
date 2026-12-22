@@ -102,6 +102,13 @@
        {
         "department_id": "<id>",
         "id": "<id>",
+        "kind": "voicemail",
+        "name": "Tobias Lang",
+        "number": "400"
+       },
+       {
+        "department_id": "<id>",
+        "id": "<id>",
         "kind": "queue",
         "name": "Sales",
         "number": "710"
@@ -109,7 +116,7 @@
       ],
       "limit": 3,
       "offset": 0,
-      "total": 2
+      "total": 3
      },
      "success": true
     }
@@ -158,14 +165,14 @@
        {
         "department_id": "<id>",
         "id": "<id>",
-        "kind": "extension",
-        "name": "Ben Schulz",
-        "number": "301"
+        "kind": "voicemail",
+        "name": "Mira Novak",
+        "number": "300"
        }
       ],
       "limit": 3,
       "offset": 0,
-      "total": 10
+      "total": 14
      },
      "success": true
     }
@@ -208,21 +215,21 @@
        {
         "department_id": "<id>",
         "id": "<id>",
-        "kind": "extension",
-        "name": "Jonas Weber",
-        "number": "201"
+        "kind": "voicemail",
+        "name": "Clara Fernhill",
+        "number": "200"
        },
        {
         "department_id": "<id>",
         "id": "<id>",
         "kind": "extension",
-        "name": "Lea Brandt",
-        "number": "202"
+        "name": "Jonas Weber",
+        "number": "201"
        }
       ],
       "limit": 3,
       "offset": 0,
-      "total": 35
+      "total": 49
      },
      "success": true
     }

@@ -7,8 +7,10 @@
  */
 
 import type { ChatConversation, ChatMessage, ChatSystemLine } from '#lib/api/chat.ts';
+import { phoneText } from '#lib/i18n/phone.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 import type { PersonLike } from '#lib/util/display.ts';
-import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
+import { formatNumber } from '#lib/i18n/format.ts';
 
 /** The language keys of system lines, by their code (chat.system.<code>). */
 export const SYSTEM_KEY: Readonly<Record<string, string>> = {
@@ -231,7 +233,7 @@ export function typingText(
 
 /** A conversation's title: a contact known only by their number has it written as a number */
 export function conversationTitle(c: Pick<ChatConversation, 'kind' | 'title'>): string {
-	return c.kind === 'external' && /^\+?\d{3,}$/.test(c.title) ? formatPhone(c.title) : c.title;
+	return c.kind === 'external' && /^\+?\d{3,}$/.test(c.title) ? phoneText(c.title) : c.title;
 }
 
 /** A conversation's line under its title in the list and the thread. */
@@ -242,17 +244,16 @@ export function conversationSub(c: ChatConversation, t: T): string {
 		case 'department':
 			return t('chat.department_conversation');
 		case 'external': {
-			const where = c.channel_address ? t('chat.sms_via', { number: formatPhone(c.channel_address) }) : '';
+			const where = c.channel_address ? t('chat.sms_via', { number: phoneText(c.channel_address) }) : '';
 			if (c.state === 'waiting') {
 				const offer = c.offered_to_me
 					? t('chat.offered_to_you')
 					: c.offered_to
 						? t('chat.offered_to', { name: c.offered_to.name })
 						: '';
-				return [where, c.destination_name, offer].filter(Boolean).join(', ');
+				return joinParts([where, c.destination_name, offer]);
 			}
-			if (c.assignee)
-				return [where, t('chat.taken_by', { name: c.assignee.name })].filter(Boolean).join(', ');
+			if (c.assignee) return joinParts([where, t('chat.taken_by', { name: c.assignee.name })]);
 			return where;
 		}
 	}

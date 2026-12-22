@@ -20,8 +20,9 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
-	import { formatNumber, formatPhone, formatWords, regionName } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencySiteCallerText, emergencyStatement } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
@@ -118,7 +119,7 @@
 	/** What an emergency call does, in sentences, from the engine's own decision (GET /api/emergency) */
 	const deptName = (id: string) => departments.find((d) => d.id === id)?.name ?? id;
 	const statement = $derived(
-		emergency ? emergencyStatement(emergency, trunkName, deptName, formatPhone, t, tn) : null
+		emergency ? emergencyStatement(emergency, trunkName, deptName, phoneText, t, tn) : null
 	);
 	const serverRoute = $derived(emergency?.routes.find((r) => r.department_id === '') ?? null);
 	const gap = $derived(serverRoute?.gap ?? '');
@@ -185,7 +186,7 @@
 	const siteCallers = $derived(
 		(emergency?.site_caller_ids ?? []).map((s) => ({
 			id: s.site_id,
-			text: emergencySiteCallerText(s, deptName, formatPhone, t)
+			text: emergencySiteCallerText(s, deptName, phoneText, t)
 		}))
 	);
 	// The site rows join the departments' list when the page shows one.
@@ -265,7 +266,7 @@
 {#snippet trunkCell(r: Row)}{#if r.own?.trunk_id}{trunkName(r.own.trunk_id)}{:else}<Empty
 			word={t('callrules.emergency_server_value')}
 		/>{/if}{/snippet}
-{#snippet callerCell(r: Row)}{#if r.own?.caller_id}{formatPhone(r.own.caller_id)}{:else}<Empty
+{#snippet callerCell(r: Row)}{#if r.own?.caller_id}{phoneText(r.own.caller_id)}{:else}<Empty
 			word={t('callrules.emergency_server_value')}
 		/>{/if}{/snippet}
 {#snippet editCell(r: Row)}<Button

@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import { deleteRecording, downloadHref, type Recording } from '#lib/api/recordings.ts';
-	import { formatBytes, formatClock } from '#lib/i18n/format.ts';
+	import { formatBytes, formatClock, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Player from '#lib/recordings/Player.svelte';
 	import TranscriptPanel from '#lib/speech/TranscriptPanel.svelte';
@@ -58,7 +58,7 @@
 					? t('recordings.reason_rule')
 					: r.reason === 'call_flow'
 						? r.consent_numbers?.length
-							? t('recordings.reason_call_flow_yes', { numbers: r.consent_numbers.join(', ') })
+							? t('recordings.reason_call_flow_yes', { numbers: formatWords(r.consent_numbers) })
 							: t('recordings.reason_call_flow')
 						: t('recordings.reason_on_demand', {
 								name: r.started_by_extension_id

@@ -7,8 +7,9 @@
   `toFixed` leaves To out (the timeline of one number has it).
 -->
 <script lang="ts">
-	import { formatBytes, formatPhone } from '#lib/i18n/format.ts';
+	import { formatBytes } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import Glyph from '#lib/caller/Glyph.svelte';
 	import LineRow from '#lib/caller/LineRow.svelte';
 	import type { FaxSend } from './send.svelte.ts';
@@ -38,7 +39,7 @@
 			{#if send.contact}
 				<div class="picked">
 					<span class="who"
-						><strong>{send.contact.name}</strong><span>{formatPhone(send.contact.number)}</span></span
+						><strong>{send.contact.name}</strong><span>{phoneText(send.contact.number)}</span></span
 					>
 					<button
 						type="button"
@@ -67,7 +68,7 @@
 						{#each send.matches as m (m.name + m.number)}
 							<li>
 								<button type="button" onclick={() => send.pick(m)}
-									><strong>{m.name}</strong><span>{formatPhone(m.number)}</span></button
+									><strong>{m.name}</strong><span>{phoneText(m.number)}</span></button
 								>
 							</li>
 						{/each}
@@ -84,7 +85,7 @@
 				{#each send.store.sendable as b (b.id)}
 					<option value={b.id}
 						>{b.fax_number
-							? `${send.store.boxName(b)}, ${formatPhone(b.fax_number)}`
+							? `${send.store.boxName(b)}, ${phoneText(b.fax_number)}`
 							: send.store.boxName(b)}</option
 					>
 				{/each}

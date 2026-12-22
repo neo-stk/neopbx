@@ -45,12 +45,15 @@ type Site struct {
 	GatewayHost       string       `json:"gateway_host"`
 	GatewayVersion    string       `json:"gateway_version"`
 	GatewayArch       string       `json:"gateway_arch"`
-	PairedAt          *httpx.Time  `json:"paired_at"`
-	LastSeenAt        *httpx.Time  `json:"last_seen_at"`
-	LastAddress       string       `json:"last_address"`
-	CodeExpiresAt     *httpx.Time  `json:"code_expires_at"`
-	DeviceCount       int          `json:"device_count"`
-	PhoneCount        int          `json:"phone_count"`
+	// GatewayLANAddress is the gateway's address in the office, where the
+	// phones there connect to; "" until it connected.
+	GatewayLANAddress string      `json:"gateway_lan_address"`
+	PairedAt          *httpx.Time `json:"paired_at"`
+	LastSeenAt        *httpx.Time `json:"last_seen_at"`
+	LastAddress       string      `json:"last_address"`
+	CodeExpiresAt     *httpx.Time `json:"code_expires_at"`
+	DeviceCount       int         `json:"device_count"`
+	PhoneCount        int         `json:"phone_count"`
 	// State is "connected", "disconnected", "not_paired" or "off".
 	State          string      `json:"state"`
 	Transport      string      `json:"transport"`
@@ -101,7 +104,7 @@ const CodeTTL = 24 * time.Hour
 const maxNameLen = 80
 
 const siteColumns = `s.id, s.name, s.department_id, s.country, s.emergency_caller_id, s.enabled, s.settings, s.secret_hash, s.code_expires_at, s.gateway_host,
-	s.gateway_version, s.gateway_arch, s.paired_at, s.last_seen_at, s.last_address, s.created_at, s.updated_at,
+	s.gateway_version, s.gateway_arch, COALESCE(s.gateway_lan_address, ''), s.paired_at, s.last_seen_at, s.last_address, s.created_at, s.updated_at,
 	(SELECT COUNT(*) FROM site_devices d WHERE d.site_id = s.id),
 	(SELECT COUNT(*) FROM site_phones p WHERE p.site_id = s.id)`
 
@@ -112,7 +115,7 @@ func scan(row interface{ Scan(...any) error }) (Site, error) {
 	var settings string
 	var codeExp, paired, seen httpx.Time
 	err := row.Scan(&s.ID, &s.Name, &dept, &s.Country, &s.EmergencyCallerID, &enabled, &settings, &s.secretHash, &codeExp, &s.GatewayHost, &s.GatewayVersion,
-		&s.GatewayArch, &paired, &seen, &s.LastAddress, &s.CreatedAt, &s.UpdatedAt, &s.DeviceCount, &s.PhoneCount)
+		&s.GatewayArch, &s.GatewayLANAddress, &paired, &seen, &s.LastAddress, &s.CreatedAt, &s.UpdatedAt, &s.DeviceCount, &s.PhoneCount)
 	if err != nil {
 		return s, err
 	}
@@ -441,6 +444,8 @@ func NewCode(ctx context.Context, tx *store.Tx, id int64, now time.Time) (code s
 // Gateway is what a gateway tells about itself when it pairs.
 type Gateway struct {
 	Host, Version, Arch, Address string
+	// LANAddress is what the gateway says in its hello; a pairing has none.
+	LANAddress string
 }
 
 // Redeem takes a pairing code once: the site gets a new gateway secret
@@ -466,7 +471,7 @@ func Redeem(ctx context.Context, tx *store.Tx, code string, g Gateway, now time.
 	secret := sbc.NewSecret()
 	t := store.TimeValue(now)
 	if _, err := tx.Exec(ctx, `UPDATE sites SET code_hash = '', code_expires_at = NULL, secret_hash = ?, gateway_host = ?,
-		gateway_version = ?, gateway_arch = ?, paired_at = ?, last_address = ?, updated_at = ? WHERE id = ?`,
+		gateway_version = ?, gateway_arch = ?, gateway_lan_address = NULL, paired_at = ?, last_address = ?, updated_at = ? WHERE id = ?`,
 		sbc.HashSecret(secret), clip(g.Host), clip(g.Version), clip(g.Arch), t, clip(g.Address), t, id); err != nil {
 		return Site{}, "", err
 	}
@@ -519,8 +524,8 @@ func BySecret(ctx context.Context, q store.Querier, secret string) (Site, error)
 
 // Seen notes a gateway's connection: when, from where, its version.
 func Seen(ctx context.Context, q store.Querier, id int64, g Gateway, now time.Time) error {
-	_, err := q.Exec(ctx, `UPDATE sites SET last_seen_at = ?, last_address = ?, gateway_version = ?, gateway_host = ?, gateway_arch = ?
-		WHERE id = ?`, store.TimeValue(now), clip(g.Address), clip(g.Version), clip(g.Host), clip(g.Arch), id)
+	_, err := q.Exec(ctx, `UPDATE sites SET last_seen_at = ?, last_address = ?, gateway_version = ?, gateway_host = ?, gateway_arch = ?,
+		gateway_lan_address = ? WHERE id = ?`, store.TimeValue(now), clip(g.Address), clip(g.Version), clip(g.Host), clip(g.Arch), clip(g.LANAddress), id)
 	return err
 }
 

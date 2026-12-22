@@ -9,6 +9,7 @@ import { faxCallBox } from '#lib/fax/calls.ts';
 import type { Call, CallFilters, CallLeg, CallQuality, CallQuery, CallSegment } from '#lib/api/calls.ts';
 import { DIRECTION_KEY, OUTCOME_KEY, RESULT_KEY, SEGMENT_KEY, word } from '#lib/calls/calllog.ts';
 import { dayStart, formatClock, formatDuration, formatPhone, shiftDay } from '#lib/i18n/format.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 
 export type TranscriptSourceFilter = '' | 'recording' | 'voicemail';
 
@@ -459,9 +460,7 @@ export function buildCallPath(
 				const who = segmentExtensionLabel(s, c, names) || qLabel;
 				const resKey = RESULT_KEY[s.result];
 				const resLabel = resKey ? t(resKey) : s.result === 'abandoned' ? t('calls.result_cancelled') : '';
-				const detail = [durText ? t('supervisor.path_rang', { duration: durText }) : '', resLabel]
-					.filter(Boolean)
-					.join(', ');
+				const detail = joinParts([durText ? t('supervisor.path_rang', { duration: durText }) : '', resLabel]);
 				steps.push({ at: s.started_at, title: who, detail, kind: 'step' });
 				break;
 			}
@@ -469,7 +468,7 @@ export function buildCallPath(
 				const qLabel = [s.target_name || s.queue_name || kind('queue'), s.target_number]
 					.filter(Boolean)
 					.join(' ');
-				const detail = [t('queues.callback'), durText].filter(Boolean).join(', ');
+				const detail = joinParts([t('queues.callback'), durText]);
 				steps.push({ at: s.started_at, title: qLabel, detail, kind: 'step' });
 				break;
 			}
@@ -538,7 +537,7 @@ export function buildCallPath(
 				const vmLabel = [s.target_name || kind('voicemail'), s.target_number].filter(Boolean).join(' ');
 				const resKey = RESULT_KEY[s.result];
 				const resLabel = resKey ? t(resKey) : s.result;
-				const detail = [resLabel, clockText].filter(Boolean).join(', ');
+				const detail = joinParts([resLabel, clockText]);
 				steps.push({ at: s.started_at, title: vmLabel, detail, kind: 'step' });
 				break;
 			}
@@ -550,9 +549,7 @@ export function buildCallPath(
 				const who = segmentExtensionLabel(s, c, names) || kind('ring');
 				const resKey = RESULT_KEY[s.result];
 				const resLabel = resKey ? t(resKey) : '';
-				const detail = [durText ? t('supervisor.path_rang', { duration: durText }) : '', resLabel]
-					.filter(Boolean)
-					.join(', ');
+				const detail = joinParts([durText ? t('supervisor.path_rang', { duration: durText }) : '', resLabel]);
 				steps.push({ at: s.started_at, title: who, detail, kind: 'step' });
 				break;
 			}
@@ -568,7 +565,7 @@ export function buildCallPath(
 				steps.push({
 					at: s.started_at,
 					title: target || kind('dial'),
-					detail: [durText, resLabel].filter(Boolean).join(', '),
+					detail: joinParts([durText, resLabel]),
 					kind: 'step'
 				});
 				break;
@@ -583,14 +580,14 @@ export function buildCallPath(
 							: callHandlerLabel(c, names)) ||
 					kind('talk');
 				const device = s.device_name || c.answered_device_name || '';
-				const detail = [device, clockText].filter(Boolean).join(', ');
+				const detail = joinParts([device, clockText]);
 				steps.push({ at: s.started_at, title: who, detail, kind: 'step' });
 				break;
 			}
 			case 'hold': {
 				const who = segmentExtensionLabel(s, c, names);
 				const title = who || kind('hold');
-				const detail = [who ? kind('hold') : '', durText].filter(Boolean).join(', ');
+				const detail = joinParts([who ? kind('hold') : '', durText]);
 				steps.push({ at: s.started_at, title, detail, kind: 'step' });
 				break;
 			}
@@ -617,7 +614,7 @@ export function buildCallPath(
 							: s.result === 'answered'
 								? t('supervisor.path_fax_answered')
 								: t('supervisor.path_fax_none');
-				const detail = [durText, heard].filter(Boolean).join(', ');
+				const detail = joinParts([durText, heard]);
 				steps.push({ at: s.started_at, title: kind('fax_detect'), detail, kind: 'step' });
 				break;
 			}
@@ -639,7 +636,7 @@ export function buildCallPath(
 			}
 			default: {
 				const title = s.target_name || segmentExtensionLabel(s, c, names) || kind(s.kind);
-				const detail = [s.detail, durText].filter(Boolean).join(', ');
+				const detail = joinParts([s.detail, durText]);
 				steps.push({ at: s.started_at, title, detail, kind: 'step' });
 			}
 		}
@@ -653,7 +650,7 @@ export function buildCallPath(
 			steps.push({
 				at: c.answered_at,
 				title: handler,
-				detail: [c.answered_device_name || '', talkClock].filter(Boolean).join(', '),
+				detail: joinParts([c.answered_device_name || '', talkClock]),
 				kind: 'step'
 			});
 		}

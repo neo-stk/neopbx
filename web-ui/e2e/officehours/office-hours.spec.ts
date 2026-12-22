@@ -151,6 +151,20 @@ test.describe('Office hours as the owner', () => {
 		).toBeVisible();
 	});
 
+	test('a number is taken off the office hours again', async ({ page }) => {
+		await open(page, '/admin/incoming-calls/office-hours', /^(Incoming calls|Office hours)$/);
+		await page.getByRole('link', { name: /Support hotline/ }).click();
+		const row = page
+			.getByRole('table', { name: 'Calls that follow these office hours' })
+			.getByRole('row', { name: /Line of 301/ });
+		await row.getByRole('button', { name: /^Actions for/ }).click();
+		await page.getByRole('menuitem', { name: 'Stop following…' }).click();
+		const sent = nextRequest(page, 'PATCH', /^\/api\/dids\/\d+$/);
+		await confirm(page, 'Stop following these office hours?', 'Stop following');
+		expect(bodyOf(await sent)).toMatchObject({ schedule_id: '', closed_destination: null });
+		await expect(row).toHaveCount(0);
+	});
+
 	test('an idle schedule page does not ask the server again and again', async ({ page }) => {
 		const idle = new Map<string, number>();
 		let watching = false;

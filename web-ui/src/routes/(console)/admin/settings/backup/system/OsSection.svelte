@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
 	import { getOS, saveOS, type OSView } from '#lib/api/system.ts';
-	import { formatBytes, formatDuration, formatNumber } from '#lib/i18n/format.ts';
+	import { formatBytes, formatDuration, formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
@@ -109,7 +109,7 @@
 					{
 						label: t('system.os.restart'),
 						value: st.restart_needed
-							? t('system.os.restart_needed', { packages: st.restart_packages.join(', ') })
+							? t('system.os.restart_needed', { packages: formatWords(st.restart_packages) })
 							: t('system.os.restart_none')
 					},
 					...(st.restart_needed && st.restart_since

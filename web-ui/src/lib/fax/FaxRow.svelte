@@ -7,6 +7,7 @@
 <script lang="ts">
 	import type { Fax } from '#lib/api/fax.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import Glyph from '#lib/caller/Glyph.svelte';
 	import Row from '#lib/caller/Row.svelte';
 	import { whenText } from '#lib/caller/when.ts';
@@ -38,7 +39,7 @@
 		if (state) parts.push(state.replace(/\.$/, ''));
 		const box = showBox ? store.boxes.find((b) => b.id === f.box_id) : undefined;
 		if (box && store.boxName(box) === box.name) parts.push(box.name);
-		return parts.join(', ');
+		return joinParts(parts);
 	});
 	const meter = $derived(share(f, p));
 </script>

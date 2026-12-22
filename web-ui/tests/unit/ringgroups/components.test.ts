@@ -137,6 +137,7 @@ describe('DestinationPicker', () => {
 			value,
 			extensions,
 			ringGroups: [group('7', '600', 'Support'), group('8', '601', 'Sales')],
+			boxes: [{ kind: 'voicemail', id: '3', number: '200', name: 'Clara', department_id: '1' }],
 			exclude: '7',
 			label: 'When nobody answers'
 		});
@@ -149,6 +150,10 @@ describe('DestinationPicker', () => {
 				.getAllByRole('option')
 				.map((o) => o.textContent)
 		).toEqual(['Choose one', '601 Sales']);
+		await fireEvent.change(kind, { target: { value: 'voicemail' } });
+		expect(
+			within(screen.getByRole('combobox', { name: /Voicemail/ })).getByText('200 Clara')
+		).toBeInTheDocument();
 		value = { kind: 'extension', id: '99' };
 		await rerender({ value });
 		const missing = screen.getByRole('combobox', { name: /Extension/ });
