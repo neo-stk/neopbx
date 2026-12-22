@@ -60,6 +60,7 @@ export const ATTENTION_KINDS = [
 	'live_chat_widget_full',
 	'chat_archive_behind',
 	'voicemail_archive_failed',
+	'fax_archive_failed',
 	'voicemail_wrong_pins',
 	'phone_identity_changed'
 ] as const;

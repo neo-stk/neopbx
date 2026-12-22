@@ -304,6 +304,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'fax_archive_failed',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/mail#fax-archive',
+				details: { error: 'the target is switched off' }
+			},
+			title: 'Faxes are not being archived',
+			detail: 'the target is switched off',
+			action: 'Open fax settings'
+		},
+		{
+			item: {
 				kind: 'voicemail_wrong_pins',
 				severity: 'warning',
 				count: 1,

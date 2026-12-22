@@ -100,6 +100,23 @@ func (s *Service) Target(ctx context.Context, id int64) (TargetRow, error) {
 	return t, err
 }
 
+// CopyTarget reads the settings of target id for a feature that copies its
+// files there (package copies): one that is gone, off or whose secrets do
+// not open is an error.
+func (s *Service) CopyTarget(ctx context.Context, id int64) (target.Settings, error) {
+	t, err := s.Target(ctx, id)
+	if err != nil {
+		return target.Settings{}, err
+	}
+	if !t.Enabled {
+		return target.Settings{}, errors.New("the archive's backup target is switched off")
+	}
+	if t.LastError == "secrets_unreadable" {
+		return target.Settings{}, errors.New("the secrets of the archive's backup target do not open with this server's secret")
+	}
+	return t.Settings, nil
+}
+
 func checkTargetName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > 100 {

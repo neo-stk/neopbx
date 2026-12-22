@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 353 |
-| done | 127 |
+| planned | 351 |
+| done | 129 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -24,7 +24,7 @@ it names exist and pass.
 | 1 | Core calling | 78 | 33 |
 | 2 | Web caller | 22 | 7 |
 | 3 | Groups and call centre | 73 | 32 |
-| 4 | Voicemail, recording, fax | 31 | 8 |
+| 4 | Voicemail, recording, fax | 31 | 10 |
 | 5 | Desk phones | 34 | 2 |
 | 6 | Reports and logs | 29 | 21 |
 | 7 | Security and system | 40 | 5 |
@@ -338,8 +338,8 @@ it names exist and pass.
 | FAX-01 | Fax server | planned | 4 | `go:TestAFaxFromOutsideArrivesIntactOverT38`<br>`go:TestAFaxToOutsideArrivesIntactOverT38`<br>`go:TestAReceivedFaxBecomesAPDFAndGoesOutByMail`<br>`go:TestASubmittedFaxIsQueuedSentAndReported`<br>`e2e:a fax to another box of the server arrives there with its cover page` | Built: receive and send over T.38 and G.711 with ECM, PDF in the console and by mail, queue with retries, cover page (docs/fax.md) |
 | FAX-02 | Fax extension 888 | planned | 4 | `go:TestBoxesKeepTheirNumberAndWhoReadsThem`<br>`go:TestAFaxToAnInternalBoxArrivesAtOnce`<br>`go:TestAFaxDIDReceivesThroughTheHelper` | Built: fax boxes take an internal number (888 in the seed); DIDs, inbound rules and trunks point at them as destination kind fax |
 | FAX-03 | G.711 to T.38 fallback | planned | 4 | `go:TestAFaxFromOutsideArrivesIntactAsAudio`<br>`go:TestAFaxToOutsideArrivesIntactAsAudio`<br>`go:TestFaxDetectionTakesAFaxOnAVoiceNumber`<br>`go:TestLineDetectionTakesAFaxSentToDigitsOnly`<br>`e2e:a number takes faxes with one switch, into the box the server picks`<br>`e2e:a line's calls for numbers not entered take faxes with one switch` | Built: T.38 with fallback to audio both ways, and fax detection (CNG) per DID and per line for calls that match no DID |
-| FAX-04 | Fax retention | planned | 4 | `go:TestRetentionDeletesOldFaxesWithTheirFiles`<br>`e2e:the settings show what admins change and keep the rest under Advanced` | Built: retention days in Settings › Fax (default 365, 0 keeps faxes), cleaned up hourly; remote storage is #440 |
-| FAX-05 | Fax machines on ATA | planned | 4 | `go:TestThePartTurnsOnT38ForAdapters` | Built: T.38 on the endpoints of analogue adapters; no call test with an adapter in T.38 gateway mode yet (#441) |
+| FAX-04 | Fax retention | done | 4 | `go:TestRetentionDeletesOldFaxesWithTheirFiles`<br>`go:TestFaxesAreCopiedToABackupTarget`<br>`go:TestTheFaxArchiveNeedsTheRightToSeeBackupTargets`<br>`go:TestTheRetentionAndTheCopiesOfFaxes`<br>`e2e:the settings show what admins change and keep the rest under Advanced`<br>`e2e:faxes are archived to a backup target` | Retention days in Settings › Fax (default 365, 0 keeps faxes), cleaned up hourly; faxes are copied to a backup target, as voicemail is (#440). |
+| FAX-05 | Fax machines on ATA | done | 4 | `go:TestThePartTurnsOnT38ForAdapters`<br>`go:TestAFaxFromAnAdaptersMachineArrivesInABoxOverT38`<br>`go:TestAFaxFromAnAdaptersMachineReachesAnOutsideMachineOverT38`<br>`go:TestAFaxFromOutsideReachesAnAdaptersMachineOverT38`<br>`go:TestAFaxFromAnAdapterWithoutT38ArrivesInABoxAsAudio` | T.38 on the endpoints of analogue adapters; the call tests send pages through an adapter in T.38 gateway mode both ways (#441). |
 | FAX-06 | Fax list | planned | 4 | `go:TestFaxBoxesFaxesAndTheirRules`<br>`web:a fax call keeps only End`<br>`e2e:lists the faxes of the boxes in reach with the shared list, and axe finds nothing`<br>`e2e:sees the faxes of the boxes they read and cannot change boxes` | Built: received and sent lists per box and department with PDF link, filters, retry, cancel and delete |
 
 ## Clients and apps (CLI)
