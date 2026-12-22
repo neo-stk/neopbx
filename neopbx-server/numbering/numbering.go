@@ -53,7 +53,9 @@ func ValidFormat(f Format) bool {
 	return false
 }
 
-// Range is a refused range: an E.164 prefix and why.
+// Range is a refused range: the start of its numbers in E.164, where an x
+// stands for any digit (ValidRange), and why. In Plan.AllowedByDefault it
+// is one whole number.
 type Range struct {
 	Prefix string `json:"prefix"`
 	Note   string `json:"note"`
@@ -135,6 +137,9 @@ type Plan struct {
 	// RefusedByDefault are the ranges a new server refuses until an admin
 	// changes the list.
 	RefusedByDefault []Range `json:"refused_by_default"`
+	// AllowedByDefault are whole numbers inside those ranges a new server
+	// lets through all the same.
+	AllowedByDefault []Range `json:"allowed_by_default,omitempty"`
 	// Classes name the ranges of special kinds of number, so a rule can
 	// treat them as data: the real-network test refuses shared-cost and
 	// personal numbers (#411).
@@ -332,8 +337,14 @@ func Parse(b []byte) (*Plan, error) {
 		}
 	}
 	for _, r := range p.RefusedByDefault {
-		if !ValidPrefix(r.Prefix) || r.Note == "" {
+		if !ValidRange(r.Prefix) || r.Note == "" {
 			return nil, fmt.Errorf("refused range %q needs an E.164 prefix and a note", r.Prefix)
+		}
+	}
+	for _, r := range p.AllowedByDefault {
+		if !p.WholeNumber(r.Prefix) || r.Note == "" ||
+			!slices.ContainsFunc(p.RefusedByDefault, func(x Range) bool { return InRange(x.Prefix, r.Prefix) }) {
+			return nil, fmt.Errorf("allowed number %q needs to be one whole number in a refused range, and a note", r.Prefix)
 		}
 	}
 	for _, r := range p.Classes {
@@ -383,6 +394,47 @@ func ValidE164(s string) bool { return reE164.MatchString(s) }
 // 1 to 15 digits, the first not 0.
 func ValidPrefix(s string) bool {
 	return len(s) >= 2 && len(s) <= 16 && s[0] == '+' && s[1] != '0' && reDigits.MatchString(s[1:])
+}
+
+// ValidRange reports whether s is a range of numbers to refuse: the start
+// of an E.164 number, where an x between digits stands for any digit
+// (+1xxx976 is the exchange 976 in every area code of North America).
+func ValidRange(s string) bool {
+	return len(s) <= 16 && ValidPrefix(strings.ReplaceAll(s, "x", "0")) && s[1] != 'x' && s[len(s)-1] != 'x'
+}
+
+// InRange reports whether an E.164 number starts as a range says.
+func InRange(prefix, number string) bool {
+	if len(number) < len(prefix) {
+		return false
+	}
+	for i := range len(prefix) {
+		if prefix[i] != number[i] && (prefix[i] != 'x' || number[i] < '0' || number[i] > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+// RefusedNumber reports whether an E.164 number lies in one of the ranges
+// and is not one of the allowed numbers. An allowed number is that one
+// number: a longer one that starts with it stays refused.
+func RefusedNumber(ranges, allowed []string, number string) bool {
+	return !slices.Contains(allowed, number) &&
+		slices.ContainsFunc(ranges, func(r string) bool { return InRange(r, number) })
+}
+
+// WholeNumber reports whether s is one whole number in E.164 that can be
+// dialled, as against the start of numbers.
+func (p *Plan) WholeNumber(s string) bool {
+	if !ValidE164(s) {
+		return false
+	}
+	if nsn := len(s) - 1 - len(p.CountryCode); p.Domestic(s) && (nsn < p.NationalMin || nsn > p.NationalMax) {
+		return false
+	}
+	e, err := p.Dialled(s, "")
+	return err == nil && e == s
 }
 
 // clean drops the characters people write numbers with: spaces, dashes,

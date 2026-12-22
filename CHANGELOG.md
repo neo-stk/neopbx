@@ -6,6 +6,8 @@
   help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
   country missing from the list has no emergency numbers here (#1858).
 - A server that changes its country now also refuses that country's premium numbers, once (#1858).
+- A number can be always allowed inside a refused range (the Dutch police's 0900-8844 is from the start), and
+  a US server refuses 976 numbers in every area code (#2695).
 - A phonebook page under Admin › People: the company phonebooks of every department, with search, add,
   change, import, export and deleting several contacts at once (`POST /api/phonebook/delete`). Its
   settings name a caller by the last 5 to 15 digits of the number and set the order of the lists (#401).

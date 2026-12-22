@@ -338,7 +338,7 @@ func destinationClass(plan *numbering.Plan, prefix, direction string) string {
 		return "international"
 	}
 	for _, r := range plan.RefusedByDefault {
-		if strings.HasPrefix(prefix, r.Prefix) {
+		if numbering.InRange(r.Prefix, prefix) {
 			return "special"
 		}
 	}

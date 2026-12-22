@@ -772,7 +772,11 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		return nil, err
 	}
 	for _, rr := range ranges {
-		r.Refused = append(r.Refused, rr.Prefix)
+		if rr.Allowed {
+			r.AlwaysAllowed = append(r.AlwaysAllowed, rr.Prefix)
+		} else {
+			r.Refused = append(r.Refused, rr.Prefix)
+		}
 	}
 	return snap, nil
 }

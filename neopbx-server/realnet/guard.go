@@ -38,7 +38,7 @@ func checkListed(plan *numbering.Plan, n string) error {
 		return fmt.Errorf("%s is no full number of %s", numbering.Mask(n), plan.Country)
 	}
 	for _, r := range plan.RefusedByDefault {
-		if strings.HasPrefix(n, r.Prefix) {
+		if numbering.InRange(r.Prefix, n) {
 			return fmt.Errorf("%s lies in a refused range (%s)", numbering.Mask(n), r.Note)
 		}
 	}

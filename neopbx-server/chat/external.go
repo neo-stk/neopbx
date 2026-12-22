@@ -279,7 +279,7 @@ func checkTextDepartment(ctx context.Context, q store.Querier, department int64,
 		}
 	}
 	rows, err := q.Query(ctx, `SELECT pattern FROM blocked_numbers WHERE (department_id IS NULL OR department_id = ?)
-		AND direction IN ('both', 'outbound') UNION ALL SELECT prefix || '*' FROM refused_ranges`, department)
+		AND direction IN ('both', 'outbound')`, department)
 	if err != nil {
 		return err
 	}
@@ -293,7 +293,26 @@ func checkTextDepartment(ctx context.Context, q store.Querier, department int64,
 			return ErrSMSNotAllowed
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	list, _, err := calling.ListRefusedRanges(ctx, q, 100000, 0)
+	if err != nil {
+		return err
+	}
+	var ranges, allowed []string
+	for _, r := range list {
+		if r.Allowed {
+			allowed = append(allowed, r.Prefix)
+		} else {
+			ranges = append(ranges, r.Prefix)
+		}
+	}
+	if numbering.RefusedNumber(ranges, allowed, to) {
+		return ErrSMSNotAllowed
+	}
+	return nil
 }
 
 // assign gives an external conversation to the viewer and writes the
