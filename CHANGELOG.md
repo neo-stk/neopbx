@@ -217,7 +217,8 @@
 - An outbound rule that takes an outside-line 9 or 0 off now works for ordinary calls in every country: the
   prefix and a whole national or international number is that number. Until now such calls were refused as
   an unknown number in many countries, such as 9 in the United States and 0 in Spain and Poland. Emergency
-  calls and refused numbers are read as before (#2691).
+  calls and refused numbers are read as before. Digits that are also a help line stay hidden: a call to a
+  number such as 03 211 60 00 in Antwerp, dialled behind an outside-line 0, is logged as "Help line" (#2691).
 - On a server in the Netherlands `*31*112` is an emergency call, as some landlines there hide the number
   with `*31*`; with the server down and in the apps too (#2687).
 - With the server down, a blocked caller in the United States is refused also when the line sends ten

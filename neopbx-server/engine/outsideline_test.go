@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
@@ -79,8 +81,9 @@ func TestAnOutsideLineBeforeEveryKindOfNumber(t *testing.T) {
 // The codes that hide the caller's number and the help lines keep their
 // meaning next to an outside line: Spain's 067 hides the number wherever
 // what follows is one, and 0 and a mobile number that starts with 67 is
-// that number. In Belgium 0 and 03 211 60 00 is that number, not 116 000
-// in its international form, and its record keeps it.
+// that number. In Belgium 0 and 03 211 60 00 reaches that number, not
+// 116 000, and its record says "Help line" all the same: the digits are
+// also 116 000 in its international form (P86).
 func TestAnOutsideLineAndTheCodesAndHelpLinesItRunsInto(t *testing.T) {
 	line := OutboundRule{ID: "line", Prefix: "0", StripDigits: 1, TrunkIDs: []string{"1"}}
 	all := OutboundRule{ID: "all", TrunkIDs: []string{"1"}}
@@ -100,7 +103,7 @@ func TestAnOutsideLineAndTheCodesAndHelpLinesItRunsInto(t *testing.T) {
 		{"ES", "0670" + mobile, []OutboundRule{line}, DecideOutbound, "+34" + mobile, true, false},
 		{"ES", "067" + mobile, []OutboundRule{all}, DecideOutbound, "+34" + mobile, true, false},
 		{"ES", "0" + mobile, []OutboundRule{all}, DecideUnknown, "", true, false},
-		{"BE", "0" + antwerp, []OutboundRule{line}, DecideOutbound, "+32" + antwerp[1:], false, false},
+		{"BE", "0" + antwerp, []OutboundRule{line}, DecideOutbound, "+32" + antwerp[1:], false, true},
 		{"BE", "0" + antwerp, []OutboundRule{all}, DecideOutbound, "+32116000", false, true},
 		{"BE", "0116000", []OutboundRule{line}, DecideOutbound, "+32116000", false, true},
 		{"BE", "0" + "0" + "0" + antwerp[1:], []OutboundRule{line}, DecideOutbound, "+32116000", false, true},
@@ -128,10 +131,9 @@ func TestAnOutsideLineAndTheCodesAndHelpLinesItRunsInto(t *testing.T) {
 }
 
 // What a help line keeps next to an outside line (P86, #2691): the number
-// of one of the site's country stays hidden after the prefix too, a number
-// is hidden from the start when the call goes on to the help line because
-// the outside line's trunk is off, and a code that hides the caller's
-// number works after the prefix as before it.
+// of one of the site's country stays hidden after the prefix too, so does
+// one the call goes on to because the outside line's trunk is off, and a
+// code that hides the caller's number works after the prefix as before it.
 func TestAHelpLineStaysHiddenNextToAnOutsideLine(t *testing.T) {
 	belgium, err := numbering.Get("BE")
 	if err != nil {
@@ -164,8 +166,90 @@ func TestAHelpLineStaysHiddenNextToAnOutsideLine(t *testing.T) {
 		r.Plan, r.Trunks["2"] = belgium, off
 		r.Outbound = []OutboundRule{{ID: "line", Prefix: "0", StripDigits: 1, TrunkIDs: []string{"2"}}, {ID: "all", TrunkIDs: []string{"1"}}}
 	})
-	if d := decide(h, Device{ID: "a1"}, "0032116000"); d.Number != "+32116000" || !d.HelpLine || h.r.lineLeavesOther("0032116000", h.alice) {
-		t.Errorf("past a line that is off: %q, help line %v, read as another number %v", d.Number, d.HelpLine, h.r.lineLeavesOther("0032116000", h.alice))
+	if d := decide(h, Device{ID: "a1"}, "0032116000"); d.Number != "+32116000" || !d.HelpLine {
+		t.Errorf("past a line that is off: %q, help line %v", d.Number, d.HelpLine)
+	}
+}
+
+// Digits that read as a help line stay hidden in everything the call keeps
+// also when a rule that takes a digit off makes another whole number of
+// them, which the call then reaches (P86, #2691): the forms after 00 and
+// the country code behind an outside-line 0, Italy's national numbers that
+// start with 0, and any help line of Luxembourg and Italy with a rule that
+// takes a digit off without naming one.
+func TestDigitsOfAHelpLineStayHiddenWhereARuleMakesAnotherNumberOfThem(t *testing.T) {
+	zero := OutboundRule{ID: "line", Prefix: "0", StripDigits: 1, TrunkIDs: []string{"1"}}
+	any := OutboundRule{ID: "line", StripDigits: 1, TrunkIDs: []string{"1"}}
+	international := func(p *numbering.Plan, number string) []string {
+		start, rest := p.InternationalPrefix+p.CountryCode, strings.TrimPrefix(number, p.NationalPrefix)
+		return []string{start + rest, start + p.NationalPrefix + rest}
+	}
+	national := func(_ *numbering.Plan, number string) []string { return []string{number} }
+	type table struct {
+		country, what string
+		rule          OutboundRule
+		forms         func(*numbering.Plan, string) []string
+		others        int // the least number of strings that reach another number
+	}
+	tables := []table{
+		{"IT", "national", zero, national, 7},
+		{"IT", "national", any, national, 16},
+		{"LU", "national", any, national, 10},
+	}
+	for _, country := range []string{"AT", "BE", "CH", "DE", "FR", "GB", "IE", "IT", "LI", "NL"} {
+		tables = append(tables, table{country, "international", zero, international, 6})
+	}
+	for _, tc := range tables {
+		t.Run(tc.country+" "+tc.what+" "+tc.rule.Prefix, func(t *testing.T) {
+			plan, err := numbering.Get(tc.country)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := newRoutingHarness(t, func(r *Routing) { r.Plan, r.Outbound = plan, []OutboundRule{tc.rule} })
+			seen, others := map[string]bool{}, 0
+			for _, line := range plan.HelpLines {
+				for _, dialled := range tc.forms(plan, line.Number) {
+					d, err := Decide(t.Context(), h.dir, h.r, h.alice, Device{ID: "a1"}, dialled, false)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if seen[dialled] || d.Kind == DecideEmergency {
+						continue
+					}
+					seen[dialled] = true
+					if !d.HelpLine {
+						t.Errorf("%s is %s %q and not hidden", dialled, d.Kind, d.Number)
+					}
+					if _, itself := plan.HelpLine(d.Number); itself || d.Kind != DecideOutbound {
+						continue
+					}
+					others++
+					h.a1.Dial(dialled)
+					h.settle()
+					live, err := h.eng.Calls(t.Context())
+					if err != nil || len(live) != 1 {
+						t.Fatalf("%s: live %+v %v", dialled, live, err)
+					}
+					id := live[0].ID
+					h.advance(2 * time.Second)
+					h.a1.HangUp()
+					h.settle()
+					rec := h.call(id)
+					if !rec.HelpLine || rec.Outcome != OutcomeAnswered {
+						t.Errorf("%s: help line %v, %s", dialled, rec.HelpLine, rec.Outcome)
+					}
+					for what, kept := range map[string]string{"the live call": fmt.Sprintf("%+v", live[0]), "the record": fmt.Sprintf("%+v %+v", rec, rec.AnsweredBy)} {
+						if strings.Contains(kept, dialled) || strings.Contains(kept, d.Number) {
+							t.Errorf("%s: %s names it: %s", dialled, what, kept)
+						}
+					}
+				}
+			}
+			if others < tc.others {
+				t.Errorf("%d strings reach another number, want at least %d", others, tc.others)
+			}
+			h.assertClean()
+		})
 	}
 }
 

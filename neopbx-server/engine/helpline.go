@@ -41,19 +41,17 @@ const helpLineLog = "help_line"
 // HelpLine reports whether the call went to a help line.
 func (c *Call) HelpLine() bool { return c.helpLine }
 
-// isHelpLine reports whether number, as u dials it or in E.164, is a help
-// line of the server's country or of the site country of one of devs
-// (#2477). Digits an outside line of u makes another number of are none of
-// the server's country (#2691).
+// isHelpLine reports whether number, as dialled or in E.164, is a help line
+// of the server's country or of the site country of one of devs (#2477).
 // Without routing data it asks the plans of the last routing data the
 // engine read, so a call the failsafe takes is judged the same way.
-func (e *Engine) isHelpLine(number string, u Extension, devs ...Device) bool {
+func (e *Engine) isHelpLine(number string, devs ...Device) bool {
 	r := e.lastRouting()
 	if r == nil {
 		return false
 	}
 	for _, p := range r.helpLinePlans(devs...) {
-		if _, ok := p.HelpLine(number); ok && (p != r.Plan || !r.lineLeavesOther(number, u)) {
+		if _, ok := p.HelpLine(number); ok {
 			return true
 		}
 	}
