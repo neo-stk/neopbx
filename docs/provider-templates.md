@@ -33,6 +33,7 @@ the recommended transport is offered and whether a citation names a source.
 | `label_key` | The variant in plain words for the console's choice, a key of `providers.variants.*` (encrypted, unencrypted, fixed address, ...). Variants of the same mode need one, each a different one. |
 | `mode` | `register` uses SIP registration. `address` uses a known peer. |
 | `login_per_number` | Every number of the account registers by itself (consumer and small-office lines, AGFEO's "MSN" accounts). A line then carries one number; see [Accounts with one login per number](#accounts-with-one-login-per-number). |
+| `login_per_block` | Every block of numbers of the account registers by itself with a login of its own (Plusnet IPfonie Extended). A line then carries one block; the login field carries `per_number`. See [Accounts with one login per block](#accounts-with-one-login-per-block). |
 | `registrar`, `peer` | Service address for the matching mode. Set a published `host` (a host name, an IPv4 address or an IPv6 address without brackets) or name the administrator's `input` field. `dns` values are `address` for direct address records, `srv`, `naptr_srv` for NAPTR then SRV, and `via_proxy` when the service name is a SIP domain reached through the outbound proxy. |
 | `outbound_proxy` | A separate signaling destination, using the same address fields. |
 | `match` | Additional inbound peers. Each entry is a hostname, IP address or CIDR range. |
@@ -46,13 +47,13 @@ the recommended transport is offered and whether a citation names a source.
 | `dial_formats` | Accepted number formats for regular outbound destinations. List emergency or service short codes separately. |
 | `emergency` | Published `numbers`, whether location or registration is required, and `notes` about location, callback identity or dialing. |
 | `media` | Asterisk-style `codecs` in the provider's order. `codec_order` is `preferred` for an explicit preference or `listed` for a published list without a stated preference. A provider that publishes no codecs leaves both out and lists `/media/codecs` in `unknown`; the line then offers A-law and µ-law, as a generic trunk does. `g722`, `opus` and `t38` are capabilities. `dtmf` is the PJSIP mode. RFC 2833 and RFC 4733 RTP telephone events use `rfc4733`. |
-| `registration` | REGISTER method (`rfc3261` or `rfc6140`), requested `expiry_seconds`, and documented `min_seconds` and `max_seconds`. |
+| `registration` | REGISTER method (`rfc3261`, or `rfc6140` for one REGISTER for the whole block of numbers), requested `expiry_seconds`, and documented `min_seconds` and `max_seconds`. |
 | `keep_alive` | `method` is `options` for SIP OPTIONS, `crlf`, `stun` or `none`. Use `seconds` for a stated interval and `min_seconds` for a lower bound. |
 | `session_timers` | Asterisk's SIP session timer `mode`, minimum `min_seconds` and requested `interval_seconds`. |
 | `limits` | `multiple_registrations` and `multiple_channels` say whether the account can have more than one. `max_registrations` and `max_channels` hold published caps. Use `notes` for plan-dependent limits and exceptions. |
 | `nat` | `force_rport`, `rewrite_contact`, `symmetric_rtp` and plain-language `notes`. |
 | `quirks` | Short sentences about settings that need more context. |
-| `fields` | The account inputs. Each entry has a field `id`, a translation `label_key` and a `required` flag. The IDs are `login`, `auth_login`, `password`, `numbers`, `domain`, `host` and `proxy`. `per_number` marks a value the provider hands out for each number (each number's own password), only in a variant with `login_per_number`. |
+| `fields` | The account inputs. Each entry has a field `id`, a translation `label_key` and a `required` flag. The IDs are `login`, `auth_login`, `password`, `numbers`, `domain`, `host` and `proxy`. `per_number` marks a value the provider hands out for each number (each number's own password) or each block (its own login), only in a variant with `login_per_number` or `login_per_block`. Only `proxy` for the outbound proxy may be optional; left empty, requests go to the registrar itself. |
 | `citations` | Maps variant-relative JSON paths to one or more URLs from `sources`. A path can cover a whole group when its sources support every value in that group. Use individual paths when different values come from different sources. The variant ID, field definitions, citations and unknown list are catalog metadata. |
 | `unknown` | Variant-relative paths for omitted settings that the sources did not establish. For example, `/media/opus` means the sources did not establish Opus support. An explicit `false` records a documented negative. |
 
@@ -179,7 +180,7 @@ the providers package's tests fail when it is not what the templates say.
 | outbox | OFFICEConnect SIP trunk and SIP account | [`outbox-officeconnect`](../neopbx-server/providers/templates/de/outbox-officeconnect.json) | `registration` registers over UDP | siplogin, outbox AG |
 | Placetel | SIP-Trunking | [`placetel-sip-trunking`](../neopbx-server/providers/templates/de/placetel-sip-trunking.json) | `registration` registers over UDP | finocom |
 | Plusnet | IPfonie Basic | [`plusnet-ipfonie-basic`](../neopbx-server/providers/templates/de/plusnet-ipfonie-basic.json) | `registration` registers over UDP | QSC |
-| Plusnet | IPfonie Extended | [`plusnet-ipfonie-extended`](../neopbx-server/providers/templates/de/plusnet-ipfonie-extended.json) | `ipfonie-domain` registers over UDP | QSC |
+| Plusnet | IPfonie Extended | [`plusnet-ipfonie-extended`](../neopbx-server/providers/templates/de/plusnet-ipfonie-extended.json) | `ipfonie-domain` registers over UDP, one login per block of numbers | QSC |
 | Plusnet | IPfonie Extended Connect | [`plusnet-ipfonie-extended-connect`](../neopbx-server/providers/templates/de/plusnet-ipfonie-extended-connect.json) | `registration` registers over UDP, TCP; `registration-tls` registers over TLS with SRTP; `fixed-ip` by address over TCP | QSC |
 | PŸUR | Telefonie (Glasfaser) | [`pyur-telefonie`](../neopbx-server/providers/templates/de/pyur-telefonie.json) | `registration` registers over UDP | Tele Columbus |
 | R-KOM | R-FON VoIP-Trunk | [`rkom-rfon-voip-trunk`](../neopbx-server/providers/templates/de/rkom-rfon-voip-trunk.json) | `registration` registers over UDP | RKOM |
@@ -362,6 +363,22 @@ that number; an extension without one of the lines' numbers takes the lines in
 the rule's order and shows the first one's number. So one rule that names all
 the lines is enough: each extension calls out with its own number (#1076).
 
+## Accounts with one login per block
+
+Plusnet gives IPfonie Extended one SIP login per block of 10, 100 or 1000 numbers, and each login
+registers by itself. A template marks this with `login_per_block`: **Add provider** takes the first
+and the last number and the login of each block, the account's password once, and adds one line per
+block, named after its first number. All the lines register at the same address; a call belongs to
+the line whose registration it names. Outgoing calls work as above: one rule that names all the
+lines is enough.
+
+A provider that registers every block with one single REGISTER is the other case: see
+`registration.method` `rfc6140` and the generic line's `bulk_registration`.
+A line whose template registers that way has the same switch in its inputs,
+`bulk_registration`: on for a new line, off for one saved before Asterisk could
+send it, until an admin turns on **Register all numbers at once** on the line's
+page.
+
 ## Setting up a provider that has no template
 
 A provider without a template, or a variant the public material does not describe (such as
@@ -376,6 +393,7 @@ set up as a generic trunk. What the provider hands out:
 | Auth user | `auth_username` | Only when it differs from the user |
 | Password | `--password-stdin` | Never on the command line; the settings, which hold the login, come with `--settings-stdin` |
 | The DIDs | `--numbers`, `--main-number` | In E.164 |
+| Registration for the whole block | `bulk_registration` | Only when the provider asks for RFC 6140 (`bnc`, `gin`): one REGISTER for all numbers, and the Request-URI of a call names the number called |
 | From domain | `from_domain` | Usually the registrar's domain |
 | How the caller ID goes out | `caller_id_mode` (`from`, `pai`, `ppi`), `number_format` | Found by test 3 |
 | Where the dialled number arrives | `inbound_source` (`request_uri`, `to`, `header`), `inbound_header` | Found by test 2 |
@@ -438,14 +456,13 @@ What is left, reported as unsupported:
 
 | Setting | Why |
 |---|---|
-| `/registration/method` rfc6140 | Bulk number registration needs a `bnc` parameter in the Contact URI; Asterisk 24's registration has no option for it. Telekom's DeutschlandLAN `bulk-registration` variant. |
 | `/media/codecs` | AMR, AMR-WB, EVS, clear channel, G.726 AAL2 and G.728 are not in the Asterisk build. |
 | `/transports/<n>/srtp` | SRTP without SDES, or over another transport than TLS. |
 | `/transports/<n>/scheme` | The `sips` URI scheme. |
 | `/keep_alive` stun | STUN keep-alives. |
 
-Every Plusnet and Telekom variant converts with nothing left over, except the
-bulk registration (`TestPlusnetAndTelekomTemplatesHaveNoGaps`).
+Every Plusnet and Telekom variant converts with nothing left over
+(`TestPlusnetAndTelekomTemplatesHaveNoGaps`).
 
 For the corresponding PJSIP options, see Asterisk 24's
 [endpoint and AoR settings](https://docs.asterisk.org/Asterisk_24_Documentation/API_Documentation/Module_Configuration/res_pjsip/)

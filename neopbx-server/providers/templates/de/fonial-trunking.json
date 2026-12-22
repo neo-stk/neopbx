@@ -7,7 +7,15 @@
   "sources": [
     {
       "url": "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
+    },
+    {
+      "url": "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/allgemeine-einrichtungshinweise",
+      "read_date": "2026-12-22"
+    },
+    {
+      "url": "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/3cx",
+      "read_date": "2026-12-22"
     }
   ],
   "variants": [
@@ -38,16 +46,32 @@
         }
       },
       "outbound_proxy": {
-        "host": "proxy01.sip.plusnet.de"
+        "host": "proxy01.sip.plusnet.de",
+        "dns": "srv"
       },
       "caller_id": [
         {
           "header": "from",
           "formats": [
+            "e164",
             "national"
           ],
-          "purpose": "display"
+          "purpose": "either",
+          "use": "required"
         }
+      ],
+      "clir": {
+        "anonymous_from": true,
+        "notes": "fonial hides the number when the From user is anonymous."
+      },
+      "inbound": [
+        {
+          "source": "to",
+          "format": "e164"
+        }
+      ],
+      "dial_formats": [
+        "e164"
       ],
       "keep_alive": {
         "method": "options"
@@ -57,15 +81,19 @@
         "symmetric_rtp": true
       },
       "quirks": [
-        "Do not set a fixed From user. The call’s national number supplies the From user.",
-        "The inbound dialplan example matches the registered login. It does not show the header carrying the dialled number."
+        "Do not set a fixed From user. The call's number supplies the From user.",
+        "The Request-URI of an incoming call names the registered login. The dialled number is in To.",
+        "fonial checks with OPTIONS whether the server is online and sends no calls to one that does not answer."
       ],
       "media": {
         "codecs": [
-          "ulaw",
-          "alaw"
+          "g722",
+          "alaw",
+          "ulaw"
         ],
-        "codec_order": "listed",
+        "codec_order": "preferred",
+        "g722": true,
+        "t38": true,
         "dtmf": "rfc4733"
       },
       "fields": [
@@ -90,13 +118,24 @@
           "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
         ],
         "/caller_id": [
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/allgemeine-einrichtungshinweise",
           "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
+        ],
+        "/clir": [
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/allgemeine-einrichtungshinweise"
+        ],
+        "/dial_formats": [
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/allgemeine-einrichtungshinweise"
+        ],
+        "/inbound": [
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/allgemeine-einrichtungshinweise",
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/3cx"
         ],
         "/keep_alive": [
           "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
         ],
         "/media": [
-          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/allgemeine-einrichtungshinweise"
         ],
         "/mode": [
           "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
@@ -105,10 +144,12 @@
           "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
         ],
         "/outbound_proxy": [
-          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/",
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/allgemeine-einrichtungshinweise"
         ],
         "/quirks": [
-          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/",
+          "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/allgemeine-einrichtungshinweise"
         ],
         "/registrar": [
           "https://www.fonial.de/hilfe/trunking/konfiguration-der-telefonanlagen/asterisk/"
@@ -118,15 +159,10 @@
         ]
       },
       "unknown": [
-        "/clir",
-        "/dial_formats",
+        "/clir/privacy",
         "/emergency",
-        "/inbound",
         "/limits",
-        "/media/g722",
         "/media/opus",
-        "/media/t38",
-        "/outbound_proxy/dns",
         "/recommended_transport",
         "/registration",
         "/session_timers",

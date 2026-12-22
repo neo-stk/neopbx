@@ -26,10 +26,15 @@ import (
 // patch the sign-in guard needs (docs/asterisk-build.md).
 const LevelSignInGuard = 1
 
+// LevelBulkRegistration is the first level of NeoPBX's Asterisk build whose
+// registrations can stand for a block of numbers (RFC 6140, #211,
+// docker/asterisk/bulk-registration.patch).
+const LevelBulkRegistration = 2
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = 1
+const ExpectedAsteriskLevel = 2
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".

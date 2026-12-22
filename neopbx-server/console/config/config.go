@@ -92,7 +92,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_EMERGENCY_RING_SECONDS", Default: "30", About: "Seconds an emergency call rings on one line before it tries the next, 15 to 120; the last line rings on.", Saved: "calling.emergency_ring_seconds"},
 	{Env: "NEOPBX_SIP_PORT", Default: "5060", About: "Port of SIP over UDP and TCP.", Saved: "sip.port"},
 	{Env: "NEOPBX_SIP_TLS_PORT", Default: "5061", About: "Port of SIP over TLS.", Saved: "sip.tls_port"},
-	{Env: "NEOPBX_SIP_IPV6", Default: "off", About: "SIP and audio over IPv6 too: on, off, or auto (on when the machine has a public IPv6 address)."},
+	{Env: "NEOPBX_SIP_IPV6", Default: "off", About: "SIP and audio over IPv6 too: on, off, or auto (on when the machine has a public IPv6 address).", Saved: "sip.ipv6"},
 	{Env: "NEOPBX_SIP_FIREWALL", Default: "auto", About: "Drop SIP packets of blocked addresses in the firewall (nftables): auto (where the firewall helper runs: the installer's --sip-firewall) or off."},
 	{Env: "NEOPBX_SIP_FIREWALL_SOCKET", Default: "/run/neopbx-sip-firewall/sock", About: "The firewall helper's socket."},
 	{Env: "NEOPBX_INSTANCE", Default: "neopbx", About: "The name of this server on its host, 1 to 32 lower-case letters and digits: the firewall table is neopbx_sip_<name>."},

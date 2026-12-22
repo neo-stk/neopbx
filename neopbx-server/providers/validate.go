@@ -73,12 +73,15 @@ func (v Variant) check() error {
 		return fmt.Errorf("numbers must be a required field")
 	}
 	for _, field := range v.Fields {
-		if field.PerNumber && (!v.LoginPerNumber || field.ID == "numbers") {
-			return fmt.Errorf("field %s: per_number needs login_per_number and is not for the numbers", field.ID)
+		if field.PerNumber && ((!v.LoginPerNumber && !v.LoginPerBlock) || field.ID == "numbers") {
+			return fmt.Errorf("field %s: per_number needs login_per_number or login_per_block and is not for the numbers", field.ID)
 		}
 	}
 	if v.LoginPerNumber && v.Mode != "register" {
 		return fmt.Errorf("login_per_number needs the register mode")
+	}
+	if v.LoginPerBlock && (v.Mode != "register" || v.LoginPerNumber || !fields["login"].PerNumber) {
+		return fmt.Errorf("login_per_block needs the register mode, a login field with per_number and no login_per_number")
 	}
 	if err := v.checkPublishedHosts(); err != nil {
 		return err
@@ -101,7 +104,9 @@ func (v Variant) check() error {
 		if server.DNS == "via_proxy" && (name == "outbound_proxy" || v.OutboundProxy == nil) {
 			return fmt.Errorf("%s DNS setting needs a separate outbound proxy", name)
 		}
-		if server.Input != "" && !fields[server.Input].Required {
+		if f, ok := fields[server.Input]; server.Input != "" && !f.Required && (!ok || name != "outbound_proxy") {
+			// Only a proxy may stay empty: then requests go to the
+			// registrar itself
 			return fmt.Errorf("%s input %s must be a required field", name, server.Input)
 		}
 	}

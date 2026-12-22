@@ -88,6 +88,10 @@ apply lgpl-notices.patch
 # the patch: a clean apply is not enough.
 apply defer-register.patch
 
+# Register a whole block of numbers with one REGISTER (RFC 6140, #211). It
+# changes the file defer-register.patch changes, so it comes after it.
+apply bulk-registration.patch
+
 # A transfer with Replaces keeps its own reference to the replaced call's
 # channel while it reports its progress to the application.
 apply refer-replaces-channel.patch
