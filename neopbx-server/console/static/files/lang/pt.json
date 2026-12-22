@@ -1989,6 +1989,7 @@
   "caller": {
     "add": {
       "add": "Adicionar à chamada",
+      "ringing": "Tocando em {name}…",
       "title": "Adicionar uma pessoa à chamada"
     },
     "call": {

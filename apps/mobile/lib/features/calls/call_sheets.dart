@@ -16,6 +16,7 @@ Future<void> showTransferSheet(
   BuildContext context, {
   required String name,
   required CallActions actions,
+  bool callBack = false,
   BuildContext? anchor,
 }) => showNeoSheet<void>(
   context: context,
@@ -23,6 +24,7 @@ Future<void> showTransferSheet(
   builder: (context, bottom) => ColleagueSheet(
     bottom: bottom,
     title: context.l10n.callTransferTitle(name),
+    callBack: callBack,
     actions: (picked) => [
       NeoButton(
         label: context.l10n.callSendNow,
@@ -38,7 +40,9 @@ Future<void> showTransferSheet(
         label: context.l10n.askFirst,
         kind: NeoButtonKind.primary,
         height: bottom ? 48 : 44,
-        onPressed: picked == null
+        // Asking first is a call between colleagues, which do not disturb
+        // refuses
+        onPressed: picked == null || callBack && picked.doNotDisturb
             ? null
             : () {
                 actions.transfer(picked.number, askFirst: true);
@@ -50,37 +54,50 @@ Future<void> showTransferSheet(
 );
 
 /// Add a person: pick a colleague, then Add to call.
-Future<void> showAddPersonSheet(BuildContext context, {required CallActions actions, BuildContext? anchor}) =>
-    showNeoSheet<void>(
-      context: context,
-      anchor: anchor,
-      builder: (context, bottom) => ColleagueSheet(
-        bottom: bottom,
-        title: context.l10n.callAddTitle,
-        actions: (picked) => [
-          NeoButton(
-            label: context.l10n.callAddNow,
-            kind: NeoButtonKind.primary,
-            height: bottom ? 48 : 44,
-            onPressed: picked == null
-                ? null
-                : () {
-                    actions.addPerson(picked.number);
-                    Navigator.of(context).pop();
-                  },
-          ),
-        ],
+Future<void> showAddPersonSheet(
+  BuildContext context, {
+  required CallActions actions,
+  bool callBack = false,
+  BuildContext? anchor,
+}) => showNeoSheet<void>(
+  context: context,
+  anchor: anchor,
+  builder: (context, bottom) => ColleagueSheet(
+    bottom: bottom,
+    title: context.l10n.callAddTitle,
+    callBack: callBack,
+    actions: (picked) => [
+      NeoButton(
+        label: context.l10n.callAddNow,
+        kind: NeoButtonKind.primary,
+        height: bottom ? 48 : 44,
+        onPressed: picked == null
+            ? null
+            : () {
+                actions.addPerson(picked.number, name: picked.name, quiet: callBack && picked.doNotDisturb);
+                Navigator.of(context).pop();
+              },
       ),
-    );
+    ],
+  ),
+);
 
 /// The sheet of transfer and add a person: a search field and the
-/// colleagues as radio rows; people on do not disturb cannot be picked.
+/// colleagues as radio rows; people on do not disturb cannot be picked,
+/// unless the emergency service may be on the call ([callBack]).
 class ColleagueSheet extends ConsumerStatefulWidget {
-  const ColleagueSheet({required this.title, required this.actions, super.key, this.bottom = true});
+  const ColleagueSheet({
+    required this.title,
+    required this.actions,
+    super.key,
+    this.bottom = true,
+    this.callBack = false,
+  });
 
   final String title;
   final List<Widget> Function(DialContact? picked) actions;
   final bool bottom;
+  final bool callBack;
 
   @override
   ConsumerState<ColleagueSheet> createState() => _ColleagueSheetState();
@@ -132,7 +149,7 @@ class _ColleagueSheetState extends ConsumerState<ColleagueSheet> {
                   : PresenceLabel(kind: c.presence!, label: c.presenceLabel ?? ''),
               end: c.extension,
               selected: _picked?.id == c.id,
-              disabled: c.presence == PresenceKind.doNotDisturb,
+              disabled: c.presence == PresenceKind.doNotDisturb && !widget.callBack,
               onPressed: () => setState(() => _picked = c),
             ),
           if (dialableNumber != null)

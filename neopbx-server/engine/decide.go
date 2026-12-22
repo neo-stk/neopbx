@@ -198,6 +198,9 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		if n, ok := r.EmergencyNumber(dialled, u.DepartmentID, dev); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
+		if d.Dialled != number && siteHelp == "" && r.lineNotCode(ctx, dir, number, d.Dialled, u) {
+			d.Dialled, d.Anonymous, shown = number, anonymous, false
+		}
 	}
 	if !tonesOK {
 		d.Kind = DecideUnknown
@@ -232,10 +235,14 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		d.Kind = DecideUnknown
 		return d, nil
 	}
+	given := strings.HasPrefix(strings.TrimSpace(d.Dialled), "+")
 	e164, err := r.Plan.Dialled(d.Dialled, r.AreaCode)
-	if err != nil {
-		d.Kind = DecideUnknown
-		return d, nil
+	// As dialled it is no number of the outside world: a rule that takes
+	// digits off (an outside-line 9) may still leave one (#2691)
+	lineOnly, unknown := err != nil, d
+	unknown.Kind = DecideUnknown
+	if lineOnly && given {
+		return unknown, nil
 	}
 	d.Number, d.Tones = e164, tones
 	d.Kind = DecideNoRoute
@@ -251,7 +258,6 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 	// is the number that goes out; a rule's digits to strip and prepend
 	// apply to dialled numbers only.
 	forms := []string{d.Dialled}
-	given := strings.HasPrefix(strings.TrimSpace(d.Dialled), "+")
 	if given {
 		forms = append(forms, r.Plan.Format(e164, numbering.FormatNational))
 	}
@@ -277,20 +283,17 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 				break
 			}
 		}
-		if form == "" {
+		if form == "" || lineOnly && rule.StripDigits <= 0 {
 			continue
 		}
 		try := d
 		try.RuleID = rule.ID
 		number := e164
 		if !given && (rule.StripDigits > 0 || rule.Prepend != "") {
-			rewritten := rule.Prepend
-			if rule.StripDigits < len(form) {
-				rewritten += form[rule.StripDigits:]
-			}
+			rewritten := rule.rewrite(form)
 			n, err := r.Plan.Dialled(rewritten, r.AreaCode)
 			if err != nil {
-				if first == nil {
+				if first == nil && !lineOnly {
 					first = &try
 				}
 				continue
@@ -299,8 +302,18 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 			try.Number = n
 			if !try.HelpLine {
 				// A rule that takes an outside-line 9 off "9116123"
-				// dials the help line.
+				// dials the help line. Digits that read as a help line as
+				// dialled stay hidden also when a rule makes another
+				// number of them (P86): 0032 116000 with an outside-line
+				// 0 in Belgium.
 				_, try.HelpLine = r.Plan.HelpLine(n)
+			}
+			// Only a help line's forms hold a code that hides the number
+			// after the outside line ("9#31#116123"): it hides it too.
+			if rest, hide, ok := r.Plan.StripPresentation(rewritten); ok && hide {
+				if m, err := r.Plan.Dialled(rest, r.AreaCode); err == nil && m == n {
+					try.Anonymous = true
+				}
 			}
 		}
 		// Barring, blocks and refused ranges look at the number that goes
@@ -387,10 +400,50 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		}
 		return *first, nil
 	}
+	if lineOnly {
+		return unknown, nil
+	}
 	if k := r.screen(e164, u); k != "" {
 		d.Kind = k
 	}
 	return d, nil
+}
+
+// throughLine reads a dialled number after the digits the first outbound
+// rule for u takes off it (an outside-line 9), "" when the first rule that
+// matches takes none off or none leaves a whole number.
+func (r *Routing) throughLine(dialled string, u Extension) string {
+	if strings.HasPrefix(dialled, "+") {
+		return ""
+	}
+	for _, rule := range r.Outbound {
+		if !rule.matches(dialled, u) {
+			continue
+		}
+		if rule.StripDigits <= 0 {
+			return ""
+		}
+		if n, err := r.Plan.Dialled(rule.rewrite(dialled), ""); err == nil {
+			return n
+		}
+	}
+	return ""
+}
+
+// lineNotCode reports whether digits that begin like a code that hides
+// the caller's number are an outside line and a number instead: Spain's 0
+// and 676 123 456, not 067 and 6123456 (#2691). The code wins wherever
+// what follows it (rest) reaches anything: an internal number, one across a
+// bridge, a number, or one after an outside line.
+func (r *Routing) lineNotCode(ctx context.Context, dir Directory, dialled, rest string, u Extension) bool {
+	if _, err := r.Plan.Dialled(rest, r.AreaCode); err == nil || r.throughLine(rest, u) != "" || r.throughLine(dialled, u) == "" {
+		return false
+	}
+	if _, ok := decideBridge(r, u, Decision{Dialled: rest}); ok {
+		return false
+	}
+	_, err := dir.ResolveNumber(ctx, rest)
+	return errors.Is(err, ErrUnknown)
 }
 
 // screen says whether u may call an outside number (E.164): "" when it

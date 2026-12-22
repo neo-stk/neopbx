@@ -283,6 +283,95 @@ func TestAddPartyWakesASleepingPhone(t *testing.T) {
 	}
 }
 
+// Carol is added to the call: her desk phone rings, or only her sleeping app
+// is woken. A browser her push opened, which nothing rang, takes her place
+// in the call by its id (#2677).
+func TestAnAddedPersonAnswersOnABrowserItsPushOpened(t *testing.T) {
+	for name, deskOn := range map[string]bool{"her desk phone rings": true, "only her app is woken": false} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, func(c *Config) { c.Wakeable = func(id string) bool { return id == "c-app" } })
+			s := &threeUsers{harness: h}
+			s.a1 = h.device(h.user("alice", "201", "Alice Example"), "a1", fake.Behaviour{})
+			s.b1 = h.device(h.user("bob", "202", "Bob Example"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+			carol := h.user("carol", "203", "Carol Example")
+			desk := h.device(carol, "c1", fake.Behaviour{})
+			desk.SetOnline(deskOn)
+			h.device(carol, "c-app", fake.Behaviour{}).SetOnline(false)
+			web := h.device(carol, "c-web", fake.Behaviour{AnswerAfter: time.Second})
+			web.SetOnline(false)
+			s.talking()
+			ctx := context.Background()
+			if err := s.eng.AddParty(ctx, "c1", "bob", "203"); err != nil {
+				t.Fatal(err)
+			}
+			s.settle()
+			web.SetOnline(true)
+			if _, err := s.eng.AnswerPending(ctx, AnswerPendingRequest{CallID: "c1", ExtensionID: "carol", DeviceID: "c-web"}); err != nil {
+				t.Fatal(err)
+			}
+			s.advance(2 * time.Second)
+			if !web.TalksTo(s.a1) || desk.Ringing() {
+				t.Errorf("the browser talks %v, the desk phone rings %v", web.TalksTo(s.a1), desk.Ringing())
+			}
+			s.a1.HangUp()
+			s.b1.HangUp()
+			web.HangUp()
+			s.settle()
+			s.assertClean()
+		})
+	}
+}
+
+// A device that declined takes the call no more, while another device of
+// the same person still can: a call straight to them and one they are added
+// to (#2677).
+func TestADeviceThatDeclinedCannotTakeTheCall(t *testing.T) {
+	for _, added := range []bool{false, true} {
+		h := newHarness(t, func(c *Config) { c.Wakeable = func(id string) bool { return id == "c-app" } })
+		s := &threeUsers{harness: h}
+		s.a1 = h.device(h.user("alice", "201", "Alice Example"), "a1", fake.Behaviour{})
+		s.b1 = h.device(h.user("bob", "202", "Bob Example"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+		carol := h.user("carol", "203", "Carol Example")
+		h.device(carol, "c1", fake.Behaviour{})
+		app := h.device(carol, "c-app", fake.Behaviour{AnswerAfter: time.Second})
+		app.SetOnline(false)
+		web := h.device(carol, "c-web", fake.Behaviour{AnswerAfter: time.Second})
+		web.SetOnline(false)
+		ctx := context.Background()
+		if added {
+			s.talking()
+			if err := s.eng.AddParty(ctx, "c1", "bob", "203"); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			s.a1.Dial("203")
+		}
+		s.settle()
+		if err := s.eng.DeclineWakeOn(ctx, "c1", "c-app"); err != nil {
+			t.Fatal(err)
+		}
+		s.settle()
+		app.SetOnline(true)
+		web.SetOnline(true)
+		take := func(device string) error {
+			_, err := s.eng.AnswerPending(ctx, AnswerPendingRequest{CallID: "c1", ExtensionID: "carol", DeviceID: device})
+			return err
+		}
+		if err := take("c-app"); !errors.Is(err, ErrNotParty) {
+			t.Errorf("added %v: the phone that declined takes the call: %v", added, err)
+		}
+		if err := take("c-web"); err != nil {
+			t.Errorf("added %v: the browser does not take the call: %v", added, err)
+		}
+		s.advance(2 * time.Second)
+		s.a1.HangUp()
+		s.b1.HangUp()
+		web.HangUp()
+		s.settle()
+		s.assertClean()
+	}
+}
+
 // An outside party goes out with bob's rights: the next trunk takes over a
 // failed one, the call guard counts the call's own outside leg, and a call
 // that nobody joined is no outside call afterwards.

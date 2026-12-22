@@ -70,13 +70,38 @@ class AppLocalizationsDa extends AppLocalizations {
   String get callActionNotSent => 'Det gik ikke igennem. Serveren kan ikke nås.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name er optaget';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name afviste';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name svarede ikke';
+  }
+
+  @override
   String get callAddNow => 'Tilføj til opkaldet';
 
   @override
   String get callAddPerson => 'Tilføj person';
 
   @override
+  String callAddRinging(String name) {
+    return 'Ringer hos $name…';
+  }
+
+  @override
   String get callAddTitle => 'Tilføj en person til opkaldet';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name kunne ikke træffes';
+  }
 
   @override
   String callAnd(String first, String second) {

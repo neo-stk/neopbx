@@ -1989,6 +1989,7 @@
   "caller": {
     "add": {
       "add": "Zum Anruf hinzufügen",
+      "ringing": "Klingelt bei {name}…",
       "title": "Eine Person zum Anruf hinzufügen"
     },
     "call": {

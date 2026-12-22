@@ -142,6 +142,7 @@ class RealDialContactsRepository implements DialContactsRepository {
                 presence: next,
                 presenceLabel: c.presenceLabel,
                 recentRank: c.recentRank,
+                doNotDisturb: c.doNotDisturb,
               );
               replacement = nextContact;
               return nextContact;
@@ -273,6 +274,7 @@ class RealDialContactsRepository implements DialContactsRepository {
           extension: p.number,
           source: DialSource.colleague,
           presence: presenceKindFor(line: p.line, status: p.status, ringing: p.ringing),
+          doNotDisturb: p.status == 'dnd',
         ),
       );
     }
@@ -365,6 +367,7 @@ class RealDialContactsRepository implements DialContactsRepository {
             presence: c.presence,
             presenceLabel: c.presenceLabel,
             recentRank: rank,
+            doNotDisturb: c.doNotDisturb,
           );
         } else {
           final entry = _MergedEntry(

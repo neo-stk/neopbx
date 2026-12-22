@@ -1989,6 +1989,7 @@
   "caller": {
     "add": {
       "add": "Lisää puheluun",
+      "ringing": "Hälyttää: {name}…",
       "title": "Lisää henkilö puheluun"
     },
     "call": {

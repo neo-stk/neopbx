@@ -83,6 +83,14 @@ export function conferenceParties(c: LiveCall, deviceId: string): { number: stri
 	return out.length >= 2 ? out : [];
 }
 
+/** Whether a live call can still be taken by the person it was pushed to: it rings or waits, or they ring to join it */
+export function ringsFor(c: LiveCall, extensionId: string): boolean {
+	if (c.state === 'ringing' || c.state === 'routing') return true;
+	return (
+		c.state === 'talking' && c.adding?.state === 'ringing' && c.adding.party.extension_id === extensionId
+	);
+}
+
 /** The engine's call for a softphone call, or null when none matches for sure. */
 export function engineCallFor(
 	call: CallSnapshot,

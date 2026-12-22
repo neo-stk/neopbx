@@ -1989,6 +1989,7 @@
   "caller": {
     "add": {
       "add": "Přidat do hovoru",
+      "ringing": "Zvoní u {name}…",
       "title": "Přidat osobu do hovoru"
     },
     "call": {

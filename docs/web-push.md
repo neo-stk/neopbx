@@ -62,6 +62,7 @@ The browser queue holds 1024 events; a full queue drops an event rather than hol
 | Event | Push | To |
 |---|---|---|
 | `call.ringing` | `{"type":"call","call_id":"...","at":"..."}`, TTL 45 s, Urgency high, Topic the call's id | the accounts of the called extension and of every extension whose device rings, once per call and account |
+| `call.changed` while a queue offers its caller to agents, or while someone rings to join an answered call (`POST /api/calls/{id}/add`) | the same `call` push; for an added person the caller it may name is the person who adds them | the accounts of those agents, once per call and account; the account of the person who is added |
 | `call.ended` without an answer, or taken by fax detection without a page | `{"type":"missed","call_id":"...","at":"..."}`, with `"as_fax":true` for a call fax detection took that brought no page; TTL 1 hour | the accounts that got the call's push |
 | A fax arrives in a box (`fax.Service.SetReceivedPush`) | `{"type":"fax","fax_id":"...","at":"..."}`, never with a sender, number or subject | the people who read the box (`fax.Readers`, the same as the phone app's fax push; a person's own box only them, P107) |
 | A new voicemail message (`voicemail.Service.SetPush`, `notifications.Notifier.Voicemail`) | `{"type":"voicemail","message_id":"...","at":"..."}`, never with the caller; the notification "New voicemail" opens the Voicemail tab | the box's people (`mobilepush.VoicemailAccounts`: the person of a personal box, the people of the extensions a shared box has as members), the same as the phone app's voicemail push |
@@ -102,7 +103,8 @@ or opens `/phone?answer=<call id>`. Once the softphone is registered, the phone 
 call (`GET /api/calls/live`): when it still rings, the page dials the pickup code with its own
 number (`*20*<number>`, the engine's directed pickup), which joins the browser to the ringing call.
 A person may always pick up a call that rings at their own extension, whatever the department's
-pickup rule. When the call ended or someone else took it, the page says so.
+pickup rule. A queue's offer and a call the person is added to do not ring as a call of their own: the page
+asks for them by their id (`POST /api/me/calls/{id}/answer`), and the browser answers that call by itself. When the call ended or someone else took it, the page says so.
 
 ## What browsers allow
 

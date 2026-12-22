@@ -319,3 +319,61 @@ func TestAPersonInDoNotDisturbIsAddedToAnEmergencyCallBack(t *testing.T) {
 	must(t, err)
 	pbx.AssertIdle(ctx)
 }
+
+// Alice is on the emergency call when outside calls come in, to her and to
+// Bob, who is in do not disturb. Bob's phone rings and takes the call; none
+// of Alice's rings, although her status takes a second call, the caller
+// hears busy, and she and the emergency service hear each other all along.
+func TestAnOutsideCallDuringTheEmergencyCallRingsEveryoneButItsCaller(t *testing.T) {
+	t.Parallel()
+	src := forwarding.NewMemorySource()
+	src.SetStatus("bob", forwarding.DND)
+	s := forwardingSetup(t, src)
+	for i := range s.Extensions {
+		if s.Extensions[i].ID == "alice" {
+			s.Extensions[i].Devices = append(s.Extensions[i].Devices, calls.Device{ID: "a2"})
+		}
+	}
+	pbx := calls.Start(t, s)
+	ctx := pbx.WaitRegistered()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+
+	emergency, err := pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, emergency.WaitAnswered(ctx))
+	must(t, emergency.HearsOnly(ctx, carriersim.EmergencyTone))
+
+	toAlice, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	must(t, toAlice.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c2")
+	must(t, err)
+	if rang(rec, "a1") || rang(rec, "a2") || rec.Outcome != engine.OutcomeBusy {
+		t.Errorf("a call to alice during her emergency call: %+v", rec)
+	}
+	must(t, emergency.HearsOnly(ctx, carriersim.EmergencyTone))
+
+	toBob, err := outside.Dial(ctx, carriersim.AddressDID(2))
+	must(t, err)
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, toBob.WaitAnswered(ctx))
+	must(t, toBob.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, in.HearsOnly(ctx, outside.Tone()))
+	must(t, emergency.HearsOnly(ctx, carriersim.EmergencyTone))
+	live, err := pbx.Engine().Calls(ctx)
+	must(t, err)
+	if len(live) != 2 || live[0].Held || live[0].State != engine.CallTalking || !live[0].Emergency {
+		t.Errorf("the emergency call: %+v", live)
+	}
+
+	must(t, toBob.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c3")
+	must(t, err)
+	must(t, emergency.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	pbx.AssertIdle(ctx)
+}

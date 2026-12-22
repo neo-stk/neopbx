@@ -49,7 +49,10 @@
 	);
 	const other = $derived(up.find((c) => c.id !== current?.id) ?? null);
 	/** The others of a call of three or more this browser joined (#975) */
-	const conference = $derived(current ? caller.conferences[current.id] : undefined);
+	const conference = $derived.by(() => {
+		const c = current ? caller.conferences[current.id] : undefined;
+		return c?.parties.length ? c : undefined;
+	});
 	const nameOf = (c: { remote: { number: string; name: string } }) =>
 		caller.nameOf(c.remote.number, c.remote.name);
 

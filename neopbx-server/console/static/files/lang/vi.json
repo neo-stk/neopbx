@@ -1989,6 +1989,7 @@
   "caller": {
     "add": {
       "add": "Thêm vào cuộc gọi",
+      "ringing": "Đang đổ chuông tại {name}…",
       "title": "Thêm một người vào cuộc gọi"
     },
     "call": {

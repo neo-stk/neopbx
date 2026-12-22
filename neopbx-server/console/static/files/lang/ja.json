@@ -1989,6 +1989,7 @@
   "caller": {
     "add": {
       "add": "通話に追加",
+      "ringing": "{name} で着信中…",
       "title": "通話に人を追加"
     },
     "call": {

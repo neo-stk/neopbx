@@ -217,6 +217,20 @@
   another is refused.
 
 ### Fixed
+- While somebody is on an emergency call, every call to them takes their busy rule instead of ringing, also
+  a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
+  else still rings (#2697).
+- In the web caller and the phone app, Transfer and Add person let you pick a colleague in do not disturb while
+  the emergency service may be calling back; the phone system then rings them (#2690).
+- An agent a queue offers a call to, and a person added to a call, get a push in browsers without an open web
+  caller, by the same rules as for a direct call (#2677).
+- With callers matched by the last digits, a lookup provider that knows the whole number names the caller
+  before a phonebook entry that only ends in the same digits (#2676).
+- An outbound rule that takes an outside-line 9 or 0 off now works for ordinary calls in every country: the
+  prefix and a whole national or international number is that number. Until now such calls were refused as
+  an unknown number in many countries, such as 9 in the United States and 0 in Spain and Poland. Emergency
+  calls and refused numbers are read as before. Digits that are also a help line stay hidden: a call to a
+  number such as 03 211 60 00 in Antwerp, dialled behind an outside-line 0, is logged as "Help line" (#2691).
 - On a server in the Netherlands `*31*112` is an emergency call, as some landlines there hide the number
   with `*31*`; with the server down and in the apps too (#2687).
 - With the server down, a blocked caller in the United States is refused also when the line sends ten

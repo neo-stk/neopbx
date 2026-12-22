@@ -1989,6 +1989,7 @@
   "caller": {
     "add": {
       "add": "통화에 추가",
+      "ringing": "{name}에서 울리는 중…",
       "title": "통화에 사람 추가"
     },
     "call": {
