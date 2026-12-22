@@ -1,0 +1,206 @@
+{
+ "id": "reports/call-quality",
+ "request": {
+  "method": "GET",
+  "path": "/api/reports/call_quality?group_by=reason"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "group_admin",
+    "system_admin"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission report.view.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "columns": [
+       {
+        "key": "quality_reason",
+        "label": "Why",
+        "type": "word"
+       },
+       {
+        "key": "measured",
+        "label": "Measured calls",
+        "type": "count"
+       },
+       {
+        "key": "quality_good",
+        "label": "Good",
+        "type": "count"
+       },
+       {
+        "key": "quality_fair",
+        "label": "Fair",
+        "type": "count"
+       },
+       {
+        "key": "quality_poor",
+        "label": "Poor",
+        "type": "count"
+       },
+       {
+        "key": "poor_percent",
+        "label": "Poor %",
+        "type": "percent"
+       },
+       {
+        "key": "mos_avg",
+        "label": "Score (MOS, 1 to 4.5)",
+        "type": "score"
+       }
+      ],
+      "from": "<volatile>",
+      "items": [
+       {
+        "measured": 1,
+        "mos_avg": 3.1,
+        "poor_percent": 100,
+        "quality_fair": 0,
+        "quality_good": 0,
+        "quality_poor": 1,
+        "quality_reason": "latency"
+       },
+       {
+        "measured": 1,
+        "mos_avg": 4.4,
+        "poor_percent": 0,
+        "quality_fair": 0,
+        "quality_good": 1,
+        "quality_poor": 0,
+        "quality_reason": "no_problem"
+       },
+       {
+        "measured": 1,
+        "mos_avg": 3.7,
+        "poor_percent": 0,
+        "quality_fair": 1,
+        "quality_good": 0,
+        "quality_poor": 0,
+        "quality_reason": "packet_loss"
+       }
+      ],
+      "limit": 100,
+      "name": "Call quality",
+      "note": "",
+      "offset": 0,
+      "report": "call_quality",
+      "time_zone": "Europe/Berlin",
+      "to": "<volatile>",
+      "total": 3,
+      "totals": {
+       "measured": 3,
+       "mos_avg": 3.7,
+       "poor_percent": 33.3,
+       "quality_fair": 1,
+       "quality_good": 1,
+       "quality_poor": 1,
+       "quality_reason": null
+      },
+      "words": {
+       "latency": "Long delay",
+       "no_problem": "None",
+       "packet_loss": "Packet loss"
+      }
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

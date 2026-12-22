@@ -1013,7 +1013,14 @@ const FILE_PAIRS: Record<string, string[]> = {
 	],
 	'incoming.ts': ['IncomingStep', 'IncomingSchedule', 'IncomingPath', 'IncomingPathPage'],
 	'livechat.ts': ['Destination', 'BlockPage=LiveChatBlockPage'],
-	'logs.ts': ['ServerEvent=Event', 'EventPage', 'EventsPurged', 'LogSettings'],
+	'logs.ts': [
+		'ServerEvent=Event',
+		'EventPage',
+		'EventsPurged',
+		'LogSettings',
+		'CallRecordOutput',
+		'CallRecordTest'
+	],
 	'mail.ts': ['MailSettings', 'OutboxEntry', 'OutboxPage'],
 	'media.ts': [
 		'MediaProfile',
@@ -1187,7 +1194,7 @@ const PARTS: Record<string, string[]> = {
 	'hotdesk.ts': ['ExtensionChoice=Extension', 'DeviceChoice=Device'],
 	'media.ts': ['DeviceBrief=Device', 'TrunkBrief=Trunk'],
 	'queues.ts': ['ExtensionChoice=Extension', 'ExtensionChoicePage=ExtensionPage'],
-	'recordings.ts': ['TrunkChoice=Trunk'],
+	'recordings.ts': ['TrunkChoice=Trunk', 'RecordingsDeleted'],
 	'ringgroups.ts': ['ExtensionChoicePage=ExtensionPage']
 };
 

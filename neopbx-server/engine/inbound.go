@@ -290,7 +290,8 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	// A rule's caller pattern reads as a block's does: "030*" and
 	// "+4930*" are the same pattern
-	dest := routing.InboundDestination(line, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
+	dest, rule := routing.InboundDestination(line, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
+	c.rec.InboundRuleID = rule
 	// A DID listens for fax machines by its own detection; a call for a
 	// number no DID knows by the trunk's.
 	detect, seconds := line.FaxDetect, line.FaxDetectSeconds
@@ -442,22 +443,23 @@ func (r *Routing) companiesOf(o Trunk, did DID) []string {
 // office hours and the destination of that state, as Call.Hours does. The
 // engine routes every trunk call with it, and the console's incoming
 // paths show what it answers (package incoming), so the two never differ.
-// A zero Ref means the number refuses the call.
-func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func(pattern string) bool, hours func(Hours) (HoursState, Ref)) Ref {
-	dest := t.Default
+// A zero Ref means the number refuses the call. rule is the id of the
+// inbound rule that picked the destination, "" when none did.
+func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func(pattern string) bool, hours func(Hours) (HoursState, Ref)) (dest Ref, rule string) {
+	dest = t.Default
 	if !hasDID {
-		return dest
+		return dest, ""
 	}
-	for _, rule := range r.Inbound {
-		if rule.DID != did.Number || !matches(rule.Pattern) {
+	for _, x := range r.Inbound {
+		if x.DID != did.Number || !matches(x.Pattern) {
 			continue
 		}
-		state, other := hours(rule.Hours)
+		state, other := hours(x.Hours)
 		if state == HoursOpen {
-			return rule.Destination
+			return x.Destination, x.ID
 		}
 		if !other.IsZero() {
-			return other
+			return other, x.ID
 		}
 	}
 	if !did.Destination.IsZero() {
@@ -466,7 +468,7 @@ func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func
 	if _, other := hours(did.Hours); !other.IsZero() {
 		dest = other
 	}
-	return dest
+	return dest, ""
 }
 
 // sendTo sends the call to a destination through the registry.

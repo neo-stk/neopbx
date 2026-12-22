@@ -39,6 +39,7 @@ export const ATTENTION_KINDS = [
 	'rtp_blocked_port',
 	'rtp_too_small',
 	'music_unreadable',
+	'call_records_not_written',
 	'recordings_behind',
 	'call_flow_messages_capped',
 	'dial_code_emergency',
@@ -59,6 +60,7 @@ export const ATTENTION_KINDS = [
 	'live_chat_widget_full',
 	'chat_archive_behind',
 	'voicemail_archive_failed',
+	'fax_archive_failed',
 	'voicemail_wrong_pins',
 	'phone_identity_changed'
 ] as const;

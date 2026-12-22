@@ -17,6 +17,7 @@ package fax
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -25,6 +26,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -40,6 +44,8 @@ type handlers struct {
 	d *kit.Deps
 	a *authn.Service
 	s *fax.Service
+	// backups keeps the targets of the archive.
+	backups *backup.Service
 }
 
 // uploadLimit is the largest body POST /api/faxes takes: the largest
@@ -51,7 +57,12 @@ func Register(d *kit.Deps, a *authn.Service) {
 	if d.Fax == nil || d.Store == nil {
 		return
 	}
-	h := &handlers{d: d, a: a, s: d.Fax}
+	h := &handlers{d: d, a: a, s: d.Fax,
+		backups: backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})}
+	h.s.SetArchive(copies.Targets{Target: h.backups.CopyTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }})
+	if d.Jobs != nil {
+		d.Job("fax archive", h.s.RunArchiveJob)
+	}
 	r := d.Router
 	r.Get("/api/fax/boxes", h.listBoxes, d.RequireAuth)
 	r.Post("/api/fax/boxes", h.createBox, d.RequirePermission("fax.edit"))
@@ -1232,7 +1243,36 @@ func (h *handlers) getSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "settings", err)
 		return
 	}
-	kit.OK(w, r, set)
+	h.answerSettings(w, r, set)
+}
+
+// settingsOut are the settings with how the archive's last run went.
+type settingsOut struct {
+	fax.Settings
+	Archive copies.Status `json:"archive"`
+}
+
+// archiveFailed and removalFailed stand for the errors for a reader without
+// backup.view from a system role: the error may name the target's path,
+// host or bucket, which only backup.view shows.
+const (
+	archiveFailed = "The last archive run failed."
+	removalFailed = "Copies could not be removed."
+)
+
+func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set fax.Settings) {
+	st, err := fax.ReadArchiveStatus(r.Context(), h.d.Store, h.a.Now())
+	if err != nil {
+		routeutil.Internal(w, r, "the archive's state", err)
+		return
+	}
+	if st.Failed && !authn.Grants(r).HasSystem("backup.view") {
+		st.LastError = archiveFailed
+	}
+	if st.RemovalError != "" && !authn.Grants(r).HasSystem("backup.view") {
+		st.RemovalError = removalFailed
+	}
+	kit.OK(w, r, settingsOut{Settings: set, Archive: st})
 }
 
 type settingsFields struct {
@@ -1261,6 +1301,11 @@ type settingsFields struct {
 	ForwardDomains   *[]string `json:"forward_domains"`
 	ForwardAddresses *int      `json:"forward_addresses"`
 	ForwardsPerHour  *int      `json:"forwards_per_hour"`
+	// The backup target faxes are copied to, from which age, and whether
+	// the copies stay when the retention deletes the faxes.
+	ArchiveTargetID  *string `json:"archive_target_id"`
+	ArchiveAfterDays *int    `json:"archive_after_days"`
+	ArchiveKeep      *bool   `json:"archive_keep"`
 }
 
 func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
@@ -1329,6 +1374,27 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	setInt(&set.ForwardAddresses, in.ForwardAddresses, "forward_addresses")
 	setInt(&set.ForwardsPerHour, in.ForwardsPerHour, "forwards_per_hour")
+	if in.ArchiveTargetID != nil && *in.ArchiveTargetID != set.ArchiveTargetID {
+		// The archive sends every fax to a backup target, so choosing one
+		// takes the right to see them
+		if !authn.Grants(r).HasSystem("backup.view") {
+			routeutil.Forbidden(w, r, "backup.view")
+			return
+		}
+		if set.ArchiveTargetID = *in.ArchiveTargetID; set.ArchiveTargetID != "" {
+			id, ok := routeutil.ParseID(set.ArchiveTargetID)
+			if ok {
+				_, err = h.backups.CopyTarget(r.Context(), id)
+			}
+			if !ok || err != nil {
+				fail(w, r, "", fax.ErrArchiveTarget)
+				return
+			}
+		}
+		changed = append(changed, "archive_target_id")
+	}
+	setInt(&set.ArchiveAfterDays, in.ArchiveAfterDays, "archive_after_days")
+	setBool(&set.ArchiveKeep, in.ArchiveKeep, "archive_keep")
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		if err := fax.SaveSettings(r.Context(), tx, set, h.a.Now()); err != nil {
 			return err
@@ -1341,5 +1407,5 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.s.Changed(r.Context())
-	kit.OK(w, r, set)
+	h.answerSettings(w, r, set)
 }

@@ -237,6 +237,7 @@ export const AUDIT_AREA_KEY: Readonly<Record<string, string>> = {
 	refused_range: 'audit.area_refused_range',
 	report: 'audit.area_report',
 	report_schedule: 'audit.area_report_schedule',
+	call_records: 'audit.area_call_records',
 	ring_group: 'audit.area_ring_group',
 	recording: 'audit.area_recording',
 	recording_rule: 'audit.area_recording_rule',

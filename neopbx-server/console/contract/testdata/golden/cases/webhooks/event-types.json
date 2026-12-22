@@ -570,6 +570,7 @@
          "from_number": "+493023125017",
          "help_line": false,
          "id": "<id>",
+         "inbound_rule_id": "",
          "kind": "voice",
          "legs": [
           {

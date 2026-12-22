@@ -57,7 +57,7 @@ func init() {
 			return err
 		}
 		// The box goes with the account's row, and its messages with it
-		if err := dropCopies(ctx, tx, `m.box_id = ?`, boxID); err != nil {
+		if err := dropCopies(ctx, tx, `x.box_id = ?`, boxID); err != nil {
 			return err
 		}
 		if extension != nil {

@@ -34,6 +34,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/serversettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/incoming"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -208,6 +209,9 @@ const (
 	// AttentionVoicemailArchiveFailed: the last run of the voicemail
 	// archive did not copy everything.
 	AttentionVoicemailArchiveFailed = "voicemail_archive_failed"
+	// AttentionFaxArchiveFailed: the last run of the fax archive did not
+	// copy everything.
+	AttentionFaxArchiveFailed = "fax_archive_failed"
 	// AttentionVoicemailPINs: mailboxes that are locked now and were locked
 	// several times without the right PIN in between, so somebody keeps
 	// trying PINs.
@@ -217,6 +221,10 @@ const (
 	// fetch (provisioning.ReasonIdentity), so they keep working with old
 	// settings (#1433). Details: name (one phone) and names.
 	AttentionPhoneRefused = "phone_identity_changed"
+	// AttentionCallRecords: the call record output gave records up (count,
+	// they can be sent again) or its target has taken none for a while
+	// (#536). Details waiting, dropped and error, the reason (cdr.Err...).
+	AttentionCallRecords = "call_records_not_written"
 )
 
 // Setup step keys.
@@ -383,6 +391,19 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 
 	// 1. Server-level checks (server.config)
 	if g.Has("server.config") {
+		if h.d.CallRecords != nil {
+			st, err := h.d.CallRecords.Status(ctx)
+			if err != nil {
+				routeutil.Internal(w, r, "home call records", err)
+				return
+			}
+			if st.Failing(now) {
+				attention = append(attention, AttentionItem{
+					Kind: AttentionCallRecords, Severity: SeverityWarning, Count: max(st.Dropped, 1), Href: "/admin/settings/logs#call-records",
+					Details: map[string]string{"waiting": strconv.Itoa(st.Waiting), "dropped": strconv.Itoa(st.Dropped), "error": st.LastError},
+				})
+			}
+		}
 		if h.d.PBX == nil {
 			attention = append(attention, AttentionItem{
 				Kind: AttentionPhoneEngineOff, Severity: SeverityWarning, Count: 1,
@@ -841,6 +862,18 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			}
 			attention = append(attention, item)
 		}
+		// The fax archive likewise
+		if st, err = fax.ReadArchiveStatus(ctx, h.d.Store, now); err != nil {
+			routeutil.Internal(w, r, "home fax archive", err)
+			return
+		}
+		if st.Failed {
+			item := AttentionItem{Kind: AttentionFaxArchiveFailed, Severity: SeverityWarning, Count: st.Waiting, Href: "/admin/settings/mail#fax-archive"}
+			if g.HasSystem("backup.view") {
+				item.Details = map[string]string{"error": st.LastError}
+			}
+			attention = append(attention, item)
+		}
 	}
 
 	// 8. Live calls figure (call.view)
@@ -923,7 +956,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5

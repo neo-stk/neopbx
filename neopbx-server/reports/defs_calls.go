@@ -87,9 +87,15 @@ func (q *query) callWhere(dept string) string {
 	if q.p.Trunk != 0 {
 		w = append(w, "c.trunk_id = "+idText(q.p.Trunk))
 	}
+	if q.p.InboundRule != 0 {
+		w = append(w, "c.inbound_rule_id = "+idText(q.p.InboundRule))
+	}
 	if q.p.Extension != 0 && dept != "-" {
 		e := idText(q.p.Extension)
 		w = append(w, "(c.from_extension_id = "+e+" OR c.to_extension_id = "+e+" OR c.answered_extension_id = "+e+")")
+	}
+	if q.p.Tag != "" {
+		w = append(w, "EXISTS (SELECT 1 FROM call_segments tg WHERE tg.call_id = c.id AND tg.kind = 'tag' AND LOWER(tg.detail) = LOWER("+q.free(q.p.Tag)+"))")
 	}
 	switch q.p.Outcome {
 	case "answered":
@@ -223,7 +229,7 @@ func init() {
 	var byDir, ringTalk *Definition
 	byDir = &Definition{
 		ID: "calls_by_direction", Group: "calls",
-		Params:  []Param{ParamDepartment, ParamExtension, ParamTrunk},
+		Params:  []Param{ParamDepartment, ParamExtension, ParamTrunk, ParamTag},
 		Columns: cols([]Column{keyCol("direction", TypeWord)}, callColumns()),
 		rows: func(q *query) ([]Row, int, error) {
 			rows, err := q.readRows(callsWith(`c.direction`, q.callWhere("")) +
@@ -237,7 +243,7 @@ func init() {
 
 	register(&Definition{
 		ID: "calls_by_department", Group: "calls",
-		Params:  []Param{ParamDepartment, ParamDirection, ParamTrunk},
+		Params:  []Param{ParamDepartment, ParamDirection, ParamTrunk, ParamTag},
 		Columns: cols([]Column{keyCol("department_id", TypeText), keyCol("department", TypeText)}, directionColumns(), callColumns()),
 		rows: func(q *query) ([]Row, int, error) {
 			rows, err := q.readRows(callsWith(`c.department_id, c.direction`, q.callWhere("")) + `SELECT ` + q.text("c.department_id") + ` AS department_id, COALESCE(MAX(d.name), '') AS department, ` +
@@ -249,7 +255,7 @@ func init() {
 
 	register(&Definition{
 		ID: "calls_by_extension", Group: "calls",
-		Params: []Param{ParamDepartment, ParamExtension, ParamDirection},
+		Params: []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTag},
 		Columns: []Column{
 			keyCol("extension_id", TypeText), keyCol("extension", TypeText), keyCol("name", TypeText), keyCol("department", TypeText),
 			sumCol("received", TypeCount), sumCol("answered", TypeCount),
@@ -290,7 +296,7 @@ func init() {
 	var byHour, byWeekday, byPeriod *Definition
 	byHour = &Definition{
 		ID: "calls_by_hour", Group: "calls",
-		Params:  []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTrunk},
+		Params:  []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTrunk, ParamTag},
 		Columns: cols([]Column{keyCol("hour", TypeHour)}, directionColumns(), callColumns()),
 		sort:    byNumber("hour"),
 		rows: func(q *query) ([]Row, int, error) {
@@ -303,7 +309,7 @@ func init() {
 
 	byWeekday = &Definition{
 		ID: "calls_by_weekday", Group: "calls",
-		Params:  []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTrunk},
+		Params:  []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTrunk, ParamTag},
 		Columns: cols([]Column{keyCol("weekday", TypeWeekday)}, directionColumns(), callColumns()),
 		sort:    byNumber("weekday"),
 		rows: func(q *query) ([]Row, int, error) {
@@ -319,7 +325,7 @@ func init() {
 
 	byPeriod = &Definition{
 		ID: "calls_by_period", Group: "calls",
-		Params:  []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTrunk},
+		Params:  []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTrunk, ParamTag},
 		GroupBy: []string{"day", "week", "month", "hour"},
 		Columns: cols([]Column{keyCol("period", TypePeriod)}, directionColumns(), callColumns()),
 		sort:    byText("period"),
@@ -333,7 +339,7 @@ func init() {
 
 	ringTalk = &Definition{
 		ID: "ring_and_talk_times", Group: "calls",
-		Params: []Param{ParamDepartment, ParamExtension, ParamTrunk},
+		Params: []Param{ParamDepartment, ParamExtension, ParamTrunk, ParamTag},
 		Columns: []Column{
 			keyCol("direction", TypeWord), sumCol("answered", TypeCount),
 			hiddenSum("ring_ms_sum"),
@@ -355,7 +361,7 @@ func init() {
 
 	register(&Definition{
 		ID: "abandoned_calls", Group: "calls", List: true,
-		Params: []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTrunk},
+		Params: []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTrunk, ParamTag},
 		Columns: []Column{
 			keyCol("call_id", TypeText), keyCol("started_at", TypeTime), keyCol("direction", TypeWord),
 			keyCol("from_number", TypeNumber), keyCol("from_name", TypeText), keyCol("to_number", TypeNumber),
@@ -363,7 +369,7 @@ func init() {
 		},
 		rows: func(q *query) ([]Row, int, error) {
 			return q.listPage("", `c.id AS call_id, c.started_at AS started_at, c.direction AS direction, c.from_number AS from_number,
-				c.from_name AS from_name, c.to_number AS to_number, c.to_name AS to_name, COALESCE(d.name, '') AS department,
+				c.from_name AS from_name, `+calledNumber("c")+` AS to_number, c.to_name AS to_name, COALESCE(d.name, '') AS department,
 				c.ring_ms AS wait_ms`, ` FROM calls c LEFT JOIN departments d ON d.id = c.department_id WHERE `+q.callWhere("")+" AND "+condAbandoned,
 				`c.started_at DESC, c.id`, "wait_ms=c.ring_ms")
 		},
@@ -372,7 +378,7 @@ func init() {
 	var activity *Definition
 	activity = &Definition{
 		ID: "user_activity", Group: "calls",
-		Params:  []Param{ParamDepartment, ParamExtension, ParamDirection},
+		Params:  []Param{ParamDepartment, ParamExtension, ParamDirection, ParamTag},
 		GroupBy: []string{"day", "week", "month"},
 		Columns: []Column{
 			keyCol("period", TypePeriod), keyCol("extension_id", TypeText), keyCol("extension", TypeText), keyCol("name", TypeText),

@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -506,4 +507,39 @@ func keysOf(m map[string][]byte) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// Delete takes what a copy that was cut off left along with the file.
+func TestDeleteTakesWhatACutOffCopyLeft(t *testing.T) {
+	srv := startSFTP(t)
+	dir := t.TempDir()
+	host, port, _ := net.SplitHostPort(srv.addr)
+	names := regexp.MustCompile(`^x\.pdf$`)
+	for _, c := range []struct {
+		set    Settings
+		folder string
+	}{
+		{Settings{Kind: KindFolder, Path: dir}, filepath.Join(dir, "fax")},
+		{Settings{Kind: KindSFTP, Host: host, Port: mustAtoi(t, port), User: "backup", Password: "secret",
+			HostKey: string(ssh.MarshalAuthorizedKey(srv.hostKey))}, filepath.Join(srv.root, "fax")},
+	} {
+		tgt, err := OpenFiles(t.Context(), c.set, Options{AllowLoopback: true}, "fax", names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tgt.Close()
+		left := filepath.Join(c.folder, ".x.pdf.partial")
+		if err := os.MkdirAll(c.folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(left, []byte("half"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := tgt.Delete(t.Context(), "x.pdf"); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: %v", c.set.Kind, err)
+		}
+		if _, err := os.Stat(left); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: the half copy stays: %v", c.set.Kind, err)
+		}
+	}
 }

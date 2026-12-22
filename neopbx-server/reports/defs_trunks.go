@@ -16,7 +16,7 @@ const billedMinutes = "CASE WHEN c.talk_ms > 0 THEN (c.talk_ms + 59999) / 60000 
 func init() {
 	register(&Definition{
 		ID: "calls_by_trunk", Group: "trunks",
-		Params: []Param{ParamDepartment, ParamTrunk},
+		Params: []Param{ParamDepartment, ParamTrunk, ParamTag},
 		Columns: []Column{
 			keyCol("trunk_id", TypeText), keyCol("trunk", TypeText),
 			sumCol("inbound", TypeCount), sumCol("inbound_answered", TypeCount),
@@ -41,18 +41,30 @@ func init() {
 
 	register(&Definition{
 		ID: "calls_by_did", Group: "trunks",
-		Params: []Param{ParamDepartment, ParamTrunk},
-		Columns: cols([]Column{keyCol("did", TypeNumber), keyCol("did_name", TypeText), keyCol("trunk", TypeText), keyCol("department", TypeText)},
+		Params:  []Param{ParamDepartment, ParamTrunk, ParamInboundRule, ParamTag},
+		GroupBy: []string{"number", "rule"},
+		Columns: cols([]Column{keyCol("did", TypeNumber), keyCol("did_name", TypeText),
+			{Key: "rule_id", Type: TypeText, Groups: []string{"rule"}}, {Key: "rule", Type: TypeText, Groups: []string{"rule"}},
+			keyCol("trunk", TypeText), keyCol("department", TypeText)},
 			withoutKeys(callColumns(), "failed")),
 		rows: func(q *query) ([]Row, int, error) {
-			rows, err := q.readRows(callsWith(`c.did, c.trunk_id, c.department_id`, q.callWhere("")+` AND c.direction = 'inbound' AND c.did <> ''`) +
-				`SELECT c.did AS did, COALESCE(MAX(n.name), '') AS did_name, COALESCE(MAX(t.name), '') AS trunk,
+			rule, extra, groupBy := "", "", ""
+			if q.p.GroupBy == "rule" {
+				// A rule that is gone, or that now belongs to a department the
+				// reader does not reach, shows by its id
+				rule, extra, groupBy = `c.inbound_rule_id AS rule_id, CASE WHEN c.inbound_rule_id = '' THEN ''
+					ELSE COALESCE((SELECT CASE WHEN r.name = '' THEN r.caller_pattern ELSE r.name END FROM inbound_rules r
+						WHERE `+q.text("r.id")+` = c.inbound_rule_id AND `+q.inScope("r.department_id")+`), '#' || c.inbound_rule_id) END AS rule, `,
+					`, c.inbound_rule_id`, `, c.inbound_rule_id`
+			}
+			rows, err := q.readRows(callsWith(`c.did, c.trunk_id, c.department_id`+extra, q.callWhere("")+` AND c.direction = 'inbound' AND c.did <> ''`) +
+				`SELECT c.did AS did, COALESCE(MAX(n.name), '') AS did_name, ` + rule + `COALESCE(MAX(t.name), '') AS trunk,
 				COALESCE(MAX(d.name), '') AS department, ` + q.callMeasures() + `
 				FROM c LEFT JOIN dids n ON n.number = c.did LEFT JOIN trunks t ON ` + q.text("t.id") + ` = c.trunk_id
-				LEFT JOIN departments d ON d.id = c.department_id GROUP BY c.did`)
+				LEFT JOIN departments d ON d.id = c.department_id GROUP BY c.did` + groupBy)
 			return rows, len(rows), err
 		},
-		sort: byText("did"),
+		sort: byText("did", "rule"),
 	})
 
 	register(&Definition{
@@ -81,7 +93,7 @@ func init() {
 	var minutes *Definition
 	minutes = &Definition{
 		ID: "call_minutes_by_destination", Group: "calls",
-		Params:  []Param{ParamDepartment, ParamExtension, ParamTrunk},
+		Params:  []Param{ParamDepartment, ParamExtension, ParamTrunk, ParamTag},
 		GroupBy: []string{"class", "extension", "department"},
 		Columns: []Column{
 			keyCol("class", TypeWord), keyCol("extension", TypeText), keyCol("name", TypeText), keyCol("department", TypeText),
@@ -197,6 +209,9 @@ func init() {
 			i, n := 0, int64(0)
 			for b, label := range labels {
 				start, end := labelStart(label, q.p), q.p.To()
+				if start.Before(q.p.From()) {
+					start = q.p.From()
+				}
 				if b+1 < len(labels) {
 					end = labelStart(labels[b+1], q.p)
 				}
