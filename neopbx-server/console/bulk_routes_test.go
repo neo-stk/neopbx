@@ -486,3 +486,79 @@ func TestBulkDisableTakesAnAccountFromTheDirectoryCheck(t *testing.T) {
 		}
 	})
 }
+
+// Several extensions moved to another company leave what they held of the
+// old one there, as one that moves alone does (#512, #766).
+func TestBulkMoveToAnotherCompanyLeavesTheOldOne(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		w := newLinkedCompanies(t, newServer(t, db, nil), db)
+		count := func(query string, args ...any) int {
+			t.Helper()
+			var n int
+			if err := db.QueryRow(t.Context(), query, args...).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		held := `SELECT (SELECT COUNT(*) FROM voicemail_box_members WHERE extension_id IN (?, ?)) + (SELECT COUNT(*) FROM queue_agents WHERE extension_id IN (?, ?))`
+		if n := count(held, w.anaExt, w.beaExt, w.anaExt, w.beaExt); n != 3 {
+			t.Fatalf("memberships before the move: %d", n)
+		}
+		w.owner.do("POST", "/api/extensions/bulk/update", map[string]any{"ids": []string{w.anaExt, w.beaExt}, "department_id": w.b}).want(t, 200, "move")
+		if n := count(held, w.anaExt, w.beaExt, w.anaExt, w.beaExt); n != 0 {
+			t.Errorf("%d memberships of the old company are left", n)
+		}
+		if n := count(`SELECT COUNT(*) FROM extensions WHERE id IN (?, ?) AND department_id = ? AND account_id IS NULL`, w.anaExt, w.beaExt, w.b); n != 2 {
+			t.Errorf("%d extensions moved without their people", n)
+		}
+		if n := count(`SELECT COUNT(*) FROM audit_log WHERE action = 'extension.left_company' AND department_id = ?`, w.a); n != 2 {
+			t.Errorf("%d entries in the old company's log", n)
+		}
+	})
+}
+
+// A bulk change neither touches an account with a system role nor gives
+// one, and nobody disables themselves with it.
+func TestBulkAccountChangeLeavesSystemRolesAlone(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		w := newBulkWorld(t, db, false)
+		ana, root := w.addUser(w.owner, "ana", w.sales, "user"), w.addUser(w.owner, "root", w.sales, "user")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET system_role = 'owner' WHERE id = ?`, root); err != nil {
+			t.Fatal(err)
+		}
+		var self string
+		if err := db.QueryRow(t.Context(), `SELECT CAST(id AS TEXT) FROM accounts WHERE username = 'olivia'`).Scan(&self); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			what, id, code string
+			body           map[string]any
+		}{
+			{"disable an owner", root, "bulk_system_role", map[string]any{"enabled": false}},
+			{"an owner's role", root, "bulk_system_role", map[string]any{"department_id": w.sales, "role": "receptionist"}},
+			{"disable themselves", self, "permission_denied", map[string]any{"enabled": false}},
+			{"give owner", ana, "role_invalid", map[string]any{"department_id": w.sales, "role": "owner"}},
+			{"give system admin", ana, "role_invalid", map[string]any{"department_id": w.sales, "role": "system_admin"}},
+		} {
+			c.body["ids"] = []string{ana, c.id}
+			if r := w.owner.do("POST", "/api/users/bulk/update", c.body); r.code() != c.code {
+				t.Errorf("%s: %d %s", c.what, r.status, r.raw)
+			}
+		}
+		if n := w.count(`SELECT COUNT(*) FROM accounts WHERE status = 'disabled'`) + w.count(`SELECT COUNT(*) FROM memberships WHERE role = 'receptionist'`); n != 0 {
+			t.Errorf("refused requests changed %d records", n)
+		}
+	})
+}
+
+// An address another account has as a confirmed one is not confirmed for an
+// imported account either, also when the other one is an earlier row.
+func TestAccountImportConfirmsAnAddressOnce(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		w := newBulkWorld(t, db, false)
+		w.owner.importCSV("/api/users/import?send_mail=false", "Username,Email\nu1,ana@fernhill.example\nu2,ANA@fernhill.example\n").want(t, 201, "import")
+		if n := w.count(`SELECT COUNT(*) FROM accounts WHERE lower(email) = 'ana@fernhill.example' AND email_confirmed = 1`); n != 1 {
+			t.Errorf("%d accounts have the address confirmed", n)
+		}
+	})
+}
