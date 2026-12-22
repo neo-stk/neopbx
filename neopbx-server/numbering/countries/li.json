@@ -13,7 +13,7 @@
   "not_public_prefixes": ["0"],
   "mobile_prefixes": ["6", "7"],
   "emergency": {
-    "numbers": ["112", "117", "118", "143", "144", "145", "147"],
+    "numbers": ["112", "117", "118", "143", "144", "145", "147", "1414"],
     "dialled_prefixes": ["0"],
     "basis": {
       "112": "LGBl. 2025 Nr. 54, art. 25 (2) a: European emergency number",
@@ -22,7 +22,8 @@
       "143": "LGBl. 2025 Nr. 54, art. 25 (2) d: Dargebotene Hand",
       "144": "LGBl. 2025 Nr. 54, art. 25 (2) e: ambulance",
       "145": "LGBl. 2025 Nr. 54, art. 25 (2) f: toxicological institute",
-      "147": "LGBl. 2025 Nr. 54, art. 25 (2) g: help for children and young people"
+      "147": "LGBl. 2025 Nr. 54, art. 25 (2) g: help for children and young people",
+      "1414": "Landespolizei, rescue organisations: Rega, air rescue"
     }
   },
   "help_lines": [
@@ -41,6 +42,9 @@
     {"prefix": "+423900", "note": "Value-added services for business and marketing (900)"},
     {"prefix": "+423901", "note": "Value-added services for entertainment, games and response (901)"},
     {"prefix": "+423906", "note": "Value-added services for adult entertainment (906)"},
+    {"prefix": "+41900", "note": "Swiss value-added services (0900), dialled here like a number in Switzerland"},
+    {"prefix": "+41901", "note": "Swiss value-added services for entertainment, games and response (0901), dialled here like a number in Switzerland"},
+    {"prefix": "+41906", "note": "Swiss value-added services for adult entertainment (0906), dialled here like a number in Switzerland"},
     {"prefix": "+881", "note": "Global mobile satellite systems"},
     {"prefix": "+882", "note": "International networks"}
   ],
@@ -49,8 +53,10 @@
   ],
   "sources": [
     {"url": "https://www.gesetze.li/chrono/pdf/2025054000", "read_date": "2026-12-22"},
+    {"url": "https://www.gesetze.li/konso/pdf/2025054000", "read_date": "2026-12-22"},
     {"url": "https://www.gesetze.li/konso/pdf/2007069000", "read_date": "2026-12-22"},
     {"url": "https://www.landespolizei.li/ueber-uns/kontakt", "read_date": "2026-12-22"},
+    {"url": "https://www.landespolizei.li/adressen/rettungsorganisationen", "read_date": "2026-12-22"},
     {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
   ]
 }

@@ -79,6 +79,7 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 			"+44999":       "999",
 			"0044(0)112":   "112",
 			"141999":       "999",
+			"18000":        "18000",
 			"#31#+44999":   "999",
 			"141+44(0)112": "112",
 		}, []string{"9990", "99", "911", "110", "+353999"}},

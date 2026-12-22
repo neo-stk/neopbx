@@ -9,11 +9,12 @@
   "national_number_max_digits": 10,
   "mobile_prefixes": ["71", "72", "73", "74", "75", "77", "78", "79"],
   "emergency": {
-    "numbers": ["999", "112"],
+    "numbers": ["999", "112", "18000"],
     "dialled_prefixes": ["0"],
     "basis": {
       "999": "GOV.UK, 999 and 112: the UK's national emergency numbers",
-      "112": "GOV.UK, 999 and 112: the UK's national emergency numbers (the pan-European equivalent of 999)"
+      "112": "GOV.UK, 999 and 112: the UK's national emergency numbers (the pan-European equivalent of 999)",
+      "18000": "BT price list, section 2 part 23, Relay UK: the text relay's access code for the emergency services; RNID, Relay UK"
     }
   },
   "help_lines": [
@@ -49,6 +50,8 @@
     {"url": "https://www.nhs.uk/nhs-services/mental-health-services/where-to-get-urgent-help-for-mental-health/", "read_date": "2026-12-22"},
     {"url": "https://www.itu.int/dms_pub/itu-t/oth/02/02/T02020000DD0004PDFE.pdf", "read_date": "2026-12-22"},
     {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"},
-    {"url": "https://www.bt.com/help/home-phone/calling-features-and-security/how-do-i-withhold-my-telephone-number-", "read_date": "2026-12-22"}
+    {"url": "https://www.bt.com/help/home-phone/calling-features-and-security/how-do-i-withhold-my-telephone-number-", "read_date": "2026-12-22"},
+    {"url": "https://www.bt.com/pricing/current/Call_Charges_boo/2-1408_d0e5.htm", "read_date": "2026-12-22"},
+    {"url": "https://rnid.org.uk/information-and-support/technology-and-products/relay-uk/", "read_date": "2026-12-22"}
   ]
 }

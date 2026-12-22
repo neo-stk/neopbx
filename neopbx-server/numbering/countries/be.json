@@ -42,6 +42,7 @@
     {"number": "116117", "note": "On-call medical service for non-urgent care (royal decree of 27 April 2007, art. 60: harmonised European services)"},
     {"number": "116123", "note": "Emotional support helpline (royal decree of 27 April 2007, art. 60: harmonised European services)"},
     {"number": "116000", "note": "Missing and sexually abused children (BIPT, access to emergency services, remote assistance). Not on the emergency list: behind an outside-line 0 its international form 0032 116000 is also the Antwerp number 03 211 60 00"},
+    {"number": "1733", "note": "Doctor on duty (Brussels-Capital Region, emergency numbers)"},
     {"number": "070245245", "note": "Poison centre (BIPT, access to emergency services, remote assistance)"},
     {"number": "080032123", "note": "Suicide prevention (BIPT, access to emergency services, remote assistance)"},
     {"number": "026499555", "note": "Suicide prevention (BIPT, access to emergency services, remote assistance)"},
@@ -49,7 +50,8 @@
     {"number": "080098100", "note": "SOS Viol (BIPT, access to emergency services, remote assistance)"}
   ],
   "short_numbers": [
-    {"prefix": "105", "digits": 3, "note": "Belgian Red Cross (105)"}
+    {"prefix": "105", "digits": 3, "note": "Belgian Red Cross (105)"},
+    {"prefix": "1722", "digits": 4, "note": "Fire brigade, storm damage and flooding that is not urgent (1722)"}
   ],
   "anonymous_prefixes": [],
   "refused_by_default": [
@@ -66,6 +68,7 @@
   "sources": [
     {"url": "https://etaamb.openjustice.be/fr/arrete-royal-du-27-avril-2007_n2007011252.html", "read_date": "2026-12-22"},
     {"url": "https://www.bipt.be/sectors/telecommunications/security/access-to-emergency-services", "read_date": "2026-12-22"},
+    {"url": "https://be.brussels/en/security-prevention/emergency/emergency-numbers", "read_date": "2026-12-22"},
     {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
   ]
 }

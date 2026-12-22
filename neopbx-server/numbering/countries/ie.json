@@ -15,16 +15,17 @@
     "numbers": ["112", "999"],
     "dialled_prefixes": ["0"],
     "basis": {
-      "112": "ComReg 15/136R3, Appendix 9: emergency services",
-      "999": "ComReg 15/136R3, Appendix 9: emergency services"
+      "112": "ComReg 15/136R4, Appendix 9: emergency services",
+      "999": "ComReg 15/136R4, Appendix 9: emergency services"
     }
   },
   "help_lines": [
-    {"number": "116000", "note": "Hotline for missing children (ComReg 15/136R3, Appendix 9, harmonised codes of social value)"},
-    {"number": "116006", "note": "Helpline for victims of crime (ComReg 15/136R3, Appendix 9, harmonised codes of social value)"},
-    {"number": "116111", "note": "Helpline for children (ComReg 15/136R3, Appendix 9, harmonised codes of social value)"},
-    {"number": "116117", "note": "On-call medical service for non-urgent care (ComReg 15/136R3, Appendix 9, harmonised codes of social value)"},
-    {"number": "116123", "note": "Emotional support helpline (ComReg 15/136R3, Appendix 9, harmonised codes of social value)"}
+    {"number": "116000", "note": "Hotline for missing children (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
+    {"number": "116006", "note": "Helpline for victims of crime (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
+    {"number": "116111", "note": "Helpline for children (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"},
+    {"number": "116123", "note": "Emotional support helpline (ComReg 15/136R4, Appendix 9, harmonised codes of social value)"}
   ],
   "short_numbers": [
     {"prefix": "1800", "digits": 10, "note": "Freephone, dialled whole without a 0 (1800 and six digits)"}
@@ -38,7 +39,7 @@
     {"prefix": "+353818", "class": "national", "note": "Standard rate numbers (0818)"}
   ],
   "sources": [
-    {"url": "https://www.comreg.ie/media/2021/07/ComReg-15136R3.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.comreg.ie/media/2024/04/ComReg-15136R4.pdf", "read_date": "2026-12-22"},
     {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
   ]
 }

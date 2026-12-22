@@ -122,12 +122,12 @@ shows first.
 | Belgium | 112, 100, 101, 102, 103, 104, 106, 107, 108, 110, 1813, 1712 | Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services |
 | Czechia | 112, 150, 155, 156, 158 | Decree 117/2007 Sb., annex 1, 4.1 and 4.5 |
 | Denmark | 112 | BEK nr 1883 of 7 December 2020, § 13 |
-| Ireland | 112, 999 | ComReg 15/136R3, Appendix 9 |
-| Liechtenstein | 112, 117, 118, 143, 144, 145, 147 | LGBl. 2025 Nr. 54, art. 25 |
+| Ireland | 112, 999 | ComReg 15/136R4, Appendix 9 |
+| Liechtenstein | 112, 117, 118, 143, 144, 145, 147, 1414 | LGBl. 2025 Nr. 54, art. 25; Landespolizei, rescue organisations (1414, air rescue) |
 | Netherlands | 112 | Nummerplan telefoon- en ISDN-diensten, bijlage 1 |
 | Poland | 112, 984, 985, 986, 987, 991, 992, 993, 994, 995, 996, 997, 998, 999 | Dz.U. 2024 poz. 1862, annex § 9 |
 | Spain | 112, 061, 062, 080, 085, 088, 091, 092, 1006 | Resolution BOE-A-2008-19663; Real Decreto 2296/2004 (112) |
-| United Kingdom | 999, 112 | GOV.UK, 999 and 112 |
+| United Kingdom | 999, 112, 18000 | GOV.UK, 999 and 112; BT price list, Relay UK (18000, the text relay) |
 | United States | 911, 988 | 47 CFR 9.16 (911) and 52.200 (988) |
 
 Each plan names the article behind each of its numbers (`emergency.basis`); the loader refuses a
@@ -177,9 +177,10 @@ What is special in the other countries:
   them; the four-digit directory numbers (12xx, 13xx, 14xx) are no numbers here.
 - **Poland**: 984 to 987 and 991 to 999 are emergency numbers, gas, power, heating and water included.
 - **Netherlands**: the hiding code `*31*` of some landlines is not read, because `*31` is a dial code of
-  NeoPBX; use `#31#`.
+  NeoPBX; use `#31#`. The refused range 0900 also holds the police's number for no
+  emergency, 0900-8844.
 - **Liechtenstein**: 0 and a Swiss number without its own 0 reaches Switzerland (`044 251 66 66`), as on
-  a line there.
+  a line there. Swiss 0900, 0901 and 0906 numbers are refused on a new server like the country's own.
 - **United States**: `011` is the international prefix, and a number of ten digits goes out with or
   without the 1. 911 and 988 are also read after a 9 (`9911`). 988 takes the emergency route, because
   every call to it must be transmitted, and its number is hidden like a help line's. A new server

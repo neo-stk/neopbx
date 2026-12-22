@@ -29,7 +29,25 @@
     {"number": "116123", "note": "Emotional support helpline (Decree 117/2007 Sb., annex 1, 4.1: harmonised European numbers)"}
   ],
   "short_numbers": [
-    {"prefix": "118", "digits": 4, "note": "Directory enquiries (1180 to 1189)"}
+    {"prefix": "118", "digits": 4, "note": "Directory enquiries (1180 to 1189)"},
+    {"prefix": "120", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1200 to 1239)"},
+    {"prefix": "121", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1200 to 1239)"},
+    {"prefix": "122", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1200 to 1239)"},
+    {"prefix": "123", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1200 to 1239)"},
+    {"prefix": "124", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "1240", "digits": 4, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (1240)"},
+    {"prefix": "125", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "126", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "127", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "128", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "129", "digits": 5, "note": "Services for health, social care and utility emergencies, such as the gas emergency line 1239 (12410 to 12999)"},
+    {"prefix": "140", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "141", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "142", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "143", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "144", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "14500", "digits": 5, "note": "Services for health, social care, assistance and utility emergencies (14000 to 14500)"},
+    {"prefix": "199", "digits": 3, "note": "Anti-corruption line (199)"}
   ],
   "anonymous_prefixes": [],
   "refused_by_default": [
@@ -55,6 +73,7 @@
   ],
   "sources": [
     {"url": "https://www.zakonyprolidi.cz/cs/2007-117", "read_date": "2026-12-22"},
-    {"url": "https://www.itu.int/dms_pub/itu-t/oth/02/02/T02020000350002PDFE.pdf", "read_date": "2026-12-22"}
+    {"url": "https://www.itu.int/dms_pub/itu-t/oth/02/02/T02020000350002PDFE.pdf", "read_date": "2026-12-22"},
+    {"url": "https://www.ppdistribuce.cz/sluzby/pohotovostni-linka-1239", "read_date": "2026-12-22"}
   ]
 }

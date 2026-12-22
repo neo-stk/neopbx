@@ -8,7 +8,7 @@
   "national_number_min_digits": 9,
   "national_number_max_digits": 9,
   "not_public_prefixes": ["0"],
-  "mobile_prefixes": ["6"],
+  "mobile_prefixes": ["6", "71", "72", "73", "74"],
   "emergency": {
     "numbers": ["112", "061", "062", "080", "085", "088", "091", "092", "1006"],
     "dialled_prefixes": ["0"],
@@ -26,7 +26,9 @@
   },
   "help_lines": [
     {"number": "016", "note": "Violence against women (Ministry for Digital Transformation, short numbers of social interest)"},
+    {"number": "017", "note": "Cybersecurity help line, also for minors and families (resolution of 4 October 2019; Ministry for Digital Transformation, numbers of social interest)"},
     {"number": "024", "note": "Suicide prevention (Ministry of Health)"},
+    {"number": "028", "note": "Victims of violence and discrimination against LGTBI people (resolution of 6 July 2022, BOE-A-2022-12369)"},
     {"number": "116000", "note": "Hotline for missing children (harmonised European services of social value, Decision 2007/116/EC)"},
     {"number": "116006", "note": "Helpline for victims of crime (harmonised European services of social value, Decision 2007/116/EC)"},
     {"number": "116016", "note": "Helpline for victims of violence against women (harmonised European services of social value, Decision 2007/116/EC)"},
@@ -36,7 +38,9 @@
   ],
   "short_numbers": [
     {"prefix": "010", "digits": 3, "note": "Municipal information (010)"},
+    {"prefix": "011", "digits": 3, "note": "Traffic information and roadside help (011)"},
     {"prefix": "012", "digits": 3, "note": "Regional information (012)"},
+    {"prefix": "060", "digits": 3, "note": "Information of the central government (060)"},
     {"prefix": "118", "digits": 5, "note": "Directory enquiries (118xx)"}
   ],
   "anonymous_prefixes": ["067"],
@@ -63,6 +67,10 @@
     {"url": "https://conectemos.digital.gob.es/es/conectemos/Servicios/numeracion/numeros-cortos", "read_date": "2026-12-22"},
     {"url": "https://www.sanidad.gob.es/linea024/home.htm", "read_date": "2026-12-22"},
     {"url": "https://www.movistar.es/mas-servicios/servicios-de-fijo", "read_date": "2026-12-22"},
+    {"url": "https://noticias.juridicas.com/base_datos/Admin/res120310-itc.html", "read_date": "2026-12-22"},
+    {"url": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2022-12369", "read_date": "2026-12-22"},
+    {"url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2011-19632", "read_date": "2026-12-22"},
+    {"url": "https://digital.gob.es/telecomunicaciones-infraestructuras-digitales/servicios/numeracion/normativa-aplicable/social", "read_date": "2026-12-22"},
     {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
   ]
 }
