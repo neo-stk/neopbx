@@ -788,6 +788,10 @@ type CallerBlocks struct {
 	CountryCode         string
 	NationalPrefix      string
 	InternationalPrefix string
+	// NationalWithoutPrefix is how many digits a whole national number
+	// has where the national prefix may be left out (North America's ten,
+	// numbering.Plan.NationalPrefixOptional), 0 where it may not.
+	NationalWithoutPrefix int
 	// TrunksWithoutPlus are the trunks whose provider sends E.164 numbers
 	// without the plus (numbering.FormatE164NoPlus).
 	TrunksWithoutPlus []string

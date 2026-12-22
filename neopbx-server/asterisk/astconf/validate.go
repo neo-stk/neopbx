@@ -457,6 +457,9 @@ func Validate(cfg Config) error {
 		if !reBlockPrefix.MatchString(bl.NationalPrefix) {
 			c.add("inbound_fallback.blocks.national_prefix", "%q must be up to 4 digits", bl.NationalPrefix)
 		}
+		if bl.NationalWithoutPrefix < 0 || bl.NationalWithoutPrefix > 15 {
+			c.add("inbound_fallback.blocks.national_without_prefix", "must be 0 to 15 digits")
+		}
 	}
 	for i, id := range bl.TrunksWithoutPlus {
 		if !slices.ContainsFunc(cfg.Trunks, func(t Trunk) bool { return t.ID == id }) {

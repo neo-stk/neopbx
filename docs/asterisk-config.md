@@ -359,7 +359,8 @@ where the dialplan sends it.
   call: the number at the start of it, up to the first byte that is neither a digit, a separator nor
   a plus with only separators before it, without its separators. A caller without a digit is
   anonymous. One with digits is read into E.164 with the server's number plan: with a plus, with the
-  international or the national prefix, as dialled where the plan has no national prefix, and
+  international or the national prefix, as dialled where the plan has no national prefix, as a whole
+  national number where the prefix may be left out (ten digits in the United States, #2673), and
   without the plus on a trunk whose provider leaves it out (`TrunksWithoutPlus`). A caller with
   digits the failsafe cannot read so is never anonymous: it rings. Each block is a `REGEX` on the
   E.164 number in the forms that can match one (`numbering.Plan.E164Patterns`), in steps of the

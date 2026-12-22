@@ -884,7 +884,7 @@ func TestTheInboundFailsafeGetsTheServersInboundBlocks(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("patterns %q, want %q", bl.Patterns, want)
 		}
-		if bl.CountryCode != "49" || bl.NationalPrefix != "0" || bl.InternationalPrefix != "00" {
+		if bl.CountryCode != "49" || bl.NationalPrefix != "0" || bl.InternationalPrefix != "00" || bl.NationalWithoutPrefix != 0 {
 			t.Errorf("plan %+v", bl)
 		}
 		if !slices.Equal(bl.TrunksWithoutPlus, []string{idText(noPlus)}) {
