@@ -1068,6 +1068,10 @@ func WithoutSeparators(s string) string {
 	return DropSeparators(s)
 }
 
+// areaCodeDigits is how long an area code is where the national prefix may
+// be left out: North America.
+const areaCodeDigits = 3
+
 // PatternE164 writes the number part of a pattern in E.164, so a pattern
 // written in national or international form matches the E.164 numbers
 // calls carry: "030 23125100" and "0049 30 23125100" give "+493023125100",
@@ -1076,7 +1080,9 @@ func WithoutSeparators(s string) string {
 // where 0 is the national prefix), and a number the plan cannot read come
 // back unchanged. Where the plan has no national prefix (Italy,
 // Luxembourg) a leading 0 is part of the number: "0*" gives "+390*". Where
-// the national prefix may be left out (North America) "312*" gives "+1312*".
+// the national prefix may be left out (North America) "312*" gives "+1312*";
+// fewer digits than an area code stay as written, as "31*" may mean the
+// Netherlands and "2*" the extensions.
 func (p *Plan) PatternE164(pattern string) string {
 	if pattern == Anonymous || strings.HasPrefix(pattern, "*") || strings.HasPrefix(pattern, "+") {
 		return pattern
@@ -1103,7 +1109,7 @@ func (p *Plan) PatternE164(pattern string) string {
 		}
 		e = "+" + p.CountryCode + nsn
 	case p.NationalPrefix == "",
-		p.NationalPrefixOptional && digits != "" && digits[0] != '0' && len(digits) <= p.NationalMax:
+		p.NationalPrefixOptional && len(digits) >= areaCodeDigits && digits[0] != '0' && len(digits) <= p.NationalMax:
 		e = "+" + p.CountryCode + digits
 	default:
 		return pattern

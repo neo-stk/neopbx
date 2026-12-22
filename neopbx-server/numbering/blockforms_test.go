@@ -80,15 +80,20 @@ func TestABlockPatternInAnyFormIsReadInE164(t *testing.T) {
 func TestAPatternWithoutTheOptionalPrefixIsReadInE164(t *testing.T) {
 	us := plan(t, "US")
 	for in, want := range map[string]string{
-		"3125550*": "+13125550*", "312*": "+1312*", "13125550*": "+13125550*", "3125550188": "+13125550188",
+		"312555*": "+1312555*", "312*": "+1312*", "1312555*": "+1312555*", "3125550188": "+13125550188",
+		// Less than an area code may mean another country or the extensions
+		"31*": "31*", "2*": "2*", "20*": "20*",
 		"01144*": "+44*", "1*": "1*", "0*": "0*", "31255501880*": "31255501880*",
 	} {
 		if got := us.PatternE164(in); got != want {
 			t.Errorf("US PatternE164(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if !us.MatchAnyForm("3125550*", "+13125550188") {
-		t.Error("3125550* does not match +13125550188")
+	if de := germany(t); de.PatternE164("312*") != "312*" {
+		t.Error("312* is read as a national number in Germany, where the 0 may not be left out")
+	}
+	if !us.MatchAnyForm("312555*", "+13125550188") {
+		t.Error("312555* does not match +13125550188")
 	}
 }
 
