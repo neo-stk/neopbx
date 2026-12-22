@@ -32,12 +32,16 @@ func WithBulkRegistration(ctx context.Context, can bool) context.Context {
 
 // learnBulkRegistration reads whether the running Asterisk can sign a line
 // in for a block of numbers, and reports whether that changed, so the lines
-// have to be written again. An Asterisk that does not run or does not answer
-// counts as the one this server expects: it reads the files when it starts,
-// and the next connect asks again.
+// have to be written again. While Asterisk does not answer the last answer
+// stays, so an older one never gets the option over a failed look; before
+// the first answer it counts as the one this server expects. The next
+// connect asks again.
 func (s *Service) learnBulkRegistration(ctx context.Context) bool {
 	b, err := s.AsteriskBuild(ctx)
-	can := err != nil || b.Level >= LevelBulkRegistration
+	if err != nil {
+		return false
+	}
+	can := b.Level >= LevelBulkRegistration
 	s.mu.Lock()
 	changed := can == s.st.noBulkRegistration
 	s.st.noBulkRegistration = !can

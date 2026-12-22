@@ -44,6 +44,19 @@ func TestBlockRegistrationFollowsTheRunningAsterisk(t *testing.T) {
 	if g := got(); !slices.Equal(g, []bool{false}) {
 		t.Fatalf("with an older Asterisk the lines were written with %v, want [false]", g)
 	}
+	// A look that fails does not make an older Asterisk one that can
+	h.svc.mu.Lock()
+	h.svc.st.build = AsteriskBuild{}
+	h.svc.mu.Unlock()
+	h.control.mu.Lock()
+	h.control.mute = true
+	h.control.mu.Unlock()
+	if h.svc.learnBulkRegistration(context.Background()) {
+		t.Error("an Asterisk that did not answer counts as one that can")
+	}
+	h.control.mu.Lock()
+	h.control.mute = false
+	h.control.mu.Unlock()
 	mu.Lock()
 	version = "Asterisk 24.0.0 built by neopbx level 2" + level
 	mu.Unlock()
