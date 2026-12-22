@@ -62,6 +62,19 @@ func TestTheLogKeepsBothOutsideNumbersOfACall(t *testing.T) {
 			t.Errorf("the lost call's added number talked %d ms, %v", ms, err)
 		}
 
+		// A first number that left counts by its leg and is no second one
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			left := record("c4")
+			left.OutsideFor, left.OutsideNumber = "", ""
+			left.Legs[1].OutsideFor, left.Legs[1].OutsideNumber, left.Legs[1].OutsideTime = "7", "+493023125010", time.Minute
+			return WriteCalls(ctx, tx, []engine.CallRecord{left})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if c, _, err := GetCall(ctx, db, "c4"); err != nil || !slices.Equal(c.AlsoCalled, []string{"+493023125011"}) {
+			t.Errorf("a call whose first number left also names %v, %v", c.AlsoCalled, err)
+		}
+
 		// A help line someone added keeps its number out of the leg too
 		if err := db.InTx(ctx, func(tx *store.Tx) error {
 			help := record("c3")

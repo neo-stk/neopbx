@@ -371,7 +371,8 @@ A call can hold two outside numbers: one a person added (`POST /api/calls/{id}/a
 brought in, beside the call's own. Such a number counts by its leg (`call_legs.outside_for`,
 `outside_number`, `outside_ms`), for whoever added it or made the call the merge took it from: as one
 more of their calls at once while it is in the call, and with its own minutes from when it joined until
-it left (#2669). The shortest of the longest durations ends the call.
+it left (#2669). When the call's own outside number leaves and two others talk on, its minutes end there
+too and move to its leg (#2699). The shortest of the longest durations ends the call.
 
 | Limit | Per | What happens |
 |---|---|---|

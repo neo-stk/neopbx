@@ -73,10 +73,17 @@ func TestAnAddedOutsideNumberCountsBesideTheCallsOwn(t *testing.T) {
 		t.Errorf("a second outside number at once: %q, the guard got %+v", rec.Outcome, g.live)
 	}
 	h.a2.HangUp()
+	// The first one's minutes are the guard's at once, as it had them (#2699)
+	if e := g.ended["alice"]; len(e) == 0 || e[0].Number != "+493023125010" || e[0].Talk < 118*time.Second || e[0].Talk > 121*time.Second {
+		t.Errorf("once the first number left the guard has %+v", e)
+	}
 	h.advance(time.Minute)
 	h.a1.HangUp()
 	h.settle()
 	rec = h.call("c1")
+	if d := rec.Legs[1].OutsideTime; d < 118*time.Second || d > 121*time.Second || rec.OutsideFor != "" || rec.To.Number != "+493023125010" {
+		t.Errorf("the first number was in the call for %s, want two minutes; the call counts for %q, to %q", d, rec.OutsideFor, rec.To.Number)
+	}
 	if d := rec.Legs[2].OutsideTime; d < 118*time.Second || d > 121*time.Second {
 		t.Errorf("the added number was in the call for %s, want two minutes", d)
 	}

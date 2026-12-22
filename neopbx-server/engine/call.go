@@ -247,8 +247,12 @@ func (l *Leg) gone(now time.Time) {
 	}
 	l.Gone = true
 	l.EndedAt = now
-	if l.call != nil && l.outside != nil {
-		l.call.stopOutside(l)
+	if l.call != nil {
+		if l.outside == nil {
+			l.call.ownOutsideLeft(l)
+		} else {
+			l.call.stopOutside(l)
+		}
 	}
 	l.busyChanged()
 	if l.heldBackTimer != nil && l.call != nil && l.call.e != nil {

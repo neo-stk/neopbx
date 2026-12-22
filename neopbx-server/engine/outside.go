@@ -146,20 +146,34 @@ func (c *Call) countsOutside() bool {
 	return c.rec.OutsideFor != "" || slices.ContainsFunc(c.legs, func(l *Leg) bool { return l.outside != nil })
 }
 
-// ownOutsideUp reports whether the call's own outside number still counts
-// against the calls at once: not when its leg left a call that goes on
-// with an outside leg of its own.
-func (c *Call) ownOutsideUp() bool {
-	beside, up := false, false
-	for _, l := range c.legs {
-		switch {
-		case l.outside != nil:
-			beside = beside || !l.outside.Since.IsZero()
-		case l.Trunk != "" && l.Role != RoleCaller && !l.Gone:
-			up = true
+// ownOutsideLeft ends the counting of the call's own outside number when
+// its leg l leaves and two others talk on (a call of three): its talk so
+// far moves to the leg, which holds it as an added one does (#2699). When
+// the call ends with it, outsideEnded counts it.
+func (c *Call) ownOutsideLeft(l *Leg) {
+	if c.ended || c.rec.OutsideFor == "" || c.rec.AnsweredAt.IsZero() || l.Trunk == "" || l.Role == RoleCaller || l.AnsweredAt.IsZero() {
+		return
+	}
+	people := 0
+	for _, p := range c.legs {
+		if p == l || p.Gone {
+			continue
+		}
+		if p.Trunk != "" && p.Role != RoleCaller && p.outside == nil {
+			// Another leg the own number still counts for
+			return
+		}
+		if slices.Contains(c.parties, p) {
+			people++
 		}
 	}
-	return up || !beside
+	if people < 2 {
+		return
+	}
+	l.outside = &legOutside{For: c.rec.OutsideFor, Number: c.rec.OutsideNumber, Since: c.rec.AnsweredAt}
+	c.rec.OutsideFor, c.rec.OutsideNumber = "", ""
+	c.dirty = true
+	c.stopOutside(l)
 }
 
 // AdmitOutside asks the call guard whether the call may go out to the
@@ -227,7 +241,7 @@ func (c *Call) outsideRefusalWith(u Extension, e164 string, except *Call, self b
 		if o == c && !self || o == except || o.ended || o.rec.Emergency {
 			continue
 		}
-		if o.rec.OutsideFor == key && o.ownOutsideUp() {
+		if o.rec.OutsideFor == key {
 			l := LiveOutside{Number: o.rec.OutsideNumber, StartedAt: o.rec.StartedAt}
 			if a := o.rec.AnsweredAt; !a.IsZero() && now.After(a) {
 				l.Talk = max(now.Sub(a)-o.rec.EmergencyTime, 0)

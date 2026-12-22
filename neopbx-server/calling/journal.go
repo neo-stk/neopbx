@@ -803,7 +803,9 @@ func readAlsoCalled(ctx context.Context, q store.Querier, calls []Call) error {
 		if err := rows.Scan(&id, &number); err != nil {
 			return err
 		}
-		if c := &calls[at[id]]; !slices.Contains(c.AlsoCalled, number) {
+		// The number the call was made to counts by its leg once it left a
+		// call of three (#2699)
+		if c := &calls[at[id]]; number != c.ToNumber && !slices.Contains(c.AlsoCalled, number) {
 			c.AlsoCalled = append(c.AlsoCalled, number)
 		}
 	}
