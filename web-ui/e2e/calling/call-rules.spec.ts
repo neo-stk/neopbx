@@ -317,7 +317,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 			for (const [dialled, said] of [
 				['0221 4710901', 'Goes out'],
 				['0221 4710902', 'Refused range']
-			]) {
+			] as const) {
 				await tryBox.getByLabel('Number', { exact: true }).fill(dialled);
 				await tryBox.getByRole('button', { name: 'Try' }).click();
 				await expect(tryBox.getByText(said)).toBeVisible();
