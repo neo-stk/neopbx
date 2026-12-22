@@ -460,7 +460,15 @@ func TestRefusedRangesAndEmergencySettings(t *testing.T) {
 		country := func(c string) {
 			f.tx(func(tx *store.Tx) error { return f.s.SetServerEmergency(f.ctx, tx, c, "", "", "") })
 		}
+		satellite, found := has("+881")
+		if !found {
+			t.Fatal("a new server does not refuse +881")
+		}
+		f.tx(func(tx *store.Tx) error { return f.s.DeleteRefusedRange(f.ctx, tx, satellite) })
 		country("GB")
+		if _, found := has("+881"); found {
+			t.Fatal("a range removed in Germany came back with another country that has it too")
+		}
 		id, found := has("+449")
 		if !found {
 			t.Fatal("a server moved to the United Kingdom does not refuse its 09 numbers")

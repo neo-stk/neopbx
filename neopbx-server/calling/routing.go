@@ -739,7 +739,20 @@ func (s *Store) seedCountryRanges(ctx context.Context, tx *store.Tx, plan *numbe
 	if slices.Contains(seeded, plan.Country) {
 		return nil
 	}
+	// A range an earlier country brought too (+881 is in every plan) is
+	// there or was removed on purpose
+	had := map[string]bool{}
+	for _, c := range seeded {
+		if p, err := numbering.Get(c); err == nil {
+			for _, r := range p.RefusedByDefault {
+				had[r.Prefix] = true
+			}
+		}
+	}
 	for _, r := range plan.RefusedByDefault {
+		if had[r.Prefix] {
+			continue
+		}
 		n, err := count(ctx, tx, `SELECT COUNT(*) FROM refused_ranges WHERE prefix = ?`, r.Prefix)
 		if err != nil {
 			return err
