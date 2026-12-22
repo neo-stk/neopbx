@@ -121,7 +121,10 @@ type mediaSession struct {
 	cryptoTag int
 	remoteKey []byte
 	enc, dec  *srtp.Context
-	authFails int
+	// early counts the packets that came before the keys were agreed: the
+	// far side finishes the handshake first and speaks at once. rejected
+	// counts the ones the keys do not open: a wrong key or a broken tag.
+	early, rejected int
 
 	// dtls is set for a phone with DTLSSRTP: enc and dec then come from
 	// the handshake, which starts with the first agreed SDP.
@@ -579,17 +582,20 @@ func (m *mediaSession) receiveLoop() {
 		}
 		if m.secured() {
 			m.mu.Lock()
-			dec := m.dec
-			var err error
-			if dec == nil {
-				err = errors.New("no key yet")
-			} else {
-				pkt, err = dec.DecryptRTP(nil, pkt, nil)
+			if m.dec == nil {
+				m.early++
+				if m.early == 1 {
+					m.logf("media: an SRTP packet came before the keys")
+				}
+				m.mu.Unlock()
+				continue
 			}
+			var err error
+			pkt, err = m.dec.DecryptRTP(nil, pkt, nil)
 			if err != nil {
 				// Not ours, or not authentic: dropped, as a phone does.
-				m.authFails++
-				if m.authFails == 1 {
+				m.rejected++
+				if m.rejected == 1 {
 					m.logf("media: dropped an SRTP packet: %v", err)
 				}
 				m.mu.Unlock()
