@@ -423,11 +423,17 @@ spaces text carries), as the apps send it: ` 202` and `(202` are extension 202, 
 rule for `0` takes ` 030 23125100`.
 
 1. An anonymous prefix is taken off and the call is marked anonymous, unless the whole number is
-   an internal one (France's 3651 is digits).
+   an internal one (France's 3651 is digits), or what follows reaches nothing while the digits are
+   an outside line and a whole number: with an outside-line 0, Spain's 0 and 67x xxx xxx is that
+   mobile number, and 067 before any number still hides the caller's.
 2. **Emergency first.** A number of the country's emergency list, also with a dialled prefix, is an
    emergency call. It skips every rule, block, limit and barring (below).
 3. An internal number goes to its destination.
-4. Anything else must be a phone number (else `unknown_number`). The extension's barring
+4. Anything else must be a phone number (else `unknown_number`), as dialled or after a matching rule
+   took its digits off: 9 and a whole national or international number is that number in every
+   country (#2691). Digits that read as a help line as dialled are none when such a rule leaves
+   another whole number: with an outside-line 0, Belgium's 0 and 03 211 60 00 is that number, not
+   116 000 in the form 0032 116000. The extension's barring
    (`barred`), the block list (`blocked`) and the refused ranges (`refused`) come before any trunk.
    They look at the number that goes out, after the matching rule took and added digits, so a
    rule that strips an outside-line 0 cannot reach a refused range.

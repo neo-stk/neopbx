@@ -637,7 +637,7 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	// menu): no menu, flow or queue answered this call for them.
 	c.byService = false
 	dialled, tones, _ := numbering.SplitDialled(number)
-	if e.isHelpLine(number, dev) {
+	if e.isHelpLine(number, from, dev) {
 		c.markHelpLine()
 	} else {
 		c.rec.To = Party{Number: dialled}

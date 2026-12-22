@@ -443,6 +443,15 @@ func (r *Routing) LinesThatCannotHide(department, number string) []string {
 	return out
 }
 
+// rewrite is a dialled number as the rule sends it on: without the digits
+// it takes off, after those it puts before the rest.
+func (o OutboundRule) rewrite(dialled string) string {
+	if o.StripDigits >= len(dialled) {
+		return o.Prepend
+	}
+	return o.Prepend + dialled[max(o.StripDigits, 0):]
+}
+
 // matches reports whether an outbound rule takes a dialled number from an
 // extension.
 func (o OutboundRule) matches(dialled string, u Extension) bool {

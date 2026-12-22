@@ -196,6 +196,10 @@
   caller, by the same rules as for a direct call (#2677).
 - With callers matched by the last digits, a lookup provider that knows the whole number names the caller
   before a phonebook entry that only ends in the same digits (#2676).
+- An outbound rule that takes an outside-line 9 or 0 off now works for ordinary calls in every country: the
+  prefix and a whole national or international number is that number. Until now such calls were refused as
+  an unknown number in many countries, such as 9 in the United States and 0 in Spain and Poland. Emergency
+  calls and refused numbers are read as before (#2691).
 - Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
   message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
   while SIP over IPv6 is off.
