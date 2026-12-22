@@ -266,7 +266,11 @@ func (s *Service) archiveMessage(ctx context.Context, t target.Target, targetID 
 	if c, err := res.RowsAffected(); err != nil || c > 0 {
 		return err == nil, err
 	}
-	return false, t.Delete(ctx, name)
+	// Noted like the copy of any deleted message, so a target that fails
+	// now loses it later
+	_, err = s.o.DB.Exec(ctx, `INSERT INTO voicemail_archive_removals (target_id, name, created_at) VALUES (?, ?, ?)`,
+		targetID, name, store.TimeValue(s.o.Now()))
+	return false, err
 }
 
 // dropCopies notes the copies of the messages cond picks for removal, in
@@ -280,20 +284,51 @@ func dropCopies(ctx context.Context, q store.Querier, cond string, args ...any) 
 }
 
 // removeCopies removes the copies of deleted messages from their targets.
-// What fails stays noted for the next run.
+// What fails stays noted for the next run, and a target that fails does not
+// keep the others back.
 func (s *Service) removeCopies(ctx context.Context) error {
-	rows, err := s.o.DB.Query(ctx, `SELECT id, target_id, name FROM voicemail_archive_removals ORDER BY target_id, id LIMIT ?`, archiveBatch)
+	var targets []int64
+	rows, err := s.o.DB.Query(ctx, `SELECT DISTINCT target_id FROM voicemail_archive_removals ORDER BY target_id`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		targets = append(targets, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	var failed error
+	for _, id := range targets {
+		if err := s.removeCopiesFrom(ctx, id); err != nil {
+			failed = err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+	}
+	return failed
+}
+
+func (s *Service) removeCopiesFrom(ctx context.Context, targetID int64) error {
+	rows, err := s.o.DB.Query(ctx, `SELECT id, name FROM voicemail_archive_removals WHERE target_id = ? ORDER BY id LIMIT ?`, targetID, archiveBatch)
 	if err != nil {
 		return err
 	}
 	type removal struct {
-		id, target int64
-		name       string
+		id   int64
+		name string
 	}
 	var list []removal
 	for rows.Next() {
 		var r removal
-		if err := rows.Scan(&r.id, &r.target, &r.name); err != nil {
+		if err := rows.Scan(&r.id, &r.name); err != nil {
 			rows.Close()
 			return err
 		}
@@ -303,28 +338,15 @@ func (s *Service) removeCopies(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	t, err := s.openArchive(ctx, targetID)
+	if err != nil {
+		return err
+	}
+	defer t.Close()
 	var failed error
-	open, targets := map[int64]target.Target{}, map[int64]bool{}
-	defer func() {
-		for _, t := range open {
-			t.Close()
-		}
-	}()
 	for _, r := range list {
-		if !targets[r.target] {
-			targets[r.target] = true
-			t, err := s.openArchive(ctx, r.target)
-			if err != nil {
-				failed = err
-			} else {
-				open[r.target] = t
-			}
-		}
-		t := open[r.target]
-		if t == nil {
-			continue
-		}
-		if err := t.Delete(ctx, r.name); err != nil {
+		// A copy somebody removed on the target is gone, as it should be
+		if err := t.Delete(ctx, r.name); err != nil && !errors.Is(err, os.ErrNotExist) {
 			failed = err
 			continue
 		}
