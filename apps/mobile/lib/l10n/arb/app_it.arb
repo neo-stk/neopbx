@@ -818,7 +818,7 @@
   "forwardingDid": "Numero chiamato",
   "forwardingDidHint": "Solo le chiamate a questo numero. Vuoto per tutte le chiamate.",
   "forwardingDidLine": "A {number}",
-  "forwardingDndNote": "Non disturbare non fa squillare nessun dispositivo. Le chiamate vanno dove dicono le regole qui sotto, o terminano.",
+  "forwardingDndNote": "Non disturbare non fa squillare nessun dispositivo. Le chiamate vanno dove dicono le regole qui sotto, o terminano. Per un'ora dopo una chiamata di emergenza le chiamate dall'esterno squillano comunque, perché potrebbero richiamare i soccorsi.",
   "forwardingDuration": "Per quanto tempo",
   "forwardingDurationHint": "Dopo questo tempo lo stato torna a quello precedente.",
   "forwardingDurationNone": "Finché non lo cambio",

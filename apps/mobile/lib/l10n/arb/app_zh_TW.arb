@@ -818,7 +818,7 @@
   "forwardingDid": "被叫號碼",
   "forwardingDidHint": "僅限打到此號碼的來電。留空表示所有來電。",
   "forwardingDidLine": "打到 {number}",
-  "forwardingDndNote": "勿擾不會讓任何裝置響鈴。來電會轉到下方規則指定的位置，或結束。",
+  "forwardingDndNote": "勿擾不會讓任何裝置響鈴。來電會轉到下方規則指定的位置，或結束。緊急通話後的一小時內，外線來電仍會響鈴，因為可能是緊急單位回撥。",
   "forwardingDuration": "持續多久",
   "forwardingDurationHint": "之後狀態會恢復為之前的狀態。",
   "forwardingDurationNone": "直到我變更",

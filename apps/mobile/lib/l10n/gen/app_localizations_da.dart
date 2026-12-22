@@ -2784,7 +2784,7 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Forstyr ikke lader ingen enheder ringe. Opkald går derhen, hvor reglerne nedenfor siger, eller slutter.';
+      'Forstyr ikke lader ingen enheder ringe. Opkald går derhen, hvor reglerne nedenfor siger, eller slutter. I en time efter et nødopkald ringer opkald udefra alligevel, fordi alarmcentralen kan ringe tilbage.';
 
   @override
   String get forwardingDuration => 'Hvor længe';
