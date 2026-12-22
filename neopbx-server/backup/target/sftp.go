@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -94,6 +95,8 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A server that accepts the connection and then says nothing ends here
+	_ = raw.SetDeadline(time.Now().Add(o.Timeout))
 	c, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
 	if err != nil {
 		raw.Close()
@@ -109,6 +112,7 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 		conn.Close()
 		return nil, err
 	}
+	_ = raw.SetDeadline(time.Time{})
 	dir := s.Folder
 	if dir == "" {
 		dir = "."
@@ -193,7 +197,10 @@ func (t *sftpTarget) Delete(ctx context.Context, name string) error {
 	return t.client.Remove(path.Join(t.dir, name))
 }
 
+// Close ends the connection first: the client's own Close waits for the
+// server to end its side, which a broken one never does.
 func (t *sftpTarget) Close() error {
+	err := t.conn.Close()
 	t.client.Close()
-	return t.conn.Close()
+	return err
 }

@@ -271,6 +271,7 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		m.LeftOut = append(m.LeftOut, LeftOut{Group: g, Reason: why})
 	}
 	sort.Slice(m.LeftOut, func(i, j int) bool { return m.LeftOut[i].Group < m.LeftOut[j].Group })
+	m.Signature = signature(secret, m)
 
 	tmp := filepath.Join(work, "archive.tar")
 	if err := writeArchive(tmp, m, payloadPath); err != nil {

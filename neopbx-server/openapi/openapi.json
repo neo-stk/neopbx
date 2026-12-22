@@ -17743,6 +17743,133 @@
         }
       }
     },
+    "/api/backup-targets/{id}/backups": {
+      "get": {
+        "operationId": "listTargetBackups",
+        "tags": ["backups"],
+        "summary": "The backups on a target",
+        "description": "Connects with the target's stored credentials and reads the manifest of each file, newest first. Only backups this server can open are listed: those made with its server secret or one it keeps from an earlier restore (`opens_with` `server_key`), and those that hold their keys (`passphrase`). `left_out` counts the others of this page; `limit`, `offset` and `total` count the target's backup files. 502 `backup_target_failed` or `backup_target_host_key` when the target does not answer or shows another host key. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
+            "description": "Files of a page."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "description": "Files to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/RemoteBackupPage" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/backup-targets/{id}/backups/{backup}/restore": {
+      "post": {
+        "operationId": "restoreTargetBackup",
+        "tags": ["backups"],
+        "summary": "Restore a backup from a target",
+        "description": "Checks the backup on the target first: its manifest and version (422 `backup_newer`, `backup_database_kind`), its signature, its passphrase (422 `backup_passphrase_wrong`) and the free disk space (422 `backup_no_space`). Then the server fetches it into its backup folder in the background and restores it as `POST /api/backups/{id}/restore` does, with a safety backup first. A backup without a signature may have been changed on the target: 422 `backup_unsigned` unless `accept_unsigned` is true. Five wrong passphrases end the tries for 15 minutes (429 `backup_passphrase_limited`); each is audited without the passphrase. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "backup",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "passphrase": { "type": "string" },
+                  "accept_unsigned": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Started; poll GET /api/backups/status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/BackupOperation" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/provisioning/{id}/{token}/{file}": {
       "get": {
         "operationId": "getPhoneFile",
@@ -39340,6 +39467,65 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
+        }
+      }
+    },
+    "/api/security/addresses/remove": {
+      "post": {
+        "operationId": "removeSecurityAddresses",
+        "tags": ["security"],
+        "summary": "Remove many entries of the address list",
+        "description": "Either `ids` (at most 500) or `source`, which takes every entry of that source. All go or none: 409 `security_locks_you_out` when the selection holds the allow entry that keeps the request's own address open. An id that is gone already is not counted. A browser session needs a step-up; an API token with `server.config` does not. Writes one audit entry, `security.addresses_removed`.",
+        "x-permission": "server.config",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "ids": { "type": "array", "maxItems": 500, "items": { "type": "string" } },
+                  "source": { "enum": ["manual", "local", "sip_password", "sip_unknown_user", "sip_bad_request", "web_sign_in"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["removed"],
+                      "additionalProperties": false,
+                      "properties": { "removed": { "type": "integer" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
@@ -66211,6 +66397,40 @@
         }
       }
     },
+    "/api/system/clock": {
+      "get": {
+        "operationId": "getClock",
+        "tags": ["system"],
+        "summary": "Read the server's clock check",
+        "description": "What the last check against a time server found. The server checks every hour, and every five minutes while the clock is wrong.",
+        "x-permission": "server.config",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Clock" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/system/storage": {
       "get": {
         "operationId": "getStorage",
@@ -71162,7 +71382,8 @@
           "product",
           "version",
           "store_reachable",
-          "asterisk"
+          "asterisk",
+          "clock"
         ],
         "additionalProperties": false,
         "properties": {
@@ -71188,7 +71409,35 @@
               "off"
             ],
             "description": "Whether the server's ARI connection to Asterisk is up; `off` when the server runs without Asterisk (`NEOPBX_ASTERISK`). It does not change `status`: the server serves without Asterisk."
+          },
+          "clock": {
+            "enum": [
+              "ok",
+              "wrong",
+              "unknown",
+              "off"
+            ],
+            "description": "Whether the server's clock is right, as the last check against a time server found it; `unknown` while none answered, `off` while the check is off (`NEOPBX_TIMESYNC`). It does not change `status`."
           }
+        }
+      },
+      "Clock": {
+        "type": "object",
+        "description": "The server's clock against a time server's.",
+        "required": ["state", "offset_ms", "max_offset_ms", "time_server", "checked_at"],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": ["ok", "wrong", "unknown", "off"],
+            "description": "`wrong`: further off than `max_offset_ms`. `unknown`: no time server answered yet. `off`: the check is off (`NEOPBX_TIMESYNC`)."
+          },
+          "offset_ms": {
+            "type": ["integer", "null"],
+            "description": "The time server's clock minus this server's: positive when this server's clock is behind. null while no time server answered."
+          },
+          "max_offset_ms": { "type": "integer", "description": "`NEOPBX_NTP_MAX_SKEW_MS`; 0 while the check is off." },
+          "time_server": { "type": ["string", "null"] },
+          "checked_at": { "type": ["string", "null"], "format": "date-time" }
         }
       },
       "Language": {
@@ -73693,7 +73942,8 @@
               "failures",
               "rate_limited",
               "next_attempt_at",
-              "renew_at"
+              "renew_at",
+              "renew_by_directory"
             ],
             "properties": {
               "directory": { "type": "string", "description": "The directory's address." },
@@ -73724,7 +73974,11 @@
               "renew_at": {
                 "type": ["string", "null"],
                 "format": "date-time",
-                "description": "When the ACME certificate is renewed: a third of its time before the end, a little earlier by a jitter."
+                "description": "When the ACME certificate is renewed: in the window its directory suggests (RFC 9773), or without one a third of its time before the end, a little earlier by a jitter."
+              },
+              "renew_by_directory": {
+                "type": "boolean",
+                "description": "The directory chose `renew_at`."
               }
             }
           },
@@ -74495,6 +74749,38 @@
         },
         "unevaluatedProperties": false
       },
+      "RemoteBackup": {
+        "type": "object",
+        "description": "A backup on a target that this server can open.",
+        "required": ["backup", "opens_with", "signed"],
+        "additionalProperties": false,
+        "properties": {
+          "backup": { "$ref": "#/components/schemas/Backup" },
+          "opens_with": {
+            "enum": ["server_key", "passphrase"],
+            "description": "`server_key`: this server's secret, or one it keeps from an earlier restore. `passphrase`: the backup is encrypted and holds its keys."
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "This server's signature or the passphrase vouches for the backup. false for a backup from before they were signed, or one changed on the target."
+          }
+        }
+      },
+      "RemoteBackupPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "required": ["left_out"],
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/RemoteBackup" }
+          },
+          "left_out": {
+            "type": "integer",
+            "description": "Files of this page this server cannot open: it has no key for them, or they are damaged."
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "BackupOperation": {
         "type": "object",
         "description": "A backup or restore the server runs in the background.",
@@ -74524,7 +74810,7 @@
           },
           "step": {
             "type": "string",
-            "description": "What runs: database, upload, retention, check, safety_backup, prepare, and speech while the backup waits for the conversion of recording transcripts (see speech)."
+            "description": "What runs: database, upload, retention, download (a backup from a target), check, safety_backup, prepare, and speech while the backup waits for the conversion of recording transcripts (see speech)."
           },
           "started_at": { "type": "string", "format": "date-time" },
           "finished_at": { "type": ["string", "null"], "format": "date-time" },
@@ -83345,6 +83631,9 @@
               "disk_low",
               "certificate_expired",
               "certificate_expiring",
+              "directory_certificate_expiring",
+              "recording_storage_full",
+              "clock_wrong",
               "mail_failing",
               "update_ready",
               "emails_unconfirmed",
@@ -99459,6 +99748,8 @@
               "trunk_down",
               "asterisk",
               "disk",
+              "recording_storage",
+              "clock",
               "certificate",
               "backup_failed",
               "attack",

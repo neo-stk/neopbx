@@ -420,6 +420,15 @@
       "changes_access": true
     },
     {
+      "name": "server clock",
+      "summary": "Show whether the server's clock is right, against a time server.",
+      "route": "GET /api/system/clock",
+      "permission": "server.config",
+      "examples": [
+        "neopbx server clock"
+      ]
+    },
+    {
       "name": "server app-settings",
       "summary": "Show the app sign-in settings.",
       "route": "GET /api/settings/apps",
@@ -4405,6 +4414,31 @@
       "examples": [
         "neopbx backups target-add --name NAS --kind folder --path /mnt/nas/neopbx",
         "neopbx backups target-add --name Offsite --kind s3 --endpoint https://s3.eu-central-1.amazonaws.com --region eu-central-1 --bucket fernhill-pbx --access-key-id AKIA... --secret-access-key-stdin"
+      ]
+    },
+    {
+      "name": "backups target-backups",
+      "summary": "List the backups on a target that this server can open.",
+      "description": "Backups of other servers without their keys are left out; left_out counts them. Restoring one takes a signed-in person in the console.",
+      "route": "GET /api/backup-targets/{id}/backups",
+      "permission": "backup.restore",
+      "args": [
+        {
+          "name": "id",
+          "help": "the target's id, from neopbx backups target-list"
+        }
+      ],
+      "list": true,
+      "columns": [
+        "backup.id",
+        "backup.name",
+        "backup.product_version",
+        "backup.size_bytes",
+        "opens_with",
+        "signed"
+      ],
+      "examples": [
+        "neopbx backups target-backups 1"
       ]
     },
     {
@@ -13451,6 +13485,41 @@
       "changes_access": true,
       "examples": [
         "neopbx security remove 12 --yes"
+      ]
+    },
+    {
+      "name": "security remove-many",
+      "summary": "Remove many entries at once: some by id, or every entry of a source.",
+      "description": "Give either --ids or --source. A selection with the allow entry that keeps the address this command connects from open is refused, and nothing is removed.",
+      "route": "POST /api/security/addresses/remove",
+      "permission": "server.config",
+      "flags": [
+        {
+          "name": "ids",
+          "in": "body",
+          "type": "list",
+          "help": "the entries' ids, at most 500"
+        },
+        {
+          "name": "source",
+          "in": "body",
+          "type": "string",
+          "help": "every entry of this source",
+          "enum": [
+            "manual",
+            "local",
+            "sip_password",
+            "sip_unknown_user",
+            "sip_bad_request",
+            "web_sign_in"
+          ]
+        }
+      ],
+      "destructive": true,
+      "changes_access": true,
+      "examples": [
+        "neopbx security remove-many --source sip_password --yes",
+        "neopbx security remove-many --ids 12,13 --yes"
       ]
     },
     {
@@ -24203,6 +24272,10 @@
     {
       "route": "PUT /api/system/ssh",
       "reason": "Switching SSH on on the VM image gives root on the machine, so an API token cannot do it: switch it on in the console (Settings, Backup and updates, Updates, SSH). neopbx ssh off switches it off."
+    },
+    {
+      "route": "POST /api/backup-targets/{id}/backups/{backup}/restore",
+      "reason": "A restore replaces every account and setting, so an API token cannot start one: restore in the console (Settings, Backup) or with neopbx-server restore on the server."
     },
     {
       "route": "POST /api/backups/{id}/restore",

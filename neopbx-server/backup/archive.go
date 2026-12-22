@@ -35,6 +35,9 @@ const MinPassphraseLength = 12
 // lower it.
 var scryptWorkFactor = 18
 
+// maxScryptWorkFactor is the largest cost a backup may ask for.
+const maxScryptWorkFactor = 18
+
 // Errors of an archive that does not read.
 var (
 	// ErrCorrupt: a checksum does not match, or the file ends early.
@@ -323,20 +326,8 @@ func extract(path, passphrase, dir string) (*Manifest, []FileEntry, error) {
 	}
 	var r io.Reader = io.LimitReader(f, m.Payload.SizeBytes)
 	if m.Encrypted {
-		if passphrase == "" {
-			return nil, nil, ErrPassphrase
-		}
-		id, err := age.NewScryptIdentity(passphrase)
-		if err != nil {
-			return nil, nil, ErrPassphrase
-		}
-		id.SetMaxWorkFactor(22)
-		if r, err = age.Decrypt(r, id); err != nil {
-			var none *age.NoIdentityMatchError
-			if errors.As(err, &none) {
-				return nil, nil, ErrPassphrase
-			}
-			return nil, nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
+		if r, err = decrypt(r, passphrase); err != nil {
+			return nil, nil, err
 		}
 	}
 	gz, err := gzip.NewReader(r)
@@ -347,6 +338,9 @@ func extract(path, passphrase, dir string) (*Manifest, []FileEntry, error) {
 	got := map[string]string{}
 	dirs := map[string]bool{}
 	var list []FileEntry
+	// The manifest says how much the files take: a payload that unpacks to
+	// more is not one a server made, and could fill the disk
+	left := m.FilesBytes
 	for {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -380,6 +374,9 @@ func extract(path, passphrase, dir string) (*Manifest, []FileEntry, error) {
 			}
 			dirs[name] = true
 		case tar.TypeReg:
+			if left -= hdr.Size; left < 0 {
+				return nil, nil, fmt.Errorf("%w: the files are larger than the manifest says", ErrCorrupt)
+			}
 			if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
 				return nil, nil, err
 			}

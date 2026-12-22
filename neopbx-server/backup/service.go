@@ -38,7 +38,8 @@ type Operation struct {
 	// State is "running", "succeeded", "failed" or, for a restore that
 	// is prepared and waits for the server's restart, "restarting".
 	State string `json:"state"`
-	// Step names what runs: "database", "upload", "retention", "check",
+	// Step names what runs: "database", "upload", "retention", "download",
+	// "check",
 	// "safety_backup", "prepare", and "speech" while the backup waits for
 	// the conversion of recording transcripts (see Speech).
 	Step       string         `json:"step"`
@@ -50,6 +51,10 @@ type Operation struct {
 	Uploads    []UploadResult `json:"uploads"`
 	// SafetyBackupID is the backup a restore made of the install first.
 	SafetyBackupID string `json:"safety_backup_id"`
+	// TargetID and TargetName are the target a restore fetches its backup
+	// from, zero for a backup that is on the server.
+	TargetID   int64  `json:"target_id,omitempty"`
+	TargetName string `json:"target_name,omitempty"`
 	// Speech is how far the conversion of recording transcripts got that
 	// the backup waits for before it copies the database (step "speech"),
 	// nil when it did not wait.
@@ -126,6 +131,10 @@ type Service struct {
 	ctx     context.Context
 	stop    context.CancelFunc
 	wg      sync.WaitGroup
+
+	// passphraseMu makes one passphrase check of a remote backup run at a
+	// time.
+	passphraseMu sync.Mutex
 }
 
 // NewService makes the service; Start arms the schedule.
@@ -275,6 +284,9 @@ func (s *Service) finish(ctx context.Context, op *Operation, err error) {
 	s.last = &done
 	s.mu.Unlock()
 	details := map[string]any{"backup_id": done.BackupID, "trigger": done.Trigger}
+	if done.TargetName != "" {
+		details["target_id"], details["target"] = fmt.Sprint(done.TargetID), done.TargetName
+	}
 	if err != nil {
 		details["error"] = done.ErrorCode
 	}
@@ -322,12 +334,16 @@ func ErrorCode(err error) string {
 		{ErrSecret, "backup_secret_missing"}, {ErrSecretEnv, "backup_secret_env"}, {ErrPostgresTools, "backup_postgres_tools"},
 		{ErrNotFound, "backup_not_found"}, {ErrLeaveOut, "backup_leave_out"}, {ErrTargetNotFound, "backup_target_not_found"},
 		{ErrTooLarge, "backup_too_large"}, {ErrExists, "backup_exists"}, {ErrSpeechStalled, "backup_speech_stalled"},
-		{ErrSpeechFailed, "backup_speech_failed"},
+		{ErrSpeechFailed, "backup_speech_failed"}, {ErrUnsigned, "backup_unsigned"}, {ErrNoSpace, "backup_no_space"},
+		{ErrForeign, "backup_secret_missing"}, {target.ErrHostKey, "backup_target_host_key"},
 	}
 	for _, c := range codes {
 		if errors.Is(err, c.err) {
 			return c.code
 		}
+	}
+	if te := (*TargetError)(nil); errors.As(err, &te) {
+		return "backup_target_failed"
 	}
 	if se := (*StartError)(nil); errors.As(err, &se) && se.Code != "" {
 		return se.Code
@@ -525,6 +541,7 @@ func (s *Service) runRestore(ctx context.Context, op *Operation, info *Info, req
 	}
 	plan.RequestedBy = op.actor.Name
 	plan.RequestedByID = op.actor.ID
+	plan.FromTarget = op.TargetName
 	if err := writePlan(s.env.Config.DataDir, plan); err != nil {
 		return err
 	}

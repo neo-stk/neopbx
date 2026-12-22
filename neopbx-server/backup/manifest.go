@@ -65,6 +65,9 @@ type Manifest struct {
 	FilesCount int   `json:"files_count"`
 	FilesBytes int64 `json:"files_bytes"`
 	Payload    Blob  `json:"payload"`
+	// Signature is made with the server secret (signature.go), "" in a
+	// backup from before it.
+	Signature string `json:"signature,omitempty"`
 }
 
 // Database says how the database is in the backup.
