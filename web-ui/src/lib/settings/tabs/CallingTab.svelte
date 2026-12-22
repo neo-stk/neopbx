@@ -4,7 +4,8 @@
   that local numbers get; how long the call journal keeps calls; and the
   extension the failsafe rings for inbound calls while the server is down
   (GET and PATCH /api/calling/settings, GET /api/calling/countries;
-  docs/calling.md); and whether the parties of a call hear a tone when a
+  docs/calling.md); what a held caller hears and how a transfer rings (GET
+  and PATCH /api/calling/call-handling, docs/transfers.md); and whether the parties of a call hear a tone when a
   supervisor starts to listen in (GET and PATCH /api/settings/monitor,
   docs/supervisor.md, which needs a step-up). A save applies at once.
 -->
@@ -17,6 +18,7 @@
 		type CallingSettings,
 		type CountryPlan
 	} from '#lib/api/callrules.ts';
+	import { getCallHandling, listMusicClasses, saveCallHandling, type CallHandling } from '#lib/api/media.ts';
 	import { getMonitorSettings, setMonitorSettings } from '#lib/api/supervisor.ts';
 	import { listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
@@ -39,14 +41,23 @@
 		journal_retention_days: string;
 		inbound_fallback_extension_id: string;
 		monitor_tone: 'on' | 'off';
+		music_on_hold_class: string;
+		transfer_ring_seconds: string;
+		transfer_ring_back: 'on' | 'off';
 	};
 
-	const valuesOf = (s: CallingSettings | null, tone = false): Values => ({
+	/** The most seconds a transfer target rings (calling.TransferRingMax) */
+	const RING_MAX = 300;
+
+	const valuesOf = (s: CallingSettings | null, tone = false, h: CallHandling | null = null): Values => ({
 		country: s?.country ?? 'DE',
 		area_code: s?.area_code ?? '',
 		journal_retention_days: String(s?.journal_retention_days ?? 365),
 		inbound_fallback_extension_id: s?.inbound_fallback_extension_id ?? '',
-		monitor_tone: tone ? 'on' : 'off'
+		monitor_tone: tone ? 'on' : 'off',
+		music_on_hold_class: h?.music_on_hold_class ?? 'default',
+		transfer_ring_seconds: String(h?.transfer_ring_seconds ?? 20),
+		transfer_ring_back: (h?.transfer_ring_back ?? true) ? 'on' : 'off'
 	});
 
 	const draft = new SettingsDraft<Values>(valuesOf(null), {
@@ -57,6 +68,12 @@
 		monitor_tone: {
 			label: t('supervisor.tone_setting'),
 			format: (v) => (v === 'on' ? t('supervisor.tone_on') : t('supervisor.tone_off'))
+		},
+		music_on_hold_class: { label: t('settings.calling.music') },
+		transfer_ring_seconds: { label: t('settings.calling.transfer_ring') },
+		transfer_ring_back: {
+			label: t('settings.calling.ring_back'),
+			format: (v) => (v === 'on' ? t('supervisor.tone_on') : t('supervisor.tone_off'))
 		}
 	});
 	$effect(() => draft.track());
@@ -65,12 +82,18 @@
 	let error = $state<string | null>(null);
 	let countries = $state.raw<CountryPlan[]>([]);
 	let extensions = $state.raw<DestinationOption[]>([]);
+	let classes = $state.raw<string[]>([]);
 
 	async function load() {
 		try {
-			const [s, c, m] = await Promise.all([getCallingSettings(), listCountries(), getMonitorSettings()]);
+			const [s, c, m, h] = await Promise.all([
+				getCallingSettings(),
+				listCountries(),
+				getMonitorSettings(),
+				getCallHandling()
+			]);
 			countries = c;
-			draft.load(valuesOf(s, m.tone));
+			draft.load(valuesOf(s, m.tone, h));
 			loaded = true;
 			error = null;
 		} catch (err) {
@@ -79,6 +102,11 @@
 		listDestinations({ kind: 'extension' }).then(
 			(list) => (extensions = list),
 			() => (extensions = [])
+		);
+		// The classes with music in them; the one in use stays in the list
+		listMusicClasses().then(
+			(list) => (classes = list.filter((c) => c.files > 0).map((c) => c.name)),
+			() => (classes = [])
 		);
 	}
 
@@ -89,6 +117,7 @@
 	async function save() {
 		await saveAndConfirm(draft, async (changes) => {
 			const body: Partial<CallingSettings> = {};
+			const handling: Partial<CallHandling> = {};
 			let tone = draft.values.monitor_tone === 'on';
 			for (const c of changes) {
 				if (c.field === 'monitor_tone') tone = (await withStepUp(() => setMonitorSettings(tone))).tone;
@@ -98,9 +127,16 @@
 				else if (c.field === 'area_code') body.area_code = draft.values.area_code.trim();
 				else if (c.field === 'inbound_fallback_extension_id')
 					body.inbound_fallback_extension_id = draft.values.inbound_fallback_extension_id;
+				else if (c.field === 'music_on_hold_class')
+					handling.music_on_hold_class = draft.values.music_on_hold_class;
+				else if (c.field === 'transfer_ring_seconds')
+					handling.transfer_ring_seconds = Number(draft.values.transfer_ring_seconds);
+				else if (c.field === 'transfer_ring_back')
+					handling.transfer_ring_back = draft.values.transfer_ring_back === 'on';
 			}
 			const saved = Object.keys(body).length ? await saveCallingSettings(body) : await getCallingSettings();
-			draft.load(valuesOf(saved, tone));
+			const h = await (Object.keys(handling).length ? saveCallHandling(handling) : getCallHandling());
+			draft.load(valuesOf(saved, tone, h));
 		});
 	}
 
@@ -114,6 +150,17 @@
 		const n = Number(draft.values.journal_retention_days);
 		return Number.isInteger(n) && n >= 0 && n <= 3650 ? '' : t('settings.calling.retention_invalid');
 	});
+	const ringError = $derived.by(() => {
+		const n = Number(draft.values.transfer_ring_seconds);
+		return draft.values.transfer_ring_seconds.trim() && Number.isInteger(n) && n >= 0 && n <= RING_MAX
+			? ''
+			: t('settings.calling.transfer_ring_invalid', { max: formatNumber(RING_MAX) });
+	});
+	const classOptions = $derived(
+		[...new Set([draft.values.music_on_hold_class, ...classes])]
+			.sort()
+			.map((name) => ({ value: name, label: name }))
+	);
 	const areaError = $derived(
 		/^[0-9]{0,6}$/.test(draft.values.area_code.trim()) ? '' : t('settings.calling.area_code_invalid')
 	);
@@ -173,6 +220,59 @@
 					/>
 				{/snippet}
 			</SettingRow>
+		</SettingsGroup>
+
+		<SettingsGroup
+			id="calling-handling-group"
+			title={t('settings.calling.handling_title')}
+			consequence={t('settings.calling.applies_now')}
+		>
+			<SettingRow
+				id="calling-music"
+				label={t('settings.calling.music')}
+				help={t('settings.calling.music_help')}
+				changed={draft.isChanged('music_on_hold_class')}
+			>
+				{#snippet control(f)}
+					<Select
+						id={f.id}
+						describedby={f.describedby}
+						width="host"
+						options={classOptions}
+						value={draft.values.music_on_hold_class}
+						onchange={(e) => draft.set('music_on_hold_class', e.currentTarget.value)}
+					/>
+				{/snippet}
+			</SettingRow>
+			<SettingRow
+				id="calling-transfer-ring"
+				label={t('settings.calling.transfer_ring')}
+				help={t('settings.calling.transfer_ring_help')}
+				changed={draft.isChanged('transfer_ring_seconds')}
+				error={ringError}
+			>
+				{#snippet control(f)}
+					<Input
+						id={f.id}
+						describedby={f.describedby}
+						invalid={f.invalid}
+						width="short"
+						type="number"
+						min={0}
+						max={RING_MAX}
+						value={draft.values.transfer_ring_seconds}
+						oninput={(e) => draft.set('transfer_ring_seconds', e.currentTarget.value)}
+					/>
+				{/snippet}
+			</SettingRow>
+			<SettingRow
+				id="calling-ring-back"
+				label={t('settings.calling.ring_back')}
+				help={t('settings.calling.ring_back_help')}
+				checked={draft.values.transfer_ring_back === 'on'}
+				onchange={(on) => draft.set('transfer_ring_back', on ? 'on' : 'off')}
+				changed={draft.isChanged('transfer_ring_back')}
+			/>
 		</SettingsGroup>
 
 		<SettingsMore id="calling-more" title={t('settings.calling.more')}>

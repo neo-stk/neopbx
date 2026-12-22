@@ -68,7 +68,8 @@ export const TARGET_KEY: Record<TargetKind, string> = {
 
 /** A target as the form edits it: the kind and the value a kind may need */
 export interface TargetForm {
-	kind: TargetKind;
+	/** 'keep' leaves a rule as it is, in a change of several extensions */
+	kind: TargetKind | 'keep';
 	extension: string;
 	number: string;
 	/** The mailbox of a voicemail target (a box id) */

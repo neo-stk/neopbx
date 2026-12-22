@@ -189,6 +189,9 @@ func TestACallToOutsideMovesToAnotherDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	in2 := moveTo(t, pbx, "bob", "b2")
+	if got := in2.Remote(); got.User == "202" || got.User == "" {
+		t.Errorf("bob's other device shows %+v, want whom he called", got)
+	}
 	must(t, out.WaitEnded(ctx))
 	must(t, in.HearsOnly(ctx, pbx.Phone("b2").Tone()))
 	must(t, in2.HearsOnly(ctx, outside.Tone()))

@@ -406,7 +406,8 @@ func (h *handlers) usableSlot(w http.ResponseWriter, r *http.Request, id int64, 
 }
 
 // park parks the other party of a call of the person's own extension (or
-// of another with call.control) on a slot, or the first free one.
+// of another with call.control in its department and in the call's) on a
+// slot, or the first free one.
 func (h *handlers) park(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ExtensionID string `json:"extension_id"`
@@ -432,7 +433,14 @@ func (h *handlers) park(w http.ResponseWriter, r *http.Request) {
 		in.SlotID = s.ID
 	}
 	callID := r.PathValue("id")
-	pc, err := eng.Park(r.Context(), callID, idText(x.ID), in.SlotID)
+	var opts []engine.ControlOption
+	if own, isOwn := h.ownExtension(r); !isOwn || own.ID != x.ID {
+		if !h.mayControlCall(w, r, callID, idText(own.ID)) {
+			return
+		}
+		opts = append(opts, engine.ForAnother())
+	}
+	pc, err := eng.Park(r.Context(), callID, idText(x.ID), in.SlotID, opts...)
 	if err != nil {
 		engineFailed(w, r, err)
 		return
@@ -442,6 +450,34 @@ func (h *handlers) park(w http.ResponseWriter, r *http.Request) {
 			Details: map[string]any{"extension": x.Number, "slot_id": pc.SlotID}})
 	})
 	kit.OK(w, r, parkedView(pc))
+}
+
+// mayControlCall checks that the person may act on someone else's part of a
+// live call: a call they cannot see answers 404, one without call.control
+// in its department 403. own is their extension, "0" for none.
+func (h *handlers) mayControlCall(w http.ResponseWriter, r *http.Request, callID, own string) bool {
+	calls, err := h.d.PBX.Calls(r.Context())
+	if err != nil {
+		engineFailed(w, r, err)
+		return false
+	}
+	g := authn.Grants(r)
+	for _, c := range calls {
+		if c.ID != callID {
+			continue
+		}
+		dept := parseID(c.DepartmentID)
+		if !g.HasIn("call.view", dept) && !slices.Contains(c.Audience(), own) {
+			break
+		}
+		if !g.HasIn("call.control", dept) {
+			routeutil.Forbidden(w, r, "call.control")
+			return false
+		}
+		return true
+	}
+	engineFailed(w, r, engine.ErrCallNotFound)
+	return false
 }
 
 // retrieve rings the person's extension (or another with call.control)

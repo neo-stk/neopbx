@@ -98,6 +98,10 @@ func (c *Call) resume(l *Leg) error {
 		return err
 	}
 	if c.holder == nil {
+		if l.held {
+			// Only the phone takes back a hold of its own
+			return ErrHeldByPhone
+		}
 		return nil
 	}
 	if c.holder != l {

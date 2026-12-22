@@ -110,7 +110,7 @@ when it comes back).
 | `GET`, `POST /api/park-slots`, `GET`, `PATCH`, `DELETE /api/park-slots/{id}` | parking.view, parking.edit |
 | `GET /api/parking/settings` | parking.view |
 | `PATCH /api/parking/settings` | server.config; a change from a browser session needs a step-up, an API token does not |
-| `POST /api/calls/{id}/park` | your own calls; another extension's needs call.control |
+| `POST /api/calls/{id}/park` | your own calls; another extension's needs call.control in its department and in the call's |
 | `POST /api/park-slots/{id}/retrieve` | your own extension; another's needs call.control |
 
 The park request answers the parked call (`slot_id`, `returns_at`). The retrieve request rings

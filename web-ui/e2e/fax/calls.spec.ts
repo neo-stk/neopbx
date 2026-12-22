@@ -28,6 +28,7 @@ test('a fax call on the live board says fax, its box and its page, and offers on
 		may_listen: true,
 		may_control: true,
 		may_park: true,
+		control_extension_ids: ['1'],
 		fax: {
 			box_id: '1',
 			direction: 'out',
