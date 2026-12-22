@@ -148,6 +148,17 @@ test.describe('Network', () => {
 		);
 	});
 
+	test('the save bar says when a change needs a restart of Asterisk (#2683)', async ({ page }) => {
+		await openTab(page, 'network');
+		const bar = page.getByRole('region', { name: 'Unsaved changes' });
+		await page.getByLabel('Last port').fill('10997');
+		await expect(bar.getByText('Applies within seconds.')).toBeVisible();
+		await page.getByLabel('SIP port (UDP and TCP)').fill('5070');
+		await expect(bar.getByText('Takes effect after a restart of Asterisk.')).toBeVisible();
+		await expect(bar.getByText('Applies within seconds.')).toHaveCount(0);
+		await bar.getByRole('button', { name: 'Discard' }).click();
+	});
+
 	test.describe('a refusal', () => {
 		test.use({ allowProblems: /http 400: PATCH .*\/api\/settings\/network$|status of 400/ });
 		test('the server refuses a SIP port the console uses, and says so', async ({ page, baseURL }) => {
