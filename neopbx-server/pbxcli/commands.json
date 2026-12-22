@@ -2319,6 +2319,31 @@
       ]
     },
     {
+      "name": "users passkeys",
+      "summary": "List an account's passkeys.",
+      "description": "Removing one needs a step-up: use the person's page in the console.",
+      "route": "GET /api/users/{id}/passkeys",
+      "permission": "account.edit",
+      "rows": "items",
+      "args": [
+        {
+          "name": "id",
+          "help": "the account's id, from neopbx users list"
+        }
+      ],
+      "columns": [
+        "id",
+        "name",
+        "rp_id",
+        "passwordless",
+        "created_at",
+        "last_used_at"
+      ],
+      "examples": [
+        "neopbx users passkeys 15"
+      ]
+    },
+    {
       "name": "users update",
       "summary": "Change an account's profile. Give only what changes.",
       "description": "Roles change with neopbx departments member-set and neopbx users system-role.",
@@ -23334,6 +23359,10 @@
     {
       "route": "POST /api/users/{id}/directory-entry/release",
       "reason": "Letting a disabled directory account's entry go needs a step-up in the browser (the person's page, Let the directory entry go); API tokens cannot use it. On the server: neopbx-server forget-directory-entry USERNAME --release."
+    },
+    {
+      "route": "DELETE /api/users/{id}/passkeys/{passkey_id}",
+      "reason": "Removing another account's passkey needs a step-up in the browser (the person's page, Passkeys); API tokens cannot use it."
     },
     {
       "route": "DELETE /api/users/{id}/second-factor",

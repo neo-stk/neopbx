@@ -106,6 +106,8 @@ func init() {
 		contract.Case{Name: "sessions", Path: "/api/users/{user}/sessions"},
 		contract.Case{Name: "end-sessions", Method: "DELETE", Path: "/api/users/{user}/sessions"},
 		contract.Case{Name: "end-session-missing", Method: "DELETE", Path: "/api/users/{user}/sessions/999999999"},
+		contract.Case{Name: "passkeys", Path: "/api/users/{user}/passkeys"},
+		contract.Case{Name: "remove-passkey-missing", Method: "DELETE", Path: "/api/users/{user}/passkeys/999999999"},
 		contract.Case{Name: "remove-second-factor", Method: "DELETE", Path: "/api/users/{user}/second-factor"},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/users/{user}"},
 		contract.Case{Name: "read-deleted", Path: "/api/users/{user}", Roles: contract.Roles("owner")},

@@ -686,6 +686,20 @@ test.describe('One person', () => {
 		});
 	});
 
+	test('removing one passkey says when it is the only way to sign in', async ({ page }) => {
+		const passkeys = JSON.parse(fs.readFileSync('tests/fixtures/accounts/user-passkeys.json', 'utf8'));
+		passkeys.data.items = [{ ...passkeys.data.items[0], id: '7', name: 'Phone', only_sign_in: true }];
+		await page.route('**/api/users/2/passkeys', (route) => route.fulfill({ json: passkeys }));
+		await open(page, '/users/2', 'Jonas Becker');
+		const section = page.getByRole('region', { name: 'Passkeys' });
+		await section.getByRole('button', { name: 'Remove…' }).click();
+		await expect(dialog(page, 'Remove Phone?').getByText('has no other way to sign in')).toBeVisible();
+		const removed = nextRequest(page, 'DELETE', /^\/api\/users\/2\/passkeys\/7$/);
+		await confirm(page, 'Remove Phone?', 'Remove');
+		expect(new URL((await removed).url()).searchParams.get('allow_no_sign_in')).toBe('true');
+		await expect(page.getByText('Passkey Phone removed.').first()).toBeVisible();
+	});
+
 	test('sign in as asks for the password and a reason, then loads the console as the account', async ({
 		page
 	}) => {

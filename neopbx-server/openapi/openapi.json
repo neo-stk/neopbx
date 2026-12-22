@@ -12278,6 +12278,106 @@
         }
       }
     },
+    "/api/users/{id}/passkeys": {
+      "get": {
+        "operationId": "listUserPasskeys",
+        "tags": ["users"],
+        "summary": "List an account's passkeys",
+        "description": "Oldest first, for whoever may edit the account.",
+        "x-permission": "account.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The account's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/UserPasskeyPage" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/users/{id}/passkeys/{passkey_id}": {
+      "delete": {
+        "operationId": "removeUserPasskey",
+        "tags": ["users"],
+        "summary": "Remove one passkey of an account",
+        "description": "Needs a step-up in a browser session. The account's other passkeys stay. Its sessions stay too: end them with DELETE /api/users/{id}/sessions. The passkey that is the account's only way to sign in is refused with 409 `passkey_only_sign_in` unless allow_no_sign_in is true. The person gets a mail; writes account.passkey_removed.",
+        "x-permission": "account.edit",
+        "security": [
+          { "session": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The account's id."
+          },
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The passkey's id."
+          },
+          {
+            "name": "allow_no_sign_in",
+            "in": "query",
+            "schema": { "type": "boolean" },
+            "description": "Remove it also when the account can then no longer sign in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/users/{id}/second-factor": {
       "delete": {
         "operationId": "removeUserSecondFactor",
@@ -12704,6 +12804,7 @@
                                   "app_setup_finished",
                                   "identity_linked",
                                   "second_factor_removed",
+                                  "passkey_removed",
                                   "account_created"
                                 ]
                               },
@@ -71063,6 +71164,56 @@
         "properties": {
           "items": {
             "items": { "$ref": "#/components/schemas/Passkey" }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "UserPasskey": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "rp_id", "passwordless", "synced", "created_at", "last_used_at", "only_sign_in"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "rp_id": {
+            "type": "string",
+            "description": "The domain the passkey was made for; it signs in only there."
+          },
+          "passwordless": {
+            "type": "boolean",
+            "description": "The authenticator keeps the passkey and verified the person when it was made: it signs in without a password."
+          },
+          "synced": {
+            "type": "boolean",
+            "description": "Backed up by its provider (a password manager, the phone's account); a security key is not."
+          },
+          "only_sign_in": {
+            "type": "boolean",
+            "description": "The account signs in with nothing else: no password, provider or directory, and no other passkey for this address. Removing it needs allow_no_sign_in."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "last_used_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "RFC 3339 in UTC with milliseconds."
+              },
+              { "type": "null" }
+            ]
+          }
+        }
+      },
+      "UserPasskeyPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/UserPasskey" }
           }
         },
         "unevaluatedProperties": false

@@ -17,6 +17,7 @@
   - Devices (DevicesSection): state, add, passwords, on and off, delete.
   - Sign-in and access (AccessSection): departments and roles, system role,
     panel access, sessions.
+  - Passkeys (PasskeysSection): remove one.
   - App invitations (InvitationsSection): Invite to the app for an account
     that never signed in, the invitations with where each stands, withdraw.
   - The menu: change or remove the profile picture (account.edit), a password link, Invite to the app, removing the second factor, Sign in as, the
@@ -93,6 +94,7 @@
 	import AccessSection from './AccessSection.svelte';
 	import DevicesSection from './DevicesSection.svelte';
 	import InvitationsSection from './InvitationsSection.svelte';
+	import PasskeysSection from './PasskeysSection.svelte';
 	import SignInAsDialog from './SignInAsDialog.svelte';
 
 	const allowed = can('account.view');
@@ -1131,6 +1133,10 @@
 		{/if}
 
 		<AccessSection user={p.user} {departments} {self} onchanged={() => void load()} />
+
+		{#if canEditAccount && !self}
+			<PasskeysSection user={p.user} onchanged={() => void load()} />
+		{/if}
 
 		{#if canEditAccount || canDeleteAccount || (p.extension && (canEditExtension || canDeleteExtension))}
 			<DangerZone

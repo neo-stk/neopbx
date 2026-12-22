@@ -1007,7 +1007,14 @@ const FILE_PAIRS: Record<string, string[]> = {
 	],
 	'owndevices.ts': ['CallReply'],
 	'parking.ts': ['Destination', 'MyParkedCall', 'MyParkedCallPage'],
-	'passkeys.ts': ['PasskeyOptions', 'Passkey', 'PasskeyPage', 'PasskeyAdded'],
+	'passkeys.ts': [
+		'PasskeyOptions',
+		'Passkey',
+		'PasskeyPage',
+		'PasskeyAdded',
+		'UserPasskey',
+		'UserPasskeyPage'
+	],
 	'pbx.ts': ['PBXStatus', 'PBXApply', 'PBXRestart'],
 	'people.ts': [
 		'ReachCounts=PersonPage.counts',

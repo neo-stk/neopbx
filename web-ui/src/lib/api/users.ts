@@ -254,6 +254,7 @@ const SignInChanges = v.object({
 				'app_setup_finished',
 				'identity_linked',
 				'second_factor_removed',
+				'passkey_removed',
 				'account_created'
 			])
 		})

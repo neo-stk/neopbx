@@ -58,6 +58,8 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/users/{id}/sign-in-changes", h.signInChanges, d.RequirePermission("role.assign"))
 	d.Router.Post("/api/users/{id}/password-link", h.passwordLink, d.RequirePermission("account.edit"), a.StepUpForSessions, roles)
 	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
+	d.Router.Get("/api/users/{id}/passkeys", h.passkeys, d.RequirePermission("account.edit"))
+	d.Router.Delete("/api/users/{id}/passkeys/{passkey_id}", h.removePasskey, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
 	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
 	d.Router.Put("/api/users/{id}/avatar", h.setPicture, d.RequirePermission("account.edit"),
 		d.Limits.Picture.Middleware, kit.TakesUpload("*/*"))
