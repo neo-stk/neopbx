@@ -533,7 +533,7 @@ func (s *Service) push(ctx context.Context, entries []Entry, all bool) {
 // enabled extension has: those this service set, and after a new connection
 // also those Asterisk kept from before (an extension deleted or renumbered
 // while the server was down). Asterisk's database keeps them otherwise
-// (#298). What fails is tried again with the next step.
+// (#298). The lamps of parking slots stay. What fails is tried again with the next step.
 func (s *Service) forget(ctx context.Context, port asterisk.Port, entries []Entry) error {
 	lister, ok := port.(asterisk.StateLister)
 	if !ok {
@@ -558,9 +558,20 @@ func (s *Service) forget(ctx context.Context, port asterisk.Port, entries []Entr
 		if err != nil {
 			return err
 		}
+		// A parking slot's lamp has the same name (engine.ParkLamp). The
+		// slots are read after the list, so a new one's lamp stays too.
+		slots := map[string]bool{}
+		if err := eachRow(cctx, s.o.DB, `SELECT number FROM park_slots`, func(r scanner) error {
+			var number string
+			err := r.Scan(&number)
+			slots[number] = true
+			return err
+		}); err != nil {
+			return err
+		}
 		for _, name := range names {
 			number, ok := strings.CutPrefix(name, astconf.CustomStatePrefix)
-			if ok && !has[number] && number != "" && strings.Trim(number, "0123456789") == "" {
+			if ok && !has[number] && !slots[number] && number != "" && strings.Trim(number, "0123456789") == "" {
 				gone[number] = true
 			}
 		}

@@ -459,7 +459,11 @@ func TestTheStatesOfAGoneExtensionLeaveAsterisk(t *testing.T) {
 		t.Helper()
 		o.tx(func(tx *store.Tx) error { _, err := tx.Exec(o.ctx, query, args...); return err })
 	}
-	for _, name := range []string{"ext-299", "queuelogin-7-1"} {
+	// 801 is a parking slot, whose lamp the engine sets under the same kind
+	// of name; a call waits there.
+	exec(`INSERT INTO park_slots (department_id, number, name, created_at, updated_at) VALUES (?, '801', 'Parking 1', ?, ?)`,
+		o.main, store.TimeValue(time.Now()), store.TimeValue(time.Now()))
+	for _, name := range []string{"ext-299", "ext-801", "queuelogin-7-1"} {
 		if err := port.SetDeviceState(o.ctx, name, asterisk.DeviceBusy); err != nil {
 			t.Fatal(err)
 		}
@@ -470,7 +474,7 @@ func TestTheStatesOfAGoneExtensionLeaveAsterisk(t *testing.T) {
 	s := New(Options{DB: db})
 	s.Attach(&link{port: port})
 	s.step(o.ctx)
-	if got := names(); got != "ext-200 ext-201 ext-300 ext-400 queuelogin-7-1" {
+	if got := names(); got != "ext-200 ext-201 ext-300 ext-400 ext-801 queuelogin-7-1" {
 		t.Errorf("after the start the states are %s", got)
 	}
 	if _, ok := port.Presence("299"); ok {
@@ -480,7 +484,7 @@ func TestTheStatesOfAGoneExtensionLeaveAsterisk(t *testing.T) {
 	exec(`UPDATE extensions SET enabled = 0 WHERE id = ?`, o.x400)
 	s.Invalidate()
 	s.step(o.ctx)
-	if got := names(); got != "ext-200 ext-205 ext-300 queuelogin-7-1" {
+	if got := names(); got != "ext-200 ext-205 ext-300 ext-801 queuelogin-7-1" {
 		t.Errorf("after a renumbering and a switch off the states are %s", got)
 	}
 	if _, ok := port.Presence("201"); ok {
