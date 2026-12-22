@@ -105,7 +105,7 @@
     "system_admin",
     "owner"
    ],
-   "status": 400,
+   "status": 200,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -125,9 +125,67 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "audio_invalid",
-     "error": "The file is not a WAV or MP3 recording this server can read, or it is silent.",
-     "success": false
+     "data": {
+      "break_destination": null,
+      "closed_destination": null,
+      "created_at": "<time>",
+      "department_id": "{ext200}",
+      "direct_dial": true,
+      "greetings": [
+       {
+        "has_recording": false,
+        "language": "",
+        "prompt": "ivr.welcome"
+       },
+       {
+        "has_recording": true,
+        "language": "de",
+        "prompt": ""
+       }
+      ],
+      "holiday_destination": null,
+      "id": "{menu}",
+      "invalid_destination": null,
+      "language": "",
+      "language_rules": [
+       {
+        "caller_pattern": "+43*",
+        "language": "de"
+       }
+      ],
+      "max_invalid": 3,
+      "name": "Contract menu 2",
+      "number": "860",
+      "options": [
+       {
+        "action": "destination",
+        "destination": {
+         "id": "{ext200}",
+         "kind": "extension"
+        },
+        "key": "1",
+        "language": "",
+        "prompt": "ivr.option_sales"
+       },
+       {
+        "action": "language",
+        "destination": null,
+        "key": "9",
+        "language": "de",
+        "prompt": ""
+       }
+      ],
+      "prompt_set_id": "",
+      "repeats": 1,
+      "schedule_id": "",
+      "timeout_destination": {
+       "id": "{ext200}",
+       "kind": "extension"
+      },
+      "timeout_seconds": 4,
+      "updated_at": "<time>"
+     },
+     "success": true
     }
    }
   }

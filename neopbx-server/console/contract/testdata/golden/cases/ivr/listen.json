@@ -102,14 +102,14 @@
     "system_admin",
     "owner"
    ],
-   "status": 404,
+   "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-disposition": "inline; filename=\"greeting.wav\"",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-    "content-type": "application/json; charset=utf-8",
+    "content-type": "audio/wav",
     "cross-origin-opener-policy": "same-origin",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
@@ -120,12 +120,10 @@
     "x-frame-options": "DENY"
    },
    "body": {
-    "kind": "json",
-    "json": {
-     "code": "recording_not_found",
-     "error": "This greeting has no recording.",
-     "success": false
-    }
+    "kind": "bytes",
+    "type": "audio/wav",
+    "length": 8044,
+    "sha256": "46426455f45810cd4cb52405e8ad39b3af8d87d813a642bc62878d00575a8035"
    }
   }
  ]

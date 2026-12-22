@@ -133,6 +133,11 @@
         "has_recording": false,
         "language": "",
         "prompt": "ivr.welcome"
+       },
+       {
+        "has_recording": false,
+        "language": "de",
+        "prompt": ""
        }
       ],
       "holiday_destination": null,
