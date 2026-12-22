@@ -105,6 +105,11 @@ export function partyText(p: RecordingParty): string {
 	return name || number;
 }
 
+/** Who a recording's call went to; a conference room's recording has no call: room says what it is */
+export function toText(r: Recording, room: string): string {
+	return r.call_id ? partyText(r.to) : room;
+}
+
 /** Whether the recording can be played and downloaded */
 export function playable(r: Recording): boolean {
 	return r.state === 'ready';
@@ -123,7 +128,8 @@ export const APPLIES_KEY: Record<AppliesTo, string> = {
 	department: 'recording_rules.applies_department',
 	trunk: 'recording_rules.applies_trunk',
 	queue: 'recording_rules.applies_queue',
-	extension: 'recording_rules.applies_extension'
+	extension: 'recording_rules.applies_extension',
+	conference_room: 'recording_rules.applies_conference_room'
 };
 
 export const RULE_DIRECTION_KEY: Record<RuleDirection, string> = {
@@ -181,6 +187,7 @@ export interface Lookups {
 	trunk: (id: string) => { name: string } | undefined;
 	department: (id: string) => string | undefined;
 	queue?: (id: string) => { number: string; name: string } | undefined;
+	room?: (id: string) => { number: string; name: string } | undefined;
 }
 
 /** A queue a rule can pick */
@@ -219,6 +226,10 @@ export function targetText(rule: RecordingRule, l: Lookups): string {
 		case 'queue': {
 			const q = l.queue?.(rule.target_id);
 			return q ? `${q.number} ${q.name}`.trim() : rule.target_id;
+		}
+		case 'conference_room': {
+			const r = l.room?.(rule.target_id);
+			return r ? `${r.number} ${r.name}`.trim() : rule.target_id;
 		}
 	}
 	return '';
@@ -270,7 +281,8 @@ export function ruleBody(v: RuleValues): RuleFields & { name: string; applies_to
 	const body: RuleFields & { name: string; applies_to: AppliesTo; mode: Mode } = {
 		name: v.name.trim(),
 		applies_to: v.applies_to,
-		direction: v.direction,
+		// People reach a room from inside and outside: its rule has no direction
+		direction: v.applies_to === 'conference_room' ? 'all' : v.direction,
 		mode: v.mode,
 		announcement: v.mode === 'never' ? 'none' : v.announcement,
 		allow_control: v.mode === 'always' ? v.allow_control : false,
@@ -280,7 +292,7 @@ export function ruleBody(v: RuleValues): RuleFields & { name: string; applies_to
 	};
 	if (body.announcement && takesKey(body.announcement)) body.objection_key = v.objection_key;
 	if (v.applies_to === 'department' || v.applies_to === 'queue') body.department_id = v.department_id;
-	if (v.applies_to === 'extension' || v.applies_to === 'trunk' || v.applies_to === 'queue')
+	if (['extension', 'trunk', 'queue', 'conference_room'].includes(v.applies_to))
 		body.target_id = v.target_id.trim();
 	return body;
 }
@@ -298,10 +310,7 @@ export function ruleChanges(rule: RecordingRule, v: RuleValues): RuleFields {
 /** The error key of a value the sheet refuses, or '' */
 export function ruleProblem(v: RuleValues): string {
 	if (!v.name.trim()) return 'recording_rules.name_required';
-	if (
-		(v.applies_to === 'extension' || v.applies_to === 'trunk' || v.applies_to === 'queue') &&
-		!v.target_id.trim()
-	)
+	if (['extension', 'trunk', 'queue', 'conference_room'].includes(v.applies_to) && !v.target_id.trim())
 		return 'recording_rules.target_required';
 	if ((v.applies_to === 'department' || v.applies_to === 'queue') && !v.department_id)
 		return 'recording_rules.department_required';

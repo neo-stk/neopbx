@@ -1,0 +1,211 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+)
+
+// ConferenceCompanion runs next to a conference room while people are in
+// it, as a Companion runs next to a call: the recorder of the room
+// (package recording). It works on the room's bridge, never on a person's
+// call. The engine calls its methods from its loop, one at a time.
+type ConferenceCompanion interface {
+	// Changed runs after the step that changed who is in the room, the
+	// room's music or what someone in it hears.
+	Changed(r *LiveRoom)
+	// Entering runs before a person enters the bridge. enter lets them in,
+	// refuse turns them away with a prompt of the catalogue; the companion
+	// calls one of them once, now or later in the loop. Nobody hears the
+	// room or is heard in it before enter.
+	Entering(r *LiveRoom, c *Call, enter func(), refuse func(prompt string))
+	// Moving runs when a person in the room answered at a phone number they
+	// move their call to, before that phone enters the bridge. done is
+	// called once, now or later in the loop: true once nothing records any
+	// more, false when that cannot be reached and the move is refused.
+	Moving(r *LiveRoom, c *Call, done func(ok bool))
+	// Left runs when a person leaves the room, before their call's record
+	// is saved.
+	Left(r *LiveRoom, c *Call)
+	// Key gets a key a person pressed in the room or while they enter; an
+	// answer of true keeps it from controlling the room.
+	Key(r *LiveRoom, c *Call, digit string) bool
+	// Event gets the events of the playbacks and recordings it started.
+	Event(r *LiveRoom, ev asterisk.Event)
+	// Closed runs when the last person left, before the bridge goes.
+	Closed(r *LiveRoom)
+	// State is what the live state says about the recording.
+	State() ConferenceRecording
+	// TakeoverSnapshot is what a fresh server needs to go on after a
+	// restart, nil for nothing; Resume takes it over once the people are
+	// back in the room.
+	TakeoverSnapshot() json.RawMessage
+	Resume(r *LiveRoom, state json.RawMessage)
+}
+
+// ConferenceRecording says how a room is recorded now.
+type ConferenceRecording struct {
+	Recording bool
+	// Announcing: the notice before the recording plays, or waits for the
+	// prompts of someone who just joined.
+	Announcing bool
+	// MayStart and MayStop say what a moderator can do about it now.
+	MayStart bool
+	MayStop  bool
+}
+
+// LiveRoom is a room with people in it, as its companion sees it.
+type LiveRoom struct {
+	e *Engine
+	r *confRoom
+}
+
+// Room is the room's settings.
+func (l *LiveRoom) Room() ConferenceRoom { return l.r.room }
+
+// Calls are the calls of the people in the room, in the order they joined.
+func (l *LiveRoom) Calls() []*Call {
+	out := make([]*Call, 0, len(l.r.members))
+	for _, m := range l.r.members {
+		out = append(out, m.call)
+	}
+	return out
+}
+
+// Talks reports whether the conference goes on: two people or more are in
+// the room and hear each other instead of music.
+func (l *LiveRoom) Talks() bool { return len(l.r.members) >= 2 && !l.r.moh }
+
+// Prompted reports whether someone in the room still hears a prompt of
+// their own (the greeting of a person who just joined) and would miss what
+// plays into the room now.
+func (l *LiveRoom) Prompted() bool {
+	return slices.ContainsFunc(l.r.members, func(m *confApp) bool { return m.playback != "" })
+}
+
+// Now returns the engine clock's time.
+func (l *LiveRoom) Now() time.Time { return l.e.now() }
+
+// Directory returns the engine's directory.
+func (l *LiveRoom) Directory() Directory { return l.e.cfg.Directory }
+
+// Logger returns a logger that names the room.
+func (l *LiveRoom) Logger() *slog.Logger { return l.e.log.With("room", l.r.room.Number) }
+
+// StateChanged says the companion's state changed: the live state hears of
+// it and the people's snapshots are written again.
+func (l *LiveRoom) StateChanged() { l.e.confState(l.r) }
+
+// Play plays media into the room, or to one person's channel when c is
+// set. Its events go to the companion's Event.
+func (l *LiveRoom) Play(c *Call, media ...string) (asterisk.PlaybackID, error) {
+	e := l.e
+	e.seq++
+	id := asterisk.PlaybackID(fmt.Sprintf("%s-p%d", l.r.bridge, e.seq))
+	req := asterisk.PlayRequest{ID: id, Media: media, Bridge: l.r.bridge}
+	if c != nil {
+		req.Bridge, req.Channel = "", c.caller.Channel
+	}
+	key := playbackKey(id)
+	e.media[key] = &mediaRef{room: l.r}
+	ctx, cancel := e.command()
+	defer cancel()
+	if err := e.port.Play(ctx, req); err != nil {
+		delete(e.media, key)
+		return "", err
+	}
+	return id, nil
+}
+
+// StopPlayback stops a playback the companion started.
+func (l *LiveRoom) StopPlayback(id asterisk.PlaybackID) {
+	ctx, cancel := l.e.command()
+	defer cancel()
+	if err := l.e.port.StopPlayback(ctx, id); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+		l.Logger().Warn("could not stop a playback", "err", err)
+	}
+}
+
+// Record starts a recording of everyone in the room.
+func (l *LiveRoom) Record(name string) error {
+	key := recordingKey(name)
+	l.e.media[key] = &mediaRef{room: l.r}
+	ctx, cancel := l.e.command()
+	defer cancel()
+	err := l.e.port.Record(ctx, asterisk.RecordRequest{Name: name, Bridge: l.r.bridge, Format: "wav"})
+	if err != nil {
+		delete(l.e.media, key)
+	}
+	return err
+}
+
+// AdoptRecording sends the events of a recording a former server started
+// to the companion.
+func (l *LiveRoom) AdoptRecording(name string) { l.e.media[recordingKey(name)] = &mediaRef{room: l.r} }
+
+// StopRecordingLater asks Asterisk to stop a recording outside the loop;
+// done runs in the loop with the answer, also after the room closed.
+func (l *LiveRoom) StopRecordingLater(name string, done func(err error)) {
+	e := l.e
+	e.stopsOut.Add(1)
+	port, parent, timeout := e.port, e.runCtx, e.cfg.CommandTimeout
+	go func() {
+		ctx, cancel := context.WithTimeout(parent, timeout)
+		err := port.StopRecording(ctx, name)
+		cancel()
+		if !e.post(func() {
+			defer e.stopsOut.Add(-1)
+			done(err)
+		}) {
+			e.stopsOut.Add(-1)
+		}
+	}()
+}
+
+// live is the room for its companion, nil when it has none.
+func (e *Engine) liveRoom(r *confRoom) *LiveRoom { return &LiveRoom{e: e, r: r} }
+
+// confCompanions tells the companions of the rooms that changed in this
+// step.
+func (e *Engine) confCompanions() {
+	if e.conf == nil {
+		return
+	}
+	for _, r := range e.conf.rooms {
+		if !r.companionDue || r.companion == nil || r.rebuilding {
+			continue
+		}
+		r.companionDue = false
+		r.companion.Changed(e.liveRoom(r))
+		for _, m := range r.members {
+			if !m.call.ended && m.call.dirty {
+				m.call.save()
+			}
+		}
+	}
+}
+
+// ConferencesChanged makes every room's companion look at its room again,
+// after the recording rules changed.
+func (e *Engine) ConferencesChanged() {
+	e.post(func() {
+		if e.conf == nil {
+			return
+		}
+		for _, r := range e.conf.rooms {
+			r.companionDue = true
+		}
+	})
+}
+
+// WithConference runs fn on a room with people in it in the engine's loop;
+// ErrConferenceNotFound when nobody is in it.
+func (e *Engine) WithConference(ctx context.Context, roomID string, fn func(r *LiveRoom, comp ConferenceCompanion) error) error {
+	return e.withRoom(ctx, roomID, func(r *confRoom) error { return fn(e.liveRoom(r), r.companion) })
+}

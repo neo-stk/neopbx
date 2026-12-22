@@ -741,7 +741,10 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 			vis += ")"
 		}
 		vis += ")"
-		add(`EXISTS (SELECT 1 FROM recordings r WHERE r.call_id = c.id AND `+vis+`)`, recArgs...)
+		// A conference room's recording belongs to no single call: the
+		// recorded segments of its people's calls name it
+		add(`(EXISTS (SELECT 1 FROM recordings r WHERE r.call_id = c.id AND `+vis+`) OR EXISTS (SELECT 1 FROM call_segments rs
+			JOIN recordings r ON r.id = rs.recording_id WHERE rs.call_id = c.id AND r.call_id = '' AND `+vis+`))`, append(recArgs, recArgs...)...)
 	}
 	if f.QueueID != "" {
 		add(`EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.target_kind = 'queue' AND s.target_id = ?)`, f.QueueID)
@@ -1206,8 +1209,12 @@ func permittedRecordingsOf(ctx context.Context, q store.Querier, callIDs []strin
 	}
 	vis += ")"
 	qArgs := append(append([]any{}, idArgs...), recArgs...)
+	// The recordings of the calls, and those of the conference rooms the
+	// calls were in, which their recorded segments name
 	rows, err := q.Query(ctx,
-		`SELECT r.call_id, r.id, r.transcript_state FROM recordings r WHERE r.call_id IN (`+ph+`) AND `+vis, qArgs...)
+		`SELECT r.call_id, r.id, r.transcript_state FROM recordings r WHERE r.call_id IN (`+ph+`) AND `+vis+`
+		UNION SELECT rs.call_id, r.id, r.transcript_state FROM call_segments rs JOIN recordings r ON r.id = rs.recording_id
+		WHERE rs.call_id IN (`+ph+`) AND r.call_id = '' AND `+vis, append(qArgs, qArgs...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}

@@ -1,0 +1,46 @@
+{
+ "id": "parking/conference-settings-bad-size",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/conference-rooms/settings",
+  "body": {
+   "max_participants": 1
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:features_token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 400,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "conference_settings_invalid",
+     "error": "A room holds 2 to 200 people, and schedules call 0 to 10000 people in 24 hours.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

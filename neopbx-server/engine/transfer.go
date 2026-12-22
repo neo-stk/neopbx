@@ -224,6 +224,12 @@ func (c *Call) planTransfer(x *Leg, number string, except *Call) (*plannedTransf
 		if d.Destination.Kind == DestinationExtension && d.Destination.Extension.ID == u.ID {
 			return nil, ErrTransferRefused
 		}
+		if d.Destination.Kind == DestinationConferenceRoom && (c.rec.Emergency || c.helpLine) {
+			// Neither the emergency service nor a help line goes into a
+			// room full of people: a room can be recorded, and nobody
+			// listens to such a call (decision P86). The call stays as it is.
+			return nil, ErrNotPossibleForThisCall
+		}
 	case DecideOutbound:
 		if reason := c.outsideRefusal(u, d.Number, except); reason != "" {
 			return nil, fmt.Errorf("%w: %s", ErrTransferRefused, reason)

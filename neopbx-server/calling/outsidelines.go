@@ -341,3 +341,34 @@ func EmergencyNumberFor(ctx context.Context, q store.Querier, number string, dep
 	_, ok := site.EmergencyVia(number, lines)
 	return ok, nil
 }
+
+// HelpLineFor reports whether a number a caller of the department dials is
+// a help line, as IsHelpLine does, and also behind the outside lines of
+// the rules that apply to them (EmergencyNumberFor). A number that is kept
+// or called without a person at a phone is checked with it.
+func HelpLineFor(ctx context.Context, q store.Querier, number string, department int64) (bool, error) {
+	plan, err := Plan(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	rules, err := outsideRules(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	countries, err := SiteCountries(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	lines := engine.OutsideLines(rules, idText(department))
+	if _, ok := plan.HelpLineVia(number, lines); ok {
+		return true, nil
+	}
+	for _, c := range countries {
+		if p, err := numbering.Get(c); err == nil {
+			if _, ok := p.HelpLineVia(number, lines); ok {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
