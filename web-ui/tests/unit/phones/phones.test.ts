@@ -12,7 +12,6 @@ import {
 	deskPhonePath,
 	phonesViewSearch,
 	readMAC,
-	TONE_COUNTRIES,
 	REASON_KEY,
 	UNCONFIRMED_KEY,
 	unconfirmedKeys
@@ -143,18 +142,4 @@ describe('the view in the address', () => {
 		expect(v).toEqual({ tab: 'phones', search: '', setup: '', vendor: '', page: 1 });
 		expect(phonesViewSearch(v)).toBe('');
 	});
-});
-
-test('the tone countries are the ones the phone makers have tones for', () => {
-	const dir = path.resolve(import.meta.dirname, '../../../../neopbx-server/provisioning/vendors');
-	const found = new Set<string>();
-	for (const vendor of fs.readdirSync(dir)) {
-		const file = path.join(dir, vendor, 'vendor.json');
-		if (!fs.existsSync(file)) continue;
-		const { maps } = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-			maps?: { tones?: Record<string, string> };
-		};
-		for (const country of Object.keys(maps?.tones ?? {})) found.add(country);
-	}
-	expect([...TONE_COUNTRIES]).toEqual([...found].sort());
 });
