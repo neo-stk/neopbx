@@ -526,6 +526,44 @@ func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T
 	}
 }
 
+// The Dutch *31* before and after an outside line leads to the emergency
+// sink too, with the engine and through the failsafe (#2687).
+func TestTheDutchCodeWithAnOutsideLineReachesTheEmergencySink(t *testing.T) {
+	t.Parallel()
+	rules := []engine.OutboundRule{{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{calls.TrunkAddress}}}
+	for _, mode := range []string{"engine", "failsafe"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			setup := emergencyFormsSetup(mode == "failsafe")
+			setup.Country = "NL"
+			base := setup.Routing
+			setup.Routing = func(p *calls.PBX) *engine.Routing {
+				r := base(p)
+				r.Outbound = append(slices.Clone(rules), r.Outbound...)
+				return r
+			}
+			setup.Configure = outsideLineConfig(rules)
+			pbx := calls.Start(t, setup)
+			for i, dialled := range []string{"*31*9112", "9*31*112", "*31*90112", "9*31*112#", "*31*#31#9112"} {
+				ctx := pbx.Context()
+				out, err := pbx.Phone("a1").Dial(ctx, dialled)
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("%s: %v", dialled, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != "112" {
+					t.Errorf("%s reached the carrier as %+v", dialled, recs)
+				}
+			}
+			pbx.AssertIdle(pbx.Context())
+		})
+	}
+}
+
 // The failsafe of the plan with the most emergency forms (France) with the
 // cap of 32 different outside lines boots and reloads on Asterisk in
 // seconds, well inside the server's reload wait over ARI: it holds the

@@ -141,6 +141,7 @@ phone, then its expansion modules). A key has a kind, a label and a target:
 | Kind | Target |
 |---|---|
 | `blf`, `intercom` | an extension the device's person may see (`extension_id`) |
+| `bridge` | an extension of another server: the number as dialled here, with the bridge's prefix ([bridges.md](bridges.md#lamps-for-the-other-sides-extensions)) |
 | `speed_dial` | a number or a dial code: digits, `*`, `#`, `+` |
 | `dtmf` | tones sent during a call: digits, `*`, `#`, `A` to `D` |
 | `park` | a shared parking slot |
@@ -150,7 +151,8 @@ phone, then its expansion modules). A key has a kind, a label and a target:
 | `voicemail`, `none` | nothing |
 
 A deleted extension leaves its keys in place without a target. The kinds are the provisioning
-profile's, plus `queue_login` and `status`. Provisioning writes a `queue_login` key as a BLF key on
+profile's, plus `bridge`, `queue_login` and `status`. Provisioning writes a `bridge` key as a BLF key on
+its number, a `queue_login` key as a BLF key on
 `*64<queue>*<own number>` ([queues.md](queues.md)) and a `status` key as a speed dial key on the
 status's dial code ([provisioning.md](provisioning.md)).
 

@@ -3,6 +3,7 @@ package calling
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -12,13 +13,16 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
+	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 )
 
 // Call control: hold, resume, transfer and merge, and the call handling
 // settings. A person controls the calls of their own extension without a
 // permission; acting for another extension needs call.control in that
-// extension's department and in the call's. A call the person cannot see
+// extension's department and in the call's, and putting oneself on a
+// colleague's call the right to listen in on it (#2671). A call the person cannot see
 // answers 404, and an emergency call only its own people change.
 func (h *handlers) registerControl() {
 	d := h.d
@@ -142,11 +146,42 @@ func controlFailed(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, engine.ErrStopped):
 		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
 		return
+	case errors.Is(err, engine.ErrMayNotListen):
+		routeutil.Forbidden(w, r, "call.listen")
+		return
 	default:
 		routeutil.Internal(w, r, "call control", err)
 		return
 	}
 	routeutil.Fail(w, r, http.StatusConflict, "api_errors."+code, code)
+}
+
+// notListening adds engine.NotListening for a person who acts for x on
+// calls they are not on and may not listen in on, by the rule of listening
+// in (supervisor.MayListen). It answers and reports false on an error.
+func (h *handlers) notListening(w http.ResponseWriter, r *http.Request, own, x calling.Extension, calls []engine.CallSnapshot,
+	opts []engine.ControlOption) ([]engine.ControlOption, bool) {
+	for _, c := range calls {
+		if slices.Contains(c.OnCall(), idText(own.ID)) {
+			continue
+		}
+		err := supervisor.MayListen(r.Context(), h.d.Store, authn.Grants(r), own.ID, engine.Target{Emergency: c.Emergency,
+			Party: engine.Party{ExtensionID: idText(x.ID)}, Queues: c.Queues})
+		switch {
+		case err == nil:
+			continue
+		case !errors.Is(err, supervisor.ErrNotAllowed) && !errors.Is(err, supervisor.ErrEmergency):
+			routeutil.Internal(w, r, "read", err)
+			return nil, false
+		}
+		f, err := forwarding.GetForwarding(r.Context(), h.d.Store, own.ID)
+		if err != nil {
+			routeutil.Internal(w, r, "read", err)
+			return nil, false
+		}
+		return append(opts, engine.NotListening(idText(own.ID), f.MobileNumber)), true
+	}
+	return opts, true
 }
 
 // control runs one request: it finds the call (and the other call the
@@ -182,6 +217,12 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 			}
 		}
 		opts = append(opts, engine.ForAnother())
+		if isOwn {
+			var ok bool
+			if opts, ok = h.notListening(w, r, own, x, calls, opts); !ok {
+				return
+			}
+		}
 	}
 	if err := step(call.ID, idText(x.ID), opts...); err != nil {
 		controlFailed(w, r, err)

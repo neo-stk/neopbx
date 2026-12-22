@@ -170,6 +170,9 @@ type wireEvent struct {
 	Endpoint    *wireEndpoint    `json:"endpoint"`
 	ContactInfo *wireContact     `json:"contact_info"`
 	DeviceState *wireDeviceState `json:"device_state"`
+	Message     *struct {
+		Body string `json:"body"`
+	} `json:"message"`
 
 	State      string        `json:"state"`
 	ReferTo    *wireReferTo  `json:"refer_to"`
@@ -289,6 +292,15 @@ func decodeEvent(data []byte) (asterisk.Event, error) {
 		if w.Caller != nil {
 			c := w.Caller.model()
 			ev.Caller = &c
+		}
+		return ev, nil
+	case "TextMessageReceived":
+		ev := asterisk.TextMessage{At: at}
+		if w.Endpoint != nil {
+			ev.Endpoint = w.Endpoint.Resource
+		}
+		if w.Message != nil {
+			ev.Body = w.Message.Body
 		}
 		return ev, nil
 	case "DeviceStateChanged":

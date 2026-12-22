@@ -20,6 +20,8 @@
 
 	interface Props {
 		applies: string;
+		/** The sentence for these unsaved changes when `applies` does not hold for them, else '' */
+		appliesFor?: (fields: readonly string[]) => string;
 		/** The groups' own sentences that say the same as `applies` */
 		covers?: readonly string[];
 		/** What comes before the parts (a read-only note, a notice for the section) */
@@ -27,14 +29,15 @@
 		children: Snippet;
 	}
 
-	let { applies, covers = [], top, children }: Props = $props();
+	let { applies, appliesFor, covers = [], top, children }: Props = $props();
 
-	const section = provideSection(new SectionSave(...untrack(() => [applies, covers] as const)));
+	const section: SectionSave = provideSection(new SectionSave(...untrack(() => [applies, covers] as const)));
+	const said = $derived(appliesFor?.(section.changes.map((c) => c.field)) || applies);
 </script>
 
 <div class="settings-unified settings-section">
 	{@render top?.()}
 	{@render children()}
-	<ChangesBar draft={section} onsave={() => section.save()} {applies} />
+	<ChangesBar draft={section} onsave={() => section.save()} applies={said} />
 	<StepUpHost own />
 </div>

@@ -198,5 +198,19 @@ func TestAnOutboundRuleNamesABridge(t *testing.T) {
 		if raw := string(owner.do("GET", "/api/audit-log?limit=5", nil).want(t, 200, "audit").raw); !strings.Contains(raw, "outside_calls") {
 			t.Errorf("no audit entry names the change: %s", raw)
 		}
+
+		// Sharing the states of extensions is the system roles' too (#445).
+		if b := owner.do("GET", "/api/bridges/"+ours, nil).want(t, 200, "bridge").data(); b["share_presence"] != false {
+			t.Errorf("a new bridge shares the states of extensions: %v", b)
+		}
+		if r := gina.do("PATCH", "/api/bridges/"+ours, map[string]any{"share_presence": true}); r.status != 403 {
+			t.Errorf("a department role shared the states: %d %s", r.status, r.raw)
+		}
+		if b := owner.do("PATCH", "/api/bridges/"+ours, map[string]any{"share_presence": true}).want(t, 200, "share").data(); b["share_presence"] != true {
+			t.Errorf("shared: %v", b)
+		}
+		if raw := string(owner.do("GET", "/api/audit-log?limit=5", nil).want(t, 200, "audit").raw); !strings.Contains(raw, "share_presence") {
+			t.Errorf("no audit entry names the shared states: %s", raw)
+		}
 	})
 }

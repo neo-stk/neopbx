@@ -2,6 +2,7 @@ package astconf
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -12,9 +13,103 @@ import (
 // Lookup resolves a host name to its addresses.
 type Lookup func(ctx context.Context, name string) ([]netip.Addr, error)
 
-// NetLookup resolves a name with the system's resolver.
+// NetLookup resolves a name with the system's resolver, as Asterisk does
+// for a trunk's match entry: a name without addresses of its own may have
+// SRV records that name servers.
 func NetLookup(ctx context.Context, name string) ([]netip.Addr, error) {
-	return net.DefaultResolver.LookupNetIP(ctx, "ip", name)
+	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", name)
+	if !notFound(err) {
+		return addrs, err
+	}
+	for _, s := range [][2]string{{"sip", "udp"}, {"sip", "tcp"}, {"sips", "tcp"}} {
+		_, servers, srvErr := net.DefaultResolver.LookupSRV(ctx, s[0], s[1], name)
+		if srvErr != nil && !notFound(srvErr) {
+			return nil, srvErr
+		}
+		for _, server := range servers {
+			got, hostErr := net.DefaultResolver.LookupNetIP(ctx, "ip", server.Target)
+			if hostErr != nil && !notFound(hostErr) {
+				return nil, hostErr
+			}
+			addrs = append(addrs, got...)
+		}
+	}
+	if len(addrs) > 0 {
+		return addrs, nil
+	}
+	return nil, err
+}
+
+// notFound reports the answer that a name has no records, as against a
+// resolver that did not answer.
+func notFound(err error) bool {
+	var dns *net.DNSError
+	return errors.As(err, &dns) && dns.IsNotFound
+}
+
+// Remember is lookup with each name asked once.
+func Remember(lookup Lookup) Lookup {
+	if lookup == nil {
+		return nil
+	}
+	type answer struct {
+		addrs []netip.Addr
+		err   error
+	}
+	known := map[string]answer{}
+	return func(ctx context.Context, name string) ([]netip.Addr, error) {
+		a, ok := known[name]
+		if !ok {
+			a.addrs, a.err = lookup(ctx, name)
+			known[name] = a
+		}
+		return a.addrs, a.err
+	}
+}
+
+// WithTrunkSources returns cfg with the names its trunks' calls cannot come
+// from now in Trunk.NoSource (#2656): the registrar of a line behind an
+// outbound proxy when it is a SIP domain without DNS records, such as
+// Telekom's sip-trunk.telekom.de, for which Asterisk would log errors at
+// every load, and an outbound proxy whose name leads to this server. A name
+// the resolver gave no answer for stays. A nil lookup changes nothing. cfg
+// itself is not changed.
+func WithTrunkSources(ctx context.Context, cfg Config, lookup Lookup) Config {
+	if lookup == nil {
+		return cfg
+	}
+	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
+	defer cancel()
+	cfg.Trunks = slices.Clone(cfg.Trunks)
+	for i := range cfg.Trunks {
+		t := &cfg.Trunks[i]
+		if t.Mode == TrunkPeer {
+			continue
+		}
+		var out []string
+		check := func(host, proxy string) {
+			if proxy == "" {
+				return
+			}
+			if _, err := netip.ParseAddr(host); err != nil && host != "" {
+				if _, err := lookup(ctx, host); notFound(err) {
+					out = append(out, host)
+				}
+			}
+			if _, err := netip.ParseAddr(proxy); err != nil {
+				addrs, _ := lookup(ctx, proxy)
+				if slices.ContainsFunc(addrs, func(a netip.Addr) bool { return !proxySource(cfg.System, a.Unmap().WithZone("").String()) }) {
+					out = append(out, proxy)
+				}
+			}
+		}
+		check(t.Host, t.OutboundProxy)
+		if t.Second != nil {
+			check(t.Second.Host, t.Second.OutboundProxy)
+		}
+		t.NoSource = out
+	}
+	return cfg
 }
 
 // trunkNamesBudget bounds the lookups of one check, so a slow resolver

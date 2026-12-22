@@ -86,18 +86,16 @@ type adding struct {
 	next      int
 	// winner answered and joins once the call's recording stopped.
 	winner *Leg
-	// wasFor, wasNumber and wasLimit are the call's admission as an
-	// outside call before (AdmitOutside), for when nobody joins.
-	wasFor, wasNumber string
-	wasLimit          time.Duration
+	// wasLimit is the call's longest duration before, for when nobody joins.
+	wasLimit time.Duration
 }
 
 // AddParty rings number and joins it to an extension's call of two once it
 // answers. It returns once the number rings; Call.adding and the live call
 // say how it goes on.
 func (e *Engine) AddParty(ctx context.Context, callID, extensionID, number string, opts ...ControlOption) error {
-	another := controlRuleOf(opts).another
-	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.addParty(l, number, another) }, opts...)
+	rule := controlRuleOf(opts)
+	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.addParty(l, number, rule) }, opts...)
 }
 
 // CancelAdd stops ringing the party AddParty rings.
@@ -114,7 +112,7 @@ func (e *Engine) CancelAdd(ctx context.Context, callID, extensionID string, opts
 	}, opts...)
 }
 
-func (c *Call) addParty(x *Leg, number string, another bool) error {
+func (c *Call) addParty(x *Leg, number string, rule controlRule) error {
 	if err := c.mayControl(x); err != nil {
 		return err
 	}
@@ -149,14 +147,17 @@ func (c *Call) addParty(x *Leg, number string, another bool) error {
 	// A person who adds someone themselves places the call: it follows
 	// their setting for the number on outside calls (P161 (1))
 	decideFn := DecideOwn
-	if another {
+	if rule.another {
 		decideFn = Decide
 	}
 	d, err := decideFn(ctx, c.Directory(), routing, u, x.Device, number, false)
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrTransferRefused, err)
 	}
-	a := &adding{by: x, d: d, wasFor: c.rec.OutsideFor, wasNumber: c.rec.OutsideNumber, wasLimit: c.limitFor}
+	if rule.isAsker(routing, d) {
+		return ErrMayNotListen
+	}
+	a := &adding{by: x, d: d, wasLimit: c.limitFor}
 	timeout := c.e.cfg.OutboundRingTimeout
 	switch d.Kind {
 	case DecideEmergency:
@@ -170,8 +171,9 @@ func (c *Call) addParty(x *Leg, number string, another bool) error {
 			return fmt.Errorf("%w: %s", ErrTransferRefused, reason)
 		}
 		a.party = Party{Number: d.Number}
-		c.helpLineFor(d)
-		if c.helpLine {
+		if d.HelpLine || c.helpLine {
+			// Nobody learns the number; the call itself becomes one to a
+			// help line once it joins (completeAddNow, #2670)
 			a.party = Party{}
 		}
 		c.adding = a
@@ -281,12 +283,9 @@ func (c *Call) dialAddTrunk(a *adding) bool {
 		if choice.Skipped != "" || c.e.trunkUnusable(c, choice.TrunkID, false) != "" {
 			continue
 		}
+		choice.added, choice.helpLine = true, a.d.HelpLine
 		leg, err := c.dialTrunk(choice, a.d.Anonymous, nil, nil)
 		c.Cancel("outbound")
-		if a.wasFor != "" {
-			// The call goes on counting for the outside number it began with
-			c.rec.OutsideFor, c.rec.OutsideNumber = a.wasFor, a.wasNumber
-		}
 		if errors.Is(err, ErrLimited) {
 			return false
 		}
@@ -447,6 +446,8 @@ func (c *Call) completeAddNow(a *adding) error {
 		refusedChange(err, c)
 		return err
 	}
+	// Before anyone hears the help line: this ends recording and listening
+	c.helpLineFor(a.d)
 	c.presentAs(nl)
 	if err := c.addToBridge(nl); err != nil {
 		c.endAdd(AddError)
@@ -454,6 +455,7 @@ func (c *Call) completeAddNow(a *adding) error {
 		return nil
 	}
 	nl.Result = LegAnswered
+	c.startOutside(nl, nl.outside)
 	c.syncLeg(nl)
 	c.adding = nil
 	c.dropAddWakes(a)
@@ -529,11 +531,11 @@ func (c *Call) endAdd(reason string) {
 	c.publish(LiveCallChanged)
 }
 
-// takeBackAdd puts the call's admission as an outside call back to what it
-// was before an outside number was added.
+// takeBackAdd puts the call's longest duration back to what it was before
+// an outside number was added.
 func (c *Call) takeBackAdd(a *adding) {
 	if a.extension == "" {
-		c.rec.OutsideFor, c.rec.OutsideNumber, c.limitFor = a.wasFor, a.wasNumber, a.wasLimit
+		c.limitFor = a.wasLimit
 	}
 }
 

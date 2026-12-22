@@ -20,7 +20,7 @@ type Player struct {
 	Library *Library
 	// Languages in order of preference (Languages).
 	Languages []string
-	// Set is the prompt set whose recordings win; 0 for none.
+	// Set is the prompt set whose recordings win; 0 for the default set.
 	Set int64
 	// Company is the department whose announcements may play
 	// (Request.Company).

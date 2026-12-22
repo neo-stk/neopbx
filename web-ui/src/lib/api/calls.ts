@@ -144,6 +144,8 @@ export const Call = v.object({
 	ring_group_name: v.optional(v.string()),
 	ring_group_number: v.optional(v.string()),
 	menu_name: v.optional(v.string()),
+	/** Outside numbers someone added or merged into the call (E.164) */
+	also_called: v.optional(v.array(v.string())),
 	/** Only in GET /api/calls/{id} */
 	legs: v.optional(v.array(CallLeg)),
 	segments: v.optional(v.array(CallSegment)),

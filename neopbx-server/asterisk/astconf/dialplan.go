@@ -398,6 +398,9 @@ func contactExtensions(cfg Config) []string {
 	return out
 }
 
+// maxInternalDigits is how long an internal number may be.
+const maxInternalDigits = 8
+
 func renderHints(w *confWriter, cfg Config) {
 	hints := append([]Hint(nil), cfg.Hints...)
 	sort.Slice(hints, func(i, j int) bool { return hints[i].Extension < hints[j].Extension })
@@ -417,7 +420,26 @@ func renderHints(w *confWriter, cfg Config) {
 	}
 	w.section(HintContext, "Hints for BLF keys and presence. Devices without a subscribe scope",
 		"subscribe here (the endpoints' subscribe_context).")
+	// The phone that subscribes writes EXTEN, which becomes part of the
+	// hint, so the patterns take digits and nothing else.
+	bridgeLines := func(b BridgeHint) {
+		for digits := 1; digits <= maxInternalDigits; digits++ {
+			w.dialplan(fmt.Sprintf("exten => _%s%s,hint,Stasis:%s&Stasis:%s", b.Prefix, strings.Repeat("X", digits), BridgeNoState,
+				BridgeStateName(b.TrunkID, b.Prepend+fmt.Sprintf("${EXTEN:%d}", len(b.Prefix)))))
+		}
+	}
+	bridgeHints := append([]BridgeHint(nil), cfg.BridgeHints...)
+	sort.Slice(bridgeHints, func(i, j int) bool { return bridgeHints[i].Prefix < bridgeHints[j].Prefix })
+	open := slices.ContainsFunc(bridgeHints, func(b BridgeHint) bool { return b.Department == "" })
+	if open {
+		w.obj("include", BridgeHintContext)
+	}
 	departments := map[string]bool{}
+	for _, b := range bridgeHints {
+		if b.Department != "" {
+			departments[b.Department] = true
+		}
+	}
 	for _, h := range hints {
 		if h.Department == "" {
 			w.dialplan(line(h))
@@ -442,6 +464,19 @@ func renderHints(w *confWriter, cfg Config) {
 				w.dialplan(line(h))
 			}
 		}
+		for _, b := range bridgeHints {
+			if b.Department == d {
+				bridgeLines(b)
+			}
+		}
+	}
+	if open {
+		w.section(BridgeHintContext, "Numbers of the bridges' other sides, for the keys of every phone.")
+		for _, b := range bridgeHints {
+			if b.Department == "" {
+				bridgeLines(b)
+			}
+		}
 	}
 	scopes := append([]SubscribeScope(nil), cfg.SubscribeScopes...)
 	sort.Slice(scopes, func(i, j int) bool { return scopes[i].ID < scopes[j].ID })
@@ -451,6 +486,9 @@ func renderHints(w *confWriter, cfg Config) {
 		sort.Strings(deps)
 		for _, d := range deps {
 			w.obj("include", DepartmentHintContext(d))
+		}
+		if open {
+			w.obj("include", BridgeHintContext)
 		}
 	}
 }
@@ -1086,7 +1124,15 @@ func renderCallerCheck(w *confWriter, bl CallerBlocks, version string) {
 		national = fmt.Sprintf(`"${%s:0:%d}" = "%s"`, blockCallerVar, len(np), np)
 	}
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?national)", national))
-	w.dialplan(" same => n,Goto(ring)")
+	// A whole national number without its prefix: ten digits in North
+	// America (#2673)
+	whole := "0"
+	if n := bl.NationalWithoutPrefix; n > 0 {
+		whole = fmt.Sprintf(`${LEN(${%s})} = %d & "${%s:0:1}" != "0"`, blockCallerVar, n, blockCallerVar)
+	}
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?whole:ring)", whole))
+	w.dialplan(fmt.Sprintf(" same => n(whole),Set(%s=+%s%s)", blockE164Var, bl.CountryCode, caller))
+	w.dialplan(" same => n,Goto(check)")
 	w.dialplan(fmt.Sprintf(" same => n(e164),Set(%s=%s)", blockE164Var, caller))
 	w.dialplan(" same => n,Goto(check)")
 	w.dialplan(fmt.Sprintf(" same => n(noplus),Set(%s=+%s)", blockE164Var, caller))

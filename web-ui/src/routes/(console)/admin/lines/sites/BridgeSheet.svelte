@@ -61,7 +61,8 @@
 			enabled: initial?.enabled ?? true,
 			inbound: initial?.inbound ?? true,
 			outbound: initial?.outbound ?? true,
-			outside_calls: initial?.outside_calls ?? false
+			outside_calls: initial?.outside_calls ?? false,
+			share_presence: initial?.share_presence ?? false
 		},
 		validate: (v) => ({
 			name: v.name.trim() ? undefined : t('bridges.name_required'),
@@ -86,7 +87,8 @@
 				enabled: v.enabled,
 				inbound: v.inbound,
 				outbound: v.outbound,
-				outside_calls: v.outside_calls
+				outside_calls: v.outside_calls,
+				share_presence: v.share_presence
 			};
 			const mode = initial?.mode ?? v.mode;
 			if (mode !== 'register') fields.transport = v.transport;
@@ -248,6 +250,11 @@
 					label={t('bridges.outside_calls')}
 					hint={t('bridges.outside_calls_hint')}
 					bind:checked={form.values.outside_calls}
+				/>
+				<Checkbox
+					label={t('bridges.share_presence')}
+					hint={t('bridges.share_presence_hint')}
+					bind:checked={form.values.share_presence}
 				/>
 			</FormSection>
 		{/if}

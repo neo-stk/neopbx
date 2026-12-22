@@ -110,6 +110,12 @@ func emergencyReadingsJSON(t *testing.T) []byte {
 			for _, sep := range TypographicSeparators {
 				add(n[:1] + sep + n[1:])
 			}
+			// A Dutch landline's *31* is a code on a Dutch server only (#2687)
+			add("*31*" + n)
+			add("*31*" + n + "#")
+			add("#31#*31*" + n)
+			add("*31*0" + n)
+			add("*31*" + n[:len(n)-1])
 			// France's 3651 is a code on a French server only
 			add("3651" + n)
 			add("#31#3651" + n)
@@ -152,6 +158,14 @@ func TestEmergencyReadingsHoldTheHardCases(t *testing.T) {
 	var all map[string]map[string]string
 	if err := json.Unmarshal(emergencyReadingsJSON(t), &all); err != nil {
 		t.Fatal(err)
+	}
+	for in, want := range map[string]string{"*31*112": "112", "*31*112#": "112", "#31#*31*112": "112", "*31*0112": "112", "*31*11": ""} {
+		if got, ok := all["NL"][in]; !ok || got != want {
+			t.Errorf("NL %q: %q (in the file: %v), want %q", in, got, ok, want)
+		}
+		if got := all["DE"][in]; got != "" {
+			t.Errorf("DE %q: %q, want none", in, got)
+		}
 	}
 	de := all["DE"]
 	for in, want := range map[string]string{

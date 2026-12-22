@@ -214,6 +214,9 @@ func (c *Call) markHelpLine() {
 	for _, l := range c.legs {
 		if l != c.caller && l.Device.ExtensionID == "" {
 			l.Number = ""
+			if l.outside != nil {
+				l.outside.Number = ""
+			}
 			c.syncLeg(l)
 		}
 	}
@@ -246,7 +249,7 @@ func (c *Call) scrubHelpLine(r *CallRecord) {
 	}
 	for i := range r.Legs {
 		if r.Legs[i].ExtensionID == "" && (c.caller == nil || r.Legs[i].Channel != c.caller.Channel) {
-			r.Legs[i].Number = ""
+			r.Legs[i].Number, r.Legs[i].OutsideNumber = "", ""
 		}
 	}
 }

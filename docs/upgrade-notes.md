@@ -3,6 +3,15 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Calls for another company's number are refused
+
+Only with several companies on one server: a call that arrives on one company's line for a number of
+another company's line is refused now. Until now it went to the default destination of the line it
+arrived on. If callers of one company report "number not in service" after the update, its provider
+sends calls without saying which line they are for: look at **Incoming calls** for the line, and ask
+the provider to call the registered contact as it was registered. A call back from the emergency service
+is not refused within an hour of the emergency call. Servers with one company change nothing.
+
 ## Premium numbers of the server's country are refused
 
 Until now a server got the refused ranges of Germany at its first start and kept only those when it was

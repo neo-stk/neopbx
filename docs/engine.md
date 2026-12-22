@@ -388,7 +388,8 @@ adopts the calls it can rebuild instead of ending them (#2016):
   does the same; a phone that dialled one is not up and gets no such command. A call that talks at
   the takeover gets no stop: Asterisk would end the music a held caller hears with it. Neither
   does one whose last snapshot still says it rings but whose caller is in the call's bridge with a
-  leg that answered: the takeover goes on with that bridge (#2623). An emergency call's caller is
+  leg that answered: the takeover goes on with that bridge (#2623), also when only the answered leg
+  or nobody had entered it yet, and puts the missing ones in (#2652). An emergency call's caller is
   connected first and the tone stopped after it, so a slow Asterisk does not delay the connect; its
   takeover sends the stop also when the call was connected, if the tone had been played.
 - An application can hand its call over too (`AppTakeover`): it names the destination that makes

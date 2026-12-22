@@ -14,6 +14,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -714,30 +715,44 @@ func (s *Store) DeleteRefusedRange(ctx context.Context, tx *store.Tx, id int64) 
 // SeedRefusedRanges adds the country's default refused ranges once per
 // server and country. It runs at the start and when the server's country
 // changes; an admin may remove them afterwards and they do not come back.
+// What it adds goes into the audit log.
 func (s *Store) SeedRefusedRanges(ctx context.Context) error {
-	return s.db.InTx(ctx, func(tx *store.Tx) error { return s.SeedRefusedRangesIn(ctx, tx) })
+	return s.db.InTx(ctx, func(tx *store.Tx) error {
+		plan, err := Plan(ctx, tx)
+		if err != nil {
+			return err
+		}
+		added, err := s.seedCountryRanges(ctx, tx, plan)
+		if err != nil || len(added) == 0 {
+			return err
+		}
+		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "refused_range.created",
+			TargetType: "refused_range", Details: map[string]any{"country": plan.Country, "prefixes": added}})
+	})
 }
 
 // SeedRefusedRangesIn is SeedRefusedRanges in a transaction of the
-// caller's.
+// caller's, without the audit entry.
 func (s *Store) SeedRefusedRangesIn(ctx context.Context, tx *store.Tx) error {
 	plan, err := Plan(ctx, tx)
 	if err != nil {
 		return err
 	}
-	return s.seedCountryRanges(ctx, tx, plan)
+	_, err = s.seedCountryRanges(ctx, tx, plan)
+	return err
 }
 
 // seedCountryRanges adds a country's default refused ranges unless this
-// server had them before. KeyRangesSeeded lists the countries it had.
-func (s *Store) seedCountryRanges(ctx context.Context, tx *store.Tx, plan *numbering.Plan) error {
+// server had them before, and returns the prefixes it added.
+// KeyRangesSeeded lists the countries it had.
+func (s *Store) seedCountryRanges(ctx context.Context, tx *store.Tx, plan *numbering.Plan) ([]string, error) {
 	done, err := config(ctx, tx, KeyRangesSeeded)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	seeded := strings.FieldsFunc(done, func(r rune) bool { return r == ',' })
 	if slices.Contains(seeded, plan.Country) {
-		return nil
+		return nil, nil
 	}
 	// A range an earlier country brought too (+881 is in every plan) is
 	// there or was removed on purpose
@@ -749,22 +764,24 @@ func (s *Store) seedCountryRanges(ctx context.Context, tx *store.Tx, plan *numbe
 			}
 		}
 	}
+	var added []string
 	for _, r := range plan.RefusedByDefault {
 		if had[r.Prefix] {
 			continue
 		}
 		n, err := count(ctx, tx, `SELECT COUNT(*) FROM refused_ranges WHERE prefix = ?`, r.Prefix)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if n == 0 {
 			if _, err := tx.Exec(ctx, `INSERT INTO refused_ranges (prefix, note, created_at) VALUES (?, ?, ?)`,
 				r.Prefix, r.Note, store.TimeValue(s.now())); err != nil {
-				return err
+				return nil, err
 			}
+			added = append(added, r.Prefix)
 		}
 	}
-	return setConfig(ctx, tx, KeyRangesSeeded, strings.Join(append(seeded, plan.Country), ","), s.now())
+	return added, setConfig(ctx, tx, KeyRangesSeeded, strings.Join(append(seeded, plan.Country), ","), s.now())
 }
 
 // Emergency settings.
@@ -854,45 +871,52 @@ func (s *Store) SetEmergencyRing(ctx context.Context, tx *store.Tx, seconds int)
 // SetServerEmergency saves the server's country, area code, emergency
 // trunk and caller ID.
 func (s *Store) SetServerEmergency(ctx context.Context, tx *store.Tx, country, areaCode, trunkID, callerID string) error {
+	_, err := s.ChangeServerCountry(ctx, tx, country, areaCode, trunkID, callerID)
+	return err
+}
+
+// ChangeServerCountry is SetServerEmergency that also returns the refused
+// ranges a new country added, for the audit log.
+func (s *Store) ChangeServerCountry(ctx context.Context, tx *store.Tx, country, areaCode, trunkID, callerID string) ([]string, error) {
 	plan, err := numbering.Get(country)
 	if err != nil {
-		return ErrCountryUnknown
+		return nil, ErrCountryUnknown
 	}
 	if err := checkCountryChange(ctx, tx, plan); err != nil {
-		return err
+		return nil, err
 	}
 	if areaCode != "" && !reAreaCode.MatchString(areaCode) {
-		return ErrPhoneNumberInvalid
+		return nil, ErrPhoneNumberInvalid
 	}
 	if err := checkE164(callerID); err != nil {
-		return err
+		return nil, err
 	}
 	if trunkID != "" {
 		id, ok := parseID(trunkID)
 		if !ok {
-			return ErrTrunkNotFound
+			return nil, ErrTrunkNotFound
 		}
 		t, err := GetTrunk(ctx, tx, id)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		// Only a new choice is refused: a line chosen before the check
 		// keeps its place, and other settings still save (P42a)
 		cur, err := config(ctx, tx, KeyEmergencyTrunk)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if cur != trunkID && !carriesCallerID(t) {
-			return ErrEmergencyLineHidesCallerID
+			return nil, ErrEmergencyLineHidesCallerID
 		}
 		if callerID == "" {
-			return ErrPhoneNumberInvalid
+			return nil, ErrPhoneNumberInvalid
 		}
 	}
 	now := s.now()
 	for k, v := range map[string]string{KeyCountry: country, KeyAreaCode: areaCode, KeyEmergencyTrunk: trunkID, KeyEmergencyCallerID: callerID} {
 		if err := setConfig(ctx, tx, k, v, now); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	return s.seedCountryRanges(ctx, tx, plan)

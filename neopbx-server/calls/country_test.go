@@ -13,8 +13,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
-// A server in Austria, Switzerland, France, Italy, Luxembourg or the
-// United Kingdom sends its
+// A server in Austria, Switzerland, France, Italy, Luxembourg, the United
+// Kingdom or the Netherlands sends its
 // country's emergency numbers, in the forms its number plan gives, to the
 // emergency trunk, with
 // the engine running and through the failsafe with the engine stopped, and
@@ -83,6 +83,13 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 			"#31#+44999":   "999",
 			"141+44(0)112": "112",
 		}, []string{"9990", "99", "911", "110", "+353999"}},
+		// Some Dutch landlines hide the caller's number with *31* (#2687).
+		{"NL", map[string]string{
+			"0112":        "112",
+			"*31*112":     "112",
+			"*31*0112":    "112",
+			"#31#*31*112": "112",
+		}, []string{"1120", "*31*11", "*31*1120", "110"}},
 	} {
 		for _, mode := range []string{"engine", "failsafe"} {
 			t.Run(tc.country+"/"+mode, func(t *testing.T) {

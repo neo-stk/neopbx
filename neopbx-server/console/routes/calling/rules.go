@@ -1178,7 +1178,8 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !h.write(w, r, "settings", func(tx *store.Tx) error {
-		if err := h.s.SetServerEmergency(r.Context(), tx, cur.Country, cur.AreaCode, e.TrunkID, e.CallerID); err != nil {
+		added, err := h.s.ChangeServerCountry(r.Context(), tx, cur.Country, cur.AreaCode, e.TrunkID, e.CallerID)
+		if err != nil {
 			return err
 		}
 		if err := h.s.SetConfig(r.Context(), tx, calling.KeyRetentionDays, strconv.Itoa(cur.JournalRetentionDays)); err != nil {
@@ -1187,8 +1188,11 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		if err := h.s.SetConfig(r.Context(), tx, calling.KeyFallbackExtension, cur.InboundFallbackExtensionID); err != nil {
 			return err
 		}
-		return audit(r, tx, auditlog.Entry{Action: "calling.settings_updated", TargetType: "settings", TargetID: "calling",
-			Details: map[string]any{"country": cur.Country, "area_code": cur.AreaCode, "journal_retention_days": cur.JournalRetentionDays}})
+		details := map[string]any{"country": cur.Country, "area_code": cur.AreaCode, "journal_retention_days": cur.JournalRetentionDays}
+		if len(added) > 0 {
+			details["refused_ranges_added"] = added
+		}
+		return audit(r, tx, auditlog.Entry{Action: "calling.settings_updated", TargetType: "settings", TargetID: "calling", Details: details})
 	}) {
 		return
 	}
