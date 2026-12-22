@@ -251,7 +251,7 @@ the DN (a department's manager does not see DNs). A person of a provider or an e
 
 It takes `account.edit` in every department and a step-up in a browser session; an account with a
 system role follows the rules of the sign-in settings (below). One active owner has to keep a
-password here (`last_local_owner`), so that a provider or a directory that is down or set up wrongly
+password here (`last_local_owner`; one who has none yet does not count), so that a provider or a directory that is down or set up wrongly
 never locks everybody out.
 
 ## Roles from groups
@@ -384,7 +384,7 @@ directory's search. Three things tell the server; the last one needs nothing fro
 provider's server posts a signed logout token to `POST /api/auth/oidc/{id}/backchannel-logout`, the
 **Back-channel logout URI** of the provider's settings, to be registered at the provider. The token is
 checked in full before anything ends (`oidc.VerifyLogout`): one asymmetric signature by a key of the
-provider's JWKS (no `none`, no HMAC), `iss` the provider's issuer, `aud` the client ID, `iat` not
+provider's JWKS (no `none`, no HMAC), `typ`, when it has one, `logout+jwt` or `JWT`, `iss` the provider's issuer, `aud` the client ID, `iat` not
 ahead, `exp` not past (without `exp`, `iat` at most ten minutes ago), the back-channel logout event in
 `events`, no `nonce`, a `jti` this server did not take before (`oidc_logouts`, kept until the token
 would be refused by its age), and a `sid` or a `sub`.
@@ -399,7 +399,8 @@ would be refused by its age), and a `sid` or a `sub`.
 
 Anything else ends nothing and answers 400 `invalid_request`, the same for every reason; the server's
 log says which check failed, never what the token held. While the provider's keys cannot be read the
-answer is 503. A provider that is switched off here is not heard. The route needs no session and stays
+answer is 503, and the server asks the provider again every five seconds at most, however many tokens
+arrive. A provider that is switched off here is not heard. The route needs no session and stays
 open whatever the console's allow list says. The audit log has `auth.provider_logout` with the
 provider as the actor, the scope and how many sign-ins ended. A closed session closes its sockets
 within five seconds; a call on them ends after the grace time, an emergency call does not
