@@ -250,6 +250,9 @@ func TestPartWritesTheBridgesThatAreOn(t *testing.T) {
 	f.mustCreate(off, "")
 	tlsOnly := Bridge{Name: "Munich", Mode: ModeAddress, Host: "198.51.100.30", Prefix: "6", Transport: "tls", Enabled: true}
 	f.mustCreate(tlsOnly, "")
+	// One at an IPv6 address while SIP over IPv6 is off stays out too:
+	// Asterisk's configuration would be refused as a whole
+	f.mustCreate(Bridge{Name: "Bremen", Mode: ModeAddress, Host: "2001:db8::30", Prefix: "5", Transport: "udp", Enabled: true}, "")
 	m := pbx.Model{Asterisk: astconf.Defaults()}
 	if err := (Part{DB: f.db, Sealer: f.s}).Fill(f.ctx, &m); err != nil {
 		t.Fatal(err)
