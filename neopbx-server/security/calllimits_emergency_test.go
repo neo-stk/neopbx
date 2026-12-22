@@ -101,6 +101,12 @@ func TestAnAddedOutsideNumberUsesUpItsOwnMinutes(t *testing.T) {
 			t.Fatal(err)
 		}
 		check("from the journal")
+		// A restarted server knows it from the journal alone
+		g = NewCallLimits(db, clk.Now, nil)
+		if err := g.Refresh(ctx); err != nil {
+			t.Fatal(err)
+		}
+		check("after a restart")
 	})
 }
 
