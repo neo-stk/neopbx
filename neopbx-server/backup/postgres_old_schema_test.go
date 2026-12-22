@@ -91,8 +91,12 @@ func TestAPostgresRestoreDropsTheOldDataAfterItsCommit(t *testing.T) {
 }
 
 func TestAFullLockTableNamesTheSetting(t *testing.T) {
-	err := error(&lockMemoryError{cause: &pgconn.PgError{Code: "53200", Message: "out of shared memory"}})
+	err := error(&lockMemoryError{cause: &pgconn.PgError{Code: "53200", Message: "out of shared memory",
+		Hint: `You might need to increase "max_locks_per_transaction".`}})
 	if !outOfLockMemory(err) || !strings.Contains(err.Error(), "max_locks_per_transaction = 256") || !strings.Contains(err.Error(), "unchanged") {
 		t.Errorf("%v", err)
+	}
+	if outOfLockMemory(&pgconn.PgError{Code: "53200", Message: "out of memory"}) {
+		t.Error("a server without memory is told to set the lock table's size")
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -36,9 +37,12 @@ func (e *lockMemoryError) Error() string {
 
 func (e *lockMemoryError) Unwrap() error { return e.cause }
 
+// outOfLockMemory reports a full lock table. PostgreSQL has the same
+// SQLSTATE for any lack of memory; only the hint, in every language, names
+// the setting.
 func outOfLockMemory(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "53200"
+	return errors.As(err, &pgErr) && pgErr.Code == "53200" && strings.Contains(pgErr.Hint, "max_locks_per_transaction")
 }
 
 func connectPostgres(ctx context.Context, dsn string) (*pgx.Conn, error) {
