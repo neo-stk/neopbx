@@ -152,7 +152,7 @@ func checkExtension(ctx context.Context, q store.Querier, x Extension) error {
 		return ErrShowNumberInvalid
 	}
 	if x.RingSeconds < 0 || x.RingSeconds > 600 {
-		return ErrLimitInvalid
+		return ErrExtensionRingInvalid
 	}
 	if x.AccountID == nil {
 		return nil

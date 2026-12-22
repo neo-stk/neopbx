@@ -506,6 +506,7 @@
     "enrolment_invalid": "Ez a beállítási kód nem működik. Jeleníts meg egy újat a fiókodban, és olvasd be újra.",
     "export_format_invalid": "Válassz CSV-t vagy PDF-et.",
     "extension_not_found": "Ez a mellék nem létezik.",
+    "extension_ring_seconds_invalid": "A csengetési idő 0 és 600 másodperc között van.",
     "fax_box_automatic": "Ez egy személy vagy egy részleg faxfiókja. Hozzájuk tartozik, nem törölhető és nem adható másnak.",
     "fax_box_in_use": "Ebből a dobozból éppen küldenek vagy fogadnak egy faxot. Próbáld újra egy perc múlva.",
     "fax_box_invalid": "A faxdoboznak legfeljebb 80 karakteres név kell; a fejléc legfeljebb 50 egyszerű betűt, számjegyet és jelet fogad el.",

@@ -506,6 +506,7 @@
     "enrolment_invalid": "此設定代碼無效。請在你的帳戶中顯示新代碼並重新掃描。",
     "export_format_invalid": "請選擇 CSV 或 PDF。",
     "extension_not_found": "這個分機不存在。",
+    "extension_ring_seconds_invalid": "響鈴時間為 0 到 600 秒。",
     "fax_box_automatic": "這是某個人或部門的傳真箱。它隨其所屬，無法刪除或交給他人。",
     "fax_box_in_use": "此傳真箱的一份傳真正在傳送或接收。請一分鐘後再試。",
     "fax_box_invalid": "傳真箱名稱最多 80 個字元；頁首最多 50 個簡單字母、數字和符號。",

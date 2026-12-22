@@ -506,6 +506,7 @@
     "enrolment_invalid": "Acest cod de configurare nu funcționează. Afișează unul nou în contul tău și scanează-l din nou.",
     "export_format_invalid": "Alege CSV sau PDF.",
     "extension_not_found": "Această extensie nu există.",
+    "extension_ring_seconds_invalid": "Durata de apel este între 0 și 600 de secunde.",
     "fax_box_automatic": "Aceasta este căsuța de fax a unei persoane sau a unui departament. Rămâne la ei și nu poate fi ștearsă sau dată altcuiva.",
     "fax_box_in_use": "Un fax din această căsuță se trimite sau se primește chiar acum. Încearcă din nou peste un minut.",
     "fax_box_invalid": "O căsuță de fax are nevoie de un nume de cel mult 80 de caractere; antetul paginii acceptă cel mult 50 de litere, cifre și semne simple.",

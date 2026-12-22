@@ -506,6 +506,7 @@
     "enrolment_invalid": "Ce code de configuration ne fonctionne pas. Affichez-en un nouveau dans votre compte et scannez-le à nouveau.",
     "export_format_invalid": "Choisis CSV ou PDF.",
     "extension_not_found": "Ce poste n'existe pas.",
+    "extension_ring_seconds_invalid": "La durée de sonnerie va de 0 à 600 secondes.",
     "fax_box_automatic": "C'est la boîte de fax d'une personne ou d'un service. Elle les suit et ne peut être ni supprimée ni donnée à quelqu'un d'autre.",
     "fax_box_in_use": "Un fax de cette boîte est en cours d'envoi ou de réception. Réessayez dans une minute.",
     "fax_box_invalid": "Une boîte de fax a besoin d'un nom de 80 caractères au plus ; l'en-tête de page prend au plus 50 lettres, chiffres et signes simples.",

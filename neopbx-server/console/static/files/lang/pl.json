@@ -506,6 +506,7 @@
     "enrolment_invalid": "Ten kod konfiguracji nie działa. Wyświetl nowy na swoim koncie i zeskanuj go ponownie.",
     "export_format_invalid": "Wybierz CSV lub PDF.",
     "extension_not_found": "Ten numer wewnętrzny nie istnieje.",
+    "extension_ring_seconds_invalid": "Czas dzwonienia wynosi od 0 do 600 sekund.",
     "fax_box_automatic": "To skrzynka faksowa osoby lub działu. Należy do nich i nie można jej usunąć ani przekazać komuś innemu.",
     "fax_box_in_use": "Faks z tej skrzynki jest właśnie wysyłany albo odbierany. Spróbuj ponownie za minutę.",
     "fax_box_invalid": "Skrzynka faksowa potrzebuje nazwy o długości najwyżej 80 znaków; nagłówek strony przyjmuje najwyżej 50 prostych liter, cyfr i znaków.",

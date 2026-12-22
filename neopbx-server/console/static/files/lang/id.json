@@ -506,6 +506,7 @@
     "enrolment_invalid": "Kode penyiapan ini tidak berfungsi. Tampilkan kode baru di akun Anda dan pindai lagi.",
     "export_format_invalid": "Pilih CSV atau PDF.",
     "extension_not_found": "Ekstensi ini tidak ada.",
+    "extension_ring_seconds_invalid": "Waktu dering 0 sampai 600 detik.",
     "fax_box_automatic": "Ini kotak faks milik seseorang atau sebuah departemen. Kotak ini ikut dengan mereka dan tidak bisa dihapus atau diberikan kepada orang lain.",
     "fax_box_in_use": "Faks dari kotak ini sedang dikirim atau diterima. Coba lagi dalam satu menit.",
     "fax_box_invalid": "Kotak faks memerlukan nama paling banyak 80 karakter; kepala halaman menerima paling banyak 50 huruf, angka, dan tanda sederhana.",

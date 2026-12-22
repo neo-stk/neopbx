@@ -506,6 +506,7 @@
     "enrolment_invalid": "Mã thiết lập này không dùng được. Hãy hiển thị mã mới trong tài khoản của bạn và quét lại.",
     "export_format_invalid": "Chọn CSV hoặc PDF.",
     "extension_not_found": "Máy nhánh này không tồn tại.",
+    "extension_ring_seconds_invalid": "Thời gian đổ chuông từ 0 đến 600 giây.",
     "fax_box_automatic": "Đây là hộp fax của một người hoặc một phòng ban. Hộp này đi cùng họ, không thể xóa hay giao cho người khác.",
     "fax_box_in_use": "Một bản fax của hộp này đang được gửi hoặc nhận. Hãy thử lại sau một phút.",
     "fax_box_invalid": "Hộp fax cần tên dài tối đa 80 ký tự; tiêu đề trang nhận tối đa 50 chữ cái, chữ số và ký hiệu đơn giản.",

@@ -506,6 +506,7 @@
     "enrolment_invalid": "Deze installatiecode werkt niet. Toon een nieuwe in je account en scan die opnieuw.",
     "export_format_invalid": "Kies CSV of PDF.",
     "extension_not_found": "Dit toestelnummer bestaat niet.",
+    "extension_ring_seconds_invalid": "De beltijd ligt tussen 0 en 600 seconden.",
     "fax_box_automatic": "Dit is de faxbox van een persoon of een afdeling. Hij hoort bij hen en kan niet worden verwijderd of aan iemand anders gegeven.",
     "fax_box_in_use": "Een fax van deze box wordt nu verstuurd of ontvangen. Probeer het over een minuut opnieuw.",
     "fax_box_invalid": "Een faxbox heeft een naam van hoogstens 80 tekens nodig; de paginakop neemt hoogstens 50 eenvoudige letters, cijfers en tekens.",

@@ -506,6 +506,7 @@
     "enrolment_invalid": "Questo codice di configurazione non funziona. Mostrane uno nuovo nel tuo account e scansionalo di nuovo.",
     "export_format_invalid": "Scegli CSV o PDF.",
     "extension_not_found": "Questo interno non esiste.",
+    "extension_ring_seconds_invalid": "Il tempo di squillo va da 0 a 600 secondi.",
     "fax_box_automatic": "Questa è la casella fax di una persona o di un reparto. Resta con loro e non si può eliminare né dare a qualcun altro.",
     "fax_box_in_use": "Un fax di questa casella è in invio o in ricezione. Riprova tra un minuto.",
     "fax_box_invalid": "Una casella fax ha bisogno di un nome di massimo 80 caratteri; l'intestazione di pagina accetta fino a 50 lettere, cifre e segni semplici.",

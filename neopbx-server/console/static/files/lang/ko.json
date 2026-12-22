@@ -506,6 +506,7 @@
     "enrolment_invalid": "이 설정 코드는 사용할 수 없습니다. 계정에서 새 코드를 표시하고 다시 스캔하세요.",
     "export_format_invalid": "CSV 또는 PDF를 선택하세요.",
     "extension_not_found": "이 내선이 없습니다.",
+    "extension_ring_seconds_invalid": "울림 시간은 0~600초입니다.",
     "fax_box_automatic": "개인 또는 부서의 팩스함입니다. 그 사람이나 부서와 함께하며 삭제하거나 다른 사람에게 줄 수 없습니다.",
     "fax_box_in_use": "이 팩스함의 팩스를 지금 보내거나 받는 중입니다. 1분 후에 다시 시도하세요.",
     "fax_box_invalid": "팩스함 이름은 80자 이하여야 하며, 페이지 머리글에는 간단한 영문자, 숫자, 기호를 50자까지 쓸 수 있습니다.",

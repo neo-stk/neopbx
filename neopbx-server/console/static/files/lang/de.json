@@ -506,6 +506,7 @@
     "enrolment_invalid": "Dieser Einrichtungscode funktioniert nicht. Lass dir in deinem Konto einen neuen anzeigen und scanne ihn noch einmal.",
     "export_format_invalid": "Wähle CSV oder PDF.",
     "extension_not_found": "Diese Nebenstelle gibt es nicht.",
+    "extension_ring_seconds_invalid": "Die Klingeldauer liegt zwischen 0 und 600 Sekunden.",
     "fax_box_automatic": "Das ist das Faxpostfach einer Person oder einer Abteilung. Es gehört zu ihnen und lässt sich weder löschen noch jemand anderem geben.",
     "fax_box_in_use": "Ein Fax dieses Postfachs wird gerade gesendet oder empfangen. Versuch es in einer Minute noch einmal.",
     "fax_box_invalid": "Ein Faxpostfach braucht einen Namen mit höchstens 80 Zeichen; die Kopfzeile nimmt höchstens 50 einfache Buchstaben, Ziffern und Zeichen.",

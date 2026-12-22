@@ -506,6 +506,7 @@
     "enrolment_invalid": "Este código de configuração não funciona. Mostre um novo na sua conta e leia-o novamente.",
     "export_format_invalid": "Escolha CSV ou PDF.",
     "extension_not_found": "Este ramal não existe.",
+    "extension_ring_seconds_invalid": "O tempo de toque vai de 0 a 600 segundos.",
     "fax_box_automatic": "Esta é a caixa de fax de uma pessoa ou de um departamento. Ela pertence a eles e não pode ser excluída nem dada a outra pessoa.",
     "fax_box_in_use": "Um fax desta caixa está sendo enviado ou recebido. Tente de novo em um minuto.",
     "fax_box_invalid": "Uma caixa de fax precisa de um nome com até 80 caracteres; o cabeçalho de página aceita até 50 letras, dígitos e sinais simples.",

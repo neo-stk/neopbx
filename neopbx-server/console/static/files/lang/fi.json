@@ -506,6 +506,7 @@
     "enrolment_invalid": "Tämä käyttöönottokoodi ei toimi. Näytä uusi tililläsi ja skannaa se uudelleen.",
     "export_format_invalid": "Valitse CSV tai PDF.",
     "extension_not_found": "Tätä alanumeroa ei ole.",
+    "extension_ring_seconds_invalid": "Soittoaika on 0–600 sekuntia.",
     "fax_box_automatic": "Tämä on henkilön tai osaston faksilaatikko. Se kuuluu heille, eikä sitä voi poistaa tai antaa jollekulle muulle.",
     "fax_box_in_use": "Tämän laatikon faksia lähetetään tai vastaanotetaan juuri nyt. Yritä uudelleen minuutin kuluttua.",
     "fax_box_invalid": "Faksilaatikko tarvitsee enintään 80 merkin nimen; sivun otsake saa enintään 50 tavallista kirjainta, numeroa ja merkkiä.",

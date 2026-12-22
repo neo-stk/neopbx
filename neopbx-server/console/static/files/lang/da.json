@@ -506,6 +506,7 @@
     "enrolment_invalid": "Denne opsætningskode virker ikke. Vis en ny i din konto, og scan den igen.",
     "export_format_invalid": "Vælg CSV eller PDF.",
     "extension_not_found": "Dette lokalnummer findes ikke.",
+    "extension_ring_seconds_invalid": "Ringetiden er 0 til 600 sekunder.",
     "fax_box_automatic": "Dette er en persons eller en afdelings faxboks. Den følger dem og kan ikke slettes eller gives til en anden.",
     "fax_box_in_use": "En fax i denne boks bliver sendt eller modtaget lige nu. Prøv igen om et minut.",
     "fax_box_invalid": "En faxboks skal have et navn på højst 80 tegn; sidehovedet tager højst 50 enkle bogstaver, cifre og tegn.",

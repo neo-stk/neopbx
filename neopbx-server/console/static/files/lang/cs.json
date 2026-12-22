@@ -506,6 +506,7 @@
     "enrolment_invalid": "Tento kód pro nastavení nefunguje. Zobrazte si ve svém účtu nový a naskenujte ho znovu.",
     "export_format_invalid": "Zvol CSV nebo PDF.",
     "extension_not_found": "Tato linka neexistuje.",
+    "extension_ring_seconds_invalid": "Doba vyzvánění je 0 až 600 sekund.",
     "fax_box_automatic": "Toto je faxová schránka osoby nebo oddělení. Patří k nim a nelze ji smazat ani dát někomu jinému.",
     "fax_box_in_use": "Fax z této schránky se právě odesílá nebo přijímá. Zkus to znovu za minutu.",
     "fax_box_invalid": "Faxová schránka potřebuje název o nejvýše 80 znacích; záhlaví stránky přijme nejvýše 50 jednoduchých písmen, číslic a znaků.",

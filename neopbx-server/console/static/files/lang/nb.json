@@ -506,6 +506,7 @@
     "enrolment_invalid": "Denne oppsettskoden virker ikke. Vis en ny i kontoen din, og skann den på nytt.",
     "export_format_invalid": "Velg CSV eller PDF.",
     "extension_not_found": "Dette internnummeret finnes ikke.",
+    "extension_ring_seconds_invalid": "Ringetiden er 0 til 600 sekunder.",
     "fax_box_automatic": "Dette er faksboksen til en person eller en avdeling. Den følger dem og kan ikke slettes eller gis til noen andre.",
     "fax_box_in_use": "Et faks i denne boksen sendes eller mottas akkurat nå. Prøv igjen om et minutt.",
     "fax_box_invalid": "En faksboks trenger et navn på høyst 80 tegn; sidetoppen tar høyst 50 enkle bokstaver, sifre og tegn.",

@@ -506,6 +506,7 @@
     "enrolment_invalid": "Este código de configuración no funciona. Muestra uno nuevo en tu cuenta y escanéalo de nuevo.",
     "export_format_invalid": "Elige CSV o PDF.",
     "extension_not_found": "Esta extensión no existe.",
+    "extension_ring_seconds_invalid": "El tiempo de timbrado va de 0 a 600 segundos.",
     "fax_box_automatic": "Este es el buzón de fax de una persona o de un departamento. Va con ellos y no se puede eliminar ni dar a otra persona.",
     "fax_box_in_use": "Un fax de este buzón se está enviando o recibiendo. Inténtalo de nuevo en un minuto.",
     "fax_box_invalid": "Un buzón de fax necesita un nombre de 80 caracteres como máximo; el encabezado de página admite hasta 50 letras, dígitos y signos simples.",

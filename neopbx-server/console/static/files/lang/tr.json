@@ -506,6 +506,7 @@
     "enrolment_invalid": "Bu kurulum kodu çalışmıyor. Hesabında yeni bir kod göster ve yeniden tara.",
     "export_format_invalid": "CSV veya PDF seç.",
     "extension_not_found": "Bu dahili hat yok.",
+    "extension_ring_seconds_invalid": "Çalma süresi 0 ile 600 saniye arasındadır.",
     "fax_box_automatic": "Bu bir kişinin veya bir departmanın faks kutusu. Onlarla birlikte gider, silinemez ve başkasına verilemez.",
     "fax_box_in_use": "Bu kutudan şu anda bir faks gönderiliyor veya alınıyor. Bir dakika sonra yeniden dene.",
     "fax_box_invalid": "Bir faks kutusunun en fazla 80 karakterlik bir adı olmalı; sayfa başlığı en fazla 50 basit harf, rakam ve işaret alır.",

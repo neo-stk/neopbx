@@ -506,6 +506,7 @@
     "enrolment_invalid": "This setup code does not work. Show a new one in your account and scan it again.",
     "export_format_invalid": "Choose CSV or PDF.",
     "extension_not_found": "This extension does not exist.",
+    "extension_ring_seconds_invalid": "The ring time is 0 to 600 seconds.",
     "fax_box_automatic": "This is the fax box of a person or a department. It goes with them and cannot be deleted or given to someone else.",
     "fax_box_in_use": "A fax of this box is being sent or received. Try again in a minute.",
     "fax_box_invalid": "A fax box needs a name of up to 80 characters; the page header takes up to 50 plain letters, digits and signs.",
