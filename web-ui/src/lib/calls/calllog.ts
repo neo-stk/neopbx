@@ -185,6 +185,8 @@ export const RESULT_KEY: Readonly<Record<string, string>> = {
 	operator: 'calls.result_vm_operator',
 	call_back: 'calls.result_vm_call_back',
 	call_back_refused: 'calls.result_vm_call_back_refused',
+	dial_out: 'calls.result_vm_dial_out',
+	dial_out_refused: 'calls.result_vm_dial_out_refused',
 	// What a recording segment ended with
 	agreed: 'calls.result_rec_agreed',
 	not_agreed: 'calls.result_rec_not_agreed',

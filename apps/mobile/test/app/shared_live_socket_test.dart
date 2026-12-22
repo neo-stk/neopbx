@@ -233,6 +233,7 @@ class _FullAppServer {
               'mail_address': '',
               'operator': {'kind': '', 'id': ''},
               'max_messages': 50,
+              'dial_out': false,
               'members': <String>[],
               'new_messages': 0,
               'total_messages': 0,

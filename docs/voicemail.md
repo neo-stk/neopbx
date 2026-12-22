@@ -47,6 +47,7 @@ What a box holds:
 | `delivery`, `mail_address` | Mail about a new message (below) and where it goes | the server's default delivery |
 | `operator` | Where * during the greeting sends the caller | none |
 | `max_messages` | How many messages the box keeps; 0 takes the server's setting | 0 |
+| `dial_out` | The dial-in menu calls any number as the box's extension (below); an extension's box only, changed with voicemail.edit; off again when the box goes to another extension | off |
 
 ## Leaving a message
 
@@ -111,8 +112,15 @@ is asked for its PIN all the same, so nobody learns which numbers have a box.
   its reverse). It is stored as HMAC-SHA256 under a key made from the server secret with a random
   salt, never in a log or an audit entry. Wrong PINs count across calls; after the server's limit
   (5) the box is locked for the lockout time (15 minutes), the menu says so, and the audit entry
-  `voicemail.box_locked` is written. The owner or voicemail.edit ends it early. Three wrong tries
-  in one call end the call.
+  `voicemail.box_locked` is written. Each further lockout lasts twice as long as the one before, up
+  to a day, until the PIN is entered right, set anew or the box is unlocked. A try is counted before
+  the PIN is compared, so calls at the same moment share the tries that are left. The owner or
+  voicemail.edit ends it early. While a box is locked for the third time in a row or more, Admin home
+  lists **Wrong voicemail PINs, again and again** to whoever has voicemail.view for it.
+- A caller has ten wrong PINs an hour over all boxes, then the call ends (`voicemail/tries.go`). The
+  count is by extension or outside number, and by line for callers who hide their number. It is kept
+  in memory and starts anew with the server; the lockouts of the boxes do not. Three wrong tries in
+  one call end the call.
 - After the login: how many new and saved messages there are, then the main menu.
 
 | Key | Main menu | During or after a message | Greetings | Settings |
@@ -121,12 +129,35 @@ is asked for its PIN all the same, so nobody learns which numbers have a box.
 | 2 | saved (heard) messages | call the caller back | on a call | |
 | 3 | greetings | | your name | |
 | 4 | settings | | for a while | |
-| 5 | | | switch the temporary greeting off | |
-| 6 | | next message | | |
+| 5 | change the status | | switch the temporary greeting off | |
+| 6 | call a number | next message | | |
 | 7 | | delete | | |
 | 8 | | forward to another box | | |
 | 9 | | save, next | | |
 | * | | back to the main menu | back | back |
+
+The status part says the status of the extension and sets another: 1 available, 2 away, 3 do not
+disturb, 4 and 5 the two own statuses. A status that has a name of its own is called the first or
+second own status, because nothing speaks a typed name. The menu offers it only on a call the
+box's own phone dialled and that reached the menu directly; from outside, from another
+extension's phone or after a transfer the key is refused, also with the right PIN. The change is
+saved before the menu says it, and the audit entry `extension.status_changed` names
+`voicemail_menu` and the call.
+
+With `dial_out` on, 6 asks for a number, ended by #, and calls it as the box's extension would (the
+caller's own extension on its own phone): its barring, block lists, refused ranges and countries,
+outbound rules, call limits and the number it shows. The call counts for that extension. A
+caller from outside is offered it only after a PIN of at least six digits: the lockouts leave a few
+thousand tries a year, enough to find one of four. Whoever knows the PIN can then call any number the
+extension may call at the company's cost, and the person called sees the extension's number. On a
+phone of this system an emergency number goes out as if that phone had dialled it, also when the call
+was transferred to it or there is no routing data (the failsafe takes it then). From outside, neither
+an emergency number nor a help line is called, in no form an outbound rule makes of it; the menu says
+to hang up and dial the emergency number directly. Dial codes do not work here: * goes back. The audit
+entries `voicemail.dial_out` and `voicemail.dial_out_refused` (with the reason) name the extension, the
+call, where the menu was reached from and an outside caller's number (`caller_hidden` when they hide
+it), and not the number dialled: the call log has it, except a help line's, which nothing keeps. The call's voicemail segment ends with
+`dial_out` or `dial_out_refused`.
 
 A message counts as heard once it starts playing. The envelope says the message's number, when it
 came and who left it, as the box says. Calling back is offered only with the server's setting
@@ -148,6 +179,13 @@ minutes, trimmed, levelled to the prompts' loudness and written in every format 
 (`voicemail/greetings/<token>/sound.<format>` and the original). `POST
 .../greetings/{kind}/record` rings the person's own extension (click to call) with a number only
 the server knows; when they answer they speak after the tone.
+
+The console records a greeting with the computer's microphone too (`web-ui/src/lib/media`,
+`RecordDialog.svelte` and `recorder.ts`), up to two minutes: start, stop, listen, save. Each
+browser records in a format of its own, which the server does not read, so the browser decodes its
+own recording and sends it as a 16 kHz WAV file through the upload route. Nothing leaves the
+browser before Save, and the server checks and converts the file like any upload. A browser gives
+the microphone only to a page on HTTPS or on localhost.
 
 ## Message lamps
 
@@ -194,6 +232,35 @@ every hour: it deletes messages past the retention with their files (the audit e
 with neither an extension nor an account, removes unreferenced files older than an hour and
 sends the quota warning.
 
+### Archive
+
+`archive_target_id` names a backup target (a folder, an SFTP server or S3 storage, with the login
+the backup part keeps); empty for none. Changing it needs `backup.view` from a system role besides
+server.config. The hourly housekeeping copies each message that is `archive_after_days` old (0 at
+the next run) into `voicemail/<server id>/` on the target, as
+`voicemail-<time>-<mailbox>-<random>.wav`, a plain WAV file whose name holds no caller. The message
+stays on the server.
+
+- A message that cannot be copied stays, the others are copied, and the next run tries it again.
+  `archive` in the settings' answer says when the last run was, whether it failed, why (the error
+  itself only for `backup.view` from a system role) and how many messages wait. The settings page
+  shows the error, and Admin home lists **Voicemail is not being archived**.
+- A message somebody deletes takes its copy with it, also when the target does not answer at that
+  moment: the table `voicemail_archive_removals` keeps what is still to remove. So do the messages
+  of a deleted mailbox or account.
+- A message `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the
+  copies stay on the target, and a message waits past its time until it has its copy.
+- The archive's target cannot be deleted (409 `backup_target_used_by_voicemail_archive`).
+
+A run writes `voicemail.messages_archived` with the count for each box.
+
+### Deleting every message
+
+`POST /api/voicemail/purge` with `confirm: true` deletes the messages of every box
+`voicemail.edit` reaches, or of one department's (`department_id`), with their copies in the
+archive, all or nothing. Greetings and settings stay. The console asks twice (the button, then a box
+to tick) and for the password. An API token cannot do it, so the command line has no command for it. `voicemail.messages_purged` names each box and its count.
+
 The backup registry holds `voicemail` (the folder `voicemail/` of the media folder) as an optional
 group; the rows are in the database.
 
@@ -213,12 +280,13 @@ in the message's sheet.
 | `GET /api/voicemail/forward-targets` | any signed-in account with voicemail access (a personal mailbox, an extension, or `voicemail.view`/`voicemail.edit`): enabled mailboxes (`id`, `number`, `name`, `kind`) in its visible directory (own departments, `presence.view`, `voicemail.view`/`voicemail.edit`, and published departments outside multi-company mode) plus its own mailbox and, outside multi-company mode, the specific shared mailboxes its extension is a member of; accounts without voicemail access receive an empty list |
 | `GET /api/voicemail/forward-targets?source_box_id={id}` | the console and the phone app send the source mailbox to exclude it and, in multi-company mode, limit the choices to its company even for a system administrator. A missing mailbox or one the caller cannot listen to returns 404 |
 | `GET /api/voicemail/boxes`, `POST` | voicemail.view (list), voicemail.edit (a shared box) |
-| `GET`, `PATCH /api/voicemail/boxes/{id}`, `PUT .../pin`, `POST .../unlock` | the owner; members read; voicemail.view reads, voicemail.edit changes; name, number, operator, size and members need voicemail.edit |
+| `GET`, `PATCH /api/voicemail/boxes/{id}`, `PUT .../pin`, `POST .../unlock` | the owner; members read; voicemail.view reads, voicemail.edit changes; name, number, operator, size, dialling out and members need voicemail.edit |
 | `DELETE /api/voicemail/boxes/{id}` | voicemail.edit, shared boxes only |
 | `GET .../messages`, `GET`, `PATCH /api/voicemail/messages/{id}`, `GET .../audio`, `POST .../forward` | owner, members, voicemail.view |
 | `DELETE /api/voicemail/messages/{id}`, `POST .../move` | owner, members, voicemail.edit |
 | `GET .../greetings`, `PUT`, `DELETE .../greetings/{kind}`, `GET .../audio`, `POST .../record` | owner or voicemail.edit change; listeners read |
-| `GET`, `PATCH /api/voicemail/settings`, `GET /api/voicemail/usage` | server.config |
+| `GET`, `PATCH /api/voicemail/settings`, `GET /api/voicemail/usage` | server.config; `archive_target_id` needs backup.view too |
+| `POST /api/voicemail/purge` | voicemail.edit, only from a browser session with a step-up |
 
 A box or message the account does not reach answers 404. The audio of a message streams with
 ranges; a request from the start writes `voicemail.message_listened`. Every change writes an
@@ -237,6 +305,7 @@ neopbx voicemail upload-greeting 3 unavailable --file greeting.wav
 neopbx voicemail set-pin 3 --pin-stdin
 neopbx voicemail create-box --number 690 --name "Support mailbox" --members 4,7
 neopbx voicemail set-settings --retention-days 90 --callback true
+neopbx voicemail set-settings --archive-target-id 2 --archive-after-days 7
 ```
 
 ## The console
@@ -244,7 +313,7 @@ neopbx voicemail set-settings --retention-days 90 --callback true
 - **Voicemail settings** (`/phone/voicemail/manage`, everyone, under **Phone**; `/phone/voicemail` opens messages in the web caller): the own box and the shared boxes as a choice at the top,
   with three tabs. Messages: the list (all, new, heard), a click opens the message with the player
   (playing it marks it heard), the row menu marks, forwards a copy, calls back and deletes.
-  Greetings: each kind with its state, listen, upload, record by phone and delete. Settings (the
+  Greetings: each kind with its state, listen, upload, record with the microphone or by phone, and delete. Settings (the
   owner or voicemail.edit): the box's settings, the PIN and the lockout. `?box=` opens another box
   the account reaches, `?message=` one message (the mail's link).
 - **Shared voicemail** (`/admin/incoming-calls/voicemail`, voicemail.view, under **Admin › Incoming calls**): every box, Add shared mailbox

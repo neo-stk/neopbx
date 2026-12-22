@@ -251,6 +251,19 @@ writes an audit entry: `recording.played`, `recording.downloaded`, `recording.de
 `recording_rule.created`, `recording_rule.updated`, `recording_rule.deleted`,
 `recording.settings_updated`, and from the jobs `recording.expired` and `recording.archived`.
 
+## Mails about new recordings
+
+With `recording_mail` on an extension (off by default; `PATCH /api/extensions/{id}`,
+`neopbx extensions update --recording-mail true`, the extension's sheet) its person gets a mail
+about each new recording of a call they took part in, once the file is ready
+(`recording.Service.SetReady`, `console/routes/recordings/newmail.go`). The mail says who talked,
+when and for how long, and links to `/phone/recordings?id=<id>`. It carries no audio and no
+transcript, and the link plays nothing by itself: the console asks for the sign-in and then for the
+right to see the recording. A recording from before the person got the extension is not mailed to
+them. A call to a help line is never recorded; the mail checks it again and names nobody who
+called one (decision P86). Without mail settings nothing goes out, without a console address the
+mail has no link.
+
 ## Retention, archive, encryption, backups
 
 - **Retention.** A recording keeps `keep_until`: its start plus the rule's days, else the
@@ -332,7 +345,6 @@ cd ../web-ui && npx vitest run tests/unit/recordings && npx playwright test e2e/
 ## What is not there yet
 
 - Asking callers of a queue to opt in (3CX's "ask to opt in"); the objection key is the opt-out.
-- The mail with a link to a new recording and its transcript (3CX's per-user right).
 - Bulk actions on recordings.
 - A record button in the web caller and the apps (they use `POST /api/calls/{id}/recording`).
 - The notice is played into the bridge once both parties are in it, not to each party before it

@@ -131,6 +131,7 @@
       "created_at": "<time>",
       "delivery": "none",
       "department_id": "{ownerbox}",
+      "dial_out": false,
       "enabled": true,
       "extension_id": null,
       "greetings": [],

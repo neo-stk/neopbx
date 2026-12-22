@@ -43,6 +43,7 @@ export const Extension = v.object({
 	ring_seconds: v.number(),
 	/** Left out of the lists people pick colleagues from */
 	hide_in_phonebook: v.boolean(),
+	recording_mail: v.boolean(),
 	devices: v.number(),
 	created_at: Time,
 	updated_at: Time,
@@ -202,6 +203,7 @@ export interface ExtensionFields {
 	show_number?: ShowNumber;
 	ring_seconds?: number;
 	hide_in_phonebook?: boolean;
+	recording_mail?: boolean;
 }
 
 export type NewExtension = ExtensionFields & { number: string; name: string };
