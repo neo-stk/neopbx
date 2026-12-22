@@ -141,8 +141,9 @@ const (
 	presenceHeader  = "neopbx-presence 2 "
 	// maxPresenceHead is the longest first line of a text.
 	maxPresenceHead = 110
-	// maxHeld is how many texts wait for the bridges to be read.
-	maxHeld = 256
+	// maxHeld is how many texts of one bridge wait for the bridges to be
+	// read, about 64 KB: a full round of the other server is a dozen.
+	maxHeld = 64
 	// presenceSkew is how far the clocks of two servers may differ.
 	presenceSkew = 5 * time.Minute
 	// presenceLate is how much older than the newest a text may be: longer
@@ -357,18 +358,44 @@ func (p *Presence) admit(m asterisk.TextMessage) (told, bool) {
 	if !strings.HasPrefix(m.Body, presenceHeader) || len(m.Body) > maxPresenceBody+maxPresenceHead {
 		return told{}, false
 	}
-	id := trunkOf(m.Endpoint)
+	if !strings.HasPrefix(m.Endpoint, astconf.TrunkEndpoint("b")) {
+		return told{}, false // a phone or another line
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.reload || p.reading {
-		if len(p.held) == 0 {
-			p.poke()
-		}
-		if len(p.held) < maxHeld {
-			p.held = append(p.held, m)
-		}
+	if p.reload || p.reading || len(p.held) > 0 {
+		p.hold(m)
 		return told{}, false
 	}
+	return p.judge(m)
+}
+
+// hold keeps a text until the bridges are read, behind those that wait
+// already. p.mu is held.
+func (p *Presence) hold(m asterisk.TextMessage) {
+	if len(p.held) == 0 {
+		p.poke()
+	}
+	waiting := 0
+	for _, h := range p.held {
+		if h.Endpoint == m.Endpoint {
+			waiting++
+		}
+	}
+	if waiting < maxHeld {
+		p.held = append(p.held, m)
+		return
+	}
+	id, now := trunkOf(m.Endpoint), p.now()
+	if now.Sub(p.warned[id]) > time.Minute {
+		p.warned[id] = now
+		logging.Logf("bridges", "WARN: states of extensions that came over bridge %s are dropped: too many wait until the bridges are read", id)
+	}
+}
+
+// judge is admit once the bridges are read. p.mu is held.
+func (p *Presence) judge(m asterisk.TextMessage) (told, bool) {
+	id := trunkOf(m.Endpoint)
 	bridge, ok := p.bridges[id]
 	if !ok || !bridge.Enabled || astconf.TrunkEndpoint(id) != m.Endpoint {
 		return told{}, false
@@ -603,38 +630,41 @@ func (p *Presence) send(ctx context.Context, port asterisk.MessageSender, b Brid
 // takeAll takes a text and those that wait behind it, once their times are
 // kept: a text whose time cannot be kept could count again after a restart.
 func (p *Presence) takeAll(ctx context.Context, first told) {
-	texts := []told{first}
-	for len(texts) < cap(p.inbox) {
-		select {
-		case m := <-p.inbox:
-			texts = append(texts, m)
-			continue
-		default:
-		}
-		break
-	}
-	p.takeTexts(ctx, texts)
+	p.takeTexts(ctx, p.waiting([]told{first}))
 }
 
-// takeHeld takes the texts that waited for the bridges.
+// takeHeld takes the texts that waited for the bridges, after those in the
+// inbox, which came before them.
 func (p *Presence) takeHeld(ctx context.Context) {
 	p.mu.Lock()
-	if p.reload {
+	if p.reload || len(p.held) == 0 {
 		p.mu.Unlock()
 		return // changed again, or not read: the next round
 	}
-	held := p.held
-	p.held = nil
-	p.mu.Unlock()
-	var texts []told
-	for _, m := range held {
-		if text, ok := p.admit(m); ok {
+	texts := p.waiting(nil)
+	for _, m := range p.held {
+		if text, ok := p.judge(m); ok {
 			texts = append(texts, text)
 		}
 	}
+	p.held = nil
+	p.mu.Unlock()
 	if len(texts) > 0 {
 		p.takeTexts(ctx, texts)
 	}
+}
+
+// waiting adds what is in the inbox now to texts.
+func (p *Presence) waiting(texts []told) []told {
+	for range cap(p.inbox) {
+		select {
+		case m := <-p.inbox:
+			texts = append(texts, m)
+		default:
+			return texts
+		}
+	}
+	return texts
 }
 
 func (p *Presence) takeTexts(ctx context.Context, texts []told) {

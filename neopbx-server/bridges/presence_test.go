@@ -462,8 +462,8 @@ func TestATextThatComesBeforeTheBridgesAreReadCounts(t *testing.T) {
 	for range 3 * maxHeld {
 		s.hear("trk-b9", s.from("trk-b9", "201 busy"))
 	}
-	if len(s.p.held) > maxHeld {
-		t.Errorf("%d texts wait", len(s.p.held))
+	if len(s.p.held) != maxHeld || s.p.warned["b9"].IsZero() {
+		t.Errorf("%d texts wait, want %d; the log said so at %v", len(s.p.held), maxHeld, s.p.warned["b9"])
 	}
 	s.p.round(ctx)
 	if got := state(s, "b9"); len(s.p.held) != 0 || got == asterisk.DeviceInUse {
@@ -502,5 +502,58 @@ func TestTwoStatesInOneMomentBothCount(t *testing.T) {
 		if got := taker.ast.DeviceState("bridge-b1-201"); got != step.want {
 			t.Errorf("the lamp says %q, want %q", got, step.want)
 		}
+	}
+}
+
+// What waits for the bridges keeps its order behind what came before, and
+// only a bridge's texts wait: no other line or phone, and no other bridge,
+// takes their places.
+func TestTheTextsThatWaitKeepTheirOrderAndTheirPlaces(t *testing.T) {
+	ctx := context.Background()
+	state := func(s *side, id string) asterisk.DeviceState { return s.ast.DeviceState("bridge-" + id + "-201") }
+	text := func(id, lines string, s *side) asterisk.TextMessage {
+		return asterisk.TextMessage{Endpoint: "trk-" + id, Body: s.from("trk-"+id, lines)}
+	}
+	s := newSide(t, Bridge{ID: 1, Enabled: true}, Bridge{ID: 2, Enabled: true})
+	s.p.round(ctx)
+	s.hear("trk-b1", s.from("trk-b1", "201 free"))
+
+	// One text is taken but not read yet when a bridge changes
+	s.p.Observe(text("b1", "201 busy", s))
+	s.p.Reload()
+	s.p.Observe(text("b1", "201 -", s))
+	s.p.round(ctx)
+	s.hear("trk-b2", s.from("trk-b2", "202 free")) // empties the inbox
+	if got := state(s, "b1"); got == asterisk.DeviceInUse {
+		t.Error("the older text counts after the later one that took the number back")
+	}
+
+	// The bridges are read before the connection to Asterisk is there: what
+	// comes then waits behind what waits already
+	port := s.p.port
+	s.p.port = func() asterisk.Port { return nil }
+	s.p.Reload()
+	s.p.Observe(text("b1", "201 busy", s))
+	s.p.round(ctx)
+	s.hear("trk-b1", s.from("trk-b1", "201 -"))
+	s.p.port = port
+	s.p.round(ctx)
+	if got := state(s, "b1"); got == asterisk.DeviceInUse {
+		t.Error("the text that waited counts after the later one")
+	}
+
+	s.p.Reload()
+	for range 2 * maxHeld {
+		s.p.Observe(asterisk.TextMessage{Endpoint: "dev-1", Body: presenceHeader + "x"})
+		s.p.Observe(asterisk.TextMessage{Endpoint: "trk-1", Body: presenceHeader + "x"})
+		s.p.Observe(asterisk.TextMessage{Endpoint: "trk-b1", Body: presenceHeader + "x"})
+	}
+	s.p.Observe(text("b2", "201 ringing", s))
+	if len(s.p.held) != maxHeld+1 {
+		t.Errorf("%d texts wait, want those of the two bridges only", len(s.p.held))
+	}
+	s.p.round(ctx)
+	if got := state(s, "b2"); got != asterisk.DeviceRinging {
+		t.Errorf("the text of a bridge found no place: %q", got)
 	}
 }
