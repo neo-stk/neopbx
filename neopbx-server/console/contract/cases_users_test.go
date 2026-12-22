@@ -12,6 +12,8 @@ import (
 // through every route of /api/users/{id}, and deletes it. The account is
 // made by each role itself, so a role that may not create one asks for an
 // id nothing has and shows its refusals.
+const peopleCSV = "username;first_name;last_name;role\r\nk.import;Karl;Import;user\r\nk.captain;Kira;Captain;captain\r\n"
+
 func init() {
 	contract.Group("users",
 		contract.Case{Name: "list", Path: "/api/users", Query: url.Values{"limit": {"3"}}},
@@ -47,6 +49,39 @@ func init() {
 			Headers: map[string]string{"If-Match": `"2026-01-01T00:00:00.000Z"`},
 			Body:    map[string]any{"last_name": "Weiß"},
 		},
+		// Several at once (#145): one that is not there refuses the lot
+		// without saying which, one the role sees but may not change by name
+		contract.Case{
+			Name: "bulk-check", Method: "POST", Path: "/api/users/bulk/update",
+			Body: map[string]any{"ids": []string{"{user}"}, "enabled": false, "check": true},
+		},
+		contract.Case{
+			Name: "bulk-update-unknown", Method: "POST", Path: "/api/users/bulk/update",
+			Body: map[string]any{"ids": []string{"{user}", "999999999"}, "enabled": false},
+		},
+		contract.Case{
+			Name: "bulk-update", Method: "POST", Path: "/api/users/bulk/update",
+			Body: map[string]any{"ids": []string{"{user}"}, "enabled": true},
+		},
+		contract.Case{
+			Name: "import-check", Method: "POST", Path: "/api/users/import", Query: url.Values{"check": {"true"}},
+			Multipart: []contract.Part{{Field: "file", FileName: "people.csv", ContentType: "text/csv", Content: []byte(peopleCSV)}},
+		},
+		contract.Case{
+			Name: "import-refused", Method: "POST", Path: "/api/users/import",
+			Multipart: []contract.Part{{Field: "file", FileName: "people.csv", ContentType: "text/csv", Content: []byte(peopleCSV)}},
+		},
+		contract.Case{
+			Name: "import-good-rows", Method: "POST", Path: "/api/users/import", Query: url.Values{"good_rows": {"true"}, "send_mail": {"false"}},
+			Multipart:     []contract.Part{{Field: "file", FileName: "people.csv", ContentType: "text/csv", Content: []byte(peopleCSV)}},
+			Capture:       map[string]string{"imported": "data.rows[0].id"},
+			CaptureSecret: map[string]string{"imported_link": "data.rows[0].password_link.url"},
+		},
+		contract.Case{Name: "import-left", Method: "DELETE", Path: "/api/users/{imported}", As: contract.Role("owner")},
+		// The file name holds the day of the export
+		contract.Case{Name: "export", Path: "/api/users/export", Query: url.Values{"q": {"schulz"}}, VolatileHeaders: []string{"Content-Disposition"}},
+		contract.Case{Name: "list-sorted", Path: "/api/users", Query: url.Values{"sort": {"-username"}, "limit": {"2"}}, Roles: contract.Roles("owner")},
+		contract.Case{Name: "list-bad-sort", Path: "/api/users", Query: url.Values{"sort": {"password"}}, Roles: contract.Roles("owner")},
 		contract.Case{Name: "disable", Method: "POST", Path: "/api/users/{user}/disable"},
 		contract.Case{Name: "enable", Method: "POST", Path: "/api/users/{user}/enable"},
 		// What others changed about how the account signs in, shown before
@@ -107,6 +142,15 @@ func init() {
 		contract.Case{Name: "end-sessions", Method: "DELETE", Path: "/api/users/{user}/sessions"},
 		contract.Case{Name: "end-session-missing", Method: "DELETE", Path: "/api/users/{user}/sessions/999999999"},
 		contract.Case{Name: "remove-second-factor", Method: "DELETE", Path: "/api/users/{user}/second-factor"},
+		// Late: an id captured here can equal one a golden shows as <id>
+		contract.Case{
+			Name: "seed-manager", Path: "/api/users", Query: url.Values{"q": {"e2e_manager"}}, As: contract.Role("owner"), Roles: contract.Roles("group_admin", "manager", "system_admin"),
+			Capture: map[string]string{"manager": "data.items[0].id"},
+		},
+		contract.Case{
+			Name: "bulk-update-above", Method: "POST", Path: "/api/users/bulk/update", Roles: contract.Roles("group_admin", "manager", "system_admin"),
+			Body: map[string]any{"ids": []string{"{user}", "{manager}"}, "enabled": true},
+		},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/users/{user}"},
 		contract.Case{Name: "read-deleted", Path: "/api/users/{user}", Roles: contract.Roles("owner")},
 		// What a role made and could not delete goes, so the next turn can

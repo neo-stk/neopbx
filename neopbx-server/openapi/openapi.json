@@ -10038,6 +10038,86 @@
         }
       }
     },
+    "/api/me/security-events": {
+      "get": {
+        "operationId": "listMySecurityEvents",
+        "tags": [
+          "me"
+        ],
+        "summary": "The own sign-ins and security changes",
+        "description": "The newest 50 sign-ins of the signed-in person, sign-ins refused under their username, and changes of how the account is signed in to, from the audit log. API tokens get 403 `token_not_allowed`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "appAccess": [],
+            "appProof": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "description": "How many items to answer; without it, all of them."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "How many items to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OwnSecurityEventPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/me/sessions/{id}": {
       "delete": {
         "operationId": "endMySession",
@@ -11107,6 +11187,23 @@
         ],
         "parameters": [
           {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "extension",
+                "-extension",
+                "last_sign_in",
+                "-last_sign_in"
+              ]
+            },
+            "description": "The order, by name without it; a minus in front turns it round. People without a value come last."
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -11430,6 +11527,27 @@
         ],
         "parameters": [
           {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "username",
+                "-username",
+                "name",
+                "-name",
+                "email",
+                "-email",
+                "last_sign_in",
+                "-last_sign_in",
+                "created",
+                "-created"
+              ]
+            },
+            "description": "The order, by username without it; a minus in front turns it round. Accounts that never signed in come last."
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -11596,6 +11714,358 @@
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/users/bulk/update": {
+      "post": {
+        "operationId": "updateUsers",
+        "tags": [
+          "users"
+        ],
+        "summary": "Change several accounts at once",
+        "description": "Disables or enables up to 500 accounts (account.edit, ranked above each) and puts them into a department with a role (department.members and role.assign there), with `move` out of their other departments (department.members in each). All or nothing: the first account that cannot take the change refuses the request and is named in the error. An account the caller cannot see answers 404 `account_not_found` as one that does not exist, without saying which; one they may not change that way, their own included, 403. An account with a system role is changed with its own routes (409 `bulk_system_role`). 400 `bulk_no_change`, `bulk_role_department`, `bulk_size`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "check": {
+                    "type": "boolean",
+                    "description": "true only says what would happen to each, and changes nothing."
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "department_id": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "A department role; without it a member keeps theirs and a new one becomes user."
+                  },
+                  "move": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BulkChange"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/users/import": {
+      "post": {
+        "operationId": "importUsers",
+        "tags": [
+          "users"
+        ],
+        "summary": "Import accounts from a CSV",
+        "description": "Makes accounts from a file with the columns username, email, first_name, last_name, department, role, language and time_zone, or 3CX's EmailAddress, FirstName, LastName, Department and Role. Each gets a one-time password link, answered this once and mailed unless `send_mail` is false. A role above the caller's and every system role is refused, as in POST /api/users. 409 `public_url_required`. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "x-permission": "account.create",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The department of rows that name none; the default department without it."
+          },
+          {
+            "name": "send_mail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "false sends no mail with the password link."
+          },
+          {
+            "name": "check",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true only says what would happen to each row."
+          },
+          {
+            "name": "good_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true imports the rows that check out when others are refused."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The CSV file."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A check: what the import would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UserImport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Imported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UserImport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "A row was refused and nothing was imported (`import_refused`); data names every refused cell.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error",
+                    "code",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "import_refused"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UserImport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/users/export": {
+      "get": {
+        "operationId": "exportUsers",
+        "tags": [
+          "users"
+        ],
+        "summary": "Export accounts as CSV",
+        "description": "The accounts of GET /api/users with its filters, in the columns the import reads, then other_departments and status. A cell a spreadsheet would read as a formula starts with a single quote. Writes `account.exported`.",
+        "x-permission": "account.view",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Words in username, name or email."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "active or disabled."
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only members of this department."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "text/csv"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
         }
       }
     },
@@ -22696,6 +23166,183 @@
           },
           "409": {
             "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/dids/import": {
+      "post": {
+        "operationId": "importDIDs",
+        "tags": [
+          "trunks"
+        ],
+        "summary": "Import DIDs from a CSV",
+        "description": "Adds numbers from a file with the columns number, name, trunk, department and destination. Trunk and department are names; destination is the internal number the calls go to, empty for the trunk's default destination. A number may be written in E.164, with the international or the national prefix, or as digits that start with the server's country code. A name the caller may not use reads as one that does not exist. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "x-permission": "number.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trunk_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The trunk of rows that name none."
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The department of rows that name none; the default department without it."
+          },
+          {
+            "name": "check",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true only says what would happen to each row."
+          },
+          {
+            "name": "good_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true imports the rows that check out when others are refused."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The CSV file."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A check: what the import would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DIDImport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Imported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DIDImport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "A row was refused and nothing was imported (`import_refused`); data names every refused cell.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error",
+                    "code",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "import_refused"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DIDImport"
+                    }
+                  }
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -40949,6 +41596,290 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/extensions/bulk/update": {
+      "post": {
+        "operationId": "updateExtensions",
+        "tags": [
+          "extensions"
+        ],
+        "summary": "Change several extensions at once",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number and the ring time of up to 500 extensions, as PATCH /api/extensions/{id} does for one. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited as `extension.updated`. 400 `bulk_no_change`, `bulk_size`.",
+        "x-permission": "extension.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "check": {
+                    "type": "boolean",
+                    "description": "true only says what would happen to each, and changes nothing."
+                  },
+                  "department_id": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "outbound_calls": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "national",
+                      "internal"
+                    ]
+                  },
+                  "show_number": {
+                    "type": "string",
+                    "enum": [
+                      "department",
+                      "always",
+                      "never"
+                    ]
+                  },
+                  "ring_seconds": {
+                    "type": "integer",
+                    "description": "0 to 600; 0 for the server's default."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BulkChange"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/extensions/import": {
+      "post": {
+        "operationId": "importExtensions",
+        "tags": [
+          "extensions"
+        ],
+        "summary": "Import extensions from a CSV",
+        "description": "Makes extensions from a file in the column layout of 3CX's user export: Number, FirstName, LastName, EmailAddress, OutboundCallerID, DID (several joined with a colon), Department, Disabled, and NeoPBX's OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. EmailAddress links the one account the caller sees with that address, DID points numbers the caller may change at the extension; one that does not match is in `left_out` and the row goes in without it. The file is a CSV with a header row in the form field `file`, up to 2 MiB and 1000 rows, in UTF-8, UTF-16 with a byte order mark or Windows-1252, separated by commas, semicolons or tabs. A cell is text whatever it starts with. One refused cell keeps the whole file out unless `good_rows` is true; `check` makes nothing. 400 `import_invalid`, `import_too_many`, `import_column_missing`; 413 `import_too_large`.",
+        "x-permission": "extension.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The department of rows that name none; the default department without it."
+          },
+          {
+            "name": "check",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true only says what would happen to each row."
+          },
+          {
+            "name": "good_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true imports the rows that check out when others are refused."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The CSV file."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A check: what the import would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ExtensionImport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Imported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ExtensionImport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "A row was refused and nothing was imported (`import_refused`); data names every refused cell.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error",
+                    "code",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "import_refused"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ExtensionImport"
+                    }
+                  }
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -81776,6 +82707,430 @@
             "description": "A name for people, like the browser and system."
           }
         }
+      },
+      "BulkChange": {
+        "type": "object",
+        "required": [
+          "items",
+          "valid",
+          "changed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "ok",
+                "code",
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "code": {
+                  "type": "string",
+                  "description": "Why not, as a stable word; empty when ok."
+                },
+                "error": {
+                  "type": "string",
+                  "description": "Why not, as a sentence in the request language; empty when ok."
+                }
+              }
+            }
+          },
+          "valid": {
+            "type": "integer",
+            "description": "How many could be changed."
+          },
+          "changed": {
+            "type": "integer",
+            "description": "How many were changed; 0 for a check."
+          }
+        }
+      },
+      "ImportCell": {
+        "type": "object",
+        "required": [
+          "row",
+          "column",
+          "code",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "row": {
+            "type": "integer",
+            "description": "The line of the file the row starts on, the header being 1."
+          },
+          "column": {
+            "type": "string",
+            "description": "The column as the file names it."
+          },
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string",
+            "description": "Why, in the request language."
+          }
+        }
+      },
+      "ExtensionImport": {
+        "type": "object",
+        "required": [
+          "read",
+          "valid",
+          "created",
+          "rows",
+          "refused",
+          "left_out",
+          "ignored_columns"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "read": {
+            "type": "integer",
+            "description": "Rows of the file."
+          },
+          "valid": {
+            "type": "integer",
+            "description": "Rows that check out."
+          },
+          "created": {
+            "type": "integer",
+            "description": "Rows that were imported."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "row",
+                "ok",
+                "id",
+                "number",
+                "name",
+                "department",
+                "person",
+                "dids"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "description": "The line of the file the row starts on, the header being 1."
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Empty in a check and for a refused row."
+                },
+                "number": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "department": {
+                  "type": "string"
+                },
+                "person": {
+                  "type": "string",
+                  "description": "The linked account's name, empty for none."
+                },
+                "dids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "refused": {
+            "type": "array",
+            "description": "The cells that keep their row out.",
+            "items": {
+              "$ref": "#/components/schemas/ImportCell"
+            }
+          },
+          "left_out": {
+            "type": "array",
+            "description": "Cells whose row goes in without them.",
+            "items": {
+              "$ref": "#/components/schemas/ImportCell"
+            }
+          },
+          "ignored_columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Columns of the file that are not read."
+          }
+        }
+      },
+      "DIDImport": {
+        "type": "object",
+        "required": [
+          "read",
+          "valid",
+          "created",
+          "rows",
+          "refused",
+          "left_out",
+          "ignored_columns"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "read": {
+            "type": "integer",
+            "description": "Rows of the file."
+          },
+          "valid": {
+            "type": "integer",
+            "description": "Rows that check out."
+          },
+          "created": {
+            "type": "integer",
+            "description": "Rows that were imported."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "row",
+                "ok",
+                "id",
+                "number",
+                "name",
+                "trunk",
+                "department",
+                "destination"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "description": "The line of the file the row starts on, the header being 1."
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Empty in a check and for a refused row."
+                },
+                "number": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "trunk": {
+                  "type": "string"
+                },
+                "department": {
+                  "type": "string"
+                },
+                "destination": {
+                  "type": "string",
+                  "description": "The internal number its calls go to and its name."
+                }
+              }
+            }
+          },
+          "refused": {
+            "type": "array",
+            "description": "The cells that keep their row out.",
+            "items": {
+              "$ref": "#/components/schemas/ImportCell"
+            }
+          },
+          "left_out": {
+            "type": "array",
+            "description": "Cells whose row goes in without them.",
+            "items": {
+              "$ref": "#/components/schemas/ImportCell"
+            }
+          },
+          "ignored_columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Columns of the file that are not read."
+          }
+        }
+      },
+      "UserImport": {
+        "type": "object",
+        "required": [
+          "read",
+          "valid",
+          "created",
+          "rows",
+          "refused",
+          "left_out",
+          "ignored_columns"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "read": {
+            "type": "integer",
+            "description": "Rows of the file."
+          },
+          "valid": {
+            "type": "integer",
+            "description": "Rows that check out."
+          },
+          "created": {
+            "type": "integer",
+            "description": "Rows that were imported."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "row",
+                "ok",
+                "id",
+                "username",
+                "name",
+                "email",
+                "department",
+                "role",
+                "password_link"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "description": "The line of the file the row starts on, the header being 1."
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Empty in a check and for a refused row."
+                },
+                "username": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "department": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "password_link": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PasswordLink"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "refused": {
+            "type": "array",
+            "description": "The cells that keep their row out.",
+            "items": {
+              "$ref": "#/components/schemas/ImportCell"
+            }
+          },
+          "left_out": {
+            "type": "array",
+            "description": "Cells whose row goes in without them.",
+            "items": {
+              "$ref": "#/components/schemas/ImportCell"
+            }
+          },
+          "ignored_columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Columns of the file that are not read."
+          }
+        }
+      },
+      "OwnSecurityEventPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "at",
+                "action",
+                "own",
+                "by_name",
+                "ip"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "The person did it themselves."
+                },
+                "by_name": {
+                  "type": "string",
+                  "description": "Who else did it; empty for a refused sign-in."
+                },
+                "ip": {
+                  "type": "string",
+                  "description": "Empty for a change an administrator made."
+                }
+              }
+            }
+          }
+        },
+        "unevaluatedProperties": false
       },
       "ExtensionBulkCheck": {
         "type": "object",

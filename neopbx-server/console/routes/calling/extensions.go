@@ -26,6 +26,8 @@ func (h *handlers) registerExtensions() {
 	d.Router.Get("/api/extensions", h.listExtensions, d.RequirePermission("extension.view"))
 	d.Router.Post("/api/extensions", h.createExtension, d.RequirePermission("extension.edit"))
 	d.Router.Post("/api/extensions/bulk", h.bulkExtensions, d.RequirePermission("extension.edit"))
+	d.Router.Post("/api/extensions/bulk/update", h.bulkUpdateExtensions, d.RequirePermission("extension.edit"))
+	d.Router.Post("/api/extensions/import", h.importExtensions, d.RequirePermission("extension.edit"), routeutil.ImportUpload())
 	d.Router.Get("/api/extensions/{id}", h.getExtension, d.RequirePermission("extension.view"))
 	d.Router.Patch("/api/extensions/{id}", h.updateExtension, d.RequirePermission("extension.edit"))
 	d.Router.Delete("/api/extensions/{id}", h.deleteExtension, d.RequirePermission("extension.delete"))
@@ -336,8 +338,8 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "extension.edit")
 		return
 	}
-	var moved calling.MoveEffect
 	var keys routeutil.PhoneKeys
+	var change extensionChange
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
 		if err := routeutil.StillUnchanged(r.Context(), tx, r, "extensions", x.ID); err != nil {
 			return err
@@ -346,107 +348,141 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		var err error
-		moved, err = h.s.UpdateExtension(r.Context(), tx, x)
-		if err != nil {
+		if change, err = h.saveExtension(r, tx, x, from, &keys, false); err != nil {
 			return err
 		}
-		// In multi-company mode a move to another company leaves the
-		// person behind (#766)
-		if x, err = calling.GetExtension(r.Context(), tx, x.ID); err != nil {
-			return err
-		}
-		if err := keys.After(r.Context(), tx); err != nil {
-			return err
-		}
-		if err := keys.Emptied(r.Context(), tx, moved.LeftKeyDevices); err != nil {
-			return err
-		}
-		// The phones' own keys across companies, by position: a reader of
-		// the log may not see every key's target (#2576)
-		for _, p := range moved.PhoneKeys {
-			keys.Told(p.PhoneID)
-			if err := audit(r, tx, auditlog.Entry{Action: "phone.updated", TargetType: "phone", TargetID: p.PhoneID, DepartmentID: p.DepartmentID,
-				Details: map[string]any{"reason": "extension_moved", "positions_emptied": p.Positions}}); err != nil {
-				return err
-			}
-		}
-		// A device the move took off a DECT base of the department it
-		// left, or off its own base, got a new SIP password (#1246). One
-		// left behind on a base stays in its own department
-		for _, id := range moved.Devices {
-			dept := x.DepartmentID
-			if d, err := calling.GetDevice(r.Context(), tx, id); err == nil {
-				dept = d.DepartmentID
-			}
-			if err := audit(r, tx, auditlog.Entry{Action: "device.password_regenerated", TargetType: "device", TargetID: idText(id),
-				DepartmentID: dept, Details: map[string]any{"reason": "extension_moved", "extension_id": x.ID}}); err != nil {
-				return err
-			}
-		}
-		// The previous person's own devices left with them, and the
-		// devices an administrator set up got new SIP passwords
-		for _, d := range moved.Removed {
-			if err := audit(r, tx, auditlog.Entry{Action: "device.deleted", TargetType: "device", TargetID: idText(d.ID),
-				DepartmentID: x.DepartmentID, Details: map[string]any{"name": d.Name, "reason": "extension_reassigned", "extension_id": x.ID}}); err != nil {
-				return err
-			}
-		}
-		for _, id := range moved.Renewed {
-			if err := audit(r, tx, auditlog.Entry{Action: "device.password_regenerated", TargetType: "device", TargetID: idText(id),
-				DepartmentID: x.DepartmentID, Details: map[string]any{"reason": "extension_reassigned", "extension_id": x.ID}}); err != nil {
-				return err
-			}
-		}
-		// What it left of the old company, in the old company's log (#512)
-		// What only readers of the whole log may see (a server-wide
-		// recording rule) goes into an entry outside any department (#2536)
-		left, serverWide := []calling.LeftMembership{}, []calling.LeftMembership{}
-		for _, m := range moved.Left {
-			if m.ServerWide {
-				serverWide = append(serverWide, m)
-			} else {
-				left = append(left, m)
-			}
-		}
-		if len(left) > 0 || moved.LeftKeys > 0 {
-			if err := audit(r, tx, auditlog.Entry{Action: "extension.left_company", TargetType: "extension", TargetID: idText(x.ID),
-				DepartmentID: from, Details: map[string]any{"number": x.Number, "memberships": left, "emptied_buttons": moved.LeftKeys}}); err != nil {
-				return err
-			}
-		}
-		if len(serverWide) > 0 {
-			if err := audit(r, tx, auditlog.Entry{Action: "extension.left_company", TargetType: "extension", TargetID: idText(x.ID),
-				Details: map[string]any{"number": x.Number, "memberships": serverWide, "emptied_buttons": 0}}); err != nil {
-				return err
-			}
-		}
-		details := map[string]any{"number": x.Number}
-		if moved.Reassigned {
-			details["previous_account_id"], details["account_id"] = accountText(moved.PreviousAccount), accountText(x.AccountID)
-		}
-		return audit(r, tx, auditlog.Entry{Action: "extension.updated", TargetType: "extension", TargetID: idText(x.ID),
-			DepartmentID: x.DepartmentID, Details: details})
+		return keys.After(r.Context(), tx)
 	}) {
 		return
 	}
-	h.s.DevicesRemoved(moved.Removed)
-	// The hot desking pages hear of the logins the move ended (#2536)
-	for _, m := range moved.Left {
-		if m.Kind == "hotdesk_login" {
-			hotdesk.PublishOn(h.d.Bus, idText(m.Device), "", idText(m.DeviceDepartment), hotdesk.ByCompanyMove)
+	h.extensionsSaved(r, []extensionChange{change}, &keys)
+	h.answerExtension(w, r, x.ID, http.StatusOK)
+}
+
+// extensionChange is what a changed extension leaves to do once the
+// transaction is committed (extensionsSaved).
+type extensionChange struct {
+	from, to int64
+	moved    calling.MoveEffect
+}
+
+// saveExtension saves a changed extension, whose department was from, and
+// writes the audit entries of everything the change took with it. The
+// caller reads keys Before the first and After the last extension of the
+// transaction. One extension (PATCH) and several at once
+// (POST /api/extensions/bulk/update) both go through it.
+func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extension, from int64, keys *routeutil.PhoneKeys, bulk bool) (extensionChange, error) {
+	c := extensionChange{from: from}
+	moved, err := h.s.UpdateExtension(r.Context(), tx, x)
+	if err != nil {
+		return c, err
+	}
+	// In multi-company mode a move to another company leaves the
+	// person behind (#766)
+	if x, err = calling.GetExtension(r.Context(), tx, x.ID); err != nil {
+		return c, err
+	}
+	c.moved, c.to = moved, x.DepartmentID
+	if err := keys.Emptied(r.Context(), tx, moved.LeftKeyDevices); err != nil {
+		return c, err
+	}
+	// The phones' own keys across companies, by position: a reader of
+	// the log may not see every key's target (#2576)
+	for _, p := range moved.PhoneKeys {
+		keys.Told(p.PhoneID)
+		if err := audit(r, tx, auditlog.Entry{Action: "phone.updated", TargetType: "phone", TargetID: p.PhoneID, DepartmentID: p.DepartmentID,
+			Details: map[string]any{"reason": "extension_moved", "positions_emptied": p.Positions}}); err != nil {
+			return c, err
 		}
 	}
-	if len(moved.Phones) > 0 && h.d.TellPhones != nil {
-		h.d.TellPhones(r, moved.Phones)
+	// A device the move took off a DECT base of the department it
+	// left, or off its own base, got a new SIP password (#1246). One
+	// left behind on a base stays in its own department
+	for _, id := range moved.Devices {
+		dept := x.DepartmentID
+		if d, err := calling.GetDevice(r.Context(), tx, id); err == nil {
+			dept = d.DepartmentID
+		}
+		if err := audit(r, tx, auditlog.Entry{Action: "device.password_regenerated", TargetType: "device", TargetID: idText(id),
+			DepartmentID: dept, Details: map[string]any{"reason": "extension_moved", "extension_id": x.ID}}); err != nil {
+			return c, err
+		}
 	}
-	if moved.Reassigned || x.DepartmentID != from {
+	// The previous person's own devices left with them, and the
+	// devices an administrator set up got new SIP passwords
+	for _, d := range moved.Removed {
+		if err := audit(r, tx, auditlog.Entry{Action: "device.deleted", TargetType: "device", TargetID: idText(d.ID),
+			DepartmentID: x.DepartmentID, Details: map[string]any{"name": d.Name, "reason": "extension_reassigned", "extension_id": x.ID}}); err != nil {
+			return c, err
+		}
+	}
+	for _, id := range moved.Renewed {
+		if err := audit(r, tx, auditlog.Entry{Action: "device.password_regenerated", TargetType: "device", TargetID: idText(id),
+			DepartmentID: x.DepartmentID, Details: map[string]any{"reason": "extension_reassigned", "extension_id": x.ID}}); err != nil {
+			return c, err
+		}
+	}
+	// What it left of the old company, in the old company's log (#512)
+	// What only readers of the whole log may see (a server-wide
+	// recording rule) goes into an entry outside any department (#2536)
+	left, serverWide := []calling.LeftMembership{}, []calling.LeftMembership{}
+	for _, m := range moved.Left {
+		if m.ServerWide {
+			serverWide = append(serverWide, m)
+		} else {
+			left = append(left, m)
+		}
+	}
+	if len(left) > 0 || moved.LeftKeys > 0 {
+		if err := audit(r, tx, auditlog.Entry{Action: "extension.left_company", TargetType: "extension", TargetID: idText(x.ID),
+			DepartmentID: from, Details: map[string]any{"number": x.Number, "memberships": left, "emptied_buttons": moved.LeftKeys}}); err != nil {
+			return c, err
+		}
+	}
+	if len(serverWide) > 0 {
+		if err := audit(r, tx, auditlog.Entry{Action: "extension.left_company", TargetType: "extension", TargetID: idText(x.ID),
+			Details: map[string]any{"number": x.Number, "memberships": serverWide, "emptied_buttons": 0}}); err != nil {
+			return c, err
+		}
+	}
+	details := map[string]any{"number": x.Number}
+	if bulk {
+		details["bulk"] = true
+	}
+	if moved.Reassigned {
+		details["previous_account_id"], details["account_id"] = accountText(moved.PreviousAccount), accountText(x.AccountID)
+	}
+	return c, audit(r, tx, auditlog.Entry{Action: "extension.updated", TargetType: "extension", TargetID: idText(x.ID),
+		DepartmentID: x.DepartmentID, Details: details})
+}
+
+// extensionsSaved tells everyone who holds something of the changed
+// extensions, after the commit.
+func (h *handlers) extensionsSaved(r *http.Request, changes []extensionChange, keys *routeutil.PhoneKeys) {
+	access, queues := false, false
+	var phones []calling.MovedPhone
+	for _, c := range changes {
+		h.s.DevicesRemoved(c.moved.Removed)
+		// The hot desking pages hear of the logins the move ended (#2536)
+		for _, m := range c.moved.Left {
+			if m.Kind == "hotdesk_login" {
+				hotdesk.PublishOn(h.d.Bus, idText(m.Device), "", idText(m.DeviceDepartment), hotdesk.ByCompanyMove)
+			}
+		}
+		phones = append(phones, c.moved.Phones...)
+		access = access || c.moved.Reassigned || c.to != c.from
+		queues = queues || len(c.moved.Left) > 0
+	}
+	if len(phones) > 0 && h.d.TellPhones != nil {
+		h.d.TellPhones(r, phones)
+	}
+	if access {
 		h.d.AccessChanged()
 	}
-	if len(moved.Left) > 0 && h.d.Queues != nil {
+	if queues && h.d.Queues != nil {
 		h.d.Queues.Store.Changed()
 	}
 	keys.Resync(r, h.d, "extension_moved")
-	h.answerExtension(w, r, x.ID, http.StatusOK)
 }
 
 func (h *handlers) deleteExtension(w http.ResponseWriter, r *http.Request) {

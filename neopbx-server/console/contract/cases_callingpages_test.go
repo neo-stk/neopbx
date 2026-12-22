@@ -14,6 +14,8 @@ import (
 // countries. Each turn makes a trunk that is off, adds a range of three
 // DIDs to it and removes both again. The stack runs without Asterisk, so
 // the REGISTER answers that.
+const numbersCSV = "number,name\n+493023125703,Contract import\n+493023125000,Taken\n"
+
 func init() {
 	owner := contract.Role("owner")
 	contract.Group("callingpages",
@@ -38,6 +40,17 @@ func init() {
 			Name: "did-range-backwards", Method: "POST", Path: "/api/dids/range", Roles: contract.Roles("owner"),
 			Body: map[string]any{"first": "+493023125799", "last": "+493023125790", "trunk_id": "{trunk}"},
 		},
+		// A CSV with a number that is taken: refused whole, then the good row (#345)
+		contract.Case{
+			Name: "did-import-refused", Method: "POST", Path: "/api/dids/import", Query: url.Values{"trunk_id": {"{trunk}"}},
+			Multipart: []contract.Part{{Field: "file", FileName: "numbers.csv", ContentType: "text/csv", Content: []byte(numbersCSV)}},
+		},
+		contract.Case{
+			Name: "did-import-good-rows", Method: "POST", Path: "/api/dids/import", Query: url.Values{"trunk_id": {"{trunk}"}, "good_rows": {"true"}},
+			Multipart: []contract.Part{{Field: "file", FileName: "numbers.csv", ContentType: "text/csv", Content: []byte(numbersCSV)}},
+			Capture:   map[string]string{"imported": "data.rows[0].id"},
+		},
+		contract.Case{Name: "did-import-left", Method: "DELETE", Path: "/api/dids/{imported}", As: owner},
 		contract.Case{Name: "dids-of-trunk", Path: "/api/dids", Query: url.Values{"trunk_id": {"{trunk}"}, "q": {"contract"}}},
 		contract.Case{
 			Name: "outbound-order-stale", Method: "PUT", Path: "/api/outbound-rules/order",

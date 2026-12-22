@@ -54,6 +54,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Delete("/api/me/avatar", h.removePicture, d.RequireAuth, a.SessionOnly)
 	d.Router.Put("/api/me/password", h.password, d.RequireAuth, a.SessionOnly, d.Limits.PasswordChange.Middleware)
 	d.Router.Get("/api/me/sessions", h.sessions, d.RequireAuth, a.OwnSignIns)
+	d.Router.Get("/api/me/security-events", h.securityEvents, d.RequireAuth, a.OwnSignIns)
 	d.Router.Delete("/api/me/sessions/{id}", h.endSession, d.RequireAuth, a.OwnSignIns, a.AppStepUp)
 	d.Router.Post("/api/me/second-factor/totp", h.startTOTP, own...)
 	d.Router.Post("/api/me/second-factor/totp/confirm", h.confirmTOTP, d.RequireAuth, a.SessionOnly, d.Limits.SecondFactor.Middleware)

@@ -915,6 +915,17 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'DiscordChannelCalls',
 		'DiscordTestResult'
 	],
+	'imports.ts': [
+		'ImportCell',
+		'ExtensionImport',
+		'ImportedExtension=ExtensionImport.rows[]',
+		'DIDImport',
+		'ImportedDID=DIDImport.rows[]',
+		'UserImport',
+		'ImportedUser=UserImport.rows[]',
+		'BulkChange'
+	],
+	'me.ts': ['OwnSecurityEventPage', 'SecurityEvent=OwnSecurityEventPage.items[]'],
 	'extensions.ts': [
 		'BulkVerdict=ExtensionBulkCheck.items[]',
 		'FreeRange=NumberSpace.ranges[]',

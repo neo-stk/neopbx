@@ -326,6 +326,16 @@ func passwordOK(w http.ResponseWriter, r *http.Request, password string) bool {
 // AccountError answers the refusals of the account checks; false for any
 // other error.
 func AccountError(w http.ResponseWriter, r *http.Request, err error) bool {
+	status, key, code, ok := AccountProblem(err)
+	if ok {
+		routeutil.Fail(w, r, status, key, code)
+	}
+	return ok
+}
+
+// AccountProblem is the status, text and code of a refusal of the account
+// packages; ok is false for any other error.
+func AccountProblem(err error) (status int, key, code string, ok bool) {
 	m := map[error][2]string{
 		authn.ErrUsername:             {"api_errors.username_invalid", "username_invalid"},
 		authn.ErrUsernameTaken:        {"api_errors.username_taken", "username_taken"},
@@ -343,15 +353,14 @@ func AccountError(w http.ResponseWriter, r *http.Request, err error) bool {
 	}
 	for e, v := range m {
 		if errors.Is(err, e) {
-			status := http.StatusBadRequest
+			status = http.StatusBadRequest
 			if e == authn.ErrUsernameTaken || e == access.ErrDepartmentNameTaken || e == lifecycle.ErrLastOwner || e == access.ErrOneDepartment {
 				status = http.StatusConflict
 			}
-			routeutil.Fail(w, r, status, v[0], v[1])
-			return true
+			return status, v[0], v[1], true
 		}
 	}
-	return false
+	return 0, "", "", false
 }
 
 // SignedInUser is the short form of the account a sign-in answers with.

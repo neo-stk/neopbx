@@ -12,6 +12,7 @@
     keys (step-up first)
   - Sessions (#sessions): this browser and the others, end one, sign out
     everywhere
+  - Recent activity (#activity): the newest sign-ins and security changes
 
   It is the settings template (SettingsPage) with links to its parts; each
   part has its own form and save, and says near it what happened. While an
@@ -27,6 +28,7 @@
 	import Preferences from '#lib/account/Preferences.svelte';
 	import Profile from '#lib/account/Profile.svelte';
 	import Passkeys from '#lib/account/Passkeys.svelte';
+	import SecurityEvents from '#lib/account/SecurityEvents.svelte';
 	import SecondFactor from '#lib/account/SecondFactor.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -60,7 +62,8 @@
 		{ id: 'second-factor', label: t('account.factor') },
 		{ id: 'passkeys', label: t('account.passkeys') },
 		{ id: 'phone-app', label: t('app_sign_in.setup') },
-		{ id: 'sessions', label: t('sessions.title') }
+		{ id: 'sessions', label: t('sessions.title') },
+		{ id: 'activity', label: t('account.events') }
 	]);
 </script>
 
@@ -103,6 +106,7 @@
 				/>
 				<AppSessions />
 			</section>
+			<SecurityEvents />
 		</div>
 		<StepUpHost />
 	{/if}

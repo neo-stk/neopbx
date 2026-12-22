@@ -801,7 +801,7 @@ follows it over its events socket ([live-events.md](live-events.md)). The consol
 | Number space | `/api/numbers`, `/api/numbers/free`, `/api/numbers/space`, `/api/numbers/{number}` | extension.view |
 | Provider templates | `/api/providers`, `/api/providers/{id}` | trunk.view |
 | Trunks | `/api/trunks`, `/api/trunks/{id}`, `/api/trunks/{id}/status`, `/api/trunks/{id}/register`, `/api/trunks/{id}/departments` | trunk.view, trunk.edit (system) |
-| DIDs | `/api/dids`, `/api/dids/range`, `/api/dids/{id}` | number.view, number.edit |
+| DIDs | `/api/dids`, `/api/dids/range`, `/api/dids/import`, `/api/dids/{id}` | number.view, number.edit |
 | Inbound rules | `/api/inbound-rules`, `/api/inbound-rules/{id}` | route.view, route.edit |
 | Outbound rules | `/api/outbound-rules`, `/api/outbound-rules/{id}`, `/api/outbound-rules/order`, `/api/outbound-rules/dry-run` | route.view, route.edit |
 | Blocked numbers, refused ranges | `/api/blocked-numbers`, `/api/refused-ranges` | route.view, route.edit |

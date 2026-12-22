@@ -2,9 +2,11 @@ package phonebook
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/csvfile"
 	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
 )
 
@@ -39,32 +41,23 @@ var csvAliases = map[string]string{
 	"other": "other", "pager": "other",
 }
 
-func headerKey(cell string) string {
-	cell = strings.ToLower(strings.TrimSpace(cell))
-	return strings.NewReplacer(" ", "", "_", "", "-", "").Replace(cell)
-}
-
-// ParseCSV reads a CSV file with a header row, separated by commas or
-// semicolons. Columns it does not know are left out; a file without a
+// ParseCSV reads a CSV file with a header row (csvfile.Read). Columns it does not know are left out; a file without a
 // known column is refused.
 func ParseCSV(data []byte) ([]Row, error) {
-	if !utf8.Valid(data) {
+	f, err := csvfile.Read(data, MaxImportEntries)
+	switch {
+	case errors.Is(err, csvfile.ErrTooManyRows):
+		return nil, ErrImportTooMany
+	case errors.Is(err, csvfile.ErrTooLarge):
+		return nil, ErrImportTooLarge
+	case err != nil:
 		return nil, ErrImportInvalid
 	}
-	first, _, _ := bytes.Cut(data, []byte("\n"))
-	sep := ','
-	if bytes.Count(first, []byte(";")) > bytes.Count(first, []byte(",")) {
-		sep = ';'
-	}
-	records, err := exportfile.Read(data, sep)
-	if err != nil || len(records) == 0 {
-		return nil, ErrImportInvalid
-	}
-	fields := make([]string, len(records[0]))
+	fields := make([]string, len(f.Header))
 	known := 0
-	for i, cell := range records[0] {
-		if f, ok := csvAliases[headerKey(cell)]; ok {
-			fields[i] = f
+	for i, cell := range f.Header {
+		if field, ok := csvAliases[csvfile.Key(cell)]; ok {
+			fields[i] = field
 			known++
 		}
 	}
@@ -72,14 +65,13 @@ func ParseCSV(data []byte) ([]Row, error) {
 		return nil, ErrImportInvalid
 	}
 	var out []Row
-	for li, rec := range records[1:] {
+	for _, rec := range f.Rows {
 		var in Input
 		empty := true
-		for i, cell := range rec {
+		for i, v := range rec.Cells {
 			if i >= len(fields) || fields[i] == "" {
 				continue
 			}
-			v := strings.TrimSpace(exportfile.UnText(cell))
 			if v == "" {
 				continue
 			}
@@ -98,10 +90,7 @@ func ParseCSV(data []byte) ([]Row, error) {
 			}
 		}
 		if !empty {
-			out = append(out, Row{Line: li + 2, Input: in})
-		}
-		if len(out) > MaxImportEntries {
-			return nil, ErrImportTooMany
+			out = append(out, Row{Line: rec.Line, Input: in})
 		}
 	}
 	return out, nil

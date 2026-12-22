@@ -46,6 +46,7 @@ describe('the view in the address', () => {
 			department: '3',
 			reach: 'no_device',
 			flag: '',
+			sort: '',
 			page: 2
 		});
 		expect(
@@ -55,6 +56,7 @@ describe('the view in the address', () => {
 			department: '',
 			reach: '',
 			flag: '',
+			sort: '',
 			page: 1
 		});
 	});
@@ -78,11 +80,14 @@ describe('the view in the address', () => {
 			department: '',
 			reach: 'unreachable' as const,
 			flag: 'email_unconfirmed' as const,
+			sort: '-last_sign_in' as const,
 			page: 3
 		};
-		expect(peopleViewSearch(view)).toBe('?q=301&reach=unreachable&flag=email_unconfirmed&page=3');
+		expect(peopleViewSearch(view)).toBe(
+			'?q=301&reach=unreachable&flag=email_unconfirmed&sort=-last_sign_in&page=3'
+		);
 		expect(peopleViewFromParams(new URLSearchParams(peopleViewSearch(view)))).toEqual(view);
-		expect(peopleViewSearch({ q: '', department: '', reach: '', flag: '', page: 1 })).toBe('');
+		expect(peopleViewSearch({ q: '', department: '', reach: '', flag: '', sort: '', page: 1 })).toBe('');
 	});
 });
 

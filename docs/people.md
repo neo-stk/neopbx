@@ -24,6 +24,39 @@ changes under the Cannot be reached or No device filter, loads the view again, a
 second (`applyListEvent` in `lib/people/reach.ts`). The person's page takes `engine` from its
 answer.
 
+The order is by name, by extension or by the last sign-in (`?sort=extension`, `?sort=-last_sign_in`); the
+API takes each with `-` in front, and `GET /api/users` also sorts by username, email and creation.
+People without a value come last either way.
+
+### Several people at once
+
+Select people and **Change…** switches their sign-in off or on, or puts them into a department with a
+role, with Take them out of their other departments as a move (`POST /api/users/bulk/update`,
+`neopbx users update-many`). It is all or nothing, under the rules of the routes that change one:
+account.edit and a rank above each person for the sign-in; department.members, role.assign and a rank
+above theirs in each department they join or leave. A person the caller cannot see answers 404 as one
+that does not exist, and the answer does not say which; one they may not change that way, themselves
+included, answers 403. An
+account with a system role has no checkbox and is refused (409 `bulk_system_role`): its own page proves
+the change and tells the owners. Each change is audited as for one person, with `bulk`.
+
+### Import and export
+
+**Import CSV** under More (account.create, `POST /api/users/import`, `neopbx users import`) makes an account
+from each row of a file with the columns username, email, first_name, last_name, department, role,
+language and time_zone. A user export from 3CX works too, with its EmailAddress, FirstName, LastName,
+Department and Role; the same file then makes the extensions
+([extensions.md](extensions.md#add-several-and-import-csv)) and links them by address. A row without a username
+gets one from its address or name, one without a role becomes user. Every system role and every role
+the importer could not give by hand is refused. Each account gets a one-time password link, mailed when
+the server sends mail (`send_mail=false` keeps it back); the console then shows the links that were
+not mailed, once. A password column is not read. [CSV imports](extensions.md#csv-imports) has the rules every
+import shares.
+
+**Export CSV** (account.view, `GET /api/users/export`, `neopbx users export`) writes the people of the search
+and department filter in the same columns, then their other departments and the status. It is audited as
+`account.exported`.
+
 ## A person's page
 
 `/admin/people/users/<id>` holds what were four pages: the account, the extension, its devices and
@@ -88,7 +121,7 @@ only there.
 | Hot desk | Admin > Devices > Hot desking |
 | Every desk phone of a person, provisioned or set up by hand, and what to type into one by hand | Admin > Devices > Desk phones (`/admin/devices`); a phone set up by hand opens `/admin/devices/phones/by-hand/<device id>` |
 | Shared mailbox | Admin > Incoming calls > Shared voicemail |
-| Number plan, Add several, Import CSV, Export CSV | Rooms and doors (More menu) |
+| Number plan, Add several, and Import CSV and Export CSV of extensions | Rooms and doors (More menu) |
 
 The old addresses `/users`, `/extensions`, `/admin/people/extensions` and their sub-pages redirect
 (`web-ui/src/lib/shell/redirects.ts`).
@@ -151,7 +184,7 @@ queries on a bigger system.
 
 ```sh
 cd neopbx-server
-go test ./console -run TestPeople
+go test ./console -run 'TestPeople|BulkAccount|AccountImport|AccountsExport'
 cd ../web-ui
 npx vitest run tests/unit/people
 NEOPBX_FIXTURES=1 npx playwright test e2e/people/people.spec.ts --project chromium --project firefox

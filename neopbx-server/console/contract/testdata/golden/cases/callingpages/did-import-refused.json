@@ -1,0 +1,209 @@
+{
+ "id": "callingpages/did-import-refused",
+ "request": {
+  "method": "POST",
+  "path": "/api/dids/import?trunk_id=%7Btrunk%7D",
+  "notes": [
+   "multipart form: file (file numbers.csv, 62 bytes)"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "manager"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission number.edit.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "group_admin"
+   ],
+   "status": 422,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "import_refused",
+     "data": {
+      "created": 0,
+      "ignored_columns": [],
+      "left_out": [],
+      "read": 2,
+      "refused": [
+       {
+        "code": "did_taken",
+        "column": "number",
+        "error": "This number is on a trunk already.",
+        "row": 3
+       }
+      ],
+      "rows": [
+       {
+        "department": "Sales",
+        "destination": "",
+        "id": "<id>",
+        "name": "Contract import",
+        "number": "+493023125703",
+        "ok": true,
+        "row": 2,
+        "trunk": "Contract range carrier"
+       },
+       {
+        "department": "Sales",
+        "destination": "",
+        "id": "",
+        "name": "Taken",
+        "number": "+493023125000",
+        "ok": false,
+        "row": 3,
+        "trunk": "Contract range carrier"
+       }
+      ],
+      "valid": 1
+     },
+     "error": "Nothing was imported. Correct the refused cells (1) or import only the good rows.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "system_admin",
+    "owner"
+   ],
+   "status": 422,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "import_refused",
+     "data": {
+      "created": 0,
+      "ignored_columns": [],
+      "left_out": [],
+      "read": 2,
+      "refused": [
+       {
+        "code": "did_taken",
+        "column": "number",
+        "error": "This number is on a trunk already.",
+        "row": 3
+       }
+      ],
+      "rows": [
+       {
+        "department": "Fernhill IT",
+        "destination": "",
+        "id": "<id>",
+        "name": "Contract import",
+        "number": "+493023125703",
+        "ok": true,
+        "row": 2,
+        "trunk": "Contract range carrier"
+       },
+       {
+        "department": "Fernhill IT",
+        "destination": "",
+        "id": "",
+        "name": "Taken",
+        "number": "+493023125000",
+        "ok": false,
+        "row": 3,
+        "trunk": "Contract range carrier"
+       }
+      ],
+      "valid": 1
+     },
+     "error": "Nothing was imported. Correct the refused cells (1) or import only the good rows.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

@@ -189,6 +189,46 @@ test.describe('devices', () => {
 	});
 });
 
+test('changes the selected extensions together, and none when one cannot take it', async ({
+	page,
+	baseURL,
+	problems
+}) => {
+	// The refused request, for an extension that went meanwhile
+	problems.allow.push(/404/);
+	await deleteNumbers(baseURL!, ['287', '288']);
+	await makeExtension(baseURL!, '287', 'Together one');
+	await makeExtension(baseURL!, '288', 'Together two');
+	await openExtensions(page, '?q=Together');
+	await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
+	await page.getByRole('button', { name: 'Change…' }).click();
+	const s = sheet(page, 'Change 2 extensions');
+	await expect(s.getByRole('button', { name: 'Change', exact: true })).toBeDisabled();
+	await s.getByRole('combobox', { name: /^Outside calls/ }).selectOption({ label: 'Internal only' });
+	await s.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Off' });
+	await expectNoAxeViolations(page);
+
+	// One of them goes meanwhile: nothing changes
+	await deleteNumbers(baseURL!, ['288']);
+	await s.getByRole('button', { name: 'Change', exact: true }).click();
+	await expect(s.getByText('This extension does not exist.')).toBeVisible();
+	await s.getByRole('button', { name: 'Cancel' }).click();
+	await makeExtension(baseURL!, '288', 'Together two');
+	await page.reload();
+	await expect(page.getByRole('row', { name: /Together one/ }).getByText('All numbers')).toBeVisible();
+
+	await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
+	await page.getByRole('button', { name: 'Change…' }).click();
+	await s.getByRole('combobox', { name: /^Outside calls/ }).selectOption({ label: 'Internal only' });
+	await s.getByRole('button', { name: 'Change', exact: true }).click();
+	await expect(toast(page, '2 extensions changed.')).toBeVisible();
+	for (const name of ['one', 'two'])
+		await expect(
+			page.getByRole('row', { name: new RegExp(`Together ${name}`) }).getByText('Internal only')
+		).toBeVisible();
+	await deleteNumbers(baseURL!, ['287', '288']);
+});
+
 test('Add several checks first, leaves out a taken number and adds the rest', async ({ page, baseURL }) => {
 	await deleteNumbers(baseURL!, ['270', '271', '272']);
 	await makeExtension(baseURL!, '271', 'Already here');
@@ -226,13 +266,13 @@ test('imports a CSV in 3CX layout after a preview of every row', async ({ page, 
 		.getByLabel('CSV file')
 		.setInputFiles({ name: 'users.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 	await expect(s.getByText('Columns not read: MAC.')).toBeVisible();
-	await expect(s.getByText('2 rows are left out. Extensions to add: 2.')).toBeVisible();
+	await expect(s.getByText('2 rows are left out. Rows to import: 2.')).toBeVisible();
 	await expect(s.getByRole('row', { name: /Import One/ }).getByText('Support')).toBeVisible();
 	await expect(s.getByRole('row', { name: /Import Two/ }).getByText('+493023125006')).toBeVisible();
-	await expect(s.getByText('The row has no number.')).toBeVisible();
+	await expect(s.getByText('Number: This cell is empty.')).toBeVisible();
 	await expectNoAxeViolations(page);
-	await s.getByRole('button', { name: 'Add 2 extensions' }).click();
-	await expect(toast(page, '2 extensions imported.')).toBeVisible();
+	await s.getByRole('button', { name: 'Import 2 rows' }).click();
+	await expect(toast(page, '2 rows imported.')).toBeVisible();
 
 	await page.getByRole('searchbox', { name: 'Search number or name' }).fill('Import Two');
 	await expect(page).toHaveURL(/q=Import/);
