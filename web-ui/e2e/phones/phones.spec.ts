@@ -443,13 +443,17 @@ test.describe('the provisioning settings', () => {
 	test('saves a provisioning setting after the password again', async ({ page }) => {
 		await open(page, '/admin/devices?tab=settings', /^(Devices|Desk phones)$/);
 		await page.getByRole('textbox', { name: /Resync every/ }).fill('120');
+		await page.getByRole('textbox', { name: 'Firmware hosts' }).fill('firmware.fernhill.example\n');
 		const saved = nextRequest(page, 'PATCH', /^\/api\/provisioning\/settings$/);
 		await page.getByRole('button', { name: 'Save settings' }).click();
 		const asked = dialog(page, 'Confirm it is you');
 		const done = page.getByText('The provisioning settings are saved.');
 		await expect(asked.or(done)).toBeVisible();
 		if (await asked.isVisible()) await stepUp(page, e2ePassword());
-		expect(bodyOf(await saved)).toMatchObject({ resync_minutes: 120 });
+		expect(bodyOf(await saved)).toMatchObject({
+			resync_minutes: 120,
+			firmware_hosts: ['firmware.fernhill.example']
+		});
 		await expect(done).toBeVisible();
 		await expect(page.getByText('https://pbx.fernhill.example/provisioning/mac/')).toBeVisible();
 	});

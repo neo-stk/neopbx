@@ -2,8 +2,11 @@ package provisioning
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/netip"
 	"strings"
 	"testing"
@@ -23,17 +26,31 @@ func (d fakeDNS) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, e
 	return out, nil
 }
 
-// A phone loads its firmware over https or from this server alone.
-func TestAFirmwareAddressIsHTTPSOrThisServer(t *testing.T) {
-	set := Settings{BaseURL: "https://pbx.example.com", SIPHost: "sip.example.com"}
+// A phone loads its firmware from this server, or over https from its
+// maker and the hosts of the setting.
+func TestAFirmwareAddressIsOnAnAllowedHost(t *testing.T) {
+	set := Settings{BaseURL: "https://pbx.example.com", SIPHost: "sip.example.com", FirmwareHosts: []string{"firmware.example.net"}}
+	maker := []string{"downloads.maker.example"}
 	for url, ok := range map[string]bool{
 		"https://firmware.example.net/t54w.rom": true, "http://pbx.example.com/firmware/t54w.rom": true,
 		"http://SIP.example.com:8080/t54w.rom": true, "http://firmware.example.net/t54w.rom": false,
 		"http://pbx.example.com.evil.example/t54w.rom": false, "http://pbx.example.com@evil.example/t54w.rom": false,
 		"https://user:secret@firmware.example.net/t54w.rom": false, "ftp://pbx.example.com/t54w.rom": false,
 		"https:///t54w.rom": false, "//pbx.example.com/t54w.rom": false,
+		"https://downloads.maker.example/fw/a.bin": true, "http://downloads.maker.example/fw/a.bin": false,
+		"https://Firmware.example.net:8443/t54w.rom?v=2": true, "https://pbx.example.com/../t54w.rom": true,
+		"https://other.example.net/t54w.rom": false, "https://firmware.example.net./t54w.rom": false,
+		"https://3325256711/t54w.rom": false, "https://[::ffff:198.51.100.7]/t54w.rom": false, "https://0306.51.100.7/t54w.rom": false,
+		// An address inside the address: Snom's chained update, Cisco's
+		// alternatives
+		"https://downloads.maker.example/chain.bin?chained_url=https://downloads.maker.example/a.bin":           true,
+		"https://downloads.maker.example/chain.bin?chained_url=https://other.example.net/a.bin":                 false,
+		"https://downloads.maker.example/chain.bin?chained_url=https%3A%2F%2Fother.example.net%2Fa.bin":         false,
+		"https://downloads.maker.example/chain.bin?chained_url=other.example.net/a.bin":                         false,
+		"https://downloads.maker.example/chain.bin?chained_url=https%253A%252F%252Fother.example.net%252Fa.bin": false,
+		"https://firmware.example.net/a.loads|https://other.example.net/b.loads":                                false,
 	} {
-		if err := set.CheckFirmware(&FirmwareSet{URL: url}); (err == nil) != ok {
+		if err := set.CheckFirmware(&FirmwareSet{URL: url}, maker); (err == nil) != ok {
 			t.Errorf("%s: %v", url, err)
 		}
 	}
@@ -47,14 +64,133 @@ func TestALogServerIsInsideTheServersNetworks(t *testing.T) {
 	for host, ok := range map[string]bool{
 		"192.168.1.9": true, "fd00::9": true, "203.0.113.5": true, "pbx.example.com": true, "log.lan": true,
 		"203.0.113.77": false, "198.51.100.7": false, "::ffff:198.51.100.7": false, "log.example.net": false, "mixed.example.net": false, "unknown.lan": false,
+		"::ffff:192.168.1.9": true, "64:ff9b::c633:6407": false, "::198.51.100.7": false, "0.0.0.0": false, "fe80::1%eth0": false,
+		"3325256711": false, "0306.063.0144.07": false, "192.168.1.9.": false, "log.lan.": false,
 	} {
-		if err := set.CheckSyslog(context.Background(), &SyslogSet{Host: host}, dns); (err == nil) != ok {
+		if _, err := set.SyslogTarget(context.Background(), host, dns); (err == nil) != ok {
 			t.Errorf("%s: %v", host, err)
 		}
 	}
 	set.SyslogOutside = true
-	if err := set.CheckSyslog(context.Background(), &SyslogSet{Host: "198.51.100.7"}, dns); err != nil {
+	if _, err := set.SyslogTarget(context.Background(), "198.51.100.7", dns); err != nil {
 		t.Errorf("with the setting on: %v", err)
+	}
+}
+
+// The file names the address a log server's name was checked with, so the
+// phone sends its log there whatever the name says later. A name that
+// leaves the networks is out of the next file.
+func TestTheFileHoldsTheLogServersCheckedAddress(t *testing.T) {
+	e := newTestEnv(t)
+	dns := fakeDNS{"log.lan": "fd00::9,192.168.1.9"}
+	e.svc.names.inner = dns
+	ph := e.phone("001565aabb01", "yealink-t54w", "17")
+	ph.Settings.Syslog = &SyslogSet{Host: "log.lan"}
+	file := func() (string, string) {
+		t.Helper()
+		files, err := e.svc.Preview(context.Background(), e.set, ph)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return files[0].Content, strings.Join(files[0].Warnings, "\n")
+	}
+	if body, _ := file(); !strings.Contains(body, "static.syslog.server = 192.168.1.9\n") || strings.Contains(body, "log.lan") {
+		t.Errorf("the file does not name the checked address:\n%s", body)
+	}
+	dns["log.lan"] = "198.51.100.7"
+	e.clock.Add(resolverKeep)
+	if body, warnings := file(); strings.Contains(body, "static.syslog") || !strings.Contains(warnings, "log.lan") {
+		t.Errorf("a name that went outside: warnings %q\n%s", warnings, body)
+	}
+	e.set.SyslogOutside = true
+	if body, _ := file(); !strings.Contains(body, "static.syslog.server = log.lan\n") {
+		t.Errorf("allowed outside, the name is missing:\n%s", body)
+	}
+}
+
+// Text a person types stays one value in every maker's file: it is refused
+// or escaped, and adds no setting of its own.
+func TestATypedValueStaysOneValue(t *testing.T) {
+	e := newTestEnv(t)
+	e.set.SyslogOutside, e.set.FirmwareHosts = true, []string{"firmware.example.net"}
+	try := []string{"a\nstatic.injected = 1", "a\r\nb", "a\u2028b", `"/><item name="injected">1</item>`, "]]></firmware><injected>1</injected>",
+		"--><injected/>", `a" SET injected "1`, "a&injected;", "# injected", "%NULL", "$injected"}
+	for i, model := range []string{"yealink-t54w", "yealink-w70b", "snom-d385", "snom-m900", "grandstream-grp2614", "grandstream-gxp1628", "cisco-ata191", "fanvil-x1s"} {
+		if e.svc.Catalog.Model(model) == nil {
+			t.Fatalf("no model %s", model)
+		}
+		ph := e.phone(fmt.Sprintf("00005e0053%02x", i+1), model, "17")
+		lines := func(s PhoneSettings) (int, bool) {
+			ph.Settings = s
+			if e.svc.CheckPhone(ph) != nil {
+				return 0, false
+			}
+			files, err := e.svc.Preview(context.Background(), e.set, ph)
+			if err != nil {
+				return 0, false
+			}
+			n := 0
+			for _, f := range files {
+				n += strings.Count(f.Content, "\n")
+				if strings.Contains(f.Content[:min(100, len(f.Content))], "<?xml") {
+					xmlTexts(t, model, f.Content)
+				}
+			}
+			return n, true
+		}
+		for _, with := range []func(v string) PhoneSettings{
+			func(v string) PhoneSettings {
+				return PhoneSettings{Firmware: &FirmwareSet{URL: "https://firmware.example.net/" + v}}
+			},
+			func(v string) PhoneSettings { return PhoneSettings{Syslog: &SyslogSet{Host: v}} },
+			func(v string) PhoneSettings {
+				return PhoneSettings{Phonebook: &PhonebookSet{URL: "https://book.example.net/b.xml", Name: v}}
+			},
+			func(v string) PhoneSettings {
+				return PhoneSettings{Phonebook: &PhonebookSet{URL: "https://book.example.net/" + v, Name: "Book"}}
+			},
+			func(v string) PhoneSettings {
+				return PhoneSettings{Paging: []PagingSet{{Address: "239.1.1.1:5000", Label: v}}}
+			},
+			func(v string) PhoneSettings { return PhoneSettings{Paging: []PagingSet{{Address: v}}} },
+		} {
+			plain, plainOK := lines(with("plain"))
+			for _, v := range try {
+				if n, ok := lines(with(v)); ok && plainOK && n > plain {
+					t.Errorf("%s: %q adds %d lines", model, v, n-plain)
+				}
+			}
+		}
+		if err := e.store.DeletePhone(context.Background(), ph.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// xmlTexts fails when a file is no XML or holds an element or attribute
+// named by a typed value.
+func xmlTexts(t *testing.T, model, content string) {
+	t.Helper()
+	d := xml.NewDecoder(strings.NewReader(content))
+	for {
+		tok, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			return
+		}
+		if err != nil {
+			t.Errorf("%s: %v", model, err)
+			return
+		}
+		if el, ok := tok.(xml.StartElement); ok {
+			if el.Name.Local == "injected" {
+				t.Errorf("%s: a typed value became an element", model)
+			}
+			for _, a := range el.Attr {
+				if a.Name.Local == "name" && a.Value == "injected" {
+					t.Errorf("%s: a typed value became a setting", model)
+				}
+			}
+		}
 	}
 }
 
@@ -76,6 +212,7 @@ func TestTargetsTheRulesRefuseStayOutOfTheFile(t *testing.T) {
 		t.Errorf("warnings: %s", w)
 	}
 	e.set.SyslogOutside = true
+	e.set.FirmwareHosts = []string{"firmware.example.net"}
 	ph.Settings.Firmware.URL = "https://firmware.example.net/t54w.rom"
 	if files, err = e.svc.Preview(context.Background(), e.set, ph); err != nil || !strings.Contains(files[0].Content, "static.syslog.server = 198.51.100.7") ||
 		!strings.Contains(files[0].Content, "static.firmware.url = https://firmware.example.net/t54w.rom") {
@@ -154,6 +291,47 @@ func TestAPnPFloodPushesOutOnlyItself(t *testing.T) {
 	now = now.Add(pnpKeep + time.Second)
 	if n := len(p.Seen()); n != 0 {
 		t.Errorf("%d phones after a day", n)
+	}
+}
+
+// Only phones in the server's networks are listed and answered, and a
+// sender gets no more answers than a phone needs.
+func TestPnPAnswersItsOwnNetworksWithinLimits(t *testing.T) {
+	e := newTestEnv(t)
+	p := e.svc.PnP
+	p.Now = e.svc.Now
+	answers := 0
+	from := func(address string) {
+		t.Helper()
+		a := &net.UDPAddr{IP: net.ParseIP(address), Port: 5060}
+		if err := p.Handle(context.Background(), []byte(snomPnPSubscribe), a, a, func([]byte, *net.UDPAddr) error { answers++; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	from("198.51.100.7")
+	if answers != 0 || len(p.Seen()) != 0 {
+		t.Fatalf("an address outside: %d answers, %d in the list", answers, len(p.Seen()))
+	}
+	for range 3 * pnpPerMinuteAddress {
+		from("192.168.10.67")
+	}
+	if answers != 2*pnpPerMinuteAddress {
+		t.Errorf("%d answers to one sender", answers)
+	}
+	for i := range 2 * pnpPerMinute {
+		from(fmt.Sprintf("10.0.%d.%d", i/250, i%250+1))
+	}
+	if answers > 2*pnpPerMinute {
+		t.Errorf("%d answers in a minute", answers)
+	}
+	e.clock.Add(time.Minute)
+	answers = 0
+	from("192.168.10.67")
+	if answers != 2 {
+		t.Errorf("%d answers in the next minute", answers)
+	}
+	if p.SetState(PnPOff); len(p.Seen()) != 0 {
+		t.Error("turning SIP PnP off keeps the list")
 	}
 }
 

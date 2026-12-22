@@ -37,7 +37,7 @@
     "kind": "json",
     "json": {
      "code": "firmware_address",
-     "error": "Give the firmware an https address without a login, or an address on this server.",
+     "error": "Phones load firmware from this server, or over https from their maker and the firmware hosts of the provisioning settings. The address must not hold a login.",
      "success": false
     }
    }

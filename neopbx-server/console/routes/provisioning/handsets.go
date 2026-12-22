@@ -445,8 +445,8 @@ func (h *handlers) resyncPhones(r *http.Request, phones []string, reason string)
 }
 
 // keysChanged tells the phone whose own device got other keys to fetch
-// its files (kit.Deps.KeysChanged). A handset of a DECT base has no keys,
-// so its base is not told. No window opens for the address the device is
+// its files (kit.Deps.KeysChanged). A DECT base has no keys, so it is not
+// told: the change is one person's, the base everybody's. No window opens for the address the device is
 // registered from: the person may change their keys without device.edit,
 // and the files of a base hold every handset's login. The phone is
 // answered at the addresses it fetched from before, else it takes the
@@ -463,6 +463,9 @@ func (h *handlers) keysChanged(r *http.Request, device int64) {
 	}
 	if err != nil {
 		logging.Logf("provisioning", "WARN: device %d: its phone is not told of its keys: %v", device, err)
+		return
+	}
+	if m := h.svc.Catalog.Model(ph.Model); m == nil || m.KeyCapacity() == 0 {
 		return
 	}
 	code := untold(ph, h.svc.Resync(r.Context(), ph, false))

@@ -41,6 +41,7 @@
       "client_certificates": "verify",
       "country": "DE",
       "default_base_url": "",
+      "firmware_hosts": [],
       "first_contact": "window",
       "key_transfer": "",
       "mac_url": null,

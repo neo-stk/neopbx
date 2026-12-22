@@ -940,7 +940,7 @@
     "phone_device_kind": "Pöytäpuhelin tarvitsee laitteen, jonka tyyppi on pöytäpuhelin, sovitin tai SIP. Verkkopuhelimen ja sovellusten laitteet ovat selainta ja sovelluksia varten.",
     "phone_device_not_found": "Tätä laitetta ei ole, tai oikeutesi eivät ulotu siihen.",
     "phone_device_taken": "Toinen puhelin käyttää tätä laitetta.",
-    "phone_firmware_address": "Anna laiteohjelmistolle https-osoite ilman kirjautumistietoja tai osoite tällä palvelimella.",
+    "phone_firmware_address": "Puhelimet lataavat laiteohjelmiston tältä palvelimelta tai https-yhteydellä valmistajaltaan ja provisiointiasetusten laiteohjelmistopalvelimilta. Osoitteessa ei saa olla kirjautumistietoja.",
     "phone_handset_department": "Luuri tarvitsee laitteen tukiaseman osastolta.",
     "phone_handset_not_found": "Tällä puhelimella ei ole tällaista luuria.",
     "phone_invalid": "Puhelimen näppäin tai asetus ei sovi sen malliin: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Kaikki puhelimet",
     "filters_clear": "Tyhjennä suodattimet",
     "firmware": "Laiteohjelmisto",
+    "firmware_hosts": "Laiteohjelmistopalvelimet",
+    "firmware_hosts_hint": "Puhelimet lataavat laiteohjelmiston myös näiltä palvelimilta https-yhteydellä. Yksi palvelimen nimi riviä kohti. Tämä palvelin ja puhelimen valmistaja ovat aina sallittuja.",
     "firmware_needed": "Tämä laiteohjelmisto on liian vanha hakemaan asetuksia turvallisesti: päivitä puhelin versioon {version} tai uudempaan.",
     "firmware_url": "Laiteohjelmiston osoite",
-    "firmware_url_hint": "https-osoite tai osoite tällä palvelimella.",
+    "firmware_url_hint": "Tällä palvelimella tai https-yhteydellä puhelimen valmistajalla tai provisiointiasetusten laiteohjelmistopalvelimella.",
     "firmware_version": "Laiteohjelmiston versio",
     "firmware_version_hint": "Puhelin, jossa se jo on, ei lataa sitä uudelleen.",
     "first_contact": "Ensimmäinen yhteys",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "Mallissa {model} ei ole koodekkia {codec}, joten se puuttuu tiedostosta.",
-        "firmware_address": "Laiteohjelmiston osoite {url} ei ole https eikä tällä palvelimella, joten puhelimen tiedosto jättää sen pois.",
+        "firmware_address": "Laiteohjelmiston osoite {url} ei ole palvelimella, jolta puhelimet saavat ladata laiteohjelmiston, joten puhelimen tiedosto jättää sen pois.",
         "no_codec": "Mallissa {model} ei ole yhtään laitteensa koodekkia, joten puhelut epäonnistuvat. Anna laitteelle media-asetuksissa jokin näistä: {codecs}.",
         "no_tones": "{vendor} ei tarjoa ääniä maalle {country}, joten puhelin käyttää omiaan. Muokkaa sitä ja valitse maa, jossa on samat äänet, esimerkiksi Saksa Luxemburgille.",
-        "syslog_outside": "Lokipalvelin {host} on palvelimen verkkojen ulkopuolella, joten puhelimen tiedosto jättää sen pois."
+        "syslog_outside": "Lokipalvelin {host} on palvelimen verkkojen ulkopuolella tai sen nimeä ei tunneta, joten puhelimen tiedosto jättää sen pois."
       }
     },
     "reports": {

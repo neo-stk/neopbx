@@ -940,7 +940,7 @@
     "phone_device_kind": "桌面电话需要桌面电话、适配器或 SIP 类型的设备。网页拨号和应用的设备供浏览器和应用使用。",
     "phone_device_not_found": "此设备不存在，或你的权限不涵盖它。",
     "phone_device_taken": "另一部电话正在使用此设备。",
-    "phone_firmware_address": "请为固件填写不含登录信息的 https 地址，或本服务器上的地址。",
+    "phone_firmware_address": "电话从本服务器加载固件，或通过 https 从其制造商和配置设置中的固件主机加载。地址不能包含登录信息。",
     "phone_handset_department": "子机需要基站所属部门的设备。",
     "phone_handset_not_found": "这部电话没有这个子机。",
     "phone_invalid": "电话的某个按键或设置不适合其型号：{field}。",
@@ -8582,9 +8582,11 @@
     "filter_any": "所有电话",
     "filters_clear": "清除筛选",
     "firmware": "固件",
+    "firmware_hosts": "固件主机",
+    "firmware_hosts_hint": "电话也可以通过 https 从这些主机加载固件。每行一个主机名。本服务器和电话制造商始终允许。",
     "firmware_needed": "此固件过旧，无法安全获取设置：请将电话更新到 {version} 或更高版本。",
     "firmware_url": "固件地址",
-    "firmware_url_hint": "https 地址，或本服务器上的地址。",
+    "firmware_url_hint": "在本服务器上，或通过 https 在电话制造商处或配置设置中的固件主机上。",
     "firmware_version": "固件版本",
     "firmware_version_hint": "已运行该版本的电话不会再次加载。",
     "first_contact": "首次联系",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} 不支持 {codec}，因此其文件中不包含它。",
-        "firmware_address": "固件地址 {url} 既不是 https，也不在本服务器上，因此电话的文件不包含它。",
+        "firmware_address": "固件地址 {url} 不在允许电话加载固件的主机上，因此电话的文件不包含它。",
         "no_codec": "{model} 不支持其设备的任何编解码器，因此通话会失败。请在媒体设置中为设备添加 {codecs} 之一。",
         "no_tones": "{vendor} 没有 {country} 的提示音，因此此电话播放自带的提示音。请编辑电话并选择提示音相同的国家，例如卢森堡可选德国。",
-        "syslog_outside": "日志服务器 {host} 在服务器的网络之外，因此电话的文件不包含它。"
+        "syslog_outside": "日志服务器 {host} 在服务器的网络之外或其名称未知，因此电话的文件不包含它。"
       }
     },
     "reports": {

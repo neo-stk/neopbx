@@ -940,7 +940,7 @@
     "phone_device_kind": "Telepon meja memerlukan perangkat jenis telepon meja, adaptor, atau SIP. Perangkat pemanggil web dan aplikasi untuk browser dan aplikasi.",
     "phone_device_not_found": "Perangkat ini tidak ada, atau izin Anda tidak mencakupnya.",
     "phone_device_taken": "Telepon lain menggunakan perangkat ini.",
-    "phone_firmware_address": "Beri firmware alamat https tanpa data masuk, atau alamat di server ini.",
+    "phone_firmware_address": "Telepon memuat firmware dari server ini, atau lewat https dari pembuatnya dan host firmware di pengaturan provisioning. Alamat tidak boleh berisi data masuk.",
     "phone_handset_department": "Handset memerlukan perangkat dari departemen base.",
     "phone_handset_not_found": "Telepon ini tidak punya handset tersebut.",
     "phone_invalid": "Tombol atau pengaturan telepon tidak cocok dengan modelnya: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Semua telepon",
     "filters_clear": "Hapus filter",
     "firmware": "Firmware",
+    "firmware_hosts": "Host firmware",
+    "firmware_hosts_hint": "Telepon juga memuat firmware dari host ini lewat https. Satu nama host per baris. Server ini dan pembuat telepon selalu diizinkan.",
     "firmware_needed": "Firmware ini terlalu lama untuk mengambil pengaturan dengan aman: perbarui telepon ke {version} atau yang lebih baru.",
     "firmware_url": "Alamat firmware",
-    "firmware_url_hint": "Alamat https, atau alamat di server ini.",
+    "firmware_url_hint": "Di server ini, atau lewat https di pembuat telepon atau di host firmware dari pengaturan provisioning.",
     "firmware_version": "Versi firmware",
     "firmware_version_hint": "Telepon yang sudah menjalankannya tidak memuatnya lagi.",
     "first_contact": "Kontak pertama",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} tidak punya {codec}, jadi tidak ada di berkasnya.",
-        "firmware_address": "Alamat firmware {url} bukan https dan tidak di server ini, jadi berkas telepon tidak memuatnya.",
+        "firmware_address": "Alamat firmware {url} tidak berada di host yang boleh dipakai telepon untuk memuat firmware, jadi berkas telepon tidak memuatnya.",
         "no_codec": "{model} tidak punya satu pun codec perangkatnya, jadi panggilannya gagal. Beri perangkat salah satu dari {codecs} di pengaturan media.",
         "no_tones": "{vendor} tidak punya nada untuk {country}, jadi telepon ini memakai nadanya sendiri. Edit telepon dan pilih negara dengan nada yang sama, misalnya Jerman untuk Luksemburg.",
-        "syslog_outside": "Server log {host} berada di luar jaringan server, jadi berkas telepon tidak memuatnya."
+        "syslog_outside": "Server log {host} berada di luar jaringan server atau namanya tidak dikenal, jadi berkas telepon tidak memuatnya."
       }
     },
     "reports": {

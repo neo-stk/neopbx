@@ -23,6 +23,7 @@
 		"untrusted_proxy_seen_at": null,
 		"key_transfer": "",
 		"syslog_outside": false,
+		"firmware_hosts": [],
 		"pnp_state": "off"
 	}
 }

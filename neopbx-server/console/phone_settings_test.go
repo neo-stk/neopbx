@@ -65,6 +65,28 @@ func TestNewKeysTellThePhoneAndOpenNoWindow(t *testing.T) {
 	})
 }
 
+// A DECT base has no keys: the person of its first handset does not make
+// it fetch the files of everybody's handsets.
+func TestKeysOfOneHandsetDoNotReachTheBase(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		n := &notified{}
+		s := newServerWith(t, db, nil, func(o *Options) { o.PhoneNotifier = n })
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		ben := s.addUser(owner, "ben", main, "user")
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "department_id": main, "account_id": ben}).want(t, 201, "extension").data()["id"]
+		owner.stepUp(ownerPassword)
+		dev := owner.do("POST", "/api/phones", map[string]any{"mac": "001565aabb70", "model": "yealink-w70b",
+			"new_device": map[string]any{"extension_id": ext}}).want(t, 201, "base").data()["device_id"].(string)
+		n.take()
+		s.login("ben", "ben-password", "192.0.2.174").do("PUT", "/api/devices/"+dev+"/keys",
+			map[string]any{"keys": []any{map[string]any{"kind": "speed_dial", "value": "202", "label": "Ada"}}}).want(t, 200, "own keys")
+		if got := n.take(); len(got) != 0 {
+			t.Errorf("told the base: %v", got)
+		}
+	})
+}
+
 // The firmware address and the log server of a phone are set with
 // device.edit in its department alone, are held to the server's rules, and
 // the audit log says where a phone loads its firmware from now (#431). It
@@ -106,7 +128,15 @@ func TestAPhonesFirmwareAndLogServerAreHeldToTheRules(t *testing.T) {
 				mia.do("PATCH", "/api/provisioning/settings", map[string]any{"syslog_outside": true}).want(t, 403, "a manager's own exception")
 				owner.do("PATCH", "/api/provisioning/settings", map[string]any{"syslog_outside": true, "key_transfer": "blind"}).want(t, 200, "allow outside")
 				patch(mia, mine, syslog("198.51.100.7")).want(t, 200, "a log server outside, allowed")
-				patch(mia, mine, firmware("https://firmware.example.com/t54w.rom?key=hush")).want(t, 200, "firmware over https")
+				if a := patch(mia, mine, firmware("https://firmware.example.com/t54w.rom")); a.status != 400 || a.code() != "firmware_address" {
+					t.Errorf("a host nobody allowed: %d %s", a.status, a.raw)
+				}
+				mia.do("PATCH", "/api/provisioning/settings", map[string]any{"firmware_hosts": []string{"firmware.example.com"}}).want(t, 403, "a manager's own firmware host")
+				if a := owner.do("PATCH", "/api/provisioning/settings", map[string]any{"firmware_hosts": []string{"https://firmware.example.com/"}}); a.status != 400 || a.code() != "settings_invalid" {
+					t.Errorf("an address as a firmware host: %d %s", a.status, a.raw)
+				}
+				owner.do("PATCH", "/api/provisioning/settings", map[string]any{"firmware_hosts": []string{" Firmware.example.com "}}).want(t, 200, "a firmware host")
+				patch(mia, mine, firmware("https://firmware.example.com/t54w.rom?key=hush")).want(t, 200, "firmware on an allowed host")
 				details := ""
 				if err := db.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'phone.updated' AND target_id = ? ORDER BY id DESC LIMIT 1`, mine).Scan(&details); err != nil {
 					t.Fatal(err)
@@ -125,9 +155,20 @@ func TestAPhonesFirmwareAndLogServerAreHeldToTheRules(t *testing.T) {
 // A phone found by SIP PnP is a line in a list for a system role: nothing
 // is made of it and the MAC path refuses it until it is added (#432).
 func TestAFoundPhoneGetsNothingUntilItIsAdded(t *testing.T) {
+	for _, multi := range []bool{false, true} {
+		t.Run(fmt.Sprintf("companies=%v", multi), func(t *testing.T) { foundPhoneGetsNothing(t, multi) })
+	}
+}
+
+func foundPhoneGetsNothing(t *testing.T, multi bool) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
+		if multi {
+			if err := db.SetConfig(context.Background(), access.MultiCompanyKey, "1"); err != nil {
+				t.Fatal(err)
+			}
+		}
 		sales := s.department(owner, "Sales")
 		s.addUser(owner, "mia", sales, "manager")
 		from := &net.UDPAddr{IP: net.ParseIP("192.168.1.20"), Port: 5060}

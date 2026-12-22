@@ -940,7 +940,7 @@
     "phone_device_kind": "Un telefon de birou are nevoie de un dispozitiv de tip telefon de birou, adaptor sau SIP. Dispozitivele apelantului web și ale aplicațiilor sunt pentru browser și aplicații.",
     "phone_device_not_found": "Acest dispozitiv nu există sau permisiunea ta nu ajunge la el.",
     "phone_device_taken": "Alt telefon folosește acest dispozitiv.",
-    "phone_firmware_address": "Dă firmware-ului o adresă https fără date de conectare sau o adresă de pe acest server.",
+    "phone_firmware_address": "Telefoanele încarcă firmware de pe acest server sau prin https de la producătorul lor și de pe gazdele de firmware din setările de provizionare. Adresa nu poate conține date de conectare.",
     "phone_handset_department": "Un receptor are nevoie de un dispozitiv din departamentul bazei.",
     "phone_handset_not_found": "Acest telefon nu are un astfel de receptor.",
     "phone_invalid": "O tastă sau o setare a telefonului nu se potrivește modelului: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Toate telefoanele",
     "filters_clear": "Șterge filtrele",
     "firmware": "Firmware",
+    "firmware_hosts": "Gazde de firmware",
+    "firmware_hosts_hint": "Telefoanele încarcă firmware și de pe aceste gazde, prin https. Un nume de gazdă pe rând. Acest server și producătorul telefonului sunt permise întotdeauna.",
     "firmware_needed": "Acest firmware este prea vechi pentru a prelua setările în siguranță: actualizează telefonul la {version} sau mai nou.",
     "firmware_url": "Adresa firmware-ului",
-    "firmware_url_hint": "O adresă https sau una de pe acest server.",
+    "firmware_url_hint": "Pe acest server sau prin https la producătorul telefonului ori pe o gazdă de firmware din setările de provizionare.",
     "firmware_version": "Versiunea firmware-ului",
     "firmware_version_hint": "Un telefon care o folosește deja nu o mai încarcă.",
     "first_contact": "Primul contact",
@@ -10441,10 +10443,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} nu are {codec}, așa că fișierul său îl omite.",
-        "firmware_address": "Adresa firmware-ului {url} nu este https și nici pe acest server, așa că fișierul telefonului o omite.",
+        "firmware_address": "Adresa firmware-ului {url} nu este pe nicio gazdă de pe care telefoanele pot încărca firmware, așa că fișierul telefonului o omite.",
         "no_codec": "{model} nu are niciunul dintre codecurile dispozitivului său, așa că apelurile eșuează. Dă-i dispozitivului unul dintre {codecs} în setările media.",
         "no_tones": "{vendor} nu are tonuri pentru {country}, așa că telefonul le redă pe ale sale. Editează-l și alege o țară cu aceleași tonuri, de exemplu Germania pentru Luxemburg.",
-        "syslog_outside": "Serverul de jurnal {host} este în afara rețelelor serverului, așa că fișierul telefonului îl omite."
+        "syslog_outside": "Serverul de jurnal {host} este în afara rețelelor serverului sau numele lui este necunoscut, așa că fișierul telefonului îl omite."
       }
     },
     "reports": {

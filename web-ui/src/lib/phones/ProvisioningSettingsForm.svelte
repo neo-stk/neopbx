@@ -3,8 +3,8 @@
   server at (empty takes the phones' own HTTPS port on the public host),
   the SIP host, the transport of new phones and the lowest TLS version, the first-contact
   rule and the window, device certificates, the resync interval, SIP PnP,
-  what an extension key does during a call, log servers outside the network
-  and the Yealink RPS account. One save (PATCH /api/provisioning/settings);
+  what an extension key does during a call, log servers outside the network,
+  the hosts phones load firmware from and the Yealink RPS account. One save (PATCH /api/provisioning/settings);
   a browser session proves the password first (decision P26). A warning
   shows when phones came through a proxy NEOPBX_TRUST_PROXY does not name.
 -->
@@ -29,9 +29,11 @@
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import Textarea from '#lib/ui/Textarea.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 
 	const writable = canWrite('server.config');
+	const HOST_EXAMPLE = 'firmware.example.com';
 
 	let current = $state.raw<ProvisioningSettings | null>(null);
 	let loadError = $state<string | null>(null);
@@ -49,6 +51,7 @@
 		pnp_interface: string;
 		key_transfer: ProvisioningSettings['key_transfer'];
 		syslog_outside: boolean;
+		firmware_hosts: string;
 		rps_key_id: string;
 		rps_secret: string;
 	}
@@ -66,6 +69,7 @@
 		pnp_interface: '',
 		key_transfer: '',
 		syslog_outside: false,
+		firmware_hosts: '',
 		rps_key_id: '',
 		rps_secret: ''
 	});
@@ -86,6 +90,7 @@
 			pnp_interface: s.pnp_interface,
 			key_transfer: s.key_transfer,
 			syslog_outside: s.syslog_outside,
+			firmware_hosts: s.firmware_hosts.join('\n'),
 			rps_key_id: s.yealink_rps.access_key_id,
 			rps_secret: ''
 		};
@@ -134,7 +139,8 @@
 			pnp: v.pnp,
 			pnp_interface: v.pnp_interface.trim(),
 			key_transfer: v.key_transfer,
-			syslog_outside: v.syslog_outside
+			syslog_outside: v.syslog_outside,
+			firmware_hosts: v.firmware_hosts.split(/[\s,]+/).filter(Boolean)
 		};
 		if (v.rps_key_id.trim() !== current.yealink_rps.access_key_id || v.rps_secret) {
 			input.yealink_rps = { access_key_id: v.rps_key_id.trim() };
@@ -290,6 +296,16 @@
 					disabled={!writable}
 					bind:checked={values.syslog_outside}
 				/>
+				<Field label={t('phones.firmware_hosts')} hint={t('phones.firmware_hosts_hint')} width="host">
+					{#snippet children(f)}<Textarea
+							{...f}
+							rows={3}
+							spellcheck="false"
+							placeholder={HOST_EXAMPLE}
+							disabled={!writable}
+							bind:value={values.firmware_hosts}
+						/>{/snippet}
+				</Field>
 			</FormSection>
 			<FormSection title={t('phones.section_resync')}>
 				<Field

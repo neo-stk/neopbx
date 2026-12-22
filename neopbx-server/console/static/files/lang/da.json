@@ -940,7 +940,7 @@
     "phone_device_kind": "En bordtelefon skal bruge en enhed af typen bordtelefon, adapter eller SIP. Enheder til webopkald og apps er til browseren og apps.",
     "phone_device_not_found": "Denne enhed findes ikke, eller din tilladelse rækker ikke til den.",
     "phone_device_taken": "En anden telefon bruger denne enhed.",
-    "phone_firmware_address": "Giv firmwaren en https-adresse uden login eller en adresse på denne server.",
+    "phone_firmware_address": "Telefoner henter firmware fra denne server eller over https fra deres producent og firmwareværterne i provisioneringsindstillingerne. Adressen må ikke indeholde et login.",
     "phone_handset_department": "Et håndsæt skal bruge en enhed fra basestationens afdeling.",
     "phone_handset_not_found": "Denne telefon har ikke sådan et håndsæt.",
     "phone_invalid": "En tast eller indstilling på telefonen passer ikke til dens model: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Alle telefoner",
     "filters_clear": "Ryd filtre",
     "firmware": "Firmware",
+    "firmware_hosts": "Firmwareværter",
+    "firmware_hosts_hint": "Telefoner henter også firmware fra disse værter over https. Ét værtsnavn pr. linje. Denne server og telefonens producent er altid tilladt.",
     "firmware_needed": "Denne firmware er for gammel til at hente indstillinger sikkert: opdater telefonen til {version} eller nyere.",
     "firmware_url": "Firmwarens adresse",
-    "firmware_url_hint": "En https-adresse eller en på denne server.",
+    "firmware_url_hint": "På denne server eller over https hos telefonens producent eller på en firmwarevært i provisioneringsindstillingerne.",
     "firmware_version": "Firmwareversion",
     "firmware_version_hint": "En telefon, der allerede kører den, henter den ikke igen.",
     "first_contact": "Første kontakt",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} har ikke {codec}, så det udelades i filen.",
-        "firmware_address": "Firmwareadressen {url} er hverken https eller på denne server, så telefonens fil udelader den.",
+        "firmware_address": "Firmwareadressen {url} ligger ikke på en vært, som telefoner må hente firmware fra, så telefonens fil udelader den.",
         "no_codec": "{model} har ingen af enhedens codecs, så opkald mislykkes. Giv enheden en af {codecs} i medieindstillingerne.",
         "no_tones": "{vendor} har ingen toner for {country}, så telefonen afspiller sine egne. Rediger den, og vælg et land med de samme toner, for eksempel Tyskland for Luxembourg.",
-        "syslog_outside": "Logserveren {host} ligger uden for serverens netværk, så telefonens fil udelader den."
+        "syslog_outside": "Logserveren {host} ligger uden for serverens netværk, eller dens navn er ukendt, så telefonens fil udelader den."
       }
     },
     "reports": {

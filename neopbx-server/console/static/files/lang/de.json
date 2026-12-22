@@ -940,7 +940,7 @@
     "phone_device_kind": "Ein Tischtelefon braucht ein Gerät der Art Tischtelefon, Adapter oder SIP. Geräte für den Web-Caller und die Apps sind für den Browser und die Apps da.",
     "phone_device_not_found": "Dieses Gerät gibt es nicht, oder deine Berechtigung reicht nicht bis dorthin.",
     "phone_device_taken": "Ein anderes Telefon nutzt dieses Gerät.",
-    "phone_firmware_address": "Gib der Firmware eine https-Adresse ohne Anmeldedaten oder eine Adresse auf diesem Server.",
+    "phone_firmware_address": "Telefone laden Firmware von diesem Server oder über https von ihrem Hersteller und den Firmware-Hosts der Provisioning-Einstellungen. Die Adresse darf keine Anmeldedaten enthalten.",
     "phone_handset_department": "Ein Mobilteil braucht ein Gerät aus der Abteilung der Basis.",
     "phone_handset_not_found": "Dieses Telefon hat kein solches Mobilteil.",
     "phone_invalid": "Eine Taste oder Einstellung des Telefons passt nicht zu seinem Modell: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Alle Telefone",
     "filters_clear": "Filter zurücksetzen",
     "firmware": "Firmware",
+    "firmware_hosts": "Firmware-Hosts",
+    "firmware_hosts_hint": "Telefone laden Firmware über https auch von diesen Hosts. Ein Hostname pro Zeile. Dieser Server und der Hersteller des Telefons sind immer erlaubt.",
     "firmware_needed": "Diese Firmware ist zu alt, um Einstellungen sicher abzurufen: Aktualisiere das Telefon auf {version} oder neuer.",
     "firmware_url": "Adresse der Firmware",
-    "firmware_url_hint": "Eine https-Adresse oder eine auf diesem Server.",
+    "firmware_url_hint": "Auf diesem Server oder über https beim Hersteller des Telefons oder auf einem Firmware-Host der Provisioning-Einstellungen.",
     "firmware_version": "Firmware-Version",
     "firmware_version_hint": "Ein Telefon, auf dem sie läuft, lädt sie nicht noch einmal.",
     "first_contact": "Erster Kontakt",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "Das {model} kann kein {codec}, also fehlt es in seiner Datei.",
-        "firmware_address": "Die Firmware-Adresse {url} ist weder https noch auf diesem Server, deshalb fehlt sie in der Datei des Telefons.",
+        "firmware_address": "Die Firmware-Adresse {url} liegt auf keinem Host, von dem Telefone Firmware laden dürfen, deshalb fehlt sie in der Datei des Telefons.",
         "no_codec": "Das {model} kann keinen der Codecs seines Geräts, also scheitern seine Anrufe. Gib dem Gerät in den Medieneinstellungen einen von {codecs}.",
         "no_tones": "{vendor} hat keine Töne für {country}, also spielt dieses Telefon seine eigenen. Bearbeite es und wähl ein Land mit denselben Tönen, etwa Deutschland für Luxemburg.",
-        "syslog_outside": "Der Protokollserver {host} liegt außerhalb der Netze des Servers, deshalb fehlt er in der Datei des Telefons."
+        "syslog_outside": "Der Protokollserver {host} liegt außerhalb der Netze des Servers oder sein Name ist unbekannt, deshalb fehlt er in der Datei des Telefons."
       }
     },
     "reports": {

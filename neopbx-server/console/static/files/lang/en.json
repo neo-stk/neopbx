@@ -940,7 +940,7 @@
     "phone_device_kind": "A desk phone needs a desk phone, adapter or SIP device. Web caller and app devices are for the browser and the apps.",
     "phone_device_not_found": "This device does not exist, or your permission does not reach it.",
     "phone_device_taken": "Another phone uses this device.",
-    "phone_firmware_address": "Give the firmware an https address without a login, or an address on this server.",
+    "phone_firmware_address": "Phones load firmware from this server, or over https from their maker and the firmware hosts of the provisioning settings. The address must not hold a login.",
     "phone_handset_department": "A handset needs a device of the base's department.",
     "phone_handset_not_found": "This phone has no such handset.",
     "phone_invalid": "A key or setting of the phone does not fit its model: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Every phone",
     "filters_clear": "Clear filters",
     "firmware": "Firmware",
+    "firmware_hosts": "Firmware hosts",
+    "firmware_hosts_hint": "Phones also load firmware from these hosts, over https. One host name per line. This server and the phone's maker are always allowed.",
     "firmware_needed": "This firmware is too old to fetch settings securely: update the phone to {version} or later.",
     "firmware_url": "Firmware address",
-    "firmware_url_hint": "An https address, or one on this server.",
+    "firmware_url_hint": "On this server, or over https at the phone's maker or a firmware host of the provisioning settings.",
     "firmware_version": "Firmware version",
     "firmware_version_hint": "A phone that runs it does not load it again.",
     "first_contact": "First contact",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "The {model} has no {codec}, so its file leaves it out.",
-        "firmware_address": "The firmware address {url} is neither https nor on this server, so the phone's file leaves it out.",
+        "firmware_address": "The firmware address {url} is on no host phones may load firmware from, so the phone's file leaves it out.",
         "no_codec": "The {model} has none of its device's codecs, so its calls fail. Give the device one of {codecs} in the media settings.",
         "no_tones": "{vendor} has no tones for {country}, so this phone plays its own. Edit it and pick a country with the same tones, for example Germany for Luxembourg.",
-        "syslog_outside": "The log server {host} is outside the server's networks, so the phone's file leaves it out."
+        "syslog_outside": "The log server {host} is outside the server's networks or its name is unknown, so the phone's file leaves it out."
       }
     },
     "reports": {

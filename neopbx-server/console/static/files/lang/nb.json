@@ -940,7 +940,7 @@
     "phone_device_kind": "En bordtelefon trenger en enhet av typen bordtelefon, adapter eller SIP. Enheter for nettanrop og apper er for nettleseren og appene.",
     "phone_device_not_found": "Denne enheten finnes ikke, eller tillatelsen din rekker ikke til den.",
     "phone_device_taken": "En annen telefon bruker denne enheten.",
-    "phone_firmware_address": "Gi fastvaren en https-adresse uten innlogging eller en adresse på denne serveren.",
+    "phone_firmware_address": "Telefoner henter fastvare fra denne serveren, eller over https fra produsenten og fastvarevertene i provisjoneringsinnstillingene. Adressen kan ikke inneholde innlogging.",
     "phone_handset_department": "Et håndsett trenger en enhet fra basestasjonens avdeling.",
     "phone_handset_not_found": "Denne telefonen har ikke et slikt håndsett.",
     "phone_invalid": "En tast eller innstilling på telefonen passer ikke til modellen: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Alle telefoner",
     "filters_clear": "Fjern filtre",
     "firmware": "Fastvare",
+    "firmware_hosts": "Fastvareverter",
+    "firmware_hosts_hint": "Telefoner henter også fastvare fra disse vertene, over https. Ett vertsnavn per linje. Denne serveren og telefonens produsent er alltid tillatt.",
     "firmware_needed": "Denne fastvaren er for gammel til å hente innstillinger sikkert: oppdater telefonen til {version} eller nyere.",
     "firmware_url": "Adressen til fastvaren",
-    "firmware_url_hint": "En https-adresse eller en på denne serveren.",
+    "firmware_url_hint": "På denne serveren, eller over https hos telefonens produsent eller på en fastvarevert i provisjoneringsinnstillingene.",
     "firmware_version": "Fastvareversjon",
     "firmware_version_hint": "En telefon som allerede kjører den, laster den ikke inn igjen.",
     "first_contact": "Første kontakt",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} har ikke {codec}, så det utelates i filen.",
-        "firmware_address": "Fastvareadressen {url} er verken https eller på denne serveren, så telefonens fil utelater den.",
+        "firmware_address": "Fastvareadressen {url} er ikke på en vert telefoner kan hente fastvare fra, så telefonens fil utelater den.",
         "no_codec": "{model} har ingen av enhetens kodeker, så samtalene mislykkes. Gi enheten en av {codecs} i medieinnstillingene.",
         "no_tones": "{vendor} har ingen toner for {country}, så telefonen spiller sine egne. Rediger den og velg et land med de samme tonene, for eksempel Tyskland for Luxembourg.",
-        "syslog_outside": "Loggserveren {host} er utenfor serverens nettverk, så telefonens fil utelater den."
+        "syslog_outside": "Loggserveren {host} er utenfor serverens nettverk, eller navnet er ukjent, så telefonens fil utelater den."
       }
     },
     "reports": {

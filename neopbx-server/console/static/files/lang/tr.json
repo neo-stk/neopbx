@@ -940,7 +940,7 @@
     "phone_device_kind": "Masa telefonu için masa telefonu, adaptör veya SIP türünde bir cihaz gerekir. Web arayıcı ve uygulama cihazları tarayıcı ve uygulamalar içindir.",
     "phone_device_not_found": "Bu cihaz yok veya izniniz ona ulaşmıyor.",
     "phone_device_taken": "Bu cihazı başka bir telefon kullanıyor.",
-    "phone_firmware_address": "Donanım yazılımı için oturum bilgisi içermeyen bir https adresi veya bu sunucudaki bir adres girin.",
+    "phone_firmware_address": "Telefonlar donanım yazılımını bu sunucudan veya https ile üreticilerinden ve hazırlama ayarlarındaki donanım yazılımı ana makinelerinden yükler. Adres oturum bilgisi içeremez.",
     "phone_handset_department": "Bir el cihazı, baz istasyonunun departmanından bir cihaz gerektirir.",
     "phone_handset_not_found": "Bu telefonda böyle bir el cihazı yok.",
     "phone_invalid": "Telefonun bir tuşu veya ayarı modeline uymuyor: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Tüm telefonlar",
     "filters_clear": "Filtreleri temizle",
     "firmware": "Ürün yazılımı",
+    "firmware_hosts": "Donanım yazılımı ana makineleri",
+    "firmware_hosts_hint": "Telefonlar donanım yazılımını https ile bu ana makinelerden de yükler. Her satıra bir ana makine adı. Bu sunucuya ve telefonun üreticisine her zaman izin verilir.",
     "firmware_needed": "Bu yazılım ayarları güvenli şekilde almak için çok eski: telefonu {version} veya daha yeni bir sürüme güncelle.",
     "firmware_url": "Donanım yazılımının adresi",
-    "firmware_url_hint": "Bir https adresi veya bu sunucudaki bir adres.",
+    "firmware_url_hint": "Bu sunucuda veya https ile telefonun üreticisinde ya da hazırlama ayarlarındaki bir donanım yazılımı ana makinesinde.",
     "firmware_version": "Donanım yazılımı sürümü",
     "firmware_version_hint": "Bu sürümü çalıştıran telefon onu yeniden yüklemez.",
     "first_contact": "İlk temas",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} {codec} desteklemiyor, bu yüzden dosyasında yok.",
-        "firmware_address": "Donanım yazılımı adresi {url} ne https ne de bu sunucuda, bu yüzden telefonun dosyasında yer almıyor.",
+        "firmware_address": "Donanım yazılımı adresi {url}, telefonların donanım yazılımı yükleyebileceği bir ana makinede değil, bu yüzden telefonun dosyasında yer almıyor.",
         "no_codec": "{model}, cihazının kodeklerinden hiçbirini desteklemiyor; aramaları başarısız oluyor. Medya ayarlarında cihaza şunlardan birini ver: {codecs}.",
         "no_tones": "{vendor}, {country} için ton sunmuyor; bu telefon kendi tonlarını çalıyor. Telefonu düzenle ve aynı tonları kullanan bir ülke seç, örneğin Lüksemburg için Almanya.",
-        "syslog_outside": "Günlük sunucusu {host} sunucunun ağlarının dışında, bu yüzden telefonun dosyasında yer almıyor."
+        "syslog_outside": "Günlük sunucusu {host} sunucunun ağlarının dışında veya adı bilinmiyor, bu yüzden telefonun dosyasında yer almıyor."
       }
     },
     "reports": {

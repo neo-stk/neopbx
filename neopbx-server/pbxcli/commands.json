@@ -5216,6 +5216,13 @@
           "field": "syslog_outside"
         },
         {
+          "name": "firmware-hosts",
+          "in": "body",
+          "type": "list",
+          "help": "hosts phones may load firmware from over https, comma-separated, besides this server and the phone's maker",
+          "field": "firmware_hosts"
+        },
+        {
           "name": "yealink-rps",
           "in": "body",
           "type": "json",

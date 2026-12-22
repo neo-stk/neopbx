@@ -113,6 +113,12 @@ func TestTheNewPhonesFetchOnlyTheirOwnFiles(t *testing.T) {
 			if got := e.get(e.own(ph, tc.file, tc.ua)); got.status != http.StatusOK || !strings.Contains(got.body, "sip-pass-17") {
 				t.Fatalf("own file: %d (%s)", got.status, e.lastFetch().Reason)
 			}
+			// A phone that cannot fetch over TLS gets no file over HTTP
+			plain := e.own(ph, tc.file, tc.ua)
+			plain.Secure = false
+			if got := e.get(plain); got.status != http.StatusNotFound || e.lastFetch().Reason != ReasonNeedsHTTPS {
+				t.Errorf("over plain HTTP: %d (%s)", got.status, e.lastFetch().Reason)
+			}
 			name := e.svc.Catalog.Model(tc.model).UserAgentModel
 			if got := e.get(e.own(ph, tc.file, strings.Replace(tc.ua, name+" ", tc.other+" ", 1))); got.status != http.StatusNotFound || e.lastFetch().Reason != ReasonUserAgent {
 				t.Errorf("another model's header: %d (%s)", got.status, e.lastFetch().Reason)

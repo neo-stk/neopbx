@@ -940,7 +940,7 @@
     "phone_device_kind": "Điện thoại bàn cần một thiết bị loại điện thoại bàn, bộ chuyển đổi hoặc SIP. Thiết bị gọi web và ứng dụng dành cho trình duyệt và ứng dụng.",
     "phone_device_not_found": "Thiết bị này không tồn tại hoặc quyền của bạn không áp dụng cho nó.",
     "phone_device_taken": "Một điện thoại khác đang dùng thiết bị này.",
-    "phone_firmware_address": "Hãy cho firmware một địa chỉ https không kèm thông tin đăng nhập, hoặc một địa chỉ trên máy chủ này.",
+    "phone_firmware_address": "Điện thoại tải firmware từ máy chủ này, hoặc qua https từ nhà sản xuất và các máy chủ firmware trong cài đặt cấp phép. Địa chỉ không được chứa thông tin đăng nhập.",
     "phone_handset_department": "Tay con cần một thiết bị thuộc phòng ban của đế.",
     "phone_handset_not_found": "Điện thoại này không có tay con đó.",
     "phone_invalid": "Một phím hoặc thiết lập của điện thoại không phù hợp với mẫu: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Mọi điện thoại",
     "filters_clear": "Xóa bộ lọc",
     "firmware": "Firmware",
+    "firmware_hosts": "Máy chủ firmware",
+    "firmware_hosts_hint": "Điện thoại cũng tải firmware từ các máy chủ này qua https. Mỗi dòng một tên máy chủ. Máy chủ này và nhà sản xuất điện thoại luôn được phép.",
     "firmware_needed": "Firmware này quá cũ để tải cài đặt an toàn: hãy cập nhật điện thoại lên {version} hoặc mới hơn.",
     "firmware_url": "Địa chỉ firmware",
-    "firmware_url_hint": "Một địa chỉ https, hoặc một địa chỉ trên máy chủ này.",
+    "firmware_url_hint": "Trên máy chủ này, hoặc qua https ở nhà sản xuất điện thoại hay trên một máy chủ firmware trong cài đặt cấp phép.",
     "firmware_version": "Phiên bản firmware",
     "firmware_version_hint": "Điện thoại đang chạy phiên bản này sẽ không tải lại.",
     "first_contact": "Lần liên hệ đầu",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} không có {codec} nên tệp của nó bỏ qua.",
-        "firmware_address": "Địa chỉ firmware {url} không phải https và cũng không ở máy chủ này, nên tệp của điện thoại bỏ qua nó.",
+        "firmware_address": "Địa chỉ firmware {url} không nằm trên máy chủ nào mà điện thoại được phép tải firmware, nên tệp của điện thoại bỏ qua nó.",
         "no_codec": "{model} không có codec nào của thiết bị nên cuộc gọi thất bại. Hãy thêm cho thiết bị một trong {codecs} trong cài đặt phương tiện.",
         "no_tones": "{vendor} không có âm báo cho {country} nên điện thoại này dùng âm báo riêng. Hãy sửa điện thoại và chọn quốc gia có cùng âm báo, ví dụ Đức cho Luxembourg.",
-        "syslog_outside": "Máy chủ nhật ký {host} nằm ngoài các mạng của máy chủ, nên tệp của điện thoại bỏ qua nó."
+        "syslog_outside": "Máy chủ nhật ký {host} nằm ngoài các mạng của máy chủ hoặc tên của nó không xác định, nên tệp của điện thoại bỏ qua nó."
       }
     },
     "reports": {

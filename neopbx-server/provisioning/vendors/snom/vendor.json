@@ -2,6 +2,7 @@
   "id": "snom",
   "name": "Snom",
   "sources": [
+    {"title": "Snom Service Hub: release pages (firmware images on downloads.snom.com over https)", "version": "10.1.226.16", "url": "https://service.snom.com/spaces/wiki/pages/401540255/10.1.226.16+Maintenance+Update"},
     {"title": "Snom Service Hub: Auto Provisioning", "version": "page of 2024-11-20", "url": "https://service.snom.com/display/wiki/Auto+Provisioning"},
     {"title": "Snom Service Hub: Desk Phone Configuration Files and the tag pages", "version": "firmware 10.1", "url": "https://service.snom.com/spaces/wiki/pages/234339806/Desk+Phone+Configuration+Files"},
     {"title": "Snom Service Hub: setting pages (setting_server, user_*, codec_priority_list and the rest)", "version": "firmware 10.1", "url": "https://service.snom.com/display/wiki/setting_server"},
@@ -31,6 +32,7 @@
   ],
   "client_ca": ["snom-sha256-ca.crt", "snom-sha256-phone1.crt"],
   "unconfirmed": ["user_agent_firmware", "device_certificate_mac", "phonebook_paging", "sha1_certificates", "redirect_not_built", "pnp_next_to_asterisk"],
+  "firmware_hosts": ["downloads.snom.com"],
   "check_sync": {"resync": "check-sync;reboot=false", "reboot": "check-sync;reboot=true"},
   "redirect": "snom-sraps",
   "pnp": true,

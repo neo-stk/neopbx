@@ -940,7 +940,7 @@
     "phone_device_kind": "Telefon biurkowy wymaga urządzenia typu telefon biurkowy, adapter lub SIP. Urządzenia przeglądarkowego dzwonienia i aplikacji są dla przeglądarki i aplikacji.",
     "phone_device_not_found": "To urządzenie nie istnieje albo Twoje uprawnienie do niego nie sięga.",
     "phone_device_taken": "Inny telefon używa tego urządzenia.",
-    "phone_firmware_address": "Podaj dla oprogramowania adres https bez danych logowania albo adres na tym serwerze.",
+    "phone_firmware_address": "Telefony pobierają oprogramowanie z tego serwera albo przez https od swojego producenta i z hostów oprogramowania w ustawieniach provisioningu. Adres nie może zawierać danych logowania.",
     "phone_handset_department": "Słuchawka potrzebuje urządzenia z działu bazy.",
     "phone_handset_not_found": "Ten telefon nie ma takiej słuchawki.",
     "phone_invalid": "Klawisz lub ustawienie telefonu nie pasuje do jego modelu: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Wszystkie telefony",
     "filters_clear": "Wyczyść filtry",
     "firmware": "Oprogramowanie",
+    "firmware_hosts": "Hosty oprogramowania",
+    "firmware_hosts_hint": "Telefony pobierają oprogramowanie także z tych hostów, przez https. Jedna nazwa hosta w wierszu. Ten serwer i producent telefonu są zawsze dozwolone.",
     "firmware_needed": "To oprogramowanie jest zbyt stare, by bezpiecznie pobrać ustawienia: zaktualizuj telefon do {version} lub nowszej.",
     "firmware_url": "Adres oprogramowania",
-    "firmware_url_hint": "Adres https albo adres na tym serwerze.",
+    "firmware_url_hint": "Na tym serwerze albo przez https u producenta telefonu lub na hoście oprogramowania z ustawień provisioningu.",
     "firmware_version": "Wersja oprogramowania",
     "firmware_version_hint": "Telefon, który już ją ma, nie wczytuje jej ponownie.",
     "first_contact": "Pierwszy kontakt",
@@ -10442,10 +10444,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} nie ma kodeka {codec}, więc jego plik go pomija.",
-        "firmware_address": "Adres oprogramowania {url} nie jest adresem https ani nie leży na tym serwerze, więc plik telefonu go pomija.",
+        "firmware_address": "Adres oprogramowania {url} nie leży na żadnym hoście, z którego telefony mogą pobierać oprogramowanie, więc plik telefonu go pomija.",
         "no_codec": "{model} nie ma żadnego kodeka swojego urządzenia, więc połączenia się nie udają. Nadaj urządzeniu jeden z {codecs} w ustawieniach mediów.",
         "no_tones": "{vendor} nie ma sygnałów dla kraju {country}, więc telefon odtwarza własne. Edytuj go i wybierz kraj z takimi samymi sygnałami, na przykład Niemcy dla Luksemburga.",
-        "syslog_outside": "Serwer dziennika {host} jest poza sieciami serwera, więc plik telefonu go pomija."
+        "syslog_outside": "Serwer dziennika {host} jest poza sieciami serwera albo jego nazwa jest nieznana, więc plik telefonu go pomija."
       }
     },
     "reports": {

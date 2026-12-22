@@ -940,7 +940,7 @@
     "phone_device_kind": "Az asztali telefonhoz asztali telefon, adapter vagy SIP típusú eszköz kell. A webes hívó és az alkalmazások eszközei a böngészőhöz és az alkalmazásokhoz valók.",
     "phone_device_not_found": "Ez az eszköz nem létezik, vagy a jogosultságod nem terjed ki rá.",
     "phone_device_taken": "Egy másik telefon használja ezt az eszközt.",
-    "phone_firmware_address": "Adjon meg a firmware-hez https-címet bejelentkezési adatok nélkül, vagy egy címet ezen a szerveren.",
+    "phone_firmware_address": "A telefonok erről a szerverről, vagy https-en a gyártójuktól és a kiépítési beállítások firmware-gazdagépeiről töltenek be firmware-t. A cím nem tartalmazhat bejelentkezési adatokat.",
     "phone_handset_department": "A kézibeszélőhöz a bázisállomás osztályának eszköze kell.",
     "phone_handset_not_found": "Ennek a telefonnak nincs ilyen kézibeszélője.",
     "phone_invalid": "A telefon egyik gombja vagy beállítása nem illik a típusához: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Minden telefon",
     "filters_clear": "Szűrők törlése",
     "firmware": "Firmware",
+    "firmware_hosts": "Firmware-gazdagépek",
+    "firmware_hosts_hint": "A telefonok ezekről a gazdagépekről is betöltenek firmware-t, https-en. Soronként egy gazdagépnév. Ez a szerver és a telefon gyártója mindig engedélyezett.",
     "firmware_needed": "Ez a firmware túl régi a beállítások biztonságos letöltéséhez: frissítsd a telefont {version} vagy újabb verzióra.",
     "firmware_url": "A firmware címe",
-    "firmware_url_hint": "https-cím, vagy egy cím ezen a szerveren.",
+    "firmware_url_hint": "Ezen a szerveren, vagy https-en a telefon gyártójánál vagy a kiépítési beállítások egyik firmware-gazdagépén.",
     "firmware_version": "Firmware-verzió",
     "firmware_version_hint": "Az a telefon, amelyen már ez fut, nem tölti le újra.",
     "first_contact": "Első kapcsolat",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "A(z) {model} nem ismeri ezt: {codec}, ezért kimarad a fájljából.",
-        "firmware_address": "A firmware {url} címe nem https, és nem is ezen a szerveren van, ezért kimarad a telefon fájljából.",
+        "firmware_address": "A firmware {url} címe nem olyan gazdagépen van, ahonnan a telefonok firmware-t tölthetnek be, ezért kimarad a telefon fájljából.",
         "no_codec": "A(z) {model} nem ismeri az eszköze egyik kodekjét sem, ezért a hívásai meghiúsulnak. Adj az eszköznek egyet ezek közül a médiabeállításokban: {codecs}.",
         "no_tones": "A(z) {vendor} nem ad hangjelzéseket ehhez az országhoz: {country}, ezért a telefon a sajátjait játssza le. Szerkeszd, és válassz egy országot azonos hangokkal, például Luxemburghoz Németországot.",
-        "syslog_outside": "A(z) {host} naplószerver a szerver hálózatain kívül van, ezért kimarad a telefon fájljából."
+        "syslog_outside": "A(z) {host} naplószerver a szerver hálózatain kívül van, vagy a neve ismeretlen, ezért kimarad a telefon fájljából."
       }
     },
     "reports": {

@@ -5,7 +5,9 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -38,18 +40,60 @@ func (set Settings) isOwnHost(host string) bool {
 }
 
 // CheckFirmware refuses a firmware address a phone must not load code
-// from: it is https, or an address of this server itself, and carries no
-// login, which everyone who may see the phone would read.
-func (set Settings) CheckFirmware(fw *FirmwareSet) error {
+// from: it is on this server, or https on a host of maker (the vendor's
+// FirmwareHosts) or of the setting FirmwareHosts, and carries no login,
+// which everyone who may see the phone would read. An address inside its
+// query, which some phones follow, is held to the same rule.
+func (set Settings) CheckFirmware(fw *FirmwareSet, maker []string) error {
 	if fw == nil {
 		return nil
 	}
-	u, err := url.Parse(fw.URL)
-	if err != nil || u.Hostname() == "" || u.User != nil {
+	return set.checkFirmwareURL(fw.URL, maker, 0)
+}
+
+func (set Settings) checkFirmwareURL(raw string, maker []string, depth int) error {
+	u, err := url.Parse(raw)
+	// "|" separates alternatives in Cisco's Upgrade Rule; no address holds
+	// one unescaped
+	if err != nil || u.User != nil || depth > 3 || strings.ContainsAny(raw, "|{}^") || checkHost("firmware.url", u.Hostname()) != nil {
 		return invalid("firmware.url", "is not an address without a login")
 	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && set.isOwnHost(u.Hostname())) {
-		return invalid("firmware.url", "is neither https nor an address of this server")
+	host := strings.ToLower(u.Hostname())
+	switch {
+	case (u.Scheme == "https" || u.Scheme == "http") && set.isOwnHost(host):
+	case u.Scheme == "https" && (contains(maker, host) || contains(set.FirmwareHosts, host)):
+	default:
+		return invalid("firmware.url", "is on no host phones may load firmware from")
+	}
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return invalid("firmware.url", "has a query that does not read")
+	}
+	for name, values := range query {
+		for _, v := range append(values, name) {
+			if !strings.ContainsAny(v, "/%") {
+				continue
+			}
+			if err := set.checkFirmwareURL(v, maker, depth+1); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkFirmwareHosts holds the setting to host names and addresses in lower
+// case, each once.
+func checkFirmwareHosts(hosts []string) error {
+	if len(hosts) > 50 {
+		return invalid("firmware_hosts", "holds more than 50 hosts")
+	}
+	seen := map[string]bool{}
+	for _, h := range hosts {
+		if checkHost("firmware_hosts", h) != nil || h != strings.ToLower(h) || seen[h] {
+			return invalid("firmware_hosts", "is not a list of host names")
+		}
+		seen[h] = true
 	}
 	return nil
 }
@@ -75,55 +119,122 @@ type Resolver interface {
 	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
-// CheckSyslog refuses a log server outside the server's networks while
-// SyslogOutside is off. Every address of a name has to be inside; a name
-// that does not resolve is refused too.
-func (set Settings) CheckSyslog(ctx context.Context, sl *SyslogSet, dns Resolver) error {
-	if sl == nil || set.SyslogOutside || set.isOwnHost(sl.Host) {
-		return nil
+// SyslogTarget is the host a phone's file names for a log server: the host
+// itself while SyslogOutside is on, for this server and for an address
+// inside the server's networks. Any other name becomes the address it has
+// now, an IPv4 one first, so the phone does not look it up itself and a
+// later change of the name reaches the file only through this check. Every
+// address of the name has to be inside; a name that does not resolve is
+// refused too.
+func (set Settings) SyslogTarget(ctx context.Context, host string, dns Resolver) (string, error) {
+	if set.SyslogOutside || set.isOwnHost(host) {
+		return host, nil
 	}
 	outside := invalid("syslog.host", "is outside the server's networks")
-	if ip, err := netip.ParseAddr(sl.Host); err == nil {
-		if set.insideNetwork(ip) {
-			return nil
+	if ip, err := netip.ParseAddr(host); err == nil {
+		if ip.Zone() == "" && set.insideNetwork(ip) {
+			return ip.Unmap().String(), nil
 		}
-		return outside
+		return "", outside
 	}
-	if err := checkHost("syslog.host", sl.Host); err != nil {
-		return err
+	if err := checkHost("syslog.host", host); err != nil {
+		return "", err
 	}
 	if dns == nil {
 		dns = net.DefaultResolver
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	ips, err := dns.LookupNetIP(ctx, "ip", sl.Host)
+	ips, err := dns.LookupNetIP(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
-		return invalid("syslog.host", "does not resolve")
+		return "", invalid("syslog.host", "does not resolve")
 	}
-	for _, ip := range ips {
-		if !set.insideNetwork(ip) {
-			return outside
+	for i, ip := range ips {
+		if ips[i] = ip.Unmap().WithZone(""); !set.insideNetwork(ip) {
+			return "", outside
 		}
 	}
-	return nil
+	// The same one each time while the name keeps its addresses
+	slices.SortFunc(ips, netip.Addr.Compare)
+	return ips[0].String(), nil
 }
 
-// leaveOutTargets takes a firmware address and a log server out of a
-// profile that the settings do not allow now: saved before the rule, or
-// before SyslogOutside went off. The file's warnings name them. A log
-// server's name was looked up when it was saved.
-func (set Settings) leaveOutTargets(p *Profile, ps PhoneSettings) {
-	if p.Firmware != nil && set.CheckFirmware(ps.Firmware) != nil {
+// resolverCache answers a name from its last lookup for resolverKeep, so a
+// list of phones does not wait for the same name again and again.
+type resolverCache struct {
+	inner Resolver
+	now   func() time.Time
+	mu    sync.Mutex
+	names map[string]resolved
+}
+
+type resolved struct {
+	ips []netip.Addr
+	err error
+	at  time.Time
+}
+
+const (
+	resolverKeep = time.Minute
+	resolverMax  = 1000
+)
+
+func (c *resolverCache) LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error) {
+	key := network + " " + strings.ToLower(host)
+	c.mu.Lock()
+	r, ok := c.names[key]
+	c.mu.Unlock()
+	if !ok || c.now().Sub(r.at) >= resolverKeep {
+		inner := c.inner
+		if inner == nil {
+			inner = net.DefaultResolver
+		}
+		r.ips, r.err = inner.LookupNetIP(ctx, network, host)
+		r.at = c.now()
+		c.mu.Lock()
+		if c.names == nil || len(c.names) >= resolverMax {
+			c.names = map[string]resolved{}
+		}
+		c.names[key] = r
+		c.mu.Unlock()
+	}
+	return slices.Clone(r.ips), r.err
+}
+
+// targets holds a profile's firmware address and log server to the
+// settings as they are now: one they do not allow is left out, and the
+// file's warnings name it. The log server becomes its SyslogTarget.
+func (s *Service) targets(ctx context.Context, set Settings, m *Model, p *Profile, ps PhoneSettings) {
+	if p.Firmware != nil && set.CheckFirmware(ps.Firmware, s.Catalog.Vendor(m.VendorID).FirmwareHosts) != nil {
 		p.LeftOut = append(p.LeftOut, LeftOut{WarnFirmwareAddress, ps.Firmware.URL})
 		p.Firmware = nil
 	}
-	if p.Syslog != nil && !set.SyslogOutside && !set.isOwnHost(p.Syslog.Host) {
-		if ip, err := netip.ParseAddr(p.Syslog.Host); err == nil && !set.insideNetwork(ip) {
+	if p.Syslog != nil {
+		host, err := set.SyslogTarget(ctx, p.Syslog.Host, &s.names)
+		if err != nil {
 			p.LeftOut = append(p.LeftOut, LeftOut{WarnSyslogOutside, p.Syslog.Host})
 			p.Syslog = nil
+			return
 		}
+		p.Syslog.Host = host
 	}
+}
+
+// CheckTargets refuses a firmware address or a log server the settings do
+// not allow for a phone of the model; nil checks nothing.
+func (s *Service) CheckTargets(ctx context.Context, set Settings, model string, fw *FirmwareSet, sl *SyslogSet) error {
+	m := s.Catalog.Model(model)
+	if m == nil {
+		return ErrUnknownModel
+	}
+	if err := set.CheckFirmware(fw, s.Catalog.Vendor(m.VendorID).FirmwareHosts); err != nil {
+		return err
+	}
+	if sl == nil {
+		return nil
+	}
+	_, err := set.SyslogTarget(ctx, sl.Host, s.names.inner)
+	return err
 }
 
 // LeftOut is a setting the server's rules took out of a profile: a

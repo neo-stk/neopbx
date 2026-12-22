@@ -61,6 +61,9 @@ type Settings struct {
 	// SyslogOutside lets phones send their log to a server outside the
 	// server's networks.
 	SyslogOutside bool
+	// FirmwareHosts are the hosts phones may load firmware from over https,
+	// besides this server and their vendor's own (Vendor.FirmwareHosts).
+	FirmwareHosts []string
 	// LocalNetworks are the networks the network settings name as local
 	// (CIDR). They are not saved here.
 	LocalNetworks []string
@@ -124,6 +127,9 @@ func (s Settings) Check() error {
 		return invalid("resync_minutes", "is not between 0 and 43200")
 	case !validKeyTransfer(s.KeyTransfer):
 		return invalid("key_transfer", "is not blind or attended")
+	}
+	if err := checkFirmwareHosts(s.FirmwareHosts); err != nil {
+		return err
 	}
 	if !pnpInterfacePattern.MatchString(s.PnPInterface) {
 		return invalid("pnp_interface", "is not a network interface name")
@@ -492,7 +498,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 	for _, g := range ps.Paging {
 		p.Paging = append(p.Paging, PagingGroup{Address: g.Address, Label: g.Label})
 	}
-	set.leaveOutTargets(&p, ps)
+	s.targets(ctx, set, m, &p, ps)
 	if set.Base() != "" {
 		if p.ProvisioningURL, err = s.PhoneURL(set, ph); err != nil {
 			return Profile{}, err
@@ -595,6 +601,8 @@ func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, hidden
 // phone whose files cannot be written yet (no device, a disabled one) has
 // none.
 func (s *Service) ListWarnings(ctx context.Context, set Settings, ph Phone) []Warning {
+	// None of them is about the log server, whose name is not looked up here
+	ph.Settings.Syslog = nil
 	files, err := s.PreviewFor(ctx, set, ph, nil)
 	if err != nil {
 		return nil

@@ -248,6 +248,8 @@ export const ProvisioningSettings = v.object({
 	pnp_state: v.picklist(['off', 'starting', 'listening', 'blocked']),
 	key_transfer: v.picklist(['', 'blind', 'attended']),
 	syslog_outside: v.boolean(),
+	/** Hosts phones load firmware from, besides this server and their maker */
+	firmware_hosts: v.array(v.string()),
 	mac_url: v.nullable(v.string()),
 	default_base_url: v.string(),
 	yealink_rps: v.object({ configured: v.boolean(), base_url: v.string(), access_key_id: v.string() }),
@@ -513,6 +515,7 @@ export interface SettingsInput {
 	pnp_interface?: string;
 	key_transfer?: ProvisioningSettings['key_transfer'];
 	syslog_outside?: boolean;
+	firmware_hosts?: string[];
 	yealink_rps?: { base_url?: string; access_key_id?: string; access_key_secret?: string };
 }
 

@@ -396,7 +396,7 @@ func (h *handlers) apply(w http.ResponseWriter, r *http.Request, in phoneInput, 
 
 // applySettings puts the phone's own settings on it. A new firmware
 // address and a new log server are checked against the server's rules
-// (prov.Settings.CheckFirmware, CheckSyslog); one the phone has already
+// (prov.Service.CheckTargets); one the phone has already
 // stays, so another change of an old phone is not refused, and its file
 // leaves it out while the rules do not allow it.
 func (h *handlers) applySettings(w http.ResponseWriter, r *http.Request, in prov.PhoneSettings, ph *prov.Phone) bool {
@@ -405,13 +405,18 @@ func (h *handlers) applySettings(w http.ResponseWriter, r *http.Request, in prov
 		routeutil.Internal(w, r, "provisioning settings", err)
 		return false
 	}
-	if fw, old := in.Firmware, ph.Settings.Firmware; fw != nil && (old == nil || old.URL != fw.URL) {
-		err = set.CheckFirmware(fw)
+	fw, sl := in.Firmware, in.Syslog
+	if old := ph.Settings.Firmware; fw != nil && old != nil && old.URL == fw.URL {
+		fw = nil
 	}
-	if sl, old := in.Syslog, ph.Settings.Syslog; err == nil && sl != nil && (old == nil || old.Host != sl.Host) {
-		err = set.CheckSyslog(r.Context(), sl, nil)
+	if old := ph.Settings.Syslog; sl != nil && old != nil && old.Host == sl.Host {
+		sl = nil
 	}
-	if err != nil {
+	if fw == nil && sl == nil {
+		ph.Settings = in
+		return true
+	}
+	if err := h.svc.CheckTargets(r.Context(), set, ph.Model, fw, sl); err != nil {
 		engineError(w, r, "phone settings", err)
 		return false
 	}

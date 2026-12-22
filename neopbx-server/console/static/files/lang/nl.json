@@ -940,7 +940,7 @@
     "phone_device_kind": "Een bureautoestel heeft een apparaat van het type bureautoestel, adapter of SIP nodig. Apparaten van de webbeller en de apps zijn voor de browser en de apps.",
     "phone_device_not_found": "Dit apparaat bestaat niet, of je recht reikt er niet tot.",
     "phone_device_taken": "Een andere telefoon gebruikt dit apparaat.",
-    "phone_firmware_address": "Geef de firmware een https-adres zonder inloggegevens, of een adres op deze server.",
+    "phone_firmware_address": "Telefoons laden firmware van deze server, of via https van hun fabrikant en de firmwarehosts van de provisioninginstellingen. Het adres mag geen inloggegevens bevatten.",
     "phone_handset_department": "Een handset heeft een apparaat van de afdeling van het basisstation nodig.",
     "phone_handset_not_found": "Deze telefoon heeft zo'n handset niet.",
     "phone_invalid": "Een toets of instelling van de telefoon past niet bij het model: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Alle telefoons",
     "filters_clear": "Filters wissen",
     "firmware": "Firmware",
+    "firmware_hosts": "Firmwarehosts",
+    "firmware_hosts_hint": "Telefoons laden firmware ook van deze hosts, via https. Eén hostnaam per regel. Deze server en de fabrikant van de telefoon zijn altijd toegestaan.",
     "firmware_needed": "Deze firmware is te oud om instellingen veilig op te halen: werk de telefoon bij naar {version} of nieuwer.",
     "firmware_url": "Adres van de firmware",
-    "firmware_url_hint": "Een https-adres, of een adres op deze server.",
+    "firmware_url_hint": "Op deze server, of via https bij de fabrikant van de telefoon of op een firmwarehost van de provisioninginstellingen.",
     "firmware_version": "Firmwareversie",
     "firmware_version_hint": "Een telefoon die deze al gebruikt, laadt ze niet opnieuw.",
     "first_contact": "Eerste contact",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "De {model} heeft geen {codec}, dus het staat niet in zijn bestand.",
-        "firmware_address": "Het firmwareadres {url} is geen https en staat niet op deze server, dus het bestand van de telefoon laat het weg.",
+        "firmware_address": "Het firmwareadres {url} staat op geen host waarvan telefoons firmware mogen laden, dus het bestand van de telefoon laat het weg.",
         "no_codec": "De {model} heeft geen van de codecs van zijn apparaat, dus gesprekken mislukken. Geef het apparaat een van {codecs} in de media-instellingen.",
         "no_tones": "{vendor} heeft geen tonen voor {country}, dus deze telefoon speelt zijn eigen tonen. Bewerk hem en kies een land met dezelfde tonen, bijvoorbeeld Duitsland voor Luxemburg.",
-        "syslog_outside": "De logserver {host} ligt buiten de netwerken van de server, dus het bestand van de telefoon laat hem weg."
+        "syslog_outside": "De logserver {host} ligt buiten de netwerken van de server of de naam is onbekend, dus het bestand van de telefoon laat hem weg."
       }
     },
     "reports": {

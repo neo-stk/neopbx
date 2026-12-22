@@ -1285,14 +1285,18 @@ A phone runs what its firmware address serves and sends its log, with the number
 log server. Both are set with `device.edit` in the phone's department, and `phone.updated` in the
 audit log names the old and the new target.
 
-- The firmware address is https, or on this server (the hosts of the address for phones and the SIP
-  host), and holds no login. Otherwise the API answers 400 `firmware_address`.
+- The firmware address is on this server (the hosts of the address for phones and the SIP host), or
+  https on a download server of the phone's maker (`firmware_hosts` in `vendor.json`:
+  `downloads.snom.com`, `firmware.grandstream.com`; the other makers name none) or on a host of
+  `firmware_hosts` in the provisioning settings (`server.config`, empty by default). It holds no
+  login, and an address inside its query is held to the same rule. Otherwise the API answers 400
+  `firmware_address`.
 - The log server is inside the server's networks: a private address, one of the local networks of the
-  network settings, or this server. A name is looked up when it is saved, and every address of it has
-  to be inside. Otherwise the API answers 400 `syslog_address`. `syslog_outside` in the provisioning
+  network settings, or this server. A name is looked up when it is saved and again for every file,
+  and every address of it has to be inside. The file holds the address, not the name, so a log server
+  over TLS needs a certificate that names its address, or `syslog_outside`. Otherwise the API answers 400 `syslog_address`. `syslog_outside` in the provisioning
   settings (`server.config`, off by default) allows others.
-- A target that is saved but not allowed now stays out of the file, and the preview says so. A log
-  server's name is not looked up again then.
+- A target that is saved but not allowed now stays out of the file, and the preview says so.
 
 ## Phones found on the network
 
@@ -1300,7 +1304,10 @@ audit log names the old and the new target.
 the network can send one with any MAC address, so the list is a hint and gives nothing away: no phone
 is made of it, and the MAC path answers 404 until an admin adds the phone. It lives in memory, holds
 500 phones and 16 per sender, and when it is full the sender with the most entries loses its oldest.
-What a phone says about itself is cut to 64 printable characters.
+What a phone says about itself is cut to 64 printable characters. While 500 senders hold one entry
+each, a new phone is not listed; turning SIP PnP off empties the list. Only senders in the server's
+networks (private addresses and the local networks of the network settings) are listed and answered,
+20 times a minute each and 1,200 times in all.
 
 `pnp_state` in the settings says what the listener does: `off`, `starting`, `listening` or `blocked`.
 It is blocked while another program holds UDP port 5060. Asterisk does so on the same host, as in the
@@ -1312,7 +1319,7 @@ there.
 A change of a device's keys (`PUT /api/devices/{id}/keys`) sends the phone of the device the
 check-sync NOTIFY, with `phone.resynced` and `keys_changed` in the audit log. It opens no window: the
 device's own person may change their keys without `device.edit`. The phone is answered at the addresses
-it fetched from before.
+it fetched from before. A model without keys, such as a DECT base, is not told.
 
 `key_transfer` (`blind`, `attended`) is what a BLF or speed dial key does during a call, in the
 provisioning settings for every phone and in a phone's own settings. Empty writes nothing and leaves

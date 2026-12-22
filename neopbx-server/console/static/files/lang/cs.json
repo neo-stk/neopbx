@@ -940,7 +940,7 @@
     "phone_device_kind": "Stolní telefon potřebuje zařízení typu stolní telefon, adaptér nebo SIP. Zařízení webového volání a aplikací jsou pro prohlížeč a aplikace.",
     "phone_device_not_found": "Toto zařízení neexistuje, nebo na něj vaše oprávnění nedosáhne.",
     "phone_device_taken": "Toto zařízení používá jiný telefon.",
-    "phone_firmware_address": "Zadejte pro firmware adresu https bez přihlašovacích údajů, nebo adresu na tomto serveru.",
+    "phone_firmware_address": "Telefony stahují firmware z tohoto serveru, nebo přes https od svého výrobce a z hostitelů firmwaru v nastavení zřizování. Adresa nesmí obsahovat přihlašovací údaje.",
     "phone_handset_department": "Sluchátko potřebuje zařízení z oddělení základny.",
     "phone_handset_not_found": "Tento telefon takové sluchátko nemá.",
     "phone_invalid": "Tlačítko nebo nastavení telefonu neodpovídá jeho modelu: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Všechny telefony",
     "filters_clear": "Zrušit filtry",
     "firmware": "Firmware",
+    "firmware_hosts": "Hostitelé firmwaru",
+    "firmware_hosts_hint": "Telefony stahují firmware přes https i z těchto hostitelů. Jeden název hostitele na řádek. Tento server a výrobce telefonu jsou povoleni vždy.",
     "firmware_needed": "Tento firmware je příliš starý na bezpečné stažení nastavení: aktualizuj telefon na {version} nebo novější.",
     "firmware_url": "Adresa firmwaru",
-    "firmware_url_hint": "Adresa https, nebo adresa na tomto serveru.",
+    "firmware_url_hint": "Na tomto serveru, nebo přes https u výrobce telefonu či na hostiteli firmwaru z nastavení zřizování.",
     "firmware_version": "Verze firmwaru",
     "firmware_version_hint": "Telefon, na kterém už běží, ji znovu nenačítá.",
     "first_contact": "První kontakt",
@@ -10441,10 +10443,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} neumí {codec}, takže v jeho souboru chybí.",
-        "firmware_address": "Adresa firmwaru {url} není https ani na tomto serveru, proto ji soubor telefonu vynechává.",
+        "firmware_address": "Adresa firmwaru {url} není na žádném hostiteli, ze kterého smějí telefony stahovat firmware, proto ji soubor telefonu vynechává.",
         "no_codec": "{model} neumí žádný z kodeků svého zařízení, takže jeho hovory selžou. Přidej zařízení v nastavení médií jeden z {codecs}.",
         "no_tones": "{vendor} nemá tóny pro {country}, takže telefon hraje vlastní. Uprav ho a vyber zemi se stejnými tóny, například Německo pro Lucembursko.",
-        "syslog_outside": "Server protokolu {host} je mimo sítě serveru, proto ho soubor telefonu vynechává."
+        "syslog_outside": "Server protokolu {host} je mimo sítě serveru nebo je jeho název neznámý, proto ho soubor telefonu vynechává."
       }
     },
     "reports": {

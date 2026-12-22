@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"sort"
 	"strconv"
@@ -50,11 +51,18 @@ type PnP struct {
 	// URL is the URL to hand out, "" while there is none (the base URL is
 	// not set): then the SUBSCRIBE gets no NOTIFY.
 	URL func(ctx context.Context) string
-	Now func() time.Time
+	// Inside says whether an address is in the server's networks: only
+	// those are listed and answered. nil takes every address.
+	Inside func(ctx context.Context, ip netip.Addr) bool
+	Now    func() time.Time
 
 	mu    sync.Mutex
 	seen  map[string]PnPPhone
 	state string
+	// asked counts the packets of the minute from askedAt on per sender
+	asked      map[string]int
+	askedAt    time.Time
+	askedTotal int
 }
 
 // What the list keeps: anyone on the network can send an announcement and
@@ -68,7 +76,28 @@ const (
 	pnpKeep       = 24 * time.Hour
 	// pnpText is how much of a vendor, model or version is kept
 	pnpText = 64
+	// pnpPerMinute announcements are read in a minute, enough for an office
+	// that gets its power back, and pnpPerMinuteAddress of one sender. More
+	// are dropped without an answer: a sender's address can be made up, so
+	// an answer may reach somebody who did not ask
+	pnpPerMinute        = 1200
+	pnpPerMinuteAddress = 20
 )
+
+// allow counts a packet and reports whether it is within the limits.
+func (p *PnP) allow(address string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if now := p.now(); p.asked == nil || now.Sub(p.askedAt) >= time.Minute {
+		p.asked, p.askedAt, p.askedTotal = map[string]int{}, now, 0
+	}
+	if p.askedTotal >= pnpPerMinute || p.asked[address] >= pnpPerMinuteAddress {
+		return false
+	}
+	p.askedTotal++
+	p.asked[address]++
+	return true
+}
 
 func (p *PnP) now() time.Time {
 	if p.Now != nil {
@@ -87,11 +116,15 @@ const (
 	PnPBlocked = "blocked"
 )
 
-// SetState is told by who runs the listener.
+// SetState is told by who runs the listener. Turning it off empties the
+// list, which is also how an admin gets rid of made-up phones.
 func (p *PnP) SetState(state string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.state = state
+	if state == PnPOff {
+		p.seen = nil
+	}
 }
 
 // State is what the listener does, for the setting on: a setting that just
@@ -295,7 +328,8 @@ func macOfPnP(from string) string {
 // Handle answers one packet: the 200 OK to the SUBSCRIBE, then a NOTIFY
 // with the URL to the phone's Contact. local is the address the answers
 // leave from; send writes a packet to an address.
-// Packets that are not a ua-profile SUBSCRIBE are dropped without answer.
+// Packets that are not a ua-profile SUBSCRIBE, come from outside the
+// server's networks or are too many (allow) are dropped without answer.
 func (p *PnP) Handle(ctx context.Context, packet []byte, from, local *net.UDPAddr, send func([]byte, *net.UDPAddr) error) error {
 	m, err := parseSIP(packet)
 	if err != nil || m.method != "SUBSCRIBE" {
@@ -307,6 +341,12 @@ func (p *PnP) Handle(ctx context.Context, packet []byte, from, local *net.UDPAdd
 	}
 	mac := macOfPnP(m.get("from"))
 	if mac == "" {
+		return nil
+	}
+	if !p.allow(from.IP.String()) {
+		return nil
+	}
+	if ip, ok := netip.AddrFromSlice(from.IP); p.Inside != nil && !(ok && p.Inside(ctx, ip)) {
 		return nil
 	}
 	p.remember(PnPPhone{MAC: mac, Vendor: eventParam(event, "vendor"), Model: eventParam(event, "model"),

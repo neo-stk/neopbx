@@ -940,7 +940,7 @@
     "phone_device_kind": "桌上電話需要桌上電話、轉接器或 SIP 類型的裝置。網頁撥號和 App 的裝置是給瀏覽器和 App 用的。",
     "phone_device_not_found": "此裝置不存在，或你的權限不涵蓋它。",
     "phone_device_taken": "另一部電話正在使用此裝置。",
-    "phone_firmware_address": "請為韌體填寫不含登入資訊的 https 位址，或本伺服器上的位址。",
+    "phone_firmware_address": "電話從本伺服器載入韌體，或透過 https 從其製造商和配置設定中的韌體主機載入。位址不能包含登入資訊。",
     "phone_handset_department": "子機需要基地台所屬部門的裝置。",
     "phone_handset_not_found": "這支電話沒有這個子機。",
     "phone_invalid": "電話的某個按鍵或設定不適合其型號：{field}。",
@@ -8582,9 +8582,11 @@
     "filter_any": "所有電話",
     "filters_clear": "清除篩選",
     "firmware": "韌體",
+    "firmware_hosts": "韌體主機",
+    "firmware_hosts_hint": "電話也可以透過 https 從這些主機載入韌體。每行一個主機名稱。本伺服器和電話製造商一律允許。",
     "firmware_needed": "此韌體過舊，無法安全取得設定：請將電話更新至 {version} 或更新版本。",
     "firmware_url": "韌體位址",
-    "firmware_url_hint": "https 位址，或本伺服器上的位址。",
+    "firmware_url_hint": "在本伺服器上，或透過 https 在電話製造商處或配置設定中的韌體主機上。",
     "firmware_version": "韌體版本",
     "firmware_version_hint": "已執行該版本的電話不會再次載入。",
     "first_contact": "首次聯絡",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "{model} 不支援 {codec}，因此其檔案中不包含它。",
-        "firmware_address": "韌體位址 {url} 既不是 https，也不在本伺服器上，因此電話的檔案不包含它。",
+        "firmware_address": "韌體位址 {url} 不在允許電話載入韌體的主機上，因此電話的檔案不包含它。",
         "no_codec": "{model} 不支援其裝置的任何編解碼器，因此通話會失敗。請在媒體設定中為裝置加入 {codecs} 之一。",
         "no_tones": "{vendor} 沒有 {country} 的提示音，因此此電話播放自帶的提示音。請編輯電話並選擇提示音相同的國家，例如盧森堡可選德國。",
-        "syslog_outside": "記錄伺服器 {host} 在伺服器的網路之外，因此電話的檔案不包含它。"
+        "syslog_outside": "記錄伺服器 {host} 在伺服器的網路之外或其名稱未知，因此電話的檔案不包含它。"
       }
     },
     "reports": {

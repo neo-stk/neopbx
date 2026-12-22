@@ -2,6 +2,7 @@
   "id": "grandstream",
   "name": "Grandstream",
   "sources": [
+    {"title": "Grandstream Firmware page (upgrade server firmware.grandstream.com)", "version": "read 2026-12-22", "url": "https://www.grandstream.com/support/firmware"},
     {
       "title": "SIP Device Provisioning Guide",
       "version": "2026-03-12",
@@ -177,6 +178,7 @@
   ],
   "client_ca": [],
   "unconfirmed": ["user_agent_form", "first_contact_switch", "notify_auth", "device_ca_missing", "redirect_partner"],
+  "firmware_hosts": ["firmware.grandstream.com"],
   "check_sync": {
     "resync": "check-sync;reboot=false",
     "reboot": "check-sync;reboot=true"

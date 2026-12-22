@@ -940,7 +940,7 @@
     "phone_device_kind": "Un téléphone de bureau a besoin d'un appareil de type téléphone de bureau, adaptateur ou SIP. Les appareils de l'appel web et des applications servent au navigateur et aux applications.",
     "phone_device_not_found": "Cet appareil n'existe pas, ou votre autorisation ne l'atteint pas.",
     "phone_device_taken": "Un autre téléphone utilise cet appareil.",
-    "phone_firmware_address": "Donnez au micrologiciel une adresse https sans identifiants, ou une adresse sur ce serveur.",
+    "phone_firmware_address": "Les téléphones chargent leur micrologiciel depuis ce serveur, ou en https depuis leur fabricant et les hôtes de micrologiciels des réglages de provisionnement. L'adresse ne doit pas contenir d'identifiants.",
     "phone_handset_department": "Un combiné a besoin d'un appareil du service de la base.",
     "phone_handset_not_found": "Ce téléphone n'a pas ce combiné.",
     "phone_invalid": "Une touche ou un réglage du téléphone ne convient pas à son modèle : {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Tous les téléphones",
     "filters_clear": "Effacer les filtres",
     "firmware": "Firmware",
+    "firmware_hosts": "Hôtes de micrologiciels",
+    "firmware_hosts_hint": "Les téléphones chargent aussi leur micrologiciel depuis ces hôtes, en https. Un nom d'hôte par ligne. Ce serveur et le fabricant du téléphone sont toujours autorisés.",
     "firmware_needed": "Ce firmware est trop ancien pour récupérer les réglages de façon sûre : mets le téléphone à jour vers {version} ou plus récent.",
     "firmware_url": "Adresse du micrologiciel",
-    "firmware_url_hint": "Une adresse https, ou une adresse sur ce serveur.",
+    "firmware_url_hint": "Sur ce serveur, ou en https chez le fabricant du téléphone ou sur un hôte de micrologiciels des réglages de provisionnement.",
     "firmware_version": "Version du micrologiciel",
     "firmware_version_hint": "Un téléphone qui l'utilise déjà ne la recharge pas.",
     "first_contact": "Premier contact",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "Le {model} n'a pas {codec}, son fichier ne le contient donc pas.",
-        "firmware_address": "L'adresse du micrologiciel {url} n'est ni en https ni sur ce serveur, le fichier du téléphone l'omet donc.",
+        "firmware_address": "L'adresse du micrologiciel {url} n'est sur aucun hôte autorisé pour les micrologiciels, le fichier du téléphone l'omet donc.",
         "no_codec": "Le {model} n'a aucun des codecs de son appareil, ses appels échouent donc. Donnez à l'appareil l'un de {codecs} dans les réglages média.",
         "no_tones": "{vendor} n'a pas de tonalités pour {country}, ce téléphone joue donc les siennes. Modifiez-le et choisissez un pays aux mêmes tonalités, par exemple l'Allemagne pour le Luxembourg.",
-        "syslog_outside": "Le serveur de journaux {host} est hors des réseaux du serveur, le fichier du téléphone l'omet donc."
+        "syslog_outside": "Le serveur de journaux {host} est hors des réseaux du serveur ou son nom est inconnu, le fichier du téléphone l'omet donc."
       }
     },
     "reports": {

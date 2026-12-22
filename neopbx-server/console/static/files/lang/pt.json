@@ -940,7 +940,7 @@
     "phone_device_kind": "Um telefone de mesa precisa de um dispositivo do tipo telefone de mesa, adaptador ou SIP. Os dispositivos do chamador web e dos apps são para o navegador e os apps.",
     "phone_device_not_found": "Este dispositivo não existe ou a sua permissão não o alcança.",
     "phone_device_taken": "Outro telefone usa este dispositivo.",
-    "phone_firmware_address": "Dê ao firmware um endereço https sem credenciais, ou um endereço neste servidor.",
+    "phone_firmware_address": "Os telefones carregam o firmware deste servidor, ou por https do seu fabricante e dos hosts de firmware das definições de aprovisionamento. O endereço não pode conter credenciais.",
     "phone_handset_department": "Um terminal precisa de um dispositivo do departamento da base.",
     "phone_handset_not_found": "Este telefone não tem esse terminal.",
     "phone_invalid": "Uma tecla ou definição do telefone não se ajusta ao modelo: {field}.",
@@ -8582,9 +8582,11 @@
     "filter_any": "Todos os telefones",
     "filters_clear": "Limpar filtros",
     "firmware": "Firmware",
+    "firmware_hosts": "Hosts de firmware",
+    "firmware_hosts_hint": "Os telefones também carregam firmware destes hosts, por https. Um nome de host por linha. Este servidor e o fabricante do telefone são sempre permitidos.",
     "firmware_needed": "Este firmware é antigo demais para obter as configurações com segurança: atualize o telefone para {version} ou posterior.",
     "firmware_url": "Endereço do firmware",
-    "firmware_url_hint": "Um endereço https, ou um neste servidor.",
+    "firmware_url_hint": "Neste servidor, ou por https no fabricante do telefone ou num host de firmware das definições de aprovisionamento.",
     "firmware_version": "Versão do firmware",
     "firmware_version_hint": "Um telefone que já a usa não a volta a carregar.",
     "first_contact": "Primeiro contacto",
@@ -10440,10 +10442,10 @@
     "provisioning": {
       "warning": {
         "codec_missing": "O {model} não tem {codec}, por isso o ficheiro omite-o.",
-        "firmware_address": "O endereço do firmware {url} não é https nem está neste servidor, por isso o ficheiro do telefone omite-o.",
+        "firmware_address": "O endereço do firmware {url} não está em nenhum host de onde os telefones possam carregar firmware, por isso o ficheiro do telefone omite-o.",
         "no_codec": "O {model} não tem nenhum dos codecs do seu dispositivo, por isso as chamadas falham. Dê ao dispositivo um de {codecs} nas definições de multimédia.",
         "no_tones": "A {vendor} não tem tons para {country}, por isso este telefone usa os seus. Edite-o e escolha um país com os mesmos tons, por exemplo a Alemanha para o Luxemburgo.",
-        "syslog_outside": "O servidor de registos {host} está fora das redes do servidor, por isso o ficheiro do telefone omite-o."
+        "syslog_outside": "O servidor de registos {host} está fora das redes do servidor ou o seu nome é desconhecido, por isso o ficheiro do telefone omite-o."
       }
     },
     "reports": {

@@ -23,11 +23,11 @@ const (
 	WarnCodecMissing = "codec_missing"
 	// WarnNoCodec: the model has none of the device's codecs.
 	WarnNoCodec = "no_codec"
-	// WarnFirmwareAddress: the firmware address is neither https nor this
-	// server's, so the file leaves it out (Settings.CheckFirmware).
+	// WarnFirmwareAddress: the firmware address is on no host phones may
+	// load firmware from (Settings.CheckFirmware), so the file leaves it out.
 	WarnFirmwareAddress = "firmware_address"
 	// WarnSyslogOutside: the log server is outside the server's networks,
-	// which the provisioning settings do not allow.
+	// which the provisioning settings do not allow, or its name is unknown.
 	WarnSyslogOutside = "syslog_outside"
 )
 
@@ -45,8 +45,8 @@ var warningTexts = map[string]warningText{
 	WarnCodecMissing: {"the %s has no codec %s", []string{"model", "codec"}},
 	WarnNoCodec: {"the %s has none of the codecs its device takes, so its calls fail; give the device one of %s in the media settings",
 		[]string{"model", "codecs"}},
-	WarnFirmwareAddress: {"the firmware address %s is neither https nor an address of this server, so the file leaves it out", []string{"url"}},
-	WarnSyslogOutside:   {"the log server %s is outside the server's networks, so the file leaves it out", []string{"host"}},
+	WarnFirmwareAddress: {"the firmware address %s is on no host phones may load firmware from, so the file leaves it out", []string{"url"}},
+	WarnSyslogOutside:   {"the log server %s is outside the server's networks or its name is unknown, so the file leaves it out", []string{"host"}},
 }
 
 // warnCode warns with a code: the sentence and values go through a
