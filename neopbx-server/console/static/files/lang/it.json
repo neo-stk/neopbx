@@ -633,7 +633,7 @@
     "language_invalid": "La console non supporta questa lingua.",
     "language_not_found": "Il server non dispone di testi in questa lingua.",
     "last_local_owner": "Un proprietario attivo deve mantenere una password qui, così qualcuno entra quando il provider o la directory non funziona.",
-    "last_owner": "Il server deve avere almeno un proprietario attivo.",
+    "last_owner": "Il server deve avere almeno un proprietario attivo che possa accedere.",
     "limit_invalid": "Un limite è un numero da 0 a 10000, una volta per reparto.",
     "link_invalid": "Questo link è sconosciuto, già usato o scaduto.",
     "link_needs_verified_addresses": "Questo provider non dice mai se un indirizzo è verificato, quindi collegare gli account tramite email non collegherebbe nessuno. Lascia l'opzione disattivata per questo provider.",

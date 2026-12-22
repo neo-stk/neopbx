@@ -633,7 +633,7 @@
     "language_invalid": "Konsollen understøtter ikke dette sprog.",
     "language_not_found": "Serveren har ingen tekster på dette sprog.",
     "last_local_owner": "Én aktiv ejer skal beholde en adgangskode her, så nogen kan komme ind, når udbyderen eller kataloget er nede.",
-    "last_owner": "Serveren skal have mindst én aktiv ejer.",
+    "last_owner": "Serveren skal have mindst én aktiv ejer, der kan logge ind.",
     "limit_invalid": "En grænse er et tal fra 0 til 10000, én gang pr. afdeling.",
     "link_invalid": "Dette link er ukendt, brugt eller udløbet.",
     "link_needs_verified_addresses": "Denne udbyder siger aldrig, om en adresse er bekræftet, så at knytte konti via e-mailadresse ville ikke knytte nogen. Lad det være slået fra for denne udbyder.",

@@ -633,7 +633,7 @@
     "language_invalid": "Das ist keine Sprache der Konsole.",
     "language_not_found": "Der Server hat keine Texte in dieser Sprache.",
     "last_local_owner": "Ein aktiver Eigentümer muss ein Passwort hier behalten, damit jemand hineinkommt, wenn der Anbieter oder das Verzeichnis ausfällt.",
-    "last_owner": "Der Server braucht mindestens einen aktiven Inhaber.",
+    "last_owner": "Der Server braucht mindestens einen aktiven Inhaber, der sich anmelden kann.",
     "limit_invalid": "Ein Limit ist eine Zahl von 0 bis 10000, je Abteilung einmal.",
     "link_invalid": "Dieser Link ist unbekannt, verwendet oder abgelaufen.",
     "link_needs_verified_addresses": "Dieser Anbieter sagt nie, ob eine Adresse bestätigt ist. Konten über die E-Mail-Adresse zu verknüpfen, würde daher niemanden verknüpfen. Lass es für diesen Anbieter aus.",

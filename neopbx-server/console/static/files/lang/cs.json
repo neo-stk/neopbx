@@ -633,7 +633,7 @@
     "language_invalid": "Konzole tento jazyk nepodporuje.",
     "language_not_found": "Server nemá žádné texty v tomto jazyce.",
     "last_local_owner": "Jeden aktivní vlastník musí mít heslo zde, aby se někdo dostal dovnitř, když poskytovatel nebo adresář nefunguje.",
-    "last_owner": "Server musí mít alespoň jednoho aktivního vlastníka.",
+    "last_owner": "Server musí mít alespoň jednoho aktivního vlastníka, který se může přihlásit.",
     "limit_invalid": "Limit je číslo od 0 do 10000, jednou pro každé oddělení.",
     "link_invalid": "Tento odkaz je neznámý, použitý nebo jeho platnost vypršela.",
     "link_needs_verified_addresses": "Tento poskytovatel nikdy neuvádí, zda je adresa ověřená, takže propojení účtů podle e-mailové adresy by nepropojilo nikoho. Pro tohoto poskytovatele to nechte vypnuté.",

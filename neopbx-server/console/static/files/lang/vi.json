@@ -633,7 +633,7 @@
     "language_invalid": "Bảng điều khiển không hỗ trợ ngôn ngữ này.",
     "language_not_found": "Máy chủ không có nội dung bằng ngôn ngữ này.",
     "last_local_owner": "Một chủ sở hữu đang hoạt động phải giữ mật khẩu tại đây, để có người vào được khi nhà cung cấp hoặc thư mục ngừng hoạt động.",
-    "last_owner": "Máy chủ cần có ít nhất một chủ sở hữu đang hoạt động.",
+    "last_owner": "Máy chủ cần có ít nhất một chủ sở hữu đang hoạt động có thể đăng nhập.",
     "limit_invalid": "Giới hạn là một số từ 0 đến 10000, mỗi phòng ban một lần.",
     "link_invalid": "Liên kết này không xác định, đã dùng hoặc đã hết hạn.",
     "link_needs_verified_addresses": "Nhà cung cấp này không bao giờ cho biết địa chỉ đã được xác minh hay chưa, nên liên kết tài khoản theo địa chỉ email sẽ không liên kết được ai. Hãy để tắt cho nhà cung cấp này.",

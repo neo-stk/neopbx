@@ -633,7 +633,7 @@
     "language_invalid": "A consola não suporta este idioma.",
     "language_not_found": "O servidor não tem textos neste idioma.",
     "last_local_owner": "Um proprietário ativo tem de manter uma palavra-passe aqui, para que alguém entre quando o fornecedor ou o diretório falhar.",
-    "last_owner": "O servidor precisa de pelo menos um proprietário ativo.",
+    "last_owner": "O servidor precisa de pelo menos um proprietário ativo que consiga entrar.",
     "limit_invalid": "Um limite é um número de 0 a 10000, uma vez por departamento.",
     "link_invalid": "Esta ligação é desconhecida, já foi usada ou expirou.",
     "link_needs_verified_addresses": "Este provedor nunca diz se um endereço foi verificado, então vincular contas por e-mail não vincularia ninguém. Deixe desativado para este provedor.",

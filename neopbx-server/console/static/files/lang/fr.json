@@ -633,7 +633,7 @@
     "language_invalid": "Cette langue n’est pas prise en charge par la console.",
     "language_not_found": "Le serveur ne dispose d’aucun texte dans cette langue.",
     "last_local_owner": "Un propriétaire actif doit garder un mot de passe ici, pour que quelqu'un puisse entrer si le fournisseur ou l'annuaire est en panne.",
-    "last_owner": "Le serveur doit avoir au moins un propriétaire actif.",
+    "last_owner": "Le serveur doit avoir au moins un propriétaire actif qui peut se connecter.",
     "limit_invalid": "Une limite est un nombre de 0 à 10000, une fois par service.",
     "link_invalid": "Ce lien est inconnu, déjà utilisé ou expiré.",
     "link_needs_verified_addresses": "Ce fournisseur n'indique jamais si une adresse est vérifiée : lier les comptes par adresse e-mail ne lierait donc personne. Laissez ce réglage désactivé pour ce fournisseur.",

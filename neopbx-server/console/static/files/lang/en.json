@@ -633,7 +633,7 @@
     "language_invalid": "This is not a language of the console.",
     "language_not_found": "The server has no texts in this language.",
     "last_local_owner": "One active owner has to keep a password here, so someone gets in when the provider or the directory is down.",
-    "last_owner": "The server needs at least one active owner.",
+    "last_owner": "The server needs at least one active owner who can sign in.",
     "limit_invalid": "A limit is a number from 0 to 10000, given once per department.",
     "link_invalid": "This link is unknown, used or expired.",
     "link_needs_verified_addresses": "This provider never says whether an address is verified, so linking accounts by email address would link nobody. Leave it off for this provider.",

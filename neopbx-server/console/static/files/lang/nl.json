@@ -633,7 +633,7 @@
     "language_invalid": "De console ondersteunt deze taal niet.",
     "language_not_found": "De server heeft geen teksten in deze taal.",
     "last_local_owner": "Eén actieve eigenaar moet hier een wachtwoord houden, zodat er iemand binnenkomt als de provider of de directory niet werkt.",
-    "last_owner": "De server moet minstens één actieve eigenaar hebben.",
+    "last_owner": "De server moet minstens één actieve eigenaar hebben die zich kan aanmelden.",
     "limit_invalid": "Een limiet is een getal van 0 tot 10000, één keer per afdeling.",
     "link_invalid": "Deze link is onbekend, gebruikt of verlopen.",
     "link_needs_verified_addresses": "Deze provider zegt nooit of een adres bevestigd is, dus accounts koppelen via e-mailadres zou niemand koppelen. Laat het uit voor deze provider.",

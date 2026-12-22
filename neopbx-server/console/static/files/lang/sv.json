@@ -633,7 +633,7 @@
     "language_invalid": "Konsolen har inte stöd för det här språket.",
     "language_not_found": "Servern har inga texter på det här språket.",
     "last_local_owner": "En aktiv ägare måste behålla ett lösenord här, så att någon kommer in när leverantören eller katalogen ligger nere.",
-    "last_owner": "Servern måste ha minst en aktiv ägare.",
+    "last_owner": "Servern måste ha minst en aktiv ägare som kan logga in.",
     "limit_invalid": "En gräns är ett tal från 0 till 10000, en gång per avdelning.",
     "link_invalid": "Den här länken är okänd, använd eller har gått ut.",
     "link_needs_verified_addresses": "Den här leverantören säger aldrig om en adress är verifierad, så att koppla konton via e-postadress skulle inte koppla någon. Låt det vara avstängt för den här leverantören.",

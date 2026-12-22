@@ -2,14 +2,15 @@
 // and the system role, with the rules that keep the server usable.
 //
 // A disabled account cannot sign in, its sessions end at once and its
-// API tokens are refused at their next use. The last active owner can be
-// neither disabled, deleted nor lose the owner role, so there is always
-// someone who can do everything.
+// API tokens are refused at their next use. The last active owner who can
+// sign in can be neither disabled, deleted nor lose the owner role, so
+// there is always someone who can do everything.
 package lifecycle
 
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
@@ -23,13 +24,39 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
-// ErrLastOwner is the error for a change that leaves no active owner.
-var ErrLastOwner = errors.New("lifecycle: the last owner must stay an active owner")
+// ErrLastOwner is the error for a change that leaves no active owner who
+// can sign in.
+var ErrLastOwner = errors.New("lifecycle: the last owner who can sign in must stay an active owner")
 
-// otherOwners counts the active owners besides the account.
+// directoryKey is identity.DirectoryKey, which this package cannot import.
+const directoryKey = "ldap.directory"
+
+// otherOwners counts the active owners besides the account who have a
+// working way to sign in: a password here, an enabled provider, or the
+// directory while it is on and has their entry. One who was put back to a
+// password and has none yet does not count, nor does a passkey alone: it
+// works only while the setting and the server's address allow it.
 func otherOwners(ctx context.Context, q store.Querier, id int64) (int, error) {
+	var raw string
+	if err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, directoryKey).Scan(&raw); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	var directory struct {
+		Enabled bool `json:"enabled"`
+	}
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &directory); err != nil {
+			return 0, err
+		}
+	}
+	ways := `(identity_source = 'local' AND password_hash <> '')
+		OR (identity_source = 'oidc' AND identity_provider_id IN (SELECT id FROM oidc_providers WHERE enabled = 1))`
+	if directory.Enabled {
+		ways += ` OR (identity_source = 'ldap' AND external_id <> '' AND directory_gone_since IS NULL)`
+	}
 	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ?`, auth.RoleOwner, id).Scan(&n)
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? AND (`+ways+`)`,
+		auth.RoleOwner, id).Scan(&n)
 	return n, err
 }
 
@@ -39,7 +66,8 @@ func isActiveOwner(ctx context.Context, q store.Querier, id int64) (bool, error)
 	return n == 1, err
 }
 
-// guardOwner refuses a change that would take the last active owner away.
+// guardOwner refuses a change that would take the last active owner who
+// can sign in away.
 func guardOwner(ctx context.Context, tx *store.Tx, id int64) error {
 	owner, err := isActiveOwner(ctx, tx, id)
 	if err != nil || !owner {

@@ -633,7 +633,7 @@
     "language_invalid": "Konsol tidak mendukung bahasa ini.",
     "language_not_found": "Server tidak memiliki teks dalam bahasa ini.",
     "last_local_owner": "Satu pemilik aktif harus tetap punya kata sandi di sini, agar ada yang bisa masuk saat penyedia atau direktori mati.",
-    "last_owner": "Server harus memiliki setidaknya satu pemilik aktif.",
+    "last_owner": "Server harus memiliki setidaknya satu pemilik aktif yang dapat masuk.",
     "limit_invalid": "Batas adalah angka dari 0 sampai 10000, sekali per departemen.",
     "link_invalid": "Tautan ini tidak dikenal, sudah dipakai, atau kedaluwarsa.",
     "link_needs_verified_addresses": "Penyedia ini tidak pernah menyebutkan apakah sebuah alamat sudah diverifikasi, jadi menautkan akun lewat alamat email tidak akan menautkan siapa pun. Biarkan nonaktif untuk penyedia ini.",

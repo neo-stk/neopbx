@@ -633,7 +633,7 @@
     "language_invalid": "Konsola nie obsługuje tego języka.",
     "language_not_found": "Na serwerze nie ma tekstów w tym języku.",
     "last_local_owner": "Jeden aktywny właściciel musi zachować hasło tutaj, aby ktoś mógł wejść, gdy dostawca lub katalog nie działa.",
-    "last_owner": "Serwer musi mieć co najmniej jednego aktywnego właściciela.",
+    "last_owner": "Serwer musi mieć co najmniej jednego aktywnego właściciela, który może się zalogować.",
     "limit_invalid": "Limit to liczba od 0 do 10000, raz na dział.",
     "link_invalid": "Ten link jest nieznany, użyty lub wygasł.",
     "link_needs_verified_addresses": "Ten dostawca nigdy nie mówi, czy adres jest zweryfikowany, więc łączenie kont przez adres e-mail nie połączyłoby nikogo. Zostaw to wyłączone dla tego dostawcy.",

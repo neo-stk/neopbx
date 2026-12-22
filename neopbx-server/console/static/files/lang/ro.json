@@ -633,7 +633,7 @@
     "language_invalid": "Consola nu acceptă această limbă.",
     "language_not_found": "Serverul nu are texte în această limbă.",
     "last_local_owner": "Un proprietar activ trebuie să păstreze o parolă aici, ca cineva să poată intra când furnizorul sau directorul nu funcționează.",
-    "last_owner": "Serverul trebuie să aibă cel puțin un proprietar activ.",
+    "last_owner": "Serverul trebuie să aibă cel puțin un proprietar activ care se poate conecta.",
     "limit_invalid": "O limită este un număr de la 0 la 10000, o dată pentru fiecare departament.",
     "link_invalid": "Acest link este necunoscut, folosit sau expirat.",
     "link_needs_verified_addresses": "Acest furnizor nu spune niciodată dacă o adresă este verificată, așa că legarea conturilor prin adresa de e-mail nu ar lega pe nimeni. Las-o oprită pentru acest furnizor.",

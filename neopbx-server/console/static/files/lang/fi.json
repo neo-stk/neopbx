@@ -633,7 +633,7 @@
     "language_invalid": "Konsoli ei tue tätä kieltä.",
     "language_not_found": "Palvelimella ei ole tekstejä tällä kielellä.",
     "last_local_owner": "Yhden aktiivisen omistajan on säilytettävä salasana täällä, jotta joku pääsee sisään, kun palveluntarjoaja tai hakemisto ei toimi.",
-    "last_owner": "Palvelimella on oltava vähintään yksi aktiivinen omistaja.",
+    "last_owner": "Palvelimella on oltava vähintään yksi aktiivinen omistaja, joka voi kirjautua sisään.",
     "limit_invalid": "Raja on luku 0–10000, kerran osastoa kohden.",
     "link_invalid": "Tämä linkki on tuntematon, käytetty tai vanhentunut.",
     "link_needs_verified_addresses": "Tämä palveluntarjoaja ei koskaan kerro, onko osoite vahvistettu, joten tilien yhdistäminen sähköpostiosoitteella ei yhdistäisi ketään. Jätä se pois päältä tälle palveluntarjoajalle.",

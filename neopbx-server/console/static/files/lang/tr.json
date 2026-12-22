@@ -633,7 +633,7 @@
     "language_invalid": "Konsol bu dili desteklemiyor.",
     "language_not_found": "Sunucuda bu dile ait metin yok.",
     "last_local_owner": "Sağlayıcı veya dizin çalışmadığında birinin girebilmesi için etkin bir sahibin burada parolası kalmalı.",
-    "last_owner": "Sunucuda en az bir etkin sahip bulunmalı.",
+    "last_owner": "Sunucuda oturum açabilen en az bir etkin sahip bulunmalı.",
     "limit_invalid": "Bir sınır 0 ile 10000 arasında bir sayıdır, her bölüm için bir kez.",
     "link_invalid": "Bu bağlantı bilinmiyor, kullanılmış ya da süresi dolmuş.",
     "link_needs_verified_addresses": "Bu sağlayıcı bir adresin doğrulanıp doğrulanmadığını hiç söylemiyor, bu yüzden hesapları e-posta adresiyle bağlamak kimseyi bağlamaz. Bu sağlayıcı için kapalı bırak.",
