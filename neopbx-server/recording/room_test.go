@@ -460,6 +460,9 @@ func TestAHoldDuringTheNoticePlaysItAgain(t *testing.T) {
 			t.Fatal("the notice does not play again")
 		}
 	}
+	if _, n := w.state(); n != 2 {
+		t.Fatal("carol is in the room while her notice plays again")
+	}
 	w.advance(5 * time.Second)
 	if _, n := w.state(); n != 3 {
 		t.Errorf("%d people in the room, want carol too", n)
@@ -657,5 +660,70 @@ func TestAMoveToAPhoneNumberStopsTheRoomsRecordingFirst(t *testing.T) {
 				t.Errorf("the notice played %d times more, want once", n-before)
 			}
 		})
+	}
+}
+
+// Someone at the door who had their notice on hold hears it again before
+// they enter, also when the room's own notice starts meanwhile.
+func TestANoticeMissedAtTheDoorIsHeardWhateverTheRoomDoes(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "bob is on hold")
+	w.c.Dial("800")
+	w.settle()
+	w.c.Hold()
+	w.settle()
+	w.c.Resume()
+	w.settle()
+	// Bob is back: the room's notice starts while carol's still plays
+	w.b.Resume()
+	w.settle()
+	w.settle()
+	for w.said("recording.notice") < 4 {
+		if _, n := w.state(); n != 2 {
+			t.Fatal("carol is in the room before she heard the whole notice")
+		}
+		next, ok := w.clk.Next()
+		if !ok {
+			t.Fatal("carol's notice does not play again")
+		}
+		w.advance(next.Sub(w.clk.Now()))
+	}
+	if _, n := w.state(); n != 2 {
+		t.Fatal("carol is in the room while her notice plays again")
+	}
+	w.advance(5 * time.Second)
+	if _, n := w.state(); n != 3 {
+		t.Errorf("%d people in the room, want carol too", n)
+	}
+	w.wantRecorded(true, "with carol")
+}
+
+// A phone may take the room off hold while the server has no connection to
+// Asterisk: whoever missed the notice hears it once the connection is back.
+func TestWhoeverComesBackFromHoldUnseenHearsTheNotice(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "bob is on hold")
+	w.ast.Disconnect()
+	w.b.Resume()
+	w.ast.Reconnect()
+	w.settle()
+	w.settle()
+	if s, _ := w.state(); s.Recording || !s.Announcing {
+		t.Fatalf("bob may be back and did not hear the notice: %+v", s)
+	}
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "after the second notice")
+	if n := w.said("recording.notice"); n != 2 {
+		t.Errorf("the notice played %d times, want 2", n)
 	}
 }

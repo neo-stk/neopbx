@@ -215,6 +215,9 @@ type confRoom struct {
 	companion      ConferenceCompanion
 	companionDue   bool
 	companionState json.RawMessage
+	// unseen: the connection to Asterisk was lost since the companion
+	// last looked (LiveRoom.Unseen).
+	unseen bool
 	// rebuilding is set from the first person a restart brings back until
 	// confRebuilt: the companion waits for its state, and whoever wants in
 	// waits for the companion.

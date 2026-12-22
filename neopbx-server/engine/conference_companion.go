@@ -94,6 +94,11 @@ func (l *LiveRoom) Prompted() bool {
 // hear nothing of it.
 func (l *LiveRoom) OnHold(c *Call) bool { return c.caller != nil && c.caller.held }
 
+// Unseen reports whether the connection to Asterisk was lost since the
+// companion last looked: a phone may have taken the room off hold
+// meanwhile, and OnHold does not know it.
+func (l *LiveRoom) Unseen() bool { return l.r.unseen }
+
 // Now returns the engine clock's time.
 func (l *LiveRoom) Now() time.Time { return l.e.now() }
 
@@ -188,6 +193,7 @@ func (e *Engine) confCompanions() {
 		}
 		r.companionDue = false
 		r.companion.Changed(e.liveRoom(r))
+		r.unseen = false
 		for _, m := range r.members {
 			if !m.call.ended && m.call.dirty {
 				m.call.save()

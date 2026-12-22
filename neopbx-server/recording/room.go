@@ -47,7 +47,8 @@ type roomRecorder struct {
 	objected map[string]bool
 	// missed are the calls of people who had the room on hold for a part
 	// of the last announcement they should have heard. again says that one
-	// of them may have come back while the server restarted.
+	// of them may have come back while the server restarted or had no
+	// connection to Asterisk.
 	missed map[string]bool
 	again  bool
 	// stopped: a moderator stopped it, so it starts again only by hand.
@@ -175,6 +176,9 @@ func (r *roomRecorder) returned(l *engine.LiveRoom) bool {
 			r.missed[id] = true
 		}
 	}
+	if l.Unseen() && len(r.missed) > 0 {
+		r.again = true
+	}
 	again := r.again
 	for _, c := range l.Calls() {
 		switch {
@@ -241,7 +245,10 @@ func (r *roomRecorder) announce(l *engine.LiveRoom) {
 	}
 	d := r.decision
 	p.level, p.objection = announceLevel(d.Announcement), ""
-	r.missed, r.again = map[string]bool{}, false
+	r.again = false
+	for _, c := range l.Calls() {
+		delete(r.missed, c.ID) // not of the people at the door
+	}
 	key := noticeKey(d.Announcement)
 	if key == "" && p.reason == ReasonOnDemand {
 		key = "recording.started"
