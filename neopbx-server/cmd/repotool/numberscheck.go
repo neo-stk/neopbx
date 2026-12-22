@@ -23,6 +23,11 @@ var phoneNumber = regexp.MustCompile(`(?:\+|%2[Bb])[1-9](?:(?: ?\(0\) ?|[ /()-])
 	`|00[1-9](?:[ /-]?[0-9])+` +
 	`|0[1-9](?:(?:\) ?|[ /-])?[0-9])+`)
 
+// withoutPlus finds a German number as some providers send it, the country
+// code without a plus, where it stands alone in a string or a SIP URI.
+// Other digits that begin with 49 are too often something else.
+var withoutPlus = regexp.MustCompile("(?:sip:|[\"'`])(49[1-9][0-9]{8,11})[\"'`@%]")
+
 // The digits that count: shorter runs are short codes, years, offsets and
 // the like, longer ones lists and counters.
 const (
@@ -137,6 +142,11 @@ func (c *numberChecker) findings(line string) []string {
 			continue
 		}
 		found = append(found, raw)
+	}
+	for _, m := range withoutPlus.FindAllStringSubmatch(line, -1) {
+		if !c.allowed(m[1]) {
+			found = append(found, m[1])
+		}
 	}
 	return found
 }
