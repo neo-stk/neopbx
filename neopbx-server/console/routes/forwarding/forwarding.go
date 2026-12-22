@@ -135,7 +135,7 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	case ok:
 		return x, true
 	case sees:
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "status.edit")
 	default:
 		fail(w, r, "", calling.ErrExtensionNotFound)
 	}
@@ -189,7 +189,7 @@ func (h *handlers) answerStatus(w http.ResponseWriter, r *http.Request, id int64
 func (h *handlers) myStatus(w http.ResponseWriter, r *http.Request) {
 	p := authn.From(r)
 	if p == nil {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "")
 		return
 	}
 	x, found, err := routeutil.OwnExtension(r, h.d.Store)
@@ -213,7 +213,7 @@ func (h *handlers) listStatuses(w http.ResponseWriter, r *http.Request) {
 	}
 	status := forwarding.Status(r.URL.Query().Get("status"))
 	if status != "" && !status.Valid() {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "status")
 		return
 	}
 	scope, err := h.directory(r)

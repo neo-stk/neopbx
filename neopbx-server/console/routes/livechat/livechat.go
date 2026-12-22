@@ -130,7 +130,7 @@ func reach(w http.ResponseWriter, r *http.Request, need string, department int64
 		return false
 	}
 	if !g.HasIn(need, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return false
 	}
 	return true
@@ -166,7 +166,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("department_id"); v != "" {
 		id, ok := routeutil.ParseID(v)
 		if !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 		f.DepartmentID = id
@@ -336,7 +336,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("chat.edit", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "chat.edit")
 		return
 	}
 	if !h.sees(w, r, x) {
@@ -380,7 +380,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if x.DepartmentID != before.DepartmentID && !authn.Grants(r).HasIn("chat.edit", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "chat.edit")
 		return
 	}
 	if !h.sees(w, r, x) {
@@ -614,12 +614,22 @@ func (h *handlers) visitors(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("widget_id"); v != "" {
 		id, ok := routeutil.ParseID(v)
 		if !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "widget_id")
 			return
 		}
 		f.WidgetID = id
 	}
-	list, total, err := widget.ListSessions(r.Context(), h.d.Store, authn.Grants(r).Scope("chat.view"), f, time.Now(), limit, offset)
+	if f.Blocked, ok = widget.ParseBlocked(r.URL.Query().Get("blocked")); !ok {
+		routeutil.BadFilter(w, r, "blocked")
+		return
+	}
+	missedOf, err := widget.ReadBlockedMissed(r.Context(), h.d.Store, h.s.Now())
+	if err != nil {
+		routeutil.Internal(w, r, "list visitors", err)
+		return
+	}
+	f.BlockedMissed = missedOf.Sessions
+	list, total, missed, err := widget.ListSessions(r.Context(), h.d.Store, authn.Grants(r).Scope("chat.view"), f, time.Now(), limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "list visitors", err)
 		return
@@ -633,7 +643,7 @@ func (h *handlers) visitors(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, v)
 	}
-	kit.OK(w, r, kit.Page[Visitor]{Items: items, Total: total, Limit: limit, Offset: offset})
+	kit.OK(w, r, routeutil.BlockedPage[Visitor]{Items: items, Total: total, Limit: limit, Offset: offset, BlockedMissed: missed})
 }
 
 func (h *handlers) endVisitor(w http.ResponseWriter, r *http.Request) {
@@ -826,7 +836,7 @@ func (h *handlers) listBlocks(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("department_id"); v != "" {
 		id, ok := routeutil.ParseID(v)
 		if !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 		f.DepartmentID = id

@@ -50,6 +50,10 @@ export class ChatState {
 	total = $state(0);
 	show = $state<Show>('');
 	search = $state('');
+	/** Among the closed ones, only the missed live chats of blocked addresses (#1069) */
+	blockedOnly = $state(false);
+	/** How many of those there are */
+	blockedMissed = $state(0);
 	listLoading = $state(true);
 	listError = $state<string | null>(null);
 
@@ -75,10 +79,16 @@ export class ChatState {
 	async loadList(fallback: string): Promise<void> {
 		const gen = ++this.listGen;
 		try {
-			const page = await listConversations({ show: this.show, search: this.search || undefined, limit: 200 });
+			const page = await listConversations({
+				show: this.show,
+				search: this.search || undefined,
+				blocked: this.show !== 'closed' ? undefined : this.blockedOnly ? 'only' : 'hidden',
+				limit: 200
+			});
 			if (gen !== this.listGen) return;
 			this.conversations = page.items;
 			this.total = page.total;
+			this.blockedMissed = page.blocked_missed ?? 0;
 			this.listError = null;
 		} catch (err) {
 			if (gen !== this.listGen) return;
@@ -250,7 +260,7 @@ export class ChatState {
 			case 'mine':
 				return c.kind === 'external' && c.state !== 'closed' && c.assignee?.id === this.o.me();
 			case 'closed':
-				return c.kind === 'external' && c.state === 'closed';
+				return !this.blockedOnly && c.kind === 'external' && c.state === 'closed';
 		}
 		return c.kind !== 'external' || c.state !== 'closed';
 	}

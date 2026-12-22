@@ -531,7 +531,8 @@
     "feature_code_not_found": "Acest cod de apelare nu există.",
     "feature_code_taken": "Altă funcție folosește deja acest cod de apelare.",
     "field_required": "Lipsește un câmp obligatoriu.",
-    "filter_invalid": "Un filtru nu poate fi citit. Folosește formatul RFC 3339 pentru date și ore.",
+    "filter_invalid_named": "Filtrul {filter} are o valoare pe care această listă nu o acceptă. Schimb-o sau renunță la filtru.",
+    "filter_invalid_time": "Filtrul {filter} are nevoie de dată și oră conform RFC 3339, de exemplu 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Folosește cel mult {max} caractere pentru subsol, fără rânduri noi.",
     "formats_invalid": "Alege formatele din listă.",
     "forward_exception_not_found": "Această excepție nu există.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Contul tău nu are un al doilea factor de autentificare.",
     "no_token": "Cererea a fost trimisă fără un token API.",
     "not_allowed_here": "Îți lipsește permisiunea pentru asta în departamentul înregistrării. Roagă un administrator să ți-o dea acolo.",
+    "not_allowed_here_named": "Îți lipsește permisiunea {permission} în departamentul acestei înregistrări. Cere unui administrator să ți-o dea acolo.",
+    "not_allowed_server_named": "Aceasta ține de întregul server și necesită permisiunea {permission} pentru toate departamentele. Cere-i unui administrator al serverului.",
     "not_directory_account": "Acest cont nu se conectează prin director.",
     "not_emergency_number": "Acesta nu este un număr de urgență al țării serverului.",
     "not_found": "Această adresă nu există.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Apelant necunoscut",
     "answered_at": "Preluat",
+    "bridge_refused_hint": "La punte, adaugă numărul la „{field}” și verifică departamentele.",
     "call_id": "ID-ul apelului",
     "caller_id_presented": "Număr trimis",
     "caller_id_received": "Număr primit",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Orice rezultat",
     "outcome_barred": "Restricționat",
     "outcome_blocked": "Blocat",
+    "outcome_bridge_refused": "Nu este accesibil prin punte",
     "outcome_busy": "Ocupat",
     "outcome_cancelled": "Anulat",
     "outcome_cannot_hide": "Numărul nu a putut fi ascuns",
@@ -3458,6 +3463,7 @@
     "attach": "Atașează fișiere",
     "attached_files": "Fișiere atașate",
     "back_to_list": "Înapoi la conversații",
+    "blocked_missed_back": "Arată celelalte chaturi închise",
     "browser_notifications": "Arată notificări cât timp fila este în fundal",
     "cancel_edit": "Oprește editarea",
     "cancel_reply": "Anulează răspunsul",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Toate dispozitivele offline: {names}.",
     "att_people_title_one": "{count} persoană nu poate fi contactată",
     "att_people_title_other": "{count} persoane nu pot fi contactate",
+    "att_phone_refused_action": "Deschide telefonul",
+    "att_phone_refused_action_all": "Deschide telefoanele",
+    "att_phone_refused_detail": "S-a identificat altfel decât la ultima preluare, de exemplu după o actualizare de firmware. Deschide-i fereastra ca să-l lași să intre.",
+    "att_phone_refused_detail_names": "S-au identificat altfel decât la ultima preluare, de exemplu după o actualizare de firmware. Deschide fereastra fiecăruia: {names}",
+    "att_phone_refused_title_count": "Telefoane de birou fără setări noi: {count}",
+    "att_phone_refused_title_named": "{name}: telefonul de birou nu primește setări noi",
     "att_plain_http_action": "Deschide setările HTTPS",
     "att_plain_http_detail": "Cu HTTPS pornit, portul {port} răspunde în continuare HTTP simplu în rețea, deci o conectare prin el nu este criptată. NEOPBX_PLAIN_HOST=127.0.0.1 în fișierul de setări îl păstrează pe această mașină.",
     "att_plain_http_title": "Consola răspunde și fără TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} cont",
     "accounts_other": "Conturi: {count}",
+    "accounts_stopping_failed": "Conturile care s-ar opri nu au putut fi numărate.",
+    "accounts_stopping_one": "Salvarea oprește imediat {count} cont, până când persoana se autentifică din nou la furnizor.",
+    "accounts_stopping_other": "Salvarea oprește imediat conturi ({count}), până când persoanele se autentifică din nou la furnizor.",
     "actions_for": "Acțiuni pentru {name}",
     "add": "Adaugă furnizorul",
     "add_provider": "Adaugă furnizor",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Blochezi vizitatorii în așteptare ai {widget}?",
     "block_week": "O săptămână",
     "blocked_done": "{address} este blocată până la {until}.",
+    "blocked_missed": "Chaturi ratate de la adrese blocate",
+    "blocked_missed_back": "Arată ceilalți vizitatori",
     "blocks_count_one": "{count} adresă blocată",
     "blocks_count_other": "{count} adrese blocate",
     "blocks_empty": "Nicio adresă blocată în departamentele tale.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Păstrat sigilat și nu mai este afișat. Lasă gol ca să păstrezi cel salvat.",
     "save": "Salvează",
     "saved_done": "Telefonul {mac} a fost salvat.",
+    "scan_camera": "Scanează cu camera",
+    "scan_hint": "Ține codul de bare cu adresa MAC în fața camerei.",
+    "scan_several": "Se văd mai multe adrese MAC. Arată doar eticheta acestui telefon.",
+    "scan_view": "Imaginea camerei",
     "search": "Caută telefoane",
     "section_address": "Adresă",
     "section_device": "Dispozitiv",
@@ -8504,6 +8525,8 @@
     "tabs": "Vizualizări ale telefoanelor de birou",
     "time_zone": "Fus orar",
     "tls_min": "Versiunea TLS minimă",
+    "tones": "Tonuri",
+    "tones_default": "Țara serverului",
     "transport": "Transport",
     "transport_hint": "Pentru telefoanele noi. Fiecare telefon urmează dispozitivul său, iar sunetul criptat se setează în fila Media.",
     "transport_tcp": "TCP",
@@ -10131,6 +10154,13 @@
     },
     "pbx": {
       "nat_media_warning": "Apelurile din afara rețelelor tale locale pot anunța în continuare o adresă audio privată."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} nu are {codec}, așa că fișierul său îl omite.",
+        "no_codec": "{model} nu are niciunul dintre codecurile dispozitivului său, așa că apelurile eșuează. Dă-i dispozitivului unul dintre {codecs} în setările media.",
+        "no_tones": "{vendor} nu are tonuri pentru {country}, așa că telefonul le redă pe ale sale. Editează-l și alege o țară cu aceleași tonuri, de exemplu Germania pentru Luxemburg."
+      }
     },
     "reports": {
       "col": {

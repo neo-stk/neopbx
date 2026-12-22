@@ -531,7 +531,8 @@
     "feature_code_not_found": "Tätä valintakoodia ei ole.",
     "feature_code_taken": "Toinen toiminto käyttää jo tätä valintakoodia.",
     "field_required": "Pakollinen kenttä puuttuu.",
-    "filter_invalid": "Suodatinta ei voitu lukea. Anna päivämäärät ja kellonajat RFC 3339 -muodossa.",
+    "filter_invalid_named": "Suodattimella {filter} on arvo, jota tämä luettelo ei tunne. Muuta sitä tai jätä suodatin pois.",
+    "filter_invalid_time": "Suodatin {filter} tarvitsee päivän ja ajan RFC 3339 -muodossa, esimerkiksi 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Käytä alatunnisteessa enintään {max} merkkiä, ilman rivinvaihtoja.",
     "formats_invalid": "Valitse muodot luettelosta.",
     "forward_exception_not_found": "Tätä poikkeusta ei ole.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Tililläsi ei ole toista tunnistustapaa.",
     "no_token": "Pyynnössä ei käytetty API-tunnusta.",
     "not_allowed_here": "Sinulta puuttuu siihen oikeus tämän tietueen osastossa. Pyydä ylläpitäjää antamaan se sinulle sinne.",
+    "not_allowed_here_named": "Sinulta puuttuu oikeus {permission} tämän tietueen osastolla. Pyydä ylläpitäjää antamaan se sinulle siellä.",
+    "not_allowed_server_named": "Tämä koskee koko palvelinta ja vaatii oikeuden {permission} kaikille osastoille. Kysy palvelimen ylläpitäjältä.",
     "not_directory_account": "Tämä tili ei kirjaudu hakemiston kautta.",
     "not_emergency_number": "Tämä ei ole palvelimen maan hätänumero.",
     "not_found": "Tätä osoitetta ei ole.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Tuntematon soittaja",
     "answered_at": "Vastattu",
+    "bridge_refused_hint": "Lisää numero sillan kohtaan \"{field}\" ja tarkista osastot.",
     "call_id": "Puhelun tunnus",
     "caller_id_presented": "Lähetetty numero",
     "caller_id_received": "Vastaanotettu numero",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Mikä tahansa lopputulos",
     "outcome_barred": "Estetty käyttöoikeudella",
     "outcome_blocked": "Estetty",
+    "outcome_bridge_refused": "Silta ei tavoita sitä",
     "outcome_busy": "Varattu",
     "outcome_cancelled": "Peruttu",
     "outcome_cannot_hide": "Numeroa ei voitu piilottaa",
@@ -3458,6 +3463,7 @@
     "attach": "Liitä tiedostoja",
     "attached_files": "Liitetiedostot",
     "back_to_list": "Takaisin keskusteluihin",
+    "blocked_missed_back": "Näytä muut suljetut keskustelut",
     "browser_notifications": "Näytä ilmoitukset, kun välilehti on taustalla",
     "cancel_edit": "Lopeta muokkaus",
     "cancel_reply": "Lopeta vastaaminen",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Kaikki laitteet offline-tilassa: {names}.",
     "att_people_title_one": "{count} henkilöä ei tavoiteta",
     "att_people_title_other": "{count} henkilöä ei tavoiteta",
+    "att_phone_refused_action": "Avaa puhelin",
+    "att_phone_refused_action_all": "Avaa puhelimet",
+    "att_phone_refused_detail": "Se tunnisti itsensä eri tavalla kuin edellisellä haulla, esimerkiksi laiteohjelmiston päivityksen jälkeen. Päästä se sisään avaamalla sen ikkuna.",
+    "att_phone_refused_detail_names": "Ne tunnistivat itsensä eri tavalla kuin edellisellä haulla, esimerkiksi laiteohjelmiston päivityksen jälkeen. Avaa kunkin ikkuna: {names}",
+    "att_phone_refused_title_count": "{count} pöytäpuhelinta ei saa uusia asetuksia",
+    "att_phone_refused_title_named": "{name}: pöytäpuhelin ei saa uusia asetuksia",
     "att_plain_http_action": "Avaa HTTPS-asetukset",
     "att_plain_http_detail": "HTTPS:n ollessa päällä portti {port} vastaa yhä tavallisella HTTP:llä verkossa, joten kirjautuminen sen kautta ei ole salattu. NEOPBX_PLAIN_HOST=127.0.0.1 asetustiedostossa pitää sen tällä koneella.",
     "att_plain_http_title": "Konsoli vastaa myös ilman TLS:ää",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} tili",
     "accounts_other": "{count} tiliä",
+    "accounts_stopping_failed": "Pysähtyviä tilejä ei voitu laskea.",
+    "accounts_stopping_one": "Tallennus pysäyttää heti {count} tilin, kunnes sen käyttäjä kirjautuu taas palveluntarjoajalla.",
+    "accounts_stopping_other": "Tallennus pysäyttää heti {count} tiliä, kunnes niiden käyttäjät kirjautuvat taas palveluntarjoajalla.",
     "actions_for": "Toiminnot: {name}",
     "add": "Lisää palveluntarjoaja",
     "add_provider": "Lisää palveluntarjoaja",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Estetäänkö widgetin {widget} odottavat kävijät?",
     "block_week": "Viikoksi",
     "blocked_done": "{address} on estetty {until} asti.",
+    "blocked_missed": "Vastaamattomat keskustelut estetyistä osoitteista",
+    "blocked_missed_back": "Näytä muut kävijät",
     "blocks_count_one": "{count} estetty osoite",
     "blocks_count_other": "{count} estettyä osoitetta",
     "blocks_empty": "Osastoissasi ei ole estettyjä osoitteita.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Säilytetään sinetöitynä eikä näytetä enää. Jätä tyhjäksi, niin tallennettu säilyy.",
     "save": "Tallenna",
     "saved_done": "Puhelin {mac} on tallennettu.",
+    "scan_camera": "Lue kameralla",
+    "scan_hint": "Pidä MAC-osoitteen viivakoodia kameran edessä.",
+    "scan_several": "Kuvassa on useampi MAC-osoite. Näytä vain tämän puhelimen tarra.",
+    "scan_view": "Kameran kuva",
     "search": "Hae puhelimia",
     "section_address": "Osoite",
     "section_device": "Laite",
@@ -8504,6 +8525,8 @@
     "tabs": "Pöytäpuhelinten näkymät",
     "time_zone": "Aikavyöhyke",
     "tls_min": "Alin TLS-versio",
+    "tones": "Äänet",
+    "tones_default": "Palvelimen maa",
     "transport": "Siirto",
     "transport_hint": "Uusille puhelimille. Jokainen puhelin noudattaa laitettaan, ja salattu ääni asetetaan Media-välilehdellä.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "Paikallisverkkojesi ulkopuoliset puhelut voivat yhä ilmoittaa yksityisen ääniliikenteen osoitteen."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "Mallissa {model} ei ole koodekkia {codec}, joten se puuttuu tiedostosta.",
+        "no_codec": "Mallissa {model} ei ole yhtään laitteensa koodekkia, joten puhelut epäonnistuvat. Anna laitteelle media-asetuksissa jokin näistä: {codecs}.",
+        "no_tones": "{vendor} ei tarjoa ääniä maalle {country}, joten puhelin käyttää omiaan. Muokkaa sitä ja valitse maa, jossa on samat äänet, esimerkiksi Saksa Luxemburgille."
+      }
     },
     "reports": {
       "col": {

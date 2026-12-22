@@ -531,7 +531,8 @@
     "feature_code_not_found": "此撥號代碼不存在。",
     "feature_code_taken": "其他功能已在使用此撥號代碼。",
     "field_required": "缺少必填欄位。",
-    "filter_invalid": "有一個篩選條件無法讀取。請使用 RFC 3339 格式指定日期和時間。",
+    "filter_invalid_named": "篩選條件 {filter} 的值不被此清單接受。請變更或移除它。",
+    "filter_invalid_time": "篩選條件 {filter} 需要 RFC 3339 格式的日期和時間，例如 2026-12-21T09:30:00Z。",
     "footer_text_invalid": "頁尾最多 {max} 個字元，不能換行。",
     "formats_invalid": "請從清單中選擇格式。",
     "forward_exception_not_found": "此例外不存在。",
@@ -763,6 +764,8 @@
     "no_second_factor": "您的帳號尚未設定第二重驗證。",
     "no_token": "此要求未使用 API 權杖。",
     "not_allowed_here": "你在這筆記錄的部門中沒有執行此操作的權限。請管理員在該部門授予你權限。",
+    "not_allowed_here_named": "您在此記錄所屬部門缺少權限 {permission}。請管理員在該部門授予您。",
+    "not_allowed_server_named": "這屬於整個伺服器，需要對所有部門的權限 {permission}。請聯絡伺服器管理員。",
     "not_directory_account": "此帳戶不透過目錄登入。",
     "not_emergency_number": "這不是伺服器所在國家的緊急號碼。",
     "not_found": "此位址不存在。",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "未知來電者",
     "answered_at": "已接聽",
+    "bridge_refused_hint": "在橋接的「{field}」中加入該號碼，並檢查部門。",
     "call_id": "通話 ID",
     "caller_id_presented": "送出的號碼",
     "caller_id_received": "收到的號碼",
@@ -3260,6 +3264,7 @@
     "outcome_any": "任何結果",
     "outcome_barred": "受限",
     "outcome_blocked": "已封鎖",
+    "outcome_bridge_refused": "橋接無法到達",
     "outcome_busy": "忙線",
     "outcome_cancelled": "已取消",
     "outcome_cannot_hide": "無法隱藏號碼",
@@ -3458,6 +3463,7 @@
     "attach": "附加檔案",
     "attached_files": "附加檔案",
     "back_to_list": "返回對話清單",
+    "blocked_missed_back": "顯示其他已關閉的聊天",
     "browser_notifications": "分頁在背景時顯示通知",
     "cancel_edit": "取消編輯",
     "cancel_reply": "取消回覆",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "所有裝置皆離線：{names}。",
     "att_people_title_one": "{count} 位人員無法接通",
     "att_people_title_other": "{count} 位人員無法接通",
+    "att_phone_refused_action": "開啟電話",
+    "att_phone_refused_action_all": "開啟電話清單",
+    "att_phone_refused_detail": "它的身分標識與上次取得時不同，例如在韌體更新之後。開啟它的視窗以放行。",
+    "att_phone_refused_detail_names": "它們的身分標識與上次取得時不同，例如在韌體更新之後。請逐一開啟視窗：{names}",
+    "att_phone_refused_title_count": "{count} 部桌上電話收不到新設定",
+    "att_phone_refused_title_named": "{name}：桌上電話收不到新設定",
     "att_plain_http_action": "開啟 HTTPS 設定",
     "att_plain_http_detail": "開啟 HTTPS 後，連接埠 {port} 仍在網路上以一般 HTTP 回應，從那裡登入不會加密。在設定檔中寫入 NEOPBX_PLAIN_HOST=127.0.0.1 可讓它只在本機回應。",
     "att_plain_http_title": "主控台也在不經 TLS 地回應",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} 個帳戶",
     "accounts_other": "{count} 個帳戶",
+    "accounts_stopping_failed": "無法統計將停用的帳戶。",
+    "accounts_stopping_one": "儲存後 {count} 個帳戶會立即停用，直到本人在提供者重新登入。",
+    "accounts_stopping_other": "儲存後 {count} 個帳戶會立即停用，直到本人在提供者重新登入。",
     "actions_for": "{name} 的動作",
     "add": "新增提供者",
     "add_provider": "新增提供者",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "要封鎖 {widget} 等候中的訪客嗎?",
     "block_week": "一週",
     "blocked_done": "{address} 已封鎖至 {until}。",
+    "blocked_missed": "來自已封鎖位址的未接聊天",
+    "blocked_missed_back": "顯示其他訪客",
     "blocks_count_one": "{count} 個已封鎖位址",
     "blocks_count_other": "{count} 個已封鎖位址",
     "blocks_empty": "你的部門中沒有已封鎖位址。",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "加密儲存，不會再次顯示。留空則保留已儲存的值。",
     "save": "儲存",
     "saved_done": "話機 {mac} 已儲存。",
+    "scan_camera": "用相機掃描",
+    "scan_hint": "將帶有 MAC 位址的條碼對準相機。",
+    "scan_several": "畫面中有多個 MAC 位址。請只對準這部電話的標籤。",
+    "scan_view": "相機畫面",
     "search": "搜尋電話",
     "section_address": "地址",
     "section_device": "裝置",
@@ -8504,6 +8525,8 @@
     "tabs": "桌面話機檢視",
     "time_zone": "時區",
     "tls_min": "最低 TLS 版本",
+    "tones": "提示音",
+    "tones_default": "伺服器所在國家",
     "transport": "傳輸",
     "transport_hint": "用於新電話。每支電話都依循其裝置，加密音訊在「媒體」分頁中設定。",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "與你的區域網路之外通話時，仍可能宣告私人音訊位址。"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} 不支援 {codec}，因此其檔案中不包含它。",
+        "no_codec": "{model} 不支援其裝置的任何編解碼器，因此通話會失敗。請在媒體設定中為裝置加入 {codecs} 之一。",
+        "no_tones": "{vendor} 沒有 {country} 的提示音，因此此電話播放自帶的提示音。請編輯電話並選擇提示音相同的國家，例如盧森堡可選德國。"
+      }
     },
     "reports": {
       "col": {

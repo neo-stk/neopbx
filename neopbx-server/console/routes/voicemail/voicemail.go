@@ -107,7 +107,7 @@ func (h *handlers) publicURL(ctx context.Context) string {
 	if err != nil {
 		return ""
 	}
-	return set.PublicURL
+	return h.d.ConsoleURL(set.PublicURL, "")
 }
 
 func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
@@ -212,7 +212,7 @@ func (h *handlers) reachableBox(w http.ResponseWriter, r *http.Request, id int64
 		fail(w, r, "", vm.ErrBoxNotFound)
 		return b, false
 	case got < need:
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, PermEdit)
 		return b, false
 	}
 	return b, true
@@ -241,7 +241,7 @@ func (h *handlers) message(w http.ResponseWriter, r *http.Request, need int) (vm
 		fail(w, r, "", vm.ErrMessageNotFound)
 		return m, b, false
 	case got < need:
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, PermEdit)
 		return m, b, false
 	}
 	return m, b, true
@@ -380,12 +380,12 @@ func (h *handlers) listBoxes(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := vm.BoxFilter{Kind: q.Get("kind"), Search: q.Get("search")}
 	if f.Kind != "" && f.Kind != vm.BoxExtension && f.Kind != vm.BoxShared {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "kind")
 		return
 	}
 	if v := q.Get("department_id"); v != "" {
 		if f.DepartmentID, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 	}
@@ -421,7 +421,7 @@ func (h *handlers) createBox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn(PermEdit, dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, PermEdit)
 		return
 	}
 	set, err := vm.LoadSettings(ctx, h.d.Store)
@@ -532,7 +532,7 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, edit := h.reach(r, b); in.adminOnly() && !edit {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, PermEdit)
 		return
 	}
 	if !routeutil.Unchanged(w, r, b.UpdatedAt) {
@@ -613,7 +613,7 @@ func (h *handlers) deleteBox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, edit := h.reach(r, b); !edit {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, PermEdit)
 		return
 	}
 	var files []string
@@ -684,7 +684,7 @@ func (h *handlers) listMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	f := vm.MessageFilter{Heard: r.URL.Query().Get("heard")}
 	if f.Heard != "" && f.Heard != "new" && f.Heard != "heard" {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "heard")
 		return
 	}
 	list, total, err := vm.ListMessages(r.Context(), h.d.Store, b.ID, f, limit, offset)
@@ -769,7 +769,7 @@ func (h *handlers) deleteMessage(w http.ResponseWriter, r *http.Request) {
 // voicemail.view lets people listen, not take messages from their owner.
 func (h *handlers) mayRemove(w http.ResponseWriter, r *http.Request, b vm.Box) bool {
 	if got, edit := h.reach(r, b); got == reachListen && !edit && !h.member(r, b) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, PermEdit)
 		return false
 	}
 	return true

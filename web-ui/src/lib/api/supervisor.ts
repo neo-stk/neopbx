@@ -337,12 +337,14 @@ export const SwitchboardExtension = v.object({
 });
 export type SwitchboardExtension = v.InferOutput<typeof SwitchboardExtension>;
 
+const SwitchboardQueueRef = v.object({ id: v.string(), number: v.string(), name: v.string() });
+
 export const SwitchboardWaiting = v.object({
 	call_id: v.string(),
 	kind: v.picklist(['ringing', 'queue']),
 	from: SwitchboardParty,
 	to: SwitchboardParty,
-	queue: v.nullable(v.object({ id: v.string(), number: v.string(), name: v.string() })),
+	queue: v.nullable(SwitchboardQueueRef),
 	department_id: v.string(),
 	since: v.string(),
 	may_divert: v.boolean()
@@ -502,19 +504,27 @@ export const SupervisorLiveAgent = v.object({
 });
 export type SupervisorLiveAgent = v.InferOutput<typeof SupervisorLiveAgent>;
 
-/**
- * A caller waiting in a queue, with the queue monitor's marks. position is
- * null for an entry the board added from a live event before the next
- * snapshot.
- */
+/** A caller waiting in a queue, with the queue monitor's marks */
 export const SupervisorLiveWaiting = v.object({
 	...SwitchboardWaiting.entries,
-	position: v.nullable(v.number()),
+	kind: v.literal('queue'),
+	queue: SwitchboardQueueRef,
+	position: v.number(),
 	priority: v.boolean(),
 	sla_breached: v.boolean(),
 	callback: v.boolean()
 });
-export type SupervisorLiveWaiting = v.InferOutput<typeof SupervisorLiveWaiting>;
+/**
+ * The same on the page's board: an entry it added from a live event before
+ * the next snapshot has no position yet, and may lack its queue.
+ */
+export type SupervisorLiveWaiting = Omit<
+	v.InferOutput<typeof SupervisorLiveWaiting>,
+	'queue' | 'position'
+> & {
+	queue: v.InferOutput<typeof SwitchboardQueueRef> | null;
+	position: number | null;
+};
 
 export const SupervisorLiveParkSlot = v.object({
 	id: v.string(),
@@ -564,7 +574,9 @@ export const SupervisorLiveBoard = v.object({
 	sessions: v.array(MonitorSession),
 	at: v.string()
 });
-export type SupervisorLiveBoard = v.InferOutput<typeof SupervisorLiveBoard>;
+export type SupervisorLiveBoard = Omit<v.InferOutput<typeof SupervisorLiveBoard>, 'waiting'> & {
+	waiting: SupervisorLiveWaiting[];
+};
 
 export function getSupervisorLiveBoard(signal?: AbortSignal): Promise<SupervisorLiveBoard> {
 	return api(wrapped(SupervisorLiveBoard), '/api/supervisor/live', { signal });

@@ -149,7 +149,7 @@ type Me struct {
 func (h *handlers) state(r *http.Request, m *meetings.Meeting, p *meetings.Participant) State {
 	st := State{Title: m.Title, Kind: m.Kind, Profile: m.Profile, Lobby: m.Lobby, Locked: m.Locked, Live: m.Live(), Rights: m.Rights}
 	if p.State == meetings.StateAdmitted {
-		st.Number, st.URL = m.Number, h.base(r)+"/meet/"+m.Link
+		st.Number, st.URL = m.Number, h.d.ConsoleURL(h.base(r), "/meet/"+m.Link)
 		list, err := meetings.Recordings(r.Context(), h.d.Store, m.RowID())
 		if err == nil && len(list) > 0 && (list[0].State == meetings.RecordingStarting || list[0].State == meetings.RecordingRecording) {
 			st.Recording = true

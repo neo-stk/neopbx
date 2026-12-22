@@ -531,7 +531,8 @@
     "feature_code_not_found": "رمز الاتصال هذا غير موجود.",
     "feature_code_taken": "تستخدم ميزة أخرى رمز الاتصال هذا بالفعل.",
     "field_required": "حقل مطلوب مفقود.",
-    "filter_invalid": "تعذّرت قراءة أحد عوامل التصفية. استخدم تنسيق RFC 3339 للتواريخ والأوقات.",
+    "filter_invalid_named": "عامل التصفية {filter} يحمل قيمة لا تقبلها هذه القائمة. غيّرها أو احذف العامل.",
+    "filter_invalid_time": "عامل التصفية {filter} يحتاج إلى تاريخ ووقت بتنسيق RFC 3339، مثل 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "استخدم {max} حرفًا كحد أقصى للتذييل، دون فواصل أسطر.",
     "formats_invalid": "اختر التنسيقات من القائمة.",
     "forward_exception_not_found": "هذا الاستثناء غير موجود.",
@@ -763,6 +764,8 @@
     "no_second_factor": "لا يوجد عامل مصادقة ثانٍ في حسابك.",
     "no_token": "أُرسل الطلب من دون رمز API.",
     "not_allowed_here": "ليست لديك الصلاحية اللازمة لذلك في قسم هذا السجل. اطلب من مسؤول منحك إياها هناك.",
+    "not_allowed_here_named": "تنقصك الصلاحية {permission} في قسم هذا السجل. اطلب من مسؤول منحك إياها هناك.",
+    "not_allowed_server_named": "هذا يخص الخادم كله ويتطلب الصلاحية {permission} لكل الأقسام. اطلب ذلك من مسؤول الخادم.",
     "not_directory_account": "لا يسجّل هذا الحساب الدخول عبر الدليل.",
     "not_emergency_number": "هذا ليس رقم طوارئ في دولة الخادم.",
     "not_found": "هذا العنوان غير موجود.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "متصل غير معروف",
     "answered_at": "تم الرد",
+    "bridge_refused_hint": "أضف الرقم في الجسر تحت \"{field}\" وتحقق من الأقسام.",
     "call_id": "معرّف المكالمة",
     "caller_id_presented": "الرقم المرسل",
     "caller_id_received": "الرقم المستلم",
@@ -3260,6 +3264,7 @@
     "outcome_any": "أي نتيجة",
     "outcome_barred": "ممنوعة",
     "outcome_blocked": "محظورة",
+    "outcome_bridge_refused": "لا يصل إليه الجسر",
     "outcome_busy": "مشغول",
     "outcome_cancelled": "أُلغيت",
     "outcome_cannot_hide": "تعذر إخفاء الرقم",
@@ -3458,6 +3463,7 @@
     "attach": "إرفاق ملفات",
     "attached_files": "الملفات المرفقة",
     "back_to_list": "العودة إلى المحادثات",
+    "blocked_missed_back": "عرض الدردشات المغلقة الأخرى",
     "browser_notifications": "إظهار الإشعارات بينما تكون علامة التبويب في الخلفية",
     "cancel_edit": "إلغاء التعديل",
     "cancel_reply": "إلغاء الرد",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "جميع الأجهزة غير متصلة: {names}.",
     "att_people_title_one": "لا يمكن الوصول إلى {count} شخص",
     "att_people_title_other": "لا يمكن الوصول إلى {count} أشخاص",
+    "att_phone_refused_action": "فتح الهاتف",
+    "att_phone_refused_action_all": "فتح الهواتف",
+    "att_phone_refused_detail": "عرّف نفسه بشكل مختلف عن آخر جلب، مثلًا بعد تحديث البرنامج الثابت. افتح نافذته للسماح له.",
+    "att_phone_refused_detail_names": "عرّفت نفسها بشكل مختلف عن آخر جلب، مثلًا بعد تحديث البرنامج الثابت. افتح نافذة كل منها للسماح له: {names}",
+    "att_phone_refused_title_count": "هواتف مكتب لا تتلقى إعدادات جديدة: {count}",
+    "att_phone_refused_title_named": "{name}: هاتف المكتب لا يتلقى إعدادات جديدة",
     "att_plain_http_action": "فتح إعدادات HTTPS",
     "att_plain_http_detail": "مع تشغيل HTTPS ما زال المنفذ {port} يجيب بـ HTTP العادي على الشبكة، لذا لا يُشفَّر تسجيل الدخول عبره. يبقيه NEOPBX_PLAIN_HOST=127.0.0.1 في ملف الإعدادات على هذا الجهاز.",
     "att_plain_http_title": "لوحة التحكم تجيب أيضًا دون TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "حساب واحد",
     "accounts_other": "الحسابات: {count}",
+    "accounts_stopping_failed": "تعذر عدّ الحسابات التي ستتوقف.",
+    "accounts_stopping_one": "يوقف الحفظ {count} حسابًا فورًا إلى أن يسجل صاحبه الدخول لدى المزود مجددًا.",
+    "accounts_stopping_other": "يوقف الحفظ {count} من الحسابات فورًا إلى أن يسجل أصحابها الدخول لدى المزود مجددًا.",
     "actions_for": "إجراءات {name}",
     "add": "إضافة المزوّد",
     "add_provider": "إضافة مزوّد",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "حظر الزوار المنتظرين في {widget}؟",
     "block_week": "لأسبوع",
     "blocked_done": "{address} محظور حتى {until}.",
+    "blocked_missed": "دردشات فائتة من عناوين محظورة",
+    "blocked_missed_back": "عرض الزوار الآخرين",
     "blocks_count_one": "{count} عنوان محظور",
     "blocks_count_other": "{count} عناوين محظورة",
     "blocks_empty": "لا توجد عناوين محظورة في أقسامك.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "يُحفظ مختومًا ولا يُعرض مرة أخرى. اتركه فارغًا للإبقاء على المحفوظ.",
     "save": "حفظ",
     "saved_done": "حُفظ الهاتف {mac}.",
+    "scan_camera": "المسح بالكاميرا",
+    "scan_hint": "ضع الرمز الشريطي الذي يحمل عنوان MAC أمام الكاميرا.",
+    "scan_several": "يظهر أكثر من عنوان MAC واحد. اعرض ملصق هذا الهاتف فقط.",
+    "scan_view": "صورة الكاميرا",
     "search": "ابحث في الهواتف",
     "section_address": "العنوان",
     "section_device": "الجهاز",
@@ -8504,6 +8525,8 @@
     "tabs": "طرق عرض الهواتف المكتبية",
     "time_zone": "المنطقة الزمنية",
     "tls_min": "أدنى إصدار TLS",
+    "tones": "النغمات",
+    "tones_default": "بلد الخادم",
     "transport": "النقل",
     "transport_hint": "للهواتف الجديدة. يتبع كل هاتف جهازه، ويُضبط الصوت المشفّر في تبويب الوسائط.",
     "transport_tcp": "TCP",
@@ -10133,6 +10156,13 @@
     },
     "pbx": {
       "nat_media_warning": "قد تستمر المكالمات خارج شبكاتك المحلية في الإعلان عن عنوان صوت خاص."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "لا يدعم {model} الترميز {codec}، لذلك لا يظهر في ملفه.",
+        "no_codec": "لا يدعم {model} أيًا من ترميزات جهازه، لذلك تفشل مكالماته. امنح الجهاز أحد {codecs} في إعدادات الوسائط.",
+        "no_tones": "لا توجد لدى {vendor} نغمات للبلد {country}، لذلك يشغّل هذا الهاتف نغماته الخاصة. عدّله واختر بلدًا له النغمات نفسها، مثل ألمانيا بدل لوكسمبورغ."
+      }
     },
     "reports": {
       "col": {

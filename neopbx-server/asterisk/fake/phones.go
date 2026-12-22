@@ -238,6 +238,16 @@ func (p *Phone) Dial(number string) asterisk.ChannelID {
 // (DialFrom).
 func SIPCallID(id asterisk.ChannelID) string { return "fake-" + string(id) + "@phone.example" }
 
+// NextSIPCallID is the Call-ID the INVITE of the next call a phone makes
+// will have.
+func (f *Fake) NextSIPCallID() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	id := f.newIDLocked()
+	f.seq--
+	return SIPCallID(id)
+}
+
 // DialFrom is Dial from another dialplan context with other arguments of
 // the application, such as a website visitor's call ("neopbx-guests",
 // "guest").

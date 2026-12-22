@@ -72,12 +72,12 @@ func (h *handlers) addPerson(w http.ResponseWriter, r *http.Request) {
 	}
 	g := authn.Grants(r)
 	if !g.HasIn("extension.edit", n.dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "extension.edit")
 		return
 	}
 	x := *in.Extension
 	if x.Voicemail != nil && !*x.Voicemail && !g.HasIn("voicemail.edit", n.dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "voicemail.edit")
 		return
 	}
 	if !x.DeskPhone {
@@ -85,7 +85,7 @@ func (h *handlers) addPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !g.HasIn("device.edit", n.dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "device.edit")
 		return
 	}
 	// A desk phone hands out a working SIP login, as POST /api/devices

@@ -1587,13 +1587,18 @@ type VisitorFilter struct {
 	// Active keeps the sessions that did not end and were seen within
 	// the last minute.
 	Active bool
+	// Blocked is what happens to the missed chats of blocked addresses,
+	// which are BlockedMissed.Sessions.
+	Blocked       Blocked
+	BlockedMissed []int64
 }
 
 // ListSessions lists the visitors of the widgets of the departments a
-// scope reaches, newest first.
-func ListSessions(ctx context.Context, q store.Querier, scope access.Scope, f VisitorFilter, now time.Time, limit, offset int) ([]Session, int, error) {
+// scope reaches, newest first. missed is how many missed chats of blocked
+// addresses fit the rest of the filter, listed or not.
+func ListSessions(ctx context.Context, q store.Querier, scope access.Scope, f VisitorFilter, now time.Time, limit, offset int) (list []Session, total, missed int, err error) {
 	if scope.None() {
-		return []Session{}, 0, nil
+		return []Session{}, 0, 0, nil
 	}
 	where, args := scope.SQL("w.department_id")
 	if f.WidgetID != 0 {
@@ -1605,25 +1610,36 @@ func ListSessions(ctx context.Context, q store.Querier, scope access.Scope, f Vi
 		args = append(args, store.TimeValue(now.Add(-time.Minute)))
 	}
 	from := ` FROM chat_widget_sessions s JOIN chat_widgets w ON w.id = s.widget_id WHERE ` + where
-	var total int
+	among := store.AmongSQL("s.id", f.BlockedMissed)
+	if len(f.BlockedMissed) > 0 {
+		if err := q.QueryRow(ctx, `SELECT COUNT(*)`+from+` AND `+among, args...).Scan(&missed); err != nil {
+			return nil, 0, 0, err
+		}
+	}
+	switch f.Blocked {
+	case BlockedHidden:
+		from += ` AND NOT (` + among + `)`
+	case BlockedOnly:
+		from += ` AND ` + among
+	}
 	if err := q.QueryRow(ctx, `SELECT COUNT(*)`+from, args...).Scan(&total); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	cols := "s." + strings.ReplaceAll(sessionColumns, ", ", ", s.")
 	rows, err := q.Query(ctx, `SELECT `+cols+from+` ORDER BY s.last_seen_at DESC, s.id DESC LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	defer rows.Close()
 	out := []Session{}
 	for rows.Next() {
 		x, err := scanSession(rows)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
 		out = append(out, x)
 	}
-	return out, total, rows.Err()
+	return out, total, missed, rows.Err()
 }
 
 // EndUnanswered ends the chats nobody answered within their widget's

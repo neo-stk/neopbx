@@ -165,6 +165,9 @@ type Sender struct {
 	DefaultLanguage func() string
 	// Zone is the server's time zone, for an account without its own.
 	Zone *time.Location
+	// Console is a page of the console on the server at an address
+	// (kit.Deps.ConsoleURL); nil for a console at the root.
+	Console func(origin, page string) string
 }
 
 // Queue writes the mail and puts it into the queue on q (the change's
@@ -376,6 +379,9 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 	}
 	if c.URL == "" && n.BaseURL != "" && n.Kind != KindTest {
 		c.Button, c.URL = t("server.mail.open_console", nil), n.BaseURL
+		if s.Console != nil {
+			c.URL = s.Console(n.BaseURL, "")
+		}
 	}
 	c.Heading, c.Preheader = subject, firstOf(c.Paragraphs)
 	text, html, err := brandmail.Render(c)
@@ -404,7 +410,7 @@ func rtl(code string) bool {
 
 // New is the sender of a console.
 func New(d *kit.Deps) *Sender {
-	return &Sender{Mail: d.Mail, I18n: d.I18n, Zone: d.Config.TimeZone,
+	return &Sender{Mail: d.Mail, I18n: d.I18n, Zone: d.Config.TimeZone, Console: d.ConsoleURL,
 		DefaultLanguage: func() string { return d.Config.DefaultLanguage }}
 }
 

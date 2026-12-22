@@ -62,6 +62,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "blocked_missed": 0,
       "items": [
        {
         "assignee": null,
@@ -156,6 +157,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "blocked_missed": 0,
       "items": [],
       "limit": 50,
       "offset": 0,
@@ -194,6 +196,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "blocked_missed": 0,
       "items": [
        {
         "assignee": null,

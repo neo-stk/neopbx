@@ -531,7 +531,8 @@
     "feature_code_not_found": "Questo codice di selezione non esiste.",
     "feature_code_taken": "Un'altra funzione usa già questo codice di selezione.",
     "field_required": "Manca un campo obbligatorio.",
-    "filter_invalid": "Impossibile leggere un filtro. Usa il formato RFC 3339 per le date e le ore.",
+    "filter_invalid_named": "Il filtro {filter} ha un valore che questo elenco non accetta. Cambialo o toglilo.",
+    "filter_invalid_time": "Il filtro {filter} richiede data e ora secondo RFC 3339, per esempio 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Usa al massimo {max} caratteri per il piè di pagina, senza a capo.",
     "formats_invalid": "Scegli i formati dall'elenco.",
     "forward_exception_not_found": "Questa eccezione non esiste.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Il tuo account non ha un secondo fattore di autenticazione.",
     "no_token": "La richiesta è stata inviata senza un token API.",
     "not_allowed_here": "Ti manca il permesso per questo nel reparto del record. Chiedi a un amministratore di assegnartelo lì.",
+    "not_allowed_here_named": "Ti manca il permesso {permission} nel reparto di questo record. Chiedi a un amministratore di dartelo lì.",
+    "not_allowed_server_named": "Questo riguarda l'intero server e richiede il permesso {permission} per tutti i reparti. Chiedi a un amministratore del server.",
     "not_directory_account": "Questo account non accede tramite la directory.",
     "not_emergency_number": "Non è un numero di emergenza del paese del server.",
     "not_found": "Questo indirizzo non esiste.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Chiamante sconosciuto",
     "answered_at": "Risposta",
+    "bridge_refused_hint": "Nel ponte, aggiungi il numero in \"{field}\" e controlla i reparti.",
     "call_id": "ID della chiamata",
     "caller_id_presented": "Numero inviato",
     "caller_id_received": "Numero ricevuto",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Qualsiasi esito",
     "outcome_barred": "Vietata",
     "outcome_blocked": "Bloccata",
+    "outcome_bridge_refused": "Non raggiunto dal ponte",
     "outcome_busy": "Occupato",
     "outcome_cancelled": "Annullata",
     "outcome_cannot_hide": "Impossibile nascondere il numero",
@@ -3458,6 +3463,7 @@
     "attach": "Allega file",
     "attached_files": "File allegati",
     "back_to_list": "Torna alle conversazioni",
+    "blocked_missed_back": "Mostra le altre chat chiuse",
     "browser_notifications": "Mostra notifiche quando la scheda è in background",
     "cancel_edit": "Annulla modifica",
     "cancel_reply": "Annulla risposta",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Tutti i dispositivi offline: {names}.",
     "att_people_title_one": "{count} persona non raggiungibile",
     "att_people_title_other": "{count} persone non raggiungibili",
+    "att_phone_refused_action": "Apri il telefono",
+    "att_phone_refused_action_all": "Apri i telefoni",
+    "att_phone_refused_detail": "Si è identificato in modo diverso dall'ultimo download, per esempio dopo un aggiornamento del firmware. Apri la sua finestra per ammetterlo.",
+    "att_phone_refused_detail_names": "Si sono identificati in modo diverso dall'ultimo download, per esempio dopo un aggiornamento del firmware. Apri la finestra di ciascuno: {names}",
+    "att_phone_refused_title_count": "{count} telefoni da tavolo non ricevono nuove impostazioni",
+    "att_phone_refused_title_named": "{name}: il telefono da tavolo non riceve nuove impostazioni",
     "att_plain_http_action": "Apri le impostazioni HTTPS",
     "att_plain_http_detail": "Con HTTPS attivo, la porta {port} risponde ancora in HTTP semplice sulla rete, quindi un accesso da lì non è cifrato. NEOPBX_PLAIN_HOST=127.0.0.1 nel file delle impostazioni la tiene su questa macchina.",
     "att_plain_http_title": "La console risponde anche senza TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} account",
     "accounts_other": "{count} account",
+    "accounts_stopping_failed": "Impossibile contare gli account che si fermerebbero.",
+    "accounts_stopping_one": "Salvando si ferma subito {count} account, finché la persona non accede di nuovo dal provider.",
+    "accounts_stopping_other": "Salvando si fermano subito {count} account, finché le persone non accedono di nuovo dal provider.",
     "actions_for": "Azioni per {name}",
     "add": "Aggiungi provider",
     "add_provider": "Aggiungi provider",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Bloccare i visitatori in attesa di {widget}?",
     "block_week": "Per una settimana",
     "blocked_done": "{address} è bloccato fino a {until}.",
+    "blocked_missed": "Chat perse da indirizzi bloccati",
+    "blocked_missed_back": "Mostra gli altri visitatori",
     "blocks_count_one": "{count} indirizzo bloccato",
     "blocks_count_other": "{count} indirizzi bloccati",
     "blocks_empty": "Nessun indirizzo bloccato nei tuoi reparti.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Conservato sigillato e mai più mostrato. Lascia vuoto per mantenere quello salvato.",
     "save": "Salva",
     "saved_done": "Il telefono {mac} è stato salvato.",
+    "scan_camera": "Scansiona con la fotocamera",
+    "scan_hint": "Metti il codice a barre dell'indirizzo MAC davanti alla fotocamera.",
+    "scan_several": "Si vede più di un indirizzo MAC. Mostra solo l'etichetta di questo telefono.",
+    "scan_view": "Immagine della fotocamera",
     "search": "Cerca telefoni",
     "section_address": "Indirizzo",
     "section_device": "Dispositivo",
@@ -8504,6 +8525,8 @@
     "tabs": "Viste dei telefoni da scrivania",
     "time_zone": "Fuso orario",
     "tls_min": "Versione TLS minima",
+    "tones": "Toni",
+    "tones_default": "Il paese del server",
     "transport": "Trasporto",
     "transport_hint": "Per i nuovi telefoni. Ogni telefono segue il suo dispositivo, e l'audio cifrato si imposta nella scheda Media.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "Le chiamate al di fuori delle tue reti locali possono ancora annunciare un indirizzo audio privato."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "Il {model} non ha {codec}, quindi il suo file lo omette.",
+        "no_codec": "Il {model} non ha nessuno dei codec del suo dispositivo, quindi le chiamate falliscono. Dai al dispositivo uno tra {codecs} nelle impostazioni media.",
+        "no_tones": "{vendor} non ha toni per {country}, quindi questo telefono usa i propri. Modificalo e scegli un paese con gli stessi toni, per esempio la Germania per il Lussemburgo."
+      }
     },
     "reports": {
       "col": {

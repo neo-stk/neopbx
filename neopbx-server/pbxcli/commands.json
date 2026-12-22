@@ -2771,6 +2771,15 @@
           "help": "the provider's id, from neopbx oidc list"
         }
       ],
+      "flags": [
+        {
+          "name": "if-fresh-sign-in-days",
+          "in": "query",
+          "type": "int",
+          "help": "also count the accounts that would stop at once with this value (accounts_stopping)",
+          "field": "if_fresh_sign_in_days"
+        }
+      ],
       "examples": [
         "neopbx oidc get 1",
         "neopbx oidc get 1 --value redirect_url"
@@ -19984,6 +19993,16 @@
           "in": "query",
           "type": "string",
           "help": "part of a title, a person's name or a contact's number"
+        },
+        {
+          "name": "blocked",
+          "in": "query",
+          "type": "string",
+          "help": "missed live chats of blocked addresses, with --show closed: leave them out, or list only them",
+          "enum": [
+            "hidden",
+            "only"
+          ]
         }
       ],
       "examples": [
@@ -21895,6 +21914,16 @@
           "in": "query",
           "type": "bool",
           "help": "only visitors on the site now"
+        },
+        {
+          "name": "blocked",
+          "in": "query",
+          "type": "string",
+          "help": "missed chats of blocked addresses: leave them out, or list only them",
+          "enum": [
+            "hidden",
+            "only"
+          ]
         }
       ],
       "examples": [

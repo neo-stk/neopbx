@@ -36,7 +36,7 @@ func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 	}
 	p := authn.From(r)
 	if p == nil {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "")
 		return
 	}
 	// A scoped token has no extension of its own to ring (#1051)
@@ -125,7 +125,7 @@ func (h *handlers) figures(w http.ResponseWriter, r *http.Request) {
 	if d := r.URL.Query().Get("days"); d != "" {
 		n, err := strconv.Atoi(d)
 		if err != nil || !slices.Contains(callflows.FigureDays, n) {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "days")
 			return
 		}
 		days = n

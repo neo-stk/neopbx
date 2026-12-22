@@ -30,7 +30,7 @@
     "kind": "json",
     "json": {
      "code": "filter_invalid",
-     "error": "A filter is not valid. Dates and times must be RFC 3339, such as 2026-12-21T09:30:00Z.",
+     "error": "The filter department_id has a value this list does not take. Change it or leave it out.",
      "success": false
     }
    }

@@ -488,7 +488,7 @@ func (h *handlers) actor(w http.ResponseWriter, r *http.Request, asked string) (
 		missing()
 		return x, false
 	case !g.HasIn("call.control", x.DepartmentID):
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "call.control")
 		return x, false
 	}
 	return x, true

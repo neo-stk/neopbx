@@ -60,9 +60,9 @@ func (h *handlers) listExtensions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	f, ok := extensionFilter(r)
-	if !ok {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+	f, bad := extensionFilter(r)
+	if bad != "" {
+		routeutil.BadFilter(w, r, bad)
 		return
 	}
 	items, total, err := calling.ListExtensions(r.Context(), h.d.Store, authn.Grants(r).Scope("extension.view"), f, limit, offset)
@@ -161,7 +161,7 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("extension.edit", x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "extension.edit")
 		return
 	}
 	var id int64
@@ -217,7 +217,7 @@ func (h *handlers) bulkExtensions(w http.ResponseWriter, r *http.Request) {
 	for i, f := range in.Items {
 		x, err := h.newExtension(r, f)
 		if err == nil && !g.HasIn("extension.edit", x.DepartmentID) {
-			routeutil.Forbidden(w, r)
+			routeutil.Forbidden(w, r, "extension.edit")
 			return
 		}
 		if err != nil {
@@ -333,7 +333,7 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if x.DepartmentID != from && !authn.Grants(r).HasIn("extension.edit", x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "extension.edit")
 		return
 	}
 	var moved calling.MoveEffect
@@ -481,7 +481,7 @@ func (h *handlers) listDevices(w http.ResponseWriter, r *http.Request) {
 	var ext int64
 	if v := r.URL.Query().Get("extension_id"); v != "" {
 		if ext, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "extension_id")
 			return
 		}
 	}
@@ -845,7 +845,7 @@ func (h *handlers) listNumbers(w http.ResponseWriter, r *http.Request) {
 	}
 	f, ok := numberFilter(r)
 	if !ok {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "department_id")
 		return
 	}
 	items, total, err := calling.ListNumbers(r.Context(), h.d.Store, authn.Grants(r).Scope("extension.view"), f, limit, offset)
@@ -875,7 +875,7 @@ func (h *handlers) freeNumbers(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("count"); v != "" {
 		c, err := strconv.Atoi(v)
 		if err != nil || c < 1 || c > 100 {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "count")
 			return
 		}
 		n = c

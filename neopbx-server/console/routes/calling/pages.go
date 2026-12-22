@@ -27,16 +27,16 @@ func (h *handlers) registerPages() {
 	d.Router.Get("/api/numbers/space", h.numberSpace, d.RequirePermission("extension.view"))
 }
 
-// extensionFilter reads the filters of GET /api/extensions; ok is false
-// for one that does not read.
-func extensionFilter(r *http.Request) (calling.ExtensionFilter, bool) {
+// extensionFilter reads the filters of GET /api/extensions; bad names one
+// that does not read.
+func extensionFilter(r *http.Request) (f calling.ExtensionFilter, bad string) {
 	q := r.URL.Query()
-	f := calling.ExtensionFilter{Search: q.Get("q")}
+	f = calling.ExtensionFilter{Search: q.Get("q")}
 	for name, into := range map[string]*int64{"department_id": &f.DepartmentID, "account_id": &f.AccountID} {
 		if v := q.Get(name); v != "" {
 			id, ok := routeutil.ParseID(v)
 			if !ok {
-				return f, false
+				return f, name
 			}
 			*into = id
 		}
@@ -45,12 +45,12 @@ func extensionFilter(r *http.Request) (calling.ExtensionFilter, bool) {
 		if v := q.Get(name); v != "" {
 			b, err := strconv.ParseBool(v)
 			if err != nil {
-				return f, false
+				return f, name
 			}
 			*into = &b
 		}
 	}
-	return f, true
+	return f, ""
 }
 
 // numberFilter reads the filters of GET /api/numbers.
@@ -195,7 +195,7 @@ func (h *handlers) deviceRegistrations(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("extension_id"); v != "" {
 		var ok bool
 		if ext, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "extension_id")
 			return
 		}
 	}

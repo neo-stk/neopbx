@@ -32,8 +32,10 @@
 	import { createDevice, type DeviceSecret } from '#lib/api/extensions.ts';
 	import { getDeviceKeys, type DeviceKey } from '#lib/api/presence.ts';
 	import KeysPast from './KeysPast.svelte';
+	import MacScanner from './MacScanner.svelte';
+	import { barcodeFormats } from './barcode.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
-	import { formatNumber, timeZones } from '#lib/i18n/format.ts';
+	import { formatNumber, regionName, timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -47,7 +49,7 @@
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ApiError } from '#lib/api/client.ts';
-	import { readMAC } from './phones.ts';
+	import { readMAC, TONE_COUNTRIES } from './phones.ts';
 
 	interface Props {
 		/** null adds a phone */
@@ -81,6 +83,11 @@
 		return () => ctrl.abort();
 	});
 
+	/** What the camera can read here; the button shows only where it can (#433) */
+	let scanFormats = $state.raw<string[]>([]);
+	let scanning = $state(false);
+	void barcodeFormats().then((f) => (scanFormats = f));
+
 	const form = createForm({
 		initial: untrack(() => ({
 			vendor: phone?.vendor ?? vendors[0]?.id ?? '',
@@ -92,6 +99,7 @@
 			device: phone?.device_id ?? '',
 			language: phone?.settings.language ?? '',
 			time_zone: phone?.settings.time_zone ?? '',
+			country: phone?.settings.country ?? '',
 			vlan_id: phone ? String(phone.settings.vlan_id || '') : ''
 		})),
 		validate: (v) => ({
@@ -129,6 +137,7 @@
 				...(phone?.settings ?? {}),
 				language: v.language,
 				time_zone: v.time_zone,
+				country: v.country,
 				vlan_id: v.vlan_id ? Number(v.vlan_id) : 0
 			};
 			if (adding) {
@@ -245,6 +254,12 @@
 	const zoneOptions = $derived(
 		timeZones({ none: t('phones.zone_default'), current: phone?.settings.time_zone })
 	);
+	const toneOptions = $derived([
+		{ value: '', label: t('phones.tones_default') },
+		...[...new Set([...TONE_COUNTRIES, ...(phone?.settings.country ? [phone.settings.country] : [])])]
+			.map((c) => ({ value: c, label: regionName(c, c) }))
+			.sort((a, b) => a.label.localeCompare(b.label))
+	]);
 	const macPreview = $derived(readMAC(form.values.mac));
 
 	const capabilities = $derived<Fact[]>(
@@ -340,6 +355,9 @@
 							bind:value={form.values.mac}
 						/>{/snippet}
 				</Field>
+				{#if scanFormats.length}
+					<div><Button size="sm" onclick={() => (scanning = true)}>{t('phones.scan_camera')}</Button></div>
+				{/if}
 				{#if macPreview && macPreview !== form.values.mac.trim().toLowerCase()}
 					<p class="mac-read">{t('phones.mac_read', { mac: macPreview })}</p>
 				{/if}
@@ -408,6 +426,13 @@
 							bind:value={form.values.time_zone}
 						/>{/snippet}
 				</Field>
+				<Field label={t('phones.tones')} width="medium">
+					{#snippet children(f)}<Select
+							{...f}
+							options={toneOptions}
+							bind:value={form.values.country}
+						/>{/snippet}
+				</Field>
 				<Field
 					label={t('phones.vlan')}
 					hint={t('phones.vlan_hint')}
@@ -430,6 +455,17 @@
 		>
 	{/snippet}
 </Sheet>
+
+{#if scanning}
+	<MacScanner
+		formats={scanFormats}
+		onfound={(mac) => {
+			form.values.mac = mac;
+			scanning = false;
+		}}
+		onclose={() => (scanning = false)}
+	/>
+{/if}
 
 <style>
 	.capabilities {

@@ -15167,7 +15167,7 @@
         "operationId": "getOIDCProvider",
         "tags": ["identity"],
         "summary": "One OpenID Connect provider",
-        "description": "",
+        "description": "400 fresh_sign_in_invalid for a value of if_fresh_sign_in_days the provider does not take.",
         "x-permission": "integration.view",
         "security": [
           { "session": [] },
@@ -15180,6 +15180,13 @@
             "required": true,
             "schema": { "type": "string" },
             "description": "The provider's id."
+          },
+          {
+            "name": "if_fresh_sign_in_days",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "maximum": 3650 },
+            "description": "A value for fresh_sign_in_days that is not saved yet: the answer then has accounts_stopping."
           }
         ],
         "responses": {
@@ -15199,6 +15206,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
@@ -55702,6 +55710,20 @@
             "description": "Part of a title, a person's name, or a contact's name or number."
           },
           {
+            "name": "blocked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "",
+                "hidden",
+                "only"
+              ]
+            },
+            "description": "With show closed, what happens to the live chats nobody answered whose address is blocked now: empty lists them like the others, hidden leaves them out, only lists nothing else. Without show closed there are none."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -60897,6 +60919,20 @@
               ]
             },
             "description": "true: only sessions that did not end and were seen within a minute."
+          },
+          {
+            "name": "blocked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "",
+                "hidden",
+                "only"
+              ]
+            },
+            "description": "What happens to the chats nobody answered whose address is blocked now: empty lists them like the others, hidden leaves them out, only lists nothing else."
           },
           {
             "name": "limit",
@@ -71209,6 +71245,11 @@
             "type": "boolean",
             "description": "Whether a client secret is stored. The secret itself is never answered."
           },
+          "accounts_stopping": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Only when the request asks with if_fresh_sign_in_days: how many active accounts would stop at once if that value were saved, until they sign in at the provider again."
+          },
           "linked_accounts": { "type": "integer", "description": "Accounts that sign in through the provider." },
           "redirect_url": {
             "type": "string",
@@ -72131,6 +72172,22 @@
             "type": "boolean",
             "description": "Present and true while the phone or one of its handsets is waiting for a login change."
           },
+          "warnings": {
+            "type": "array",
+            "description": "What an admin should change for the phone to sound right; left out without any.",
+            "items": {
+              "type": "object",
+              "required": ["code", "message"],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": ["no_tones", "no_codec"],
+                  "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail."
+                },
+                "message": { "type": "string", "description": "The same with the advice, in the request's language." }
+              }
+            }
+          },
           "last_fetch_at": { "type": ["string", "null"], "format": "date-time" }
         }
       },
@@ -72499,7 +72556,7 @@
                 "warnings": {
                   "type": "array",
                   "items": { "type": "string" },
-                  "description": "Settings the model or the driver cannot carry, in English."
+                  "description": "Settings the model or the driver cannot carry. The ones about tones and codecs are in the request's language, the others in English."
                 }
               }
             }
@@ -73799,6 +73856,8 @@
           "number",
           "name",
           "department_id",
+          "department_name",
+          "numbers",
           "status",
           "status_message",
           "line",
@@ -80008,7 +80067,8 @@
               "appliance_backup_on_vm_only",
               "appliance_update_rolled_back",
               "live_chat_widget_full",
-              "chat_archive_behind"
+              "chat_archive_behind",
+              "phone_identity_changed"
             ]
           },
           "severity": {
@@ -91901,6 +91961,11 @@
         ],
         "type": "object",
         "properties": {
+          "blocked_missed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many chats nobody answered from addresses blocked now fit the other filters, in the list or not. Servers before 1.0.1 leave it out."
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ChatConversation"
@@ -93549,7 +93614,15 @@
           }
         ],
         "type": "object",
+        "required": [
+          "blocked_missed"
+        ],
         "properties": {
+          "blocked_missed": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many chats nobody answered from addresses blocked now fit the other filters, in the list or not."
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/LiveChatVisitor"

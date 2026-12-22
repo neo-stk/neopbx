@@ -531,7 +531,8 @@
     "feature_code_not_found": "Deze kiescode bestaat niet.",
     "feature_code_taken": "Een andere functie gebruikt deze kiescode al.",
     "field_required": "Er ontbreekt een verplicht veld.",
-    "filter_invalid": "Een filter is onleesbaar. Gebruik RFC 3339 voor datums en tijden.",
+    "filter_invalid_named": "Het filter {filter} heeft een waarde die deze lijst niet kent. Wijzig die of laat het filter weg.",
+    "filter_invalid_time": "Het filter {filter} heeft een datum en tijd volgens RFC 3339 nodig, zoals 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Gebruik maximaal {max} tekens voor de voettekst, zonder regeleinden.",
     "formats_invalid": "Kies notaties uit de lijst.",
     "forward_exception_not_found": "Deze uitzondering bestaat niet.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Je account heeft geen tweede verificatiefactor.",
     "no_token": "Dit verzoek is zonder API-token verstuurd.",
     "not_allowed_here": "Je hebt hiervoor geen machtiging in de afdeling van dit item. Vraag een beheerder om je die daar te geven.",
+    "not_allowed_here_named": "Je mist het recht {permission} in de afdeling van dit item. Vraag een beheerder om het je daar te geven.",
+    "not_allowed_server_named": "Dit hoort bij de hele server en vereist het recht {permission} voor elke afdeling. Vraag een beheerder van de server.",
     "not_directory_account": "Dit account meldt zich niet aan via de directory.",
     "not_emergency_number": "Dit is geen alarmnummer van het land van de server.",
     "not_found": "Dit adres bestaat niet.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Onbekende beller",
     "answered_at": "Opgenomen",
+    "bridge_refused_hint": "Voeg het nummer bij de brug toe onder \"{field}\" en controleer de afdelingen.",
     "call_id": "Gesprek-ID",
     "caller_id_presented": "Verzonden nummer",
     "caller_id_received": "Ontvangen nummer",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Elke afloop",
     "outcome_barred": "Geweigerd door beperking",
     "outcome_blocked": "Geblokkeerd",
+    "outcome_bridge_refused": "Niet bereikbaar via de brug",
     "outcome_busy": "Bezet",
     "outcome_cancelled": "Afgebroken",
     "outcome_cannot_hide": "Nummer kon niet verborgen worden",
@@ -3458,6 +3463,7 @@
     "attach": "Bestanden bijvoegen",
     "attached_files": "Bijgevoegde bestanden",
     "back_to_list": "Terug naar de gesprekken",
+    "blocked_missed_back": "De andere gesloten chats tonen",
     "browser_notifications": "Meldingen tonen terwijl het tabblad op de achtergrond staat",
     "cancel_edit": "Stoppen met bewerken",
     "cancel_reply": "Stoppen met antwoorden",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Alle apparaten offline: {names}.",
     "att_people_title_one": "{count} persoon niet bereikbaar",
     "att_people_title_other": "{count} personen niet bereikbaar",
+    "att_phone_refused_action": "Telefoon openen",
+    "att_phone_refused_action_all": "Telefoons openen",
+    "att_phone_refused_detail": "Hij identificeerde zich anders dan bij de vorige ophaalactie, bijvoorbeeld na een firmware-update. Open zijn venster om hem toe te laten.",
+    "att_phone_refused_detail_names": "Ze identificeerden zich anders dan bij de vorige ophaalactie, bijvoorbeeld na een firmware-update. Open het venster van elke telefoon: {names}",
+    "att_phone_refused_title_count": "{count} bureautelefoons krijgen geen nieuwe instellingen",
+    "att_phone_refused_title_named": "{name}: de bureautelefoon krijgt geen nieuwe instellingen",
     "att_plain_http_action": "HTTPS-instellingen openen",
     "att_plain_http_detail": "Met HTTPS aan antwoordt poort {port} nog steeds met gewone HTTP op het netwerk, dus een aanmelding daar is niet versleuteld. NEOPBX_PLAIN_HOST=127.0.0.1 in het instellingenbestand houdt hem op deze machine.",
     "att_plain_http_title": "De console antwoordt ook zonder TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} account",
     "accounts_other": "{count} accounts",
+    "accounts_stopping_failed": "Kon de accounts die zouden stoppen niet tellen.",
+    "accounts_stopping_one": "Opslaan stopt meteen {count} account, tot de persoon weer bij de provider inlogt.",
+    "accounts_stopping_other": "Opslaan stopt meteen {count} accounts, tot de mensen weer bij de provider inloggen.",
     "actions_for": "Acties voor {name}",
     "add": "Provider toevoegen",
     "add_provider": "Provider toevoegen",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "De wachtende bezoekers van {widget} blokkeren?",
     "block_week": "Een week",
     "blocked_done": "{address} is geblokkeerd tot {until}.",
+    "blocked_missed": "Gemiste chats van geblokkeerde adressen",
+    "blocked_missed_back": "De andere bezoekers tonen",
     "blocks_count_one": "{count} geblokkeerd adres",
     "blocks_count_other": "{count} geblokkeerde adressen",
     "blocks_empty": "Geen geblokkeerde adressen in jouw afdelingen.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Wordt verzegeld bewaard en nooit meer getoond. Laat leeg om het opgeslagen geheim te houden.",
     "save": "Opslaan",
     "saved_done": "Telefoon {mac} is opgeslagen.",
+    "scan_camera": "Scannen met de camera",
+    "scan_hint": "Houd de streepjescode met het MAC-adres voor de camera.",
+    "scan_several": "Er is meer dan één MAC-adres in beeld. Laat alleen het label van deze telefoon zien.",
+    "scan_view": "Camerabeeld",
     "search": "Telefoons zoeken",
     "section_address": "Adres",
     "section_device": "Apparaat",
@@ -8504,6 +8525,8 @@
     "tabs": "Weergaven van bureautelefoons",
     "time_zone": "Tijdzone",
     "tls_min": "Laagste TLS-versie",
+    "tones": "Tonen",
+    "tones_default": "Het land van de server",
     "transport": "Transport",
     "transport_hint": "Voor nieuwe telefoons. Elke telefoon volgt zijn apparaat, en versleutelde audio stel je in op het tabblad Media.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "Gesprekken buiten je lokale netwerken kunnen nog steeds een privé-adres voor audio aankondigen."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "De {model} heeft geen {codec}, dus het staat niet in zijn bestand.",
+        "no_codec": "De {model} heeft geen van de codecs van zijn apparaat, dus gesprekken mislukken. Geef het apparaat een van {codecs} in de media-instellingen.",
+        "no_tones": "{vendor} heeft geen tonen voor {country}, dus deze telefoon speelt zijn eigen tonen. Bewerk hem en kies een land met dezelfde tonen, bijvoorbeeld Duitsland voor Luxemburg."
+      }
     },
     "reports": {
       "col": {

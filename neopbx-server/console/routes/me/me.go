@@ -333,7 +333,7 @@ func (h *handlers) queueConfirmation(r *http.Request, tx *store.Tx, proof signin
 		return err
 	}
 	queued, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindEmailConfirm, Account: a, To: email, Address: email,
-		BaseURL: base, Link: base + emailconfirm.Path + "#" + token, LinkExpires: end})
+		BaseURL: base, Link: h.d.ConsoleURL(base, emailconfirm.Path+"#"+token), LinkExpires: end})
 	if err != nil {
 		return err
 	}

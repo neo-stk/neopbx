@@ -120,7 +120,9 @@
 {#snippet outcomeFact()}<Status
 		tone={outcomeTone(c.outcome)}
 		label={outcomeKey(c.outcome) ? t(outcomeKey(c.outcome)) : c.outcome}
-	/>{/snippet}
+	/>{#if c.outcome === 'bridge_refused'}<p class="note">
+			{t('calls.bridge_refused_hint', { field: t('bridges.exposed') })}
+		</p>{/if}{/snippet}
 
 {#snippet bars(list: Bar[], label: string, labelOf: (b: Bar) => string)}
 	<ol class="timeline" aria-label={label}>

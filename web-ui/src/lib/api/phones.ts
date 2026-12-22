@@ -278,6 +278,10 @@ export const DeskPhone = v.object({
 	department_id: v.nullable(v.string()),
 	registration: v.picklist(['online', 'offline', 'unknown']),
 	login_change_pending: v.optional(v.boolean()),
+	/** What an admin should change for the phone to sound right (#1285) */
+	warnings: v.optional(
+		v.array(v.object({ code: v.picklist(['no_tones', 'no_codec']), message: v.string() }))
+	),
 	last_fetch_at: v.nullable(v.string())
 });
 export type DeskPhone = v.InferOutput<typeof DeskPhone>;

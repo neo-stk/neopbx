@@ -593,6 +593,7 @@ func (e *Engine) readSIPCallID(l *Leg) {
 				return
 			}
 			l.SIPCallID = strings.TrimSpace(v)
+			e.hangUpIfGone(l)
 		}) {
 			e.stopsOut.Add(-1)
 		}

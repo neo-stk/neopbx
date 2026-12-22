@@ -64,6 +64,8 @@ const colleague = (over: Partial<PresenceEntry>): PresenceEntry => ({
 	number: '201',
 	name: 'Ada Lang',
 	department_id: '1',
+	department_name: '',
+	numbers: [],
 	status: 'available',
 	status_message: '',
 	line: 'idle',

@@ -359,7 +359,7 @@ func (h *handlers) deliveries(w http.ResponseWriter, r *http.Request) {
 	switch status {
 	case "", webhooks.StatusPending, webhooks.StatusSucceeded, webhooks.StatusFailed, webhooks.StatusCancelled:
 	default:
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "status")
 		return
 	}
 	if _, err := webhooks.Get(r.Context(), h.d.Store, id); err != nil {

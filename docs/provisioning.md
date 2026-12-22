@@ -936,6 +936,7 @@ request is served only when it identifies itself as the phone did at its last fe
 
 Any other request is refused with `identity_changed`, which does not count against the address, so
 one phone after a firmware update to another line cannot lock its office out: open its window once.
+Admin home lists such a phone under **Needs attention** until its next served fetch.
 Every fetch whose identification changed is marked in the fetch log, also the ones a window lets in.
 A valid device certificate passes without the check.
 
@@ -1226,8 +1227,15 @@ link to the device's keys page (`/admin/devices/<id>/keys`), the preview of its 
 and Delete. The seed (`cmd/devseed`, step `phones`) gives Fernhill IT four phones, one per vendor,
 and a fetch log.
 
-What the console leaves out for now: scanning a barcode with the camera (a USB or Bluetooth scanner
-that types works), the phone's own phone book, firmware, syslog, paging and auto answer settings
+A maker without tones for the phone's country, or a phone with none of its device's codecs, shows as a
+warning under the phone in the list (`warnings` of `GET /api/desk-phones`) in the reader's language.
+The tones' country is a choice in the phone's sheet. The preview of a phone's files translates its
+warnings about tones and codecs; the drivers' other warnings are in English.
+
+Where the browser reads barcodes (Chromium on Android, ChromeOS and macOS), the add sheet scans the
+MAC address off the phone's label with the camera; elsewhere the button is not there.
+
+What the console leaves out for now: the phone's own phone book, firmware, syslog, paging and auto answer settings
 (the API takes them), and the phones found over SIP PnP.
 
 ## Adding a vendor

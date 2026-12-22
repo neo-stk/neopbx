@@ -479,7 +479,7 @@ func (h *handlers) channel(w http.ResponseWriter, r *http.Request, need string) 
 		return x, false
 	}
 	if need != "" && !g.HasIn(need, dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return x, false
 	}
 	return x, true
@@ -516,7 +516,7 @@ func (h *handlers) createChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("discord.edit", parseID(x.DepartmentID)) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "discord.edit")
 		return
 	}
 	if err := h.svc.Describe(&x); err != nil {
@@ -581,7 +581,7 @@ func (h *handlers) updateChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("discord.edit", parseID(x.DepartmentID)) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "discord.edit")
 		return
 	}
 	if x.BotID != before.BotID || x.GuildID != before.GuildID || x.ChannelID != before.ChannelID {

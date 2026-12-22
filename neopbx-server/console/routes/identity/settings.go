@@ -6,6 +6,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -131,9 +132,13 @@ type providerView struct {
 	SignOutAtProvider   bool        `json:"sign_out_at_provider"`
 	FreshSignInDays     int         `json:"fresh_sign_in_days"`
 	LinkedAccounts      int         `json:"linked_accounts"`
-	RedirectURL         string      `json:"redirect_url"`
-	CreatedAt           httpx.Time  `json:"created_at"`
-	UpdatedAt           httpx.Time  `json:"updated_at"`
+	// AccountsStopping: how many accounts the value of
+	// if_fresh_sign_in_days would stop, only in the answer to a read that
+	// asks
+	AccountsStopping *int       `json:"accounts_stopping,omitempty"`
+	RedirectURL      string     `json:"redirect_url"`
+	CreatedAt        httpx.Time `json:"created_at"`
+	UpdatedAt        httpx.Time `json:"updated_at"`
 	// AuthTimeClaim: whether the last sign-in's ID token carried auth_time
 	// (sent, missing, unknown); confirmations need it
 	AuthTimeClaim string `json:"auth_time_claim"`
@@ -400,7 +405,28 @@ func (h *handlers) getProvider(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.answerProvider(w, r, p.ID, http.StatusOK)
+	raw := r.URL.Query().Get("if_fresh_sign_in_days")
+	if raw == "" {
+		h.answerProvider(w, r, p.ID, http.StatusOK)
+		return
+	}
+	days, err := strconv.Atoi(raw)
+	if err != nil || days < 0 || days > identity.MaxFreshSignInDays {
+		settingError(w, r, identity.ErrFreshSignIn)
+		return
+	}
+	n, err := identity.AccountsStopping(r.Context(), h.d.Store, p, days, h.a.Now())
+	if err != nil {
+		routeutil.Internal(w, r, "provider", err)
+		return
+	}
+	v, err := h.view(r.Context(), r, p)
+	if err != nil {
+		routeutil.Internal(w, r, "provider", err)
+		return
+	}
+	v.AccountsStopping = &n
+	kit.OK(w, r, v)
 }
 
 func (h *handlers) updateProvider(w http.ResponseWriter, r *http.Request) {

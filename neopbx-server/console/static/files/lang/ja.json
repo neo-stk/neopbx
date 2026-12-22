@@ -531,7 +531,8 @@
     "feature_code_not_found": "このダイヤルコードはありません。",
     "feature_code_taken": "このダイヤルコードはほかの機能が使っています。",
     "field_required": "必須項目がありません。",
-    "filter_invalid": "読み取れないフィルターがあります。日時は RFC 3339 形式で指定してください。",
+    "filter_invalid_named": "フィルター {filter} の値はこの一覧では使えません。変更するか、外してください。",
+    "filter_invalid_time": "フィルター {filter} には RFC 3339 形式の日時が必要です。例: 2026-12-21T09:30:00Z",
     "footer_text_invalid": "フッターは改行なしで {max} 文字以内にしてください。",
     "formats_invalid": "一覧から形式を選んでください。",
     "forward_exception_not_found": "この例外はありません。",
@@ -763,6 +764,8 @@
     "no_second_factor": "アカウントに第2の認証要素が設定されていません。",
     "no_token": "このリクエストには API トークンが使用されていません。",
     "not_allowed_here": "このレコードの部署でこの操作を行う権限がありません。管理者に、その部署での権限を付与してもらってください。",
+    "not_allowed_here_named": "このレコードの部署で権限 {permission} がありません。管理者にその部署で付与してもらってください。",
+    "not_allowed_server_named": "これはサーバー全体のもので、すべての部署に対する権限 {permission} が必要です。サーバーの管理者に依頼してください。",
     "not_directory_account": "このアカウントはディレクトリ経由でサインインしません。",
     "not_emergency_number": "サーバーの国の緊急通報番号ではありません。",
     "not_found": "このアドレスは存在しません。",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "不明な発信者",
     "answered_at": "応答",
+    "bridge_refused_hint": "ブリッジの「{field}」に番号を追加し、部署を確認してください。",
     "call_id": "通話 ID",
     "caller_id_presented": "送信した番号",
     "caller_id_received": "受信した番号",
@@ -3260,6 +3264,7 @@
     "outcome_any": "すべての結果",
     "outcome_barred": "発信制限",
     "outcome_blocked": "ブロック",
+    "outcome_bridge_refused": "ブリッジからは届かない",
     "outcome_busy": "話し中",
     "outcome_cancelled": "キャンセル",
     "outcome_cannot_hide": "番号を非通知にできませんでした",
@@ -3458,6 +3463,7 @@
     "attach": "ファイルを添付",
     "attached_files": "添付ファイル",
     "back_to_list": "会話一覧に戻る",
+    "blocked_missed_back": "他の終了したチャットを表示",
     "browser_notifications": "タブがバックグラウンドにあるときに通知を表示する",
     "cancel_edit": "編集を中止",
     "cancel_reply": "返信を中止",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "全デバイスがオフライン: {names}。",
     "att_people_title_one": "{count} 名に着信できません",
     "att_people_title_other": "{count} 名に着信できません",
+    "att_phone_refused_action": "電話機を開く",
+    "att_phone_refused_action_all": "電話機の一覧を開く",
+    "att_phone_refused_detail": "ファームウェア更新の後などに、前回の取得時と異なる名乗り方をしました。許可するにはこの電話機のウィンドウを開いてください。",
+    "att_phone_refused_detail_names": "ファームウェア更新の後などに、前回の取得時と異なる名乗り方をしました。それぞれのウィンドウを開いてください: {names}",
+    "att_phone_refused_title_count": "{count} 台の卓上電話機に新しい設定が届いていません",
+    "att_phone_refused_title_named": "{name}: 卓上電話機に新しい設定が届いていません",
     "att_plain_http_action": "HTTPS 設定を開く",
     "att_plain_http_detail": "HTTPS がオンでも、ポート {port} はネットワーク上で平文の HTTP に応答しているため、そこからのサインインは暗号化されません。設定ファイルに NEOPBX_PLAIN_HOST=127.0.0.1 を書くと、このマシン内だけになります。",
     "att_plain_http_title": "コンソールは TLS なしでも応答しています",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} 件のアカウント",
     "accounts_other": "{count} 件のアカウント",
+    "accounts_stopping_failed": "停止するアカウントを数えられませんでした。",
+    "accounts_stopping_one": "保存すると {count} 件のアカウントが、本人がプロバイダーで再びサインインするまで直ちに停止します。",
+    "accounts_stopping_other": "保存すると {count} 件のアカウントが、本人がプロバイダーで再びサインインするまで直ちに停止します。",
     "actions_for": "{name} の操作",
     "add": "プロバイダーを追加",
     "add_provider": "プロバイダーを追加",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "{widget} の待機中の訪問者をブロックしますか?",
     "block_week": "1 週間",
     "blocked_done": "{address} は {until} までブロックされています。",
+    "blocked_missed": "ブロック済みアドレスからの不在チャット",
+    "blocked_missed_back": "他の訪問者を表示",
     "blocks_count_one": "{count}件のブロック済みアドレス",
     "blocks_count_other": "{count}件のブロック済みアドレス",
     "blocks_empty": "担当部門にブロック済みアドレスはありません。",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "封印して保存し、二度と表示しません。保存済みのものを残すには空欄のままにしてください。",
     "save": "保存",
     "saved_done": "電話機 {mac} を保存しました。",
+    "scan_camera": "カメラで読み取る",
+    "scan_hint": "MAC アドレスのバーコードをカメラにかざしてください。",
+    "scan_several": "複数の MAC アドレスが映っています。この電話機のラベルだけを映してください。",
+    "scan_view": "カメラの映像",
     "search": "電話機を検索",
     "section_address": "アドレス",
     "section_device": "デバイス",
@@ -8504,6 +8525,8 @@
     "tabs": "卓上電話機の表示",
     "time_zone": "タイムゾーン",
     "tls_min": "最低 TLS バージョン",
+    "tones": "トーン",
+    "tones_default": "サーバーの国",
     "transport": "トランスポート",
     "transport_hint": "新しい電話機用です。各電話機はそのデバイスに従い、音声の暗号化は「メディア」タブで設定します。",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "ローカルネットワーク外への通話で、プライベートな音声アドレスが引き続き通知される可能性があります。"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} は {codec} に対応していないため、ファイルには含まれません。",
+        "no_codec": "{model} はデバイスのコーデックにどれも対応していないため、通話できません。メディア設定でデバイスに {codecs} のいずれかを追加してください。",
+        "no_tones": "{vendor} には {country} のトーンがないため、この電話機は独自のトーンを鳴らします。編集して同じトーンの国を選んでください。例: ルクセンブルクならドイツ"
+      }
     },
     "reports": {
       "col": {

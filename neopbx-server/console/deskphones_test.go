@@ -101,6 +101,42 @@ func TestEveryDeskPhoneIsInTheList(t *testing.T) {
 	})
 }
 
+// A phone whose maker has no tones for its country says so in the list of
+// phones, once and in the reader's language, and so does the preview of
+// its files; a country with the same tones ends it (#1285).
+func TestAPhoneWithoutItsCountrysTonesSaysSoInTheList(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, nil, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		device := deskDevice(t, owner, defaultDepartment(t, owner), "202", "Ben Wagner", "desk_phone")
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example"}).want(t, 200, "settings")
+		owner.stepUp(ownerPassword)
+		id := owner.do("POST", "/api/phones", map[string]any{"mac": "00:15:65:aa:bb:02", "model": "yealink-t54w", "device_id": device,
+			"settings": map[string]any{"country": "LU"}}).want(t, 201, "phone").data()["id"].(string)
+		de := s.client("192.0.2.90")
+		de.cookies, de.headers = owner.cookies, map[string]string{"Accept-Language": "de"}
+		for c, want := range map[*client]string{owner: "Yealink has no tones for LU", de: "Yealink hat keine Töne für LU"} {
+			items, _ := deskItems(t, c, "")
+			warnings, _ := items[0]["warnings"].([]any)
+			if len(warnings) != 1 {
+				t.Fatalf("warnings %v", items[0]["warnings"])
+			}
+			w := warnings[0].(map[string]any)
+			if w["code"] != "no_tones" || !strings.HasPrefix(w["message"].(string), want) {
+				t.Errorf("warning %v, want %q", w, want)
+			}
+			if got := c.do("GET", "/api/phones/"+id+"/config", nil).want(t, 200, "preview"); !strings.Contains(string(got.raw), want) {
+				t.Errorf("the preview does not say %q", want)
+			}
+		}
+		owner.do("PATCH", "/api/phones/"+id, map[string]any{"settings": map[string]any{"country": "DE"}}).want(t, 200, "Germany's tones")
+		if items, _ := deskItems(t, owner, ""); items[0]["warnings"] != nil {
+			t.Errorf("still warns: %v", items[0]["warnings"])
+		}
+	})
+}
+
 // TestDeskPhonesStayInTheirDepartment: a manager of Sales sees the desk
 // phones of Sales of both kinds, none of Support and no phone without a
 // device, and reads the SIP login of Sales' phones only.

@@ -96,7 +96,7 @@ func reach(w http.ResponseWriter, r *http.Request, view, need string, department
 		return false
 	}
 	if !g.HasIn(need, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return false
 	}
 	return true
@@ -115,7 +115,7 @@ func reachServer(w http.ResponseWriter, r *http.Request, view, need string, depa
 		return false
 	}
 	if strings.HasSuffix(need, ".edit") && !g.Scope(need).All {
-		routeutil.Forbidden(w, r)
+		routeutil.ForbiddenServer(w, r, need)
 		return false
 	}
 	return true

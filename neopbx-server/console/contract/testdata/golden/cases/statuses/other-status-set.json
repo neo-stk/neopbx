@@ -65,7 +65,7 @@
     "kind": "json",
     "json": {
      "code": "permission_denied",
-     "error": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
+     "error": "You lack the permission status.edit in the record's department. Ask an administrator to give it to you there.",
      "success": false
     }
    }

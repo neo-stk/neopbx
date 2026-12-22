@@ -83,7 +83,7 @@ func reach(w http.ResponseWriter, r *http.Request, view, need string, department
 		return false
 	}
 	if !g.HasIn(need, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return false
 	}
 	return true

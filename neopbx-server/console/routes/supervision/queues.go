@@ -43,7 +43,7 @@ func (h *handlers) queueOf(w http.ResponseWriter, r *http.Request, view, need st
 		return x, false
 	}
 	if !g.HasIn(need, x.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return x, false
 	}
 	return x, true
@@ -419,7 +419,7 @@ func (h *handlers) setAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.rights(r, x, supervised).MayChangeAgents {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "queue.agents")
 		return
 	}
 	ext, ok := routeutil.ParseID(r.PathValue("extension_id"))

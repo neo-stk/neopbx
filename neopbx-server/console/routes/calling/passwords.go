@@ -116,7 +116,7 @@ func (h *handlers) newDevicePasswords(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case errors.Is(err, errPasswordsForbidden):
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "device.edit")
 		return
 	case errors.Is(err, errPasswordsLimited):
 		h.auditRefusedPasswords(r, devices)

@@ -23,9 +23,12 @@ export interface Media {
 	/**
 	 * Opens the microphone, with the browser's noise suppression unless
 	 * turned off (#671). Rejects with a DOMException: NotAllowedError
-	 * (denied), NotFoundError or NotReadableError (unavailable).
+	 * (denied), NotFoundError or NotReadableError (unavailable). again
+	 * says a call still sends the microphone opened before: Chromium
+	 * then gives a new capture the processing of the running one, unless
+	 * it is asked for exactly (#2580).
 	 */
-	microphone(deviceId: string, noiseSuppression?: boolean): Promise<MediaStream>;
+	microphone(deviceId: string, noiseSuppression?: boolean, again?: boolean): Promise<MediaStream>;
 	devices(): Promise<{ microphones: AudioDevice[]; speakers: AudioDevice[] }>;
 	/** Calls fn when devices come or go. Returns the unsubscribe. */
 	onDeviceChange(fn: () => void): () => void;
@@ -140,16 +143,26 @@ export function browserMedia(): Media {
 			}
 			return 'unknown';
 		},
-		microphone(deviceId, noiseSuppression = true) {
-			return navigator.mediaDevices.getUserMedia({
-				audio: {
-					...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-					echoCancellation: true,
-					noiseSuppression,
-					autoGainControl: true
-				},
-				video: false
-			});
+		async microphone(deviceId, noiseSuppression = true, again = false) {
+			const open = (suppress: ConstrainBoolean) =>
+				navigator.mediaDevices.getUserMedia({
+					audio: {
+						...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+						echoCancellation: true,
+						noiseSuppression: suppress,
+						autoGainControl: true
+					},
+					video: false
+				});
+			if (!again) return open(noiseSuppression);
+			try {
+				return await open({ exact: noiseSuppression });
+			} catch (err) {
+				// This microphone or browser cannot do it: as close as it can.
+				// A chosen microphone that is gone fails here the same way.
+				if ((err as { name?: string } | null)?.name !== 'OverconstrainedError') throw err;
+				return open(noiseSuppression);
+			}
 		},
 		silence() {
 			// Chromium sends no packets from a destination without a

@@ -24,9 +24,11 @@
 		onselect: (id: string) => void;
 		onshow: (show: Show) => void;
 		onsearch: (search: string) => void;
+		/** Opens or leaves the missed live chats of blocked addresses */
+		onblocked: (only: boolean) => void;
 	}
 
-	let { chat, shows, onselect, onshow, onsearch }: Props = $props();
+	let { chat, shows, onselect, onshow, onsearch, onblocked }: Props = $props();
 
 	let search = $state('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,6 +38,8 @@
 		timer = setTimeout(() => onsearch(value.trim()), 300);
 	}
 	const options = $derived(shows.map((value) => ({ value, label: t(SHOW_KEY[value] ?? '') })));
+	/** The row for the missed chats of blocked addresses, or the way back from them */
+	const group = $derived(chat.show === 'closed' && (chat.blockedOnly || chat.blockedMissed > 0));
 	const filtered = $derived(chat.search !== '' || chat.show !== '');
 
 	function sub(c: (typeof chat.conversations)[number]): string {
@@ -69,13 +73,23 @@
 		<States kind="loading" message={t('chat.loading_conversations')} />
 	{:else if chat.listError}
 		<States kind="error" message={chat.listError} onretry={() => onshow(chat.show)} />
-	{:else if !chat.conversations.length}
+	{:else if !chat.conversations.length && !group}
 		<States
 			kind="empty"
 			message={filtered ? t('chat.no_conversations_filtered') : t('chat.no_conversations')}
 		/>
 	{:else}
 		<RowList label={t('chat.conversations')}>
+			{#if group && chat.blockedOnly}
+				<ListRow title={t('chat.blocked_missed_back')} onclick={() => onblocked(false)} />
+			{:else if group}
+				<ListRow
+					title={t('live_chat.blocked_missed')}
+					count={chat.blockedMissed}
+					chevron
+					onclick={() => onblocked(true)}
+				/>
+			{/if}
 			{#each chat.conversations as c (c.id)}
 				<ListRow
 					title={conversationTitle(c)}

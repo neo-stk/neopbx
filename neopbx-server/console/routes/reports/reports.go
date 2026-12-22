@@ -80,7 +80,7 @@ func (h *handlers) scheduler() *reports.Scheduler {
 			if err != nil {
 				return ""
 			}
-			return set.PublicURL
+			return h.d.ConsoleURL(set.PublicURL, "")
 		}}
 }
 

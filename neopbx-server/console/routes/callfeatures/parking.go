@@ -244,7 +244,7 @@ func (h *handlers) createSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("parking.edit", parseID(x.DepartmentID)) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "parking.edit")
 		return
 	}
 	var id int64
@@ -287,7 +287,7 @@ func (h *handlers) updateSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("parking.edit", parseID(x.DepartmentID)) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "parking.edit")
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {

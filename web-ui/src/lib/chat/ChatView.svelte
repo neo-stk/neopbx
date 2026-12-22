@@ -112,6 +112,7 @@
 		untrack(() => {
 			if (s !== chat.show || chat.listLoading) {
 				chat.show = s;
+				chat.blockedOnly = false;
 				void chat.loadList(t('chat.load_failed'));
 			}
 		});
@@ -217,6 +218,10 @@
 			}}
 			onsearch={(q) => {
 				chat.search = q;
+				void chat.loadList(t('chat.load_failed'));
+			}}
+			onblocked={(only) => {
+				chat.blockedOnly = only;
 				void chat.loadList(t('chat.load_failed'));
 			}}
 		/>

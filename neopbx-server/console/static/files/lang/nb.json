@@ -531,7 +531,8 @@
     "feature_code_not_found": "Denne ringekoden finnes ikke.",
     "feature_code_taken": "En annen funksjon bruker allerede denne ringekoden.",
     "field_required": "Et obligatorisk felt mangler.",
-    "filter_invalid": "Et filter kan ikke leses. Oppgi datoer og klokkeslett i RFC 3339-format.",
+    "filter_invalid_named": "Filteret {filter} har en verdi som denne listen ikke kjenner. Endre den, eller utelat filteret.",
+    "filter_invalid_time": "Filteret {filter} trenger dato og klokkeslett etter RFC 3339, for eksempel 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Bruk høyst {max} tegn i bunnteksten, uten linjeskift.",
     "formats_invalid": "Velg formater fra listen.",
     "forward_exception_not_found": "Dette unntaket finnes ikke.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Kontoen din har ingen ekstra autentiseringsfaktor.",
     "no_token": "Forespørselen ble sendt uten et API-token.",
     "not_allowed_here": "Du mangler tillatelsen til dette i oppføringens avdeling. Be en administrator gi deg den der.",
+    "not_allowed_here_named": "Du mangler tillatelsen {permission} i avdelingen til denne oppføringen. Be en administrator om å gi deg den der.",
+    "not_allowed_server_named": "Dette hører til hele serveren og krever tillatelsen {permission} for alle avdelinger. Spør en administrator for serveren.",
     "not_directory_account": "Denne kontoen logger ikke på via katalogen.",
     "not_emergency_number": "Dette er ikke et nødnummer i serverens land.",
     "not_found": "Denne adressen finnes ikke.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Ukjent innringer",
     "answered_at": "Besvart",
+    "bridge_refused_hint": "Legg til nummeret på broen under «{field}», og sjekk avdelingene.",
     "call_id": "Samtale-ID",
     "caller_id_presented": "Sendt nummer",
     "caller_id_received": "Mottatt nummer",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Alle utfall",
     "outcome_barred": "Sperret",
     "outcome_blocked": "Blokkert",
+    "outcome_bridge_refused": "Nås ikke via broen",
     "outcome_busy": "Opptatt",
     "outcome_cancelled": "Avbrutt",
     "outcome_cannot_hide": "Nummeret kunne ikke skjules",
@@ -3458,6 +3463,7 @@
     "attach": "Legg ved filer",
     "attached_files": "Vedlagte filer",
     "back_to_list": "Tilbake til samtalene",
+    "blocked_missed_back": "Vis de andre lukkede chattene",
     "browser_notifications": "Vis varsler mens fanen er i bakgrunnen",
     "cancel_edit": "Avslutt redigering",
     "cancel_reply": "Avslutt svar",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Alle enheter frakoblet: {names}.",
     "att_people_title_one": "{count} person kan ikke nås",
     "att_people_title_other": "{count} personer kan ikke nås",
+    "att_phone_refused_action": "Åpne telefonen",
+    "att_phone_refused_action_all": "Åpne telefonene",
+    "att_phone_refused_detail": "Den identifiserte seg annerledes enn ved forrige henting, for eksempel etter en fastvareoppdatering. Åpne vinduet dens for å slippe den inn.",
+    "att_phone_refused_detail_names": "De identifiserte seg annerledes enn ved forrige henting, for eksempel etter en fastvareoppdatering. Åpne vinduet til hver av dem: {names}",
+    "att_phone_refused_title_count": "{count} bordtelefoner får ingen nye innstillinger",
+    "att_phone_refused_title_named": "{name}: bordtelefonen får ingen nye innstillinger",
     "att_plain_http_action": "Åpne HTTPS-innstillinger",
     "att_plain_http_detail": "Med HTTPS på svarer port {port} fortsatt med vanlig HTTP på nettverket, så en pålogging der er ikke kryptert. NEOPBX_PLAIN_HOST=127.0.0.1 i innstillingsfilen holder den på denne maskinen.",
     "att_plain_http_title": "Konsollen svarer også uten TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} konto",
     "accounts_other": "{count} kontoer",
+    "accounts_stopping_failed": "Kunne ikke telle kontoene som ville stoppe.",
+    "accounts_stopping_one": "Når du lagrer, stopper {count} konto med en gang, til personen logger på hos leverandøren igjen.",
+    "accounts_stopping_other": "Når du lagrer, stopper {count} kontoer med en gang, til personene logger på hos leverandøren igjen.",
     "actions_for": "Handlinger for {name}",
     "add": "Legg til leverandør",
     "add_provider": "Legg til leverandør",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Blokkere de ventende besøkende på {widget}?",
     "block_week": "I en uke",
     "blocked_done": "{address} er blokkert til {until}.",
+    "blocked_missed": "Tapte chatter fra blokkerte adresser",
+    "blocked_missed_back": "Vis de andre besøkende",
     "blocks_count_one": "{count} blokkert adresse",
     "blocks_count_other": "{count} blokkerte adresser",
     "blocks_empty": "Ingen blokkerte adresser i avdelingene dine.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Lagres forseglet og vises aldri igjen. La feltet stå tomt for å beholde den lagrede.",
     "save": "Lagre",
     "saved_done": "Telefon {mac} er lagret.",
+    "scan_camera": "Skann med kameraet",
+    "scan_hint": "Hold strekkoden med MAC-adressen foran kameraet.",
+    "scan_several": "Mer enn én MAC-adresse er i bildet. Vis bare etiketten til denne telefonen.",
+    "scan_view": "Kamerabilde",
     "search": "Søk i telefoner",
     "section_address": "Adresse",
     "section_device": "Enhet",
@@ -8504,6 +8525,8 @@
     "tabs": "Visninger av bordtelefoner",
     "time_zone": "Tidssone",
     "tls_min": "Laveste TLS-versjon",
+    "tones": "Toner",
+    "tones_default": "Serverens land",
     "transport": "Transport",
     "transport_hint": "For nye telefoner. Hver telefon følger enheten sin, og kryptert lyd stilles inn på fanen Medier.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "Anrop utenfor de lokale nettverkene dine kan fortsatt oppgi en privat lydadresse."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} har ikke {codec}, så det utelates i filen.",
+        "no_codec": "{model} har ingen av enhetens kodeker, så samtalene mislykkes. Gi enheten en av {codecs} i medieinnstillingene.",
+        "no_tones": "{vendor} har ingen toner for {country}, så telefonen spiller sine egne. Rediger den og velg et land med de samme tonene, for eksempel Tyskland for Luxembourg."
+      }
     },
     "reports": {
       "col": {

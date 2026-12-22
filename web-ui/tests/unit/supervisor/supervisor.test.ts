@@ -201,11 +201,9 @@ describe('kiosk link', () => {
 		expect(tokenFromHash('')).toBe('');
 	});
 
-	test('builds the address from origin, base and path', () => {
-		expect(kioskURL('https://pbx.example', '', '/kiosk#' + token)).toBe('https://pbx.example/kiosk#' + token);
-		expect(kioskURL('https://pbx.example/', '/console/', '/kiosk#x')).toBe(
-			'https://pbx.example/console/kiosk#x'
-		);
+	test('builds the address from the origin and the path the server gives', () => {
+		expect(kioskURL('https://pbx.example', '/kiosk#' + token)).toBe('https://pbx.example/kiosk#' + token);
+		expect(kioskURL('https://pbx.example/', '/console/kiosk#x')).toBe('https://pbx.example/console/kiosk#x');
 	});
 });
 

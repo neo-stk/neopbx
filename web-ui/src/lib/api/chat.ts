@@ -176,7 +176,11 @@ const conversationEntries = {
 };
 export const ChatConversation = v.object(conversationEntries);
 export type ChatConversation = v.InferOutput<typeof ChatConversation>;
-export const ChatConversationPage = pageOf(ChatConversation);
+export const ChatConversationPage = v.object({
+	...pageOf(ChatConversation).entries,
+	/** How many missed live chats of addresses blocked now fit the filter, in the list or not (#1069) */
+	blocked_missed: v.optional(v.number())
+});
 export type ChatConversationPage = v.InferOutput<typeof ChatConversationPage>;
 export const ChatConversationClosed = v.object({ ...conversationEntries, transcript_queued: v.boolean() });
 
@@ -307,6 +311,8 @@ const conv = (id: string) => `/api/chat/conversations/${enc(id)}`;
 export interface ConversationQuery {
 	show?: Show;
 	search?: string;
+	/** With show closed: leave the missed live chats of blocked addresses out, or list only them */
+	blocked?: 'hidden' | 'only';
 	limit?: number;
 	offset?: number;
 }

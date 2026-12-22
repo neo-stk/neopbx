@@ -411,7 +411,8 @@ jobs:
             exit 1
           fi
           # shellcheck disable=SC2086
-          go test -race -count=1 $pkgs
+          # The main package takes about nine minutes, close to Go's limit of ten
+          go test -race -count=1 -timeout 15m $pkgs
 
   go-foundation:
     needs: changes

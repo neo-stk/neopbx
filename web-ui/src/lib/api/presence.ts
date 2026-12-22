@@ -87,6 +87,11 @@ export const PresenceEntry = v.object({
 	number: v.string(),
 	name: v.string(),
 	department_id: v.string(),
+	department_name: v.string(),
+	/** Further numbers of the extension the reader may see: its own outside numbers, the mobile number, the phonebook's */
+	numbers: v.array(
+		v.object({ kind: v.picklist(['did', 'work', 'mobile', 'home', 'fax', 'other']), number: v.string() })
+	),
 	status: v.string(),
 	status_message: v.string(),
 	line: v.picklist(LINE_STATES),

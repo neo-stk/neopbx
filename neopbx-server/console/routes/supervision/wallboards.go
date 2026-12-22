@@ -108,7 +108,7 @@ func (h *handlers) wallboard(w http.ResponseWriter, r *http.Request, need string
 		return b, false
 	}
 	if need != "" && !g.HasIn(need, b.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return b, false
 	}
 	return b, true
@@ -281,7 +281,7 @@ func (h *handlers) newKioskLink(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "kiosk", err)
 		return
 	}
-	kit.OK(w, r, kioskLink{Token: token, Path: "/kiosk#" + token})
+	kit.OK(w, r, kioskLink{Token: token, Path: h.d.ConsolePath("/kiosk#" + token)})
 }
 
 func (h *handlers) revokeKioskLink(w http.ResponseWriter, r *http.Request) {

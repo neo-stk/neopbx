@@ -127,9 +127,30 @@ func AuditAfter(r *http.Request, d *kit.Deps, action, target string, write func(
 }
 
 // Forbidden answers 403 permission_denied for a record the permission
-// does not reach.
-func Forbidden(w http.ResponseWriter, r *http.Request) {
-	Fail(w, r, http.StatusForbidden, "api_errors.not_allowed_here", "permission_denied")
+// does not reach, and names the permission; "" when no single one would do.
+func Forbidden(w http.ResponseWriter, r *http.Request, permission string) {
+	if permission == "" {
+		Fail(w, r, http.StatusForbidden, "api_errors.not_allowed_here", "permission_denied")
+		return
+	}
+	kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.not_allowed_here_named", kit.Vars{"permission": permission}), "permission_denied")
+}
+
+// ForbiddenServer is Forbidden for what belongs to the whole server: the
+// permission must reach every department.
+func ForbiddenServer(w http.ResponseWriter, r *http.Request, permission string) {
+	kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.not_allowed_server_named", kit.Vars{"permission": permission}), "permission_denied")
+}
+
+// BadFilter answers 400 filter_invalid and names the query parameter whose
+// value does not read.
+func BadFilter(w http.ResponseWriter, r *http.Request, filter string) {
+	key := "api_errors.filter_invalid_named"
+	switch filter {
+	case "from", "to", "since":
+		key = "api_errors.filter_invalid_time"
+	}
+	kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, key, kit.Vars{"filter": filter}), "filter_invalid")
 }
 
 // IDText writes an id for the API.
@@ -257,4 +278,17 @@ func LockRow(ctx context.Context, tx *store.Tx, table string, id int64) error {
 func hasIfMatch(r *http.Request) bool {
 	h := strings.TrimSpace(r.Header.Get("If-Match"))
 	return h != "" && h != "*"
+}
+
+// BlockedPage is a page of a list that counts the missed chats of blocked
+// addresses apart (widget.BlockedMissed), so the console shows them as one
+// row.
+type BlockedPage[T any] struct {
+	Items  []T `json:"items"`
+	Total  int `json:"total"`
+	Limit  int `json:"limit"`
+	Offset int `json:"offset"`
+	// BlockedMissed is how many of them fit the list's other filters,
+	// whether the list holds them or not
+	BlockedMissed int `json:"blocked_missed"`
 }

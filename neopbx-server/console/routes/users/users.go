@@ -269,7 +269,7 @@ func (h *handlers) checkAccount(w http.ResponseWriter, r *http.Request, in accou
 		}
 	}
 	if !g.HasIn("account.create", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "account.create")
 		return newAccount{}, false
 	}
 	if _, found, err := access.GetDepartment(ctx, h.d.Store, dept); err != nil || !found {
@@ -362,7 +362,7 @@ func (h *handlers) insertAccount(r *http.Request, tx *store.Tx, n newAccount, se
 		if err != nil {
 			return 0, nil, err
 		}
-		link = &linkAnswer{URL: routeutil.BaseURL(r, n.publicURL) + passwordlinks.Path + "#" + token, ExpiresAt: httpx.TimeOf(end)}
+		link = &linkAnswer{URL: h.d.ConsoleURL(routeutil.BaseURL(r, n.publicURL), passwordlinks.Path+"#"+token), ExpiresAt: httpx.TimeOf(end)}
 		if n.publicURL != "" && (in.SendMail == nil || *in.SendMail) {
 			created, _, err := authn.GetAccount(ctx, tx, id)
 			if err != nil {
@@ -672,7 +672,7 @@ func (h *handlers) releaseEntry(w http.ResponseWriter, r *http.Request) {
 	// its entry go takes the right to administer accounts on the whole
 	// server, not a department's (decision P151)
 	if !authn.Grants(r).Scope("account.edit").All {
-		routeutil.Forbidden(w, r)
+		routeutil.ForbiddenServer(w, r, "account.edit")
 		return
 	}
 	// How one signs in as an account with a system role (P151d)
@@ -838,7 +838,7 @@ func (h *handlers) passwordLink(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		out = linkAnswer{URL: routeutil.BaseURL(r, publicURL) + passwordlinks.Path + "#" + token, ExpiresAt: httpx.TimeOf(end)}
+		out = linkAnswer{URL: h.d.ConsoleURL(routeutil.BaseURL(r, publicURL), passwordlinks.Path+"#"+token), ExpiresAt: httpx.TimeOf(end)}
 		if in.SendMail {
 			if out.MailQueued, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindPasswordLink, Account: a,
 				BaseURL: publicURL, Link: out.URL, LinkExpires: end}); err != nil {

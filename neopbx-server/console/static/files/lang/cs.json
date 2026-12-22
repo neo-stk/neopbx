@@ -531,7 +531,8 @@
     "feature_code_not_found": "Tento volací kód neexistuje.",
     "feature_code_taken": "Tento volací kód už používá jiná funkce.",
     "field_required": "Chybí povinné pole.",
-    "filter_invalid": "Jeden z filtrů se nepodařilo načíst. Datum a čas zadejte ve formátu RFC 3339.",
+    "filter_invalid_named": "Filtr {filter} má hodnotu, kterou tento seznam nezná. Změň ji nebo filtr vynech.",
+    "filter_invalid_time": "Filtr {filter} potřebuje datum a čas podle RFC 3339, například 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Pro zápatí použij nejvýše {max} znaků, bez zalomení řádků.",
     "formats_invalid": "Vyber formáty ze seznamu.",
     "forward_exception_not_found": "Tato výjimka neexistuje.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Váš účet nemá nastavený druhý ověřovací faktor.",
     "no_token": "Požadavek byl odeslán bez tokenu API.",
     "not_allowed_here": "Pro to nemáš oprávnění v oddělení tohoto záznamu. Požádej správce, aby ti ho tam dal.",
+    "not_allowed_here_named": "Chybí ti oprávnění {permission} v oddělení tohoto záznamu. Požádej správce, aby ti ho tam dal.",
+    "not_allowed_server_named": "Tohle patří celému serveru a vyžaduje oprávnění {permission} pro všechna oddělení. Požádej správce serveru.",
     "not_directory_account": "Tento účet se nepřihlašuje přes adresář.",
     "not_emergency_number": "Toto není tísňové číslo země serveru.",
     "not_found": "Tato adresa neexistuje.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Neznámý volající",
     "answered_at": "Přijato",
+    "bridge_refused_hint": "Přidej číslo u mostu do pole „{field}“ a zkontroluj oddělení.",
     "call_id": "ID hovoru",
     "caller_id_presented": "Odeslané číslo",
     "caller_id_received": "Přijaté číslo",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Jakýkoli výsledek",
     "outcome_barred": "Zakázáno",
     "outcome_blocked": "Blokováno",
+    "outcome_bridge_refused": "Most na něj nedosáhne",
     "outcome_busy": "Obsazeno",
     "outcome_cancelled": "Zrušeno",
     "outcome_cannot_hide": "Číslo nešlo skrýt",
@@ -3458,6 +3463,7 @@
     "attach": "Přiložit soubory",
     "attached_files": "Přiložené soubory",
     "back_to_list": "Zpět na konverzace",
+    "blocked_missed_back": "Zobrazit ostatní uzavřené chaty",
     "browser_notifications": "Zobrazovat oznámení, když je karta na pozadí",
     "cancel_edit": "Zrušit úpravu",
     "cancel_reply": "Zrušit odpověď",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Všechna zařízení offline: {names}.",
     "att_people_title_one": "{count} člověk není k zastižení",
     "att_people_title_other": "{count} lidí není k zastižení",
+    "att_phone_refused_action": "Otevřít telefon",
+    "att_phone_refused_action_all": "Otevřít telefony",
+    "att_phone_refused_detail": "Identifikoval se jinak než při posledním stažení, například po aktualizaci firmwaru. Otevři jeho okno, ať ho server pustí.",
+    "att_phone_refused_detail_names": "Identifikovaly se jinak než při posledním stažení, například po aktualizaci firmwaru. U každého otevři okno: {names}",
+    "att_phone_refused_title_count": "Stolní telefony bez nových nastavení: {count}",
+    "att_phone_refused_title_named": "{name}: stolní telefon nedostává nová nastavení",
     "att_plain_http_action": "Otevřít nastavení HTTPS",
     "att_plain_http_detail": "Se zapnutým HTTPS port {port} dál odpovídá prostým HTTP v síti, takže přihlášení přes něj není šifrované. NEOPBX_PLAIN_HOST=127.0.0.1 v souboru nastavení ho ponechá na tomto stroji.",
     "att_plain_http_title": "Konzole odpovídá i bez TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "1 účet",
     "accounts_other": "Účty: {count}",
+    "accounts_stopping_failed": "Účty, které by se zastavily, nelze spočítat.",
+    "accounts_stopping_one": "Uložení ihned zastaví {count} účet, dokud se jeho člověk znovu nepřihlásí u poskytovatele.",
+    "accounts_stopping_other": "Uložení ihned zastaví účty ({count}), dokud se jejich lidé znovu nepřihlásí u poskytovatele.",
     "actions_for": "Akce pro {name}",
     "add": "Přidat poskytovatele",
     "add_provider": "Přidat poskytovatele",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Blokovat čekající návštěvníky widgetu {widget}?",
     "block_week": "Na týden",
     "blocked_done": "{address} je blokována do {until}.",
+    "blocked_missed": "Zmeškané chaty z blokovaných adres",
+    "blocked_missed_back": "Zobrazit ostatní návštěvníky",
     "blocks_count_one": "{count} blokovaná adresa",
     "blocks_count_other": "{count} blokovaných adres",
     "blocks_empty": "Ve vašich odděleních nejsou žádné blokované adresy.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Uchovává se zapečetěné a už se nezobrazí. Nech prázdné, aby zůstalo uložené.",
     "save": "Uložit",
     "saved_done": "Telefon {mac} je uložen.",
+    "scan_camera": "Naskenovat fotoaparátem",
+    "scan_hint": "Podrž čárový kód s adresou MAC před fotoaparátem.",
+    "scan_several": "V záběru je víc adres MAC. Ukaž jen štítek tohoto telefonu.",
+    "scan_view": "Obraz z fotoaparátu",
     "search": "Hledat telefony",
     "section_address": "Adresa",
     "section_device": "Zařízení",
@@ -8504,6 +8525,8 @@
     "tabs": "Zobrazení stolních telefonů",
     "time_zone": "Časové pásmo",
     "tls_min": "Nejnižší verze TLS",
+    "tones": "Tóny",
+    "tones_default": "Země serveru",
     "transport": "Přenos",
     "transport_hint": "Pro nové telefony. Každý telefon se řídí svým zařízením, šifrovaný zvuk se nastavuje na kartě Média.",
     "transport_tcp": "TCP",
@@ -10131,6 +10154,13 @@
     },
     "pbx": {
       "nat_media_warning": "Hovory mimo vaše místní sítě mohou stále oznamovat soukromou adresu pro zvuk."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} neumí {codec}, takže v jeho souboru chybí.",
+        "no_codec": "{model} neumí žádný z kodeků svého zařízení, takže jeho hovory selžou. Přidej zařízení v nastavení médií jeden z {codecs}.",
+        "no_tones": "{vendor} nemá tóny pro {country}, takže telefon hraje vlastní. Uprav ho a vyber zemi se stejnými tóny, například Německo pro Lucembursko."
+      }
     },
     "reports": {
       "col": {

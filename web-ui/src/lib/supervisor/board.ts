@@ -148,7 +148,7 @@ export function tokenFromHash(hash: string): string {
 	return /^npk_[0-9a-f]{12}_[0-9a-f]{40}$/.test(t) ? t : '';
 }
 
-/** The kiosk link's full address for the console at origin */
-export function kioskURL(origin: string, base: string, path: string): string {
-	return origin.replace(/\/$/, '') + base.replace(/\/$/, '') + path;
+/** The kiosk link's full address for the console at origin; the server's path holds the console's base */
+export function kioskURL(origin: string, path: string): string {
+	return origin.replace(/\/$/, '') + path;
 }

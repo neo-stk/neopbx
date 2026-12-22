@@ -18,6 +18,7 @@
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import {
+		accountsStopping,
 		createOidcProvider,
 		discoverOidc,
 		getOidcRedirectUrl,
@@ -28,7 +29,7 @@
 		type OidcProviderIcon
 	} from '#lib/api/identity.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -103,6 +104,34 @@
 				throw new FormError(message, field ?? undefined);
 			}
 		}
+	});
+
+	/** How many accounts the days on the sheet stop as soon as they are saved (#1109) */
+	let stopping = $state(0);
+	let stoppingError = $state('');
+	$effect(() => {
+		const days = Number(form.values.fresh_sign_in_days);
+		stopping = 0;
+		stoppingError = '';
+		if (!editing || !Number.isInteger(days) || days < 1 || days > 3650 || days === editing.fresh_sign_in_days)
+			return;
+		const id = editing.id;
+		const gone = new AbortController();
+		const wait = setTimeout(() => {
+			accountsStopping(id, days, gone.signal).then(
+				(n) => {
+					if (!gone.signal.aborted) stopping = n;
+				},
+				(err: unknown) => {
+					if (!gone.signal.aborted)
+						stoppingError = failureText(err, t('identity.accounts_stopping_failed')) ?? '';
+				}
+			);
+		}, 300);
+		return () => {
+			clearTimeout(wait);
+			gone.abort();
+		};
 	});
 
 	let iconURL = $state(editing?.icon_url ?? '');
@@ -360,6 +389,13 @@
 						bind:value={form.values.fresh_sign_in_days}
 					/>{/snippet}
 			</Field>
+			<FormStatus
+				message={stoppingError ||
+					(stopping > 0
+						? tn('identity.accounts_stopping_one', 'identity.accounts_stopping_other', stopping)
+						: '')}
+				tone={stoppingError ? 'error' : 'neutral'}
+			/>
 		</FormSection>
 
 		<FormSection title={t('identity.section_roles')}>

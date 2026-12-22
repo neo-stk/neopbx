@@ -531,7 +531,8 @@
     "feature_code_not_found": "Ce code de numérotation n'existe pas.",
     "feature_code_taken": "Une autre fonction utilise déjà ce code de numérotation.",
     "field_required": "Un champ obligatoire manque.",
-    "filter_invalid": "Impossible de lire l’un des filtres. Indiquez les dates et heures au format RFC 3339.",
+    "filter_invalid_named": "Le filtre {filter} a une valeur que cette liste n'accepte pas. Changez-la ou retirez le filtre.",
+    "filter_invalid_time": "Le filtre {filter} attend une date et une heure au format RFC 3339, par exemple 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Utilise au plus {max} caractères pour le pied de page, sans retour à la ligne.",
     "formats_invalid": "Choisis des formats dans la liste.",
     "forward_exception_not_found": "Cette exception n'existe pas.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Votre compte ne dispose pas d’un second facteur d’authentification.",
     "no_token": "Cette requête a été envoyée sans jeton d’API.",
     "not_allowed_here": "Il vous manque l'autorisation pour cela dans le service de cet enregistrement. Demandez à un administrateur de vous l'accorder.",
+    "not_allowed_here_named": "Il vous manque l'autorisation {permission} dans le service de cet enregistrement. Demandez à un administrateur de vous l'accorder.",
+    "not_allowed_server_named": "Ceci concerne tout le serveur et demande l'autorisation {permission} pour tous les services. Adressez-vous à un administrateur du serveur.",
     "not_directory_account": "Ce compte ne se connecte pas par l’annuaire.",
     "not_emergency_number": "Ce n'est pas un numéro d'urgence du pays du serveur.",
     "not_found": "Cette adresse n’existe pas.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Appelant inconnu",
     "answered_at": "Répondu",
+    "bridge_refused_hint": "Sur le pont, ajoutez le numéro sous « {field} » et vérifiez les services.",
     "call_id": "ID de l'appel",
     "caller_id_presented": "Numéro envoyé",
     "caller_id_received": "Numéro reçu",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Toute issue",
     "outcome_barred": "Interdit",
     "outcome_blocked": "Bloqué",
+    "outcome_bridge_refused": "Non joignable par le pont",
     "outcome_busy": "Occupé",
     "outcome_cancelled": "Annulé",
     "outcome_cannot_hide": "Numéro impossible à masquer",
@@ -3458,6 +3463,7 @@
     "attach": "Joindre des fichiers",
     "attached_files": "Fichiers joints",
     "back_to_list": "Retour aux conversations",
+    "blocked_missed_back": "Afficher les autres chats fermés",
     "browser_notifications": "Afficher les notifications lorsque l'onglet est en arrière-plan",
     "cancel_edit": "Arrêter la modification",
     "cancel_reply": "Arrêter la réponse",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Tous les appareils hors ligne : {names}.",
     "att_people_title_one": "{count} personne est injoignable",
     "att_people_title_other": "{count} personnes sont injoignables",
+    "att_phone_refused_action": "Ouvrir le téléphone",
+    "att_phone_refused_action_all": "Ouvrir les téléphones",
+    "att_phone_refused_detail": "Il s'est identifié autrement qu'à sa dernière récupération, par exemple après une mise à jour du firmware. Ouvrez sa fenêtre pour le laisser entrer.",
+    "att_phone_refused_detail_names": "Ils se sont identifiés autrement qu'à leur dernière récupération, par exemple après une mise à jour du firmware. Ouvrez la fenêtre de chacun : {names}",
+    "att_phone_refused_title_count": "{count} téléphones de bureau ne reçoivent plus de nouveaux réglages",
+    "att_phone_refused_title_named": "{name} : le téléphone de bureau ne reçoit plus de nouveaux réglages",
     "att_plain_http_action": "Ouvrir les paramètres HTTPS",
     "att_plain_http_detail": "Avec HTTPS, le port {port} répond toujours en HTTP simple sur le réseau : une connexion par là n'est pas chiffrée. NEOPBX_PLAIN_HOST=127.0.0.1 dans le fichier de paramètres le garde sur cette machine.",
     "att_plain_http_title": "La console répond aussi sans TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} compte",
     "accounts_other": "{count} comptes",
+    "accounts_stopping_failed": "Impossible de compter les comptes qui s'arrêteraient.",
+    "accounts_stopping_one": "L'enregistrement arrête aussitôt {count} compte, jusqu'à ce que la personne se reconnecte chez le fournisseur.",
+    "accounts_stopping_other": "L'enregistrement arrête aussitôt {count} comptes, jusqu'à ce que les personnes se reconnectent chez le fournisseur.",
     "actions_for": "Actions pour {name}",
     "add": "Ajouter le fournisseur",
     "add_provider": "Ajouter un fournisseur",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Bloquer les visiteurs en attente de {widget} ?",
     "block_week": "Pour une semaine",
     "blocked_done": "{address} est bloquée jusqu'au {until}.",
+    "blocked_missed": "Chats manqués d'adresses bloquées",
+    "blocked_missed_back": "Afficher les autres visiteurs",
     "blocks_count_one": "{count} adresse bloquée",
     "blocks_count_other": "{count} adresses bloquées",
     "blocks_empty": "Aucune adresse bloquée dans vos services.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Conservé scellé et jamais réaffiché. Laisse vide pour garder celui enregistré.",
     "save": "Enregistrer",
     "saved_done": "Le téléphone {mac} est enregistré.",
+    "scan_camera": "Scanner avec l'appareil photo",
+    "scan_hint": "Placez le code-barres de l'adresse MAC devant l'appareil photo.",
+    "scan_several": "Plusieurs adresses MAC sont visibles. Montrez seulement l'étiquette de ce téléphone.",
+    "scan_view": "Image de l'appareil photo",
     "search": "Rechercher des téléphones",
     "section_address": "Adresse",
     "section_device": "Appareil",
@@ -8504,6 +8525,8 @@
     "tabs": "Vues des téléphones de bureau",
     "time_zone": "Fuseau horaire",
     "tls_min": "Version TLS minimale",
+    "tones": "Tonalités",
+    "tones_default": "Le pays du serveur",
     "transport": "Transport",
     "transport_hint": "Pour les nouveaux téléphones. Chaque téléphone suit son appareil, et l'audio chiffré se règle dans l'onglet Média.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "Les appels hors de vos réseaux locaux peuvent encore annoncer une adresse audio privée."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "Le {model} n'a pas {codec}, son fichier ne le contient donc pas.",
+        "no_codec": "Le {model} n'a aucun des codecs de son appareil, ses appels échouent donc. Donnez à l'appareil l'un de {codecs} dans les réglages média.",
+        "no_tones": "{vendor} n'a pas de tonalités pour {country}, ce téléphone joue donc les siennes. Modifiez-le et choisissez un pays aux mêmes tonalités, par exemple l'Allemagne pour le Luxembourg."
+      }
     },
     "reports": {
       "col": {

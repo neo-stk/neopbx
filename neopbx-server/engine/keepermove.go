@@ -82,12 +82,17 @@ func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error
 // that only rings on the device is left alone: it goes on ringing on the
 // person's other devices. An emergency call is never ended here: it stays up
 // as long as Asterisk keeps it.
-func (e *Engine) HangUpDevice(ctx context.Context, deviceID string) (int, error) {
+//
+// invites are the SIP Call-IDs of the INVITEs the client had just sent and
+// that nobody answered yet: a call of one of them that reaches the engine
+// only after this is hung up as soon as it is here (#2599).
+func (e *Engine) HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error) {
 	n := 0
 	err := e.inLoop(ctx, func() error {
 		if deviceID == "" {
 			return nil
 		}
+		e.expectGone(deviceID, invites)
 		var failed error
 		for _, c := range e.calls {
 			if c.ended || c.rec.Emergency {
@@ -114,6 +119,51 @@ func (e *Engine) HangUpDevice(ctx context.Context, deviceID string) (int, error)
 		return failed
 	})
 	return n, err
+}
+
+// goneINVITEWait is how long an INVITE of a client that is gone may take
+// to reach the engine: SIP's transaction timeout (RFC 3261, timer B).
+const goneINVITEWait = 32 * time.Second
+
+// goneINVITE is an INVITE whose client is gone, by its Call-ID.
+type goneINVITE struct {
+	device string
+	until  time.Time
+}
+
+// expectGone remembers the INVITEs of a client that is gone.
+func (e *Engine) expectGone(deviceID string, invites []string) {
+	now := e.now()
+	for id, g := range e.goneINVITEs {
+		if !now.Before(g.until) {
+			delete(e.goneINVITEs, id)
+		}
+	}
+	for _, id := range invites {
+		if e.goneINVITEs == nil {
+			e.goneINVITEs = map[string]goneINVITE{}
+		}
+		e.goneINVITEs[id] = goneINVITE{device: deviceID, until: now.Add(goneINVITEWait)}
+	}
+}
+
+// hangUpIfGone hangs up a device's own call whose client was gone before
+// the engine had the call, as HangUpDevice does, and never an emergency
+// call.
+func (e *Engine) hangUpIfGone(l *Leg) {
+	g, ok := e.goneINVITEs[l.SIPCallID]
+	if !ok || g.device != l.Device.ID {
+		return
+	}
+	delete(e.goneINVITEs, l.SIPCallID)
+	c := l.call
+	if !e.now().Before(g.until) || c.ended || c.rec.Emergency || l.Gone {
+		return
+	}
+	c.Logger().Info("the call's client left as it dialled; hanging up", "device", g.device)
+	_ = c.Do("hang up", func(ctx context.Context, p asterisk.Port) error {
+		return p.Hangup(ctx, l.Channel, asterisk.CauseNormal)
+	})
 }
 
 // releaseHeld sends the call's dials that wait for a move out at once: the

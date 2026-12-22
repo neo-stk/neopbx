@@ -204,6 +204,7 @@
 		>{p.setup === 'automatic' ? modelName(p.model, models) : p.device_name}</span
 	>
 	{#if p.mac}<span class="cell-sub mono" dir="ltr">{p.mac}</span>{/if}
+	{#each p.warnings ?? [] as w (w.code)}<span class="cell-sub">{w.message}</span>{/each}
 {/snippet}
 {#snippet extensionCell(p: DeskPhone)}
 	{#if p.device_id}{t('phones.extension_line', {

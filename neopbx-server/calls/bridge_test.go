@@ -185,7 +185,7 @@ func TestBridgeWithoutExposedNumbersRefusesAPageAndRingsAnExtension(t *testing.T
 	}
 	rec, err := hamburg.WaitEnded(ctx, "c1")
 	must(t, err)
-	if rec.Outcome != engine.OutcomeUnknownNumber {
+	if rec.Outcome != engine.OutcomeBridgeRefused {
 		t.Errorf("Hamburg's record of the page %+v", rec)
 	}
 

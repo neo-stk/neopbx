@@ -100,7 +100,7 @@
     "kind": "json",
     "json": {
      "code": "permission_denied",
-     "error": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
+     "error": "This belongs to the whole server and needs the permission route.edit for every department. Ask an administrator of the server.",
      "success": false
     }
    }

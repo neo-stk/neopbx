@@ -825,13 +825,50 @@ describe('calls', () => {
 		s1.emit('transferAccepted');
 		// Asterisk's BYE overtakes its NOTIFY of the transfer's success
 		s1.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
-		expect(phone.snapshot().calls.map((c) => [c.state, c.end])).toEqual([
-			['ended', 'transferred'],
-			['ended', 'transferred']
-		]);
+		expect(phone.snapshot().calls[0]).toMatchObject({ state: 'ended', end: 'transferred' });
+		// The server hangs the consultation call up itself
+		s2.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().calls.map((c) => c.end)).toEqual(['transferred', 'transferred']);
 		// The NOTIFY that comes after changes nothing
 		s1.emit('transferResult', true);
 		expect(phone.snapshot().calls.map((c) => c.end)).toEqual(['transferred', 'transferred']);
+	});
+
+	test('the consultation call stays when the first call ends before the transfer is refused (#2580)', async () => {
+		await registered();
+		const first = await phone.call('202');
+		const s1 = r.ua().sessions[0]!;
+		s1.emit('confirmed');
+		const consult = await phone.call('203');
+		const s2 = r.ua().sessions[1]!;
+		s2.emit('confirmed');
+		phone.attendedTransfer(first, consult);
+		s1.emit('transferAccepted');
+		s1.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		s1.emit('transferResult', false);
+		expect(s2.did).not.toContain('hangup');
+		expect(phone.snapshot().calls.map((c) => [c.state, c.end])).toEqual([
+			['ended', 'remote'],
+			['active', null]
+		]);
+		// Its own end is the far side's again
+		s2.emit('ended', { by: 'remote', status: 0, cause: 'terminated' });
+		expect(phone.snapshot().calls.find((c) => c.id === consult)!.end).toBe('remote');
+	});
+
+	test('a transfer after a refused one leaves the consultation call of that one alone', async () => {
+		await registered();
+		const first = await phone.call('202');
+		const s1 = r.ua().sessions[0]!;
+		s1.emit('confirmed');
+		const consult = await phone.call('203');
+		const s2 = r.ua().sessions[1]!;
+		s2.emit('confirmed');
+		phone.attendedTransfer(first, consult);
+		s1.emit('transferResult', false);
+		phone.blindTransfer(first, '204');
+		s1.emit('transferResult', true);
+		expect(s2.did).not.toContain('hangup');
 	});
 
 	test('a hang-up from the far end before it took the REFER is the far end’s', async () => {
@@ -853,6 +890,8 @@ describe('calls', () => {
 		expect(r.media.opened[0]!.noiseSuppression).toBe(true);
 		await phone.setNoiseSuppression(false);
 		expect(phone.snapshot().noise_suppression).toBe(false);
+		// The old capture still runs: the browser must not hand out its processing (#2580)
+		expect(r.media.opened.map((o) => o.again)).toEqual([false, true]);
 		expect(r.media.opened[1]!.noiseSuppression).toBe(false);
 		expect(s.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
 		expect(r.media.opened[0]!.stream.tracks[0]!.readyState).toBe('ended');

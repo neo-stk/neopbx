@@ -720,6 +720,26 @@ describe('attentionCopy describes each condition', () => {
 		expect(two.detail).toBe("Website, Shop: new visitors can't start a chat now.");
 	});
 
+	test('a refused desk phone is named, several are counted', () => {
+		const item = { kind: 'phone_identity_changed' as const, severity: 'warning' as const };
+		const one = attentionCopy({
+			...item,
+			count: 1,
+			href: '/admin/devices/phones/4',
+			details: { name: '201 Lena Hartmann', names: '201 Lena Hartmann' }
+		});
+		expect(one.title).toBe('201 Lena Hartmann: the desk phone gets no new settings');
+		expect(one.actionLabel).toBe('Open the phone');
+		const two = attentionCopy({
+			...item,
+			count: 2,
+			href: '/admin/devices/phones',
+			details: { names: '201 Lena Hartmann, 202 Ben Kohl' }
+		});
+		expect(two.title).toBe('2 desk phones get no new settings');
+		expect(two.detail).toContain('201 Lena Hartmann, 202 Ben Kohl');
+	});
+
 	test('the chat archive behind says how many days, and the error only when the server sends it', () => {
 		const item = {
 			kind: 'chat_archive_behind' as const,

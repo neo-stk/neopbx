@@ -1,0 +1,64 @@
+package provisioning
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Warning is something of a phone's profile its model or driver cannot
+// carry, by a code and its values, so the console says it in the reader's
+// language (server.provisioning.warning.<code>, #1285).
+type Warning struct {
+	Code string
+	Vars map[string]string
+}
+
+// The codes. The drivers' other warnings are still English sentences only.
+const (
+	// WarnNoTones: the vendor has no tones for the phone's country, so the
+	// phone keeps its own.
+	WarnNoTones = "no_tones"
+	// WarnCodecMissing: the model lacks one of the device's codecs, which
+	// the file leaves out.
+	WarnCodecMissing = "codec_missing"
+	// WarnNoCodec: the model has none of the device's codecs.
+	WarnNoCodec = "no_codec"
+)
+
+// warningText is a warning's English sentence, for the drivers' warn, and
+// the names of its values in the sentence's order.
+type warningText struct {
+	format string
+	vars   []string
+}
+
+var warningTexts = map[string]warningText{
+	// Luxembourg's tones are Germany's (ITU E.180)
+	WarnNoTones: {"%s has no tones for the country %s, so the phone keeps its own. To change that, set the tone country to a neighbour with the same tones, for example Germany for Luxembourg",
+		[]string{"vendor", "country"}},
+	WarnCodecMissing: {"the %s has no codec %s", []string{"model", "codec"}},
+	WarnNoCodec: {"the %s has none of the codecs its device takes, so its calls fail; give the device one of %s in the media settings",
+		[]string{"model", "codecs"}},
+}
+
+// warnCode warns with a code: the sentence and values go through a
+// driver's warn, which codedWarning reads back.
+func warnCode(warn func(string, ...any), code string, args ...any) {
+	warn(warningTexts[code].format, args...)
+}
+
+// codedWarning is the warning of a sentence and its values, when it has a
+// code.
+func codedWarning(format string, args []any) (Warning, bool) {
+	for code, t := range warningTexts {
+		if t.format != format || len(t.vars) != len(args) {
+			continue
+		}
+		w := Warning{Code: code, Vars: map[string]string{}}
+		for i, name := range t.vars {
+			w.Vars[name] = strings.TrimSpace(fmt.Sprint(args[i]))
+		}
+		return w, true
+	}
+	return Warning{}, false
+}

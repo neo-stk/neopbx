@@ -58,14 +58,14 @@ func (h *handlers) listDestinations(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if scope.None() {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "")
 		return
 	}
 	q := r.URL.Query()
 	f := calling.DestinationQuery{Kind: q.Get("kind"), Search: q.Get("q")}
 	if v := q.Get("department_id"); v != "" {
 		if f.DepartmentID, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 	}
@@ -74,7 +74,7 @@ func (h *handlers) listDestinations(w http.ResponseWriter, r *http.Request) {
 		for _, ref := range refs {
 			kind, id, found := strings.Cut(ref, ":")
 			if !found {
-				routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+				routeutil.BadFilter(w, r, "ref")
 				return
 			}
 			f.Refs = append(f.Refs, calling.Destination{Kind: kind, ID: id})
@@ -118,7 +118,7 @@ func (h *handlers) createDIDRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasIn("number.edit", dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "number.edit")
 		return
 	}
 	if !h.trunkUsable(w, r, "number.edit", trunk, dept) {
@@ -186,8 +186,12 @@ func (h *handlers) orderOutbound(w http.ResponseWriter, r *http.Request) {
 		if _, moved := moves[x.ID]; !moved {
 			continue
 		}
-		if x.DepartmentID == nil && !g.Scope("route.edit").All || x.DepartmentID != nil && !g.HasIn("route.edit", *x.DepartmentID) {
-			routeutil.Forbidden(w, r)
+		if x.DepartmentID == nil && !g.Scope("route.edit").All {
+			routeutil.ForbiddenServer(w, r, "route.edit")
+			return
+		}
+		if x.DepartmentID != nil && !g.HasIn("route.edit", *x.DepartmentID) {
+			routeutil.Forbidden(w, r, "route.edit")
 			return
 		}
 		switch {

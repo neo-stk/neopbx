@@ -77,7 +77,7 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 // department: classes belong to the whole server.
 func system(w http.ResponseWriter, r *http.Request) bool {
 	if !authn.Grants(r).Scope(PermEdit).All {
-		routeutil.Forbidden(w, r)
+		routeutil.ForbiddenServer(w, r, PermEdit)
 		return false
 	}
 	return true
@@ -389,7 +389,7 @@ func (h *handlers) setDepartment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !g.HasIn(PermEdit, id) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, PermEdit)
 		return
 	}
 	var n int

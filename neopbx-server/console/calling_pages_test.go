@@ -102,7 +102,7 @@ func TestDIDsFilterByDepartment(t *testing.T) {
 		if len(items) != 1 || items[0].(map[string]any)["number"] != "+493023125301" {
 			t.Errorf("Sales lists %v", items)
 		}
-		if a := owner.do("GET", "/api/dids?department_id=x", nil); a.code() != "filter_invalid" {
+		if a := owner.do("GET", "/api/dids?department_id=x", nil); a.code() != "filter_invalid" || !strings.Contains(string(a.raw), "The filter department_id") {
 			t.Errorf("a bad filter: %d %s", a.status, a.raw)
 		}
 	})

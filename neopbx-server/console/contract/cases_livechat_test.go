@@ -141,6 +141,7 @@ func init() {
 		// What agents see of the visitors.
 		contract.Case{Name: "visitors", Path: "/api/live-chat/visitors", Query: url.Values{"widget_id": {"{widget}"}},
 			Capture: map[string]string{"visitor": "data.items[0].id"}, Volatile: []string{"data.items[*].active", "data.items[*].last_seen_at"}},
+		contract.Case{Name: "visitors-blocked-only", Path: "/api/live-chat/visitors", Query: url.Values{"blocked": {"only"}}, Roles: contract.Roles("owner")},
 		contract.Case{Name: "visitors-seeded", Path: "/api/live-chat/visitors", Query: url.Values{"limit": {"10"}},
 			Volatile: []string{"data.items", "data.total"}},
 		contract.Case{Name: "visitor", Path: "/api/live-chat/visitors/{visitor}", Volatile: []string{"data.active", "data.last_seen_at"}},

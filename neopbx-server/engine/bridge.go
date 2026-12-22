@@ -211,10 +211,6 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		c.End(OutcomeBusy, EndedBySystem, asterisk.CauseBusy)
 		return
 	}
-	if b.Exposed != "" && !inExtensions(b.Exposed, called) {
-		c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
-		return
-	}
 	ctx, cancel := e.command()
 	dest, err := e.cfg.Directory.ResolveNumber(ctx, called)
 	cancel()
@@ -234,7 +230,11 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	// any bridge without a list of exposed numbers only the kinds people
 	// are called at.
 	if !t.reaches(dest.Kind, called, dept) {
-		c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
+		// The other side hears the same as for a number nobody has; the
+		// reason stays in this server's call log and log
+		c.Logger().Warn("call over a bridge refused: the bridge does not reach this number; add it to the numbers the other side reaches, or check the bridge's departments",
+			"trunk", t.ID, "number", e.loggable(called), "kind", dest.Kind, "department", dept)
+		c.End(OutcomeBridgeRefused, EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}
 	c.rec.DepartmentID = dept

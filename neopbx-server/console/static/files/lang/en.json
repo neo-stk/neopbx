@@ -531,7 +531,8 @@
     "feature_code_not_found": "This dial code does not exist.",
     "feature_code_taken": "Another feature already uses this dial code.",
     "field_required": "A required field is missing.",
-    "filter_invalid": "A filter is not valid. Dates and times must be RFC 3339, such as 2026-12-21T09:30:00Z.",
+    "filter_invalid_named": "The filter {filter} has a value this list does not take. Change it or leave it out.",
+    "filter_invalid_time": "The filter {filter} needs a date and time as in RFC 3339, such as 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Use at most {max} characters for the footer, without line breaks.",
     "formats_invalid": "Pick formats from the list.",
     "forward_exception_not_found": "This exception does not exist.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Your account has no second factor.",
     "no_token": "This request was not made with an API token.",
     "not_allowed_here": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
+    "not_allowed_here_named": "You lack the permission {permission} in the record's department. Ask an administrator to give it to you there.",
+    "not_allowed_server_named": "This belongs to the whole server and needs the permission {permission} for every department. Ask an administrator of the server.",
     "not_directory_account": "This account does not sign in through the directory.",
     "not_emergency_number": "This is no emergency number of the server's country.",
     "not_found": "This address does not exist.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Unknown caller",
     "answered_at": "Answered",
+    "bridge_refused_hint": "On the bridge, add the number under \"{field}\" and check the departments.",
     "call_id": "Call ID",
     "caller_id_presented": "Caller ID sent",
     "caller_id_received": "Caller ID received",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Any outcome",
     "outcome_barred": "Barred",
     "outcome_blocked": "Blocked",
+    "outcome_bridge_refused": "Not reached by the bridge",
     "outcome_busy": "Busy",
     "outcome_cancelled": "Cancelled",
     "outcome_cannot_hide": "Number could not be hidden",
@@ -3458,6 +3463,7 @@
     "attach": "Attach files",
     "attached_files": "Attached files",
     "back_to_list": "Back to the conversations",
+    "blocked_missed_back": "Show the other closed chats",
     "browser_notifications": "Show notifications while the tab is in the background",
     "cancel_edit": "Stop editing",
     "cancel_reply": "Stop replying",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "All devices offline: {names}.",
     "att_people_title_one": "{count} person cannot be reached",
     "att_people_title_other": "{count} people cannot be reached",
+    "att_phone_refused_action": "Open the phone",
+    "att_phone_refused_action_all": "Open the phones",
+    "att_phone_refused_detail": "It identified itself differently from its last fetch, for example after a firmware update. Open its window to let it in.",
+    "att_phone_refused_detail_names": "They identified themselves differently from their last fetch, for example after a firmware update. Open the window of each to let it in: {names}",
+    "att_phone_refused_title_count": "{count} desk phones get no new settings",
+    "att_phone_refused_title_named": "{name}: the desk phone gets no new settings",
     "att_plain_http_action": "Open HTTPS settings",
     "att_plain_http_detail": "With HTTPS on, port {port} still answers plain HTTP on the network, so a sign-in there is not encrypted. NEOPBX_PLAIN_HOST=127.0.0.1 in the settings file keeps it on this machine.",
     "att_plain_http_title": "The console also answers without TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} account",
     "accounts_other": "{count} accounts",
+    "accounts_stopping_failed": "Could not count the accounts that would stop.",
+    "accounts_stopping_one": "Saving stops {count} account at once, until its person signs in at the provider again.",
+    "accounts_stopping_other": "Saving stops {count} accounts at once, until their people sign in at the provider again.",
     "actions_for": "Actions for {name}",
     "add": "Add provider",
     "add_provider": "Add provider",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Block the waiting visitors of {widget}?",
     "block_week": "For a week",
     "blocked_done": "{address} is blocked until {until}.",
+    "blocked_missed": "Missed chats from blocked addresses",
+    "blocked_missed_back": "Show the other visitors",
     "blocks_count_one": "{count} blocked address",
     "blocks_count_other": "{count} blocked addresses",
     "blocks_empty": "No blocked addresses in your departments.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Kept sealed and never shown again. Leave it empty to keep the saved one.",
     "save": "Save",
     "saved_done": "Phone {mac} is saved.",
+    "scan_camera": "Scan with the camera",
+    "scan_hint": "Hold the barcode with the MAC address in front of the camera.",
+    "scan_several": "More than one MAC address is in view. Show only this phone's label.",
+    "scan_view": "Camera picture",
     "search": "Search phones",
     "section_address": "Address",
     "section_device": "Device",
@@ -8504,6 +8525,8 @@
     "tabs": "Desk phone views",
     "time_zone": "Time zone",
     "tls_min": "Lowest TLS version",
+    "tones": "Tones",
+    "tones_default": "The server's country",
     "transport": "Transport",
     "transport_hint": "For new phones. Each phone follows its device, and encrypted audio is set on the Media tab.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "Calls outside your local networks may still advertise a private audio address."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "The {model} has no {codec}, so its file leaves it out.",
+        "no_codec": "The {model} has none of its device's codecs, so its calls fail. Give the device one of {codecs} in the media settings.",
+        "no_tones": "{vendor} has no tones for {country}, so this phone plays its own. Edit it and pick a country with the same tones, for example Germany for Luxembourg."
+      }
     },
     "reports": {
       "col": {

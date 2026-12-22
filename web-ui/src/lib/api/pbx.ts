@@ -68,6 +68,13 @@ export const PBXStatus = v.object({
 			scheduled_at: TimeOrNull
 		})
 	),
+	/** Internal numbers and dial codes that call the emergency services when dialled */
+	emergency_clashes: v.object({
+		numbers: v.array(
+			v.object({ number: v.string(), kind: v.string(), department_id: v.string(), emergency: v.string() })
+		),
+		dial_codes: v.array(v.object({ feature: v.string(), code: v.string() }))
+	}),
 	registered_devices: v.number(),
 	active_calls: v.number(),
 	/** The failsafe's first emergency trunk, and whether it can send the emergency caller ID */

@@ -531,7 +531,8 @@
     "feature_code_not_found": "Mã quay số này không tồn tại.",
     "feature_code_taken": "Một tính năng khác đã dùng mã quay số này.",
     "field_required": "Thiếu một trường bắt buộc.",
-    "filter_invalid": "Không đọc được một bộ lọc. Hãy dùng định dạng RFC 3339 cho ngày và giờ.",
+    "filter_invalid_named": "Bộ lọc {filter} có giá trị mà danh sách này không nhận. Hãy đổi hoặc bỏ bộ lọc.",
+    "filter_invalid_time": "Bộ lọc {filter} cần ngày giờ theo RFC 3339, ví dụ 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Chân trang tối đa {max} ký tự, không xuống dòng.",
     "formats_invalid": "Chọn định dạng trong danh sách.",
     "forward_exception_not_found": "Ngoại lệ này không tồn tại.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Tài khoản của bạn chưa thiết lập yếu tố xác thực thứ hai.",
     "no_token": "Yêu cầu này được gửi mà không có token API.",
     "not_allowed_here": "Bạn thiếu quyền cho việc này trong phòng ban của bản ghi. Hãy nhờ quản trị viên cấp quyền đó cho bạn ở phòng ban ấy.",
+    "not_allowed_here_named": "Bạn thiếu quyền {permission} trong phòng ban của bản ghi này. Hãy nhờ quản trị viên cấp quyền đó cho bạn.",
+    "not_allowed_server_named": "Mục này thuộc về toàn máy chủ và cần quyền {permission} cho mọi phòng ban. Hãy liên hệ quản trị viên máy chủ.",
     "not_directory_account": "Tài khoản này không đăng nhập qua thư mục.",
     "not_emergency_number": "Đây không phải số khẩn cấp của quốc gia máy chủ.",
     "not_found": "Địa chỉ này không tồn tại.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Người gọi không xác định",
     "answered_at": "Đã trả lời",
+    "bridge_refused_hint": "Trên cầu nối, thêm số vào \"{field}\" và kiểm tra các phòng ban.",
     "call_id": "Mã cuộc gọi",
     "caller_id_presented": "Số đã gửi",
     "caller_id_received": "Số đã nhận",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Mọi kết quả",
     "outcome_barred": "Bị cấm",
     "outcome_blocked": "Bị chặn",
+    "outcome_bridge_refused": "Cầu nối không tới được",
     "outcome_busy": "Máy bận",
     "outcome_cancelled": "Đã hủy",
     "outcome_cannot_hide": "Không thể ẩn số",
@@ -3458,6 +3463,7 @@
     "attach": "Đính kèm tệp",
     "attached_files": "Tệp đính kèm",
     "back_to_list": "Quay lại danh sách cuộc trò chuyện",
+    "blocked_missed_back": "Hiện các cuộc trò chuyện đã đóng khác",
     "browser_notifications": "Hiện thông báo khi thẻ ở chế độ nền",
     "cancel_edit": "Dừng sửa",
     "cancel_reply": "Hủy trả lời",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Tất cả thiết bị ngoại tuyến: {names}.",
     "att_people_title_one": "{count} người không thể liên lạc",
     "att_people_title_other": "{count} người không thể liên lạc",
+    "att_phone_refused_action": "Mở điện thoại",
+    "att_phone_refused_action_all": "Mở danh sách điện thoại",
+    "att_phone_refused_detail": "Điện thoại tự nhận dạng khác với lần tải trước, ví dụ sau khi cập nhật firmware. Mở cửa sổ của nó để cho phép.",
+    "att_phone_refused_detail_names": "Các điện thoại tự nhận dạng khác với lần tải trước, ví dụ sau khi cập nhật firmware. Mở cửa sổ của từng điện thoại: {names}",
+    "att_phone_refused_title_count": "{count} điện thoại bàn không nhận được cài đặt mới",
+    "att_phone_refused_title_named": "{name}: điện thoại bàn không nhận được cài đặt mới",
     "att_plain_http_action": "Mở cài đặt HTTPS",
     "att_plain_http_detail": "Khi bật HTTPS, cổng {port} vẫn trả lời HTTP thường trên mạng, nên đăng nhập qua đó không được mã hóa. NEOPBX_PLAIN_HOST=127.0.0.1 trong tệp cài đặt giữ nó trên máy này.",
     "att_plain_http_title": "Bảng điều khiển cũng trả lời không qua TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} tài khoản",
     "accounts_other": "{count} tài khoản",
+    "accounts_stopping_failed": "Không đếm được các tài khoản sẽ dừng.",
+    "accounts_stopping_one": "Khi lưu, {count} tài khoản dừng ngay cho đến khi người đó đăng nhập lại ở nhà cung cấp.",
+    "accounts_stopping_other": "Khi lưu, {count} tài khoản dừng ngay cho đến khi mọi người đăng nhập lại ở nhà cung cấp.",
     "actions_for": "Thao tác cho {name}",
     "add": "Thêm nhà cung cấp",
     "add_provider": "Thêm nhà cung cấp",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Chặn các khách đang chờ của {widget}?",
     "block_week": "Trong một tuần",
     "blocked_done": "{address} bị chặn đến {until}.",
+    "blocked_missed": "Cuộc trò chuyện nhỡ từ địa chỉ bị chặn",
+    "blocked_missed_back": "Hiện các khách khác",
     "blocks_count_one": "{count} địa chỉ bị chặn",
     "blocks_count_other": "{count} địa chỉ bị chặn",
     "blocks_empty": "Không có địa chỉ nào bị chặn trong các phòng ban của bạn.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Được lưu niêm phong và không hiển thị lại. Để trống để giữ giá trị đã lưu.",
     "save": "Lưu",
     "saved_done": "Đã lưu điện thoại {mac}.",
+    "scan_camera": "Quét bằng camera",
+    "scan_hint": "Đưa mã vạch có địa chỉ MAC ra trước camera.",
+    "scan_several": "Có nhiều địa chỉ MAC trong khung hình. Chỉ đưa nhãn của điện thoại này.",
+    "scan_view": "Hình ảnh camera",
     "search": "Tìm điện thoại",
     "section_address": "Địa chỉ",
     "section_device": "Thiết bị",
@@ -8504,6 +8525,8 @@
     "tabs": "Các chế độ xem điện thoại bàn",
     "time_zone": "Múi giờ",
     "tls_min": "Phiên bản TLS thấp nhất",
+    "tones": "Âm báo",
+    "tones_default": "Quốc gia của máy chủ",
     "transport": "Giao thức truyền",
     "transport_hint": "Cho điện thoại mới. Mỗi điện thoại theo thiết bị của nó, và âm thanh mã hóa được đặt ở thẻ Phương tiện.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "Cuộc gọi bên ngoài mạng cục bộ của bạn vẫn có thể thông báo địa chỉ âm thanh riêng."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} không có {codec} nên tệp của nó bỏ qua.",
+        "no_codec": "{model} không có codec nào của thiết bị nên cuộc gọi thất bại. Hãy thêm cho thiết bị một trong {codecs} trong cài đặt phương tiện.",
+        "no_tones": "{vendor} không có âm báo cho {country} nên điện thoại này dùng âm báo riêng. Hãy sửa điện thoại và chọn quốc gia có cùng âm báo, ví dụ Đức cho Luxembourg."
+      }
     },
     "reports": {
       "col": {

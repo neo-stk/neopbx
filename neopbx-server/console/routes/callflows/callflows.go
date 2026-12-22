@@ -303,7 +303,7 @@ func reach(w http.ResponseWriter, r *http.Request, need string, department int64
 		return false
 	}
 	if !g.HasIn(need, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, need)
 		return false
 	}
 	return true
@@ -440,7 +440,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		f.DepartmentID = dept
 	}
 	if !authn.Grants(r).HasIn("callflow.edit", f.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "callflow.edit")
 		return
 	}
 	doc := callflows.NewDocument()
@@ -502,7 +502,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if f.DepartmentID != from && !authn.Grants(r).HasIn("callflow.edit", f.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "callflow.edit")
 		return
 	}
 	if f.DepartmentID != from && !mayText(r, f.DepartmentID) {

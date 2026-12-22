@@ -197,6 +197,79 @@ func TestLiveChatBlockWaitingVisitorsBlocksAFullWidgetsChatsAtOnce(t *testing.T)
 	})
 }
 
+// The missed chats of an address that is blocked by now are counted apart
+// and can be left out of the visitors and of the closed chats, or listed
+// alone; those of other addresses and the blocked visitor's answered chat
+// stay (#1069, P128).
+func TestLiveChatMissedChatsOfBlockedAddressesAreOneGroup(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		f := newFullWorld(t, db)
+		ctx := context.Background()
+		wid, key := f.widget(t, "Website", fullLimits(5, 30, 500))
+		for _, c := range []struct{ ip, name string }{
+			{"2001:db8:1:1::10", "Flood 1"}, {"2001:db8:1:1::20", "Flood 2"}, {"2001:db8:1:1::30", "Taken"},
+			{"2001:db8:1:2::10", "Neighbour"}, {"198.51.100.70", "Shopper"},
+		} {
+			f.chat(t, c.ip, key, c.name)
+		}
+		f.take(t, "Taken")
+		for range 2 {
+			f.clock.Add(20 * time.Minute)
+			f.owner.do("GET", "/api/me", nil).want(t, 200, "stay signed in")
+		}
+		if n, err := f.svc.EndUnanswered(ctx); err != nil || n != 4 {
+			t.Fatalf("ended %d unanswered chats, %v", n, err)
+		}
+		type page struct {
+			names  []string
+			total  int
+			missed int
+		}
+		read := func(path, name string) page {
+			t.Helper()
+			d := f.owner.do("GET", path, nil).want(t, 200, path).data()
+			p := page{total: int(d["total"].(float64)), missed: int(d["blocked_missed"].(float64))}
+			for _, it := range d["items"].([]any) {
+				p.names = append(p.names, it.(map[string]any)[name].(string))
+			}
+			slices.Sort(p.names)
+			return p
+		}
+		check := func(what string, got page, missed int, names ...string) {
+			t.Helper()
+			if got.missed != missed || got.total != len(names) || !slices.Equal(got.names, names) {
+				t.Errorf("%s: %+v, want %d missed and %v", what, got, missed, names)
+			}
+		}
+		visitors, closed := "/api/live-chat/visitors?widget_id="+wid, "/api/chat/conversations?show=closed"
+		check("visitors before a block", read(visitors+"&blocked=hidden", "name"), 0, "Flood 1", "Flood 2", "Neighbour", "Shopper", "Taken")
+		check("closed chats before a block", read(closed+"&blocked=only", "title"), 0)
+		var dept int64
+		if err := db.QueryRow(ctx, `SELECT department_id FROM chat_widgets WHERE id = ?`, wid).Scan(&dept); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO chat_widget_blocks (department_id, address, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+			dept, "2001:db8:1:1::/64", store.TimeValue(f.clock.Now()), store.TimeValue(f.clock.Now().Add(20*time.Minute))); err != nil {
+			t.Fatal(err)
+		}
+		check("all visitors", read(visitors, "name"), 2, "Flood 1", "Flood 2", "Neighbour", "Shopper", "Taken")
+		check("visitors without them", read(visitors+"&blocked=hidden", "name"), 2, "Neighbour", "Shopper", "Taken")
+		check("only them", read(visitors+"&blocked=only", "name"), 2, "Flood 1", "Flood 2")
+		check("all closed chats", read(closed, "title"), 2, "Flood 1", "Flood 2", "Neighbour", "Shopper")
+		check("closed chats without them", read(closed+"&blocked=hidden", "title"), 2, "Neighbour", "Shopper")
+		check("closed chats, only them", read(closed+"&blocked=only", "title"), 2, "Flood 1", "Flood 2")
+		check("a search among the closed", read(closed+"&blocked=hidden&search=flood+1", "title"), 1)
+		for _, path := range []string{visitors, closed} {
+			if a := f.owner.do("GET", path+"&blocked=maybe", nil); a.status != 400 || a.code() != "filter_invalid" {
+				t.Errorf("%s with a wrong value: %d %s", path, a.status, a.raw)
+			}
+		}
+		// A block that ran out groups nothing any more
+		f.clock.Add(25 * time.Minute)
+		check("after the block", read(visitors+"&blocked=hidden", "name"), 0, "Flood 1", "Flood 2", "Neighbour", "Shopper", "Taken")
+	})
+}
+
 // A widget full for 15 minutes shows under Needs attention for the
 // admins of its department, with its name and how long; it goes when the
 // widget has room again. A widget over its day's chats shows the same

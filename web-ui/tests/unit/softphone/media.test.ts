@@ -106,3 +106,41 @@ describe('the silent track of an emergency call', () => {
 		}
 	});
 });
+
+describe('the microphone opened again during a call (#2580)', () => {
+	const asked: unknown[] = [];
+	const open = async (refuse: string | null, again: boolean) => {
+		asked.length = 0;
+		const real = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+		Object.defineProperty(navigator, 'mediaDevices', {
+			configurable: true,
+			value: {
+				getUserMedia: async (c: { audio: { noiseSuppression: unknown } }) => {
+					asked.push(c.audio.noiseSuppression);
+					if (refuse && asked.length === 1) throw Object.assign(new Error(refuse), { name: refuse });
+					return {};
+				}
+			}
+		});
+		try {
+			await browserMedia().microphone('', false, again);
+		} finally {
+			if (real) Object.defineProperty(navigator, 'mediaDevices', real);
+			else delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+		}
+	};
+
+	it('asks for the processing exactly, and plainly when the browser cannot', async () => {
+		await open(null, false);
+		expect(asked).toEqual([false]);
+		await open(null, true);
+		expect(asked).toEqual([{ exact: false }]);
+		await open('OverconstrainedError', true);
+		expect(asked).toEqual([{ exact: false }, false]);
+	});
+
+	it('does not ask twice for a microphone the browser denies', async () => {
+		await expect(open('NotAllowedError', true)).rejects.toMatchObject({ name: 'NotAllowedError' });
+		expect(asked).toHaveLength(1);
+	});
+});

@@ -38,7 +38,7 @@ func (h *handlers) page(w http.ResponseWriter, r *http.Request) {
 	}
 	width, ok := widthOf(r.URL.Query().Get("width"))
 	if !ok {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "width")
 		return
 	}
 	data, err := h.s.PagePicture(r.Context(), f, n, width, holderOf(r))
@@ -103,7 +103,7 @@ func mineOnly(w http.ResponseWriter, r *http.Request, scopes ...*access.Scope) b
 		}
 		return true
 	}
-	routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+	routeutil.BadFilter(w, r, "mine")
 	return false
 }
 
@@ -202,7 +202,7 @@ func (h *handlers) forward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !forwardsBox(r, b) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "fax.send")
 		return
 	}
 	var in struct {

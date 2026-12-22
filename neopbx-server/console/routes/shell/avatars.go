@@ -73,7 +73,7 @@ func (h *handlers) avatar(w http.ResponseWriter, r *http.Request) {
 	}
 	size := r.URL.Query().Get("size")
 	if size != "" && size != "small" && size != "large" {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		routeutil.BadFilter(w, r, "size")
 		return
 	}
 	ctx := r.Context()

@@ -109,7 +109,7 @@ func (m *digestMailer) QueueDigest(ctx context.Context, tx *store.Tx, a chat.Dig
 		Greeting: t("server.mail.greeting", i18n.Vars{"name": a.Name}), Paragraphs: []string{t("server.chat.digest.lead", nil)},
 		Facts: facts, Note: []string{t("server.chat.digest.why", nil)}}
 	if m.d.Config != nil && m.d.Config.PublicURL != "" {
-		c.Button, c.URL, c.LinkHint = t("server.chat.digest.open", nil), strings.TrimRight(m.d.Config.PublicURL, "/")+"/phone/chat", t("server.mail.link_hint", nil)
+		c.Button, c.URL, c.LinkHint = t("server.chat.digest.open", nil), m.d.ConsoleURL(m.d.Config.PublicURL, "/phone/chat"), t("server.mail.link_hint", nil)
 	}
 	text, html, err := brandmail.Render(c)
 	if err != nil {
@@ -152,7 +152,7 @@ func (m *digestMailer) QueueWaitNotice(ctx context.Context, tx *store.Tx, a chat
 		Note: []string{t("server.mail.chat_waiting.why", nil)}}
 	if m.d.Config != nil && m.d.Config.PublicURL != "" {
 		c.Button, c.LinkHint = t("server.mail.chat_waiting.action", nil), t("server.mail.link_hint", nil)
-		c.URL = strings.TrimRight(m.d.Config.PublicURL, "/") + "/phone/chat/manage?c=" + url.QueryEscape(n.ConversationID)
+		c.URL = m.d.ConsoleURL(m.d.Config.PublicURL, "/phone/chat/manage?c="+url.QueryEscape(n.ConversationID))
 	}
 	text, html, err := brandmail.Render(c)
 	if err != nil {

@@ -28,6 +28,9 @@ const (
 	OutcomeUnavailable Outcome = "unavailable"
 	// OutcomeUnknownNumber: the dialled number leads nowhere.
 	OutcomeUnknownNumber Outcome = "unknown_number"
+	// OutcomeBridgeRefused: the number exists, but a call over the bridge
+	// it came in on does not reach it (Trunk.reaches).
+	OutcomeBridgeRefused Outcome = "bridge_refused"
 	// OutcomeSelfCall: the caller dialled their own extension.
 	OutcomeSelfCall Outcome = "self_call"
 	// OutcomeNoRoute: the engine has no way to handle this kind of call

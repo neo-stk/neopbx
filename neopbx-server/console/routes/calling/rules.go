@@ -68,7 +68,7 @@ func (h *handlers) listInbound(w http.ResponseWriter, r *http.Request) {
 	var did int64
 	if v := r.URL.Query().Get("did_id"); v != "" {
 		if did, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "did_id")
 			return
 		}
 	}
@@ -709,7 +709,7 @@ func (h *handlers) createRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("route.edit").All {
-		routeutil.Forbidden(w, r)
+		routeutil.ForbiddenServer(w, r, "route.edit")
 		return
 	}
 	var id int64
@@ -743,7 +743,7 @@ func (h *handlers) deleteRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("route.edit").All {
-		routeutil.Forbidden(w, r)
+		routeutil.ForbiddenServer(w, r, "route.edit")
 		return
 	}
 	if !h.write(w, r, "delete", func(tx *store.Tx) error {
@@ -1008,7 +1008,7 @@ func (h *handlers) setEmergency(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("trunk.edit").All {
-		routeutil.Forbidden(w, r)
+		routeutil.ForbiddenServer(w, r, "trunk.edit")
 		return
 	}
 	e, err := calling.GetEmergency(r.Context(), h.d.Store)

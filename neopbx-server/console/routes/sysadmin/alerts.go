@@ -36,7 +36,7 @@ type AlertTopic struct {
 
 func newNotifier(d *kit.Deps) *alerts.Notifier {
 	return &alerts.Notifier{DB: d.Store, Mail: d.Mail, I18n: d.I18n,
-		PublicURL:       func() string { return d.Config.PublicURL },
+		PublicURL:       func() string { return d.ConsoleURL(d.Config.PublicURL, "") },
 		Zone:            serverzone.Location,
 		DefaultLanguage: d.DefaultLanguage}
 }

@@ -47,7 +47,7 @@ func (h *handlers) listBreakReasons(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("department_id"); v != "" {
 		id, ok := routeutil.ParseID(v)
 		if !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 		deptID = &id
@@ -69,7 +69,7 @@ func reachBreakReason(w http.ResponseWriter, r *http.Request, dept *int64) bool 
 	g := authn.Grants(r)
 	if dept == nil {
 		if !g.Scope("queue.edit").All {
-			routeutil.Forbidden(w, r)
+			routeutil.ForbiddenServer(w, r, "queue.edit")
 			return false
 		}
 		return true
@@ -79,7 +79,7 @@ func reachBreakReason(w http.ResponseWriter, r *http.Request, dept *int64) bool 
 		return false
 	}
 	if !g.HasIn("queue.edit", *dept) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, "queue.edit")
 		return false
 	}
 	return true

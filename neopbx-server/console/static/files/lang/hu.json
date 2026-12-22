@@ -531,7 +531,8 @@
     "feature_code_not_found": "Ez a tárcsázási kód nem létezik.",
     "feature_code_taken": "Ezt a tárcsázási kódot már egy másik funkció használja.",
     "field_required": "Hiányzik egy kötelező mező.",
-    "filter_invalid": "Az egyik szűrőt nem sikerült beolvasni. A dátumokat és időpontokat RFC 3339 formátumban add meg.",
+    "filter_invalid_named": "A(z) {filter} szűrő értékét ez a lista nem ismeri. Módosítsd vagy hagyd el.",
+    "filter_invalid_time": "A(z) {filter} szűrőnek RFC 3339 szerinti dátum és idő kell, például 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "A lábléc legfeljebb {max} karakter lehet, sortörés nélkül.",
     "formats_invalid": "Válassz formátumot a listából.",
     "forward_exception_not_found": "Ez a kivétel nem létezik.",
@@ -763,6 +764,8 @@
     "no_second_factor": "A fiókodhoz nincs beállítva második hitelesítési faktor.",
     "no_token": "A kérést API-token nélkül küldték.",
     "not_allowed_here": "Ehhez hiányzik a jogosultságod a bejegyzés részlegében. Kérj meg egy rendszergazdát, hogy adja meg ott.",
+    "not_allowed_here_named": "Hiányzik a(z) {permission} jogosultságod ennek a rekordnak a részlegén. Kérj meg egy adminisztrátort, hogy ott adja meg.",
+    "not_allowed_server_named": "Ez az egész szerverhez tartozik, és minden részlegre szükséges hozzá a(z) {permission} jogosultság. Fordulj a szerver adminisztrátorához.",
     "not_directory_account": "Ez a fiók nem a címtáron keresztül jelentkezik be.",
     "not_emergency_number": "Ez nem a szerver országának segélyhívószáma.",
     "not_found": "Ez a cím nem létezik.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Ismeretlen hívó",
     "answered_at": "Fogadva",
+    "bridge_refused_hint": "A hídnál add hozzá a számot itt: „{field}”, és nézd meg a részlegeket.",
     "call_id": "Hívásazonosító",
     "caller_id_presented": "Küldött szám",
     "caller_id_received": "Kapott szám",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Bármilyen kimenetel",
     "outcome_barred": "Tiltva",
     "outcome_blocked": "Letiltva",
+    "outcome_bridge_refused": "A híd nem éri el",
     "outcome_busy": "Foglalt",
     "outcome_cancelled": "Megszakítva",
     "outcome_cannot_hide": "A számot nem lehetett elrejteni",
@@ -3458,6 +3463,7 @@
     "attach": "Fájlok csatolása",
     "attached_files": "Csatolt fájlok",
     "back_to_list": "Vissza a beszélgetésekhez",
+    "blocked_missed_back": "A többi lezárt csevegés megjelenítése",
     "browser_notifications": "Értesítések megjelenítése, amikor a lap a háttérben van",
     "cancel_edit": "Szerkesztés megszakítása",
     "cancel_reply": "Válasz megszakítása",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Minden eszköz offline: {names}.",
     "att_people_title_one": "{count} személy nem elérhető",
     "att_people_title_other": "{count} személy nem elérhető",
+    "att_phone_refused_action": "Telefon megnyitása",
+    "att_phone_refused_action_all": "Telefonok megnyitása",
+    "att_phone_refused_detail": "Másként azonosította magát, mint a legutóbbi letöltéskor, például firmware-frissítés után. Nyisd meg az ablakát, hogy beengedd.",
+    "att_phone_refused_detail_names": "Másként azonosították magukat, mint a legutóbbi letöltéskor, például firmware-frissítés után. Nyisd meg mindegyik ablakát: {names}",
+    "att_phone_refused_title_count": "{count} asztali telefon nem kap új beállításokat",
+    "att_phone_refused_title_named": "{name}: az asztali telefon nem kap új beállításokat",
     "att_plain_http_action": "HTTPS-beállítások megnyitása",
     "att_plain_http_detail": "Bekapcsolt HTTPS mellett a(z) {port} port továbbra is sima HTTP-vel válaszol a hálózaton, így az ott történő bejelentkezés nincs titkosítva. A beállítási fájlban a NEOPBX_PLAIN_HOST=127.0.0.1 ezen a gépen tartja.",
     "att_plain_http_title": "A konzol TLS nélkül is válaszol",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} fiók",
     "accounts_other": "{count} fiók",
+    "accounts_stopping_failed": "Nem sikerült megszámolni a leálló fiókokat.",
+    "accounts_stopping_one": "A mentés azonnal leállít {count} fiókot, amíg a személy újra be nem jelentkezik a szolgáltatónál.",
+    "accounts_stopping_other": "A mentés azonnal leállít {count} fiókot, amíg a személyek újra be nem jelentkeznek a szolgáltatónál.",
     "actions_for": "Műveletek: {name}",
     "add": "Szolgáltató hozzáadása",
     "add_provider": "Szolgáltató hozzáadása",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Letiltod a(z) {widget} várakozó látogatóit?",
     "block_week": "Egy hétre",
     "blocked_done": "{address} tiltva eddig: {until}.",
+    "blocked_missed": "Tiltott címekről érkezett, nem fogadott csevegések",
+    "blocked_missed_back": "A többi látogató megjelenítése",
     "blocks_count_one": "{count} tiltott cím",
     "blocks_count_other": "{count} tiltott cím",
     "blocks_empty": "Nincs tiltott cím az osztályaidban.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Lepecsételve tárolva, többé nem jelenik meg. Hagyd üresen a mentett megtartásához.",
     "save": "Mentés",
     "saved_done": "A(z) {mac} telefon mentve.",
+    "scan_camera": "Beolvasás kamerával",
+    "scan_hint": "Tartsd a MAC-címet tartalmazó vonalkódot a kamera elé.",
+    "scan_several": "Több MAC-cím is látszik. Csak ennek a telefonnak a címkéjét mutasd.",
+    "scan_view": "Kamerakép",
     "search": "Telefonok keresése",
     "section_address": "Cím",
     "section_device": "Eszköz",
@@ -8504,6 +8525,8 @@
     "tabs": "Asztali telefonok nézetei",
     "time_zone": "Időzóna",
     "tls_min": "Legalacsonyabb TLS-verzió",
+    "tones": "Hangjelzések",
+    "tones_default": "A szerver országa",
     "transport": "Átvitel",
     "transport_hint": "Új telefonokhoz. Minden telefon a saját eszközét követi, a titkosított hangot a Média lapon állíthatod be.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "A helyi hálózatokon kívüli hívások továbbra is privát hangcímet hirdethetnek."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "A(z) {model} nem ismeri ezt: {codec}, ezért kimarad a fájljából.",
+        "no_codec": "A(z) {model} nem ismeri az eszköze egyik kodekjét sem, ezért a hívásai meghiúsulnak. Adj az eszköznek egyet ezek közül a médiabeállításokban: {codecs}.",
+        "no_tones": "A(z) {vendor} nem ad hangjelzéseket ehhez az országhoz: {country}, ezért a telefon a sajátjait játssza le. Szerkeszd, és válassz egy országot azonos hangokkal, például Luxemburghoz Németországot."
+      }
     },
     "reports": {
       "col": {

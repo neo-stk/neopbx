@@ -225,7 +225,7 @@ func (h *handlers) set(w http.ResponseWriter, r *http.Request, permission string
 		return s, false
 	}
 	if !g.HasIn(permission, s.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, permission)
 		return s, false
 	}
 	return s, true
@@ -300,7 +300,7 @@ func (h *handlers) createSet(w http.ResponseWriter, r *http.Request) {
 		department = id
 	}
 	if !g.HasIn(PermEdit, department) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, PermEdit)
 		return
 	}
 	name := ""

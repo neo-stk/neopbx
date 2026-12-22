@@ -374,6 +374,9 @@ this way: it stays up as long as Asterisk keeps it. When the server hangs up:
 - At once, when it closed the socket with a final code: the session ended (4401; signing out in
   another tab is found by the check every 5 seconds), the device was disabled or removed (4403,
   4404), a broken rule (1008, 1009). The web caller and the apps end their calls on each of these.
+  A call it dialled just before may not be with the call engine yet: the engine gets the Call-ID of
+  each INVITE nobody answered and hangs the call up as soon as it arrives
+  ([#2599](https://github.com/neo-stk/neopbx/issues/2599)).
 - After 5 seconds without a new socket of the device, when the web caller closed with 4014: its page
   unloads with a call up (the tab or the window closed, a reload).
 - After 30 seconds without one, when a browser's socket closed with 1001. That is no proof that the

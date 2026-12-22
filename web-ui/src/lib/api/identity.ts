@@ -72,6 +72,8 @@ export const OidcProvider = v.object({
 	sign_out_at_provider: v.boolean(),
 	fresh_sign_in_days: v.number(),
 	linked_accounts: v.number(),
+	/** Only in accountsStopping's answer: how many accounts a value of fresh_sign_in_days would stop */
+	accounts_stopping: v.optional(v.number()),
 	/** The callback to register at the provider */
 	redirect_url: v.string(),
 	created_at: v.string(),
@@ -118,6 +120,15 @@ export function updateOidcProvider(id: string, body: OidcProviderInput): Promise
 		method: 'PATCH',
 		body
 	});
+}
+
+/** How many accounts of the provider would stop at once with this fresh_sign_in_days (#1109) */
+export async function accountsStopping(id: string, days: number, signal?: AbortSignal): Promise<number> {
+	const p = await api(wrapped(OidcProvider), `/api/settings/oidc/providers/${encodeURIComponent(id)}`, {
+		query: { if_fresh_sign_in_days: days },
+		signal
+	});
+	return p.accounts_stopping ?? 0;
 }
 
 export function deleteOidcProvider(id: string): Promise<unknown> {

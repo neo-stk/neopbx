@@ -531,7 +531,8 @@
     "feature_code_not_found": "Kode panggil ini tidak ada.",
     "feature_code_taken": "Fitur lain sudah memakai kode panggil ini.",
     "field_required": "Ada kolom wajib yang kosong.",
-    "filter_invalid": "Salah satu filter tidak dapat dibaca. Gunakan format RFC 3339 untuk tanggal dan waktu.",
+    "filter_invalid_named": "Filter {filter} berisi nilai yang tidak diterima daftar ini. Ubah atau hilangkan filternya.",
+    "filter_invalid_time": "Filter {filter} memerlukan tanggal dan waktu sesuai RFC 3339, misalnya 2026-12-21T09:30:00Z.",
     "footer_text_invalid": "Gunakan paling banyak {max} karakter untuk footer, tanpa baris baru.",
     "formats_invalid": "Pilih format dari daftar.",
     "forward_exception_not_found": "Pengecualian ini tidak ada.",
@@ -763,6 +764,8 @@
     "no_second_factor": "Anda belum menyiapkan faktor autentikasi kedua untuk akun ini.",
     "no_token": "Permintaan dikirim tanpa token API.",
     "not_allowed_here": "Anda tidak punya izin untuk ini di departemen data tersebut. Minta admin memberikannya di sana.",
+    "not_allowed_here_named": "Anda tidak punya izin {permission} di departemen catatan ini. Minta administrator memberikannya di sana.",
+    "not_allowed_server_named": "Ini milik seluruh server dan memerlukan izin {permission} untuk semua departemen. Hubungi administrator server.",
     "not_directory_account": "Akun ini tidak masuk melalui direktori.",
     "not_emergency_number": "Ini bukan nomor darurat negara server.",
     "not_found": "Alamat ini tidak ada.",
@@ -3213,6 +3216,7 @@
   "calls": {
     "anonymous": "Penelepon tidak dikenal",
     "answered_at": "Dijawab",
+    "bridge_refused_hint": "Di jembatan, tambahkan nomor di \"{field}\" dan periksa departemennya.",
     "call_id": "ID panggilan",
     "caller_id_presented": "Nomor yang dikirim",
     "caller_id_received": "Nomor yang diterima",
@@ -3260,6 +3264,7 @@
     "outcome_any": "Hasil apa pun",
     "outcome_barred": "Dilarang",
     "outcome_blocked": "Diblokir",
+    "outcome_bridge_refused": "Tidak dijangkau jembatan",
     "outcome_busy": "Sibuk",
     "outcome_cancelled": "Dibatalkan",
     "outcome_cannot_hide": "Nomor tidak bisa disembunyikan",
@@ -3458,6 +3463,7 @@
     "attach": "Lampirkan file",
     "attached_files": "File terlampir",
     "back_to_list": "Kembali ke daftar percakapan",
+    "blocked_missed_back": "Tampilkan obrolan tertutup lainnya",
     "browser_notifications": "Tampilkan notifikasi saat tab berada di latar belakang",
     "cancel_edit": "Batal ubah",
     "cancel_reply": "Batal balas",
@@ -5150,6 +5156,12 @@
     "att_people_detail_offline": "Semua perangkat offline: {names}.",
     "att_people_title_one": "{count} orang tidak dapat dihubungi",
     "att_people_title_other": "{count} orang tidak dapat dihubungi",
+    "att_phone_refused_action": "Buka telepon",
+    "att_phone_refused_action_all": "Buka telepon",
+    "att_phone_refused_detail": "Telepon ini mengidentifikasi diri berbeda dari pengambilan terakhirnya, misalnya setelah pembaruan firmware. Buka jendelanya untuk mengizinkannya.",
+    "att_phone_refused_detail_names": "Telepon-telepon ini mengidentifikasi diri berbeda dari pengambilan terakhirnya, misalnya setelah pembaruan firmware. Buka jendela masing-masing: {names}",
+    "att_phone_refused_title_count": "{count} telepon meja tidak mendapat pengaturan baru",
+    "att_phone_refused_title_named": "{name}: telepon meja tidak mendapat pengaturan baru",
     "att_plain_http_action": "Buka pengaturan HTTPS",
     "att_plain_http_detail": "Dengan HTTPS aktif, port {port} masih menjawab HTTP biasa di jaringan, jadi masuk lewat sana tidak terenkripsi. NEOPBX_PLAIN_HOST=127.0.0.1 di berkas pengaturan menahannya di mesin ini.",
     "att_plain_http_title": "Konsol juga menjawab tanpa TLS",
@@ -5300,6 +5312,9 @@
   "identity": {
     "accounts_one": "{count} akun",
     "accounts_other": "{count} akun",
+    "accounts_stopping_failed": "Tidak dapat menghitung akun yang akan berhenti.",
+    "accounts_stopping_one": "Menyimpan langsung menghentikan {count} akun sampai orangnya masuk lagi di penyedia.",
+    "accounts_stopping_other": "Menyimpan langsung menghentikan {count} akun sampai orang-orangnya masuk lagi di penyedia.",
     "actions_for": "Tindakan untuk {name}",
     "add": "Tambah penyedia",
     "add_provider": "Tambah penyedia",
@@ -6024,6 +6039,8 @@
     "block_waiting_title": "Blokir pengunjung yang menunggu di {widget}?",
     "block_week": "Selama seminggu",
     "blocked_done": "{address} diblokir sampai {until}.",
+    "blocked_missed": "Obrolan tak terjawab dari alamat yang diblokir",
+    "blocked_missed_back": "Tampilkan pengunjung lainnya",
     "blocks_count_one": "{count} alamat yang diblokir",
     "blocks_count_other": "{count} alamat yang diblokir",
     "blocks_empty": "Tidak ada alamat yang diblokir di departemen Anda.",
@@ -8470,6 +8487,10 @@
     "rps_secret_hint": "Disimpan tersegel dan tidak ditampilkan lagi. Biarkan kosong untuk mempertahankan yang tersimpan.",
     "save": "Simpan",
     "saved_done": "Telepon {mac} disimpan.",
+    "scan_camera": "Pindai dengan kamera",
+    "scan_hint": "Arahkan barcode alamat MAC ke kamera.",
+    "scan_several": "Ada lebih dari satu alamat MAC. Tunjukkan label telepon ini saja.",
+    "scan_view": "Gambar kamera",
     "search": "Cari telepon",
     "section_address": "Alamat",
     "section_device": "Perangkat",
@@ -8504,6 +8525,8 @@
     "tabs": "Tampilan telepon meja",
     "time_zone": "Zona waktu",
     "tls_min": "Versi TLS terendah",
+    "tones": "Nada",
+    "tones_default": "Negara server",
     "transport": "Transport",
     "transport_hint": "Untuk telepon baru. Setiap telepon mengikuti perangkatnya, dan audio terenkripsi diatur di tab Media.",
     "transport_tcp": "TCP",
@@ -10130,6 +10153,13 @@
     },
     "pbx": {
       "nat_media_warning": "Panggilan di luar jaringan lokal Anda mungkin masih mengumumkan alamat audio pribadi."
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} tidak punya {codec}, jadi tidak ada di berkasnya.",
+        "no_codec": "{model} tidak punya satu pun codec perangkatnya, jadi panggilannya gagal. Beri perangkat salah satu dari {codecs} di pengaturan media.",
+        "no_tones": "{vendor} tidak punya nada untuk {country}, jadi telepon ini memakai nadanya sendiri. Edit telepon dan pilih negara dengan nada yang sama, misalnya Jerman untuk Luksemburg."
+      }
     },
     "reports": {
       "col": {

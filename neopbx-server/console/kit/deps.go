@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"net/http"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
@@ -201,4 +202,22 @@ type Moves interface {
 	MoveCall(ctx context.Context, req engine.MoveRequest) (engine.MoveState, error)
 	AnswerPending(ctx context.Context, req engine.AnswerPendingRequest) (engine.AnswerPendingState, error)
 	DeclineWakeOn(ctx context.Context, callID, deviceID string) error
+}
+
+// ConsolePath is the console's page p ("/login") as a browser reaches it:
+// under the base path the web app was built for (UIBase).
+func (d *Deps) ConsolePath(p string) string {
+	if d == nil || d.UIBase == nil {
+		return p
+	}
+	return d.UIBase() + p
+}
+
+// ConsoleURL is the absolute link to the console's page p on the server at
+// origin (routeutil.BaseURL, the public URL), "" for no origin.
+func (d *Deps) ConsoleURL(origin, p string) string {
+	if origin == "" {
+		return ""
+	}
+	return strings.TrimSuffix(origin, "/") + d.ConsolePath(p)
 }

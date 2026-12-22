@@ -9,6 +9,9 @@
 		"registered_devices": 0,
 		"active_calls": 0,
 		"emergency": null,
-		"emergency_clashes": { "numbers": [], "dial_codes": [] }
+		"emergency_clashes": {
+			"numbers": [],
+			"dial_codes": []
+		}
 	}
 }

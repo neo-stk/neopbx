@@ -315,6 +315,11 @@ not who may write:
   every ten minutes (two a minute by default), whatever the addresses and widgets; offline messages
   the same, from a bucket of their own per widget. While no new chat may come in, the config answers `busy: true` as
   well, so a script that ends its chats at once cannot make visitors type a message for nothing.
+- **One row for what a flood left.** The chats nobody answered whose address is blocked by now are
+  left out of the visitors on the Live chat page and of the closed chats in the chat. One row in
+  their place says how many they are and opens them. Both lists count them in `blocked_missed` and
+  take `blocked=hidden` or `blocked=only` (`GET /api/live-chat/visitors`,
+  `GET /api/chat/conversations?show=closed`).
 - **Harder work.** The proof of work grows with the chats waiting (above).
 - **Few pushes.** New chats push each agent once in two minutes, whatever the widget, unless the
   agent opened the chat list since. Further messages of a chat nobody answered push nobody; the list

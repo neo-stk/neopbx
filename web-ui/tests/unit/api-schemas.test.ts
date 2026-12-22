@@ -392,7 +392,7 @@ import {
 	WallboardNumbers,
 	WallboardPage
 } from '../../src/lib/api/supervisor.ts';
-import { component, flatObject, resolved, type Schema } from './helpers/openapi.ts';
+import { component, described, flatObject, resolved, type Schema } from './helpers/openapi.ts';
 
 type Valibot = {
 	type: string;
@@ -424,6 +424,7 @@ function openNullable(schema: Schema): { schema: Schema; nullable: boolean } {
 	const s = resolved(schema);
 	const types = Array.isArray(s.type) ? (s.type as string[]) : s.type ? [s.type as string] : [];
 	if (types.includes('null')) return { schema: s, nullable: true };
+	if (Array.isArray(s.enum) && s.enum.includes(null)) return { schema: s, nullable: true };
 	// A nullable member is oneOf or anyOf with a null part
 	for (const key of ['oneOf', 'anyOf'] as const) {
 		const parts = s[key];
@@ -435,8 +436,12 @@ function openNullable(schema: Schema): { schema: Schema; nullable: boolean } {
 	return { schema: s, nullable: false };
 }
 
-/** How a valibot schema and an openapi.json schema part ways, by path */
-function drift(valibot: Valibot, schema: Schema, at = '$'): string[] {
+/**
+ * How a valibot schema and an openapi.json schema part ways, by path. part:
+ * the console reads only some of the members, so the ones it leaves out are
+ * fine.
+ */
+function drift(valibot: Valibot, schema: Schema, at = '$', part = false): string[] {
 	const out: string[] = [];
 	const { schema: vs } = unwrap(valibot);
 	const open = openNullable(schema).schema;
@@ -450,7 +455,7 @@ function drift(valibot: Valibot, schema: Schema, at = '$'): string[] {
 			const entry = vs.entries?.[name];
 			const prop = properties[name] as Schema | undefined;
 			if (!entry) {
-				out.push(`${here}: openapi.json has it, the console schema does not`);
+				if (!part) out.push(`${here}: openapi.json has it, the console schema does not`);
 				continue;
 			}
 			if (!prop) {
@@ -468,13 +473,21 @@ function drift(valibot: Valibot, schema: Schema, at = '$'): string[] {
 				out.push(
 					`${here}: ${p.nullable ? 'openapi.json allows null, the console schema does not' : 'the console schema allows null, openapi.json does not'}`
 				);
-			out.push(...drift(entry, prop, here));
+			out.push(...drift(entry, prop, here, part));
 		}
 		return out;
 	}
 	if (vs.type === 'array' && vs.item) {
 		const items = open.items as Schema | undefined;
-		if (items) out.push(...drift(vs.item, items, `${at}[]`));
+		if (items) out.push(...drift(vs.item, items, `${at}[]`, part));
+	}
+	if (vs.type === 'picklist' && Array.isArray(open.enum)) {
+		const known = new Set((vs as unknown as { options: string[] }).options);
+		const said = new Set((open.enum as (string | null)[]).filter((x) => x !== null));
+		for (const x of said)
+			if (!known.has(x)) out.push(`${at}: the console schema does not take ${JSON.stringify(x)}`);
+		for (const x of known)
+			if (!said.has(x)) out.push(`${at}: openapi.json does not name ${JSON.stringify(x)}`);
 	}
 	return out;
 }
@@ -880,7 +893,12 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'OverviewDevice',
 		'OverviewTrunk'
 	],
-	'certificates.ts': ['Certificate'],
+	'certificates.ts': [
+		'SourceState=CertificateStatus.sources[]',
+		'ACMEState=CertificateStatus.acme',
+		'CertificateStatus',
+		'Certificate'
+	],
 	'chat.ts': ['ChatParty', 'ChatSystemLine', 'ChatPerson', 'ChatAbilities'],
 	'clicktocall.ts': ['ClickToCallPairing', 'ClickToCallProfile'],
 	'discord.ts': [
@@ -897,8 +915,14 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'DiscordChannelCalls',
 		'DiscordTestResult'
 	],
-	'extensions.ts': ['Destination'],
+	'extensions.ts': [
+		'BulkVerdict=ExtensionBulkCheck.items[]',
+		'FreeRange=NumberSpace.ranges[]',
+		'DevicePasswords=POST /api/devices/passwords > data',
+		'Destination'
+	],
 	'fax.ts': [
+		'FaxPreview=POST /api/faxes/preview > data',
 		'FaxAllowed',
 		'FaxLineDetection',
 		'FaxLineDetectionPage',
@@ -908,6 +932,8 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'FaxMailMe'
 	],
 	'forwarding.ts': [
+		'StatusValue=StatusProfile.status',
+		'QueueMode=StatusProfile.queues',
 		'StatusNames',
 		'ExtensionStatus',
 		'ExtensionStatusPage',
@@ -937,6 +963,7 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'ConsoleHome'
 	],
 	'identity.ts': [
+		'OidcRedirectUrl=GET /api/settings/oidc/redirect-url > data',
 		'SignInOptions',
 		'SignedOut',
 		'GroupRule',
@@ -981,8 +1008,9 @@ const FILE_PAIRS: Record<string, string[]> = {
 	'owndevices.ts': ['CallReply'],
 	'parking.ts': ['Destination', 'MyParkedCall', 'MyParkedCallPage'],
 	'passkeys.ts': ['PasskeyOptions', 'Passkey', 'PasskeyPage', 'PasskeyAdded'],
-	'pbx.ts': ['PBXApply', 'PBXRestart'],
+	'pbx.ts': ['PBXStatus', 'PBXApply', 'PBXRestart'],
 	'people.ts': [
+		'ReachCounts=PersonPage.counts',
 		'PersonExtension',
 		'PersonDevice',
 		'PersonPresence',
@@ -992,8 +1020,18 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'PersonCreated'
 	],
 	'phonebook.ts': ['PhonebookNumber'],
-	'phones.ts': ['PhoneKey', 'PhoneVendorPage', 'PhoneModelPage', 'DeskPhone', 'DeskPhonePage', 'DeviceSIP'],
+	'phones.ts': [
+		'PhoneSettings=Phone.settings',
+		'PhoneKey',
+		'PhoneVendorPage',
+		'PhoneModelPage',
+		'DeskPhone',
+		'DeskPhonePage',
+		'DeviceSIP'
+	],
 	'presence.ts': [
+		'PresenceEntry',
+		'PresenceEntryPage',
 		'DeviceKey',
 		'DeviceKeys',
 		'KeyTarget',
@@ -1033,6 +1071,8 @@ const FILE_PAIRS: Record<string, string[]> = {
 	'signin.ts': ['EmailConfirmationInfo', 'SetupDone'],
 	'sites.ts': ['SiteCountries'],
 	'supervisor.ts': [
+		'SupervisorLiveWaiting',
+		'SupervisorLiveBoard',
 		'SupervisorLiveSections',
 		'SupervisorLiveCall',
 		'SupervisorLiveQueue',
@@ -1082,54 +1122,37 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'DeliveryPage',
 		'EventType',
 		'EventTypePage'
+	],
+	'console.ts': ['Language=Bootstrap.lang.available[]', 'SessionPolicy=Bootstrap.session_policy'],
+	'departments.ts': ['NamedLine=Department.lines_that_cannot_hide[]'],
+	'lookup.ts': ['LookupStatus=LookupProvider.status', 'LookupDevice=LookupContact.devices[]'],
+	'mobile-push.ts': ['Relay=MobilePushSettings'],
+	'roles.ts': ['CatalogPermission=PermissionCatalog.permissions[]'],
+	'speech.ts': [
+		'SpeechRoleState=SpeechStatus.roles[]',
+		'SpeechWord=SpeechSegment.words[]',
+		'SpeechSpeaker=SpeechResult.speakers[]'
 	]
 };
 /**
- * What no table compares, and why: an export of those files is in
- * FILE_PAIRS, in PAIRS or here. Some differ from openapi.json (the reason
- * names the members), the rest has no schema of its own in it (#2592).
+ * Console schemas that read a part of what openapi.json describes on
+ * purpose (a picker needs an id and a name): what they name must be there
+ * and as they say, the rest may be missing.
  */
+const PARTS: Record<string, string[]> = {
+	'hotdesk.ts': ['ExtensionChoice=Extension', 'DeviceChoice=Device'],
+	'media.ts': ['DeviceBrief=Device', 'TrunkBrief=Trunk'],
+	'queues.ts': ['ExtensionChoice=Extension', 'ExtensionChoicePage=ExtensionPage'],
+	'recordings.ts': ['TrunkChoice=Trunk'],
+	'ringgroups.ts': ['ExtensionChoicePage=ExtensionPage']
+};
+
+/** What no table compares, and why: an export of those files is in FILE_PAIRS, PARTS, PAIRS or here */
 const BUILDING_BLOCK = 'a building block of other schemas, not an answer';
-const INLINE = 'openapi.json describes it inline in an operation or under no name of its own';
-const DIFFERS = 'differs from openapi.json';
 const NOT_COMPARED: Record<string, Record<string, string>> = {
-	'callflows.ts': { Config: INLINE },
-	'certificates.ts': {
-		SourceState: INLINE,
-		ACMEState: INLINE,
-		CertificateStatus: `${DIFFERS}: active_source and warning take null`
-	},
+	'callflows.ts': { Config: "a step's settings, which depend on its kind: any object" },
 	'client.ts': { Ok: BUILDING_BLOCK, TimeMs: BUILDING_BLOCK, TimeMsSet: BUILDING_BLOCK },
-	'console.ts': {
-		Language: `${DIFFERS}: flag and native, where the component has native_name`,
-		SessionPolicy: INLINE
-	},
-	'departments.ts': { NamedLine: INLINE },
-	'extensions.ts': { BulkVerdict: INLINE, FreeRange: INLINE, DevicePasswords: INLINE },
-	'fax.ts': { FaxPreview: INLINE },
-	'forwarding.ts': { StatusValue: INLINE, QueueMode: INLINE },
-	'hotdesk.ts': { ExtensionChoice: `${DIFFERS}: a part of Extension`, DeviceChoice: INLINE },
-	'identity.ts': { OidcRedirectUrl: INLINE },
-	'lookup.ts': { LookupStatus: INLINE, LookupDevice: INLINE },
-	'media.ts': { DeviceBrief: INLINE, TrunkBrief: INLINE },
-	'mobile-push.ts': { Relay: INLINE },
-	'pbx.ts': { PBXStatus: `${DIFFERS}: no emergency_clashes, restart.scheduled takes null` },
-	'people.ts': { ReachCounts: INLINE },
-	'phones.ts': { PhoneSettings: `${DIFFERS}: auto_answer, country and others required` },
-	'presence.ts': {
-		PresenceEntry: `${DIFFERS}: no department_name, numbers`,
-		PresenceEntryPage: `${DIFFERS}: no department_name, numbers`
-	},
-	'queues.ts': { ExtensionChoice: INLINE, ExtensionChoicePage: INLINE },
-	'recordings.ts': { TrunkChoice: INLINE },
-	'reports.ts': { Cell: INLINE },
-	'ringgroups.ts': { ExtensionChoicePage: INLINE },
-	'roles.ts': { CatalogPermission: INLINE },
-	'speech.ts': { SpeechRoleState: INLINE, SpeechWord: INLINE, SpeechSpeaker: INLINE },
-	'supervisor.ts': {
-		SupervisorLiveWaiting: `${DIFFERS}: position and queue take null`,
-		SupervisorLiveBoard: `${DIFFERS}: waiting[].position and queue take null`
-	}
+	'reports.ts': { Cell: 'a value of a report row, whose columns depend on the report: text, number or null' }
 };
 
 type Modules = Record<string, Record<string, unknown>>;
@@ -1161,6 +1184,7 @@ function coverage(
 	modules: Modules,
 	listed: Set<unknown>,
 	filePairs: Record<string, string[]>,
+	parts: Record<string, string[]>,
 	notCompared: Record<string, Record<string, string>>
 ): string[] {
 	const out: string[] = [];
@@ -1171,6 +1195,7 @@ function coverage(
 		const where = [
 			listed.has(schema) && 'PAIRS',
 			(filePairs[file] ?? []).some((e) => e.split('=')[0] === name) && 'FILE_PAIRS',
+			(parts[file] ?? []).some((e) => e.split('=')[0] === name) && 'PARTS',
 			name in (notCompared[file] ?? {}) && 'NOT_COMPARED'
 		].filter(Boolean);
 		if (where.length === 0)
@@ -1180,28 +1205,41 @@ function coverage(
 	for (const [file, names] of Object.entries(filePairs))
 		for (const e of names)
 			if (!found.has(`${file} ${e.split('=')[0]}`)) out.push(`${file} ${e}: FILE_PAIRS names no schema`);
+	for (const [file, names] of Object.entries(parts))
+		for (const e of names)
+			if (!found.has(`${file} ${e.split('=')[0]}`)) out.push(`${file} ${e}: PARTS names no schema`);
 	for (const [file, names] of Object.entries(notCompared))
 		for (const name of Object.keys(names))
 			if (!found.has(`${file} ${name}`)) out.push(`${file} ${name}: NOT_COMPARED names no schema`);
 	return out;
 }
 
-const FILE_ROWS = Object.entries(FILE_PAIRS).flatMap(([file, names]) =>
-	names.map((e): [string, string, string] => {
-		const [name = e, schemaName = name] = e.split('=');
-		return [file, name, schemaName];
-	})
-);
+const rows = (table: Record<string, string[]>) =>
+	Object.entries(table).flatMap(([file, names]) =>
+		names.map((e): [string, string, string] => {
+			const [name = e, schemaName = name] = e.split('=');
+			return [file, name, schemaName];
+		})
+	);
+
+/** The console schema an entry of a table names */
+function exported(file: string, name: string): Valibot {
+	const entry = Object.entries(MODULES).find(([path]) => fileKey(path) === file)?.[1][name];
+	expect(entry, `${file} exports no ${name}`).toBeDefined();
+	return entry as Valibot;
+}
 
 describe('the console schemas against openapi.json', () => {
 	test.each(PAIRS)('%s takes exactly what openapi.json describes', (_name, schema, name) => {
 		expect(drift(schema as Valibot, component(name))).toEqual([]);
 	});
 
-	test.each(FILE_ROWS)('%s %s takes exactly what openapi.json describes (%s)', (file, name, schemaName) => {
-		const entry = Object.entries(MODULES).find(([path]) => fileKey(path) === file)?.[1][name];
-		expect(entry, `${file} exports no ${name}`).toBeDefined();
-		expect(drift(entry as Valibot, component(schemaName))).toEqual([]);
+	test.each(rows(FILE_PAIRS))('%s %s takes exactly what openapi.json describes (%s)', (file, name, ref) => {
+		expect(drift(exported(file, name), described(ref))).toEqual([]);
+	});
+
+	test.each(rows(PARTS))('%s %s takes a part of what openapi.json describes (%s)', (file, name, ref) => {
+		expect(drift(exported(file, name), described(ref), '$', true)).toEqual([]);
 	});
 });
 
@@ -1209,7 +1247,7 @@ describe('every schema of the console is compared or has a reason', () => {
 	const listed = new Set(PAIRS.map((p) => p[1]));
 
 	test('src/lib/api and the shell', () => {
-		expect(coverage(MODULES, listed, FILE_PAIRS, NOT_COMPARED)).toEqual([]);
+		expect(coverage(MODULES, listed, FILE_PAIRS, PARTS, NOT_COMPARED)).toEqual([]);
 	});
 
 	test('can fail: a new schema in no table, one in two, an entry for none', () => {
@@ -1223,6 +1261,7 @@ describe('every schema of the console is compared or has a reason', () => {
 				modules,
 				listed,
 				{ 'calls.ts': ['Call', 'Gone'], 'shell/api.ts': [] },
+				{},
 				{ 'shell/api.ts': { SessionInfo: 'x' } }
 			)
 		).toEqual([

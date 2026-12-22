@@ -977,6 +977,13 @@ func (h *handlers) config(w http.ResponseWriter, r *http.Request) {
 		engineError(w, r, "preview", err)
 		return
 	}
+	for _, f := range files {
+		for i, text := range f.Warnings {
+			if warning, ok := f.Coded[text]; ok {
+				f.Warnings[i] = warningMessage(r, warning)
+			}
+		}
+	}
 	kit.OK(w, r, configAnswer{Files: files})
 }
 
@@ -1132,7 +1139,7 @@ func (h *handlers) allFetches(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("since"); v != "" {
 		at, err := time.Parse(time.RFC3339Nano, v)
 		if err != nil {
-			fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid", nil)
+			routeutil.BadFilter(w, r, "since")
 			return
 		}
 		f.Since = at
@@ -1160,7 +1167,7 @@ func (h *handlers) discovered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("device.view").All {
-		routeutil.Forbidden(w, r)
+		routeutil.ForbiddenServer(w, r, "device.view")
 		return
 	}
 	var all []discoveredView

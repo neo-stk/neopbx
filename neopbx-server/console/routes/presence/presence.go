@@ -76,7 +76,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	var f presence.Filter
 	if v := r.URL.Query().Get("department_id"); v != "" {
 		if f.DepartmentID, ok = routeutil.ParseID(v); !ok {
-			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+			routeutil.BadFilter(w, r, "department_id")
 			return
 		}
 	}
@@ -138,7 +138,7 @@ func (h *handlers) device(w http.ResponseWriter, r *http.Request, permission str
 		return dev, false
 	}
 	if !g.HasIn(permission, dev.DepartmentID) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, permission)
 		return dev, false
 	}
 	return dev, true
@@ -385,7 +385,7 @@ func (h *handlers) department(w http.ResponseWriter, r *http.Request, permission
 		return 0, false
 	}
 	if !g.HasIn(permission, id) {
-		routeutil.Forbidden(w, r)
+		routeutil.Forbidden(w, r, permission)
 		return 0, false
 	}
 	return id, true
