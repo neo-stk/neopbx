@@ -79,6 +79,8 @@ func departmentError(w http.ResponseWriter, r *http.Request, err error) bool {
 	switch {
 	case errors.Is(err, access.ErrNumberRange):
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_range_invalid", "number_range_invalid")
+	case errors.Is(err, access.ErrPromptSet), errors.Is(err, calling.ErrPromptSetInvalid):
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.ivr_prompt_set_invalid", "prompt_set_invalid")
 	case errors.Is(err, access.ErrRangesOverlap):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.number_ranges_overlap", "number_ranges_overlap")
 	case errors.Is(err, access.ErrDefaultDepartment):
@@ -117,6 +119,7 @@ type fields struct {
 	NumberRangeEnd   *string `json:"number_range_end"`
 	HideNumber       *bool   `json:"hide_number"`
 	VideoCalls       *bool   `json:"video_calls"`
+	PromptSetID      *string `json:"prompt_set_id"`
 }
 
 // apply puts the sent fields onto d and checks language and time zone.
@@ -146,6 +149,9 @@ func (f fields) apply(d *access.Department) error {
 		on := *f.VideoCalls
 		d.VideoCalls = &on
 	}
+	if f.PromptSetID != nil {
+		d.PromptSetID = *f.PromptSetID
+	}
 	return authn.Profile{Language: d.Language, TimeZone: d.TimeZone}.Check()
 }
 
@@ -162,6 +168,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var id int64
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := routeutil.MayNamePromptSet(r, tx, d.PromptSetID, ""); err != nil {
+			return err
+		}
 		var err error
 		if id, err = access.CreateDepartment(ctx, tx, d); err != nil {
 			return err
@@ -176,12 +185,23 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "create", err)
 		return
 	}
+	if d.PromptSetID != "" && h.d.Media != nil {
+		h.d.Media.Changed(ctx)
+	}
 	d, _, err = access.GetDepartment(ctx, h.d.Store, id)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
 	kit.Created(w, r, d)
+}
+
+// promptSetDetails names a changed prompt set in the audit log.
+func promptSetDetails(was, now string) map[string]any {
+	if was == now {
+		return nil
+	}
+	return map[string]any{"prompt_set_from": was, "prompt_set_to": now}
 }
 
 type departmentDetail struct {
@@ -233,6 +253,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	missing := errors.New("department no longer exists")
 	forbidden := errors.New("company settings require server-wide department edit")
 	var allowed bool
+	var spoke string
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		current, found, err := access.GetDepartmentForUpdate(ctx, tx, d.ID)
 		if err != nil {
@@ -241,8 +262,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		if !found {
 			return missing
 		}
-		d = current
+		d, spoke = current, current.PromptSetID
 		if err := in.apply(&d); err != nil {
+			return err
+		}
+		if err := routeutil.MayNamePromptSet(r, tx, d.PromptSetID, spoke); err != nil {
 			return err
 		}
 		allowed, err = canEditCompanySettings(r, tx, d.ID)
@@ -260,7 +284,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "department.updated", TargetType: "department",
-			TargetID: routeutil.IDText(d.ID), DepartmentID: d.ID})
+			TargetID: routeutil.IDText(d.ID), DepartmentID: d.ID, Details: promptSetDetails(spoke, d.PromptSetID)})
 	})
 	if err != nil {
 		if errors.Is(err, missing) {
@@ -282,6 +306,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	// engine reads them again.
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
+	}
+	if d.PromptSetID != spoke && h.d.Media != nil {
+		h.d.Media.Changed(ctx)
 	}
 	d, _, err = access.GetDepartment(ctx, h.d.Store, d.ID)
 	if err != nil {

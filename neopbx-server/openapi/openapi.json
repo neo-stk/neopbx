@@ -7958,6 +7958,7 @@
                   "number_range_start": { "type": "string" },
                   "number_range_end": { "type": "string" },
                   "hide_number": { "type": "boolean" },
+                  "prompt_set_id": { "type": "string", "description": "The prompt set the department's calls speak with; \"\" takes the default set, in multi-company mode the sound packs. In multi-company mode only a set of its own." },
                   "video_calls": { "type": "boolean", "description": "Video calls between colleagues in the web caller; on when left out of a new department." }
                 }
               }
@@ -8069,6 +8070,7 @@
                   "number_range_start": { "type": "string" },
                   "number_range_end": { "type": "string" },
                   "hide_number": { "type": "boolean" },
+                  "prompt_set_id": { "type": "string", "description": "The prompt set the department's calls speak with; \"\" takes the default set, in multi-company mode the sound packs. In multi-company mode only a set of its own." },
                   "video_calls": { "type": "boolean", "description": "Video calls between colleagues in the web caller; on when left out of a new department." }
                 }
               }
@@ -19998,6 +20000,99 @@
         }
       }
     },
+    "/api/prompts/phone-recording": {
+      "get": {
+        "operationId": "getPhoneRecording",
+        "tags": ["prompts"],
+        "summary": "The recording you make by phone",
+        "description": "The account's own recording made by phone, which the server keeps for 15 minutes. 404 `phone_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/PhoneRecording" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "operationId": "startPhoneRecording",
+        "tags": ["prompts"],
+        "summary": "Record by phone",
+        "description": "Rings the account's own extension. When the person answers they speak after the tone, up to 5 minutes, and press # or hang up. The recording is theirs alone and changes no prompt: read it from /api/prompts/phone-recording/audio and upload it like a file. It takes the place of an earlier one. Writes `prompt.phone_recording_requested`. 409 `no_extension`, `no_device_online`, `voicemail_no_phone`, `asterisk_off`, `phone_recordings_busy`; a scoped API token has no extension of its own and gets 403 `token_not_for_self`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "202": {
+            "description": "The phone rings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/PhoneRecording" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/prompts/phone-recording/audio": {
+      "get": {
+        "operationId": "getPhoneRecordingAudio",
+        "tags": ["prompts"],
+        "summary": "Listen to the recording you made by phone",
+        "description": "The account's own recording as a WAV file, once its state is ready. 404 `phone_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recording.",
+            "content": {
+              "audio/wav": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/prompts/sets": {
       "get": {
         "operationId": "listPromptSets",
@@ -20590,6 +20685,7 @@
                   "show_number": { "type": "string" },
                   "ring_seconds": { "type": "integer" },
                   "hide_in_phonebook": { "type": "boolean" },
+                  "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
                   "recording_mail": { "type": "boolean" }
                 }
               }
@@ -20665,6 +20761,7 @@
                         "show_number": { "type": "string" },
                         "ring_seconds": { "type": "integer" },
                         "hide_in_phonebook": { "type": "boolean" },
+                        "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
                         "recording_mail": { "type": "boolean" }
                       }
                     }
@@ -20793,6 +20890,7 @@
                   "show_number": { "type": "string" },
                   "ring_seconds": { "type": "integer" },
                   "hide_in_phonebook": { "type": "boolean" },
+                  "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
                   "recording_mail": { "type": "boolean" }
                 }
               }
@@ -33828,6 +33926,10 @@
                     "type": "string",
                     "description": "The music on hold class; empty is the default class."
                   },
+                  "prompt_set_id": {
+                    "type": "string",
+                    "description": "The prompt set the queue speaks with; \"\" takes its department's."
+                  },
                   "language": {
                     "type": "string",
                     "description": "The prompts' language; empty is the server's."
@@ -34218,6 +34320,10 @@
                   "music_class": {
                     "type": "string",
                     "description": "The music on hold class; empty is the default class."
+                  },
+                  "prompt_set_id": {
+                    "type": "string",
+                    "description": "The prompt set the queue speaks with; \"\" takes its department's."
                   },
                   "language": {
                     "type": "string",
@@ -72411,6 +72517,7 @@
           "number_range_start",
           "number_range_end",
           "hide_number",
+          "prompt_set_id",
           "video_calls",
           "members",
           "created_at",
@@ -72433,6 +72540,10 @@
           "hide_number": {
             "type": "boolean",
             "description": "Its extensions whose show_number is department hide their number on outside calls."
+          },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the department's calls speak with; \"\" takes the default set, in multi-company mode the sound packs. In multi-company mode only a set of its own."
           },
           "video_calls": {
             "type": "boolean",
@@ -76564,7 +76675,7 @@
       },
       "PromptSet": {
         "type": "object",
-        "required": ["id", "name", "department_id", "is_default", "plays_unnamed", "recordings", "created_at", "updated_at"],
+        "required": ["id", "name", "department_id", "is_default", "plays_unnamed", "recordings", "uses", "created_at", "updated_at"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
@@ -76576,6 +76687,11 @@
             "description": "Whether whatever names no prompt set plays this one: the default set, in multi-company mode none."
           },
           "recordings": { "type": "integer" },
+          "uses": {
+            "type": "array",
+            "description": "What names the set. A deleted set gives each of them back to the next one up: its department's set, then the default set.",
+            "items": { "$ref": "#/components/schemas/PromptSetUse" }
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -76585,6 +76701,32 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          }
+        }
+      },
+      "PromptSetUse": {
+        "type": "object",
+        "required": ["kind", "id", "name", "department_id"],
+        "additionalProperties": false,
+        "description": "A record that speaks with the prompt set. One of a department the account does not see has no id and no name.",
+        "properties": {
+          "kind": { "type": "string", "enum": ["department", "queue", "ivr_menu", "extension"] },
+          "id": { "type": "string" },
+          "name": { "type": "string", "description": "The name; an extension's number." },
+          "department_id": { "type": "string" }
+        }
+      },
+      "PhoneRecording": {
+        "type": "object",
+        "required": ["id", "call_id", "state"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "description": "Tells this recording from an earlier one of the account." },
+          "call_id": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": ["ringing", "recording", "ready", "failed"],
+            "description": "ringing until the person answers, ready once the audio can be read, failed when nobody answered or the recording did not work."
           }
         }
       },
@@ -76723,6 +76865,7 @@
           "show_number",
           "ring_seconds",
           "hide_in_phonebook",
+          "prompt_set_id",
           "recording_mail",
           "devices",
           "created_at",
@@ -76792,6 +76935,10 @@
           "hide_in_phonebook": {
             "type": "boolean",
             "description": "The extension is left out of the lists people pick colleagues from: presence, new chats, forwarding a voicemail message and, for people without extension.view, the targets of phone keys. It can be called as before."
+          },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's."
           },
           "recording_mail": {
             "type": "boolean",
@@ -82607,6 +82754,7 @@
           "sla_seconds",
           "missed_calls_logout",
           "music_class",
+          "prompt_set_id",
           "language",
           "intro_prompt",
           "intro_full",
@@ -82716,6 +82864,10 @@
           "music_class": {
             "type": "string",
             "description": "The music on hold class; empty is the default class."
+          },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the queue speaks with; \"\" takes its department's."
           },
           "language": {
             "type": "string",
@@ -82998,6 +83150,7 @@
           "sla_seconds",
           "missed_calls_logout",
           "music_class",
+          "prompt_set_id",
           "language",
           "intro_prompt",
           "intro_full",
@@ -83108,6 +83261,10 @@
           "music_class": {
             "type": "string",
             "description": "The music on hold class; empty is the default class."
+          },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the queue speaks with; \"\" takes its department's."
           },
           "language": {
             "type": "string",

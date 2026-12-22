@@ -222,7 +222,7 @@ func (r *roomRecorder) announce(l *engine.LiveRoom) {
 		r.startSpan(l)
 		return
 	}
-	media, err := r.svc.notice(key, d.ObjectionKey)
+	media, err := r.svc.notice(l.Room().DepartmentID, key, d.ObjectionKey)
 	var id asterisk.PlaybackID
 	if err == nil && len(media) > 0 {
 		id, err = l.Play(nil, media...)
@@ -425,7 +425,7 @@ func (r *roomRecorder) admit(l *engine.LiveRoom, x *roomEntrant) {
 		return
 	}
 	x.playback, x.objection, x.level = "", "", announceLevel(d.Announcement)
-	media, err := r.svc.notice(key, d.ObjectionKey)
+	media, err := r.svc.notice(l.Room().DepartmentID, key, d.ObjectionKey)
 	if err == nil && len(media) > 0 {
 		x.playback, err = l.Play(c, media...)
 	}
@@ -516,7 +516,7 @@ func (r *roomRecorder) Key(l *engine.LiveRoom, c *engine.Call, digit string) boo
 	}
 	r.object(c)
 	r.drop(l, "objected")
-	if media, err := r.svc.notice("recording.objected", ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(l.Room().DepartmentID, "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = l.Play(nil, media...)
 	}
 	l.StateChanged()
@@ -642,7 +642,7 @@ func (r *roomRecorder) control(l *engine.LiveRoom, action, ext string, account i
 			if !ok {
 				key, err = "recording.not_stopped", ErrStopFailed
 			}
-			if media, merr := r.svc.notice(key, ""); merr == nil && len(media) > 0 && len(l.Calls()) > 0 {
+			if media, merr := r.svc.notice(l.Room().DepartmentID, key, ""); merr == nil && len(media) > 0 && len(l.Calls()) > 0 {
 				_, _ = l.Play(nil, media...)
 			}
 			done(err)

@@ -86,7 +86,8 @@ func speaker(lib *prompts.Library, lang string) engine.Speaker {
 			}
 			list = append(list, prompts.Say(it.Key, vars))
 		}
-		p := prompts.Player{Library: lib, Languages: prompts.Languages("", "", "", lang), Now: time.Now}
+		p := prompts.Player{Library: lib, Languages: prompts.Languages("", "", "", lang), Now: time.Now,
+			Department: c.DepartmentID(), Extension: c.Record().From.ExtensionID}
 		return p.Media(list...)
 	}
 }

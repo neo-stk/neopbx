@@ -89,6 +89,7 @@ type extensionFields struct {
 	RingSeconds       *int    `json:"ring_seconds"`
 	HideInPhonebook   *bool   `json:"hide_in_phonebook"`
 	RecordingMail     *bool   `json:"recording_mail"`
+	PromptSetID       *string `json:"prompt_set_id"`
 }
 
 // apply puts the sent fields onto x. An empty account_id removes the link.
@@ -141,6 +142,9 @@ func (f extensionFields) apply(x *calling.Extension) error {
 	if f.RecordingMail != nil {
 		x.RecordingMail = *f.RecordingMail
 	}
+	if f.PromptSetID != nil {
+		x.PromptSetID = *f.PromptSetID
+	}
 	return nil
 }
 
@@ -177,6 +181,9 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
+		if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, ""); err != nil {
+			return err
+		}
 		var err error
 		if id, err = h.s.CreateExtension(r.Context(), tx, x); err != nil {
 			return err
@@ -189,6 +196,7 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 	if x.AccountID != nil {
 		h.d.AccessChanged()
 	}
+	h.promptSetsChanged(r, "", x.PromptSetID)
 	h.answerExtension(w, r, id, http.StatusCreated)
 }
 
@@ -203,6 +211,14 @@ func (h *handlers) answerExtension(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	kit.OK(w, r, x)
+}
+
+// promptSetsChanged tells the prompts that an extension speaks with
+// another set.
+func (h *handlers) promptSetsChanged(r *http.Request, was, now string) {
+	if was != now && h.d.Media != nil {
+		h.d.Media.Changed(r.Context())
+	}
 }
 
 // maxBulk is how many extensions one bulk request makes.
@@ -240,6 +256,9 @@ func (h *handlers) bulkExtensions(w http.ResponseWriter, r *http.Request) {
 	var ids []int64
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		for i, x := range list {
+			if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, ""); err != nil {
+				return bulkError{index: i, err: err}
+			}
 			id, err := h.s.CreateExtension(r.Context(), tx, x)
 			if err != nil {
 				return bulkError{index: i, err: err}
@@ -262,6 +281,12 @@ func (h *handlers) bulkExtensions(w http.ResponseWriter, r *http.Request) {
 	}
 	h.s.Changed()
 	h.d.AccessChanged()
+	for _, x := range list {
+		if x.PromptSetID != "" {
+			h.promptSetsChanged(r, "", x.PromptSetID)
+			break
+		}
+	}
 	out := bulkResult{Items: []calling.Extension{}}
 	for _, id := range ids {
 		x, err := calling.GetExtension(r.Context(), h.d.Store, id)
@@ -338,7 +363,7 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 	if !routeutil.Unchanged(w, r, x.UpdatedAt) {
 		return
 	}
-	from := x.DepartmentID
+	from, spoke := x.DepartmentID, x.PromptSetID
 	if err := in.apply(&x); err != nil {
 		problem(w, r, err)
 		return
@@ -353,6 +378,9 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		if err := routeutil.StillUnchanged(r.Context(), tx, r, "extensions", x.ID); err != nil {
 			return err
 		}
+		if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, spoke); err != nil {
+			return err
+		}
 		if err := keys.Before(r.Context(), tx); err != nil {
 			return err
 		}
@@ -365,6 +393,7 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.extensionsSaved(r, []extensionChange{change}, &keys)
+	h.promptSetsChanged(r, spoke, x.PromptSetID)
 	h.answerExtension(w, r, x.ID, http.StatusOK)
 }
 

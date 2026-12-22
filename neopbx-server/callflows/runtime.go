@@ -26,6 +26,8 @@ type SayItem struct {
 	Prompt string
 	Values map[string]expr.Value
 	Media  string
+	// Department is the flow's, whose prompt set speaks.
+	Department string
 	// Company is the department whose announcements may play
 	// (engine.Call.CompanyOf).
 	Company string

@@ -93,6 +93,40 @@ func ListSets(ctx context.Context, q store.Querier, cond string, args []any, lim
 	return out, total, rows.Err()
 }
 
+// Use is a record that speaks with a set because it names it.
+type Use struct {
+	// Kind is "department", "extension", "queue" or "ivr_menu".
+	Kind         string `json:"kind"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	DepartmentID int64  `json:"department_id,string"`
+}
+
+// SetUses lists what names each set, by the set's id.
+func SetUses(ctx context.Context, q store.Querier) (map[int64][]Use, error) {
+	rows, err := q.Query(ctx, `SELECT prompt_set_id, 0 AS sort, 'department' AS kind, id, name, id AS department_id FROM departments WHERE prompt_set_id IS NOT NULL
+		UNION ALL SELECT prompt_set_id, 1, 'queue', id, name, department_id FROM queues WHERE prompt_set_id IS NOT NULL
+		UNION ALL SELECT prompt_set_id, 2, 'ivr_menu', id, name, department_id FROM ivr_menus WHERE prompt_set_id IS NOT NULL
+		UNION ALL SELECT prompt_set_id, 3, 'extension', id, number, department_id FROM extensions WHERE prompt_set_id IS NOT NULL
+		ORDER BY 2, 5, 4`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64][]Use{}
+	for rows.Next() {
+		var set, id int64
+		var sort int
+		var u Use
+		if err := rows.Scan(&set, &sort, &u.Kind, &id, &u.Name, &u.DepartmentID); err != nil {
+			return nil, err
+		}
+		u.ID = idText(id)
+		out[set] = append(out[set], u)
+	}
+	return out, rows.Err()
+}
+
 // GetSet reads a set.
 func GetSet(ctx context.Context, q store.Querier, id int64) (Set, error) {
 	multi, err := access.MultiCompany(ctx, q)

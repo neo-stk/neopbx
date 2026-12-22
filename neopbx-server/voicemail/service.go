@@ -136,6 +136,7 @@ type Service struct {
 	audit        func(ctx context.Context, q store.Querier, action string, box Box, details map[string]any) error
 	pushed       map[int64][2]int
 	greetings    map[string]greetingRequest
+	takes        map[int64]*take // by account
 	calls        CallPlacer
 	statuses     Statuses
 	archive      *copies.Targets
@@ -201,7 +202,7 @@ func New(o Options) (*Service, error) {
 	if o.DefaultLanguage == nil {
 		o.DefaultLanguage = func() string { return "en" }
 	}
-	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), pushed: map[int64][2]int{}, greetings: map[string]greetingRequest{}}, nil
+	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), pushed: map[int64][2]int{}, greetings: map[string]greetingRequest{}, takes: map[int64]*take{}}, nil
 }
 
 // DB is the store.
@@ -702,7 +703,12 @@ func (s *Service) player(snap *snapshot, b Box) prompts.Player {
 	if snap != nil {
 		dept = snap.deptLang[b.DepartmentID]
 	}
-	return prompts.Player{Library: lib, Languages: prompts.Languages("", b.Language, dept, s.o.DefaultLanguage()), Now: s.o.Now}
+	p := prompts.Player{Library: lib, Languages: prompts.Languages("", b.Language, dept, s.o.DefaultLanguage()), Now: s.o.Now,
+		Department: strconv.FormatInt(b.DepartmentID, 10)}
+	if b.ExtensionID != nil {
+		p.Extension = strconv.FormatInt(*b.ExtensionID, 10)
+	}
+	return p
 }
 
 // background runs work outside the engine's loop (engine.Call.Background)
