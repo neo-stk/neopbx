@@ -3,6 +3,7 @@
 //
 //	go run ./cmd/embed-webui              # from ../web-ui/build
 //	go run ./cmd/embed-webui -from DIR    # from another build
+//	go run ./cmd/embed-webui -date TIME   # every file with one time (RFC 3339)
 //
 // It copies the web app's build into console/webui/dist, replacing what
 // dist holds (git ignores it, except the placeholder that lets go build
@@ -12,6 +13,10 @@
 // then answers with the same Last-Modified and ETag as the files on disk.
 // A binary built without this step has no web app (NEOPBX_WEB_UI_DIR then
 // names a build on disk), and its console files have the time 1970-01-01.
+//
+// With -date every file is recorded with that time in place of its own: a
+// build of the same commit then embeds the same bytes (docker/Dockerfile
+// gives BUILD_DATE).
 package main
 
 import (
@@ -31,18 +36,27 @@ func main() {
 	from := flag.String("from", filepath.Join("..", "web-ui", "build"), "the build of the web app")
 	to := flag.String("to", filepath.Join("console", "webui", "dist"), "the folder the binary embeds the web app from")
 	static := flag.String("static", filepath.Join("console", "static", "files"), "the console's own files")
+	date := flag.String("date", "", "the time every file gets, RFC 3339; empty keeps the files' own")
 	flag.Parse()
 	if flag.NArg() > 0 {
-		fmt.Fprintln(os.Stderr, "usage: go run ./cmd/embed-webui [-from DIR] [-to DIR] [-static DIR]")
+		fmt.Fprintln(os.Stderr, "usage: go run ./cmd/embed-webui [-from DIR] [-to DIR] [-static DIR] [-date TIME]")
 		os.Exit(2)
 	}
-	if err := run(*from, *to, *static); err != nil {
+	var at time.Time
+	if *date != "" {
+		var err error
+		if at, err = time.Parse(time.RFC3339, *date); err != nil {
+			fmt.Fprintf(os.Stderr, "embed-webui: -date: %v\n", err)
+			os.Exit(2)
+		}
+	}
+	if err := run(*from, *to, *static, at); err != nil {
 		fmt.Fprintf(os.Stderr, "embed-webui: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run(from, to, static string) error {
+func run(from, to, static string, at time.Time) error {
 	if _, err := os.Stat(filepath.Join(from, "index.html")); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("%s has no index.html: build the web app first (npm run build in web-ui)", from)
@@ -54,12 +68,12 @@ func run(from, to, static string) error {
 			return fmt.Errorf("%s does not exist: run this in neopbx-server", dir)
 		}
 	}
-	files, size, err := embedfs.Copy(from, to)
+	files, size, err := embedfs.Copy(from, to, at)
 	if err != nil {
 		return err
 	}
 	fmt.Printf("embed-webui: %d files (%s) from %s in %s\n", files, humanize.System(time.UTC).Bytes(size), from, to)
-	files, size, err = embedfs.Stamp(static)
+	files, size, err = embedfs.Stamp(static, at)
 	if err != nil {
 		return err
 	}

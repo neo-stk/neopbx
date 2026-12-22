@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 import { ensureKit } from './vite-plugins/kit.ts';
 import { licenses } from './vite-plugins/licenses.ts';
 import { withRoutesList } from './vite-plugins/routes.ts';
+import { buildVersion } from './vite-plugins/version.ts';
 
 // The shared UI kit (web-ui/kit) is there, at the pinned commit, before anything reads an import
 ensureKit();
@@ -67,7 +68,11 @@ export default defineConfig({
 					'form-action': ['self']
 				}
 			},
-			version: { pollInterval: 0 },
+			// The same sources give the same build (vite-plugins/version.ts)
+			version: {
+				name: buildVersion(import.meta.dirname, [base, process.env.NEOPBX_KIT ?? '']),
+				pollInterval: 0
+			},
 			// The web caller registers its service worker itself (lib/webcaller/install.svelte.ts)
 			serviceWorker: { register: false },
 			compilerOptions: { runes: true }

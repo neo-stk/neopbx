@@ -348,6 +348,12 @@ out=$(PATH=$np/bin:$PATH FAKE_RECIPE=24.0.0-ba9876543210 bash "$np/install/relea
 check "--check-asterisk alone refuses lagging pins" "1 1" "$? $(grep -c 'Native pins has not run on main since the recipe changed' <<<"$out")"
 out=$(PATH=$np/bin:$PATH bash "$np/install/release-native-pins.sh" --check-asterisk 2>&1)
 check "--check-asterisk passes pins of the recipe" 0 "$?"
+printf server-arm64 >"$work/built"
+cb() { PATH=$np/bin:$PATH FAKE_REV_amd64=$c FAKE_REV_arm64=$c bash "$np/install/release-native-pins.sh" --check-binary 1.2.0 "$c" "$1" "$work/built" 2>&1; }
+out=$(cb arm64)
+check "--check-binary passes the binary Docker publish pushed" 0 "$?"
+out=$(cb amd64)
+check "--check-binary refuses a binary of other bytes and names both digests" "1 1" "$? $(grep -c "is $sr64, but Docker publish pushed $sd64 for amd64" <<<"$out")"
 
 # The workflow: the key test in the check job, next to the Asterisk pins'
 # check; the publish job pins the release's own build before Sign
@@ -360,7 +366,10 @@ def job(name):
     return body[:nxt.start() + 1] if nxt else body
 def steps(body):
     return re.split(r"\n      - ", body)[1:]
-check, pub = steps(job("check")), steps(job("publish"))
+check, pub, build = steps(job("check")), steps(job("publish")), steps(job("build"))
+same = [i for i, s in enumerate(build) if "install/release-native-pins.sh --check-binary" in s and "if:" not in s]
+up = [i for i, s in enumerate(build) if s.startswith("uses: actions/upload-artifact@")]
+dates = ["date=$(TZ=UTC git show -s " in open(f).read() for f in (sys.argv[1], sys.argv[1].replace("release.yml", "docker-publish.yml"))]
 key = [i for i, s in enumerate(check) if s.startswith("name: The signing key exists\n") and "secrets.RELEASE_SIGNING_KEY" in s]
 ast = [i for i, s in enumerate(check) if "install/release-native-pins.sh --check-asterisk" in s and "if:" not in s]
 pins = [i for i, s in enumerate(pub) if 'install/release-native-pins.sh "$VERSION"' in s and "if:" not in s]
@@ -369,11 +378,12 @@ print(" ".join([
     "key-in-check" if len(key) == 1 else "no-key-check",
     "asterisk-in-check" if len(ast) == 1 else "no-asterisk-check",
     "pins-before-sign" if len(pins) == 1 and len(sign) == 1 and pins[0] < sign[0] else "no-pins-before-sign",
+    "same-binary" if len(same) == 1 and len(up) == 1 and same[0] < up[0] and all(dates) else "no-same-binary",
 ]))
 PY
 )
-check "release.yml checks the key and the Asterisk pins in check, and pins the release's build before Sign" \
-	"key-in-check asterisk-in-check pins-before-sign" "$order"
+check "release.yml checks the key and the Asterisk pins in check, compares its binary with Docker publish's, both dated by the commit, and pins the release's build before Sign" \
+	"key-in-check asterisk-in-check pins-before-sign same-binary" "$order"
 
 # Release notes (#2493): release.yml rewrites relative docs/ links to the tag's
 # GitHub blob URL without double-prefixing absolute links, and desktop-release.yml

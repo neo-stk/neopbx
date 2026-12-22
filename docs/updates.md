@@ -237,6 +237,8 @@ How to cut a release:
 Release then checks:
 - the signing key against `release-key.pub`, that `CHANGELOG.md` has the version's section, and
   that `install/neopbx.sh` pins the Asterisk recipe of the tag's commit, at once;
+- that each binary it built is, byte for byte, the one Docker publish pushed for the commit
+  (`install/release-native-pins.sh --check-binary`), as soon as it is built;
 - that the server's image carries the tag's commit as its revision on both platforms
   (`install/release-images.sh`), and that Asterisk's image for the recipe is there, within ten
   minutes, otherwise it stops and says which commit the image was built from. Asterisk's image
@@ -248,6 +250,12 @@ section of `CHANGELOG.md`. A version with a suffix (`1.0.0-rc.1`) is published a
 only servers on the `prerelease` update channel are offered it. A server on the stable channel
 goes by the signed manifest, not by how GitHub lists the release: a version with a suffix is never
 offered there, and a release whose manifest says pre-release is an error, as a changed manifest is.
+
+Two builds of one commit with `docker/Dockerfile` give the same binary: `BUILD_DATE` is the commit's
+time and also the time of every embedded file, the web app's version is a hash of its sources
+(`web-ui/vite-plugins/version.ts`), and `-trimpath` keeps folder names out. To check it, build
+`--target binary` twice with `--no-cache`, in two folders, with the same `COMMIT` and `BUILD_DATE`,
+and compare the SHA-256.
 
 After the release, the next push to main moves `VERSION` to a build below the next release:
 `1.0.0-rc.1.dev.1` after `1.0.0-rc.1`, `1.0.1-dev.1` after `1.0.0`. So every release is newer than

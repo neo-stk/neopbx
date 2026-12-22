@@ -50,11 +50,13 @@ RUN for try in 1 2 3; do \
 	exit 1
 COPY neopbx-server/ ./
 COPY --from=web /src/web-ui/build /src/web-ui/build
-RUN go run ./cmd/embed-webui -from /src/web-ui/build
 # The version is the one in internal/productversion/VERSION. COMMIT and
-# BUILD_DATE name the build; the publish workflow sets both.
+# BUILD_DATE name the build; the publish workflows set both, BUILD_DATE to
+# the commit's time. It is also the time of every embedded file, so a build
+# of the same commit gives the same binary, byte for byte.
 ARG COMMIT=
 ARG BUILD_DATE=
+RUN go run ./cmd/embed-webui -from /src/web-ui/build -date "$BUILD_DATE"
 RUN built="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%S.000Z)}" \
 	&& GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath \
 		-ldflags "-s -w -X main.Commit=${COMMIT} -X main.BuildDate=${built}" \
