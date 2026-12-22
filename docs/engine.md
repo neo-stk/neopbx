@@ -105,9 +105,15 @@ When another client registers the application `neopbx` (a second server process 
 Asterisk), Asterisk sends `ApplicationReplaced` and gives that client the events from then on. The
 client passes the event on, drops its socket, sends `ConnectionLost` with `ari.ErrReplaced` and
 connects again after `MaxBackoff` (30 s), so two processes do not take the application from each
-other every moment. The engine logs an error, publishes `asterisk.lost`, and after the next
-`ConnectionRestored` checks its own calls but leaves channels and bridges it does not know alone,
-because they may be the other process's calls. A later reconnect clears them as usual.
+other every moment. It connects sooner when the other client is gone. That happens after Asterisk
+stalled: it also answers connection attempts whose server gave them up or was restarted, and gives
+such a closed connection the application (#2520). Every connection therefore also registers the
+application `neopbx-holder`, which nothing uses and which Asterisk removes as soon as the connection
+that holds it closes. The replaced client asks for it, at first after 500 ms and then at most every
+2 s, and connects again once Asterisk answers 404. The engine logs an error, publishes
+`asterisk.lost`, and after the next `ConnectionRestored` checks its own calls but leaves channels
+and bridges it does not know alone, because they may be the other process's calls. A later
+reconnect clears them as usual.
 
 What Asterisk 24.0.0 does, checked with the integration tests and the samples in
 `asterisk/ari/testdata/asterisk-24.0.0`, and what the fake does the same way:

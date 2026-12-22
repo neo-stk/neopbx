@@ -36,6 +36,14 @@
 // passes the event on, closes its socket, sends ConnectionLost with
 // ErrReplaced and connects again after MaxBackoff, so two server processes
 // that both run do not take the application from each other every moment.
+//
+// The other client may be gone, though: an Asterisk that stalled also
+// answers a dial the client, or a server before it, gave up, and gives that
+// closed connection the application (#2520). So every connection registers a
+// second application, neopbx-holder, which nothing uses. Asterisk removes it
+// as soon as the connection that holds it is closed, while neopbx stays for
+// its channels and subscriptions. A replaced client asks for it and connects
+// again at once when it is gone.
 // The pause before a reconnect starts at MinBackoff again only after a
 // connection stayed up for MaxBackoff.
 //
@@ -275,14 +283,20 @@ func (c *Client) Run(ctx context.Context) error {
 		} else {
 			backoff = c.cfg.MinBackoff
 		}
-		if errors.Is(err, ErrReplaced) {
-			c.log.Error("another client took over the Asterisk application; connecting again later", "app", c.cfg.App, "retry_ms", c.cfg.MaxBackoff.Milliseconds())
-			pause = c.cfg.MaxBackoff
+		replaced := errors.Is(err, ErrReplaced)
+		if replaced {
+			c.log.Error("another client took over the Asterisk application; connecting again once it is gone, or later", "app", c.cfg.App, "retry_ms", c.cfg.MaxBackoff.Milliseconds())
 		} else {
 			c.log.Warn("lost the connection to Asterisk", "err", err)
 		}
 		if !c.emit(ctx, asterisk.ConnectionLost{At: c.at(), Err: err}) {
 			return nil
+		}
+		if replaced {
+			if !c.waitForHolder(ctx) {
+				return nil
+			}
+			continue
 		}
 		if !c.sleep(ctx, pause) {
 			return nil
@@ -313,6 +327,34 @@ func (c *Client) sleep(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// holderSuffix makes the name of the application that lives exactly as long
+// as the connection that holds the client's application.
+const holderSuffix = "-holder"
+
+// waitForHolder waits until the client that took the application over is
+// gone, but at most MaxBackoff. It reports false when ctx ended.
+func (c *Client) waitForHolder(ctx context.Context) bool {
+	until := c.clock.Now().Add(c.cfg.MaxBackoff)
+	pause := c.cfg.MinBackoff
+	for {
+		if !c.sleep(ctx, min(pause, until.Sub(c.clock.Now()))) {
+			return false
+		}
+		left := until.Sub(c.clock.Now())
+		if left <= 0 {
+			return true
+		}
+		hctx, cancel := context.WithTimeout(ctx, left)
+		err := c.do(hctx, "get application", http.MethodGet, "applications/"+seg(c.cfg.App+holderSuffix), nil, nil, nil, nil)
+		cancel()
+		if errors.Is(err, asterisk.ErrNotFound) {
+			c.log.Info("the client that took over the Asterisk application is gone; connecting again", "app", c.cfg.App)
+			return true
+		}
+		pause = min(pause*2, ConnectPauseMax)
+	}
+}
+
 // dial opens the event WebSocket.
 func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 	u := *c.base
@@ -323,7 +365,7 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 		u.Scheme = "ws"
 	}
 	u.Path += "/events"
-	u.RawQuery = url.Values{"app": {c.cfg.App}, "subscribeAll": {"false"}}.Encode()
+	u.RawQuery = url.Values{"app": {c.cfg.App + "," + c.cfg.App + holderSuffix}, "subscribeAll": {"false"}}.Encode()
 	h := http.Header{}
 	h.Set("Authorization", basicAuth(c.cfg.Username, c.cfg.Password))
 	dctx, cancel := context.WithTimeout(ctx, 10*time.Second)

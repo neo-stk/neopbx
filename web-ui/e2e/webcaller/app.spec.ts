@@ -246,7 +246,8 @@ test.describe('on a phone', () => {
 		const tabs = await page.getByRole('navigation', { name: 'Sections' }).boundingBox();
 		expect(call && tabs).toBeTruthy();
 		expect(call!.y + call!.height).toBeLessThanOrEqual(tabs!.y);
-		expect(await page.locator('.screen').evaluate((el) => el.scrollTop)).toBe(0);
+		// Nothing to scroll: a few pixels too many move the keys only now and then
+		expect(await page.locator('.screen').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 	});
 
 	test('a number on the clipboard is offered on the dial pad once the browser lets the page read it', async ({
