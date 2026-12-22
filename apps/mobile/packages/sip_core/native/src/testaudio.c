@@ -564,10 +564,13 @@ int testaudio_hears_json(struct re_printf *pf, void *arg)
 	struct le *le;
 	int err = 0;
 	bool first = true;
+	/* A variable of its own: re_hprintf checks each argument's size, and
+	 * an atomic read is wider than its type on Windows. */
+	unsigned nstalls = re_atomic_rlx(&stalls);
 	(void)arg;
 
 	err |= re_hprintf(pf, "{\"type\":\"hears\",\"stalls\":%u,"
-			  "\"players\":[", re_atomic_rlx(&stalls));
+			  "\"players\":[", nstalls);
 	mtx_lock(&probes_lock);
 	for (le = probes.head; le; le = le->next) {
 		struct auplay_st *st = le->data;
