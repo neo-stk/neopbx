@@ -32,6 +32,8 @@
 	import { createDevice, type DeviceSecret } from '#lib/api/extensions.ts';
 	import { getDeviceKeys, type DeviceKey } from '#lib/api/presence.ts';
 	import KeysPast from './KeysPast.svelte';
+	import MacScanner from './MacScanner.svelte';
+	import { barcodeFormats } from './barcode.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { formatNumber, timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -80,6 +82,11 @@
 		);
 		return () => ctrl.abort();
 	});
+
+	/** What the camera can read here; the button shows only where it can (#433) */
+	let scanFormats = $state.raw<string[]>([]);
+	let scanning = $state(false);
+	void barcodeFormats().then((f) => (scanFormats = f));
 
 	const form = createForm({
 		initial: untrack(() => ({
@@ -340,6 +347,9 @@
 							bind:value={form.values.mac}
 						/>{/snippet}
 				</Field>
+				{#if scanFormats.length}
+					<Button size="sm" onclick={() => (scanning = true)}>{t('phones.scan_camera')}</Button>
+				{/if}
 				{#if macPreview && macPreview !== form.values.mac.trim().toLowerCase()}
 					<p class="mac-read">{t('phones.mac_read', { mac: macPreview })}</p>
 				{/if}
@@ -430,6 +440,17 @@
 		>
 	{/snippet}
 </Sheet>
+
+{#if scanning}
+	<MacScanner
+		formats={scanFormats}
+		onfound={(mac) => {
+			form.values.mac = mac;
+			scanning = false;
+		}}
+		onclose={() => (scanning = false)}
+	/>
+{/if}
 
 <style>
 	.capabilities {

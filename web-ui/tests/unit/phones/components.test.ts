@@ -163,6 +163,54 @@ describe('PhoneSheet', () => {
 		await waitFor(() => expect(onsaved).toHaveBeenCalled());
 	});
 
+	test('has no camera button where the browser reads no barcodes', async () => {
+		stub([], []);
+		render(PhoneSheet, {
+			phone: null,
+			models: modelList,
+			vendors: vendorList,
+			onclose: () => {},
+			onsaved: () => {}
+		});
+		await screen.findByRole('option', { name: '203 Lena Meyer' });
+		expect(screen.queryByRole('button', { name: en.phones.scan_camera })).toBeNull();
+	});
+
+	test('reads the MAC address off the label with the camera and switches it off again (#433)', async () => {
+		stub([], []);
+		// What each look at the picture finds: nothing, two phones, then the label
+		const looks = [[], ['805EC0A1B209', '805EC0A1B20A'], ['S/N 3148019090012345', 'MAC:805EC0A1B209']];
+		vi.stubGlobal(
+			'BarcodeDetector',
+			class {
+				static getSupportedFormats = async () => ['code_128', 'ean_13'];
+				detect = async () => (looks.shift() ?? []).map((rawValue) => ({ rawValue }));
+			}
+		);
+		const track = { stop: vi.fn() };
+		vi.stubGlobal(
+			'navigator',
+			Object.assign(Object.create(navigator) as Navigator, {
+				mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) }
+			})
+		);
+		vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+		render(PhoneSheet, {
+			phone: null,
+			models: modelList,
+			vendors: vendorList,
+			onclose: () => {},
+			onsaved: () => {}
+		});
+		await fireEvent.click(await screen.findByRole('button', { name: en.phones.scan_camera }));
+		expect(await screen.findByText(en.phones.scan_several)).toBeInTheDocument();
+		await waitFor(() =>
+			expect(screen.getByRole('textbox', { name: /MAC address/ })).toHaveValue('80:5e:c0:a1:b2:09')
+		);
+		expect(screen.queryByText(en.phones.scan_hint)).toBeNull();
+		expect(track.stop).toHaveBeenCalled();
+	});
+
 	test('asks the server for a new desk phone device with the phone when the extension has none (#469)', async () => {
 		const sent: { url: string; body: unknown }[] = [];
 		stub(sent, [device('42', 'web')]);
