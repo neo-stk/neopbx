@@ -205,6 +205,28 @@
   another is refused.
 
 ### Fixed
+- On a server in the Netherlands `*31*112` is an emergency call, as some landlines there hide the number
+  with `*31*`; with the server down and in the apps too (#2687).
+- With the server down, a blocked caller in the United States is refused also when the line sends ten
+  digits without the 1 (#2673).
+- With several companies on one server, a call for a number of another company's trunk is refused. It
+  went to the default destination of the trunk it arrived on, when two companies have trunks at one
+  provider address and the provider does not say which one a call is for. With one company nothing
+  changes (#2666).
+- A trunk behind an outbound proxy also takes the calls that come from the proxy's address, and a
+  registrar name without DNS records, such as Telekom's `sip-trunk.telekom.de`, no longer costs the
+  trunk its other addresses or writes errors into Asterisk's log (#2656).
+- Whoever acts for a colleague on Supervisor > Live adds themselves to the colleague's call, or merges
+  it with a call of their own, only with the right to listen in on it (`call.listen`) (#2671).
+- An outside number that someone adds or merges into an outside call counts against the calls at once
+  and the minutes of the day of whoever added it, beside the first. The call log names both numbers
+  (`also_called`) and finds the call by either (#2669).
+- The minutes of the day stop counting for an outside number that leaves a call of three while the other
+  two talk on (#2699).
+- The address block list never blocks a trunk's outbound proxy or second server (#2656).
+- A call keeps its number in the call log when a help line someone adds to it does not answer (#2670).
+- A call goes on when the server restarts at the moment it is being connected, and when it had three
+  people on it before and the one who was called left (#2652).
 - Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
   message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
   while SIP over IPv6 is off.

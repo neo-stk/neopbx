@@ -516,28 +516,37 @@ func (c *CallLimits) Refresh(ctx context.Context) error {
 	// Every call that went out counts for whom it went out for: the
 	// extension that dialled, transferred or forwarded it, or the
 	// department of a DID or rule that points outside (#461). The talk
-	// with the emergency service counts toward no daily minutes.
-	rows, err := c.db.Query(ctx, `SELECT id, outside_for, outside_number, talk_ms - emergency_ms FROM calls
-		WHERE outside_for <> '' AND talk_ms > emergency_ms AND started_at >= ?`, store.TimeValue(start))
-	if err != nil {
-		return err
-	}
+	// with the emergency service counts toward no daily minutes. A number
+	// added or merged into a call counts by its leg (#2669).
 	read := map[string]bool{}
-	for rows.Next() {
-		var id, ext, number string
-		var ms int64
-		if err := rows.Scan(&id, &ext, &number, &ms); err != nil {
-			rows.Close()
+	sum := func(query string, id func(call string, position int) string) error {
+		rows, err := c.db.Query(ctx, query, store.TimeValue(start))
+		if err != nil {
 			return err
 		}
-		read[id] = true
-		if used[ext] == nil {
-			used[ext] = map[string]int64{}
+		defer rows.Close()
+		for rows.Next() {
+			var call, ext, number string
+			var position int
+			var ms int64
+			if err := rows.Scan(&call, &position, &ext, &number, &ms); err != nil {
+				return err
+			}
+			read[id(call, position)] = true
+			if used[ext] == nil {
+				used[ext] = map[string]int64{}
+			}
+			used[ext][Class(plan, number)] += ms
 		}
-		used[ext][Class(plan, number)] += ms
+		return rows.Err()
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	if err := sum(`SELECT id, 0, outside_for, outside_number, talk_ms - emergency_ms FROM calls
+		WHERE outside_for <> '' AND talk_ms > emergency_ms AND started_at >= ?`,
+		func(call string, _ int) string { return call }); err != nil {
+		return err
+	}
+	if err := sum(`SELECT call_id, position, outside_for, outside_number, outside_ms FROM call_legs
+		WHERE outside_for <> '' AND outside_ms > 0 AND started_at >= ?`, engine.OutsideLegID); err != nil {
 		return err
 	}
 	s := &limitsSnapshot{server: server, depts: map[string]DepartmentLimits{}, plan: plan, used: used, day: day}

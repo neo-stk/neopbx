@@ -388,7 +388,7 @@ set up as a generic trunk. What the provider hands out:
 | Value | Generic setting | Note |
 |---|---|---|
 | Registrar | `mode: "register"`, `host` | A SIP domain or a host; `port` only when the provider names one |
-| Outbound proxy | `outbound_proxy`, `outbound_proxy_port` | Every request goes there; the registrar can then be a domain that resolves to no server |
+| Outbound proxy | `outbound_proxy`, `outbound_proxy_port` | Every request goes there, and calls that come from it are the trunk's; the registrar can then be a domain that resolves to no server |
 | User | `username` | The user of the registration and of From |
 | Auth user | `auth_username` | Only when it differs from the user |
 | Password | `--password-stdin` | Never on the command line; the settings, which hold the login, come with `--settings-stdin` |

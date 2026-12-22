@@ -61,10 +61,13 @@ func callControlForSomeoneElse(t *testing.T, db *store.DB, multi bool) {
 		owner.do("PUT", "/api/departments/"+support+"/members/"+sam, map[string]any{"role": "watcher"}).want(t, 200, "sam watches Support")
 	}
 	ids, phones := map[string]string{}, map[string]*fake.Phone{}
-	for number, department := range map[string]string{"201": sales, "202": sales, "203": sales, "301": support, "302": support} {
+	for number, department := range map[string]string{"201": sales, "202": sales, "203": sales, "204": sales, "301": support, "302": support} {
 		body := map[string]any{"number": number, "name": "Desk " + number, "department_id": department}
 		if number == "201" {
 			body["account_id"] = uma
+		}
+		if number == "204" {
+			body["account_id"] = sam
 		}
 		id := owner.do("POST", "/api/extensions", body).want(t, 201, "extension "+number).data()["id"].(string)
 		ids[number] = id
@@ -117,6 +120,18 @@ func callControlForSomeoneElse(t *testing.T, db *store.DB, multi bool) {
 	if a := umaC.do("POST", path+"/add/cancel", nil); a.code() != "nobody_being_added" {
 		t.Errorf("cancel again: %d %s", a.status, a.raw)
 	}
+	// Sam may add others to a colleague's call, and himself only with the
+	// right to listen in on it (#2671)
+	himself := map[string]any{"number": "204", "extension_id": ids["202"]}
+	if a := samC.do("POST", path+"/add", himself); a.status != 403 || !strings.Contains(string(a.raw), "call.listen") {
+		t.Errorf("sam adds himself without call.listen: %d %s", a.status, a.raw)
+	}
+	owner.stepUp(ownerPassword)
+	owner.do("PUT", "/api/departments/"+sales+"/members/"+sam, map[string]any{"role": "manager"}).want(t, 200, "sam manages Sales")
+	phones["204"].SetBehaviour(fake.Behaviour{})
+	samC.do("POST", path+"/add", himself).want(t, 200, "sam adds himself with call.listen")
+	samC.do("POST", path+"/add/cancel", map[string]any{"extension_id": ids["202"]}).want(t, 200, "sam cancels")
+	owner.do("PUT", "/api/departments/"+sales+"/members/"+sam, map[string]any{"role": "receptionist"}).want(t, 200, "sam is at the reception again")
 	for number, code := range map[string]string{"": "number_invalid", "999": "transfer_refused", "202": "number_not_addable", "112": "emergency_not_addable"} {
 		if a := umaC.do("POST", path+"/add", map[string]any{"number": number}); a.code() != code {
 			t.Errorf("add %q: %d %s, want %s", number, a.status, a.raw, code)
@@ -129,7 +144,7 @@ func callControlForSomeoneElse(t *testing.T, db *store.DB, multi bool) {
 		t.Errorf("a fourth party: %d %s", a.status, a.raw)
 	}
 	log := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw)
-	if strings.Count(log, `"call.party_added"`) != 2 || strings.Count(log, `"call.party_add_cancelled"`) != 1 {
+	if strings.Count(log, `"call.party_added"`) != 3 || strings.Count(log, `"call.party_add_cancelled"`) != 2 {
 		t.Errorf("audit entries: %s", log)
 	}
 	owner.do("POST", path+"/hangup", nil).want(t, 200, "end")

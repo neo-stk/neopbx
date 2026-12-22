@@ -233,14 +233,18 @@ const ANONYMOUS_PREFIXES: Record<string, readonly string[]> = {
 	ES: ['067']
 };
 
+/** Codes of a country that count before an emergency number only (#2687) */
+const EMERGENCY_CODES: Record<string, readonly string[]> = { NL: ['*31*'] };
+
 /**
  * The codes that hide or show the caller's number for one call before a
  * number, in a country or, without one, in every country a server can be
  * in (Go Plan.PresentationCodes).
  */
 function presentationCodes(country: string | null): readonly string[] {
-	const own =
-		country === null ? Object.values(ANONYMOUS_PREFIXES).flat() : (ANONYMOUS_PREFIXES[country] ?? []);
+	const own = [ANONYMOUS_PREFIXES, EMERGENCY_CODES].flatMap((codes) =>
+		country === null ? Object.values(codes).flat() : (codes[country] ?? [])
+	);
 	// *67 too, as the server reads it before an emergency number (#1916)
 	return ['#31#', '*31#', '*67', ...own];
 }

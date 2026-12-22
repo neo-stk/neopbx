@@ -97,7 +97,7 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 var hostAddrs = sipfirewall.HostAddrs
 
 // sipModelOf is what the firewall set needs of the configuration: the
-// ports of the SIP listeners, the trunks' hosts and match entries, and
+// ports of the SIP listeners, the trunks' servers and match entries, and
 // the server's own addresses.
 func sipModelOf(c astconf.Config, own []netip.Addr) *sipModel {
 	out := &sipModel{own: slices.Clone(own)}
@@ -116,16 +116,14 @@ func sipModelOf(c astconf.Config, own []netip.Addr) *sipModel {
 		out.own = append(out.own, a.Unmap())
 	}
 	for _, t := range c.Trunks {
-		if t.Host != "" {
-			out.trunkHosts = append(out.trunkHosts, t.Host)
-		}
+		out.trunkHosts = append(out.trunkHosts, t.Servers()...)
 		out.trunkHosts = append(out.trunkHosts, t.Match...)
 	}
 	return out
 }
 
 // trunkNetworks are the literal addresses and networks of the trunks'
-// hosts and match entries.
+// servers and match entries.
 func trunkNetworks(trunks []astconf.Trunk) []netip.Prefix {
 	var out []netip.Prefix
 	add := func(v string) {
@@ -137,7 +135,9 @@ func trunkNetworks(trunks []astconf.Trunk) []netip.Prefix {
 		}
 	}
 	for _, t := range trunks {
-		add(t.Host)
+		for _, h := range t.Servers() {
+			add(h)
+		}
 		for _, m := range t.Match {
 			add(m)
 		}
