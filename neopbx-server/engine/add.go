@@ -366,7 +366,7 @@ func (c *Call) answerAdd(a *adding, dev Device, req AnswerPendingRequest) (Answe
 	if ringing {
 		return AnswerPendingState{}, ErrAnswerInProgress
 	}
-	if _, woken := c.wakeDevices[dev.ID]; !woken {
+	if c.declinedWake[dev.ID] {
 		return AnswerPendingState{}, ErrNotParty
 	}
 	if known, _ := endpointState(c, dev); !known {

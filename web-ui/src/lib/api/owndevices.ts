@@ -9,6 +9,7 @@
  *   GET    /api/me/calls                   your live calls with the device each is on
  *   POST   /api/me/calls/{id}/move         move one to another device of yours, or your mobile
  *   POST   /api/me/calls/{id}/take         take one on the device that asks
+ *   POST   /api/me/calls/{id}/answer       take one that rings for you on the device that asks
  *   POST   /api/me/calls/{id}/voicemail    send a ringing call straight to your voicemail
  *   POST   /api/me/calls/{id}/reply        send a short chat or SMS reply and decline
  *   GET    /api/me/caller-ids              the numbers your outside calls may show (MyCallerIDs)
@@ -175,6 +176,14 @@ export function moveMyCall(callId: string, target: MoveTarget): Promise<CallMove
 
 export function takeMyCall(callId: string, deviceId: string): Promise<CallMove> {
 	return api(wrapped(CallMove), `/api/me/calls/${encodeURIComponent(callId)}/take`, {
+		method: 'POST',
+		body: { device_id: deviceId }
+	});
+}
+
+/** Rings this device for a call that rings or waits for the person now; it answers by itself (expectTake) */
+export async function answerMyCall(callId: string, deviceId: string): Promise<void> {
+	await api(Ok, `/api/me/calls/${encodeURIComponent(callId)}/answer`, {
 		method: 'POST',
 		body: { device_id: deviceId }
 	});

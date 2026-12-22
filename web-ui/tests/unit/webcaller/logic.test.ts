@@ -9,7 +9,12 @@ import type { PhonebookEntry } from '../../../src/lib/api/phonebook.ts';
 import type { Favourite, PresenceEntry } from '../../../src/lib/api/presence.ts';
 import type { CallSnapshot } from '../../../src/lib/softphone/types.ts';
 import { levelOf } from '../../../src/lib/webcaller/audio.ts';
-import { callDeviceId, conferenceParties, engineCallFor } from '../../../src/lib/webcaller/callmatch.ts';
+import {
+	callDeviceId,
+	conferenceParties,
+	engineCallFor,
+	ringsFor
+} from '../../../src/lib/webcaller/callmatch.ts';
 import { firstNumber } from '../../../src/lib/webcaller/contacts.ts';
 import {
 	appendKey,
@@ -391,6 +396,17 @@ describe('the others of a call of three (#975)', () => {
 			parties: [party({ extension: '202' }), party({ extension: '203' })]
 		});
 		expect(conferenceParties(ended, 'web1')).toEqual([]);
+	});
+
+	test('a pushed call can be taken while it rings, waits in a queue, or rings the person to join it', () => {
+		const adding = (extension_id: string, state: 'ringing' | 'failed') =>
+			live({ state: 'talking', adding: { party: party({ extension_id }), state, reason: '' } });
+		expect(ringsFor(live({ state: 'ringing' }), '7')).toBe(true);
+		expect(ringsFor(live({ state: 'routing' }), '7')).toBe(true);
+		expect(ringsFor(adding('7', 'ringing'), '7')).toBe(true);
+		expect(ringsFor(adding('8', 'ringing'), '7')).toBe(false);
+		expect(ringsFor(adding('7', 'failed'), '7')).toBe(false);
+		expect(ringsFor(live({ state: 'talking' }), '7')).toBe(false);
 	});
 });
 

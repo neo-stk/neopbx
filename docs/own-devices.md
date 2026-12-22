@@ -138,15 +138,16 @@ mobile number of their forwarding settings:
 - **Call-ID of a call the device made**: for a call the person's device placed, `GET /api/me/calls`
   gives the Call-ID of the device's INVITE (`sip_call_id`), so the phone app finds its own call
   among two to the same number; it is empty for a call the server rang the device with.
-- **Answer a pending ringing call**: a waking phone app calls `POST /api/me/calls/{id}/answer` with
-  its `device_id` to take the exact ringing call it showed from push. The engine checks that the
-  device belongs to the signed-in person's extension and that the call is ringing that extension or
-  woke that device, then rings only that device with `X-NeoPBX-Take: <call id>`. When the app
+- **Answer a pending ringing call**: a waking phone app, or a browser its push opened, calls
+  `POST /api/me/calls/{id}/answer` with its `device_id` to take the exact ringing call it showed from
+  push. The engine checks that the device belongs to the signed-in person's extension and that the call
+  rings that extension or woke one of its devices, or that the person is being added to it, then rings only that device with `X-NeoPBX-Take: <call id>`. When the app
   answers, the engine connects it to that call and cancels the other ringing legs of that call while
   leaving any second ringing call untouched. Refusals: `call_not_ringing` (409) when the call is no
   longer ringing, `answer_in_progress` (409) when that device already has an answer leg ringing,
-  `device_offline` (409), `call_not_found` (404), `device_not_found` (404). Desk phones and the web
-  caller keep directed pickup as before.
+  `device_offline` (409), `call_not_found` (404), `device_not_found` (404). A device
+  that declined the call cannot take it any more. Desk phones keep directed pickup, and so does the web
+  caller for a call that rings at the extension.
 
 ### From a desk phone
 

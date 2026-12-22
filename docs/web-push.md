@@ -103,7 +103,8 @@ or opens `/phone?answer=<call id>`. Once the softphone is registered, the phone 
 call (`GET /api/calls/live`): when it still rings, the page dials the pickup code with its own
 number (`*20*<number>`, the engine's directed pickup), which joins the browser to the ringing call.
 A person may always pick up a call that rings at their own extension, whatever the department's
-pickup rule. When the call ended or someone else took it, the page says so.
+pickup rule. A queue's offer and a call the person is added to do not ring as a call of their own: the page
+asks for them by their id (`POST /api/me/calls/{id}/answer`), and the browser answers that call by itself. When the call ended or someone else took it, the page says so.
 
 ## What browsers allow
 

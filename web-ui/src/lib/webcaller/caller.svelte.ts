@@ -26,6 +26,7 @@ import { getForwarding } from '#lib/api/forwarding.ts';
 import { parkCall, type ParkedCall } from '#lib/api/parking.ts';
 import { listSMSNumbers } from '#lib/api/chat.ts';
 import {
+	answerMyCall,
 	callFromDevice,
 	getMyCallerIDs,
 	listMyCalls,
@@ -519,6 +520,29 @@ class Caller {
 		await callFromDevice(input, device, number);
 		this.refreshOwnSoon();
 		return null;
+	}
+
+	/**
+	 * Takes a call a push asked to take. One that rings at the person's
+	 * extension is picked up. A queue's offer and a call the person is added
+	 * to do not ring as a call of their own: the server rings this browser
+	 * for exactly that call and it answers by itself.
+	 */
+	async takePushed(call: LiveCall): Promise<void> {
+		const ext = this.profile?.extension;
+		const device = this.deviceId;
+		if (!this.phone || !ext || !device) throw new Error('webcaller: not started');
+		if (call.state === 'ringing') {
+			await this.pickup(ext.number);
+			return;
+		}
+		this.phone.phone.expectTake(call.id);
+		try {
+			await answerMyCall(call.id, device);
+		} catch (err) {
+			this.phone.phone.cancelTake(call.id);
+			throw err;
+		}
 	}
 
 	/** Picks up the call ringing at an extension (directed pickup). */
