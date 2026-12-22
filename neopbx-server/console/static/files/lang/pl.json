@@ -4494,7 +4494,6 @@
     "col_dids": "Numery",
     "col_from": "Od",
     "col_kind": "Rodzaj",
-    "col_line": "Wiersz",
     "col_name": "Nazwa",
     "col_number": "Numer",
     "col_outbound": "Połączenia zewnętrzne",
@@ -5578,6 +5577,22 @@
     "stop": "Zakończ",
     "tab_title": "Widok jako {username}",
     "time_left": "Pozostało: {time}"
+  },
+  "imports": {
+    "all_one": "Zostanie zaimportowany {count} wiersz.",
+    "all_other": "Wiersze do zaimportowania: {count}.",
+    "change": "Zmień",
+    "change_menu": "Zmień…",
+    "done_one": "Zaimportowano {count} wiersz.",
+    "done_other": "Zaimportowane wiersze: {count}.",
+    "file_hint": "W arkuszu najpierw sformatuj numery telefonów jako tekst, inaczej je zaokrągli.",
+    "left_one": "Pominięte wiersze: {left}. Wiersze do zaimportowania: {count}.",
+    "left_other": "Pominięte wiersze: {left}. Wiersze do zaimportowania: {count}.",
+    "no_change": "Bez zmian",
+    "row": "Wiersz",
+    "run": "Importuj",
+    "run_one": "Importuj {count} wiersz",
+    "run_other": "Importuj wiersze: {count}"
   },
   "incoming": {
     "after": "Po",
@@ -13039,21 +13054,5 @@
     "url": "Adres",
     "url_hint": "Dokąd trafiają doręczenia, adres URL https.",
     "url_required": "Wpisz adres http lub https."
-  },
-  "imports": {
-    "all_one": "Zostanie zaimportowany {count} wiersz.",
-    "all_other": "Wiersze do zaimportowania: {count}.",
-    "change": "Zmień",
-    "change_menu": "Zmień…",
-    "done_one": "Zaimportowano {count} wiersz.",
-    "done_other": "Zaimportowane wiersze: {count}.",
-    "file_hint": "W arkuszu najpierw sformatuj numery telefonów jako tekst, inaczej je zaokrągli.",
-    "left_one": "Pominięte wiersze: {left}. Wiersze do zaimportowania: {count}.",
-    "left_other": "Pominięte wiersze: {left}. Wiersze do zaimportowania: {count}.",
-    "no_change": "Bez zmian",
-    "row": "Wiersz",
-    "run": "Importuj",
-    "run_one": "Importuj {count} wiersz",
-    "run_other": "Importuj wiersze: {count}"
   }
 }

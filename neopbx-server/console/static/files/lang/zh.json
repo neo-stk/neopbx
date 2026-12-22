@@ -4494,7 +4494,6 @@
     "col_dids": "号码",
     "col_from": "起",
     "col_kind": "类型",
-    "col_line": "行",
     "col_name": "名称",
     "col_number": "号码",
     "col_outbound": "外线呼叫",
@@ -5578,6 +5577,22 @@
     "stop": "停止",
     "tab_title": "正在以 {username} 身份查看",
     "time_left": "剩余 {time}"
+  },
+  "imports": {
+    "all_one": "将导入 {count} 行。",
+    "all_other": "将导入 {count} 行。",
+    "change": "更改",
+    "change_menu": "更改…",
+    "done_one": "已导入 {count} 行。",
+    "done_other": "已导入 {count} 行。",
+    "file_hint": "在电子表格中，请先将电话号码设为文本格式，否则会被四舍五入。",
+    "left_one": "略过 {left} 行。要导入的行：{count}。",
+    "left_other": "略过 {left} 行。要导入的行：{count}。",
+    "no_change": "不更改",
+    "row": "行",
+    "run": "导入",
+    "run_one": "导入 {count} 行",
+    "run_other": "导入 {count} 行"
   },
   "incoming": {
     "after": "经过",
@@ -13033,21 +13048,5 @@
     "url": "地址",
     "url_hint": "投递去往的 https URL。",
     "url_required": "请输入 http 或 https 地址。"
-  },
-  "imports": {
-    "all_one": "将导入 {count} 行。",
-    "all_other": "将导入 {count} 行。",
-    "change": "更改",
-    "change_menu": "更改…",
-    "done_one": "已导入 {count} 行。",
-    "done_other": "已导入 {count} 行。",
-    "file_hint": "在电子表格中，请先将电话号码设为文本格式，否则会被四舍五入。",
-    "left_one": "略过 {left} 行。要导入的行：{count}。",
-    "left_other": "略过 {left} 行。要导入的行：{count}。",
-    "no_change": "不更改",
-    "row": "行",
-    "run": "导入",
-    "run_one": "导入 {count} 行",
-    "run_other": "导入 {count} 行"
   }
 }

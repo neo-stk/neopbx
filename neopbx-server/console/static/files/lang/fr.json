@@ -4494,7 +4494,6 @@
     "col_dids": "Numéros",
     "col_from": "De",
     "col_kind": "Type",
-    "col_line": "Ligne",
     "col_name": "Nom",
     "col_number": "Numéro",
     "col_outbound": "Appels externes",
@@ -5578,6 +5577,22 @@
     "stop": "Arrêter",
     "tab_title": "Vue en tant que {username}",
     "time_left": "{time} restantes"
+  },
+  "imports": {
+    "all_one": "{count} ligne sera importée.",
+    "all_other": "{count} lignes seront importées.",
+    "change": "Modifier",
+    "change_menu": "Modifier…",
+    "done_one": "{count} ligne importée.",
+    "done_other": "{count} lignes importées.",
+    "file_hint": "Dans un tableur, mettez d'abord les numéros de téléphone au format texte, sinon il les arrondit.",
+    "left_one": "{left} ligne est laissée de côté. Lignes à importer : {count}.",
+    "left_other": "{left} lignes sont laissées de côté. Lignes à importer : {count}.",
+    "no_change": "Aucun changement",
+    "row": "Rangée",
+    "run": "Importer",
+    "run_one": "Importer {count} ligne",
+    "run_other": "Importer {count} lignes"
   },
   "incoming": {
     "after": "Après",
@@ -13033,21 +13048,5 @@
     "url": "Adresse",
     "url_hint": "Où vont les livraisons, une URL https.",
     "url_required": "Saisissez une adresse http ou https."
-  },
-  "imports": {
-    "all_one": "{count} ligne sera importée.",
-    "all_other": "{count} lignes seront importées.",
-    "change": "Modifier",
-    "change_menu": "Modifier…",
-    "done_one": "{count} ligne importée.",
-    "done_other": "{count} lignes importées.",
-    "file_hint": "Dans un tableur, mettez d'abord les numéros de téléphone au format texte, sinon il les arrondit.",
-    "left_one": "{left} ligne est laissée de côté. Lignes à importer : {count}.",
-    "left_other": "{left} lignes sont laissées de côté. Lignes à importer : {count}.",
-    "no_change": "Aucun changement",
-    "row": "Rangée",
-    "run": "Importer",
-    "run_one": "Importer {count} ligne",
-    "run_other": "Importer {count} lignes"
   }
 }

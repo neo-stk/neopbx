@@ -4494,7 +4494,6 @@
     "col_dids": "Numre",
     "col_from": "Fra",
     "col_kind": "Type",
-    "col_line": "Linje",
     "col_name": "Navn",
     "col_number": "Nummer",
     "col_outbound": "Eksterne opkald",
@@ -5578,6 +5577,22 @@
     "stop": "Stop",
     "tab_title": "Ser som {username}",
     "time_left": "{time} tilbage"
+  },
+  "imports": {
+    "all_one": "{count} række bliver importeret.",
+    "all_other": "{count} rækker bliver importeret.",
+    "change": "Ret",
+    "change_menu": "Ret…",
+    "done_one": "{count} række importeret.",
+    "done_other": "{count} rækker importeret.",
+    "file_hint": "Formatér telefonnumre som tekst i regnearket først, ellers afrunder det dem.",
+    "left_one": "{left} række udelades. Rækker at importere: {count}.",
+    "left_other": "{left} rækker udelades. Rækker at importere: {count}.",
+    "no_change": "Ingen ændring",
+    "row": "Række",
+    "run": "Importér",
+    "run_one": "Importér {count} række",
+    "run_other": "Importér {count} rækker"
   },
   "incoming": {
     "after": "Efter",
@@ -13033,21 +13048,5 @@
     "url": "Adresse",
     "url_hint": "Hvor leveringerne går hen, en https-URL.",
     "url_required": "Indtast en http- eller https-adresse."
-  },
-  "imports": {
-    "all_one": "{count} række bliver importeret.",
-    "all_other": "{count} rækker bliver importeret.",
-    "change": "Ret",
-    "change_menu": "Ret…",
-    "done_one": "{count} række importeret.",
-    "done_other": "{count} rækker importeret.",
-    "file_hint": "Formatér telefonnumre som tekst i regnearket først, ellers afrunder det dem.",
-    "left_one": "{left} række udelades. Rækker at importere: {count}.",
-    "left_other": "{left} rækker udelades. Rækker at importere: {count}.",
-    "no_change": "Ingen ændring",
-    "row": "Række",
-    "run": "Importér",
-    "run_one": "Importér {count} række",
-    "run_other": "Importér {count} rækker"
   }
 }

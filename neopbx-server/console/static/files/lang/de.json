@@ -4494,7 +4494,6 @@
     "col_dids": "Rufnummern",
     "col_from": "Von",
     "col_kind": "Art",
-    "col_line": "Zeile",
     "col_name": "Name",
     "col_number": "Nummer",
     "col_outbound": "Externe Anrufe",
@@ -5578,6 +5577,22 @@
     "stop": "Beenden",
     "tab_title": "Ansicht als {username}",
     "time_left": "noch {time}"
+  },
+  "imports": {
+    "all_one": "{count} Zeile wird importiert.",
+    "all_other": "{count} Zeilen werden importiert.",
+    "change": "Ändern",
+    "change_menu": "Ändern…",
+    "done_one": "{count} Zeile importiert.",
+    "done_other": "{count} Zeilen importiert.",
+    "file_hint": "Formatiere Rufnummern in der Tabellenkalkulation vorher als Text, sonst rundet sie sie.",
+    "left_one": "{left} Zeile bleibt außen vor. Zu importieren: {count}.",
+    "left_other": "{left} Zeilen bleiben außen vor. Zu importieren: {count}.",
+    "no_change": "Keine Änderung",
+    "row": "Zeile",
+    "run": "Importieren",
+    "run_one": "{count} Zeile importieren",
+    "run_other": "{count} Zeilen importieren"
   },
   "incoming": {
     "after": "Nach",
@@ -8138,7 +8153,7 @@
     "invite_step_2": "Öffne die App und tippe auf QR-Code scannen.",
     "invite_step_3": "Scanne diesen Code und wähle dein eigenes Passwort oder einen Passkey.",
     "invite_title": "In die App einladen",
-    "links_once": "Kopiere die Links jetzt. Sie werden nicht noch einmal gezeigt.",
+    "links_once": "Kopiere die Links jetzt, danach sind sie nicht mehr zu sehen.",
     "links_title": "Passwortlinks",
     "loading": "Personen werden geladen",
     "name_required": "Gib einen Vor- oder Nachnamen ein.",
@@ -13033,21 +13048,5 @@
     "url": "Adresse",
     "url_hint": "Wohin die Zustellungen gehen, eine https-URL.",
     "url_required": "Gib eine http- oder https-Adresse ein."
-  },
-  "imports": {
-    "all_one": "{count} Zeile wird importiert.",
-    "all_other": "{count} Zeilen werden importiert.",
-    "change": "Ändern",
-    "change_menu": "Ändern…",
-    "done_one": "{count} Zeile importiert.",
-    "done_other": "{count} Zeilen importiert.",
-    "file_hint": "Formatiere Rufnummern in der Tabellenkalkulation vorher als Text, sonst rundet sie sie.",
-    "left_one": "{left} Zeile bleibt außen vor. Zu importieren: {count}.",
-    "left_other": "{left} Zeilen bleiben außen vor. Zu importieren: {count}.",
-    "no_change": "Keine Änderung",
-    "row": "Zeile",
-    "run": "Importieren",
-    "run_one": "{count} Zeile importieren",
-    "run_other": "{count} Zeilen importieren"
   }
 }

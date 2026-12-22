@@ -4494,7 +4494,6 @@
     "col_dids": "Numaralar",
     "col_from": "Başlangıç",
     "col_kind": "Tür",
-    "col_line": "Satır",
     "col_name": "Ad",
     "col_number": "Numara",
     "col_outbound": "Dış aramalar",
@@ -5578,6 +5577,22 @@
     "stop": "Durdur",
     "tab_title": "{username} olarak görüntüleniyor",
     "time_left": "{time} kaldı"
+  },
+  "imports": {
+    "all_one": "{count} satır içe aktarılacak.",
+    "all_other": "{count} satır içe aktarılacak.",
+    "change": "Değiştir",
+    "change_menu": "Değiştir…",
+    "done_one": "{count} satır içe aktarıldı.",
+    "done_other": "{count} satır içe aktarıldı.",
+    "file_hint": "Hesap tablosunda önce telefon numaralarını metin olarak biçimlendir, yoksa onları yuvarlar.",
+    "left_one": "{left} satır atlanıyor. İçe aktarılacak satır: {count}.",
+    "left_other": "{left} satır atlanıyor. İçe aktarılacak satır: {count}.",
+    "no_change": "Değişiklik yok",
+    "row": "Satır",
+    "run": "İçe aktar",
+    "run_one": "{count} satırı içe aktar",
+    "run_other": "{count} satırı içe aktar"
   },
   "incoming": {
     "after": "Şu süreden sonra:",
@@ -13033,21 +13048,5 @@
     "url": "Adres",
     "url_hint": "Teslimatların gideceği yer, bir https URL'si.",
     "url_required": "Bir http veya https adresi gir."
-  },
-  "imports": {
-    "all_one": "{count} satır içe aktarılacak.",
-    "all_other": "{count} satır içe aktarılacak.",
-    "change": "Değiştir",
-    "change_menu": "Değiştir…",
-    "done_one": "{count} satır içe aktarıldı.",
-    "done_other": "{count} satır içe aktarıldı.",
-    "file_hint": "Hesap tablosunda önce telefon numaralarını metin olarak biçimlendir, yoksa onları yuvarlar.",
-    "left_one": "{left} satır atlanıyor. İçe aktarılacak satır: {count}.",
-    "left_other": "{left} satır atlanıyor. İçe aktarılacak satır: {count}.",
-    "no_change": "Değişiklik yok",
-    "row": "Satır",
-    "run": "İçe aktar",
-    "run_one": "{count} satırı içe aktar",
-    "run_other": "{count} satırı içe aktar"
   }
 }

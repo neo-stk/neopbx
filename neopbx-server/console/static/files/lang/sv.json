@@ -4494,7 +4494,6 @@
     "col_dids": "Nummer",
     "col_from": "Från",
     "col_kind": "Typ",
-    "col_line": "Rad",
     "col_name": "Namn",
     "col_number": "Nummer",
     "col_outbound": "Externa samtal",
@@ -5578,6 +5577,22 @@
     "stop": "Avsluta",
     "tab_title": "Visar som {username}",
     "time_left": "{time} kvar"
+  },
+  "imports": {
+    "all_one": "{count} rad importeras.",
+    "all_other": "{count} rader importeras.",
+    "change": "Ändra",
+    "change_menu": "Ändra…",
+    "done_one": "{count} rad importerad.",
+    "done_other": "{count} rader importerade.",
+    "file_hint": "Formatera telefonnummer som text i kalkylbladet först, annars avrundar det dem.",
+    "left_one": "{left} rad utelämnas. Rader att importera: {count}.",
+    "left_other": "{left} rader utelämnas. Rader att importera: {count}.",
+    "no_change": "Ingen ändring",
+    "row": "Rad",
+    "run": "Importera",
+    "run_one": "Importera {count} rad",
+    "run_other": "Importera {count} rader"
   },
   "incoming": {
     "after": "Efter",
@@ -13033,21 +13048,5 @@
     "url": "Adress",
     "url_hint": "Vart leveranserna går, en https-URL.",
     "url_required": "Ange en http- eller https-adress."
-  },
-  "imports": {
-    "all_one": "{count} rad importeras.",
-    "all_other": "{count} rader importeras.",
-    "change": "Ändra",
-    "change_menu": "Ändra…",
-    "done_one": "{count} rad importerad.",
-    "done_other": "{count} rader importerade.",
-    "file_hint": "Formatera telefonnummer som text i kalkylbladet först, annars avrundar det dem.",
-    "left_one": "{left} rad utelämnas. Rader att importera: {count}.",
-    "left_other": "{left} rader utelämnas. Rader att importera: {count}.",
-    "no_change": "Ingen ändring",
-    "row": "Rad",
-    "run": "Importera",
-    "run_one": "Importera {count} rad",
-    "run_other": "Importera {count} rader"
   }
 }

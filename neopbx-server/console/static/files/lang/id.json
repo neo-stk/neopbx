@@ -4494,7 +4494,6 @@
     "col_dids": "Nomor",
     "col_from": "Dari",
     "col_kind": "Jenis",
-    "col_line": "Baris",
     "col_name": "Nama",
     "col_number": "Nomor",
     "col_outbound": "Panggilan luar",
@@ -5578,6 +5577,22 @@
     "stop": "Hentikan",
     "tab_title": "Melihat sebagai {username}",
     "time_left": "Sisa {time}"
+  },
+  "imports": {
+    "all_one": "{count} baris akan diimpor.",
+    "all_other": "{count} baris akan diimpor.",
+    "change": "Ubah",
+    "change_menu": "Ubah…",
+    "done_one": "{count} baris diimpor.",
+    "done_other": "{count} baris diimpor.",
+    "file_hint": "Di lembar kerja, format dulu nomor telepon sebagai teks, kalau tidak nomornya dibulatkan.",
+    "left_one": "{left} baris dilewati. Baris yang diimpor: {count}.",
+    "left_other": "{left} baris dilewati. Baris yang diimpor: {count}.",
+    "no_change": "Tanpa perubahan",
+    "row": "Baris",
+    "run": "Impor",
+    "run_one": "Impor {count} baris",
+    "run_other": "Impor {count} baris"
   },
   "incoming": {
     "after": "Setelah",
@@ -13033,21 +13048,5 @@
     "url": "Alamat",
     "url_hint": "Ke mana pengiriman pergi, URL https.",
     "url_required": "Masukkan alamat http atau https."
-  },
-  "imports": {
-    "all_one": "{count} baris akan diimpor.",
-    "all_other": "{count} baris akan diimpor.",
-    "change": "Ubah",
-    "change_menu": "Ubah…",
-    "done_one": "{count} baris diimpor.",
-    "done_other": "{count} baris diimpor.",
-    "file_hint": "Di lembar kerja, format dulu nomor telepon sebagai teks, kalau tidak nomornya dibulatkan.",
-    "left_one": "{left} baris dilewati. Baris yang diimpor: {count}.",
-    "left_other": "{left} baris dilewati. Baris yang diimpor: {count}.",
-    "no_change": "Tanpa perubahan",
-    "row": "Baris",
-    "run": "Impor",
-    "run_one": "Impor {count} baris",
-    "run_other": "Impor {count} baris"
   }
 }

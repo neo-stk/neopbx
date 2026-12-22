@@ -4494,7 +4494,6 @@
     "col_dids": "Números",
     "col_from": "De",
     "col_kind": "Tipo",
-    "col_line": "Linha",
     "col_name": "Nome",
     "col_number": "Número",
     "col_outbound": "Chamadas externas",
@@ -5578,6 +5577,22 @@
     "stop": "Parar",
     "tab_title": "A ver como {username}",
     "time_left": "Restam {time}"
+  },
+  "imports": {
+    "all_one": "{count} linha será importada.",
+    "all_other": "{count} linhas serão importadas.",
+    "change": "Alterar",
+    "change_menu": "Alterar…",
+    "done_one": "{count} linha importada.",
+    "done_other": "{count} linhas importadas.",
+    "file_hint": "Numa folha de cálculo, formate primeiro os números de telefone como texto, senão ela arredonda-os.",
+    "left_one": "{left} linha fica de fora. Linhas a importar: {count}.",
+    "left_other": "{left} linhas ficam de fora. Linhas a importar: {count}.",
+    "no_change": "Sem alteração",
+    "row": "Linha do ficheiro",
+    "run": "Importar",
+    "run_one": "Importar {count} linha",
+    "run_other": "Importar {count} linhas"
   },
   "incoming": {
     "after": "Após",
@@ -13033,21 +13048,5 @@
     "url": "Endereço",
     "url_hint": "Para onde vão as entregas, um URL https.",
     "url_required": "Introduza um endereço http ou https."
-  },
-  "imports": {
-    "all_one": "{count} linha será importada.",
-    "all_other": "{count} linhas serão importadas.",
-    "change": "Alterar",
-    "change_menu": "Alterar…",
-    "done_one": "{count} linha importada.",
-    "done_other": "{count} linhas importadas.",
-    "file_hint": "Numa folha de cálculo, formate primeiro os números de telefone como texto, senão ela arredonda-os.",
-    "left_one": "{left} linha fica de fora. Linhas a importar: {count}.",
-    "left_other": "{left} linhas ficam de fora. Linhas a importar: {count}.",
-    "no_change": "Sem alteração",
-    "row": "Linha do ficheiro",
-    "run": "Importar",
-    "run_one": "Importar {count} linha",
-    "run_other": "Importar {count} linhas"
   }
 }

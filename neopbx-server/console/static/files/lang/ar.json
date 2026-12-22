@@ -4494,7 +4494,6 @@
     "col_dids": "الأرقام",
     "col_from": "من",
     "col_kind": "النوع",
-    "col_line": "السطر",
     "col_name": "الاسم",
     "col_number": "الرقم",
     "col_outbound": "المكالمات الخارجية",
@@ -5578,6 +5577,22 @@
     "stop": "إيقاف",
     "tab_title": "عرض بصفة {username}",
     "time_left": "متبقٍّ {time}"
+  },
+  "imports": {
+    "all_one": "سيُستورد {count} صف.",
+    "all_other": "الصفوف التي ستُستورد: {count}.",
+    "change": "تغيير",
+    "change_menu": "تغيير…",
+    "done_one": "تم استيراد {count} صف.",
+    "done_other": "الصفوف المستوردة: {count}.",
+    "file_hint": "في جدول البيانات نسّق أرقام الهواتف كنص أولًا، وإلا فسيقرّبها.",
+    "left_one": "الصفوف المتجاوزة: {left}. الصفوف للاستيراد: {count}.",
+    "left_other": "الصفوف المتجاوزة: {left}. الصفوف للاستيراد: {count}.",
+    "no_change": "بدون تغيير",
+    "row": "الصف",
+    "run": "استيراد",
+    "run_one": "استيراد {count} صف",
+    "run_other": "استيراد الصفوف: {count}"
   },
   "incoming": {
     "after": "بعد",
@@ -13042,21 +13057,5 @@
     "url": "العنوان",
     "url_hint": "إلى أين تذهب عمليات التسليم، عنوان URL من نوع https.",
     "url_required": "أدخل عنوان http أو https."
-  },
-  "imports": {
-    "all_one": "سيُستورد {count} صف.",
-    "all_other": "الصفوف التي ستُستورد: {count}.",
-    "change": "تغيير",
-    "change_menu": "تغيير…",
-    "done_one": "تم استيراد {count} صف.",
-    "done_other": "الصفوف المستوردة: {count}.",
-    "file_hint": "في جدول البيانات نسّق أرقام الهواتف كنص أولًا، وإلا فسيقرّبها.",
-    "left_one": "الصفوف المتجاوزة: {left}. الصفوف للاستيراد: {count}.",
-    "left_other": "الصفوف المتجاوزة: {left}. الصفوف للاستيراد: {count}.",
-    "no_change": "بدون تغيير",
-    "row": "الصف",
-    "run": "استيراد",
-    "run_one": "استيراد {count} صف",
-    "run_other": "استيراد الصفوف: {count}"
   }
 }

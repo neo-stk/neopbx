@@ -4494,7 +4494,6 @@
     "col_dids": "DIDs",
     "col_from": "From",
     "col_kind": "Kind",
-    "col_line": "Line",
     "col_name": "Name",
     "col_number": "Number",
     "col_outbound": "Outside calls",
@@ -5578,6 +5577,22 @@
     "stop": "Stop",
     "tab_title": "Viewing as {username}",
     "time_left": "{time} left"
+  },
+  "imports": {
+    "all_one": "{count} row will be imported.",
+    "all_other": "{count} rows will be imported.",
+    "change": "Change",
+    "change_menu": "Change…",
+    "done_one": "{count} row imported.",
+    "done_other": "{count} rows imported.",
+    "file_hint": "In a spreadsheet, format phone numbers as text first, or it rounds them.",
+    "left_one": "{left} row is left out. Rows to import: {count}.",
+    "left_other": "{left} rows are left out. Rows to import: {count}.",
+    "no_change": "No change",
+    "row": "Row",
+    "run": "Import",
+    "run_one": "Import {count} row",
+    "run_other": "Import {count} rows"
   },
   "incoming": {
     "after": "After",
@@ -13033,21 +13048,5 @@
     "url": "Address",
     "url_hint": "Where the deliveries go, an https URL.",
     "url_required": "Enter an http or https address."
-  },
-  "imports": {
-    "all_one": "{count} row will be imported.",
-    "all_other": "{count} rows will be imported.",
-    "change": "Change",
-    "change_menu": "Change…",
-    "done_one": "{count} row imported.",
-    "done_other": "{count} rows imported.",
-    "file_hint": "In a spreadsheet, format phone numbers as text first, or it rounds them.",
-    "left_one": "{left} row is left out. Rows to import: {count}.",
-    "left_other": "{left} rows are left out. Rows to import: {count}.",
-    "no_change": "No change",
-    "row": "Row",
-    "run": "Import",
-    "run_one": "Import {count} row",
-    "run_other": "Import {count} rows"
   }
 }

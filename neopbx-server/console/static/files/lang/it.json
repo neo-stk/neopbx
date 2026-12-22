@@ -4494,7 +4494,6 @@
     "col_dids": "Numeri",
     "col_from": "Da",
     "col_kind": "Tipo",
-    "col_line": "Riga",
     "col_name": "Nome",
     "col_number": "Numero",
     "col_outbound": "Chiamate esterne",
@@ -5578,6 +5577,22 @@
     "stop": "Ferma",
     "tab_title": "Vista come {username}",
     "time_left": "{time} rimanenti"
+  },
+  "imports": {
+    "all_one": "Verrà importata {count} riga.",
+    "all_other": "Verranno importate {count} righe.",
+    "change": "Modifica",
+    "change_menu": "Modifica…",
+    "done_one": "{count} riga importata.",
+    "done_other": "{count} righe importate.",
+    "file_hint": "In un foglio di calcolo formatta prima i numeri di telefono come testo, altrimenti li arrotonda.",
+    "left_one": "{left} riga viene tralasciata. Righe da importare: {count}.",
+    "left_other": "{left} righe vengono tralasciate. Righe da importare: {count}.",
+    "no_change": "Nessuna modifica",
+    "row": "Riga",
+    "run": "Importa",
+    "run_one": "Importa {count} riga",
+    "run_other": "Importa {count} righe"
   },
   "incoming": {
     "after": "Dopo",
@@ -13033,21 +13048,5 @@
     "url": "Indirizzo",
     "url_hint": "Dove vanno le consegne, un URL https.",
     "url_required": "Inserisci un indirizzo http o https."
-  },
-  "imports": {
-    "all_one": "Verrà importata {count} riga.",
-    "all_other": "Verranno importate {count} righe.",
-    "change": "Modifica",
-    "change_menu": "Modifica…",
-    "done_one": "{count} riga importata.",
-    "done_other": "{count} righe importate.",
-    "file_hint": "In un foglio di calcolo formatta prima i numeri di telefono come testo, altrimenti li arrotonda.",
-    "left_one": "{left} riga viene tralasciata. Righe da importare: {count}.",
-    "left_other": "{left} righe vengono tralasciate. Righe da importare: {count}.",
-    "no_change": "Nessuna modifica",
-    "row": "Riga",
-    "run": "Importa",
-    "run_one": "Importa {count} riga",
-    "run_other": "Importa {count} righe"
   }
 }

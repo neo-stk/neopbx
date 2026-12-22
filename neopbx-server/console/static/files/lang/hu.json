@@ -4494,7 +4494,6 @@
     "col_dids": "Számok",
     "col_from": "Ettől",
     "col_kind": "Fajta",
-    "col_line": "Sor",
     "col_name": "Név",
     "col_number": "Szám",
     "col_outbound": "Külső hívások",
@@ -5578,6 +5577,22 @@
     "stop": "Befejezés",
     "tab_title": "Megtekintés mint {username}",
     "time_left": "{time} van hátra"
+  },
+  "imports": {
+    "all_one": "{count} sor lesz importálva.",
+    "all_other": "{count} sor lesz importálva.",
+    "change": "Módosítás",
+    "change_menu": "Módosítás…",
+    "done_one": "{count} sor importálva.",
+    "done_other": "{count} sor importálva.",
+    "file_hint": "A táblázatkezelőben előbb állítsd a telefonszámokat szöveg formátumra, különben kerekíti őket.",
+    "left_one": "{left} sor kimarad. Importálandó sorok: {count}.",
+    "left_other": "{left} sor kimarad. Importálandó sorok: {count}.",
+    "no_change": "Nincs változás",
+    "row": "Sor",
+    "run": "Importálás",
+    "run_one": "{count} sor importálása",
+    "run_other": "{count} sor importálása"
   },
   "incoming": {
     "after": "Ennyi idő után:",
@@ -13033,21 +13048,5 @@
     "url": "Cím",
     "url_hint": "Hová mennek a kézbesítések, egy https URL.",
     "url_required": "Adj meg egy http- vagy https-címet."
-  },
-  "imports": {
-    "all_one": "{count} sor lesz importálva.",
-    "all_other": "{count} sor lesz importálva.",
-    "change": "Módosítás",
-    "change_menu": "Módosítás…",
-    "done_one": "{count} sor importálva.",
-    "done_other": "{count} sor importálva.",
-    "file_hint": "A táblázatkezelőben előbb állítsd a telefonszámokat szöveg formátumra, különben kerekíti őket.",
-    "left_one": "{left} sor kimarad. Importálandó sorok: {count}.",
-    "left_other": "{left} sor kimarad. Importálandó sorok: {count}.",
-    "no_change": "Nincs változás",
-    "row": "Sor",
-    "run": "Importálás",
-    "run_one": "{count} sor importálása",
-    "run_other": "{count} sor importálása"
   }
 }

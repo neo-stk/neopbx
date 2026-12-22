@@ -4494,7 +4494,6 @@
     "col_dids": "Čísla",
     "col_from": "Od",
     "col_kind": "Druh",
-    "col_line": "Řádek",
     "col_name": "Název",
     "col_number": "Číslo",
     "col_outbound": "Externí hovory",
@@ -5578,6 +5577,22 @@
     "stop": "Ukončit",
     "tab_title": "Zobrazení jako {username}",
     "time_left": "Zbývá {time}"
+  },
+  "imports": {
+    "all_one": "Bude importován {count} řádek.",
+    "all_other": "Řádky k importu: {count}.",
+    "change": "Změnit",
+    "change_menu": "Změnit…",
+    "done_one": "Importován {count} řádek.",
+    "done_other": "Importované řádky: {count}.",
+    "file_hint": "V tabulkovém programu nejdřív naformátuj telefonní čísla jako text, jinak je zaokrouhlí.",
+    "left_one": "Vynechané řádky: {left}. Řádky k importu: {count}.",
+    "left_other": "Vynechané řádky: {left}. Řádky k importu: {count}.",
+    "no_change": "Beze změny",
+    "row": "Řádek",
+    "run": "Importovat",
+    "run_one": "Importovat {count} řádek",
+    "run_other": "Importovat řádky: {count}"
   },
   "incoming": {
     "after": "Po",
@@ -13036,21 +13051,5 @@
     "url": "Adresa",
     "url_hint": "Kam jdou doručení, adresa URL https.",
     "url_required": "Zadejte adresu http nebo https."
-  },
-  "imports": {
-    "all_one": "Bude importován {count} řádek.",
-    "all_other": "Řádky k importu: {count}.",
-    "change": "Změnit",
-    "change_menu": "Změnit…",
-    "done_one": "Importován {count} řádek.",
-    "done_other": "Importované řádky: {count}.",
-    "file_hint": "V tabulkovém programu nejdřív naformátuj telefonní čísla jako text, jinak je zaokrouhlí.",
-    "left_one": "Vynechané řádky: {left}. Řádky k importu: {count}.",
-    "left_other": "Vynechané řádky: {left}. Řádky k importu: {count}.",
-    "no_change": "Beze změny",
-    "row": "Řádek",
-    "run": "Importovat",
-    "run_one": "Importovat {count} řádek",
-    "run_other": "Importovat řádky: {count}"
   }
 }

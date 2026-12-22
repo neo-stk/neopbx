@@ -4494,7 +4494,6 @@
     "col_dids": "Số điện thoại",
     "col_from": "Từ",
     "col_kind": "Loại",
-    "col_line": "Dòng",
     "col_name": "Tên",
     "col_number": "Số",
     "col_outbound": "Cuộc gọi ra ngoài",
@@ -5578,6 +5577,22 @@
     "stop": "Dừng",
     "tab_title": "Đang xem dưới danh nghĩa {username}",
     "time_left": "Còn {time}"
+  },
+  "imports": {
+    "all_one": "{count} hàng sẽ được nhập.",
+    "all_other": "{count} hàng sẽ được nhập.",
+    "change": "Thay đổi",
+    "change_menu": "Thay đổi…",
+    "done_one": "Đã nhập {count} hàng.",
+    "done_other": "Đã nhập {count} hàng.",
+    "file_hint": "Trong bảng tính, hãy định dạng số điện thoại là văn bản trước, nếu không chúng sẽ bị làm tròn.",
+    "left_one": "Bỏ qua {left} hàng. Số hàng sẽ nhập: {count}.",
+    "left_other": "Bỏ qua {left} hàng. Số hàng sẽ nhập: {count}.",
+    "no_change": "Không thay đổi",
+    "row": "Hàng",
+    "run": "Nhập",
+    "run_one": "Nhập {count} hàng",
+    "run_other": "Nhập {count} hàng"
   },
   "incoming": {
     "after": "Sau",
@@ -13033,21 +13048,5 @@
     "url": "Địa chỉ",
     "url_hint": "Nơi các lần gửi đến, một URL https.",
     "url_required": "Nhập địa chỉ http hoặc https."
-  },
-  "imports": {
-    "all_one": "{count} hàng sẽ được nhập.",
-    "all_other": "{count} hàng sẽ được nhập.",
-    "change": "Thay đổi",
-    "change_menu": "Thay đổi…",
-    "done_one": "Đã nhập {count} hàng.",
-    "done_other": "Đã nhập {count} hàng.",
-    "file_hint": "Trong bảng tính, hãy định dạng số điện thoại là văn bản trước, nếu không chúng sẽ bị làm tròn.",
-    "left_one": "Bỏ qua {left} hàng. Số hàng sẽ nhập: {count}.",
-    "left_other": "Bỏ qua {left} hàng. Số hàng sẽ nhập: {count}.",
-    "no_change": "Không thay đổi",
-    "row": "Hàng",
-    "run": "Nhập",
-    "run_one": "Nhập {count} hàng",
-    "run_other": "Nhập {count} hàng"
   }
 }

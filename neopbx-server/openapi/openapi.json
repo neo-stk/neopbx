@@ -83048,14 +83048,12 @@
         }
       },
       "OwnSecurityEventPage": {
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
         ],
-        "additionalProperties": false,
+        "type": "object",
         "properties": {
           "items": {
             "type": "array",
@@ -83095,17 +83093,9 @@
                 }
               }
             }
-          },
-          "total": {
-            "type": "integer"
-          },
-          "limit": {
-            "type": "integer"
-          },
-          "offset": {
-            "type": "integer"
           }
-        }
+        },
+        "unevaluatedProperties": false
       },
       "ExtensionBulkCheck": {
         "type": "object",

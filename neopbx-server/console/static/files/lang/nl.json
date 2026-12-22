@@ -4494,7 +4494,6 @@
     "col_dids": "Nummers",
     "col_from": "Van",
     "col_kind": "Soort",
-    "col_line": "Regel",
     "col_name": "Naam",
     "col_number": "Nummer",
     "col_outbound": "Externe gesprekken",
@@ -5578,6 +5577,22 @@
     "stop": "Stoppen",
     "tab_title": "Bekijken als {username}",
     "time_left": "Nog {time}"
+  },
+  "imports": {
+    "all_one": "{count} rij wordt geïmporteerd.",
+    "all_other": "{count} rijen worden geïmporteerd.",
+    "change": "Wijzigen",
+    "change_menu": "Wijzigen…",
+    "done_one": "{count} rij geïmporteerd.",
+    "done_other": "{count} rijen geïmporteerd.",
+    "file_hint": "Maak telefoonnummers in een rekenblad eerst op als tekst, anders rondt het ze af.",
+    "left_one": "{left} rij wordt overgeslagen. Te importeren rijen: {count}.",
+    "left_other": "{left} rijen worden overgeslagen. Te importeren rijen: {count}.",
+    "no_change": "Geen wijziging",
+    "row": "Rij",
+    "run": "Importeren",
+    "run_one": "{count} rij importeren",
+    "run_other": "{count} rijen importeren"
   },
   "incoming": {
     "after": "Na",
@@ -13033,21 +13048,5 @@
     "url": "Adres",
     "url_hint": "Waar de afleveringen heen gaan, een https-URL.",
     "url_required": "Voer een http- of https-adres in."
-  },
-  "imports": {
-    "all_one": "{count} rij wordt geïmporteerd.",
-    "all_other": "{count} rijen worden geïmporteerd.",
-    "change": "Wijzigen",
-    "change_menu": "Wijzigen…",
-    "done_one": "{count} rij geïmporteerd.",
-    "done_other": "{count} rijen geïmporteerd.",
-    "file_hint": "Maak telefoonnummers in een rekenblad eerst op als tekst, anders rondt het ze af.",
-    "left_one": "{left} rij wordt overgeslagen. Te importeren rijen: {count}.",
-    "left_other": "{left} rijen worden overgeslagen. Te importeren rijen: {count}.",
-    "no_change": "Geen wijziging",
-    "row": "Rij",
-    "run": "Importeren",
-    "run_one": "{count} rij importeren",
-    "run_other": "{count} rijen importeren"
   }
 }

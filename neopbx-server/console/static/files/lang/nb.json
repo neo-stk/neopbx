@@ -4494,7 +4494,6 @@
     "col_dids": "Numre",
     "col_from": "Fra",
     "col_kind": "Type",
-    "col_line": "Linje",
     "col_name": "Navn",
     "col_number": "Nummer",
     "col_outbound": "Eksterne samtaler",
@@ -5578,6 +5577,22 @@
     "stop": "Stopp",
     "tab_title": "Ser som {username}",
     "time_left": "{time} igjen"
+  },
+  "imports": {
+    "all_one": "{count} rad blir importert.",
+    "all_other": "{count} rader blir importert.",
+    "change": "Endre",
+    "change_menu": "Endre…",
+    "done_one": "{count} rad importert.",
+    "done_other": "{count} rader importert.",
+    "file_hint": "Formater telefonnumre som tekst i regnearket først, ellers runder det dem av.",
+    "left_one": "{left} rad utelates. Rader å importere: {count}.",
+    "left_other": "{left} rader utelates. Rader å importere: {count}.",
+    "no_change": "Ingen endring",
+    "row": "Rad",
+    "run": "Importer",
+    "run_one": "Importer {count} rad",
+    "run_other": "Importer {count} rader"
   },
   "incoming": {
     "after": "Etter",
@@ -13033,21 +13048,5 @@
     "url": "Adresse",
     "url_hint": "Hvor leveransene går, en https-URL.",
     "url_required": "Skriv inn en http- eller https-adresse."
-  },
-  "imports": {
-    "all_one": "{count} rad blir importert.",
-    "all_other": "{count} rader blir importert.",
-    "change": "Endre",
-    "change_menu": "Endre…",
-    "done_one": "{count} rad importert.",
-    "done_other": "{count} rader importert.",
-    "file_hint": "Formater telefonnumre som tekst i regnearket først, ellers runder det dem av.",
-    "left_one": "{left} rad utelates. Rader å importere: {count}.",
-    "left_other": "{left} rader utelates. Rader å importere: {count}.",
-    "no_change": "Ingen endring",
-    "row": "Rad",
-    "run": "Importer",
-    "run_one": "Importer {count} rad",
-    "run_other": "Importer {count} rader"
   }
 }

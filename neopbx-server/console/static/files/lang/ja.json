@@ -4494,7 +4494,6 @@
     "col_dids": "番号",
     "col_from": "開始",
     "col_kind": "種類",
-    "col_line": "行",
     "col_name": "名前",
     "col_number": "番号",
     "col_outbound": "外線発信",
@@ -5578,6 +5577,22 @@
     "stop": "終了",
     "tab_title": "{username} として表示中",
     "time_left": "残り {time}"
+  },
+  "imports": {
+    "all_one": "{count} 行をインポートします。",
+    "all_other": "{count} 行をインポートします。",
+    "change": "変更",
+    "change_menu": "変更…",
+    "done_one": "{count} 行をインポートしました。",
+    "done_other": "{count} 行をインポートしました。",
+    "file_hint": "表計算ソフトでは、先に電話番号を文字列の書式にしてください。そうしないと丸められます。",
+    "left_one": "{left} 行を除外します。インポートする行: {count}。",
+    "left_other": "{left} 行を除外します。インポートする行: {count}。",
+    "no_change": "変更なし",
+    "row": "行",
+    "run": "インポート",
+    "run_one": "{count} 行をインポート",
+    "run_other": "{count} 行をインポート"
   },
   "incoming": {
     "after": "経過後",
@@ -13033,21 +13048,5 @@
     "url": "アドレス",
     "url_hint": "配信の送り先となる https の URL です。",
     "url_required": "http または https のアドレスを入力してください。"
-  },
-  "imports": {
-    "all_one": "{count} 行をインポートします。",
-    "all_other": "{count} 行をインポートします。",
-    "change": "変更",
-    "change_menu": "変更…",
-    "done_one": "{count} 行をインポートしました。",
-    "done_other": "{count} 行をインポートしました。",
-    "file_hint": "表計算ソフトでは、先に電話番号を文字列の書式にしてください。そうしないと丸められます。",
-    "left_one": "{left} 行を除外します。インポートする行: {count}。",
-    "left_other": "{left} 行を除外します。インポートする行: {count}。",
-    "no_change": "変更なし",
-    "row": "行",
-    "run": "インポート",
-    "run_one": "{count} 行をインポート",
-    "run_other": "{count} 行をインポート"
   }
 }

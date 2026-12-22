@@ -4494,7 +4494,6 @@
     "col_dids": "號碼",
     "col_from": "起",
     "col_kind": "類型",
-    "col_line": "行",
     "col_name": "名稱",
     "col_number": "號碼",
     "col_outbound": "外線通話",
@@ -5578,6 +5577,22 @@
     "stop": "停止",
     "tab_title": "正在以 {username} 身分檢視",
     "time_left": "剩餘 {time}"
+  },
+  "imports": {
+    "all_one": "將匯入 {count} 列。",
+    "all_other": "將匯入 {count} 列。",
+    "change": "變更",
+    "change_menu": "變更…",
+    "done_one": "已匯入 {count} 列。",
+    "done_other": "已匯入 {count} 列。",
+    "file_hint": "在試算表中，請先將電話號碼設為文字格式，否則會被四捨五入。",
+    "left_one": "略過 {left} 列。要匯入的列：{count}。",
+    "left_other": "略過 {left} 列。要匯入的列：{count}。",
+    "no_change": "不變更",
+    "row": "列",
+    "run": "匯入",
+    "run_one": "匯入 {count} 列",
+    "run_other": "匯入 {count} 列"
   },
   "incoming": {
     "after": "經過",
@@ -13033,21 +13048,5 @@
     "url": "位址",
     "url_hint": "傳送前往的 https URL。",
     "url_required": "請輸入 http 或 https 位址。"
-  },
-  "imports": {
-    "all_one": "將匯入 {count} 列。",
-    "all_other": "將匯入 {count} 列。",
-    "change": "變更",
-    "change_menu": "變更…",
-    "done_one": "已匯入 {count} 列。",
-    "done_other": "已匯入 {count} 列。",
-    "file_hint": "在試算表中，請先將電話號碼設為文字格式，否則會被四捨五入。",
-    "left_one": "略過 {left} 列。要匯入的列：{count}。",
-    "left_other": "略過 {left} 列。要匯入的列：{count}。",
-    "no_change": "不變更",
-    "row": "列",
-    "run": "匯入",
-    "run_one": "匯入 {count} 列",
-    "run_other": "匯入 {count} 列"
   }
 }

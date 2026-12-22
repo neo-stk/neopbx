@@ -4494,7 +4494,6 @@
     "col_dids": "หมายเลข",
     "col_from": "จาก",
     "col_kind": "ประเภท",
-    "col_line": "บรรทัด",
     "col_name": "ชื่อ",
     "col_number": "หมายเลข",
     "col_outbound": "การโทรออกภายนอก",
@@ -5578,6 +5577,22 @@
     "stop": "หยุด",
     "tab_title": "ดูในฐานะ {username}",
     "time_left": "เหลือ {time}"
+  },
+  "imports": {
+    "all_one": "จะนำเข้า {count} แถว",
+    "all_other": "จะนำเข้า {count} แถว",
+    "change": "เปลี่ยน",
+    "change_menu": "เปลี่ยน…",
+    "done_one": "นำเข้า {count} แถวแล้ว",
+    "done_other": "นำเข้า {count} แถวแล้ว",
+    "file_hint": "ในสเปรดชีต ให้จัดรูปแบบหมายเลขโทรศัพท์เป็นข้อความก่อน ไม่เช่นนั้นจะถูกปัดเศษ",
+    "left_one": "ข้าม {left} แถว แถวที่จะนำเข้า: {count}",
+    "left_other": "ข้าม {left} แถว แถวที่จะนำเข้า: {count}",
+    "no_change": "ไม่เปลี่ยน",
+    "row": "แถว",
+    "run": "นำเข้า",
+    "run_one": "นำเข้า {count} แถว",
+    "run_other": "นำเข้า {count} แถว"
   },
   "incoming": {
     "after": "หลังจาก",
@@ -13033,21 +13048,5 @@
     "url": "ที่อยู่",
     "url_hint": "ที่ที่การส่งจะไป เป็น URL แบบ https",
     "url_required": "ป้อนที่อยู่ http หรือ https"
-  },
-  "imports": {
-    "all_one": "จะนำเข้า {count} แถว",
-    "all_other": "จะนำเข้า {count} แถว",
-    "change": "เปลี่ยน",
-    "change_menu": "เปลี่ยน…",
-    "done_one": "นำเข้า {count} แถวแล้ว",
-    "done_other": "นำเข้า {count} แถวแล้ว",
-    "file_hint": "ในสเปรดชีต ให้จัดรูปแบบหมายเลขโทรศัพท์เป็นข้อความก่อน ไม่เช่นนั้นจะถูกปัดเศษ",
-    "left_one": "ข้าม {left} แถว แถวที่จะนำเข้า: {count}",
-    "left_other": "ข้าม {left} แถว แถวที่จะนำเข้า: {count}",
-    "no_change": "ไม่เปลี่ยน",
-    "row": "แถว",
-    "run": "นำเข้า",
-    "run_one": "นำเข้า {count} แถว",
-    "run_other": "นำเข้า {count} แถว"
   }
 }

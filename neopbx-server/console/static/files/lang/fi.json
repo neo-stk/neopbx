@@ -4494,7 +4494,6 @@
     "col_dids": "Numerot",
     "col_from": "Alkaen",
     "col_kind": "Tyyppi",
-    "col_line": "Rivi",
     "col_name": "Nimi",
     "col_number": "Numero",
     "col_outbound": "Ulkopuhelut",
@@ -5578,6 +5577,22 @@
     "stop": "Lopeta",
     "tab_title": "Näkymä: {username}",
     "time_left": "{time} jäljellä"
+  },
+  "imports": {
+    "all_one": "{count} rivi tuodaan.",
+    "all_other": "{count} riviä tuodaan.",
+    "change": "Muuta",
+    "change_menu": "Muuta…",
+    "done_one": "{count} rivi tuotu.",
+    "done_other": "{count} riviä tuotu.",
+    "file_hint": "Muotoile puhelinnumerot taulukkolaskennassa ensin tekstiksi, muuten se pyöristää ne.",
+    "left_one": "{left} rivi jää pois. Tuotavia rivejä: {count}.",
+    "left_other": "{left} riviä jää pois. Tuotavia rivejä: {count}.",
+    "no_change": "Ei muutosta",
+    "row": "Rivi",
+    "run": "Tuo",
+    "run_one": "Tuo {count} rivi",
+    "run_other": "Tuo {count} riviä"
   },
   "incoming": {
     "after": "Kun on kulunut",
@@ -13033,21 +13048,5 @@
     "url": "Osoite",
     "url_hint": "Minne toimitukset menevät, https-URL.",
     "url_required": "Anna http- tai https-osoite."
-  },
-  "imports": {
-    "all_one": "{count} rivi tuodaan.",
-    "all_other": "{count} riviä tuodaan.",
-    "change": "Muuta",
-    "change_menu": "Muuta…",
-    "done_one": "{count} rivi tuotu.",
-    "done_other": "{count} riviä tuotu.",
-    "file_hint": "Muotoile puhelinnumerot taulukkolaskennassa ensin tekstiksi, muuten se pyöristää ne.",
-    "left_one": "{left} rivi jää pois. Tuotavia rivejä: {count}.",
-    "left_other": "{left} riviä jää pois. Tuotavia rivejä: {count}.",
-    "no_change": "Ei muutosta",
-    "row": "Rivi",
-    "run": "Tuo",
-    "run_one": "Tuo {count} rivi",
-    "run_other": "Tuo {count} riviä"
   }
 }

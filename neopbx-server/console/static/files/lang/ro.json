@@ -4494,7 +4494,6 @@
     "col_dids": "Numere",
     "col_from": "De la",
     "col_kind": "Tip",
-    "col_line": "Rând",
     "col_name": "Nume",
     "col_number": "Număr",
     "col_outbound": "Apeluri externe",
@@ -5578,6 +5577,22 @@
     "stop": "Opriți",
     "tab_title": "Vizualizare ca {username}",
     "time_left": "Au mai rămas {time}"
+  },
+  "imports": {
+    "all_one": "Va fi importat {count} rând.",
+    "all_other": "Rânduri care vor fi importate: {count}.",
+    "change": "Modifică",
+    "change_menu": "Modifică…",
+    "done_one": "{count} rând importat.",
+    "done_other": "Rânduri importate: {count}.",
+    "file_hint": "Într-o foaie de calcul, formatează mai întâi numerele de telefon ca text, altfel le rotunjește.",
+    "left_one": "{left} rând este omis. Rânduri de importat: {count}.",
+    "left_other": "Rânduri omise: {left}. Rânduri de importat: {count}.",
+    "no_change": "Fără modificare",
+    "row": "Rând",
+    "run": "Importă",
+    "run_one": "Importă {count} rând",
+    "run_other": "Importă rânduri: {count}"
   },
   "incoming": {
     "after": "După",
@@ -13036,21 +13051,5 @@
     "url": "Adresă",
     "url_hint": "Unde merg livrările, un URL https.",
     "url_required": "Introdu o adresă http sau https."
-  },
-  "imports": {
-    "all_one": "Va fi importat {count} rând.",
-    "all_other": "Rânduri care vor fi importate: {count}.",
-    "change": "Modifică",
-    "change_menu": "Modifică…",
-    "done_one": "{count} rând importat.",
-    "done_other": "Rânduri importate: {count}.",
-    "file_hint": "Într-o foaie de calcul, formatează mai întâi numerele de telefon ca text, altfel le rotunjește.",
-    "left_one": "{left} rând este omis. Rânduri de importat: {count}.",
-    "left_other": "Rânduri omise: {left}. Rânduri de importat: {count}.",
-    "no_change": "Fără modificare",
-    "row": "Rând",
-    "run": "Importă",
-    "run_one": "Importă {count} rând",
-    "run_other": "Importă rânduri: {count}"
   }
 }
