@@ -19,8 +19,9 @@
   again; a call that is up stays. A phone that is not registered then takes them at its own next
   fetch. With the media defaults (desk phones: SRTP off) a phone's audio stays as it was (#436).
 - A provisioned phone's files take the codecs of its device in the media settings, in that order, so
-  a phone and its endpoint in Asterisk always share one (they were set in two places and a phone
-  could get 488 on every call). Provisioning's own codec lists, the server's and a phone's, are gone
+  a phone and its endpoint in Asterisk share one (they were set in two places and a phone could get
+  488 on every call). A model that has none of the device's codecs keeps its own, and the phone's
+  preview warns that its calls fail. Provisioning's own codec lists, the server's and a phone's, are gone
   from the API and the command line (`codecs` in `/api/provisioning/settings` and in a phone's
   `settings`), and saved ones are ignored: set a phone's own list as its device's media override. At
   the update a phone keeps its list unless one was saved in provisioning or in the media settings;
