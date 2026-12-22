@@ -67,9 +67,9 @@ const (
 )
 
 // dialOutPIN is the shortest PIN that lets a caller from outside call out
-// of the menu, a message's caller back included. The lockouts leave a caller who keeps trying a few thousand
-// tries a year, enough to find a PIN of four digits and make calls on the
-// company's bill.
+// of the menu, a message's caller back included. The lockouts leave a
+// caller who keeps trying a few thousand tries a year, enough to find a PIN
+// of four digits and make calls on the company's bill.
 const dialOutPIN = 6
 
 // menu is the dial-in menu: the caller logs in to a box with its number
@@ -579,9 +579,9 @@ func (m *menu) forward(c *engine.Call, msg Message) {
 
 // callBack places a call to the message's caller as the menu's extension
 // would dial it: its barring, the block lists and its outbound rules. The
-// sender of a message chose its number, so for a caller from outside the
-// rules of dialOut hold: no emergency number, no help line, and no call
-// without the data to tell.
+// sender of a message chose its number, so no phone calls an emergency
+// number or a help line back, the person's own neither, nor any number
+// without the data to tell. The person dials those themselves.
 func (m *menu) callBack(c *engine.Call, msg Message) {
 	extID := m.rightsExtension()
 	u, err := m.extension(c, idText(extID))
@@ -593,19 +593,17 @@ func (m *menu) callBack(c *engine.Call, msg Message) {
 	if dev.ID == "" {
 		dev = engine.Device{ExtensionID: u.ID}
 	}
-	if !m.atOwnPhone(c) {
-		read, known := c.ReadNumber(dev, u, msg.CallerNumber)
-		switch {
-		case !known:
-			m.callBackRefused(c, msg, "not_reachable", say("error.call_failed"))
-			return
-		case read.Emergency:
-			m.callBackRefused(c, msg, "emergency", say("voicemail.dial_emergency"))
-			return
-		case read.HelpLine:
-			m.callBackRefused(c, msg, "not_allowed", say("error.no_permission"))
-			return
-		}
+	read, known := c.ReadNumber(dev, u, msg.CallerNumber)
+	switch {
+	case !known:
+		m.callBackRefused(c, msg, "not_reachable", say("error.call_failed"))
+		return
+	case read.Emergency:
+		m.callBackRefused(c, msg, "emergency", say("voicemail.dial_emergency"))
+		return
+	case read.HelpLine:
+		m.callBackRefused(c, msg, "not_allowed", say("voicemail.dial_directly"))
+		return
 	}
 	m.auditCallBack(c, "voicemail.call_back", msg, map[string]any{"as_extension_id": idText(extID)})
 	m.stop(c)

@@ -166,9 +166,11 @@ outside (a DID to `voicemail_menu`) or from another extension's phone it is refu
 `callback_outside` is on too, which is off by default: a caller who knows a PIN could otherwise make
 the server call the number a message came from. The call goes out as the caller's own extension
 would dial it (the box's extension from outside), with its barring, block lists, refused ranges and
-outbound rules. The sender of a message chose the number, so from outside the rules of dialling out
-hold: a PIN of at least six digits, and neither an emergency number nor a help line in any form. A
-number with * or # is never called back, so no dial code runs. A call back writes the audit entry `voicemail.call_back` and ends the voicemail
+outbound rules. The sender of a message chose the number, so no phone calls an emergency number or a
+help line back, in any form an outbound rule makes of it, the person's own neither: the menu says to
+hang up and dial it directly. A number with * or # is never called back, so no dial code runs, and a
+caller from outside needs a PIN of at least six digits, as for dialling out. A call back writes the
+audit entry `voicemail.call_back` and ends the voicemail
 segment of the call with `call_back`; a refused one says so, writes `voicemail.call_back_refused`
 and a segment that ends with `call_back_refused`. The refusal has the `reason` (`not_allowed`, `emergency` or
 `not_reachable`). Both name where the menu was reached from (`own_extension`, `other_extension` or

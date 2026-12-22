@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -213,6 +214,80 @@ func TestTheVoicemailMenuDialsOutAsTheExtension(t *testing.T) {
 	must(t, err)
 	if rec.Emergency || rec.Direction == engine.DirectionEmergency || wentOut(rec) {
 		t.Errorf("an outside caller reached the emergency number: %+v", rec)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// TestTheVoicemailMenuCallsNoEmergencyNumberBack: a message that names the
+// emergency number as its caller reaches the emergency sink neither from the
+// person's own phone nor from outside. The same phone dialling the number
+// does, and an ordinary message is called back.
+func TestTheVoicemailMenuCallsNoEmergencyNumberBack(t *testing.T) {
+	t.Parallel()
+	o := startMenuOffice(t)
+	pbx := o.pbx
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	set, err := voicemail.LoadSettings(ctx, o.db)
+	must(t, err)
+	set.Callback, set.CallbackOutside = true, true
+	must(t, o.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := voicemail.SaveSettings(ctx, tx, set, time.Now()); err != nil {
+			return err
+		}
+		b, err := voicemail.BoxOfExtension(ctx, tx, 2)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO voicemail_messages (box_id, caller_number, received_at, duration_ms, size_bytes, file) VALUES (?, '112', ?, 1000, 1, 'voicemail/messages/1/abcdef012345.wav')`,
+			b.ID, store.TimeValue(time.Now().Add(-time.Hour)))
+		return err
+	}))
+	must(t, o.svc.Refresh(ctx))
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	b1 := pbx.Phone("b1")
+	refused := func(id string, call *phonefarm.Call, list string) {
+		t.Helper()
+		must(t, call.SendDTMF(ctx, list))
+		time.Sleep(time.Second)
+		must(t, call.SendDTMF(ctx, "2"))
+		time.Sleep(2 * time.Second)
+		must(t, call.Hangup(ctx))
+		rec, err := pbx.WaitEnded(ctx, id)
+		must(t, err)
+		if rec.Emergency || rec.Direction == engine.DirectionEmergency || wentOut(rec) {
+			t.Errorf("a message called the emergency number back: %+v", rec)
+		}
+		if !slices.ContainsFunc(rec.Segments, func(s engine.Segment) bool { return s.Result == "call_back_refused" }) {
+			t.Errorf("the menu did not refuse the call back: %+v", rec.Segments)
+		}
+	}
+	own, err := b1.Dial(ctx, "*97")
+	must(t, err)
+	must(t, own.WaitAnswered(ctx))
+	time.Sleep(500 * time.Millisecond)
+	refused("c1", own, "1")
+	in, err := outside.Dial(ctx, menuNumber)
+	must(t, err)
+	must(t, in.WaitAnswered(ctx))
+	must(t, in.SendDTMF(ctx, "202#"))
+	time.Sleep(500 * time.Millisecond)
+	must(t, in.SendDTMF(ctx, menuPIN+"#"))
+	time.Sleep(time.Second)
+	refused("c2", in, "2")
+	if recs, err := pbx.Carrier.Records(ctx); err != nil || len(recs) != 1 {
+		t.Errorf("the simulator got more than the call from outside: %+v %v", recs, err)
+	}
+
+	direct, err := b1.Dial(ctx, "112")
+	must(t, err)
+	must(t, direct.Hears(ctx, carriersim.EmergencyTone))
+	must(t, direct.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c3")
+	must(t, err)
+	if !rec.Emergency || rec.Direction != engine.DirectionEmergency {
+		t.Errorf("dialled directly it is no emergency call: %+v", rec)
 	}
 	pbx.AssertIdle(ctx)
 }

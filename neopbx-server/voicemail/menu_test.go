@@ -127,7 +127,7 @@ func TestTheMenuAsksForTheBoxFromAnotherPhone(t *testing.T) {
 
 // TestDeleteForwardAndCallBackFromTheMenu.
 func TestDeleteForwardAndCallBackFromTheMenu(t *testing.T) {
-	h := newHarness(t)
+	h := newHarnessWith(t, withRouting)
 	bob, b1 := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
 	carol, c1 := h.extension("203", "Carol Example", "c1", fake.Behaviour{})
 	h.setSettings(func(s *Settings) { s.Callback = true })
@@ -177,7 +177,7 @@ func TestDeleteForwardAndCallBackFromTheMenu(t *testing.T) {
 // setting for callers from elsewhere is on. A caller from outside is
 // "elsewhere" the same way.
 func TestACallBackFromElsewhereIsRefusedUnlessTheSettingAllowsIt(t *testing.T) {
-	h := newHarness(t)
+	h := newHarnessWith(t, withRouting)
 	bob, b1 := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
 	_, a1 := h.extension("201", "Alice Example", "a1", fake.Behaviour{})
 	_, c1 := h.extension("203", "Carol Example", "c1", fake.Behaviour{})

@@ -31,6 +31,11 @@ const ArchiveDir = "voicemail"
 // archiveBatch is the most messages one run copies; the next run goes on.
 const archiveBatch = 500
 
+// removalTime is how long one run removes copies from a target. The ones
+// that stay do not count in the batch, and each may take a timeout at a
+// target that does not answer.
+const removalTime = 10 * time.Minute
+
 var archiveNames = regexp.MustCompile(`^voicemail-[0-9]{8}-[0-9]{6}-[0-9]{0,16}-[0-9a-f]{8,64}\.wav$`)
 
 // TargetUseCode refuses deleting the backup target the archive writes to.
@@ -411,6 +416,8 @@ func (s *Service) removals(ctx context.Context, targetID, after int64) ([]remova
 }
 
 func (s *Service) removeCopiesFrom(ctx context.Context, targetID int64) error {
+	ctx, cancel := context.WithTimeout(ctx, removalTime)
+	defer cancel()
 	t, err := s.openArchive(ctx, targetID)
 	if err != nil {
 		return err

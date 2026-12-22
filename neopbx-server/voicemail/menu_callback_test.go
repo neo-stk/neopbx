@@ -109,3 +109,80 @@ func TestACallBackFromOutsideKeepsToTheExtensionsBarring(t *testing.T) {
 		t.Fatalf("a barred extension called %v back", d)
 	}
 }
+
+// TestTheOwnPhoneCallsNoEmergencyNumberAndNoHelpLineBack: a message "from
+// 112" makes no emergency call of a key press. The menu says to dial the
+// number directly, and dialled directly it still goes out.
+func TestTheOwnPhoneCallsNoEmergencyNumberAndNoHelpLineBack(t *testing.T) {
+	for sender, want := range map[string]struct{ reason, prompt, direct string }{
+		"112":       {"emergency", "voicemail/dial_emergency", "112"},
+		"+49112":    {"emergency", "voicemail/dial_emergency", "112"},
+		"9112":      {"emergency", "voicemail/dial_emergency", "112"},
+		"116123":    {"not_allowed", "voicemail/dial_directly", "116123"},
+		"+49116123": {"not_allowed", "voicemail/dial_directly", "116123"},
+		"9116123":   {"not_allowed", "voicemail/dial_directly", "116123"},
+	} {
+		t.Run(sender, func(t *testing.T) {
+			o := newDialOutOffice(t, "4826")
+			o.routing.Emergency = engine.EmergencyRoute{TrunkID: "1"}
+			o.routing.Outbound = []engine.OutboundRule{{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{"1"}}, {ID: "r1", TrunkIDs: []string{"1"}}}
+			o.setSettings(func(s *Settings) { s.Callback = true })
+			o.putMessage(o.box(o.bob), sender, start.Add(-time.Hour), false)
+			o.b1.Dial("*97")
+			o.sync()
+			o.dtmf(o.b1, keyNew+keyCallBack)
+			o.advance(2 * time.Second)
+			if d := o.dialled(); len(d) != 0 {
+				t.Fatalf("the line was asked to call %v", d)
+			}
+			if why := o.auditDetails("voicemail.call_back_refused")["reason"]; why != want.reason {
+				t.Errorf("the reason is %v, want %s", why, want.reason)
+			}
+			if !o.played(want.prompt) {
+				t.Errorf("the person does not hear to dial it directly: %v", o.ast.Actions())
+			}
+			o.b1.HangUp()
+			o.sync()
+			o.b1.Dial(want.direct)
+			o.sync()
+			o.advance(2 * time.Second)
+			if d := o.dialled(); len(d) != 1 || d[0] != want.direct {
+				t.Fatalf("dialled directly the line was asked to call %v", d)
+			}
+		})
+	}
+}
+
+// TestTheOwnPhoneCallsNobodyBackWithoutRoutingData: the failsafe would call
+// an emergency number.
+func TestTheOwnPhoneCallsNobodyBackWithoutRoutingData(t *testing.T) {
+	o := newDialOutOffice(t, "4826")
+	o.setSettings(func(s *Settings) { s.Callback = true })
+	o.putMessage(o.box(o.bob), "112", start.Add(-time.Hour), false)
+	o.b1.Dial("*97")
+	o.sync()
+	o.dtmf(o.b1, keyNew)
+	o.source.gone.Store(true)
+	o.dtmf(o.b1, keyCallBack)
+	o.advance(time.Second)
+	if n := o.ast.Count("continue"); n != 0 || len(o.dialled()) != 0 {
+		t.Fatalf("the call left the menu: %v", o.ast.Actions())
+	}
+}
+
+// TestACallBackKeepsToTheRefusedRangesAndCountries, from every phone.
+func TestACallBackKeepsToTheRefusedRangesAndCountries(t *testing.T) {
+	for name, set := range map[string]func(r *engine.Routing){
+		"range":   func(r *engine.Routing) { r.Refused = []string{"+4930231250"} },
+		"blocked": func(r *engine.Routing) { r.Blocked = []engine.Block{{Pattern: "+493023125091", Direction: "outbound"}} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := newDialOutOffice(t, "482615")
+			set(o.routing)
+			callBackFromOutside(t, o, "482615", "+493023125091")
+			if d := o.dialled(); len(d) != 0 {
+				t.Fatalf("the line was asked to call %v", d)
+			}
+		})
+	}
+}

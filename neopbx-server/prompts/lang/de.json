@@ -132,6 +132,7 @@
  "voicemail.dial_option": "Um eine Rufnummer anzurufen, drücken Sie die Taste {key}.",
  "voicemail.dial_enter_number": "Bitte geben Sie die Rufnummer ein und drücken Sie dann die Rautetaste.",
  "voicemail.dial_emergency": "Von hier aus sind keine Notrufe möglich. Bitte legen Sie auf und wählen Sie die Notrufnummer direkt.",
+ "voicemail.dial_directly": "Diese Nummer lässt sich von hier aus nicht zurückrufen. Bitte legen Sie auf und wählen Sie sie direkt.",
  "status.is": "Ihr Status ist: {status}.",
  "status.now": "Ihr Status ist jetzt: {status}.",
  "status.available": "verfügbar",
