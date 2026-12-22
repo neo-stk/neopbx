@@ -117,6 +117,17 @@ func TestTheManagerScriptIsReplacedOnlyByTheReleasesSignedCopy(t *testing.T) {
 			s.Replace(version, updater.SumsName, sums)
 			s.Replace(version, updater.SumsSigName, ed25519.Sign(s.Key, sums))
 		}, updater.ErrBadManifest},
+		// Signed sums and their script count only with this release's own
+		// manifest among them, whatever version the script names
+		"sums without the release's manifest": {func(s *updatertest.Server) {
+			other := append([]byte(nil), good...)
+			other = append(other, "# more\n"...)
+			sum := sha256.Sum256(other)
+			sums := updater.Sums(map[string]string{updater.ManagerName: hex.EncodeToString(sum[:]), updater.ManifestName: hex.EncodeToString(sum[:])})
+			s.Replace(version, updater.ManagerName, other)
+			s.Replace(version, updater.SumsName, sums)
+			s.Replace(version, updater.SumsSigName, ed25519.Sign(s.Key, sums))
+		}, updater.ErrBadManifest},
 	} {
 		t.Run(name, func(t *testing.T) {
 			src := updatertest.New(t)
