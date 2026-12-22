@@ -159,6 +159,9 @@ func endpointOf(row deviceRow, s Settings) Endpoint {
 	out := Endpoint{Transport: t, SRTP: Off}
 	out.Held = ApplyDevice(&d, s.Profile(row.kind).Over(row.override))
 	out.Codecs = d.Codecs
+	if s.Offer != nil && s.Offer.NoOpus {
+		out.Codecs = astconf.CodecsWithoutOpus(d.Codecs)
+	}
 	if out.Held != "" {
 		return out
 	}

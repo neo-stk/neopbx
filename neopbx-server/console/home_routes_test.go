@@ -1541,6 +1541,33 @@ func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
 	}
 }
 
+type opusControl struct {
+	pbxControl
+	paths string
+}
+
+func (c *opusControl) Command(ctx context.Context, cmd string) (string, error) {
+	if cmd == pbx.OpusPaths {
+		return c.paths, nil
+	}
+	return c.pbxControl.Command(ctx, cmd)
+}
+
+// Admin Home says when Asterisk runs without its Opus module (#2650).
+func TestHomeSaysWhenAsteriskHasNoOpus(t *testing.T) {
+	for paths, want := range map[string]bool{
+		"\topus:48000       To slin:8000       : (opus@48000)->(slin@8000)     \n": false,
+		"\topus:48000       To slin:8000       :                               \n": true,
+	} {
+		s := newConnectedHomeServerWith(t, storetest.Migrated(t), &opusControl{paths: paths})
+		owner := s.setup()
+		h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+		if got := homeAttentionMap(t, h)[overview.AttentionOpusMissing]; (got != nil) != want {
+			t.Errorf("%q: %v", paths, got)
+		}
+	}
+}
+
 // Home names a chosen emergency line that cannot carry the emergency
 // caller ID, with its name and department, until it carries it again
 // (P42a (3)).
