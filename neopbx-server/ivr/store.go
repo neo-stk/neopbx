@@ -179,6 +179,9 @@ func (s *Store) load(ctx context.Context) (menuSnapshot, error) {
 	for _, d := range depts {
 		snap.langs[d.ID] = d.Language
 	}
+	if err := ownPromptSets(ctx, s.db, snap.menus); err != nil {
+		return menuSnapshot{}, err
+	}
 	rows, err := s.db.Query(ctx, `SELECT id FROM extensions WHERE hide_in_phonebook = 1`)
 	if err != nil {
 		return menuSnapshot{}, err
@@ -193,6 +196,31 @@ func (s *Store) load(ctx context.Context) (menuSnapshot, error) {
 		snap.hidden[strconv.FormatInt(id, 10)] = true
 	}
 	return snap, rows.Err()
+}
+
+// ownPromptSets lets no menu speak with another company's prompt set, also
+// one it named before multi-company mode was switched on.
+func ownPromptSets(ctx context.Context, q store.Querier, menus map[int64]Menu) error {
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil || !multi {
+		return err
+	}
+	rows, err := q.Query(ctx, `SELECT m.id FROM ivr_menus m JOIN prompt_sets p ON p.id = m.prompt_set_id
+		WHERE p.department_id <> m.department_id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		m := menus[id]
+		m.PromptSetID = ""
+		menus[id] = m
+	}
+	return rows.Err()
 }
 
 // Hidden lists the extensions an admin hid in the phonebook, from memory:

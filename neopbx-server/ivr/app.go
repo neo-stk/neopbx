@@ -187,10 +187,15 @@ func (a *menuApp) Enter(c *engine.Call) {
 	a.afterHours(c, other)
 }
 
+// hearsHoliday reports whether a holiday's announcement is for the caller:
+// not for a colleague, and not for a call that may be the emergency service
+// calling back, which nothing holds up.
+func hearsHoliday(c *engine.Call) bool { return c.CallerExtensionID() == "" && !c.MayBeCallBack() }
+
 // playHoliday plays the holiday's announcement, if it has one, before the
 // call goes on to other; false when nothing plays.
 func (a *menuApp) playHoliday(c *engine.Call, other engine.Ref) bool {
-	if a.r.HolidayPrompt == nil {
+	if a.r.HolidayPrompt == nil || !hearsHoliday(c) {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)

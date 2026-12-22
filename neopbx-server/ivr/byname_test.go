@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
@@ -223,7 +224,7 @@ func TestAHolidayPlaysItsAnnouncementFirst(t *testing.T) {
 		}
 		return "announcement.7"
 	}
-	h.alice.Dial("500")
+	h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+493023125400"}, nil)
 	h.settle()
 	if got := h.plays(); len(got) != 1 || got[0] != "900" || h.bob.Ringing() {
 		t.Fatalf("on the holiday: plays %v, bob rings %v", got, h.bob.Ringing())
@@ -237,7 +238,7 @@ func TestAHolidayPlaysItsAnnouncementFirst(t *testing.T) {
 	if !h.bob.Ringing() {
 		t.Fatal("the call does not go on to the holiday's destination")
 	}
-	h.alice.HangUp()
+	h.trunk.HangUp()
 	h.clean()
 
 	// Without a destination the menu follows
@@ -246,11 +247,80 @@ func TestAHolidayPlaysItsAnnouncementFirst(t *testing.T) {
 	h2.speaker.Tones["announcement.7"] = 900
 	h2.hours["1"] = engine.HoursHoliday
 	h2.res.HolidayPrompt = func(context.Context, string, time.Time) string { return "announcement.7" }
-	h2.alice.Dial("500")
+	h2.trunk.CallIn("+493023125100", asterisk.Party{Number: "+493023125400"}, nil)
 	h2.advance(2 * time.Second)
 	if got := h2.plays(); len(got) != 2 || got[1] != "1550+1700" {
 		t.Errorf("without a destination: %v", got)
 	}
-	h2.alice.HangUp()
+	h2.trunk.HangUp()
 	h2.clean()
+}
+
+// A colleague and the emergency service calling back go where the hours
+// send them at once.
+func TestAHolidaysAnnouncementHoldsUpNoColleagueAndNoEmergencyCallBack(t *testing.T) {
+	m := mainMenu()
+	m.ScheduleID = "1"
+	m.HolidayDestination = toExt("bob")
+	setup := func() *harness {
+		h := newHarness(t, m)
+		h.speaker.Tones["announcement.7"] = 900
+		h.hours["1"] = engine.HoursHoliday
+		h.res.HolidayPrompt = func(context.Context, string, time.Time) string { return "announcement.7" }
+		return h
+	}
+	h := setup()
+	h.alice.Dial("500")
+	h.settle()
+	if !h.bob.Ringing() || len(h.plays()) != 0 {
+		t.Errorf("a colleague: bob rings %v, plays %v", h.bob.Ringing(), h.plays())
+	}
+	h.alice.HangUp()
+	h.clean()
+
+	h = setup()
+	h.routing.Emergency = engine.EmergencyRoute{TrunkID: "1", CallerID: "+493023125100"}
+	h.trunk.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.alice.Dial("112")
+	h.advance(2 * time.Second)
+	h.alice.HangUp()
+	h.settle()
+	if !h.record("c1").Emergency {
+		t.Fatal("112 was no emergency call")
+	}
+	h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+493023125400"}, nil)
+	h.settle()
+	if !h.bob.Ringing() || len(h.plays()) != 0 {
+		t.Errorf("an emergency call-back: bob rings %v, plays %v", h.bob.Ringing(), h.plays())
+	}
+	h.trunk.HangUp()
+	h.settle()
+}
+
+// Back in the menu a caller starts anew, but not with the names: after
+// MaxNameSearches in one call the menu ends it as after too many wrong keys.
+func TestACallerLooksForOnlySoManyNamesInOneCall(t *testing.T) {
+	h := byNameHarness(t)
+	h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+493023125400"}, nil)
+	h.settle()
+	for i := range MaxNameSearches {
+		h.trunk.SendDTMF("1")
+		h.settle()
+		h.trunk.SendDTMF("237#") // Berg, Bernd and Berger fit
+		h.settle()
+		if got := h.lastPlay(); got != "700+800" {
+			t.Fatalf("search %d plays %s", i+1, got)
+		}
+		h.trunk.SendDTMF("*")
+		h.settle()
+	}
+	h.trunk.SendDTMF("1")
+	h.settle()
+	h.trunk.SendDTMF("683")
+	h.settle()
+	if h.carol.Ringing() || h.lastPlay() != "2200" {
+		t.Errorf("one search more: carol rings %v, plays %s", h.carol.Ringing(), h.lastPlay())
+	}
+	h.advance(3 * time.Second)
+	h.clean()
 }

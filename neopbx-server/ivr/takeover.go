@@ -31,8 +31,10 @@ type takeoverState struct {
 	NoInput   int      `json:"no_input,omitempty"`
 	Invalid   int      `json:"invalid,omitempty"`
 	Languages []string `json:"languages,omitempty"`
-	// Visits, Path and Language are the call's values of the menus.
+	// Visits, Searches, Path and Language are the call's values of the
+	// menus.
 	Visits   string `json:"visits,omitempty"`
+	Searches string `json:"searches,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Language string `json:"language,omitempty"`
 }
@@ -46,7 +48,7 @@ func (a *menuApp) TakeoverSnapshot() (engine.Ref, []byte, []*engine.Leg, bool) {
 	}
 	st := takeoverState{Holiday: a.holiday, ByName: a.byName != nameOff, Greeting: a.state == stateGreeting || a.state == stateNotice, Playback: string(a.playback), Digits: a.digits,
 		NoInput: a.noInput, Invalid: a.invalid, Languages: a.languages,
-		Visits: c.StringValue(valueVisits), Path: c.StringValue(valuePath), Language: c.StringValue(engine.ValueLanguage)}
+		Visits: c.StringValue(valueVisits), Searches: c.StringValue(valueNameSearches), Path: c.StringValue(valuePath), Language: c.StringValue(engine.ValueLanguage)}
 	b, err := json.Marshal(st)
 	if err != nil {
 		return engine.Ref{}, nil, nil, false
@@ -63,7 +65,7 @@ func (a *menuApp) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 		return
 	}
 	a.call = c
-	for key, v := range map[string]string{valueVisits: st.Visits, valuePath: st.Path, engine.ValueLanguage: st.Language} {
+	for key, v := range map[string]string{valueVisits: st.Visits, valueNameSearches: st.Searches, valuePath: st.Path, engine.ValueLanguage: st.Language} {
 		if v != "" {
 			c.SetValue(key, v)
 		}

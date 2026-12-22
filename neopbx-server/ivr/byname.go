@@ -2,6 +2,7 @@ package ivr
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -23,6 +24,14 @@ import (
 // MinNameKeys is how many keys a caller presses before anybody is looked
 // for.
 const MinNameKeys = 3
+
+// MaxNameSearches is how many names a caller looks for in one call, over
+// every menu of it. A caller who goes on is one who made too many wrong
+// choices: nobody walks through the staff in a single call.
+const MaxNameSearches = 10
+
+// valueNameSearches counts them on the call.
+const valueNameSearches = "ivr.name_searches"
 
 // The keys while people are read out, and the key that leads back to the
 // menu.
@@ -165,7 +174,16 @@ func (a *menuApp) lookUp(c *engine.Call, done bool) {
 	if len(a.digits) >= MinNameKeys {
 		found = a.people.match(a.digits)
 	}
+	if len(found) > 1 && !done {
+		c.After("digit", a.digitTimeout())
+		return
+	}
+	searches, _ := strconv.Atoi(c.StringValue(valueNameSearches))
+	searches++
+	c.SetValue(valueNameSearches, strconv.Itoa(searches))
 	switch {
+	case searches > MaxNameSearches:
+		a.tooMany(c)
 	case len(found) == 1:
 		a.connect(c, found[0])
 	case len(found) == 0:
@@ -173,19 +191,22 @@ func (a *menuApp) lookUp(c *engine.Call, done bool) {
 		a.digits = ""
 		a.invalid++
 		if a.invalid >= a.m.MaxInvalid {
-			a.byName = nameOff
-			a.leave(c, ResultInvalid, a.m.InvalidDestination, "general.too_many_attempts")
+			a.tooMany(c)
 			return
 		}
 		a.again = true
 		a.notice(c, "directory.no_match", a.spell)
-	case done:
+	default:
 		a.byName, a.found, a.at = nameChoosing, found, 0
 		a.noInput = 0
 		a.offer(c)
-	default:
-		c.After("digit", a.digitTimeout())
 	}
+}
+
+// tooMany ends dial by name as the menu ends too many wrong keys.
+func (a *menuApp) tooMany(c *engine.Call) {
+	a.byName = nameOff
+	a.leave(c, ResultInvalid, a.m.InvalidDestination, "general.too_many_attempts")
 }
 
 // offer reads out the person at a.at and what to press.
