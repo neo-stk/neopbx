@@ -101,7 +101,7 @@ func sendPrinted(t *testing.T, t38 bool) {
 	}
 	id, err := pbx.Engine().SendFax(ctx, engine.FaxSendRequest{
 		ExtensionID: "alice", Number: carriersim.National(to), File: "/var/lib/neopbx-fax/out.tif",
-		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 5550101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
+		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
 		Done:     func(r engine.FaxResult) { results <- r },
 	})
 	must(t, err)

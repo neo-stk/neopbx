@@ -13,8 +13,8 @@ import (
 // numbering.Match matches, and no others.
 func TestABlockPatternMatchesWhatTheEngineMatches(t *testing.T) {
 	patterns := []string{"+493023125150", "+4930*", "*777", "*2312*", "03023125150", "0302312*", "+1*", "*5"}
-	numbers := []string{"+493023125150", "+4930231251500", "+493023125151", "+4930555777", "+4930555778",
-		"+4940231200", "+12025550100", "03023125150", "030231251", "+5", "+4977755"}
+	numbers := []string{"+493023125150", "+4930231251500", "+493023125151", "+493023125777", "+493023125778",
+		"+494066969200", "+12025550100", "03023125150", "030231251", "+5", "+4977755"}
 	for _, p := range patterns {
 		re := regexp.MustCompile(blockRegex(p))
 		for _, n := range numbers {
@@ -128,7 +128,7 @@ func TestTheInboundFailsafeKeepsItsStepsWhateverTheBlocks(t *testing.T) {
 	}
 	none := sampleConfig()
 	some := blocksConfig("+493023125150", "*777", numbering.Anonymous)
-	open := blocksConfig("+393023125150")
+	open := blocksConfig("+103023125150")
 	open.InboundFallback.Blocks.CountryCode, open.InboundFallback.Blocks.NationalPrefix = "39", ""
 	open.InboundFallback.Blocks.TrunksWithoutPlus = nil
 	var many []string

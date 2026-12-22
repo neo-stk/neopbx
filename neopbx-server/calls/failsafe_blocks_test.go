@@ -103,13 +103,13 @@ func TestTheInboundFailsafeRefusesABlockedCaller(t *testing.T) {
 		// written in national form, matched in E.164 too
 		{from: "+493023125160", blocked: true},
 		{from: "04066969123", blocked: true},
-		{from: "+4930555777", blocked: true},
+		{from: "+493023125777", blocked: true},
 		{anon: true, blocked: true},
 		{from: "+493023125151"},
 		{from: "03023125151"},
 		{from: "+4930231251500"},
-		{from: "+4930555778"},
-		{from: "+4941555123"},
+		{from: "+493023125778"},
+		{from: "+496990009123"},
 		// A separator may stand before the plus; a caller with digits is
 		// never anonymous, also one the failsafe cannot read (#1976)
 		{from: "-+493023125150", blocked: true},
@@ -121,7 +121,7 @@ func TestTheInboundFailsafeRefusesABlockedCaller(t *testing.T) {
 		// A plus after a digit ends the number
 		{from: "030+777"},
 		// The failsafe reads the caller up to byte 79
-		{from: "+49" + strings.Repeat("-", 62) + "30555777", blocked: true},
+		{from: "+49" + strings.Repeat("-", 62) + "3023125777", blocked: true},
 	} {
 		name := c.from
 		if c.anon {

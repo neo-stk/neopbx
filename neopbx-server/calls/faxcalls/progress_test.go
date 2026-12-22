@@ -174,7 +174,7 @@ func sendPageByPage(t *testing.T, t38 bool) {
 	log := &progressLog{}
 	id, err := pbx.Engine().SendFax(ctx, engine.FaxSendRequest{
 		ExtensionID: "alice", Number: carriersim.National(to), File: "/var/lib/neopbx-fax/out.tif", BoxID: "box7", Pages: 3,
-		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 5550101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
+		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
 		Done:     func(r engine.FaxResult) { results <- r },
 		Progress: log.add,
 	})
@@ -213,7 +213,7 @@ func receivePageByPage(t *testing.T, t38 bool) {
 		dests.Register(engine.DestinationFax, engine.ResolverFunc(func(c *engine.Call, ref engine.Ref) (engine.Application, error) {
 			return engine.NewFaxReceive(engine.FaxReceiveSpec{
 				Box: ref.ID, File: "/var/spool/asterisk/fax-in-" + c.ID + ".tif",
-				Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 5550105", MaxDuration: 5 * time.Minute},
+				Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125105", MaxDuration: 5 * time.Minute},
 				Done:     func(r engine.FaxResult) { results <- r },
 				Progress: log.add,
 			}), nil
@@ -224,7 +224,7 @@ func receivePageByPage(t *testing.T, t38 bool) {
 	ctx := faxContext(t)
 	pages, tiff := progressPages(t, 3)
 	_, err := pbx.Carrier.SendFax(ctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: carriersim.AddressDID(5),
-		From: "+49305557001", Pages: tiff, AudioOnly: !t38})
+		From: "+493023125701", Pages: tiff, AudioOnly: !t38})
 	must(t, err)
 	r := waitResult(t, ctx, results)
 	if !r.Success || r.Pages != 3 || r.T38 != t38 {
@@ -262,7 +262,7 @@ func TestCancellingAFaxMidPageEndsItsCall(t *testing.T) {
 	log := &progressLog{}
 	id, err := pbx.Engine().SendFax(ctx, engine.FaxSendRequest{
 		ExtensionID: "alice", Number: carriersim.National(to), File: "/var/lib/neopbx-fax/out.tif", BoxID: "box7", Pages: 3,
-		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 5550101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
+		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
 		Done:     func(r engine.FaxResult) { results <- r },
 		Progress: log.add,
 	})

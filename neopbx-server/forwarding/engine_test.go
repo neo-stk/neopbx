@@ -301,7 +301,7 @@ func TestForwardToAnOutsideNumberKeepsTheRules(t *testing.T) {
 		outcome      engine.Outcome
 	}{
 		{"blocked", "+494066969012", h.c1, engine.OutcomeBlocked},
-		{"refused range", "+499001234567", h.c1, engine.OutcomeBlocked},
+		{"refused range", "+499000234567", h.c1, engine.OutcomeBlocked},
 		{"emergency number", "+49112", h.c1, engine.OutcomeBarred},
 	}
 	for _, tc := range cases {

@@ -41,7 +41,7 @@ func faxSetup(t38 bool, results chan engine.FaxResult, change func(r *engine.Rou
 			dests.Register(engine.DestinationFax, engine.ResolverFunc(func(c *engine.Call, ref engine.Ref) (engine.Application, error) {
 				return engine.NewFaxReceive(engine.FaxReceiveSpec{
 					File:     "/var/spool/asterisk/fax-in-" + c.ID + ".tif",
-					Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 5550105", MaxDuration: 5 * time.Minute},
+					Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125105", MaxDuration: 5 * time.Minute},
 					Done:     func(r engine.FaxResult) { results <- r },
 				}), nil
 			}))
@@ -64,7 +64,7 @@ func receive(t *testing.T, t38 bool) {
 	ctx := faxContext(t)
 	page, tiff := testPage(t)
 	key, err := pbx.Carrier.SendFax(ctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: carriersim.AddressDID(5),
-		From: "+49305557001", Pages: tiff, AudioOnly: !t38})
+		From: "+493023125701", Pages: tiff, AudioOnly: !t38})
 	must(t, err)
 	r := waitResult(t, ctx, results)
 	if !r.Success || r.Pages != 1 || r.T38 != t38 || r.Error != "" {
@@ -103,7 +103,7 @@ func send(t *testing.T, t38 bool) {
 	}
 	id, err := pbx.Engine().SendFax(ctx, engine.FaxSendRequest{
 		ExtensionID: "alice", Number: carriersim.National(to), File: "/var/lib/neopbx-fax/out.tif",
-		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 5550101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
+		Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125101", Header: "NeoPBX call test", MaxDuration: 5 * time.Minute},
 		Done:     func(r engine.FaxResult) { results <- r },
 	})
 	must(t, err)
@@ -146,7 +146,7 @@ func TestFaxDetectionTakesAFaxOnAVoiceNumber(t *testing.T) {
 	ctx := faxContext(t)
 	page, tiff := testPage(t)
 	_, err := pbx.Carrier.SendFax(ctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: carriersim.AddressDID(6),
-		From: "+49305557002", Pages: tiff, AudioOnly: true})
+		From: "+493023125702", Pages: tiff, AudioOnly: true})
 	must(t, err)
 	r := waitResult(t, ctx, results)
 	if !r.Success || r.Pages != 1 {
@@ -187,7 +187,7 @@ func TestLineDetectionTakesAFaxSentToDigitsOnly(t *testing.T) {
 	pbx := calls.Start(t, faxSetup(false, results, lineDetect))
 	ctx := faxContext(t)
 	page, tiff := testPage(t)
-	_, err := pbx.Carrier.SendFax(ctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: "417", From: "+49305557002", Pages: tiff, AudioOnly: true})
+	_, err := pbx.Carrier.SendFax(ctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: "417", From: "+493023125702", Pages: tiff, AudioOnly: true})
 	must(t, err)
 	r := waitResult(t, ctx, results)
 	if !r.Success || r.Pages != 1 {

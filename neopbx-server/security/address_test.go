@@ -117,7 +117,7 @@ func TestCountryCodesArePrefixFree(t *testing.T) {
 			}
 		}
 	}
-	for number, want := range map[string]string{"+493023125000": "49", "+19990000000": "1", "+351000000000": "351", "+80000000000": ""} {
+	for number, want := range map[string]string{"+493023125000": "49", "+10000000000": "1", "+3510000": "351", "+8000000": ""} {
 		if got := CountryCodeOf(number); got != want {
 			t.Errorf("%s: %q, want %q", number, got, want)
 		}

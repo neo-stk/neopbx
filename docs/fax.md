@@ -1188,8 +1188,8 @@ carry `person: true`, from the switch without a box `picked: true`; `fax.queued`
 
 The fax tests of the call tests are a package of their own, `calls/faxcalls`, which CI runs beside
 the other call tests ([call-tests.md](call-tests.md)). The carrier simulator's fax peer receives on
-+49 30 555 81xx (over T.38 when NeoPBX offers it, else as audio), +49 30 555 82xx (audio only) and
-+49 30 555 83xx (audio, busy while a test makes it busy), and sends a TIFF to NeoPBX on request
++49 30 23125 94x (over T.38 when NeoPBX offers it, else as audio), +49 30 23125 95x (audio only) and
++49 30 23125 96x (audio, busy while a test makes it busy), and sends a TIFF to NeoPBX on request
 (`carriersim.SendFax`, files in `/var/lib/carriersim-fax`); the call tests compare every page pixel
 by pixel, apart from the header line the sender prints.
 

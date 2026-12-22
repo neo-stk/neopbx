@@ -43,7 +43,7 @@ func sampleConfig() Config {
 			Codecs:         []string{"opus", "alaw", "ulaw"},
 			WebRTC:         true,
 			Video:          true,
-			EmergencyRoute: []EmergencyHop{{TrunkID: "t1", CallerID: "+49305550101"}},
+			EmergencyRoute: []EmergencyHop{{TrunkID: "t1", CallerID: "+493023125101"}},
 		},
 		{
 			ID:             "d1a2",
@@ -52,7 +52,7 @@ func sampleConfig() Config {
 			Password:       "test-only;device#password-1",
 			Transport:      TransportUDP,
 			Codecs:         []string{"g722", "alaw", "ulaw"},
-			EmergencyRoute: []EmergencyHop{{TrunkID: "t1", CallerID: "+49305550101"}},
+			EmergencyRoute: []EmergencyHop{{TrunkID: "t1", CallerID: "+493023125101"}},
 			Mailbox:        "100@neopbx",
 			// A phone with a port for a fax machine: T.38 on its endpoint.
 			T38:    true,
@@ -95,22 +95,22 @@ func sampleConfig() Config {
 			Transport: TransportTCP,
 			Match:     []string{"198.51.100.0/28"},
 			Codecs:    []string{"alaw"},
-			DIDs:      []string{"+49305550200"},
+			DIDs:      []string{"+493023125200"},
 		},
 		{
 			ID:                  "t1",
 			Mode:                TrunkRegister,
 			Host:                "203.0.113.20",
 			Transport:           TransportUDP,
-			Username:            "5550100",
+			Username:            "23125100",
 			Password:            "test-only;trunk#password",
-			FromUser:            "5550100",
+			FromUser:            "23125100",
 			FromDomain:          "sip.example.com",
-			ContactUser:         "5550100",
+			ContactUser:         "23125100",
 			Codecs:              []string{"alaw", "ulaw", "g722"},
 			SendPAI:             true,
 			RegistrationSeconds: 600,
-			DIDs:                []string{"+49305550100", "+49305550101"},
+			DIDs:                []string{"+493023125100", "+493023125101"},
 		},
 		{
 			// A trunk like Telekom's: registration through an outbound
@@ -156,12 +156,12 @@ func sampleConfig() Config {
 	)
 	cfg.Emergency = Emergency{
 		Countries: []string{"DE"},
-		Route:     []EmergencyHop{{TrunkID: "t1", CallerID: "+49305550100", Chosen: true}, {TrunkID: "t2"}},
+		Route:     []EmergencyHop{{TrunkID: "t1", CallerID: "+493023125100", Chosen: true}, {TrunkID: "t2"}},
 		Aliases:   map[string]string{"0110": "110", "0112": "112"},
 	}
 	cfg.InboundFallback = InboundFallback{
 		DeviceIDs:   []string{"d1a2", "w9c8"},
-		Number:      "+491705550123",
+		Number:      "+491713920023",
 		TrunkID:     "t1",
 		RingSeconds: 45,
 	}

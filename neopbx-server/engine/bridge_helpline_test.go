@@ -34,7 +34,7 @@ func TestAHelpLineNeverGoesAcrossABridge(t *testing.T) {
 			AreaCode: "30",
 			Trunks: map[string]Trunk{
 				"1":  {ID: "1", Name: "Carrier", Enabled: true, Outbound: true, MainNumber: "+493023125000", DialFormat: numbering.FormatNational},
-				"2":  {ID: "2", Name: "Carrier FR", Enabled: true, Outbound: true, MainNumber: "+33123456000", DialFormat: numbering.FormatNational},
+				"2":  {ID: "2", Name: "Carrier FR", Enabled: true, Outbound: true, MainNumber: "+33199006000", DialFormat: numbering.FormatNational},
 				"b7": {ID: "b7", Name: "Other", Enabled: true, Inbound: true, Outbound: true, Bridge: &BridgeLink{Prefix: c.prefix, LocalID: "srvhere"}},
 			},
 			DepartmentEmergency: map[string]EmergencyRoute{"d1": {TrunkID: "2"}},

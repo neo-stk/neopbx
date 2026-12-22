@@ -60,7 +60,7 @@ func TestHelpLinesInEveryForm(t *testing.T) {
 	for country, not := range map[string][]string{
 		// Emergency numbers stay visible; look-alikes and E.164 without
 		// its plus are other numbers.
-		"DE": {"112", "110", "0112", "+49112", "116116", "1161230", "11612", "49116123", "+4930116123", "08001110112", "0800111011", "+43116123", "143", "147"},
+		"DE": {"112", "110", "0112", "+49112", "116116", "1161230", "11612", "49116123", "+4930116123", "0800111012", "0800111011", "+43116123", "143", "147"},
 		// The emergency numbers that call out help to a place stay
 		// visible (decision P92): police, fire, ambulance, rescue, 112,
 		// their accessible forms and alert lines.
@@ -73,7 +73,7 @@ func TestHelpLinesInEveryForm(t *testing.T) {
 		"LU": {"112", "113", "116006", "116117"},
 		// The university hospital's switchboard is no help line, nor is
 		// the pharmacies' paid line (#1437).
-		"CH": {"112", "117", "118", "144", "1414", "1415", "1430", "41143", "+43143", "0442551111", "0900553555"},
+		"CH": {"112", "117", "118", "144", "1414", "1415", "1430", "41143", "+43143", "044255111", "090055355"},
 	} {
 		p := plan(t, country)
 		for _, in := range not {

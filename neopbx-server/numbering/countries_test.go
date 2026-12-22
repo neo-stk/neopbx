@@ -22,24 +22,24 @@ func plan(t *testing.T, country string) *Plan {
 func TestAustrianNumbers(t *testing.T) {
 	p := plan(t, "AT")
 	for _, tc := range []struct{ in, area, want string }{
-		{"01 5880000", "", "+4315880000"},
-		{"0662 8042", "", "+436628042"},
-		{"0664 1234567", "", "+436641234567"},
-		{"+43 1 5880000", "", "+4315880000"},
+		{"01 1880000", "", "+4311880000"},
+		{"0662 1042", "", "+436621042"},
+		{"0664 00", "", "+4366400"},
+		{"+43 1 1880000", "", "+4311880000"},
 		{"0049 30 23125000", "", "+493023125000"},
-		{"5880000", "1", "+4315880000"},
+		{"1880000", "1", "+4311880000"},
 	} {
 		if got, err := p.Dialled(tc.in, tc.area); err != nil || got != tc.want {
 			t.Errorf("Dialled(%q, %q) = %q, %v; want %q", tc.in, tc.area, got, err, tc.want)
 		}
 	}
-	for number, mobile := range map[string]bool{"+436641234567": true, "+436501234567": true, "+436991234567": true,
-		"+436628042": false, "+4365412345": false, "+4315880000": false, "+491713920042": false} {
+	for number, mobile := range map[string]bool{"+4366400": true, "+4365000": true, "+4369900": true,
+		"+436621042": false, "+4365400": false, "+4311880000": false, "+491713920042": false} {
 		if p.Mobile(number) != mobile {
 			t.Errorf("Mobile(%s) = %v", number, !mobile)
 		}
 	}
-	if got := p.Format("+4315880000", FormatNational); got != "015880000" {
+	if got := p.Format("+4311880000", FormatNational); got != "011880000" {
 		t.Errorf("national form %q", got)
 	}
 	want := []string{"112", "122", "128", "133", "140", "141", "142", "144", "147"}
@@ -59,7 +59,7 @@ func TestAustrianNumbers(t *testing.T) {
 	if !slices.Equal(slices.Compact(slices.Sorted(maps.Values(p.EmergencyAliases()))), want) {
 		t.Errorf("aliases %v", p.EmergencyAliases())
 	}
-	if p.Class("+43800123456") != ClassFreephone || p.Class("+43820123456") != ClassSharedCost || p.Class("+43720123456") != ClassNational {
+	if p.Class("+4380000") != ClassFreephone || p.Class("+4382000") != ClassSharedCost || p.Class("+4372000") != ClassNational {
 		t.Error("service ranges are not classed")
 	}
 	for _, r := range []string{"+43900", "+43901", "+43930", "+43931", "+43939"} {
@@ -77,22 +77,22 @@ func TestAustrianNumbers(t *testing.T) {
 func TestSwissNumbers(t *testing.T) {
 	p := plan(t, "CH")
 	for _, tc := range []struct{ in, area, want string }{
-		{"044 668 18 00", "", "+41446681800"},
-		{"079 123 45 67", "", "+41791234567"},
-		{"+41 58 123 45 67", "", "+41581234567"},
-		{"0043 1 5880000", "", "+4315880000"},
+		{"051 012 34 56", "", "+41510123456"},
+		{"051 098 76 54", "", "+41510987654"},
+		{"+41 51 023 45 67", "", "+41510234567"},
+		{"0043 1 1880000", "", "+4311880000"},
 	} {
 		if got, err := p.Dialled(tc.in, tc.area); err != nil || got != tc.want {
 			t.Errorf("Dialled(%q, %q) = %q, %v; want %q", tc.in, tc.area, got, err, tc.want)
 		}
 	}
-	for _, in := range []string{"044 668", "0446681800123456"} {
+	for _, in := range []string{"051 012", "0510123456123456"} {
 		if got, err := p.Dialled(in, ""); err == nil {
 			t.Errorf("Dialled(%q) = %q, want an error", in, got)
 		}
 	}
-	for number, mobile := range map[string]bool{"+41791234567": true, "+41751234567": true, "+41681234567": true,
-		"+41446681800": false, "+41711234567": false, "+41581234567": false} {
+	for number, mobile := range map[string]bool{"+4179000": true, "+4175000": true, "+4168000": true,
+		"+41510123456": false, "+4171000": false, "+4158000": false} {
 		if p.Mobile(number) != mobile {
 			t.Errorf("Mobile(%s) = %v", number, !mobile)
 		}
@@ -111,7 +111,7 @@ func TestSwissNumbers(t *testing.T) {
 			t.Errorf("Emergency(%s) = %q, want none", n, got)
 		}
 	}
-	if p.Class("+41800123456") != ClassFreephone || p.Class("+41848123456") != ClassSharedCost {
+	if p.Class("+4180000") != ClassFreephone || p.Class("+4184800") != ClassSharedCost {
 		t.Error("service ranges are not classed")
 	}
 	for _, r := range []string{"+41900", "+41901", "+41906"} {
@@ -142,7 +142,7 @@ func TestFrenchNumbers(t *testing.T) {
 			t.Errorf("Dialled(%q) = %q, want no number", in, got)
 		}
 	}
-	if !p.Mobile("+33639981234") || !p.Mobile("+33739981234") || p.Mobile("+33199001234") || p.Mobile("+33939981234") {
+	if !p.Mobile("+33639981234") || !p.Mobile("+3373900") || p.Mobile("+33199001234") || p.Mobile("+3393900") {
 		t.Error("mobile ranges are wrong")
 	}
 	want := []string{"112", "114", "115", "116000", "116117", "119", "15", "17", "18", "191", "196", "197"}
@@ -162,7 +162,7 @@ func TestFrenchNumbers(t *testing.T) {
 	if rest, ok := p.StripAnonymous("3651 0199001234"); !ok || rest != " 0199001234" {
 		t.Errorf("StripAnonymous = %q, %v", rest, ok)
 	}
-	if p.Class("+33800123456") != ClassFreephone || p.Class("+33806123456") != ClassNational {
+	if p.Class("+3380000") != ClassFreephone || p.Class("+3380600") != ClassNational {
 		t.Error("classes are wrong")
 	}
 	refused := map[string]bool{}

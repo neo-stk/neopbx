@@ -96,7 +96,7 @@ func TestEveryVariableOfTheMailsHasASample(t *testing.T) {
 func TestASignInMailCarriesNoLinkOfItsOwn(t *testing.T) {
 	links := []string{
 		"Reset it at https://pbx.example.org/reset.", "Open HTTP://203.0.113.7/", "Go to www.example.org now.",
-		"Write to help@example.org.", "Call tel:+4930123456.", "Open pbx-reset.example.org/start", "Open münchen.beispiel",
+		"Write to help@example.org.", "Call tel:+493023125456.", "Open pbx-reset.example.org/start", "Open münchen.beispiel",
 		"Open javascript:alert(1)", "Open //example.org", "Go to 203.0.113.7", "Open [2001:db8::1]", "Open data:text/html,x",
 		"Open ftp://example.org", "Open mailto:help",
 		"Open elsewhere\u200b.example", "Open elsewhere\u00ad.example", "Open elsewhere\uFF0Eexample", "Open elsewhere\u3002example",
