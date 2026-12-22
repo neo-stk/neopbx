@@ -932,6 +932,10 @@ func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action
 			// A fax is never recorded (docs/fax.md).
 			return engine.ErrFaxCall
 		}
+		if ext == "" && c.Record().Emergency {
+			// Only the people on an emergency call change it
+			return engine.ErrEmergencyCall
+		}
 		r, ok := c.Companion(CompanionName).(*recorder)
 		if !ok {
 			return ErrNoRecorder

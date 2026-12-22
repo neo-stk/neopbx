@@ -28,7 +28,7 @@ tokens only read ([accounts.md](accounts.md)). The rules are those of every call
 | What | Without a permission | With a permission |
 |---|---|---|
 | See a call, live or in the journal | the calls of one's own extension | `call.view` in the call's department |
-| Act on a call (end, hold, transfer, DTMF) | for one's own extension | `call.control` in the extension's department, `extension_id` in the body |
+| Act on a call (end, hold, transfer, DTMF) | for one's own extension | `call.control` in the extension's department and in the call's, `extension_id` in the body; never on someone else's emergency call |
 | See devices in the state and the socket | one's own extension's | `device.view` in their department |
 | See presence in the state and the socket | one's own extension's | whoever the presence list shows ([presence.md](presence.md#who-may-see-whom)); a scoped token needs `presence.view` |
 | See and manage route points | none | `route.view`, `route.edit` in their department |
@@ -134,6 +134,7 @@ reads the state again.
       }
     ],
     "held_by": null,
+    "adding": null,
     "kind": "",
     "fax": null
   }
@@ -184,6 +185,7 @@ reads the state again.
       "ended_by": "",
       "parties": [],
       "held_by": null,
+      "adding": null,
       "kind": "",
       "fax": null
     }
@@ -236,7 +238,7 @@ the far end, a door opener). Digits are 0 to 9, A to D, `*` and `#`, at most 40.
 | Route | Command | Permission |
 |---|---|---|
 | `POST /api/calls` | `neopbx calls make` | own extension, else call.control |
-| `POST /api/calls/{id}/hangup` | `neopbx calls hangup` | own call, else call.control; the person a call rings for declines only their part ([transfers.md](transfers.md)) |
+| `POST /api/calls/{id}/hangup` | `neopbx calls hangup` | own call, else call.control (never someone else's emergency call); the person a call rings for declines only their part ([transfers.md](transfers.md)) |
 | `POST /api/calls/{id}/hold`, `/resume` | `neopbx calls hold`, `resume` | own extension, else call.control |
 | `POST /api/calls/{id}/transfer`, `/merge` | `neopbx calls transfer`, `merge` | own extension, else call.control |
 | `POST /api/calls/{id}/fax` | `neopbx calls fax` | own call only, into one's own fax box ([fax.md](fax.md#take-as-fax)) |

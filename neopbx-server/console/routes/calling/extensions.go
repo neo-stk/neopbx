@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
+	"maps"
 	"net/http"
 	"strconv"
 
@@ -348,7 +349,7 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		var err error
-		if change, err = h.saveExtension(r, tx, x, from, &keys, false); err != nil {
+		if change, err = h.saveExtension(r, tx, x, from, &keys, nil); err != nil {
 			return err
 		}
 		return keys.After(r.Context(), tx)
@@ -370,8 +371,10 @@ type extensionChange struct {
 // writes the audit entries of everything the change took with it. The
 // caller reads keys Before the first and After the last extension of the
 // transaction. One extension (PATCH) and several at once
-// (POST /api/extensions/bulk/update) both go through it.
-func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extension, from int64, keys *routeutil.PhoneKeys, bulk bool) (extensionChange, error) {
+// (POST /api/extensions/bulk/update) both go through it; bulk is what the
+// change of several does beside the extension itself, in the same
+// transaction, and what it adds to the one audit entry.
+func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extension, from int64, keys *routeutil.PhoneKeys, bulk func(calling.Extension) (map[string]any, error)) (extensionChange, error) {
 	c := extensionChange{from: from}
 	moved, err := h.s.UpdateExtension(r.Context(), tx, x)
 	if err != nil {
@@ -446,7 +449,12 @@ func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extens
 		}
 	}
 	details := map[string]any{"number": x.Number}
-	if bulk {
+	if bulk != nil {
+		more, err := bulk(x)
+		if err != nil {
+			return c, err
+		}
+		maps.Copy(details, more)
 		details["bulk"] = true
 	}
 	if moved.Reassigned {

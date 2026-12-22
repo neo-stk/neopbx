@@ -288,6 +288,16 @@ export const LiveCall = v.object({
 	parties: v.array(LiveParty),
 	/** The party that holds the call */
 	held_by: v.nullable(LiveParty),
+	/** Who rings to join the call, or for a few seconds why nobody joined */
+	adding: v.optional(
+		v.nullable(
+			v.object({
+				party: LiveParty,
+				state: v.picklist(['ringing', 'failed']),
+				reason: v.picklist(['', 'no_answer', 'busy', 'declined', 'unavailable', 'failed'])
+			})
+		)
+	),
 	kind: v.optional(v.picklist(['voice', 'fax'])),
 	fax: v.optional(v.nullable(CallFax))
 });

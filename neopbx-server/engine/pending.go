@@ -100,6 +100,9 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 		return AnswerPendingState{}, ErrDeviceNotMine
 	}
 
+	if a := c.adding; a != nil && a.extension == req.ExtensionID {
+		return c.answerAdd(a, *dev, req)
+	}
 	if c.state == CallTalking {
 		if partyLegOf(c, req.ExtensionID) != nil || (c.rec.AnsweredBy != nil && c.rec.AnsweredBy.ExtensionID == req.ExtensionID) {
 			return AnswerPendingState{}, ErrCallNotRinging

@@ -178,6 +178,8 @@ func engineFailed(w http.ResponseWriter, r *http.Request, err error) {
 		code = "not_possible_for_this_call"
 	case errors.Is(err, engine.ErrFaxCall):
 		code = "call_is_fax"
+	case errors.Is(err, engine.ErrEmergencyCall):
+		code = "call_is_emergency"
 	case errors.Is(err, engine.ErrNotAnswered):
 		code = "call_not_answered"
 	case errors.Is(err, engine.ErrNotTwoParties):

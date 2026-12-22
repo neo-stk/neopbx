@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -64,6 +65,69 @@ func PutGreeting(ctx context.Context, tx *store.Tx, boxID int64, kind, folder, e
 		}
 	}
 	return old, nil
+}
+
+// CopyGreeting gives a box the greeting from of another box, with files of
+// its own, so a change of either leaves the other alone. It returns the
+// new folder, which the caller removes with RemoveFiles when the
+// transaction is not committed, and the folder of the greeting it
+// replaced, to remove after the commit.
+func (s *Service) CopyGreeting(ctx context.Context, tx *store.Tx, from Greeting, boxID, by int64, now time.Time) (folder, old string, err error) {
+	src, err := s.mediaPath(from.folder)
+	if err != nil {
+		return "", "", err
+	}
+	folder = Folder + "/greetings/" + randomToken(12)
+	dst, err := s.mediaPath(folder)
+	if err != nil {
+		return "", "", err
+	}
+	entries, err := os.ReadDir(src)
+	if err == nil {
+		err = mkdir(dst)
+	}
+	for _, f := range entries {
+		if err != nil {
+			break
+		}
+		err = copyGreetingFile(filepath.Join(src, f.Name()), filepath.Join(dst, f.Name()))
+	}
+	if err == nil {
+		old, err = PutGreeting(ctx, tx, boxID, from.Kind, folder, strings.TrimPrefix(from.original, "original."), from.Source, from.DurationMS, by, now)
+	}
+	if err != nil {
+		_ = os.RemoveAll(dst)
+		return "", "", err
+	}
+	return folder, old, nil
+}
+
+// copyGreetingFile links a greeting's file into another folder, or copies
+// it where the file system takes no link. A greeting's file is never
+// written again, only removed with its folder.
+func copyGreetingFile(from, to string) error {
+	if os.Link(from, to) == nil {
+		return nil
+	}
+	data, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(to, data, 0o640)
+}
+
+// ExtensionBox reads the box of an extension, and makes it when the
+// extension has none yet.
+func ExtensionBox(ctx context.Context, tx *store.Tx, extensionID int64, now time.Time) (Box, error) {
+	set, err := LoadSettings(ctx, tx)
+	if err != nil {
+		return Box{}, err
+	}
+	id, err := EnsureBox(ctx, tx, extensionID, set.DefaultDelivery, now)
+	if err != nil {
+		return Box{}, err
+	}
+	return GetBox(ctx, tx, id)
 }
 
 // DeleteGreeting removes a greeting in the transaction and returns its

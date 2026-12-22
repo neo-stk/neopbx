@@ -453,7 +453,8 @@ func startedDetails(extension, callerID, deviceID string) map[string]any {
 }
 
 // hangUp ends a live call: one of the person's own, or any call of a
-// department where they hold call.control.
+// department where they hold call.control, except an emergency call, which
+// only the people on it end.
 func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	notFound := func() { routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found") }
@@ -502,7 +503,9 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 		kit.OK(w, r, nil)
 		return
 	}
+	var opts []engine.ControlOption
 	if !mine {
+		opts = append(opts, engine.ForAnother())
 		if !h.mayRead(r, call.DepartmentID) {
 			notFound()
 			return
@@ -512,9 +515,13 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := h.d.PBX.HangUp(r.Context(), id); err != nil {
+	if err := h.d.PBX.HangUp(r.Context(), id, opts...); err != nil {
 		if errors.Is(err, engine.ErrCallNotFound) {
 			notFound()
+			return
+		}
+		if errors.Is(err, engine.ErrEmergencyCall) {
+			routeutil.Fail(w, r, http.StatusConflict, "api_errors.emergency_call_not_yours", "emergency_call_not_yours")
 			return
 		}
 		routeutil.Internal(w, r, "hangup", err)

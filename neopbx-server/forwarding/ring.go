@@ -154,6 +154,18 @@ func (r *ringer) Enter(c *engine.Call) {
 	r.ring(c)
 }
 
+// DirectRing says how the devices ring for a call that joins the person to
+// others (engine.DirectRing): by their status, without the mobile, the
+// exceptions and the rules that follow no answer.
+func (r *ringer) DirectRing(c *engine.Call) (ring, wake bool, timeout time.Duration) {
+	status := r.st.Current(c.Now())
+	p := r.st.Profile(status)
+	ring = !r.mobileOnly && p.RingDevices && status != DND && (p.AcceptMultipleCalls || !c.ExtensionOnCall(r.ext.ID))
+	return ring, p.Push, r.o.ringTime(p, r.ext)
+}
+
+var _ engine.DirectRing = (*ringer)(nil)
+
 // ring dials the devices that are online and the mobile.
 func (r *ringer) ring(c *engine.Call) {
 	if r.devices {

@@ -394,6 +394,51 @@ export async function transferCall(callId: string, extensionId: string, number: 
 	});
 }
 
+export async function holdCall(callId: string, extensionId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/hold`, {
+		method: 'POST',
+		body: { extension_id: extensionId }
+	});
+}
+
+export async function resumeCall(callId: string, extensionId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/resume`, {
+		method: 'POST',
+		body: { extension_id: extensionId }
+	});
+}
+
+/** Connects the other parties of two calls of the extension with each other */
+export async function connectCalls(callId: string, extensionId: string, otherId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/transfer`, {
+		method: 'POST',
+		body: { extension_id: extensionId, call_id: otherId }
+	});
+}
+
+/** Joins the other party of the extension's call `otherId` into this one */
+export async function mergeInto(callId: string, extensionId: string, otherId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/merge`, {
+		method: 'POST',
+		body: { extension_id: extensionId, call_id: otherId }
+	});
+}
+
+/** Rings a number that joins the call once it answers */
+export async function addToCall(callId: string, extensionId: string, number: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/add`, {
+		method: 'POST',
+		body: { extension_id: extensionId, number }
+	});
+}
+
+export async function cancelAdd(callId: string, extensionId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/add/cancel`, {
+		method: 'POST',
+		body: { extension_id: extensionId }
+	});
+}
+
 /** Logs the signed-in agent into or out of a queue (PATCH /api/me/queues/{id}) */
 export async function setOwnQueueLogin(queueId: string, loggedIn: boolean): Promise<void> {
 	await api(Ok, `/api/me/queues/${encodeURIComponent(queueId)}`, {
@@ -427,7 +472,9 @@ export const SupervisorLiveCall = v.object({
 	recording: v.boolean(),
 	may_control: v.boolean(),
 	may_listen: v.boolean(),
-	may_park: v.boolean()
+	may_park: v.boolean(),
+	/** The extensions on the answered call the person may hold, transfer, merge and add for, their own first */
+	control_extension_ids: v.array(v.string())
 });
 export type SupervisorLiveCall = v.InferOutput<typeof SupervisorLiveCall>;
 
