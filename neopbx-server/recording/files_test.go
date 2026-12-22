@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -191,6 +192,155 @@ func TestRetentionDeletesExpiredRecordings(t *testing.T) {
 	}
 	if len(audited) != 1 || audited[0] != "recording.expired" {
 		t.Errorf("audit %v", audited)
+	}
+}
+
+// brokenArchive archives the recordings to a folder and then puts a full
+// folder in place of each copy, which cannot be removed like a file.
+func brokenArchive(t *testing.T, h *harness, folder string, rows ...Row) {
+	t.Helper()
+	if _, err := h.svc.RunArchive(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		copied := filepath.Join(folder, Dir, r.ID+".wav")
+		if err := os.Remove(copied); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(copied, "x"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A recording whose copy in the archive cannot be removed is not deleted:
+// it says so, and its entry and its file stay until the copy can go
+// (#2758). A copy that is gone already, or whose target was deleted, holds
+// nothing up.
+func TestARecordingStaysWhileItsArchiveCopyDoes(t *testing.T) {
+	folder := t.TempDir()
+	h := newHarness(t, nil, func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = "4", 30 })
+	var problem error
+	h.svc.o.Target = func(context.Context, int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: folder}, problem
+	}
+	ctx := context.Background()
+	past := start.Add(-time.Hour)
+	stuck := addReady(t, h, "00000000000000c1", start.AddDate(0, 0, -50), &past)
+	free := addReady(t, h, "00000000000000c2", start.AddDate(0, 0, -40), nil)
+	brokenArchive(t, h, folder, stuck)
+	stuck, _ = Get(ctx, h.db, stuck.ID)
+	free, _ = Get(ctx, h.db, free.ID)
+	stays := func(r Row, why string) {
+		t.Helper()
+		if err := h.svc.Remove(ctx, r); !errors.Is(err, ErrArchiveCopy) {
+			t.Errorf("%s: %v", why, err)
+		}
+		if _, err := Get(ctx, h.db, r.ID); err != nil {
+			t.Errorf("%s: the entry: %v", why, err)
+		}
+		if _, err := os.Stat(filepath.Join(h.media, r.File)); err != nil {
+			t.Errorf("%s: the file on the server: %v", why, err)
+		}
+	}
+	stays(stuck, "a copy that does not go")
+	problem = errors.New("the target's secrets do not open")
+	stays(free, "a target that does not open")
+	problem = nil
+
+	// The retention tells it as deleted only once it is
+	n, err := h.svc.RunRetention(ctx, func(context.Context, string, map[string]any) { t.Error("the audit log says it expired") })
+	if n != 0 || err != nil {
+		t.Errorf("the retention deleted %d, %v", n, err)
+	}
+	if err := os.RemoveAll(filepath.Join(folder, Dir, stuck.ID+".wav")); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := h.svc.RunRetention(ctx, nil); n != 1 || err != nil {
+		t.Errorf("once the copy is gone the retention deleted %d, %v", n, err)
+	}
+	problem = backup.ErrTargetNotFound
+	if err := h.svc.Remove(ctx, free); err != nil {
+		t.Errorf("a target that was deleted: %v", err)
+	}
+}
+
+// Expired recordings that cannot go do not keep the others back, however
+// many there are.
+func TestRecordingsThatStayDoNotStopTheRetention(t *testing.T) {
+	folder := t.TempDir()
+	h := newHarness(t, nil, func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = "4", 30 })
+	defer func(n int) { batch = n }(batch)
+	batch = 2
+	h.svc.o.Target = func(context.Context, int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: folder}, nil
+	}
+	past, later := start.Add(-2*time.Hour), start.Add(-time.Hour)
+	a := addReady(t, h, "00000000000000d1", start.AddDate(0, 0, -50), &past)
+	b := addReady(t, h, "00000000000000d2", start.AddDate(0, 0, -50), &past)
+	brokenArchive(t, h, folder, a, b)
+	last := addReady(t, h, "00000000000000d3", start.AddDate(0, 0, -5), &later)
+	if n, err := h.svc.RunRetention(context.Background(), nil); n != 1 || err != nil {
+		t.Errorf("deleted %d, %v", n, err)
+	}
+	if _, err := Get(context.Background(), h.db, last.ID); !errors.Is(err, ErrRecordingNotFound) {
+		t.Errorf("the one that could go: %v", err)
+	}
+}
+
+// slowTarget runs a function while a copy is written.
+type slowTarget struct {
+	target.Target
+	during func()
+}
+
+func (s slowTarget) Put(ctx context.Context, name, local string) error {
+	s.during()
+	return s.Target.Put(ctx, name, local)
+}
+
+// A recording deleted while it is archived leaves no copy behind.
+func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
+	folder := t.TempDir()
+	h := newHarness(t, nil, func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = "4", 30 })
+	h.svc.o.Target = func(context.Context, int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: folder}, nil
+	}
+	ctx := context.Background()
+	r := addReady(t, h, "00000000000000e1", start.AddDate(0, 0, -50), nil)
+	open, err := h.svc.openArchive(ctx, "4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(h.media, r.File)
+	held, err := os.ReadFile(local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.svc.archive(ctx, slowTarget{open, func() {
+		if err := h.svc.Remove(ctx, r); err != nil {
+			t.Errorf("delete: %v", err)
+		}
+		// The copy was read before the file went
+		_ = os.WriteFile(local, held, 0o600)
+	}}, r, 4, ArchiveCopy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(filepath.Join(folder, Dir)); len(left) != 0 {
+		t.Errorf("the archive holds %v of a deleted recording", left)
+	}
+
+	// Deleted from a list read before it was archived
+	old := addReady(t, h, "00000000000000e2", start.AddDate(0, 0, -50), nil)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Fatalf("archived %d, %v", n, err)
+	}
+	if err := h.svc.Remove(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(filepath.Join(folder, Dir)); len(left) != 0 {
+		t.Errorf("the archive holds %v of a recording deleted from an older list", left)
 	}
 }
 

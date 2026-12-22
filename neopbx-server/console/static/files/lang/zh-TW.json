@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "請指定 start、pause、resume 或 stop。",
     "recording_already_running": "此通話已在錄音。",
     "recording_announcing": "錄音提示仍在播放，結束後才開始錄音。",
+    "recording_archive_copy_failed": "錄音未刪除，因為無法移除它在封存中的副本。請檢查備份目標，然後再試一次。",
     "recording_not_allowed": "錄音規則不允許你控制此通話的錄音。",
     "recording_not_found": "此問候語沒有錄音。",
     "recording_not_ready": "錄音檔案尚未就緒。",

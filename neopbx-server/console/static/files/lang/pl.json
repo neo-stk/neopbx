@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Podaj start, pause, resume lub stop.",
     "recording_already_running": "Ta rozmowa jest już nagrywana.",
     "recording_announcing": "Komunikat o nagrywaniu jeszcze trwa; nagrywanie zacznie się po jego zakończeniu.",
+    "recording_archive_copy_failed": "Nagranie nie zostało usunięte, bo nie udało się usunąć jego kopii z archiwum. Sprawdź cel kopii zapasowej i spróbuj ponownie.",
     "recording_not_allowed": "Reguły nagrywania nie pozwalają ci sterować nagrywaniem tej rozmowy.",
     "recording_not_found": "To powitanie nie ma nagrania.",
     "recording_not_ready": "Plik nagrania nie jest jeszcze gotowy.",

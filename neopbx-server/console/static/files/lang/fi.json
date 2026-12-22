@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Anna start, pause, resume tai stop.",
     "recording_already_running": "Tätä puhelua tallennetaan jo.",
     "recording_announcing": "Tallennusilmoitus soi vielä; tallennus alkaa, kun se päättyy.",
+    "recording_archive_copy_failed": "Tallennetta ei poistettu, koska sen kopiota arkistossa ei voitu poistaa. Tarkista varmuuskopiokohde ja yritä uudelleen.",
     "recording_not_allowed": "Tallennussäännöt eivät salli sinun ohjata tämän puhelun tallennusta.",
     "recording_not_found": "Tällä tervehdyksellä ei ole tallennetta.",
     "recording_not_ready": "Tallenteen tiedosto ei ole vielä valmis.",

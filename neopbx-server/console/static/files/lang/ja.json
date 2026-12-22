@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "start、pause、resume、stop のいずれかを指定してください。",
     "recording_already_running": "この通話はすでに録音中です。",
     "recording_announcing": "録音の案内がまだ流れています。終わると録音が始まります。",
+    "recording_archive_copy_failed": "アーカイブ内のコピーを削除できなかったため、録音は削除されませんでした。バックアップ先を確認して、もう一度お試しください。",
     "recording_not_allowed": "録音ルールにより、この通話の録音を操作できません。",
     "recording_not_found": "このあいさつには録音がありません。",
     "recording_not_ready": "録音のファイルはまだ準備できていません。",

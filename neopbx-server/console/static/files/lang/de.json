@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Gib start, pause, resume oder stop an.",
     "recording_already_running": "Dieses Gespräch wird schon aufgezeichnet.",
     "recording_announcing": "Der Aufzeichnungshinweis läuft noch; die Aufzeichnung beginnt, wenn er zu Ende ist.",
+    "recording_archive_copy_failed": "Die Aufzeichnung wurde nicht gelöscht, weil sich ihre Kopie im Archiv nicht entfernen ließ. Prüfe das Sicherungsziel und versuch es noch einmal.",
     "recording_not_allowed": "Die Aufzeichnungsregeln erlauben dir nicht, die Aufzeichnung dieses Gesprächs zu steuern.",
     "recording_not_found": "Diese Begrüßung hat keine Aufnahme.",
     "recording_not_ready": "Die Datei der Aufzeichnung ist noch nicht fertig.",

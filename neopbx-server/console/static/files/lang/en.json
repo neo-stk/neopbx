@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Say start, pause, resume or stop.",
     "recording_already_running": "This call is being recorded already.",
     "recording_announcing": "The recording notice is still playing; the recording starts when it ends.",
+    "recording_archive_copy_failed": "The recording was not deleted, because its copy in the archive could not be removed. Check the backup target and try again.",
     "recording_not_allowed": "The recording rules do not let you control this call's recording.",
     "recording_not_found": "This greeting has no recording.",
     "recording_not_ready": "The recording's file is not ready yet.",

@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Hãy chọn start, pause, resume hoặc stop.",
     "recording_already_running": "Cuộc gọi này đang được ghi âm rồi.",
     "recording_announcing": "Thông báo ghi âm vẫn đang phát; việc ghi âm bắt đầu khi thông báo kết thúc.",
+    "recording_archive_copy_failed": "Bản ghi âm chưa bị xóa vì không thể gỡ bản sao của nó trong kho lưu trữ. Kiểm tra đích sao lưu rồi thử lại.",
     "recording_not_allowed": "Quy tắc ghi âm không cho phép bạn điều khiển việc ghi âm cuộc gọi này.",
     "recording_not_found": "Lời chào này chưa có bản ghi.",
     "recording_not_ready": "Tệp của bản ghi âm chưa sẵn sàng.",

@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "ระบุ start, pause, resume หรือ stop",
     "recording_already_running": "สายนี้กำลังถูกบันทึกอยู่แล้ว",
     "recording_announcing": "ประกาศการบันทึกยังเล่นอยู่ การบันทึกจะเริ่มเมื่อจบ",
+    "recording_archive_copy_failed": "ไม่ได้ลบไฟล์บันทึกเสียง เพราะลบสำเนาในที่เก็บถาวรไม่ได้ ตรวจสอบปลายทางการสำรองข้อมูลแล้วลองอีกครั้ง",
     "recording_not_allowed": "กฎการบันทึกไม่อนุญาตให้คุณควบคุมการบันทึกสายนี้",
     "recording_not_found": "คำทักทายนี้ไม่มีไฟล์บันทึกเสียง",
     "recording_not_ready": "ไฟล์การบันทึกยังไม่พร้อม",

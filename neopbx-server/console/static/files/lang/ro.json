@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Indică start, pause, resume sau stop.",
     "recording_already_running": "Acest apel este deja înregistrat.",
     "recording_announcing": "Anunțul de înregistrare încă rulează; înregistrarea începe după ce se termină.",
+    "recording_archive_copy_failed": "Înregistrarea nu a fost ștearsă, pentru că nu s-a putut elimina copia ei din arhivă. Verifică destinația de backup și încearcă din nou.",
     "recording_not_allowed": "Regulile de înregistrare nu îți permit să controlezi înregistrarea acestui apel.",
     "recording_not_found": "Acest mesaj de întâmpinare nu are înregistrare.",
     "recording_not_ready": "Fișierul înregistrării nu este încă gata.",

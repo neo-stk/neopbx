@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "start, pause, resume, stop 중 하나를 지정하세요.",
     "recording_already_running": "이 통화는 이미 녹음 중입니다.",
     "recording_announcing": "녹음 안내가 아직 재생 중입니다. 끝나면 녹음이 시작됩니다.",
+    "recording_archive_copy_failed": "아카이브에 있는 사본을 제거할 수 없어 녹음이 삭제되지 않았습니다. 백업 대상을 확인하고 다시 시도하세요.",
     "recording_not_allowed": "녹음 규칙에 따라 이 통화의 녹음을 제어할 수 없습니다.",
     "recording_not_found": "이 인사말에는 녹음이 없습니다.",
     "recording_not_ready": "녹음 파일이 아직 준비되지 않았습니다.",

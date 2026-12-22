@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Geef start, pause, resume of stop op.",
     "recording_already_running": "Dit gesprek wordt al opgenomen.",
     "recording_announcing": "De opnamemelding speelt nog; de opname begint als die klaar is.",
+    "recording_archive_copy_failed": "De opname is niet verwijderd, omdat de kopie in het archief niet kon worden verwijderd. Controleer het back-updoel en probeer het opnieuw.",
     "recording_not_allowed": "De opnameregels laten je de opname van dit gesprek niet bedienen.",
     "recording_not_found": "Deze begroeting heeft geen opname.",
     "recording_not_ready": "Het bestand van de opname is nog niet klaar.",

@@ -268,14 +268,19 @@ mail has no link.
 
 - **Retention.** A recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). The hourly job deletes expired recordings, their files on
-  the server and in the archive, in batches of 200.
+  the server and in the archive, in batches of 200. One whose copy in the archive cannot be removed
+  stays, holds none of the others back and is tried again an hour later.
 - **Archive.** With an archive target (a backup target: folder, SFTP or S3) and days, the hourly
   job copies older recordings to the target's folder `recordings/`, or moves them (the file leaves
   the server, and playing fetches it back). The backup part's target interface is used through
   `target.OpenFiles`, which takes recordings' names and never touches the backups on the target.
   The archive's target cannot be deleted while the setting names it (409
   `backup_target_used_by_recordings_archive`) or while recordings moved there are kept only there
-  (409 `backup_target_holds_recordings`); copied recordings do not keep it.
+  (409 `backup_target_holds_recordings`); copied recordings do not keep it. Deleting a recording
+  removes its copy first. While that fails, because the target does not answer or refuses, nothing is
+  deleted: the entry and the file on the server stay, the answer is 502
+  `recording_archive_copy_failed`, or `failed` when several are deleted, and the server's log has the
+  reason. Only a copy on a backup target that was deleted stays there, as its other files do.
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional
   data, so a player can jump into the middle (HTTP ranges) and a changed or cut file fails. Older

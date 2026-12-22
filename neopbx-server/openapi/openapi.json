@@ -45707,7 +45707,7 @@
           "recordings"
         ],
         "summary": "Delete several recordings",
-        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
+        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -45950,7 +45950,7 @@
           "recordings"
         ],
         "summary": "Delete a recording",
-        "description": "Its file on the server and in the archive go too. Needs recording.delete in the recording's department.",
+        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 recording_archive_copy_failed. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46002,6 +46002,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }

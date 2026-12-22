@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Вкажіть start, pause, resume або stop.",
     "recording_already_running": "Цей виклик уже записується.",
     "recording_announcing": "Повідомлення про запис ще звучить; запис почнеться після нього.",
+    "recording_archive_copy_failed": "Запис не видалено, бо не вдалося прибрати його копію з архіву. Перевір ціль резервного копіювання і спробуй ще раз.",
     "recording_not_allowed": "Правила запису не дозволяють вам керувати записом цього виклику.",
     "recording_not_found": "Це привітання не має запису.",
     "recording_not_ready": "Файл запису ще не готовий.",

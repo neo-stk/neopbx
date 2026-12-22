@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "اختر start أو pause أو resume أو stop.",
     "recording_already_running": "هذه المكالمة يتم تسجيلها بالفعل.",
     "recording_announcing": "إشعار التسجيل ما زال يُشغَّل؛ يبدأ التسجيل عند انتهائه.",
+    "recording_archive_copy_failed": "لم يُحذف التسجيل لأن نسخته في الأرشيف تعذّرت إزالتها. تحقق من هدف النسخ الاحتياطي وحاول مرة أخرى.",
     "recording_not_allowed": "قواعد التسجيل لا تسمح لك بالتحكم في تسجيل هذه المكالمة.",
     "recording_not_found": "لا يوجد تسجيل لهذه التحية.",
     "recording_not_ready": "ملف التسجيل غير جاهز بعد.",

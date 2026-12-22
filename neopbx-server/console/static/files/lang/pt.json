@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Informe start, pause, resume ou stop.",
     "recording_already_running": "Esta chamada já está sendo gravada.",
     "recording_announcing": "O aviso de gravação ainda está tocando; a gravação começa quando ele terminar.",
+    "recording_archive_copy_failed": "A gravação não foi eliminada, porque não foi possível remover a cópia no arquivo. Verifica o destino de cópia de segurança e tenta de novo.",
     "recording_not_allowed": "As regras de gravação não permitem que você controle a gravação desta chamada.",
     "recording_not_found": "Esta saudação não tem gravação.",
     "recording_not_ready": "O arquivo da gravação ainda não está pronto.",

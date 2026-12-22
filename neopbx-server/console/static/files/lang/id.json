@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Sebutkan start, pause, resume, atau stop.",
     "recording_already_running": "Panggilan ini sudah direkam.",
     "recording_announcing": "Pemberitahuan rekaman masih diputar; rekaman dimulai setelah selesai.",
+    "recording_archive_copy_failed": "Rekaman tidak dihapus karena salinannya di arsip tidak bisa dihapus. Periksa target cadangan, lalu coba lagi.",
     "recording_not_allowed": "Aturan rekaman tidak mengizinkan Anda mengendalikan rekaman panggilan ini.",
     "recording_not_found": "Sapaan ini tidak punya rekaman.",
     "recording_not_ready": "Berkas rekaman belum siap.",

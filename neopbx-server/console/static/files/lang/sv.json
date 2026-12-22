@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Ange start, pause, resume eller stop.",
     "recording_already_running": "Det här samtalet spelas redan in.",
     "recording_announcing": "Inspelningsmeddelandet spelas fortfarande; inspelningen börjar när det är slut.",
+    "recording_archive_copy_failed": "Inspelningen togs inte bort, eftersom kopian i arkivet inte kunde tas bort. Kontrollera säkerhetskopieringsmålet och försök igen.",
     "recording_not_allowed": "Inspelningsreglerna låter dig inte styra inspelningen av det här samtalet.",
     "recording_not_found": "Den här hälsningen har ingen inspelning.",
     "recording_not_ready": "Inspelningens fil är inte klar än.",

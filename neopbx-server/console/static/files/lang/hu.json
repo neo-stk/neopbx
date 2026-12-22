@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Add meg: start, pause, resume vagy stop.",
     "recording_already_running": "Ezt a hívást már rögzítik.",
     "recording_announcing": "A rögzítési figyelmeztetés még szól; a rögzítés a végén indul.",
+    "recording_archive_copy_failed": "A felvétel nem lett törölve, mert az archívumban lévő másolatát nem lehetett eltávolítani. Ellenőrizd a mentési célt, és próbáld újra.",
     "recording_not_allowed": "A rögzítési szabályok nem engedik, hogy vezéreld ennek a hívásnak a rögzítését.",
     "recording_not_found": "Ennek az üdvözlésnek nincs felvétele.",
     "recording_not_ready": "A felvétel fájlja még nincs kész.",

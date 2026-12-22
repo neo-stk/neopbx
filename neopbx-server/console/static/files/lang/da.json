@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Angiv start, pause, resume eller stop.",
     "recording_already_running": "Dette opkald bliver allerede optaget.",
     "recording_announcing": "Meddelelsen om optagelse afspilles stadig; optagelsen starter, når den slutter.",
+    "recording_archive_copy_failed": "Optagelsen blev ikke slettet, fordi kopien i arkivet ikke kunne fjernes. Tjek sikkerhedskopimålet, og prøv igen.",
     "recording_not_allowed": "Optagelsesreglerne lader dig ikke styre optagelsen af dette opkald.",
     "recording_not_found": "Denne hilsen har ingen optagelse.",
     "recording_not_ready": "Optagelsens fil er ikke klar endnu.",

@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Zadejte start, pause, resume nebo stop.",
     "recording_already_running": "Tento hovor se už nahrává.",
     "recording_announcing": "Upozornění na nahrávání ještě hraje; nahrávání začne po jeho skončení.",
+    "recording_archive_copy_failed": "Nahrávka nebyla smazána, protože její kopii v archivu nešlo odstranit. Zkontroluj cíl zálohy a zkus to znovu.",
     "recording_not_allowed": "Pravidla nahrávání vám nedovolují ovládat nahrávání tohoto hovoru.",
     "recording_not_found": "Tento pozdrav nemá nahrávku.",
     "recording_not_ready": "Soubor nahrávky ještě není připraven.",

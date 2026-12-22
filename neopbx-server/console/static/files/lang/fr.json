@@ -1046,6 +1046,7 @@
     "recording_action_invalid": "Indiquez start, pause, resume ou stop.",
     "recording_already_running": "Cet appel est déjà enregistré.",
     "recording_announcing": "L'annonce d'enregistrement est encore diffusée ; l'enregistrement commence à sa fin.",
+    "recording_archive_copy_failed": "L'enregistrement n'a pas été supprimé, car sa copie dans l'archive n'a pas pu être retirée. Vérifie la cible de sauvegarde et réessaie.",
     "recording_not_allowed": "Les règles d'enregistrement ne vous permettent pas de piloter l'enregistrement de cet appel.",
     "recording_not_found": "Cet accueil n'a pas d'enregistrement.",
     "recording_not_ready": "Le fichier de l'enregistrement n'est pas encore prêt.",
