@@ -309,7 +309,7 @@ func checkTextDepartment(ctx context.Context, q store.Querier, department int64,
 			ranges = append(ranges, r.Prefix)
 		}
 	}
-	if numbering.RefusedNumber(ranges, allowed, to) {
+	if plan.Refuses(ranges, allowed, to) {
 		return ErrSMSNotAllowed
 	}
 	return nil

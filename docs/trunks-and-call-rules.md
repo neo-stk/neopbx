@@ -94,9 +94,11 @@ once it reserves numbers.
 - **Blocked numbers** (below; `?tab=blocked`): numbers and patterns that never ring or that nobody may call, for the server
   or one department. Refused ranges below are the starts of numbers no call or text reaches, in
   E.164; an `x` stands for any digit, so `+1xxx976` is the exchange 976 in every area code of North America.
+  A range with an `x` leaves out the country's toll-free numbers unless it starts with their code (`+1800`).
   **Allow a number** lets one whole number through although a refused range holds it, never the start of
   numbers; blocked numbers and barring still hold for it. Both belong to the server: only a system role
-  changes them, and every change is in the audit log.
+  changes them, and every change is in the audit log. While the server is down, no phone reaches any outside
+  number but an emergency number, an allowed one neither.
 - **Emergency calls**: at the top what an emergency call does on this server, from the engine's
   own order (the lines it tries, the number it shows; [lines.md](lines.md#emergency-calls)), with
   a warning when no line is chosen or the chosen one is off and a red notice when no line is on.
@@ -181,14 +183,16 @@ What is special in the other countries:
 - **Poland**: 984 to 987 and 991 to 999 are emergency numbers, gas, power, heating and water included.
 - **Netherlands**: the hiding code `*31*` of some landlines is not read, because `*31` is a dial code of
   NeoPBX; use `#31#`. The refused range 0900 also holds the police's number for no
-  emergency, 0900-8844, which a new Dutch server always allows.
+  emergency, 0900-8844, which a new Dutch server always allows: 2 cents a minute on top of the
+  usual price of a call.
 - **Liechtenstein**: 0 and a Swiss number without its own 0 reaches Switzerland (`044 251 66 66`), as on
   a line there. Swiss 0900, 0901 and 0906 numbers are refused on a new server like the country's own.
 - **United States**: `011` is the international prefix, and a number of ten digits goes out with or
   without the 1. 911 and 988 are also read after a 9 (`9911`). 988 takes the emergency route, because
   every call to it must be transmitted, and its number is hidden like a help line's. A new server
-  refuses 900 numbers, 976 numbers in every area code (`+1xxx976`, toll-free ones too), 411 and the area codes of the other countries of the North American plan except
-  Canada, whose calls cost an international price.
+  refuses 900 numbers, 976 numbers in every area code but the toll-free ones (`+1xxx976`), 411 and the
+  area codes of the other countries of the North American plan except Canada, whose calls cost an
+  international price.
 
 ### A site in another country
 

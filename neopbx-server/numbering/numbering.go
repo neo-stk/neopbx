@@ -416,12 +416,27 @@ func InRange(prefix, number string) bool {
 	return true
 }
 
-// RefusedNumber reports whether an E.164 number lies in one of the ranges
-// and is not one of the allowed numbers. An allowed number is that one
-// number: a longer one that starts with it stays refused.
-func RefusedNumber(ranges, allowed []string, number string) bool {
-	return !slices.Contains(allowed, number) &&
-		slices.ContainsFunc(ranges, func(r string) bool { return InRange(r, number) })
+// Refuses reports whether an E.164 number lies in one of the ranges and is
+// not one of the allowed numbers. An allowed number is that one number: a
+// longer one that starts with it stays refused. A range with an x leaves
+// out the plan's freephone numbers unless it names their code: +1xxx976
+// refuses the exchange 976 in every area code and not +1 800 976, which
+// costs the caller nothing.
+func (p *Plan) Refuses(ranges, allowed []string, number string) bool {
+	if slices.Contains(allowed, number) {
+		return false
+	}
+	free := ""
+	if p != nil {
+		for _, c := range p.Classes {
+			if c.Class == ClassFreephone && strings.HasPrefix(number, c.Prefix) {
+				free = c.Prefix
+			}
+		}
+	}
+	return slices.ContainsFunc(ranges, func(r string) bool {
+		return InRange(r, number) && (free == "" || !strings.Contains(r, "x") || strings.HasPrefix(r, free))
+	})
 }
 
 // WholeNumber reports whether s is one whole number in E.164 that can be

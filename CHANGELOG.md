@@ -18,7 +18,7 @@
   country missing from the list has no emergency numbers here (#1858).
 - A server that changes its country now also refuses that country's premium numbers, once (#1858).
 - A number can be always allowed inside a refused range (the Dutch police's 0900-8844 is from the start), and
-  a US server refuses 976 numbers in every area code (#2695).
+  a US server refuses 976 numbers in every area code but the toll-free ones (#2695).
 - Recordings uploaded into the prompt set Standard now play in every call: queues, voicemail, call flows,
   refusals and meetings, not only in an IVR menu that names the set (#2679). With several companies on
   one server the set stays with the menus that name it.

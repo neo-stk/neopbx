@@ -31,6 +31,9 @@ func TestDefaultRangesAndTheirExceptions(t *testing.T) {
 		{"US", "", "1 212 " + "976 1234", true},
 		{"US", "", "212 " + "976 1234", true},
 		{"US", "", "976 555 0100", false},
+		{"US", "", "1 800 " + "976 1234", false},
+		{"US", "", "888 " + "976 1234", false},
+		{"US", "", "1 822 " + "976 1234", true},
 	} {
 		p := plan(t, tc.country)
 		var ranges, allowed []string
@@ -43,7 +46,7 @@ func TestDefaultRangesAndTheirExceptions(t *testing.T) {
 		e, err := p.Dialled(tc.dialled, tc.area)
 		if err != nil {
 			t.Errorf("%s: Dialled(%q): %v", tc.country, tc.dialled, err)
-		} else if got := RefusedNumber(ranges, allowed, e); got != tc.refused {
+		} else if got := p.Refuses(ranges, allowed, e); got != tc.refused {
 			t.Errorf("%s: %s (%s) refused: %v", tc.country, tc.dialled, e, got)
 		}
 	}

@@ -334,7 +334,7 @@ func (r *Routing) callerBlocked(received, caller string, as numbering.Format, de
 // refused reports whether an E.164 number lies in a refused range and is
 // not always allowed.
 func (r *Routing) refused(number string) bool {
-	return numbering.RefusedNumber(r.Refused, r.AlwaysAllowed, number)
+	return r.Plan.Refuses(r.Refused, r.AlwaysAllowed, number)
 }
 
 // usable reports whether a department may use a trunk.

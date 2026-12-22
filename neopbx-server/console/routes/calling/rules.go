@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
@@ -734,7 +735,7 @@ func (h *handlers) createRange(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "refused_range.created", TargetType: "refused_range", TargetID: idText(id),
-			Details: map[string]any{"prefix": in.Prefix, "allowed": in.Allowed}})
+			Details: map[string]any{"prefix": strings.ToLower(in.Prefix), "allowed": in.Allowed}})
 	}) {
 		return
 	}
