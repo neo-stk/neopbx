@@ -3,14 +3,6 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
-## Bridges by address need pairing again to show who is free
-
-Only for a bridge to another NeoPBX server that was made with **By address** before this version, when you
-want keys that show who is free, ringing or busy over there (**Show the other side who is free, ringing or
-busy**). Update both servers, delete the bridge on both, make a new one and pair with its code. Until
-then such a bridge shows nothing; calls over it go on as before. Bridges where one server registers at the
-other need nothing.
-
 ## Calls for another company's number are refused
 
 Only with several companies on one server: a call that arrives on one company's line for a number of
@@ -26,6 +18,14 @@ Until now a server got the refused ranges of Germany at its first start and kept
 set to another country. After the update a server in Austria, Switzerland, France, Italy or Luxembourg
 gets that country's premium ranges once (Outgoing rules, **Refused ranges**). If your people call one of them,
 remove the range there; it does not come back.
+
+## Bridges by address need pairing again to show who is free
+
+Only for a bridge to another NeoPBX server that was made with **By address** before this version, when you
+want keys that show who is free, ringing or busy over there (**Show the other side who is free, ringing or
+busy**). Update both servers, delete the bridge on both, make a new one and pair with its code. Until
+then such a bridge shows nothing; calls over it go on as before. Bridges where one server registers at the
+other need nothing.
 
 ## Lines at Telekom, Placetel, fonial and Vodafone
 
