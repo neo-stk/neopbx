@@ -460,3 +460,21 @@ func TestNumberImportTakesNoHelpLineOrEmergencyNumber(t *testing.T) {
 		}
 	})
 }
+
+// Disabling an account the directory check disabled takes it from the
+// check's hands, in a bulk change as with POST /api/users/{id}/disable: the
+// check does not enable it again.
+func TestBulkDisableTakesAnAccountFromTheDirectoryCheck(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		w := newBulkWorld(t, db, false)
+		lea := w.addUser(w.owner, "lea", w.sales, "user")
+		now := store.TimeValue(time.Now())
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET identity_source = 'ldap', status = 'disabled', disabled_at = ?, directory_disabled_at = ? WHERE id = ?`, now, now, lea); err != nil {
+			t.Fatal(err)
+		}
+		w.owner.do("POST", "/api/users/bulk/update", map[string]any{"ids": []string{lea}, "enabled": false}).want(t, 200, "disable")
+		if n := w.count(`SELECT COUNT(*) FROM accounts WHERE id = ? AND status = 'disabled' AND directory_disabled_at IS NULL`, lea); n != 1 {
+			t.Error("the directory check may enable the account again")
+		}
+	})
+}

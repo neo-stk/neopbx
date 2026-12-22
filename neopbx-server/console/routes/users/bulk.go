@@ -130,7 +130,9 @@ func (h *handlers) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 			// These accounts have no system role: a write that needs the
 			// sign-in settings' proof is refused
 			var none signinproof.Proof
-			if in.Enabled != nil && *in.Enabled != (a.Status != "disabled") {
+			// Disabling one the directory check disabled takes it from the
+			// check's hands, so it runs for a disabled account too
+			if in.Enabled != nil && (!*in.Enabled || a.Status == "disabled") {
 				entry := auditlog.Entry{Action: "account.enabled", TargetType: "account", TargetID: routeutil.IDText(id), Details: map[string]any{"bulk": true}}
 				if *in.Enabled {
 					err = lifecycle.Enable(ctx, tx, none, id, h.a.Now())
