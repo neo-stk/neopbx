@@ -128,8 +128,8 @@ department, the export and, with `server.config`, the settings. Personal books a
 ## Not built yet
 
 Contact types beyond the number kinds, and a queue's or number's name in front of the caller ID
-(SYS-26). Desk phones load a remote phone book from an address set in their template
-([provisioning.md](provisioning.md)); NeoPBX's own books are not served to them.
+(SYS-26, #2663). Desk phones load a remote phone book from an address set in their template
+([provisioning.md](provisioning.md)); NeoPBX's own books are not served to them (#2664).
 
 ## Tests
 
