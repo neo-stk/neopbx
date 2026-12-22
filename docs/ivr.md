@@ -18,7 +18,7 @@ The code:
 |---|---|
 | `number`, `name`, `department_id` | The number is reserved in the number space (`calling.Reserve`, kind `ivr_menu`) |
 | `language` | The language for callers no rule and no key gave one; empty takes the department's |
-| `prompt_set_id` | The prompt set whose recordings the menu speaks with; empty takes the sound packs |
+| `prompt_set_id` | The prompt set whose recordings the menu speaks with; empty takes the default set's recordings ([prompts.md](prompts.md)), then the sound packs |
 | `greetings` | One per language (`""` for every other language): `prompt`, and `has_recording` once a recording was uploaded |
 | `options` | One per key `1`-`9`, `0`, `*`, `#`: `action`, `destination`, `language`, `prompt` |
 | `language_rules` | `caller_pattern` and `language`: callers whose number matches hear that language; the pattern reads in any form a block takes (`0043*` and `+43*` are the same) |
