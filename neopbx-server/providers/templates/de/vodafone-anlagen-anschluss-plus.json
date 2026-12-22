@@ -18,7 +18,8 @@
       "id": "registration",
       "mode": "register",
       "registrar": {
-        "host": "entr.fixed.vodafone.de"
+        "host": "entr.fixed.vodafone.de",
+        "dns": "via_proxy"
       },
       "transports": [
         {
@@ -120,7 +121,8 @@
         "Use either PAI or PPI in an outgoing INVITE.",
         "The registered Contact user can appear in the Request-URI. Read the actual DID from P-Called-Party-ID.",
         "With TCP the PBX opens a connection that Vodafone reuses for inbound calls.",
-        "After three failed registrations, or a minute without a successful one, Vodafone blocks the address for five minutes."
+        "After three failed registrations, or a minute without a successful one, Vodafone blocks the address for five minutes.",
+        "The registrar is a SIP domain without DNS records (looked up 2026-12-22). Every request goes to the SIP proxy Vodafone gives you."
       ],
       "media": {
         "codecs": [
@@ -214,7 +216,6 @@
         "/media/opus",
         "/nat",
         "/outbound_proxy/dns",
-        "/registrar/dns",
         "/transports/0/srtp",
         "/transports/1/srtp"
       ]
