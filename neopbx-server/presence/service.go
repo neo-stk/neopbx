@@ -3,6 +3,7 @@ package presence
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -61,11 +63,6 @@ const (
 	LineOnHold  = "on_hold"
 )
 
-// TypeChanged is the event the service publishes on the bus when an
-// extension's presence changes. Data: extension_id, department_id,
-// number, status, line, ringing ("true" or "false").
-const TypeChanged events.Type = "presence_changed"
-
 // Entry is the presence of one extension.
 type Entry struct {
 	ExtensionID    int64    `json:"extension_id,string"`
@@ -85,9 +82,35 @@ type Entry struct {
 	// another call.
 	Ringing       bool `json:"ringing"`
 	DevicesOnline int  `json:"devices_online"`
+	// Calls is how many calls the extension is on or that ring there.
+	Calls int `json:"-"`
 	// ChangedAt is when the line or the status last changed, or when the
 	// server started for an extension that has not changed since.
 	ChangedAt httpx.Time `json:"changed_at"`
+}
+
+// Live is the entry as the live events and the call control API show it
+// (extension.presence, docs/live-events.md).
+func (e Entry) Live() live.Presence {
+	return live.Presence{ID: strconv.FormatInt(e.ExtensionID, 10), Extension: e.Number, DepartmentID: strconv.FormatInt(e.DepartmentID, 10),
+		State: liveState(e.Line), Ringing: e.Ringing, Status: e.Status, StatusMessage: e.StatusMessage,
+		RegisteredDevices: e.DevicesOnline, Calls: e.Calls}
+}
+
+// liveState is a line in the words of the live events, which count an
+// extension's own call as on_call from its first moment.
+func liveState(line string) string {
+	switch line {
+	case LineRinging:
+		return live.PresenceRinging
+	case LineCalling, LineInCall:
+		return live.PresenceOnCall
+	case LineOnHold:
+		return live.PresenceOnHold
+	case LineIdle:
+		return live.PresenceIdle
+	}
+	return live.PresenceOffline
 }
 
 // Link is what the service needs of the link to Asterisk; *pbx.Service
@@ -106,6 +129,10 @@ type Options struct {
 	// nil means everyone is available and no device has a message lamp.
 	Statuses  Statuses
 	Mailboxes Mailboxes
+	// LoggedIn says which extension a person is logged in with at a shared
+	// phone (hot desking), "" for none: the phone then counts for that
+	// extension. SetLoggedIn sets it later.
+	LoggedIn func(ctx context.Context, deviceID string) string
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 	// Refresh is how often the service reads the store again to notice
@@ -124,13 +151,19 @@ type Service struct {
 	worldAt time.Time
 	// stale is set by Invalidate: world is kept for what may wait for the
 	// next step, but a pickup reads the store again first.
-	stale   bool
+	stale bool
+	// changes counts Invalidate, so a reading that began before a change
+	// does not pass for one after it.
+	changes int
 	calls   map[string]engine.CallSnapshot
 	last    map[int64]Entry
 	pushed  map[string]string // extension number -> what Asterisk got
 	resync  bool
-	sig     string
-	started bool
+	// unlisted is set until the states Asterisk kept from before are
+	// listed and the stale ones removed (forget). Only push uses it.
+	unlisted bool
+	sig      string
+	started  bool
 
 	kick chan struct{}
 	// grantsLoader replaces access.Load in tests.
@@ -161,6 +194,11 @@ func (s *Service) Attach(l Link) {
 	s.poke()
 }
 
+// SetLoggedIn sets Options.LoggedIn. Call it before Run.
+func (s *Service) SetLoggedIn(fn func(ctx context.Context, deviceID string) string) {
+	s.o.LoggedIn = fn
+}
+
 func (s *Service) poke() {
 	select {
 	case s.kick <- struct{}{}:
@@ -173,6 +211,7 @@ func (s *Service) poke() {
 func (s *Service) Invalidate() {
 	s.mu.Lock()
 	s.worldAt, s.stale = time.Time{}, true
+	s.changes++
 	s.mu.Unlock()
 	s.poke()
 }
@@ -198,13 +237,13 @@ func (s *Service) Publish(ev engine.LiveEvent) {
 
 // Observe takes the events of Asterisk (pbx.Options.Observe): a
 // registration changes the line, a new connection sends everything again.
-// It never blocks.
+// The calls stay: the engine ends those that are gone after a new
+// connection, and says nothing about those that go on. It never blocks.
 func (s *Service) Observe(ev asterisk.Event) {
 	switch ev.(type) {
 	case asterisk.ConnectionRestored:
 		s.mu.Lock()
 		s.resync = true
-		s.calls = map[string]engine.CallSnapshot{}
 		s.mu.Unlock()
 		s.poke()
 	case asterisk.EndpointStateChange:
@@ -291,14 +330,28 @@ func (s *Service) World(ctx context.Context) (*World, error) {
 // FreshWorld reads the store now, for a change that must be checked
 // against the current state.
 func (s *Service) FreshWorld(ctx context.Context) (*World, error) {
+	s.mu.Lock()
+	before := s.changes
+	s.mu.Unlock()
 	w, err := Load(ctx, s.o.DB)
 	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
-	s.world, s.worldAt, s.stale = w, s.o.Now(), false
+	s.keepLocked(w, before)
 	s.mu.Unlock()
 	return w, nil
+}
+
+// keepLocked keeps a reading that began when changes was before. One that
+// a change overtook never replaces a reading made after that change; without
+// one it is kept as stale, and the next question reads again.
+func (s *Service) keepLocked(w *World, before int) {
+	if s.changes == before {
+		s.world, s.worldAt, s.stale = w, s.o.Now(), false
+	} else if s.world == nil || s.stale {
+		s.world = w
+	}
 }
 
 // ErrNoExtension is returned for an extension that does not exist.
@@ -334,8 +387,8 @@ func (s *Service) port() asterisk.Port {
 }
 
 // Run follows changes until ctx ends: it works out every extension's
-// presence, publishes what changed on the bus and sets the custom state
-// and presence in Asterisk.
+// presence, publishes what changed as live events (extension.presence) and
+// sets the custom state and presence in Asterisk.
 func (s *Service) Run(ctx context.Context) error {
 	tick := time.NewTicker(s.o.Refresh)
 	defer tick.Stop()
@@ -346,7 +399,40 @@ func (s *Service) Run(ctx context.Context) error {
 		defer s.o.Bus.Unsubscribe(sub)
 		moved = sub.Ch
 	}
-	s.step(ctx)
+	// Asterisk gets the states beside this loop: after a new connection they
+	// are two requests for every extension, and the live events and the
+	// call flows' answers must not wait for those.
+	type job struct {
+		entries []Entry
+		all     bool
+	}
+	jobs, done := make(chan job, 1), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case j := <-jobs:
+				s.push(ctx, j.entries, j.all)
+			}
+		}
+	}()
+	defer func() { <-done }()
+	step := func() {
+		entries, all, ok := s.work(ctx)
+		if !ok {
+			return
+		}
+		// Only the newest entries matter, but everything asked for stays so
+		select {
+		case waiting := <-jobs:
+			all = all || waiting.all
+		default:
+		}
+		jobs <- job{entries, all}
+	}
+	step()
 	for {
 		select {
 		case <-ctx.Done():
@@ -357,13 +443,16 @@ func (s *Service) Run(ctx context.Context) error {
 		case <-tick.C:
 			s.refresh(ctx)
 		}
-		s.step(ctx)
+		step()
 	}
 }
 
 // refresh reads the store again and tells the link when the subscribe
 // scopes changed (a role or membership changed who sees whom).
 func (s *Service) refresh(ctx context.Context) {
+	s.mu.Lock()
+	before := s.changes
+	s.mu.Unlock()
 	w, err := Load(ctx, s.o.DB)
 	if err != nil {
 		logging.Logf("presence", "WARN: read the store: %v", err)
@@ -371,7 +460,7 @@ func (s *Service) refresh(ctx context.Context) {
 	}
 	sig := signature(w)
 	s.mu.Lock()
-	s.world, s.worldAt, s.stale = w, s.o.Now(), false
+	s.keepLocked(w, before)
 	changed := s.sig != "" && s.sig != sig
 	s.sig = sig
 	l := s.link
@@ -381,12 +470,20 @@ func (s *Service) refresh(ctx context.Context) {
 	}
 }
 
-// step works out the presence and sends what changed.
+// step works out the presence and sends what changed, also to Asterisk.
 func (s *Service) step(ctx context.Context) {
-	entries, err := s.Entries(ctx)
+	if entries, all, ok := s.work(ctx); ok {
+		s.push(ctx, entries, all)
+	}
+}
+
+// work works out the presence and publishes what changed. It answers what
+// push needs: the entries, and whether Asterisk gets all of them.
+func (s *Service) work(ctx context.Context) (entries []Entry, all, ok bool) {
+	w, entries, err := s.read(ctx)
 	if err != nil {
 		logging.Logf("presence", "WARN: work out presence: %v", err)
-		return
+		return nil, false, false
 	}
 	s.mu.Lock()
 	if s.sig == "" && s.world != nil {
@@ -403,31 +500,34 @@ func (s *Service) step(ctx context.Context) {
 		seen[e.ExtensionID] = true
 		old, ok := s.last[e.ExtensionID]
 		if ok && old.Line == e.Line && old.Status == e.Status && old.StatusMessage == e.StatusMessage &&
-			old.Ringing == e.Ringing && old.DevicesOnline == e.DevicesOnline && old.Number == e.Number &&
+			old.Ringing == e.Ringing && old.DevicesOnline == e.DevicesOnline && old.Calls == e.Calls && old.Number == e.Number &&
 			old.Name == e.Name && old.DepartmentID == e.DepartmentID {
 			continue
 		}
 		e.ChangedAt = now
 		s.last[e.ExtensionID] = e
-		if ok || !first {
+		// A new name alone is no live event
+		if (ok || !first) && old.Live() != e.Live() {
 			changed = append(changed, e)
 		}
 	}
-	for id := range s.last {
-		if !seen[id] {
-			delete(s.last, id)
+	for id, e := range s.last {
+		if seen[id] {
+			continue
+		}
+		// Deleted or switched off: whoever saw it sees it go offline
+		delete(s.last, id)
+		gone := Entry{ExtensionID: id, Number: e.Number, DepartmentID: e.DepartmentID, Status: StatusAvailable, Line: LineOffline}
+		if e.Live() != gone.Live() {
+			changed = append(changed, gone)
 		}
 	}
 	s.mu.Unlock()
-	if s.o.Bus != nil {
-		for _, e := range changed {
-			s.o.Bus.Publish(events.Event{Type: TypeChanged, Data: map[string]string{
-				"extension_id": strconv.FormatInt(e.ExtensionID, 10), "department_id": strconv.FormatInt(e.DepartmentID, 10),
-				"number": e.Number, "status": e.Status, "line": e.Line, "ringing": strconv.FormatBool(e.Ringing),
-			}})
-		}
+	sight := w.Sight()
+	for _, e := range changed {
+		live.PublishPresence(s.o.Bus, e.Live(), sight.Audience(e.ExtensionID, e.DepartmentID))
 	}
-	s.push(ctx, entries, resync)
+	return entries, resync, true
 }
 
 // push sets each extension's custom state and presence in Asterisk where
@@ -458,12 +558,81 @@ func (s *Service) push(ctx context.Context, entries []Entry, all bool) {
 		s.pushed[e.Number] = want
 		s.mu.Unlock()
 	}
+	if all {
+		s.unlisted = true
+	}
+	if err := s.forget(ctx, port, entries); err != nil {
+		logging.Logf("presence", "WARN: remove the states of extensions that are gone from Asterisk: %v", err)
+	}
 	if failed {
 		// Asterisk was not there: send everything once it is back.
 		s.mu.Lock()
 		s.resync = true
 		s.mu.Unlock()
 	}
+}
+
+// forget removes from Asterisk the custom state and presence of numbers no
+// enabled extension has: those this service set, and after a new connection
+// also those Asterisk kept from before (an extension deleted or renumbered
+// while the server was down). Asterisk's database keeps them otherwise
+// (#298). The lamps of parking slots stay. What fails is tried again with the next step.
+func (s *Service) forget(ctx context.Context, port asterisk.Port, entries []Entry) error {
+	lister, ok := port.(asterisk.StateLister)
+	if !ok {
+		return nil
+	}
+	has := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		has[e.Number] = true
+	}
+	gone := map[string]bool{}
+	s.mu.Lock()
+	for number := range s.pushed {
+		if !has[number] {
+			gone[number] = true
+		}
+	}
+	s.mu.Unlock()
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if s.unlisted {
+		names, err := lister.DeviceStates(cctx)
+		if err != nil {
+			return err
+		}
+		// A parking slot's lamp has the same name (engine.ParkLamp). The
+		// slots are read after the list, so a new one's lamp stays too.
+		slots := map[string]bool{}
+		if err := eachRow(cctx, s.o.DB, `SELECT number FROM park_slots`, func(r scanner) error {
+			var number string
+			err := r.Scan(&number)
+			slots[number] = true
+			return err
+		}); err != nil {
+			return err
+		}
+		for _, name := range names {
+			number, ok := strings.CutPrefix(name, astconf.CustomStatePrefix)
+			if ok && !has[number] && !slots[number] && number != "" && strings.Trim(number, "0123456789") == "" {
+				gone[number] = true
+			}
+		}
+	}
+	for number := range gone {
+		// The presence first: the device state is what a later list finds
+		if err := lister.DeletePresence(cctx, number); err != nil {
+			return err
+		}
+		if err := port.DeleteDeviceState(cctx, astconf.CustomStateName(number)); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			return err
+		}
+		s.mu.Lock()
+		delete(s.pushed, number)
+		s.mu.Unlock()
+	}
+	s.unlisted = false
+	return nil
 }
 
 // PushStatus sets an extension's custom state and presence in Asterisk
@@ -503,14 +672,21 @@ func asteriskState(e Entry) (asterisk.DeviceState, asterisk.Presence) {
 
 // Entries works out the presence of every enabled extension, by number.
 func (s *Service) Entries(ctx context.Context) ([]Entry, error) {
+	_, out, err := s.read(ctx)
+	return out, err
+}
+
+// read is Entries with the world they come from, so that who sees an entry
+// is decided on the departments the entry has.
+func (s *Service) read(ctx context.Context) (*World, []Entry, error) {
 	w, err := s.World(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var statuses map[int64]Status
 	if s.o.Statuses != nil {
 		if statuses, err = s.o.Statuses.Statuses(ctx); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	s.mu.Lock()
@@ -529,18 +705,72 @@ func (s *Service) Entries(ctx context.Context) ([]Entry, error) {
 	if l != nil {
 		online = l.OnlineDevices()
 	}
-	out := entries(w, statuses, calls, online, changedAt)
+	out := entries(w, statuses, calls, s.extensionsOf(ctx, w, online), changedAt)
 	for i := range out {
 		if out[i].ChangedAt.IsZero() {
 			out[i].ChangedAt = httpx.Time{Time: s.since}
 		}
 	}
+	return w, out, nil
+}
+
+// LiveSeenBy returns every extension an account with these grants may see
+// and its own extension ("" for none), by number, as the live events show
+// them: exactly those whose extension.presence its open socket gets.
+func (s *Service) LiveSeenBy(ctx context.Context, g *access.Grants, own string) ([]live.Presence, error) {
+	w, all, err := s.read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := w.SeenBy(g)
+	out := []live.Presence{}
+	for _, e := range all {
+		if p := e.Live(); seen.Contains(e.DepartmentID) || (own != "" && p.ID == own) {
+			out = append(out, p)
+		}
+	}
 	return out, nil
 }
 
-// entries is Entries on what was read.
-func entries(w *World, statuses map[int64]Status, calls []engine.CallSnapshot, online map[string]bool, changedAt map[int64]httpx.Time) []Entry {
-	type line struct{ ringing, calling, talking, held int }
+// LiveState is what an extension does, in the words of the live events, as
+// the service last worked it out. It reads nothing, so the call engine may
+// ask it.
+func (s *Service) LiveState(extensionID string) string {
+	id, err := strconv.ParseInt(extensionID, 10, 64)
+	if err != nil {
+		return live.PresenceOffline
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return liveState(s.last[id].Line)
+}
+
+// extensionsOf counts the registered devices of each extension. online
+// holds their endpoint names. A shared phone counts for the person logged
+// in at it, as in the call engine.
+func (s *Service) extensionsOf(ctx context.Context, w *World, online map[string]bool) map[int64]int {
+	out := map[int64]int{}
+	for id, d := range w.Devices {
+		dev := strconv.FormatInt(id, 10)
+		if !d.Enabled || !online[astconf.DeviceEndpoint(dev)] {
+			continue
+		}
+		ext := d.ExtensionID
+		if s.o.LoggedIn != nil {
+			if n, err := strconv.ParseInt(s.o.LoggedIn(ctx, dev), 10, 64); err == nil {
+				ext = n
+			}
+		}
+		out[ext]++
+	}
+	return out
+}
+
+// entries is Entries on what was read. registered counts the registered
+// devices of each extension. Who is on a call and whom it rings for is the
+// engine's word (engine.CallSnapshot.OnCall, RingingForIDs; decision P144).
+func entries(w *World, statuses map[int64]Status, calls []engine.CallSnapshot, registered map[int64]int, changedAt map[int64]httpx.Time) []Entry {
+	type line struct{ calls, ringing, calling, talking, held int }
 	lines := map[int64]*line{}
 	get := func(id int64) *line {
 		if lines[id] == nil {
@@ -574,34 +804,32 @@ func entries(w *World, statuses map[int64]Status, calls []engine.CallSnapshot, o
 				held[x] = true
 			}
 		}
-		for _, d := range c.Ringing {
-			if x, ok := devExt(d); ok {
-				get(x).ringing++
-			}
-		}
-		parties := []string{c.From.ExtensionID}
-		if c.AnsweredBy != nil {
-			parties = append(parties, c.AnsweredBy.ExtensionID)
-		}
-		for i, p := range parties {
+		on := c.OnCall()
+		for _, p := range on {
 			x, ok := extID(p)
 			if !ok {
 				continue
 			}
+			get(x).calls++
 			switch {
 			case held[x]:
 				get(x).held++
 			case c.State == engine.CallTalking:
 				get(x).talking++
-			case i == 0 && (c.State == engine.CallRinging || c.State == engine.CallRouting):
+			default:
 				get(x).calling++
 			}
 		}
-	}
-	devicesOnline := map[int64]int{}
-	for id, d := range w.Devices {
-		if d.Enabled && online[astconf.DeviceEndpoint(strconv.FormatInt(id, 10))] {
-			devicesOnline[d.ExtensionID]++
+		var rings []string
+		for _, p := range c.RingingForIDs {
+			// Each extension once, however many of its devices ring
+			if x, ok := extID(p); ok && !slices.Contains(rings, p) {
+				rings = append(rings, p)
+				get(x).ringing++
+				if !slices.Contains(on, p) {
+					get(x).calls++
+				}
+			}
 		}
 	}
 	out := make([]Entry, 0, len(w.Extensions))
@@ -611,12 +839,12 @@ func entries(w *World, statuses map[int64]Status, calls []engine.CallSnapshot, o
 		}
 		e := Entry{ExtensionID: id, Number: x.Number, Name: x.Name, DepartmentID: x.DepartmentID,
 			DepartmentName: w.DepartmentNames[x.DepartmentID], Numbers: []Number{},
-			Status: StatusAvailable, DevicesOnline: devicesOnline[id], Line: LineIdle, ChangedAt: changedAt[id]}
+			Status: StatusAvailable, DevicesOnline: registered[id], Line: LineIdle, ChangedAt: changedAt[id]}
 		if st, ok := statuses[id]; ok && st.State != "" {
 			e.Status, e.StatusMessage = st.State, st.Message
 		}
 		if l := lines[id]; l != nil {
-			e.Ringing = l.ringing > 0
+			e.Ringing, e.Calls = l.ringing > 0, l.calls
 			switch {
 			case l.talking > 0:
 				e.Line = LineInCall
@@ -647,11 +875,7 @@ type Filter struct {
 // List returns the entries an account with these grants may see, by
 // number, and their total.
 func (s *Service) List(ctx context.Context, g *access.Grants, f Filter, limit, offset int) ([]Entry, int, error) {
-	all, err := s.Entries(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	w, err := s.World(ctx)
+	w, all, err := s.read(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -684,11 +908,7 @@ func (s *Service) List(ctx context.Context, g *access.Grants, f Filter, limit, o
 // list, the switchboard and the supervisor's board show none of them, and
 // working them out reads the phonebooks for every entry.
 func (s *Service) Visible(ctx context.Context, g *access.Grants) ([]Entry, error) {
-	all, err := s.Entries(ctx)
-	if err != nil {
-		return nil, err
-	}
-	w, err := s.World(ctx)
+	w, all, err := s.read(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -705,11 +925,7 @@ func (s *Service) Visible(ctx context.Context, g *access.Grants) ([]Entry, error
 
 // Get returns one extension's entry when the grants may see it.
 func (s *Service) Get(ctx context.Context, g *access.Grants, extensionID int64) (Entry, bool, error) {
-	all, err := s.Entries(ctx)
-	if err != nil {
-		return Entry{}, false, err
-	}
-	w, err := s.World(ctx)
+	w, all, err := s.read(ctx)
 	if err != nil {
 		return Entry{}, false, err
 	}

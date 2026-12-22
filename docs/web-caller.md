@@ -618,7 +618,7 @@ to the console. A person without an extension gets the softphone's sentence
 `lib/webcaller/caller.svelte.ts` holds one softphone for the tab, the person's profile
 (`GET /api/webcaller/me`), the names of the numbers calls show (`GET /api/phonebook/lookup`), the
 colleagues with their presence (`GET /api/presence`, again every 15 seconds and after each
-`extension.presence` or `presence_changed` event of the console's socket) and the favourites.
+`extension.presence` event of the console's socket) and the favourites.
 `lib/caller/ui.svelte.ts` holds what the screens share: the typed number, the open sheet, the short
 notice, what the side column shows, a transfer that asks first, recordings and since when a call
 is on hold or reconnecting.

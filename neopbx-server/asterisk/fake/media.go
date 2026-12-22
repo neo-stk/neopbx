@@ -2,6 +2,8 @@ package fake
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -238,6 +240,30 @@ func (f *Fake) SetPresence(ctx context.Context, name string, p asterisk.Presence
 }
 
 var _ asterisk.PresenceSetter = (*Fake)(nil)
+
+// DeviceStates lists the device states.
+func (f *Fake) DeviceStates(ctx context.Context) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.checkLocked(ctx, "list device states"); err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(f.devices)), nil
+}
+
+// DeletePresence removes a custom presence.
+func (f *Fake) DeletePresence(ctx context.Context, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.checkLocked(ctx, "delete presence"); err != nil {
+		return err
+	}
+	f.recordLocked("presence-delete %s", name)
+	delete(f.presence, name)
+	return nil
+}
+
+var _ asterisk.StateLister = (*Fake)(nil)
 
 // SetMailbox sets a mailbox's message counts.
 func (f *Fake) SetMailbox(ctx context.Context, name string, state asterisk.MailboxState) error {

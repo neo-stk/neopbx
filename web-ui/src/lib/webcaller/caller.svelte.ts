@@ -156,7 +156,7 @@ class Caller {
 		this.stops.push(poll(() => this.ownCalls?.refresh() ?? Promise.resolve(), { every: 30_000 }));
 		this.stops.push(
 			onConsoleEvents((ev) => {
-				if (ev.type === 'extension.presence' || ev.type === 'presence_changed' || ev.type === 'resync') {
+				if (ev.type === 'extension.presence' || ev.type === 'resync') {
 					void this.loadColleagues();
 				}
 				if (ev.type === 'call.move') this.ownCalls?.event(ev);

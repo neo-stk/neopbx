@@ -76,7 +76,7 @@ export const REACH: Readonly<Record<Reach, { key: string; tone: Tone }>> = {
 export function personState(p: Person): { key: string; tone: Tone } {
 	if (p.reach === 'reachable' || p.reach === 'unknown') {
 		const line = p.presence?.line ?? '';
-		if (line === 'on_call' || line === 'calling' || line === 'on_hold')
+		if (['on_call', 'in_call', 'calling', 'on_hold'].includes(line))
 			return { key: 'people.state_on_call', tone: 'neutral' };
 		if (line === 'ringing') return { key: 'people.state_ringing', tone: 'neutral' };
 		const status = p.presence?.status ?? '';
