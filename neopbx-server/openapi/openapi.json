@@ -47480,6 +47480,10 @@
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
                   },
+                  "share_presence": {
+                    "type": "boolean",
+                    "description": "true shows the other side whether the extensions it reaches are free, ringing or busy; false when left out of a new bridge."
+                  },
                   "department_id": {
                     "type": "string",
                     "description": "A department's id, or empty for every department."
@@ -47615,6 +47619,10 @@
                   "outside_calls": {
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
+                  "share_presence": {
+                    "type": "boolean",
+                    "description": "true shows the other side whether the extensions it reaches are free, ringing or busy; false when left out of a new bridge."
                   },
                   "department_id": {
                     "type": "string",
@@ -47854,6 +47862,10 @@
                   "outside_calls": {
                     "type": "boolean",
                     "description": "true lets the other side place outside calls over this server's lines; false when left out of a new bridge."
+                  },
+                  "share_presence": {
+                    "type": "boolean",
+                    "description": "true shows the other side whether the extensions it reaches are free, ringing or busy; false when left out of a new bridge."
                   },
                   "department_id": {
                     "type": "string",
@@ -76398,6 +76410,7 @@
             "type": "string",
             "enum": [
               "blf",
+              "bridge",
               "speed_dial",
               "line",
               "intercom",
@@ -87193,6 +87206,7 @@
           "inbound",
           "outbound",
           "outside_calls",
+          "share_presence",
           "created_at",
           "updated_at"
         ],
@@ -87300,6 +87314,10 @@
             "type": "boolean",
             "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
           },
+          "share_presence": {
+            "type": "boolean",
+            "description": "Whether the other side sees if an extension it reaches is free, ringing or busy, and nothing else about it."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -87354,6 +87372,7 @@
           "inbound",
           "outbound",
           "outside_calls",
+          "share_presence",
           "created_at",
           "updated_at",
           "pairing_code"
@@ -87461,6 +87480,10 @@
           "outside_calls": {
             "type": "boolean",
             "description": "Whether the other side may place outside calls over this server's lines, by this server's outbound rules, blocks and limits. Emergency numbers and help lines never come in over a bridge."
+          },
+          "share_presence": {
+            "type": "boolean",
+            "description": "Whether the other side sees if an extension it reaches is free, ringing or busy, and nothing else about it."
           },
           "created_at": {
             "type": "string",

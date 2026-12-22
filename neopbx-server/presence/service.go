@@ -84,6 +84,8 @@ type Entry struct {
 	DevicesOnline int  `json:"devices_online"`
 	// Calls is how many calls the extension is on or that ring there.
 	Calls int `json:"-"`
+	// Hidden is set for an extension hidden in the phonebook.
+	Hidden bool `json:"-"`
 	// ChangedAt is when the line or the status last changed, or when the
 	// server started for an extension that has not changed since.
 	ChangedAt httpx.Time `json:"changed_at"`
@@ -164,6 +166,8 @@ type Service struct {
 	unlisted bool
 	sig      string
 	started  bool
+	// onEntries gets every extension's presence after each step.
+	onEntries func([]Entry)
 
 	kick chan struct{}
 	// grantsLoader replaces access.Load in tests.
@@ -198,6 +202,11 @@ func (s *Service) Attach(l Link) {
 func (s *Service) SetLoggedIn(fn func(ctx context.Context, deviceID string) string) {
 	s.o.LoggedIn = fn
 }
+
+// OnEntries has fn called with the presence of every extension whenever
+// it is worked out: the bridges share it from there. Set it before Run; fn
+// must not block or change the entries.
+func (s *Service) OnEntries(fn func([]Entry)) { s.onEntries = fn }
 
 func (s *Service) poke() {
 	select {
@@ -527,6 +536,9 @@ func (s *Service) work(ctx context.Context) (entries []Entry, all, ok bool) {
 	for _, e := range changed {
 		live.PublishPresence(s.o.Bus, e.Live(), sight.Audience(e.ExtensionID, e.DepartmentID))
 	}
+	if s.onEntries != nil {
+		s.onEntries(entries)
+	}
 	return entries, resync, true
 }
 
@@ -837,7 +849,7 @@ func entries(w *World, statuses map[int64]Status, calls []engine.CallSnapshot, r
 		if !x.Enabled {
 			continue
 		}
-		e := Entry{ExtensionID: id, Number: x.Number, Name: x.Name, DepartmentID: x.DepartmentID,
+		e := Entry{ExtensionID: id, Number: x.Number, Name: x.Name, DepartmentID: x.DepartmentID, Hidden: x.Hidden,
 			DepartmentName: w.DepartmentNames[x.DepartmentID], Numbers: []Number{},
 			Status: StatusAvailable, DevicesOnline: registered[id], Line: LineIdle, ChangedAt: changedAt[id]}
 		if st, ok := statuses[id]; ok && st.State != "" {

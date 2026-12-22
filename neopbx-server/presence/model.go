@@ -81,6 +81,10 @@ const (
 	// KeyQueueLogin logs the agent in and out of the queue Value, or of
 	// every queue when Value is empty.
 	KeyQueueLogin KeyKind = "queue_login"
+	// KeyBridge shows the state of an extension of another server and calls
+	// it: Value is the number as dialled here, with the bridge's prefix
+	// (#445).
+	KeyBridge KeyKind = "bridge"
 	// KeyStatus sets the person's status to Value.
 	KeyStatus KeyKind = "status"
 	// KeyVoicemail dials the voicemail.
@@ -93,7 +97,7 @@ const (
 )
 
 // KeyKinds lists the kinds in the order the console offers them.
-var KeyKinds = []KeyKind{KeyBLF, KeySpeedDial, KeyLine, KeyIntercom, KeyPark, KeyQueueLogin, KeyStatus, KeyVoicemail, KeyDTMF, KeyNone}
+var KeyKinds = []KeyKind{KeyBLF, KeyBridge, KeySpeedDial, KeyLine, KeyIntercom, KeyPark, KeyQueueLogin, KeyStatus, KeyVoicemail, KeyDTMF, KeyNone}
 
 // PickupCode starts a pickup: followed by an extension's number it picks
 // up the call ringing there, alone it picks up the call that rang longest

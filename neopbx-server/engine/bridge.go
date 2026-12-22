@@ -406,6 +406,12 @@ func (t Trunk) reaches(kind DestinationKind, number, dept string) bool {
 	return len(t.Departments) == 0 || inDept
 }
 
+// ReachesExtension reports whether calls over the bridge t reach the
+// extension with the number in the department.
+func (t Trunk) ReachesExtension(number, dept string) bool {
+	return t.Bridge != nil && t.reaches(DestinationExtension, number, dept)
+}
+
 // BridgeReaches reports whether the call may reach the extension with the
 // number in the department by dialling it on its way, as in a menu's
 // direct dialling (#2529): a call that came in over a bridge reaches only

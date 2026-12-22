@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- A phone's key shows whether an extension of a bridged server is free, ringing or busy (key kind
+  `bridge`). The other server allows it per bridge (`share_presence`, off by default) and sends nothing
+  else about the extension (#445).
 - Announcements of your own: upload one on Incoming calls, **Announcements**, give it a name
   and pick it by that name in queues, menus, call flows and for a holiday. A recording per language;
   `/api/announcements` and `neopbx announcements` do the same (#2331).
