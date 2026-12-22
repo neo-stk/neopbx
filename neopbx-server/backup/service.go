@@ -262,12 +262,18 @@ func (s *Service) finish(ctx context.Context, op *Operation, err error) {
 		op.State = "succeeded"
 	}
 	done := *op
+	s.mu.Unlock()
+	// Saved before Status says it is over: whoever stops the server then
+	// finds the operation again at the next start
+	if raw, mErr := json.Marshal(done); mErr == nil {
+		if sErr := s.env.Store.SetConfig(ctx, keyLastOperation, string(raw)); sErr != nil {
+			log.Printf("WARN: backup: save the last operation: %v", sErr)
+		}
+	}
+	s.mu.Lock()
 	s.running = nil
 	s.last = &done
 	s.mu.Unlock()
-	if raw, mErr := json.Marshal(done); mErr == nil {
-		_ = s.env.Store.SetConfig(ctx, keyLastOperation, string(raw))
-	}
 	details := map[string]any{"backup_id": done.BackupID, "trigger": done.Trigger}
 	if err != nil {
 		details["error"] = done.ErrorCode
