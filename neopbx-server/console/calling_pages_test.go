@@ -39,7 +39,7 @@ func TestANewTrunkNamesEveryNumberItCannotHave(t *testing.T) {
 			!strings.Contains(string(a.raw), "+493023125105 - +493023125109, +493023125120 - +493023125122, +493023125200.") {
 			t.Errorf("overlapping blocks: %d %s", a.status, a.raw)
 		}
-		if a := add("Third", append(block(0, 1000), "+493023126000")); a.status != 400 || a.code() != "too_many_dids" || !strings.Contains(string(a.raw), "1000") {
+		if a := add("Third", append(block(0, 1000), block(0, 1)...)); a.status != 400 || a.code() != "too_many_dids" || !strings.Contains(string(a.raw), "1000") {
 			t.Errorf("1001 numbers: %d %s", a.status, a.raw)
 		}
 		if n := len(owner.do("GET", "/api/trunks", nil).want(t, 200, "trunks").items()); n != 1 {
