@@ -120,7 +120,9 @@ export const TrunkInputs = v.object({
 	auth_login: v.string(),
 	domain: v.string(),
 	host: v.string(),
-	proxy: v.string()
+	proxy: v.string(),
+	/** What an easybell line saved by 1.0.0 registers as (#105); the server ignores it in a request */
+	registration_user: v.optional(v.string())
 });
 export type TrunkInputs = v.InferOutput<typeof TrunkInputs>;
 
