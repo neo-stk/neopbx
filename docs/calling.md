@@ -873,9 +873,13 @@ rules and the calling settings ([trunks-and-call-rules.md](trunks-and-call-rules
 presence are in [presence.md](presence.md); music on hold, the codec, SRTP, TLS, DTMF and NAT
 settings are in [media.md](media.md), bridges between servers in [bridges.md](bridges.md); the
 real-network test is in [real-network-test.md](real-network-test.md); provisioning; the web
-caller's routes on the short-lived credentials (#257); a second registrar and an alternative proxy
-for a trunk (#213); RFC 6140 bulk registration (Telekom's `bulk-registration` variant, which
-Asterisk cannot send).
+caller's routes on the short-lived credentials (#257).
+
+A trunk that signs in for its whole block of numbers (RFC 6140, #211; Telekom's `bulk-registration`
+variant, `bulk_registration` on a generic trunk) sends one REGISTER whose Contact has no user and
+the `bnc` parameter. The provider then puts the number called into the Request-URI, which the engine
+reads like any other. It needs NeoPBX's Asterisk from level 2 ([asterisk-build.md](asterisk-build.md));
+on an older one the trunk signs in for its one number, with a warning in the log.
 
 ## Tests
 

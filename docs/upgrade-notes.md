@@ -3,6 +3,18 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Lines at Telekom, Placetel, fonial and Vodafone
+
+- A Telekom DeutschlandLAN line with **All numbers in one registration** now signs in that way (RFC
+  6140) once Asterisk is updated with the server. Until now it signed in for its one number. Make a
+  call in both directions after the update. If one fails, choose **One registration for the
+  registration number**.
+- A Placetel line now sends your number in P-Preferred-Identity, which is what Placetel shows. Until
+  now it sent P-Asserted-Identity.
+- A fonial line now sends your number and the number you dial as +49..., reads the called number from
+  To, and offers G.722 and fax with T.38.
+- A Vodafone Anlagen-Anschluss Plus line now names Vodafone's domain in From.
+
 ## The dial code *88 takes your own call from another device
 
 `*88` brings the call a person has on another of their devices to the phone that dials it. If one of

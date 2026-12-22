@@ -40,9 +40,10 @@ live events; [lines.md](lines.md) says what each state means.
    encrypted sign-in only, or not encrypted, the recommended one marked), and only the fields that
    variant names, labelled in the provider's own words (`providers.fields.*`). An account with one
    login per number takes its numbers one per row and adds a line per number
-   ([provider-templates.md](provider-templates.md#accounts-with-one-login-per-number)). The
+   ([provider-templates.md](provider-templates.md#accounts-with-one-login-per-number)); one with one
+   login per block takes each block's first and last number and adds a line per block. The
    template's notes show as hints in the language of the provider's documentation. For a generic
-   trunk: every field, by registration or by address, with caller ID mode, number format, DTMF
+   trunk: every field, by registration (also for a whole block of numbers at once) or by address, with caller ID mode, number format, DTMF
    mode and codecs.
 
 Phone numbers go in one per line in any written form; the sheet turns them into E.164, names what

@@ -616,7 +616,7 @@
 						<Button onclick={() => void addRow()}
 							>{t(perBlock ? 'trunks.add_block' : 'trunks.add_number')}</Button
 						>
-						<p class="note out">{t(perBlock ? 'trunks.per_block_out' : 'trunks.per_number_out')}</p>
+						<p class="note out">{t('trunks.per_number_out')}</p>
 					</FormSection>
 				{/if}
 				{#if notes.length}

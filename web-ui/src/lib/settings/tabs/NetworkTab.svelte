@@ -234,6 +234,7 @@
 						<Select
 							id={f.id}
 							describedby={f.describedby}
+							width="host"
 							options={[
 								{ value: 'off', label: t('settings.network.ipv6_off') },
 								{ value: 'auto', label: t('settings.network.ipv6_auto') },

@@ -320,6 +320,61 @@ test.describe('Providers', () => {
 		}
 	});
 
+	test('sets up an account with one login per block as one line per block', async ({ page, baseURL }) => {
+		const base = 'One per block e2e';
+		const names = [`${base} +493023125630`, `${base} +493023125640`];
+		const api = await ownerApi(baseURL!);
+		for (const n of names) await removeTrunk(api, n);
+		try {
+			await open(page, '/admin/lines', LIST);
+			await page.getByRole('button', { name: 'Add provider' }).click();
+			const sheet = dialog(page, 'Add provider');
+			await pickProvider(page, 'plusnet extended', /IPfonie Extended$/);
+			await expect(sheet.getByText('Each block of numbers signs in with its own login')).toBeVisible();
+			await sheet.getByLabel('Name', { exact: true }).fill(base);
+			// One password for the account, one login per block
+			await sheet.getByLabel('SIP password').fill('e2e-not-a-login');
+			const first = sheet.getByRole('group', { name: 'Block 1' });
+			await first.getByLabel('First number').fill('+49 30 23125 630');
+			await first.getByLabel('Last number').fill('+49 30 23125 639');
+			await first.getByLabel('SIP user name').fill('0302312563');
+			await sheet.getByRole('button', { name: 'Add another block' }).click();
+			const second = sheet.getByRole('group', { name: 'Block 2' });
+			await expect(second.getByLabel('First number')).toBeFocused();
+			// A block that ends before it starts is named before anything is sent
+			await second.getByLabel('First number').fill('+49 30 23125 640');
+			await second.getByLabel('Last number').fill('+49 30 23125 631');
+			await second.getByLabel('SIP user name').fill('0302312564');
+			await sheet.getByRole('button', { name: 'Add provider' }).click();
+			await expect(second.getByText('The first number must not be above the last.')).toBeVisible();
+			await expectNoAxeViolations(page);
+
+			await second.getByLabel('Last number').fill('+49 30 23125 649');
+			const sent: Record<string, unknown>[] = [];
+			page.on('request', (r) => {
+				if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/trunks') sent.push(bodyOf(r));
+			});
+			await sheet.getByRole('button', { name: 'Add provider' }).click();
+			await expect(toast(page, '2 lines added.')).toBeVisible();
+			const ten = (from: number) => Array.from({ length: 10 }, (_, i) => `+493023125${from + i}`);
+			expect(sent).toEqual(
+				[630, 640].map((from, i) => ({
+					name: names[i],
+					template_id: 'plusnet-ipfonie-extended',
+					variant: 'ipfonie-domain',
+					transport: 'udp',
+					inputs: { login: `03023125${from / 10}` },
+					password: 'e2e-not-a-login',
+					numbers: ten(from),
+					main_number: `+493023125${from}`
+				}))
+			);
+			for (const n of names) await expect(row(page, n.replace('+', '\\+'))).toBeVisible();
+		} finally {
+			for (const n of names) await removeTrunk(api, n);
+		}
+	});
+
 	test('adds a line by hand and refuses a port that is none', async ({ page, baseURL }) => {
 		const name = 'Generic e2e';
 		const api = await ownerApi(baseURL!);

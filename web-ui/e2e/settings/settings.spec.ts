@@ -100,7 +100,10 @@ test.describe('Network', () => {
 		await keepSettings(
 			baseURL!,
 			'/api/settings/network',
-			(n: { rtp_port_end: number }) => ({ rtp_port_end: n.rtp_port_end }),
+			(n: { rtp_port_end: number; sip_ipv6: string }) => ({
+				rtp_port_end: n.rtp_port_end,
+				sip_ipv6: n.sip_ipv6
+			}),
 			async () => {
 				await openTab(page, 'network');
 				await expect(page.getByText('This server runs without Asterisk.')).toBeVisible();
@@ -129,13 +132,18 @@ test.describe('Network', () => {
 				await page.getByRole('textbox', { name: 'Network 3' }).fill('office');
 				await expect(page.getByText('Use a network like 192.168.1.0/24.')).toBeVisible();
 				await page.getByRole('button', { name: 'Remove: Network 3' }).click();
+				const ipv6 = page.getByLabel('SIP and audio over IPv6');
+				await expect(ipv6).toHaveValue('off');
+				await ipv6.selectOption('On when the server has a public IPv6 address');
 				const sent = page.waitForRequest(
 					(r) => r.method() === 'PATCH' && r.url().endsWith('/api/settings/network')
 				);
 				await saveChanges(page);
-				expect((await sent).postDataJSON()).toEqual({ rtp_port_end: 11999 });
+				expect((await sent).postDataJSON()).toEqual({ rtp_port_end: 11999, sip_ipv6: 'auto' });
 				await page.reload();
 				await expect(page.getByLabel('Last port')).toHaveValue('11999');
+				await openMore(page, 'More network settings');
+				await expect(ipv6).toHaveValue('auto');
 			}
 		);
 	});
