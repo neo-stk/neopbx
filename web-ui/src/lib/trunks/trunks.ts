@@ -198,18 +198,34 @@ export interface TemplateValues {
 	numbers: string;
 }
 
-/** One number of an account where every number signs in by itself, with what the provider gave for it */
+/**
+ * One number of an account where every number signs in by itself, or one
+ * block of numbers where every block does, with what the provider gave for it
+ */
 export interface NumberLogin {
+	/** The number, or the first of the block */
 	number: string;
+	/** The last number of the block; '' without blocks */
+	last: string;
 	login: string;
 	password: string;
 }
 
+/** The numbers of a block from its first to its last, or [] when they are none (rangeSize) */
+export function blockNumbers(first: string, last: string): string[] {
+	const { count } = rangeSize(first, last);
+	const start = toE164(first);
+	if (!count || !start) return [];
+	const from = BigInt(start.slice(1));
+	return Array.from({ length: count }, (_, i) => `+${from + BigInt(i)}`);
+}
+
 /**
  * The bodies of POST /api/trunks for an account with one login per number
- * (variant.login_per_number): one line per number, named after it, with
- * that number's own login and password where the template asks for them
- * per number (field.per_number), and the values for all numbers otherwise.
+ * (variant.login_per_number) or per block (variant.login_per_block): one
+ * line per number or block, named after its (first) number, with its own
+ * login and password where the template asks for them per number
+ * (field.per_number), and the values for the whole account otherwise.
  */
 export function perNumberBodies(
 	provider: Provider,
@@ -221,12 +237,14 @@ export function perNumberBodies(
 	return rows.flatMap((row) => {
 		const number = toE164(row.number);
 		if (!number) return [];
+		const numbers = variant.login_per_block ? blockNumbers(row.number, row.last) : [number];
+		if (!numbers.length) return [];
 		const body = templateBody(provider, variant, {
 			...v,
 			name: `${v.name.trim()} ${number}`,
 			login: perNumber.has('login') ? row.login : v.login,
 			password: perNumber.has('password') ? row.password : v.password,
-			numbers: number
+			numbers: numbers.join('\n')
 		});
 		return [body];
 	});
@@ -272,6 +290,7 @@ export interface GenericValues {
 	dtmf_mode: string;
 	srtp: boolean;
 	t38: boolean;
+	bulk_registration: boolean;
 	numbers: string;
 }
 
@@ -307,7 +326,8 @@ export function genericBody(v: GenericValues): TrunkFields {
 			number_format: v.number_format,
 			dtmf_mode: v.dtmf_mode,
 			srtp: v.srtp,
-			t38: v.t38
+			t38: v.t38,
+			bulk_registration: v.mode === 'register' && v.bulk_registration
 		},
 		numbers
 	};

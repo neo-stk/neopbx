@@ -10,11 +10,15 @@
   "sources": [
     {
       "url": "https://help.sipgate.de/cloud-telefonanlage/anbindungen-und-integrationen/asteriske/wie-konfiguriere-ich-asterisk-fuer-sipgate",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
     },
     {
       "url": "https://help.sipgate.de/cloud-telefonanlage/erste-schritte/konfigurationsanleitungen/konfiguration-von-endgeraeten",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
+    },
+    {
+      "url": "https://help.sipgate.de/cloud-telefonanlage/anbindungen-und-integrationen/asteriske/wie-konfiguriere-ich-asterisk-zum-setzen-einer-individuellen-absendernummer",
+      "read_date": "2026-12-22"
     }
   ],
   "variants": [
@@ -77,7 +81,8 @@
         "method": "options"
       },
       "quirks": [
-        "Use an individual SIP device ID. This is a cloud phone endpoint profile with its own registration."
+        "Use an individual SIP device ID. This is a cloud phone endpoint profile with its own registration.",
+        "The number a call shows is set in the sipgate account. Only sipgate trunking takes one from the PBX."
       ],
       "media": {
         "codecs": [
@@ -122,7 +127,8 @@
           "https://help.sipgate.de/cloud-telefonanlage/erste-schritte/konfigurationsanleitungen/konfiguration-von-endgeraeten"
         ],
         "/quirks": [
-          "https://help.sipgate.de/cloud-telefonanlage/erste-schritte/konfigurationsanleitungen/konfiguration-von-endgeraeten"
+          "https://help.sipgate.de/cloud-telefonanlage/erste-schritte/konfigurationsanleitungen/konfiguration-von-endgeraeten",
+          "https://help.sipgate.de/cloud-telefonanlage/anbindungen-und-integrationen/asteriske/wie-konfiguriere-ich-asterisk-zum-setzen-einer-individuellen-absendernummer"
         ],
         "/recommended_transport": [
           "https://help.sipgate.de/cloud-telefonanlage/erste-schritte/konfigurationsanleitungen/konfiguration-von-endgeraeten"

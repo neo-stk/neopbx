@@ -73,6 +73,7 @@ export interface NetworkValues {
 	sip_tls_port: number;
 	rtp_port_start: number;
 	rtp_port_end: number;
+	sip_ipv6: string;
 	external_address: string;
 	local_networks: string[];
 }
@@ -81,6 +82,7 @@ export interface NetworkValues {
 export const RESTART_FIELDS: readonly string[] = [
 	'sip_port',
 	'sip_tls_port',
+	'sip_ipv6',
 	'external_address',
 	'local_networks'
 ];
@@ -91,6 +93,7 @@ export function networkValues(n: NetworkSettings | null): NetworkValues {
 		sip_tls_port: n?.sip_tls_port ?? 5061,
 		rtp_port_start: n?.rtp_port_start ?? 10000,
 		rtp_port_end: n?.rtp_port_end ?? 10999,
+		sip_ipv6: n?.sip_ipv6 ?? 'off',
 		external_address: n?.external_address ?? '',
 		local_networks: [...(n?.local_networks ?? [])]
 	};
@@ -102,6 +105,7 @@ export function networkChange(v: NetworkValues, changed: readonly string[]): Par
 	const has = (f: string) => changed.includes(f);
 	for (const f of ['sip_port', 'sip_tls_port', 'rtp_port_start', 'rtp_port_end'] as const)
 		if (has(f)) out[f] = Math.round(Number(v[f]));
+	if (has('sip_ipv6')) out.sip_ipv6 = v.sip_ipv6;
 	if (has('external_address')) out.external_address = v.external_address.trim();
 	if (has('local_networks')) out.local_networks = v.local_networks.map((e) => e.trim()).filter(Boolean);
 	return out;

@@ -5,6 +5,7 @@
 		"sip_tls_port": 5061,
 		"rtp_port_start": 10082,
 		"rtp_port_end": 10999,
+		"sip_ipv6": "off",
 		"external_address": "203.0.113.10",
 		"automatic_local_networks": ["127.0.0.1/32"],
 		"local_networks": ["192.168.10.0/24", "10.20.0.0/16"]

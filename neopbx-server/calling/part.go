@@ -65,6 +65,13 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 			logging.Logf("calling", "WARN: trunk %s is left out of Asterisk: it reaches its provider over IPv6, and SIP over IPv6 is off", t.ID)
 			continue
 		}
+		if t.BulkRegistration && !pbx.BulkRegistration(ctx) {
+			// It signs in for its one number until Asterisk is updated, as
+			// every line did before: Asterisk would drop the whole
+			// registration over an option it does not know.
+			logging.Logf("calling", "WARN: trunk %s signs in for one number only, not for its whole block: this Asterisk is older than the server expects", t.ID)
+			t.BulkRegistration = false
+		}
 		trunks[t.ID] = t
 		m.Asterisk.Trunks = append(m.Asterisk.Trunks, t)
 	}

@@ -416,6 +416,9 @@ type state struct {
 	// (learnTransports, transports.go); writesTLS says the applied
 	// configuration writes it.
 	servesTLS, writesTLS bool
+	// noBulkRegistration says the running Asterisk cannot sign a line in
+	// for a block of numbers (learnBulkRegistration, bulkreg.go)
+	noBulkRegistration bool
 	// running are the transports Asterisk said it runs, nil while that is
 	// not known (transports.go)
 	running     map[string]astconf.TransportBind
@@ -825,6 +828,7 @@ func (s *Service) loop(ctx context.Context) {
 	s.take()
 	// What the running Asterisk serves decides where devices on TLS run
 	s.learnTransports(ctx)
+	s.learnBulkRegistration(ctx)
 	_, _ = s.apply(ctx, "start")
 	var timer clock.Timer
 	var fire <-chan time.Time
@@ -868,6 +872,7 @@ func (s *Service) loop(ctx context.Context) {
 			// A restart brings up the transports written since the last
 			// one: the TLS listener moves the devices set to TLS onto it
 			moved := s.learnTransports(ctx)
+			moved = s.learnBulkRegistration(ctx) || moved
 			s.mu.Lock()
 			pending := s.st.loginPending > 0 || s.st.pending["res_pjsip.so"]
 			s.mu.Unlock()
@@ -887,9 +892,9 @@ func (s *Service) apply(ctx context.Context, why string) (ApplyResult, error) {
 	defer s.applies.Add(1)
 	for pass := 0; pass < 2; pass++ {
 		s.mu.Lock()
-		served := s.st.servesTLS
+		served, noBulk := s.st.servesTLS, s.st.noBulkRegistration
 		s.mu.Unlock()
-		model, sourceErr := s.o.Source.Model(WithServesTLS(ctx, served))
+		model, sourceErr := s.o.Source.Model(WithBulkRegistration(WithServesTLS(ctx, served), !noBulk))
 		s.mu.Lock()
 		pending := s.st.loginPending
 		s.mu.Unlock()

@@ -305,7 +305,7 @@ change touches.
 | `NEOPBX_SIP_PORT`, `NEOPBX_SIP_TLS_PORT` | `5060`, `5061` | SIP ports, from 1024 up: Asterisk runs without any capability and cannot listen below 1024, so the installers, an update and the console refuse such a port. |
 | `NEOPBX_SIP_BIND` | none | The one IP address SIP and audio listen on, for a machine with several addresses (a VPN address for phones next to a public one); empty for every address. It replaces the IPv6 transports and needs a restart of Asterisk. |
 | `NEOPBX_SIP_TLS_CIPHERS` | none | TLS 1.2 suites of SIP over TLS in OpenSSL's names; empty takes ECDHE with AEAD only. |
-| `NEOPBX_SIP_IPV6` | `off` | SIP and audio over IPv6 next to IPv4: `on`, `off`, or `auto`, which is on when the machine has a public IPv6 address. |
+| `NEOPBX_SIP_IPV6` | `off` | SIP and audio over IPv6 next to IPv4: `on`, `off`, or `auto`, which is on when the machine has a public IPv6 address. Also under Settings, **Network and certificates**, More network settings. |
 | `NEOPBX_RTP_PORT_START`, `NEOPBX_RTP_PORT_END` | `10082`, `10999` | The RTP range. It must not hold 10080: browsers never send to that port, so a browser call that gets it has no sound. The old default 10000 to 10999 becomes 10082 to 10999 by itself; another range that holds 10080 is kept and named on Admin Home until you change it. |
 | `NEOPBX_EXTERNAL_ADDRESS`, `NEOPBX_LOCAL_NETWORKS` | none | NAT: the public IPv4 address or host name, and the networks that reach the server directly. See [Behind NAT](#behind-nat). |
 | `NEOPBX_TRUST_PROXY` | `off` | Which proxies may name the client. |
