@@ -228,9 +228,9 @@ describe('the body of a new trunk', () => {
 			v,
 			{ ...values, auth_login: 'line@example.net', password: 'shared' },
 			[
-				{ number: '+49 30 23125 010', login: '', password: 'first-password' },
-				{ number: '0049 30 23125011', login: '', password: 'second-password' },
-				{ number: 'no number', login: '', password: 'x' }
+				{ number: '+49 30 23125 010', last: '', login: '', password: 'first-password' },
+				{ number: '0049 30 23125011', last: '', login: '', password: 'second-password' },
+				{ number: 'no number', last: '', login: '', password: 'x' }
 			]
 		);
 		expect(bodies).toEqual([
@@ -259,9 +259,36 @@ describe('the body of a new trunk', () => {
 		const shared = { ...v, fields: v.fields.map((f) => ({ ...f, per_number: false })) };
 		expect(
 			perNumberBodies(plusnet, shared, { ...values, password: 'shared' }, [
-				{ number: '+493023125010', login: '', password: 'ignored' }
+				{ number: '+493023125010', last: '', login: '', password: 'ignored' }
 			])[0]?.password
 		).toBe('shared');
+	});
+
+	test('an account with one login per block makes one line per block, with every number of it', () => {
+		const v = {
+			...plusnet.variants[0]!,
+			login_per_block: true,
+			fields: [
+				{ id: 'login', label_key: 'providers.fields.sip_login', required: true, per_number: true },
+				{ id: 'password', label_key: 'providers.fields.sip_password', required: true, per_number: false },
+				{ id: 'numbers', label_key: 'providers.fields.numbers', required: true, per_number: false }
+			]
+		};
+		const bodies = perNumberBodies(plusnet, v, { ...values, password: 'shared' }, [
+			{ number: '+49 30 23125 098', last: '+49 30 23125 101', login: '0302312509', password: '' },
+			{ number: '+49 30 23125 200', last: '+49 30 23125 299', login: '030231252', password: '' },
+			{ number: '+49 30 23125 300', last: '+49 30 23125 200', login: 'x', password: '' }
+		]);
+		expect(bodies).toHaveLength(2);
+		expect(bodies[0]).toMatchObject({
+			name: 'Plusnet +493023125098',
+			inputs: { login: '0302312509' },
+			password: 'shared',
+			main_number: '+493023125098',
+			numbers: ['+493023125098', '+493023125099', '+493023125100', '+493023125101']
+		});
+		expect(bodies[1]?.numbers).toHaveLength(100);
+		expect(bodies[1]?.numbers?.at(-1)).toBe('+493023125299');
 	});
 
 	test('a generic trunk sends every setting, lists split', () => {
@@ -283,6 +310,7 @@ describe('the body of a new trunk', () => {
 			dtmf_mode: 'rfc4733',
 			srtp: false,
 			t38: true,
+			bulk_registration: true,
 			numbers: ''
 		};
 		const body = genericBody(g);
@@ -296,7 +324,9 @@ describe('the body of a new trunk', () => {
 			match: ['192.0.2.0/24', '198.51.100.7'],
 			codecs: ['alaw', 'ulaw'],
 			number_format: 'national',
-			t38: true
+			t38: true,
+			// Only a line that signs in registers its block
+			bulk_registration: false
 		});
 	});
 });

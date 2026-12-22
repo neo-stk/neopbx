@@ -23,7 +23,7 @@ export const ProviderField = v.object({
 	id: v.string(),
 	label_key: v.string(),
 	required: v.boolean(),
-	/** The provider hands this value out for each number (each number's own password) */
+	/** The provider hands this value out for each number (its own password) or each block of numbers (its own login) */
 	per_number: v.boolean()
 });
 export type ProviderField = v.InferOutput<typeof ProviderField>;
@@ -53,6 +53,8 @@ export const ProviderVariant = v.object({
 	mode: v.string(),
 	/** Every number signs in by itself: one line per number */
 	login_per_number: v.boolean(),
+	/** Every block of numbers signs in by itself: one line per block */
+	login_per_block: v.boolean(),
 	transports: v.array(v.string()),
 	/** The transports on which the calls' audio is encrypted too */
 	srtp_transports: v.array(v.string()),
@@ -156,6 +158,8 @@ export const GenericSettings = v.object({
 	outbound_proxy_port: v.number(),
 	inbound_source: v.string(),
 	inbound_header: v.string(),
+	/** Signs in once for the whole block of numbers (RFC 6140) */
+	bulk_registration: v.boolean(),
 	second_server: v.nullable(SecondServer)
 });
 export type GenericSettings = v.InferOutput<typeof GenericSettings>;

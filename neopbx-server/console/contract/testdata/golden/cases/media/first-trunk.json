@@ -61,6 +61,7 @@
         "outbound": true,
         "settings": {
          "auth_username": "",
+         "bulk_registration": false,
          "caller_id_mode": "pai",
          "codecs": [
           "alaw"
@@ -121,6 +122,7 @@
         "outbound": true,
         "settings": {
          "auth_username": "",
+         "bulk_registration": false,
          "caller_id_mode": "",
          "codecs": [],
          "dtmf_mode": "",
@@ -171,6 +173,7 @@
         "outbound": true,
         "settings": {
          "auth_username": "",
+         "bulk_registration": false,
          "caller_id_mode": "",
          "codecs": [],
          "dtmf_mode": "",
@@ -254,6 +257,7 @@
         "outbound": true,
         "settings": {
          "auth_username": "",
+         "bulk_registration": false,
          "caller_id_mode": "pai",
          "codecs": [
           "alaw"
@@ -314,6 +318,7 @@
         "outbound": true,
         "settings": {
          "auth_username": "",
+         "bulk_registration": false,
          "caller_id_mode": "",
          "codecs": [],
          "dtmf_mode": "",
@@ -364,6 +369,7 @@
         "outbound": true,
         "settings": {
          "auth_username": "",
+         "bulk_registration": false,
          "caller_id_mode": "",
          "codecs": [],
          "dtmf_mode": "",

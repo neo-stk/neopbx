@@ -336,6 +336,10 @@ type GenericSettings struct {
 	// naming it (such as P-Called-Party-ID).
 	InboundSource string `json:"inbound_source"`
 	InboundHeader string `json:"inbound_header"`
+	// BulkRegistration signs the line in once for the whole block of
+	// numbers behind it (RFC 6140), for a provider that asks for it. A
+	// line that does not register ignores it.
+	BulkRegistration bool `json:"bulk_registration"`
 	// SecondServer is the line's second server, nil for none (#213).
 	SecondServer *SecondServer `json:"second_server"`
 }

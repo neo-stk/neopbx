@@ -112,8 +112,10 @@ func (t Template) ToTrunk(in Inputs) (astconf.Trunk, []string, error) {
 		if proxy.Input != "" {
 			trunk.OutboundProxy = values[proxy.Input]
 		}
-		switch proxy.DNS {
-		case "srv", "naptr_srv":
+		switch {
+		case trunk.OutboundProxy == "":
+			// An optional proxy the account does not use.
+		case proxy.DNS == "srv" || proxy.DNS == "naptr_srv":
 			// PJSIP looks up SRV records for a host without a port.
 		default:
 			trunk.OutboundProxyPort = transport.ProxyPort
@@ -145,6 +147,7 @@ func (t Template) ToTrunk(in Inputs) (astconf.Trunk, []string, error) {
 	if err := checkTrunkUsers(trunk); err != nil {
 		return astconf.Trunk{}, nil, err
 	}
+	trunk.BulkRegistration = v.Registration != nil && v.Registration.Method == "rfc6140"
 	if r := v.Registration; r != nil && (r.ExpirySeconds != 0 || r.MinSeconds != 0 || r.MaxSeconds != 0) {
 		seconds := r.ExpirySeconds
 		if seconds == 0 {
@@ -342,7 +345,6 @@ func (v Variant) unsupported(transport Transport, index int, server *Server) []s
 		{"/caller_id", len(v.CallerID) > 0 && profile.CallerIDFormat == ""},
 		{"/inbound", len(v.Inbound) > 0 && profile.InboundSource == ""},
 		{"/keep_alive", v.KeepAlive != nil && v.KeepAlive.Method == "stun"},
-		{"/registration/method", v.Registration != nil && v.Registration.Method == "rfc6140"},
 	} {
 		if setting.set {
 			paths = append(paths, setting.path)

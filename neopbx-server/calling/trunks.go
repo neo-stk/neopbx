@@ -225,6 +225,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 			FromDomain: g.FromDomain, Match: slices.Clone(g.Match), Codecs: slices.Clone(codecs),
 			SRTP: g.SRTP, T38: g.T38, DTMF: g.DTMF, SendPAI: header == providers.HeaderPAI, SendPPI: header == providers.HeaderPPI, DIDs: dids,
 			OutboundProxy: g.OutboundProxy, OutboundProxyPort: g.OutboundProxyPort,
+			BulkRegistration: g.BulkRegistration && g.Mode == string(astconf.TrunkRegister),
 		}
 		if sec := g.SecondServer; sec != nil {
 			switch sec.Register {

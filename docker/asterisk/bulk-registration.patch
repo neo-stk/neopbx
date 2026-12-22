@@ -1,0 +1,143 @@
+NeoPBX (#211): an outbound registration can stand for a whole block of
+numbers (RFC 6140), in res_pjsip_outbound_registration.c of Asterisk 24.0.0.
+With bulk_number_contact=yes the Contact has no user and carries the bnc URI
+parameter, and every REGISTER carries Require: gin, Proxy-Require: gin and
+Supported: path. Applies after defer-register.patch, which changes the same
+file.
+
+On an Asterisk upgrade check that sip_outbound_registration_regc_alloc is
+still the only place that makes the registration's Contact and its client.
+The bulk registration call tests (neopbx-server/calls/bulk_registration_test.go)
+send such a REGISTER to a registrar that refuses every other form.
+
+--- a/res/res_pjsip_outbound_registration.c
++++ b/res/res_pjsip_outbound_registration.c
+@@ -97,6 +97,18 @@
+ 					</since>
+ 					<synopsis>Header parameters to place in the Contact header</synopsis>
+ 				</configOption>
++				<configOption name="bulk_number_contact" default="no">
++					<since>
++						<version>24.0.0</version>
++					</since>
++					<synopsis>Register a whole block of numbers with one REGISTER (RFC 6140, NeoPBX)</synopsis>
++					<description><para>
++						When this option is enabled the Contact has no user and carries the
++						'bnc' URI parameter, and the REGISTER requires the 'gin' extension of
++						the registrar and the proxies before it and supports 'path'.
++						<replaceable>contact_user</replaceable> is not used.
++					</para></description>
++				</configOption>
+ 				<configOption name="expiration" default="3600">
+ 					<since>
+ 						<version>12.0.0</version>
+@@ -544,6 +556,8 @@
+ 	unsigned int support_path;
+ 	/*! \brief Whether Outbound support is enabled */
+ 	unsigned int support_outbound;
++	/*! \brief Whether the Contact stands for a block of numbers (RFC 6140, NeoPBX) */
++	unsigned int bulk_number_contact;
+ };
+ 
+ /*! \brief Outbound registration client state information (persists for lifetime of regc) */
+@@ -1836,7 +1850,8 @@
+ 
+ /*! \brief Helper function which populates a pj_str_t with a contact header */
+ static int sip_dialog_create_contact(pj_pool_t *pool, pj_str_t *contact, const char *user,
+-	const pj_str_t *target, pjsip_tpselector *selector, const char *line, const char *header_params)
++	const pj_str_t *target, pjsip_tpselector *selector, const char *line, const char *header_params,
++	int bulk_number_contact)
+ {
+ 	pj_str_t tmp, local_addr;
+ 	pjsip_uri *uri;
+@@ -1880,9 +1895,11 @@
+ 
+ 	contact->ptr = pj_pool_alloc(pool, PJSIP_MAX_URL_SIZE);
+ 	contact->slen = pj_ansi_snprintf(contact->ptr, PJSIP_MAX_URL_SIZE,
+-		"<%s:%s@%s%.*s%s:%d%s%s%s%s>%s%s",
++		"<%s:%s%s%s%.*s%s:%d%s%s%s%s%s>%s%s",
+ 		((pjsip_transport_get_flag_from_type(type) & PJSIP_TRANSPORT_SECURE) && PJSIP_URI_SCHEME_IS_SIPS(uri)) ? "sips" : "sip",
+-		user,
++		/* A contact for a block of numbers must not have a user (RFC 6140, 5.1) */
++		bulk_number_contact ? "" : user,
++		bulk_number_contact ? "" : "@",
+ 		(type & PJSIP_TRANSPORT_IPV6) ? "[" : "",
+ 		(int)local_addr.slen,
+ 		local_addr.ptr,
+@@ -1892,6 +1909,7 @@
+ 		(type != PJSIP_TRANSPORT_UDP && type != PJSIP_TRANSPORT_UDP6) ? pjsip_transport_get_type_name(type) : "",
+ 		!ast_strlen_zero(line) ? ";line=" : "",
+ 		S_OR(line, ""),
++		bulk_number_contact ? ";bnc" : "",
+ 		!ast_strlen_zero(header_params) ? ";" : "",
+ 		S_OR(header_params, ""));
+ 
+@@ -2049,6 +2067,39 @@
+ 	return res;
+ }
+ 
++/*!
++ * \brief Add what RFC 6140 asks of a REGISTER for a block of numbers (NeoPBX)
++ *
++ * The headers belong to the registration client, so every REGISTER it makes has
++ * them: also the unregister and the one pjsip sends itself after a 423.
++ */
++static int add_bulk_number_headers(pjsip_regc *regc)
++{
++	static const pj_str_t require_name = { "Require", 7 };
++	static const pj_str_t proxy_require_name = { "Proxy-Require", 13 };
++	static const pj_str_t gin = { "gin", 3 };
++	pj_pool_t *pool = pjsip_regc_get_pool(regc);
++	pjsip_generic_string_hdr *require;
++	pjsip_generic_string_hdr *proxy_require;
++	pjsip_supported_hdr *supported;
++	pjsip_hdr hdrs;
++
++	require = pjsip_generic_string_hdr_create(pool, &require_name, &gin);
++	proxy_require = pjsip_generic_string_hdr_create(pool, &proxy_require_name, &gin);
++	supported = pjsip_supported_hdr_create(pool);
++	if (!require || !proxy_require || !supported) {
++		return -1;
++	}
++	supported->values[supported->count++] = PATH_NAME;
++
++	pj_list_init(&hdrs);
++	pj_list_push_back(&hdrs, (pjsip_hdr *) require);
++	pj_list_push_back(&hdrs, (pjsip_hdr *) proxy_require);
++	pj_list_push_back(&hdrs, (pjsip_hdr *) supported);
++
++	return pjsip_regc_add_headers(regc, &hdrs) == PJ_SUCCESS ? 0 : -1;
++}
++
+ /*! \brief Helper function that allocates a pjsip registration client and configures it */
+ static int sip_outbound_registration_regc_alloc(void *data)
+ {
+@@ -2126,7 +2177,8 @@
+ 
+ 	if (sip_dialog_create_contact(pjsip_regc_get_pool(state->client_state->client),
+ 		&contact_uri, S_OR(registration->contact_user, "s"), &server_uri, &selector,
+-		state->client_state->line, registration->contact_header_params)) {
++		state->client_state->line, registration->contact_header_params,
++		registration->bulk_number_contact)) {
+ 		ast_sip_tpselector_unref(&selector);
+ 		return -1;
+ 	}
+@@ -2139,6 +2191,10 @@
+ 		return -1;
+ 	}
+ 
++	if (registration->bulk_number_contact && add_bulk_number_headers(state->client_state->client)) {
++		return -1;
++	}
++
+ 	return 0;
+ }
+ 
+@@ -3051,6 +3107,7 @@
+ 	ast_sorcery_object_field_register_custom(ast_sip_get_sorcery(), "registration", "outbound_auth", "", outbound_auth_handler, outbound_auths_to_str, outbound_auths_to_var_list, 0, 0);
+ 	ast_sorcery_object_field_register(ast_sip_get_sorcery(), "registration", "support_path", "no", OPT_BOOL_T, 1, FLDSET(struct sip_outbound_registration, support_path));
+ 	ast_sorcery_object_field_register(ast_sip_get_sorcery(), "registration", "support_outbound", "no", OPT_YESNO_T, 1, FLDSET(struct sip_outbound_registration, support_outbound));
++	ast_sorcery_object_field_register(ast_sip_get_sorcery(), "registration", "bulk_number_contact", "no", OPT_YESNO_T, 1, FLDSET(struct sip_outbound_registration, bulk_number_contact));
+ 	ast_sorcery_object_field_register_custom(ast_sip_get_sorcery(), "registration", "security_negotiation", "no", security_negotiation_handler, security_negotiation_to_str, NULL, 0, 0);
+ 	ast_sorcery_object_field_register_custom(ast_sip_get_sorcery(), "registration", "security_mechanisms", "", security_mechanisms_handler, security_mechanism_to_str, NULL, 0, 0);
+ 	ast_sorcery_object_field_register(ast_sip_get_sorcery(), "registration", "line", "no", OPT_BOOL_T, 1, FLDSET(struct sip_outbound_registration, line));

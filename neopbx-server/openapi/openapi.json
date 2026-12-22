@@ -13589,6 +13589,7 @@
                   "sip_tls_port": { "type": "integer" },
                   "rtp_port_start": { "type": "integer" },
                   "rtp_port_end": { "type": "integer" },
+                  "sip_ipv6": { "type": "string", "enum": ["off", "auto", "on"] },
                   "external_address": { "type": "string" },
                   "local_networks": {
                     "type": "array",
@@ -71419,7 +71420,7 @@
       },
       "NetworkSettings": {
         "type": "object",
-        "required": ["sip_port", "sip_tls_port", "rtp_port_start", "rtp_port_end", "external_address", "local_networks", "automatic_local_networks"],
+        "required": ["sip_port", "sip_tls_port", "rtp_port_start", "rtp_port_end", "sip_ipv6", "external_address", "local_networks", "automatic_local_networks"],
         "additionalProperties": false,
         "properties": {
           "sip_port": { "type": "integer", "description": "SIP over UDP and TCP. Needs a restart of Asterisk." },
@@ -71431,6 +71432,11 @@
           "rtp_port_end": {
             "type": "integer",
             "description": "Last UDP port for audio and video. Applies to new calls."
+          },
+          "sip_ipv6": {
+            "type": "string",
+            "enum": ["off", "auto", "on"],
+            "description": "SIP and audio over IPv6 next to IPv4: off, on, or auto, which is on when the machine has a public IPv6 address. Not with one fixed listening address (NEOPBX_SIP_BIND). Needs a restart of Asterisk."
           },
           "external_address": {
             "type": "string",
@@ -71447,7 +71453,7 @@
             "description": "Networks in CIDR form that reach the server without NAT. Need a restart of Asterisk."
           }
         },
-        "description": "Settings › Network: the saved keys sip.port, sip.tls_port, rtp.port_start, rtp.port_end, nat.external_address and nat.local_networks (docs/pbx-link.md), each over its NEOPBX_ variable."
+        "description": "Settings › Network: the saved keys sip.port, sip.tls_port, rtp.port_start, rtp.port_end, sip.ipv6, nat.external_address and nat.local_networks (docs/pbx-link.md), each over its NEOPBX_ variable."
       },
       "NetworkSaved": {
         "type": "object",
@@ -75612,13 +75618,13 @@
           "required": { "type": "boolean" },
           "per_number": {
             "type": "boolean",
-            "description": "The provider hands this value out for each number (each number's own password); only in a variant with login_per_number."
+            "description": "The provider hands this value out for each number (each number's own password) or each block of numbers (its own login); only in a variant with login_per_number or login_per_block."
           }
         }
       },
       "ProviderVariant": {
         "type": "object",
-        "required": ["id", "label_key", "mode", "login_per_number", "transports", "srtp_transports", "recommended_transport", "fields"],
+        "required": ["id", "label_key", "mode", "login_per_number", "login_per_block", "transports", "srtp_transports", "recommended_transport", "fields"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string" },
@@ -75630,6 +75636,10 @@
           "login_per_number": {
             "type": "boolean",
             "description": "Every number of the account signs in by itself: a line carries one number, and the console adds one line per number."
+          },
+          "login_per_block": {
+            "type": "boolean",
+            "description": "Every block of numbers of the account signs in by itself with a login of its own: a line carries one block, and the console adds one line per block."
           },
           "transports": {
             "type": "array",
@@ -75727,6 +75737,7 @@
           "outbound_proxy_port",
           "inbound_source",
           "inbound_header",
+          "bulk_registration",
           "second_server"
         ],
         "additionalProperties": false,
@@ -75755,6 +75766,7 @@
           "outbound_proxy_port": { "type": "integer", "description": "The proxy's port; 0 leaves it to DNS." },
           "inbound_source": { "type": "string", "description": "Where the provider puts the dialled number: request_uri (also when empty), to, or header." },
           "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." },
+          "bulk_registration": { "type": "boolean", "description": "Sign in once for the whole block of numbers behind the line (RFC 6140), for a provider that asks for it. A line that does not sign in ignores it." },
           "second_server": { "anyOf": [{ "$ref": "#/components/schemas/SecondServer" }, { "type": "null" }], "description": "The line's second server; null for none." }
         },
         "description": "The fields of a trunk made by hand."
@@ -75787,6 +75799,7 @@
           "outbound_proxy_port": { "type": "integer", "description": "The proxy's port; 0 leaves it to DNS." },
           "inbound_source": { "type": "string", "description": "Where the provider puts the dialled number: request_uri (also when empty), to, or header." },
           "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." },
+          "bulk_registration": { "type": "boolean", "description": "Sign in once for the whole block of numbers behind the line (RFC 6140), for a provider that asks for it. A line that does not sign in ignores it." },
           "second_server": { "anyOf": [{ "$ref": "#/components/schemas/SecondServerIn" }, { "type": "null" }], "description": "The line's second server; null or missing for none." }
         }
       },

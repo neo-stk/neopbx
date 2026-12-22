@@ -12,7 +12,9 @@
   generic trunk every field. An account where every number signs in by
   itself (login_per_number) takes its numbers one per row, each with its
   own login where the provider gives one per number, and adds one line
-  per number. The server checks each trunk against Asterisk before it
+  per number; one where every block of numbers does (login_per_block)
+  takes the first and last number of each block per row, and adds one
+  line per block. The server checks each trunk against Asterisk before it
   saves it (trunk_invalid).
 -->
 <script lang="ts">
@@ -37,7 +39,9 @@
 		genericBody,
 		parseNumbers,
 		perNumberBodies,
+		MAX_RANGE,
 		pickProviders,
+		rangeSize,
 		templateBody,
 		toE164,
 		transportKey,
@@ -149,14 +153,15 @@
 		return t(fieldLabelKey(f?.label_key ?? '', id));
 	};
 
+	/* One login per number or per block: the numbers or blocks as rows, each with what the provider gave for it */
+	const perBlock = $derived(!!variant?.login_per_block);
+	const perNumber = $derived(!!variant?.login_per_number || perBlock);
+
 	/* The account's own fields: those the template names, less what a row asks per number */
 	const hasAccountFields = $derived(
-		(variant?.fields ?? []).some((f) => f.id !== 'numbers' && !(variant?.login_per_number && f.per_number)) ||
-			!variant?.login_per_number
+		(variant?.fields ?? []).some((f) => f.id !== 'numbers' && !(perNumber && f.per_number)) || !perNumber
 	);
 
-	/* One login per number: the numbers as rows, each with what the provider gave for it */
-	const perNumber = $derived(!!variant?.login_per_number);
 	const perNumberIds: Set<string> = $derived(
 		new Set(variant?.fields.filter((f) => f.per_number).map((f) => f.id) ?? [])
 	);
@@ -164,11 +169,19 @@
 	const newRow = (): NumberLogin & { key: number } => ({
 		key: ++rowSeq,
 		number: '',
+		last: '',
 		login: '',
 		password: ''
 	});
+	type RowField = 'number' | 'last' | 'login' | 'password';
+	const RANGE_ERROR = {
+		invalid: 'numbers.range_invalid',
+		length: 'numbers.range_length',
+		order: 'numbers.range_order',
+		size: 'numbers.range_size'
+	} as const;
 	let rows = $state<(NumberLogin & { key: number })[]>([newRow()]);
-	let rowErrors = $state<Record<number, Partial<Record<'number' | 'login' | 'password', string>>>>({});
+	let rowErrors = $state<Record<number, Partial<Record<RowField, string>>>>({});
 
 	async function addRow() {
 		rows.push(newRow());
@@ -191,12 +204,17 @@
 		const errors: typeof rowErrors = {};
 		const seen: string[] = [];
 		for (const r of rows) {
-			const e: Partial<Record<'number' | 'login' | 'password', string>> = {};
+			const e: Partial<Record<RowField, string>> = {};
 			const n = toE164(r.number);
 			if (!r.number.trim()) e.number = t('trunks.field_required');
 			else if (!n) e.number = t('trunks.number_invalid');
 			else if (seen.includes(n)) e.number = t('trunks.number_twice');
 			if (n) seen.push(n);
+			if (perBlock && !e.number) {
+				const { problem } = rangeSize(r.number, r.last);
+				if (!r.last.trim()) e.last = t('trunks.field_required');
+				else if (problem) e.last = t(RANGE_ERROR[problem], { max: formatNumber(MAX_RANGE) });
+			}
 			for (const id of ['login', 'password'] as const)
 				if (perNumberIds.has(id) && required(id) && !r[id].trim()) e[id] = t('trunks.field_required');
 			if (Object.keys(e).length) errors[r.key] = e;
@@ -334,6 +352,7 @@
 			dtmf_mode: 'rfc4733',
 			srtp: false,
 			t38: false,
+			bulk_registration: false,
 			numbers: ''
 		},
 		validate: (v) => {
@@ -526,20 +545,22 @@
 					</FormSection>
 				{/if}
 				{#if perNumber}
-					<FormSection title={t('trunks.numbers_title')}>
-						<p class="note">{t('trunks.per_number_note')}</p>
+					<FormSection title={t(perBlock ? 'trunks.blocks_title' : 'trunks.numbers_title')}>
+						<p class="note">{t(perBlock ? 'trunks.per_block_note' : 'trunks.per_number_note')}</p>
 						{#each rows as row, i (row.key)}
 							{@const e = rowErrors[row.key] ?? {}}
 							<div
 								class="number-row"
 								role="group"
-								aria-label={t('trunks.number_n', { n: formatNumber(i + 1) })}
+								aria-label={t(perBlock ? 'trunks.block_n' : 'trunks.number_n', { n: formatNumber(i + 1) })}
 								data-row={row.key}
 							>
 								<Field
-									label={labelOf('numbers') === t('providers.fields.numbers')
-										? t('trunks.phone_number')
-										: labelOf('numbers')}
+									label={perBlock
+										? t('trunks.block_first')
+										: labelOf('numbers') === t('providers.fields.numbers')
+											? t('trunks.phone_number')
+											: labelOf('numbers')}
 									error={e.number}
 									required
 									width="medium"
@@ -552,6 +573,17 @@
 											bind:value={row.number}
 										/>{/snippet}
 								</Field>
+								{#if perBlock}
+									<Field label={t('trunks.block_last')} error={e.last} required width="medium">
+										{#snippet children(f)}<Input
+												{...f}
+												inputmode="tel"
+												autocomplete="off"
+												placeholder="+49 30 23125099"
+												bind:value={row.last}
+											/>{/snippet}
+									</Field>
+								{/if}
 								{#if perNumberIds.has('login')}
 									<Field label={labelOf('login')} error={e.login} required={required('login')} width="medium">
 										{#snippet children(f)}<Input {...f} autocomplete="off" bind:value={row.login} />{/snippet}
@@ -574,13 +606,17 @@
 								{/if}
 								{#if rows.length > 1}
 									<Button class="row-remove" onclick={() => void removeRow(row.key)}
-										>{t('trunks.remove_number', { n: formatNumber(i + 1) })}</Button
+										>{t(perBlock ? 'trunks.remove_block' : 'trunks.remove_number', {
+											n: formatNumber(i + 1)
+										})}</Button
 									>
 								{/if}
 							</div>
 						{/each}
-						<Button onclick={() => void addRow()}>{t('trunks.add_number')}</Button>
-						<p class="note out">{t('trunks.per_number_out')}</p>
+						<Button onclick={() => void addRow()}
+							>{t(perBlock ? 'trunks.add_block' : 'trunks.add_number')}</Button
+						>
+						<p class="note out">{t(perBlock ? 'trunks.per_block_out' : 'trunks.per_number_out')}</p>
 					</FormSection>
 				{/if}
 				{#if notes.length}
@@ -665,6 +701,13 @@
 							bind:value={gen.values.password}
 						/>{/snippet}
 				</Field>
+				{#if gen.values.mode === 'register'}
+					<Checkbox
+						label={t('trunks.bulk_registration')}
+						hint={t('trunks.bulk_registration_hint')}
+						bind:checked={gen.values.bulk_registration}
+					/>
+				{/if}
 				<Field label={t('trunks.from_user')} hint={t('trunks.from_user_hint')}>
 					{#snippet children(f)}<Input {...f} bind:value={gen.values.from_user} />{/snippet}
 				</Field>
