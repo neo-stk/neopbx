@@ -23,7 +23,7 @@ func TestMediaSettingsThroughTheAPI(t *testing.T) {
 
 		got := owner.do("GET", "/api/media/settings", nil).want(t, 200, "read").data()
 		kinds := got["kinds"].(map[string]any)
-		if desk := kinds["desk_phone"].(map[string]any); desk["tls"] != "optional" || got["tone_zone_in_use"] != "de" || len(got["tone_zones"].([]any)) != 41 {
+		if desk := kinds["desk_phone"].(map[string]any); desk["tls"] != "optional" || got["tone_zone_in_use"] != "de" || len(got["tone_zones"].([]any)) != 43 {
 			t.Fatalf("settings %v", got)
 		}
 		body := map[string]any{"tone_zone": "at", "stun_server": "stun.example.net:3478",
