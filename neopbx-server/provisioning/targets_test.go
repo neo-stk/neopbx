@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -99,8 +100,14 @@ func TestTheFileHoldsTheLogServersCheckedAddress(t *testing.T) {
 	}
 	dns["log.lan"] = "198.51.100.7"
 	e.clock.Add(resolverKeep)
-	if body, warnings := file(); strings.Contains(body, "static.syslog") || !strings.Contains(warnings, "log.lan") {
+	if body, warnings := file(); !strings.Contains(body, "static.syslog.enable = 0\n") || strings.Contains(body, "static.syslog.server") || !strings.Contains(warnings, "log.lan") {
 		t.Errorf("a name that went outside: warnings %q\n%s", warnings, body)
+	}
+	// A name without an address for the moment leaves the phone as it is
+	delete(dns, "log.lan")
+	e.clock.Add(resolverKeep)
+	if body, warnings := file(); strings.Contains(body, "static.syslog") || !strings.Contains(warnings, "log.lan") {
+		t.Errorf("a name that does not resolve: warnings %q\n%s", warnings, body)
 	}
 	e.set.SyslogOutside = true
 	if body, _ := file(); !strings.Contains(body, "static.syslog.server = log.lan\n") {
@@ -205,7 +212,7 @@ func TestTargetsTheRulesRefuseStayOutOfTheFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(files[0].Content, "firmware.url") || strings.Contains(files[0].Content, "static.syslog") {
+	if strings.Contains(files[0].Content, "firmware.url") || strings.Contains(files[0].Content, "static.syslog.server") {
 		t.Errorf("the file holds a refused target:\n%s", files[0].Content)
 	}
 	if w := strings.Join(files[0].Warnings, "\n"); !strings.Contains(w, "http://firmware.example.net/t54w.rom") || !strings.Contains(w, "198.51.100.7") {
@@ -285,6 +292,15 @@ func TestAPnPFloodPushesOutOnlyItself(t *testing.T) {
 	if len(seen) > pnpMax || !real {
 		t.Errorf("%d phones, the real one kept: %v", len(seen), real)
 	}
+	// A phone that starts while the list is full is listed, and stays while
+	// the flood goes on for a while
+	add("001565aabb02", "192.168.1.21")
+	for i := range 100 {
+		add(fmt.Sprintf("0600%08x", i), fmt.Sprintf("10.1.0.%d", i))
+	}
+	if seen := p.Seen(); len(seen) != pnpMax || !slices.ContainsFunc(seen, func(ph PnPPhone) bool { return ph.MAC == "001565aabb02" }) {
+		t.Errorf("%d phones, and the new one is not among them", len(seen))
+	}
 	if seen[0].Vendor != "Yealink[31m" || len(seen[0].Model) != pnpText {
 		t.Errorf("vendor %q, model of %d characters", seen[0].Vendor, len(seen[0].Model))
 	}
@@ -361,6 +377,47 @@ func TestADiscoveredPhoneFindsItsModel(t *testing.T) {
 		}
 		if got != tc.want {
 			t.Errorf("%s %s: %q, want %q", tc.vendor, tc.model, got, tc.want)
+		}
+	}
+}
+
+// A log server or phone book removed here is switched off on the phone, in
+// each maker's own words: a file that only leaves it out changes nothing.
+func TestARemovedSettingIsSwitchedOff(t *testing.T) {
+	c, drivers := testDrivers(t)
+	for model, want := range map[string][]string{
+		"yealink-t54w":        {"static.syslog.enable = 0\n", "remote_phonebook.data.1.url =\n", "features.remote_phonebook.enable = 0\n"},
+		"snom-d385":           {`<syslog_server perm="R"></syslog_server>`},
+		"snom-m900":           {"<syslog_server></syslog_server>"},
+		"snom-c520":           {"log.syslog_enable = 0\n"},
+		"grandstream-grp2614": {`<item name="maintain.syslog.level">None</item>`, `<item name="maintain.syslog.server"></item>`, `<item name="phonebook.download.mode">Disabled</item>`},
+		"grandstream-gxp1628": {"<P207></P207>", "<P208>0</P208>"},
+		"cisco-ata191":        {"<Syslog_Server_IP></Syslog_Server_IP>"},
+		"mitel-6863i":         {"log server ip: 0.0.0.0\n"},
+		"panasonic-hdv130":    {"SYSLOG_ADDR=\"\"\r\n"},
+		"avaya-j129":          {"SET LOGSRVR \"\"\n"},
+		"algo-8301":           {"log.method = local\n"},
+		"mediatrix-4102s":     {"Nlm.SyslogRemoteHost = \"\"\n"},
+	} {
+		m := c.Model(model)
+		if m == nil {
+			t.Fatalf("no model %s", model)
+		}
+		mac := macFor(m.VendorID)
+		p := sampleProfile(model, mac, 1)
+		p.Keys, p.Syslog, p.Phonebook = nil, nil, nil
+		var body strings.Builder
+		for _, spec := range drivers[m.VendorID].Files(m, mac) {
+			r, err := drivers[m.VendorID].Render(spec, RenderInput{Profile: &p, Model: m, MAC: mac})
+			if err != nil {
+				t.Fatalf("%s: %v", model, err)
+			}
+			body.Write(r.Body)
+		}
+		for _, w := range want {
+			if !strings.Contains(body.String(), w) {
+				t.Errorf("%s: the file lacks %q", model, w)
+			}
 		}
 	}
 }

@@ -92,6 +92,7 @@ type avayaData struct {
 	GMTOffset, DSTOffset               string
 	DSTStart, DSTStop                  string
 	VLAN                               int
+	SyslogOff                          bool
 	LLDP                               bool
 	Keys                               []string
 }
@@ -179,6 +180,7 @@ func avayaView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 		d.VLAN = p.Network.VLANID
 	}
 	d.LLDP = p.Network.LLDP
+	d.SyslogOff = p.SyslogOff()
 	if p.Syslog != nil {
 		d.Syslog = p.Syslog.Host
 	}

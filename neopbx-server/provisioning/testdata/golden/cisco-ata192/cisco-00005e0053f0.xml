@@ -62,6 +62,9 @@
       <WAN_VLAN_Enable>1</WAN_VLAN_Enable>
       <WAN_VLAN_ID>20</WAN_VLAN_ID>
     </WAN_VLAN_Setting>
+    <Log_Configuration>
+      <Syslog_Server_IP></Syslog_Server_IP>
+    </Log_Configuration>
     <Web_Login_Admin_Name>admin</Web_Login_Admin_Name>
     <Web_Login_Admin_Password>phone-admin-pw</Web_Login_Admin_Password>
   </router-configuration>

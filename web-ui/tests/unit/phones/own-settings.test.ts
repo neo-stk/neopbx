@@ -35,6 +35,22 @@ describe('withOwnSettings', () => {
 		expect(withOwnSettings(full, ownSettingsOf(full), ALL)).toEqual(full);
 		expect(withOwnSettings(settings, ownSettingsOf(settings), ALL)).toEqual(settings);
 	});
+	test('a value the form shows as the nearest one stays when nobody changes it', () => {
+		const before: PhoneSettings = {
+			...settings,
+			phonebook: { url: 'https://pbx.example.com/book.xml', name: '', refresh_seconds: 5000 },
+			syslog: { host: '192.168.1.9', port: 514, transport: 'udp', level: 5 }
+		};
+		const form = ownSettingsOf(before);
+		expect(withOwnSettings(before, { ...form, vlan_priority: '3' }, ALL)).toMatchObject({
+			phonebook: { refresh_seconds: 5000 },
+			syslog: { level: 5 }
+		});
+		expect(withOwnSettings(before, { ...form, phonebook_hours: '2', syslog_level: '4' }, ALL)).toMatchObject({
+			phonebook: { refresh_seconds: 7200 },
+			syslog: { level: 4 }
+		});
+	});
 	test('a setting the model does not carry keeps what it was', () => {
 		const before = { ...settings, firmware: { url: 'https://pbx.example.com/a.rom', version: '' } };
 		const form = { ...ownSettingsOf(before), firmware_url: '', syslog_host: '192.168.1.9' };
