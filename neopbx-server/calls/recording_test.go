@@ -387,6 +387,38 @@ func anyHeard(samples []int16, freq float64) bool {
 	return false
 }
 
+// The recording of a call between an Opus phone and a G.711 phone holds
+// both sides, each in its own channel (#29).
+func TestRecordingOfAnOpusCallHoldsBothSides(t *testing.T) {
+	t.Parallel()
+	pbx, svc := recordingPBXFor(t, []calls.Extension{
+		{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1", Codecs: []phonefarm.Codec{phonefarm.Opus}}}},
+		{ID: "2", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1", Codecs: []phonefarm.Codec{phonefarm.PCMA}}}},
+	}, []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways}}, nil)
+	ctx := pbx.Context()
+	alice, bob := pbx.Phone("a1"), pbx.Phone("b1")
+	out, err := alice.Dial(ctx, "202")
+	must(t, err)
+	in, err := bob.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	talk(t, pbx, out, in, alice.Tone(), bob.Tone(), 3*time.Second)
+	must(t, out.Hangup(ctx))
+	if _, err := pbx.WaitEnded(ctx, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	ch := channels(t, svc, waitReady(t, svc, "c1"))
+	if len(ch) != 2 || len(ch[0]) < 8000 {
+		t.Fatalf("the recording has %d channels", len(ch))
+	}
+	if !heard(ch[0], alice.Tone()) || anyHeard(ch[0], bob.Tone()) {
+		t.Errorf("the first channel does not hold only Alice (%.0f Hz)", alice.Tone())
+	}
+	if !heard(ch[1], bob.Tone()) || anyHeard(ch[1], alice.Tone()) {
+		t.Errorf("the second channel does not hold only Bob (%.0f Hz)", bob.Tone())
+	}
+}
+
 func TestRecordingHoldsEachPartyInItsOwnChannel(t *testing.T) {
 	t.Parallel()
 	pbx, svc := recordingPBX(t, []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways}}, nil)
