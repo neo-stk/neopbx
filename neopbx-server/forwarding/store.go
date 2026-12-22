@@ -248,7 +248,7 @@ func zone(name string) *time.Location {
 // readStates reads every saved state.
 func readStates(ctx context.Context, q store.Querier) (map[string]State, error) {
 	out := map[string]State{}
-	rows, err := q.Query(ctx, `SELECT s.extension_id, s.status, s.until_at, s.revert_to, s.mobile_number, s.mobile_confirm, s.hours_set, d.time_zone
+	rows, err := q.Query(ctx, `SELECT s.extension_id, s.status, s.until_at, s.revert_to, s.mobile_number, s.mobile_confirm, d.time_zone
 		FROM extension_status s JOIN extensions e ON e.id = s.extension_id JOIN departments d ON d.id = e.department_id`)
 	if err != nil {
 		return nil, err
@@ -258,13 +258,13 @@ func readStates(ctx context.Context, q store.Querier) (map[string]State, error) 
 		var st State
 		var until httpx.Time
 		var status, revert, tz string
-		var confirm, byHours int
-		if err := rows.Scan(&id, &status, &until, &revert, &st.MobileNumber, &confirm, &byHours, &tz); err != nil {
+		var confirm int
+		if err := rows.Scan(&id, &status, &until, &revert, &st.MobileNumber, &confirm, &tz); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		st.ExtensionID, st.Status, st.Until, st.RevertTo = idText(id), Status(status), until.Time, Status(revert)
-		st.MobileConfirm, st.Location, st.ByHours = confirm != 0, zone(tz), byHours != 0
+		st.MobileConfirm, st.Location = confirm != 0, zone(tz)
 		out[st.ExtensionID] = st
 	}
 	rows.Close()
@@ -713,8 +713,8 @@ func (s *Store) SetStatus(ctx context.Context, tx *store.Tx, extensionID int64, 
 	if err := ensureRow(ctx, tx, extensionID, now); err != nil {
 		return before, err
 	}
-	_, err = tx.Exec(ctx, `UPDATE extension_status SET status = ?, message = ?, until_at = ?, revert_to = ?, hours_set = ?, changed_at = ?, updated_at = ?
-		WHERE extension_id = ?`, string(ch.Status), ch.Message, until, revert, boolInt(ch.By == ByOfficeHours), store.TimeValue(now), store.TimeValue(now), extensionID)
+	_, err = tx.Exec(ctx, `UPDATE extension_status SET status = ?, message = ?, until_at = ?, revert_to = ?, changed_at = ?, updated_at = ?
+		WHERE extension_id = ?`, string(ch.Status), ch.Message, until, revert, store.TimeValue(now), store.TimeValue(now), extensionID)
 	return before, err
 }
 

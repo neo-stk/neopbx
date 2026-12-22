@@ -4975,7 +4975,7 @@
     "did": "Număr apelat",
     "did_hint": "Doar apelurile către acest număr. Gol pentru orice apel.",
     "did_line": "Către {number}",
-    "dnd_note": "Nu deranja nu face să sune niciun dispozitiv. Apelurile merg unde spun regulile de mai jos sau se încheie.",
+    "dnd_note": "Nu deranja nu face să sune niciun dispozitiv. Apelurile merg unde spun regulile de mai jos sau se încheie. Timp de o oră după un apel de urgență, apelurile din exterior sună totuși, pentru că serviciile de urgență pot suna înapoi.",
     "duration": "Pentru cât timp",
     "duration_hint": "După acest timp starea revine la cea de dinainte.",
     "duration_none": "Până o schimb eu",

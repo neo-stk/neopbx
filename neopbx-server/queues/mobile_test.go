@@ -15,7 +15,7 @@ const mobileA1 = "+493023125090"
 
 // mobileHarness is a harness with a trunk, whose agent a1's status rings
 // their mobile, and the queue's offers asking forwarding for it (#313).
-func mobileHarness(t *testing.T) (*harness, *fake.Phone, *forwarding.MemorySource) {
+func mobileHarness(t *testing.T, change ...func(*engine.Routing, *engine.Config)) (*harness, *fake.Phone, *forwarding.MemorySource) {
 	t.Helper()
 	plan, err := numbering.Get("DE")
 	if err != nil {
@@ -30,7 +30,12 @@ func mobileHarness(t *testing.T) (*harness, *fake.Phone, *forwarding.MemorySourc
 		Outbound:  []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}},
 		Emergency: engine.EmergencyRoute{TrunkID: "1", CallerID: "+493023125000"},
 	}
-	h := newHarness(t, func(c *engine.Config) { c.Routing = engine.StaticRouting{R: routing} })
+	h := newHarness(t, func(c *engine.Config) {
+		for _, fn := range change {
+			fn(routing, c)
+		}
+		c.Routing = engine.StaticRouting{R: routing}
+	})
 	carrier := h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
 	src := forwarding.NewMemorySource()
 	st := forwarding.DefaultState("a1")
@@ -142,3 +147,124 @@ func TestAQueueRingsTheAgentsMobileWhichTakesTheCallWithOne(t *testing.T) {
 		h.assertClean()
 	})
 }
+
+// An agent whose status has push off and rings their mobile, and whose only
+// device is a sleeping phone app: the mobile rings alone, once per offer
+// and for the offer's whole ring time, never again after each short pause
+// (it is an outside call that costs money).
+func TestTheMobileRingsAloneForAnAgentWhoseAppIsKeptAsleep(t *testing.T) {
+	sleeps := func(id string) bool { return id == "da1" }
+	setup := func(t *testing.T, b fake.Behaviour, agents int, change ...func(*engine.Routing, *engine.Config)) (*harness, *fake.Phone, []*fake.Phone, *fake.Phone) {
+		h, carrier, _ := mobileHarness(t, append([]func(*engine.Routing, *engine.Config){func(_ *engine.Routing, c *engine.Config) {
+			c.Wakeable = sleeps
+			c.PushOff = func(id string) bool { return id == "a1" }
+		}}, change...)...)
+		h.m.opts.Announcer = &heard{}
+		ag := h.agents(agents, fake.Behaviour{})
+		ag[0].SetOnline(false)
+		carrier.SetNumber(mobileA1, b)
+		k := h.callers(1)
+		h.load(h.queue("q1", "801", Hunt, agents, func(q *Queue) { q.RingMobiles, q.Ring = true, 20*time.Second }))
+		k[0].Dial("801")
+		h.settle()
+		return h, carrier, ag, k[0]
+	}
+	end := func(h *harness, caller *fake.Phone) {
+		caller.HangUp()
+		h.advance(time.Minute)
+		h.assertClean()
+	}
+	t.Run("rings its whole time, then again with the next offer", func(t *testing.T) {
+		h, carrier, _, caller := setup(t, fake.Behaviour{}, 1)
+		for s := 0; s < 19; s++ {
+			h.advance(time.Second)
+			if carrier.Calls() != 1 || len(carrier.Dials()) != 1 {
+				t.Fatalf("after %d s: %d calls up, %d dialled, want one", s+1, carrier.Calls(), len(carrier.Dials()))
+			}
+		}
+		if s := h.live("q1").Members[0].State; s != AgentRinging {
+			t.Errorf("the agent is %s, want ringing", s)
+		}
+		h.advance(2 * time.Second)
+		if carrier.Calls() != 0 {
+			t.Error("the mobile rings on after the offer")
+		}
+		if c := h.counters("q1"); c.Missed != 1 {
+			t.Errorf("%d missed offers, want 1", c.Missed)
+		}
+		h.advance(15 * time.Second)
+		if n := len(carrier.Dials()); n != 2 {
+			t.Errorf("%d outside calls for two offers", n)
+		}
+		end(h, caller)
+	})
+	t.Run("takes the call with the key", func(t *testing.T) {
+		h, carrier, _, caller := setup(t, fake.Behaviour{AnswerAfter: 2 * time.Second, DTMF: "1", DTMFAfter: time.Second}, 1)
+		h.advance(4 * time.Second)
+		if !caller.TalksTo(carrier) || h.counters("q1").Answered != 1 {
+			t.Error("pressing 1 did not connect the mobile")
+		}
+		end(h, caller)
+	})
+	for name, b := range map[string]fake.Behaviour{
+		"declines":                  {FailCause: 21},
+		"a mailbox answers, no key": {AnswerAfter: time.Second},
+		"busy":                      {Busy: true},
+	} {
+		t.Run(name+": the next agent rings at once and the mobile not again", func(t *testing.T) {
+			h, carrier, ag, caller := setup(t, b, 2)
+			h.advance(12 * time.Second)
+			if !ag[1].Ringing() {
+				t.Error("the caller waits for a mobile that is out of it")
+			}
+			h.advance(6 * time.Second)
+			if n := len(carrier.Dials()); n != 1 {
+				t.Errorf("%d outside calls within one offer's ring time", n)
+			}
+			end(h, caller)
+		})
+		t.Run(name+": the only agent", func(t *testing.T) {
+			h, carrier, _, caller := setup(t, b, 1)
+			h.advance(19 * time.Second)
+			if n := len(carrier.Dials()); n != 1 {
+				t.Errorf("%d outside calls within one offer's ring time", n)
+			}
+			h.advance(5 * time.Second)
+			if n := len(carrier.Dials()); n != 2 {
+				t.Errorf("%d outside calls after the next offer, want 2", n)
+			}
+			end(h, caller)
+		})
+	}
+	t.Run("an agent whose desk phone is unplugged gets no outside call", func(t *testing.T) {
+		h, carrier, _, caller := setup(t, fake.Behaviour{}, 1, func(_ *engine.Routing, c *engine.Config) {
+			c.Wakeable = func(string) bool { return false }
+		})
+		h.advance(5 * time.Second)
+		if n := len(carrier.Dials()); n != 0 {
+			t.Errorf("%d outside calls", n)
+		}
+		end(h, caller)
+	})
+	t.Run("the call limits hold, and are asked once per offer", func(t *testing.T) {
+		g := &countingGuard{}
+		h, carrier, _, caller := setup(t, fake.Behaviour{}, 1, func(r *engine.Routing, _ *engine.Config) { r.Guard = g })
+		h.advance(19 * time.Second)
+		if n := len(carrier.Dials()); n != 0 || g.asked != 1 {
+			t.Errorf("%d outside calls, the limit asked %d times, want none and once", n, g.asked)
+		}
+		end(h, caller)
+	})
+}
+
+// countingGuard refuses every outside call and counts how often it is asked.
+type countingGuard struct{ asked int }
+
+func (g *countingGuard) CountryAllowed(engine.Extension, string) bool { return true }
+func (g *countingGuard) Admit(engine.Extension, string, []engine.LiveOutside) string {
+	g.asked++
+	return engine.GuardTooManyCalls
+}
+func (g *countingGuard) OutsideEnded(string, string, engine.LiveOutside)    {}
+func (g *countingGuard) MaxDuration(engine.Extension) time.Duration         { return 0 }
+func (g *countingGuard) MaxInternalDuration(engine.Extension) time.Duration { return 0 }

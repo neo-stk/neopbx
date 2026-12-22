@@ -58,6 +58,10 @@ type ringer struct {
 	// declined is set when one device declined the call: the others and
 	// the mobile stop as declined elsewhere.
 	declined bool
+	// forced is set when the status rings no device and they ring all the
+	// same, because the emergency service may be calling back: what then
+	// follows is the no-answer rule the status would have taken at once.
+	forced bool
 	// ends is when the ring time runs out, for the adoption snapshot.
 	ends time.Time
 }
@@ -78,8 +82,9 @@ func (r *ringer) RingingLegs() ([]*engine.Leg, time.Time, bool) {
 // answer, as if this ringer had dialled them.
 func (r *ringer) TakeOver(c *engine.Call, legs []*engine.Leg, ends time.Time) {
 	r.caller = callerClass(c)
-	r.prof = r.st.Profile(r.status(c))
-	r.devices = true
+	status := r.st.Current(c.Now())
+	r.prof = r.st.Profile(status)
+	r.devices, r.forced = true, c.MayBeCallBack() && (!r.prof.RingDevices || status == DND)
 	r.legs, r.ends = append([]*engine.Leg(nil), legs...), ends
 	for _, l := range legs {
 		if l.State == engine.LegUp && !l.Gone {
@@ -125,22 +130,17 @@ func (r *ringer) Enter(c *engine.Call) {
 	if r.caller == Internal && rec.From.Extension != "" {
 		number = rec.From.Extension
 	}
+	// The emergency service may be calling back: nothing the person set
+	// takes the call away before their devices rang
+	callBack := c.MayBeCallBack()
 	local := r.st.local(now)
 	state, known := c.ScheduleState(r.st.Schedule)
-	callBack := c.MayBeEmergencyCallBack()
 	var plan *numbering.Plan
 	if routing, err := c.Routing(); err == nil && routing != nil {
 		plan = routing.Plan
 	}
 	for _, x := range r.st.Exceptions {
-		if r.rebounded {
-			break
-		}
-		if x.Hours.When != "" && callBack {
-			// The emergency service may be calling the person back
-			continue
-		}
-		if x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
+		if !r.rebounded && !callBack && x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
 			if x.Rebound {
 				c.SetRebound(func(engine.Outcome) engine.Application {
 					return &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st, ringFor: r.ringFor, rebounded: true}
@@ -150,13 +150,17 @@ func (r *ringer) Enter(c *engine.Call) {
 			return
 		}
 	}
-	status := r.status(c)
+	status := r.st.Current(now)
 	r.prof = r.st.Profile(status)
-	if !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
+	if !callBack && !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
 		r.apply(c, Busy, "")
 		return
 	}
 	r.devices = r.prof.RingDevices && status != DND
+	if callBack && !r.devices {
+		r.devices, r.forced = true, true
+		c.Logger().Info("the emergency service may be calling back: the devices ring whatever the status says", "extension", r.ext.ID)
+	}
 	if r.prof.RingMobile && status != DND && r.st.MobileNumber != "" {
 		if d, why := decideOutside(c, r.ext, r.st.MobileNumber); why == "" {
 			r.mobile = &d
@@ -169,16 +173,6 @@ func (r *ringer) Enter(c *engine.Call) {
 		r.timeout = r.ringFor
 	}
 	r.ring(c)
-}
-
-// status is the extension's status for the call. One the office hours set
-// does not hold for a call that may be the emergency service calling back:
-// it rings as if the person were available.
-func (r *ringer) status(c *engine.Call) Status {
-	if r.st.ByHours && c.MayBeEmergencyCallBack() {
-		return Available
-	}
-	return r.st.Current(c.Now())
 }
 
 // ring dials the devices that are online and the mobile.
@@ -464,6 +458,9 @@ func (r *ringer) apply(c *engine.Call, cond Condition, closing string) {
 	if cond == NoAnswer && c.AwaitPendingAnswer("", func() { r.apply(c, cond, closing) }) {
 		// A woken phone whose person pressed Answer still connects.
 		return
+	}
+	if r.forced && cond == Unregistered {
+		cond = NoAnswer
 	}
 	outcome, cause := outcomeOf(cond)
 	if r.mobileOnly {

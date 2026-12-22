@@ -4975,7 +4975,7 @@
     "did": "Soitettu numero",
     "did_hint": "Vain tähän numeroon tulevat puhelut. Tyhjä kaikille puheluille.",
     "did_line": "Numeroon {number}",
-    "dnd_note": "Älä häiritse ei soita mitään laitetta. Puhelut menevät sinne, minne alla olevat säännöt sanovat, tai päättyvät.",
+    "dnd_note": "Älä häiritse ei soita mitään laitetta. Puhelut menevät sinne, minne alla olevat säännöt sanovat, tai päättyvät. Tunnin ajan hätäpuhelun jälkeen ulkopuolelta tulevat puhelut soivat silti, koska hätäkeskus voi soittaa takaisin.",
     "duration": "Kuinka kauan",
     "duration_hint": "Sen jälkeen tila palaa edelliseen.",
     "duration_none": "Kunnes muutan sen",

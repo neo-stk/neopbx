@@ -2793,7 +2793,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'A Ne zavarj egyik eszközt sem csengeti. A hívások oda mennek, ahová az alábbi szabályok mondják, vagy véget érnek.';
+      'A Ne zavarj egyik eszközt sem csengeti. A hívások oda mennek, ahová az alábbi szabályok mondják, vagy véget érnek. Segélyhívás után egy órán át a külső hívások mégis csengenek, mert a segélyszolgálat visszahívhat.';
 
   @override
   String get forwardingDuration => 'Meddig';

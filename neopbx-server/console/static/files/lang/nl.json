@@ -4975,7 +4975,7 @@
     "did": "Gebeld nummer",
     "did_hint": "Alleen gesprekken naar dit nummer. Leeg voor elk gesprek.",
     "did_line": "Naar {number}",
-    "dnd_note": "Niet storen laat geen enkel apparaat bellen. Gesprekken gaan waar de regels hieronder zeggen, of eindigen.",
+    "dnd_note": "Niet storen laat geen enkel apparaat bellen. Gesprekken gaan waar de regels hieronder zeggen, of eindigen. Tot een uur na een noodoproep gaan gesprekken van buiten toch over, omdat de meldkamer kan terugbellen.",
     "duration": "Hoe lang",
     "duration_hint": "Daarna gaat de status terug naar de vorige.",
     "duration_none": "Tot ik hem verander",

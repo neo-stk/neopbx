@@ -2788,7 +2788,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Jangan ganggu tidak membuat perangkat mana pun berdering. Panggilan diteruskan sesuai aturan di bawah, atau berakhir.';
+      'Jangan ganggu tidak membuat perangkat mana pun berdering. Panggilan diteruskan sesuai aturan di bawah, atau berakhir. Selama satu jam setelah panggilan darurat, panggilan dari luar tetap berdering karena layanan darurat mungkin menelepon balik.';
 
   @override
   String get forwardingDuration => 'Berapa lama';

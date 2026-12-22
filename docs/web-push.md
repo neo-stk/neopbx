@@ -68,7 +68,7 @@ The browser queue holds 1024 events; a full queue drops an event rather than hol
 | `POST /api/webcaller/push/test` | `{"type":"test","at":"..."}`, at most 3 a minute per person (429 `push_test_rate_limited`, #465) | the signed-in account |
 
 - No push goes to an extension whose current status has `push` off, unless the emergency service may
-  be calling back ([forwarding.md](forwarding.md#what-a-status-does)).
+  be calling back ([forwarding.md](forwarding.md#a-call-back-after-an-emergency-call)).
 - No push goes to the caller's own extension, to an extension without an account or switched off,
   or to an account whose web device holds an open SIP socket: that tab rings by itself.
 - Without the setting "Show the caller in push notifications" (`webcaller.push_show_caller`, off by

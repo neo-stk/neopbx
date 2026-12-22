@@ -1817,7 +1817,7 @@ func (c *Call) snapshot() CallSnapshot {
 		s.AnsweredBy = &p
 	}
 	if c.state == CallRinging {
-		s.CallBack = c.mayBeCallBack()
+		s.CallBack = c.MayBeCallBack()
 		for _, l := range c.legs {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)

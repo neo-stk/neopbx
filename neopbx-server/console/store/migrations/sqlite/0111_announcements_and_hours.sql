@@ -41,11 +41,9 @@ ALTER TABLE forward_exceptions ADD COLUMN skip_holidays INTEGER NOT NULL DEFAULT
 ALTER TABLE forward_exceptions ADD COLUMN rebound INTEGER NOT NULL DEFAULT 0;
 
 -- A status that follows the office hours of the extension's department:
--- the status of each state, the state last applied, and whether the office
--- hours set the status the extension has now (#322).
+-- the status of each state, and the state last applied (#322).
 ALTER TABLE extension_status ADD COLUMN hours_follow INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE extension_status ADD COLUMN hours_open TEXT NOT NULL DEFAULT 'available';
 ALTER TABLE extension_status ADD COLUMN hours_closed TEXT NOT NULL DEFAULT 'dnd';
 ALTER TABLE extension_status ADD COLUMN hours_break TEXT NOT NULL DEFAULT 'away';
 ALTER TABLE extension_status ADD COLUMN hours_applied TEXT NOT NULL DEFAULT '';
-ALTER TABLE extension_status ADD COLUMN hours_set INTEGER NOT NULL DEFAULT 0;

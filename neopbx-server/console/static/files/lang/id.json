@@ -4975,7 +4975,7 @@
     "did": "Nomor yang dipanggil",
     "did_hint": "Hanya panggilan ke nomor ini. Kosongkan untuk semua panggilan.",
     "did_line": "Ke {number}",
-    "dnd_note": "Jangan ganggu tidak membuat perangkat mana pun berdering. Panggilan diteruskan sesuai aturan di bawah, atau berakhir.",
+    "dnd_note": "Jangan ganggu tidak membuat perangkat mana pun berdering. Panggilan diteruskan sesuai aturan di bawah, atau berakhir. Selama satu jam setelah panggilan darurat, panggilan dari luar tetap berdering karena layanan darurat mungkin menelepon balik.",
     "duration": "Berapa lama",
     "duration_hint": "Setelah itu status kembali ke yang sebelumnya.",
     "duration_none": "Sampai saya mengubahnya",

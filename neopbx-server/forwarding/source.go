@@ -24,10 +24,8 @@ type State struct {
 	// exceptions. Nil means UTC.
 	Location *time.Location
 	// Schedule is the id of the department's own office hours, "" for
-	// none. ByHours is set while the office hours set the status
-	// (HoursStatuses).
+	// none.
 	Schedule   string
-	ByHours    bool
 	Profiles   map[Status]Profile
 	Exceptions []Exception
 }

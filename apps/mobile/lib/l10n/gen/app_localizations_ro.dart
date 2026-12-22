@@ -2792,7 +2792,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Nu deranja nu face să sune niciun dispozitiv. Apelurile merg unde spun regulile de mai jos sau se încheie.';
+      'Nu deranja nu face să sune niciun dispozitiv. Apelurile merg unde spun regulile de mai jos sau se încheie. Timp de o oră după un apel de urgență, apelurile din exterior sună totuși, pentru că serviciile de urgență pot suna înapoi.';
 
   @override
   String get forwardingDuration => 'Pentru cât timp';

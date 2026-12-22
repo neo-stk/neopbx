@@ -26,7 +26,7 @@ func personLeaving(ctx context.Context, tx *store.Tx, extensionID int64, now tim
 		args  []any
 	}{
 		{`UPDATE extension_status SET status = 'available', message = '', until_at = NULL, revert_to = '', mobile_number = '',
-			mobile_confirm = 0, custom_1_name = '', custom_2_name = '', hours_follow = 0, hours_applied = '', hours_set = 0, changed_at = ?, updated_at = ? WHERE extension_id = ?`,
+			mobile_confirm = 0, custom_1_name = '', custom_2_name = '', hours_follow = 0, hours_applied = '', changed_at = ?, updated_at = ? WHERE extension_id = ?`,
 			[]any{at, at, extensionID}},
 		{`UPDATE status_profiles SET ring_mobile = 0, updated_at = ? WHERE extension_id = ?`, []any{at, extensionID}},
 		{`DELETE FROM status_forwards WHERE extension_id = ? AND target_kind IN (?, ?)`, []any{extensionID, KindExternal, KindMyMobile}},

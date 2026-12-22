@@ -4975,7 +4975,7 @@
     "did": "Angerufene Nummer",
     "did_hint": "Nur Anrufe an diese Nummer. Leer für jeden Anruf.",
     "did_line": "An {number}",
-    "dnd_note": "Bitte nicht stören lässt kein Gerät klingeln. Anrufe gehen dorthin, wo die Regeln unten es sagen, oder enden.",
+    "dnd_note": "Bitte nicht stören lässt kein Gerät klingeln. Anrufe gehen dorthin, wo die Regeln unten es sagen, oder enden. Bis eine Stunde nach einem Notruf klingeln Anrufe von außen trotzdem, weil die Leitstelle zurückrufen könnte.",
     "duration": "Wie lange",
     "duration_hint": "Danach geht der Status zurück auf den vorherigen.",
     "duration_none": "Bis ich ihn ändere",

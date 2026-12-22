@@ -60,6 +60,12 @@
   queues no longer wake the phone app, and browsers without an open tab get no push. Until now only a
   direct call to the phone app followed it, and do not disturb still sent pushes to browsers. The
   emergency service calling back within an hour always gets through to them (#400).
+- For an hour after an emergency call, calls from outside to its department ring every device of a
+  person, also in do not disturb or a status that rings none, and as a ring group member, because it
+  may be the emergency service calling back. When the emergency call showed the server's or a line's
+  main number, that holds for everyone (#400).
+- A queue that rings agents' mobiles rings the mobile alone, once per offer, for an agent whose only
+  device is a phone app their status keeps out of calls (#400).
 - The templates of 1&1 Versatel, M-net, Placetel, fonial, sipgate and Vodafone Anlagen-Anschluss Plus
   follow the providers' current guides. Placetel gets the caller's number in P-Preferred-Identity,
   fonial numbers as E.164 with the called number read from To, Vodafone its domain in From, and M-net an

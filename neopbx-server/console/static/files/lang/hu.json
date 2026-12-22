@@ -4975,7 +4975,7 @@
     "did": "Hívott szám",
     "did_hint": "Csak az erre a számra érkező hívások. Üresen minden hívás.",
     "did_line": "Ide: {number}",
-    "dnd_note": "A Ne zavarj egyik eszközt sem csengeti. A hívások oda mennek, ahová az alábbi szabályok mondják, vagy véget érnek.",
+    "dnd_note": "A Ne zavarj egyik eszközt sem csengeti. A hívások oda mennek, ahová az alábbi szabályok mondják, vagy véget érnek. Segélyhívás után egy órán át a külső hívások mégis csengenek, mert a segélyszolgálat visszahívhat.",
     "duration": "Meddig",
     "duration_hint": "Utána az állapot visszaáll az előzőre.",
     "duration_none": "Amíg meg nem változtatom",

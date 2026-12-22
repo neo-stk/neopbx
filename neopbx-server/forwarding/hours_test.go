@@ -170,7 +170,7 @@ func TestOfficeHoursKeepNobodyFromAnEmergencyCallBack(t *testing.T) {
 		})
 	}
 	byStatus := func(h *harness) {
-		h.state("alice", func(st *forwarding.State) { st.Status, st.ByHours = forwarding.DND, true })
+		h.state("alice", func(st *forwarding.State) { st.Status = forwarding.DND })
 	}
 	for name, set := range map[string]func(*harness){"an exception": byException, "a status": byStatus} {
 		h := setup()
@@ -225,7 +225,7 @@ func TestAStatusFollowsTheOfficeHours(t *testing.T) {
 			t.Fatal(err)
 		}
 		done := map[int64]string{}
-		status := func(state engine.HoursState) (forwarding.Status, bool) {
+		status := func(state engine.HoursState) forwarding.Status {
 			t.Helper()
 			hours[id] = state
 			if err := f.s.Tick(f.ctx, done); err != nil {
@@ -235,7 +235,7 @@ func TestAStatusFollowsTheOfficeHours(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return st.Status, st.ByHours
+			return st.Status
 		}
 		set := func(ch forwarding.StatusChange) {
 			t.Helper()
@@ -243,32 +243,31 @@ func TestAStatusFollowsTheOfficeHours(t *testing.T) {
 			f.s.Changed()
 		}
 		for _, step := range []struct {
-			state   engine.HoursState
-			want    forwarding.Status
-			byHours bool
-		}{{engine.HoursOpen, forwarding.Available, false}, {engine.HoursBreak, forwarding.Away, true},
-			{engine.HoursOpen, forwarding.Available, true}, {engine.HoursClosed, forwarding.DND, true},
-			{engine.HoursHoliday, forwarding.DND, true}} {
-			if got, by := status(step.state); got != step.want || by != step.byHours {
-				t.Errorf("%s: %s, by hours %v", step.state, got, by)
+			state engine.HoursState
+			want  forwarding.Status
+		}{{engine.HoursOpen, forwarding.Available}, {engine.HoursBreak, forwarding.Away},
+			{engine.HoursOpen, forwarding.Available}, {engine.HoursClosed, forwarding.DND},
+			{engine.HoursHoliday, forwarding.DND}} {
+			if got := status(step.state); got != step.want {
+				t.Errorf("%s: %s", step.state, got)
 			}
 		}
 		// A status the person sets holds until the hours change
 		set(forwarding.StatusChange{Status: forwarding.Available, By: "api"})
-		if got, by := status(engine.HoursHoliday); got != forwarding.Available || by {
-			t.Errorf("a status set by hand: %s, by hours %v", got, by)
+		if got := status(engine.HoursHoliday); got != forwarding.Available {
+			t.Errorf("a status set by hand: %s", got)
 		}
 		// One that ends at a time holds until then, over a change of the
 		// hours; after it the hours' status comes
 		set(forwarding.StatusChange{Status: forwarding.Custom1, Until: f.now.Add(time.Hour), By: "api"})
-		if got, _ := status(engine.HoursOpen); got != forwarding.Custom1 {
+		if got := status(engine.HoursOpen); got != forwarding.Custom1 {
 			t.Errorf("a temporary status: %s", got)
 		}
-		if got, _ := status(engine.HoursClosed); got != forwarding.Custom1 {
+		if got := status(engine.HoursClosed); got != forwarding.Custom1 {
 			t.Errorf("a temporary status: %s", got)
 		}
 		f.now = f.now.Add(61 * time.Minute)
-		if got, _ := status(engine.HoursClosed); got != forwarding.DND {
+		if got := status(engine.HoursClosed); got != forwarding.DND {
 			t.Errorf("after the temporary status: %s", got)
 		}
 	})

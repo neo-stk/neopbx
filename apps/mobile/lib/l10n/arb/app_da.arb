@@ -818,7 +818,7 @@
   "forwardingDid": "Kaldt nummer",
   "forwardingDidHint": "Kun opkald til dette nummer. Tomt for alle opkald.",
   "forwardingDidLine": "Til {number}",
-  "forwardingDndNote": "Forstyr ikke lader ingen enheder ringe. Opkald går derhen, hvor reglerne nedenfor siger, eller slutter.",
+  "forwardingDndNote": "Forstyr ikke lader ingen enheder ringe. Opkald går derhen, hvor reglerne nedenfor siger, eller slutter. I en time efter et nødopkald ringer opkald udefra alligevel, fordi alarmcentralen kan ringe tilbage.",
   "forwardingDuration": "Hvor længe",
   "forwardingDurationHint": "Derefter går status tilbage til den forrige.",
   "forwardingDurationNone": "Indtil jeg ændrer den",

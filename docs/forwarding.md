@@ -60,10 +60,26 @@ Each extension has a profile per status; a status without one has the defaults o
 With `push` off a call leaves the person's sleeping phone app and closed browsers out, whether it
 comes to the person, to a ring group or to a queue; devices that are connected ring as before. The
 call engine asks `forwarding.PushOff` before it offers a device a wake (`engine.Config.PushOff`), and
-the browser pushes ask the same (`webpush.Notifier.SetPushOff`). One call is never kept away: an
-outside call that may be the emergency service calling back, within 60 minutes of an emergency call
-of its department or one that showed the server's number (the rule of the longest incoming call,
-#2581), wakes them whatever the status says. It does not change which devices a status rings.
+the browser pushes ask the same (`webpush.Notifier.SetPushOff`). A call that may be the emergency
+service calling back is never kept away (next section).
+
+### A call-back after an emergency call
+
+For 60 minutes after an emergency call, an outside call to its department may be the emergency
+service calling back (`engine.Call.MayBeCallBack`, the rule of the longest incoming call, #2581).
+When the emergency call showed the server's emergency number or a line's main number, every outside
+call to anyone counts. The time runs from the end of the emergency call, and a call that came in
+within it stays a call-back however long it waits or whoever it is handed to.
+
+Such a call rings every device of the person, whatever they set: do not disturb, a status that rings
+no device, push off, no second call and the exceptions do not hold it back, as an extension's call
+and as a member of a ring group ([ring-groups.md](ring-groups.md)). The mobile number follows the
+status as ever. After the ring time the no-answer rule takes the call as any other.
+
+The catch: nobody can tell the emergency service from any other caller, so for that hour every
+outside call to the department, or to everyone, rings through do not disturb. Calls between
+colleagues do not. Queues keep to their agents' log-ins: do not disturb logs an agent out by default,
+and a logged-out agent is not rung for a call-back either ([queues.md](queues.md)).
 
 A target is a destination `{kind, id}`. The kinds are those of `calling.Kinds` (now `extension`),
 and three this part adds:
@@ -104,10 +120,6 @@ With `rebound` the extension rings when nobody answers where the exception sent 
 and rules, past the exceptions, and before voicemail. A person who answers, a transfer and a parked call
 end it.
 
-A call that may be the emergency service calling back (an incoming outside call within 60 minutes of an
-emergency call, [calling.md](calling.md)) skips every exception with `hours.when`, so office hours send
-it to nobody else.
-
 A destination is any place of the phone system: `GET /api/extensions/{id}/forwarding/targets` lists the
 queues, ring groups, IVR menus, call flows, fax boxes and other numbers for whoever may change the
 extension's rules.
@@ -118,8 +130,7 @@ extension's rules.
 when they begin, `break` for a break, `closed` when they end and on holidays (`enabled`; by default
 available, away and do not disturb). The job sets a status only when the state of the hours changes, so
 one set by hand holds until the next change. A temporary status holds until its end, and the status of
-the hours follows. A status the office hours set does not keep a possible emergency call-back away: the
-extension then rings as when it is available. `NEOPBX_STATUS_SCHEDULE=off` stops this too.
+the hours follows. `NEOPBX_STATUS_SCHEDULE=off` stops this too.
 
 ### The status schedule
 
@@ -133,6 +144,9 @@ still end. The test stack sets it, so a run gives the same answers at every hour
 `forwarding.Register` replaces the `extension` resolver of `engine.Destinations`, so every way a
 call reaches an extension (a dialled number, a DID, an inbound rule, a trunk's default, another
 forward) rings it by its status:
+
+A call that may be the emergency service calling back skips steps 1 and 3 and rings the devices in step 4
+whatever the status says.
 
 1. The exceptions, in order. The first that matches forwards the call (segment `forward`, result
    `exception`); with `rebound` the call comes back when nobody answers there.

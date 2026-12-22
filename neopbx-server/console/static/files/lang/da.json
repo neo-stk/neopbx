@@ -4975,7 +4975,7 @@
     "did": "Kaldt nummer",
     "did_hint": "Kun opkald til dette nummer. Tomt for alle opkald.",
     "did_line": "Til {number}",
-    "dnd_note": "Forstyr ikke lader ingen enheder ringe. Opkald går derhen, hvor reglerne nedenfor siger, eller slutter.",
+    "dnd_note": "Forstyr ikke lader ingen enheder ringe. Opkald går derhen, hvor reglerne nedenfor siger, eller slutter. I en time efter et nødopkald ringer opkald udefra alligevel, fordi alarmcentralen kan ringe tilbage.",
     "duration": "Hvor længe",
     "duration_hint": "Derefter går status tilbage til den forrige.",
     "duration_none": "Indtil jeg ændrer den",
