@@ -153,10 +153,10 @@ func init() {
 	)
 
 	// Door stations. A browser session needs a step-up to change one, an
-	// API token with extension.edit does not. No call is up without
+	// API token with door.edit does not. No call is up without
 	// Asterisk, so opening a door and its picture answer 404.
 	doorToken := token
-	doorToken.Name, doorToken.Body = "token", map[string]any{"name": "Door script", "permissions": []string{"extension.view", "extension.edit"}}
+	doorToken.Name, doorToken.Body = "token", map[string]any{"name": "Door script", "permissions": []string{"extension.view", "door.edit"}}
 	doorRevoke := revoke
 	doorRevoke.Name = "token-revoke"
 	contract.Group("doors",

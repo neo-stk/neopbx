@@ -44,6 +44,7 @@ var Permissions = []Permission{
 	{"extension.view", "extensions", false, "See extensions."},
 	{"extension.edit", "extensions", false, "Add and change extensions."},
 	{"extension.delete", "extensions", false, "Delete extensions."},
+	{"door.edit", "extensions", false, "Set up door stations: the code, the camera and who may open the door."},
 	{"device.view", "phones", false, "See phones and other devices."},
 	{"device.edit", "phones", false, "Add, change, provision and restart devices."},
 	{"presence.view", "", false, "See the status and presence of others."},

@@ -21,7 +21,7 @@
 
 	let { extension }: { extension: Extension } = $props();
 
-	const canEdit = canWrite('extension.edit');
+	const canEdit = canWrite('door.edit');
 	/** undefined while it loads or could not be read */
 	let door = $state.raw<Door | null | undefined>(undefined);
 	let extensions = $state.raw<ExtensionChoice[]>([]);

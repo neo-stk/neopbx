@@ -107,7 +107,7 @@ phones' files.
 | Route | Permission |
 |---|---|
 | `GET /api/doors` (`extension_id` for one), `GET /api/doors/{extension_id}` | extension.view |
-| `PUT`, `DELETE /api/doors/{extension_id}` | extension.edit; a browser session steps up |
+| `PUT`, `DELETE /api/doors/{extension_id}` | door.edit; a browser session steps up |
 | `POST /api/calls/{id}/door/open`, `GET /api/calls/{id}/door/picture` | a person listed for the door, on their own call |
 
 `GET /api/me/calls` names the door in `door` (`name`, `can_open`, `camera`) for the people listed. The command

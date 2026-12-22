@@ -8540,6 +8540,7 @@
     "discord_edit": "Change Discord channels",
     "discord_use": "Call into Discord channels",
     "discord_view": "See Discord channels",
+    "door_edit": "Set up doors and who may open them",
     "extension_delete": "Delete extensions",
     "extension_edit": "Add and change extensions",
     "extension_view": "See extensions",

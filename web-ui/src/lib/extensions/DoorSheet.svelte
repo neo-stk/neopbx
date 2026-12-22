@@ -1,5 +1,5 @@
 <!--
-  Make an extension a door station (extension.edit), or change it: the code
+  Make an extension a door station (door.edit), or change it: the code
   the station opens on (typed, never shown), the key people press in the
   call, who may open it, and the camera. What most doors leave alone (how
   the code is sent, a mobile that opens it too) is under More.

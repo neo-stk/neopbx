@@ -44238,7 +44238,7 @@
         "tags": ["doors"],
         "summary": "Make an extension a door station",
         "description": "Makes an extension without a person a door station, or changes one; a field left out keeps what the door has. A browser session needs a step-up. 400 door_code_invalid, door_key_invalid, door_tones_invalid, door_camera_invalid, door_person_invalid (an extension you may not see, of another company, or the door itself); 409 door_has_person for a person's extension.",
-        "x-permission": "extension.edit",
+        "x-permission": "door.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           {
@@ -44303,7 +44303,7 @@
         "tags": ["doors"],
         "summary": "Stop an extension being a door station",
         "description": "The extension stays, without the code, the people and the camera. A browser session needs a step-up.",
-        "x-permission": "extension.edit",
+        "x-permission": "door.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           {
@@ -71861,8 +71861,8 @@
           "tones": { "enum": ["rfc4733", "info"], "description": "How the station gets the code: telephone events in the audio stream, or SIP INFO." },
           "outside": { "type": "boolean", "description": "Whether the phone number a listed person's call goes on to may open the door too." },
           "has_camera": { "type": "boolean" },
-          "camera_url": { "type": "string", "description": "Empty without extension.edit in the door's department." },
-          "camera_user": { "type": "string", "description": "Empty without extension.edit in the door's department." },
+          "camera_url": { "type": "string", "description": "Empty without door.edit in the door's department." },
+          "camera_user": { "type": "string", "description": "Empty without door.edit in the door's department." },
           "has_camera_password": { "type": "boolean" },
           "people": {
             "type": "array",

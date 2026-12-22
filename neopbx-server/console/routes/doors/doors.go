@@ -57,10 +57,11 @@ func Register(d *kit.Deps, a *authn.Service) {
 	}
 	d.Router.Get("/api/doors", h.list, d.RequirePermission("extension.view"))
 	d.Router.Get("/api/doors/{extension_id}", h.get, d.RequirePermission("extension.view"))
-	// Who opens a door decides who gets into the building: a browser
+	// Whoever sets a door up decides who gets into the building: a right of
+	// its own, which changing extensions does not bring, and a browser
 	// session proves the password first, as for a phone's login
-	d.Router.Put("/api/doors/{extension_id}", h.save, d.RequirePermission("extension.edit"), a.StepUpForSessions)
-	d.Router.Delete("/api/doors/{extension_id}", h.remove, d.RequirePermission("extension.edit"), a.StepUpForSessions)
+	d.Router.Put("/api/doors/{extension_id}", h.save, d.RequirePermission("door.edit"), a.StepUpForSessions)
+	d.Router.Delete("/api/doors/{extension_id}", h.remove, d.RequirePermission("door.edit"), a.StepUpForSessions)
 	// On one's own call, for whoever the door lists
 	d.Router.Post("/api/calls/{id}/door/open", h.open, d.RequireAuth)
 	d.Router.Get("/api/calls/{id}/door/picture", h.picture, d.RequireAuth)
@@ -88,7 +89,7 @@ func seen(r *http.Request, d doors.Door) doors.Door {
 		}
 	}
 	d.OtherPeople, d.People = len(d.People)-len(visible), visible
-	if dept, _ := routeutil.ParseID(d.DepartmentID); !g.HasIn("extension.edit", dept) {
+	if dept, _ := routeutil.ParseID(d.DepartmentID); !g.HasIn("door.edit", dept) {
 		d.CameraURL, d.CameraUser = "", ""
 	}
 	return d
@@ -172,7 +173,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	if !kit.BindOptional(w, r, &in) {
 		return
 	}
-	x, ok := h.extension(w, r, "extension.edit")
+	x, ok := h.extension(w, r, "door.edit")
 	if !ok {
 		return
 	}
@@ -273,7 +274,7 @@ func changes(x calling.Extension, before, after doors.Door, code, password bool)
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
-	x, ok := h.extension(w, r, "extension.edit")
+	x, ok := h.extension(w, r, "door.edit")
 	if !ok {
 		return
 	}

@@ -13136,7 +13136,7 @@
       "name": "doors set",
       "summary": "Make an extension without a person a door station, or change one. Give only what changes.",
       "route": "PUT /api/doors/{extension_id}",
-      "permission": "extension.edit",
+      "permission": "door.edit",
       "args": [
         {
           "name": "extension_id",
@@ -13212,7 +13212,7 @@
       "name": "doors remove",
       "summary": "Make a door station an ordinary extension again.",
       "route": "DELETE /api/doors/{extension_id}",
-      "permission": "extension.edit",
+      "permission": "door.edit",
       "args": [
         {
           "name": "extension_id",

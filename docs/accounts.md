@@ -152,6 +152,7 @@ add new ones to the list, a role's defaults and this table in the same change.
 | `extension.view` | extensions | department | See extensions. |
 | `extension.edit` | extensions | department | Add and change extensions. |
 | `extension.delete` | extensions | department | Delete extensions. |
+| `door.edit` | extensions | department | Set up door stations: the code, the camera and who may open the door ([doors.md](doors.md)). Only the owner and the system administrator hold it by default. |
 | `device.view` | phones | department | See phones and other devices. |
 | `device.edit` | phones | department | Add, change, provision and restart devices. |
 | `presence.view` | - | department | See the status and presence of others. |

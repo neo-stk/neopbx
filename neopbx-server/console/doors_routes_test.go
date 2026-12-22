@@ -3,6 +3,7 @@ package console
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/jpeg"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -19,7 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
-// Who sets a door up: extension.edit in the door's department. The code and
+// Who sets a door up: door.edit in the door's department. The code and
 // the camera's password are never answered, a reader without the right to
 // change the door sees no camera address, and people the reader may not see
 // are counted and kept.
@@ -37,8 +39,10 @@ func TestADoorIsItsDepartmentsAndKeepsItsSecrets(t *testing.T) {
 			return owner.do("POST", "/api/extensions", in).want(t, 201, "extension "+number).data()["id"].(string)
 		}
 		uma := s.addUser(owner, "uma", main, "user")
-		s.addUser(owner, "gus", main, "group_admin")
-		s.addUser(owner, "sam", sales, "group_admin")
+		owner.do("POST", "/api/roles", map[string]any{"key": "porter", "name": "Porter", "base_role": "group_admin",
+			"permissions": []string{"extension.view", "door.edit"}}).want(t, 201, "role")
+		s.addUser(owner, "gus", main, "porter")
+		s.addUser(owner, "sam", sales, "porter")
 		door, x201, x301 := ext("211", main, ""), ext("201", main, uma), ext("301", sales, "")
 		path := "/api/doors/" + door
 
@@ -121,6 +125,73 @@ func TestADoorIsItsDepartmentsAndKeepsItsSecrets(t *testing.T) {
 		for _, want := range []string{"door.added ", "door.updated ", "door.removed ", `"people_added":["201","301"]`, `"people_removed":["201"]`, `"opening_changed":true`, `"camera_host":"192.168.7.20"`} {
 			if !strings.Contains(log.String(), want) {
 				t.Errorf("no %s in the audit log:\n%s", want, log.String())
+			}
+		}
+	})
+}
+
+// Changing extensions brings nobody the right to set a door up, or a
+// department's manager could list themselves for the front door: every
+// route that changes one refuses them, in their own department, another and
+// another company, and they see the door without its camera's address. A role
+// made before the right existed does not get it with the update.
+func TestADoorNeedsARightOfItsOwn(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		other := s.department(owner, "Other company")
+		// The roles of an older server: everything they could hold then
+		for key, base := range map[string]string{"site_lead": "manager", "operator": "system_admin"} {
+			var old []string
+			for _, p := range auth.Permissions {
+				if p.Name != "door.edit" && (base == "system_admin" || !p.System) {
+					old = append(old, p.Name)
+				}
+			}
+			owner.do("POST", "/api/roles", map[string]any{"key": key, "name": key, "base_role": base, "permissions": old}).want(t, 201, "role "+key)
+		}
+		ext := func(number, dept string) string {
+			return owner.do("POST", "/api/extensions", map[string]any{"number": number, "name": "Extension " + number, "department_id": dept}).want(t, 201, number).data()["id"].(string)
+		}
+		door, theirs, plain := ext("211", main), ext("311", other), ext("212", main)
+		owner.stepUp(ownerPassword)
+		for _, id := range []string{door, theirs} {
+			owner.do("PUT", "/api/doors/"+id, map[string]any{"code": "7391", "camera_url": "http://192.168.7.20/snap.jpg", "camera_user": "viewer"}).want(t, 200, "door")
+		}
+		s.addUser(owner, "mia", main, "manager")
+		s.addUser(owner, "gus", main, "group_admin")
+		s.addUser(owner, "lea", main, "site_lead")
+		op := s.addUser(owner, "ops", main, "user")
+		owner.do("PUT", "/api/users/"+op+"/system-role", map[string]any{"role": "operator"}).want(t, 200, "system role")
+		adm := s.addUser(owner, "adm", main, "user")
+		owner.do("PUT", "/api/users/"+adm+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "system role")
+		clients := map[string]*client{}
+		for i, name := range []string{"mia", "gus", "lea", "ops", "adm"} {
+			clients[name] = s.login(name, name+"-password", fmt.Sprintf("192.0.2.%d", 171+i))
+			clients[name].stepUp(name + "-password")
+		}
+		for _, company := range []bool{false, true} {
+			owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": company}).want(t, 200, "multi-company mode")
+			for _, name := range []string{"mia", "gus", "lea", "ops"} {
+				c := clients[name]
+				c.do("PATCH", "/api/extensions/"+plain, map[string]any{"name": "Changed by " + name}).want(t, 200, name+" changes extensions")
+				for _, id := range []string{door, theirs, plain} {
+					for _, a := range []answer{c.do("PUT", "/api/doors/"+id, map[string]any{"people": []string{plain}}), c.do("PUT", "/api/doors/"+id, map[string]any{"code": "1"}), c.do("DELETE", "/api/doors/"+id, nil)} {
+						if a.status != 403 || a.code() != "permission_denied" {
+							t.Errorf("%s, companies %v: %d %s", name, company, a.status, a.raw)
+						}
+					}
+				}
+				if d := c.do("GET", "/api/doors/"+door, nil).want(t, 200, name+" sees the door").data(); d["has_camera"] != true || d["camera_url"] != "" || d["camera_user"] != "" {
+					t.Errorf("%s sees the camera's address: %v", name, d)
+				}
+			}
+			clients["adm"].do("PUT", "/api/doors/"+door, map[string]any{"open_key": "5"}).want(t, 200, "the system administrator")
+		}
+		for _, id := range []string{door, theirs} {
+			if d := owner.do("GET", "/api/doors/"+id, nil).want(t, 200, "door").data(); d["has_code"] != true || len(d["people"].([]any)) != 0 {
+				t.Errorf("a refused change went through: %v", d)
 			}
 		}
 	})

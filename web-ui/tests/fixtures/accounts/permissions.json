@@ -105,6 +105,12 @@
 				"about": "Delete extensions."
 			},
 			{
+				"name": "door.edit",
+				"section": "extensions",
+				"system": false,
+				"about": "Set up door stations: the code, the camera and who may open the door."
+			},
+			{
 				"name": "device.view",
 				"section": "phones",
 				"system": false,
