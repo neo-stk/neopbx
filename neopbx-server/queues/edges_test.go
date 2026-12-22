@@ -694,3 +694,24 @@ func TestDecliningQueueAgentClearsOwnWakeAndAdvancesOffer(t *testing.T) {
 	h.settle()
 	h.assertClean()
 }
+
+// An agent whose only device is a sleeping phone app and whose status has
+// push off cannot be woken (#400): the next agent rings at once.
+func TestAQueuePassesAnAgentWhoseAppIsNotWokenAtOnce(t *testing.T) {
+	h := newHarness(t, func(c *engine.Config) {
+		c.Wakeable = func(id string) bool { return id == "da1" }
+		c.PushOff = func(id string) bool { return id == "a1" }
+	})
+	ag := h.agents(2, fake.Behaviour{})
+	ag[0].SetOnline(false)
+	k := h.callers(1)
+	h.load(h.queue("q1", "801", Hunt, 2))
+	k[0].Dial("801")
+	h.settle()
+	if !ag[1].Ringing() {
+		t.Error("the caller waits for an agent nobody wakes")
+	}
+	k[0].HangUp()
+	h.settle()
+	h.assertClean()
+}
