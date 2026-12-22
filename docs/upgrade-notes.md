@@ -9,6 +9,7 @@ Until now a server got the refused ranges of Germany at its first start and kept
 set to another country. After the update a server in Austria, Switzerland, France, Italy or Luxembourg
 gets that country's premium ranges once (Outgoing rules, **Refused ranges**). If your people call one of them,
 remove the range there; it does not come back.
+
 ## Lines at Telekom, Placetel, fonial and Vodafone
 
 - A Telekom DeutschlandLAN line with **All numbers in one registration** can now sign in that way (RFC
