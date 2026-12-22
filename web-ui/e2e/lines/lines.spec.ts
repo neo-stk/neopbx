@@ -375,6 +375,36 @@ test.describe('Providers', () => {
 		}
 	});
 
+	test('switches a line over to one registration for its whole block', async ({ page, baseURL }) => {
+		const name = 'Block e2e';
+		const api = await ownerApi(baseURL!);
+		await removeTrunk(api, name);
+		try {
+			await write(api, 'POST', '/api/trunks', {
+				name,
+				template_id: 'telekom-deutschlandlan',
+				variant: 'bulk-registration',
+				transport: 'tls',
+				password: 'e2e-not-a-login',
+				inputs: { login: '+493023125650', auth_login: 'line@example.net', bulk_registration: false }
+			});
+			await open(page, `/admin/lines/providers/${await trunkId(api, name)}`, name);
+			const block = page.getByLabel('Register all numbers at once');
+			await expect(block).not.toBeChecked();
+			await block.check();
+			const sent = nextRequest(page, 'PATCH', /\/api\/trunks\/\d+$/);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			expect(bodyOf(await sent)).toEqual({
+				inputs: expect.objectContaining({ login: '+493023125650', bulk_registration: true })
+			});
+			await expect(toast(page, `${name} saved.`)).toBeVisible();
+			await page.reload();
+			await expect(block).toBeChecked();
+		} finally {
+			await removeTrunk(api, name);
+		}
+	});
+
 	test('adds a line by hand and refuses a port that is none', async ({ page, baseURL }) => {
 		const name = 'Generic e2e';
 		const api = await ownerApi(baseURL!);
