@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -199,9 +200,32 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		// A trunk brings calls only for its own numbers. Another trunk's
 		// DID would reach another department and count against the wrong
 		// trunk's limits, so it is a number this trunk does not know, and
-		// another company's is refused below (foreignNumber).
-		e.log.Warn("call for a number of another trunk", "call", c.ID, "trunk", t.ID, "number", called, "did_trunk", did.TrunkID)
+		// another company's is refused below (foreignLine).
 		did, hasDID = DID{}, false
+	}
+	// line is whose default destination the call takes
+	line := t
+	user := ""
+	if fromContact {
+		user = raw
+	}
+	owner, foreign := routing.foreignLine(t, called, user)
+	if foreign {
+		of := routing.DIDs[called]
+		if e.mayCallBack(routing.companiesOf(owner, of)...) {
+			// The emergency service may call back a number the server
+			// showed it (#2581): never refused, and never another
+			// company's, it goes where its own line sends it
+			e.log.Warn("call for a number of another company's line within an hour of an emergency call goes to that number",
+				"call", c.ID, "trunk", t.ID, "number", called, "number_trunk", owner.ID)
+			line, foreign = owner, false
+			did, hasDID = of, called != "" && of.TrunkID == owner.ID
+			if !hasDID {
+				did = DID{}
+			}
+		}
+	} else if d, ok := routing.DIDs[called]; ok && called != "" && d.TrunkID != t.ID {
+		e.log.Warn("call for a number of another trunk", "call", c.ID, "trunk", t.ID, "number", called, "did_trunk", d.TrunkID)
 	}
 	c.rec.DepartmentID = did.DepartmentID
 	c.publish(LiveCallStarted)
@@ -214,10 +238,10 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		c.End(OutcomeNoRoute, EndedBySystem, refuse)
 		return
 	}
-	if routing.foreignNumber(t, called) || fromContact && routing.foreignAccount(t, raw) {
+	if foreign {
 		// Another company's call: the line's default destination would
 		// hand it to this one's (#2666)
-		e.log.Warn("call for a number of another company's line refused", "call", c.ID, "trunk", t.ID, "number", called)
+		e.log.Warn("call for a number of another company's line refused", "call", c.ID, "trunk", t.ID, "number", called, "number_trunk", owner.ID)
 		c.End(OutcomeUnknownNumber, EndedBySystem, refuse)
 		return
 	}
@@ -242,10 +266,10 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	// A rule's caller pattern reads as a block's does: "030*" and
 	// "+4930*" are the same pattern
-	dest := routing.InboundDestination(t, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
+	dest := routing.InboundDestination(line, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
 	// A DID listens for fax machines by its own detection; a call for a
 	// number no DID knows by the trunk's.
-	detect, seconds := t.FaxDetect, t.FaxDetectSeconds
+	detect, seconds := line.FaxDetect, line.FaxDetectSeconds
 	if hasDID {
 		detect, seconds = did.FaxDetect, did.FaxDetectSeconds
 	}
@@ -272,63 +296,80 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	c.sendTo(dest)
 }
 
-// foreignNumber reports whether a number (E.164) called on line t belongs
-// to another company's line (#2666). Such a call is refused: it never takes
-// t's default destination. A number of t itself, of another line of a
-// company of t, or that no line has is not foreign, so its call goes where
-// it always did, and without multi-company mode no number is.
-func (r *Routing) foreignNumber(t Trunk, number string) bool {
-	if !r.MultiCompany || number == "" || t.HasNumber(number) {
-		return false
+// foreignLine is the line of another company a call on line t is for
+// (#2666): number (E.164) is that line's, or user, which a call to the
+// registered contact named in place of a number, is the account it signs in
+// with at t's provider, whose call came without what names the line (the
+// contact's line parameter). Such a call is refused: it never takes t's
+// default destination. A number of t itself, one whose company t's default
+// destination belongs to, one of a line of no company and one no line has
+// are not foreign, so those calls go where they always did, and without
+// multi-company mode no number is.
+func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
+	if !r.MultiCompany {
+		return Trunk{}, false
 	}
-	if d, ok := r.DIDs[number]; ok && d.TrunkID == t.ID {
-		return false
-	} else if ok && d.DepartmentID != "" {
-		if _, mine := t.Departments[d.DepartmentID]; !mine {
-			return true
+	if number != "" && !t.HasNumber(number) {
+		if d, ok := r.DIDs[number]; ok && d.TrunkID == t.ID {
+			return Trunk{}, false
+		} else if ok && d.DepartmentID != "" {
+			return r.Trunks[d.TrunkID], !r.defaultIsOf(t, map[string]int{d.DepartmentID: 0})
 		}
-		// On a line several companies share, the default destination may
-		// be another one's of them
-		to := r.Departments[t.Default]
-		_, shares := t.Departments[to]
-		return shares && to != d.DepartmentID
+		if o, ok := r.foreignAmong(t, func(o Trunk) bool { return o.HasNumber(number) }); ok {
+			return o, true
+		}
 	}
-	return r.otherCompanies(t, func(o Trunk) bool { return o.HasNumber(number) })
-}
-
-// foreignAccount reports whether user, which a call to the registered
-// contact named in place of a number, is the account another company's line
-// signs in with at the same provider: the provider's call was for that line
-// and came without what names it (the contact's line parameter).
-func (r *Routing) foreignAccount(t Trunk, user string) bool {
-	if !r.MultiCompany || user == "" || slices.Contains(t.AccountUsers, user) {
-		return false
+	if user == "" || t.Domain == "" || slices.Contains(t.AccountUsers, user) {
+		return Trunk{}, false
 	}
-	return r.otherCompanies(t, func(o Trunk) bool {
-		return t.Domain != "" && strings.EqualFold(o.Domain, t.Domain) && slices.Contains(o.AccountUsers, user)
+	return r.foreignAmong(t, func(o Trunk) bool {
+		return strings.EqualFold(o.Domain, t.Domain) && slices.Contains(o.AccountUsers, user)
 	})
 }
 
-// otherCompanies reports whether lines other than t match, all of them
-// lines of companies t is not assigned to. One that shares a company with
-// t, or belongs to none, leaves the call to t.
-func (r *Routing) otherCompanies(t Trunk, matches func(Trunk) bool) bool {
-	found := false
+// foreignAmong is the line among those that match whose company the call
+// on t is for, when t's default destination is none of theirs: the first by
+// its id. One line that leaves the call to t is enough to say no.
+func (r *Routing) foreignAmong(t Trunk, matches func(Trunk) bool) (Trunk, bool) {
+	var found Trunk
 	for id, o := range r.Trunks {
 		if id == t.ID || !matches(o) {
 			continue
 		}
-		if len(o.Departments) == 0 {
-			return false
+		if len(o.Departments) == 0 || r.defaultIsOf(t, o.Departments) {
+			return Trunk{}, false
 		}
-		for d := range o.Departments {
-			if _, shared := t.Departments[d]; shared {
-				return false
-			}
+		if found.ID == "" || o.ID < found.ID {
+			found = o
 		}
-		found = true
 	}
-	return found
+	return found, found.ID != ""
+}
+
+// defaultIsOf reports whether a call for one of the companies may take
+// line t's default destination: t is a line of theirs, and the destination
+// is theirs too where it belongs to a company. On a line several companies
+// share it may be another one's.
+func (r *Routing) defaultIsOf(t Trunk, companies map[string]int) bool {
+	shared := false
+	for d := range companies {
+		if _, ok := t.Departments[d]; ok {
+			shared = true
+		}
+	}
+	if to, ok := r.Departments[t.Default]; ok && shared {
+		_, shared = companies[to]
+	}
+	return shared
+}
+
+// companiesOf are the companies a number of line o belongs to: its DID's,
+// else the line's.
+func (r *Routing) companiesOf(o Trunk, did DID) []string {
+	if did.DepartmentID != "" {
+		return []string{did.DepartmentID}
+	}
+	return slices.Collect(maps.Keys(o.Departments))
 }
 
 // InboundDestination answers where a call from the outside to a number of

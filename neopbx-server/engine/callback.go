@@ -153,13 +153,20 @@ func (c *Call) emergencyCallBack() bool {
 	if c.rec.Direction != DirectionInbound || c.caller == nil || c.caller.Trunk == "" {
 		return false
 	}
-	now := c.e.now()
+	return c.e.mayCallBack(c.rec.DepartmentID)
+}
+
+// mayCallBack reports whether the emergency service may call back at a
+// number of one of the departments now: one of them had an emergency call
+// in the window, or one showed the server's number.
+func (e *Engine) mayCallBack(depts ...string) bool {
+	now := e.now()
 	found := false
-	c.e.emergencies = slices.DeleteFunc(c.e.emergencies, func(x recentEmergency) bool {
+	e.emergencies = slices.DeleteFunc(e.emergencies, func(x recentEmergency) bool {
 		if now.Sub(x.at) > emergencyCallBackWindow {
 			return true
 		}
-		if x.all || slices.Contains(x.depts, c.rec.DepartmentID) {
+		if x.all || slices.ContainsFunc(depts, func(d string) bool { return slices.Contains(x.depts, d) }) {
 			found = true
 		}
 		return false

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -85,6 +86,14 @@ func TestACallForAnotherCompanysNumberIsRefused(t *testing.T) {
 			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob"},
 		{name: "a shared line whose default is the other company's", on: "1", called: "04066969002",
 			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} })},
+		{name: "a shared line, the main number of the other company's line", on: "1", called: "04066969000",
+			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} })},
+		{name: "a shared line, the account of the other company's line", on: "1", called: "s", to: "account2",
+			change: line("1", func(tr *Trunk) { tr.Departments = map[string]int{"d1": 0, "d2": 0} })},
+		{name: "a shared line whose default is the main number's company's", on: "1", called: "04066969000",
+			change: line("1", func(tr *Trunk) { tr.Departments, tr.Default = map[string]int{"d1": 0, "d2": 0}, bob }), rings: "bob"},
+		{name: "a line whose default is a third company's", on: "1", called: "03023125301",
+			change: func(r *Routing) { r.Departments[alice] = "d3" }},
 
 		// One company: nothing changes
 		{name: "single company, a number of another line", on: "1", called: "04066969002", change: single, rings: "alice"},
@@ -120,6 +129,74 @@ func TestACallForAnotherCompanysNumberIsRefused(t *testing.T) {
 			} else {
 				carrier.HangUp()
 			}
+			h.assertClean()
+		})
+	}
+}
+
+// The emergency service may call back for an hour after an emergency call
+// (#2581). A call back that arrives on another company's line is never
+// refused: it goes where the number's own line sends it, and never to the
+// other company. Calls for numbers no emergency call can be called back at
+// stay refused, and all of them are again once the hour is over.
+//
+// Alice of d1 calls 112. Line 2 is d1's and brings her calls back; line 1,
+// where the calls arrive, is d2's and sends unknown numbers to Bob.
+func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
+	alice, bob := Ref{Kind: DestinationExtension, ID: "alice"}, Ref{Kind: DestinationExtension, ID: "bob"}
+	for _, c := range []struct {
+		name      string
+		emergency EmergencyRoute
+		called    string
+		to        string
+		after     time.Duration
+		rings     bool
+	}{
+		{name: "the direct number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002", rings: true},
+		{name: "the line's main number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"}, called: "04066969000", rings: true},
+		{name: "the server's number shown, the account called", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"},
+			called: "s", to: "account2", rings: true},
+		{name: "after the hour", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002", after: 61 * time.Minute},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newRoutingHarness(t, func(r *Routing) {
+				r.MultiCompany = true
+				r.Departments = map[Ref]string{alice: "d1", bob: "d2"}
+				r.DepartmentKinds = map[DestinationKind]bool{DestinationExtension: true}
+				r.Emergency = EmergencyRoute{TrunkID: "1"}
+				r.DepartmentEmergency = map[string]EmergencyRoute{"d1": c.emergency}
+				one, two := r.Trunks["1"], r.Trunks["2"]
+				one.Departments, one.Default = map[string]int{"d2": 0}, bob
+				two.Departments, two.Default, two.AccountUsers = map[string]int{"d1": 0}, alice, []string{"account2"}
+				two.Domain = one.Domain
+				r.Trunks["1"], r.Trunks["2"] = one, two
+				did := r.DIDs["+494066969002"]
+				did.Destination = alice
+				r.DIDs[did.Number] = did
+			})
+			h.a1.Dial("112")
+			h.advance(time.Minute)
+			h.a1.HangUp()
+			h.settle()
+			if got := h.call("c1").CallerIDPresented; got != c.emergency.CallerID {
+				t.Fatalf("the emergency call showed %q", got)
+			}
+			h.advance(c.after)
+			var headers map[string]string
+			if c.to != "" {
+				headers = map[string]string{"To": "<sip:" + c.to + "@pbx.example>"}
+			}
+			h.carrierA.CallIn(c.called, asterisk.Party{Number: "04066969123"}, headers)
+			h.settle()
+			if h.a1.Ringing() != c.rings || h.b1.Ringing() {
+				t.Errorf("alice rings %v, want %v; bob of the other company rings %v", h.a1.Ringing(), c.rings, h.b1.Ringing())
+			}
+			if c.rings {
+				h.carrierA.HangUp()
+			} else if rec := h.call("c2"); rec.Outcome != OutcomeUnknownNumber {
+				t.Errorf("outcome %q", rec.Outcome)
+			}
+			h.settle()
 			h.assertClean()
 		})
 	}

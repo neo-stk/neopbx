@@ -731,7 +731,11 @@ company's call to this one (#2666). It happens when two companies have trunks at
 and the provider does not send back the `line` parameter of the registered contact, so Asterisk finds
 the trunk by the address only. A number of another trunk of the same company, one of a trunk without a
 company, and one nobody has still go to the default destination. On a trunk several companies share, a
-number of one of them never takes a default destination of another.
+number of one of them, a main number included, never takes a default destination of another.
+
+The emergency service calling back is never refused this way: within an hour of an emergency call that
+can be called back at the number (the rule of #2581), a call for it that arrives on another company's
+trunk goes where the number's own trunk sends it, and the log says so.
 
 ## The call journal and the live calls
 
