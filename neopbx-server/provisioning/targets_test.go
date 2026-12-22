@@ -387,6 +387,7 @@ func TestARemovedSettingIsSwitchedOff(t *testing.T) {
 	c, drivers := testDrivers(t)
 	for model, want := range map[string][]string{
 		"yealink-t54w":        {"static.syslog.enable = 0\n", "remote_phonebook.data.1.url =\n", "features.remote_phonebook.enable = 0\n"},
+		"yealink-w80dm":       {"static.syslog.enable = 0\n", "remote_phonebook.data.1.url =\n", "features.remote_phonebook.enable = 0\n"},
 		"snom-d385":           {`<syslog_server perm="R"></syslog_server>`},
 		"snom-m900":           {"<syslog_server></syslog_server>"},
 		"snom-c520":           {"log.syslog_enable = 0\n"},
