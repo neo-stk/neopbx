@@ -1475,6 +1475,7 @@
     "area_bridge": "Broer",
     "area_call": "Opkald",
     "area_call_flow": "Opkaldsforløb",
+    "area_call_records": "Udlæsning af opkaldsdata",
     "area_calling": "Telefoniindstillinger",
     "area_certificate": "Certifikater",
     "area_chat": "Chat",

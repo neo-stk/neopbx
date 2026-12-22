@@ -1475,6 +1475,7 @@
     "area_bridge": "ブリッジ",
     "area_call": "通話",
     "area_call_flow": "コールフロー",
+    "area_call_records": "通話データ出力",
     "area_calling": "電話設定",
     "area_certificate": "証明書",
     "area_chat": "チャット",

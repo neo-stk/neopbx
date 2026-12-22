@@ -1475,6 +1475,7 @@
     "area_bridge": "Bridges",
     "area_call": "Calls",
     "area_call_flow": "Call flows",
+    "area_call_records": "Call record output",
     "area_calling": "Calling settings",
     "area_certificate": "Certificates",
     "area_chat": "Chat",

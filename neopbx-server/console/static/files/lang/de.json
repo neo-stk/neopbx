@@ -1475,6 +1475,7 @@
     "area_bridge": "Brücken",
     "area_call": "Anrufe",
     "area_call_flow": "Anrufabläufe",
+    "area_call_records": "Ausgabe der Anrufdatensätze",
     "area_calling": "Telefonie-Einstellungen",
     "area_certificate": "Zertifikate",
     "area_chat": "Chat",
