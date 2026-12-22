@@ -121,7 +121,7 @@ type Store struct {
 	// were read at, so a slow read never puts back what a later one replaced
 	writes, loaded uint64
 	snap           map[string]saved
-	cameras  cameras
+	cameras        cameras
 }
 
 // saved is a door in memory.
