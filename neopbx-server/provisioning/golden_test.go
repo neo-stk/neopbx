@@ -338,8 +338,9 @@ func TestAChangeOfModelChangesTheFiles(t *testing.T) {
 	sp.Keys = []Key{{Index: 2, Kind: KeyBLF, Value: "202"}}
 	d385 := snomRender("snom-d385", sp)
 	d140 := snomRender("snom-d140", sp)
-	if len(d385.Keys) != 48 || len(d140.Keys) != 2 {
-		t.Errorf("function keys: D385 %d (want 48), D140 %d (want 2)", len(d385.Keys), len(d140.Keys))
+	// Its own keys and those of the three modules it takes, attached or not (#2769)
+	if len(d385.Keys) != 48+3*18 || len(d140.Keys) != 2 {
+		t.Errorf("function keys: D385 %d (want 102), D140 %d (want 2)", len(d385.Keys), len(d140.Keys))
 	}
 	if d140.Keys[1].Value != "blf sip:202@pbx.example.com;user=phone" || d140.Keys[1].Idx != "1" {
 		t.Errorf("D140 key 2: %+v", d140.Keys[1])
@@ -353,8 +354,8 @@ func TestAChangeOfModelChangesTheFiles(t *testing.T) {
 	// A key on the D385's first expansion module has Snom's index 174 + 1
 	sp.Keys = []Key{{Index: 50, Kind: KeySpeedDial, Value: "203"}}
 	d385 = snomRender("snom-d385", sp)
-	if len(d385.Keys) != 48+18 {
-		t.Errorf("D385 with one module key writes %d keys, want 66", len(d385.Keys))
+	if len(d385.Keys) != 48+3*18 {
+		t.Errorf("D385 with one module key writes %d keys, want 102", len(d385.Keys))
 	}
 	for _, k := range d385.Keys {
 		if (k.Idx == "175") != (k.Value == "speed 203") {
