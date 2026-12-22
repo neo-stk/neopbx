@@ -450,6 +450,9 @@ type Call struct {
 	// ringingTone is set while Asterisk plays the ringing tone into the
 	// call of a caller who was up already (RingCaller).
 	ringingTone bool
+	// bridgeUnread: an emergency call took the former engine's bridge over
+	// without being able to read who is in it (takeBridge).
+	bridgeUnread bool
 	// holder is the leg that put the call on hold through the API: it is
 	// out of the bridge and the others hear music.
 	holder *Leg
@@ -1489,6 +1492,12 @@ func (c *Call) ensureBridgeWith(proxy bool) error {
 			DTMFEvents: c.e.cfg.BridgeDTMF, ProxyMedia: proxy})
 		return err
 	})
+	if errors.Is(err, asterisk.ErrConflict) && c.rec.Emergency {
+		// Only this call makes a bridge of its id: a former engine did
+		// (#2625)
+		c.takeBridge(id)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -1507,6 +1516,10 @@ func (c *Call) addToBridge(l *Leg) error {
 	err := c.Do("add to bridge", func(ctx context.Context, p asterisk.Port) error {
 		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{})
 	})
+	if err != nil && c.bridgeUnread && !errors.Is(err, asterisk.ErrNotFound) {
+		c.Logger().Error("could not see whether an emergency call taken over at the start is connected; it is left as it is", "channel", id, "err", err)
+		err = nil
+	}
 	if err == nil {
 		l.bridge = c.bridge
 	}

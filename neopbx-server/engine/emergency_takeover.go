@@ -235,11 +235,9 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		c.After(recheckTimer, recheckEvery)
 	}
 	// Rule 3: an answer that came while no engine ran connects
-	for _, l := range o.lineLegs() {
-		if l.State == LegUp {
-			o.answer(c, l)
-			return true
-		}
+	if l := c.answeredLeg(o.lineLegs()); l != nil {
+		o.answer(c, l)
+		return true
 	}
 	if len(o.lineLegs()) == 0 {
 		// No line leg is left: the next hop, the caller still ringing

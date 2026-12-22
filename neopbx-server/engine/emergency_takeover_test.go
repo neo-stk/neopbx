@@ -882,3 +882,148 @@ func count(s []string, v string) int {
 	}
 	return n
 }
+
+// An emergency call that was answered is never ended by a takeover, whatever
+// its last snapshot says and whatever Asterisk cannot tell at the start
+// (#2625): the engine goes on with the bridge that is there.
+func TestATakeoverNeverEndsAnAnsweredEmergencyCall(t *testing.T) {
+	ctx := context.Background()
+	// answered dials 112 and lets line 1 answer; the snapshots are those of
+	// the time it rang
+	answered := func(t *testing.T, h *routingHarness, byAPI bool) (ringing map[asterisk.ChannelID]string) {
+		t.Helper()
+		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		if byAPI {
+			if _, err := h.eng.MakeCall(ctx, CallRequest{ExtensionID: "alice", DeviceID: "a1", Number: "112"}); err != nil {
+				t.Fatal(err)
+			}
+			h.settle()
+			h.a1.Answer()
+		} else {
+			h.a1.Dial("112")
+		}
+		h.settle()
+		h.advance(2 * time.Second)
+		if ringing = snapshots(h); len(ringing) == 0 {
+			t.Fatal("no snapshot while the line rings")
+		}
+		h.carrierA.Answer()
+		h.settle()
+		if !h.a1.TalksTo(h.carrierA) {
+			t.Fatalf("the call does not talk before the restart: %v", h.ast.Leftovers())
+		}
+		return ringing
+	}
+	// goesOn checks that the call talks for longer than any wait and ring
+	// time of a takeover, and that the caller's hang-up ends all of it
+	goesOn := func(t *testing.T, h *routingHarness, known bool) {
+		t.Helper()
+		h.advance(2 * time.Minute)
+		if !h.a1.TalksTo(h.carrierA) {
+			t.Fatalf("the takeover ended the call: %v", h.ast.Leftovers())
+		}
+		if n := h.carrierB.Calls(); n != 0 {
+			t.Errorf("line 2 has %d calls", n)
+		}
+		if live := h.liveCalls(); known && (len(live) != 1 || !live[0].Emergency || live[0].State != CallTalking) {
+			t.Errorf("live calls %+v", live)
+		}
+		h.a1.HangUp()
+		h.settle()
+		h.advance(emergencyPairWait + time.Second)
+		h.assertClean()
+	}
+	for _, byAPI := range []bool{false, true} {
+		name := map[bool]string{false: "dialled on the phone", true: "placed by the API"}[byAPI]
+		t.Run("the snapshot says it rings, "+name, func(t *testing.T) {
+			h := newRoutingHarness(t)
+			ringing := answered(t, h, byAPI)
+			added := h.ast.Count("bridge-add")
+			h.restart(func() { putSnapshots(h, ringing) })
+			if n := h.ast.Count("bridge-add"); n != added {
+				t.Errorf("%d channels were put into a bridge again", n-added)
+			}
+			goesOn(t, h, true)
+		})
+	}
+	t.Run("no snapshot", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		answered(t, h, false)
+		h.restart(func() { putSnapshots(h, nil) })
+		goesOn(t, h, true)
+	})
+	t.Run("stopped between the line and the caller", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringing := answered(t, h, false)
+		h.restart(func() {
+			putSnapshots(h, ringing)
+			app, _ := h.ast.Application(ctx)
+			for _, id := range app.Channels {
+				if id != lineChannel(h, "1") {
+					if err := h.ast.RemoveFromBridge(ctx, "c1", id); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		})
+		goesOn(t, h, true)
+	})
+	t.Run("another line leg is up too", func(t *testing.T) {
+		// The fake lists the channels in no fixed order: both orders come up
+		for range 6 {
+			h := newRoutingHarness(t)
+			answered(t, h, false)
+			h.restart(func() {
+				if _, err := h.ast.Originate(ctx, asterisk.OriginateRequest{ID: "c1-0", Endpoint: "PJSIP/112@trk-2",
+					AppArgs: []string{"leg", "c1"}, Variables: map[string]string{EmergencyVar: "c1:callee"}}); err != nil {
+					t.Fatal(err)
+				}
+				h.clk.Advance(2 * time.Second)
+				if !h.carrierB.Answer() {
+					t.Fatal("line 2 does not ring")
+				}
+				for h.ast.Pending() > 0 {
+					<-h.ast.Events()
+				}
+				// No snapshot names either leg
+				putSnapshots(h, nil)
+			})
+			goesOn(t, h, true)
+		}
+	})
+	t.Run("the line's channel cannot be read and its ring time is over", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringing := answered(t, h, false)
+		h.advance(3 * time.Minute)
+		h.restart(func() {
+			putSnapshots(h, ringing)
+			h.ast.FailChannelReads(lineChannel(h, "1"), 1000)
+		})
+		goesOn(t, h, true)
+	})
+	t.Run("the bridge cannot be read and takes no command", func(t *testing.T) {
+		h := newRoutingHarnessWith(t, func(c *Config) { c.CommandTimeout = 100 * time.Millisecond })
+		ringing := answered(t, h, false)
+		h.restart(func() {
+			putSnapshots(h, ringing)
+			h.ast.Stall("get bridge", 1)
+			h.ast.Stall("add channel to bridge", 2)
+		})
+		goesOn(t, h, true)
+	})
+	t.Run("the caller's channel cannot be read", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringing := answered(t, h, false)
+		h.restart(func() {
+			app, _ := h.ast.Application(ctx)
+			for _, id := range app.Channels {
+				if id != lineChannel(h, "1") {
+					h.ast.FailChannelReads(id, 1000)
+				}
+			}
+			putSnapshots(h, ringing)
+		})
+		goesOn(t, h, false)
+	})
+}

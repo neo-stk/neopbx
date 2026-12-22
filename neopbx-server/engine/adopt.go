@@ -786,11 +786,16 @@ func (c *Call) SnapshotChanged() {
 // endUnpaired ends the marked channels the adoption could not pair, so
 // their callers can dial again (rule of #2016), and removes their calls'
 // bridges that no call took. The journal closed their call's record at
-// its start.
+// its start. A channel that still talks to another one of its call is left
+// alone and asked about again (#2625).
 func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.BridgeID) {
+	talks := map[asterisk.BridgeID][]asterisk.ChannelID{}
 	defer func() {
+		for id, chans := range talks {
+			e.after(recheckEvery, func() { e.endUnpaired(chans, []asterisk.BridgeID{id}) })
+		}
 		for _, id := range bridges {
-			if _, ok := e.bridges[id]; ok {
+			if _, ok := e.bridges[id]; ok || talks[id] != nil {
 				continue
 			}
 			ctx, cancel := e.command()
@@ -815,6 +820,9 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 			continue
 		case ok && role == RoleCallee && e.calls[call] != nil && e.lateLineLeg(e.calls[call], id):
 			continue
+		case ok && e.talksUnpaired(call, id):
+			talks[asterisk.BridgeID(call)] = append(talks[asterisk.BridgeID(call)], id)
+			continue
 		}
 		ctx, cancel := e.command()
 		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
@@ -825,6 +833,23 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 			e.log.Warn("could not end an unpaired channel of an emergency call", "channel", id, "err", err)
 		}
 	}
+}
+
+// talksUnpaired reports whether a marked channel no call took is in its
+// call's bridge with another marked channel of the call: an emergency call
+// that goes on without the engine. A bridge or a mark that cannot be read
+// counts as one.
+func (e *Engine) talksUnpaired(call string, id asterisk.ChannelID) bool {
+	ctx, cancel := e.command()
+	br, err := e.port.Bridge(ctx, asterisk.BridgeID(call))
+	cancel()
+	if err != nil {
+		return !errors.Is(err, asterisk.ErrNotFound)
+	}
+	return slices.Contains(br.Channels, id) && slices.ContainsFunc(br.Channels, func(other asterisk.ChannelID) bool {
+		of, _, ok := e.emergencyMarkOf(other)
+		return other != id && ok && (of == call || of == "")
+	})
 }
 
 // pairEmergency makes a snapshot for an emergency call whose channels
@@ -991,7 +1016,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		// music plays, also where an older server's snapshot does not say
 		// so: whoever rings on stops it when they leave (#2491)
 		c.ringingTone = s.Tones || c.caller.State == LegUp && !c.bridgeMOH
-		if !c.rec.Emergency && e.connectedAlready(c, app) {
+		if e.connectedAlready(c, app) && !(c.rec.Emergency && s.Tones) {
+			// An emergency call keeps the stop: a tone over the talk is worse
+			// than the end of a hold's music
 			c.ringingTone = false
 		}
 		if s.Dest != nil {
@@ -1052,12 +1079,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			ring.extension = s.Dest.Extension.ID
 		}
 		c.Logger().Info("took over a call that rang at the start", "legs", len(legs)-1, "emergency", c.rec.Emergency)
-		for _, l := range legs[1:] {
-			if l.State == LegUp {
-				ring.winner = l
-				c.Connect(l)
-				break
-			}
+		if l := c.answeredLeg(legs[1:]); l != nil {
+			ring.winner = l
+			c.Connect(l)
 		}
 		if !c.ended && c.app == ring && !s.RingEnds.IsZero() {
 			left := s.RingEnds.Sub(e.now())
@@ -1131,8 +1155,11 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 // bridge with a leg that answered. That engine stopped the ringing tone
 // before it bridged them, and another stop would end the music a phone's
 // hold plays to the caller since. The call takes that bridge and its legs
-// over, so Connect does not make a second one. Not asked for an emergency
-// call, whose takeover sends nothing more than it needs.
+// over, so Connect does not make a second one.
+//
+// An emergency call takes its bridge in any case, also one that cannot be
+// read or that only one side had entered (#2625): Asterisk refuses a second
+// bridge of that id, and the refusal would end the call.
 func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 	id := asterisk.BridgeID(c.ID)
 	if c.bridgeAlive {
@@ -1140,6 +1167,10 @@ func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 	}
 	if !slices.Contains(app.Bridges, id) {
 		return false
+	}
+	if c.rec.Emergency {
+		c.takeBridge(id)
+		return c.caller.bridge == id && slices.ContainsFunc(c.legs, func(l *Leg) bool { return l != c.caller && l.bridge == id })
 	}
 	ctx, cancel := e.command()
 	br, err := e.port.Bridge(ctx, id)
@@ -1162,6 +1193,49 @@ func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 		l.bridge = id
 	}
 	return true
+}
+
+// takeBridge makes a bridge the former engine left the emergency call's,
+// with those of its legs that are in it. A leg is put there only once it
+// answered, so one Asterisk could not tell about is up. bridgeUnread says
+// that the bridge could not be read: Connect then adds both sides again,
+// and a refusal of that does not end the call (addToBridge).
+func (c *Call) takeBridge(id asterisk.BridgeID) {
+	c.bridge, c.bridgeAlive = id, true
+	c.e.bridges[id] = c
+	ctx, cancel := c.e.command()
+	br, err := c.e.port.Bridge(ctx, id)
+	cancel()
+	c.bridgeUnread = err != nil
+	for _, l := range c.legs {
+		if err != nil || l.Gone || !slices.Contains(br.Channels, l.Channel) {
+			continue
+		}
+		l.bridge = id
+		if l.State != LegUp {
+			l.State, l.unread = LegUp, false
+			if l.AnsweredAt.IsZero() {
+				l.AnsweredAt = c.e.now()
+			}
+			c.syncLeg(l)
+		}
+	}
+}
+
+// answeredLeg is the leg a takeover connects the caller to: the one that is
+// in the call's bridge already, else the first that is up; nil for none.
+func (c *Call) answeredLeg(legs []*Leg) *Leg {
+	var up *Leg
+	for _, l := range legs {
+		switch {
+		case l.State != LegUp || l.Gone:
+		case c.bridgeAlive && l.bridge == c.bridge:
+			return l
+		case up == nil:
+			up = l
+		}
+	}
+	return up
 }
 
 // adoptLegOf rebuilds a leg from its snapshot after checking its channel:
