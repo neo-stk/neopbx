@@ -26,6 +26,7 @@ import (
 // and failed sign-ins in the isolated data folder's database.
 func account(t *testing.T) *store.DB {
 	t.Helper()
+	startFromMigrated(t)
 	ctx := context.Background()
 	cfg, err := config.Load(os.Getenv, nil)
 	if err != nil {

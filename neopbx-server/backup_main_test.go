@@ -347,7 +347,6 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 	if err := os.WriteFile(filepath.Join(etcA, "custom", "extra.conf"), []byte("; Fernhill's own\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	startFromMigrated(t)
 	addr, _, stop, exit := startServer(t, "-metrics=off")
 	a := newBrowser(t, addr)
 	a.setup("olivia", "owner-password-1")
@@ -429,7 +428,6 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 		t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
 	}
 	etcB := withAsterisk(t)
-	startFromMigrated(t)
 	addr, restart, stop, exit := startServer(t, "-metrics=off")
 	_ = restart
 	b := newBrowser(t, addr)

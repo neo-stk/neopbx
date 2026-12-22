@@ -15,6 +15,7 @@ import (
 // before it starts LiveKit again (#506).
 func TestMeetingsLiveCountsTheLiveMeetings(t *testing.T) {
 	t.Setenv("NEOPBX_DATA_DIR", t.TempDir())
+	startFromMigrated(t)
 	cfg, err := config.Load(os.Getenv, nil)
 	if err != nil {
 		t.Fatal(err)

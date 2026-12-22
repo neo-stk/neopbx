@@ -63,6 +63,7 @@ func TestTheTextsCommandPrintsTheConsoleScreensTextsInTheOwnersLanguage(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	startFromMigrated(t)
 	db, err := store.Open(t.Context(), cfg.Database, cfg.DatabasePath)
 	if err != nil {
 		t.Fatal(err)

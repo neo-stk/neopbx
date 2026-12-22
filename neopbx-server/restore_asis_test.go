@@ -41,6 +41,7 @@ func TestARestoreAsIsPutsABackupOverADatabaseThatDoesNotOpen(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := isolate(t)
+			startFromMigrated(t)
 			var out, errOut bytes.Buffer
 			if code := run([]string{"backup", "--name", "before"}, &out, &errOut); code != 0 {
 				t.Fatalf("backup: %d %s %s", code, out.String(), errOut.String())
