@@ -51,8 +51,9 @@ type phoneView struct {
 	// RedirectError is set on an update the redirect service could not
 	// follow; null otherwise.
 	RedirectError *string `json:"redirect_error"`
-	// ResyncError is set on a handset change the base could not be told
-	// of (#1120): it takes the change at its next fetch. Absent otherwise.
+	// ResyncError is set on a handset change (#1120) or another device of
+	// a base with handsets (#2628) the base could not be told of: it takes
+	// the change at its next fetch. Absent otherwise.
 	ResyncError *string `json:"resync_error,omitempty"`
 	// FirmwareNeeded is the oldest firmware the phone needs when its
 	// newest request named an older one; null otherwise, and always in
@@ -621,15 +622,31 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if added != "" {
 		h.logins.Added(r, added)
 	}
-	if len(emptied) > 0 {
-		h.resyncPhones(r, []string{updated.ID}, "keys_emptied")
+	// The handsets of a base that got another device are on its transport
+	// at once, so the base fetches its file now too (#2628). It is still
+	// registered as the device it had, which the NOTIFY goes to
+	var untold *string
+	if moved := updated.DeviceID != before.DeviceID && len(updated.Handsets) > 0; moved || len(emptied) > 0 {
+		reason := "keys_emptied"
+		if moved {
+			reason = "device_changed"
+		}
+		to := updated
+		if before.DeviceID != "" {
+			to.DeviceID = before.DeviceID
+		}
+		_, code := h.tellBase(r, to)
+		h.audit(r, "phone.resynced", updated, map[string]any{"mac": prov.FormatMAC(updated.MAC), "reason": reason, "resync": resyncResult(code)})
+		if moved {
+			untold = code
+		}
 	}
 	code := h.syncRedirect(r, before, updated)
 	if again, err := h.svc.Store.Phone(r.Context(), ph.ID); err == nil {
 		updated = again
 	}
 	v := h.viewOf(r, updated)
-	v.RedirectError = code
+	v.RedirectError, v.ResyncError = code, untold
 	kit.OK(w, r, v)
 }
 

@@ -73801,7 +73801,7 @@
           "resync_error": {
             "type": "string",
             "enum": ["asterisk_off", "asterisk_not_running", "phone_unreachable", "resync_failed"],
-            "description": "Only on a handset change of a DECT base that could not be told to fetch its file again: why. The change stands and the base takes it at its next fetch. Absent when the base was told."
+            "description": "Only on a handset change of a DECT base, or another device of one with handsets, that could not be told to fetch its file again: why. The change stands and the base takes it at its next fetch. Absent when the base was told."
           },
           "handsets_over_sets": {
             "type": "array",
@@ -81434,6 +81434,7 @@
               "emergency_line_caller_id",
               "plain_http_open",
               "devices_without_tls",
+              "handsets_differ",
               "appliance_security_updates",
               "appliance_restart_waiting",
               "appliance_clock_not_synced",
