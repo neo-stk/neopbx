@@ -12,15 +12,15 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 388 |
-| done | 92 |
+| planned | 386 |
+| done | 94 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
 
 | Phase | Name | Rows | Done |
 |---:|---|---:|---:|
-| 0 | Foundation | 20 | 0 |
+| 0 | Foundation | 20 | 2 |
 | 1 | Core calling | 78 | 22 |
 | 2 | Web caller | 22 | 1 |
 | 3 | Groups and call centre | 73 | 24 |
@@ -77,7 +77,7 @@ it names exist and pass.
 | EXT-33 | Network restrictions per extension | planned | 1 |  |  |
 | EXT-34 | E911 location per user | planned | 1 |  |  |
 | EXT-35 | Allow hot desking | planned | 3 | `e2e:a simple PIN is refused before it is sent`<br>`e2e:sets her own PIN on My status`<br>`go:TestHotDeskingNeedsAnAllowedExtensionAndKeepsThePINToItsPerson`<br>`web:a PIN is 4 to 12 digits, not one digit repeated and not a run`<br>`web:a simple PIN is refused before it is sent, a good one is saved and said` | Per-extension permission and PIN for hot desking on the Hot desking page; people set their own PIN on My status. |
-| EXT-36 | SSO and 2FA per user | planned | 0 |  | Sign-in through any OIDC provider. |
+| EXT-36 | SSO and 2FA per user | done | 0 | `go:TestAnAdminLinksAnAccountToAProviderByHand`<br>`go:TestWhoLinksAnAccountByHand`<br>`go:TestAnAdminLinksAnAccountToTheDirectoryByHand`<br>`go:TestAnAdminRemovesOnePasskey`<br>`go:TestPasskeysOfOthersFollowTheDepartment`<br>`e2e:the sign-in method links the account to a person of a provider`<br>`e2e:removing one passkey says when it is the only way to sign in` | Any OIDC provider or an LDAP directory; the second factor can be required for the whole server. |
 | EXT-37 | Credentials | done | 1 | `go:TestDevicePasswordIsShownOnceAndRevealNeedsAStepUp`<br>`go:TestNewPasswordsForSeveralDevicesStayInTheCallersDepartment`<br>`e2e:adds a device and shows its SIP login once, again after a step-up, and a new one`<br>`e2e:makes new SIP passwords for the devices of the selected extensions and shows each once`<br>`web:puts user, password, server and transport into the QR text` | Device logins shown once with Copy and a QR code, shown again after a step-up, made new per device or for every device of several extensions at once; voicemail PINs are set with voicemail. |
 | EXT-38 | Personal call and meeting link name | planned | 11 |  |  |
 | EXT-39 | Calendar and contacts sync toggles | deferred by owner | none |  | Status and contacts can be set through the API and lookup providers instead. |
@@ -544,7 +544,7 @@ it names exist and pass.
 | SEC-03 | Shared list of attacker addresses | planned | 7 | `go:TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne`<br>`e2e:adds a feed that is off and removes it` | Generic form: address feeds fetched from an https address the admin names (3CX's shared list is its own service). |
 | SEC-04 | Console restrictions | planned | 7 | `go:TestTheAllowListLocksTheConsole`<br>`go:TestConsoleAllowFromClear` | The console allow list of Settings › Sign-in with its lock-out guard; the address list also refuses blocked addresses before sign-in. |
 | SEC-05 | 2FA | planned | 0 | `e2e:a passkey is added on Your account and then signs in alone, after the password and at a step-up`<br>`go:TestPasskeySignsInWithAndWithoutAPassword`<br>`go:TestTheMandatorySecondFactorCountsAPasskey`<br>`go:TestTheEnvironmentCanRequireASecondFactor` | TOTP and passkeys are built: second factor, sign-in without a password, step-up; the docs page is open. |
-| SEC-06 | SSO | planned | 0 |  | Sign-in through any OIDC provider. |
+| SEC-06 | SSO | done | 0 | `go:TestProviderSignInMakesTheAccountWithMappedRolesAndUsesPKCE`<br>`go:TestAppProviderSignInWithPKCE`<br>`go:TestAProviderSignsAPersonOut`<br>`go:TestALogoutTokenThatProvesNothingEndsNothing`<br>`go:TestTheServerAsksTheProviderWhetherAPersonMaySignIn`<br>`go:TestTheDirectorySyncFollowsTheDirectory`<br>`go:TestTheDirectorySyncHoldsBack`<br>`e2e:signs a new person in through the provider and gives the mapped role`<br>`e2e:Sync now says what the directory gives` | Sign-in through any OIDC provider or an LDAP directory, with sign-out from the provider and a directory sync. |
 | SEC-07 | Password policy | planned | 7 | `go:TestThePasswordRulesApplyToNewPasswords`<br>`go:TestPasswordPolicyNamesEveryBrokenRule`<br>`go:TestWeakPasswordsAreFlaggedUntilThePasswordChanges`<br>`e2e:shows the password rules and the call limits of each department` | Password rules on every path that sets a local password, weak passwords flagged at sign-in; hints on the password pages open (#408). |
 | SEC-08 | Credential reset | planned | 7 |  |  |
 | SEC-09 | Certificates | planned | 1 |  |  |

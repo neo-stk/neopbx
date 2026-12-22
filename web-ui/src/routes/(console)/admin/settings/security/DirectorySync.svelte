@@ -70,7 +70,7 @@
 	{#if last}
 		<p class="last">
 			{t('identity.sync_last')}: <Time value={last.at} />
-			<span>{last.failed ? t('identity.sync_failed') : said(last)}</span>
+			<span class="did">{last.failed ? t('identity.sync_failed') : said(last)}</span>
 		</p>
 	{/if}
 	{#if canSync}
@@ -93,6 +93,9 @@
 	.last {
 		margin: 0;
 		color: var(--text-muted);
+	}
+	.did {
+		display: block;
 	}
 	.act {
 		display: flex;

@@ -167,16 +167,19 @@ test.describe('Settings › Directory', () => {
 	});
 
 	test.describe('the sync', () => {
-		// The first request asks for the password again on purpose
+		// The first request may ask for the password again
 		test.use({ allowProblems: /http 403: POST .*\/api\/settings\/ldap\/sync|status of 403/ });
 
 		test('Sync now says what the directory gives', async ({ page }) => {
 			await open(page, '/settings?tab=directory', 'Settings');
 			await page.locator('details#ldap-more > summary').click();
 			await page.getByRole('button', { name: 'Sync now…' }).click();
-			await stepUp(page, e2ePassword());
 			const nothing = page.locator('#ldap-sync').getByText('Everything is up to date.');
 			const plan = dialog(page, 'Sync the accounts with the directory?');
+			// Asked only when nobody confirmed the password in the last minutes
+			const confirmFirst = dialog(page, 'Confirm it is you');
+			await expect(confirmFirst.or(nothing).or(plan)).toBeVisible();
+			if (await confirmFirst.isVisible()) await stepUp(page, e2ePassword());
 			await expect(nothing.or(plan)).toBeVisible();
 			if (await plan.isVisible()) {
 				await expect(plan.getByText(/People found: \d+\./)).toBeVisible();

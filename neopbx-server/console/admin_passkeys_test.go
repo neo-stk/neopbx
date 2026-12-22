@@ -98,6 +98,10 @@ func TestPasskeysOfOthersFollowTheDepartment(t *testing.T) {
 		bea, sam := s.addUser(owner, "bea", sales, "user"), s.addUser(owner, "sam", support, "user")
 		beaC := withPasskeys(t, s, "bea", "192.0.2.82", "Laptop", "Phone")
 		withPasskeys(t, s, "sam", "192.0.2.83", "Key")
+		// Mia sees Max, a manager like her, and may not change his account
+		max := s.addUser(owner, "max", sales, "manager")
+		withPasskeys(t, s, "max", "192.0.2.86", "Tablet")
+		maxKey := passkeyIDs(t, owner, max)["Tablet"]["id"].(string)
 		manager := func(name, ip string) *client {
 			c := secureClient(s, ip)
 			c.do("POST", "/api/auth/login", map[string]any{"username": name, "password": name + "-password"}).want(t, 200, "login "+name)
@@ -119,6 +123,15 @@ func TestPasskeysOfOthersFollowTheDepartment(t *testing.T) {
 			}
 			if a := mia.do("DELETE", "/api/users/"+bea+"/passkeys/"+samKey, nil); a.status != 404 {
 				t.Errorf("%s: sam's passkey through bea's address: %d %s", stage, a.status, a.raw)
+			}
+			for _, method := range []string{"GET", "DELETE"} {
+				path := "/api/users/" + max + "/passkeys"
+				if method == "DELETE" {
+					path += "/" + maxKey
+				}
+				if a := mia.do(method, path, nil); a.status != 403 {
+					t.Errorf("%s: %s the passkeys of an account she sees and may not change: %d %s", stage, method, a.status, a.raw)
+				}
 			}
 			if n := len(passkeyIDs(t, owner, sam)); n != 1 {
 				t.Errorf("%s: sam has %d passkeys", stage, n)
