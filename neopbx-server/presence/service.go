@@ -84,6 +84,8 @@ type Entry struct {
 	DevicesOnline int  `json:"devices_online"`
 	// Calls is how many calls the extension is on or that ring there.
 	Calls int `json:"-"`
+	// Hidden is set for an extension hidden in the phonebook.
+	Hidden bool `json:"-"`
 	// ChangedAt is when the line or the status last changed, or when the
 	// server started for an extension that has not changed since.
 	ChangedAt httpx.Time `json:"changed_at"`
@@ -847,7 +849,7 @@ func entries(w *World, statuses map[int64]Status, calls []engine.CallSnapshot, r
 		if !x.Enabled {
 			continue
 		}
-		e := Entry{ExtensionID: id, Number: x.Number, Name: x.Name, DepartmentID: x.DepartmentID,
+		e := Entry{ExtensionID: id, Number: x.Number, Name: x.Name, DepartmentID: x.DepartmentID, Hidden: x.Hidden,
 			DepartmentName: w.DepartmentNames[x.DepartmentID], Numbers: []Number{},
 			Status: StatusAvailable, DevicesOnline: registered[id], Line: LineIdle, ChangedAt: changedAt[id]}
 		if st, ok := statuses[id]; ok && st.State != "" {

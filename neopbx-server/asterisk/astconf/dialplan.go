@@ -398,6 +398,9 @@ func contactExtensions(cfg Config) []string {
 	return out
 }
 
+// maxInternalDigits is how long an internal number may be.
+const maxInternalDigits = 8
+
 func renderHints(w *confWriter, cfg Config) {
 	hints := append([]Hint(nil), cfg.Hints...)
 	sort.Slice(hints, func(i, j int) bool { return hints[i].Extension < hints[j].Extension })
@@ -417,9 +420,13 @@ func renderHints(w *confWriter, cfg Config) {
 	}
 	w.section(HintContext, "Hints for BLF keys and presence. Devices without a subscribe scope",
 		"subscribe here (the endpoints' subscribe_context).")
-	bridgeLine := func(b BridgeHint) string {
-		return fmt.Sprintf("exten => _%s.,hint,Stasis:%s&Stasis:%s", b.Prefix, BridgeNoState,
-			BridgeStateName(b.TrunkID, b.Prepend+fmt.Sprintf("${EXTEN:%d}", len(b.Prefix))))
+	// The phone that subscribes writes EXTEN, which becomes part of the
+	// hint, so the patterns take digits and nothing else.
+	bridgeLines := func(b BridgeHint) {
+		for digits := 1; digits <= maxInternalDigits; digits++ {
+			w.dialplan(fmt.Sprintf("exten => _%s%s,hint,Stasis:%s&Stasis:%s", b.Prefix, strings.Repeat("X", digits), BridgeNoState,
+				BridgeStateName(b.TrunkID, b.Prepend+fmt.Sprintf("${EXTEN:%d}", len(b.Prefix)))))
+		}
 	}
 	bridgeHints := append([]BridgeHint(nil), cfg.BridgeHints...)
 	sort.Slice(bridgeHints, func(i, j int) bool { return bridgeHints[i].Prefix < bridgeHints[j].Prefix })
@@ -459,7 +466,7 @@ func renderHints(w *confWriter, cfg Config) {
 		}
 		for _, b := range bridgeHints {
 			if b.Department == d {
-				w.dialplan(bridgeLine(b))
+				bridgeLines(b)
 			}
 		}
 	}
@@ -467,7 +474,7 @@ func renderHints(w *confWriter, cfg Config) {
 		w.section(BridgeHintContext, "Numbers of the bridges' other sides, for the keys of every phone.")
 		for _, b := range bridgeHints {
 			if b.Department == "" {
-				w.dialplan(bridgeLine(b))
+				bridgeLines(b)
 			}
 		}
 	}

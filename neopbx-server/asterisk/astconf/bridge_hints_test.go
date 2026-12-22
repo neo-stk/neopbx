@@ -25,20 +25,27 @@ func TestBridgeHintsStayWithTheirDepartment(t *testing.T) {
 		body, _, _ := strings.Cut(rest, "\n[")
 		return body
 	}
-	open := "exten => _95.,hint,Stasis:bridge-none&Stasis:bridge-b1-${EXTEN:2}"
-	sales := "exten => _76.,hint,Stasis:bridge-none&Stasis:bridge-b2-4${EXTEN:2}"
-	if s := section(BridgeHintContext); !strings.Contains(s, open) || strings.Contains(s, "_76.") {
+	open := "exten => _95XXX,hint,Stasis:bridge-none&Stasis:bridge-b1-${EXTEN:2}\n"
+	sales := "exten => _76XXX,hint,Stasis:bridge-none&Stasis:bridge-b2-4${EXTEN:2}\n"
+	if s := section(BridgeHintContext); !strings.Contains(s, open) || strings.Contains(s, "_76") {
 		t.Errorf("the open bridges' hints: %q", s)
 	}
 	if s := section(DepartmentHintContext("2")); !strings.Contains(s, sales) {
 		t.Errorf("department 2's hints: %q", s)
 	}
-	if strings.Count(ext, "_76.,hint") != 1 || strings.Contains(section(SubscribeScopeContext("one")), DepartmentHintContext("2")) {
+	if strings.Count(ext, "_76XXX,hint") != 1 || strings.Contains(section(SubscribeScopeContext("one")), DepartmentHintContext("2")) {
 		t.Error("department 1 reaches department 2's bridge")
 	}
 	for _, s := range []string{"one", "two"} {
 		if !strings.Contains(section(SubscribeScopeContext(s)), "include => "+BridgeHintContext) {
 			t.Errorf("scope %s does not see the open bridge", s)
+		}
+	}
+	// A pattern that takes any character lets the phone that subscribes
+	// write other devices into the hint.
+	for _, l := range strings.Split(ext, "\n") {
+		if pattern, _, ok := strings.Cut(strings.TrimPrefix(l, "exten => _"), ",hint,"); ok && strings.HasPrefix(l, "exten => _") && strings.Trim(pattern, "0123456789X") != "" {
+			t.Errorf("the hint pattern %q takes more than digits", pattern)
 		}
 	}
 	cfg.BridgeHints = []BridgeHint{{TrunkID: "b1", Prefix: "9,hint", Prepend: "x"}}

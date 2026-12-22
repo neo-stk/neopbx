@@ -157,8 +157,9 @@ department), its number and one of three states: `free`, `ringing`, `busy`. Do n
 extension without a registered phone is free, so nobody over there learns when a phone is off. No name,
 status, number called or detail of a call is sent. In multi-company mode a bridge without a department
 shares nothing. A bridge that does not take calls shares nothing.
-An extension hidden in the phonebook is shared like any other the bridge reaches: hiding is a matter of
-tidy lists ([phonebook.md](phonebook.md#hiding-an-extension)).
+An extension hidden in the phonebook ([phonebook.md](phonebook.md#hiding-an-extension)) is shared only
+when `exposed` names its number by itself, as in `200-299,250`; a range that holds it is not enough.
+Calls reach it as before.
 
 **How.** The sharing server sends the states as text in SIP MESSAGEs over the bridge's own connection,
 which Asterisk authenticates as it does calls: what changed at once, everything again each minute and
@@ -168,12 +169,16 @@ nothing it sends makes this server work. It works between two NeoPBX servers onl
 
 **What the other side takes** (`bridges/presence.go`): texts of a bridge that is on, in this form, at
 most 500 numbers a bridge, and at most 50 states a second after a first 1,500. More is dropped before it
-is read, with one line in the log a minute. A state nobody repeats for three minutes goes away.
+is read, with one line in the log a minute. A state nobody repeats for three minutes goes away, and all
+of a bridge's states go as soon as Asterisk sees its line down.
 
 **On the phones.** The receiving server sets the device state `Stasis:bridge-<trunk>-<number>`, and one
-hint pattern per bridge (`exten => _95.,hint,...`, `astconf.BridgeHint`) follows it, in the hint context
-of the bridge's department, or for every phone when it has none. In multi-company mode a bridge without
-a department gets no hint. A key for a number the other side does not share shows as not available. The
+hint pattern per bridge and length of number (`exten => _95XXX,hint,...`, `astconf.BridgeHint`) follows
+it, in the hint context of the bridge's department, or for every phone when it has none. The patterns take
+digits only: what a phone subscribes to becomes part of the hint. In multi-company mode a bridge without
+a department gets no hint. A key for a number the other side does not share shows as not available, which in the
+dialog events most BLF lamps follow looks the same as free ([presence.md](presence.md)), as for an
+extension here whose phone is off. The
 key's kind is `bridge` with the number as dialled here, such as `95201`; a line key or a softphone that
 subscribes to that number shows the same. Pressing it calls the extension. It cannot pick up a call that
 rings there.
@@ -239,9 +244,10 @@ makes a new password and deletes.
 - `asterisk/astconf`: the `peer` trunk in the sample configuration, checked against Asterisk 24.
 - `console/bridges_routes_test.go`: permissions, step-up, the audit entries, the answers.
 - `bridges/presence_test.go`: what a bridge shares, what the texts hold, what the other side takes,
-  and a flood that is dropped.
+  a line that goes down and a flood that is dropped.
 - `calls/bridge_presence_test.go`: a phone in Berlin subscribes to 9201 and shows Hanna in Hamburg
-  free, ringing and on a call, through two Asterisks.
+  free, ringing and on a call, through two servers, each with its engine, presence service and
+  Asterisk; Berlin's switch on and off; a subscription that is no number is refused.
 - `calls/bridge_test.go`: two sandboxed NeoPBX servers, each with its own Asterisk, paired
   through the API; a phone on each side calls the other across the bridge and both hear the other's
   tone; a number the other side does not expose is refused, and so is a paging group when the

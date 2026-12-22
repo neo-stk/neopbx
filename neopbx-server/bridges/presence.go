@@ -41,7 +41,9 @@ type Presence struct {
 	resync  bool
 	// back is set when a bridge's line came or went: everything goes out
 	// again, but not more often than presencePause.
-	back    bool
+	back bool
+	// down are the bridges whose line went since the last round.
+	down    map[string]bool
 	budgets map[string]*budget
 
 	// Only the loop uses these.
@@ -112,7 +114,7 @@ func PresenceFromStore(db *store.DB) PresenceSource {
 // connected.
 func NewPresence(source PresenceSource, port func() asterisk.Port) *Presence {
 	return &Presence{source: source, port: port, now: time.Now, kick: make(chan struct{}, 1), inbox: make(chan asterisk.TextMessage, 64),
-		reload: true, resync: true, budgets: map[string]*budget{}, sent: map[string]map[string]string{}, got: map[string]map[string]heard{}}
+		reload: true, resync: true, down: map[string]bool{}, budgets: map[string]*budget{}, sent: map[string]map[string]string{}, got: map[string]map[string]heard{}}
 }
 
 func (p *Presence) poke() {
@@ -148,10 +150,14 @@ func (p *Presence) Observe(ev asterisk.Event) {
 		p.mu.Unlock()
 		p.poke()
 	case asterisk.EndpointStateChange:
-		// The other side is back: it gets every state soon
+		// The other side is back: it gets every state soon. When it went,
+		// its lamps here go too
 		if strings.HasPrefix(ev.Endpoint.Resource, astconf.TrunkEndpoint("b")) {
 			p.mu.Lock()
 			p.back = true
+			if ev.Endpoint.State == asterisk.EndpointOffline {
+				p.down[trunkOf(ev.Endpoint.Resource)] = true
+			}
 			p.mu.Unlock()
 			p.poke()
 		}
@@ -232,30 +238,31 @@ func (p *Presence) round(ctx context.Context) {
 	reload := p.reload || now.Sub(p.full) >= presenceEvery
 	p.reload = false
 	p.mu.Unlock()
-	if reload && !p.read(ctx) {
-		p.mu.Lock()
-		p.reload = true
+	read := !reload || p.read(ctx)
+	sender, ok := port.(asterisk.MessageSender)
+	p.mu.Lock()
+	p.reload = p.reload || !read
+	if port == nil || !ok {
 		p.mu.Unlock()
 		return
 	}
-	sender, ok := port.(asterisk.MessageSender)
-	if port == nil || !ok {
-		return
-	}
-	p.mu.Lock()
+	down := p.down
+	p.down = map[string]bool{}
 	resync := p.resync
 	p.resync = false
 	entries, known, bridges, multi := p.entries, p.known, p.bridges, p.multi
-	full := known && (resync || now.Sub(p.full) >= presenceEvery || p.back && now.Sub(p.full) >= presencePause)
+	full := known && read && (resync || now.Sub(p.full) >= presenceEvery || p.back && now.Sub(p.full) >= presencePause)
 	if full {
 		p.full, p.back = now, false
 	}
 	p.mu.Unlock()
-	if resync {
-		p.clean(ctx, port)
+	if resync && !p.clean(ctx, port) {
+		p.mu.Lock()
+		p.resync = true
+		p.mu.Unlock()
 	}
-	p.expire(ctx, port, bridges, now)
-	if !known {
+	p.expire(ctx, port, bridges, down, now)
+	if !known || !read {
 		return
 	}
 	for id := range p.sent {
@@ -283,7 +290,7 @@ func (p *Presence) round(ctx context.Context) {
 func (p *Presence) read(ctx context.Context) bool {
 	list, multi, err := p.source(ctx)
 	if err != nil {
-		logging.Logf("bridges", "WARN: the bridges could not be read; states are shared as before: %v", err)
+		logging.Logf("bridges", "WARN: the bridges could not be read; no states are shared until they can: %v", err)
 		return false
 	}
 	bridges := make(map[string]Bridge, len(list))
@@ -298,17 +305,23 @@ func (p *Presence) read(ctx context.Context) bool {
 
 // shared is what the other side of a bridge may see: nothing until an
 // administrator shares it, then the state of each extension a call over
-// the bridge reaches, and of no other company. Only the three states go
-// across, no status, name or call.
+// the bridge reaches, and of no other company. One hidden in the phonebook
+// counts only when the bridge's list names its number by itself, not
+// within a range. Only the three states go across, no status, name or
+// call.
 func shared(b Bridge, multi bool, entries []presence.Entry) map[string]string {
 	if !b.Enabled || !b.SharePresence || !b.Inbound || (multi && b.DepartmentID == nil) {
 		return nil
 	}
 	t := EngineTrunk(b, "")
+	named := strings.Split(b.Exposed, ",")
 	out := map[string]string{}
 	for _, e := range entries {
 		if len(out) == MaxSharedNumbers {
 			break
+		}
+		if e.Hidden && !slices.Contains(named, e.Number) {
+			continue
 		}
 		if t.ReachesExtension(e.Number, strconv.FormatInt(e.DepartmentID, 10)) {
 			out[e.Number] = stateOf(e)
@@ -410,18 +423,31 @@ func (p *Presence) take(ctx context.Context, m asterisk.TextMessage) {
 }
 
 func (p *Presence) drop(ctx context.Context, port asterisk.Port, id, number string) {
-	if err := port.DeleteDeviceState(ctx, astconf.BridgeStateName(id, number)); err == nil || errors.Is(err, asterisk.ErrNotFound) {
+	if err := remove(ctx, port, astconf.BridgeStateName(id, number)); err == nil {
 		delete(p.got[id], number)
 	}
 }
 
-// expire drops the states of bridges that are gone or off, and those the
-// other side has not sent again.
-func (p *Presence) expire(ctx context.Context, port asterisk.Port, bridges map[string]Bridge, now time.Time) {
+// remove deletes a device state. Asterisk tells the phones nothing about
+// a deleted state and their lamps stay as they were, so it becomes not
+// available first.
+func remove(ctx context.Context, port asterisk.Port, name string) error {
+	if err := port.SetDeviceState(ctx, name, asterisk.DeviceUnavailable); err != nil {
+		return err
+	}
+	if err := port.DeleteDeviceState(ctx, name); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+		return err
+	}
+	return nil
+}
+
+// expire drops the states of bridges that are gone, off or down, and
+// those the other side has not sent again.
+func (p *Presence) expire(ctx context.Context, port asterisk.Port, bridges map[string]Bridge, down map[string]bool, now time.Time) {
 	for id, numbers := range p.got {
 		b, ok := bridges[id]
 		for n, h := range numbers {
-			if !ok || !b.Enabled || now.Sub(h.at) > presenceExpiry {
+			if !ok || !b.Enabled || down[id] || now.Sub(h.at) > presenceExpiry {
 				p.drop(ctx, port, id, n)
 			}
 		}
@@ -433,16 +459,19 @@ func (p *Presence) expire(ctx context.Context, port asterisk.Port, bridges map[s
 
 // clean runs after a new connection: Asterisk keeps states across its own
 // restart, so those nobody sent since are removed, and the state that
-// makes a key for an unknown number show as not available is set.
-func (p *Presence) clean(ctx context.Context, port asterisk.Port) {
-	_ = port.SetDeviceState(ctx, astconf.BridgeNoState, asterisk.DeviceUnavailable)
+// makes a key for an unknown number show as not available is set. It
+// reports whether that worked; the next round tries again.
+func (p *Presence) clean(ctx context.Context, port asterisk.Port) bool {
+	if err := port.SetDeviceState(ctx, astconf.BridgeNoState, asterisk.DeviceUnavailable); err != nil {
+		return false
+	}
 	lister, ok := port.(asterisk.StateLister)
 	if !ok {
-		return
+		return true
 	}
 	names, err := lister.DeviceStates(ctx)
 	if err != nil {
-		return
+		return false
 	}
 	have := map[string]bool{astconf.BridgeNoState: true}
 	for id, numbers := range p.got {
@@ -453,7 +482,10 @@ func (p *Presence) clean(ctx context.Context, port asterisk.Port) {
 	}
 	for _, name := range names {
 		if strings.HasPrefix(name, astconf.BridgeStatePrefix) && !have[name] {
-			_ = port.DeleteDeviceState(ctx, name)
+			if remove(ctx, port, name) != nil {
+				return false
+			}
 		}
 	}
+	return true
 }

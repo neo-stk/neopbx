@@ -838,8 +838,8 @@ func CustomStateName(extension string) string { return CustomStatePrefix + exten
 func BridgeStateName(trunk, number string) string { return BridgeStatePrefix + trunk + "-" + number }
 
 // BridgeHint is the hints of every number of a bridge's other side, as
-// phones here dial it: Prefix and the number. One pattern stands for all
-// of them; Asterisk makes a hint when a phone subscribes.
+// phones here dial it: Prefix and the number. One pattern per length
+// stands for all of them; Asterisk makes a hint when a phone subscribes.
 type BridgeHint struct {
 	// TrunkID is the bridge's trunk.
 	TrunkID string

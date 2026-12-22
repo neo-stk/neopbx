@@ -21,13 +21,15 @@ func people() []presence.Entry {
 		{Number: "203", Name: "Rita Ringing", DepartmentID: 1, Status: presence.StatusAvailable, Line: presence.LineRinging, Ringing: true},
 		{Number: "204", Name: "Berta Busy", DepartmentID: 1, Status: presence.StatusAvailable, Line: presence.LineInCall, Ringing: true},
 		{Number: "205", Name: "Dora Disturb", DepartmentID: 1, Status: presence.StatusDND, Line: presence.LineIdle},
+		{Number: "206", Name: "Hugo Hidden", DepartmentID: 1, Status: presence.StatusAvailable, Line: presence.LineInCall, Hidden: true},
 		{Number: "301", Name: "Sven Sales", DepartmentID: 2, Status: presence.StatusAvailable, Line: presence.LineInCall},
 	}
 }
 
 // A bridge shares nothing until it is turned on, then one of three states
 // for each extension it reaches: those exposed, of its department, and in
-// multi-company mode nothing without a department (#445).
+// multi-company mode nothing without a department (#445). One hidden in the
+// phonebook is shared only when its own number is in the list.
 func TestABridgeSharesOnlyTheStatesOfWhatItReaches(t *testing.T) {
 	two := int64(2)
 	on := Bridge{ID: 1, Enabled: true, Inbound: true, SharePresence: true}
@@ -43,6 +45,8 @@ func TestABridgeSharesOnlyTheStatesOfWhatItReaches(t *testing.T) {
 		"one that takes no calls":       {with(func(b *Bridge) { b.Inbound = false }), false, nil},
 		"every extension":               {on, false, everyone},
 		"the exposed numbers":           {with(func(b *Bridge) { b.Exposed = "203-204" }), false, map[string]string{"203": "ringing", "204": "busy"}},
+		"a hidden one in a range":       {with(func(b *Bridge) { b.Exposed = "205-206" }), false, map[string]string{"205": "busy"}},
+		"a hidden one by its number":    {with(func(b *Bridge) { b.Exposed = "205-206,206" }), false, map[string]string{"205": "busy", "206": "busy"}},
 		"its department":                {with(func(b *Bridge) { b.DepartmentID = &two }), true, map[string]string{"301": "busy"}},
 		"no department, many companies": {on, true, nil},
 	} {
@@ -168,6 +172,51 @@ func TestTheOtherSideShowsWhatIsShared(t *testing.T) {
 	if got := s.states(t); len(got) != 1 {
 		t.Errorf("states %v outlive the other side", got)
 	}
+}
+
+// A bridge whose line goes takes its lamps along, and only its own; the
+// lamps Asterisk kept from before go too, also when the first try to list
+// them fails.
+func TestNoLampOutlivesTheLine(t *testing.T) {
+	ctx := context.Background()
+	s := newSide(t, Bridge{ID: 1, Enabled: true}, Bridge{ID: 2, Enabled: true})
+	if err := s.ast.SetDeviceState(ctx, "bridge-b1-209", asterisk.DeviceInUse); err != nil {
+		t.Fatal(err)
+	}
+	refuse := true
+	s.p.port = func() asterisk.Port { return brokenList{s.ast, &refuse} }
+	s.p.round(ctx)
+	refuse = false
+	s.p.round(ctx)
+	if got := s.states(t); len(got) != 1 {
+		t.Errorf("states %v are from before", got)
+	}
+	s.hear("trk-b1", presenceHeader+"201 free")
+	s.hear("trk-b2", presenceHeader+"201 free")
+	s.p.Observe(asterisk.EndpointStateChange{Endpoint: asterisk.Endpoint{Tech: "PJSIP", Resource: "trk-b1", State: asterisk.EndpointOffline}})
+	s.p.round(ctx)
+	if s.ast.DeviceState("bridge-b2-201") != asterisk.DeviceNotInUse || len(s.states(t)) != 2 {
+		t.Errorf("states %v after bridge 1 went", s.states(t))
+	}
+	// It is back and says so itself
+	s.hear("trk-b1", presenceHeader+"201 busy")
+	s.p.round(ctx)
+	if s.ast.DeviceState("bridge-b1-201") != asterisk.DeviceInUse {
+		t.Error("the bridge that is back has no lamp")
+	}
+}
+
+// brokenList is an Asterisk that does not list its states while refuse.
+type brokenList struct {
+	*fake.Fake
+	refuse *bool
+}
+
+func (b brokenList) DeviceStates(ctx context.Context) ([]string, error) {
+	if *b.refuse {
+		return nil, asterisk.ErrUnavailable
+	}
+	return b.Fake.DeviceStates(ctx)
 }
 
 // A flood from the other side is dropped before it is read, and a bridge
