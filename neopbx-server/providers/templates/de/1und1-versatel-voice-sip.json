@@ -11,11 +11,11 @@
   "sources": [
     {
       "url": "https://fs.1und1.net/docs/produkt/1und1_voice_business/ex_beschreibungen/2195-lb_1und1_voice_sip.pdf",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
     },
     {
       "url": "https://www.1und1.net/hilfe/sip",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
     }
   ],
   "variants": [
@@ -78,12 +78,14 @@
         "multiple_registrations": false,
         "max_registrations": 1,
         "multiple_channels": true,
-        "max_channels": 100,
-        "notes": "Channels are set in the contract. The service description lists up to 100. Single-number products have two channels."
+        "max_channels": 120,
+        "notes": "Channels are set in the contract. The service description lists up to 120. Single-number products have two channels."
       },
       "quirks": [
         "Enter the assigned SIP user number. The FRITZ!Box guide requires E.164 destinations and disables REGISTER-fetch.",
-        "TLS encrypts media with SRTP. The published service description does not identify the key exchange."
+        "TLS encrypts media with SRTP. The published service description does not identify the key exchange.",
+        "For TLS the PBX must trust the certificate whose fingerprint the service description prints.",
+        "On an internet connection with DS-Lite the product works only over IPv6. It can only be used from an internet connection in Germany."
       ],
       "media": {
         "codecs": [
@@ -153,6 +155,12 @@
           "https://www.1und1.net/hilfe/sip"
         ],
         "/quirks/1": [
+          "https://fs.1und1.net/docs/produkt/1und1_voice_business/ex_beschreibungen/2195-lb_1und1_voice_sip.pdf"
+        ],
+        "/quirks/2": [
+          "https://fs.1und1.net/docs/produkt/1und1_voice_business/ex_beschreibungen/2195-lb_1und1_voice_sip.pdf"
+        ],
+        "/quirks/3": [
           "https://fs.1und1.net/docs/produkt/1und1_voice_business/ex_beschreibungen/2195-lb_1und1_voice_sip.pdf"
         ],
         "/registrar": [

@@ -10,11 +10,23 @@
   "sources": [
     {
       "url": "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
     },
     {
       "url": "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-sip",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
+    },
+    {
+      "url": "https://www.placetel.de/hilfe/sip-trunking/anbindung",
+      "read_date": "2026-12-22"
+    },
+    {
+      "url": "https://www.placetel.de/hilfe/sip-trunking/beispiel-sip-anfrage",
+      "read_date": "2026-12-22"
+    },
+    {
+      "url": "https://www.placetel.de/hilfe/sip-trunking/sip-trunking-3cx",
+      "read_date": "2026-12-22"
     }
   ],
   "variants": [
@@ -27,7 +39,10 @@
       "transports": [
         {
           "protocol": "udp",
-          "port": 5060
+          "port": 5060,
+          "alternate_ports": [
+            8933
+          ]
         }
       ],
       "auth": {
@@ -55,18 +70,18 @@
             "national",
             "international_00"
           ],
-          "purpose": "display"
-        },
-        {
-          "header": "pai",
-          "formats": [
-            "national"
-          ],
-          "purpose": "network"
+          "purpose": "either",
+          "use": "preferred"
         }
       ],
+      "clir": {
+        "privacy": "id",
+        "anonymous_from": false,
+        "notes": "From keeps the login; Placetel hides the number on Privacy: id."
+      },
       "dial_formats": [
-        "national"
+        "national",
+        "e164"
       ],
       "registration": {
         "expiry_seconds": 300
@@ -75,8 +90,8 @@
         "rewrite_contact": true
       },
       "quirks": [
-        "The guide’s inbound Request-URI user is the registered VoIP endpoint login. It does not show the header carrying the dialled number.",
-        "Placetel uses PPI for the displayed number and PAI for the network identity and emergency callback number."
+        "Placetel shows the number from PPI. It takes a PAI for the network and for emergency calls when the number belongs to the account; without one it uses the number from PPI.",
+        "Placetel delivers the dialled number in E.164 with a plus. Its guides do not name the header; the Request-URI names the login."
       ],
       "media": {
         "codecs": [
@@ -108,10 +123,16 @@
           "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
         ],
         "/caller_id": [
-          "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
+          "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip",
+          "https://www.placetel.de/hilfe/sip-trunking/beispiel-sip-anfrage"
+        ],
+        "/clir": [
+          "https://www.placetel.de/hilfe/sip-trunking/beispiel-sip-anfrage",
+          "https://www.placetel.de/hilfe/sip-trunking/anbindung"
         ],
         "/dial_formats": [
-          "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
+          "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip",
+          "https://www.placetel.de/hilfe/sip-trunking/beispiel-sip-anfrage"
         ],
         "/media/codec_order": [
           "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
@@ -129,7 +150,8 @@
           "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
         ],
         "/quirks": [
-          "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
+          "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip",
+          "https://www.placetel.de/hilfe/sip-trunking/anbindung"
         ],
         "/registrar": [
           "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
@@ -138,11 +160,11 @@
           "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
         ],
         "/transports": [
-          "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip"
+          "https://www.placetel.de/hilfe/sip-trunking/anbindung-mit-asterisk-pjsip",
+          "https://www.placetel.de/hilfe/sip-trunking/sip-trunking-3cx"
         ]
       },
       "unknown": [
-        "/clir",
         "/emergency",
         "/inbound",
         "/keep_alive",
