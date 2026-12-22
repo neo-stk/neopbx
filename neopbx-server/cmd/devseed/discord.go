@@ -40,7 +40,8 @@ func fakeDiscord(addr string) (*discordfake.Fake, error) {
 // bot would talk to Discord itself.
 func seedDiscord(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	if os.Getenv(discord.TestURLEnv) == "" {
-		return "no fake Discord, so no bot", nil
+		return "no fake Discord, so no bot", auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "devseed.discord_seeded",
+			TargetType: "discord_channel", Details: map[string]any{"bots": 0, "channels": 0}})
 	}
 	sealer, err := auth.NewSealerFor(s.serverSecret, discordcalls.TokenPurpose)
 	if err != nil {
