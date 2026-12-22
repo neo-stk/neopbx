@@ -52,10 +52,18 @@ Each extension has a profile per status; a status without one has the defaults o
 | `ring_devices` | Ring the extension's devices; off sends every call to the no-answer rule at once. Do not disturb never rings them | on, off for `dnd` |
 | `ring_mobile` | Ring the mobile number together with the devices; a queue that rings mobiles does too ([queues.md](queues.md)) | off |
 | `accept_multiple_calls` | Ring while the extension is on a call (call waiting); off takes the busy rule | on, off for `dnd` |
-| `push` | The apps get a push for incoming calls | on, off for `dnd` |
+| `push` | A call wakes the sleeping phone app and reaches browsers without an open tab (below) | on, off for `dnd` |
 | `ignore_ring_group_calls` | Ring groups leave the extension out (do not disturb always does) | off |
 | `queues` | What a change to this status does to queue logins: `keep`, `log_in`, `log_out` (see below) | `keep`, `log_out` for `away` and `dnd` |
 | `forward` | The rules: `no_answer`, `busy`, `unregistered`, each with a target for `internal` and for `external` callers | none |
+
+With `push` off a call leaves the person's sleeping phone app and closed browsers out, whether it
+comes to the person, to a ring group or to a queue; devices that are connected ring as before. The
+call engine asks `forwarding.PushOff` before it offers a device a wake (`engine.Config.PushOff`), and
+the browser pushes ask the same (`webpush.Notifier.SetPushOff`). One call is never kept away: an
+outside call that may be the emergency service calling back, within 60 minutes of an emergency call
+of its department or one that showed the server's number (the rule of the longest incoming call,
+#2581), wakes them whatever the status says. It does not change which devices a status rings.
 
 A target is a destination `{kind, id}`. The kinds are those of `calling.Kinds` (now `extension`),
 and three this part adds:
@@ -250,7 +258,6 @@ neopbx dial-codes set 3 --code "*78"
 - **Ring groups** ask `State.IgnoresRingGroups(now)` before they ring a member.
 - **Queues** read `Profile.Queues` of the new status on `extension_status_changed` and log the agent
   in or out.
-- **Apps** read `Profile.Push` before they send a push.
 - **Voicemail** registers its destination kind; it is then a target of rules and exceptions at once.
 - **Office hours** add hours that follow the department (exceptions and the schedule have their own
   days and times now).

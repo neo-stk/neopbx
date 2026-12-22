@@ -2,6 +2,7 @@ package webpush
 
 import (
 	"context"
+	"maps"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,6 +26,9 @@ type Notifier struct {
 	// Connected reports whether a web caller tab holds the device's SIP
 	// socket now: then the tab rings itself and no push goes out.
 	connected func(deviceID string) bool
+	// pushOff reports whether an extension's status has push for incoming
+	// calls off (EXT-14); nil is never.
+	pushOff func(extensionID string) bool
 
 	events chan engine.LiveEvent
 	mu     sync.Mutex
@@ -51,6 +55,13 @@ func NewNotifier(s *Service) *Notifier {
 func (n *Notifier) SetConnected(fn func(deviceID string) bool) {
 	n.mu.Lock()
 	n.connected = fn
+	n.mu.Unlock()
+}
+
+// SetPushOff gives the notifier the statuses' word on push for calls.
+func (n *Notifier) SetPushOff(fn func(extensionID string) bool) {
+	n.mu.Lock()
+	n.pushOff = fn
 	n.mu.Unlock()
 }
 
@@ -209,7 +220,7 @@ func (n *Notifier) forgetOld() {
 
 // targets are the accounts whose extension the call rings at: the called
 // extension and the extensions of the ringing devices, without the
-// caller's own.
+// caller's own and those whose status has push off.
 func (n *Notifier) targets(ctx context.Context, c *engine.CallSnapshot) ([]target, error) {
 	exts := map[string]bool{}
 	if c.To.ExtensionID != "" {
@@ -238,6 +249,13 @@ func (n *Notifier) targets(ctx context.Context, c *engine.CallSnapshot) ([]targe
 		rows.Close()
 	}
 	delete(exts, c.From.ExtensionID)
+	n.mu.Lock()
+	off := n.pushOff
+	n.mu.Unlock()
+	if off != nil && !c.CallBack {
+		// The emergency service calling back reaches everyone it rings for
+		maps.DeleteFunc(exts, func(x string, _ bool) bool { return off(x) })
+	}
 	var out []target
 	for x := range exts {
 		id, err := strconv.ParseInt(x, 10, 64)

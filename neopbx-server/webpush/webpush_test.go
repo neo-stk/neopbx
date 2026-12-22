@@ -508,3 +508,31 @@ func TestACallDivertedAsAFaxIsPushedAsMissedOnlyWithoutAPage(t *testing.T) {
 		}
 	})
 }
+
+// A status with push off keeps calls from the person's browsers, also when
+// the call rings somebody else for them, and not the emergency service's
+// call-back (EXT-14).
+func TestAStatusWithPushOffKeepsCallsFromItsBrowsers(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		o := newOffice(t, db)
+		o.subscribe(o.ben, "/ben-laptop")
+		o.subscribe(o.ada, "/ada-phone")
+		n := NewNotifier(o.svc)
+		n.SetPushOff(func(x string) bool { return x == id(o.benExt) })
+		// The call to Ben rings Ada's phone too
+		call := engine.CallSnapshot{ID: "c1", State: engine.CallRinging, From: engine.Party{Number: "+493023125123"},
+			To: engine.Party{ExtensionID: id(o.benExt), Extension: "200"}, Ringing: []string{id(o.benDesk), id(o.adaDesk)}}
+		n.Publish(engine.LiveEvent{Type: engine.LiveCallRinging, At: time.Now(), Call: &call})
+		n.Drain(o.ctx)
+		if got := o.push.received(); len(got) != 1 || got[0].path != "/ada-phone" {
+			t.Fatalf("pushes %+v, want Ada's only", got)
+		}
+		back := call
+		back.ID, back.CallBack, back.Ringing = "c2", true, []string{id(o.benDesk)}
+		n.Publish(engine.LiveEvent{Type: engine.LiveCallRinging, At: time.Now(), Call: &back})
+		n.Drain(o.ctx)
+		if got := o.push.received(); len(got) != 2 || got[1].path != "/ben-laptop" {
+			t.Fatalf("pushes %+v, want Ben's for the call-back", got)
+		}
+	})
+}
