@@ -805,6 +805,10 @@ type manualHandset struct {
 	ExtensionNumber string `json:"extension_number"`
 	User            string `json:"user"`
 	DeviceID        string `json:"device_id"`
+	// SIPPort and Transport are the handset's own: its device's endpoint
+	// may be on another transport than the base's (#2611)
+	SIPPort   int    `json:"sip_port"`
+	Transport string `json:"transport"`
 }
 
 func (h *handlers) provisioningOf(w http.ResponseWriter, r *http.Request, ph prov.Phone) (provisioningView, bool) {
@@ -828,8 +832,9 @@ func (h *handlers) provisioningOf(w http.ResponseWriter, r *http.Request, ph pro
 			User: p.Lines[0].User, DeviceID: lineDevice(p.Lines[0]), Handsets: []manualHandset{}}
 		for _, l := range p.Lines {
 			if l.Handset > 1 {
+				own := p.ForLine(l).Server
 				v.Manual.Handsets = append(v.Manual.Handsets, manualHandset{Slot: l.Handset, ExtensionNumber: l.Extension,
-					User: l.User, DeviceID: lineDevice(l)})
+					User: l.User, DeviceID: lineDevice(l), SIPPort: own.Port, Transport: own.Transport})
 			}
 		}
 	}

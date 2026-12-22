@@ -72535,10 +72535,12 @@
                 "description": "A DECT base's handsets past the first, each with the user name the base's file carries and its device, for a base set up by hand; a handset whose device is turned off or in another department has none. Empty on a desk phone.",
                 "items": {
                   "type": "object",
-                  "required": ["slot", "extension_number", "user", "device_id"],
+                  "required": ["slot", "extension_number", "user", "device_id", "sip_port", "transport"],
                   "additionalProperties": false,
                   "properties": {
                     "slot": { "type": "integer", "minimum": 2 },
+                    "sip_port": { "type": "integer", "description": "The port of the handset's own transport." },
+                    "transport": { "type": "string", "description": "The transport of the handset's own device, which can differ from the base's." },
                     "extension_number": { "type": "string" },
                     "user": { "type": "string" },
                     "device_id": { "type": "string", "description": "The handset's device, whose password POST /api/devices/{id}/password/reveal gives." }

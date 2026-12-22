@@ -79,5 +79,13 @@ func TestAYealinkBaseKeepsItsHandsetsOwnTransport(t *testing.T) {
 		owner.do("PUT", "/api/phones/"+base+"/handsets/2", map[string]any{"device_id": hand}).want(t, 200, "handset 2")
 		owner.do("PATCH", "/api/devices/"+own, map[string]any{"transport": "tcp"}).want(t, 200, "the base's transport")
 		owner.do("PATCH", "/api/devices/"+hand, map[string]any{"transport": "udp"}).want(t, 200, "the handset's transport")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example.com"}).want(t, 200, "base url")
+		// By hand, the handset's login comes with its own port and transport (#2611)
+		manual := owner.do("GET", "/api/phones/"+base+"/provisioning", nil).want(t, 200, "by hand").data()["manual"].(map[string]any)
+		h := manual["handsets"].([]any)[0].(map[string]any)
+		if manual["transport"] != "tcp" || h["transport"] != "udp" || h["sip_port"] != float64(5060) {
+			t.Errorf("by hand: %v", manual)
+		}
 	})
 }

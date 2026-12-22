@@ -55,6 +55,22 @@ describe('ProvisioningDialog', () => {
 		expect(fetch).not.toHaveBeenCalled();
 	});
 
+	test('a handset on another transport than its base shows its own (#2611)', () => {
+		const shown = (handset: object) => {
+			const data = structuredClone(fixture.data);
+			Object.assign(data.manual.handsets[0]!, handset);
+			const { unmount } = render(ProvisioningDialog, {
+				data: data as unknown as PhoneProvisioning,
+				onclose: () => {}
+			});
+			const n = [screen.queryAllByText('udp').length, screen.queryAllByText('5060').length];
+			unmount();
+			return n;
+		};
+		expect(shown({})).toEqual([1, 1]);
+		expect(shown({ transport: 'tls', sip_port: 5061 })).toEqual([0, 0]);
+	});
+
 	test("Show password fetches that one device's password", async () => {
 		const calls: string[] = [];
 		vi.stubGlobal(

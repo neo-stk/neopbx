@@ -131,7 +131,9 @@ export const PhoneProvisioning = v.object({
 				slot: v.number(),
 				extension_number: v.string(),
 				user: v.string(),
-				device_id: v.string()
+				device_id: v.string(),
+				sip_port: v.number(),
+				transport: v.string()
 			})
 		)
 	})
