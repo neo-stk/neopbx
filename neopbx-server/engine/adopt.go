@@ -236,6 +236,7 @@ type adoptLeg struct {
 	Started   time.Time      `json:"started"`
 	Ringing   time.Time      `json:"ringing,omitzero"`
 	Answered  time.Time      `json:"answered,omitzero"`
+	Outside   *legOutside    `json:"outside,omitempty"`
 }
 
 // adoptable says whether the call is in the one shape a fresh engine
@@ -390,7 +391,7 @@ func (c *Call) keepForAdoption() {
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Emergency: l.emergency, OnTrunk: l.onTrunk,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: l.State, Result: l.Result, Cause: l.Cause,
-			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt,
+			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 		})
 		if t, ok := c.app.(*Talk); ok && t.Callee == l {
 			s.Callee = string(l.Channel)
@@ -1310,7 +1311,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 func legOfSnapshot(sl adoptLeg) *Leg {
 	return &Leg{
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
-		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered,
+		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
 		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, onTrunk: sl.OnTrunk, trunkDept: sl.TrunkDept,
 		seat: sl.Seat, held: sl.Held, index: sl.Index,
 	}

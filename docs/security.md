@@ -367,10 +367,16 @@ An attended transfer or a merge that moves an outside party into another call ca
 admission with it: the call counts for whom the outside leg went out, and its longest duration runs
 from the transfer.
 
+A call can hold two outside numbers: one a person added (`POST /api/calls/{id}/add`) or a merge
+brought in, beside the call's own. Such a number counts by its leg (`call_legs.outside_for`,
+`outside_number`, `outside_ms`), for whoever added it or made the call the merge took it from: as one
+more of their calls at once while it is in the call, and with its own minutes from when it joined until
+it left (#2669). The shortest of the longest durations ends the call.
+
 | Limit | Per | What happens |
 |---|---|---|
 | Allowed countries | server, department | an international number of another country is refused before any trunk (`country_refused`, outcome `blocked`). The server's own country is always allowed; an empty list allows all |
-| Outside calls at once | extension | counts calls, not trunk legs: a call that holds two outside legs (an inbound call transferred to an outside number) is one. A call beyond it ends with outcome `limited`, after the prompt `error.call_limit` |
+| Outside calls at once | extension | counts calls, not trunk legs: an inbound call transferred to an outside number is one, and a call to which someone added or merged a second outside number is two. A call beyond it ends with outcome `limited`, after the prompt `error.call_limit` |
 | Longest outside call | extension | an answered outside call ends after it, the talk segment closes with `max_duration` |
 | Longest internal or incoming call | call | an answered call that is no outside call ends after it (an internal call, a call over a bridge, a call that came in from a trunk), with the department of the caller's extension or of the DID; `max_internal_call_seconds`, off (0) by default, under **More call limits**. It never ends an incoming outside call to a department that made an emergency call in the last 60 minutes, or to any department when that call showed the server's emergency number or left over the server's emergency line, because the emergency service may be calling back |
 | Minutes per day to national, mobile and foreign numbers | extension | once spent, the next call of that kind is refused (`limited`) until midnight in the server's time zone |

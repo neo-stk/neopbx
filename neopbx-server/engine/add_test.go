@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -312,8 +313,8 @@ func TestAddPartyFromOutside(t *testing.T) {
 	if !h.a1.TalksTo(h.b1) || !h.a1.TalksTo(h.carrierB) || !h.b1.TalksTo(h.carrierB) {
 		t.Fatal("not all three talk")
 	}
-	if rec := h.call("c1"); rec.OutsideFor != "bob" || rec.OutsideNumber != "+493023125099" {
-		t.Errorf("the call counts for %q to %q", rec.OutsideFor, rec.OutsideNumber)
+	if rec := h.call("c1"); rec.OutsideFor != "" || !slices.Equal(legsFor(rec), []string{"bob"}) || rec.Legs[len(rec.Legs)-1].OutsideNumber != "+493023125099" {
+		t.Errorf("the call counts for %q, its legs for %v: %+v", rec.OutsideFor, legsFor(rec), rec.Legs)
 	}
 	// Bob's longest outside call ends it for all
 	h.advance(time.Hour)

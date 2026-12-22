@@ -78478,6 +78478,13 @@
             "type": "string",
             "description": "Display name of the voice menu the call passed through when visible to the caller; omitted otherwise."
           },
+          "also_called": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The outside numbers (E.164) a person added to the call or merged into it, beside the one it was made to; omitted when there are none. A search by number finds the call by them too."
+          },
           "kind": {
             "type": "string",
             "enum": [

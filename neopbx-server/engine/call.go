@@ -86,6 +86,9 @@ type Leg struct {
 	anonymous bool
 	e164      string
 	mobileOf  Extension
+	// outside is set for an outside leg that counts by itself in the call
+	// limits (legOutside).
+	outside *legOutside
 	// outsideOverBridge marks a leg that asks another server to place an
 	// outside call (Failover).
 	outsideOverBridge bool
@@ -244,6 +247,9 @@ func (l *Leg) gone(now time.Time) {
 	}
 	l.Gone = true
 	l.EndedAt = now
+	if l.call != nil && l.outside != nil {
+		l.call.stopOutside(l)
+	}
 	l.busyChanged()
 	if l.heldBackTimer != nil && l.call != nil && l.call.e != nil {
 		// The phone ended the replaced call first: nothing to wait for
@@ -827,8 +833,11 @@ func (c *Call) syncLeg(l *Leg) {
 		StartedAt: l.StartedAt, RingingAt: l.RingingAt, AnsweredAt: l.AnsweredAt, EndedAt: l.EndedAt,
 		Result: l.Result, Cause: l.Cause,
 	}
+	if o := l.outside; o != nil && !o.Since.IsZero() {
+		n.OutsideFor, n.OutsideNumber, n.OutsideTime = o.For, o.Number, o.Talk
+	}
 	if c.helpLine && l != c.caller && n.ExtensionID == "" {
-		n.Number = ""
+		n.Number, n.OutsideNumber = "", ""
 	}
 	if *r != n {
 		*r = n

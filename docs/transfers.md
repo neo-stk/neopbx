@@ -138,7 +138,12 @@ before; it hears the others once it resumes.
    ringing. So does a transfer, a merge or the end of the call.
 
 An outside number counts against the extension's calls at once and minutes next to an outside party
-the call has already, and brings its longest duration.
+the call has already, and brings its longest duration. The call log names it next to the number the
+call was made to (`also_called`), and a search by either number finds the call.
+
+A call to which someone adds a help line (decision P86) stays what it was until the help line answers
+and joins: when it does not, the call keeps its number, its recording and its place in the log. The
+help line's own number is shown and stored nowhere, also while it rings.
 
 A phone that starts a call of three by itself mixes the two calls on the phone. NeoPBX sees two
 calls, each taken off hold, and needs nothing more.

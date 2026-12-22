@@ -481,6 +481,14 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	if r2 == nil {
 		return ErrNotTwoParties
 	}
+	// Who the outside party the second call brings counts for (#2669)
+	var brings *legOutside
+	switch {
+	case r2.outside != nil:
+		brings = &legOutside{For: r2.outside.For, Number: r2.outside.Number}
+	case r2.Trunk != "" && r2.Role != RoleCaller && c2.rec.OutsideFor != "":
+		brings = &legOutside{For: c2.rec.OutsideFor, Number: c2.rec.OutsideNumber}
+	}
 
 	result := LegTransferred
 	if merge {
@@ -510,7 +518,15 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	c2.endAdd("")
 	// r2 moves from c2 into c1's bridge.
 	c2.closeSegment(string(result))
+	c2.stopOutside(r2)
 	c2.moveOut(r2, result)
+	r2.outside = nil
+	if brings != nil && (merge || c1.countsOutside()) {
+		// The call may hold an outside number of its own: this one counts
+		// beside it, from now on
+		c1.startOutside(r2, brings)
+		brings = nil
+	}
 	c1.adopt(r2)
 	c1.handedOn = true
 	if c2.rec.Emergency && !c1.rec.Emergency {
@@ -536,13 +552,18 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		// move into
 		c1.SetValue(ValueRecording, "no")
 	}
-	if c1.rec.OutsideFor == "" && c2.rec.OutsideFor != "" && r2.Trunk != "" {
+	if brings != nil || r2.outside != nil {
 		// The outside party keeps counting for whom it went out: against
 		// the calls at once (not while the emergency service is on the
 		// call), its minutes, and its longest duration.
-		c1.rec.OutsideFor, c1.rec.OutsideNumber = c2.rec.OutsideFor, c2.rec.OutsideNumber
+		if brings != nil {
+			c1.rec.OutsideFor, c1.rec.OutsideNumber = brings.For, brings.Number
+		}
 		if c2.limitFor > 0 && (c1.limitFor == 0 || c2.limitFor < c1.limitFor) {
 			c1.limitFor = c2.limitFor
+			if c1.limit != nil && c1.e.now().Add(c1.limitFor).Before(c1.limitEnds) {
+				c1.stopDurationLimit()
+			}
 		}
 		c1.dirty = true
 		if c1.state == CallTalking {

@@ -2,7 +2,10 @@ package engine
 
 import (
 	"errors"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // This file holds the one admission every call to the outside world
@@ -41,6 +44,124 @@ func outsideKey(u Extension) string {
 	return ""
 }
 
+// legOutside is an outside leg that counts for itself in the call limits,
+// next to the call's own outside number (CallRecord.OutsideFor): one a
+// party added to the call or brought in with a merge (#2669). A call of
+// three may hold two outside numbers, each of another extension.
+type legOutside struct {
+	// For is who it counts for (outsideKey), Number the outside number in
+	// E.164, "" for a help line.
+	For    string `json:"for"`
+	Number string `json:"number,omitempty"`
+	// Since is when the leg joined the call, zero while it rings, and
+	// Emergency the call's talk with an emergency service up to then.
+	Since     time.Time     `json:"since,omitzero"`
+	Emergency time.Duration `json:"emergency,omitempty"`
+	// Talk is how long it was in the call, once it left (Left).
+	Talk time.Duration `json:"-"`
+	Left bool          `json:"-"`
+}
+
+// admitLeg is AdmitOutside for an outside leg beside the parties of the
+// call: it counts for u by itself (legOutside), and the call's own outside
+// number stays what it is.
+func (c *Call) admitLeg(u Extension, e164 string) (*legOutside, string) {
+	if why := c.outsideRefusalWith(u, e164, nil, true); why != "" {
+		return nil, why
+	}
+	key := outsideKey(u)
+	if !strings.HasPrefix(e164, "+") || key == "" {
+		return nil, ""
+	}
+	c.limitTo(u)
+	return &legOutside{For: key, Number: e164}, ""
+}
+
+// limitTo shortens the call's longest duration to the guard's for u.
+func (c *Call) limitTo(u Extension) {
+	if r, _ := c.Routing(); r != nil && r.Guard != nil {
+		if max := r.Guard.MaxDuration(u); max > 0 && (c.limitFor == 0 || max < c.limitFor) {
+			c.limitFor = max
+		}
+	}
+}
+
+// startOutside counts leg l's time in the call from now on.
+func (c *Call) startOutside(l *Leg, o *legOutside) {
+	l.outside = o
+	if o == nil {
+		return
+	}
+	o.Since, o.Emergency = c.e.now(), c.emergencySoFar(c.e.now())
+	if c.helpLine {
+		o.Number = ""
+	}
+}
+
+// emergencySoFar is how long the call has talked with an emergency service.
+func (c *Call) emergencySoFar(now time.Time) time.Duration {
+	d := c.rec.EmergencyTime
+	if c.rec.Emergency && !c.emergencyFrom.IsZero() && now.After(c.emergencyFrom) {
+		d += now.Sub(c.emergencyFrom)
+	}
+	return d
+}
+
+// legTalk is how long the outside leg has been in the call, without the
+// talk with an emergency service.
+func (c *Call) legTalk(o *legOutside, now time.Time) time.Duration {
+	switch {
+	case o.Left:
+		return o.Talk
+	case o.Since.IsZero():
+		return 0
+	}
+	return max(now.Sub(o.Since)-(c.emergencySoFar(now)-o.Emergency), 0)
+}
+
+// stopOutside ends the counting of a leg that leaves the call and hands
+// its talk to the guard, as outsideEnded does for the call's own.
+func (c *Call) stopOutside(l *Leg) {
+	o := l.outside
+	if o == nil || o.Left || o.Since.IsZero() {
+		return
+	}
+	o.Talk = c.legTalk(o, c.e.now())
+	o.Left = true
+	c.syncLeg(l)
+	if r, _ := c.Routing(); o.Talk > 0 && r != nil && r.Guard != nil {
+		r.Guard.OutsideEnded(OutsideLegID(c.ID, l.index), o.For, LiveOutside{Number: o.Number, StartedAt: l.StartedAt, Talk: o.Talk})
+	}
+}
+
+// OutsideLegID names an outside leg that counts by itself to the call
+// guard: the call's id and the leg's position in its record.
+func OutsideLegID(callID string, position int) string {
+	return callID + "/" + strconv.Itoa(position)
+}
+
+// countsOutside reports whether the call is or was an outside call of
+// anyone in the call limits.
+func (c *Call) countsOutside() bool {
+	return c.rec.OutsideFor != "" || slices.ContainsFunc(c.legs, func(l *Leg) bool { return l.outside != nil })
+}
+
+// ownOutsideUp reports whether the call's own outside number still counts
+// against the calls at once: not when its leg left a call that goes on
+// with an outside leg of its own.
+func (c *Call) ownOutsideUp() bool {
+	beside, up := false, false
+	for _, l := range c.legs {
+		switch {
+		case l.outside != nil:
+			beside = beside || !l.outside.Since.IsZero()
+		case l.Trunk != "" && l.Role != RoleCaller && !l.Gone:
+			up = true
+		}
+	}
+	return up || !beside
+}
+
 // AdmitOutside asks the call guard whether the call may go out to the
 // outside number e164 for u now, and counts it for u when it may: the
 // call is one of u's outside calls from then on (for the calls at once
@@ -58,11 +179,7 @@ func (c *Call) AdmitOutside(u Extension, e164 string) string {
 	if c.rec.Emergency || !strings.HasPrefix(e164, "+") || key == "" || (c.rec.OutsideFor == key && c.rec.OutsideNumber == e164) {
 		return ""
 	}
-	if r, _ := c.Routing(); r != nil && r.Guard != nil {
-		if max := r.Guard.MaxDuration(u); max > 0 && (c.limitFor == 0 || max < c.limitFor) {
-			c.limitFor = max
-		}
-	}
+	c.limitTo(u)
 	c.rec.OutsideFor, c.rec.OutsideNumber = key, e164
 	if c.helpLine {
 		// Counted for whom it went out, never by its number.
@@ -81,7 +198,7 @@ func (c *Call) outsideRefusal(u Extension, e164 string, except *Call) string {
 }
 
 // outsideRefusalWith is outsideRefusal; with self the call's own outside
-// leg counts against u's calls at once too, for another one beside it.
+// legs count against u's calls at once too, for another one beside them.
 func (c *Call) outsideRefusalWith(u Extension, e164 string, except *Call, self bool) string {
 	// A call over a bridge to another phone system dials that system's
 	// internal number, no number of the phone network: the other system
@@ -107,12 +224,20 @@ func (c *Call) outsideRefusalWith(u Extension, e164 string, except *Call, self b
 	var live []LiveOutside
 	now := c.e.now()
 	for _, o := range c.e.order {
-		if (o != c || self) && o != except && !o.ended && !o.rec.Emergency && o.rec.OutsideFor == key {
+		if o == c && !self || o == except || o.ended || o.rec.Emergency {
+			continue
+		}
+		if o.rec.OutsideFor == key && o.ownOutsideUp() {
 			l := LiveOutside{Number: o.rec.OutsideNumber, StartedAt: o.rec.StartedAt}
 			if a := o.rec.AnsweredAt; !a.IsZero() && now.After(a) {
 				l.Talk = max(now.Sub(a)-o.rec.EmergencyTime, 0)
 			}
 			live = append(live, l)
+		}
+		for _, l := range o.legs {
+			if x := l.outside; x != nil && x.For == key && !l.Gone {
+				live = append(live, LiveOutside{Number: x.Number, StartedAt: l.StartedAt, Talk: o.legTalk(x, now)})
+			}
 		}
 	}
 	who := u
@@ -123,6 +248,9 @@ func (c *Call) outsideRefusalWith(u Extension, e164 string, except *Call, self b
 // outsideEnded hands the guard the talk of an outside call that ended, as
 // the journal will hold it: without the talk with an emergency service.
 func (c *Call) outsideEnded() {
+	for _, l := range c.legs {
+		c.stopOutside(l)
+	}
 	talk := c.rec.TalkDuration() - c.rec.EmergencyTime
 	if c.rec.OutsideFor == "" || talk <= 0 {
 		return

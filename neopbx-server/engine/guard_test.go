@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -215,12 +216,15 @@ func TestAMergedOutsideCallCountsAgainOnceTheServiceLeaves(t *testing.T) {
 				t.Fatal(err)
 			}
 			h.advance(time.Second)
-			if rec := h.call("c1"); !rec.Emergency || rec.OutsideFor != "alice" {
+			rec := h.call("c1")
+			// The call's own number, or the one the merge brought in
+			counts := append([]string{rec.OutsideFor}, legsFor(rec)...)
+			if !rec.Emergency || !slices.Contains(counts, "alice") {
 				t.Fatalf("after the merge: %+v", rec)
 			}
 			h.carrierA.HangUp()
 			h.advance(time.Second)
-			rec := h.call("c1")
+			rec = h.call("c1")
 			if rec.Emergency || !rec.EndedAt.IsZero() || rec.EmergencyTime != tc.emergency {
 				t.Fatalf("after the service left: emergency %v, ended %v, emergency time %s", rec.Emergency, rec.EndedAt, rec.EmergencyTime)
 			}
