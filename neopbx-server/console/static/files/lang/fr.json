@@ -359,6 +359,7 @@
     "call_quality_invalid": "Le résumé de qualité contient un nombre hors limites ou un mot que le serveur ne connaît pas.",
     "call_quality_no_call": "Aucun appel décroché de cet appareil ne correspond au résumé.",
     "call_recording_not_found": "Cet enregistrement n'existe pas.",
+    "call_records_keep_token": "Un jeton d'API ne peut pas faire supprimer plus tôt les fichiers de données d'appel. Connecte-toi dans le navigateur.",
     "call_records_plain_refused": "Sans TLS, les données d'appel ne vont que vers ce serveur. Active TLS ou autorise l'envoi non chiffré.",
     "call_records_setting_invalid": "Ce réglage de la sortie des données d'appel n'est pas valide : {field}.",
     "call_records_target_token": "Un jeton d'API ne peut pas changer la destination des données d'appel. Connecte-toi dans le navigateur.",

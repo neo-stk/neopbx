@@ -359,6 +359,7 @@
     "call_quality_invalid": "Bản tóm tắt chất lượng có một số nằm ngoài phạm vi hoặc một từ máy chủ không biết.",
     "call_quality_no_call": "Không có cuộc gọi đã trả lời nào của thiết bị này khớp với bản tóm tắt.",
     "call_recording_not_found": "Bản ghi âm này không tồn tại.",
+    "call_records_keep_token": "Token API không thể khiến các tệp dữ liệu cuộc gọi bị xóa sớm hơn. Hãy đăng nhập bằng trình duyệt.",
     "call_records_plain_refused": "Không có TLS, dữ liệu cuộc gọi chỉ đi đến máy chủ này. Hãy bật TLS hoặc cho phép gửi không mã hóa.",
     "call_records_setting_invalid": "Cài đặt này của việc xuất dữ liệu cuộc gọi không hợp lệ: {field}.",
     "call_records_target_token": "Token API không thể thay đổi nơi nhận dữ liệu cuộc gọi. Hãy đăng nhập bằng trình duyệt.",

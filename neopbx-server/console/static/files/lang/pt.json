@@ -359,6 +359,7 @@
     "call_quality_invalid": "O resumo de qualidade tem um número fora do intervalo ou uma palavra que o servidor não conhece.",
     "call_quality_no_call": "Nenhuma chamada atendida deste dispositivo corresponde ao resumo.",
     "call_recording_not_found": "Esta gravação não existe.",
+    "call_records_keep_token": "Um token de API não pode fazer com que os ficheiros de dados de chamadas sejam eliminados mais cedo. Inicie sessão no navegador.",
     "call_records_plain_refused": "Sem TLS, os dados de chamadas vão só para este servidor. Ative o TLS ou permita enviá-los sem criptografia.",
     "call_records_setting_invalid": "Esta configuração da saída de dados de chamadas não é válida: {field}.",
     "call_records_target_token": "Um token de API não pode alterar o destino dos dados de chamadas. Inicie sessão no navegador.",

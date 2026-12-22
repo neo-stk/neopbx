@@ -52026,7 +52026,7 @@
           "logs"
         ],
         "summary": "Change the call record output",
-        "description": "Members left out keep their value. A browser session needs a step-up first. A change of where the records go (`mode` to or from `socket`, `host`, `port`, `tls`, `ca_certificate`, `allow_plain`) from an API token answers 403 `call_records_target_token`. Calls that end while the output is on go out; switching it off forgets those that still wait.",
+        "description": "Members left out keep their value. A browser session needs a step-up first. A change of where the records go (`mode` to or from `socket`, `host`, `port`, `tls`, `ca_certificate`, `allow_plain`) from an API token answers 403 `call_records_target_token`, and one that deletes files sooner (fewer days by `keep_days`, or a smaller `max_total_mb`) 403 `call_records_keep_token`. Calls that end while the output is on go out; switching it off forgets those that still wait.",
         "x-permission": "server.config",
         "security": [
           {

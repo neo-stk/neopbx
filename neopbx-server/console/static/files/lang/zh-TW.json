@@ -359,6 +359,7 @@
     "call_quality_invalid": "品質摘要中有超出範圍的數字或伺服器不認識的詞。",
     "call_quality_no_call": "此裝置沒有與該摘要相符的已接通話。",
     "call_recording_not_found": "此錄音不存在。",
+    "call_records_keep_token": "API 權杖不能讓通話資料檔案更早被刪除。請在瀏覽器中登入。",
     "call_records_plain_refused": "沒有 TLS 時，通話資料只會傳送到本伺服器。請開啟 TLS，或允許不加密傳送。",
     "call_records_setting_invalid": "通話資料輸出的這項設定無效：{field}。",
     "call_records_target_token": "API 權杖不能變更通話資料的傳送目標。請在瀏覽器中登入。",

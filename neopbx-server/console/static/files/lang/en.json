@@ -359,6 +359,7 @@
     "call_quality_invalid": "The quality summary has a number out of range or a word the server does not know.",
     "call_quality_no_call": "No answered call of this device fits the summary.",
     "call_recording_not_found": "This recording does not exist.",
+    "call_records_keep_token": "An API token cannot make call record files go sooner. Sign in in the browser.",
     "call_records_plain_refused": "Without TLS, call records go to this server only. Turn TLS on, or allow sending them unencrypted.",
     "call_records_setting_invalid": "This setting of the call record output is not valid: {field}.",
     "call_records_target_token": "An API token cannot change where call records go. Sign in in the browser.",

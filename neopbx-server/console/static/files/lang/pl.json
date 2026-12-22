@@ -359,6 +359,7 @@
     "call_quality_invalid": "Podsumowanie jakości zawiera liczbę spoza zakresu lub słowo, którego serwer nie zna.",
     "call_quality_no_call": "Żadne odebrane połączenie tego urządzenia nie pasuje do podsumowania.",
     "call_recording_not_found": "To nagranie nie istnieje.",
+    "call_records_keep_token": "Token API nie może sprawić, by pliki z danymi połączeń były usuwane wcześniej. Zaloguj się w przeglądarce.",
     "call_records_plain_refused": "Bez TLS dane połączeń trafiają tylko na ten serwer. Włącz TLS albo zezwól na wysyłanie ich bez szyfrowania.",
     "call_records_setting_invalid": "To ustawienie zapisu danych połączeń jest nieprawidłowe: {field}.",
     "call_records_target_token": "Token API nie może zmienić miejsca, do którego trafiają dane połączeń. Zaloguj się w przeglądarce.",

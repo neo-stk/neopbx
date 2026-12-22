@@ -359,6 +359,7 @@
     "call_quality_invalid": "品質の概要に範囲外の数値か、サーバーが知らない語があります。",
     "call_quality_no_call": "この端末の応答済み通話に、この概要に合うものはありません。",
     "call_recording_not_found": "この録音はありません。",
+    "call_records_keep_token": "API トークンでは通話データのファイルの削除を早めることはできません。ブラウザーでサインインしてください。",
     "call_records_plain_refused": "TLS を使わない場合、通話データの送信先はこのサーバーだけです。TLS を有効にするか、暗号化なしの送信を許可してください。",
     "call_records_setting_invalid": "通話データ出力のこの設定は正しくありません: {field}",
     "call_records_target_token": "API トークンでは通話データの送信先を変更できません。ブラウザーでサインインしてください。",

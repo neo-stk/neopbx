@@ -359,6 +359,7 @@
     "call_quality_invalid": "Laatuyhteenvedossa on luku sallitun alueen ulkopuolella tai sana, jota palvelin ei tunne.",
     "call_quality_no_call": "Mikään tämän laitteen vastattu puhelu ei vastaa yhteenvetoa.",
     "call_recording_not_found": "Tätä tallennetta ei ole.",
+    "call_records_keep_token": "API-tunnus ei voi aikaistaa puhelutietotiedostojen poistamista. Kirjaudu sisään selaimella.",
     "call_records_plain_refused": "Ilman TLS:ää puhelutiedot menevät vain tälle palvelimelle. Ota TLS käyttöön tai salli niiden lähetys salaamattomina.",
     "call_records_setting_invalid": "Tämä puhelutietojen kirjoituksen asetus ei kelpaa: {field}.",
     "call_records_target_token": "API-tunnus ei voi muuttaa sitä, minne puhelutiedot lähetetään. Kirjaudu sisään selaimella.",

@@ -359,6 +359,7 @@
     "call_quality_invalid": "Kvalitetssammendraget har et tall utenfor området eller et ord serveren ikke kjenner.",
     "call_quality_no_call": "Ingen besvarte samtaler fra denne enheten passer til sammendraget.",
     "call_recording_not_found": "Dette opptaket finnes ikke.",
+    "call_records_keep_token": "Et API-token kan ikke få filer med samtaledata slettet tidligere. Logg inn i nettleseren.",
     "call_records_plain_refused": "Uten TLS går samtaledata bare til denne serveren. Slå på TLS, eller tillat at de sendes ukryptert.",
     "call_records_setting_invalid": "Denne innstillingen for utskriving av samtaledata er ikke gyldig: {field}.",
     "call_records_target_token": "Et API-token kan ikke endre hvor samtaledata sendes. Logg inn i nettleseren.",

@@ -359,6 +359,7 @@
     "call_quality_invalid": "Ringkasan kualitas berisi angka di luar rentang atau kata yang tidak dikenal server.",
     "call_quality_no_call": "Tidak ada panggilan yang dijawab dari perangkat ini yang cocok dengan ringkasan.",
     "call_recording_not_found": "Rekaman ini tidak ada.",
+    "call_records_keep_token": "Token API tidak dapat membuat file data panggilan dihapus lebih cepat. Masuk melalui browser.",
     "call_records_plain_refused": "Tanpa TLS, data panggilan hanya dikirim ke server ini. Nyalakan TLS atau izinkan pengiriman tanpa enkripsi.",
     "call_records_setting_invalid": "Pengaturan keluaran data panggilan ini tidak valid: {field}.",
     "call_records_target_token": "Token API tidak dapat mengubah tujuan data panggilan. Masuk melalui browser.",

@@ -55,7 +55,8 @@ deleted first.
 from the call's start as there. `keep_days` sets a time of their own for a billing system that needs
 the records longer (or shorter); 0, the default, follows the journal, and a journal that keeps every
 call keeps every record. The server looks once an hour, and when the settings change, also while the
-output is off or goes to a TCP address.
+output is off or goes to a TCP address. While the journal's setting cannot be read, neither the files
+nor the journal's calls are deleted.
 
 A file goes as a whole, once every call in it is past its time. It is not rewritten to take out the
 old ones: a program that fetches the files would take the changed file for a new one and bill its
@@ -98,7 +99,10 @@ The server's log names the reason a target fails (`connect_failed`, `tls_failed`
 All of it needs `server.config`, which only a role of the server has; changes, the test and sending
 again need a step-up from a browser session. An API token has no step-up to give, so it cannot change
 where the records go (to or from a TCP address, its host, port, TLS, certificate authority and the
-switch for unencrypted records) and tests the saved target only: 403 `call_records_target_token`.
+switch for unencrypted records) and tests the saved target only: 403 `call_records_target_token`. Nor
+can it make files go sooner, by fewer days (`keep_days`, with 0 counted as the journal's) or a smaller
+`max_total_mb`: 403 `call_records_keep_token`, since a record is gone for good once the journal has
+deleted its call too.
 Changes are in the audit log: `call_records.target_changed` with the target before and after,
 `call_records.settings_updated` for every other setting, `call_records.resent`.
 

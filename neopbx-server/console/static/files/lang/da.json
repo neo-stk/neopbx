@@ -359,6 +359,7 @@
     "call_quality_invalid": "Opsummeringen af opkaldskvaliteten har et tal uden for området eller et ord, serveren ikke kender.",
     "call_quality_no_call": "Intet besvaret opkald fra denne enhed passer til opsummeringen.",
     "call_recording_not_found": "Denne optagelse findes ikke.",
+    "call_records_keep_token": "Et API-token kan ikke få filer med opkaldsdata slettet tidligere. Log ind i browseren.",
     "call_records_plain_refused": "Uden TLS går opkaldsdata kun til denne server. Slå TLS til, eller tillad, at de sendes ukrypteret.",
     "call_records_setting_invalid": "Denne indstilling for udlæsning af opkaldsdata er ikke gyldig: {field}.",
     "call_records_target_token": "Et API-token kan ikke ændre, hvor opkaldsdata sendes hen. Log ind i browseren.",

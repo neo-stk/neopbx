@@ -359,6 +359,7 @@
     "call_quality_invalid": "De kwaliteitssamenvatting bevat een getal buiten bereik of een woord dat de server niet kent.",
     "call_quality_no_call": "Geen beantwoord gesprek van dit apparaat past bij de samenvatting.",
     "call_recording_not_found": "Deze opname bestaat niet.",
+    "call_records_keep_token": "Een API-token kan bestanden met gespreksgegevens niet eerder laten verwijderen. Log in via je browser.",
     "call_records_plain_refused": "Zonder TLS gaan gespreksgegevens alleen naar deze server. Zet TLS aan of sta toe dat ze onversleuteld worden verstuurd.",
     "call_records_setting_invalid": "Deze instelling van de uitvoer van gespreksgegevens is ongeldig: {field}.",
     "call_records_target_token": "Een API-token kan niet wijzigen waar gespreksgegevens naartoe gaan. Log in via je browser.",

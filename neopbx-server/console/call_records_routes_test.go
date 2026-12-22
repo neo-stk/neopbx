@@ -75,6 +75,12 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 			t.Errorf("a test saved the settings: %v", got)
 		}
 		script.do("PATCH", path, map[string]any{"enabled": true, "department_id": sales, "keep_days": 3650}).want(t, 200, "save")
+		// Nor can it make the files go sooner: 0 is the journal's 365 days
+		for _, sooner := range []map[string]any{{"keep_days": 1}, {"keep_days": 0}, {"max_total_mb": 20}} {
+			if a := script.do("PATCH", path, sooner); a.status != 403 || a.code() != "call_records_keep_token" {
+				t.Errorf("a token saved %v: %d %s", sooner, a.status, a.raw)
+			}
+		}
 
 		attention := func() string { return string(owner.do("GET", "/api/console/home", nil).want(t, 200, "home").raw) }
 		if strings.Contains(attention(), "call_records_not_written") {

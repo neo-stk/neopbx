@@ -359,6 +359,7 @@
     "call_quality_invalid": "Rezumatul calității conține un număr în afara intervalului sau un cuvânt pe care serverul nu îl cunoaște.",
     "call_quality_no_call": "Niciun apel preluat al acestui dispozitiv nu se potrivește cu rezumatul.",
     "call_recording_not_found": "Această înregistrare nu există.",
+    "call_records_keep_token": "Un token API nu poate face ca fișierele cu datele apelurilor să fie șterse mai devreme. Conectează-te din browser.",
     "call_records_plain_refused": "Fără TLS, datele apelurilor merg doar la acest server. Activează TLS sau permite trimiterea lor necriptată.",
     "call_records_setting_invalid": "Această setare a scrierii datelor apelurilor nu este validă: {field}.",
     "call_records_target_token": "Un token API nu poate schimba destinația datelor apelurilor. Conectează-te din browser.",
