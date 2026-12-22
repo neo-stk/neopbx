@@ -397,6 +397,9 @@ func (p *Phone) Hold() bool {
 		return false
 	}
 	c.phoneHeld = true
+	if peer := f.peerLocked(c); peer != nil {
+		peer.musicCut = false
+	}
 	f.emitLocked(asterisk.ChannelHold{At: f.at(), Channel: c.Channel})
 	return true
 }
@@ -513,6 +516,9 @@ func (p *Phone) Hears() string {
 			return "moh"
 		}
 		if peer := f.peerLocked(c); peer != nil && peer.phoneHeld {
+			if c.musicCut {
+				return "silence"
+			}
 			return "moh"
 		}
 		if peer := f.peerLocked(c); peer != nil && peer.phone != nil {

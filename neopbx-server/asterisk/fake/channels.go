@@ -245,9 +245,15 @@ func (f *Fake) Ring(ctx context.Context, id asterisk.ChannelID) error {
 	return f.channelOp(ctx, "ring channel", id, "ring %s", func(c *channel) { c.ringing = true })
 }
 
-// StopRing stops ringing.
+// StopRing stops ringing. As in Asterisk it also ends the music on hold the
+// other side's hold plays to the channel, until the next hold.
 func (f *Fake) StopRing(ctx context.Context, id asterisk.ChannelID) error {
-	return f.channelOp(ctx, "stop ringing channel", id, "stop-ring %s", func(c *channel) { c.ringing = false })
+	return f.channelOp(ctx, "stop ringing channel", id, "stop-ring %s", func(c *channel) {
+		c.ringing = false
+		if peer := f.peerLocked(c); peer != nil && peer.phoneHeld {
+			c.musicCut = true
+		}
+	})
 }
 
 // Progress sends call progress.

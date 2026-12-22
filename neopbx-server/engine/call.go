@@ -1371,6 +1371,12 @@ func (c *Call) Connect(leg *Leg) {
 	if c.ended {
 		return
 	}
+	// An emergency call is connected first: an Asterisk that is slow to end
+	// the ringing tone does not keep the caller from the line.
+	stopTone := c.rec.Emergency && c.ringingTone
+	if stopTone {
+		c.ringingTone = false
+	}
 	if c.app != nil {
 		old := c.app
 		c.app = nil
@@ -1433,6 +1439,10 @@ func (c *Call) Connect(leg *Leg) {
 			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
 		}
 		return
+	}
+	if stopTone {
+		c.ringingTone = true
+		c.StopRingingCaller()
 	}
 	// A caller who waited with music has left the holding bridge.
 	c.ReleaseHold()

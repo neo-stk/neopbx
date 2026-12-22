@@ -991,6 +991,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		// music plays, also where an older server's snapshot does not say
 		// so: whoever rings on stops it when they leave (#2491)
 		c.ringingTone = s.Tones || c.caller.State == LegUp && !c.bridgeMOH
+		if !c.rec.Emergency && e.connectedAlready(c, app) {
+			c.ringingTone = false
+		}
 		if s.Dest != nil {
 			c.dest = *s.Dest
 			// The destination's own ringer takes the ringing legs over, so
@@ -1121,6 +1124,44 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	c.publish(LiveCallChanged)
 	c.save()
 	return ""
+}
+
+// connectedAlready reports whether the former engine had connected a call
+// whose last snapshot still says it rings: the caller is in the call's
+// bridge with a leg that answered. That engine stopped the ringing tone
+// before it bridged them, and another stop would end the music a phone's
+// hold plays to the caller since. The call takes that bridge and its legs
+// over, so Connect does not make a second one. Not asked for an emergency
+// call, whose takeover sends nothing more than it needs.
+func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
+	id := asterisk.BridgeID(c.ID)
+	if c.bridgeAlive {
+		id = c.bridge
+	}
+	if !slices.Contains(app.Bridges, id) {
+		return false
+	}
+	ctx, cancel := e.command()
+	br, err := e.port.Bridge(ctx, id)
+	cancel()
+	if err != nil || !slices.Contains(br.Channels, c.caller.Channel) {
+		return false
+	}
+	var in []*Leg
+	for _, l := range c.legs {
+		if l != c.caller && l.State == LegUp && slices.Contains(br.Channels, l.Channel) {
+			in = append(in, l)
+		}
+	}
+	if len(in) == 0 {
+		return false
+	}
+	c.bridge, c.bridgeAlive = id, true
+	e.bridges[id] = c
+	for _, l := range append(in, c.caller) {
+		l.bridge = id
+	}
+	return true
 }
 
 // adoptLegOf rebuilds a leg from its snapshot after checking its channel:

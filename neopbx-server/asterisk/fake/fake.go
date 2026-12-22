@@ -187,6 +187,7 @@ type channel struct {
 	vars        map[string]string
 	held        bool
 	phoneHeld   bool // the phone put the call on hold
+	musicCut    bool // a stop of the ringing ended the music of the other side's hold
 	muted       asterisk.Direction
 	// bridgeMute: added to its bridge with BridgeOptions.Mute
 	bridgeMute bool
