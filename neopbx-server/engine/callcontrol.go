@@ -1,52 +1,90 @@
 package engine
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // The call control requests of the API: hold, resume, transfer, join and
 // merge. Each names the call and the extension whose part in it acts; the
 // API checks who may ask for which extension.
 
+// ErrEmergencyCall refuses a request on an emergency call: nobody but the
+// people on it holds, transfers, merges or parks it (ForAnother), and
+// nobody is added to it.
+var ErrEmergencyCall = errors.New("engine: not possible for an emergency call")
+
+// ControlOption says more about who asks for a call control request.
+type ControlOption func(*controlRule)
+
+type controlRule struct{ another bool }
+
+// ForAnother says that the request comes from someone who acts for the
+// extension, not from its own person. An emergency call refuses it with
+// ErrEmergencyCall: whoever is on the line with the emergency service
+// keeps it.
+func ForAnother() ControlOption { return func(r *controlRule) { r.another = true } }
+
+func controlRuleOf(opts []ControlOption) controlRule {
+	var r controlRule
+	for _, o := range opts {
+		o(&r)
+	}
+	return r
+}
+
+// refuses reports whether the rule keeps the request off the call.
+func (r controlRule) refuses(c *Call) bool {
+	return r.another && c != nil && !c.ended && c.rec.Emergency
+}
+
 // Hold puts a live call on hold for an extension's party: the other party
 // hears music on hold and the extension's device hears nothing until
 // Resume.
-func (e *Engine) Hold(ctx context.Context, callID, extensionID string) error {
-	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.hold(l) })
+func (e *Engine) Hold(ctx context.Context, callID, extensionID string, opts ...ControlOption) error {
+	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.hold(l) }, opts...)
 }
 
 // Resume takes a call off the hold Hold put it on.
-func (e *Engine) Resume(ctx context.Context, callID, extensionID string) error {
-	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.resume(l) })
+func (e *Engine) Resume(ctx context.Context, callID, extensionID string, opts ...ControlOption) error {
+	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.resume(l) }, opts...)
 }
 
 // Transfer hands the other party of an extension's call to number (a
 // blind transfer). The number is resolved like one the extension dials.
-func (e *Engine) Transfer(ctx context.Context, callID, extensionID, number string) error {
-	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.blindTransfer(l, number, false) })
+func (e *Engine) Transfer(ctx context.Context, callID, extensionID, number string, opts ...ControlOption) error {
+	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.blindTransfer(l, number, false) }, opts...)
 }
 
 // JoinCalls connects the other parties of two calls of an extension with
 // each other and takes the extension out of both (an attended transfer).
-func (e *Engine) JoinCalls(ctx context.Context, callID, otherID, extensionID string) error {
+func (e *Engine) JoinCalls(ctx context.Context, callID, otherID, extensionID string, opts ...ControlOption) error {
 	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error {
+		if controlRuleOf(opts).refuses(e.calls[otherID]) {
+			return ErrEmergencyCall
+		}
 		y, err := e.partyLeg(otherID, extensionID)
 		if err != nil {
 			return err
 		}
 		return e.join(l, y, false, false)
-	})
+	}, opts...)
 }
 
 // Merge makes a conference of three from two calls of an extension: the
 // other party of the second call joins the first call, and the second
 // call ends.
-func (e *Engine) Merge(ctx context.Context, callID, otherID, extensionID string) error {
+func (e *Engine) Merge(ctx context.Context, callID, otherID, extensionID string, opts ...ControlOption) error {
 	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error {
+		if controlRuleOf(opts).refuses(e.calls[otherID]) {
+			return ErrEmergencyCall
+		}
 		y, err := e.partyLeg(otherID, extensionID)
 		if err != nil {
 			return err
 		}
 		return e.join(l, y, false, true)
-	})
+	}, opts...)
 }
 
 // partyLeg finds the extension's leg among a call's parties, or its leg
@@ -71,7 +109,8 @@ func (e *Engine) partyLeg(callID, extensionID string) (*Leg, error) {
 }
 
 // control runs a request on the extension's leg of a call in the loop.
-func (e *Engine) control(ctx context.Context, callID, extensionID string, fn func(c *Call, l *Leg) error) error {
+func (e *Engine) control(ctx context.Context, callID, extensionID string, fn func(c *Call, l *Leg) error, opts ...ControlOption) error {
+	rule := controlRuleOf(opts)
 	out := make(chan error, 1)
 	if !e.post(func() {
 		// A change of parties may wait for a recording to stop; it then
@@ -81,6 +120,9 @@ func (e *Engine) control(ctx context.Context, callID, extensionID string, fn fun
 			if c, ok := e.calls[callID]; ok && !c.ended && c.fax {
 				// A fax is only ended, never held or handed on.
 				return ErrFaxCall
+			}
+			if rule.refuses(e.calls[callID]) {
+				return ErrEmergencyCall
 			}
 			l, err := e.partyLeg(callID, extensionID)
 			if err != nil {

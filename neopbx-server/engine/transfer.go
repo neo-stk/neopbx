@@ -505,6 +505,8 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	if phone {
 		c1.progress(x, asterisk.TransferAnswered)
 	}
+	c1.endAdd("")
+	c2.endAdd("")
 	// r2 moves from c2 into c1's bridge.
 	c2.closeSegment(string(result))
 	c2.moveOut(r2, result)

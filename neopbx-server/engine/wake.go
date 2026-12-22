@@ -111,6 +111,11 @@ func (e *Engine) DeclineWakeOn(ctx context.Context, callID, deviceID string) err
 
 func (c *Call) declineWakeOn(deviceID string) error {
 	dev, ok := c.wakeDevices[deviceID]
+	a := c.adding
+	if ok && a != nil && a.extension == dev.ExtensionID {
+		c.declineAddOn(a, deviceID)
+		return nil
+	}
 	if !ok || !c.waiting() {
 		return ErrNotWaiting
 	}

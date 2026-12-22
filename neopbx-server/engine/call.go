@@ -475,6 +475,11 @@ type Call struct {
 	bridgeTrunk string
 	// move is the move to another device of a party that rings (move.go).
 	move *moving
+	// adding is the party that rings to join the call, addFailed why the
+	// last one did not, for a moment (add.go).
+	adding         *adding
+	addFailed      *AddState
+	addFailedTimer *timer
 	// listen is the call's listening for a fax machine, nil when its
 	// number does not listen (faxlisten.go); fax is set once the call
 	// became a fax; refusalTone once End handed it to refusalTone;
@@ -993,8 +998,15 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	if timeout > 0 {
 		backstop = timeout + 5*time.Second
 	}
+	// Asterisk shows the party of the channel the dial names, whatever
+	// CallerID says: a dial that shows someone else names their channel, or
+	// none
 	var caller asterisk.ChannelID
-	if c.caller != nil && c.caller != l {
+	if as != nil {
+		if p := c.legShownAs(*as); p != nil {
+			caller = p.Channel
+		}
+	} else if c.caller != nil && c.caller != l {
 		caller = c.caller.Channel
 	}
 	req := asterisk.OriginateRequest{
@@ -1035,6 +1047,16 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		return l, err
 	}
 	return l, nil
+}
+
+// legShownAs is the call's leg that shows as who, nil when none does.
+func (c *Call) legShownAs(who asterisk.Party) *Leg {
+	for _, l := range append(c.Parties(), c.caller) {
+		if l != nil && !l.Gone && c.shownParty(l) == who {
+			return l
+		}
+	}
+	return nil
 }
 
 // dropLeg removes a leg that Dial made and that never got a channel. It
@@ -1221,6 +1243,7 @@ func (c *Call) Enter(app Application) {
 	if c.ended {
 		return
 	}
+	c.endAdd("")
 	if c.app != nil {
 		old := c.app
 		c.app = nil
@@ -1575,6 +1598,8 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.dropWaits()
 	c.endCompanions()
 	c.ended = true
+	c.endAdd("")
+	c.clearAddFailed()
 	if c.caller != nil && c.caller.Gone {
 		c.stopListening(FaxHungUp)
 	} else {
@@ -1778,9 +1803,13 @@ func (c *Call) snapshot() CallSnapshot {
 		StartedAt: c.rec.StartedAt, AnsweredAt: c.rec.AnsweredAt, EndedAt: c.rec.EndedAt, Outcome: c.rec.Outcome,
 		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
 		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
+		Adding: c.addState(),
 	}
 	if len(s.WakeDevices) > 0 {
 		s.WakeCaller = c.shownCaller(Device{})
+		if c.adding != nil {
+			s.WakeCaller = c.shownParty(c.adding.by)
+		}
 	}
 	if c.rec.AnsweredBy != nil {
 		p := *c.rec.AnsweredBy
@@ -1789,6 +1818,12 @@ func (c *Call) snapshot() CallSnapshot {
 	if c.state == CallRinging {
 		for _, l := range c.legs {
 			if l.Role == RoleCallee && !l.Gone {
+				s.Ringing = append(s.Ringing, l.Device.ID)
+			}
+		}
+	} else if c.adding != nil {
+		for _, l := range c.adding.legs {
+			if !l.Gone && l.Device.ID != "" {
 				s.Ringing = append(s.Ringing, l.Device.ID)
 			}
 		}

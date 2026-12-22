@@ -237,6 +237,9 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	if c.move != nil {
 		return MoveState{}, ErrMoveInProgress
 	}
+	if c.adding != nil {
+		return MoveState{}, ErrNotMovable
+	}
 	if c.holder == x {
 		return MoveState{}, ErrMoveHeld
 	}
@@ -498,6 +501,14 @@ func (c *Call) refuseMove(m *moving, err error) {
 	c.rec.Segments = append(c.rec.Segments, Segment{Kind: SegmentMove, ExtensionID: m.req.ExtensionID, DeviceID: nl.Device.ID,
 		TrunkID: nl.Trunk, StartedAt: now, EndedAt: now, Result: MoveFailed, Detail: MoveRecordingNotStopped})
 	c.failMove(MoveError)
+	c.turnAway(nl)
+	c.endIfMoveLeftNobody(m)
+	c.saveIfDirty()
+}
+
+// turnAway hangs up a leg that answered for a change a recording refused:
+// it hears a neutral prompt first, when there is one.
+func (c *Call) turnAway(nl *Leg) {
 	if a := c.e.cfg.Announcements; a != nil && !nl.Gone {
 		if media := a.Media(c, PromptTryLater); len(media) > 0 {
 			if _, perr := c.Play(nl, media...); perr == nil {
@@ -508,15 +519,11 @@ func (c *Call) refuseMove(m *moving, err error) {
 					}
 				})
 				c.dirty = true
-				c.endIfMoveLeftNobody(m)
-				c.saveIfDirty()
 				return
 			}
 		}
 	}
 	c.Hangup(nl, asterisk.CauseNormal, LegFailed)
-	c.endIfMoveLeftNobody(m)
-	c.saveIfDirty()
 }
 
 // endIfMoveLeftNobody ends the call when the old device hung up while the

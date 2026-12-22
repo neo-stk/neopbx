@@ -759,6 +759,14 @@ func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 		}
 		return
 	}
+	if c.adding != nil && c.adding.owns(leg) {
+		// So is the leg that rings to join the call.
+		c.addEvent(leg)
+		if !c.ended && c.dirty {
+			c.save()
+		}
+		return
+	}
 	if pa := c.pendingAnswers[leg]; pa != nil {
 		c.pendingAnswerEvent(pa, ev)
 		if !c.ended && c.dirty {
