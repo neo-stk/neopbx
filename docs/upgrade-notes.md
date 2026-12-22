@@ -3,6 +3,13 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Premium numbers of the server's country are refused
+
+Until now a server got the refused ranges of Germany at its first start and kept only those when it was
+set to another country. After the update a server in Austria, Switzerland, France, Italy or Luxembourg
+gets that country's premium ranges once (Outgoing rules, **Refused ranges**). If your people call one of them,
+remove the range there; it does not come back.
+
 ## The dial code *88 takes your own call from another device
 
 `*88` brings the call a person has on another of their devices to the phone that dials it. If one of

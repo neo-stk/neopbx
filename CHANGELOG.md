@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Added
+- A server or a site can be in ten more countries: Belgium, Czechia, Denmark, Ireland, Liechtenstein, the
+  Netherlands, Poland, Spain, the United Kingdom and the United States, each with its emergency numbers,
+  help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
+  country missing from the list has no emergency numbers here (#1858).
+- A server that changes its country now also refuses that country's premium numbers, once (#1858).
 - An outbound rule sets the number its calls show: the extension's, the trunk's main number, or one of
   the trunks' numbers (`shows`, `caller_id`). Emergency calls and help lines never follow it (#346).
 - An outbound rule may name a bridge next to trunks, so calls go out over another server's trunks when

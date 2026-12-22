@@ -236,15 +236,15 @@ DIDs, inbound rules and IVR menus that follow them in `schedules.Store.Update`.
 Every number of the outside world is stored and compared in E.164 (`+493023125000`). Everything
 country-specific is data in `numbering/countries/<country>.json`:
 
-- the country code, the international prefix (`00`) and the national prefix (`0`; none for the
-  open numbering of Italy and Luxembourg, where the national number is dialled whole, a leading 0
-  included);
+- the country code, the international prefix (`00`; `011` in the United States) and the national prefix
+  (`0`; `1` in the United States, where it may be left out, `national_prefix_optional`; none in Italy,
+  Luxembourg and five more, where the national number is dialled whole, a leading 0 included);
 - the emergency numbers (Germany's 110 and 112, the lists of the other countries in
   [trunks-and-call-rules.md](trunks-and-call-rules.md)), the article behind each (`basis`) and the
   prefixes people dial before them out of habit (`0`, so `0112` is an emergency call and goes out
   as `112`; this settles #36);
-- the prefixes that hide the caller's number for one call (`#31#`; France also `3651`, digits
-  that can begin an internal number, which then wins). In every country `#31#` hides the number
+- the prefixes that hide the caller's number for one call (`#31#`; France also `3651`, the United
+  Kingdom and Ireland `141`, Spain `067`; an internal number that begins with such digits wins). In every country `#31#` hides the number
   and `*31#` shows it for one call (3GPP TS 22.030), also for an extension that hides its number
   (`show_number`); `*31#` does not override an API call that asks to hide it. Other countries'
   codes (`*67`, `*82`) are no codes here: Paste in the web caller and the phone app turns `*67`
@@ -258,7 +258,9 @@ country-specific is data in `numbering/countries/<country>.json`:
   affected; a hiding or showing prefix before one (`#31#112`) is, on such a phone, as on any
   phone system;
 - starts of national numbers nobody can dial from a public line (`not_public_prefixes`:
-  Luxembourg's 0);
+  Luxembourg's 0), and numbers of one length that are never dialled (`not_dialled`: Ireland's 15XX
+  premium numbers, whose digits also start Dublin's shorter ones);
+- short ways into a neighbour country (`neighbour_prefixes`: Liechtenstein's 0 for Switzerland);
 - the mobile ranges, and the ranges refused by default: premium rate (0900), mass traffic (0137),
   directory enquiry (0118), innovative services (012), and two international networks;
 - classes of special ranges (`classes`: shared-cost 0180, personal 0700, freephone 0800, national
@@ -403,13 +405,14 @@ Through the failsafe exactly the same strings reach the emergency route (asteris
 `numbering.Plan` turns what a person dials into E.164 (`Dialled`, with the server's area code for
 local numbers), what a provider sends into E.164 (`Received`), and E.164 into the form a provider
 wants (`Format`: `e164`, `e164_no_plus`, `national`, `international_00`). The server's country and
-area code are calling settings (`PATCH /api/calling/settings`). Germany, Austria, Switzerland,
-France, Italy and Luxembourg have a plan; another country is a new file.
+area code are calling settings (`PATCH /api/calling/settings`). The countries with a plan are listed in
+[trunks-and-call-rules.md](trunks-and-call-rules.md#settings--calling); another country is a new file.
 `TestNoEmergencyFormIsANumber` checks for every plan that no form of an emergency number is also a
 number of the country.
 
 The refused ranges are a table an admin changes (`/api/refused-ranges`); the country's defaults go
-in once, at the first start.
+in once, at the first start or when the server changes to that country; a range an admin removed does
+not come back.
 
 ## How a call is routed
 
@@ -524,6 +527,13 @@ names it:
 | France | **115**, **119**, **116 000**, **116 117**; 116 111, 116 006, 3114, 3919, 3133 (and 3977, which 3133 replaced on 1 March 2026), 3018, 3039, 3040, 3989, 0 800 00 56 96, 0 800 23 13 13, 09 74 75 13 13, 09 80 98 09 30 and the nine poison centres | Arcep decision 2022-2372 (its annex and art. 3), the Ministry of the Interior's national useful numbers, the poison centres' network for Lyon |
 | Italy | **114**; 1522, 116 000, 116 006, 116 111, 116 117, 116 123; the ten poison centres; the addiction and doping lines 800 940789, 800 940717, 800 558822, 800 554088, 800 632000, 800 186070, 800 896970 | AGCOM delibera 8/15/CIR, Allegato A, art. 12, 13 and 14; the Istituto Superiore di Sanità's lists of poison centres and of its addiction lines |
 | Luxembourg | 116 000, 116 111, 116 123; 8002 5500 (poison centre), 45 45 45 (SOS Détresse), 26 640 555, 12344, 274 965, 2478 6000, 26 432 432, 2060 1060 | ILR's register of 116 numbers (the assigned ones), the health ministry's list of other emergency numbers |
+| Belgium | **102**, **103**, **104** (children), **106**, **107**, **108** (Tele-Onthaal, Télé-Accueil), **110** (missing children), **1712**, **1813** (suicide prevention); 116 000, 116 006, 116 016, 116 111, 116 117, 116 123; 070 245 245 (poison centre), 0800 32 123, 02 649 95 55, 0800 30 030, 0800 98 100 | BIPT, access to emergency services (remote assistance); royal decree of 27 April 2007, art. 59 and 60 |
+| Czechia, Denmark, Poland, Spain | the 116 numbers 000, 006, 016, 111, 117 and 123; Denmark also 1813 (medical advice) and 70 201 201 (Livslinien); Spain also 016 (violence against women) and 024 (suicide prevention) | each country's numbering text, which keeps 116 for the EU's services of social value; the services' own pages |
+| Ireland | 116 000, 116 006, 116 111, 116 117, 116 123 | ComReg 15/136R3, Appendix 9 |
+| Liechtenstein | **143**, **145**, **147**; the six 116 numbers | LGBl. 2025 Nr. 54, art. 25 and 30 |
+| Netherlands | 113 and 0800-0113 (suicide prevention); the six 116 numbers | Nummerplan telefoon- en ISDN-diensten, bijlage 1 |
+| United Kingdom | 111 (NHS), 116 000, 116 006, 116 111, 116 117, 116 123 (Samaritans), 0800 1111 (Childline) | NHS, where to get urgent help for mental health; GOV.UK, call charges |
+| United States | **988** (Suicide and Crisis Lifeline) | 47 CFR 52.200 |
 
 **What stays visible (decision P92):** only an emergency number that calls out help to a place:
 police, fire, ambulance and rescue at sea, in the air or in the mountains, the general 112, their
