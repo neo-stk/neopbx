@@ -12,6 +12,7 @@ package copies
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -26,6 +27,11 @@ import (
 
 // Batch is the most files one run copies or removes; the next run goes on.
 const Batch = 500
+
+// removalTime is how long one run removes copies from a target. The ones
+// that stay do not count in the batch, and each may take a timeout at a
+// target that does not answer. A variable for the tests.
+var removalTime = 10 * time.Minute
 
 // Kind is a feature whose files are copied.
 type Kind struct {
@@ -44,6 +50,9 @@ type Kind struct {
 
 func (k Kind) keyRunAt() string { return k.Config + ".archive_last_run_at" }
 func (k Kind) keyError() string { return k.Config + ".archive_last_error" }
+
+// keyRemovalError is why the last run could not remove every copy.
+func (k Kind) keyRemovalError() string { return k.Config + ".archive_removal_error" }
 
 // Targets is what the copies need of the backup part.
 type Targets struct {
@@ -82,12 +91,39 @@ type Status struct {
 	LastError string `json:"last_error"`
 	// Waiting are the rows that are due and have no copy yet.
 	Waiting int `json:"waiting"`
+	// CopiesNotRemoved are the copies of deleted rows that the last run
+	// could not remove from their target, RemovalError why; 0 while all is
+	// well or the next run has yet to try.
+	CopiesNotRemoved int    `json:"copies_not_removed"`
+	RemovalError     string `json:"removal_error"`
+}
+
+// ReadRemovals reads only the copies that could not be removed, for a
+// feature whose archive is off.
+func (k Kind) ReadRemovals(ctx context.Context, q store.Querier) (Status, error) {
+	var st Status
+	err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, k.keyRemovalError()).Scan(&st.RemovalError)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && st.RemovalError == "" {
+		return st, nil
+	}
+	if err != nil {
+		return st, err
+	}
+	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM `+k.Removals).Scan(&st.CopiesNotRemoved)
+	if st.CopiesNotRemoved == 0 {
+		// Its target was deleted, which keeps the files
+		st.RemovalError = ""
+	}
+	return st, err
 }
 
 // ReadStatus reads the state of the last run and counts the rows due picks:
 // a condition on the feature's table, which it names x.
 func (k Kind) ReadStatus(ctx context.Context, q store.Querier, due string, args ...any) (Status, error) {
-	var st Status
+	st, err := k.ReadRemovals(ctx, q)
+	if err != nil {
+		return st, err
+	}
 	rows, err := q.Query(ctx, `SELECT key, value FROM server_config WHERE key IN (?, ?)`, k.keyRunAt(), k.keyError())
 	if err != nil {
 		return st, err
@@ -119,22 +155,35 @@ func (k Kind) Note(ctx context.Context, db *store.DB, now time.Time, err error) 
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	text := ""
-	if err != nil {
-		text = err.Error()
-		if r := []rune(text); len(r) > 500 {
-			text = string(r[:500])
-		}
-	}
 	if nerr := db.InTx(ctx, func(tx *store.Tx) error {
 		if err := store.PutConfig(ctx, tx, k.keyRunAt(), now.UTC().Format(time.RFC3339Nano), now); err != nil {
 			return err
 		}
-		return store.PutConfig(ctx, tx, k.keyError(), text, now)
+		return store.PutConfig(ctx, tx, k.keyError(), errorText(err), now)
 	}); nerr != nil && err == nil {
 		err = nerr
 	}
 	return err
+}
+
+// errorText is an error as server_config keeps it.
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	r := []rune(err.Error())
+	return string(r[:min(len(r), 500)])
+}
+
+// Missing reports a file that is gone from the server. It is not while its
+// whole folder root is, such as a drive that is not mounted: its files come
+// back.
+func Missing(local, root string) bool {
+	if _, err := os.Stat(local); !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	_, err := os.Stat(root)
+	return err == nil
 }
 
 // Put copies the file local of row id to the target under name and notes
@@ -200,10 +249,18 @@ func (k Kind) Drop(ctx context.Context, q store.Querier, now time.Time, cond str
 	return err
 }
 
-// Remove removes the copies Drop noted from their targets. What fails stays
-// noted for the next run, and a target that fails does not keep the others
-// back.
-func (k Kind) Remove(ctx context.Context, db *store.DB, a *Targets) error {
+// Remove removes the copies Drop noted from their targets and notes for
+// the settings page why one stayed. What fails stays noted for the next
+// run, and a target that fails does not keep the others back.
+func (k Kind) Remove(ctx context.Context, db *store.DB, a *Targets, now time.Time) error {
+	err := k.remove(ctx, db, a)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return errors.Join(err, store.PutConfig(ctx, db, k.keyRemovalError(), errorText(err), now))
+}
+
+func (k Kind) remove(ctx context.Context, db *store.DB, a *Targets) error {
 	targets, err := ids(ctx, db, `SELECT DISTINCT target_id FROM `+k.Removals+` ORDER BY target_id`)
 	if err != nil {
 		return err
@@ -237,42 +294,66 @@ func ids(ctx context.Context, q store.Querier, query string, args ...any) ([]int
 	return out, rows.Err()
 }
 
-func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID int64) error {
-	rows, err := db.Query(ctx, `SELECT id, name FROM `+k.Removals+` WHERE target_id = ? ORDER BY id LIMIT ?`, targetID, Batch)
+type removal struct {
+	id   int64
+	name string
+}
+
+func (k Kind) removals(ctx context.Context, db *store.DB, targetID, after int64) ([]removal, error) {
+	rows, err := db.Query(ctx, `SELECT id, name FROM `+k.Removals+` WHERE target_id = ? AND id > ? ORDER BY id LIMIT ?`, targetID, after, Batch)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	type removal struct {
-		id   int64
-		name string
-	}
+	defer rows.Close()
 	var list []removal
 	for rows.Next() {
 		var r removal
 		if err := rows.Scan(&r.id, &r.name); err != nil {
-			rows.Close()
-			return err
+			return nil, err
 		}
 		list = append(list, r)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
+	return list, rows.Err()
+}
+
+func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID int64) (err error) {
+	ctx, cancel := context.WithTimeout(ctx, removalTime)
+	defer cancel()
+	defer func() {
+		if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("the target took longer than %s to remove copies; the rest waits for the next run", removalTime)
+		}
+	}()
 	t, err := k.Open(ctx, a, targetID)
 	if err != nil {
 		return err
 	}
 	defer t.Close()
 	var failed error
-	for _, r := range list {
-		// A copy somebody removed on the target is gone, as it should be
-		if err := t.Delete(ctx, r.name); err != nil && !errors.Is(err, os.ErrNotExist) {
-			failed = err
-			continue
-		}
-		if _, err := db.Exec(ctx, `DELETE FROM `+k.Removals+` WHERE id = ?`, r.id); err != nil {
+	// Up to Batch copies a run; the ones that stay do not count, so they
+	// never keep the others back
+	for after, n := int64(0), 0; n < Batch; {
+		list, err := k.removals(ctx, db, targetID, after)
+		if err != nil {
 			return err
+		}
+		if len(list) == 0 {
+			break
+		}
+		for _, r := range list {
+			after = r.id
+			// A copy somebody removed on the target is gone, as it should be
+			if err := t.Delete(ctx, r.name); err != nil && !errors.Is(err, os.ErrNotExist) {
+				failed = err
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				continue
+			}
+			if _, err := db.Exec(ctx, `DELETE FROM `+k.Removals+` WHERE id = ?`, r.id); err != nil {
+				return err
+			}
+			n++
 		}
 	}
 	return failed

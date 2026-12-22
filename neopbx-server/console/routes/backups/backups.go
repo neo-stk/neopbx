@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -818,7 +819,11 @@ func (h *handlers) createTarget(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	h.audit(r, "backup.target_created", "backup_target", routeutil.IDText(t.ID), map[string]any{"name": t.Name, "kind": t.Settings.Kind})
+	details := map[string]any{"name": t.Name, "kind": t.Settings.Kind}
+	if keys := t.Settings.HostKeyFingerprints(); len(keys) > 0 {
+		details["trusted_fingerprints"] = keys
+	}
+	h.audit(r, "backup.target_created", "backup_target", routeutil.IDText(t.ID), details)
 	kit.Created(w, r, targetOf(t))
 }
 
@@ -852,7 +857,12 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	h.audit(r, "backup.target_changed", "backup_target", routeutil.IDText(id), map[string]any{"name": t.Name, "kind": t.Settings.Kind})
+	details := map[string]any{"name": t.Name, "kind": t.Settings.Kind}
+	// Which server the backups go to is what these keys decide
+	if before, after := have.Settings.HostKeyFingerprints(), t.Settings.HostKeyFingerprints(); !slices.Equal(before, after) {
+		details["trusted_before"], details["trusted_fingerprints"] = before, after
+	}
+	h.audit(r, "backup.target_changed", "backup_target", routeutil.IDText(id), details)
 	kit.OK(w, r, targetOf(t))
 }
 

@@ -297,6 +297,16 @@ func TestAnEmergencyNumberInTheMenuWithoutRoutingData(t *testing.T) {
 	}
 }
 
+// withRouting gives the engine routing data without lines: a call back
+// needs it to tell an emergency number.
+func withRouting(c *engine.Config) {
+	plan, err := numbering.Get("DE")
+	if err != nil {
+		panic(err)
+	}
+	c.Routing = &routingSource{r: &engine.Routing{Plan: plan}}
+}
+
 // routingSource gives the office's routing data until gone is set.
 type routingSource struct {
 	r    *engine.Routing

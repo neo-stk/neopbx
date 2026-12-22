@@ -132,6 +132,7 @@
  "voicemail.dial_option": "To call a number, press {key}.",
  "voicemail.dial_enter_number": "Please enter the number, then press the hash key.",
  "voicemail.dial_emergency": "Emergency calls cannot be made from here. Please hang up and dial the emergency number directly.",
+ "voicemail.dial_directly": "This number cannot be called back from here. Please hang up and dial it directly.",
  "status.is": "Your status is {status}.",
  "status.now": "Your status is now {status}.",
  "status.available": "available",

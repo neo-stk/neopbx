@@ -17455,7 +17455,7 @@
                   },
                   "host_key": {
                     "type": "string",
-                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts. Empty until a test names it."
+                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. Empty until a test names it."
                   },
                   "password": {
                     "type": "string",
@@ -17603,7 +17603,7 @@
                   },
                   "host_key": {
                     "type": "string",
-                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts. Empty until a test names it."
+                    "description": "sftp: the server's public key in authorized_keys form that the admin trusts, or several, one a line. Empty until a test names it."
                   },
                   "password": {
                     "type": "string",
@@ -91035,7 +91035,9 @@
               "last_run_at",
               "failed",
               "last_error",
-              "waiting"
+              "waiting",
+              "copies_not_removed",
+              "removal_error"
             ],
             "description": "How the last run of the archive went.",
             "properties": {
@@ -91057,6 +91059,15 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "The messages that are due and have no copy yet. They stay on the server, and every hourly run tries them again."
+              },
+              "copies_not_removed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The copies of deleted messages that are still on their target after a run that could not remove every one; 0 when the last run removed them all. Every hourly run tries them again."
+              },
+              "removal_error": {
+                "type": "string",
+                "description": "Why a copy could not be removed, empty when none stayed. Only `backup.view` from a system role reads the error itself."
               }
             }
           }
@@ -94405,7 +94416,9 @@
               "last_run_at",
               "failed",
               "last_error",
-              "waiting"
+              "waiting",
+              "copies_not_removed",
+              "removal_error"
             ],
             "description": "How the last run of the archive went.",
             "properties": {
@@ -94427,6 +94440,15 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "The faxes that are due and have no copy yet. They stay on the server, and every hourly run tries them again."
+              },
+              "copies_not_removed": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The copies of deleted faxes that are still on their target after a run that could not remove every one; 0 when the last run removed them all. Every hourly run tries them again."
+              },
+              "removal_error": {
+                "type": "string",
+                "description": "Why a copy could not be removed, empty when none stayed. Only `backup.view` from a system role reads the error itself."
               }
             }
           }
