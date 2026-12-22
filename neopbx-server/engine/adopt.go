@@ -94,8 +94,11 @@ type adoptSnapshot struct {
 	// blind transfer), and is rebuilt so. RingBack is the extension a blind
 	// transfer rings again when its target does not answer; Shown is who
 	// the transferred party shows as on phones dialled later.
-	Plain     bool            `json:"plain,omitempty"`
-	RingBack  string          `json:"ring_back,omitempty"`
+	Plain    bool   `json:"plain,omitempty"`
+	RingBack string `json:"ring_back,omitempty"`
+	// Rebounds are the extensions the call goes back to when nobody takes
+	// it where an exception sent it (AddRebound).
+	Rebounds  []rebound       `json:"rebounds,omitempty"`
 	Shown     *asterisk.Party `json:"shown,omitempty"`
 	Flags     adoptFlags      `json:"flags"`
 	Limit     time.Duration   `json:"limit,omitempty"`
@@ -103,8 +106,10 @@ type adoptSnapshot struct {
 	// Dest is where a ringing call goes, and RingEnds when its ring time
 	// runs out: a call nobody answered goes on as it would have (to
 	// voicemail).
-	Dest     *Destination `json:"dest,omitempty"`
-	RingEnds time.Time    `json:"ring_ends,omitzero"`
+	Dest *Destination `json:"dest,omitempty"`
+	// Rings is whose devices ring, when a rule sent the call on from Dest.
+	Rings    *Ref      `json:"rings,omitempty"`
+	RingEnds time.Time `json:"ring_ends,omitzero"`
 	// App names the application of an AppTakeover call and AppState what
 	// it needs to go on; HoldBridge is the holding bridge the caller waits
 	// in, CallState the call's state.
@@ -343,6 +348,9 @@ func (c *Call) keepForAdoption() {
 		Recording: c.StringValue(ValueRecording),
 	}
 	s.Asked, _ = c.Value(ValueRecordingAsked).([]string)
+	if state != adoptTalking {
+		s.Rebounds = c.rebounds
+	}
 	if c.bridgeAlive {
 		s.Bridge = string(c.bridge)
 	}
@@ -365,6 +373,10 @@ func (c *Call) keepForAdoption() {
 		_, ends, _ := r.RingingLegs()
 		dest := c.dest
 		s.Dest, s.RingEnds = &dest, ends
+		if f, ok := r.(RingsFor); ok {
+			ref := f.RingsFor()
+			s.Rings = &ref
+		}
 		_, s.Plain = r.(*RingExtension)
 		if c.afterGiveUp != nil {
 			s.RingBack = c.ringBackTo
@@ -1003,6 +1015,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		c.markEmergency()
 	}
 
+	c.rebounds = s.Rebounds
 	if s.State == adoptApp {
 		if why := e.adoptApp(c, s, legs, app); why != "" {
 			// Not the engine's after all: the orphan clean-up decides
@@ -1052,8 +1065,16 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 					t = e.cfg.RingTimeout
 				}
 				ringer = NewRingExtension(c.dest.Extension, t)
-			case e.cfg.Route != nil:
-				ringer, _ = e.cfg.Route(c, c.dest).(RingTakeover)
+			default:
+				if s.Rings != nil && e.dests != nil {
+					// Whose devices ring: their rules say what follows, not
+					// those of who sent the call on (#2705)
+					app, _ := e.dests.Application(c, *s.Rings)
+					ringer, _ = app.(RingTakeover)
+				}
+				if ringer == nil && e.cfg.Route != nil {
+					ringer, _ = e.cfg.Route(c, c.dest).(RingTakeover)
+				}
 			}
 			if !c.rec.Emergency && ringer != nil {
 				r := ringer
@@ -1440,6 +1461,11 @@ type RingTakeover interface {
 	// leg that is up wins at once. Its Leave ends the ringing tone the
 	// caller may hear (StopRingingCaller).
 	TakeOver(c *Call, legs []*Leg, ends time.Time)
+}
+
+// RingsFor is a RingTakeover a destination makes, which says which one.
+type RingsFor interface {
+	RingsFor() Ref
 }
 
 // adoptedRing is the application of a call that rang at the start: an
