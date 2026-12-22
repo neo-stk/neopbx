@@ -2,14 +2,17 @@
   Add a conference room (conference.edit) or change one: number, name,
   department, the two PINs (typed, never shown; an existing PIN stays
   unless it is typed again or removed), who moderates, how many people it
-  holds, what it plays when people join, and when it is open.
+  holds, what it plays when people join, when it is open and who it calls
+  when it opens.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ANNOUNCE, createRoom, updateRoom, type ConferenceRoom } from '#lib/api/conferences.ts';
 	import type { ExtensionChoice } from '#lib/api/hotdesk.ts';
 	import { roomForm, roomInput, roomProblems, type RoomProblem } from '#lib/callfeatures/conferences.ts';
+	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { ICONS } from '#lib/util/display.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -65,6 +68,17 @@
 	});
 
 	const announceOptions = $derived(ANNOUNCE.map((a) => ({ value: a, label: t(ANNOUNCE_KEY[a]) })));
+	const callOptions = $derived([
+		{ value: '', label: t('meet.dial_out_number') },
+		...extensions.map((x) => ({
+			value: x.id,
+			label: t('parking.extension_option', { number: x.number, name: x.name })
+		}))
+	]);
+	const callRoles = $derived([
+		{ value: 'participant' as const, label: t('conferences.role_participant') },
+		{ value: 'moderator' as const, label: t('conferences.role_moderator') }
+	]);
 	const moderatorChoices = $derived(
 		extensions
 			.filter(
@@ -224,6 +238,51 @@
 				</Field>
 			</div>
 		</FormSection>
+		{#if form.values.opens_at}
+			<FormSection title={t('conferences.call_list_title')}>
+				<p class="note">{t('conferences.call_list_note')}</p>
+				{#each form.values.call_list as entry, i (entry)}
+					<fieldset class="callee">
+						<legend class="sr-only">{t('conferences.call_list_title')} {formatNumber(i + 1)}</legend>
+						<Field label={t('conferences.invite_who')} width="medium">
+							{#snippet children(f)}<Select
+									{...f}
+									options={callOptions}
+									bind:value={entry.extension_id}
+								/>{/snippet}
+						</Field>
+						{#if !entry.extension_id}
+							<Field label={t('conferences.number')} width="medium">
+								{#snippet children(f)}<Input
+										{...f}
+										type="tel"
+										autocomplete="off"
+										bind:value={entry.number}
+									/>{/snippet}
+							</Field>
+							<Field label={t('conferences.invite_name')} width="medium">
+								{#snippet children(f)}<Input {...f} maxlength={100} bind:value={entry.name} />{/snippet}
+							</Field>
+						{/if}
+						<Field label={t('conferences.role')} width="medium">
+							{#snippet children(f)}<Select {...f} options={callRoles} bind:value={entry.role} />{/snippet}
+						</Field>
+						<Button
+							size="sm"
+							onclick={() => (form.values.call_list = form.values.call_list.filter((e) => e !== entry))}
+							>{t('conferences.remove')}</Button
+						>
+					</fieldset>
+				{/each}
+				<Button
+					icon={ICONS.add}
+					disabled={form.values.call_list.length >= 50}
+					onclick={() =>
+						form.values.call_list.push({ extension_id: '', number: '', name: '', role: 'participant' })}
+					>{t('caller.call.add')}</Button
+				>
+			</FormSection>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>
@@ -239,6 +298,16 @@
 		color: var(--text-muted);
 		font-size: var(--text-sm);
 		max-width: var(--measure);
+	}
+	.callee {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 0 var(--space-4);
+		margin: 0 0 var(--space-4);
+		padding: 0 0 var(--space-4);
+		border: 0;
+		border-bottom: 1px solid var(--np-line);
 	}
 	.range {
 		display: flex;

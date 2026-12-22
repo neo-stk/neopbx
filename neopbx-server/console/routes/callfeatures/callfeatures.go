@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/parking"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 type handlers struct {
@@ -203,6 +204,29 @@ func engineFailed(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, engine.ErrConferenceFull):
 		fail(w, r, "", conferences.ErrRoomFull)
 		return
+	case errors.Is(err, engine.ErrConferenceNumber):
+		fail(w, r, "", conferences.ErrNumberNotCallable)
+		return
+	case errors.Is(err, engine.ErrConferenceNoRoute):
+		fail(w, r, "", conferences.ErrNumberRefused)
+		return
+	case errors.Is(err, engine.ErrConferenceLimited):
+		fail(w, r, "", conferences.ErrCallLimited)
+		return
+	case errors.Is(err, recording.ErrRoomQuiet):
+		code = "conference_recording_quiet"
+	case errors.Is(err, recording.ErrNotAllowed), errors.Is(err, recording.ErrNoRecorder):
+		code, status = "conference_recording_not_allowed", http.StatusForbidden
+	case errors.Is(err, recording.ErrNotRecording):
+		code = "recording_not_running"
+	case errors.Is(err, recording.ErrAlreadyRunning):
+		code = "recording_already_running"
+	case errors.Is(err, recording.ErrAnnouncing):
+		code = "recording_announcing"
+	case errors.Is(err, recording.ErrStopFailed):
+		code = "recording_stop_failed"
+	case errors.Is(err, recording.ErrStorageFull):
+		code = "recording_storage_full"
 	case errors.Is(err, engine.ErrNoDevice):
 		fail(w, r, "", conferences.ErrNoDeviceToInvite)
 		return

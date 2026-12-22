@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -149,6 +150,9 @@ type Conferences struct {
 	// callers of a room reach the room's limit, once per lockout, with
 	// how many came in within the window. It must not block.
 	OnPINLockout func(room ConferenceRoom, failures int)
+	// Companion makes what runs next to a room while people are in it (its
+	// recorder); nil makes none.
+	Companion func() ConferenceCompanion
 }
 
 // ConferenceMember is a person in a room.
@@ -169,6 +173,10 @@ type ConferenceState struct {
 	Locked       bool
 	StartedAt    time.Time
 	Members      []ConferenceMember
+	Recording    ConferenceRecording
+	// Calling are the people called into the room who are not in it: they
+	// ring, did not come in, or left.
+	Calling []ConferenceCallee
 }
 
 type confState struct {
@@ -179,15 +187,19 @@ type confState struct {
 	// is reported once.
 	roomLocked map[string]bool
 	seq        int
+	// callees are the people called into each room (conference_call.go).
+	callees map[string][]*confCallee
 }
 
 // confRoom is a room with people in it.
 type confRoom struct {
-	room      ConferenceRoom
-	bridge    asterisk.BridgeID
-	members   []*confApp
-	locked    bool
-	moh       bool
+	room    ConferenceRoom
+	bridge  asterisk.BridgeID
+	members []*confApp
+	locked  bool
+	moh     bool
+	// entering are the people the companion holds before the bridge.
+	entering  map[*confApp]bool
 	startedAt time.Time
 	names     int
 	// changes counts the changes of the room's own state (lock, music,
@@ -197,6 +209,16 @@ type confRoom struct {
 	// moderated is set while a room is rebuilt after a restart when a
 	// moderator was in it (confRebuilt).
 	moderated bool
+	// companion records the room; companionDue asks it to look at the room
+	// after the current step, companionState is its part of the latest
+	// snapshot while the room is rebuilt.
+	companion      ConferenceCompanion
+	companionDue   bool
+	companionState json.RawMessage
+	// rebuilding is set from the first person a restart brings back until
+	// confRebuilt: the companion waits for its state, and whoever wants in
+	// waits for the companion.
+	rebuilding bool
 }
 
 func (e *Engine) confs() *confState {
@@ -251,8 +273,10 @@ type confApp struct {
 	room    ConferenceRoom
 	role    ConferenceRole
 	invited bool
+	// outside: the room called them at a number; they press a key to join.
+	outside bool
 
-	step     string // "pin", "name", "joined", "closing"
+	step     string // "confirm", "pin", "name", "entering", "joined", "closing"
 	digits   string
 	tries    int
 	playback asterisk.PlaybackID
@@ -267,6 +291,10 @@ type confApp struct {
 	joinedAt  time.Time
 	call      *Call
 	left      bool
+	// confirmed: a person called at a number pressed the key.
+	confirmed bool
+	// cleared: the room's companion let the caller in.
+	cleared bool
 	// place orders people who joined at the same moment after a takeover.
 	place int
 }
@@ -303,7 +331,9 @@ func (a *confApp) Enter(c *Call) {
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
 		return
 	}
-	c.rec.To.Name = a.room.Name
+	if !a.outside {
+		c.rec.To.Name = a.room.Name
+	}
 	now := e.now()
 	if (!a.room.Opens.IsZero() && now.Before(a.room.Opens)) || (!a.room.Closes.IsZero() && !now.Before(a.room.Closes)) {
 		a.refuse(c, "conference.not_open")
@@ -318,6 +348,10 @@ func (a *confApp) Enter(c *Call) {
 			a.refuse(c, "conference.full")
 			return
 		}
+	}
+	if a.outside && !a.confirmed {
+		a.confirm(c)
+		return
 	}
 	if a.role != "" {
 		a.afterRole(c)
@@ -338,6 +372,15 @@ func (a *confApp) Enter(c *Call) {
 		return
 	}
 	a.askPIN(c)
+}
+
+// confirm asks a person called at a number to press a key before they
+// join, so a mailbox that answers does not.
+func (a *confApp) confirm(c *Call) {
+	a.step = "confirm"
+	a.tries++
+	a.say(c, func() { c.After("confirm", conferenceJoinWait) },
+		Say{Key: "conference.called_in", Digits: map[string]string{"key": conferenceJoinKey}})
 }
 
 func (a *confApp) failureKey(c *Call) string {
@@ -462,6 +505,10 @@ func (a *confApp) Event(c *Call, leg *Leg, ev asterisk.Event) {
 				a.then = nil
 				then()
 			}
+			if r := c.e.confs().rooms[a.room.ID]; r != nil && a.step == "joined" {
+				// Their own prompt is over: they hear the room now
+				r.companionDue = true
+			}
 		}
 	case asterisk.RecordingFinished:
 		if a.step == "name" && ev.Recording.Name == a.recording {
@@ -492,7 +539,25 @@ func (a *confApp) Event(c *Call, leg *Leg, ev asterisk.Event) {
 
 // key handles a key the caller pressed.
 func (a *confApp) key(c *Call, digit string) {
+	if a.step == "joined" || a.step == "entering" {
+		if r := c.e.confs().rooms[a.room.ID]; r != nil && r.companion != nil && r.companion.Key(c.e.liveRoom(r), c, digit) {
+			return
+		}
+	}
 	switch a.step {
+	case "confirm":
+		if digit != conferenceJoinKey {
+			return
+		}
+		c.Cancel("confirm")
+		if a.playback != "" {
+			id := a.playback
+			a.playback, a.then = "", nil
+			_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
+		}
+		a.confirmed, a.tries = true, 0
+		// The room may have filled or closed while they were asked
+		a.Enter(c)
 	case "pin":
 		if digit == "#" {
 			a.checkPIN(c)
@@ -534,6 +599,14 @@ func (a *confApp) key(c *Call, digit string) {
 }
 
 func (a *confApp) Timer(c *Call, name string) {
+	if name == "confirm" && a.step == "confirm" {
+		if a.tries >= conferenceJoinTries {
+			c.End(OutcomeNoAnswer, EndedByCallee, asterisk.CauseNormal)
+			return
+		}
+		a.confirm(c)
+		return
+	}
 	if name == "pin" && a.step == "pin" {
 		// No # after the last key: take what was pressed.
 		if a.digits != "" {
@@ -547,6 +620,27 @@ func (a *confApp) Timer(c *Call, name string) {
 		}
 		a.askPIN(c)
 	}
+}
+
+// entered goes on once the room's companion let the caller in, or turns
+// them away with prompt. The room may have closed, filled or been locked
+// meanwhile, so join looks at it again.
+func (a *confApp) entered(c *Call, r *confRoom, prompt string) {
+	if !r.entering[a] {
+		// They hung up meanwhile
+		return
+	}
+	delete(r.entering, a)
+	switch {
+	case prompt != "":
+		a.refuse(c, prompt)
+	default:
+		a.cleared = c.e.confs().rooms[a.room.ID] == r
+		a.join(c)
+		a.cleared = false
+	}
+	c.e.closeIfEmpty(r)
+	c.saveIfDirty()
 }
 
 // join moves the caller into the room's bridge.
@@ -565,14 +659,30 @@ func (a *confApp) join(c *Call) {
 		a.refuse(c, "conference.full")
 		return
 	}
+	if r.rebuilding {
+		e.after(0, func() {
+			if !c.ended && c.app == a {
+				a.join(c)
+				c.saveIfDirty()
+			}
+		})
+		return
+	}
+	if r.companion != nil && !a.cleared {
+		a.step = "entering"
+		if r.entering == nil {
+			r.entering = map[*confApp]bool{}
+		}
+		r.entering[a] = true
+		r.companion.Entering(e.liveRoom(r), c, func() { a.entered(c, r, "") }, func(prompt string) { a.entered(c, r, prompt) })
+		return
+	}
 	leg := c.caller
 	opts := asterisk.BridgeOptions{AbsorbDTMF: !a.room.DTMFPassthrough}
 	if err := c.Do("join conference", func(ctx context.Context, p asterisk.Port) error {
 		return p.AddToBridge(ctx, r.bridge, leg.Channel, opts)
 	}); err != nil {
-		if len(r.members) == 0 {
-			e.closeRoom(r)
-		}
+		e.closeIfEmpty(r)
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
 		return
 	}
@@ -593,7 +703,10 @@ func (a *confApp) join(c *Call) {
 	if c.rec.AnsweredAt.IsZero() {
 		c.rec.AnsweredAt = now
 	}
-	c.rec.AnsweredBy = &Party{Number: a.room.Number, Name: a.room.Name}
+	if !a.outside {
+		c.rec.AnsweredBy = &Party{Number: a.room.Number, Name: a.room.Name}
+	}
+	e.confJoinedCallee(a.room.ID, c.ID)
 	c.state = CallTalking
 	c.openSegment("conference_room", c.caller.Device.ExtensionID, c.caller.Device.ID)
 	c.dirty = true
@@ -624,6 +737,14 @@ func (a *confApp) Leave(c *Call) {
 		a.recording = ""
 		c.DiscardRecording(name)
 	}
+	if a.step == "entering" {
+		if r := c.e.confs().rooms[a.room.ID]; r != nil && r.entering[a] {
+			delete(r.entering, a)
+			r.companion.Left(c.e.liveRoom(r), c)
+			c.e.closeIfEmpty(r)
+		}
+		return
+	}
 	if a.step != "joined" && a.step != "closing" || a.left {
 		return
 	}
@@ -637,12 +758,15 @@ func (a *confApp) Leave(c *Call) {
 		return
 	}
 	r.members = slices.Delete(r.members, i, i+1)
+	if r.companion != nil {
+		r.companion.Left(c.e.liveRoom(r), c)
+	}
 	if c.segment >= 0 {
 		c.closeSegment("left")
 	}
 	e := c.e
 	if len(r.members) == 0 {
-		e.closeRoom(r)
+		e.closeIfEmpty(r)
 		e.confChanged(r)
 		return
 	}
@@ -681,14 +805,32 @@ func (e *Engine) openRoom(room ConferenceRoom) (*confRoom, error) {
 		return nil, err
 	}
 	r := &confRoom{room: room, bridge: id, startedAt: e.now()}
+	r.companion = e.newConfCompanion()
 	st.rooms[room.ID] = r
 	st.bridges[id] = r
 	return r, nil
 }
 
+func (e *Engine) newConfCompanion() ConferenceCompanion {
+	if cf := e.cfg.Conferences; cf != nil && cf.Companion != nil {
+		return cf.Companion()
+	}
+	return nil
+}
+
+// closeIfEmpty closes a room nobody is in or about to enter.
+func (e *Engine) closeIfEmpty(r *confRoom) {
+	if len(r.members) == 0 && len(r.entering) == 0 && e.confs().rooms[r.room.ID] == r {
+		e.closeRoom(r)
+	}
+}
+
 // closeRoom destroys the bridge of a room nobody is in any more.
 func (e *Engine) closeRoom(r *confRoom) {
 	st := e.confs()
+	if r.companion != nil {
+		r.companion.Closed(e.liveRoom(r))
+	}
 	delete(st.rooms, r.room.ID)
 	ctx, cancel := e.command()
 	err := e.port.DestroyBridge(ctx, r.bridge)
@@ -806,6 +948,13 @@ func (e *Engine) confEnd(r *confRoom) {
 }
 
 func (e *Engine) confChanged(r *confRoom) {
+	r.companionDue = true
+	e.confState(r)
+}
+
+// confState publishes the room's state and writes it into its people's
+// snapshots.
+func (e *Engine) confState(r *confRoom) {
 	e.confPublish(r)
 	// Each person's snapshot holds the room's state (#2016)
 	r.changes++
@@ -819,15 +968,24 @@ func (e *Engine) confChanged(r *confRoom) {
 // confPublish tells the live state about the room.
 func (e *Engine) confPublish(r *confRoom) {
 	if cf := e.cfg.Conferences; cf != nil && cf.OnChange != nil {
-		cf.OnChange(r.state())
+		cf.OnChange(e.confRoomState(r))
 	}
 }
 
-func (r *confRoom) state() ConferenceState {
+// confRoomState is the state of a room with people in it.
+func (e *Engine) confRoomState(r *confRoom) ConferenceState {
 	s := ConferenceState{RoomID: r.room.ID, DepartmentID: r.room.DepartmentID, Locked: r.locked, StartedAt: r.startedAt}
+	if r.companion != nil && len(r.members) > 0 {
+		s.Recording = r.companion.State()
+	}
+	s.Calling = e.confCallees(r.room.ID)
 	for _, m := range r.members {
+		party := m.call.partyOf(m.call.caller)
+		if p := e.confCalleeOf(r.room.ID, m.call.ID); p != nil && p.Party.ExtensionID == "" {
+			party = p.Party
+		}
 		s.Members = append(s.Members, ConferenceMember{
-			CallID: m.call.ID, Party: m.call.partyOf(m.call.caller), Role: m.role,
+			CallID: m.call.ID, Party: party, Role: m.role,
 			Muted: m.muted, Talking: m.talking, JoinedAt: m.joinedAt,
 		})
 	}
@@ -867,7 +1025,7 @@ func (e *Engine) Conferences(ctx context.Context) ([]ConferenceState, error) {
 	var out []ConferenceState
 	err := e.inLoop(ctx, func() error {
 		for _, r := range e.confs().rooms {
-			out = append(out, r.state())
+			out = append(out, e.confRoomState(r))
 		}
 		return nil
 	})
@@ -888,8 +1046,9 @@ func (e *Engine) Conferences(ctx context.Context) ([]ConferenceState, error) {
 func (e *Engine) Conference(ctx context.Context, roomID string) (ConferenceState, error) {
 	s := ConferenceState{RoomID: roomID}
 	err := e.inLoop(ctx, func() error {
+		s.Calling = e.confCallees(roomID)
 		if r := e.confs().rooms[roomID]; r != nil {
-			s = r.state()
+			s = e.confRoomState(r)
 		}
 		return nil
 	})
@@ -945,8 +1104,24 @@ func (e *Engine) ConferenceLock(ctx context.Context, roomID string, locked bool)
 	})
 }
 
-// ConferenceKick removes a person from the room.
+// ConferenceKick removes a person from the room, or stops calling one in.
 func (e *Engine) ConferenceKick(ctx context.Context, roomID, callID string) error {
+	stopped := false
+	if err := e.inLoop(ctx, func() error {
+		// Someone who rings, or decides whether to join
+		if p := e.confCalleeOf(roomID, callID); p != nil && !p.joined {
+			stopped = true
+			if c := e.calls[callID]; c != nil && !c.ended {
+				c.End(OutcomeCancelled, EndedBySystem, asterisk.CauseNormal)
+			}
+			if room, err := e.conferenceRoom(roomID); err == nil && slices.Contains(e.confs().callees[roomID], p) {
+				e.confDrop(room, p)
+			}
+		}
+		return nil
+	}); err != nil || stopped {
+		return err
+	}
 	return e.withRoom(ctx, roomID, func(r *confRoom) error {
 		m := r.member(callID)
 		if m == nil {
@@ -969,22 +1144,7 @@ func (e *Engine) ConferenceEnd(ctx context.Context, roomID string) error {
 // the room's name and number, and the first to answer joins with role
 // without a PIN. It returns the new call's id.
 func (e *Engine) ConferenceInvite(ctx context.Context, roomID, extensionID string, role ConferenceRole) (string, error) {
-	var id string
-	err := e.inLoop(ctx, func() error {
-		if e.cfg.Conferences == nil {
-			return ErrUnknown
-		}
-		room, err := e.conferenceRoom(roomID)
-		if err != nil {
-			return err
-		}
-		if r := e.confs().rooms[roomID]; r != nil && len(r.members) >= room.size() {
-			return ErrConferenceFull
-		}
-		id, err = e.inviteCall(room, extensionID, role)
-		return err
-	})
-	return id, err
+	return e.ConferenceCallIn(ctx, roomID, ConferenceCall{ExtensionID: extensionID, Role: role})
 }
 
 func (e *Engine) inviteCall(room ConferenceRoom, extensionID string, role ConferenceRole) (string, error) {
@@ -1046,15 +1206,22 @@ func (e *Engine) inviteCall(room ConferenceRoom, extensionID string, role Confer
 	c.After("invite", ring)
 	c.publish(LiveCallStarted)
 	c.save()
+	e.confCalled(room, c, Party{ExtensionID: x.ID, Extension: x.Number, Name: x.Name, Number: x.Number}, role)
 	return c.ID, nil
 }
 
-// confDial rings the devices of an extension called into a room; the first
-// to answer joins it.
+// confDial rings the devices of an extension called into a room, or a
+// number outside; the first to answer joins it.
 type confDial struct {
 	room ConferenceRoom
 	role ConferenceRole
 	legs []*Leg
+	// number: an outside number rings, through trunks from next on.
+	number    bool
+	trunks    []TrunkChoice
+	next      int
+	anonymous bool
+	tones     string
 }
 
 func (d *confDial) Name() string  { return "conference_invite" }
@@ -1075,19 +1242,45 @@ func (d *confDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		c.precall = false
 		c.syncLeg(leg)
 		c.closeSegment("answered")
-		c.Enter(&confApp{room: d.room, role: d.role, invited: true})
+		if d.number {
+			// The outside call costs from now on, also while they decide
+			c.Cancel("outbound")
+			if c.rec.AnsweredAt.IsZero() {
+				c.rec.AnsweredAt = c.e.now()
+			}
+			c.startDurationLimit()
+			c.sendTones(leg, d.tones)
+		}
+		c.Enter(&confApp{room: d.room, role: d.role, invited: true, outside: d.number})
 		return
+	}
+	if d.number && !leg.Gone && leg.DialStatus.Final() && leg.DialStatus != asterisk.DialAnswer {
+		c.Hangup(leg, asterisk.CauseNormal, resultFor(leg))
 	}
 	for _, l := range d.legs {
 		if !l.Gone {
 			return
 		}
 	}
-	c.End(OutcomeNoAnswer, EndedBySystem, asterisk.CauseNoAnswer)
+	if d.number && leg.Failover() && d.dialNext(c) == nil {
+		return
+	}
+	outcome := OutcomeNoAnswer
+	for _, l := range d.legs {
+		switch l.Result {
+		case LegBusy:
+			outcome = OutcomeBusy
+		case LegUnavailable, LegFailed:
+			if d.number && outcome == OutcomeNoAnswer {
+				outcome = OutcomeTrunksFailed
+			}
+		}
+	}
+	c.End(outcome, EndedBySystem, asterisk.CauseNoAnswer)
 }
 
 func (d *confDial) Timer(c *Call, name string) {
-	if name == "invite" {
+	if name == "invite" || name == "outbound" && d.number {
 		c.End(OutcomeNoAnswer, EndedBySystem, asterisk.CauseNoAnswer)
 	}
 }

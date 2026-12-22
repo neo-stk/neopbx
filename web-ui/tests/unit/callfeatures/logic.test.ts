@@ -166,6 +166,22 @@ describe('the slot sheet', () => {
 });
 
 describe('the room sheet', () => {
+	it('sends who the room calls only while it opens at a set time, without the empty rows', () => {
+		const f = roomForm(null, '1', 'UTC');
+		Object.assign(f, { number: '800', name: 'Weekly call' });
+		f.call_list = [
+			{ extension_id: '7', number: '030 1', name: 'left over', role: 'moderator' },
+			{ extension_id: '', number: ' +493023125990 ', name: ' Dana ', role: 'participant' },
+			{ extension_id: '', number: ' ', name: 'nobody', role: 'participant' }
+		];
+		expect(roomInput(f, null, 'UTC').call_list).toBeUndefined();
+		f.opens_at = '2027-01-11T09:00';
+		expect(roomInput(f, null, 'UTC').call_list).toEqual([
+			{ extension_id: '7', number: '', name: '', role: 'moderator' },
+			{ extension_id: '', number: '+493023125990', name: 'Dana', role: 'participant' }
+		]);
+	});
+
 	const room = (over: Partial<ConferenceRoom> = {}): ConferenceRoom => ({
 		id: '4',
 		department_id: '1',
@@ -183,6 +199,8 @@ describe('the room sheet', () => {
 		opens_at: '2026-12-08T09:00:00.000Z',
 		closes_at: '2026-12-08T10:00:00.000Z',
 		moderator_extension_ids: ['7'],
+		call_list: [],
+		call_out_extension_id: '',
 		participants: 0,
 		locked: false,
 		created_at: '2026-12-06T08:00:00.000Z',

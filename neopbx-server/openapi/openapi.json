@@ -5018,6 +5018,13 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "call_list": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ConferenceCallEntryInput"
+                    },
+                    "description": "Who the room calls when it opens, at most 50; needs opens_at. The calls are those of whoever last changed this list or opens_at: numbers go out with their extension's outbound rules, caller ID and limits, and nobody is called once they may no longer change the room. 409 conference_call_extension for a number set by someone without an extension; 400 conference_number_not_callable for an emergency number or a help line."
                   }
                 }
               }
@@ -5059,6 +5066,141 @@
           },
           "409": {
             "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/conference-rooms/settings": {
+      "get": {
+        "operationId": "getConferenceSettings",
+        "tags": [
+          "conferences"
+        ],
+        "summary": "Show the conference limits",
+        "description": "How many people any room holds, and how many people schedules may call.",
+        "x-permission": "conference.view",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ConferenceSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateConferenceSettings",
+        "tags": [
+          "conferences"
+        ],
+        "summary": "Change the conference limits",
+        "description": "Only the members sent change. A browser session needs a step-up; an API token with the permission does not. 400 conference_settings_invalid.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "max_participants": {
+                    "type": "integer",
+                    "description": "2 to 200."
+                  },
+                  "max_scheduled_calls_per_day": {
+                    "type": "integer",
+                    "description": "0 to 10000; 0 lets no schedule call anyone."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ConferenceSettings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -5226,6 +5368,13 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "call_list": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ConferenceCallEntryInput"
+                    },
+                    "description": "Who the room calls when it opens, at most 50; needs opens_at. The calls are those of whoever last changed this list or opens_at: numbers go out with their extension's outbound rules, caller ID and limits, and nobody is called once they may no longer change the room. 409 conference_call_extension for a number set by someone without an extension; 400 conference_number_not_callable for an emergency number or a help line."
                   }
                 }
               }
@@ -5417,8 +5566,8 @@
         "tags": [
           "conferences"
         ],
-        "summary": "Call an extension into a room",
-        "description": "Rings the extension's devices with the room's name and number; the first to answer joins without a PIN. Needs conference.moderate or one of the room's moderator extensions. 409 conference_full, conference_no_device. 409 asterisk_off while the server runs without Asterisk.",
+        "summary": "Call someone into a room",
+        "description": "Rings an extension's devices with the room's name and number; the first to answer joins without a PIN. Or calls a number as a call of your own extension: its outbound rules, caller ID and call limits apply and it counts for you. Whoever answers there presses 1 to join. Needs conference.moderate or one of the room's moderator extensions. 400 conference_number_not_callable for an emergency number or a help line. 409 conference_full, conference_no_device, conference_call_extension without an extension of your own, conference_number_refused, conference_call_limited. 409 asterisk_off while the server runs without Asterisk.",
         "security": [
           {
             "session": []
@@ -5444,13 +5593,20 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "extension_id"
-                ],
+                "required": [],
                 "additionalProperties": false,
                 "properties": {
                   "extension_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Left out when number is given."
+                  },
+                  "number": {
+                    "type": "string",
+                    "description": "A number to call instead of an extension."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "What the room shows for the number."
                   },
                   "role": {
                     "type": "string",
@@ -5641,7 +5797,7 @@
         "tags": [
           "conferences"
         ],
-        "summary": "Remove a person from a room",
+        "summary": "Remove a person from a room, or stop calling one in",
         "description": "Hangs the person's call up. 404 conference_participant_not_found, 409 conference_empty. 409 asterisk_off while the server runs without Asterisk.",
         "security": [
           {
@@ -5856,6 +6012,110 @@
                 "properties": {
                   "muted": {
                     "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ConferenceLive"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/conference-rooms/{id}/recording": {
+      "post": {
+        "operationId": "recordConference",
+        "tags": [
+          "conferences"
+        ],
+        "summary": "Start or stop recording a room",
+        "description": "For the room's moderators, as the room's recording rule allows (a rule that applies to conference_room, on demand or with control). Everyone hears that the room is recorded before the recording starts, and whoever comes later hears it before they enter. A stop answers once the recording stopped. 403 conference_recording_not_allowed. 409 conference_recording_quiet while fewer than two people talk in the room, recording_already_running, recording_announcing, recording_not_running, recording_stop_failed, recording_storage_full, conference_empty, asterisk_off.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "stop"
+                    ]
                   }
                 }
               }
@@ -43767,7 +44027,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Only rules that apply to server, department, trunk, queue or extension."
+            "description": "Only rules that apply to server, department, trunk, queue, extension or conference_room."
           },
           {
             "name": "limit",
@@ -43876,12 +44136,13 @@
                       "department",
                       "trunk",
                       "queue",
-                      "extension"
+                      "extension",
+                      "conference_room"
                     ]
                   },
                   "target_id": {
                     "type": "string",
-                    "description": "The extension, trunk or queue the rule applies to; empty for server and department rules."
+                    "description": "The extension, trunk, queue or conference room the rule applies to; empty for server and department rules. A conference room is recorded only by a rule of its own, whose direction is all."
                   },
                   "direction": {
                     "type": "string",
@@ -44100,12 +44361,13 @@
                       "department",
                       "trunk",
                       "queue",
-                      "extension"
+                      "extension",
+                      "conference_room"
                     ]
                   },
                   "target_id": {
                     "type": "string",
-                    "description": "The extension, trunk or queue the rule applies to; empty for server and department rules."
+                    "description": "The extension, trunk, queue or conference room the rule applies to; empty for server and department rules. A conference room is recorded only by a rule of its own, whose direction is all."
                   },
                   "direction": {
                     "type": "string",
@@ -69415,6 +69677,8 @@
           "opens_at",
           "closes_at",
           "moderator_extension_ids",
+          "call_list",
+          "call_out_extension_id",
           "participants",
           "locked",
           "created_at",
@@ -69502,6 +69766,17 @@
             },
             "description": "Extensions that are moderators without a PIN and may control the room in the console."
           },
+          "call_list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConferenceCallEntry"
+            },
+            "description": "Who the room calls when it opens."
+          },
+          "call_out_extension_id": {
+            "type": "string",
+            "description": "The extension the numbers of the list are called with, of whoever last changed the list or the opening time; empty without a list."
+          },
           "participants": {
             "type": "integer",
             "minimum": 0,
@@ -69523,6 +69798,168 @@
           }
         },
         "description": "An audio conference room."
+      },
+      "ConferenceCallEntry": {
+        "type": "object",
+        "required": [
+          "extension_id",
+          "number",
+          "name",
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "extension_id": {
+            "type": "string",
+            "description": "The extension to call; empty for a number."
+          },
+          "number": {
+            "type": "string",
+            "description": "The number to call; empty for an extension."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the room shows for the number."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "participant",
+              "moderator"
+            ],
+            "description": "The role they join with."
+          }
+        },
+        "description": "A person a scheduled room calls: an extension or a number."
+      },
+      "ConferenceCallEntryInput": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "extension_id": {
+            "type": "string",
+            "description": "The extension to call; empty for a number."
+          },
+          "number": {
+            "type": "string",
+            "description": "The number to call; empty for an extension."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the room shows for the number."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "participant",
+              "moderator"
+            ],
+            "description": "participant when left out."
+          }
+        },
+        "description": "A person for a room's call list: extension_id or number."
+      },
+      "ConferenceSettings": {
+        "type": "object",
+        "required": [
+          "max_participants",
+          "max_scheduled_calls_per_day"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "max_participants": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 200,
+            "description": "The most people in any room, whatever its own size says."
+          },
+          "max_scheduled_calls_per_day": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "How many people schedules may call in 24 hours, per company in multi-company mode."
+          }
+        },
+        "description": "The limits of the conference rooms."
+      },
+      "ConferenceCallee": {
+        "type": "object",
+        "required": [
+          "call_id",
+          "name",
+          "number",
+          "extension_id",
+          "role",
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "description": "Stops the call, or clears the entry, with DELETE .../participants/{call_id}."
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "extension_id": {
+            "type": "string",
+            "description": "Empty for a number."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "participant",
+              "moderator"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ringing",
+              "no_answer",
+              "busy",
+              "declined",
+              "unavailable",
+              "left",
+              "refused",
+              "limited"
+            ],
+            "description": "left: they were in the room and hung up. refused, limited: a schedule could not call them, because the rules of whoever set it up do not allow it, or a limit was reached."
+          }
+        },
+        "description": "A person called into a room who is not in it. Shown for ten minutes after they did not come in or left."
+      },
+      "ConferenceLiveRecording": {
+        "type": "object",
+        "required": [
+          "recording",
+          "announcing",
+          "may_start",
+          "may_stop"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "recording": {
+            "type": "boolean"
+          },
+          "announcing": {
+            "type": "boolean",
+            "description": "The room hears that it will be recorded; the recording starts after it."
+          },
+          "may_start": {
+            "type": "boolean",
+            "description": "The rules let a moderator start a recording now."
+          },
+          "may_stop": {
+            "type": "boolean",
+            "description": "The rules let a moderator stop it."
+          }
+        },
+        "description": "How a room is recorded now."
       },
       "ConferenceRoomPage": {
         "allOf": [
@@ -69601,6 +70038,8 @@
           "locked",
           "started_at",
           "participants",
+          "calling",
+          "recording",
           "can_moderate"
         ],
         "additionalProperties": false,
@@ -69625,6 +70064,16 @@
             "items": {
               "$ref": "#/components/schemas/ConferenceParticipant"
             }
+          },
+          "calling": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConferenceCallee"
+            },
+            "description": "The people called in who are not in the room."
+          },
+          "recording": {
+            "$ref": "#/components/schemas/ConferenceLiveRecording"
           },
           "can_moderate": {
             "type": "boolean",
@@ -87396,12 +87845,13 @@
               "department",
               "trunk",
               "queue",
-              "extension"
+              "extension",
+              "conference_room"
             ]
           },
           "target_id": {
             "type": "string",
-            "description": "The extension, trunk or queue the rule applies to; empty for server and department rules."
+            "description": "The extension, trunk, queue or conference room the rule applies to; empty for server and department rules. A conference room is recorded only by a rule of its own, whose direction is all."
           },
           "direction": {
             "type": "string",
@@ -87543,7 +87993,8 @@
           "archived_at",
           "keep_until",
           "transcript_state",
-          "extension_ids"
+          "extension_ids",
+          "conference_room_id"
         ],
         "additionalProperties": false,
         "properties": {
@@ -87679,7 +88130,11 @@
             "items": {
               "type": "string"
             },
-            "description": "The extensions that talked in the recorded span."
+            "description": "The extensions that talked in the recorded span; empty for a conference room."
+          },
+          "conference_room_id": {
+            "type": "string",
+            "description": "The conference room the recording holds; empty for a call. Only recording.view in its department reaches it: being in the room does not."
           }
         },
         "description": "One recorded span of a call: one file."

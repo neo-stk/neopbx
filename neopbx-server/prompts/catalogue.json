@@ -1069,6 +1069,14 @@
    "about": "A scheduled room outside its times."
   },
   {
+   "id": "conference.called_in",
+   "group": "conference",
+   "about": "To a person a room calls at an outside number, before they join with a key.",
+   "vars": {
+    "key": "digits"
+   }
+  },
+  {
    "id": "meeting.welcome",
    "group": "meeting",
    "about": "Greets a caller of video meeting dial-in."

@@ -56,7 +56,11 @@ import {
 	ChatUnread
 } from '../../src/lib/api/chat.ts';
 import {
+	CallListEntry,
+	Callee,
 	ConferenceLive,
+	ConferenceSettings,
+	LiveRecording,
 	ConferenceRoom,
 	ConferenceRoomPage,
 	Participant
@@ -788,6 +792,10 @@ const PAIRS: [string, unknown, string][] = [
 	['ConferenceRoomPage', ConferenceRoomPage, 'ConferenceRoomPage'],
 	['Participant', Participant, 'ConferenceParticipant'],
 	['ConferenceLive', ConferenceLive, 'ConferenceLive'],
+	['CallListEntry', CallListEntry, 'ConferenceCallEntry'],
+	['Callee', Callee, 'ConferenceCallee'],
+	['LiveRecording', LiveRecording, 'ConferenceLiveRecording'],
+	['ConferenceSettings', ConferenceSettings, 'ConferenceSettings'],
 	['HotDeskDevice', HotDeskDevice, 'HotDeskDevice'],
 	['HotDeskDevicePage', HotDeskDevicePage, 'HotDeskDevicePage'],
 	['HotDeskSettings', HotDeskSettings, 'HotDeskSettings'],

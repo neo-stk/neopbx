@@ -3,7 +3,14 @@
  * and what it sends, the opening times between the form's local fields and
  * RFC 3339, and the words for a person in a room.
  */
-import type { Announce, ConferenceRoom, Participant, RoomInput } from '#lib/api/conferences.ts';
+import type {
+	Announce,
+	CallListEntry,
+	Callee,
+	ConferenceRoom,
+	Participant,
+	RoomInput
+} from '#lib/api/conferences.ts';
 import { wallClockInstant, wallClockText } from '#lib/i18n/format.ts';
 import { pinProblem, type PinProblem } from './pins.ts';
 
@@ -28,6 +35,8 @@ export interface RoomForm {
 	opens_at: string;
 	closes_at: string;
 	moderators: string[];
+	/** Who the room calls when it opens; sent only while opens_at is set */
+	call_list: CallListEntry[];
 }
 
 /** The local field of an RFC 3339 time, in zone ('' is the browser's) */
@@ -62,7 +71,8 @@ export function roomForm(room: ConferenceRoom | null, department: string, zone =
 		dtmf_passthrough: room?.dtmf_passthrough ?? false,
 		opens_at: toLocal(room?.opens_at ?? null, zone),
 		closes_at: toLocal(room?.closes_at ?? null, zone),
-		moderators: [...(room?.moderator_extension_ids ?? [])]
+		moderators: [...(room?.moderator_extension_ids ?? [])],
+		call_list: (room?.call_list ?? []).map((e) => ({ ...e }))
 	};
 }
 
@@ -102,13 +112,15 @@ export function roomInput(f: RoomForm, before: ConferenceRoom | null, zone = '')
 		dtmf_passthrough: f.dtmf_passthrough,
 		opens_at: fromLocal(f.opens_at, zone),
 		closes_at: fromLocal(f.closes_at, zone),
-		moderator_extension_ids: [...f.moderators]
+		moderator_extension_ids: [...f.moderators],
+		call_list: f.opens_at ? callList(f.call_list) : []
 	};
 	const out: RoomInput = {};
 	if (!before) {
 		Object.assign(out, next);
 		if (!out.opens_at) delete out.opens_at;
 		if (!out.closes_at) delete out.closes_at;
+		if (!out.call_list?.length) delete out.call_list;
 	} else {
 		const was: RoomInput = {
 			department_id: before.department_id,
@@ -123,7 +135,8 @@ export function roomInput(f: RoomForm, before: ConferenceRoom | null, zone = '')
 			dtmf_passthrough: before.dtmf_passthrough,
 			opens_at: before.opens_at ?? '',
 			closes_at: before.closes_at ?? '',
-			moderator_extension_ids: before.moderator_extension_ids
+			moderator_extension_ids: before.moderator_extension_ids,
+			call_list: before.call_list
 		};
 		for (const k of Object.keys(next) as (keyof RoomInput)[]) {
 			const a = JSON.stringify(next[k]);
@@ -144,6 +157,30 @@ export function roomInput(f: RoomForm, before: ConferenceRoom | null, zone = '')
 	else if (f.clear_moderator_pin) out.moderator_pin = '';
 	return out;
 }
+
+/** The filled rows of the call list: an extension, or a number with a name */
+export function callList(rows: readonly CallListEntry[]): CallListEntry[] {
+	return rows
+		.map((e) =>
+			e.extension_id
+				? { extension_id: e.extension_id, number: '', name: '', role: e.role }
+				: { extension_id: '', number: e.number.trim(), name: e.name.trim(), role: e.role }
+		)
+		.filter((e) => e.extension_id || e.number);
+}
+
+/** How a person called into the room shows while they are not in it */
+export const CALLEE_STATE: Record<Callee['state'], { tone: 'warning' | 'neutral' | 'danger'; key: string }> =
+	{
+		ringing: { tone: 'warning', key: 'live_calls.state_ringing' },
+		no_answer: { tone: 'neutral', key: 'callflows.test_no_answer' },
+		busy: { tone: 'neutral', key: 'calls.outcome_busy' },
+		declined: { tone: 'neutral', key: 'caller.incoming.declined' },
+		unavailable: { tone: 'neutral', key: 'calls.outcome_unavailable' },
+		left: { tone: 'neutral', key: 'conferences.state_left' },
+		refused: { tone: 'danger', key: 'conferences.state_refused' },
+		limited: { tone: 'danger', key: 'trunks.fact_call_limit' }
+	};
 
 /** How a person in a room shows: speaking, muted or listening */
 export function participantState(p: Participant): { tone: 'good' | 'warning' | 'neutral'; key: string } {

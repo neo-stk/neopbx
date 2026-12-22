@@ -110,12 +110,44 @@ func init() {
 			Name: "update-bad-schedule", Method: "PATCH", Path: "/api/conference-rooms/{made}", Roles: contract.Roles("owner"),
 			Body: map[string]any{"closes_at": "2026-12-08T08:00:00Z"},
 		},
+		// Who the room calls when it opens, far ahead so that it calls nobody
+		// while the cases run
+		contract.Case{
+			Name: "call-list", Method: "PATCH", Path: "/api/conference-rooms/{made}", Roles: contract.Roles("owner", "group_admin", "receptionist"),
+			Body: map[string]any{"opens_at": "2099-01-12T09:00:00Z", "closes_at": "2099-01-12T10:00:00Z",
+				"call_list": []map[string]any{{"extension_id": "{ext200}"}, {"number": "+493023125990", "name": "Dana", "role": "moderator"}}},
+		},
+		contract.Case{
+			Name: "call-list-emergency", Method: "PATCH", Path: "/api/conference-rooms/{made}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"call_list": []map[string]any{{"number": "112"}}},
+		},
+		contract.Case{
+			Name: "call-list-empty", Method: "PATCH", Path: "/api/conference-rooms/{made}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"call_list": []map[string]any{}},
+		},
 		contract.Case{Name: "invite", Method: "POST", Path: "/api/conference-rooms/{room}/participants", Body: map[string]any{"extension_id": "{ext200}"}},
+		contract.Case{Name: "invite-number", Method: "POST", Path: "/api/conference-rooms/{room}/participants", Body: map[string]any{"number": "+493023125990", "name": "Dana"}},
+		contract.Case{Name: "record", Method: "POST", Path: "/api/conference-rooms/{room}/recording", Body: map[string]any{"action": "start"}},
 		contract.Case{Name: "mute-one", Method: "PATCH", Path: "/api/conference-rooms/{room}/participants/c1", Body: map[string]any{"muted": true}},
 		contract.Case{Name: "remove", Method: "DELETE", Path: "/api/conference-rooms/{room}/participants/c1"},
 		contract.Case{Name: "lock", Method: "POST", Path: "/api/conference-rooms/{room}/lock", Body: map[string]any{"locked": true}},
 		contract.Case{Name: "mute-all", Method: "POST", Path: "/api/conference-rooms/{room}/mute", Body: map[string]any{"muted": true}},
 		contract.Case{Name: "end", Method: "POST", Path: "/api/conference-rooms/{room}/end"},
+		contract.Case{Name: "settings", Path: "/api/conference-rooms/settings"},
+		contract.Case{
+			Name: "settings-without-step-up", Method: "PATCH", Path: "/api/conference-rooms/settings", Roles: notOwner,
+			Body: map[string]any{"max_participants": 200, "max_scheduled_calls_per_day": 100},
+		},
+		token,
+		contract.Case{
+			Name: "settings-set", Method: "PATCH", Path: "/api/conference-rooms/settings", Roles: contract.Roles("owner"),
+			Body: map[string]any{"max_participants": 200, "max_scheduled_calls_per_day": 100}, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "settings-bad-size", Method: "PATCH", Path: "/api/conference-rooms/settings", Roles: contract.Roles("owner"),
+			Body: map[string]any{"max_participants": 1}, Headers: bearer, NoCookies: true,
+		},
+		revoke,
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/conference-rooms/{made}"},
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/conference-rooms/{made}", As: owner},
 	)

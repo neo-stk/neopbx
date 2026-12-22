@@ -1,0 +1,754 @@
+package recording
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+)
+
+// Recording a conference room (docs/conferences.md).
+//
+// The room's recorder records the room's bridge, mixed, into one file per
+// stretch, by the room's own rule (DecideRoom): from the moment two people
+// talk, or when a moderator starts it. Nobody is recorded before they heard
+// the announcement the rules ask for: the room hears it before a recording
+// starts, and whoever comes later hears it before they enter. Someone who
+// keeps the room from being recorded (they object, said no before, or a
+// rule protects them) enters only once the recording has stopped.
+//
+// The recording belongs to the room's department: being in the room gives
+// nobody access to it, so it lists no parties.
+
+// ErrRoomQuiet: a moderator started a recording while fewer than two
+// people talk in the room.
+var ErrRoomQuiet = errors.New("recording: nobody talks in the conference room yet")
+
+// roomRecorder records one room while people are in it.
+type roomRecorder struct {
+	svc      *Service
+	decision RoomDecision
+	span     *roomSpan
+	pending  *roomPending
+	// waiting are the people held before the bridge, by their call.
+	waiting map[string]*roomEntrant
+	// objected are the calls of people who objected; they hold for as long
+	// as the person is in the room.
+	objected map[string]bool
+	// stopped: a moderator stopped it, so it starts again only by hand.
+	// failed: a start failed or the storage is full; it is not tried again
+	// until the room empties or a moderator starts it.
+	stopped bool
+	failed  bool
+	// stopping is the Asterisk recording whose stop was asked for; stuck
+	// says that stop failed twice. No other recording starts next to it.
+	stopping string
+	tries    int
+	stuck    bool
+	// onStopped run once the stop is answered: people who wait before the
+	// bridge, and API requests.
+	onStopped []func(ok bool)
+}
+
+// roomSpan is one recorded stretch: one file.
+type roomSpan struct {
+	id      string
+	track   string
+	start   time.Time
+	askedAt time.Time
+	began   time.Time // RecordingStarted's time
+	done    bool
+	reason  string
+	by      string
+	level   int
+	// segments are the journal segments of the people in the room, by call.
+	segments map[string]int
+}
+
+// roomPending is a recording that waits for its announcement.
+type roomPending struct {
+	reason, by string
+	account    int64
+	// playback is "" while someone still hears a prompt of their own.
+	playback  asterisk.PlaybackID
+	objection string
+	level     int
+}
+
+// roomEntrant is a person who hears the announcement before they enter.
+type roomEntrant struct {
+	call      *engine.Call
+	playback  asterisk.PlaybackID
+	objection string
+	enter     func()
+	refuse    func(prompt string)
+}
+
+// Room is the engine's Conferences.Companion.
+func (s *Service) Room() engine.ConferenceCompanion {
+	return &roomRecorder{svc: s, waiting: map[string]*roomEntrant{}, objected: map[string]bool{}}
+}
+
+// person collects what the rules look at for a person's call.
+func (r *roomRecorder) person(l *engine.LiveRoom, c *engine.Call) RoomPerson {
+	rec := c.Record()
+	p := RoomPerson{Refused: refused(c) || c.HelpLine() || r.objected[c.ID]}
+	p.Facts = Facts{Direction: string(rec.Direction), Emergency: rec.Emergency, TrunkID: rec.TrunkID, DepartmentID: rec.DepartmentID}
+	if r.svc.queuesOf != nil {
+		p.Facts.QueueIDs = r.svc.queuesOf(rec)
+	}
+	leg := c.Caller()
+	if leg == nil {
+		return p
+	}
+	if leg.Trunk != "" {
+		p.Facts.TrunkID = leg.Trunk
+	}
+	if ext := leg.Device.ExtensionID; ext != "" {
+		party := Party{ExtensionID: ext}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		if x, err := l.Directory().Extension(ctx, ext); err == nil {
+			party.DepartmentID = x.DepartmentID
+		}
+		cancel()
+		p.Facts.Parties = []Party{party}
+	}
+	return p
+}
+
+// decide reads the rules for the people in the room and, with extra, for
+// someone about to enter.
+func (r *roomRecorder) decide(l *engine.LiveRoom, extra *engine.Call) RoomDecision {
+	var people []RoomPerson
+	for _, c := range l.Calls() {
+		people = append(people, r.person(l, c))
+	}
+	if extra != nil {
+		people = append(people, r.person(l, extra))
+	}
+	return DecideRoom(r.svc.rules(), l.Room().ID, people)
+}
+
+// active reports whether the room is recorded or about to be.
+func (r *roomRecorder) active() bool { return r.span != nil || r.pending != nil }
+
+// allowed reports whether a recording started for reason may go on.
+func (d RoomDecision) allowed(reason string) bool {
+	if reason == ReasonOnDemand {
+		return d.OnDemand
+	}
+	return d.Auto
+}
+
+// Changed decides about the room as it is now.
+func (r *roomRecorder) Changed(l *engine.LiveRoom) {
+	before := r.State()
+	r.decision = r.decide(l, nil)
+	r.follow(l)
+	r.noteSegments(l)
+	if r.State() != before {
+		l.StateChanged()
+	}
+}
+
+func (r *roomRecorder) follow(l *engine.LiveRoom) {
+	d := r.decision
+	if !l.Talks() {
+		r.drop(l, "parties_changed")
+		return
+	}
+	level := announceLevel(d.Announcement)
+	switch {
+	case r.span != nil:
+		if !d.allowed(r.span.reason) {
+			r.endSpan(l, "rule_changed")
+			return
+		}
+		if level <= r.span.level {
+			return
+		}
+		// Someone's rules ask for more than the room has heard: it hears
+		// that announcement before the recording goes on
+		reason, by := r.span.reason, r.span.by
+		r.endSpan(l, "parties_changed")
+		r.pending = &roomPending{reason: reason, by: by}
+	case r.pending != nil:
+		if !d.allowed(r.pending.reason) {
+			r.drop(l, "rule_changed")
+			return
+		}
+		if r.pending.playback != "" {
+			if level > r.pending.level {
+				l.StopPlayback(r.pending.playback)
+				r.pending.playback = ""
+				break
+			}
+			return
+		}
+	case d.Auto && !r.stopped && !r.failed:
+		r.pending = &roomPending{reason: ReasonRule}
+	default:
+		return
+	}
+	r.announce(l)
+}
+
+// announce plays the pending recording's announcement into the room once
+// everybody can hear it and no older recording runs, or starts at once
+// when the rules ask for none.
+func (r *roomRecorder) announce(l *engine.LiveRoom) {
+	p := r.pending
+	if p == nil || p.playback != "" || r.stopping != "" || l.Prompted() {
+		// The answer of the stop or the end of the prompt brings it back
+		return
+	}
+	d := r.decision
+	p.level, p.objection = announceLevel(d.Announcement), ""
+	key := noticeKey(d.Announcement)
+	if key == "" && p.reason == ReasonOnDemand {
+		key = "recording.started"
+	}
+	if key == "" {
+		r.startSpan(l)
+		return
+	}
+	media, err := r.svc.notice(key, d.ObjectionKey)
+	var id asterisk.PlaybackID
+	if err == nil && len(media) > 0 {
+		id, err = l.Play(nil, media...)
+	}
+	if err != nil || id == "" {
+		if key == "recording.started" {
+			r.startSpan(l)
+			return
+		}
+		// A notice the rules ask for that cannot play: no recording
+		l.Logger().Warn("the recording notice did not play; the conference is not recorded", "prompt", key, "err", err)
+		r.pending, r.failed = nil, true
+		return
+	}
+	p.playback = id
+	if key == "recording.notice_key" {
+		p.objection = d.ObjectionKey
+	}
+}
+
+func noticeKey(announcement string) string {
+	switch announcement {
+	case AnnounceNotice:
+		return "recording.notice"
+	case AnnounceNoticeKey:
+		return "recording.notice_key"
+	}
+	return ""
+}
+
+func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
+	p := r.pending
+	r.pending = nil
+	if p == nil {
+		return
+	}
+	if !r.svc.MayRecord() {
+		r.failed = true
+		r.svc.storageFullHit()
+		return
+	}
+	now := l.Now()
+	sp := &roomSpan{id: newID(), start: now, askedAt: now, reason: p.reason, by: p.by, level: p.level, segments: map[string]int{}}
+	sp.track = NamePrefix + sp.id + "-m"
+	if err := l.Record(sp.track); err != nil {
+		l.Logger().Warn("could not record the conference", "err", err)
+		r.failed = true
+		return
+	}
+	r.span = sp
+	room := l.Room()
+	m := started{ID: sp.id, DepartmentID: room.DepartmentID, Direction: DirectionInternal, Reason: sp.reason, StartedBy: sp.by,
+		AccountID: p.account, At: now, Tracks: []string{sp.track}, From: CallParty{Number: room.Number, Name: room.Name}, RoomID: room.ID}
+	if rule := r.decision.Rule; rule != nil {
+		m.RetentionDays = rule.RetentionDays
+		if sp.reason == ReasonRule {
+			m.RuleID = rule.ID
+		}
+	}
+	r.svc.saveStart(&m)
+	r.svc.enqueue(m)
+	r.noteSegments(l)
+	l.Logger().Info("recording the conference", "recording", sp.id, "reason", sp.reason)
+}
+
+// noteSegments gives everyone in the room a recording segment in their
+// call's journal while the room is recorded.
+func (r *roomRecorder) noteSegments(l *engine.LiveRoom) {
+	if r.span == nil {
+		return
+	}
+	for _, c := range l.Calls() {
+		if _, ok := r.span.segments[c.ID]; !ok {
+			r.span.segments[c.ID] = c.AddSpan(engine.Segment{Kind: "recording", RecordingID: r.span.id})
+		}
+	}
+}
+
+// drop ends the recording, or the start that waits.
+func (r *roomRecorder) drop(l *engine.LiveRoom, result string) {
+	if p := r.pending; p != nil {
+		r.pending = nil
+		if p.playback != "" {
+			l.StopPlayback(p.playback)
+		}
+	}
+	r.endSpan(l, result)
+}
+
+// endSpan asks Asterisk to stop the recording and cuts its file at this
+// moment, as recorder.endSpan does for a call.
+func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
+	sp := r.span
+	if sp == nil {
+		return
+	}
+	r.span = nil
+	now := l.Now()
+	e := ended{ID: sp.id, At: now, Result: result}
+	if !sp.began.IsZero() {
+		e.Tracks = []trackInfo{{Name: sp.track}}
+		e.LimitMS = max(1, now.Sub(sp.began).Milliseconds())
+	}
+	for _, c := range l.Calls() {
+		if i, ok := sp.segments[c.ID]; ok {
+			c.UpdateSpan(i, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
+		}
+	}
+	r.svc.saveEnd(&e)
+	r.svc.enqueue(e)
+	if !sp.done {
+		r.stop(l, sp.track)
+	}
+}
+
+// stop asks Asterisk to stop a recording; it is asked twice at most. When
+// both fail the file is cut all the same, and nothing else is recorded in
+// the room until a stop works.
+func (r *roomRecorder) stop(l *engine.LiveRoom, track string) {
+	r.stopping, r.stuck = track, false
+	r.tries++
+	l.StopRecordingLater(track, func(err error) {
+		if r.stopping != track {
+			return
+		}
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			if r.tries < 2 {
+				r.stop(l, track)
+				return
+			}
+			l.Logger().Error("the recording of a conference could not be stopped; its file ends where the stop was asked for",
+				"recording", track, "err", err)
+			r.stuck = true
+			r.answered(l, false)
+			return
+		}
+		r.stopping, r.tries, r.stuck = "", 0, false
+		r.answered(l, true)
+	})
+}
+
+// answered goes on with what waited for a stop.
+func (r *roomRecorder) answered(l *engine.LiveRoom, ok bool) {
+	r.tries = 0
+	waiting := r.onStopped
+	r.onStopped = nil
+	for _, fn := range waiting {
+		fn(ok)
+	}
+	if ok {
+		r.Changed(l)
+	}
+	l.StateChanged()
+}
+
+// afterStop runs fn once no recording runs in Asterisk any more: at once,
+// or with the answer to the stop. One whose stop failed is asked again.
+func (r *roomRecorder) afterStop(l *engine.LiveRoom, fn func(ok bool)) {
+	if r.stopping == "" {
+		fn(true)
+		return
+	}
+	r.onStopped = append(r.onStopped, fn)
+	if r.stuck {
+		r.stop(l, r.stopping)
+	}
+}
+
+// Entering lets a person into a room that is not recorded at once. In one
+// that is, they hear the announcement first; someone who keeps the room
+// from being recorded comes in once the recording has stopped.
+func (r *roomRecorder) Entering(l *engine.LiveRoom, c *engine.Call, enter func(), refuse func(prompt string)) {
+	x := &roomEntrant{call: c, enter: enter, refuse: refuse}
+	if !r.active() && r.stopping == "" {
+		enter()
+		return
+	}
+	d := r.decide(l, c)
+	if d.Blocked || !r.active() {
+		r.letInUnrecorded(l, x)
+		return
+	}
+	key := noticeKey(d.Announcement)
+	if key == "" && (r.span != nil && r.span.reason == ReasonOnDemand || r.pending != nil && r.pending.reason == ReasonOnDemand) {
+		key = "recording.started"
+	}
+	if key == "" {
+		enter()
+		return
+	}
+	media, err := r.svc.notice(key, d.ObjectionKey)
+	if err == nil && len(media) > 0 {
+		x.playback, err = l.Play(c, media...)
+	}
+	if err != nil || x.playback == "" {
+		if key == "recording.started" {
+			enter()
+			return
+		}
+		l.Logger().Warn("a person joining a recorded conference could not hear the notice; the recording stops", "err", err)
+		r.failed = true
+		r.letInUnrecorded(l, x)
+		return
+	}
+	if key == "recording.notice_key" {
+		x.objection = d.ObjectionKey
+	}
+	r.waiting[c.ID] = x
+}
+
+// letInUnrecorded stops the recording and lets a person in once Asterisk
+// has stopped it. When it does not stop, they do not come in.
+func (r *roomRecorder) letInUnrecorded(l *engine.LiveRoom, x *roomEntrant) {
+	r.waiting[x.call.ID] = x
+	r.drop(l, "parties_changed")
+	r.afterStop(l, func(ok bool) {
+		if r.waiting[x.call.ID] != x {
+			return
+		}
+		delete(r.waiting, x.call.ID)
+		if !ok {
+			x.refuse("recording.not_stopped")
+			return
+		}
+		x.enter()
+	})
+	l.StateChanged()
+}
+
+// Left forgets a person and ends their recording segment.
+func (r *roomRecorder) Left(l *engine.LiveRoom, c *engine.Call) {
+	delete(r.waiting, c.ID)
+	delete(r.objected, c.ID)
+	if sp := r.span; sp != nil {
+		if i, ok := sp.segments[c.ID]; ok {
+			now := l.Now()
+			c.UpdateSpan(i, func(s *engine.Segment) { s.EndedAt, s.Result = now, "left" })
+			delete(sp.segments, c.ID)
+		}
+	}
+}
+
+// Key takes the objection key while the announcement plays: nothing is
+// recorded while the person who pressed it is in the room.
+func (r *roomRecorder) Key(l *engine.LiveRoom, c *engine.Call, digit string) bool {
+	if x := r.waiting[c.ID]; x != nil {
+		if x.playback == "" || x.objection == "" || digit != x.objection {
+			return true
+		}
+		l.StopPlayback(x.playback)
+		x.playback = ""
+		r.object(c)
+		r.letInUnrecorded(l, x)
+		return true
+	}
+	p := r.pending
+	if p == nil || p.playback == "" || p.objection == "" || digit != p.objection {
+		return false
+	}
+	r.object(c)
+	r.drop(l, "objected")
+	if media, err := r.svc.notice("recording.objected", ""); err == nil && len(media) > 0 {
+		_, _ = l.Play(nil, media...)
+	}
+	l.StateChanged()
+	return true
+}
+
+func (r *roomRecorder) object(c *engine.Call) {
+	r.objected[c.ID] = true
+	ext := ""
+	if leg := c.Caller(); leg != nil {
+		ext = leg.Device.ExtensionID
+	}
+	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: ext, EndedAt: c.Now()})
+}
+
+// Event follows the announcements and the recording.
+func (r *roomRecorder) Event(l *engine.LiveRoom, ev asterisk.Event) {
+	switch e := ev.(type) {
+	case asterisk.PlaybackFinished:
+		if p := r.pending; p != nil && p.playback == e.Playback.ID {
+			r.decision = r.decide(l, nil)
+			if !l.Talks() || !r.decision.allowed(p.reason) {
+				r.pending = nil
+				r.Changed(l)
+				return
+			}
+			if announceLevel(r.decision.Announcement) > p.level {
+				p.playback = ""
+				r.announce(l)
+				return
+			}
+			r.startSpan(l)
+			l.StateChanged()
+			return
+		}
+		for id, x := range r.waiting {
+			if x.playback != "" && x.playback == e.Playback.ID {
+				delete(r.waiting, id)
+				x.enter()
+				return
+			}
+		}
+	case asterisk.RecordingStarted:
+		if sp := r.span; sp != nil && sp.track == e.Recording.Name && sp.began.IsZero() {
+			sp.began = e.At.At
+			l.StateChanged()
+		}
+	case asterisk.RecordingFinished:
+		r.trackDone(l, e.Recording.Name)
+	case asterisk.RecordingFailed:
+		l.Logger().Warn("the recording of a conference failed", "recording", e.Recording.Name, "cause", e.Recording.Cause)
+		r.trackDone(l, e.Recording.Name)
+	}
+}
+
+// trackDone follows a recording Asterisk ended, also one it ended itself.
+func (r *roomRecorder) trackDone(l *engine.LiveRoom, name string) {
+	if sp := r.span; sp != nil && sp.track == name {
+		sp.done, r.failed = true, true
+		r.endSpan(l, "failed")
+		l.StateChanged()
+	}
+	if r.stopping == name && r.stuck {
+		r.stopping, r.stuck = "", false
+		r.answered(l, true)
+	}
+}
+
+// Closed ends the recording of a room everyone left.
+func (r *roomRecorder) Closed(l *engine.LiveRoom) { r.drop(l, "call_ended") }
+
+// State says how the room is recorded.
+func (r *roomRecorder) State() engine.ConferenceRecording {
+	s := engine.ConferenceRecording{Recording: r.span != nil, Announcing: r.pending != nil}
+	s.MayStop = (r.active() || r.stuck) && r.decision.OnDemand
+	s.MayStart = !r.active() && r.stopping == "" && r.decision.OnDemand
+	return s
+}
+
+// control runs a moderator's start or stop. done is called once, with the
+// answer to a stop.
+func (r *roomRecorder) control(l *engine.LiveRoom, action, ext string, account int64, done func(error)) {
+	r.decision = r.decide(l, nil)
+	if !r.decision.OnDemand && !(action == ActionStop && r.stuck) {
+		done(ErrNotAllowed)
+		return
+	}
+	switch action {
+	case ActionStart:
+		switch {
+		case r.span != nil:
+			done(ErrAlreadyRunning)
+		case r.pending != nil:
+			done(ErrAnnouncing)
+		case r.stopping != "":
+			done(ErrStopFailed)
+		case !l.Talks():
+			done(ErrRoomQuiet)
+		case !r.svc.MayRecord():
+			r.svc.storageFullHit()
+			done(ErrStorageFull)
+		default:
+			r.stopped, r.failed = false, false
+			r.pending = &roomPending{reason: ReasonOnDemand, by: ext, account: account}
+			r.announce(l)
+			l.StateChanged()
+			done(nil)
+		}
+	case ActionStop:
+		if !r.active() && r.stopping == "" {
+			done(ErrNotRecording)
+			return
+		}
+		r.stopped = true
+		r.drop(l, "stopped")
+		r.afterStop(l, func(ok bool) {
+			key, err := "recording.stopped", error(nil)
+			if !ok {
+				key, err = "recording.not_stopped", ErrStopFailed
+			}
+			if media, merr := r.svc.notice(key, ""); merr == nil && len(media) > 0 && len(l.Calls()) > 0 {
+				_, _ = l.Play(nil, media...)
+			}
+			done(err)
+		})
+		l.StateChanged()
+	default:
+		done(errors.New("recording: unknown action"))
+	}
+}
+
+// Rooms is what the routes need of the engine's conference rooms.
+type Rooms interface {
+	WithConference(ctx context.Context, roomID string, fn func(r *engine.LiveRoom, comp engine.ConferenceCompanion) error) error
+}
+
+// ControlRoom runs a moderator's start or stop of a room's recording. ext
+// is their extension, "" for none. A stop answers once Asterisk stopped it.
+func (s *Service) ControlRoom(ctx context.Context, rooms Rooms, roomID, action, ext string, account int64) error {
+	out := make(chan error, 1)
+	if err := rooms.WithConference(ctx, roomID, func(l *engine.LiveRoom, comp engine.ConferenceCompanion) error {
+		r, ok := comp.(*roomRecorder)
+		if !ok {
+			return ErrNoRecorder
+		}
+		r.control(l, action, ext, account, func(err error) { out <- err })
+		return nil
+	}); err != nil {
+		return err
+	}
+	select {
+	case err := <-out:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// SetRooms sets what hears that the rules changed: the engine's rooms
+// (engine.Engine.ConferencesChanged).
+func (s *Service) SetRooms(changed func()) { s.rooms.Store(&changed) }
+
+func (s *Service) roomsChanged() {
+	if fn := s.rooms.Load(); fn != nil && *fn != nil {
+		(*fn)()
+	}
+}
+
+// roomTakeover is the recorder's state for a fresh server.
+type roomTakeover struct {
+	Span     *roomSpanState `json:"span,omitempty"`
+	Pending  *roomPendState `json:"pending,omitempty"`
+	Objected []string       `json:"objected,omitempty"`
+	Stopped  bool           `json:"stopped,omitempty"`
+	Failed   bool           `json:"failed,omitempty"`
+	Stopping string         `json:"stopping,omitempty"`
+}
+
+type roomPendState struct {
+	Reason  string `json:"reason"`
+	By      string `json:"by,omitempty"`
+	Account int64  `json:"account,omitempty"`
+}
+
+type roomSpanState struct {
+	ID       string         `json:"id"`
+	Start    time.Time      `json:"start"`
+	AskedAt  time.Time      `json:"asked_at"`
+	Began    time.Time      `json:"began,omitzero"`
+	Reason   string         `json:"reason"`
+	By       string         `json:"by,omitempty"`
+	Level    int            `json:"level,omitempty"`
+	Segments map[string]int `json:"segments,omitempty"`
+}
+
+// TakeoverSnapshot is what a fresh server needs to go on with the
+// recording: Asterisk keeps writing the same file across the restart.
+func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
+	s := roomTakeover{Stopped: r.stopped, Failed: r.failed, Stopping: r.stopping}
+	for id := range r.objected {
+		s.Objected = append(s.Objected, id)
+	}
+	slices.Sort(s.Objected)
+	if p := r.pending; p != nil {
+		s.Pending = &roomPendState{Reason: p.reason, By: p.by, Account: p.account}
+	}
+	if sp := r.span; sp != nil {
+		s.Span = &roomSpanState{ID: sp.id, Start: sp.start, AskedAt: sp.askedAt, Began: sp.began, Reason: sp.reason, By: sp.by,
+			Level: sp.level, Segments: sp.segments}
+	}
+	b, err := json.Marshal(s)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// Resume takes the recording over. A notice that was playing plays again.
+func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
+	var s roomTakeover
+	if json.Unmarshal(state, &s) != nil {
+		return
+	}
+	r.stopped, r.failed = s.Stopped, s.Failed
+	for _, id := range s.Objected {
+		r.objected[id] = true
+	}
+	r.decision = r.decide(l, nil)
+	if p := s.Pending; p != nil {
+		r.pending = &roomPending{reason: p.Reason, by: p.By, account: p.Account}
+	}
+	if s.Stopping != "" && strings.HasPrefix(s.Stopping, NamePrefix) {
+		r.stop(l, s.Stopping)
+	}
+	ts := s.Span
+	if ts == nil {
+		return
+	}
+	if !r.svc.spanOfRoom(ts.ID, l.Room().ID) {
+		l.Logger().Warn("the recording in the room's snapshot is not the room's; it is not taken over")
+		return
+	}
+	sp := &roomSpan{id: ts.ID, track: NamePrefix + ts.ID + "-m", start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
+		reason: ts.Reason, by: ts.By, level: ts.Level, segments: map[string]int{}}
+	if sp.began.IsZero() {
+		sp.began = sp.askedAt
+	}
+	l.AdoptRecording(sp.track)
+	for _, c := range l.Calls() {
+		segs := c.Record().Segments
+		if i, ok := ts.Segments[c.ID]; ok && i >= 0 && i < len(segs) && segs[i].Kind == "recording" && segs[i].RecordingID == sp.id {
+			sp.segments[c.ID] = i
+			c.UpdateSpan(i, func(s *engine.Segment) { s.EndedAt, s.Result = time.Time{}, "" })
+		}
+	}
+	r.span = sp
+	r.svc.enqueue(adopted{started: started{ID: sp.id, At: sp.start, RoomID: l.Room().ID, saved: true, Tracks: []string{sp.track}}})
+	r.noteSegments(l)
+	l.Logger().Info("took over the running recording of the conference", "recording", sp.id)
+}
+
+// spanOfRoom checks a span from a snapshot: its id is one of the server's
+// own and its row is the room's.
+func (s *Service) spanOfRoom(id, room string) bool {
+	if len(id) != 16 || strings.Trim(id, "0123456789abcdef") != "" {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
+	defer cancel()
+	row, err := Get(ctx, s.o.Store, id)
+	return err == nil && row.ConferenceRoomID == room
+}

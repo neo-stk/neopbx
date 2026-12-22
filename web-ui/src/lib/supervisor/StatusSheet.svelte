@@ -34,11 +34,7 @@
 	$effect(() => untrack(() => void load()));
 </script>
 
-<Sheet
-	open
-	title={status ? `${status.number} ${status.name}` : t('forwarding.set_status')}
-	{onclose}
->
+<Sheet open title={status ? `${status.number} ${status.name}` : t('forwarding.set_status')} {onclose}>
 	{#if status}
 		<StatusSection {status} codes={noCodes} writable onchanged={(s) => (status = s)} />
 	{:else if failed}

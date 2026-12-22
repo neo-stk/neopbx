@@ -25,6 +25,10 @@ type callFeatures struct {
 	desks   *hotdesk.Store
 	speak   engine.Speaker
 	bus     *events.Bus
+	// calls is the call engine once it runs, for the scheduled conferences.
+	calls func() conferences.Caller
+	// recorder makes the recorder of a conference room.
+	recorder func() engine.ConferenceCompanion
 }
 
 // newCallFeatures makes the features of a calling store. The PINs of rooms
@@ -43,6 +47,15 @@ func newCallFeatures(cfg *config.Config, calls *calling.Store, secret string, bu
 	f.speak = speaker(lib, cfg.DefaultLanguage)
 	// Shared phones log out at their logout time.
 	registry.Add("hot desk logout", f.desks.RunAutoLogout)
+	// Scheduled rooms call their people when they open.
+	registry.Add("conference calls", func(ctx context.Context) {
+		f.rooms.RunCallOuts(ctx, func() conferences.Caller {
+			if f.calls == nil {
+				return nil
+			}
+			return f.calls()
+		})
+	})
 	return f, nil
 }
 
@@ -127,4 +140,5 @@ func (f *callFeatures) tune(c *engine.Config) {
 	f.desks.Register(c.Destinations, f.speak)
 	c.Parking = f.parking.Engine(f.bus, f.speak)
 	c.Conferences = f.rooms.Engine(f.bus, f.speak)
+	c.Conferences.Companion = f.recorder
 }

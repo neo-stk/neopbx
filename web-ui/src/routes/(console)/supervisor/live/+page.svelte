@@ -1858,12 +1858,7 @@
 	{/if}
 
 	{#if peopleOpen}
-		<PeopleSheet
-			{settable}
-			{compact}
-			onset={(id) => (statusFor = id)}
-			onclose={() => (peopleOpen = false)}
-		/>
+		<PeopleSheet {settable} {compact} onset={(id) => (statusFor = id)} onclose={() => (peopleOpen = false)} />
 	{/if}
 
 	{#if statusFor}

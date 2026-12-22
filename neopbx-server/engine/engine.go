@@ -312,6 +312,9 @@ type mediaRef struct {
 	// comp is the companion that started it; its events go there instead
 	// of to the application.
 	comp Companion
+	// room is the conference room whose companion started it instead of a
+	// call.
+	room *confRoom
 }
 
 // ErrStopped is returned by Sync and Calls when the engine does not run.
@@ -806,6 +809,12 @@ func (e *Engine) mediaEvent(key string, final bool, ev asterisk.Event) {
 	}
 	if final {
 		delete(e.media, key)
+	}
+	if ref.room != nil {
+		if ref.room.companion != nil {
+			ref.room.companion.Event(e.liveRoom(ref.room), ev)
+		}
+		return
 	}
 	c := ref.call
 	if ref.comp != nil {

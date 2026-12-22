@@ -80,16 +80,16 @@ func (r RuleRow) Rule() Rule {
 }
 
 const ruleColumns = `id, department_id, name, position, enabled, applies_to, extension_id, trunk_id, queue_id, direction,
-	mode, announcement, objection_key, allow_control, protect, retention_days, created_at, updated_at`
+	mode, announcement, objection_key, allow_control, protect, retention_days, created_at, updated_at, conference_room_id`
 
 func scanRule(sc interface{ Scan(...any) error }) (RuleRow, error) {
 	var r RuleRow
 	var id int64
-	var dept, ext, trunk sql.NullInt64
+	var dept, ext, trunk, room sql.NullInt64
 	var queue string
 	var enabled, allow, protect int
 	if err := sc.Scan(&id, &dept, &r.Name, &r.Position, &enabled, &r.AppliesTo, &ext, &trunk, &queue, &r.Direction,
-		&r.Mode, &r.Announcement, &r.ObjectionKey, &allow, &protect, &r.RetentionDays, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		&r.Mode, &r.Announcement, &r.ObjectionKey, &allow, &protect, &r.RetentionDays, &r.CreatedAt, &r.UpdatedAt, &room); err != nil {
 		return r, err
 	}
 	r.ID = idText(id)
@@ -107,6 +107,10 @@ func scanRule(sc interface{ Scan(...any) error }) (RuleRow, error) {
 		}
 	case AppliesQueue:
 		r.TargetID = queue
+	case AppliesConferenceRoom:
+		if room.Valid {
+			r.TargetID = idText(room.Int64)
+		}
 	}
 	r.Enabled, r.AllowControl, r.Protect = enabled == 1, allow == 1, protect == 1
 	return r, nil
@@ -140,7 +144,7 @@ func ListRules(ctx context.Context, q store.Querier, rq RuleQuery) ([]RuleRow, i
 		rq.Limit = 1000
 	}
 	rows, err := q.Query(ctx, `SELECT `+ruleColumns+` FROM recording_rules WHERE `+cond+`
-		ORDER BY CASE applies_to WHEN 'extension' THEN 1 WHEN 'queue' THEN 2 WHEN 'trunk' THEN 3 WHEN 'department' THEN 4 ELSE 5 END,
+		ORDER BY CASE applies_to WHEN 'extension' THEN 1 WHEN 'queue' THEN 2 WHEN 'trunk' THEN 3 WHEN 'department' THEN 4 WHEN 'conference_room' THEN 6 ELSE 5 END,
 		position, id LIMIT ? OFFSET ?`, append(args, rq.Limit, rq.Offset)...)
 	if err != nil {
 		return nil, 0, err
@@ -286,6 +290,26 @@ func CheckRule(ctx context.Context, q store.Querier, r *RuleRow) error {
 			return err
 		}
 		r.DepartmentID, r.TargetID = idText(dept), idText(n)
+	case AppliesConferenceRoom:
+		// A room's rule belongs to the room's department, as a queue's
+		n, ok := parseID(r.TargetID)
+		if !ok {
+			return ErrRuleTarget
+		}
+		var dept int64
+		err := q.QueryRow(ctx, `SELECT department_id FROM conference_rooms WHERE id = ?`, n).Scan(&dept)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrRuleTarget
+		}
+		if err != nil {
+			return err
+		}
+		r.DepartmentID, r.TargetID = idText(dept), idText(n)
+		// People reach a room from inside and outside, so its rule has no
+		// direction
+		if r.Direction != DirectionAll {
+			return &RuleField{"direction"}
+		}
 	case AppliesDepartment:
 		n, ok := parseID(r.DepartmentID)
 		if !ok {
@@ -309,7 +333,7 @@ func firstErr(err, otherwise error) error {
 }
 
 func ruleArgs(r RuleRow) []any {
-	var ext, trunk any
+	var ext, trunk, room any
 	queue := ""
 	switch r.AppliesTo {
 	case AppliesExtension:
@@ -318,16 +342,18 @@ func ruleArgs(r RuleRow) []any {
 		trunk = nullID(r.TargetID)
 	case AppliesQueue:
 		queue = r.TargetID
+	case AppliesConferenceRoom:
+		room = nullID(r.TargetID)
 	}
 	return []any{nullID(r.DepartmentID), r.Name, r.Position, boolInt(r.Enabled), r.AppliesTo, ext, trunk, queue,
-		r.Direction, r.Mode, r.Announcement, r.ObjectionKey, boolInt(r.AllowControl), boolInt(r.Protect), r.RetentionDays}
+		r.Direction, r.Mode, r.Announcement, r.ObjectionKey, boolInt(r.AllowControl), boolInt(r.Protect), r.RetentionDays, room}
 }
 
 // CreateRule saves a checked rule and returns it with its id.
 func CreateRule(ctx context.Context, q store.Querier, r RuleRow, now time.Time) (RuleRow, error) {
 	id, err := q.Insert(ctx, `INSERT INTO recording_rules (department_id, name, position, enabled, applies_to, extension_id,
 		trunk_id, queue_id, direction, mode, announcement, objection_key, allow_control, protect, retention_days,
-		created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		conference_room_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		append(ruleArgs(r), store.TimeValue(now), store.TimeValue(now))...)
 	if err != nil {
 		return r, err
@@ -343,7 +369,7 @@ func UpdateRule(ctx context.Context, q store.Querier, r RuleRow, now time.Time) 
 	}
 	res, err := q.Exec(ctx, `UPDATE recording_rules SET department_id = ?, name = ?, position = ?, enabled = ?, applies_to = ?,
 		extension_id = ?, trunk_id = ?, queue_id = ?, direction = ?, mode = ?, announcement = ?, objection_key = ?,
-		allow_control = ?, protect = ?, retention_days = ?, updated_at = ? WHERE id = ?`,
+		allow_control = ?, protect = ?, retention_days = ?, conference_room_id = ?, updated_at = ? WHERE id = ?`,
 		append(ruleArgs(r), store.TimeValue(now), n)...)
 	if err != nil {
 		return r, err
@@ -439,6 +465,9 @@ type Row struct {
 	KeepUntil            *httpx.Time `json:"keep_until"`
 	TranscriptState      string      `json:"transcript_state"`
 	ExtensionIDs         []string    `json:"extension_ids"`
+	// ConferenceRoomID is the conference room a recording of a room holds,
+	// "" for a recording of a call and for a room that was deleted.
+	ConferenceRoomID string `json:"conference_room_id"`
 
 	// Not answered: where the file is and what Asterisk made it of.
 	File            string   `json:"-"`
@@ -456,18 +485,18 @@ const rowColumns = `r.id, r.call_id, r.department_id, r.direction, r.emergency, 
 	r.to_number, r.to_name, r.to_extension_id, r.trunk_id, r.reason, r.rule_id, r.started_by_extension_id, r.started_at,
 	r.ended_at, r.duration_ms, r.paused_ms, r.pauses, r.state, r.error, r.channels, r.stereo, r.encrypted, r.size_bytes,
 	r.sha256, r.location, r.archived_at, r.keep_until, r.transcript_state, r.file, r.tracks, r.archive_target_id, r.archive_name,
-	r.consent_numbers`
+	r.consent_numbers, r.conference_room_id`
 
 func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	var r Row
-	var dept, rule, target sql.NullInt64
+	var dept, rule, target, room sql.NullInt64
 	var emergency, stereo, encrypted int
 	var ended, archived, keep httpx.Time
 	var pauses, tracks, consent string
 	if err := sc.Scan(&r.ID, &r.CallID, &dept, &r.Direction, &emergency, &r.From.Number, &r.From.Name, &r.From.ExtensionID,
 		&r.To.Number, &r.To.Name, &r.To.ExtensionID, &r.TrunkID, &r.Reason, &rule, &r.StartedByExtensionID, &r.StartedAt,
 		&ended, &r.DurationMS, &r.PausedMS, &pauses, &r.State, &r.Error, &r.Channels, &stereo, &encrypted, &r.SizeBytes,
-		&r.SHA256, &r.Location, &archived, &keep, &r.TranscriptState, &r.File, &tracks, &target, &r.ArchiveName, &consent); err != nil {
+		&r.SHA256, &r.Location, &archived, &keep, &r.TranscriptState, &r.File, &tracks, &target, &r.ArchiveName, &consent, &room); err != nil {
 		return r, err
 	}
 	_ = json.Unmarshal([]byte(consent), &r.ConsentNumbers)
@@ -476,6 +505,9 @@ func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	}
 	if rule.Valid {
 		r.RuleID = idText(rule.Int64)
+	}
+	if room.Valid {
+		r.ConferenceRoomID = idText(room.Int64)
 	}
 	if target.Valid {
 		r.ArchiveTargetID = idText(target.Int64)
@@ -667,12 +699,13 @@ func insert(ctx context.Context, q store.Querier, m started, now time.Time) erro
 	}
 	if _, err := q.Exec(ctx, `INSERT INTO recordings (id, call_id, department_id, direction, emergency, from_number, from_name,
 		from_extension_id, to_number, to_name, to_extension_id, trunk_id, reason, rule_id, started_by_extension_id,
-		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers)
+		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers, conference_room_id)
 		VALUES (?, ?, (SELECT id FROM departments WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?,
+		(SELECT id FROM conference_rooms WHERE id = ?))`,
 		m.ID, m.CallID, nullID(m.DepartmentID), m.Direction, boolInt(m.Emergency), m.From.Number, m.From.Name, m.From.ExtensionID,
 		m.To.Number, m.To.Name, m.To.ExtensionID, m.TrunkID, m.Reason, rule, m.StartedBy, account, store.TimeValue(m.At),
-		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent)); err != nil {
+		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent), nullID(m.RoomID)); err != nil {
 		return fmt.Errorf("recording %s: %w", m.ID, err)
 	}
 	for _, ext := range m.Extensions {
