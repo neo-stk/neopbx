@@ -122,6 +122,11 @@ type Filter struct {
 	// by the viewer) or closed (external ones that were dealt with).
 	Show   string
 	Search string
+	// Set are conversations List counts apart, and leaves out (SetHidden)
+	// or lists alone (SetOnly): the missed chats of blocked website
+	// visitors (#1069).
+	Set                []int64
+	SetHidden, SetOnly bool
 }
 
 // The values of Filter.Show.
@@ -152,9 +157,16 @@ func (s *Service) ensureDepartments(ctx context.Context, v Viewer) error {
 
 // List lists the conversations the viewer may read, the newest first.
 func (s *Service) List(ctx context.Context, v Viewer, f Filter, limit, offset int) ([]Conversation, int, error) {
+	items, total, _, err := s.ListSet(ctx, v, f, limit, offset)
+	return items, total, err
+}
+
+// ListSet is List that also answers how many conversations of f.Set fit
+// the rest of the filter, listed or not.
+func (s *Service) ListSet(ctx context.Context, v Viewer, f Filter, limit, offset int) (items []Conversation, total, inSet int, err error) {
 	s.listed(v.AccountID)
 	if err := s.ensureDepartments(ctx, v); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	v = s.withBusy(ctx, v)
 	cond, args := visibleSQL(v)
@@ -183,41 +195,54 @@ func (s *Service) List(ctx context.Context, v Viewer, f Filter, limit, offset in
 				OR LOWER(a2.first_name || ' ' || a2.last_name) LIKE ? ESCAPE '\')))`
 		args = append(args, like, like, like, like, v.AccountID, like, like)
 	}
-	var total int
+	if f.Show == "closed" && len(f.Set) > 0 {
+		among := store.AmongSQL("c.id", f.Set)
+		if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM chat_conversations c WHERE `+cond+` AND `+among, args...).Scan(&inSet); err != nil {
+			return nil, 0, 0, err
+		}
+		switch {
+		case f.SetOnly:
+			cond += ` AND ` + among
+		case f.SetHidden:
+			cond += ` AND NOT (` + among + `)`
+		}
+	} else if f.SetOnly {
+		return []Conversation{}, 0, 0, nil
+	}
 	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM chat_conversations c WHERE `+cond, args...).Scan(&total); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	rows, err := s.o.DB.Query(ctx, `SELECT `+conversationColumns+` FROM chat_conversations c WHERE `+cond+`
 		ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	var list []conversationRow
 	for rows.Next() {
 		c, err := scanConversationRow(rows)
 		if err != nil {
 			rows.Close()
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
 		list = append(list, c)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	out := make([]Conversation, 0, len(list))
 	for _, c := range list {
 		a, err := accessOf(ctx, s.o.DB, v, c)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
 		cv, err := s.view(ctx, s.o.DB, v, c, a)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
 		out = append(out, cv)
 	}
-	return out, total, nil
+	return out, total, inSet, nil
 }
 
 // Get reads one conversation as the viewer sees it. Being busy keeps a

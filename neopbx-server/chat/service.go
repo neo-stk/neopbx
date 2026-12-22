@@ -120,6 +120,9 @@ func (s *Service) SetNotifier(n Notifier) { s.o.Notifier = n }
 
 func (s *Service) now() time.Time { return s.o.Now().UTC() }
 
+// Now is the service's clock.
+func (s *Service) Now() time.Time { return s.now() }
+
 // event is a live message to send once the transaction is committed.
 type event struct {
 	typ  string

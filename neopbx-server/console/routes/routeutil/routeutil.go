@@ -258,3 +258,16 @@ func hasIfMatch(r *http.Request) bool {
 	h := strings.TrimSpace(r.Header.Get("If-Match"))
 	return h != "" && h != "*"
 }
+
+// BlockedPage is a page of a list that counts the missed chats of blocked
+// addresses apart (widget.BlockedMissed), so the console shows them as one
+// row.
+type BlockedPage[T any] struct {
+	Items  []T `json:"items"`
+	Total  int `json:"total"`
+	Limit  int `json:"limit"`
+	Offset int `json:"offset"`
+	// BlockedMissed is how many of them fit the list's other filters,
+	// whether the list holds them or not
+	BlockedMissed int `json:"blocked_missed"`
+}

@@ -123,7 +123,13 @@ export const Visitor = v.object({
 	active: v.boolean()
 });
 export type Visitor = v.InferOutput<typeof Visitor>;
-export const VisitorPage = pageOf(Visitor);
+/** What a list does with the missed chats of addresses blocked now: leaves them out, or lists only them */
+export type BlockedMissed = 'hidden' | 'only';
+export const VisitorPage = v.object({
+	...pageOf(Visitor).entries,
+	/** How many of them fit the other filters, in the list or not (#1069) */
+	blocked_missed: v.number()
+});
 
 export const Block = v.object({
 	id: v.string(),
@@ -171,12 +177,13 @@ export function getEmbed(id: string, signal?: AbortSignal): Promise<Embed> {
 }
 
 export function listVisitors(
-	query: { widget_id?: string; active?: boolean; limit: number; offset: number },
+	query: { widget_id?: string; active?: boolean; blocked?: BlockedMissed; limit: number; offset: number },
 	signal?: AbortSignal
 ): Promise<v.InferOutput<typeof VisitorPage>> {
 	const q: Record<string, string | number> = { limit: query.limit, offset: query.offset };
 	if (query.widget_id) q.widget_id = query.widget_id;
 	if (query.active) q.active = 'true';
+	if (query.blocked) q.blocked = query.blocked;
 	return api(wrapped(VisitorPage), '/api/live-chat/visitors', { query: q, signal });
 }
 

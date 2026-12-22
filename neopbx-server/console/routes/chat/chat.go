@@ -38,6 +38,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/exportfile"
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
+	"github.com/neodeskapp/neopbx/neopbx-server/widget"
 )
 
 // The chat's files are files next to their rows, so every backup holds
@@ -236,12 +237,26 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	items, total, err := h.s.List(r.Context(), v, chat.Filter{Show: show, Search: q.Get("search")}, limit, offset)
+	blocked, ok := widget.ParseBlocked(q.Get("blocked"))
+	if !ok {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		return
+	}
+	f := chat.Filter{Show: show, Search: q.Get("search"), SetHidden: blocked == widget.BlockedHidden, SetOnly: blocked == widget.BlockedOnly}
+	if show == "closed" {
+		missed, err := widget.ReadBlockedMissed(r.Context(), h.d.Store, h.s.Now())
+		if err != nil {
+			fail(w, r, "list", err)
+			return
+		}
+		f.Set = missed.Conversations
+	}
+	items, total, missed, err := h.s.ListSet(r.Context(), v, f, limit, offset)
 	if err != nil {
 		fail(w, r, "list", err)
 		return
 	}
-	kit.OK(w, r, kit.Page[chat.Conversation]{Items: items, Total: total, Limit: limit, Offset: offset})
+	kit.OK(w, r, routeutil.BlockedPage[chat.Conversation]{Items: items, Total: total, Limit: limit, Offset: offset, BlockedMissed: missed})
 }
 
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {

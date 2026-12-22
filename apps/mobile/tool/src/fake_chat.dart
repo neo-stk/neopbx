@@ -474,7 +474,7 @@ class FakeChatHandler {
       final offset = int.tryParse(r.uri.queryParameters['offset'] ?? '') ?? 0;
       send(r, 200, {
         'success': true,
-        'data': {'items': items, 'total': items.length, 'limit': limit, 'offset': offset},
+        'data': {'items': items, 'total': items.length, 'limit': limit, 'offset': offset, 'blocked_missed': 0},
       });
       return true;
     }

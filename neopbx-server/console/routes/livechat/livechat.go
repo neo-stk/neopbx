@@ -619,7 +619,17 @@ func (h *handlers) visitors(w http.ResponseWriter, r *http.Request) {
 		}
 		f.WidgetID = id
 	}
-	list, total, err := widget.ListSessions(r.Context(), h.d.Store, authn.Grants(r).Scope("chat.view"), f, time.Now(), limit, offset)
+	if f.Blocked, ok = widget.ParseBlocked(r.URL.Query().Get("blocked")); !ok {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
+		return
+	}
+	missedOf, err := widget.ReadBlockedMissed(r.Context(), h.d.Store, h.s.Now())
+	if err != nil {
+		routeutil.Internal(w, r, "list visitors", err)
+		return
+	}
+	f.BlockedMissed = missedOf.Sessions
+	list, total, missed, err := widget.ListSessions(r.Context(), h.d.Store, authn.Grants(r).Scope("chat.view"), f, time.Now(), limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "list visitors", err)
 		return
@@ -633,7 +643,7 @@ func (h *handlers) visitors(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, v)
 	}
-	kit.OK(w, r, kit.Page[Visitor]{Items: items, Total: total, Limit: limit, Offset: offset})
+	kit.OK(w, r, routeutil.BlockedPage[Visitor]{Items: items, Total: total, Limit: limit, Offset: offset, BlockedMissed: missed})
 }
 
 func (h *handlers) endVisitor(w http.ResponseWriter, r *http.Request) {

@@ -41,10 +41,12 @@
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
+	import ListRow from '#lib/ui/ListRow.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Pagination from '#lib/ui/Pagination.svelte';
+	import RowList from '#lib/ui/RowList.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import Table from '#lib/ui/Table.svelte';
@@ -74,7 +76,10 @@
 	const pageNo = $derived(Math.max(1, Number(page.url.searchParams.get('page')) || 1));
 	const activeOnly = $derived(page.url.searchParams.get('active') === 'true');
 
-	function show(next: { tab?: string; page?: number; active?: boolean }) {
+	/** Only the missed chats of blocked addresses, which the list leaves out otherwise (#1069) */
+	const blockedOnly = $derived(page.url.searchParams.get('blocked') === 'only');
+
+	function show(next: { tab?: string; page?: number; active?: boolean; blocked?: boolean }) {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built once for the next address, never kept
 		const params = new URLSearchParams();
 		const tb = next.tab ?? tab;
@@ -82,6 +87,8 @@
 		const p = next.page ?? 1;
 		if (p > 1) params.set('page', String(p));
 		if (tb === 'visitors' && (next.active ?? activeOnly)) params.set('active', 'true');
+		if (tb === 'visitors' && (next.blocked ?? (blockedOnly && next.active === undefined)))
+			params.set('blocked', 'only');
 		const qs = params.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(link(qs ? `/admin/messaging/live-chat?${qs}` : '/admin/messaging/live-chat'), {
@@ -117,6 +124,7 @@
 	/* Visitors */
 	let visitors = $state.raw<Visitor[]>([]);
 	let visitorTotal = $state(0);
+	let blockedMissed = $state(0);
 	let visitorsLoading = $state(true);
 	let visitorsError = $state<string | null>(null);
 	let visitorGen = 0;
@@ -127,12 +135,14 @@
 		try {
 			const r = await listVisitors({
 				active: activeOnly,
+				blocked: blockedOnly ? 'only' : 'hidden',
 				limit: PAGE_SIZE,
 				offset: (pageNo - 1) * PAGE_SIZE
 			});
 			if (gen !== visitorGen) return;
 			visitors = r.items;
 			visitorTotal = r.total;
+			blockedMissed = r.blocked_missed;
 			visitorsError = null;
 		} catch (err) {
 			if (gen !== visitorGen) return;
@@ -172,6 +182,7 @@
 		if (!allowed) return;
 		void pageNo;
 		void activeOnly;
+		void blockedOnly;
 		const which = tab;
 		untrack(() => {
 			if (which === 'widgets') void loadWidgets();
@@ -493,6 +504,18 @@
 					checked={activeOnly}
 					onchange={(e) => show({ active: e.currentTarget.checked })}
 				/>
+				{#if blockedOnly}
+					<Button size="sm" onclick={() => show({ blocked: false })}>{t('live_chat.blocked_missed_back')}</Button>
+				{:else if blockedMissed > 0}
+					<RowList label={t('live_chat.blocked_missed')}>
+						<ListRow
+							title={t('live_chat.blocked_missed')}
+							count={blockedMissed}
+							chevron
+							onclick={() => show({ blocked: true })}
+						/>
+					</RowList>
+				{/if}
 				{#if !visitorsLoading && !visitorsError && visitorTotal > PAGE_SIZE}
 					<div aria-live="polite">
 						<CountLine
