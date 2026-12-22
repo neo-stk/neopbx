@@ -168,6 +168,8 @@ type snomData struct {
 	Keys                                    []snomKey
 	Syslog, UpdatePolicy, FirmwareURL       string
 	RefreshSeconds                          int
+	// QuickTransfer is quick_transfer, "" to leave it out
+	QuickTransfer string
 	// PA1Dial is what the PA1+'s small button dials (pa1_nr_to_dial)
 	PA1Dial string
 }
@@ -305,6 +307,9 @@ func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any
 		if sl.Transport != TransportUDP {
 			warn("Snom phones send syslog over UDP only")
 		}
+	}
+	if writesKeyTransfer(m) {
+		d.QuickTransfer = p.KeyTransfer
 	}
 	d.UpdatePolicy = "settings_only"
 	if p.Firmware != nil {

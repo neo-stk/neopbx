@@ -55,6 +55,15 @@ type Settings struct {
 	// PnPInterface ("" for the system's choice).
 	PnP          bool
 	PnPInterface string
+	// KeyTransfer is what a BLF or speed dial key does during a call on
+	// every phone without its own choice; "" leaves it to the phones.
+	KeyTransfer string
+	// SyslogOutside lets phones send their log to a server outside the
+	// server's networks.
+	SyslogOutside bool
+	// LocalNetworks are the networks the network settings name as local
+	// (CIDR). They are not saved here.
+	LocalNetworks []string
 }
 
 // The first-contact rules.
@@ -113,6 +122,8 @@ func (s Settings) Check() error {
 		return invalid("window_seconds", "is not between 300 and 2592000")
 	case s.ResyncMinutes < 0 || s.ResyncMinutes > 43200:
 		return invalid("resync_minutes", "is not between 0 and 43200")
+	case !validKeyTransfer(s.KeyTransfer):
+		return invalid("key_transfer", "is not blind or attended")
 	}
 	if !pnpInterfacePattern.MatchString(s.PnPInterface) {
 		return invalid("pnp_interface", "is not a network interface name")
@@ -436,6 +447,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		Keys:          ph.Keys,
 		Network:       Network{VLANID: ps.VLANID, VLANPriority: ps.VLANPriority, LLDP: true},
 		ResyncMinutes: set.ResyncMinutes,
+		KeyTransfer:   firstString(ps.KeyTransfer, set.KeyTransfer),
 	}
 	if p.Lines[0].DisplayName == "" {
 		p.Lines[0].DisplayName = dev.Extension
@@ -480,6 +492,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 	for _, g := range ps.Paging {
 		p.Paging = append(p.Paging, PagingGroup{Address: g.Address, Label: g.Label})
 	}
+	set.leaveOutTargets(&p, ps)
 	if set.Base() != "" {
 		if p.ProvisioningURL, err = s.PhoneURL(set, ph); err != nil {
 			return Profile{}, err
@@ -623,7 +636,7 @@ func (s *Service) CheckPhone(ph Phone) error {
 		Server: Server{Host: "pbx.invalid", Port: 5061, Transport: TransportTLS, SRTP: SRTPOff, TLSMinVersion: "1.2", RegisterSeconds: 600},
 		Codecs: DefaultCodecs, TimeZone: ps.TimeZone, NTPServers: ps.NTPServers,
 		Language: ps.Language, Country: ps.Country, Keys: ph.Keys,
-		Network: Network{VLANID: ps.VLANID, VLANPriority: ps.VLANPriority},
+		Network: Network{VLANID: ps.VLANID, VLANPriority: ps.VLANPriority}, KeyTransfer: ps.KeyTransfer,
 	}
 	if pb := ps.Phonebook; pb != nil {
 		p.Phonebook = &Phonebook{Name: pb.Name, URL: pb.URL, RefreshSeconds: pb.RefreshSeconds}

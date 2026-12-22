@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -51,13 +52,22 @@ type PnP struct {
 	URL func(ctx context.Context) string
 	Now func() time.Time
 
-	mu    sync.Mutex
-	seen  map[string]PnPPhone
-	limit int
+	mu   sync.Mutex
+	seen map[string]PnPPhone
 }
 
-// pnpMax is how many phones the list keeps; the oldest goes first.
-const pnpMax = 1000
+// What the list keeps: anyone on the network can send an announcement and
+// make up its MAC address, so it holds pnpMax phones, pnpPerAddress of one
+// sender, and forgets a phone after pnpKeep. When it is full, the sender
+// with the most entries loses its oldest, so a flood pushes out itself and
+// not the phones of others.
+const (
+	pnpMax        = 500
+	pnpPerAddress = 16
+	pnpKeep       = 24 * time.Hour
+	// pnpText is how much of a vendor, model or version is kept
+	pnpText = 64
+)
 
 func (p *PnP) now() time.Time {
 	if p.Now != nil {
@@ -70,6 +80,7 @@ func (p *PnP) now() time.Time {
 func (p *PnP) Seen() []PnPPhone {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.expire()
 	out := make([]PnPPhone, 0, len(p.seen))
 	for _, ph := range p.seen {
 		out = append(out, ph)
@@ -89,16 +100,92 @@ func (p *PnP) remember(ph PnPPhone) {
 	if p.seen == nil {
 		p.seen = map[string]PnPPhone{}
 	}
+	p.expire()
+	ph.Vendor, ph.Model, ph.Firmware = pnpClean(ph.Vendor), pnpClean(ph.Model), pnpClean(ph.Firmware)
 	p.seen[ph.MAC] = ph
-	if len(p.seen) > pnpMax {
-		oldest := ""
-		for mac, x := range p.seen {
-			if oldest == "" || x.At.Before(p.seen[oldest].At) {
-				oldest = mac
+	from := map[string]int{}
+	for _, x := range p.seen {
+		from[x.Address]++
+	}
+	loses := ""
+	if from[ph.Address] > pnpPerAddress {
+		loses = ph.Address
+	} else if len(p.seen) > pnpMax {
+		loses = ph.Address
+		for address, n := range from {
+			if n > from[loses] || n == from[loses] && loses != ph.Address && address < loses {
+				loses = address
 			}
 		}
-		delete(p.seen, oldest)
 	}
+	if loses == "" {
+		return
+	}
+	oldest := ""
+	for mac, x := range p.seen {
+		if x.Address == loses && (oldest == "" || x.At.Before(p.seen[oldest].At)) {
+			oldest = mac
+		}
+	}
+	delete(p.seen, oldest)
+}
+
+// expire forgets the phones that last asked longer than pnpKeep ago.
+func (p *PnP) expire() {
+	before := p.now().Add(-pnpKeep)
+	for mac, x := range p.seen {
+		if x.At.Before(before) {
+			delete(p.seen, mac)
+		}
+	}
+}
+
+// pnpClean makes what a phone says about itself safe to show: printable
+// characters, at most pnpText of them.
+func pnpClean(s string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range strings.ToValidUTF8(s, "") {
+		if !unicode.IsPrint(r) {
+			continue
+		}
+		if n++; n > pnpText {
+			break
+		}
+		b.WriteRune(r)
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// DiscoveredModel is the catalog model a phone found by SIP PnP says it
+// is, nil when the catalog has none. It only fills in a form: an admin
+// confirms it.
+func (c *Catalog) DiscoveredModel(vendor, model string) *Model {
+	plain := func(s string) string {
+		return strings.ToUpper(strings.NewReplacer(" ", "", "-", "", "_", "").Replace(s))
+	}
+	want := plain(model)
+	if want == "" {
+		return nil
+	}
+	for _, v := range c.vendors {
+		if plain(vendor) != plain(v.Name) && plain(vendor) != plain(v.ID) {
+			continue
+		}
+		var found *Model
+		for _, m := range v.Models {
+			for _, name := range []string{m.Name, m.UserAgentModel} {
+				// Yealink writes SIP-T54W, Snom snomD385
+				if w := plain(name); want == w || want == "SIP"+w || want == plain(v.ID)+w {
+					if want == plain(m.Name) || found == nil {
+						found = m
+					}
+				}
+			}
+		}
+		return found
+	}
+	return nil
 }
 
 // sipMessage is a parsed SIP request: the request line and the headers by
