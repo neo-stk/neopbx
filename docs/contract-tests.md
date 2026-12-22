@@ -24,6 +24,13 @@ it (`matrix/_session/sign-in.json`).
 bodies, the answers of a success, the errors of each route. Each role's turn runs the group's
 cases in order, and a case can capture values for the cases after it.
 
+**The console's websocket** (`TestSockets`). `/ws/console-events` is no route of openapi.json. Every
+role opens it after the cases, on their server: signed out is 401, a page of another origin 403, and
+a change of the person's own status arrives as `extension.status` ([live-events.md](live-events.md)).
+
+**The rate limits** (`TestLimits`). The test stack raises the limits, so this layer has a server with
+low ones: the 429 of a person and of an address, held against openapi.json, with `Retry-After`.
+
 **The coverage check** (`TestEveryRouteIsCovered`). Every route of openapi.json has a matrix line
 or a reason on the matrix's skip list, and at least one case or a reason in `caseExclusions`
 (both lists are in `exclusions.go`). It needs no server.
@@ -50,8 +57,8 @@ Without a server, the go job runs the unit tests of the package, among them:
 ## Running it
 
 The suite runs against fresh servers of the test stack ([test-stack.md](test-stack.md)), one for
-the matrix and one for the cases: the matrix writes to everything it reaches, and the cases expect
-a server as the seed left it. `.github/test-stack/contract.sh` starts them, runs the suite and stops
+the matrix, one for the cases and one for the rate limits: the matrix writes to everything it
+reaches, and the cases expect a server as the seed left it. `.github/test-stack/contract.sh` starts them, runs the suite and stops
 them, the same way as CI:
 
 ```sh
