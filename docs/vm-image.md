@@ -392,7 +392,7 @@ written it, which on later starts is at once.
 docker buildx build -f docker/Dockerfile --target binary --output type=local,dest=dist .
 mv dist/neopbx-server dist/neopbx-server-$(cat VERSION)-linux-amd64
 (cd dist && sha256sum neopbx-server-*-linux-amd64 > neopbx-server-$(cat ../VERSION)-linux-amd64.sha256)
-docker buildx build docker/asterisk --target tarball --output type=local,dest=dist
+docker buildx build docker/asterisk --target tarball --build-arg RECIPE_REF="$(docker/asterisk/ref.sh)" --output type=local,dest=dist
 appliance/build.sh --from dist --out out --formats qcow2,ova,vhdx,raw
 ```
 
