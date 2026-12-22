@@ -75,6 +75,24 @@ func TestADepartmentAQueueAndAnExtensionChooseTheirPromptSet(t *testing.T) {
 			}
 		}
 		speaks(sales, ext, voice)
+		// A menu too, new or changed, in the words of a set that does not exist
+		menu := func(in map[string]any) map[string]any {
+			in["number"], in["name"], in["department_id"] = "800", "Sales menu", sales
+			in["options"] = []any{map[string]any{"key": "9", "action": "repeat"}}
+			return in
+		}
+		if a := gina.do("POST", "/api/ivr-menus", menu(map[string]any{"prompt_set_id": other})); a.status != 400 || a.code() != "ivr_prompt_set_invalid" {
+			t.Errorf("a new menu names a set she does not see: %d %s", a.status, a.raw)
+		}
+		path := "/api/ivr-menus/" + owner.do("POST", "/api/ivr-menus", menu(map[string]any{"prompt_set_id": other})).want(t, 201, "menu").data()["id"].(string)
+		gina.do("PATCH", path, map[string]any{"prompt_set_id": other, "name": "Sales line"}).want(t, 200, "what the menu names already")
+		gina.do("PATCH", path, map[string]any{"prompt_set_id": voice}).want(t, 200, "her own on a menu")
+		hidden := gina.do("PATCH", path, map[string]any{"prompt_set_id": other})
+		missing := gina.do("PATCH", path, map[string]any{"prompt_set_id": "999"})
+		if hidden.status != 400 || hidden.code() != "ivr_prompt_set_invalid" || hidden.code() != missing.code() || hidden.status != missing.status {
+			t.Errorf("a menu names a set she does not see: %d %s, one that does not exist: %d %s", hidden.status, hidden.raw, missing.status, missing.raw)
+		}
+		owner.do("DELETE", path, nil).want(t, 200, "delete the menu")
 		owner.do("PATCH", "/api/departments/"+support, map[string]any{"prompt_set_id": voice}).want(t, 200, "one company: any set")
 		speaks(support, "", voice)
 		if a := gina.do("GET", "/api/prompts/sets/"+voice, nil).want(t, 200, "her set"); strings.Contains(string(a.raw), "Support\"") {
