@@ -61,10 +61,7 @@
 				},
 				"max_messages": 0,
 				"dial_out": false,
-				"members": [
-					"5",
-					"6"
-				],
+				"members": ["5", "6"],
 				"new_messages": 2,
 				"total_messages": 2,
 				"size_bytes": 464088,
