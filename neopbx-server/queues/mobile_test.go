@@ -198,6 +198,26 @@ func TestTheMobileRingsAloneForAnAgentWhoseAppIsKeptAsleep(t *testing.T) {
 		}
 		end(h, caller)
 	})
+	t.Run("a second caller waits, and the mobile stops with the first", func(t *testing.T) {
+		h, carrier, _, caller := setup(t, fake.Behaviour{}, 1)
+		second := h.ext("k2", "3002", fake.Behaviour{})
+		second.Dial("801")
+		h.advance(5 * time.Second)
+		if n := len(carrier.Dials()); n != 1 {
+			t.Errorf("%d outside calls while the mobile rings, want 1", n)
+		}
+		second.HangUp()
+		h.settle()
+		if carrier.Calls() != 1 {
+			t.Error("the mobile stopped with a caller it did not ring for")
+		}
+		caller.HangUp()
+		h.settle()
+		if carrier.Calls() != 0 {
+			t.Error("the mobile rings on after the caller hung up")
+		}
+		end(h, caller)
+	})
 	t.Run("takes the call with the key", func(t *testing.T) {
 		h, carrier, _, caller := setup(t, fake.Behaviour{AnswerAfter: 2 * time.Second, DTMF: "1", DTMFAfter: time.Second}, 1)
 		h.advance(4 * time.Second)
