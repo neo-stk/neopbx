@@ -123,3 +123,39 @@ func TestMigration0104GivesAFreshInstallationTheNewIntercomCode(t *testing.T) {
 		}
 	})
 }
+
+// An admin's codes hold the new codes and their spare ones too: the update
+// goes through, and each feature goes in switched off with the first free
+// code (#2640).
+func TestMigration0104FindsAFreeCodeWhenTheSpareIsTaken(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		all, err := store.Migrations(db.Dialect())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.MigrateWith(ctx, all[:103]); err != nil {
+			t.Fatal(err)
+		}
+		now := store.TimeValue(time.Now().UTC())
+		if _, err := db.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES ('paging.intercom_code', '*77', ?)`, now); err != nil {
+			t.Fatal(err)
+		}
+		for i, code := range []string{"*77", "#90#", "*51*", "#51#", "#510#"} {
+			if _, err := db.Exec(ctx, `INSERT INTO feature_codes (feature, code, enabled, updated_at) VALUES (?, ?, 1, ?)`,
+				"test."+string(rune('a'+i)), code, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := db.MigrateWith(ctx, all[:104]); err != nil {
+			t.Fatalf("migrate 0104: %v", err)
+		}
+		for feature, want := range map[string]string{"intercom": "#900#", "officehours.open": "#511#"} {
+			var code string
+			var enabled int
+			if err := db.QueryRow(ctx, `SELECT code, enabled FROM feature_codes WHERE feature = ?`, feature).Scan(&code, &enabled); err != nil || code != want || enabled != 0 {
+				t.Errorf("%s: %s, enabled %d, %v; want %s switched off", feature, code, enabled, err, want)
+			}
+		}
+	})
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -56,6 +57,10 @@ func rulesIn(list []groupRule) []identity.GroupRule {
 
 // settingError answers the refusals of the settings checks.
 func settingError(w http.ResponseWriter, r *http.Request, err error) bool {
+	if errors.Is(err, lifecycle.ErrLastOwner) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.last_owner", "last_owner")
+		return true
+	}
 	keys := map[error]string{
 		identity.ErrName:            "api_errors.provider_name_invalid",
 		identity.ErrNameTaken:       "api_errors.provider_name_taken",
@@ -468,7 +473,9 @@ func (h *handlers) updateProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := identity.UpdateProvider(ctx, tx, signinsettings.ProofOf(r), p, checker(r), h.id.Now()); err != nil {
+		if err := lifecycle.KeepOwner(ctx, tx, func() error {
+			return identity.UpdateProvider(ctx, tx, signinsettings.ProofOf(r), p, checker(r), h.id.Now())
+		}); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "oidc_provider.updated", TargetType: "oidc_provider",
@@ -833,7 +840,10 @@ func (h *handlers) saveDirectory(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if _, err := identity.SaveDirectory(ctx, tx, signinsettings.ProofOf(r), d, checker(r), h.id.Now()); err != nil {
+		if err := lifecycle.KeepOwner(ctx, tx, func() error {
+			_, err := identity.SaveDirectory(ctx, tx, signinsettings.ProofOf(r), d, checker(r), h.id.Now())
+			return err
+		}); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "settings.ldap_changed", TargetType: "settings",

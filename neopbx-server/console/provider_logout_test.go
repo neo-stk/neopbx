@@ -168,6 +168,52 @@ func TestAProviderSignsAPersonOut(t *testing.T) {
 	})
 }
 
+// Sign-ins from before the server kept the provider's session (#1071) end
+// with a logout token of any session of the person: which one they came from
+// is not known. One that names no person ends none of them, and newer ones
+// from another session stay (#2645).
+func TestAProviderLogoutEndsSignInsFromBeforeTheUpdate(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, nil)
+		old, other, newer := s.client("192.0.2.80"), s.client("192.0.2.81"), s.client("192.0.2.82")
+		providerSignIn(t, old, p, id, mira)
+		providerSignIn(t, other, p, id, ben)
+		app, exchanged := appThroughProvider(t, s, p, id, mira, nil)
+		tokens := phoneTokens(t, exchanged.want(t, 200, "app sign-in").data())
+		for _, q := range []string{`UPDATE sessions SET provider_sid_hash = ''`, `UPDATE app_sessions SET provider_sid_hash = '', identity_provider_id = NULL`} {
+			if _, err := db.Exec(t.Context(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		providerSignIn(t, newer, p, id, mira)
+		logoutAtProvider(t, s, id, p.LogoutToken("", "an-older-session", nil, ""), "192.0.2.90").want(t, 200, "nobody named")
+		if !works(t, old) {
+			t.Fatal("a logout token without the person ended a session it says nothing of")
+		}
+		logoutAtProvider(t, s, id, p.LogoutToken(mira.Subject, "an-older-session", nil, ""), "192.0.2.90").want(t, 200, "logout")
+		if works(t, old) || !works(t, other) || !works(t, newer) {
+			t.Errorf("after the logout: old %v, another person's %v, newer %v", works(t, old), works(t, other), works(t, newer))
+		}
+		app.request("GET", "/api/me", tokens.AccessToken, "", nil).want(t, 401, "the app from before the update")
+
+		// One from after the update stays also when the provider named no
+		// session with it
+		for _, q := range []string{`UPDATE schema_migrations SET applied_at = '2020-01-01T00:00:00.000Z' WHERE version = 107`, `UPDATE sessions SET provider_sid_hash = ''`} {
+			if _, err := db.Exec(t.Context(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		logoutAtProvider(t, s, id, p.LogoutToken(mira.Subject, "one-more-session", nil, ""), "192.0.2.90").want(t, 200, "logout after the update")
+		if !works(t, newer) {
+			t.Error("a sign-in from after the update ended with a session it does not name")
+		}
+	})
+}
+
 // Nothing but a fresh logout token of the configured provider ends a
 // session, and each works once.
 func TestALogoutTokenThatProvesNothingEndsNothing(t *testing.T) {
@@ -446,6 +492,69 @@ func TestARefreshTokenIsKeptOnlyAndAlwaysWhileItIsUsed(t *testing.T) {
 		var rows int
 		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM oidc_refresh_tokens`).Scan(&rows); err != nil || rows != 0 {
 			t.Errorf("%d refresh tokens although the check is off (%v)", rows, err)
+		}
+	})
+}
+
+// An answer lost on the way may have replaced the refresh token. The
+// provider's refusal of the old one signs nobody out then; after a new
+// sign-in a refusal counts again (#2645).
+func TestALostRefreshAnswerSignsNobodyOut(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, map[string]any{"refresh_check_hours": 4})
+		c := s.client("192.0.2.83")
+		providerSignIn(t, c, p, id, mira)
+		svc := identityService(t, s)
+		s.clock.Add(4*time.Hour + time.Minute)
+		p.LoseRefreshAnswer()
+		if _, err := svc.CheckPeople(t.Context()); err == nil {
+			t.Fatal("the lost answer is no error")
+		}
+		if got, err := svc.CheckPeople(t.Context()); err != nil || len(got.SignedOut) != 0 {
+			t.Errorf("the check after the lost answer: %+v %v", got, err)
+		}
+		var sessions int
+		count := func() int {
+			t.Helper()
+			if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE a.username = 'mira.novak'`).Scan(&sessions); err != nil {
+				t.Fatal(err)
+			}
+			return sessions
+		}
+		if count() != 1 {
+			t.Errorf("%d sessions after the lost answer, want 1", sessions)
+		}
+		providerSignIn(t, s.client("192.0.2.84"), p, id, mira)
+		p.EndRefresh(mira.Subject)
+		s.clock.Add(4*time.Hour + time.Minute)
+		if got, err := svc.CheckPeople(t.Context()); err != nil || len(got.SignedOut) != 1 || count() != 0 {
+			t.Errorf("a refusal after a new sign-in: %+v %v, %d sessions", got, err, sessions)
+		}
+
+		// The mark goes with the next sign-in, and with the next answer
+		for i, clears := range []func(){
+			func() { providerSignIn(t, s.client("192.0.2.86"), p, id, mira) },
+			func() {
+				s.clock.Add(4*time.Hour + time.Minute)
+				if got, err := svc.CheckPeople(t.Context()); err != nil || got.Asked != 1 || len(got.SignedOut) != 0 {
+					t.Fatalf("a refresh after a lost answer: %+v %v", got, err)
+				}
+			},
+		} {
+			providerSignIn(t, s.client("192.0.2.85"), p, id, mira)
+			if _, err := db.Exec(t.Context(), `UPDATE oidc_refresh_tokens SET answer_lost = 1`); err != nil {
+				t.Fatal(err)
+			}
+			clears()
+			p.EndRefresh(mira.Subject)
+			s.clock.Add(4*time.Hour + time.Minute)
+			if got, err := svc.CheckPeople(t.Context()); err != nil || len(got.SignedOut) != 1 {
+				t.Errorf("a refusal after the mark went, %d: %+v %v", i, got, err)
+			}
 		}
 	})
 }

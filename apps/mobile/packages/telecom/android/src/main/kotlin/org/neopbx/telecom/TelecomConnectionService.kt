@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.telecom.Connection
 import android.telecom.ConnectionRequest
 import android.telecom.ConnectionService
@@ -86,7 +87,10 @@ class TelecomConnectionService : ConnectionService() {
                 appContext = appContext,
                 callId = callId,
                 nextRetryCount = retryCount + 1,
-                deadlineMs = System.currentTimeMillis() + INCOMING_RETRY_TIMEOUT_MS,
+                deadlineMs = incomingRetryDeadline(
+                    extras.getLong(EXTRA_RETRY_DEADLINE, 0L),
+                    SystemClock.elapsedRealtime(),
+                ),
             )
             return
         }
@@ -147,6 +151,7 @@ class TelecomConnectionService : ConnectionService() {
         const val EXTRA_DISPLAY_NAME = "org.neopbx.telecom.EXTRA_DISPLAY_NAME"
         const val EXTRA_HAS_VIDEO = "org.neopbx.telecom.EXTRA_HAS_VIDEO"
         const val EXTRA_RETRY_COUNT = "org.neopbx.telecom.EXTRA_RETRY_COUNT"
+        const val EXTRA_RETRY_DEADLINE = "org.neopbx.telecom.EXTRA_RETRY_DEADLINE"
 
         private const val MAX_INCOMING_RETRIES = 2
         private const val INCOMING_RETRY_POLL_MS = 100L
@@ -168,6 +173,7 @@ class TelecomConnectionService : ConnectionService() {
             displayName: String?,
             hasVideo: Boolean,
             retryCount: Int = 0,
+            retryDeadlineMs: Long = 0L,
         ): Bundle {
             val scheme = when (handleType) {
                 WireHandleType.PHONE_NUMBER -> PhoneAccount.SCHEME_TEL
@@ -180,6 +186,7 @@ class TelecomConnectionService : ConnectionService() {
                 putString(EXTRA_DISPLAY_NAME, displayName)
                 putBoolean(EXTRA_HAS_VIDEO, hasVideo)
                 putInt(EXTRA_RETRY_COUNT, retryCount)
+                putLong(EXTRA_RETRY_DEADLINE, retryDeadlineMs)
                 putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, addressUri)
                 if (hasVideo) {
                     putInt(
@@ -189,6 +196,10 @@ class TelecomConnectionService : ConnectionService() {
                 }
             }
         }
+
+        /** When the retries of a call end: set at its first refusal and kept for the later ones. */
+        internal fun incomingRetryDeadline(earlierMs: Long, nowMs: Long): Long =
+            if (earlierMs > 0L) earlierMs else nowMs + INCOMING_RETRY_TIMEOUT_MS
 
         internal fun shouldDeferIncomingConnectionFailure(
             retryCount: Int,
@@ -220,7 +231,7 @@ class TelecomConnectionService : ConnectionService() {
                         true
                     }
                     if (!permitted) {
-                        if (System.currentTimeMillis() < deadlineMs) {
+                        if (SystemClock.elapsedRealtime() < deadlineMs) {
                             scheduleIncomingRetry(appContext, callId, nextRetryCount, deadlineMs)
                         } else {
                             coordinator.onSystemConnectionFailed(callId)
@@ -234,6 +245,7 @@ class TelecomConnectionService : ConnectionService() {
                         displayName = current.displayName,
                         hasVideo = current.hasVideo,
                         retryCount = nextRetryCount,
+                        retryDeadlineMs = deadlineMs,
                     )
                     try {
                         telecomManager.addNewIncomingCall(accountHandle, retryExtras)

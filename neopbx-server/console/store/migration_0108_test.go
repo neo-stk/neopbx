@@ -71,3 +71,32 @@ func TestMigration0108GivesAFreshInstallationTheTakeCode(t *testing.T) {
 		}
 	})
 }
+
+// The take code finds a free code when an administrator's codes hold *88
+// and its spare one too (#2640).
+func TestMigration0108FindsAFreeCodeWhenTheSpareIsTaken(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		all, err := store.Migrations(db.Dialect())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.MigrateWith(ctx, all[:107]); err != nil {
+			t.Fatal(err)
+		}
+		now := store.TimeValue(time.Now().UTC())
+		for feature, code := range map[string]string{"test.a": "*88", "test.b": "#88#"} {
+			if _, err := db.Exec(ctx, `INSERT INTO feature_codes (feature, code, enabled, updated_at) VALUES (?, ?, 1, ?)`, feature, code, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := db.MigrateWith(ctx, all[:108]); err != nil {
+			t.Fatalf("migrate 0108: %v", err)
+		}
+		var code string
+		var enabled int
+		if err := db.QueryRow(ctx, `SELECT code, enabled FROM feature_codes WHERE feature = 'call.take'`).Scan(&code, &enabled); err != nil || code != "#880#" || enabled != 0 {
+			t.Errorf("the take code is %s on %d, %v; want #880# switched off", code, enabled, err)
+		}
+	})
+}

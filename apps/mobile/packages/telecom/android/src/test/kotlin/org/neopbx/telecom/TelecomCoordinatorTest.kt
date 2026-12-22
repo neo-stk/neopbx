@@ -738,6 +738,23 @@ class TelecomCoordinatorTest {
     }
 
     @Test
+    fun aCallTheSystemRefusedDoesNotCountAsJustEnded() {
+        val h = createHarness()
+        h.coordinator.reportIncomingCall(
+            WireIncomingCallRequest("c1", "+493023125101", WireHandleType.PHONE_NUMBER, "Anna Weber", false, null),
+        )
+        h.coordinator.onSystemConnectionFailed("c1")
+        assertFalse(h.coordinator.mayBlockIncomingBriefly("c2"))
+    }
+
+    @Test
+    fun theRetriesOfARefusedCallShareOneDeadline() {
+        val first = TelecomConnectionService.incomingRetryDeadline(0L, 10_000L)
+        assertEquals(12_500L, first)
+        assertEquals(first, TelecomConnectionService.incomingRetryDeadline(first, 12_400L))
+    }
+
+    @Test
     fun systemHoldEchoOnAlreadyHeldCallDoesNotClobberActiveCallNotification() {
         val h = createHarness()
         val events = mutableListOf<TelecomEvent>()

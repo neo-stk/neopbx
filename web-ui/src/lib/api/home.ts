@@ -48,6 +48,7 @@ export const ATTENTION_KINDS = [
 	'emergency_line_caller_id',
 	'plain_http_open',
 	'devices_without_tls',
+	'handsets_differ',
 	'appliance_security_updates',
 	'appliance_restart_waiting',
 	'appliance_clock_not_synced',

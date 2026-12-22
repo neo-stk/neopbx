@@ -137,3 +137,34 @@ func TestLogoutTokensDoNotMakeTheServerAskTheProviderMoreOften(t *testing.T) {
 		t.Errorf("the provider's new key: %v", err)
 	}
 }
+
+// Only a request that went out can have replaced the refresh token: an
+// answer that is lost then says so, a connection that was never made or
+// not trusted does not (#2645).
+func TestOnlyARequestThatWentOutCanLoseItsAnswer(t *testing.T) {
+	drop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+	plain, secure, gone := httptest.NewServer(drop), httptest.NewTLSServer(drop), httptest.NewServer(drop)
+	t.Cleanup(plain.Close)
+	t.Cleanup(secure.Close)
+	gone.Close()
+	for _, c := range []struct {
+		what, url string
+		client    *http.Client
+		lost      bool
+	}{
+		{"the connection breaks after the request", plain.URL, plain.Client(), true},
+		{"the same over TLS", secure.URL, secure.Client(), true},
+		{"a certificate that is not trusted", secure.URL, &http.Client{}, false},
+		{"nobody listens", gone.URL, &http.Client{}, false},
+	} {
+		p, err := New(t.Context(), Config{Issuer: c.url, ClientID: "neopbx", AuthorizationURL: c.url + "/authorize", TokenURL: c.url + "/token",
+			JWKSURL: c.url + "/jwks"}, c.client, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = p.Refresh(t.Context(), "r1")
+		if !errors.Is(err, ErrProvider) || errors.Is(err, ErrAnswerLost) != c.lost {
+			t.Errorf("%s: %v", c.what, err)
+		}
+	}
+}

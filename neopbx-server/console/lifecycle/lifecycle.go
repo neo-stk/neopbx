@@ -2,14 +2,15 @@
 // and the system role, with the rules that keep the server usable.
 //
 // A disabled account cannot sign in, its sessions end at once and its
-// API tokens are refused at their next use. The last active owner can be
-// neither disabled, deleted nor lose the owner role, so there is always
-// someone who can do everything.
+// API tokens are refused at their next use. The last active owner who can
+// sign in can be neither disabled, deleted nor lose the owner role, so
+// there is always someone who can do everything.
 package lifecycle
 
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
@@ -23,13 +24,49 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
-// ErrLastOwner is the error for a change that leaves no active owner.
-var ErrLastOwner = errors.New("lifecycle: the last owner must stay an active owner")
+// ErrLastOwner is the error for a change that leaves no active owner who
+// can sign in.
+var ErrLastOwner = errors.New("lifecycle: the last owner who can sign in must stay an active owner")
 
-// otherOwners counts the active owners besides the account.
+// directoryKey is identity.DirectoryKey, which this package cannot import.
+const directoryKey = "ldap.directory"
+
+// waysIn is the condition of an account with a working way to sign in: a
+// password here, an enabled provider, or the directory while it is on and
+// has their entry. One who was put back to a password and has none yet does
+// not count, nor does a passkey alone: it works only while the setting and
+// the server's address allow it.
+func waysIn(ctx context.Context, q store.Querier) (string, error) {
+	var raw string
+	if err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, directoryKey).Scan(&raw); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	var directory struct {
+		Enabled bool `json:"enabled"`
+	}
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &directory); err != nil {
+			return "", err
+		}
+	}
+	ways := `(identity_source = 'local' AND password_hash <> '')
+		OR (identity_source = 'oidc' AND identity_provider_id IN (SELECT id FROM oidc_providers WHERE enabled = 1))`
+	if directory.Enabled {
+		ways += ` OR (identity_source = 'ldap' AND external_id <> '' AND directory_gone_since IS NULL)`
+	}
+	return ways, nil
+}
+
+// otherOwners counts the active owners besides the account who have a
+// working way to sign in (waysIn).
 func otherOwners(ctx context.Context, q store.Querier, id int64) (int, error) {
+	ways, err := waysIn(ctx, q)
+	if err != nil {
+		return 0, err
+	}
 	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ?`, auth.RoleOwner, id).Scan(&n)
+	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? AND (`+ways+`)`,
+		auth.RoleOwner, id).Scan(&n)
 	return n, err
 }
 
@@ -39,25 +76,66 @@ func isActiveOwner(ctx context.Context, q store.Querier, id int64) (bool, error)
 	return n == 1, err
 }
 
-// guardOwner refuses a change that would take the last active owner away.
-func guardOwner(ctx context.Context, tx *store.Tx, id int64) error {
+// lockOwners makes changes that may take an owner's way in wait for each
+// other. SQLite writes one transaction at a time already.
+func lockOwners(ctx context.Context, tx *store.Tx) error {
+	if tx.Dialect() != store.Postgres {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' ORDER BY id FOR UPDATE`, auth.RoleOwner)
+	return err
+}
+
+// GuardOwner refuses a change that would take the last active owner who
+// can sign in away, or their way to sign in. An owner without any way in,
+// not even a passkey, may go while another one has a passkey.
+func GuardOwner(ctx context.Context, tx *store.Tx, id int64) error {
 	owner, err := isActiveOwner(ctx, tx, id)
 	if err != nil || !owner {
 		return err
 	}
-	if tx.Dialect() == store.Postgres {
-		if _, err := tx.Exec(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' ORDER BY id FOR UPDATE`, auth.RoleOwner); err != nil {
-			return err
-		}
+	if err := lockOwners(ctx, tx); err != nil {
+		return err
 	}
 	n, err := otherOwners(ctx, tx, id)
+	if err != nil || n > 0 {
+		return err
+	}
+	ways, err := waysIn(ctx, tx)
 	if err != nil {
+		return err
+	}
+	const passkey = `id IN (SELECT account_id FROM passkeys WHERE passwordless = 1)`
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? AND `+passkey+`
+		AND NOT EXISTS (SELECT 1 FROM accounts WHERE id = ? AND (`+ways+` OR `+passkey+`))`, auth.RoleOwner, id, id).Scan(&n); err != nil {
 		return err
 	}
 	if n == 0 {
 		return ErrLastOwner
 	}
 	return nil
+}
+
+// KeepOwner runs a change of a provider or the directory and refuses it
+// with ErrLastOwner when it takes the last way in of the active owners.
+// Where none of them had one before, it takes nothing.
+func KeepOwner(ctx context.Context, tx *store.Tx, change func() error) error {
+	before, err := otherOwners(ctx, tx, 0)
+	if err != nil {
+		return err
+	}
+	if err := change(); err != nil || before == 0 {
+		return err
+	}
+	// After the change's own locks, in the order of identity.lockProvider
+	if err := lockOwners(ctx, tx); err != nil {
+		return err
+	}
+	after, err := otherOwners(ctx, tx, 0)
+	if err == nil && after == 0 {
+		err = ErrLastOwner
+	}
+	return err
 }
 
 // Disable disables the account and ends its sessions and sign-in
@@ -69,7 +147,7 @@ func Disable(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int6
 	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
 		return err
 	}
-	if err := guardOwner(ctx, tx, id); err != nil {
+	if err := GuardOwner(ctx, tx, id); err != nil {
 		return err
 	}
 	// Whoever disables an account takes it from the directory check's
@@ -112,7 +190,7 @@ func Delete(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64
 	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
 		return err
 	}
-	if err := guardOwner(ctx, tx, id); err != nil {
+	if err := GuardOwner(ctx, tx, id); err != nil {
 		return err
 	}
 	deleteCleanups.Lock()
@@ -144,7 +222,7 @@ func SetSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, i
 		}
 	}
 	if role != auth.RoleOwner {
-		if err := guardOwner(ctx, tx, id); err != nil {
+		if err := GuardOwner(ctx, tx, id); err != nil {
 			return err
 		}
 	}

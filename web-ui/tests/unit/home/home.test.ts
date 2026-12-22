@@ -520,6 +520,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'handsets_differ',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/devices/phones/7',
+				details: { names: '202 Klara Hoffmann' }
+			},
+			title: 'DECT handsets are set up differently from their base',
+			detail:
+				"A base uses one transport and one encryption setting for all its handsets. The devices of 202 Klara Hoffmann are set to something else, so calls may not reach them. Give them the settings of the base's own device.",
+			action: 'Open the base'
+		},
+		{
+			item: {
 				kind: 'rtp_too_small',
 				severity: 'warning',
 				count: 1,

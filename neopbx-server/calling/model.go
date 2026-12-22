@@ -65,6 +65,7 @@ var (
 	ErrEmergencyRingInvalid = invalid("emergency_ring_invalid")
 	ErrOutboundCallsInvalid = invalid("outbound_calls_invalid")
 	ErrShowNumberInvalid    = invalid("show_number_invalid")
+	ErrExtensionRingInvalid = invalid("extension_ring_seconds_invalid")
 	ErrTrunkNotFound        = notFound("trunk_not_found")
 	ErrTrunkNameTaken       = conflict("trunk_name_taken")
 	ErrTrunkInvalid         = invalid("trunk_invalid")
@@ -133,6 +134,7 @@ var Refusals = []error{
 	ErrPhoneNumberInvalid,
 	ErrOutboundCallsInvalid,
 	ErrShowNumberInvalid,
+	ErrExtensionRingInvalid,
 	ErrTrunkNotFound,
 	ErrTrunkNameTaken,
 	ErrTrunkInvalid,

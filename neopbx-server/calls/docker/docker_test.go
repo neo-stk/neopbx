@@ -3,7 +3,9 @@ package docker
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -78,6 +80,23 @@ func TestSocketPathFollowsDockerHost(t *testing.T) {
 	if _, err := SocketPath(); err == nil || !strings.Contains(err.Error(), "unix socket") {
 		t.Errorf("tcp: %v", err)
 	}
+}
+
+// Tests that run at once add networks to the client they share while
+// others make containers with it. Run with -race it fails without the lock.
+func TestAllowNetworkWhileTheClientIsUsed(t *testing.T) {
+	c := New("/nonexistent/docker.sock").OnlyNetwork("run")
+	var wg sync.WaitGroup
+	for i := range 4 {
+		wg.Go(func() {
+			name := fmt.Sprintf("extra-%d", i)
+			c.AllowNetwork(name)
+			if !c.allowed(name) || !c.allowed("run") || c.allowed("bridge") {
+				t.Errorf("networks after adding %s", name)
+			}
+		})
+	}
+	wg.Wait()
 }
 
 // A client limited to one network refuses containers on any other, and

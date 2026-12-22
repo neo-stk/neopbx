@@ -150,6 +150,7 @@ type Provider struct {
 	refresh     map[string]string
 	refreshes   int
 	refreshDown bool
+	loseAnswer  bool
 	onToken     func()
 	sessions    map[string]*session
 	signIns     int
