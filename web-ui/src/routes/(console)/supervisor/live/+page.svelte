@@ -749,6 +749,8 @@
 		if (!board || s?.kind !== 'active') return [];
 		return joinableCalls(board.calls, s.call).map((x) => ({
 			id: x.call.id,
+			// Who is connected with whom: the person on both calls leaves them
+			from: withName(s.call, x.actor),
 			label: withName(x.call, x.actor),
 			actor: x.actor
 		}));
@@ -761,7 +763,7 @@
 		const ok = await control(
 			s.call,
 			() => connectCalls(s.call.id, other.actor, otherId),
-			t('supervisor.transfer_done', { call: withName(s.call, other.actor), target: label })
+			t('supervisor.transfer_done', { call: other.from, target: label })
 		);
 		if (ok) transferState = null;
 	}

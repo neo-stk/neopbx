@@ -11730,7 +11730,7 @@
     "tone_on": "Bật",
     "tone_setting": "Âm báo khi có người nghe",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Kết nối với {name}",
+    "transfer_connect": "Kết nối {other} với {name}",
     "transfer_done": "Đã chuyển {call} tới {target}.",
     "transfer_failed": "Không thể chuyển cuộc gọi.",
     "transfer_others": "Nhập số để liên hệ những người khác.",

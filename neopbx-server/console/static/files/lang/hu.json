@@ -11730,7 +11730,7 @@
     "tone_on": "Be",
     "tone_setting": "Hangjelzés belehallgatáskor",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Kapcsolás: {name}",
+    "transfer_connect": "Kapcsolás: {other} és {name}",
     "transfer_done": "{call} átadva: {target}.",
     "transfer_failed": "A hívást nem sikerült átadni.",
     "transfer_others": "Írj be egy számot a többiek eléréséhez.",

@@ -11730,7 +11730,7 @@
     "tone_on": "开启",
     "tone_setting": "监听提示音",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "与 {name} 接通",
+    "transfer_connect": "将 {other} 与 {name} 接通",
     "transfer_done": "已将 {call} 转接至 {target}。",
     "transfer_failed": "无法转接该通话。",
     "transfer_others": "输入号码可联系其他人。",

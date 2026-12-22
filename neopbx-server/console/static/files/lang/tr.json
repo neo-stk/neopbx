@@ -11730,7 +11730,7 @@
     "tone_on": "Açık",
     "tone_setting": "Dinlemede ton",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "{name} ile bağla",
+    "transfer_connect": "{other} ile {name} arasında bağlantı kur",
     "transfer_done": "{call}, {target} hedefine aktarıldı.",
     "transfer_failed": "Arama aktarılamadı.",
     "transfer_others": "Diğerlerine ulaşmak için bir numara yaz.",

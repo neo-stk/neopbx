@@ -11730,7 +11730,7 @@
     "tone_on": "På",
     "tone_setting": "Ton vid medlyssning",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Koppla ihop med {name}",
+    "transfer_connect": "Koppla ihop {other} med {name}",
     "transfer_done": "{call} kopplat till {target}.",
     "transfer_failed": "Samtalet kunde inte kopplas.",
     "transfer_others": "Skriv ett nummer för att nå de andra.",

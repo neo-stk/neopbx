@@ -143,6 +143,10 @@ test('a call is held, gets a third person and merges with another from the live 
 		.poll(async () => (await liveCalls(owner)).find((c) => c.id === second)?.state, { timeout: 30_000 })
 		.toBe('talking');
 	const merged = page.locator(`.call-card[data-call-id="${first}"]`);
+	// The transfer sheet connects the other two, without Jonas
+	await merged.getByRole('button', { name: 'Transfer' }).click();
+	await expect(page.getByRole('button', { name: /^Connect Lukas Meyer with / })).toBeVisible();
+	await page.keyboard.press('Escape');
 	await merged.getByRole('button', { name: 'More' }).click();
 	await page.getByRole('menuitem', { name: /^Merge with / }).click();
 	await expect.poll(async () => (await liveCalls(owner)).map((c) => c.id)).toEqual([first]);

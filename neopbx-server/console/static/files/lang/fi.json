@@ -11730,7 +11730,7 @@
     "tone_on": "Päällä",
     "tone_setting": "Äänimerkki kuuntelusta",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Yhdistä henkilöön {name}",
+    "transfer_connect": "Yhdistä {other} ja {name}",
     "transfer_done": "{call} siirretty kohteeseen {target}.",
     "transfer_failed": "Puhelua ei voitu siirtää.",
     "transfer_others": "Kirjoita numero tavoittaaksesi muut.",

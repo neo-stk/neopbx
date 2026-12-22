@@ -11730,7 +11730,7 @@
     "tone_on": "Aktif",
     "tone_setting": "Nada saat ada yang mendengarkan",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Hubungkan dengan {name}",
+    "transfer_connect": "Hubungkan {other} dengan {name}",
     "transfer_done": "{call} ditransfer ke {target}.",
     "transfer_failed": "Panggilan tidak dapat ditransfer.",
     "transfer_others": "Ketik nomor untuk menghubungi yang lain.",

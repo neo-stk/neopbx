@@ -9,7 +9,7 @@ The code:
 
 | Package | What it is |
 |---|---|
-| `neopbx-server/engine` | `hold.go`, `transfer.go`, `callcontrol.go`, `features.go`: hold, transfers, join and merge |
+| `neopbx-server/engine` | `hold.go`, `transfer.go`, `add.go`, `callcontrol.go`, `features.go`: hold, transfers, join, merge and adding a person |
 | `neopbx-server/calling` | `features.go`: the call handling settings, the engine's `FeatureSource`, the `MusicPart` |
 | `neopbx-server/console/routes/calling` | `control.go`: the API |
 | `neopbx-server/asterisk`, `asterisk/ari` | `ChannelTransfer`, `TransferProgress` |
@@ -24,7 +24,8 @@ A call is held in one of two ways.
 - **Through the API** (`POST /api/calls/{id}/hold`). The engine takes the holding party's channel out
   of the call's bridge, so that device hears nothing, and plays music on hold into the bridge in the
   class of the call handling settings. `POST /api/calls/{id}/resume` puts the channel back. Only the
-  party that held may resume; another party gets `call_held_by_other`.
+  party that held may resume; another party gets `call_held_by_other`. A hold the phone started is
+  the phone's to end: resuming it through the API answers `call_held_by_phone`.
 
 Either way the journal closes the talk segment with the result `held`, opens a `hold` segment for
 the holding party and, on resume, a new `talk` segment. The live call list says `on_hold` and
@@ -114,6 +115,31 @@ consent for the two refuses it), and a refusal ends the call for both, the `conf
 closed with `transfer_refused`. The extension's phone still holds the first call when it held it
 before; it hears the others once it resumes.
 
+### Adding a person directly
+
+`POST /api/calls/{id}/add` with `number` adds a third person without a second call first.
+
+1. The number is resolved like one the extension dials, with its rights, call limits and caller ID.
+   A person of the phone system or an outside number can be added. A menu, a queue, a ring group, a
+   mailbox or someone who is in the call already is refused with `number_not_addable`, and an
+   emergency number with `emergency_not_addable`: it is called on its own, with everything the engine
+   does for such a call, and merged afterwards. Nobody is added to an emergency call.
+2. The person's devices ring, for the transfer ring time of the settings, or the outside number is
+   dialled through the trunks of the outbound rule. The two go on talking. The phone that rings
+   shows the person who adds. The devices ring by the person's status: do not disturb, a status that
+   rings nothing, or no device online answers `person_not_reachable` at once. Forwarding rules, the
+   mobile that rings along and voicemail take no part, since they would join the call themselves.
+   A sleeping phone app is woken as for any call.
+3. The first device to answer joins the bridge and the three talk, as after a merge: a hold ends, the
+   talk segment closes with `merged` and a `conference` segment opens. A recording ends before the
+   third person hears anything, by the same rules as for a merge.
+4. When nobody answers, or the person is busy or declines, the two keep their call and the live call
+   says why (`adding`, [live-events.md](live-events.md)). `POST /api/calls/{id}/add/cancel` stops the
+   ringing. So does a transfer, a merge or the end of the call.
+
+An outside number counts against the extension's calls at once and minutes next to an outside party
+the call has already, and brings its longest duration.
+
 A phone that starts a call of three by itself mixes the two calls on the phone. NeoPBX sees two
 calls, each taken off hold, and needs nothing more.
 
@@ -153,10 +179,11 @@ the call; the engine cannot follow that and ends the call with `transfer_unsuppo
 | Member | Default | What it does |
 |---|---|---|
 | `music_on_hold_class` | `default` | The class a party held through the API hears, and a party that waits for a transfer target. Devices suggest it for holds from the phone, when Asterisk's configuration has the class. 1 to 40 lowercase letters, digits, dashes or underscores, and a class that exists (`music_class_not_found` otherwise). |
-| `transfer_ring_seconds` | 20 | How long the target of a blind transfer to an extension rings; 0 for the target's own ring time. At most 300. |
+| `transfer_ring_seconds` | 20 | How long the target of a blind transfer to an extension rings, and a person added to a call; 0 for the target's own ring time. At most 300. |
 | `transfer_ring_back` | true | Ring the transferring extension again when the target does not take the call. |
 
-The command line has `neopbx calls handling` and `neopbx calls update-handling`.
+The console has them under Settings > Server, "Hold and transfers"; the command line has
+`neopbx calls handling` and `neopbx calls update-handling`.
 
 ## The API
 
@@ -165,15 +192,21 @@ The command line has `neopbx calls handling` and `neopbx calls update-handling`.
 | `POST /api/calls/{id}/hold`, `/resume` | Hold and resume for an extension's party |
 | `POST /api/calls/{id}/transfer` | `number`: blind transfer; `call_id`: attended transfer |
 | `POST /api/calls/{id}/merge` | `call_id`: a call of three |
+| `POST /api/calls/{id}/add`, `/add/cancel` | `number`: rings a third person, and stops it |
 | `GET`, `PATCH /api/calling/call-handling` | The settings above |
 
 Each control route takes `extension_id`, the extension whose part of the call acts: one's own when
 left out. A person controls the calls of their own extension without a permission; acting for
-another extension needs `call.control` in its department. A call the person cannot see (not their
+another extension needs `call.control` in its department and in the department of the call (of both
+calls for a merge or an attended transfer). An emergency call belongs to the people on it: hold,
+resume, transfer, merge and park for someone else answer `call_is_emergency`. The live board's
+`control_extension_ids` names the extensions a person may act for on each call. A call the person cannot see (not their
 own, no `call.view` in its department) answers 404. Every change writes an audit entry:
 `call.held`, `call.resumed`, `call.transferred`, `call.joined`, `call.merged`,
-`calling.call_handling_updated`, `call.declined`. The command line has `neopbx calls hold`, `resume`, `transfer` and
-`merge`. The live call list (`GET /api/calls/live`) names the parties that talk now (`parties`) and
+`call.party_added`, `call.party_add_cancelled`, `calling.call_handling_updated`, `call.declined`. The
+command line has `neopbx calls hold`, `resume`, `transfer`, `merge`, `add` and `cancel-add`. On
+Supervisor > Live every answered call has Hold, Transfer and, under More, Add person and Merge; the
+Transfer sheet also connects two calls of one person. The live call list (`GET /api/calls/live`) names the parties that talk now (`parties`) and
 whether the call is held. A call is someone's own, in every view and on every channel (the live
 list, the control routes and DTMF, the presence board, the switchboard, the status's "on a call",
 the console socket, API tokens), while they are on it or it rings for them (decision P144). The
@@ -189,11 +222,11 @@ their call log. `call.view` in the call's department still shows it to everyone 
 
 ```sh
 cd neopbx-server
-go test -run 'Hold|Transfer|Join|Merge' ./engine/
-go test -run 'TestCallControlRoutes|TestCallHandlingSettings' ./console/
+go test -run 'Hold|Transfer|Join|Merge|Add' ./engine/
+go test -run 'TestCallControl|TestCallHandlingSettings' ./console/
 go test -run 'TestCallHandlingReachesTheEngine|TestMusicPartSetsTheDevicesClass' ./calling/
 go test -run TestChannelTransferIsDecoded ./asterisk/ari/
-go test -tags calls -run 'Transfer|Hold|Merge|CallWaiting' ./calls/
+go test -tags calls -run 'Transfer|Hold|Merge|Added|CallWaiting' ./calls/
 ```
 
 The engine's rules are unit tests against the fake Asterisk (`engine/transfer_test.go`); the fake's

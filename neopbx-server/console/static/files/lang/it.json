@@ -11730,7 +11730,7 @@
     "tone_on": "Attivo",
     "tone_setting": "Tono durante l'ascolto",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Collega con {name}",
+    "transfer_connect": "Collega {other} con {name}",
     "transfer_done": "{call} trasferita a {target}.",
     "transfer_failed": "Impossibile trasferire la chiamata.",
     "transfer_others": "Digita un numero per raggiungere le altre.",

@@ -11730,7 +11730,7 @@
     "tone_on": "Aan",
     "tone_setting": "Toon bij meeluisteren",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Verbinden met {name}",
+    "transfer_connect": "{other} met {name} verbinden",
     "transfer_done": "{call} doorverbonden met {target}.",
     "transfer_failed": "Het gesprek kon niet worden doorverbonden.",
     "transfer_others": "Typ een nummer om de anderen te bereiken.",

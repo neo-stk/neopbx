@@ -11730,7 +11730,7 @@
     "tone_on": "Activé",
     "tone_setting": "Bip lors d'une écoute",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Mettre en relation avec {name}",
+    "transfer_connect": "Mettre {other} en relation avec {name}",
     "transfer_done": "{call} transféré vers {target}.",
     "transfer_failed": "Impossible de transférer l'appel.",
     "transfer_others": "Saisis un numéro pour joindre les autres.",

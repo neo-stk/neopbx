@@ -11736,7 +11736,7 @@
     "tone_on": "Увімкнено",
     "tone_setting": "Сигнал під час прослуховування",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "З'єднати з {name}",
+    "transfer_connect": "З'єднати: {other} і {name}",
     "transfer_done": "{call} переведено на {target}.",
     "transfer_failed": "Не вдалося перевести виклик.",
     "transfer_others": "Введи номер, щоб зв’язатися з іншими.",

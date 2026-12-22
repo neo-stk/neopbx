@@ -11730,7 +11730,7 @@
     "tone_on": "켜짐",
     "tone_setting": "청취 시 신호음",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "{name} 님과 연결",
+    "transfer_connect": "{other} 님을 {name} 님과 연결",
     "transfer_done": "{call} 통화를 {target}(으)로 전달했습니다.",
     "transfer_failed": "통화를 전달할 수 없습니다.",
     "transfer_others": "다른 사람은 번호를 입력하세요.",

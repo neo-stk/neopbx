@@ -11732,7 +11732,7 @@
     "tone_on": "Activat",
     "tone_setting": "Ton la ascultare",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Conectează cu {name}",
+    "transfer_connect": "Conectează {other} cu {name}",
     "transfer_done": "{call} transferat către {target}.",
     "transfer_failed": "Apelul nu a putut fi transferat.",
     "transfer_others": "Tastează un număr pentru a-i contacta pe ceilalți.",

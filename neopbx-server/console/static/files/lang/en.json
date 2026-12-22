@@ -11730,7 +11730,7 @@
     "tone_on": "On",
     "tone_setting": "Tone when someone listens in",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Connect with {name}",
+    "transfer_connect": "Connect {other} with {name}",
     "transfer_done": "{call} transferred to {target}.",
     "transfer_failed": "The call could not be transferred.",
     "transfer_others": "Type a number to reach the others.",

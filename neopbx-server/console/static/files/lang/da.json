@@ -11730,7 +11730,7 @@
     "tone_on": "Til",
     "tone_setting": "Tone ved medlytning",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Forbind med {name}",
+    "transfer_connect": "Forbind {other} med {name}",
     "transfer_done": "{call} omstillet til {target}.",
     "transfer_failed": "Opkaldet kunne ikke omstilles.",
     "transfer_others": "Skriv et nummer for at nå de andre.",

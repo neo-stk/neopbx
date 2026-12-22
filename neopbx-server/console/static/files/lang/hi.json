@@ -11730,7 +11730,7 @@
     "tone_on": "चालू",
     "tone_setting": "सुनने पर टोन",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "{name} से जोड़ें",
+    "transfer_connect": "{other} को {name} से जोड़ें",
     "transfer_done": "{call} को {target} पर ट्रांसफ़र किया गया।",
     "transfer_failed": "कॉल ट्रांसफ़र नहीं हो सकी।",
     "transfer_others": "बाकी तक पहुँचने के लिए नंबर लिखें।",

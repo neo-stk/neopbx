@@ -11736,7 +11736,7 @@
     "tone_on": "مُفعّلة",
     "tone_setting": "نغمة عند الاستماع",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "توصيل مع {name}",
+    "transfer_connect": "توصيل {other} مع {name}",
     "transfer_done": "تم تحويل {call} إلى {target}.",
     "transfer_failed": "تعذر تحويل المكالمة.",
     "transfer_others": "اكتب رقمًا للوصول إلى الآخرين.",

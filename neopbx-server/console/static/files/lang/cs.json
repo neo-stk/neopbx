@@ -11732,7 +11732,7 @@
     "tone_on": "Zapnuto",
     "tone_setting": "Tón při poslechu",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Propojit s {name}",
+    "transfer_connect": "Propojit: {other} a {name}",
     "transfer_done": "{call} přepojen na {target}.",
     "transfer_failed": "Hovor se nepodařilo přepojit.",
     "transfer_others": "Zadej číslo a zastihneš ostatní.",

@@ -11730,7 +11730,7 @@
     "tone_on": "På",
     "tone_setting": "Tone ved avlytting",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Koble til {name}",
+    "transfer_connect": "Koble {other} til {name}",
     "transfer_done": "{call} satt over til {target}.",
     "transfer_failed": "Samtalen kunne ikke settes over.",
     "transfer_others": "Skriv et nummer for å nå de andre.",

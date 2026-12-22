@@ -28,7 +28,7 @@
 		/** How many people there are, when the list was cut before all of them loaded */
 		listedOf?: number;
 		add?: boolean;
-		others?: readonly { id: string; label: string }[];
+		others?: readonly { id: string; from: string; label: string }[];
 		onconnect?: (id: string, label: string) => void | Promise<void>;
 		onselect: (number: string, label: string) => void | Promise<void>;
 		onclose: () => void;
@@ -115,7 +115,9 @@
 							onclick={() => void onconnect?.(o.id, o.label)}
 						>
 							<Icon name="call_merge" />
-							<span class="transfer-name">{t('supervisor.transfer_connect', { name: o.label })}</span>
+							<span class="transfer-name"
+								>{t('supervisor.transfer_connect', { other: o.from, name: o.label })}</span
+							>
 						</button>
 					</li>
 				{/each}

@@ -134,6 +134,7 @@ reads the state again.
       }
     ],
     "held_by": null,
+    "adding": null,
     "kind": "",
     "fax": null
   }
@@ -184,6 +185,7 @@ reads the state again.
       "ended_by": "",
       "parties": [],
       "held_by": null,
+      "adding": null,
       "kind": "",
       "fax": null
     }

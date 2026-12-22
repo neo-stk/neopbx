@@ -11730,7 +11730,7 @@
     "tone_on": "オン",
     "tone_setting": "モニター時のトーン",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "{name}につなぐ",
+    "transfer_connect": "{other}を{name}につなぐ",
     "transfer_done": "{call} を {target} に転送しました。",
     "transfer_failed": "通話を転送できませんでした。",
     "transfer_others": "ほかの人には番号を入力してください。",

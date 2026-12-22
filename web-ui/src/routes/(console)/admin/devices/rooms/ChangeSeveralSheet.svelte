@@ -212,16 +212,18 @@
 				/>{/snippet}
 		</Field>
 		{#if form.values.status}
-			{#each CONDITIONS as c (c)}
-				<TargetPicker
-					label={t(CONDITION_KEY[c])}
-					keep={t('imports.no_change')}
-					{extensions}
-					selfId=""
-					error={form.errors[c]}
-					bind:value={form.values[c]}
-				/>
-			{/each}
+			<div class="forward-rules">
+				{#each CONDITIONS as c (c)}
+					<TargetPicker
+						label={t(CONDITION_KEY[c])}
+						keep={t('imports.no_change')}
+						{extensions}
+						selfId=""
+						error={form.errors[c]}
+						bind:value={form.values[c]}
+					/>
+				{/each}
+			</div>
 		{/if}
 		{#if canGreet}
 			<Field label={t('extensions.change_greeting')}>
@@ -247,3 +249,11 @@
 		>
 	{/snippet}
 </Sheet>
+
+<style>
+	.forward-rules {
+		display: grid;
+		gap: var(--space-4);
+		margin-block-end: var(--space-4);
+	}
+</style>

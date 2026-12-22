@@ -11730,7 +11730,7 @@
     "tone_on": "เปิด",
     "tone_setting": "เสียงสัญญาณเมื่อมีผู้ฟัง",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "เชื่อมต่อกับ {name}",
+    "transfer_connect": "เชื่อมต่อ {other} กับ {name}",
     "transfer_done": "โอนสาย {call} ไปยัง {target} แล้ว",
     "transfer_failed": "ไม่สามารถโอนสายได้",
     "transfer_others": "พิมพ์หมายเลขเพื่อติดต่อคนอื่น",

@@ -11734,7 +11734,7 @@
     "tone_on": "Włączone",
     "tone_setting": "Sygnał przy podsłuchu",
     "transcript_click_to_jump": "Click a line to jump",
-    "transfer_connect": "Połącz z {name}",
+    "transfer_connect": "Połącz: {other} i {name}",
     "transfer_done": "{call} przekazano do {target}.",
     "transfer_failed": "Nie udało się przekazać połączenia.",
     "transfer_others": "Wpisz numer, aby dotrzeć do pozostałych.",
