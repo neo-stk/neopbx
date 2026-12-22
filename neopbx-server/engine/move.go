@@ -237,9 +237,6 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	if c.move != nil {
 		return MoveState{}, ErrMoveInProgress
 	}
-	if c.adding != nil {
-		return MoveState{}, ErrNotMovable
-	}
 	if c.holder == x {
 		return MoveState{}, ErrMoveHeld
 	}
@@ -601,6 +598,12 @@ func (c *Call) completeMoveNow() error {
 	}
 	if c.caller == x {
 		c.caller = nl
+	}
+	if c.builder == x {
+		c.builder = nl
+	}
+	if c.adding != nil && c.adding.by == x {
+		c.adding.by = nl
 	}
 	wasHeld := x.held
 	from := x.Device.ID

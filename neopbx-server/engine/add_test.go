@@ -65,6 +65,40 @@ func TestAddPartyMakesACallOfThree(t *testing.T) {
 	s.assertClean()
 }
 
+// Bob moves the call to his other phone while carol's still rings: she
+// joins him there, and the call of three is his to leave.
+func TestAnAddedPartyFollowsAMove(t *testing.T) {
+	s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: 5 * time.Second})
+	b2 := s.device(s.bob, "b2", fake.Behaviour{AnswerAfter: time.Second})
+	b2.SetOnline(false)
+	s.talking()
+	b2.SetOnline(true)
+	ctx := context.Background()
+	if err := s.eng.AddParty(ctx, "c1", "bob", "203"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.eng.MoveCall(ctx, MoveRequest{CallID: "c1", ExtensionID: "bob", DeviceID: "b2"}); err != nil {
+		t.Fatal(err)
+	}
+	s.advance(time.Second)
+	if !s.a1.TalksTo(b2) || s.b1.Calls() != 0 || !s.c1.Ringing() {
+		t.Fatalf("after the move: a-b2 %v, b1 has %d calls, carol rings %v", s.a1.TalksTo(b2), s.b1.Calls(), s.c1.Ringing())
+	}
+	s.advance(5 * time.Second)
+	if !s.c1.TalksTo(b2) || !s.c1.TalksTo(s.a1) {
+		t.Fatal("carol did not join")
+	}
+	if err := s.eng.WithCall(ctx, "c1", func(c *Call) error { c.Attach(refuseParties{}); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	b2.HangUp()
+	s.settle()
+	if s.a1.Calls() != 0 || s.c1.Calls() != 0 {
+		t.Error("alice and carol stay connected although a recording refuses it")
+	}
+	s.assertClean()
+}
+
 // A call bob holds through the API goes on for all three when carol joins.
 func TestAddPartyTakesTheCallOffHold(t *testing.T) {
 	s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: time.Second})

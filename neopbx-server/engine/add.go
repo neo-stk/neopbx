@@ -324,7 +324,7 @@ func (c *Call) addEvent(leg *Leg) {
 	case a.winner != nil:
 		return
 	case a.extension == "":
-		if leg.State != LegUp && failover(leg.Cause, leg.DialStatus) && c.dialAddTrunk(a) {
+		if leg.State != LegUp && leg.Failover() && c.dialAddTrunk(a) {
 			return
 		}
 	case leg.Result == LegRejected:
@@ -439,7 +439,7 @@ func (c *Call) completeAdd(a *adding) {
 func (c *Call) completeAddNow(a *adding) error {
 	x, nl := a.by, a.winner
 	other := c.other(x)
-	if nl.Gone || x.Gone || other == nil {
+	if nl.Gone || x.Gone || other == nil || !c.isParty(x) {
 		c.endAdd(AddNoAnswer)
 		return nil
 	}
