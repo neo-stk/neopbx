@@ -160,7 +160,7 @@ type Service struct {
 	pushed  map[string]string // extension number -> what Asterisk got
 	resync  bool
 	// unlisted is set until the states Asterisk kept from before are
-	// listed and the stale ones removed (forget). Only step uses it.
+	// listed and the stale ones removed (forget). Only push uses it.
 	unlisted bool
 	sig      string
 	started  bool
@@ -399,7 +399,40 @@ func (s *Service) Run(ctx context.Context) error {
 		defer s.o.Bus.Unsubscribe(sub)
 		moved = sub.Ch
 	}
-	s.step(ctx)
+	// Asterisk gets the states beside this loop: after a new connection they
+	// are two requests for every extension, and the live events and the
+	// call flows' answers must not wait for those.
+	type job struct {
+		entries []Entry
+		all     bool
+	}
+	jobs, done := make(chan job, 1), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case j := <-jobs:
+				s.push(ctx, j.entries, j.all)
+			}
+		}
+	}()
+	defer func() { <-done }()
+	step := func() {
+		entries, all, ok := s.work(ctx)
+		if !ok {
+			return
+		}
+		// Only the newest entries matter, but everything asked for stays so
+		select {
+		case waiting := <-jobs:
+			all = all || waiting.all
+		default:
+		}
+		jobs <- job{entries, all}
+	}
+	step()
 	for {
 		select {
 		case <-ctx.Done():
@@ -410,7 +443,7 @@ func (s *Service) Run(ctx context.Context) error {
 		case <-tick.C:
 			s.refresh(ctx)
 		}
-		s.step(ctx)
+		step()
 	}
 }
 
@@ -437,12 +470,20 @@ func (s *Service) refresh(ctx context.Context) {
 	}
 }
 
-// step works out the presence and sends what changed.
+// step works out the presence and sends what changed, also to Asterisk.
 func (s *Service) step(ctx context.Context) {
+	if entries, all, ok := s.work(ctx); ok {
+		s.push(ctx, entries, all)
+	}
+}
+
+// work works out the presence and publishes what changed. It answers what
+// push needs: the entries, and whether Asterisk gets all of them.
+func (s *Service) work(ctx context.Context) (entries []Entry, all, ok bool) {
 	w, entries, err := s.read(ctx)
 	if err != nil {
 		logging.Logf("presence", "WARN: work out presence: %v", err)
-		return
+		return nil, false, false
 	}
 	s.mu.Lock()
 	if s.sig == "" && s.world != nil {
@@ -486,7 +527,7 @@ func (s *Service) step(ctx context.Context) {
 	for _, e := range changed {
 		live.PublishPresence(s.o.Bus, e.Live(), sight.Audience(e.ExtensionID, e.DepartmentID))
 	}
-	s.push(ctx, entries, resync)
+	return entries, resync, true
 }
 
 // push sets each extension's custom state and presence in Asterisk where

@@ -746,3 +746,57 @@ func TestAnOvertakenReadingDoesNotReplaceANewerOne(t *testing.T) {
 		t.Errorf("the reading from before the change is back: published %v", w.Published)
 	}
 }
+
+// slowPort is an Asterisk that answers no request for a device state until
+// the test ends.
+type slowPort struct {
+	*fake.Fake
+	asked chan struct{}
+}
+
+func (p slowPort) SetDeviceState(ctx context.Context, _ string, _ asterisk.DeviceState) error {
+	select {
+	case p.asked <- struct{}{}:
+	default:
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+type slowLink struct {
+	link
+	port slowPort
+}
+
+func (l *slowLink) Port() asterisk.Port { return l.port }
+
+// While Asterisk takes the states slowly, the live events and what a call
+// flow reads follow the calls all the same.
+func TestTheLiveEventsDoNotWaitForAsterisk(t *testing.T) {
+	db := storetest.Migrated(t)
+	o := newOffice(t, db)
+	bus := events.NewBus()
+	sub := bus.SubscribeBuffered(live.BusType, 100)
+	defer bus.Unsubscribe(sub)
+	s := New(Options{DB: db, Bus: bus})
+	l := &slowLink{port: slowPort{Fake: fake.New(clock.NewManual(time.Now()), fake.Options{}), asked: make(chan struct{}, 1)}}
+	s.Attach(l)
+	ctx, cancel := context.WithCancel(o.ctx)
+	done := make(chan struct{})
+	go func() { defer close(done); _ = s.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	<-l.port.asked
+	ben := strconv.FormatInt(o.ben, 10)
+	s.Publish(engine.LiveEvent{Type: engine.LiveCallRinging, Call: &engine.CallSnapshot{ID: "c1", State: engine.CallRinging, RingingForIDs: []string{ben}}})
+	select {
+	case ev := <-sub.Ch:
+		if p := ev.Payload.(*live.Message).Extension; p == nil || p.ID != ben || !p.Ringing {
+			t.Errorf("event %+v", p)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no extension.presence while Asterisk does not answer")
+	}
+	if got := s.LiveState(ben); got != live.PresenceRinging {
+		t.Errorf("a call flow reads %s", got)
+	}
+}
