@@ -169,7 +169,8 @@ type Config struct {
 	Companions Companions
 	// Doors answers whether an extension is a door station, and its door
 	// (door.go). The engine asks from its loop: it answers from memory. Nil
-	// means there are none.
+	// means there are none. Set, it makes the calls' bridges as BridgeDTMF
+	// does: a native bridge would carry every key to the station.
 	Doors func(extensionID string) (Door, bool)
 	// DoorOpened hears of every opening by a key in the call, from the
 	// loop. OpenDoor's caller knows of its own.

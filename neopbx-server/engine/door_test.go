@@ -236,3 +236,63 @@ func TestTonesPassAgainOnceTheDoorIsGone(t *testing.T) {
 		t.Errorf("after the door left Bob got %q", got)
 	}
 }
+
+// Which extension a phone number opens the door as: the one whose mobile it
+// is or whose call went on to it, never a caller, another phone system or
+// a number of a call that tried several.
+func TestAPhoneNumberOpensTheDoorAsItsOwnExtensionAlone(t *testing.T) {
+	const mobile, other = "+493023125100", "+493023125101"
+	for name, tc := range map[string]struct {
+		leg  Leg
+		want string
+	}{
+		"the number the call went on to":      {Leg{Trunk: "t", Role: RoleCallee, e164: mobile}, "alice"},
+		"a colleague's mobile that rang too":  {Leg{Trunk: "t", Role: RoleCallee, e164: other, mobileOf: Extension{ID: "bob"}}, "bob"},
+		"another number the call tried":       {Leg{Trunk: "t", Role: RoleCallee, e164: other}, ""},
+		"a number a colleague added":          {Leg{Trunk: "t", Role: RoleCallee, e164: other, outside: &legOutside{For: "bob", Number: other}}, "bob"},
+		"a caller put through, by any number": {Leg{Trunk: "t", Role: RoleCaller, e164: mobile}, ""},
+		"another phone system":                {Leg{Trunk: "t", Role: RoleCallee, Number: "201"}, ""},
+	} {
+		c := &Call{rec: CallRecord{OutsideFor: "alice", OutsideNumber: mobile}}
+		if got, outside := c.doorPerson(&tc.leg); got != tc.want || !outside {
+			t.Errorf("%s opens as %q (outside %v), want %q", name, got, outside, tc.want)
+		}
+	}
+}
+
+// A person who has the call with the door on hold opens nothing until they
+// take it back.
+func TestADoorOnHoldStaysShut(t *testing.T) {
+	w := newDoorWorld(t)
+	w.a1.Dial("211")
+	w.advance(2 * time.Second)
+	opens := func() bool {
+		list, err := w.eng.OwnCalls(context.Background(), "alice")
+		if err != nil || len(list) != 1 {
+			t.Fatalf("own calls %v %v", list, err)
+		}
+		return list[0].DoorOpens
+	}
+	if !opens() {
+		t.Error("the call with the door does not offer to open it")
+	}
+	if err := w.eng.Hold(context.Background(), "c1", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	if err := w.open("alice"); !errors.Is(err, ErrDoorOnHold) || opens() {
+		t.Errorf("on hold: %v, offered %v", err, opens())
+	}
+	w.a1.SendDTMF("#")
+	w.settle()
+	if got := w.station.ReceivedDTMF(); got != "" {
+		t.Fatalf("a door on hold got %q", got)
+	}
+	if err := w.eng.Resume(context.Background(), "c1", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	if err := w.open("alice"); err != nil || w.station.ReceivedDTMF() != "7391" {
+		t.Errorf("after it: %v, the station got %q", err, w.station.ReceivedDTMF())
+	}
+}

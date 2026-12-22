@@ -481,6 +481,46 @@ func TestKeysPassToTheOthersWhenTheRoomSaysSo(t *testing.T) {
 	}
 }
 
+// In a room that passes keys on, none reaches a door station, whoever came
+// first; once it left, they pass again (#2768).
+func TestKeysInARoomNeverReachADoorStation(t *testing.T) {
+	room := openRoom()
+	room.DTMFPassthrough = true
+	w := newConfWorld(t, room, [2]string{}, false)
+	w.eng.cfg.Doors = func(ext string) (Door, bool) {
+		return Door{ExtensionID: "carol", Code: "7391", Key: "#", People: map[string]bool{"alice": true}}, ext == "carol"
+	}
+	press := func(p *fake.Phone, digits string) {
+		p.SendDTMF(digits)
+		w.settle()
+	}
+	w.a1.Dial("800")
+	w.b1.Dial("800")
+	w.settle()
+	press(w.a1, "5")
+	if got := w.b1.ReceivedDTMF(); got != "5" {
+		t.Fatalf("without a door Bob got %q", got)
+	}
+	w.c1.Dial("800")
+	w.settle()
+	w.d1.Dial("800")
+	w.settle()
+	if !w.a1.TalksTo(w.c1) || !w.a1.TalksTo(w.b1) {
+		t.Fatal("the room lost somebody as the door came in")
+	}
+	press(w.a1, "7391#")
+	press(w.d1, "7391#")
+	if got := w.c1.ReceivedDTMF(); got != "" {
+		t.Fatalf("keys pressed in the room reached the door station: %q", got)
+	}
+	w.c1.HangUp()
+	w.settle()
+	press(w.a1, "6")
+	if got := w.b1.ReceivedDTMF(); got != "56" {
+		t.Errorf("after the door left Bob got %q", got)
+	}
+}
+
 func TestTheLiveStateSaysWhoSpeaks(t *testing.T) {
 	w := newConfWorld(t, openRoom(), [2]string{}, false)
 	w.a1.Dial("800")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -563,10 +564,7 @@ func (c *Call) completeMoveNow() error {
 				return err
 			}
 		}
-		opts := asterisk.BridgeOptions{AbsorbDTMF: !conf.room.DTMFPassthrough}
-		if err := c.Do("join conference", func(ctx context.Context, p asterisk.Port) error {
-			return p.AddToBridge(ctx, room.bridge, nl.Channel, opts)
-		}); err != nil {
+		if err := c.seatInRoom(room, conf.room, nl); err != nil {
 			c.Hangup(nl, asterisk.CauseNormal, LegFailed)
 			c.failMove(MoveError)
 			return nil
@@ -822,7 +820,9 @@ func (e *Engine) OwnCalls(ctx context.Context, extensionID string) ([]OwnCall, e
 				oc.Move = &st
 			}
 			if d, ok := c.doorFor(extensionID); ok {
-				oc.DoorID, oc.DoorOpens = d.ExtensionID, c.state == CallTalking && d.Code != ""
+				oc.DoorID, oc.DoorOpens = d.ExtensionID, c.state == CallTalking && d.Code != "" && !slices.ContainsFunc(c.parties, func(l *Leg) bool {
+					return !l.Gone && l.Device.ExtensionID == extensionID && c.onHold(l)
+				})
 			}
 			oc.Call = c.snapshot()
 			out = append(out, oc)

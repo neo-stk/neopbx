@@ -18,17 +18,21 @@ station's camera shows while it rings and during the call.
 
 All of this holds for every opening, whatever asks for it:
 
-- The call is answered and the station is one of its parties.
+- The call is answered and the station is one of its parties. The person does not have it on hold.
 - The person's own extension is a party too, on any of its devices. Nobody opens a door for someone
   else: neither `call.control` nor an API token of a department does.
 - The door lists the extension, the extension is turned on and, in multi-company mode, in the door's
   company. A move to another company takes it off the list.
+- The right goes with the extension, like a key that hangs at a desk: whoever has the extension next opens
+  the door too. The door's page and the API name who has each one now (`holder`), and take somebody off
+  whose extension goes to a person who should not have the door.
 - The person's last opening of the door is three seconds ago, and they opened it fewer than six times
   in the last minute; all people together fewer than twenty times.
 
 A phone number opens nothing. The setting `outside`, off for a new door, lets the number a listed
-person's call goes on to press the key: their mobile, or one they transfer the door to. A caller from
-outside who is put through to the door never opens it.
+person's call goes on to press the key: their mobile, or one they transfer the door to. A mobile counts as
+the extension it belongs to, also when several rang at once in a queue. A caller from outside who is put
+through to the door never opens it, whatever number they show, nor does a phone of another phone system.
 
 ## How the code reaches the station
 
@@ -37,7 +41,11 @@ telephone events (RFC 4733) or SIP INFO (`tones`, which sets the DTMF mode of th
 Asterisk). In a call with a door station every other party joins the bridge with `absorbDTMF`, so nothing
 anybody presses reaches the station, the code itself included: a party who knows it opens nothing.
 `POST /api/calls/{id}/dtmf` is refused on such a call. When the station leaves the call, the parties'
-tones pass again.
+tones pass again. The same holds in a conference room that passes tones on (`dtmf_passthrough`) while a
+door station is in it, and the tones of a page reach nobody who is paged. The engine opens no door from a
+room or a page.
+
+The key and the apps open doors while the server runs. In the failsafe a door station rings and talks alone.
 
 The code is a secret:
 
@@ -50,11 +58,10 @@ The code is a secret:
   silence there, about 1.6 seconds for a code of four digits.
 - The live board and the call log show nothing of an opening.
 
-Every opening writes `door.opened` into the audit log: which door, who, on which call, and through what
+Every opening writes `door.opened` into the audit log: which door, which extension and whose it was at that
+moment (`person`), on which call, and through what
 (`via`: `key`, `api` for the apps, `outside_phone`). `door.added`, `door.updated` and `door.removed` say what
 an administrator changed, without the code, the camera's password or its whole address.
-
-A room for conferences that passes tones on (`dtmf_passthrough`) passes them to a door station in it too.
 
 ## Two stations' settings
 

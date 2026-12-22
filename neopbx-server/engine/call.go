@@ -1640,7 +1640,7 @@ func (c *Call) ensureBridgeWith(proxy bool) error {
 	id := asterisk.BridgeID(c.ID)
 	err := c.Do("create bridge", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "call " + c.ID,
-			DTMFEvents: c.e.cfg.BridgeDTMF, ProxyMedia: proxy})
+			DTMFEvents: c.e.cfg.BridgeDTMF || c.e.cfg.Doors != nil, ProxyMedia: proxy})
 		return err
 	})
 	if errors.Is(err, asterisk.ErrConflict) && c.rec.Emergency {
@@ -1666,7 +1666,7 @@ func (c *Call) addToBridge(l *Leg) error {
 	id := l.Channel
 	err := c.seatForDoor(l)
 	if err == nil {
-		err = c.seat(l, c.deafDoor(l))
+		err = c.seatIn(l, c.bridge, c.deafDoor(l))
 	}
 	if err != nil && c.bridgeUnread && !errors.Is(err, asterisk.ErrNotFound) {
 		c.Logger().Error("could not see whether an emergency call taken over at the start is connected; it is left as it is", "channel", id, "err", err)

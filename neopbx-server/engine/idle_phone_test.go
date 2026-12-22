@@ -11,7 +11,7 @@ import (
 // numbers and the one kind of number it may: no colleague, no outside
 // number, no pickup and no dial code of its home extension (#454).
 func TestAnIdleSharedPhoneCallsEmergencyNumbersAlone(t *testing.T) {
-	h := newRoutingHarness(t)
+	h := newRoutingHarnessWith(t, func(c *Config) { c.Pickup.Code = "*20*" })
 	h.dir.AddDevice(Device{ID: "a1", ExtensionID: "alice", Only: "hotdesk"})
 	for i, number := range []string{"202", "030 23125100", "*20*202", "*30", "116123"} {
 		h.a1.Dial(number)

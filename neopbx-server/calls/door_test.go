@@ -3,12 +3,15 @@
 package calls_test
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
@@ -129,6 +132,131 @@ func TestADoorStationGetsItsCodeFromTheEngineAlone(t *testing.T) {
 			must(t, at.WaitDTMF(ctx, code))
 			must(t, taken.Hangup(ctx))
 			must(t, at.WaitEnded(ctx))
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
+// Through the real Asterisk a phone outside opens the door only as the
+// number a listed person sent the door on to, and only when the door lets
+// it; a caller from outside who is put through never does, and nothing
+// either of them presses reaches the station.
+func TestAnOutsidePhoneOpensNoDoorThatDoesNotLetIt(t *testing.T) {
+	t.Parallel()
+	const code = "7391"
+	var outside atomic.Bool
+	setup := outsideSetup(nil)
+	setup.Engine = func(_ *calls.PBX, c *engine.Config) {
+		c.Doors = func(ext string) (engine.Door, bool) {
+			return engine.Door{ExtensionID: "bob", Code: code, Key: "#", People: map[string]bool{"alice": true}, Outside: outside.Load()}, ext == "bob"
+		}
+	}
+	pbx := calls.Start(t, setup)
+	ctx := pbx.WaitRegistered()
+	mobile, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	alice, station := pbx.Phone("a1"), pbx.Phone("b1")
+
+	bell, err := station.Dial(ctx, "201")
+	must(t, err)
+	in, err := alice.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, bell.HearsOnly(ctx, alice.Tone()))
+	must(t, in.Transfer(ctx, carriersim.National(pbx.Carrier.Phones()[0].Number)))
+	far, err := mobile.WaitCall(ctx)
+	must(t, err)
+	must(t, far.Answer(ctx))
+	must(t, bell.HearsOnly(ctx, mobile.Tone()))
+	must(t, far.SendDTMF(ctx, code+"#"))
+	time.Sleep(2 * time.Second)
+	if got := bell.DTMF(); got != "" {
+		t.Fatalf("a phone outside reached the station with %q", got)
+	}
+	outside.Store(true)
+	must(t, far.SendDTMF(ctx, "#"))
+	must(t, bell.WaitDTMF(ctx, code))
+	if got := bell.DTMF(); got != code {
+		t.Errorf("the station got %q, want the code once", got)
+	}
+	must(t, far.Hangup(ctx))
+	must(t, bell.WaitEnded(ctx))
+
+	// The same phone calls Alice, who puts it through to the door
+	out, err := mobile.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	in, err = alice.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, alice.Tone()))
+	must(t, in.Transfer(ctx, "202"))
+	at, err := station.WaitCall(ctx)
+	must(t, err)
+	must(t, at.Answer(ctx))
+	must(t, out.HearsOnly(ctx, station.Tone()))
+	must(t, out.SendDTMF(ctx, code+"#"))
+	time.Sleep(2 * time.Second)
+	if got := at.DTMF(); got != "" {
+		t.Errorf("a caller from outside reached the station with %q", got)
+	}
+	must(t, out.Hangup(ctx))
+	must(t, at.WaitEnded(ctx))
+	pbx.AssertIdle(ctx)
+}
+
+// A conference room keeps keys from a door station in it, whether it passes
+// them on to people or not, for those who were there before the station came
+// and also when only one person is with it (#2768).
+func TestKeysInARoomNeverReachADoorStation(t *testing.T) {
+	for name, passes := range map[string]bool{"a room that passes keys on": true, "an ordinary room": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			src := &roomSource{room: engine.ConferenceRoom{ID: "r1", Number: "800", Name: "Weekly call", Announce: engine.AnnounceNone, DTMFPassthrough: passes}}
+			setup := conferenceSetup(src)
+			rooms := setup.Engine
+			setup.Engine = func(p *calls.PBX, c *engine.Config) {
+				rooms(p, c)
+				c.Doors = func(ext string) (engine.Door, bool) {
+					return engine.Door{ExtensionID: "carol", Code: "7391", Key: "#", People: map[string]bool{"alice": true}}, ext == "carol"
+				}
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.Context()
+			alice, station := pbx.Phone("a1"), pbx.Phone("c1")
+			join := func(user string) *phonefarm.Call {
+				c, err := pbx.Phone(user).Dial(ctx, "800")
+				must(t, err)
+				must(t, c.WaitAnswered(ctx))
+				return c
+			}
+			a, b := join("a1"), join("b1")
+			must(t, a.Hears(ctx, pbx.Phone("b1").Tone()))
+			if passes {
+				must(t, a.SendDTMF(ctx, "5"))
+				must(t, b.WaitDTMF(ctx, "5"))
+			}
+			door := join("c1")
+			must(t, door.Hears(ctx, alice.Tone()))
+			must(t, a.Hears(ctx, station.Tone()))
+			must(t, a.Hears(ctx, pbx.Phone("b1").Tone()))
+			must(t, a.SendDTMF(ctx, "7394"))
+			// Alone with the station
+			must(t, b.Hangup(ctx))
+			must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return len(s.Members) == 2 }))
+			must(t, a.Hears(ctx, station.Tone()))
+			must(t, a.SendDTMF(ctx, "7394"))
+			time.Sleep(time.Second)
+			if got := door.DTMF(); got != "" {
+				t.Errorf("keys pressed in the room reached the door station: %q", got)
+			}
+			must(t, door.Hangup(ctx))
+			b = join("b1")
+			if passes {
+				must(t, a.SendDTMF(ctx, "6"))
+				must(t, b.WaitDTMF(ctx, "6"))
+			}
+			must(t, a.Hangup(ctx))
+			must(t, b.Hangup(ctx))
 			pbx.AssertIdle(ctx)
 		})
 	}

@@ -48,6 +48,8 @@ var (
 	// ErrNoDoor: the extension's call is not an answered one with a door
 	// station.
 	ErrNoDoor = errors.New("engine: no door station is on this call")
+	// ErrDoorOnHold: the person has the call on hold.
+	ErrDoorOnHold = errors.New("engine: the call with the door is on hold")
 	// ErrDoorNotAllowed: the extension is not listed for the door.
 	ErrDoorNotAllowed = errors.New("engine: not listed for this door")
 	// ErrDoorNoCode: the door has no code to send.
@@ -100,16 +102,25 @@ func (c *Call) doorOf(legs []*Leg) (*Leg, Door) {
 	return nil, Door{}
 }
 
-// doorPerson is the extension a leg opens a door as: its device's, or for a
-// phone number the one whose call went on to it. "" is nobody: a caller
-// from outside, and any other line.
+// doorPerson is the extension a leg opens a door as: its device's, for a
+// phone number the one whose own mobile it is, or else the one whose call
+// went on to it. "" is nobody: a caller from outside wherever they were put
+// through to, a leg to another phone system, and a number the call's
+// outside number (CallRecord.OutsideFor) does not speak of, since the call
+// may have tried several, each for another extension.
 func (c *Call) doorPerson(l *Leg) (extension string, outside bool) {
 	switch {
 	case l.Device.ExtensionID != "":
 		return l.Device.ExtensionID, false
-	case l.outside != nil:
+	case l.Trunk == "" || l.Role == RoleCaller:
+		return "", true
+	case l.mobileOf.ID != "":
+		return l.mobileOf.ID, true
+	case l.e164 == "":
+		return "", true
+	case l.outside != nil && l.outside.Number == l.e164:
 		return l.outside.For, true
-	case l != c.caller && l.Trunk != "":
+	case l.outside == nil && c.rec.OutsideNumber == l.e164:
 		return c.rec.OutsideFor, true
 	}
 	return "", true
@@ -127,11 +138,18 @@ func (e *Engine) OpenDoor(ctx context.Context, callID, extensionID string) (door
 		if station == nil || station == l {
 			return ErrNoDoor
 		}
+		if c.onHold(l) {
+			return ErrDoorOnHold
+		}
 		doorID = d.ExtensionID
 		return c.openDoor(station, d, extensionID)
 	})
 	return doorID, err
 }
+
+// onHold says whether party l has the call on hold: they are not with the
+// door then, whatever they press or ask for.
+func (c *Call) onHold(l *Leg) bool { return l.held || c.holder == l }
 
 // openDoor sends the code to the station for person.
 func (c *Call) openDoor(station *Leg, d Door, person string) error {
@@ -200,7 +218,7 @@ func (c *Call) doorKey(l *Leg, digit string) {
 		return
 	}
 	station, d := c.doorOf(c.parties)
-	if station == nil || station == l || d.Key == "" || digit != d.Key {
+	if station == nil || station == l || d.Key == "" || digit != d.Key || c.onHold(l) {
 		return
 	}
 	person, outside := c.doorPerson(l)
@@ -249,28 +267,34 @@ func (c *Call) seatForDoor(joining *Leg) error {
 		if l.absorbed == absorb {
 			continue
 		}
-		ch := l.Channel
-		if err := c.Do("take out for the door", func(ctx context.Context, p asterisk.Port) error {
-			return p.RemoveFromBridge(ctx, c.bridge, ch)
-		}); err != nil && !errors.Is(err, asterisk.ErrInvalidState) {
-			return err
-		}
-		l.bridge = ""
-		if err := c.seat(l, absorb); err != nil {
+		if err := c.reseat(l, c.bridge, absorb); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// seat puts a leg into the call's bridge, its tones with it unless absorb.
-func (c *Call) seat(l *Leg, absorb bool) error {
+// reseat takes a leg out of the bridge it is in and puts it back with its
+// tones in the bridge or out of it.
+func (c *Call) reseat(l *Leg, bridge asterisk.BridgeID, absorb bool) error {
+	ch := l.Channel
+	if err := c.Do("take out for the door", func(ctx context.Context, p asterisk.Port) error {
+		return p.RemoveFromBridge(ctx, bridge, ch)
+	}); err != nil && !errors.Is(err, asterisk.ErrInvalidState) {
+		return err
+	}
+	l.bridge = ""
+	return c.seatIn(l, bridge, absorb)
+}
+
+// seatIn puts a leg into a bridge, its tones with it unless absorb.
+func (c *Call) seatIn(l *Leg, bridge asterisk.BridgeID, absorb bool) error {
 	id := l.Channel
 	err := c.Do("add to bridge", func(ctx context.Context, p asterisk.Port) error {
-		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{AbsorbDTMF: absorb})
+		return p.AddToBridge(ctx, bridge, id, asterisk.BridgeOptions{AbsorbDTMF: absorb})
 	})
 	if err == nil {
-		l.bridge, l.absorbed = c.bridge, absorb
+		l.bridge, l.absorbed = bridge, absorb
 	}
 	return err
 }
@@ -284,4 +308,52 @@ func (c *Call) doorFor(extension string) (Door, bool) {
 	}
 	station, d := c.doorOf(legs)
 	return d, station != nil && d.ExtensionID != extension && d.People[extension]
+}
+
+// seatInRoom puts a leg into a conference room's bridge. In a room that
+// passes tones on they stay out of the bridge while a door station is in it
+// (#2768): its code comes from the engine alone, and the engine opens no
+// door from a room.
+func (c *Call) seatInRoom(r *confRoom, room ConferenceRoom, l *Leg) error {
+	if err := c.e.roomForDoor(r, l); err != nil {
+		return err
+	}
+	return c.seatIn(l, r.bridge, !room.DTMFPassthrough || c.e.doorInRoom(r, l))
+}
+
+// doorInRoom says whether a door station is in the room beside leg l.
+func (e *Engine) doorInRoom(r *confRoom, l *Leg) bool {
+	return slices.ContainsFunc(r.members, func(m *confApp) bool {
+		o := m.call.caller
+		if o == nil || o == l || o.Gone {
+			return false
+		}
+		_, ok := e.door(o.Device.ExtensionID)
+		return ok
+	})
+}
+
+// roomForDoor is seatForDoor for a conference room that passes tones on.
+func (e *Engine) roomForDoor(r *confRoom, joining *Leg) error {
+	if e.cfg.Doors == nil {
+		return nil
+	}
+	coming := false
+	if joining != nil {
+		_, coming = e.door(joining.Device.ExtensionID)
+	}
+	for _, m := range r.members {
+		c, l := m.call, m.call.caller
+		if l == nil || l == joining || l.Gone || l.bridge != r.bridge || !m.room.DTMFPassthrough {
+			continue
+		}
+		absorb := coming || e.doorInRoom(r, l)
+		if l.absorbed == absorb {
+			continue
+		}
+		if err := c.reseat(l, r.bridge, absorb); err != nil {
+			return err
+		}
+	}
+	return nil
 }
