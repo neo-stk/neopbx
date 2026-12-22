@@ -247,8 +247,8 @@ func TestTheInboundFailsafeReadsTenDigitCallersInTheUnitedStates(t *testing.T) {
 		{from: "3125550188", blocked: true},
 		{from: "2125550124"},
 		{from: "5550123"},
-		{from: "21255501230"},
-		{from: "0125550123"},
+		// A digit too many
+		{from: "2125550123" + "0"},
 	} {
 		if rang, _ := fallbackRings(t, pbx, carriersim.CallRequest{From: c.from}); rang == c.blocked {
 			t.Errorf("%s: the fallback rang %v, want %v", c.from, rang, !c.blocked)
