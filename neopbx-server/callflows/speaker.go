@@ -26,13 +26,17 @@ func (p PromptSpeaker) Media(languages []string, items []SayItem, now time.Time)
 			out = append(out, it.Media)
 			continue
 		}
-		pr := p.Library.Catalogue.Prompt(it.Prompt)
-		if pr == nil {
-			continue
+		var kinds map[string]string
+		if _, own := prompts.AnnouncementID(it.Prompt); !own {
+			pr := p.Library.Catalogue.Prompt(it.Prompt)
+			if pr == nil {
+				continue
+			}
+			kinds = pr.Vars
 		}
 		vars := map[string]prompts.Value{}
 		ok := true
-		for name, kind := range pr.Vars {
+		for name, kind := range kinds {
 			v, given := it.Values[name]
 			if !given {
 				ok = false
@@ -49,7 +53,7 @@ func (p PromptSpeaker) Media(languages []string, items []SayItem, now time.Time)
 			continue
 		}
 		media, _, err := p.Library.Media(prompts.Request{Items: []prompts.Item{prompts.Say(it.Prompt, vars)},
-			Languages: languages, Set: p.Set, Now: now})
+			Languages: languages, Set: p.Set, Company: it.Company, Now: now})
 		if err != nil {
 			continue
 		}

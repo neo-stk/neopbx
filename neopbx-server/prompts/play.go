@@ -22,6 +22,9 @@ type Player struct {
 	Languages []string
 	// Set is the prompt set whose recordings win; 0 for none.
 	Set int64
+	// Company is the department whose announcements may play
+	// (Request.Company).
+	Company string
 	// Location is the caller's time zone for dates and times; nil is
 	// UTC.
 	Location *time.Location
@@ -39,7 +42,7 @@ func (p Player) Media(items ...Item) ([]string, error) {
 	if loc == nil {
 		loc = time.UTC
 	}
-	media, _, err := p.Library.Media(Request{Items: items, Languages: p.Languages, Set: p.Set, Now: now().In(loc)})
+	media, _, err := p.Library.Media(Request{Items: items, Languages: p.Languages, Set: p.Set, Company: p.Company, Now: now().In(loc)})
 	return media, err
 }
 

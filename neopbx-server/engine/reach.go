@@ -60,6 +60,20 @@ func (c *Call) MayReach(to Ref) bool {
 	return r.Reaches(c.rec.DepartmentID, to)
 }
 
+// CompanyOf is the department whose own records alone a call may use at a
+// record of department dept, such as the announcements a queue plays: dept
+// in multi-company mode, "" outside it, where every department's do. When
+// the routing data cannot be read it is dept.
+func (c *Call) CompanyOf(dept string) string {
+	if c.e == nil {
+		return ""
+	}
+	if r, err := c.Routing(); err == nil && (r == nil || !r.MultiCompany) {
+		return ""
+	}
+	return dept
+}
+
 // MayReachFrom reports whether the call may go on to a destination that a
 // record of department from hands it to (a queue's overflow, a menu's
 // key, a route point's fallback): the call's own rule (MayReach) and the

@@ -126,7 +126,7 @@ func (a *waitApp) Enter(c *engine.Call) {
 	if q.cfg.Intro != "" {
 		a.intro = true
 		cl.holdOffers = q.cfg.IntroFull
-		a.play(c, Prompt{ID: q.cfg.Intro})
+		a.play(c, Prompt{ID: q.cfg.Intro, Department: q.cfg.DepartmentID})
 		if a.playback == "" {
 			cl.holdOffers = false
 		}
@@ -526,7 +526,7 @@ func (a *waitApp) playComfort(c *engine.Call) {
 	if a.cl.q.cfg.ComfortRandom {
 		i = a.m.opts.Rand.IntN(len(list))
 	}
-	if a.play(c, Prompt{ID: list[i]}) {
+	if a.play(c, Prompt{ID: list[i], Department: a.cl.q.cfg.DepartmentID}) {
 		a.comfort++
 		c.SnapshotChanged()
 	}

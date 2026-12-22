@@ -577,7 +577,8 @@ func (a *app) items(c *engine.Call, list []Item) ([]SayItem, error) {
 				}
 				values[k] = v
 			}
-			out = append(out, SayItem{Prompt: it.Prompt, Values: values})
+			out = append(out, SayItem{Prompt: it.Prompt, Values: values,
+				Company: c.CompanyOf(strconv.FormatInt(a.run.Flow.DepartmentID, 10))})
 		case it.Recording != "":
 			v, err := a.eval(c, it.Recording)
 			if err != nil {
