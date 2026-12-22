@@ -3173,6 +3173,7 @@
     "try_bridge": "ブリッジを通って別の電話システムへ発信します。",
     "try_caller_id": "通知番号 {number}",
     "try_caller_id_own_line": "通知番号：回線自体の番号。別の番号は送れません",
+    "try_caller_id_warning": "この通話に使える回線はどれも緊急通報用の番号を送れません。通話には回線自体の番号が表示されます。",
     "try_device": "電話機",
     "try_device_any": "指定しない",
     "try_dials": "{number} をダイヤル",

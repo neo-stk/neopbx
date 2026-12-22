@@ -3173,6 +3173,7 @@
     "try_bridge": "Passa por uma ponte para outro sistema telefónico.",
     "try_caller_id": "número apresentado {number}",
     "try_caller_id_own_line": "número apresentado: o da própria linha, não consegue enviar outro",
+    "try_caller_id_warning": "Nenhuma linha que aceitaria esta chamada consegue enviar o número de emergência: a chamada mostra o número próprio da linha.",
     "try_device": "Telefone",
     "try_device_any": "Nenhum em particular",
     "try_dials": "marca {number}",

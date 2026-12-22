@@ -3173,6 +3173,7 @@
     "try_bridge": "Lewat jembatan ke sistem telepon lain.",
     "try_caller_id": "nomor tampilan {number}",
     "try_caller_id_own_line": "nomor tampilan: nomor saluran itu sendiri, tidak dapat mengirim yang lain",
+    "try_caller_id_warning": "Tidak ada saluran untuk panggilan ini yang dapat mengirim nomor darurat: panggilan menampilkan nomor saluran itu sendiri.",
     "try_device": "Telepon",
     "try_device_any": "Tidak ada yang khusus",
     "try_dials": "memanggil {number}",

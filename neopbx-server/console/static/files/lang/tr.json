@@ -3173,6 +3173,7 @@
     "try_bridge": "Bir köprü üzerinden başka bir telefon sistemine gider.",
     "try_caller_id": "gösterilen numara {number}",
     "try_caller_id_own_line": "gösterilen numara: hattın kendi numarası, başka numara gönderemez",
+    "try_caller_id_warning": "Bu aramayı alacak hiçbir hat acil arama numarasını gönderemiyor: arama hattın kendi numarasını gösterir.",
     "try_device": "Telefon",
     "try_device_any": "Belirli bir telefon yok",
     "try_dials": "{number} arar",

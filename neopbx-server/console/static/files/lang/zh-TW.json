@@ -3173,6 +3173,7 @@
     "try_bridge": "經由橋接到另一套電話系統。",
     "try_caller_id": "顯示號碼 {number}",
     "try_caller_id_own_line": "顯示號碼：線路自己的號碼，無法傳送其他號碼",
+    "try_caller_id_warning": "可接通此通話的線路都無法傳送緊急電話號碼：通話顯示線路自己的號碼。",
     "try_device": "電話",
     "try_device_any": "不指定",
     "try_dials": "撥打 {number}",

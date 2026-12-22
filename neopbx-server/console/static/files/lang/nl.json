@@ -3173,6 +3173,7 @@
     "try_bridge": "Gaat via een brug naar een ander telefoonsysteem.",
     "try_caller_id": "weergegeven nummer {number}",
     "try_caller_id_own_line": "weergegeven nummer: het eigen nummer van de lijn, een ander kan ze niet doorgeven",
+    "try_caller_id_warning": "Geen lijn die deze oproep zou nemen kan het noodnummer doorgeven: de oproep toont het eigen nummer van de lijn.",
     "try_device": "Toestel",
     "try_device_any": "Geen bepaald toestel",
     "try_dials": "kiest {number}",

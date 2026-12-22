@@ -3173,6 +3173,7 @@
     "try_bridge": "Hídon át egy másik telefonrendszerbe megy.",
     "try_caller_id": "kijelzett szám: {number}",
     "try_caller_id_own_line": "kijelzett szám: a vonal saját száma, mást nem tud küldeni",
+    "try_caller_id_warning": "Egyetlen vonal sem tudja küldeni a segélyhívó számot, amely ezt a hívást vinné: a hívás a vonal saját számát mutatja.",
     "try_device": "Telefon",
     "try_device_any": "Nincs megadva",
     "try_dials": "tárcsázza: {number}",

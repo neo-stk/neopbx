@@ -3173,6 +3173,7 @@
     "try_bridge": "Passa attraverso un ponte verso un altro centralino.",
     "try_caller_id": "numero chiamante {number}",
     "try_caller_id_own_line": "numero chiamante: il numero della linea, non può inviarne un altro",
+    "try_caller_id_warning": "Nessuna linea che prenderebbe questa chiamata può inviare il numero di emergenza: la chiamata mostra il numero della linea.",
     "try_device": "Telefono",
     "try_device_any": "Nessuno in particolare",
     "try_dials": "compone {number}",

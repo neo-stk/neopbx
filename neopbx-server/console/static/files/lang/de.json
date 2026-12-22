@@ -3173,6 +3173,7 @@
     "try_bridge": "Geht über eine Brücke an eine andere Telefonanlage.",
     "try_caller_id": "Rufnummer {number}",
     "try_caller_id_own_line": "Rufnummer: die eigene Nummer der Leitung, eine andere kann sie nicht senden",
+    "try_caller_id_warning": "Keine Leitung, die diesen Anruf nimmt, kann die Notruf-Rufnummer senden: Der Anruf zeigt die eigene Nummer der Leitung.",
     "try_device": "Telefon",
     "try_device_any": "Kein bestimmtes",
     "try_dials": "wählt {number}",

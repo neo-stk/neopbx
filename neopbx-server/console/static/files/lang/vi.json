@@ -3173,6 +3173,7 @@
     "try_bridge": "Đi qua cầu nối sang hệ thống điện thoại khác.",
     "try_caller_id": "số hiển thị {number}",
     "try_caller_id_own_line": "số hiển thị: số riêng của đường dây, không gửi được số khác",
+    "try_caller_id_warning": "Không đường dây nào nhận cuộc gọi này gửi được số khẩn cấp: cuộc gọi hiện số riêng của đường dây.",
     "try_device": "Điện thoại",
     "try_device_any": "Không chọn cụ thể",
     "try_dials": "quay {number}",

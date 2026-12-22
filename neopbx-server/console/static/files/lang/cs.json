@@ -3173,6 +3173,7 @@
     "try_bridge": "Jde přes most do jiného telefonního systému.",
     "try_caller_id": "zobrazované číslo {number}",
     "try_caller_id_own_line": "zobrazované číslo: vlastní číslo linky, jiné poslat nemůže",
+    "try_caller_id_warning": "Žádná linka, která by tento hovor převzala, nemůže posílat tísňové číslo: hovor ukáže vlastní číslo linky.",
     "try_device": "Telefon",
     "try_device_any": "Žádný konkrétní",
     "try_dials": "volí {number}",

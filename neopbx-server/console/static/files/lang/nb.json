@@ -3173,6 +3173,7 @@
     "try_bridge": "Går over en bro til et annet telefonsystem.",
     "try_caller_id": "vist nummer {number}",
     "try_caller_id_own_line": "vist nummer: linjens eget nummer, den kan ikke sende et annet",
+    "try_caller_id_warning": "Ingen linje som kan ta dette anropet, kan sende nødnummeret: anropet viser linjens eget nummer.",
     "try_device": "Telefon",
     "try_device_any": "Ingen bestemt",
     "try_dials": "ringer {number}",

@@ -5,7 +5,9 @@
   It shows the decision, the rule that matched, and the trunks in the
   order they would be tried with the number and caller ID each would
   send, or why one is left out. The number goes without the spaces and
-  dashes people write, as a keypad sends it. Nothing is dialled.
+  dashes people write, as a keypad sends it. An emergency
+  call that goes out without its caller ID gets a warning. Nothing is
+  dialled.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -160,6 +162,9 @@
 				{#if ruleName}<span>{t('callrules.try_rule', { name: ruleName })}</span>{/if}
 				{#if result.anonymous}<span>{t('callrules.try_hidden')}</span>{/if}
 			</p>
+			{#if result.caller_id_warning}
+				<p><Status tone="warning" label={t('callrules.try_caller_id_warning')} /></p>
+			{/if}
 			{#if result.bridge}<p>{t('callrules.try_bridge')}</p>{/if}
 			{#if result.destination}
 				<p>

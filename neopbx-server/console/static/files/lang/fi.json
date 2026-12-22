@@ -3173,6 +3173,7 @@
     "try_bridge": "Kulkee sillan kautta toiseen puhelinjärjestelmään.",
     "try_caller_id": "näytettävä numero {number}",
     "try_caller_id_own_line": "näytettävä numero: linjan oma numero, se ei voi lähettää muuta",
+    "try_caller_id_warning": "Mikään linja, joka voi välittää tämän puhelun, ei voi lähettää hätänumeroa: puhelu näyttää linjan oman numeron.",
     "try_device": "Puhelin",
     "try_device_any": "Ei tiettyä",
     "try_dials": "valitsee {number}",

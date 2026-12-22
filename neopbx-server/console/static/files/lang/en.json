@@ -3173,6 +3173,7 @@
     "try_bridge": "Goes across a bridge to another phone system.",
     "try_caller_id": "caller ID {number}",
     "try_caller_id_own_line": "caller ID: the line's own number, it cannot send another",
+    "try_caller_id_warning": "No line that would take this call can send the emergency caller ID: the call shows the line's own number.",
     "try_device": "Phone",
     "try_device_any": "No particular phone",
     "try_dials": "dials {number}",

@@ -3173,6 +3173,7 @@
     "try_bridge": "Trece printr-o punte către alt sistem telefonic.",
     "try_caller_id": "număr afișat {number}",
     "try_caller_id_own_line": "număr afișat: numărul propriu al liniei, nu poate trimite altul",
+    "try_caller_id_warning": "Nicio linie care ar prelua acest apel nu poate trimite numărul de urgență: apelul arată numărul propriu al liniei.",
     "try_device": "Telefon",
     "try_device_any": "Niciunul anume",
     "try_dials": "formează {number}",

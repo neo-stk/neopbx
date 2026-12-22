@@ -3173,6 +3173,7 @@
     "try_bridge": "브리지를 거쳐 다른 전화 시스템으로 갑니다.",
     "try_caller_id": "표시 번호 {number}",
     "try_caller_id_own_line": "표시 번호: 회선 자체 번호이며 다른 번호는 보낼 수 없습니다",
+    "try_caller_id_warning": "이 통화를 맡을 수 있는 회선 중 긴급 전화 번호를 보낼 수 있는 회선이 없습니다. 통화에는 회선 자체 번호가 표시됩니다.",
     "try_device": "전화기",
     "try_device_any": "지정 안 함",
     "try_dials": "{number} 다이얼",
