@@ -224,11 +224,19 @@
         "name": "Support stand-up",
         "number": "851",
         "owner_id": "<id>"
+       },
+       {
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "kind": "discord_channel",
+        "name": "Support voice chat",
+        "number": "853",
+        "owner_id": "<id>"
        }
       ],
       "limit": 100,
       "offset": 0,
-      "total": 10
+      "total": 11
      },
      "success": true
     }
@@ -546,6 +554,14 @@
        {
         "created_at": "<time>",
         "department_id": "<id>",
+        "kind": "discord_channel",
+        "name": "Support voice chat",
+        "number": "853",
+        "owner_id": "<id>"
+       },
+       {
+        "created_at": "<time>",
+        "department_id": "<id>",
         "kind": "fax",
         "name": "Invoices",
         "number": "887",
@@ -562,7 +578,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 37
+      "total": 38
      },
      "success": true
     }
