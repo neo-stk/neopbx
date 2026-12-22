@@ -86,6 +86,33 @@ one; `anonymous`, `*`, or digits with a `*` at the start or the end, in any form
 call came in on (or empty), and the time lies in its `hours` (ISO weekdays, `from` and `to` as
 `HH:MM`, in the zone of the extension's department; `to` before `from` runs past midnight).
 
+Instead of days and times an exception can follow the office hours of the extension's department (the
+schedule marked as the department's own): `hours.when` is `office_hours`, `out_of_office` (outside them
+and on holidays), `break` or `holiday`. With `hours.skip_holidays` days and times leave the holidays of
+those office hours out. Both need office hours of the department (`department_hours_missing`); when they
+are gone later, an exception that follows them takes no call.
+
+With `rebound` the extension rings when nobody answers where the exception sent the call: by its status
+and rules, past the exceptions, and before voicemail. A person who answers, a transfer and a parked call
+end it.
+
+A call that may be the emergency service calling back (an incoming outside call within 60 minutes of an
+emergency call, [calling.md](calling.md)) skips every exception with `hours.when`, so office hours send
+it to nobody else.
+
+A destination is any place of the phone system: `GET /api/extensions/{id}/forwarding/targets` lists the
+queues, ring groups, IVR menus, call flows, fax boxes and other numbers for whoever may change the
+extension's rules.
+
+### The status by office hours
+
+`office_hours` of the forwarding settings changes the status with the department's office hours: `open`
+when they begin, `break` for a break, `closed` when they end and on holidays (`enabled`; by default
+available, away and do not disturb). The job sets a status only when the state of the hours changes, so
+one set by hand holds until the next change. A temporary status holds until its end, and the status of
+the hours follows. A status the office hours set does not keep a possible emergency call-back away: the
+extension then rings as when it is available. `NEOPBX_STATUS_SCHEDULE=off` stops this too.
+
 ### The status schedule
 
 An entry changes the extension's status at a time of the week, in the zone of the department (the
@@ -100,7 +127,7 @@ call reaches an extension (a dialled number, a DID, an inbound rule, a trunk's d
 forward) rings it by its status:
 
 1. The exceptions, in order. The first that matches forwards the call (segment `forward`, result
-   `exception`).
+   `exception`); with `rebound` the call comes back when nobody answers there.
 2. The status now (a temporary status that ended counts as its successor) and its profile.
 3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule.
 4. The devices that are online ring for the status's time, and the mobile with them when
@@ -208,6 +235,7 @@ dial-codes set`.
 | `PUT /api/extensions/{id}/status` | own extension; else status.edit or extension.edit in its department |
 | `GET /api/extensions/{id}/forwarding`, `.../forwarding/exceptions`, `.../status-schedule` | own extension; else status.edit, extension.view or extension.edit |
 | `PATCH /api/extensions/{id}/forwarding`, `POST`, `PATCH`, `DELETE` of exceptions and schedule entries | own extension; else status.edit or extension.edit |
+| `GET /api/extensions/{id}/forwarding/targets` | own extension; else status.edit or extension.edit; the departments the account's directory shows, in multi-company mode the extension's |
 | `GET /api/feature-codes`, `GET /api/status-settings` | any signed-in account |
 | `PATCH /api/feature-codes/{id}`, `PATCH /api/status-settings` | server.config; a browser session needs a step-up first, an API token does not (#370) |
 
@@ -222,7 +250,7 @@ An extension the account may not see answers 404; one it sees but may not change
 change writes an audit entry: `extension.status_changed`, `extension.forwarding_updated`,
 `extension.forward_exception_created`, `_updated`, `_deleted`,
 `extension.status_schedule_created`, `_deleted`, `settings.feature_code_updated`,
-`settings.status_names_updated`. A change by dial code, schedule or expiry is written by the system
+`settings.status_names_updated`. A change by dial code, schedule, office hours or expiry is written by the system
 with `by` in its details.
 
 The command line has the groups `statuses`, `forwarding` and `dial-codes`:
@@ -252,8 +280,6 @@ neopbx dial-codes set 3 --code "*78"
   in or out.
 - **Apps** read `Profile.Push` before they send a push.
 - **Voicemail** registers its destination kind; it is then a target of rules and exceptions at once.
-- **Office hours** add hours that follow the department (exceptions and the schedule have their own
-  days and times now).
 
 ## Tests
 
@@ -261,7 +287,7 @@ neopbx dial-codes set 3 --code "*78"
 cd neopbx-server
 go test ./forwarding ./engine
 go test -run TestStatusAndForwarding ./console/
-go test -tags calls -run 'TestNoAnswerForwards|TestDoNotDisturbForwards|TestMyMobileRings|TestStatusDialCode' ./calls/
+go test -tags calls -run 'TestNoAnswerForwards|TestDoNotDisturbForwards|TestMyMobileRings|TestStatusDialCode|TestAnExceptionByOfficeHours' ./calls/
 cd ../web-ui && npx vitest run tests/unit/forwarding
 NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/forwarding
 ```

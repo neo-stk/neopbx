@@ -133,11 +133,6 @@
         "has_recording": false,
         "language": "",
         "prompt": "ivr.welcome"
-       },
-       {
-        "has_recording": false,
-        "language": "de",
-        "prompt": ""
        }
       ],
       "holiday_destination": null,
@@ -172,6 +167,7 @@
         "prompt": ""
        }
       ],
+      "prompt_set_id": "",
       "repeats": 1,
       "schedule_id": "",
       "timeout_destination": {

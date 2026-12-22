@@ -111,11 +111,14 @@
           5
          ],
          "from": "09:00",
-         "to": "17:00"
+         "skip_holidays": false,
+         "to": "17:00",
+         "when": ""
         },
         "id": "{ext200}",
         "name": "Hamburg office",
         "position": 1,
+        "rebound": false,
         "updated_at": "<time>"
        },
        {
@@ -130,11 +133,14 @@
         "hours": {
          "days": [],
          "from": "",
-         "to": ""
+         "skip_holidays": false,
+         "to": "",
+         "when": ""
         },
         "id": "<id>",
         "name": "Hidden numbers",
         "position": 2,
+        "rebound": false,
         "updated_at": "<time>"
        }
       ],
@@ -190,11 +196,14 @@
           5
          ],
          "from": "09:00",
-         "to": "17:00"
+         "skip_holidays": false,
+         "to": "17:00",
+         "when": ""
         },
         "id": "{ext200}",
         "name": "Hamburg office",
         "position": 1,
+        "rebound": false,
         "updated_at": "<time>"
        },
        {
@@ -209,11 +218,14 @@
         "hours": {
          "days": [],
          "from": "",
-         "to": ""
+         "skip_holidays": false,
+         "to": "",
+         "when": ""
         },
         "id": "{own}",
         "name": "Hidden numbers",
         "position": 2,
+        "rebound": false,
         "updated_at": "<time>"
        }
       ],
@@ -269,11 +281,14 @@
           5
          ],
          "from": "09:00",
-         "to": "17:00"
+         "skip_holidays": false,
+         "to": "17:00",
+         "when": ""
         },
         "id": "{ext200}",
         "name": "Hamburg office",
         "position": 1,
+        "rebound": false,
         "updated_at": "<time>"
        },
        {
@@ -288,11 +303,14 @@
         "hours": {
          "days": [],
          "from": "",
-         "to": ""
+         "skip_holidays": false,
+         "to": "",
+         "when": ""
         },
         "id": "<id>",
         "name": "Hidden numbers",
         "position": 2,
+        "rebound": false,
         "updated_at": "<time>"
        }
       ],

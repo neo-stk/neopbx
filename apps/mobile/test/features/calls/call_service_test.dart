@@ -661,6 +661,8 @@ class _FakeApiCaller implements ApiCaller {
         'custom_1_name': '',
         'custom_2_name': '',
         'profiles': <Object?>[],
+        'office_hours': {'enabled': false, 'open': 'available', 'closed': 'dnd', 'break': 'away'},
+        'has_office_hours': false,
         'updated_at': '2026-12-01T08:00:00.000Z',
       };
     }
@@ -5979,6 +5981,8 @@ class _RealDpopSipServer {
         'custom_1_name': '',
         'custom_2_name': '',
         'profiles': <Object?>[],
+        'office_hours': {'enabled': false, 'open': 'available', 'closed': 'dnd', 'break': 'away'},
+        'has_office_hours': false,
         'updated_at': '2026-12-01T08:00:00.000Z',
       });
     }

@@ -15,6 +15,7 @@
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { allAnnouncements, type Announcement } from '#lib/api/announcements.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { listFeatureCodes } from '#lib/api/forwarding.ts';
@@ -154,6 +155,11 @@
 	$effect(() => {
 		if (!allowed) return;
 		const ctrl = new AbortController();
+		if (can('prompt.view'))
+			allAnnouncements(ctrl.signal).then(
+				(a) => (announcements = a),
+				() => (announcements = [])
+			);
 		listHolidaySets(ctrl.signal).then(
 			(p) => {
 				sets = p.items;
@@ -219,6 +225,8 @@
 
 	/* ── Holidays of the schedule's own ── */
 
+	let announcements = $state.raw<Announcement[]>([]);
+	const announcementName = (key: string) => announcements.find((a) => a.key === key)?.name ?? key;
 	let addingHoliday = $state(false);
 	function removeHoliday(h: ScheduleHoliday) {
 		form.values.holidays = form.values.holidays.filter((x) => x !== h);
@@ -503,6 +511,9 @@
 											? t('officehours.holiday_closed_yearly')
 											: t('officehours.holiday_closed')}</span
 									>
+									{#if h.prompt}<span class="muted holiday-plays"
+											>{t('announcements.option', { name: announcementName(h.prompt) })}</span
+										>{/if}
 								</span>
 								<span class="holiday-dates">{@render hDates(h)}</span>
 								{#if canEdit}{@render hRemove(h)}{/if}
@@ -633,6 +644,7 @@
 	{/if}
 	{#if addingHoliday}
 		<HolidayDialog
+			{announcements}
 			onclose={() => (addingHoliday = false)}
 			onadd={(h) =>
 				(form.values.holidays = [...form.values.holidays, h].sort((a, b) => a.date.localeCompare(b.date)))}

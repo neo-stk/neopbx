@@ -83,11 +83,14 @@
           5
          ],
          "from": "09:00",
-         "to": "17:00"
+         "skip_holidays": false,
+         "to": "17:00",
+         "when": ""
         },
         "id": "{exc}",
         "name": "Hidden numbers",
         "position": 1,
+        "rebound": false,
         "updated_at": "<time>"
        }
       ],
@@ -106,6 +109,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -117,6 +121,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -143,11 +148,14 @@
           5
          ],
          "from": "09:00",
-         "to": "17:00"
+         "skip_holidays": false,
+         "to": "17:00",
+         "when": ""
         },
         "id": "{ext200}",
         "name": "Hamburg office",
         "position": 1,
+        "rebound": false,
         "updated_at": "<time>"
        },
        {
@@ -162,11 +170,14 @@
         "hours": {
          "days": [],
          "from": "",
-         "to": ""
+         "skip_holidays": false,
+         "to": "",
+         "when": ""
         },
         "id": "<id>",
         "name": "Hidden numbers",
         "position": 2,
+        "rebound": false,
         "updated_at": "<time>"
        },
        {
@@ -187,11 +198,14 @@
           5
          ],
          "from": "09:00",
-         "to": "17:00"
+         "skip_holidays": false,
+         "to": "17:00",
+         "when": ""
         },
         "id": "{exc}",
         "name": "Hidden numbers",
         "position": 3,
+        "rebound": false,
         "updated_at": "<time>"
        }
       ],

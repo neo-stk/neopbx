@@ -97,8 +97,15 @@
       "custom_1_name": "",
       "custom_2_name": "At a customer",
       "extension_id": "{ext200}",
+      "has_office_hours": true,
       "mobile_confirm": true,
       "mobile_number": "+493023125090",
+      "office_hours": {
+       "break": "away",
+       "closed": "dnd",
+       "enabled": false,
+       "open": "available"
+      },
       "profiles": [
        {
         "accept_multiple_calls": true,
@@ -287,8 +294,15 @@
       "custom_1_name": "",
       "custom_2_name": "At a customer",
       "extension_id": "{ext200}",
+      "has_office_hours": true,
       "mobile_confirm": true,
       "mobile_number": "+493023125090",
+      "office_hours": {
+       "break": "away",
+       "closed": "dnd",
+       "enabled": false,
+       "open": "available"
+      },
       "profiles": [
        {
         "accept_multiple_calls": true,
@@ -477,8 +491,15 @@
       "custom_1_name": "",
       "custom_2_name": "At a customer",
       "extension_id": "{ext200}",
+      "has_office_hours": true,
       "mobile_confirm": false,
       "mobile_number": "",
+      "office_hours": {
+       "break": "away",
+       "closed": "dnd",
+       "enabled": false,
+       "open": "available"
+      },
       "profiles": [
        {
         "accept_multiple_calls": true,

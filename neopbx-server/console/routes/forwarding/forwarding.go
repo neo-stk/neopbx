@@ -468,13 +468,13 @@ func (h *handlers) listExceptions(w http.ResponseWriter, r *http.Request) {
 }
 
 type exceptionBody struct {
-	Name          *string            `json:"name"`
-	Position      *int               `json:"position"`
-	CallerPattern *string            `json:"caller_pattern"`
-	DID           *string            `json:"did"`
-	Hours         *forwarding.Hours  `json:"hours"`
-	Destination   *forwarding.Target `json:"destination"`
-	Rebound       *bool              `json:"rebound"`
+	Name          *string                `json:"name"`
+	Position      *int                   `json:"position"`
+	CallerPattern *string                `json:"caller_pattern"`
+	DID           *string                `json:"did"`
+	Hours         *forwarding.HoursPatch `json:"hours"`
+	Destination   *forwarding.Target     `json:"destination"`
+	Rebound       *bool                  `json:"rebound"`
 }
 
 func (b exceptionBody) apply(x *forwarding.Exception) {
@@ -491,7 +491,7 @@ func (b exceptionBody) apply(x *forwarding.Exception) {
 		x.DID = *b.DID
 	}
 	if b.Hours != nil {
-		x.Hours = *b.Hours
+		x.Hours = b.Hours.Apply(x.Hours)
 	}
 	if b.Destination != nil {
 		x.Destination = *b.Destination

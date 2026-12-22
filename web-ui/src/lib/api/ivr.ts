@@ -13,7 +13,7 @@ import { pageOf } from './users.ts';
 import { Extension, ExtensionPage, FreeNumbers } from './extensions.ts';
 
 export const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#'] as const;
-export const ACTIONS = ['destination', 'repeat', 'end_call', 'back', 'language'] as const;
+export const ACTIONS = ['destination', 'repeat', 'end_call', 'back', 'language', 'dial_by_name'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export const IVROption = v.object({
@@ -37,6 +37,8 @@ export const IVRMenu = v.object({
 	department_id: v.string(),
 	name: v.string(),
 	language: v.string(),
+	/** The prompt set the menu speaks with; '' for the sound packs */
+	prompt_set_id: v.string(),
 	greetings: v.array(IVRGreeting),
 	options: v.array(IVROption),
 	language_rules: v.array(IVRLanguageRule),
@@ -61,6 +63,7 @@ export interface IVRMenuFields extends Partial<HoursFields> {
 	department_id?: string;
 	name?: string;
 	language?: string;
+	prompt_set_id?: string;
 	greetings?: { language: string; prompt: string }[];
 	options?: IVROption[];
 	language_rules?: IVRLanguageRule[];
@@ -110,7 +113,7 @@ export function deleteMenu(id: string): Promise<unknown> {
 export const greetingPath = (id: string, language: string) =>
 	`${path(id)}/greetings/${encodeURIComponent(language || 'default')}/recording`;
 
-/** Uploads a WAV file as the recording of a greeting */
+/** Uploads a WAV or MP3 file as the recording of a greeting */
 export function uploadGreeting(id: string, language: string, file: File): Promise<IVRMenu> {
 	const form = new FormData();
 	form.append('file', file, file.name);

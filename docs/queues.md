@@ -64,6 +64,9 @@ who arrived at the same moment are served in the order they arrived.
 
 ### What callers hear
 
+`intro_prompt` and `comfort_prompts` name prompts of the catalogue or announcements of the admin's own
+(`announcement.<id>`, [prompts.md](prompts.md#announcements)).
+
 - The caller is answered and waits in a holding bridge of their own with the queue's music on hold
   class (`music_class`; empty is the default class; a class that does not exist is refused with
   `music_class_not_found`).

@@ -53,14 +53,34 @@ export function statusMark(s: Pick<ExtensionStatus, 'status' | 'on_call'>): { to
 }
 
 /** The kinds a forwarding target picker offers, in order; '' forwards nowhere */
-export const TARGET_KINDS = ['', 'extension', 'voicemail', 'my_mobile', 'external_number', 'busy'] as const;
+export const TARGET_KINDS = [
+	'',
+	'extension',
+	'voicemail',
+	'queue',
+	'ring_group',
+	'ivr_menu',
+	'call_flow',
+	'fax',
+	'my_mobile',
+	'external_number',
+	'busy'
+] as const;
 export type TargetKind = (typeof TARGET_KINDS)[number];
+
+/** The kinds that name a place of the phone system from the list the server offers */
+export const PLACE_KINDS: readonly string[] = ['queue', 'ring_group', 'ivr_menu', 'call_flow', 'fax'];
 
 /** The language key of each target kind */
 export const TARGET_KEY: Record<TargetKind, string> = {
 	'': 'forwarding.target_none',
 	extension: 'forwarding.target_extension',
 	voicemail: 'forwarding.target_voicemail',
+	queue: 'callrules.kind_queue',
+	ring_group: 'callrules.kind_ring_group',
+	ivr_menu: 'callrules.kind_ivr_menu',
+	call_flow: 'callrules.kind_call_flow',
+	fax: 'callrules.kind_fax',
 	my_mobile: 'forwarding.target_my_mobile',
 	external_number: 'forwarding.target_external',
 	busy: 'forwarding.target_busy'
@@ -68,11 +88,14 @@ export const TARGET_KEY: Record<TargetKind, string> = {
 
 /** A target as the form edits it: the kind and the value a kind may need */
 export interface TargetForm {
-	kind: TargetKind;
+	/** One of TARGET_KINDS, or the kind of a target this page does not offer, kept as it is */
+	kind: string;
 	extension: string;
 	number: string;
 	/** The mailbox of a voicemail target (a box id) */
 	box?: string;
+	/** The id of a queue, a ring group or another place */
+	place?: string;
 }
 
 export function targetForm(t: ForwardTarget | null): TargetForm {
@@ -88,8 +111,7 @@ export function targetForm(t: ForwardTarget | null): TargetForm {
 		case 'busy':
 			return { kind: t.kind, extension: '', number: '' };
 	}
-	// A kind a later feature added: kept as it is by leaving the form empty
-	return { kind: '', extension: '', number: '' };
+	return { kind: t.kind, extension: '', number: '', place: t.id };
 }
 
 /** The target a form stands for; null forwards nowhere. An incomplete form is null too. */
@@ -106,7 +128,7 @@ export function targetOf(f: TargetForm): ForwardTarget | null {
 		case 'busy':
 			return { kind: 'busy', id: '' };
 	}
-	return null;
+	return f.kind && f.place ? { kind: f.kind, id: f.place } : null;
 }
 
 /** Whether a form misses the value its kind needs */
@@ -114,7 +136,8 @@ export function targetIncomplete(f: TargetForm): boolean {
 	return (
 		(f.kind === 'extension' && !f.extension) ||
 		(f.kind === 'external_number' && !f.number.trim()) ||
-		(f.kind === 'voicemail' && !f.box)
+		(f.kind === 'voicemail' && !f.box) ||
+		(PLACE_KINDS.includes(f.kind) && !f.place)
 	);
 }
 
@@ -151,7 +174,8 @@ const sameTarget = (a: TargetForm, b: TargetForm) =>
 	a.kind === b.kind &&
 	a.extension === b.extension &&
 	a.number === b.number &&
-	(a.box ?? '') === (b.box ?? '');
+	(a.box ?? '') === (b.box ?? '') &&
+	(a.place ?? '') === (b.place ?? '');
 
 export function profileForm(p: StatusProfile): ProfileForm {
 	const { forward, ...rest } = p;
@@ -203,6 +227,15 @@ export function daysText(
 	return joinParts(set.map(dayName));
 }
 
+/** The language key of each office hours option of an exception */
+export const WHEN_KEY: Record<ForwardHours['when'], string> = {
+	'': 'forwarding.when_times',
+	office_hours: 'incoming.step2_open',
+	out_of_office: 'incoming.step4_closed',
+	break: 'forwarding.when_break',
+	holiday: 'incoming.on_holidays'
+};
+
 /** Whether a time is HH:MM */
 export function validClock(s: string): boolean {
 	const m = /^(\d{2}):(\d{2})$/.exec(s);
@@ -210,7 +243,7 @@ export function validClock(s: string): boolean {
 }
 
 /** Problems of hours as language keys: both times or neither, valid and different */
-export function hoursProblem(h: ForwardHours): string {
+export function hoursProblem(h: Pick<ForwardHours, 'from' | 'to'>): string {
 	if (!h.from && !h.to) return '';
 	if (!h.from || !h.to || !validClock(h.from) || !validClock(h.to) || h.from === h.to)
 		return 'forwarding.hours_invalid';

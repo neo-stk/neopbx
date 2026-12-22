@@ -17,6 +17,7 @@
 		getStatusNames,
 		listExceptions,
 		listFeatureCodes,
+		listForwardTargets,
 		listSchedule,
 		listStatuses,
 		type ExtensionStatus,
@@ -27,7 +28,9 @@
 		type StatusScheduleEntry,
 		type StatusValue
 	} from '#lib/api/forwarding.ts';
+	import type { DestinationOption } from '#lib/api/trunks.ts';
 	import { listBoxes, listMyBoxes } from '#lib/api/voicemail.ts';
+	import { KIND_KEY } from '#lib/callrules/callrules.ts';
 	import { formatWeekday } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -52,11 +55,11 @@
 	import {
 		TARGET_KEY,
 		WEEKDAYS,
+		WHEN_KEY,
 		daysText,
 		statusCodes,
 		statusLabel,
-		validClock,
-		type TargetKind
+		validClock
 	} from './forwarding.ts';
 
 	interface Props {
@@ -76,6 +79,7 @@
 	let serverNames = $state.raw<StatusNames>({ custom_1: '', custom_2: '' });
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let boxes = $state.raw<BoxChoice[]>([]);
+	let places = $state.raw<DestinationOption[]>([]);
 	let loadError = $state<string | null>(null);
 	let listsError = $state<string | null>(null);
 	let listsLoading = $state(true);
@@ -107,6 +111,12 @@
 			(p) => (extensions = p.items.map((x) => ({ id: x.extension_id, number: x.number, name: x.name }))),
 			() => (extensions = [])
 		);
+		// The queues, ring groups, menus and other places a rule may name
+		if (writable)
+			listForwardTargets(extensionId).then(
+				(p) => (places = p),
+				() => (places = [])
+			);
 		// The mailboxes a rule may name: every box with voicemail.view, else the account's own ones
 		(can('voicemail.view') ? listBoxes({ limit: 500, offset: 0 }) : listMyBoxes()).then(
 			(p) => (boxes = p.items.map((b) => ({ id: b.id, number: b.number, name: b.name }))),
@@ -147,14 +157,18 @@
 			? t('forwarding.extension_option', { number: b.number, name: b.name })
 			: t('forwarding.box_unknown');
 	};
-	const destinationText = (x: ForwardException) =>
-		x.destination.kind === 'extension'
-			? extensionName(x.destination.id)
-			: x.destination.kind === 'external_number'
-				? x.destination.id
-				: x.destination.kind === 'voicemail'
-					? boxName(x.destination.id)
-					: t(TARGET_KEY[x.destination.kind as TargetKind] ?? 'forwarding.target_none');
+	function destinationText({ destination: d }: ForwardException): string {
+		if (d.kind === 'extension') return extensionName(d.id);
+		if (d.kind === 'external_number') return d.id;
+		if (d.kind === 'voicemail') return boxName(d.id);
+		if (d.kind === 'my_mobile') return t(TARGET_KEY.my_mobile);
+		const p = places.find((x) => x.kind === d.kind && x.id === d.id);
+		if (!p) return t(KIND_KEY[d.kind] ?? 'ivr.target_unknown');
+		const kind = t(KIND_KEY[p.kind] ?? 'ivr.target_unknown');
+		return p.number
+			? t('callrules.dest_option', { kind, number: p.number, name: p.name })
+			: `${kind} ${p.name}`;
+	}
 	const dayName = (iso: number) => formatWeekday(iso % 7, { short: true, words: true });
 
 	/* ── Exceptions ── */
@@ -273,14 +287,19 @@
 			? t('forwarding.callers_line', { pattern: x.caller_pattern })
 			: t('forwarding.all_callers_short')}</span
 	>{/snippet}
-{#snippet exceptionWhen(x: ForwardException)}{#if x.hours.from}{t('forwarding.days_hours', {
+{#snippet exceptionWhen(x: ForwardException)}{#if x.hours.when}{t(
+			WHEN_KEY[x.hours.when]
+		)}{:else if x.hours.from}{t('forwarding.days_hours', {
 			days: daysText(x.hours.days, t, dayName),
 			from: x.hours.from,
 			to: x.hours.to
-		})}{:else}{daysText(x.hours.days, t, dayName)}{/if}{#if x.did}<span class="cell-sub"
-			>{t('forwarding.did_line', { number: x.did })}</span
+		})}{:else}{daysText(x.hours.days, t, dayName)}{/if}{#if x.hours.skip_holidays}<span class="cell-sub"
+			>{t('forwarding.skip_holidays')}</span
+		>{/if}{#if x.did}<span class="cell-sub">{t('forwarding.did_line', { number: x.did })}</span
 		>{/if}{/snippet}
-{#snippet exceptionTo(x: ForwardException)}{destinationText(x)}{/snippet}
+{#snippet exceptionTo(x: ForwardException)}{destinationText(x)}{#if x.rebound}<span class="cell-sub"
+			>{t('forwarding.rebound')}</span
+		>{/if}{/snippet}
 {#snippet exceptionActions(x: ForwardException)}
 	<MenuButton kebab label={t('forwarding.actions_for', { name: x.name || x.caller_pattern || '*' })}>
 		<MenuItem icon={ICONS.edit} onselect={() => (editing = { exception: x })}
@@ -323,6 +342,7 @@
 			{serverNames}
 			{extensions}
 			{boxes}
+			{places}
 			{writable}
 			onsaved={(f) => (forwarding = f)}
 		/>
@@ -383,8 +403,10 @@
 		<ExceptionSheet
 			{extensionId}
 			exception={editing.exception}
+			officeHours={forwarding.has_office_hours}
 			{extensions}
 			{boxes}
+			{places}
 			onclose={() => (editing = null)}
 			onsaved={() => {
 				toast.success(t('forwarding.exception_saved'));

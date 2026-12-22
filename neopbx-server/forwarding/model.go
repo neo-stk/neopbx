@@ -233,6 +233,36 @@ func (h Hours) Holds(state engine.HoursState, known bool, local time.Time) bool 
 	return h.Contains(local)
 }
 
+// HoursPatch are the hours a create or a change of an exception sends. A
+// client from before the office hours leaves when and skip_holidays out: an
+// exception that follows the office hours goes on doing so, unless the
+// client gives it days or times of its own.
+type HoursPatch struct {
+	Days         []int   `json:"days"`
+	From         string  `json:"from"`
+	To           string  `json:"to"`
+	When         *string `json:"when"`
+	SkipHolidays *bool   `json:"skip_holidays"`
+}
+
+// Apply is the hours old become.
+func (p HoursPatch) Apply(old Hours) Hours {
+	h := Hours{Days: p.Days, From: p.From, To: p.To, When: old.When, SkipHolidays: old.SkipHolidays}
+	if len(p.Days) > 0 || p.From != "" || p.To != "" {
+		h.When = ""
+	}
+	if p.When != nil {
+		h.When = *p.When
+		if h.When != "" {
+			h.SkipHolidays = false
+		}
+	}
+	if p.SkipHolidays != nil {
+		h.SkipHolidays = *p.SkipHolidays
+	}
+	return h
+}
+
 // HoursStatuses changes an extension's status with the office hours of its
 // department: Open when they begin, Break for a break and Closed when they
 // end and on holidays. A status somebody sets holds until the next change

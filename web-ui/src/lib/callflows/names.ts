@@ -7,6 +7,7 @@
  */
 
 import * as v from 'valibot';
+import { allAnnouncements, type Announcement } from '#lib/api/announcements.ts';
 import { api, wrapped } from '#lib/api/client.ts';
 import { pageOf } from '#lib/api/users.ts';
 import type { DestinationOption } from '#lib/api/trunks.ts';
@@ -25,7 +26,7 @@ const Prompt = v.object({
 export type Prompt = v.InferOutput<typeof Prompt>;
 const PromptPage = pageOf(v.looseObject(Prompt.entries));
 
-/** The catalogue's prompts with their texts in a language; [] when the person may not read them */
+/** The catalogue's prompts with their texts in a language, then the announcements; [] when the person may not read them */
 export async function loadPrompts(language: string, signal?: AbortSignal): Promise<Prompt[]> {
 	const out: Prompt[] = [];
 	for (let offset = 0; offset < 2000; offset += 500) {
@@ -36,7 +37,20 @@ export async function loadPrompts(language: string, signal?: AbortSignal): Promi
 		out.push(...page.items.map((p) => ({ key: p.key, group: p.group, texts: p.texts, vars: p.vars })));
 		if (out.length >= page.total || !page.items.length) break;
 	}
-	return out;
+	return [...out, ...announcementPrompts(await allAnnouncements(signal).catch(() => []))];
+}
+
+/** The group of the admins' own announcements among the prompts */
+export const ANNOUNCEMENT_GROUP = 'announcement';
+
+/** Announcements as prompts, called by their name, for the places that pick a prompt */
+export function announcementPrompts(list: readonly Pick<Announcement, 'key' | 'name'>[]): Prompt[] {
+	return list.map((a) => ({
+		key: a.key,
+		group: ANNOUNCEMENT_GROUP,
+		texts: [{ form: '', text: t('announcements.option', { name: a.name }) }],
+		vars: []
+	}));
 }
 
 /** A prompt's text: its plain form, or the form for many */

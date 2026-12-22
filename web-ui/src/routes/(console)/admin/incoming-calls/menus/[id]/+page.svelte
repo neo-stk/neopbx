@@ -3,7 +3,7 @@
   (ivr.edit):
 
   - The key table: what each key does (a destination, play the menu
-    again, end the call, go back, choose a language) and what the spoken
+    again, end the call, go back, choose a language, dial by name) and what the spoken
     menu says for it.
   - Greetings per language: a prompt, or an uploaded recording that plays
     instead (uploaded, listened to and removed at once).
@@ -17,7 +17,14 @@
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import {
+		allAnnouncements,
+		allPromptSets,
+		type Announcement,
+		type PromptSet
+	} from '#lib/api/announcements.ts';
 	import { ApiError } from '#lib/api/client.ts';
+	import { announcementPrompts, promptText } from '#lib/callflows/names.ts';
 	import {
 		allExtensions,
 		allMenus,
@@ -83,10 +90,13 @@
 	let menus = $state.raw<IVRMenu[]>([]);
 	let boxes = $state.raw<DestinationOption[]>([]);
 	let schedules = $state.raw<Schedule[]>([]);
+	let announcements = $state.raw<Announcement[]>([]);
+	let promptSets = $state.raw<PromptSet[]>([]);
 
 	interface Values {
 		name: string;
 		language: string;
+		prompt_set_id: string;
 		greetings: { language: string; prompt: string }[];
 		options: IVROption[];
 		language_rules: IVRLanguageRule[];
@@ -106,6 +116,7 @@
 		return {
 			name: m.name,
 			language: m.language,
+			prompt_set_id: m.prompt_set_id,
 			greetings: m.greetings.map((g) => ({ language: g.language, prompt: g.prompt })),
 			options: m.options,
 			language_rules: m.language_rules,
@@ -126,6 +137,7 @@
 		initial: {
 			name: '',
 			language: '',
+			prompt_set_id: '',
 			greetings: [],
 			options: [],
 			language_rules: [],
@@ -153,6 +165,7 @@
 				const saved = await updateMenu(menu.id, {
 					name: v.name.trim(),
 					language: v.language,
+					prompt_set_id: v.prompt_set_id,
 					greetings: v.greetings,
 					options: cleanOptions(v.options),
 					language_rules: v.language_rules,
@@ -212,6 +225,16 @@
 			(b) => (boxes = b),
 			() => (boxes = [])
 		);
+		if (can('prompt.view')) {
+			allAnnouncements(ctrl.signal).then(
+				(a) => (announcements = a),
+				() => (announcements = [])
+			);
+			allPromptSets(ctrl.signal).then(
+				(s) => (promptSets = s),
+				() => (promptSets = [])
+			);
+		}
 		if (can('officehours.view'))
 			allSchedules(ctrl.signal).then(
 				(s) => (schedules = s),
@@ -245,13 +268,25 @@
 			label: k
 		}));
 	const actionOptions = $derived(ACTIONS.map((a) => ({ value: a, label: t(ACTION_KEY[a]) })));
+	const announcementOptions = $derived(
+		announcementPrompts(announcements).map((p) => ({ value: p.key, label: promptText(p) }))
+	);
 	const promptOptions = $derived([
 		{ value: '', label: t('ivr.prompt_none') },
-		...OPTION_PROMPTS.map((p) => ({ value: p.value, label: t(p.key) }))
+		...OPTION_PROMPTS.map((p) => ({ value: p.value, label: t(p.key) })),
+		...announcementOptions
 	]);
 	const greetingOptions = $derived([
 		{ value: '', label: t('ivr.prompt_none') },
-		...GREETING_PROMPTS.map((p) => ({ value: p.value, label: t(p.key) }))
+		...GREETING_PROMPTS.map((p) => ({ value: p.value, label: t(p.key) })),
+		...announcementOptions
+	]);
+	/** A prompt the list lacks stays selectable as it is, so opening the page changes nothing */
+	const withOwn = (options: { value: string; label: string }[], own: string) =>
+		options.some((o) => o.value === own) ? options : [...options, { value: own, label: own }];
+	const setOptions = $derived([
+		{ value: '', label: t('ivr.prompt_set_none') },
+		...promptSets.map((s) => ({ value: s.id, label: s.name }))
 	]);
 	const optionError = (o: IVROption) => {
 		switch (optionProblem(o, form.values.options)) {
@@ -452,7 +487,7 @@
 													small
 													class="option-prompt"
 													aria-label={t('ivr.says_of', { key: o.key })}
-													options={promptOptions}
+													options={withOwn(promptOptions, o.prompt)}
 													value={o.prompt}
 													onchange={(e) => setOption(i, { prompt: e.currentTarget.value })}
 												/>
@@ -507,7 +542,7 @@
 										{#snippet children(f)}<Select
 												{...f}
 												class="greeting-prompt"
-												options={greetingOptions}
+												options={withOwn(greetingOptions, g.prompt)}
 												value={g.prompt}
 												onchange={(e) =>
 													(form.values.greetings = form.values.greetings.map((x, j) =>
@@ -548,6 +583,16 @@
 								bind:value={form.values.language}
 							/>{/snippet}
 					</Field>
+					{#if form.values.prompt_set_id || promptSets.some((s) => !s.is_default || s.recordings)}
+						<Field label={t('audit.target_prompt_set')} width="medium">
+							{#snippet children(f)}<Select
+									{...f}
+									class="prompt-set"
+									options={withOwn(setOptions, form.values.prompt_set_id)}
+									bind:value={form.values.prompt_set_id}
+								/>{/snippet}
+						</Field>
+					{/if}
 					<Checkbox
 						label={t('ivr.direct_dial')}
 						hint={t('ivr.direct_dial_hint')}
