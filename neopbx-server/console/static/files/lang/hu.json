@@ -8522,6 +8522,8 @@
     "tabs": "Asztali telefonok nézetei",
     "time_zone": "Időzóna",
     "tls_min": "Legalacsonyabb TLS-verzió",
+    "tones": "Hangjelzések",
+    "tones_default": "A szerver országa",
     "transport": "Átvitel",
     "transport_hint": "Új telefonokhoz. Minden telefon a saját eszközét követi, a titkosított hangot a Média lapon állíthatod be.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Recepció",
       "system_admin": "Rendszergazda",
       "user": "Felhasználó"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "A(z) {model} nem ismeri ezt: {codec}, ezért kimarad a fájljából.",
+        "no_codec": "A(z) {model} nem ismeri az eszköze egyik kodekjét sem, ezért a hívásai meghiúsulnak. Adj az eszköznek egyet ezek közül a médiabeállításokban: {codecs}.",
+        "no_tones": "A(z) {vendor} nem ad hangjelzéseket ehhez az országhoz: {country}, ezért a telefon a sajátjait játssza le. Szerkeszd, és válassz egy országot azonos hangokkal, például Luxemburghoz Németországot."
+      }
     }
   },
   "sessions": {

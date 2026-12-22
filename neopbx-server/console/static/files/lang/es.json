@@ -8522,6 +8522,8 @@
     "tabs": "Vistas de los teléfonos de escritorio",
     "time_zone": "Zona horaria",
     "tls_min": "Versión mínima de TLS",
+    "tones": "Tonos",
+    "tones_default": "El país del servidor",
     "transport": "Transporte",
     "transport_hint": "Para teléfonos nuevos. Cada teléfono sigue a su dispositivo, y el audio cifrado se ajusta en la pestaña Medios.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Recepción",
       "system_admin": "Admin del sistema",
       "user": "Usuario"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "El {model} no tiene {codec}, así que su archivo lo omite.",
+        "no_codec": "El {model} no tiene ninguno de los códecs de su dispositivo, así que sus llamadas fallan. Dale al dispositivo uno de {codecs} en los ajustes de medios.",
+        "no_tones": "{vendor} no tiene tonos para {country}, así que este teléfono usa los suyos. Edítalo y elige un país con los mismos tonos, por ejemplo Alemania para Luxemburgo."
+      }
     }
   },
   "sessions": {

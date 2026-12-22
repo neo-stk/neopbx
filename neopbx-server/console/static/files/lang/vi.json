@@ -8522,6 +8522,8 @@
     "tabs": "Các chế độ xem điện thoại bàn",
     "time_zone": "Múi giờ",
     "tls_min": "Phiên bản TLS thấp nhất",
+    "tones": "Âm báo",
+    "tones_default": "Quốc gia của máy chủ",
     "transport": "Giao thức truyền",
     "transport_hint": "Cho điện thoại mới. Mỗi điện thoại theo thiết bị của nó, và âm thanh mã hóa được đặt ở thẻ Phương tiện.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Lễ tân",
       "system_admin": "Quản trị hệ thống",
       "user": "Người dùng"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} không có {codec} nên tệp của nó bỏ qua.",
+        "no_codec": "{model} không có codec nào của thiết bị nên cuộc gọi thất bại. Hãy thêm cho thiết bị một trong {codecs} trong cài đặt phương tiện.",
+        "no_tones": "{vendor} không có âm báo cho {country} nên điện thoại này dùng âm báo riêng. Hãy sửa điện thoại và chọn quốc gia có cùng âm báo, ví dụ Đức cho Luxembourg."
+      }
     }
   },
   "sessions": {

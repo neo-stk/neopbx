@@ -52,6 +52,25 @@ type deskPhoneView struct {
 	Registration       string      `json:"registration"`
 	LoginChangePending bool        `json:"login_change_pending,omitempty"`
 	LastFetchAt        *httpx.Time `json:"last_fetch_at"`
+	// Warnings are what an admin should change for the phone to sound
+	// right, left out without any.
+	Warnings []phoneWarning `json:"warnings,omitempty"`
+
+	phone *prov.Phone
+}
+
+// phoneWarning is a prov.Warning in the reader's language.
+type phoneWarning struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func warningMessage(r *http.Request, w prov.Warning) string {
+	vars := kit.Vars{}
+	for k, v := range w.Vars {
+		vars[k] = v
+	}
+	return kit.T(r, "server.provisioning.warning."+w.Code, vars)
 }
 
 // deskPhones lists every desk phone the permission reaches: the
@@ -141,7 +160,7 @@ func (h *handlers) deskPhones(w http.ResponseWriter, r *http.Request) {
 		}
 		v := deskPhoneView{Setup: SetupAutomatic, PhoneID: &ph.ID, DeviceName: ph.DeviceName, Model: ph.Model,
 			MAC: prov.FormatMAC(ph.MAC), ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
-			Registration: registration(ph.DeviceID), LoginChangePending: waiting}
+			Registration: registration(ph.DeviceID), LoginChangePending: waiting, phone: &ph}
 		if m := h.svc.Catalog.Model(ph.Model); m != nil {
 			v.Vendor = m.VendorID
 		}
@@ -192,6 +211,19 @@ func (h *handlers) deskPhones(w http.ResponseWriter, r *http.Request) {
 	page := []deskPhoneView{}
 	if offset < len(all) {
 		page = all[offset:min(offset+limit, len(all))]
+	}
+	set, err := h.svc.Settings(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "provisioning settings", err)
+		return
+	}
+	for i := range page {
+		if page[i].phone == nil {
+			continue
+		}
+		for _, warning := range h.svc.ListWarnings(r.Context(), set, *page[i].phone) {
+			page[i].Warnings = append(page[i].Warnings, phoneWarning{Code: warning.Code, Message: warningMessage(r, warning)})
+		}
 	}
 	kit.OK(w, r, kit.Page[deskPhoneView]{Items: page, Total: len(all), Limit: limit, Offset: offset})
 }

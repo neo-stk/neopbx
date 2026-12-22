@@ -8522,6 +8522,8 @@
     "tabs": "Masa telefonu görünümleri",
     "time_zone": "Saat dilimi",
     "tls_min": "En düşük TLS sürümü",
+    "tones": "Tonlar",
+    "tones_default": "Sunucunun ülkesi",
     "transport": "Aktarım",
     "transport_hint": "Yeni telefonlar için. Her telefon kendi cihazını izler; şifreli ses Medya sekmesinde ayarlanır.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Resepsiyon",
       "system_admin": "Sistem yöneticisi",
       "user": "Kullanıcı"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} {codec} desteklemiyor, bu yüzden dosyasında yok.",
+        "no_codec": "{model}, cihazının kodeklerinden hiçbirini desteklemiyor; aramaları başarısız oluyor. Medya ayarlarında cihaza şunlardan birini ver: {codecs}.",
+        "no_tones": "{vendor}, {country} için ton sunmuyor; bu telefon kendi tonlarını çalıyor. Telefonu düzenle ve aynı tonları kullanan bir ülke seç, örneğin Lüksemburg için Almanya."
+      }
     }
   },
   "sessions": {

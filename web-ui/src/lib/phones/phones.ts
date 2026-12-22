@@ -35,6 +35,14 @@ export function readMAC(input: string): string | null {
 	return (hex.match(/../g) ?? []).join(':');
 }
 
+/**
+ * The countries a phone maker has call progress tones for, over all makers
+ * (the tones of provisioning/vendors/<vendor>/vendor.json). One a phone's
+ * own maker lacks shows as a warning in the list of phones.
+ */
+export const TONE_COUNTRIES: readonly string[] =
+	'AT BE CH CZ DE DK ES FI FR GB GR HU IT NL NO PL PT SE US'.split(' ');
+
 export type PhoneStateKey =
 	| 'phones.state_no_device'
 	| 'phones.state_window'

@@ -961,6 +961,13 @@ func (h *handlers) config(w http.ResponseWriter, r *http.Request) {
 		engineError(w, r, "preview", err)
 		return
 	}
+	for _, f := range files {
+		for i, text := range f.Warnings {
+			if warning, ok := f.Coded[text]; ok {
+				f.Warnings[i] = warningMessage(r, warning)
+			}
+		}
+	}
 	kit.OK(w, r, configAnswer{Files: files})
 }
 

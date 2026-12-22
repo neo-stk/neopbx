@@ -72106,6 +72106,22 @@
             "type": "boolean",
             "description": "Present and true while the phone or one of its handsets is waiting for a login change."
           },
+          "warnings": {
+            "type": "array",
+            "description": "What an admin should change for the phone to sound right; left out without any.",
+            "items": {
+              "type": "object",
+              "required": ["code", "message"],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "enum": ["no_tones", "no_codec"],
+                  "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail."
+                },
+                "message": { "type": "string", "description": "The same with the advice, in the request's language." }
+              }
+            }
+          },
           "last_fetch_at": { "type": ["string", "null"], "format": "date-time" }
         }
       },
@@ -72474,7 +72490,7 @@
                 "warnings": {
                   "type": "array",
                   "items": { "type": "string" },
-                  "description": "Settings the model or the driver cannot carry, in English."
+                  "description": "Settings the model or the driver cannot carry. The ones about tones and codecs are in the request's language, the others in English."
                 }
               }
             }

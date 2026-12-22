@@ -444,6 +444,8 @@ type RenderedFile struct {
 	Name     string   `json:"name"`
 	Content  string   `json:"content"`
 	Warnings []string `json:"warnings"`
+	// Coded are the warnings with a code, by their sentence in Warnings.
+	Coded map[string]Warning `json:"-"`
 }
 
 // FitKeys keeps the keys a model can carry: keys past the model's
@@ -518,9 +520,33 @@ func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, hidden
 		if w == nil {
 			w = []string{}
 		}
-		out = append(out, RenderedFile{Name: spec.Name, Content: string(r.Body), Warnings: w})
+		out = append(out, RenderedFile{Name: spec.Name, Content: string(r.Body), Warnings: w, Coded: r.Coded})
 	}
 	return out, nil
+}
+
+// ListWarnings are the warnings an admin acts on, for the list of phones:
+// calls that sound wrong or fail (WarnNoTones, WarnNoCodec), each once. A
+// phone whose files cannot be written yet (no device, a disabled one) has
+// none.
+func (s *Service) ListWarnings(ctx context.Context, set Settings, ph Phone) []Warning {
+	files, err := s.PreviewFor(ctx, set, ph, nil)
+	if err != nil {
+		return nil
+	}
+	found := map[string]Warning{}
+	for _, f := range files {
+		for _, w := range f.Coded {
+			found[w.Code] = w
+		}
+	}
+	var out []Warning
+	for _, code := range []string{WarnNoCodec, WarnNoTones} {
+		if w, ok := found[code]; ok {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 // CheckPhone checks a phone against its model before it is stored: the

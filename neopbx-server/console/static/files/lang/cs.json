@@ -8522,6 +8522,8 @@
     "tabs": "Zobrazení stolních telefonů",
     "time_zone": "Časové pásmo",
     "tls_min": "Nejnižší verze TLS",
+    "tones": "Tóny",
+    "tones_default": "Země serveru",
     "transport": "Přenos",
     "transport_hint": "Pro nové telefony. Každý telefon se řídí svým zařízením, šifrovaný zvuk se nastavuje na kartě Média.",
     "transport_tcp": "TCP",
@@ -10415,6 +10417,13 @@
       "receptionist": "Recepce",
       "system_admin": "Správce systému",
       "user": "Uživatel"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} neumí {codec}, takže v jeho souboru chybí.",
+        "no_codec": "{model} neumí žádný z kodeků svého zařízení, takže jeho hovory selžou. Přidej zařízení v nastavení médií jeden z {codecs}.",
+        "no_tones": "{vendor} nemá tóny pro {country}, takže telefon hraje vlastní. Uprav ho a vyber zemi se stejnými tóny, například Německo pro Lucembursko."
+      }
     }
   },
   "sessions": {

@@ -8522,6 +8522,8 @@
     "tabs": "데스크 전화기 보기",
     "time_zone": "시간대",
     "tls_min": "최저 TLS 버전",
+    "tones": "신호음",
+    "tones_default": "서버의 국가",
     "transport": "전송 방식",
     "transport_hint": "새 전화기용입니다. 각 전화기는 자신의 장치를 따르며, 오디오 암호화는 미디어 탭에서 설정합니다.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "안내 데스크",
       "system_admin": "시스템 관리자",
       "user": "사용자"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model}에는 {codec}이(가) 없어 파일에서 빠집니다.",
+        "no_codec": "{model}에는 기기의 코덱이 하나도 없어 통화가 실패합니다. 미디어 설정에서 기기에 {codecs} 중 하나를 추가하세요.",
+        "no_tones": "{vendor}에는 {country}의 신호음이 없어 이 전화기는 자체 신호음을 냅니다. 전화기를 편집해 신호음이 같은 국가를 고르세요. 예: 룩셈부르크는 독일"
+      }
     }
   },
   "sessions": {

@@ -69,6 +69,8 @@ type Rendered struct {
 	// Warnings name settings of the profile the model or the driver
 	// cannot carry; the file leaves them out.
 	Warnings []string
+	// Coded are those of them with a code, by their sentence in Warnings.
+	Coded map[string]Warning
 }
 
 // Driver writes one vendor's files.
@@ -158,7 +160,14 @@ func (d *templateDriver) Render(spec FileSpec, in RenderInput) (Rendered, error)
 		}
 	}
 	var warnings []string
-	warn := func(format string, args ...any) { warnings = append(warnings, fmt.Sprintf(format, args...)) }
+	coded := map[string]Warning{}
+	warn := func(format string, args ...any) {
+		text := fmt.Sprintf(format, args...)
+		warnings = append(warnings, text)
+		if w, ok := codedWarning(format, args); ok {
+			coded[text] = w
+		}
+	}
 	data, err := d.view(d.vendor, spec, in, warn)
 	if err != nil {
 		return Rendered{}, err
@@ -168,7 +177,7 @@ func (d *templateDriver) Render(spec FileSpec, in RenderInput) (Rendered, error)
 		return Rendered{}, fmt.Errorf("vendor %s, %s: %w", d.vendor.ID, spec.Template, err)
 	}
 	sort.Strings(warnings)
-	return Rendered{Body: b.Bytes(), Warnings: warnings}, nil
+	return Rendered{Body: b.Bytes(), Warnings: warnings, Coded: coded}, nil
 }
 
 // keySlot is a key placed on the phone or a module, with the kind the
@@ -246,11 +255,11 @@ func codecsFor(p *Profile, m *Model, warn func(string, ...any)) []string {
 		if m.Supports(c) {
 			out = append(out, c)
 		} else {
-			warn("the %s has no codec %s", m.Name, c)
+			warnCode(warn, WarnCodecMissing, m.Name, c)
 		}
 	}
 	if len(out) == 0 {
-		warn("the %s has none of the codecs its device takes, so its calls fail; give the device one of %s in the media settings", m.Name, strings.Join(m.Codecs, ", "))
+		warnCode(warn, WarnNoCodec, m.Name, strings.Join(m.Codecs, ", "))
 		return slices.Clone(m.Codecs)
 	}
 	return out
@@ -264,9 +273,7 @@ func lookup(v *Vendor, mapName, key, what string, warn func(string, ...any)) str
 	}
 	val, ok := v.Map(mapName, key)
 	if !ok && what == "country" {
-		// The phone's own tones stay; a country whose tones are the same
-		// is the way to get them (Luxembourg's are Germany's, ITU E.180)
-		warn("%s has no tones for the country %s, so the phone keeps its own. To change that, set the tone country to a neighbour with the same tones, for example Germany for Luxembourg", v.Name, key)
+		warnCode(warn, WarnNoTones, v.Name, key)
 	} else if !ok {
 		warn("%s does not know the %s %s; the phone keeps its own", v.Name, what, key)
 	}

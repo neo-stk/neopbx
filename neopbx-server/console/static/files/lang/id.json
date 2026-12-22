@@ -8522,6 +8522,8 @@
     "tabs": "Tampilan telepon meja",
     "time_zone": "Zona waktu",
     "tls_min": "Versi TLS terendah",
+    "tones": "Nada",
+    "tones_default": "Negara server",
     "transport": "Transport",
     "transport_hint": "Untuk telepon baru. Setiap telepon mengikuti perangkatnya, dan audio terenkripsi diatur di tab Media.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Resepsionis",
       "system_admin": "Admin sistem",
       "user": "Pengguna"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} tidak punya {codec}, jadi tidak ada di berkasnya.",
+        "no_codec": "{model} tidak punya satu pun codec perangkatnya, jadi panggilannya gagal. Beri perangkat salah satu dari {codecs} di pengaturan media.",
+        "no_tones": "{vendor} tidak punya nada untuk {country}, jadi telepon ini memakai nadanya sendiri. Edit telepon dan pilih negara dengan nada yang sama, misalnya Jerman untuk Luksemburg."
+      }
     }
   },
   "sessions": {

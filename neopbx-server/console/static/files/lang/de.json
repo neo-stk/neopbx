@@ -8522,6 +8522,8 @@
     "tabs": "Ansichten der Tischtelefone",
     "time_zone": "Zeitzone",
     "tls_min": "Niedrigste TLS-Version",
+    "tones": "Töne",
+    "tones_default": "Das Land des Servers",
     "transport": "Transport",
     "transport_hint": "Für neue Telefone. Jedes Telefon folgt seinem Gerät, verschlüsselten Ton stellst du im Reiter Medien ein.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Rezeption",
       "system_admin": "Systemadmin",
       "user": "Benutzer"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "Das {model} kann kein {codec}, also fehlt es in seiner Datei.",
+        "no_codec": "Das {model} kann keinen der Codecs seines Geräts, also scheitern seine Anrufe. Gib dem Gerät in den Medieneinstellungen einen von {codecs}.",
+        "no_tones": "{vendor} hat keine Töne für {country}, also spielt dieses Telefon seine eigenen. Bearbeite es und wähl ein Land mit denselben Tönen, etwa Deutschland für Luxemburg."
+      }
     }
   },
   "sessions": {

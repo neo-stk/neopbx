@@ -8522,6 +8522,8 @@
     "tabs": "Pöytäpuhelinten näkymät",
     "time_zone": "Aikavyöhyke",
     "tls_min": "Alin TLS-versio",
+    "tones": "Äänet",
+    "tones_default": "Palvelimen maa",
     "transport": "Siirto",
     "transport_hint": "Uusille puhelimille. Jokainen puhelin noudattaa laitettaan, ja salattu ääni asetetaan Media-välilehdellä.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Vastaanotto",
       "system_admin": "Järjestelmänvalvoja",
       "user": "Käyttäjä"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "Mallissa {model} ei ole koodekkia {codec}, joten se puuttuu tiedostosta.",
+        "no_codec": "Mallissa {model} ei ole yhtään laitteensa koodekkia, joten puhelut epäonnistuvat. Anna laitteelle media-asetuksissa jokin näistä: {codecs}.",
+        "no_tones": "{vendor} ei tarjoa ääniä maalle {country}, joten puhelin käyttää omiaan. Muokkaa sitä ja valitse maa, jossa on samat äänet, esimerkiksi Saksa Luxemburgille."
+      }
     }
   },
   "sessions": {

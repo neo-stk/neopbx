@@ -8522,6 +8522,8 @@
     "tabs": "Visninger af bordtelefoner",
     "time_zone": "Tidszone",
     "tls_min": "Laveste TLS-version",
+    "tones": "Toner",
+    "tones_default": "Serverens land",
     "transport": "Transport",
     "transport_hint": "Til nye telefoner. Hver telefon følger sin enhed, og krypteret lyd indstilles under fanen Medier.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Reception",
       "system_admin": "Systemadmin",
       "user": "Bruger"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} har ikke {codec}, så det udelades i filen.",
+        "no_codec": "{model} har ingen af enhedens codecs, så opkald mislykkes. Giv enheden en af {codecs} i medieindstillingerne.",
+        "no_tones": "{vendor} har ingen toner for {country}, så telefonen afspiller sine egne. Rediger den, og vælg et land med de samme toner, for eksempel Tyskland for Luxembourg."
+      }
     }
   },
   "sessions": {

@@ -8522,6 +8522,8 @@
     "tabs": "Vues des téléphones de bureau",
     "time_zone": "Fuseau horaire",
     "tls_min": "Version TLS minimale",
+    "tones": "Tonalités",
+    "tones_default": "Le pays du serveur",
     "transport": "Transport",
     "transport_hint": "Pour les nouveaux téléphones. Chaque téléphone suit son appareil, et l'audio chiffré se règle dans l'onglet Média.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Réception",
       "system_admin": "Admin système",
       "user": "Utilisateur"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "Le {model} n'a pas {codec}, son fichier ne le contient donc pas.",
+        "no_codec": "Le {model} n'a aucun des codecs de son appareil, ses appels échouent donc. Donnez à l'appareil l'un de {codecs} dans les réglages média.",
+        "no_tones": "{vendor} n'a pas de tonalités pour {country}, ce téléphone joue donc les siennes. Modifiez-le et choisissez un pays aux mêmes tonalités, par exemple l'Allemagne pour le Luxembourg."
+      }
     }
   },
   "sessions": {

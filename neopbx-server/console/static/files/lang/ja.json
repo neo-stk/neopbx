@@ -8522,6 +8522,8 @@
     "tabs": "卓上電話機の表示",
     "time_zone": "タイムゾーン",
     "tls_min": "最低 TLS バージョン",
+    "tones": "トーン",
+    "tones_default": "サーバーの国",
     "transport": "トランスポート",
     "transport_hint": "新しい電話機用です。各電話機はそのデバイスに従い、音声の暗号化は「メディア」タブで設定します。",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "受付",
       "system_admin": "システム管理者",
       "user": "ユーザー"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} は {codec} に対応していないため、ファイルには含まれません。",
+        "no_codec": "{model} はデバイスのコーデックにどれも対応していないため、通話できません。メディア設定でデバイスに {codecs} のいずれかを追加してください。",
+        "no_tones": "{vendor} には {country} のトーンがないため、この電話機は独自のトーンを鳴らします。編集して同じトーンの国を選んでください。例: ルクセンブルクならドイツ"
+      }
     }
   },
   "sessions": {

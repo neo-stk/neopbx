@@ -8522,6 +8522,8 @@
     "tabs": "Desk phone views",
     "time_zone": "Time zone",
     "tls_min": "Lowest TLS version",
+    "tones": "Tones",
+    "tones_default": "The server's country",
     "transport": "Transport",
     "transport_hint": "For new phones. Each phone follows its device, and encrypted audio is set on the Media tab.",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "Receptionist",
       "system_admin": "System admin",
       "user": "User"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "The {model} has no {codec}, so its file leaves it out.",
+        "no_codec": "The {model} has none of its device's codecs, so its calls fail. Give the device one of {codecs} in the media settings.",
+        "no_tones": "{vendor} has no tones for {country}, so this phone plays its own. Edit it and pick a country with the same tones, for example Germany for Luxembourg."
+      }
     }
   },
   "sessions": {

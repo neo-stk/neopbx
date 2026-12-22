@@ -8522,6 +8522,8 @@
     "tabs": "桌面話機檢視",
     "time_zone": "時區",
     "tls_min": "最低 TLS 版本",
+    "tones": "提示音",
+    "tones_default": "伺服器所在國家",
     "transport": "傳輸",
     "transport_hint": "用於新電話。每支電話都依循其裝置，加密音訊在「媒體」分頁中設定。",
     "transport_tcp": "TCP",
@@ -10414,6 +10416,13 @@
       "receptionist": "總機",
       "system_admin": "系統管理員",
       "user": "使用者"
+    },
+    "provisioning": {
+      "warning": {
+        "codec_missing": "{model} 不支援 {codec}，因此其檔案中不包含它。",
+        "no_codec": "{model} 不支援其裝置的任何編解碼器，因此通話會失敗。請在媒體設定中為裝置加入 {codecs} 之一。",
+        "no_tones": "{vendor} 沒有 {country} 的提示音，因此此電話播放自帶的提示音。請編輯電話並選擇提示音相同的國家，例如盧森堡可選德國。"
+      }
     }
   },
   "sessions": {
