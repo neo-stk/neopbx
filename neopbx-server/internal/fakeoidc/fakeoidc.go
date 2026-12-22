@@ -150,6 +150,7 @@ type Provider struct {
 	refresh     map[string]string
 	refreshes   int
 	refreshDown bool
+	onToken     func()
 	sessions    map[string]*session
 	signIns     int
 }
@@ -521,6 +522,12 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 	if !p.clientOK(r) {
 		writeJSON(w, 401, map[string]string{"error": "invalid_client"})
 		return
+	}
+	p.mu.Lock()
+	hook := p.onToken
+	p.mu.Unlock()
+	if hook != nil {
+		hook()
 	}
 	if r.PostForm.Get("grant_type") == "refresh_token" {
 		p.refreshToken(w, r.PostForm.Get("refresh_token"))

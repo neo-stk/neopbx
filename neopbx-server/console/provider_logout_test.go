@@ -1,6 +1,7 @@
 package console
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -404,5 +405,85 @@ func TestLogoutTokensAskAProviderThatIsDownOnce(t *testing.T) {
 		down.Store(false)
 		s.clock.Add(10 * time.Second)
 		logoutAtProvider(t, s, id, p.LogoutToken(mira.Subject, "", nil, ""), "192.0.2.90").want(t, 200, "the provider is up again")
+	})
+}
+
+// A refresh token the provider replaced is stored also when the server
+// stops at that moment, so the next check signs nobody out; and one that
+// arrives after the check was switched off is not kept.
+func TestARefreshTokenIsKeptOnlyAndAlwaysWhileItIsUsed(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, map[string]any{"refresh_check_hours": 4})
+		c := s.client("192.0.2.75")
+		providerSignIn(t, c, p, id, mira)
+		svc := identityService(t, s)
+		s.clock.Add(4*time.Hour + time.Minute)
+		stopping, stop := context.WithCancel(t.Context())
+		p.OnToken(stop)
+		_, _ = svc.CheckPeople(stopping)
+		p.OnToken(nil)
+		if n := p.Refreshes(); n != 1 {
+			t.Fatalf("the provider was asked %d times", n)
+		}
+		s.clock.Add(4*time.Hour + time.Minute)
+		if got, err := svc.CheckPeople(t.Context()); err != nil || got.Asked != 1 || len(got.SignedOut) != 0 {
+			t.Errorf("the check after the stop: %+v %v", got, err)
+		}
+		if n := p.Refreshes(); n != 2 {
+			t.Errorf("the provider was asked %d times", n)
+		}
+
+		owner = s.login("olivia", ownerPassword, "192.0.2.76")
+		owner.stepUp(ownerPassword)
+		p.OnToken(func() {
+			owner.do("PATCH", "/api/settings/oidc/providers/"+id, map[string]any{"refresh_check_hours": 0}).want(t, 200, "off")
+		})
+		providerSignIn(t, s.client("192.0.2.77"), p, id, mira)
+		var rows int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM oidc_refresh_tokens`).Scan(&rows); err != nil || rows != 0 {
+			t.Errorf("%d refresh tokens although the check is off (%v)", rows, err)
+		}
+	})
+}
+
+// Sign-ins and sign-outs of one person at the same moment all end: no
+// sign-out is lost because the two waited for each other.
+func TestSignInsAndLogoutsOfOnePersonAtOnce(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, map[string]any{"refresh_check_hours": 4})
+		providerSignIn(t, s.client("192.0.2.78"), p, id, mira)
+		for range 12 {
+			if _, err := db.Exec(t.Context(), `DELETE FROM oidc_refresh_tokens`); err != nil {
+				t.Fatal(err)
+			}
+			c := s.client("192.0.2.79")
+			var wg sync.WaitGroup
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if a := providerSignIn(t, c, p, id, mira); a.status != http.StatusFound {
+					t.Errorf("sign-in: %d %s", a.status, a.raw)
+				}
+			}()
+			for range 3 {
+				token := p.LogoutToken(mira.Subject, "", nil, "")
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					if a := logoutAtProvider(t, s, id, token, "192.0.2.90"); a.status != 200 {
+						t.Errorf("logout: %d %s", a.status, a.raw)
+					}
+				}()
+			}
+			wg.Wait()
+		}
 	})
 }

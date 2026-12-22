@@ -7,6 +7,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth/oidc"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -40,9 +41,19 @@ const (
 )
 
 // keepRefreshToken stores the refresh token of a sign-in for the account,
-// in place of the one before. A sign-in without one keeps the earlier.
+// in place of the one before. A sign-in without one keeps the earlier. p is
+// the provider the token came from: when its settings changed since
+// (UpdateProvider), the token is of no use or not for the new address, and
+// is not kept. The caller holds lockProvider.
 func (s *Service) keepRefreshToken(ctx context.Context, tx *store.Tx, p Provider, account int64, token string, now time.Time) error {
 	if p.RefreshCheckHours == 0 || token == "" {
+		return nil
+	}
+	current, found, err := GetProvider(ctx, tx, p.ID)
+	if err != nil {
+		return err
+	}
+	if !found || current.RefreshCheckHours == 0 || !sameGranter(p, current) {
 		return nil
 	}
 	sealed, err := s.sealer.Seal(token)
@@ -53,6 +64,12 @@ func (s *Service) keepRefreshToken(ctx context.Context, tx *store.Tx, p Provider
 		ON CONFLICT (account_id) DO UPDATE SET provider_id = excluded.provider_id, sealed_token = excluded.sealed_token,
 		checked_at = excluded.checked_at`, account, p.ID, sealed, store.TimeValue(now))
 	return err
+}
+
+// sameGranter reports whether a refresh token of the provider as it was in
+// a is still for the provider as it is in b.
+func sameGranter(a, b Provider) bool {
+	return a.IssuerURL == b.IssuerURL && a.ClientID == b.ClientID && a.TokenURL == b.TokenURL
 }
 
 // noteRefreshToken keeps whether the last sign-in brought a refresh token,
@@ -127,16 +144,23 @@ func (s *Service) checkPeopleOf(ctx context.Context, p Provider, out *RefreshChe
 		if inARow == 3 {
 			break
 		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		token, err := s.sealer.Open(d.sealed)
 		if err != nil {
 			failed, inARow = err, inARow+1
 			continue
 		}
-		next, err := client.Refresh(ctx, token)
+		// A provider that rotates its tokens has ended this one once it
+		// answers, so the server stopping neither cuts the question off nor
+		// keeps the answer from being stored
+		asked := context.WithoutCancel(ctx)
+		next, err := client.Refresh(asked, token)
 		now := s.now()
 		switch {
 		case errors.Is(err, oidc.ErrGrantEnded):
-			ended, did, err := s.refreshRefused(ctx, p, d, now)
+			ended, did, err := s.refreshRefused(asked, p, d, now)
 			if err != nil {
 				return err
 			}
@@ -155,10 +179,7 @@ func (s *Service) checkPeopleOf(ctx context.Context, p Provider, out *RefreshChe
 					return err
 				}
 			}
-			// Only while it is the token that was used: the person may have
-			// signed in meanwhile
-			if _, err := s.db.Exec(ctx, `UPDATE oidc_refresh_tokens SET sealed_token = ?, checked_at = ? WHERE account_id = ? AND sealed_token = ?`,
-				sealed, store.TimeValue(now), d.account, d.sealed); err != nil {
+			if err := s.keepRotated(asked, d, sealed, now); err != nil {
 				return err
 			}
 			out.Asked++
@@ -166,6 +187,21 @@ func (s *Service) checkPeopleOf(ctx context.Context, p Provider, out *RefreshChe
 		inARow = 0
 	}
 	return failed
+}
+
+// keepRotated stores the token to use next. The one before may be ended
+// already, so a write that fails is tried again. Only while the account's
+// token is the one that was used: the person may have signed in meanwhile.
+func (s *Service) keepRotated(ctx context.Context, d dueToken, sealed string, now time.Time) error {
+	var err error
+	for try := range 4 {
+		time.Sleep(time.Duration(try) * 250 * time.Millisecond)
+		if _, err = s.db.Exec(ctx, `UPDATE oidc_refresh_tokens SET sealed_token = ?, checked_at = ? WHERE account_id = ? AND sealed_token = ?`,
+			sealed, store.TimeValue(now), d.account, d.sealed); err == nil {
+			return nil
+		}
+	}
+	return err
 }
 
 // dueTokens reads the tokens of the provider's active accounts it was not
@@ -198,6 +234,13 @@ func (s *Service) refreshRefused(ctx context.Context, p Provider, d dueToken, no
 	did := false
 	err := s.db.InTx(ctx, func(tx *store.Tx) error {
 		did = false
+		// In lockProvider's order: the provider, the account, its token
+		if err := lockProvider(ctx, tx, p.ID, true); err != nil {
+			return err
+		}
+		if err := authn.ProvedFor(ctx, tx, providerLogoutProof(), d.account); err != nil {
+			return err
+		}
 		ok, err := claim(ctx, tx, `DELETE FROM oidc_refresh_tokens WHERE account_id = ? AND sealed_token = ?`, d.account, d.sealed)
 		if err != nil || !ok {
 			return err

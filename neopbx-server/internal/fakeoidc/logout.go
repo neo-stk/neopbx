@@ -86,6 +86,14 @@ func (p *Provider) RefreshDown(down bool) {
 	p.mu.Unlock()
 }
 
+// OnToken runs fn at each request to the token endpoint before it is
+// answered, nil for nothing: what a test wants to happen meanwhile.
+func (p *Provider) OnToken(fn func()) {
+	p.mu.Lock()
+	p.onToken = fn
+	p.mu.Unlock()
+}
+
 // Refreshes counts the refresh tokens the provider was sent.
 func (p *Provider) Refreshes() int {
 	p.mu.Lock()

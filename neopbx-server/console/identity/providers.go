@@ -493,7 +493,7 @@ func UpdateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, 
 	}
 	// A refresh token goes only to the provider and client that made it,
 	// and none is kept while the server does not ask
-	if p.RefreshCheckHours == 0 || p.IssuerURL != old.IssuerURL || p.ClientID != old.ClientID || p.TokenURL != old.TokenURL {
+	if p.RefreshCheckHours == 0 || !sameGranter(p, old) {
 		if _, err := tx.Exec(ctx, `DELETE FROM oidc_refresh_tokens WHERE provider_id = ?`, p.ID); err != nil {
 			return err
 		}

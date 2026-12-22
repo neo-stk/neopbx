@@ -53,8 +53,12 @@ func SIDHash(sid string) string {
 }
 
 // lockProvider orders a logout and a sign-in that name one provider: with
-// exclusive (a logout) it waits for the others, sign-ins only for logouts.
-// SQLite writes one transaction at a time already.
+// exclusive (a logout, a refused refresh token) it waits for the others,
+// sign-ins only for those. Every transaction that names a provider and
+// writes one of its accounts takes it first, before the account's row and
+// the account's refresh token: in another order two of them wait for each
+// other, and PostgreSQL ends one. SQLite writes one transaction at a time
+// already.
 func lockProvider(ctx context.Context, tx store.Querier, id int64, exclusive bool) error {
 	if t, ok := tx.(*store.Tx); !ok || t.Dialect() != store.Postgres {
 		return nil
