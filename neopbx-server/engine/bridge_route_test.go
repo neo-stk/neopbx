@@ -262,3 +262,21 @@ func TestAHelpLineOverABridgeIsInNoLiveEvent(t *testing.T) {
 		h.assertClean()
 	}
 }
+
+// Two servers that each let the other call out and name each other in a
+// rule: a call from the other side never goes back over the bridge it came
+// from, also when a system between them drops the path header.
+func TestAnOutsideCallNeverGoesBackOverItsBridge(t *testing.T) {
+	h, other := newBridgeRouteHarness(t, []string{"b7", "1"}, fake.Behaviour{AnswerAfter: time.Second}, outsideOn)
+	other.CallIn("+494066969123", asterisk.Party{Number: "301"}, nil)
+	h.advance(3 * time.Second)
+	if n := len(other.Dials()); n != 0 {
+		t.Errorf("the call went back %d times", n)
+	}
+	if n := len(h.carrierA.Dials()); n != 1 {
+		t.Errorf("our line was dialled %d times", n)
+	}
+	other.HangUp()
+	h.settle()
+	h.assertClean()
+}

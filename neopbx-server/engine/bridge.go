@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -315,12 +316,27 @@ func (r *Routing) staysOffBridges(e164 string) bool {
 	return false
 }
 
+// withoutRoute is the routing data with the trunk t closed for outgoing
+// calls, so rules that name it go on to their next line.
+func (r *Routing) withoutRoute(t Trunk) *Routing {
+	if r == nil {
+		return nil
+	}
+	out := *r
+	out.Trunks = maps.Clone(r.Trunks)
+	t.Outbound = false
+	out.Trunks[t.ID] = t
+	return &out
+}
+
 // placeForBridge places an outside call the other side of the bridge t asks
 // for, over this server's lines (#443), as a call of the bridge's
 // department: the outbound rules, block lists, refused ranges, allowed
 // countries and the limits against toll fraud apply here, whatever the
 // other server allowed, and the call shows a number of this server's line.
-// The bridge counts as one caller for the limits.
+// The bridge counts as one caller for the limits. The call never goes back
+// over the bridge it came from, also when a system between the two servers
+// drops the path header.
 func (e *Engine) placeForBridge(c *Call, t Trunk, routing *Routing, caller, called string) {
 	u := Extension{ID: BridgeCallerPrefix + t.ID}
 	for dept := range t.Departments {
@@ -333,7 +349,7 @@ func (e *Engine) placeForBridge(c *Call, t Trunk, routing *Routing, caller, call
 		return
 	}
 	ctx, cancel := e.command()
-	d, err := Decide(ctx, e.cfg.Directory, routing, u, Device{}, called, c.rec.Anonymous)
+	d, err := Decide(ctx, e.cfg.Directory, routing.withoutRoute(t), u, Device{}, called, c.rec.Anonymous)
 	cancel()
 	if err != nil {
 		e.log.Error("directory failed", "call", c.ID, "number", e.loggable(called), "err", err)
