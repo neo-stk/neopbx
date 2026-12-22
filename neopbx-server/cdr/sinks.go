@@ -173,8 +173,10 @@ func youngest(info fs.FileInfo) time.Time {
 // expireFiles deletes the files whose calls all started before the given
 // time. A file with one that did not stays as it is: a program that
 // fetches the files would take a rewritten one for new and bill its calls
-// again.
-func expireFiles(dir string, before time.Time) error {
+// again. open is the file still written to, "" for none: finishBefore
+// knows its calls, and its modification time may have been set from
+// outside.
+func expireFiles(dir string, before time.Time, open string) error {
 	root, err := os.OpenRoot(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -189,7 +191,7 @@ func expireFiles(dir string, before time.Time) error {
 	}
 	var failed error
 	for _, info := range files {
-		if youngest(info).Before(before) {
+		if info.Name() != open && youngest(info).Before(before) {
 			if err := root.Remove(info.Name()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				failed = err
 			}

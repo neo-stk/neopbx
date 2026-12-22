@@ -633,3 +633,38 @@ func TestAFileFromBeforeIsClosed(t *testing.T) {
 		}
 	})
 }
+
+// Nothing goes while the journal's retention cannot be read, and the file
+// still written to never goes by a modification time somebody else set.
+func TestFilesStayWhenItIsNotKnownThatTheyAreDue(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixtureAgain(t, db, on(ModeFile, FormatCSV))
+		now := start.Add(time.Minute)
+		f.s.now = func() time.Time { return now }
+		f.calls(callAt("a", start))
+		f.step()
+		old := start.AddDate(-5, 0, 0)
+		if err := os.Chtimes(filepath.Join(f.s.Dir(), "calls.csv"), old, old); err != nil {
+			t.Fatal(err)
+		}
+		now = start.Add(2 * time.Hour)
+		f.step()
+		if n := len(f.files()); n != 1 {
+			t.Errorf("the open file went by its modification time: %v", f.files())
+		}
+		if err := store.PutConfig(context.Background(), db, calling.KeyRetentionDays, "ten years", start); err != nil {
+			t.Fatal(err)
+		}
+		now = start.AddDate(3, 0, 0)
+		f.step()
+		if n := len(f.files()); n != 1 {
+			t.Errorf("the files went though the retention could not be read: %v", f.files())
+		}
+		setJournal(t, db, 365)
+		now = now.Add(2 * time.Hour)
+		f.step()
+		if n := len(f.files()); n != 0 {
+			t.Errorf("once it can be read: %v", f.files())
+		}
+	})
+}

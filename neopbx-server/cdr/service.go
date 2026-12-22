@@ -211,13 +211,16 @@ func (s *Service) expire(ctx context.Context, set Settings) error {
 			return err
 		}
 	}
-	before := s.now().Add(-keep)
+	before, open := s.now().Add(-keep), ""
 	if f, ok := s.out.(*folder); ok {
 		if err := f.finishBefore(before); err != nil {
 			return err
 		}
+		if f.current != nil {
+			open = f.name()
+		}
 	}
-	return expireFiles(s.dir, before)
+	return expireFiles(s.dir, before, open)
 }
 
 // note keeps why the target fails, nil once it works; the log gets a line
