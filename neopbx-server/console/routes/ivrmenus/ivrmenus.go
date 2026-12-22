@@ -86,6 +86,7 @@ type fields struct {
 	DepartmentID       *string             `json:"department_id"`
 	Name               *string             `json:"name"`
 	Language           *string             `json:"language"`
+	PromptSetID        *string             `json:"prompt_set_id"`
 	Greetings          *[]ivr.Greeting     `json:"greetings"`
 	Options            *[]ivr.Option       `json:"options"`
 	LanguageRules      *[]ivr.LanguageRule `json:"language_rules"`
@@ -114,6 +115,9 @@ func (f fields) apply(m *ivr.Menu) error {
 	}
 	if f.Language != nil {
 		m.Language = *f.Language
+	}
+	if f.PromptSetID != nil {
+		m.PromptSetID = *f.PromptSetID
 	}
 	if f.Greetings != nil {
 		m.Greetings = *f.Greetings
@@ -355,7 +359,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	// The new file waits under a temporary name until the change is
 	// saved: a change that fails keeps the greeting there was (#385)
-	staged, err := h.recordings.Stage(m.ID, lang, raw)
+	staged, err := h.recordings.Stage(r.Context(), m.ID, lang, raw)
 	if err != nil {
 		fail(w, r, "save", err)
 		return

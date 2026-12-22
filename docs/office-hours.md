@@ -23,7 +23,7 @@ The code:
 | `department_hours` | The department's own office hours. A department has at most one; marking a second takes the mark from the first |
 | `code` | 1 to 4 digits for the feature codes, unique on the server; empty for none |
 | `hours`, `breaks` | Ranges of a weekday, `{"day": "monday", "start": "08:00", "end": "17:00"}`. `24:00` ends a day; a range over midnight is two ranges. Ranges of one day do not overlap |
-| `holidays` | Days of its own: `name`, `date`, `end_date` for a run of days, `yearly` for every year on the same month and day (a yearly run may cross New Year) |
+| `holidays` | Days of its own: `name`, `date`, `end_date` for a run of days, `yearly` for every year on the same month and day (a yearly run may cross New Year), `prompt` for what an IVR menu plays on it before the call goes on: an announcement's key or a prompt |
 | `holiday_sets` | Ids of public holiday sets, at most 10 |
 | `override` | The state set by hand, with `until` (null: until taken back), `set_at` and `set_by` |
 
@@ -70,7 +70,8 @@ the closed destination when they are null. A destination needs a schedule (`sche
 |---|---|---|
 | DID | its destination (after its inbound rules) | the destination of the state, if it has one |
 | Inbound rule | its destination | the destination of the state; without one the rule does not apply and the next rule or the DID decides |
-| IVR menu | the menu plays | the call goes to the destination of the state without a greeting; without one the menu plays anyway |
+| IVR menu | the menu plays | the call goes to the destination of the state without a greeting; without one the menu plays anyway. A holiday with a `prompt` plays it first. A holiday of a public set has none: add one of the schedule's own on the same day |
+| Extension | its status and exceptions may follow the office hours marked as its department's own ([forwarding.md](forwarding.md#exceptions)) | |
 
 Each check of office hours is a journal segment of the call: kind `hours`, target `schedule` and
 its id, result the state. A schedule that cannot be read counts as open, and the engine logs a

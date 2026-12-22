@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // Status is the status of an extension.
@@ -191,6 +192,97 @@ type Hours struct {
 	Days []int  `json:"days"`
 	From string `json:"from"`
 	To   string `json:"to"`
+	// When follows the office hours of the extension's department instead
+	// of days and times: one of HoursWhen, "" for the days and times.
+	When string `json:"when"`
+	// SkipHolidays leaves the holidays of those office hours out of the
+	// days and times.
+	SkipHolidays bool `json:"skip_holidays"`
+}
+
+// The office hours an exception can follow. Out of office is every time
+// outside the hours and on a holiday, breaks aside.
+const (
+	WhenOfficeHours = "office_hours"
+	WhenOutOfOffice = "out_of_office"
+	WhenBreak       = "break"
+	WhenHoliday     = "holiday"
+)
+
+// HoursWhen lists the values of Hours.When.
+var HoursWhen = []string{"", WhenOfficeHours, WhenOutOfOffice, WhenBreak, WhenHoliday}
+
+// Holds reports whether the hours hold: by the state of the department's
+// office hours (known false when it has none, or they do not read) and the
+// time in the extension's zone. An exception by office hours nobody can
+// tell takes no call.
+func (h Hours) Holds(state engine.HoursState, known bool, local time.Time) bool {
+	switch h.When {
+	case WhenOfficeHours:
+		return known && state == engine.HoursOpen
+	case WhenOutOfOffice:
+		return known && (state == engine.HoursClosed || state == engine.HoursHoliday)
+	case WhenBreak:
+		return known && state == engine.HoursBreak
+	case WhenHoliday:
+		return known && state == engine.HoursHoliday
+	}
+	if h.SkipHolidays && known && state == engine.HoursHoliday {
+		return false
+	}
+	return h.Contains(local)
+}
+
+// HoursPatch are the hours a create or a change of an exception sends. A
+// client from before the office hours leaves when and skip_holidays out: an
+// exception that follows the office hours goes on doing so, unless the
+// client gives it days or times of its own.
+type HoursPatch struct {
+	Days         []int   `json:"days"`
+	From         string  `json:"from"`
+	To           string  `json:"to"`
+	When         *string `json:"when"`
+	SkipHolidays *bool   `json:"skip_holidays"`
+}
+
+// Apply is the hours old become.
+func (p HoursPatch) Apply(old Hours) Hours {
+	h := Hours{Days: p.Days, From: p.From, To: p.To, When: old.When, SkipHolidays: old.SkipHolidays}
+	if len(p.Days) > 0 || p.From != "" || p.To != "" {
+		h.When = ""
+	}
+	if p.When != nil {
+		h.When = *p.When
+		if h.When != "" {
+			h.SkipHolidays = false
+		}
+	}
+	if p.SkipHolidays != nil {
+		h.SkipHolidays = *p.SkipHolidays
+	}
+	return h
+}
+
+// HoursStatuses changes an extension's status with the office hours of its
+// department: Open when they begin, Break for a break and Closed when they
+// end and on holidays. A status somebody sets holds until the next change
+// of the hours, and one that ends at a time until then.
+type HoursStatuses struct {
+	Enabled bool   `json:"enabled"`
+	Open    Status `json:"open"`
+	Closed  Status `json:"closed"`
+	Break   Status `json:"break"`
+}
+
+// For is the status of a state of the office hours.
+func (h HoursStatuses) For(state engine.HoursState) Status {
+	switch state {
+	case engine.HoursOpen:
+		return h.Open
+	case engine.HoursBreak:
+		return h.Break
+	}
+	return h.Closed
 }
 
 // Contains reports whether a time (in the extension's zone) lies in the
@@ -254,11 +346,13 @@ type Exception struct {
 	CallerPattern string `json:"caller_pattern"`
 	// DID limits the exception to calls to that number (E.164); empty
 	// takes every call.
-	DID         string     `json:"did"`
-	Hours       Hours      `json:"hours"`
-	Destination Target     `json:"destination"`
-	CreatedAt   httpx.Time `json:"created_at"`
-	UpdatedAt   httpx.Time `json:"updated_at"`
+	DID         string `json:"did"`
+	Hours       Hours  `json:"hours"`
+	Destination Target `json:"destination"`
+	// Rebound rings the extension when nobody answers at the destination.
+	Rebound   bool       `json:"rebound"`
+	CreatedAt httpx.Time `json:"created_at"`
+	UpdatedAt httpx.Time `json:"updated_at"`
 }
 
 // ScheduleEntry changes the extension's status at a time of the week, in

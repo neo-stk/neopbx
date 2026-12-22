@@ -1,0 +1,91 @@
+{
+ "id": "announcements/menu",
+ "request": {
+  "method": "POST",
+  "path": "/api/ivr-menus",
+  "body": {
+   "greetings": [
+    {
+     "language": "",
+     "prompt": "{key}"
+    }
+   ],
+   "name": "Stocktaking",
+   "number": "588",
+   "options": [
+    {
+     "action": "dial_by_name",
+     "key": "1",
+     "prompt": "ivr.option_directory"
+    }
+   ]
+  }
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 201,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "break_destination": null,
+      "closed_destination": null,
+      "created_at": "<time>",
+      "department_id": "<id>",
+      "direct_dial": false,
+      "greetings": [
+       {
+        "has_recording": false,
+        "language": "",
+        "prompt": "announcement.2"
+       }
+      ],
+      "holiday_destination": null,
+      "id": "{menu}",
+      "invalid_destination": null,
+      "language": "",
+      "language_rules": [],
+      "max_invalid": 3,
+      "name": "Stocktaking",
+      "number": "588",
+      "options": [
+       {
+        "action": "dial_by_name",
+        "destination": null,
+        "key": "1",
+        "language": "",
+        "prompt": "ivr.option_directory"
+       }
+      ],
+      "prompt_set_id": "",
+      "repeats": 0,
+      "schedule_id": "",
+      "timeout_destination": null,
+      "timeout_seconds": 5,
+      "updated_at": "<time>"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

@@ -6,7 +6,9 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
@@ -20,14 +22,39 @@ import (
 func init() {
 	calling.RegisterMoveCheck(publishedOutside)
 	calling.RegisterDestinationRelease(refuseWhilePublished)
+	announcements.RegisterUse(func(ctx context.Context, q store.Querier, add func(string, announcements.Use)) error {
+		if tx, ok := q.(*store.Tx); ok {
+			if err := LockPublishing(ctx, tx); err != nil {
+				return err
+			}
+		}
+		flows, _, err := List(ctx, q, access.Scope{All: true}, 1_000_000, 0)
+		if err != nil {
+			return err
+		}
+		for _, f := range flows {
+			doc, err := published(ctx, q, f.ID)
+			if err != nil {
+				return err
+			}
+			for _, r := range References(doc) {
+				if r.Announcement != "" {
+					add(r.Announcement, announcements.Use{Kind: Kind, ID: strconv.FormatInt(f.ID, 10), Name: f.Name, DepartmentID: f.DepartmentID})
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // Reference is a record a document points at: a destination (the
 // fallback, a transfer), an extension (make_call, extension status), a
-// queue (queue status) or office hours.
+// queue (queue status), office hours or an announcement.
 type Reference struct {
 	Destination calling.Destination
 	Schedule    string
+	// Announcement is the key of an announcement the flow plays.
+	Announcement string
 }
 
 // References lists the records a document points at, in the order the
@@ -38,6 +65,10 @@ func References(doc Document) []Reference {
 		Destination: func(d calling.Destination) error {
 			out = append(out, Reference{Destination: d})
 			return nil
+		},
+		Announcement: func(key string) bool {
+			out = append(out, Reference{Announcement: key})
+			return true
 		},
 		Extension: func(id string) bool {
 			out = append(out, Reference{Destination: calling.Destination{Kind: calling.KindExtension, ID: id}})
@@ -68,6 +99,14 @@ func referenceDepartment(ctx context.Context, q store.Querier, r Reference) (int
 			return 0, false, nil
 		}
 		return s.DepartmentID, err == nil, err
+	}
+	if r.Announcement != "" {
+		id, _ := announcements.ParseKey(r.Announcement)
+		a, err := announcements.Get(ctx, q, id)
+		if errors.Is(err, announcements.ErrNotFound) {
+			return 0, false, nil
+		}
+		return a.DepartmentID, err == nil, err
 	}
 	dept, err := calling.DestinationDepartment(ctx, q, r.Destination)
 	if errors.Is(err, calling.ErrDestinationInvalid) {
@@ -142,7 +181,7 @@ func publishedNaming(ctx context.Context, q store.Querier, d calling.Destination
 			continue
 		}
 		for _, r := range References(doc) {
-			if r.Schedule == "" && r.Destination == d {
+			if r.Schedule == "" && r.Announcement == "" && r.Destination == d {
 				n++
 				break
 			}

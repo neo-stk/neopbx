@@ -34,6 +34,8 @@ class _LocalForwardingServer {
     'custom_1_name': 'Lunch',
     'custom_2_name': '',
     'profiles': [for (final p in FakeStatusRepository.defaultProfiles()) p.toJson()],
+    'office_hours': {'enabled': false, 'open': 'available', 'closed': 'dnd', 'break': 'away'},
+    'has_office_hours': false,
     'updated_at': '2026-12-01T08:00:00.000Z',
   };
 
@@ -49,8 +51,11 @@ class _LocalForwardingServer {
         'days': [1, 2, 3, 4, 5],
         'from': '08:00',
         'to': '18:00',
+        'when': '',
+        'skip_holidays': false,
       },
       'destination': {'kind': 'my_mobile', 'id': ''},
+      'rebound': false,
       'created_at': '2026-12-01T08:00:00.000Z',
       'updated_at': '2026-12-01T08:00:00.000Z',
     },
@@ -161,8 +166,9 @@ class _LocalForwardingServer {
           'name': body['name'] ?? '',
           'caller_pattern': body['caller_pattern'] ?? '',
           'did': body['did'] ?? '',
-          'hours': body['hours'] ?? {'days': <int>[], 'from': '', 'to': ''},
+          'hours': body['hours'] ?? {'days': <int>[], 'from': '', 'to': '', 'when': '', 'skip_holidays': false},
           'destination': body['destination'] ?? {'kind': 'my_mobile', 'id': ''},
+          'rebound': body['rebound'] ?? false,
           'created_at': '2026-12-07T08:00:00.000Z',
           'updated_at': '2026-12-07T08:00:00.000Z',
         };
@@ -355,7 +361,7 @@ void main() {
       const CreateForwardExceptionBody(
         name: 'Night',
         callerPattern: '*',
-        hours: ForwardHours(days: [6, 7], from: '', to: ''),
+        hours: ForwardHoursInput(days: [6, 7], from: '', to: '', when: '', skipHolidays: false),
         destination: ForwardTarget(kind: 'voicemail', id: 'vm-200'),
       ),
     );

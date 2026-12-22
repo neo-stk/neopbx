@@ -181,3 +181,69 @@ func TestStatusDialCodeSetsDoNotDisturb(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// Outside office hours an exception sends an outside caller to Carol; when
+// she does not answer, Bob's own phone rings (rebound). After an emergency
+// call of the department the same number reaches Bob at once: it may be the
+// emergency service calling back.
+func TestAnExceptionByOfficeHoursReboundsAndLeavesAnEmergencyCallBackAlone(t *testing.T) {
+	t.Parallel()
+	src := forwarding.NewMemorySource()
+	bob := forwarding.DefaultState("bob")
+	bob.Schedule = "office"
+	bob.Exceptions = []forwarding.Exception{{ID: 1, Hours: forwarding.Hours{When: forwarding.WhenOutOfOffice},
+		Destination: forwarding.Target{Kind: "extension", ID: "carol"}, Rebound: true}}
+	src.Set(bob)
+	rules(src, "carol", forwarding.Available, func(p *forwarding.Profile) { p.NoAnswerSeconds = 5 })
+	setup := forwardingSetup(t, src)
+	routing := setup.Routing
+	setup.Routing = func(p *calls.PBX) *engine.Routing {
+		r := routing(p)
+		r.Hours = fixedHours{"office": engine.HoursClosed}
+		return r
+	}
+	pbx := calls.Start(t, setup)
+	ctx := pbx.WaitRegistered()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	out, err := outside.Dial(ctx, carriersim.AddressDID(2))
+	must(t, err)
+	carol, err := pbx.Phone("c1").WaitCall(ctx)
+	must(t, err)
+	must(t, carol.WaitEnded(ctx))
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, in.HearsOnly(ctx, outside.Tone()))
+	must(t, out.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if !strings.HasPrefix(segmentsOf(rec), "forward:bob:exception ring:carol:no_answer ring:bob:answered") {
+		t.Errorf("segments %s", segmentsOf(rec))
+	}
+
+	// The simulator's 112 only records that it was called
+	emergency, err := pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, emergency.WaitAnswered(ctx))
+	must(t, emergency.Hangup(ctx))
+	if rec, err = pbx.WaitEnded(ctx, "c2"); err != nil || !rec.Emergency {
+		t.Fatalf("112 was no emergency call: %+v %v", rec, err)
+	}
+	back, err := outside.Dial(ctx, carriersim.AddressDID(2))
+	must(t, err)
+	again, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, again.Answer(ctx))
+	must(t, back.WaitAnswered(ctx))
+	must(t, back.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, back.Hangup(ctx))
+	rec, err = pbx.WaitEnded(ctx, "c3")
+	must(t, err)
+	if rang(rec, "c1") {
+		t.Errorf("the call-back went to Carol: %s", segmentsOf(rec))
+	}
+	pbx.AssertIdle(ctx)
+}

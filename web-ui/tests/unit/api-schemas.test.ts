@@ -862,6 +862,14 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'SessionInfo=Verify',
 		'SearchRecordList=SearchPage'
 	],
+	'announcements.ts': [
+		'AnnouncementRecording',
+		'AnnouncementUse',
+		'Announcement',
+		'AnnouncementPage',
+		'PromptSet',
+		'PromptSetPage'
+	],
 	'appearance.ts': ['ThemePalette', 'Picture=AppearancePicture', 'Theme', 'Appearance'],
 	'backups.ts': [
 		'Backup',
@@ -964,6 +972,7 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'ForwardRule',
 		'ForwardRules',
 		'StatusProfile',
+		'HoursStatuses',
 		'Forwarding',
 		'ForwardHours',
 		'ForwardException',

@@ -13,6 +13,8 @@
 		direct_dial: 'ivr.left_direct_dial',
 		language_rule: 'ivr.left_language_rule',
 		greeting: 'ivr.left_greeting',
+		by_name: 'ivr.left_by_name',
+		prompt_set: 'ivr.left_prompt_set',
 		back: 'ivr.left_back'
 	};
 </script>

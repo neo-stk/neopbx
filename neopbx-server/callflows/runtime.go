@@ -26,6 +26,9 @@ type SayItem struct {
 	Prompt string
 	Values map[string]expr.Value
 	Media  string
+	// Company is the department whose announcements may play
+	// (engine.Call.CompanyOf).
+	Company string
 }
 
 // Speaker turns prompts into media URIs Asterisk plays, in the first of

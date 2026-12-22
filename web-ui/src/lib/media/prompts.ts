@@ -3,10 +3,10 @@
  * picked from the catalogue instead of typed (#2301).
  */
 
-import { promptText, type Prompt } from '#lib/callflows/names.ts';
+import { ANNOUNCEMENT_GROUP, promptText, type Prompt } from '#lib/callflows/names.ts';
 
-/** The catalogue groups a queue's intro and comfort prompts come from */
-export const QUEUE_PROMPT_GROUPS: readonly string[] = ['queue', 'general'];
+/** The catalogue groups a queue's intro and comfort prompts come from, and the announcements */
+export const QUEUE_PROMPT_GROUPS: readonly string[] = ['queue', 'general', ANNOUNCEMENT_GROUP];
 
 /**
  * The prompts a queue can play, by what they say: those of its groups
