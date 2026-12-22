@@ -68,6 +68,7 @@ Rules that keep these tests fast and stable:
 | Transports | UDP (default), TCP, TLS, and SIP over WebSocket (RFC 7118) as WS and WSS; `Config.WebSocketPath` names the registrar's WebSocket path, `/ws` for Asterisk |
 | Codecs | PCMU and PCMA, and G.722 in its 8 kHz mode: the phone codes its 8 kHz audio as G.722's low band and leaves the high band at rest, and hears the low band of what arrives. Every table tone lies in the low band, so a full G.722 peer such as Asterisk hears it. The code is ported from Asterisk's `codecs/g722` (see `phonefarm/UPSTREAM.md`). Opus in mono with 20 ms packets, offered as `opus/48000/2` with payload type 111: it codes the phone's 8 kHz audio and hears the part below 4 kHz of what arrives |
 | SRTP | `Config.Media = SDESSRTP`: the phone offers and takes only RTP/SAVP with an `AES_CM_128_HMAC_SHA1_80` key in `a=crypto` (RFC 4568), refuses plain RTP with 488, and drops packets that fail the SRTP check. Keys come from [pion/srtp](https://github.com/pion/srtp) (MIT) |
+| WebRTC media | `Config.Media = DTLSSRTP` with `Config.DTLS = farmdtls.New()` (package `phonefarm/farmdtls`): the phone offers and takes only UDP/TLS/RTP/SAVPF with ICE and `rtcp-mux`, as a browser does. It names one host candidate and answers connectivity checks; the phone that placed the call checks the far side's candidates and nominates one. The SRTP keys come from the DTLS handshake, which fails when the far side's certificate does not have the fingerprint of its SDP. One DTLS connection lasts the whole call, through holds. The phone sends no RTCP and ignores what arrives. In the call tests, `calls.Device{WebRTC: true, FarmPhone: true}` puts such a phone in the browser's place, on Asterisk's WebSocket and with Opus first |
 | Farm defaults | `WithRegistrar`, `WithDomain`, `WithIP`, `WithTransport`, `WithTLSConfig`, `WithStableWindow`, `WithTimeout` |
 | Register | `Register(ctx)`, `Unregister(ctx)`; digest MD5 and SHA-256; a refusal is a `*StatusError` with the code |
 | Place a call | `Dial(ctx, target)`: a number or user goes to the registrar, `user@host` and `sip:` URIs go there directly |
@@ -157,11 +158,16 @@ The plan named [diago](https://github.com/emiago/diago) for media. A spike with 
   hold with sendonly and inactive. diago's readers and writers hide most of that, and its hold
   always offers sendonly.
 - It pulls in Pion WebRTC, ICE and an Opus binding in cgo that the farm does not need.
+- Its DTLS comes from [pion/dtls](https://github.com/pion/dtls), which the farm uses directly.
 - It is at version 0.x with frequent API changes, and it is MPL-2.0 (compatible, but one more
   licence to track).
 
-A small RTP layer of our own was less code than wrapping diago. diago stays the first candidate
-for SRTP with DTLS when the web caller tests need it.
+A small RTP layer of our own was less code than wrapping diago.
+
+The DTLS handshake is pion/dtls v3 (MIT). Only the package `phonefarm/farmdtls` imports it, and only
+tests import that package: `phonefarm` itself is part of the server binary, because the
+[real-network test](real-network-test.md) (`neopbx-server realnet`) calls with its phones. The STUN
+messages ICE needs are a small file of the farm (`ice.go`), checked against the samples of RFC 5769.
 
 ## Running against Asterisk
 
@@ -184,8 +190,8 @@ the self-tests five times in a row with the race detector.
 
 ## Not covered yet
 
-- SRTP with DTLS ([#5](https://github.com/neo-stk/neopbx/issues/5)), with ICE, as WebRTC needs it. The option `Media` names it; a
-  phone configured with it fails to start.
+- ICE beyond one host candidate: STUN and TURN servers, trickled candidates, ICE restarts, IPv6
+  candidates next to IPv4 ones. RTCP is neither sent nor read.
 - Refreshing a registration before it expires ([#8](https://github.com/neo-stk/neopbx/issues/8)). Tests run shorter than the
   300 seconds the phones ask for. Subscriptions refresh by hand (`Subscription.Refresh`).
 - Digest challenges on requests inside a call (re-INVITE, REFER, BYE) ([#8](https://github.com/neo-stk/neopbx/issues/8)). Asterisk does not

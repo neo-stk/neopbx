@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -118,11 +119,16 @@ type mediaSession struct {
 	enc, dec  *srtp.Context
 	authFails int
 
+	// dtls is set for a phone with DTLSSRTP: enc and dec then come from
+	// the handshake, which starts with the first agreed SDP.
+	dtls        *dtlsMedia
+	dtlsStarted bool
+
 	stop chan struct{}
 	wg   sync.WaitGroup
 }
 
-func newMediaSession(ip net.IP, tone float64, window int, sec MediaSecurity, logf func(string, ...any)) (*mediaSession, error) {
+func newMediaSession(ip net.IP, tone float64, window int, sec MediaSecurity, stack DTLSStack, logf func(string, ...any)) (*mediaSession, error) {
 	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: ip})
 	if err != nil {
 		return nil, fmt.Errorf("phonefarm: open RTP socket: %w", err)
@@ -147,9 +153,12 @@ func newMediaSession(ip net.IP, tone float64, window int, sec MediaSecurity, log
 		stop:      make(chan struct{}),
 		cryptoTag: 1,
 	}
-	if sec == SDESSRTP {
+	switch sec {
+	case SDESSRTP:
 		m.sdes = true
 		m.localKey = newSDESKey()
+	case DTLSSRTP:
+		m.dtls = newDTLSMedia(stack)
 	}
 	m.wg.Add(2)
 	go m.receiveLoop()
@@ -173,8 +182,14 @@ func (m *mediaSession) close() {
 	m.jobs = nil
 	m.mu.Unlock()
 	_ = m.conn.Close()
+	if m.dtls != nil {
+		_ = m.dtls.in.Close()
+	}
 	m.wg.Wait()
 }
+
+// secured tells whether audio goes only as SRTP.
+func (m *mediaSession) secured() bool { return m.sdes || m.dtls != nil }
 
 func (m *mediaSession) notifyLocked() {
 	close(m.changed)
@@ -191,12 +206,18 @@ func (m *mediaSession) localSDP(codecs []audioCodec, dir Direction, id, version 
 	if _, ok := s.find(string(Opus)); ok {
 		s.formats = append(s.formats, sdpFormat{pt: telephoneEventPT48, name: "telephone-event", clock: 48000})
 	}
-	m.secure(s)
+	m.secure(s, true)
 	return s
 }
 
-// secure adds this side's SDES key to an SDP it sends.
-func (m *mediaSession) secure(s *sdpAudio) {
+// secure adds this side's SDES key, or its DTLS and ICE part, to an offer
+// or answer it sends.
+func (m *mediaSession) secure(s *sdpAudio, offer bool) {
+	m.mu.Lock()
+	if m.dtls != nil {
+		m.dtls.describe(s, offer)
+	}
+	m.mu.Unlock()
 	if !m.sdes {
 		return
 	}
@@ -205,6 +226,19 @@ func (m *mediaSession) secure(s *sdpAudio) {
 	m.mu.Unlock()
 	s.profile = "RTP/SAVP"
 	s.crypto = []sdpCrypto{{tag: tag, suite: sdesSuite, key: m.localKey}}
+}
+
+// answerDTLS takes what an answer repeats or decides from a DTLS offer: the
+// stream's name and, the first time, the DTLS roles.
+func (m *mediaSession) answerDTLS(offer *sdpAudio) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if offer.mid != "" {
+		m.dtls.mid = offer.mid
+	}
+	if m.dtls.role == "" {
+		m.dtls.role = answerSetup(offer.setup)
+	}
 }
 
 // useCryptoTag answers an offer's a=crypto line with its tag.
@@ -216,6 +250,9 @@ func (m *mediaSession) useCryptoTag(tag int) {
 
 // applyKeysLocked sets up SRTP from the far side's SDP.
 func (m *mediaSession) applyKeysLocked(remote *sdpAudio) error {
+	if m.dtls != nil {
+		return m.startDTLSLocked(remote)
+	}
 	if !m.sdes {
 		if remote.srtp() {
 			return errors.New("phonefarm: the far side uses SRTP and this phone does not")
@@ -294,9 +331,11 @@ func (m *mediaSession) apply(remote *sdpAudio, local *sdpAudio, send bool) error
 			m.recv[f.pt] = c
 		}
 	}
-	m.remote = &net.UDPAddr{IP: remote.addr, Port: remote.port}
+	if m.dtls == nil { // with ICE the far side's nomination says where to send
+		m.remote = &net.UDPAddr{IP: remote.addr, Port: remote.port}
+	}
 	m.sending = send
-	m.logf("media: %s/%d with %s, far side %s, sending %v", chosen.codec(), rf.pt, m.remote, remote.direction, send)
+	m.logf("media: %s/%d with %s, far side %s, sending %v", chosen.codec(), rf.pt, net.JoinHostPort(remote.addr.String(), strconv.Itoa(remote.port)), remote.direction, send)
 	m.notifyLocked()
 	return nil
 }
@@ -354,7 +393,7 @@ func (m *mediaSession) sendLoop() {
 				}
 				pkts[i] = sp
 			}
-		} else if m.sdes {
+		} else if m.secured() {
 			pkts = nil // no keys yet: nothing goes out in the clear
 		}
 		m.mu.Unlock()
@@ -524,10 +563,13 @@ func (m *mediaSession) receiveLoop() {
 		}
 		now := time.Now()
 		pkt := buf[:n]
+		if m.dtls != nil && n > 1 && m.receiveMuxed(pkt, from) {
+			continue
+		}
 		if n < 12 || pkt[0]>>6 != 2 {
 			continue
 		}
-		if m.sdes {
+		if m.secured() {
 			m.mu.Lock()
 			dec := m.dec
 			var err error

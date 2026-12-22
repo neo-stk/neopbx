@@ -204,7 +204,7 @@ func (p *Phone) dial(ctx context.Context, target string, headers ...sip.Header) 
 	if err != nil {
 		return nil, err
 	}
-	media, err := newMediaSession(p.ip, p.cfg.Tone, p.window(), p.cfg.Media, p.logf)
+	media, err := newMediaSession(p.ip, p.cfg.Tone, p.window(), p.cfg.Media, p.cfg.DTLS, p.logf)
 	if err != nil {
 		return nil, err
 	}
@@ -497,12 +497,17 @@ func (p *Phone) handleInvite(req *sip.Request, tx sip.ServerTransaction) {
 	}
 }
 
-// supportsAny tells whether the phone has a codec of the offer.
 // mediaProblem says why the phone cannot take an SDP, or "".
 func (p *Phone) mediaProblem(s *sdpAudio) string {
 	switch {
 	case s.unsupported != "":
 		return s.unsupported
+	case p.cfg.Media == DTLSSRTP && !s.dtls():
+		return s.profile + " (the phone asks for DTLS-SRTP)"
+	case p.cfg.Media == DTLSSRTP:
+		return s.dtlsProblem()
+	case s.dtls():
+		return "DTLS-SRTP"
 	case p.cfg.Media == SDESSRTP && !s.srtp():
 		return "plain RTP (the phone asks for SRTP)"
 	case p.cfg.Media != SDESSRTP && s.srtp():
@@ -515,6 +520,7 @@ func (p *Phone) mediaProblem(s *sdpAudio) string {
 	return ""
 }
 
+// supportsAny tells whether the phone has a codec of the offer.
 func (p *Phone) supportsAny(offer *sdpAudio) bool {
 	for _, ac := range p.codecs {
 		if _, ok := offer.find(string(ac.codec())); ok {
@@ -589,7 +595,7 @@ func (c *Call) Answer(ctx context.Context) error {
 	}
 	c.responding = true
 	c.mu.Unlock()
-	media, err := newMediaSession(c.p.ip, c.p.cfg.Tone, c.p.window(), c.p.cfg.Media, c.p.logf)
+	media, err := newMediaSession(c.p.ip, c.p.cfg.Tone, c.p.window(), c.p.cfg.Media, c.p.cfg.DTLS, c.p.logf)
 	if err != nil {
 		return err
 	}
@@ -680,7 +686,10 @@ func (c *Call) answerSDP(media *mediaSession, offer *sdpAudio) (*sdpAudio, error
 		media.useCryptoTag(cr.tag)
 	}
 	s := &sdpAudio{sessionID: c.sdpID, version: c.sdpVersion, addr: media.laddr.IP, port: media.laddr.Port, direction: dir, ptime: 20}
-	media.secure(s)
+	if media.dtls != nil {
+		media.answerDTLS(offer)
+	}
+	media.secure(s, false)
 	s.formats = append(s.formats, sdpFormat{pt: pt, name: string(chosen.codec()), clock: chosen.clockRate()})
 	if ev, ok := offer.findEvent(chosen.clockRate()); ok {
 		s.formats = append(s.formats, ev)

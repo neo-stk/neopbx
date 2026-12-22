@@ -486,6 +486,49 @@ func TestG722PhoneCallsAG711Phone(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
+// A phone of the farm in the browser's place (SIP over WebSocket, ICE,
+// DTLS-SRTP, Opus) and a desk phone on plain RTP call each other, each way
+// round, with audio both ways, also after a hold (#5). The WebRTC phone
+// takes only UDP/TLS/RTP/SAVPF and drops what fails the SRTP check.
+func TestWebRTCPhoneAndDeskPhoneCallEachOther(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{Extensions: []calls.Extension{
+		{ID: "alice", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1", WebRTC: true, FarmPhone: true}}},
+		{ID: "bob", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
+	}})
+	ctx := pbx.Context()
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+	for i, leg := range []struct {
+		from, to *phonefarm.Phone
+		number   string
+	}{{a1, b1, "202"}, {b1, a1, "201"}} {
+		out, err := leg.from.Dial(ctx, leg.number)
+		must(t, err)
+		in, err := leg.to.WaitCall(ctx)
+		must(t, err)
+		must(t, in.Answer(ctx))
+		must(t, out.HearsOnly(ctx, leg.to.Tone()))
+		must(t, in.HearsOnly(ctx, leg.from.Tone()))
+		must(t, out.Hold(ctx))
+		must(t, in.HearsOtherAudio(ctx))
+		must(t, out.Resume(ctx))
+		must(t, out.HearsOnly(ctx, leg.to.Tone()))
+		must(t, in.HearsOnly(ctx, leg.from.Tone()))
+		must(t, in.Hangup(ctx))
+		if _, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log := a1.Log()
+	if n := strings.Count(log, "media: DTLS-SRTP as the DTLS "); n != 2 {
+		t.Errorf("a1 made %d DTLS connections in 2 calls, want one each", n)
+	}
+	if !strings.Contains(log, "media: opus/") || strings.Contains(log, "dropped an SRTP packet") {
+		t.Error("a1 did not speak Opus over a clean SRTP stream")
+	}
+	pbx.AssertIdle(ctx)
+}
+
 // A phone that speaks only Opus and a phone that speaks only G.711 call
 // each other, each way round: Asterisk transcodes with its open-source Opus
 // module, the tones arrive both ways, and keys do too (#7, #29).

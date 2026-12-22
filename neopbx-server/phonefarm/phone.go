@@ -33,8 +33,9 @@ const (
 // MediaSecurity chooses how a phone protects its audio.
 type MediaSecurity string
 
-// Media security modes. Plain RTP and SDES-SRTP (RTP/SAVP with a=crypto,
-// RFC 4568) work; DTLS is named so options can list it.
+// Media security modes: plain RTP, SRTP with keys in the SDP (RTP/SAVP
+// with a=crypto, RFC 4568), and SRTP with keys from a DTLS handshake (RFC
+// 5763) over an address ICE agreed on, as WebRTC does it.
 const (
 	PlainRTP MediaSecurity = ""
 	SDESSRTP MediaSecurity = "sdes"
@@ -76,8 +77,12 @@ type Config struct {
 	Codecs []Codec
 	// Media chooses plain RTP or SRTP. A phone with SDESSRTP offers and
 	// takes only RTP/SAVP with an AES_CM_128_HMAC_SHA1_80 key, and refuses
-	// plain RTP with 488, as a desk phone set to SRTP does.
+	// plain RTP with 488, as a desk phone set to SRTP does. A phone with
+	// DTLSSRTP offers and takes only UDP/TLS/RTP/SAVPF with ICE and
+	// rtcp-mux, as a browser does, and needs DTLS.
 	Media MediaSecurity
+	// DTLS does the handshakes of a phone with DTLSSRTP: farmdtls.New().
+	DTLS DTLSStack
 	// Tone is the frequency in Hz the phone plays in every call. Zero means
 	// the first table tone.
 	Tone float64
@@ -192,8 +197,11 @@ func NewPhone(cfg Config) (*Phone, error) {
 	if cfg.StableWindow == 0 {
 		cfg.StableWindow = 200 * time.Millisecond
 	}
-	if cfg.Media != PlainRTP && cfg.Media != SDESSRTP {
-		return nil, fmt.Errorf("phonefarm: media security %q is not built yet", cfg.Media)
+	switch {
+	case cfg.Media == DTLSSRTP && cfg.DTLS == nil:
+		return nil, errors.New("phonefarm: DTLSSRTP needs Config.DTLS (package phonefarm/farmdtls)")
+	case cfg.Media != PlainRTP && cfg.Media != SDESSRTP && cfg.Media != DTLSSRTP:
+		return nil, fmt.Errorf("phonefarm: unknown media security %q", cfg.Media)
 	}
 	ip := net.ParseIP(cfg.IP)
 	if ip == nil || ip.IsUnspecified() {

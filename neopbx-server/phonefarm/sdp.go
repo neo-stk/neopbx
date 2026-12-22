@@ -50,14 +50,31 @@ type sdpAudio struct {
 	formats     []sdpFormat
 	direction   Direction
 	ptime       int
-	unsupported string // set when the SDP asks for something the farm cannot do (DTLS)
-	// profile is the m-line's transport: RTP/AVP, or RTP/SAVP for SRTP.
+	unsupported string // set when the SDP asks for something the farm cannot do
+	// profile is the m-line's transport: RTP/AVP, RTP/SAVP for SRTP with
+	// SDES, or UDP/TLS/RTP/SAVPF for SRTP with DTLS.
 	profile string
 	// crypto are the SDES keys (a=crypto) of an RTP/SAVP stream.
 	crypto []sdpCrypto
+	// What a DTLS-SRTP stream brings: the SHA-256 fingerprint of the
+	// certificate, the DTLS role (a=setup), ICE's login, and the stream's
+	// name in the bundle.
+	fingerprint string
+	setup       string
+	ice         iceLogin
+	candidates  []*net.UDPAddr
+	rtcpMux     bool
+	mid         string
 }
 
-// srtp tells whether the stream uses SRTP.
+// profileDTLS is the m-line transport of DTLS-SRTP with RTCP feedback, as
+// WebRTC uses it.
+const profileDTLS = "UDP/TLS/RTP/SAVPF"
+
+// dtls tells whether the stream uses SRTP with keys from DTLS.
+func (s *sdpAudio) dtls() bool { return s.profile == profileDTLS }
+
+// srtp tells whether the stream uses SRTP with SDES keys.
 func (s *sdpAudio) srtp() bool { return s.profile == "RTP/SAVP" }
 
 // The payload types the farm offers for RFC 4733 events: at 8 kHz, and at
@@ -79,6 +96,9 @@ func (s *sdpAudio) marshal() []byte {
 	fmt.Fprintf(&b, "s=phonefarm\r\n")
 	fmt.Fprintf(&b, "c=IN %s %s\r\n", family, ip)
 	fmt.Fprintf(&b, "t=0 0\r\n")
+	if s.dtls() {
+		fmt.Fprintf(&b, "a=group:BUNDLE %s\r\n", s.mid)
+	}
 	pts := make([]string, len(s.formats))
 	for i, f := range s.formats {
 		pts[i] = strconv.Itoa(int(f.pt))
@@ -88,6 +108,13 @@ func (s *sdpAudio) marshal() []byte {
 		profile = "RTP/AVP"
 	}
 	fmt.Fprintf(&b, "m=audio %d %s %s\r\n", s.port, profile, strings.Join(pts, " "))
+	if s.dtls() {
+		fmt.Fprintf(&b, "a=mid:%s\r\na=rtcp-mux\r\n", s.mid)
+		fmt.Fprintf(&b, "a=ice-ufrag:%s\r\na=ice-pwd:%s\r\n", s.ice.ufrag, s.ice.pwd)
+		fmt.Fprintf(&b, "a=fingerprint:sha-256 %s\r\na=setup:%s\r\n", s.fingerprint, s.setup)
+		// One host candidate with the highest priority of RFC 8445
+		fmt.Fprintf(&b, "a=candidate:1 1 udp 2130706431 %s %d typ host\r\na=end-of-candidates\r\n", ip, s.port)
+	}
 	for _, c := range s.crypto {
 		fmt.Fprintf(&b, "a=crypto:%s\r\n", c.marshal())
 	}
@@ -159,7 +186,7 @@ func parseSDP(body []byte) (*sdpAudio, error) {
 			}
 			s.port = port
 			s.profile = f[2]
-			if f[2] != "RTP/AVP" && f[2] != "RTP/SAVP" {
+			if f[2] != "RTP/AVP" && f[2] != "RTP/SAVP" && f[2] != profileDTLS {
 				s.unsupported = "media profile " + f[2]
 			}
 			for _, p := range f[3:] {
@@ -192,6 +219,29 @@ func parseSDP(body []byte) (*sdpAudio, error) {
 				maps[uint8(n)] = sdpFormat{pt: uint8(n), name: enc[0], clock: clock}
 			case "ptime":
 				s.ptime, _ = strconv.Atoi(rest)
+			case "fingerprint":
+				if alg, fp, _ := strings.Cut(rest, " "); strings.EqualFold(alg, "sha-256") {
+					s.fingerprint = strings.TrimSpace(fp)
+				}
+			case "setup":
+				s.setup = rest
+			case "ice-ufrag":
+				s.ice.ufrag = rest
+			case "ice-pwd":
+				s.ice.pwd = rest
+			case "candidate":
+				// foundation, component, transport, priority, address, port
+				f := strings.Fields(rest)
+				if len(f) >= 6 && f[1] == "1" && strings.EqualFold(f[2], "udp") {
+					port, _ := strconv.Atoi(f[5])
+					if ip := net.ParseIP(f[4]); ip != nil && port > 0 {
+						s.candidates = append(s.candidates, &net.UDPAddr{IP: ip, Port: port})
+					}
+				}
+			case "rtcp-mux":
+				s.rtcpMux = true
+			case "mid":
+				s.mid = rest
 			case "crypto":
 				if c, ok := parseCrypto(rest); ok {
 					s.crypto = append(s.crypto, c)
