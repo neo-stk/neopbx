@@ -39,6 +39,9 @@ type ringer struct {
 	// blind transfer's; zero takes the status's.
 	ringFor time.Duration
 	caller  Caller
+	// rebounded: nobody took the call where an exception sent it, and it
+	// rings here now, past the exceptions.
+	rebounded bool
 	// unregistered is set when the devices should ring but none is
 	// online.
 	unregistered bool
@@ -131,12 +134,24 @@ func (r *ringer) Enter(c *engine.Call) {
 	// takes the call away before their devices rang
 	callBack := c.MayBeCallBack()
 	local := r.st.local(now)
+	state, known := c.ScheduleState(r.st.Schedule)
 	var plan *numbering.Plan
 	if routing, err := c.Routing(); err == nil && routing != nil {
 		plan = routing.Plan
 	}
 	for _, x := range r.st.Exceptions {
-		if !callBack && x.matches(plan, number, rec.DID, local) {
+		if !r.rebounded && !callBack && x.matches(plan, number, rec.DID) && x.Hours.Holds(state, known, local) {
+			if x.Rebound {
+				c.AddRebound(func(engine.Outcome) engine.Application {
+					back := &ringer{o: r.o, ext: r.ext, self: r.self, st: r.st, ringFor: r.ringFor, rebounded: true}
+					// The call may have waited long, such as in a queue: the
+					// status is the one of now
+					if ext, st, err := r.o.state(c, r.self.ID); err == nil {
+						back.ext, back.st = ext, st
+					}
+					return back
+				})
+			}
 			r.forward(c, x.Destination, "exception", "", engine.OutcomeNoRoute)
 			return
 		}
@@ -480,6 +495,9 @@ func (r *ringer) apply(c *engine.Call, cond Condition, closing string) {
 	}
 	if t.Kind == KindBusy {
 		c.AddSegment(engine.SegmentForward, r.ext.ID, closing, string(cond))
+		if c.Rebound(engine.OutcomeBusy) {
+			return
+		}
 		c.End(engine.OutcomeBusy, engine.EndedBySystem, asterisk.CauseBusy)
 		return
 	}
@@ -520,17 +538,13 @@ func (r *ringer) forward(c *engine.Call, t Target, reason, closing string, outco
 }
 
 // matches reports whether an exception takes a call from a caller (an
-// E.164 number, an extension number or "" for anonymous) to a DID at a
-// time in the extension's zone. The caller pattern reads in any form, as a
-// block's does (plan.MatchAnyForm).
-func (x Exception) matches(plan *numbering.Plan, caller, did string, local time.Time) bool {
+// E.164 number, an extension number or "" for anonymous) to a DID. The
+// caller pattern reads in any form, as a block's does (plan.MatchAnyForm).
+func (x Exception) matches(plan *numbering.Plan, caller, did string) bool {
 	if x.CallerPattern != "" && !plan.MatchAnyForm(x.CallerPattern, caller) {
 		return false
 	}
-	if x.DID != "" && x.DID != did {
-		return false
-	}
-	return x.Hours.Contains(local)
+	return x.DID == "" || x.DID == did
 }
 
 var _ engine.TimedRing = (*ringer)(nil)

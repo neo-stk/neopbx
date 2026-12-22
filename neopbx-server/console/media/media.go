@@ -31,7 +31,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -196,11 +198,31 @@ func (s *Service) reloadLocked(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	standard, err := DefaultSet(ctx, s.db)
+	rows.Close()
+	list, _, err := announcements.List(ctx, s.db, access.Scope{All: true}, 1_000_000, 0)
 	if err != nil {
-		return fmt.Errorf("media: read the default prompt set: %w", err)
+		return fmt.Errorf("media: read the announcements: %w", err)
+	}
+	own := make(map[string]prompts.Announcement, len(list))
+	for _, a := range list {
+		files := map[string]string{}
+		for _, r := range a.Recordings {
+			files[r.Language] = filepath.Join(s.dir, filepath.FromSlash(r.Folder), "sound")
+		}
+		own[idText(a.ID)] = prompts.Announcement{DepartmentID: idText(a.DepartmentID), Files: files}
+	}
+	// The default set belongs to one company: with several, it speaks for none
+	// until each has its own (#231)
+	var standard int64
+	if multi, err := access.MultiCompany(ctx, s.db); err != nil {
+		return err
+	} else if !multi {
+		if standard, err = DefaultSet(ctx, s.db); err != nil {
+			return fmt.Errorf("media: read the default prompt set: %w", err)
+		}
 	}
 	s.lib.SetRecordings(m, standard)
+	s.lib.SetAnnouncements(own)
 	return nil
 }
 
@@ -280,7 +302,7 @@ func Chime() audio.Signal {
 func (s *Service) sweep(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rows, err := s.db.Query(ctx, `SELECT folder FROM prompt_recordings`)
+	rows, err := s.db.Query(ctx, `SELECT folder FROM prompt_recordings UNION ALL SELECT folder FROM announcement_recordings`)
 	if err != nil {
 		return err
 	}
@@ -434,6 +456,14 @@ func (s *Service) ReadFile(path, ext string) ([]byte, error) {
 		return nil, fmt.Errorf("media: %s is outside the media folder", path)
 	}
 	return os.ReadFile(path + "." + ext)
+}
+
+// ReadRecording reads a file of a recording by the folder its row holds.
+func (s *Service) ReadRecording(rel, ext string) ([]byte, error) {
+	if !strings.HasPrefix(rel, CustomDir+"/") {
+		return nil, fmt.Errorf("media: %q is no recording folder", rel)
+	}
+	return s.ReadFile(filepath.Join(s.dir, filepath.FromSlash(rel), "sound"), ext)
 }
 
 // Original reads the upload a recording was made from.

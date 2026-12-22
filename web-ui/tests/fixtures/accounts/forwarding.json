@@ -3,8 +3,15 @@
 		"custom_1_name": "",
 		"custom_2_name": "At a customer",
 		"extension_id": "102",
+		"has_office_hours": true,
 		"mobile_confirm": false,
 		"mobile_number": "",
+		"office_hours": {
+			"break": "away",
+			"closed": "dnd",
+			"enabled": false,
+			"open": "available"
+		},
 		"profiles": [
 			{
 				"accept_multiple_calls": true,

@@ -100,11 +100,14 @@
         5
        ],
        "from": "09:00",
-       "to": "17:00"
+       "skip_holidays": false,
+       "to": "17:00",
+       "when": ""
       },
       "id": "{exc}",
       "name": "Hidden numbers",
       "position": 1,
+      "rebound": false,
       "updated_at": "<time>"
      },
      "success": true
@@ -153,11 +156,14 @@
         5
        ],
        "from": "09:00",
-       "to": "17:00"
+       "skip_holidays": false,
+       "to": "17:00",
+       "when": ""
       },
       "id": "{exc}",
       "name": "Hidden numbers",
       "position": 3,
+      "rebound": false,
       "updated_at": "<time>"
      },
      "success": true

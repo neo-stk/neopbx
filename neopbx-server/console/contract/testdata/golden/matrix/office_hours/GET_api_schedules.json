@@ -26,6 +26,11 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.items[*].state.holiday",
+    "data.items[*].state.reason",
+    "data.items[*].state.state"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -56,6 +61,11 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.items[*].state.holiday",
+    "data.items[*].state.reason",
+    "data.items[*].state.state"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -88,6 +98,11 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.items[*].state.holiday",
+    "data.items[*].state.reason",
+    "data.items[*].state.state"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -134,12 +149,14 @@
           "date": "2026-12-24",
           "end_date": "2026-12-31",
           "name": "Christmas break",
+          "prompt": "",
           "yearly": true
          },
          {
           "date": "2027-06-09",
           "end_date": "",
           "name": "Company outing",
+          "prompt": "",
           "yearly": false
          }
         ],
@@ -174,9 +191,9 @@
         "name": "Fernhill IT office hours",
         "override": null,
         "state": {
-         "holiday": "",
-         "reason": "closed",
-         "state": "closed",
+         "holiday": "<volatile>",
+         "reason": "<volatile>",
+         "state": "<volatile>",
          "time_zone": "Europe/Berlin",
          "until": "<time>"
         },
@@ -213,6 +230,11 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.items[*].state.holiday",
+    "data.items[*].state.reason",
+    "data.items[*].state.state"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -247,6 +269,11 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.items[*].state.holiday",
+    "data.items[*].state.reason",
+    "data.items[*].state.state"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -298,9 +325,9 @@
         "name": "Support hotline",
         "override": null,
         "state": {
-         "holiday": "",
-         "reason": "closed",
-         "state": "closed",
+         "holiday": "<volatile>",
+         "reason": "<volatile>",
+         "state": "<volatile>",
          "time_zone": "Europe/Berlin",
          "until": "<time>"
         },
@@ -340,6 +367,11 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.items[*].state.holiday",
+    "data.items[*].state.reason",
+    "data.items[*].state.state"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -386,12 +418,14 @@
           "date": "2026-12-24",
           "end_date": "2026-12-31",
           "name": "Christmas break",
+          "prompt": "",
           "yearly": true
          },
          {
           "date": "2027-06-09",
           "end_date": "",
           "name": "Company outing",
+          "prompt": "",
           "yearly": false
          }
         ],
@@ -426,9 +460,9 @@
         "name": "Fernhill IT office hours",
         "override": null,
         "state": {
-         "holiday": "",
-         "reason": "closed",
-         "state": "closed",
+         "holiday": "<volatile>",
+         "reason": "<volatile>",
+         "state": "<volatile>",
          "time_zone": "Europe/Berlin",
          "until": "<time>"
         },
@@ -481,9 +515,9 @@
         "name": "Support hotline",
         "override": null,
         "state": {
-         "holiday": "",
-         "reason": "closed",
-         "state": "closed",
+         "holiday": "<volatile>",
+         "reason": "<volatile>",
+         "state": "<volatile>",
          "time_zone": "Europe/Berlin",
          "until": "<time>"
         },

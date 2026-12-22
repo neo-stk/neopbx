@@ -118,6 +118,9 @@ type Env struct {
 	// their types (number, digits, phone, key, date, time, duration,
 	// prompt, media); ok is false for a prompt the catalogue lacks.
 	Prompt func(key string) (vars map[string]string, ok bool)
+	// Announcement reports whether an announcement of the admins' own
+	// (its key, package announcements) exists and is in the flow's reach.
+	Announcement func(key string) bool
 	// Destination checks a destination for the flow's department.
 	Destination func(d calling.Destination) error
 	// Schedule reports whether office hours with this id exist for the

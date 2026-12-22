@@ -81,12 +81,14 @@
           "date": "2026-12-24",
           "end_date": "2026-12-31",
           "name": "Christmas break",
+          "prompt": "",
           "yearly": true
          },
          {
           "date": "2027-06-09",
           "end_date": "",
           "name": "Company outing",
+          "prompt": "",
           "yearly": false
          }
         ],
@@ -205,12 +207,14 @@
           "date": "2026-12-24",
           "end_date": "2026-12-31",
           "name": "Christmas break",
+          "prompt": "",
           "yearly": true
          },
          {
           "date": "2027-06-09",
           "end_date": "",
           "name": "Company outing",
+          "prompt": "",
           "yearly": false
          }
         ],
@@ -332,12 +336,14 @@
           "date": "2026-12-24",
           "end_date": "2026-12-31",
           "name": "Christmas break",
+          "prompt": "",
           "yearly": true
          },
          {
           "date": "2027-06-09",
           "end_date": "",
           "name": "Company outing",
+          "prompt": "",
           "yearly": false
          }
         ],

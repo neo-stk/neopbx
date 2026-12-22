@@ -1,13 +1,15 @@
 package ivr
 
 import (
-	"bytes"
-	"encoding/binary"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 )
 
 // Recordings keeps the greetings admins upload, as files Asterisk plays:
@@ -21,7 +23,7 @@ type Recordings struct {
 // The limits of an upload.
 const (
 	MaxUploadBytes = 50 << 20
-	MaxLength      = 10 * time.Minute
+	MaxLength      = media.MaxUploadDuration
 )
 
 // name is the file's name without the extension: ivr-<menu>-<language>,
@@ -44,10 +46,10 @@ func (r *Recordings) Path(menu int64, language string) string {
 	return filepath.Join(r.Dir, name(menu, language)+".wav")
 }
 
-// Save converts an uploaded WAV file and keeps it, replacing the
+// Save converts an uploaded WAV or MP3 file and keeps it, replacing the
 // recording there was (Stage, then Commit).
-func (r *Recordings) Save(menu int64, language string, upload []byte) error {
-	st, err := r.Stage(menu, language, upload)
+func (r *Recordings) Save(ctx context.Context, menu int64, language string, upload []byte) error {
+	st, err := r.Stage(ctx, menu, language, upload)
 	if err != nil {
 		return err
 	}
@@ -67,13 +69,13 @@ type Staged struct {
 	tmp, path string
 }
 
-// Stage converts an uploaded WAV file and writes it under a temporary
+// Stage converts an uploaded WAV or MP3 file and writes it under a temporary
 // name in the recordings' folder.
-func (r *Recordings) Stage(menu int64, language string, upload []byte) (*Staged, error) {
+func (r *Recordings) Stage(ctx context.Context, menu int64, language string, upload []byte) (*Staged, error) {
 	if len(upload) > MaxUploadBytes {
 		return nil, ErrAudioTooLarge
 	}
-	out, err := Convert(upload)
+	out, err := Convert(ctx, upload)
 	if err != nil {
 		return nil, err
 	}
@@ -140,119 +142,23 @@ func (r *Recordings) RemoveAll(menu int64) error {
 	return nil
 }
 
-// Convert reads a WAV file of 8- or 16-bit PCM, mono or stereo, at 8 to
-// 48 kHz, and writes it as 16-bit mono PCM at 8 kHz, the form Asterisk
-// plays without converting. Other files are refused with ErrAudioInvalid.
-func Convert(in []byte) ([]byte, error) {
-	if len(in) < 12 || string(in[0:4]) != "RIFF" || string(in[8:12]) != "WAVE" {
-		return nil, ErrAudioInvalid
-	}
-	var (
-		format, channels, bits uint16
-		rate                   uint32
-		data                   []byte
-		haveFmt                bool
-	)
-	for p := 12; p+8 <= len(in); {
-		id := string(in[p : p+4])
-		size := int(binary.LittleEndian.Uint32(in[p+4 : p+8]))
-		body := p + 8
-		if size < 0 || body+size > len(in) {
-			if id == "data" {
-				size = len(in) - body // a file cut short still plays
-			} else {
-				return nil, ErrAudioInvalid
-			}
-		}
-		switch id {
-		case "fmt ":
-			if size < 16 {
-				return nil, ErrAudioInvalid
-			}
-			f := in[body : body+size]
-			format = binary.LittleEndian.Uint16(f[0:2])
-			channels = binary.LittleEndian.Uint16(f[2:4])
-			rate = binary.LittleEndian.Uint32(f[4:8])
-			bits = binary.LittleEndian.Uint16(f[14:16])
-			if format == 0xFFFE && size >= 26 {
-				format = binary.LittleEndian.Uint16(f[24:26]) // the sub format of WAVE_FORMAT_EXTENSIBLE
-			}
-			haveFmt = true
-		case "data":
-			data = in[body : body+size]
-		}
-		p = body + size + size%2
-	}
-	if !haveFmt || data == nil || format != 1 || channels < 1 || channels > 2 || (bits != 8 && bits != 16) ||
-		rate < 8000 || rate > 48000 {
-		return nil, ErrAudioInvalid
-	}
-	width := int(bits/8) * int(channels)
-	frames := len(data) / width
-	if frames == 0 {
-		return nil, ErrAudioInvalid
-	}
-	if time.Duration(frames)*time.Second/time.Duration(rate) > MaxLength {
+// Convert reads an upload, WAV or MP3, as the prompts' own recordings are
+// read (media.Convert: silence at the ends cut, the loudness of the sound
+// packs), and writes it as a WAV file of 16-bit mono PCM at 8 kHz, the form
+// Asterisk plays without converting. Other files, and one of silence, are
+// refused with ErrAudioInvalid.
+func Convert(ctx context.Context, in []byte) ([]byte, error) {
+	c, err := media.Convert(ctx, in)
+	switch {
+	case errors.Is(err, media.ErrUploadLong):
 		return nil, ErrAudioTooLarge
+	case errors.Is(err, media.ErrUploadFormat), errors.Is(err, media.ErrUploadSilent):
+		return nil, ErrAudioInvalid
+	case err != nil:
+		return nil, err
 	}
-	sample := func(i int) float64 {
-		var sum float64
-		for c := 0; c < int(channels); c++ {
-			off := i*width + c*int(bits/8)
-			if bits == 8 {
-				sum += float64(int(data[off])-128) * 256
-			} else {
-				sum += float64(int16(binary.LittleEndian.Uint16(data[off:])))
-			}
-		}
-		return sum / float64(channels)
-	}
-	// Each output sample is the mean of the input samples it covers, a
-	// simple low-pass that keeps speech clear at 8 kHz.
-	const outRate = 8000
-	n := int(int64(frames) * outRate / int64(rate))
-	var buf bytes.Buffer
-	buf.Grow(44 + 2*n)
-	writeHeader(&buf, n)
-	step := float64(rate) / outRate
-	for i := 0; i < n; i++ {
-		from := int(float64(i) * step)
-		to := int(float64(i+1) * step)
-		if to <= from {
-			to = from + 1
-		}
-		if to > frames {
-			to = frames
-		}
-		var sum float64
-		for j := from; j < to; j++ {
-			sum += sample(j)
-		}
-		v := sum / float64(to-from)
-		if v > 32767 {
-			v = 32767
-		} else if v < -32768 {
-			v = -32768
-		}
-		_ = binary.Write(&buf, binary.LittleEndian, int16(v))
-	}
-	return buf.Bytes(), nil
-}
-
-func writeHeader(b *bytes.Buffer, samples int) {
-	put := func(v any) { _ = binary.Write(b, binary.LittleEndian, v) }
-	b.WriteString("RIFF")
-	put(uint32(36 + 2*samples))
-	b.WriteString("WAVEfmt ")
-	put(uint32(16))
-	put(uint16(1))
-	put(uint16(1))
-	put(uint32(8000))
-	put(uint32(16000))
-	put(uint16(2))
-	put(uint16(16))
-	b.WriteString("data")
-	put(uint32(2 * samples))
+	narrow := audio.Resample(audio.DecodeSLN16(c.Encoded.Files[audio.FormatSLN16]), 8000)
+	return audio.WAVFromPCM(8000, audio.Int16(narrow.Samples)), nil
 }
 
 // Length is how long a converted recording plays.

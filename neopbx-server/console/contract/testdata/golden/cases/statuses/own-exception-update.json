@@ -4,7 +4,8 @@
   "method": "PATCH",
   "path": "/api/extensions/{own}/forwarding/exceptions/{exc}",
   "body": {
-   "caller_pattern": "+4940*"
+   "caller_pattern": "+4940*",
+   "rebound": true
   }
  },
  "answers": [
@@ -84,11 +85,14 @@
         5
        ],
        "from": "09:00",
-       "to": "17:00"
+       "skip_holidays": false,
+       "to": "17:00",
+       "when": ""
       },
       "id": "{exc}",
       "name": "Hidden numbers",
       "position": 1,
+      "rebound": true,
       "updated_at": "<time>"
      },
      "success": true
@@ -137,11 +141,14 @@
         5
        ],
        "from": "09:00",
-       "to": "17:00"
+       "skip_holidays": false,
+       "to": "17:00",
+       "when": ""
       },
       "id": "{exc}",
       "name": "Hidden numbers",
       "position": 3,
+      "rebound": true,
       "updated_at": "<time>"
      },
      "success": true

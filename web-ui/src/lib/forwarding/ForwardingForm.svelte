@@ -3,6 +3,7 @@
   whether the devices and the mobile ring, for how long, call waiting,
   push, ring groups, queue logins, and where calls go on no answer, busy
   and not registered, for callers of the server and from outside. Below,
+  the statuses the department's office hours set,
   the mobile number "my mobile" rings and the extension's own names of
   the custom statuses. One save for all of it (PATCH .../forwarding).
 -->
@@ -14,9 +15,11 @@
 		getForwarding,
 		updateForwarding,
 		type Forwarding,
+		type HoursStatuses,
 		type StatusNames,
 		type StatusValue
 	} from '#lib/api/forwarding.ts';
+	import type { DestinationOption } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -45,12 +48,14 @@
 		extensions: readonly ExtensionChoice[];
 		/** The mailboxes a rule may name */
 		boxes?: readonly BoxChoice[];
+		/** The queues, ring groups, menus and other places a rule may name */
+		places?: readonly DestinationOption[];
 		writable: boolean;
 		/** With what is saved now: after this form's save, or when someone else changed it meanwhile */
 		onsaved: (f: Forwarding) => void;
 	}
 
-	let { forwarding, serverNames, extensions, boxes = [], writable, onsaved }: Props = $props();
+	let { forwarding, serverNames, extensions, boxes = [], places = [], writable, onsaved }: Props = $props();
 
 	interface Values {
 		mobile_number: string;
@@ -58,6 +63,7 @@
 		custom_1_name: string;
 		custom_2_name: string;
 		profiles: ProfileForm[];
+		office_hours: HoursStatuses;
 	}
 
 	const valuesOf = (f: Forwarding): Values => ({
@@ -65,7 +71,8 @@
 		mobile_confirm: f.mobile_confirm,
 		custom_1_name: f.custom_1_name,
 		custom_2_name: f.custom_2_name,
-		profiles: f.profiles.map(profileForm)
+		profiles: f.profiles.map(profileForm),
+		office_hours: { ...f.office_hours }
 	});
 
 	const form = createForm<Values>({
@@ -95,7 +102,8 @@
 					mobile_confirm: v.mobile_confirm,
 					custom_1_name: v.custom_1_name.trim(),
 					custom_2_name: v.custom_2_name.trim(),
-					profiles: v.profiles.map(profileOf)
+					profiles: v.profiles.map(profileOf),
+					office_hours: v.office_hours
 				},
 				forwarding.updated_at
 			).catch(async (err: unknown) => {
@@ -140,6 +148,11 @@
 		busy: 'forwarding.when_busy_hint',
 		unregistered: 'forwarding.when_unregistered_hint'
 	};
+	const HOURS_STATES = [
+		{ state: 'open', key: 'incoming.step2_open' },
+		{ state: 'break', key: 'forwarding.when_break' },
+		{ state: 'closed', key: 'incoming.step4_closed' }
+	] as const;
 	const uid = $props.id();
 </script>
 
@@ -201,6 +214,7 @@
 											bind:value={p.rules[c].internal}
 											{extensions}
 											{boxes}
+											{places}
 											selfId={forwarding.extension_id}
 										/>
 									{:else}
@@ -210,6 +224,7 @@
 											bind:value={p.rules[c].internal}
 											{extensions}
 											{boxes}
+											{places}
 											selfId={forwarding.extension_id}
 										/>
 										<TargetPicker
@@ -218,6 +233,7 @@
 											bind:value={p.rules[c].external}
 											{extensions}
 											{boxes}
+											{places}
 											selfId={forwarding.extension_id}
 										/>
 									{/if}
@@ -228,6 +244,29 @@
 				{/each}
 			</Tabs>
 			{#if form.errors.profiles}<p class="form-error" role="alert">{form.errors.profiles}</p>{/if}
+
+			{#if forwarding.has_office_hours || form.values.office_hours.enabled}
+				<FormSection title={t('ivr.hours_title')}>
+					<Switch
+						class="follow-hours"
+						label={t('forwarding.follow_hours')}
+						hint={t('forwarding.follow_hours_hint')}
+						bind:checked={form.values.office_hours.enabled}
+					/>
+					{#if form.values.office_hours.enabled}
+						{#each HOURS_STATES as h (h.state)}
+							<Field label={t(h.key)} width="medium">
+								{#snippet children(f)}<Select
+										{...f}
+										class="hours-{h.state}"
+										options={STATUSES.map((s) => ({ value: s, label: label(s) }))}
+										bind:value={form.values.office_hours[h.state]}
+									/>{/snippet}
+							</Field>
+						{/each}
+					{/if}
+				</FormSection>
+			{/if}
 
 			<FormSection title={t('forwarding.mobile_title')}>
 				<Field

@@ -14,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -52,6 +53,15 @@ func init() {
 		return out, err
 	})
 	calling.RegisterMoveCheck(optionsOutside)
+	announcements.RegisterUse(func(ctx context.Context, q store.Querier, add func(string, announcements.Use)) error {
+		all, _, err := List(ctx, q, access.Scope{All: true}, 1000000, 0)
+		for _, m := range all {
+			for _, key := range m.prompts() {
+				add(key, announcements.Use{Kind: Kind, ID: strconv.FormatInt(m.ID, 10), Name: m.Name, DepartmentID: m.DepartmentID})
+			}
+		}
+		return err
+	})
 	// The number space names an IVR menu's number by the menu.
 	calling.RegisterNumberNames(string(Kind), "ivr_menus")
 }
@@ -131,6 +141,8 @@ type Store struct {
 type menuSnapshot struct {
 	menus map[int64]Menu
 	langs map[int64]string // the departments' languages
+	// hidden are the extensions an admin hid in the phonebook, by id.
+	hidden map[string]bool
 }
 
 // New returns the store of the menus.
@@ -167,7 +179,55 @@ func (s *Store) load(ctx context.Context) (menuSnapshot, error) {
 	for _, d := range depts {
 		snap.langs[d.ID] = d.Language
 	}
-	return snap, nil
+	if err := ownPromptSets(ctx, s.db, snap.menus); err != nil {
+		return menuSnapshot{}, err
+	}
+	rows, err := s.db.Query(ctx, `SELECT id FROM extensions WHERE hide_in_phonebook = 1`)
+	if err != nil {
+		return menuSnapshot{}, err
+	}
+	defer rows.Close()
+	snap.hidden = map[string]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return menuSnapshot{}, err
+		}
+		snap.hidden[strconv.FormatInt(id, 10)] = true
+	}
+	return snap, rows.Err()
+}
+
+// ownPromptSets lets no menu speak with another company's prompt set, also
+// one it named before multi-company mode was switched on.
+func ownPromptSets(ctx context.Context, q store.Querier, menus map[int64]Menu) error {
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil || !multi {
+		return err
+	}
+	rows, err := q.Query(ctx, `SELECT m.id FROM ivr_menus m JOIN prompt_sets p ON p.id = m.prompt_set_id
+		WHERE p.department_id <> m.department_id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		m := menus[id]
+		m.PromptSetID = ""
+		menus[id] = m
+	}
+	return rows.Err()
+}
+
+// Hidden lists the extensions an admin hid in the phonebook, from memory:
+// no caller finds them by name (Resolver.Hidden).
+func (s *Store) Hidden(ctx context.Context) (map[string]bool, error) {
+	snap, err := s.cache.Get(ctx)
+	return snap.hidden, err
 }
 
 // DepartmentLanguage is a department's language as the last reading has
@@ -195,7 +255,7 @@ func (s *Store) Menu(ctx context.Context, id int64) (Menu, error) {
 	return m, nil
 }
 
-var columns = `m.id, m.number, m.department_id, m.name, m.language, m.greetings, m.options, m.language_rules, m.direct_dial,
+var columns = `m.id, m.number, m.department_id, m.name, m.language, m.prompt_set_id, m.greetings, m.options, m.language_rules, m.direct_dial,
 	m.timeout_seconds, m.repeats, m.max_invalid, m.timeout_kind, m.timeout_id, m.invalid_kind, m.invalid_id, ` +
 	calling.HoursColumns("m") + `, m.created_at, m.updated_at`
 
@@ -217,14 +277,18 @@ func scan(row interface{ Scan(...any) error }) (Menu, error) {
 	var m Menu
 	var greetings, options, rules string
 	var direct int
+	var set sql.NullInt64
 	var tk, ti, ik, ii string
 	var h calling.ScanHours
-	err := row.Scan(append(append([]any{&m.ID, &m.Number, &m.DepartmentID, &m.Name, &m.Language, &greetings, &options, &rules,
+	err := row.Scan(append(append([]any{&m.ID, &m.Number, &m.DepartmentID, &m.Name, &m.Language, &set, &greetings, &options, &rules,
 		&direct, &m.TimeoutSeconds, &m.Repeats, &m.MaxInvalid, &tk, &ti, &ik, &ii}, h.Targets()...), &m.CreatedAt, &m.UpdatedAt)...)
 	if err != nil {
 		return m, err
 	}
 	m.DirectDial = direct == 1
+	if set.Valid {
+		m.PromptSetID = strconv.FormatInt(set.Int64, 10)
+	}
 	m.TimeoutDestination, m.InvalidDestination = optDest(tk, ti), optDest(ik, ii)
 	m.OfficeHours = h.Hours()
 	m.Greetings, m.Options, m.LanguageRules = []Greeting{}, []Option{}, []LanguageRule{}
@@ -317,6 +381,9 @@ func check(ctx context.Context, q store.Querier, m *Menu, old *Menu) error {
 	if m.TimeoutSeconds < 1 || m.TimeoutSeconds > 60 || m.Repeats < 0 || m.Repeats > 5 || m.MaxInvalid < 1 || m.MaxInvalid > 10 {
 		return ErrSettingsInvalid
 	}
+	if err := checkPromptSet(ctx, q, m); err != nil {
+		return err
+	}
 	// Greetings: one per language; a recording stays with its language.
 	if len(m.Greetings) > 30 {
 		return ErrGreetingInvalid
@@ -371,6 +438,11 @@ func check(ctx context.Context, q store.Querier, m *Menu, old *Menu) error {
 	slices.SortStableFunc(m.Options, func(a, b Option) int {
 		return slices.Index(Keys, a.Key) - slices.Index(Keys, b.Key)
 	})
+	if err := announcements.Check(ctx, q, m.DepartmentID, m.prompts()...); errors.Is(err, announcements.ErrInvalid) {
+		return ErrAnnouncementInvalid
+	} else if err != nil {
+		return err
+	}
 	if len(m.LanguageRules) > 20 {
 		return ErrLanguageInvalid
 	}
@@ -388,6 +460,46 @@ func check(ctx context.Context, q store.Querier, m *Menu, old *Menu) error {
 		return err
 	}
 	return checkLoop(ctx, q, *m)
+}
+
+// prompts are the prompts the menu's greetings and options name.
+func (m Menu) prompts() []string {
+	var out []string
+	for _, g := range m.Greetings {
+		out = append(out, g.Prompt)
+	}
+	for _, o := range m.Options {
+		out = append(out, o.Prompt)
+	}
+	return out
+}
+
+// checkPromptSet refuses a prompt set that does not exist or, in
+// multi-company mode, is another company's.
+func checkPromptSet(ctx context.Context, q store.Querier, m *Menu) error {
+	if m.PromptSetID == "" {
+		return nil
+	}
+	id, err := strconv.ParseInt(m.PromptSetID, 10, 64)
+	if err != nil || id <= 0 {
+		return ErrPromptSetInvalid
+	}
+	var dept int64
+	err = q.QueryRow(ctx, `SELECT department_id FROM prompt_sets WHERE id = ?`, id).Scan(&dept)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrPromptSetInvalid
+	}
+	if err != nil {
+		return err
+	}
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil {
+		return err
+	}
+	if multi && dept != m.DepartmentID {
+		return ErrPromptSetInvalid
+	}
+	return nil
 }
 
 // checkLoop refuses a menu from which a caller who presses nothing comes
@@ -449,12 +561,16 @@ func boolInt(b bool) int {
 func (m Menu) values() []any {
 	tk, ti := destParts(m.TimeoutDestination)
 	ik, ii := destParts(m.InvalidDestination)
-	return append([]any{m.Number, m.DepartmentID, m.Name, m.Language, jsonText(m.Greetings), jsonText(m.Options),
+	var set any
+	if id, err := strconv.ParseInt(m.PromptSetID, 10, 64); err == nil {
+		set = id
+	}
+	return append([]any{m.Number, m.DepartmentID, m.Name, m.Language, set, jsonText(m.Greetings), jsonText(m.Options),
 		jsonText(m.LanguageRules), boolInt(m.DirectDial), m.TimeoutSeconds, m.Repeats, m.MaxInvalid, tk, ti, ik, ii},
 		m.OfficeHours.Values()...)
 }
 
-const fieldColumns = `number, department_id, name, language, greetings, options, language_rules, direct_dial, timeout_seconds,
+const fieldColumns = `number, department_id, name, language, prompt_set_id, greetings, options, language_rules, direct_dial, timeout_seconds,
 	repeats, max_invalid, timeout_kind, timeout_id, invalid_kind, invalid_id, schedule_id, closed_kind, closed_id, break_kind,
 	break_id, holiday_kind, holiday_id`
 

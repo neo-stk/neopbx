@@ -107,6 +107,8 @@ class _LocalStatusServer {
             'custom_1_name': 'Lunch',
             'custom_2_name': 'Home office',
             'profiles': profiles,
+            'office_hours': {'enabled': false, 'open': 'available', 'closed': 'dnd', 'break': 'away'},
+            'has_office_hours': false,
             'updated_at': '2026-12-01T08:00:00.000Z',
           },
         });

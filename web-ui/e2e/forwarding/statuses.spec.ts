@@ -110,6 +110,66 @@ test.describe('my status', () => {
 		await expect(entry).toHaveCount(0);
 	});
 
+	test('an exception follows the office hours, goes to a queue and comes back unanswered', async ({
+		page
+	}) => {
+		await page.goto(`${UI}/status`);
+		await page.getByRole('button', { name: 'Add exception' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Add exception' });
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('Evenings');
+		await sheet.getByRole('combobox', { name: 'Applies' }).selectOption({ label: 'Outside office hours' });
+		await expect(sheet.getByLabel('From')).toHaveCount(0);
+		await sheet
+			.getByRole('combobox', { name: 'Where calls go for Send the calls to' })
+			.selectOption({ label: 'Queue' });
+		await sheet.getByRole('button', { name: 'Add exception' }).click();
+		await expect(sheet.getByText('Choose an extension or enter a number.')).toBeVisible();
+		await sheet
+			.getByRole('combobox', { name: 'Destination for Send the calls to' })
+			.selectOption({ index: 1 });
+		await sheet.getByRole('checkbox', { name: 'Ring here again when nobody answers there' }).check();
+		await expectNoAxeViolations(page);
+		await sheet.getByRole('button', { name: 'Add exception' }).click();
+		await expect(sheet).toBeHidden();
+		const row = page.getByRole('row', { name: /Evenings/ });
+		await expect(row.getByText('Outside office hours')).toBeVisible();
+		await expect(row.getByText(/^Queue /)).toBeVisible();
+
+		// Opened again it holds what was saved
+		await row.getByRole('button', { name: /Actions for/ }).click();
+		await page.getByRole('menuitem', { name: 'Edit' }).click();
+		const edit = page.getByRole('dialog', { name: 'Edit exception' });
+		await expect(edit.getByRole('combobox', { name: 'Applies' })).toHaveValue('out_of_office');
+		await expect(edit.getByRole('combobox', { name: 'Where calls go for Send the calls to' })).toHaveValue(
+			'queue'
+		);
+		await edit.getByRole('button', { name: 'Cancel' }).click();
+
+		await row.getByRole('button', { name: /Actions for/ }).click();
+		await page.getByRole('menuitem', { name: 'Delete…' }).click();
+		await page
+			.getByRole('dialog', { name: 'Delete exception' })
+			.getByRole('button', { name: 'Delete' })
+			.click();
+		await expect(row).toHaveCount(0);
+	});
+
+	test('the status changes with the office hours', async ({ page }) => {
+		await page.goto(`${UI}/status`);
+		const form = page.locator('.forwarding-form');
+		const follow = form.getByRole('checkbox', { name: 'Change the status with the office hours' });
+		await follow.setChecked(true);
+		await form.getByRole('combobox', { name: 'Outside office hours' }).selectOption('away');
+		await page.getByRole('button', { name: 'Save forwarding' }).click();
+		await expect(page.getByText('Forwarding saved.')).toBeVisible();
+		await page.reload();
+		await expect(form.getByRole('combobox', { name: 'Outside office hours' })).toHaveValue('away');
+		await form.getByRole('combobox', { name: 'Outside office hours' }).selectOption('dnd');
+		await follow.setChecked(false);
+		await page.getByRole('button', { name: 'Save forwarding' }).click();
+		await expect(page.getByText('Forwarding saved.')).toBeVisible();
+	});
+
 	test('a user has no access to Supervisor Live via /statuses', async ({ page }) => {
 		await page.goto(`${UI}/statuses`);
 		await expect(page).toHaveURL(/\/supervisor\/live$/);

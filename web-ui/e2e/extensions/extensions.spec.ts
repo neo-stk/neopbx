@@ -244,13 +244,21 @@ test('changes where the selected extensions forward calls and their greeting', a
 		.getByRole('group', { name: 'When nobody answers' })
 		.getByRole('combobox')
 		.selectOption({ label: 'Voicemail' });
+	const busy = s.getByRole('group', { name: 'When busy' });
+	await busy.getByRole('combobox', { name: /^Where calls go for/ }).selectOption({ label: 'Queue' });
+	const queue = busy.getByRole('combobox', { name: /^Destination for/ });
+	await queue.selectOption({ index: 1 });
+	const place = { kind: 'queue', id: await queue.inputValue() };
 	await s.getByRole('combobox', { name: 'Voicemail greeting' }).selectOption({ label: 'Default prompt' });
 	await expectNoAxeViolations(page);
 	const saved = page.waitForRequest((r) => r.url().endsWith('/api/extensions/bulk/update'));
 	await s.getByRole('button', { name: 'Change', exact: true }).click();
 	const own = { kind: 'voicemail', id: '' };
 	expect((await saved).postDataJSON()).toMatchObject({
-		forwarding: { status: 'away', forward: { no_answer: { internal: own, external: own } } },
+		forwarding: {
+			status: 'away',
+			forward: { no_answer: { internal: own, external: own }, busy: { internal: place, external: place } }
+		},
 		greeting: { kind: 'unavailable', from_extension_id: '' }
 	});
 	await expect(toast(page, '2 extensions changed.')).toBeVisible();

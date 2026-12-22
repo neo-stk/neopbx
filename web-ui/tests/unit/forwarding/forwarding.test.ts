@@ -66,6 +66,12 @@ describe('targets', () => {
 			{ kind: 'extension', id: '7' },
 			{ kind: 'external_number', id: '+493023125001' },
 			{ kind: 'voicemail', id: '12' },
+			{ kind: 'queue', id: '3' },
+			{ kind: 'ring_group', id: '4' },
+			{ kind: 'ivr_menu', id: '5' },
+			{ kind: 'fax', id: '6' },
+			// A kind this page does not offer stays as it is
+			{ kind: 'conference_room', id: '8' },
 			{ kind: 'my_mobile', id: '' },
 			{ kind: 'busy', id: '' }
 		]) {
@@ -79,6 +85,7 @@ describe('targets', () => {
 		expect(targetIncomplete(f)).toBe(true);
 		expect(targetOf(f)).toBeNull();
 		expect(targetIncomplete({ kind: 'external_number', extension: '', number: '  ' })).toBe(true);
+		expect(targetIncomplete({ kind: 'queue', extension: '', number: '', place: '' })).toBe(true);
 		expect(targetIncomplete({ kind: 'my_mobile', extension: '', number: '' })).toBe(false);
 	});
 
@@ -132,10 +139,10 @@ describe('days and hours', () => {
 	});
 
 	test('hours need both times or neither, valid and different', () => {
-		expect(hoursProblem({ days: [], from: '', to: '' })).toBe('');
-		expect(hoursProblem({ days: [], from: '22:00', to: '06:00' })).toBe('');
-		expect(hoursProblem({ days: [], from: '09:00', to: '' })).not.toBe('');
-		expect(hoursProblem({ days: [], from: '09:00', to: '09:00' })).not.toBe('');
+		expect(hoursProblem({ from: '', to: '' })).toBe('');
+		expect(hoursProblem({ from: '22:00', to: '06:00' })).toBe('');
+		expect(hoursProblem({ from: '09:00', to: '' })).not.toBe('');
+		expect(hoursProblem({ from: '09:00', to: '09:00' })).not.toBe('');
 		expect(validClock('24:00')).toBe(false);
 		expect(validClock('7:00')).toBe(false);
 	});

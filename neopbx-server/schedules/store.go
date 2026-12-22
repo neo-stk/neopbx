@@ -14,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -200,6 +201,13 @@ func check(ctx context.Context, q store.Querier, x *Schedule) error {
 	}
 	if x.Holidays, err = checkHolidays(x.Holidays); err != nil {
 		return err
+	}
+	for _, h := range x.Holidays {
+		if err := announcements.Check(ctx, q, x.DepartmentID, h.Prompt); errors.Is(err, announcements.ErrInvalid) {
+			return ErrAnnouncementInvalid
+		} else if err != nil {
+			return err
+		}
 	}
 	sets := []string{}
 	for _, id := range x.HolidaySets {
@@ -448,6 +456,36 @@ func (s *Store) HoursState(ctx context.Context, id string, at time.Time) (engine
 		return "", ErrNotFound
 	}
 	return c.s.HoursAt(at, c.loc), nil
+}
+
+// HolidayPrompt answers what a schedule's holiday plays at a moment
+// (Schedule.HolidayPromptAt), from memory as HoursState; "" for nothing.
+func (s *Store) HolidayPrompt(ctx context.Context, id string, at time.Time) string {
+	n, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return ""
+	}
+	all, err := s.cache.Get(ctx)
+	if err != nil {
+		return ""
+	}
+	c, ok := all[n]
+	if !ok {
+		return ""
+	}
+	return c.s.HolidayPromptAt(at, c.loc)
+}
+
+func init() {
+	announcements.RegisterUse(func(ctx context.Context, q store.Querier, add func(string, announcements.Use)) error {
+		all, _, err := List(ctx, q, access.Scope{All: true}, 0, 1_000_000, 0)
+		for _, x := range all {
+			for _, h := range x.Holidays {
+				add(h.Prompt, announcements.Use{Kind: "schedule", ID: strconv.FormatInt(x.ID, 10), Name: x.Name, DepartmentID: x.DepartmentID})
+			}
+		}
+		return err
+	})
 }
 
 // OpenBetween answers whether a schedule was open at some minute between

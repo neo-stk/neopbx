@@ -1151,7 +1151,15 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
     });
 
     final sortedDays = _days.toList()..sort();
-    final hours = ForwardHours(days: sortedDays, from: from, to: to);
+    // An exception by the office hours keeps them unless days or times are set
+    final old = widget.existing?.hours;
+    final hours = ForwardHoursInput(
+      days: sortedDays,
+      from: from,
+      to: to,
+      when: sortedDays.isEmpty && from.isEmpty ? old?.when ?? '' : '',
+      skipHolidays: old?.skipHolidays ?? false,
+    );
     try {
       final ex = widget.existing;
       if (ex == null) {

@@ -199,6 +199,9 @@ type endApp struct {
 func (a *endApp) Name() string { return "forward_refused" }
 func (a *endApp) Enter(c *engine.Call) {
 	c.Logger().Info("forward refused", "reason", a.why)
+	if c.Rebound(a.outcome) {
+		return
+	}
 	c.End(a.outcome, engine.EndedBySystem, asterisk.CauseRejected)
 }
 func (a *endApp) Event(*engine.Call, *engine.Leg, asterisk.Event) {}
