@@ -475,7 +475,7 @@ func TestARefusalOnALineUnderTestTakesTheNextLine(t *testing.T) {
 // no site shows the server's.
 func TestAPhoneAtASiteShowsTheSitesNumberOnAnEmergencyCall(t *testing.T) {
 	t.Parallel()
-	const site = "+494023125900"
+	const site = "+494066969900"
 	pbx := calls.Start(t, calls.Setup{
 		Extensions: []calls.Extension{
 			{ID: "alice", Number: "201", Name: "Alice", DepartmentID: "d1",

@@ -285,7 +285,7 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 			dests.Register(engine.DestinationFax, engine.ResolverFunc(func(c *engine.Call, _ engine.Ref) (engine.Application, error) {
 				return engine.NewFaxReceive(engine.FaxReceiveSpec{
 					File:     "/var/spool/asterisk/fax-in-" + c.ID + ".tif",
-					Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 5550105", MaxDuration: 5 * time.Minute},
+					Settings: engine.FaxSettings{ECM: true, StationID: "+49 30 23125105", MaxDuration: 5 * time.Minute},
 					Done:     func(r engine.FaxResult) { faxResults <- r },
 				}), nil
 			}))
@@ -555,7 +555,7 @@ func TestTheIncomingPathSaysWhereTheCallGoes(t *testing.T) {
 	page, tiff := testPage(t)
 	_, err = pbx.Carrier.SendFax(fctx, carriersim.FaxRequest{
 		Trunk: carriersim.Address, To: carriersim.AddressDID(5),
-		From: "+49305557099", Pages: tiff,
+		From: "+493023125799", Pages: tiff,
 	})
 	must(t, err)
 	res := waitResult(t, fctx, faxResults)

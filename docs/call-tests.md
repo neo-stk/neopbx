@@ -27,7 +27,9 @@ These hold without exception, for every test:
   every outside number in a test is the carrier simulator.
 - Emergency routing is tested only against the simulator's emergency sink.
 - No trunk login, real phone number, host name or address goes into the repository, a log or a
-  golden file. The numbers in the simulator are made up (`+49 30 555 ...`).
+  golden file. The numbers in the simulator are made up: `+49 30 23125 000` to `999`, the block the
+  Bundesnetzagentur reserves for that. `go run ./cmd/repotool numbers-check` holds every file
+  of the repository to the reserved numbers in `neopbx-server/examplenumbers/numbers.json`.
 
 The sandbox makes the first rule structural instead of a matter of care:
 
@@ -268,16 +270,16 @@ form; the simulator turns them into E.164 before it looks at them, and records t
 | Number | Behaviour | Helper |
 |---|---|---|
 | `110`, `112` (or `Options.EmergencyNumbers`; `calls.Setup.Country` sets them to that country's) | the emergency sink: answers, plays `EmergencyTone` (2800 Hz) and records the caller; with `Options.EmergencyOperator` it rings that phone instead of the tone; with `Options.RefuseEmergency` it refuses calls through that trunk with `RefuseEmergencyCode` (503 by default) | |
-| `+49 30 555 1 hhhh` | answers and plays a tone of `hhhh` Hz (one of the phone farm's tones) | `ToneNumber(hz)` |
-| `+49 30 555 2 xxx` | rings until the caller gives up | `RingingNumber(n)` |
-| `+49 30 555 3 xxx` | busy (486) | `BusyNumber(n)` |
-| `+49 30 555 4 ccc` | fails with the SIP code `ccc` | `FailingNumber(code)` |
-| `+49 30 555 01xx` | NeoPBX's numbers through the address-based trunk | `AddressDID(n)` |
-| `+49 30 555 02xx` | NeoPBX's numbers through the registration trunk | `RegistrationDID(n)` |
-| `+49 30 555 7 nnn` | the n-th phone registered at the simulator | `PhoneNumber(n)` |
-| `+49 30 555 81xx` | a fax machine: answers and receives a fax, over T.38 when NeoPBX offers it, else as audio; the call's record has the result in `Fax`, `ReadFile` gets its pages | `FaxNumber(n)` |
-| `+49 30 555 82xx` | a fax machine that receives as audio only (G.711) | `AudioFaxNumber(n)` |
-| `+49 30 555 83xx` | a fax machine that receives as audio, and is busy (486) while `SetFaxBusy(ctx, n, true)` made it busy | `BusyFaxNumber(n)` |
+| `+49 30 23125 400` to `699` | fails with the SIP code of its last three digits | `FailingNumber(code)` |
+| `+49 30 23125 700` to `799` | the n-th phone registered at the simulator | `PhoneNumber(n)` |
+| `+49 30 23125 800` to `849` | NeoPBX's numbers through the address-based trunk | `AddressDID(n)` |
+| `+49 30 23125 850` to `899` | NeoPBX's numbers through the registration trunk | `RegistrationDID(n)` |
+| `+49 30 23125 91x` | rings until the caller gives up | `RingingNumber(n)` |
+| `+49 30 23125 92x` | busy (486) | `BusyNumber(n)` |
+| `+49 30 23125 93x` | answers and plays a tone, `x` counting the phone farm's tones from 0 | `ToneNumber(hz)` |
+| `+49 30 23125 94x` | a fax machine: answers and receives a fax, over T.38 when NeoPBX offers it, else as audio; the call's record has the result in `Fax`, `ReadFile` gets its pages | `FaxNumber(n)` |
+| `+49 30 23125 95x` | a fax machine that receives as audio only (G.711) | `AudioFaxNumber(n)` |
+| `+49 30 23125 96x` | a fax machine that receives as audio, and is busy (486) while `SetFaxBusy(ctx, n, true)` made it busy | `BusyFaxNumber(n)` |
 | anything else | 404 | |
 
 `SendFax` sends a TIFF to NeoPBX the way a fax machine of the outside world does, over T.38 or as
@@ -290,7 +292,7 @@ sim := carriersim.Start(t, carriersim.Options{Phones: []carriersim.Phone{{User: 
 outside, _ := sim.RegisterPhone(ctx, farm, "outside")     // a phone of the outside world
 key, _ := sim.Call(ctx, carriersim.CallRequest{          // a provider delivers a call to NeoPBX
 	Trunk: carriersim.Registration, To: carriersim.RegistrationDID(7),
-	From: carriersim.National("+49305557042"), Name: "Outside Caller",
+	From: carriersim.National(carriersim.PhoneNumber(42)), Name: "Outside Caller",
 	PAI: true, Anonymous: true, Tone: phonefarm.Tones[7],
 })
 rec, _ := sim.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Key == key && r.Ended() })

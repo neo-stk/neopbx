@@ -234,7 +234,7 @@ func (r resolver) ResolveNumber(ctx context.Context, number string) (engine.Dest
 
 // DefaultEmergencyCallerID is the server's emergency caller ID when the
 // setup names none.
-const DefaultEmergencyCallerID = "+49305550199"
+const DefaultEmergencyCallerID = "+493023125199"
 
 // The trunk ids of the carrier simulator's trunks.
 const (

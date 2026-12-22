@@ -31,6 +31,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -57,43 +58,59 @@ const RegistrationUser = "neopbx-reg"
 // gives to none of them.
 var EmergencyTone = phonefarm.Tones[len(phonefarm.Tones)-1]
 
-// The number plan of the simulated network. Every number is made up and
-// lives only in the simulator.
+// The number plan of the simulated network. Every number is in the block
+// reserved for made-up numbers, +49 30 23125 000 to 999 (decision P24,
+// package examplenumbers), and lives only in the simulator. NeoPBX's own
+// numbers in the call tests take the rest of 000 to 399.
 
-// ToneNumber answers and plays a tone of hz, one of phonefarm.Tones.
-func ToneNumber(hz float64) string { return fmt.Sprintf("+49305551%04d", int(hz)) }
+// plan is the number n of the part of the block that starts at first and
+// holds size numbers. It panics outside of it, so that one kind of number
+// can never turn into another.
+func plan(first, size, n int) string {
+	if n < 0 || n >= size {
+		panic(fmt.Sprintf("carriersim: no number %d in the %d from %03d", n, size, first))
+	}
+	return fmt.Sprintf("+493023125%03d", first+n)
+}
 
-// RingingNumber rings until the caller gives up.
-func RingingNumber(n int) string { return fmt.Sprintf("+49305552%03d", n) }
+// FailingNumber answers every call with the SIP code (400 to 699), which is
+// also the number's last three digits.
+func FailingNumber(code int) string { return plan(400, 300, code-400) }
 
-// BusyNumber answers every call with 486 Busy Here.
-func BusyNumber(n int) string { return fmt.Sprintf("+49305553%03d", n) }
-
-// FailingNumber answers every call with the SIP code (400 to 699).
-func FailingNumber(code int) string { return fmt.Sprintf("+49305554%03d", code) }
+// PhoneNumber is the number of the n-th phone registered at the simulator
+// (n from 1 to 99).
+func PhoneNumber(n int) string { return plan(700, 100, n) }
 
 // AddressDID is one of NeoPBX's numbers that the simulator sends through
-// the address-based trunk (n from 0 to 99).
-func AddressDID(n int) string { return fmt.Sprintf("+493055501%02d", n) }
+// the address-based trunk (n from 0 to 49).
+func AddressDID(n int) string { return plan(800, 50, n) }
 
 // RegistrationDID is one of NeoPBX's numbers that the simulator sends
-// through the registration trunk (n from 0 to 99).
-func RegistrationDID(n int) string { return fmt.Sprintf("+493055502%02d", n) }
+// through the registration trunk (n from 0 to 49).
+func RegistrationDID(n int) string { return plan(850, 50, n) }
 
-// PhoneNumber is the number of the n-th phone registered at the simulator.
-func PhoneNumber(n int) string { return fmt.Sprintf("+49305557%03d", n) }
+// RingingNumber rings until the caller gives up (n from 0 to 9).
+func RingingNumber(n int) string { return plan(910, 10, n) }
+
+// BusyNumber answers every call with 486 Busy Here (n from 0 to 9).
+func BusyNumber(n int) string { return plan(920, 10, n) }
+
+// ToneNumber answers and plays a tone of hz, one of phonefarm.Tones.
+func ToneNumber(hz float64) string {
+	return plan(930, len(phonefarm.Tones), slices.Index(phonefarm.Tones, hz))
+}
 
 // FaxNumber answers and receives a fax, over T.38 when the caller offers
-// it, else as audio (n from 0 to 99). The pages and the result are in the
+// it, else as audio (n from 0 to 9). The pages and the result are in the
 // call's record (Record.Fax).
-func FaxNumber(n int) string { return fmt.Sprintf("+493055581%02d", n) }
+func FaxNumber(n int) string { return plan(940, 10, n) }
 
 // AudioFaxNumber answers and receives a fax as audio (G.711) only.
-func AudioFaxNumber(n int) string { return fmt.Sprintf("+493055582%02d", n) }
+func AudioFaxNumber(n int) string { return plan(950, 10, n) }
 
 // BusyFaxNumber receives a fax as audio like AudioFaxNumber, and is busy
 // (486) while SetFaxBusy made it busy: a fax machine on another call.
-func BusyFaxNumber(n int) string { return fmt.Sprintf("+493055583%02d", n) }
+func BusyFaxNumber(n int) string { return plan(960, 10, n) }
 
 // SetFaxBusy makes BusyFaxNumber(n) busy or free again.
 func (s *Sim) SetFaxBusy(ctx context.Context, n int, busy bool) error {
@@ -101,7 +118,7 @@ func (s *Sim) SetFaxBusy(ctx context.Context, n int, busy bool) error {
 	if busy {
 		value = "yes"
 	}
-	q := url.Values{"variable": {fmt.Sprintf("SIM_FAX_BUSY_%02d", n)}, "value": {value}}
+	q := url.Values{"variable": {fmt.Sprintf("SIM_FAX_BUSY_%d", n)}, "value": {value}}
 	return s.ari(ctx, http.MethodPost, "/asterisk/variable?"+q.Encode(), nil)
 }
 
