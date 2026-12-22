@@ -318,6 +318,11 @@ class IncomingCallActivity : Activity() {
         // keyguard is not dismissed.
         waitingForKeyguardDismiss = keyguard?.isKeyguardLocked == true
         performAction(CallActionReceiver.ACTION_ANSWER)
+        if (callId?.let { TelecomRuntime.getCoordinator(applicationContext).getCall(it) } == null) {
+            // The caller hung up in the same moment: no unlock prompt for a call that is over
+            finishAfterKeyguard()
+            return
+        }
         if (keyguard != null && waitingForKeyguardDismiss) {
             keyguard.requestDismissKeyguard(
                 this@IncomingCallActivity,
