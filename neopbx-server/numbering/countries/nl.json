@@ -40,6 +40,9 @@
     {"prefix": "+881", "note": "Global mobile satellite systems"},
     {"prefix": "+882", "note": "International networks"}
   ],
+  "allowed_by_default": [
+    {"prefix": "+319008844", "note": "Police, no emergency (0900-8844)"}
+  ],
   "classes": [
     {"prefix": "+31800", "class": "freephone", "note": "Freephone (0800)"},
     {"prefix": "+3184", "class": "personal", "note": "Personal assistant services (084)"},
@@ -48,6 +51,7 @@
     {"prefix": "+3188", "class": "national", "note": "Companies and institutions (088)"}
   ],
   "sources": [
+    {"url": "https://www.politie.nl/contact", "read_date": "2026-12-22"},
     {"url": "https://wetten.overheid.nl/BWBR0010198/2025-10-03", "read_date": "2026-12-22"},
     {"url": "https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0010198/2025-10-03_0/xml/BWBR0010198_2025-10-03_0.xml", "read_date": "2026-12-22"},
     {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}

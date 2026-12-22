@@ -178,6 +178,13 @@ func TestSMSRechecksRefusedRangesOnReplyAndRetry(t *testing.T) {
 		if last := page.Items[len(page.Items)-1]; last.Delivery != DeliveryFailed || last.Body != "First" {
 			t.Errorf("queued text: %+v", last)
 		}
+		// One number of the range is always allowed (#2695)
+		if _, err := db.Exec(ctx, `INSERT INTO refused_ranges (prefix, allowed, created_at) VALUES ('+493023125813', 1, ?)`, store.TimeValue(world.clock.now())); err != nil {
+			t.Fatal(err)
+		}
+		if err := world.startText(ben, world.number, "+493023125813"); err != nil {
+			t.Errorf("a text to the allowed number: %v", err)
+		}
 	})
 }
 

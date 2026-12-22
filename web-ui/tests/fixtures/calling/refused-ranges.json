@@ -5,18 +5,21 @@
 			{
 				"id": "3",
 				"prefix": "+49118",
+				"allowed": false,
 				"note": "Directory enquiry services (0118)",
 				"created_at": "2026-12-05T18:02:44.711Z"
 			},
 			{
 				"id": "4",
 				"prefix": "+4912",
+				"allowed": false,
 				"note": "Innovative services (012)",
 				"created_at": "2026-12-05T18:02:44.711Z"
 			},
 			{
 				"id": "2",
 				"prefix": "+49137",
+				"allowed": false,
 				"note": "Mass traffic and televoting services (0137)",
 				"created_at": "2026-12-05T18:02:44.710Z"
 			}
