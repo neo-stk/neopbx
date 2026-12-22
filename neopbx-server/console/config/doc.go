@@ -115,6 +115,7 @@
 //	                                                 on when the machine has a public IPv6 address (not a private
 //	                                                 fc00::/7 or link-local one). Asterisk then gets an IPv6
 //	                                                 transport per SIP listener; the NAT settings stay on IPv4.
+//	                                                 Saved: sip.ipv6.
 //	NEOPBX_SIP_FIREWALL          auto                Drop the SIP packets of blocked addresses in the firewall: auto,
 //	                                                 where the firewall helper runs (the installer's
 //	                                                 --sip-firewall; the server itself holds no right to the

@@ -20,6 +20,7 @@
 	import { withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
 	import ChangesBar from '#lib/ui/settings/ChangesBar.svelte';
 	import ListEditor from '#lib/ui/settings/ListEditor.svelte';
@@ -35,6 +36,7 @@
 		sip_tls_port: { label: t('settings.network.sip_tls_port') },
 		rtp_port_start: { label: t('settings.network.rtp_start') },
 		rtp_port_end: { label: t('settings.network.rtp_end') },
+		sip_ipv6: { label: t('settings.network.ipv6') },
 		external_address: { label: t('settings.network.external') },
 		local_networks: { label: t('settings.network.local') }
 	});
@@ -216,6 +218,33 @@
 		</SettingsGroup>
 
 		<SettingsMore id="network-more" title={t('settings.network.more')}>
+			<SettingsGroup
+				id="ipv6-group"
+				title={t('settings.network.ipv6_title')}
+				consequence={t('settings.network.after_restart')}
+			>
+				<SettingRow
+					id="sip-ipv6"
+					label={t('settings.network.ipv6')}
+					help={t('settings.network.ipv6_help')}
+					keyName="NEOPBX_SIP_IPV6"
+					changed={draft.isChanged('sip_ipv6')}
+				>
+					{#snippet control(f)}
+						<Select
+							id={f.id}
+							describedby={f.describedby}
+							options={[
+								{ value: 'off', label: t('settings.network.ipv6_off') },
+								{ value: 'auto', label: t('settings.network.ipv6_auto') },
+								{ value: 'on', label: t('settings.network.ipv6_on') }
+							]}
+							value={draft.values.sip_ipv6}
+							onchange={(e) => draft.set('sip_ipv6', e.currentTarget.value)}
+						/>
+					{/snippet}
+				</SettingRow>
+			</SettingsGroup>
 			<SettingsGroup
 				id="nat-group"
 				title={t('settings.network.nat_title')}

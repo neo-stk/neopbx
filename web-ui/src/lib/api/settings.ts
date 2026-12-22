@@ -27,6 +27,8 @@ export const NetworkSettings = v.object({
 	sip_tls_port: v.number(),
 	rtp_port_start: v.number(),
 	rtp_port_end: v.number(),
+	/** off, on, or auto: on when the machine has a public IPv6 address */
+	sip_ipv6: v.string(),
 	external_address: v.string(),
 	local_networks: v.array(v.string()),
 	automatic_local_networks: v.array(v.string())
