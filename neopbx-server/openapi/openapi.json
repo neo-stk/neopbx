@@ -71975,8 +71975,7 @@
           "product",
           "version",
           "store_reachable",
-          "asterisk",
-          "clock"
+          "asterisk"
         ],
         "additionalProperties": false,
         "properties": {
@@ -72010,7 +72009,7 @@
               "unknown",
               "off"
             ],
-            "description": "Whether the server's clock is right, as the last check against a time server found it; `unknown` while none answered, `off` while the check is off (`NEOPBX_TIMESYNC`). It does not change `status`."
+            "description": "Whether the server's clock is right, as the last check against a time server found it; `unknown` while none answered, `off` while the check is off (`NEOPBX_TIMESYNC`). It does not change `status`. Older servers do not send it."
           }
         }
       },
