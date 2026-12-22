@@ -1045,6 +1045,8 @@ class ChatController extends Notifier<ChatListState> {
           number: number,
           name: raw['name'] as String? ?? prev?.name ?? '',
           departmentId: raw['department_id'] as String? ?? prev?.departmentId ?? '',
+          departmentName: raw['department_name'] as String? ?? prev?.departmentName ?? '',
+          numbers: prev?.numbers ?? const [],
           status: raw['status'] as String? ?? prev?.status ?? (devices > 0 ? 'available' : 'offline'),
           statusMessage: raw['status_message'] as String? ?? prev?.statusMessage ?? '',
           line: line,

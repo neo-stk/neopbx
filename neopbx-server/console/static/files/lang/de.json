@@ -5154,7 +5154,7 @@
     "att_phone_refused_action": "Telefon öffnen",
     "att_phone_refused_action_all": "Telefone öffnen",
     "att_phone_refused_detail": "Es hat sich anders ausgewiesen als beim letzten Abruf, etwa nach einem Firmware-Update. Öffne sein Fenster, um es zuzulassen.",
-    "att_phone_refused_detail_names": "Sie haben sich anders ausgewiesen als beim letzten Abruf, etwa nach einem Firmware-Update. Öffne bei jedem das Fenster, um es zuzulassen: {names}",
+    "att_phone_refused_detail_names": "Diese Telefone haben sich anders ausgewiesen als beim letzten Abruf, etwa nach einem Firmware-Update. Öffne bei jedem das Fenster, um es zuzulassen: {names}",
     "att_phone_refused_title_count": "{count} Tischtelefone bekommen keine neuen Einstellungen",
     "att_phone_refused_title_named": "{name}: Das Tischtelefon bekommt keine neuen Einstellungen",
     "att_plain_http_action": "HTTPS-Einstellungen öffnen",

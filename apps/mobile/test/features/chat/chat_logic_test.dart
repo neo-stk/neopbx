@@ -321,6 +321,8 @@ void main() {
       number: '201',
       name: 'Jonas Weber',
       departmentId: '1',
+      departmentName: '',
+      numbers: const [],
       status: status,
       statusMessage: '',
       line: line,

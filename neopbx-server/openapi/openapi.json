@@ -73774,6 +73774,8 @@
           "number",
           "name",
           "department_id",
+          "department_name",
+          "numbers",
           "status",
           "status_message",
           "line",

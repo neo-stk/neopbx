@@ -42,6 +42,34 @@ export function component(name: string): Schema {
 	return s as Schema;
 }
 
+/**
+ * The schema of a part of a component or of an operation's answer:
+ * "CertificateStatus.sources[]" is what the items of its member sources
+ * are, "GET /api/x > data" the member data of that answer. A member that
+ * takes null as well is its other value.
+ */
+export function described(ref: string): Schema {
+	const [start = '', inside = ''] = ref.includes(' > ')
+		? ref.split(' > ')
+		: [ref.split('.')[0], ref.split('.').slice(1).join('.')];
+	const [method = '', route = ''] = start.split(' ');
+	let s = start.includes(' ') ? answerSchema(method.toLowerCase(), route) : component(start);
+	for (const step of inside ? inside.split('.') : []) {
+		const name = step.replace(/\[\]$/, '');
+		const member = flatObject(s).properties[name] as Schema | undefined;
+		if (!member) throw new Error(`openapi.json: ${ref} has no ${name}`);
+		s = notNull(resolved(member));
+		if (step.endsWith('[]')) s = notNull(resolved(s.items as Schema));
+	}
+	return s;
+}
+
+/** A schema of one value or null as that value's schema */
+function notNull(s: Schema): Schema {
+	const rest = ((s.oneOf ?? s.anyOf ?? []) as Schema[]).filter((x) => resolved(x).type !== 'null');
+	return rest.length === 1 ? resolved(rest[0]!) : s;
+}
+
 /** The success answer's schema of an operation */
 export function answerSchema(method: string, route: string): Schema {
 	const op = ((openapi.paths as Schema)[route] as Schema)[method] as Schema;
