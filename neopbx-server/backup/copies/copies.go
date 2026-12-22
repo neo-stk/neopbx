@@ -30,8 +30,8 @@ const Batch = 500
 
 // removalTime is how long one run removes copies from a target. The ones
 // that stay do not count in the batch, and each may take a timeout at a
-// target that does not answer.
-const removalTime = 10 * time.Minute
+// target that does not answer. A variable for the tests.
+var removalTime = 10 * time.Minute
 
 // Kind is a feature whose files are copied.
 type Kind struct {
@@ -316,9 +316,14 @@ func (k Kind) removals(ctx context.Context, db *store.DB, targetID, after int64)
 	return list, rows.Err()
 }
 
-func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID int64) error {
+func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID int64) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, removalTime)
 	defer cancel()
+	defer func() {
+		if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("the target took longer than %s to remove copies; the rest waits for the next run", removalTime)
+		}
+	}()
 	t, err := k.Open(ctx, a, targetID)
 	if err != nil {
 		return err

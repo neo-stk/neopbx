@@ -172,9 +172,16 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Neither the handshake nor the start of SFTP takes a context: closing
+	// the connection ends both when the server does not answer
+	stop := context.AfterFunc(dctx, func() { raw.Close() })
+	defer stop()
 	c, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
 	if err != nil {
 		raw.Close()
+		if dctx.Err() != nil {
+			return nil, dctx.Err()
+		}
 		var hk *HostKeyError
 		if errors.As(err, &hk) {
 			return nil, hk
@@ -185,6 +192,9 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	client, err := sftp.NewClient(conn)
 	if err != nil {
 		conn.Close()
+		if dctx.Err() != nil {
+			return nil, dctx.Err()
+		}
 		return nil, err
 	}
 	dir := s.Folder
@@ -268,9 +278,17 @@ func (t *sftpTarget) Delete(ctx context.Context, name string) error {
 	if !validName(t.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
+	// A request takes no context: closing the connection ends one the
+	// server does not answer
+	stop := context.AfterFunc(ctx, func() { t.conn.Close() })
+	defer stop()
 	// What a copy that was cut off left goes too
 	_ = t.client.Remove(path.Join(t.dir, "."+name+".partial"))
-	return t.client.Remove(path.Join(t.dir, name))
+	err := t.client.Remove(path.Join(t.dir, name))
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }
 
 func (t *sftpTarget) Close() error {

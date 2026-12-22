@@ -26,6 +26,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -542,4 +543,74 @@ func TestDeleteTakesWhatACutOffCopyLeft(t *testing.T) {
 			t.Errorf("%s: the half copy stays: %v", c.set.Kind, err)
 		}
 	}
+}
+
+// An SFTP server that stops answering holds nobody longer than the context
+// (Delete) or the timeout (Open) allows.
+func TestAnSFTPServerThatHangsHoldsNobody(t *testing.T) {
+	srv := startSFTP(t)
+	// Everything goes through a pipe that can stop
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var stopped atomic.Bool
+	go func() {
+		for {
+			in, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			out, err := net.Dial("tcp", srv.addr)
+			if err != nil {
+				in.Close()
+				return
+			}
+			pass := func(to, from net.Conn) {
+				defer to.Close()
+				buf := make([]byte, 4096)
+				for {
+					n, err := from.Read(buf)
+					if err != nil {
+						return
+					}
+					if !stopped.Load() {
+						_, _ = to.Write(buf[:n])
+					}
+				}
+			}
+			go pass(in, out)
+			go pass(out, in)
+		}
+	}()
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	s := Settings{Kind: KindSFTP, Host: host, Port: mustAtoi(t, port), User: "backup", Password: "secret",
+		HostKey: string(ssh.MarshalAuthorizedKey(srv.hostKey))}
+	soon := func(what string, do func() error) {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() { done <- do() }()
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("%s: %v", what, err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s hangs", what)
+		}
+	}
+	tgt, err := Open(t.Context(), s, Options{AllowLoopback: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tgt.Close()
+	stopped.Store(true)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	soon("Delete", func() error { return tgt.Delete(ctx, nameA) })
+	soon("Open", func() error {
+		_, err := Open(t.Context(), s, Options{AllowLoopback: true, Timeout: 200 * time.Millisecond})
+		return err
+	})
 }
