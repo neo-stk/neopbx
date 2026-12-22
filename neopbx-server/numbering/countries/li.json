@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "country": "LI",
+  "name": "Liechtenstein",
+  "country_code": "423",
+  "international_prefix": "00",
+  "national_prefix": "",
+  "national_number_min_digits": 7,
+  "national_number_max_digits": 9,
+  "neighbour_prefixes": [
+    {"prefix": "0", "country_code": "41", "digits": 9, "note": "0 and a Swiss number reaches Switzerland (LGBl. 2025 Nr. 54, art. 22 (4))"}
+  ],
+  "not_public_prefixes": ["0"],
+  "mobile_prefixes": ["6", "7"],
+  "emergency": {
+    "numbers": ["112", "117", "118", "143", "144", "145", "147"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "112": "LGBl. 2025 Nr. 54, art. 25 (2) a: European emergency number",
+      "117": "LGBl. 2025 Nr. 54, art. 25 (2) b: police",
+      "118": "LGBl. 2025 Nr. 54, art. 25 (2) c: fire brigade",
+      "143": "LGBl. 2025 Nr. 54, art. 25 (2) d: Dargebotene Hand",
+      "144": "LGBl. 2025 Nr. 54, art. 25 (2) e: ambulance",
+      "145": "LGBl. 2025 Nr. 54, art. 25 (2) f: toxicological institute",
+      "147": "LGBl. 2025 Nr. 54, art. 25 (2) g: help for children and young people"
+    }
+  },
+  "help_lines": [
+    {"number": "143", "emergency": true, "note": "Dargebotene Hand (LGBl. 2025 Nr. 54, art. 25 (2) d); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "145", "emergency": true, "note": "Toxicological institute (LGBl. 2025 Nr. 54, art. 25 (2) f); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "147", "emergency": true, "note": "Help for children and young people (LGBl. 2025 Nr. 54, art. 25 (2) g); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "116000", "note": "Hotline for missing children (LGBl. 2025 Nr. 54, art. 30 (4))"},
+    {"number": "116006", "note": "Helpline for victims of crime (LGBl. 2025 Nr. 54, art. 30 (4))"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (LGBl. 2025 Nr. 54, art. 30 (4))"},
+    {"number": "116111", "note": "Helpline for children (LGBl. 2025 Nr. 54, art. 30 (4))"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (LGBl. 2025 Nr. 54, art. 30 (4))"},
+    {"number": "116123", "note": "Emotional support helpline (LGBl. 2025 Nr. 54, art. 30 (4))"}
+  ],
+  "anonymous_prefixes": [],
+  "refused_by_default": [
+    {"prefix": "+423900", "note": "Value-added services for business and marketing (900)"},
+    {"prefix": "+423901", "note": "Value-added services for entertainment, games and response (901)"},
+    {"prefix": "+423906", "note": "Value-added services for adult entertainment (906)"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+423800", "class": "freephone", "note": "Freephone (800)"}
+  ],
+  "sources": [
+    {"url": "https://www.gesetze.li/chrono/pdf/2025054000", "read_date": "2026-12-22"},
+    {"url": "https://www.gesetze.li/konso/pdf/2007069000", "read_date": "2026-12-22"},
+    {"url": "https://www.landespolizei.li/ueber-uns/kontakt", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+  ]
+}

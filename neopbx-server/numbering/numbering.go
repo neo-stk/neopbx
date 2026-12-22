@@ -90,6 +90,9 @@ type Plan struct {
 	CountryCode         string `json:"country_code"`
 	InternationalPrefix string `json:"international_prefix"`
 	NationalPrefix      string `json:"national_prefix"`
+	// NationalPrefixOptional says a whole national number may also be
+	// dialled without the national prefix (North America's ten digits).
+	NationalPrefixOptional bool `json:"national_prefix_optional,omitempty"`
 	// NationalMin and NationalMax bound the digits of a national number
 	// without the national prefix.
 	NationalMin    int      `json:"national_number_min_digits"`
@@ -98,8 +101,15 @@ type Plan struct {
 	// NotPublic are starts of national numbers no one can dial from a
 	// public line (Luxembourg's numbers beginning with 0 are an operator's
 	// own); Dialled refuses them.
-	NotPublic     []string `json:"not_public_prefixes"`
-	EmergencyPlan struct {
+	NotPublic []string `json:"not_public_prefixes"`
+	// NotDialled are numbers of one length no one here can dial, for a paid
+	// range whose digits also start ordinary numbers of another length, so
+	// that it cannot be a refused range (Ireland's 15XX and Dublin's 01 5).
+	NotDialled []ShortNumber `json:"not_dialled,omitempty"`
+	// NeighbourPrefixes are short ways to dial another country's national
+	// numbers (Liechtenstein's 0 for Switzerland).
+	NeighbourPrefixes []NeighbourPrefix `json:"neighbour_prefixes,omitempty"`
+	EmergencyPlan     struct {
 		// Numbers reach the emergency services.
 		Numbers []string `json:"numbers"`
 		// DialledPrefixes are prefixes people dial before an emergency
@@ -131,10 +141,15 @@ type Plan struct {
 	Classes []ClassRange `json:"classes"`
 }
 
-// HelpLineEntry is one help line of a country file: the number as it is
-// dialled in the country, a short code ("116123", "147") or a national
-// number with the national prefix ("08001110111"), and the regulator's or
-// the service's document that names it.
+// NeighbourPrefix is a prefix that, before a national number of Digits
+// digits, reaches the country with CountryCode.
+type NeighbourPrefix struct {
+	Prefix      string `json:"prefix"`
+	CountryCode string `json:"country_code"`
+	Digits      int    `json:"digits"`
+	Note        string `json:"note"`
+}
+
 // ShortNumber is a range of short service numbers: every number of Digits
 // digits that starts with Prefix ("118" and 5: 11800 to 11899).
 type ShortNumber struct {
@@ -160,6 +175,10 @@ func (p *Plan) ShortNumber(d string) bool {
 	return false
 }
 
+// HelpLineEntry is one help line of a country file: the number as it is
+// dialled in the country, a short code ("116123", "147") or a national
+// number with the national prefix ("08001110111"), and the regulator's or
+// the service's document that names it.
 type HelpLineEntry struct {
 	Number string `json:"number"`
 	// Emergency says the help line is also an emergency number of the
@@ -300,6 +319,16 @@ func Parse(b []byte) (*Plan, error) {
 	for _, n := range p.MobilePrefixes {
 		if !reDigits.MatchString(n) {
 			return nil, fmt.Errorf("mobile prefix %q must be digits", n)
+		}
+	}
+	for _, n := range slices.Concat(p.ShortNumbers, p.NotDialled) {
+		if !reDigits.MatchString(n.Prefix) || n.Digits < len(n.Prefix) || n.Note == "" {
+			return nil, fmt.Errorf("number range %q needs digits, a length that holds them and a note", n.Prefix)
+		}
+	}
+	for _, n := range p.NeighbourPrefixes {
+		if !reDigits.MatchString(n.Prefix) || !ValidPrefix("+"+n.CountryCode) || n.Digits < 2 || n.Note == "" {
+			return nil, fmt.Errorf("neighbour prefix %q needs digits, a country code, a length and a note", n.Prefix)
 		}
 	}
 	for _, r := range p.RefusedByDefault {
@@ -735,17 +764,23 @@ func (p *Plan) Dialled(s, areaCode string) (string, error) {
 		return "+" + p.CountryCode + d, nil
 	}
 	var e string
+	neighbour, isNeighbour := p.neighbour(d)
 	switch {
 	case strings.HasPrefix(d, "+"):
 		e = d
 	case strings.HasPrefix(d, p.InternationalPrefix):
 		e = "+" + strings.TrimPrefix(d, p.InternationalPrefix)
+	case isNeighbour:
+		e = neighbour
 	case p.NationalPrefix != "" && strings.HasPrefix(d, p.NationalPrefix):
 		nsn := strings.TrimPrefix(d, p.NationalPrefix)
 		if len(nsn) < p.NationalMin || len(nsn) > p.NationalMax || nsn[0] == '0' {
 			return "", ErrNotANumber
 		}
 		e = "+" + p.CountryCode + nsn
+	case p.NationalPrefixOptional && len(d) == p.NationalMax && reDigits.MatchString(d) && d[0] != '0':
+		// North America: the whole number without the 1
+		e = "+" + p.CountryCode + d
 	case p.NationalPrefix == "" && reDigits.MatchString(d):
 		// Open numbering (Italy, Luxembourg): the national number is
 		// dialled whole, a leading 0 included, and there are no local
@@ -776,8 +811,26 @@ func (p *Plan) Dialled(s, areaCode string) (string, error) {
 				return "", ErrNotANumber
 			}
 		}
+		for _, n := range p.NotDialled {
+			if len(nsn) == n.Digits && strings.HasPrefix(nsn, n.Prefix) {
+				return "", ErrNotANumber
+			}
+		}
 	}
 	return e, nil
+}
+
+// neighbour reads digits dialled with one of the plan's NeighbourPrefixes.
+func (p *Plan) neighbour(d string) (string, bool) {
+	if !reDigits.MatchString(d) {
+		return "", false
+	}
+	for _, n := range p.NeighbourPrefixes {
+		if rest, ok := strings.CutPrefix(d, n.Prefix); ok && len(rest) == n.Digits && rest[0] != '0' {
+			return "+" + n.CountryCode + rest, true
+		}
+	}
+	return "", false
 }
 
 // Received turns a caller's number as a provider sends it into E.164.

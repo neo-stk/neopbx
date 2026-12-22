@@ -57,9 +57,54 @@
       "ranges": [
         {"pattern": "\\+1[2-9][0-9]{2}55501[0-9]{2}", "what": "555-0100 to 555-0199 in any area code"}
       ]
+    },
+    {
+      "country": "Ireland",
+      "source": "https://www.comreg.ie/media/2021/07/ComReg-15136R3.pdf",
+      "read_date": "2026-12-22",
+      "ranges": [
+        {"prefix": "+35320", "what": "020 xxx xxxx"},
+        {"prefix": "+353890110", "what": "mobile, 089 011 0000 to 0999"}
+      ]
     }
   ],
   "unassignable": [
+    {
+      "why": "In the Netherlands 089 has no use in the number plan, so nobody has a number there.",
+      "source": "https://wetten.overheid.nl/BWBR0010198/2025-10-03",
+      "read_date": "2026-12-22",
+      "ranges": [{"prefix": "+3189", "what": "089"}]
+    },
+    {
+      "why": "In Belgium 079 7 was taken out of service for good on 1 January 2012.",
+      "source": "https://etaamb.openjustice.be/fr/arrete-royal-du-27-avril-2007_n2007011252.html",
+      "read_date": "2026-12-22",
+      "ranges": [{"prefix": "+32797", "what": "079 7"}]
+    },
+    {
+      "why": "In Liechtenstein numbers that begin with 4 are reserved and not assigned.",
+      "source": "https://www.gesetze.li/chrono/pdf/2025054000",
+      "read_date": "2026-12-22",
+      "ranges": [{"prefix": "+4234", "what": "4xx xxxx"}]
+    },
+    {
+      "why": "In Denmark numbers whose third digit is 0 are held back for a later extension of the number plan.",
+      "source": "https://www.retsinformation.dk/eli/lta/2020/1883",
+      "read_date": "2026-12-22",
+      "ranges": [{"pattern": "\\+45[2-9][0-9]0[0-9]{5}", "what": "third digit 0"}]
+    },
+    {
+      "why": "In Poland numbers that begin with 90 are reserved and not assigned.",
+      "source": "https://eli.gov.pl/api/acts/DU/2024/1862/text.pdf",
+      "read_date": "2026-12-22",
+      "ranges": [{"prefix": "+4890", "what": "90"}]
+    },
+    {
+      "why": "In Czechia numbers that begin with 78 are reserved and not assigned.",
+      "source": "https://www.itu.int/dms_pub/itu-t/oth/02/02/T02020000350002PDFE.pdf",
+      "read_date": "2026-12-22",
+      "ranges": [{"prefix": "+42078", "what": "78"}]
+    },
     {
       "why": "In Germany no subscriber number begins with 0, so a 0 right after an area code is nobody's number.",
       "source": "https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/DramaNumbers/artikel.html",

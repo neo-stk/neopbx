@@ -712,8 +712,8 @@ func (s *Store) DeleteRefusedRange(ctx context.Context, tx *store.Tx, id int64) 
 }
 
 // SeedRefusedRanges adds the country's default refused ranges once per
-// server. It runs at the start; an admin may remove them afterwards and
-// they do not come back.
+// server and country. It runs at the start and when the server's country
+// changes; an admin may remove them afterwards and they do not come back.
 func (s *Store) SeedRefusedRanges(ctx context.Context) error {
 	return s.db.InTx(ctx, func(tx *store.Tx) error { return s.SeedRefusedRangesIn(ctx, tx) })
 }
@@ -721,29 +721,37 @@ func (s *Store) SeedRefusedRanges(ctx context.Context) error {
 // SeedRefusedRangesIn is SeedRefusedRanges in a transaction of the
 // caller's.
 func (s *Store) SeedRefusedRangesIn(ctx context.Context, tx *store.Tx) error {
-	{
-		done, err := config(ctx, tx, KeyRangesSeeded)
-		if err != nil || done != "" {
-			return err
-		}
-		plan, err := Plan(ctx, tx)
+	plan, err := Plan(ctx, tx)
+	if err != nil {
+		return err
+	}
+	return s.seedCountryRanges(ctx, tx, plan)
+}
+
+// seedCountryRanges adds a country's default refused ranges unless this
+// server had them before. KeyRangesSeeded lists the countries it had.
+func (s *Store) seedCountryRanges(ctx context.Context, tx *store.Tx, plan *numbering.Plan) error {
+	done, err := config(ctx, tx, KeyRangesSeeded)
+	if err != nil {
+		return err
+	}
+	seeded := strings.FieldsFunc(done, func(r rune) bool { return r == ',' })
+	if slices.Contains(seeded, plan.Country) {
+		return nil
+	}
+	for _, r := range plan.RefusedByDefault {
+		n, err := count(ctx, tx, `SELECT COUNT(*) FROM refused_ranges WHERE prefix = ?`, r.Prefix)
 		if err != nil {
 			return err
 		}
-		for _, r := range plan.RefusedByDefault {
-			n, err := count(ctx, tx, `SELECT COUNT(*) FROM refused_ranges WHERE prefix = ?`, r.Prefix)
-			if err != nil {
+		if n == 0 {
+			if _, err := tx.Exec(ctx, `INSERT INTO refused_ranges (prefix, note, created_at) VALUES (?, ?, ?)`,
+				r.Prefix, r.Note, store.TimeValue(s.now())); err != nil {
 				return err
 			}
-			if n == 0 {
-				if _, err := tx.Exec(ctx, `INSERT INTO refused_ranges (prefix, note, created_at) VALUES (?, ?, ?)`,
-					r.Prefix, r.Note, store.TimeValue(s.now())); err != nil {
-					return err
-				}
-			}
 		}
-		return setConfig(ctx, tx, KeyRangesSeeded, plan.Country, s.now())
 	}
+	return setConfig(ctx, tx, KeyRangesSeeded, strings.Join(append(seeded, plan.Country), ","), s.now())
 }
 
 // Emergency settings.
@@ -874,7 +882,7 @@ func (s *Store) SetServerEmergency(ctx context.Context, tx *store.Tx, country, a
 			return err
 		}
 	}
-	return nil
+	return s.seedCountryRanges(ctx, tx, plan)
 }
 
 // checkCountryChange refuses a new country while an internal number is

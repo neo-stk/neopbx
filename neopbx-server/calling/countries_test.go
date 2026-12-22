@@ -18,7 +18,7 @@ import (
 // them from, and a tone zone.
 func TestEveryCountryHasItsEmergencyNumbersAndTones(t *testing.T) {
 	countries := numbering.Countries()
-	for _, want := range []string{"AT", "CH", "DE", "FR", "IT", "LU"} {
+	for _, want := range []string{"AT", "BE", "CH", "CZ", "DE", "DK", "ES", "FR", "GB", "IE", "IT", "LI", "LU", "NL", "PL", "US"} {
 		if !slices.Contains(countries, want) {
 			t.Errorf("no number plan for %s", want)
 		}
@@ -46,6 +46,16 @@ func TestAServerAbroadRoutesItsCountrysEmergencyNumbers(t *testing.T) {
 		{"FR", "", "+33199001234", []string{"112", "15", "17", "18", "114", "115", "119", "191", "196", "197", "116000", "116117"}},
 		{"IT", "", "+390612345678", []string{"112", "113", "114", "115", "118", "1530"}},
 		{"LU", "", "+35247961234", []string{"112", "113"}},
+		{"BE", "79", "+3279700000", []string{"112", "100", "101", "102", "103", "104", "106", "107", "108", "110", "1813", "1712"}},
+		{"CZ", "", "+420780123456", []string{"112", "150", "155", "156", "158"}},
+		{"DK", "", "+4520012345", []string{"112"}},
+		{"ES", "", "+442079460123", []string{"112", "061", "062", "080", "085", "088", "091", "092", "1006"}},
+		{"GB", "20", "+442079460123", []string{"999", "112"}},
+		{"IE", "20", "+353209123456", []string{"112", "999"}},
+		{"LI", "", "+4234001234", []string{"112", "117", "118", "143", "144", "145", "147"}},
+		{"NL", "89", "+31891234567", []string{"112"}},
+		{"PL", "", "+48901234567", []string{"112", "984", "985", "986", "987", "991", "992", "993", "994", "995", "996", "997", "998", "999"}},
+		{"US", "212", "+12125550123", []string{"911", "988"}},
 	} {
 		t.Run(tc.country, func(t *testing.T) {
 			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
@@ -76,9 +86,10 @@ func TestAServerAbroadRoutesItsCountrysEmergencyNumbers(t *testing.T) {
 				}
 				forms := plan.EmergencyForms()
 				for _, n := range tc.numbers {
-					want := []string{n, "0" + n, "+" + plan.CountryCode + n, "00" + plan.CountryCode + n}
+					ip := plan.InternationalPrefix
+					want := []string{n, "0" + n, "+" + plan.CountryCode + n, ip + plan.CountryCode + n}
 					if plan.NationalPrefix != "" {
-						want = append(want, "00"+plan.CountryCode+plan.NationalPrefix+n)
+						want = append(want, ip+plan.CountryCode+plan.NationalPrefix+n)
 					}
 					for _, f := range want {
 						if forms[f] != n {
@@ -92,6 +103,9 @@ func TestAServerAbroadRoutesItsCountrysEmergencyNumbers(t *testing.T) {
 					}
 				}
 				for _, f := range []string{"110", "0110", "+49110", "+49112"} {
+					if forms[f] != "" {
+						continue // Belgium has a 110 of its own
+					}
 					if strings.Contains(ext, "exten => "+f+",1,Goto("+astconf.FailsafeEmergencyContext) {
 						t.Errorf("Germany's %s is an emergency number here", f)
 					}

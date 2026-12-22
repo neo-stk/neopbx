@@ -1,0 +1,71 @@
+{
+  "format": 1,
+  "country": "BE",
+  "name": "Belgium",
+  "country_code": "32",
+  "international_prefix": "00",
+  "national_prefix": "0",
+  "national_number_min_digits": 8,
+  "national_number_max_digits": 9,
+  "mobile_prefixes": ["40", "41", "44", "45", "46", "47", "48", "49"],
+  "emergency": {
+    "numbers": ["112", "100", "101", "102", "103", "104", "106", "107", "108", "110", "1813", "1712"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "112": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: all emergency services",
+      "100": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: ambulance, fire brigade and civil protection",
+      "101": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: police",
+      "102": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: children's telephone service",
+      "103": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: children's telephone service",
+      "104": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: children's telephone service",
+      "106": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: Tele-Onthaal and Télé-Accueil",
+      "107": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: Tele-Onthaal and Télé-Accueil",
+      "108": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: Tele-Onthaal and Télé-Accueil",
+      "110": "Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services: missing and sexually abused children",
+      "1813": "BIPT, access to emergency services: remote assistance, suicide prevention",
+      "1712": "BIPT, access to emergency services: remote assistance, questions about violence and abuse"
+    }
+  },
+  "help_lines": [
+    {"number": "102", "emergency": true, "note": "Children's telephone service (Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "103", "emergency": true, "note": "Children's telephone service (Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "104", "emergency": true, "note": "Children's telephone service (Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "106", "emergency": true, "note": "Tele-Onthaal and Télé-Accueil (Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "107", "emergency": true, "note": "Tele-Onthaal and Télé-Accueil (Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "108", "emergency": true, "note": "Tele-Onthaal and Télé-Accueil (Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "110", "emergency": true, "note": "Missing and sexually abused children (Royal decree of 27 April 2007, art. 59; BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "1813", "emergency": true, "note": "Suicide prevention (BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "1712", "emergency": true, "note": "Questions about violence, abuse and child abuse (BIPT, access to emergency services, remote assistance); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "116006", "note": "Helpline for victims of crime (royal decree of 27 April 2007, art. 60: harmonised European services)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (royal decree of 27 April 2007, art. 60: harmonised European services)"},
+    {"number": "116111", "note": "Helpline for children (royal decree of 27 April 2007, art. 60: harmonised European services)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (royal decree of 27 April 2007, art. 60: harmonised European services)"},
+    {"number": "116123", "note": "Emotional support helpline (royal decree of 27 April 2007, art. 60: harmonised European services)"},
+    {"number": "116000", "note": "Missing and sexually abused children (BIPT, access to emergency services, remote assistance). Not on the emergency list: behind an outside-line 0 its international form 0032 116000 is also the Antwerp number 03 211 60 00"},
+    {"number": "070245245", "note": "Poison centre (BIPT, access to emergency services, remote assistance)"},
+    {"number": "080032123", "note": "Suicide prevention (BIPT, access to emergency services, remote assistance)"},
+    {"number": "026499555", "note": "Suicide prevention (BIPT, access to emergency services, remote assistance)"},
+    {"number": "080030030", "note": "Écoute Violences Conjugales (BIPT, access to emergency services, remote assistance)"},
+    {"number": "080098100", "note": "SOS Viol (BIPT, access to emergency services, remote assistance)"}
+  ],
+  "short_numbers": [
+    {"prefix": "105", "digits": 3, "note": "Belgian Red Cross (105)"}
+  ],
+  "anonymous_prefixes": [],
+  "refused_by_default": [
+    {"prefix": "+3290", "note": "Paid services (090x)"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+32800", "class": "freephone", "note": "Freephone (0800)"},
+    {"prefix": "+3270", "class": "shared_cost", "note": "Paid services up to 30 cents a minute (070)"},
+    {"prefix": "+3276", "class": "personal", "note": "Personal numbers (076)"},
+    {"prefix": "+3278", "class": "national", "note": "Numbers without a place at the standard rate (078)"}
+  ],
+  "sources": [
+    {"url": "https://etaamb.openjustice.be/fr/arrete-royal-du-27-avril-2007_n2007011252.html", "read_date": "2026-12-22"},
+    {"url": "https://www.bipt.be/sectors/telecommunications/security/access-to-emergency-services", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+  ]
+}
