@@ -784,7 +784,7 @@ test.describe('One person, a part the server refuses', () => {
 		const sent = nextRequest(page, 'PATCH', /^\/api\/extensions\/102\/forwarding$/);
 		await page.locator('#person-form').getByRole('button', { name: 'Save' }).click();
 		const profiles = bodyOf(await sent).profiles as { forward: Record<string, unknown> }[];
-		expect(profiles[0].forward.no_answer).toMatchObject({ internal: { kind: 'queue', id: '3' } });
+		expect(profiles[0]?.forward.no_answer).toMatchObject({ internal: { kind: 'queue', id: '3' } });
 	});
 
 	test('after a refused part a second save sends only what is still unsaved', async ({ page }) => {
