@@ -299,6 +299,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: d.error ?? '',
 				actionLabel: t('home.att_voicemail_archive_action')
 			};
+		case 'fax_archive_failed':
+			return {
+				title: t('home.att_fax_archive_title'),
+				detail: d.error ?? '',
+				actionLabel: t('home.att_fax_archive_action')
+			};
 		case 'voicemail_wrong_pins':
 			return {
 				title: t('home.att_voicemail_pins_title'),

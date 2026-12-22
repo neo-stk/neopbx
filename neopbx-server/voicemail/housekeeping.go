@@ -154,7 +154,7 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	for _, f := range files {
 		s.removeFile(f)
 	}
-	if err := s.removeCopies(ctx); err != nil && ctx.Err() == nil {
+	if err := archive.Remove(ctx, s.o.DB, s.archiveTargets()); err != nil && ctx.Err() == nil {
 		logging.Logf("voicemail", "WARN: removing copies of deleted messages from the archive: %v", err)
 	}
 	if res.Strays, err = s.removeStrays(ctx); err != nil {

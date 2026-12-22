@@ -194,6 +194,8 @@ func (t *sftpTarget) Delete(ctx context.Context, name string) error {
 	if !validName(t.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
+	// What a copy that was cut off left goes too
+	_ = t.client.Remove(path.Join(t.dir, "."+name+".partial"))
 	return t.client.Remove(path.Join(t.dir, name))
 }
 

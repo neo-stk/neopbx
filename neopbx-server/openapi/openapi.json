@@ -17662,7 +17662,7 @@
         "operationId": "deleteBackupTarget",
         "tags": ["backups"],
         "summary": "Remove a backup target",
-        "description": "The files on it stay. A target still in use is refused with 409: the schedule copies to it (`backup_target_in_use`), the chat archive writes to it (`backup_target_used_by_chat_archive`), the recordings archive writes to it (`backup_target_used_by_recordings_archive`), the voicemail archive writes to it (`backup_target_used_by_voicemail_archive`), recordings moved to the archive are kept only there (`backup_target_holds_recordings`), or a standby server reads backups from it (`backup_target_used_by_standby`). Needs `backup.restore`.",
+        "description": "The files on it stay. A target still in use is refused with 409: the schedule copies to it (`backup_target_in_use`), the chat archive writes to it (`backup_target_used_by_chat_archive`), the recordings archive writes to it (`backup_target_used_by_recordings_archive`), the voicemail archive writes to it (`backup_target_used_by_voicemail_archive`), the fax archive writes to it (`backup_target_used_by_fax_archive`), recordings moved to the archive are kept only there (`backup_target_holds_recordings`), or a standby server reads backups from it (`backup_target_used_by_standby`). Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -55440,7 +55440,7 @@
           "fax"
         ],
         "summary": "Change the fax settings",
-        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it.",
+        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target.",
         "x-permission": "server.config",
         "security": [
           {
@@ -55573,7 +55573,7 @@
                         "type": "string",
                         "maxLength": 253
                       },
-                      "description": "The domains a fax may be forwarded to with `domains`; an address's domain must be one of them. Taken in either form of an internationalised name (bücher.example or xn--bcher-kva.example) and compared in the ASCII form of IDNA, without a leading @ or a trailing dot; kept in lower case in the readable form. An entry that is no domain, or the same domain twice, is refused with 422 `fax_forward_domain_invalid`, naming it."
+                      "description": "The domains a fax may be forwarded to with `domains`; an address's domain must be one of them. Taken in either form of an internationalised name (bücher.example or xn--bcher-kva.example) and compared in the ASCII form of IDNA, without a leading @ or a trailing dot; kept in lower case in the readable form. An entry that is no domain, or the same domain twice, is refused with 422 `fax_forward_domain_invalid`, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target."
                     },
                   "forward_addresses": {
                       "type": "integer",
@@ -55586,7 +55586,21 @@
                       "minimum": 1,
                       "maximum": 1000,
                       "description": "How many faxes a person forwards in an hour, counted in the database; more answer 429 `fax_forward_limited`. 20 by default."
-                    }
+                    },
+                  "archive_target_id": {
+                    "type": "string",
+                    "description": "The backup target the PDFs of faxes received and sent are copied to, empty for none. Changing it needs `backup.view` from a system role besides."
+                  },
+                  "archive_after_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3650,
+                    "description": "How old a fax gets before it is copied; 0 copies it at the next hourly run."
+                  },
+                  "archive_keep": {
+                    "type": "boolean",
+                    "description": "The copies stay on the target when retention_days deletes the faxes, which then wait for their copy. Off, a copy goes with its fax."
+                  }
                 }
               }
             }
@@ -84263,7 +84277,8 @@
               "chat_archive_behind",
               "voicemail_archive_failed",
               "voicemail_wrong_pins",
-              "phone_identity_changed"
+              "phone_identity_changed",
+              "fax_archive_failed"
             ]
           },
           "severity": {
@@ -94193,7 +94208,11 @@
           "forward",
           "forward_domains",
           "forward_addresses",
-          "forwards_per_hour"
+          "forwards_per_hour",
+          "archive_target_id",
+          "archive_after_days",
+          "archive_keep",
+          "archive"
         ],
         "additionalProperties": false,
         "properties": {
@@ -94324,7 +94343,53 @@
               "minimum": 1,
               "maximum": 1000,
               "description": "How many faxes a person forwards in an hour, counted in the database; more answer 429 `fax_forward_limited`. 20 by default."
+            },
+          "archive_target_id": {
+            "type": "string",
+            "description": "The backup target the PDFs of faxes received and sent are copied to, empty for none."
+          },
+          "archive_after_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "How old a fax gets before it is copied; 0 copies it at the next hourly run."
+          },
+          "archive_keep": {
+            "type": "boolean",
+            "description": "The copies stay on the target when retention_days deletes the faxes. Off, a copy goes with its fax."
+          },
+          "archive": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "last_run_at",
+              "failed",
+              "last_error",
+              "waiting"
+            ],
+            "description": "How the last run of the archive went.",
+            "properties": {
+              "last_run_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "failed": {
+                "type": "boolean"
+              },
+              "last_error": {
+                "type": "string",
+                "description": "Why the last run did not copy everything. Only `backup.view` from a system role reads the error itself."
+              },
+              "waiting": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The faxes that are due and have no copy yet. They stay on the server, and every hourly run tries them again."
+              }
             }
+          }
         },
         "description": "The fax settings of the server."
       },

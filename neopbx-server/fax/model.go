@@ -238,6 +238,7 @@ var (
 	ErrNotRetryable    = problem(http.StatusConflict, "fax_not_retryable")
 	ErrNotCancellable  = problem(http.StatusConflict, "fax_not_cancellable")
 	ErrSettingsInvalid = problem(http.StatusUnprocessableEntity, "fax_settings_invalid")
+	ErrArchiveTarget   = problem(http.StatusUnprocessableEntity, "fax_archive_target_invalid")
 	ErrNoDocument      = problem(http.StatusNotFound, "fax_no_document")
 	ErrBoxInUse        = problem(http.StatusConflict, "fax_box_in_use")
 	// ErrBoxAutomatic refuses deleting a box the server made for a person

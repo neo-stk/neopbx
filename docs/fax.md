@@ -918,6 +918,35 @@ and an admin can leave them out to keep backups small.
 Faxes older than the retention days (default 365, 0 keeps them) are deleted with their files by the
 job `fax` once an hour.
 
+### Archive
+
+`archive_target_id` names a backup target (a folder, an SFTP server or S3 storage, with the login
+the backup part keeps); empty for none. Changing it needs `backup.view` from a system role besides
+`server.config`. Once an hour the job `fax archive` copies the PDF of each fax received or sent that
+ended `archive_after_days` ago (0 at the next run) into `fax/<server id>/` on the target, as
+`fax-<time>-<in or out>-box<id>-<random>.pdf`. The name holds no number and nothing a sender or a
+file says. The fax stays on the server. A fax that failed, was cancelled or waits in the queue gets
+no copy. The copies are plain PDF files: the target's own access rules are their only protection.
+In multi-company mode there is one archive for the server, as with backups: the faxes of every
+company go to the same target, and only system roles choose it or read its state.
+
+- A fax that cannot be copied stays, the others are copied, and the next run tries it again.
+  `archive` in the settings' answer says when the last run was, whether it failed, why (the error
+  itself only for `backup.view` from a system role) and how many faxes wait. The settings page
+  shows the error, and Admin home lists **Faxes are not being archived**.
+- A fax somebody deletes takes its copy with it, also when the target does not answer at that
+  moment: the table `fax_archive_removals` keeps what is still to remove. So do the faxes of a
+  deleted box or account.
+- A fax `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the copies
+  stay on the target, and a fax waits past its time until it has its copy.
+- The archive's target cannot be deleted (409 `backup_target_used_by_fax_archive`). A target the
+  archive no longer writes to can, and then the copies on it stay there: NeoPBX cannot remove them
+  any more.
+
+A run writes `fax.archived` with the count for each box. The job is separate from the queue, so a
+slow target holds up no fax. Voicemail uses the same mechanism (`backup/copies`,
+[voicemail.md](voicemail.md#archive)).
+
 ## Mail
 
 A received fax goes to the box's `mail_to` addresses and, with `mail_members`, to the people who read
@@ -1120,6 +1149,7 @@ folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address w
 | `max_faxes_per_10_minutes` | 30 | How many faxes a person sends from the console or the API in 10 minutes |
 | `detect_new_numbers` | `all`; `off` after the update of an install from before | Which newly entered numbers listen: `all`, `direct` (those that lead straight to a person) or `off` |
 | `retention_days` | 365 | How long faxes are kept |
+| `archive_target_id`, `archive_after_days`, `archive_keep` | none, 0, off | The backup target faxes are copied to, from which age, and whether the copies outlive `retention_days` ([Archive](#archive)) |
 | `forward` | `any` | Where a fax may be forwarded by mail: `any` address, only `domains` of `forward_domains`, or `off` |
 | `forward_domains` | empty | The domains of `forward: domains`, at most 50; needed for `domains`. Each is a domain name of at least two labels, taken without a leading @ or a trailing dot and in either form of an internationalised name (`bücher.example` or `xn--bcher-kva.example`), kept in lower case in the readable form. A domain and an address's domain are compared in the ASCII form of IDNA, so either form matches the other, and a forwarded fax is mailed to its address with the domain in that ASCII form, the form that was checked. `*`, an address or the same domain twice is refused with `fax_forward_domain_invalid` (422), whose sentence names the entry |
 | `forward_addresses`, `forwards_per_hour` | 5, 20 | Addresses per forward (1 to 20) and forwards per person and hour (1 to 1000) |
@@ -1146,13 +1176,13 @@ folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address w
 | `GET/PATCH /api/fax/mail-to-fax`, `POST /api/fax/mail-to-fax/check` | Mail to fax: the mailbox and a check of it |
 | `GET /api/fax/mail-to-fax/me`, `POST /api/fax/mail-to-fax/me/secret` | The signed-in person's address for faxes by mail, and a new secret |
 
-The CLI has the same as `neopbx fax ...` (detection on lines as `detection-lines`, `detection-line-set` and `detection-line-remove`; `fax send` and `fax detection-set` without `--box`, the settings as `fax settings-set --detect-new-numbers` and `--forward`, `--forward-domains`, `--forward-addresses`, `--forwards-per-hour`) and a person's numbers as `neopbx users fax`, `fax-on` and `fax-off`; the MCP server (`neopbx mcp`) offers these commands as tools, except `fax send`, since no tool reads local files ([neopbx fax](https://docs.neopbx.org/command-line/reference/fax)). The audit
+The CLI has the same as `neopbx fax ...` (detection on lines as `detection-lines`, `detection-line-set` and `detection-line-remove`; `fax send` and `fax detection-set` without `--box`, the settings as `fax settings-set --detect-new-numbers` and `--forward`, `--forward-domains`, `--forward-addresses`, `--forwards-per-hour`, `--archive-target-id`, `--archive-after-days`, `--archive-keep`) and a person's numbers as `neopbx users fax`, `fax-on` and `fax-off`; the MCP server (`neopbx mcp`) offers these commands as tools, except `fax send`, since no tool reads local files ([neopbx fax](https://docs.neopbx.org/command-line/reference/fax)). The audit
 log names `fax_box.created`, `fax_box.updated`, `fax_box.deleted`, `fax.queued`, `fax.sent_internal`,
 `fax.retried`, `fax.cancelled`, `fax.deleted`, `fax.forwarded`, `fax_detection.set`, `fax_detection.removed` (with
 the target type `did` or `trunk`) and
 `fax_settings.updated`, `fax_settings.mail_updated`, `fax.mail_secret_renewed` and `call.taken_as_fax` for people,
 `fax.queued` and `fax.mail_refused` for faxes by mail with the person as actor, and `fax.received`,
-`fax.receive_failed`, `fax.sent`, `fax.retry_scheduled` and `fax.send_failed` for the server, which
+`fax.receive_failed`, `fax.sent`, `fax.retry_scheduled`, `fax.send_failed` and `fax.archived` for the server, which
 also writes `fax_detection.set` for a number that listens from its start (`new_number: true`) or
 whose picked box follows whom it leads to (`follows: true`), and `fax_box.deleted` for the box of a
 deleted account. `fax_detection.set` and `fax_detection.removed` from a person's page
@@ -1180,8 +1210,10 @@ carry `person: true`, from the switch without a box `picked: true`; `fax.queued`
 | `recording` | A recorded call taken as a fax keeps the conversation up to the take and nothing of the fax after it, a sent fax is never recorded, and recording cannot start on either |
 | `asterisk/astconf` | The helpers and T.38 on adapters in the generated configuration |
 | `console` | The routes, permissions and audit entries; detection on a line in two departments and in two companies; a new person faxing without setup, the switch without a box, a person's numbers in two departments, deleting with a token, the CLI commands without a box; page pictures, the preview with each refusal, marking unread and forwarding in two departments, with tokens and the limits (`fax_reader_routes_test.go`); the forwarding setting, its refusals and who may change it, and each account drawing one page at a time (`fax_forward_routes_test.go`) |
+| `fax/archive_test.go`, `console/fax_archive_routes_test.go` | The archive: names on the target, deleted faxes and boxes, a target that fails, the retention with and without the copies kept, who may pick the target and read its error |
 | `console/contract` | The answers of every role and the cases of `cases_fax_test.go` |
 | `calls/faxcalls/fax_test.go` | Real Asterisk against the carrier simulator's fax peer: a fax in and out over T.38 and as audio, page by page compared with what was sent, a fax detected on a voice number, and a fax and a voice call to a line by digits only |
+| `calls/faxcalls/adapter_test.go` | Real Asterisk with an analogue adapter in T.38 gateway mode and a fax machine that speaks audio only behind it (`carriersim.StartAdapter`): a page from the machine into a fax box and to a fax machine outside, and one from outside to the machine, each over T.38 and compared pixel by pixel; and the machine behind an adapter without T.38, whose page arrives as audio |
 | `calls/faxcalls/progress_test.go`, `service_test.go` | Real Asterisk, its manager interface with the server's own user, and the fax peer: three pages out and in over T.38 and as audio report dialling, connected, pages 1, 2 and 3 in order at a speed a modem runs and the end; cancel mid-page ends the call, the far end keeps the first page and the result says cancelled with it; through the fax service, a busy fax machine gives the retry state with its reason, time and try, then the fax goes out, and a fax cancelled mid-page keeps its page and is not tried again |
 | `calls/faxcalls/faxlisten_test.go`, `faxlisten_dest_test.go`, `faxlisten_more_test.go` | Real Asterisk, the fax peer and phones of the farm: a number that listens rings as fast as one that does not (within a second; it was five seconds late before), a fax stops a ringing phone and a ring group as answered elsewhere and lands page by page, an answered voice call stays a call with audio and keys both ways and a ringback tone and a steady 1100 Hz tone in it, a person takes a call as a fax and someone not on the call cannot |
 | `web-ui/tests/unit/fax`, `web-ui/e2e/fax` | The page logic; the pages in a browser against a seeded server: the switches on a number, in the number list, on a line and on a person, the box form, the settings and the menu entry by role (`listen.spec.ts`, `fax.spec.ts`) |
@@ -1199,8 +1231,6 @@ by pixel, apart from the header line the sender prints.
   older machines do) is not detected and reaches the voice destination, where the person who
   answers can take it as a fax.
 - Sending supports one recipient per fax; a list of recipients is one fax each.
-- T.38 gateway mode for analogue adapters (the adapter converts audio to T.38) works through the
-  endpoint options, but the call tests only cover fax peers that speak T.38 or audio themselves.
 
 ## A slow fax for screenshots and browser tests
 

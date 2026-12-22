@@ -93,6 +93,8 @@ func (f *folder) Delete(ctx context.Context, name string) error {
 	if !validName(f.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
+	// What a copy that was cut off left goes too
+	_ = os.Remove(filepath.Join(f.dir, "."+name+".partial"))
 	return os.Remove(filepath.Join(f.dir, name))
 }
 
