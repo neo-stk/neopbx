@@ -46,8 +46,9 @@ func outsideKey(u Extension) string {
 
 // legOutside is an outside leg that counts for itself in the call limits,
 // next to the call's own outside number (CallRecord.OutsideFor): one a
-// party added to the call or brought in with a merge (#2669). A call of
-// three may hold two outside numbers, each of another extension.
+// party added to the call, brought in with a merge (#2669) or transferred
+// the call to without asking first (#2709). A call may hold two outside
+// numbers, each of another extension.
 type legOutside struct {
 	// For is who it counts for (outsideKey), Number the outside number in
 	// E.164, "" for a help line.
@@ -64,9 +65,10 @@ type legOutside struct {
 
 // admitLeg is AdmitOutside for an outside leg beside the parties of the
 // call: it counts for u by itself (legOutside), and the call's own outside
-// number stays what it is.
-func (c *Call) admitLeg(u Extension, e164 string) (*legOutside, string) {
-	if why := c.outsideRefusalWith(u, e164, nil, true); why != "" {
+// number stays what it is. With self the call's own outside legs count
+// against u's calls at once too.
+func (c *Call) admitLeg(u Extension, e164 string, self bool) (*legOutside, string) {
+	if why := c.outsideRefusalWith(u, e164, nil, self); why != "" {
 		return nil, why
 	}
 	key := outsideKey(u)

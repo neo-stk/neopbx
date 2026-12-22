@@ -168,6 +168,14 @@ func (d *templateDriver) Render(spec FileSpec, in RenderInput) (Rendered, error)
 			coded[text] = w
 		}
 	}
+	if spec.Kind == FileConfig {
+		for _, l := range in.Profile.LeftOut {
+			warnCode(warn, l.Code, l.Value)
+		}
+		if in.Profile.KeyTransfer != "" && in.Model.KeyCapacity() > 0 && !writesKeyTransfer(in.Model) {
+			warn("set on the phone what a key does during a call: NeoPBX writes no such setting for the %s", in.Model.Name)
+		}
+	}
 	data, err := d.view(d.vendor, spec, in, warn)
 	if err != nil {
 		return Rendered{}, err

@@ -15,14 +15,15 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
 // Two companies have a line each at one provider address, d1's found by the
 // address and d2's registered (#2666). While the provider sends the
 // registered contact's line parameter back, a call is on the line of its
 // number. Without it Asterisk picks one of the two lines by the address,
-// whichever number was called: that line's own number rings its company,
-// and the other company's number is refused and rings nobody, though both
+// whichever number was called: each number still rings its own company, on
+// its own line (#2708), and a number nobody has rings neither, though both
 // lines have a default destination.
 func TestACallWithoutItsLineNeverReachesAnotherCompany(t *testing.T) {
 	t.Parallel()
@@ -63,36 +64,31 @@ func TestACallWithoutItsLineNeverReachesAnotherCompany(t *testing.T) {
 	}
 
 	// Without it, both companies' numbers come over the line Asterisk picks
-	var line string
-	refused := 0
 	for i, c := range []struct{ number, device, trunk string }{
 		{carriersim.AddressDID(1), "a1", calls.TrunkAddress},
 		{carriersim.RegistrationDID(1), "b1", calls.TrunkRegistration},
+		{number: "+493023125777"},
 	} {
-		_, err := p.Carrier.Call(ctx, carriersim.CallRequest{Trunk: carriersim.Address, To: c.number, From: "+493023125999",
-			Tone: 1200, RingTime: 5 * time.Second})
+		key, err := p.Carrier.Call(ctx, carriersim.CallRequest{Trunk: carriersim.Address, To: c.number, From: "+493023125999",
+			Tone: phonefarm.Tones[3], RingTime: 10 * time.Second})
 		must(t, err)
-		rec, err := p.WaitEnded(ctx, []string{"c2", "c3"}[i])
+		id := []string{"c2", "c3", "c4"}[i]
+		if c.device != "" {
+			in, err := p.Phone(c.device).WaitCall(ctx)
+			must(t, err)
+			must(t, in.Answer(ctx))
+			must(t, in.HearsOnly(ctx, phonefarm.Tones[3]))
+			must(t, p.Carrier.Hangup(ctx, key))
+		}
+		rec, err := p.WaitEnded(ctx, id)
 		must(t, err)
-		if line == "" {
-			line = rec.TrunkID
-		}
-		if rec.TrunkID != line {
-			t.Errorf("the calls came over %s and %s", line, rec.TrunkID)
-		}
-		if rec.TrunkID == c.trunk {
-			if len(rec.Legs) < 2 || rec.To.ExtensionID != map[string]string{"a1": "alice", "b1": "bob"}[c.device] {
-				t.Errorf("the line's own number %s did not ring its company: %+v", c.number, rec)
+		if c.device == "" {
+			if rec.Outcome != engine.OutcomeUnknownNumber || rec.Cause != asterisk.CauseUnallocated || len(rec.Legs) != 1 {
+				t.Errorf("a number nobody has was not refused: %+v", rec)
 			}
-			continue
+		} else if rec.Outcome != engine.OutcomeAnswered || rec.TrunkID != c.trunk {
+			t.Errorf("%s: outcome %s on line %s, want %s", c.number, rec.Outcome, rec.TrunkID, c.trunk)
 		}
-		refused++
-		if rec.Outcome != engine.OutcomeUnknownNumber || rec.Cause != asterisk.CauseUnallocated || len(rec.Legs) != 1 {
-			t.Errorf("the other company's number %s was not refused: %+v", c.number, rec)
-		}
-	}
-	if refused != 1 {
-		t.Errorf("%d of the two calls were refused, want 1", refused)
 	}
 	p.AssertIdle(ctx)
 }

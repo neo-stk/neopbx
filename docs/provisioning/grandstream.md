@@ -67,6 +67,18 @@ NeoPBX provisions these phones: [provisioning.md](../provisioning.md).
 | WP810 | WP8xx | 1.0.11.86 | 2 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
 | WP822 | WP8xx | 1.0.11.86 | 2 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
 | WP825 | WP8xx | 1.0.11.86 | 2 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| GHP630 | GHP63x | 1.0.1.52 | 2 | 6 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP630W | GHP63x | 1.0.1.52 | 2 | 6 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP631 | GHP63x | 1.0.1.52 | 2 | 6 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GHP631W | GHP63x | 1.0.1.52 | 2 | 6 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| WP820 | WP820 | 1.0.7.90 | 2 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| WP856 | WP856 | 1.0.3.16 | 6 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GXV3450 | GXV34x0 | 1.0.5.47 | 16 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| GXV3470 | GXV34x0 | 1.0.5.47 | 16 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| GXV3480 | GXV34x0 | 1.0.5.47 | 16 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| GXV3350 | GXV33xx | 1.0.3.57 (GXV33xx) | 16 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GXV3370 | GXV33xx | 1.0.3.57 (GXV33xx) | 16 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| GXV3380 | GXV33xx | 1.0.3.57 (GXV33xx) | 16 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | DP750 | DP75x | 1.0.21.33 | 10 | 0 | 5 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | DP752 | DP75x | 1.0.21.33 | 10 | 0 | 5 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | DP755 | DP755 | 1.0.3.27 (DP755) | 20 | 0 | 10 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |

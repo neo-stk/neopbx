@@ -76,6 +76,10 @@ linekey.{{.Position}}.value = {{v .Value}}
 linekey.{{.Position}}.label = {{v .Label}}
 {{- end}}
 {{- end}}
+{{- if .KeyTransfer}}
+## A BLF or speed dial key pressed during a call ("Call Transfer"): 1 attended, 2 blind.
+transfer.dsskey_deal_type = {{.KeyTransfer}}
+{{- end}}
 {{- if .ModuleKeys}}
 
 ## Expansion module keys ("Expansion Module Keys"): expansion_module.<module>.key.<key>.

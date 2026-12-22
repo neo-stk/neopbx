@@ -2,6 +2,7 @@
   "id": "grandstream",
   "name": "Grandstream",
   "sources": [
+    {"title": "Grandstream Firmware page (upgrade server firmware.grandstream.com)", "version": "read 2026-12-22", "url": "https://www.grandstream.com/support/firmware"},
     {
       "title": "SIP Device Provisioning Guide",
       "version": "2026-03-12",
@@ -166,10 +167,18 @@
       "title": "Configuration Template archive, GHP6xx, WP8x6 and WP810/WP822/WP825 XML aliases",
       "version": "1.0.1.101, 1.0.3.44, 1.0.11.86, archive 2026-12-02",
       "url": "https://www.grandstream.com/hubfs/Support%20Tools/config-template-12022026.zip"
-    }
+    },
+    {"title": "Configuration Template archive, GHP63x, WP820, WP856, GXV34x0 and GXV33xx XML aliases", "version": "1.0.1.52, 1.0.7.90, 1.0.3.16, 1.0.5.47, 1.0.3.57, archive 2026-12-02", "url": "https://www.grandstream.com/hubfs/Support%20Tools/config-template-12022026.zip"},
+    {"title": "GHP630(W)/GHP631(W) Datasheet (2 SIP accounts, 6 soft keys, codecs)", "version": "read 2026-12-22", "url": "https://www.grandstream.com/hubfs/Product_Documentation/GHP630_GHP631/Datasheet_GHP630_GHP631_English.pdf"},
+    {"title": "WP820 Administration Guide (2 SIP accounts, codecs, TLS versions)", "version": "online edition, read 2026-12-22", "url": "https://documentation.grandstream.com/knowledge-base/wp820-administration-guide/"},
+    {"title": "WP856 Administration Guide (6 SIP accounts, codecs, TLS versions)", "version": "online edition, read 2026-12-22", "url": "https://documentation.grandstream.com/knowledge-base/wp856-administration-guide/"},
+    {"title": "GXV34x0 Administration Guide (GXV3450, GXV3470, GXV3480: 16 SIP accounts, codecs, TLS versions)", "version": "online edition, read 2026-12-22", "url": "https://documentation.grandstream.com/knowledge-base/gxv34x0-admin-guide/"},
+    {"title": "GXV3370 Administration Guide (16 SIP accounts, codecs)", "version": "read 2026-12-22", "url": "https://www.grandstream.com/hubfs/Product_Documentation/gxv3370_administration_guide.pdf"},
+    {"title": "GXV33XX Security Manual (GXV3370, GXV3380 and GXV3350: up to 16 SIP accounts)", "version": "read 2026-12-22", "url": "https://www.grandstream.com/hubfs/Product_Documentation/GXV33XX_Security_Manual.pdf"}
   ],
   "client_ca": [],
   "unconfirmed": ["user_agent_form", "first_contact_switch", "notify_auth", "device_ca_missing", "redirect_partner"],
+  "firmware_hosts": ["firmware.grandstream.com"],
   "check_sync": {
     "resync": "check-sync;reboot=false",
     "reboot": "check-sync;reboot=true"
@@ -229,6 +238,40 @@
       "America/Los_Angeles": "PST8PDT",
       "UTC": "TZN+0",
       "Etc/UTC": "TZN+0"
+    },
+    "language_wp820": {
+      "de": "de_DE",
+      "en": "en_US",
+      "es": "es_ES",
+      "fr": "fr_FR",
+      "it": "it_IT",
+      "nl": "nl_NL",
+      "pl": "pl_PL",
+      "pt": "pt_PT",
+      "tr": "tr_TR"
+    },
+    "timezone_wp820": {
+      "Europe/Berlin": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/Paris": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/Vienna": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/Warsaw": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/Rome": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/Madrid": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/Prague": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/Amsterdam": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/Brussels": "CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00",
+      "Europe/London": "GMT+0BST-1,M3.5.0/01:00:00,M10.5.0/02:00:00",
+      "America/New_York": "EST5EDT",
+      "America/Chicago": "CST6CDT",
+      "America/Denver": "MST7MDT",
+      "America/Los_Angeles": "PST8PDT"
+    },
+    "codec_android": {
+      "g722": "G_722",
+      "pcma": "PCMA",
+      "pcmu": "PCMU",
+      "opus": "OPUS",
+      "g729": "G_729AOrB"
     },
     "codec": {
       "g722": "G.722",
@@ -1342,6 +1385,222 @@
         "firmware_file": ""
       },
       "firmware": "wp8xx"
+    },
+    {
+      "id": "grandstream-ghp630",
+      "name": "GHP630",
+      "family": "GHP63x",
+      "user_agent_model": "GHP630",
+      "lines": 2,
+      "line_keys": 6,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "ghp63x"
+    },
+    {
+      "id": "grandstream-ghp630w",
+      "name": "GHP630W",
+      "family": "GHP63x",
+      "user_agent_model": "GHP630W",
+      "lines": 2,
+      "line_keys": 6,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "ghp63x"
+    },
+    {
+      "id": "grandstream-ghp631",
+      "name": "GHP631",
+      "family": "GHP63x",
+      "user_agent_model": "GHP631",
+      "lines": 2,
+      "line_keys": 6,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "ghp63x"
+    },
+    {
+      "id": "grandstream-ghp631w",
+      "name": "GHP631W",
+      "family": "GHP63x",
+      "user_agent_model": "GHP631W",
+      "lines": 2,
+      "line_keys": 6,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "ghp63x"
+    },
+    {
+      "id": "grandstream-wp820",
+      "name": "WP820",
+      "family": "WP820",
+      "user_agent_model": "WP820",
+      "lines": 2,
+      "line_keys": 0,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2", "1.3"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "wp820"
+    },
+    {
+      "id": "grandstream-wp856",
+      "name": "WP856",
+      "family": "WP856",
+      "user_agent_model": "WP856",
+      "lines": 6,
+      "line_keys": 0,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "wp856"
+    },
+    {
+      "id": "grandstream-gxv3450",
+      "name": "GXV3450",
+      "family": "GXV34x0",
+      "user_agent_model": "GXV3450",
+      "lines": 16,
+      "line_keys": 0,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2", "1.3"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "gxv34x0"
+    },
+    {
+      "id": "grandstream-gxv3470",
+      "name": "GXV3470",
+      "family": "GXV34x0",
+      "user_agent_model": "GXV3470",
+      "lines": 16,
+      "line_keys": 0,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2", "1.3"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "gxv34x0"
+    },
+    {
+      "id": "grandstream-gxv3480",
+      "name": "GXV3480",
+      "family": "GXV34x0",
+      "user_agent_model": "GXV3480",
+      "lines": 16,
+      "line_keys": 0,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2", "1.3"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "gxv34x0"
+    },
+    {
+      "id": "grandstream-gxv3350",
+      "name": "GXV3350",
+      "family": "GXV33xx",
+      "user_agent_model": "GXV3350",
+      "lines": 16,
+      "line_keys": 0,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "gxv33xx"
+    },
+    {
+      "id": "grandstream-gxv3370",
+      "name": "GXV3370",
+      "family": "GXV33xx",
+      "user_agent_model": "GXV3370",
+      "lines": 16,
+      "line_keys": 0,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "gxv33xx"
+    },
+    {
+      "id": "grandstream-gxv3380",
+      "name": "GXV3380",
+      "family": "GXV33xx",
+      "user_agent_model": "GXV3380",
+      "lines": 16,
+      "line_keys": 0,
+      "expansion": null,
+      "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+      "tls_versions": ["1.2"],
+      "srtp": true,
+      "vars": {
+        "fixed_keys": "0",
+        "virtual_keys": "0",
+        "firmware_file": ""
+      },
+      "firmware": "gxv33xx"
     },
     {
       "id": "grandstream-dp750",

@@ -132,6 +132,12 @@ var yealinkSettingSets = map[string]yealinkSettingSet{
 	// T48G, T46G, T42G, T41P, T29G: last firmware 83, no Opus
 	"83": {LangPrefix: "static.", NoLanguages: []string{"Arabic", "Czech"},
 		Codecs: []string{"g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}},
+	// T58A, T58W and CP965 (Android): Administrator's Guide V86.11
+	"86-android": {Codecs: yealinkCodec, Guide: "Administrator's Guide for VP59, SIP-T58 and CP96X V86.11"},
+	// T56A and T58V (Android), last firmware 83: one iLBC setting, menus
+	// without Arabic and Czech
+	"83-android": {NoLanguages: []string{"Arabic", "Czech"}, Guide: "Administrator's Guide for SIP-T58V, T58A, T56A and CP960 V83.25",
+		Codecs: []string{"opus", "g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "ilbc"}},
 	// W70B DECT base (and its W73P, W76P, W79P bundles): Administrator's
 	// Guide for DECT IP Phones V85.30; one iLBC setting, no G.723, web
 	// languages without Arabic, Czech and Chinese
@@ -195,6 +201,7 @@ type yealinkData struct {
 	Paging                                     []yealinkPaging
 	PhonebookRefresh                           int
 	NTP1, NTP2                                 string
+	KeyTransfer                                int
 	FirmwareURL, PhoneURL, CommonFile, MACFile string
 }
 
@@ -366,6 +373,10 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 		if d.PhonebookRefresh == 0 {
 			d.PhonebookRefresh = 21600
 		}
+	}
+	if writesKeyTransfer(m) {
+		// transfer.dsskey_deal_type: 1 Attended Transfer, 2 Blind Transfer
+		d.KeyTransfer = map[string]int{KeyTransferAttended: 1, KeyTransferBlind: 2}[p.KeyTransfer]
 	}
 	if p.Firmware != nil {
 		d.FirmwareURL = p.Firmware.URL

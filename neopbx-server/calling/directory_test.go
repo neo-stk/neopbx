@@ -760,7 +760,8 @@ func TestTheCallLogFindsCallsByTheirTags(t *testing.T) {
 
 // TestTheEngineKnowsTheUsersALineSignsInWith (#1344): the user names of a
 // registration go to the engine's trunk, so To naming one of them on a
-// call to the registered contact is no called number.
+// call to the registered contact is no called number. So do the addresses
+// its provider's calls come from (#2708).
 func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
@@ -769,13 +770,17 @@ func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
 			var err error
 			id, err = f.s.CreateTrunk(f.ctx, tx, Trunk{
 				Name: "Registered", TemplateID: GenericTemplate, Transport: "udp", Enabled: true, Inbound: true,
-				Settings: GenericSettings{Mode: "register", Host: "192.0.2.10", Port: 5060, Username: "150", AuthUsername: "fernhill-auth"},
+				Settings: GenericSettings{Mode: "register", Host: "192.0.2.10", Port: 5060, Username: "150", AuthUsername: "fernhill-auth",
+					OutboundProxy: "proxy.example.net", Match: []string{"192.0.2.64/28"}},
 			}, "test-only-password")
 			return err
 		})
 		r, err := f.s.Directory().Routing(context.Background())
 		if err != nil {
 			t.Fatal(err)
+		}
+		if got := r.Trunks[idText(id)].Servers; !slices.Equal(got, []string{"192.0.2.10", "proxy.example.net", "192.0.2.64/28"}) {
+			t.Errorf("the provider's servers %v", got)
 		}
 		got := r.Trunks[idText(id)].AccountUsers
 		if !slices.Contains(got, "150") || !slices.Contains(got, "fernhill-auth") {

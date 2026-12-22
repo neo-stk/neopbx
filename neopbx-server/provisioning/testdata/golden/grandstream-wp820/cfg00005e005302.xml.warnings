@@ -1,0 +1,5 @@
+Grandstream WP820 firmware needs a server folder with the documented image name
+Grandstream call-progress tones need individual tone definitions
+the Grandstream WP820 has no Ethernet VLAN; set its Wi-Fi network on the phone
+the Grandstream WP820 keeps its own NTP update interval
+the Grandstream WP820 takes one time server

@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -49,15 +51,53 @@ type PnP struct {
 	// URL is the URL to hand out, "" while there is none (the base URL is
 	// not set): then the SUBSCRIBE gets no NOTIFY.
 	URL func(ctx context.Context) string
-	Now func() time.Time
+	// Inside says whether an address is in the server's networks: only
+	// those are listed and answered. nil takes every address.
+	Inside func(ctx context.Context, ip netip.Addr) bool
+	Now    func() time.Time
 
 	mu    sync.Mutex
 	seen  map[string]PnPPhone
-	limit int
+	state string
+	// asked counts the packets of the minute from askedAt on per sender
+	asked      map[string]int
+	askedAt    time.Time
+	askedTotal int
 }
 
-// pnpMax is how many phones the list keeps; the oldest goes first.
-const pnpMax = 1000
+// What the list keeps: anyone on the network can send an announcement and
+// make up its MAC address, so it holds pnpMax phones, pnpPerAddress of one
+// sender, and forgets a phone after pnpKeep. When it is full, the sender
+// with the most entries loses its oldest, so a flood pushes out itself and
+// not the phones of others.
+const (
+	pnpMax        = 500
+	pnpPerAddress = 16
+	pnpKeep       = 24 * time.Hour
+	// pnpText is how much of a vendor, model or version is kept
+	pnpText = 64
+	// pnpPerMinute announcements are read in a minute, enough for an office
+	// that gets its power back, and pnpPerMinuteAddress of one sender. More
+	// are dropped without an answer: a sender's address can be made up, so
+	// an answer may reach somebody who did not ask
+	pnpPerMinute        = 1200
+	pnpPerMinuteAddress = 20
+)
+
+// allow counts a packet and reports whether it is within the limits.
+func (p *PnP) allow(address string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if now := p.now(); p.asked == nil || now.Sub(p.askedAt) >= time.Minute {
+		p.asked, p.askedAt, p.askedTotal = map[string]int{}, now, 0
+	}
+	if p.askedTotal >= pnpPerMinute || p.asked[address] >= pnpPerMinuteAddress {
+		return false
+	}
+	p.askedTotal++
+	p.asked[address]++
+	return true
+}
 
 func (p *PnP) now() time.Time {
 	if p.Now != nil {
@@ -66,10 +106,46 @@ func (p *PnP) now() time.Time {
 	return time.Now()
 }
 
+// What the listener does (State).
+const (
+	PnPOff       = "off"
+	PnPStarting  = "starting"
+	PnPListening = "listening"
+	// PnPBlocked: another program holds UDP port 5060, as Asterisk does on
+	// the host's network (#226), or the group cannot be joined
+	PnPBlocked = "blocked"
+)
+
+// SetState is told by who runs the listener. Turning it off empties the
+// list, which is also how an admin gets rid of made-up phones.
+func (p *PnP) SetState(state string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.state = state
+	if state == PnPOff {
+		p.seen = nil
+	}
+}
+
+// State is what the listener does, for the setting on: a setting that just
+// came on is starting until the listener follows it.
+func (p *PnP) State(on bool) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	switch {
+	case !on:
+		return PnPOff
+	case p.state == "" || p.state == PnPOff:
+		return PnPStarting
+	}
+	return p.state
+}
+
 // Seen lists the phones that asked, newest first.
 func (p *PnP) Seen() []PnPPhone {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.expire()
 	out := make([]PnPPhone, 0, len(p.seen))
 	for _, ph := range p.seen {
 		out = append(out, ph)
@@ -89,16 +165,92 @@ func (p *PnP) remember(ph PnPPhone) {
 	if p.seen == nil {
 		p.seen = map[string]PnPPhone{}
 	}
+	p.expire()
+	ph.Vendor, ph.Model, ph.Firmware = pnpClean(ph.Vendor), pnpClean(ph.Model), pnpClean(ph.Firmware)
 	p.seen[ph.MAC] = ph
-	if len(p.seen) > pnpMax {
-		oldest := ""
-		for mac, x := range p.seen {
-			if oldest == "" || x.At.Before(p.seen[oldest].At) {
-				oldest = mac
+	from := map[string]int{}
+	for _, x := range p.seen {
+		from[x.Address]++
+	}
+	loses := ""
+	if from[ph.Address] > pnpPerAddress {
+		loses = ph.Address
+	} else if len(p.seen) > pnpMax {
+		loses = ph.Address
+		for address, n := range from {
+			if n > from[loses] || n == from[loses] && loses != ph.Address && address < loses {
+				loses = address
 			}
 		}
-		delete(p.seen, oldest)
 	}
+	if loses == "" {
+		return
+	}
+	oldest := ""
+	for mac, x := range p.seen {
+		if x.Address == loses && (oldest == "" || x.At.Before(p.seen[oldest].At)) {
+			oldest = mac
+		}
+	}
+	delete(p.seen, oldest)
+}
+
+// expire forgets the phones that last asked longer than pnpKeep ago.
+func (p *PnP) expire() {
+	before := p.now().Add(-pnpKeep)
+	for mac, x := range p.seen {
+		if x.At.Before(before) {
+			delete(p.seen, mac)
+		}
+	}
+}
+
+// pnpClean makes what a phone says about itself safe to show: printable
+// characters, at most pnpText of them.
+func pnpClean(s string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range strings.ToValidUTF8(s, "") {
+		if !unicode.IsPrint(r) {
+			continue
+		}
+		if n++; n > pnpText {
+			break
+		}
+		b.WriteRune(r)
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// DiscoveredModel is the catalog model a phone found by SIP PnP says it
+// is, nil when the catalog has none. It only fills in a form: an admin
+// confirms it.
+func (c *Catalog) DiscoveredModel(vendor, model string) *Model {
+	plain := func(s string) string {
+		return strings.ToUpper(strings.NewReplacer(" ", "", "-", "", "_", "").Replace(s))
+	}
+	want := plain(model)
+	if want == "" {
+		return nil
+	}
+	for _, v := range c.vendors {
+		if plain(vendor) != plain(v.Name) && plain(vendor) != plain(v.ID) {
+			continue
+		}
+		var found *Model
+		for _, m := range v.Models {
+			for _, name := range []string{m.Name, m.UserAgentModel} {
+				// Yealink writes SIP-T54W, Snom snomD385
+				if w := plain(name); want == w || want == "SIP"+w || want == plain(v.ID)+w {
+					if want == plain(m.Name) || found == nil {
+						found = m
+					}
+				}
+			}
+		}
+		return found
+	}
+	return nil
 }
 
 // sipMessage is a parsed SIP request: the request line and the headers by
@@ -176,7 +328,8 @@ func macOfPnP(from string) string {
 // Handle answers one packet: the 200 OK to the SUBSCRIBE, then a NOTIFY
 // with the URL to the phone's Contact. local is the address the answers
 // leave from; send writes a packet to an address.
-// Packets that are not a ua-profile SUBSCRIBE are dropped without answer.
+// Packets that are not a ua-profile SUBSCRIBE, come from outside the
+// server's networks or are too many (allow) are dropped without answer.
 func (p *PnP) Handle(ctx context.Context, packet []byte, from, local *net.UDPAddr, send func([]byte, *net.UDPAddr) error) error {
 	m, err := parseSIP(packet)
 	if err != nil || m.method != "SUBSCRIBE" {
@@ -188,6 +341,12 @@ func (p *PnP) Handle(ctx context.Context, packet []byte, from, local *net.UDPAdd
 	}
 	mac := macOfPnP(m.get("from"))
 	if mac == "" {
+		return nil
+	}
+	if !p.allow(from.IP.String()) {
+		return nil
+	}
+	if ip, ok := netip.AddrFromSlice(from.IP); p.Inside != nil && !(ok && p.Inside(ctx, ip)) {
 		return nil
 	}
 	p.remember(PnPPhone{MAC: mac, Vendor: eventParam(event, "vendor"), Model: eventParam(event, "model"),

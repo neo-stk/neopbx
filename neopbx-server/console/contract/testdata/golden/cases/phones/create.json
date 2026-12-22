@@ -148,6 +148,7 @@
        "auto_answer": false,
        "country": "",
        "firmware": null,
+       "key_transfer": "",
        "language": "",
        "lldp": null,
        "ntp_servers": [],

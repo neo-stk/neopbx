@@ -94,6 +94,9 @@ type Leg struct {
 	call              *Call
 	bridge            asterisk.BridgeID
 	index             int // position in the call record's Legs
+	// cameOn is the line whose endpoint the channel is on, when the call
+	// is another line's (Trunk): a provider that did not say which (#2708).
+	cameOn string
 	// onTrunk counts the leg against its trunk's call limit, and against
 	// trunkDept's share of the trunk, while it is not gone
 	// (Engine.trunkCalls).
@@ -1555,6 +1558,10 @@ func (c *Call) Connect(leg *Leg) {
 	// that answers is a new talk segment, not a new answer.
 	again := !c.rec.AnsweredAt.IsZero()
 	c.markAnswered(leg, now)
+	if o := leg.outside; o != nil && o.Since.IsZero() {
+		c.startOutside(leg, o)
+		c.syncLeg(leg)
+	}
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)

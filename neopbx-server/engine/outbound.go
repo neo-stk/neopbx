@@ -551,8 +551,8 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	var beside *legOutside
 	if !choice.Emergency && choice.E164 != "" {
 		var why string
-		if choice.added {
-			beside, why = c.admitLeg(choice.For, choice.E164)
+		if choice.added || choice.transferred {
+			beside, why = c.admitLeg(choice.For, choice.E164, choice.added)
 		} else {
 			why = c.AdmitOutside(choice.For, choice.E164)
 		}
