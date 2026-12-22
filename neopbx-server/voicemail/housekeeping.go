@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,70 +59,15 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 		if keep {
 			waits = " AND m.archived_at IS NOT NULL"
 		}
-		cutoff := s.o.Now().Add(-time.Duration(set.RetentionDays) * 24 * time.Hour)
-		for {
-			var batch []Message
-			rows, err := s.o.DB.Query(ctx, `SELECT `+messageColumns+` FROM voicemail_messages m WHERE m.received_at < ?`+waits+` ORDER BY m.id LIMIT 200`, store.TimeValue(cutoff))
-			if err != nil {
+		cutoff := store.TimeValue(s.o.Now().Add(-time.Duration(set.RetentionDays) * 24 * time.Hour))
+		if err := s.expire(ctx, set, keep, waits, cutoff, nil, &files, &res); err != nil {
+			return res, err
+		}
+		if keep {
+			// One whose recording is missing never gets a copy to wait for
+			if err := s.expire(ctx, set, keep, " AND m.archived_at IS NULL", cutoff, s.audioMissing, &files, &res); err != nil {
 				return res, err
 			}
-			for rows.Next() {
-				m, err := scanMessage(rows)
-				if err != nil {
-					rows.Close()
-					return res, err
-				}
-				batch = append(batch, m)
-			}
-			rows.Close()
-			if len(batch) == 0 {
-				break
-			}
-			var batchFiles []string
-			err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
-				batchFiles = nil
-				// One audit entry per box and batch says how many of its
-				// messages went for their age (#486).
-				expired := map[int64]int{}
-				var boxes []int64
-				for _, m := range batch {
-					remove := deleteMessage
-					if keep {
-						remove = deleteRow
-					}
-					f, err := remove(ctx, tx, m.ID)
-					if errors.Is(err, ErrMessageNotFound) {
-						continue
-					}
-					if err != nil {
-						return err
-					}
-					batchFiles = append(batchFiles, f)
-					if expired[m.BoxID] == 0 {
-						boxes = append(boxes, m.BoxID)
-					}
-					expired[m.BoxID]++
-				}
-				for _, id := range boxes {
-					b, err := GetBox(ctx, tx, id)
-					if err != nil {
-						return err
-					}
-					if err := s.writeAudit(ctx, tx, "voicemail.messages_expired", b,
-						map[string]any{"count": expired[id], "retention_days": set.RetentionDays}); err != nil {
-						return err
-					}
-				}
-				return nil
-			})
-			files = append(files, batchFiles...)
-			if err != nil {
-				return res, err
-			}
-			for _, m := range batch {
-				s.PublishMessageDeleted(ctx, m.BoxID, m.ID)
-			}
-			res.Expired += len(batch)
 		}
 	}
 	orphans, err := orphanBoxes(ctx, s.o.DB)
@@ -154,7 +100,7 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	for _, f := range files {
 		s.removeFile(f)
 	}
-	if err := archive.Remove(ctx, s.o.DB, s.archiveTargets()); err != nil && ctx.Err() == nil {
+	if err := archive.Remove(ctx, s.o.DB, s.archiveTargets(), s.o.Now()); err != nil && ctx.Err() == nil {
 		logging.Logf("voicemail", "WARN: removing copies of deleted messages from the archive: %v", err)
 	}
 	if res.Strays, err = s.removeStrays(ctx); err != nil {
@@ -167,6 +113,87 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 		s.Changed()
 	}
 	return res, nil
+}
+
+// expire deletes the messages cond picks that came before cutoff, and of
+// those only the ones pick takes, when it is set. Their files are added to
+// files.
+func (s *Service) expire(ctx context.Context, set Settings, keep bool, cond string, cutoff any, pick func(Message) bool, files *[]string, res *HousekeepingResult) error {
+	for after := int64(0); ; {
+		batch, err := s.expired(ctx, cond, cutoff, after)
+		if err != nil || len(batch) == 0 {
+			return err
+		}
+		after = batch[len(batch)-1].ID
+		if pick != nil {
+			batch = slices.DeleteFunc(batch, func(m Message) bool { return !pick(m) })
+		}
+		if len(batch) == 0 {
+			continue
+		}
+		var batchFiles []string
+		err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+			batchFiles = nil
+			// One audit entry per box and batch says how many of its
+			// messages went for their age (#486).
+			expired := map[int64]int{}
+			var boxes []int64
+			for _, m := range batch {
+				remove := deleteMessage
+				if keep {
+					remove = deleteRow
+				}
+				f, err := remove(ctx, tx, m.ID)
+				if errors.Is(err, ErrMessageNotFound) {
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				batchFiles = append(batchFiles, f)
+				if expired[m.BoxID] == 0 {
+					boxes = append(boxes, m.BoxID)
+				}
+				expired[m.BoxID]++
+			}
+			for _, id := range boxes {
+				b, err := GetBox(ctx, tx, id)
+				if err != nil {
+					return err
+				}
+				if err := s.writeAudit(ctx, tx, "voicemail.messages_expired", b,
+					map[string]any{"count": expired[id], "retention_days": set.RetentionDays}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		*files = append(*files, batchFiles...)
+		for _, m := range batch {
+			s.PublishMessageDeleted(ctx, m.BoxID, m.ID)
+		}
+		res.Expired += len(batch)
+	}
+}
+
+func (s *Service) expired(ctx context.Context, cond string, cutoff any, after int64) ([]Message, error) {
+	rows, err := s.o.DB.Query(ctx, `SELECT `+messageColumns+` FROM voicemail_messages m WHERE m.received_at < ? AND m.id > ?`+cond+` ORDER BY m.id LIMIT 200`, cutoff, after)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var batch []Message
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		batch = append(batch, m)
+	}
+	return batch, rows.Err()
 }
 
 // removeStrays removes message files and greeting folders no row names

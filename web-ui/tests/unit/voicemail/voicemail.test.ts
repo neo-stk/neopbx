@@ -104,7 +104,14 @@ describe('the server settings', () => {
 		archive_target_id: '',
 		archive_after_days: 0,
 		archive_keep: false,
-		archive: { last_run_at: null, failed: false, last_error: '', waiting: 0 }
+		archive: {
+			last_run_at: null,
+			failed: false,
+			last_error: '',
+			waiting: 0,
+			copies_not_removed: 0,
+			removal_error: ''
+		}
 	};
 
 	test('calling back from elsewhere is off until it is switched on, and saves alone', () => {

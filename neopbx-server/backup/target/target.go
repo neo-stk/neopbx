@@ -62,7 +62,8 @@ type Settings struct {
 	Path string `json:"path,omitempty"`
 
 	// SFTP: the server, the account and the folder. HostKey is the
-	// server's public key in authorized_keys form, which the admin trusts.
+	// server's public key in authorized_keys form, which the admin trusts,
+	// or several, one a line.
 	Host     string `json:"host,omitempty"`
 	Port     int    `json:"port,omitempty"`
 	User     string `json:"user,omitempty"`
@@ -160,7 +161,7 @@ func (s *Settings) Check(ownBackupDir string) error {
 			}
 		}
 		if s.HostKey != "" {
-			if _, err := parseHostKey(s.HostKey); err != nil {
+			if err := checkHostKeys(s.HostKey); err != nil {
 				return bad("host_key", "not a public key")
 			}
 		}

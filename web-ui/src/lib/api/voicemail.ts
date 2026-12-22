@@ -116,7 +116,9 @@ export const Settings = v.object({
 		last_run_at: v.nullable(v.string()),
 		failed: v.boolean(),
 		last_error: v.string(),
-		waiting: v.number()
+		waiting: v.number(),
+		copies_not_removed: v.number(),
+		removal_error: v.string()
 	})
 });
 export type Settings = v.InferOutput<typeof Settings>;

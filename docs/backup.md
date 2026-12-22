@@ -187,7 +187,7 @@ system admin with a mail address, when the server sends mail (Settings › Mail)
 | Kind | Settings | Notes |
 |---|---|---|
 | `folder` | `path` | An absolute path the server may write to. Not the backup folder itself. |
-| `sftp` | `host`, `port`, `user`, `password` or `private_key`, `folder`, `host_key` | The host key must be trusted: Test shows the key the server presents with its SHA256 fingerprint, and Trust saves it. |
+| `sftp` | `host`, `port`, `user`, `password` or `private_key`, `folder`, `host_key` | The host key must be trusted: Test shows the key the server presents with its SHA256 fingerprint, and Trust saves it. `host_key` holds one key or several, one a line; any of the server's keys will do. |
 | `s3` | `endpoint`, `region`, `bucket`, `prefix`, `path_style`, `access_key_id`, `secret_access_key` | AWS Signature Version 4 with the payload's SHA-256. One upload is one PUT, so a backup on S3 is at most 5 GB. |
 
 Secrets are sealed with the server secret and never answered. A change that leaves a secret empty

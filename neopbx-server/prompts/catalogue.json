@@ -853,7 +853,12 @@
   {
    "id": "voicemail.dial_emergency",
    "group": "voicemail",
-   "about": "Dial-in: an emergency number entered by a caller from outside."
+   "about": "Dial-in: an emergency number entered by a caller from outside, or one a message came from."
+  },
+  {
+   "id": "voicemail.dial_directly",
+   "group": "voicemail",
+   "about": "Dial-in: the number a message came from is a help line, which the menu does not call back."
   },
   {
    "id": "status.is",

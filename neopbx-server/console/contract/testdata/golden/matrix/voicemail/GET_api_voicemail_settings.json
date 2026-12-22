@@ -95,9 +95,11 @@
     "json": {
      "data": {
       "archive": {
+       "copies_not_removed": 0,
        "failed": false,
        "last_error": "",
        "last_run_at": null,
+       "removal_error": "",
        "waiting": 0
       },
       "archive_after_days": 0,
