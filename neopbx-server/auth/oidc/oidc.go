@@ -175,18 +175,26 @@ func getJSON(ctx context.Context, client *http.Client, u, bearer string, v any) 
 // Client signs people in through one provider. It is safe for concurrent
 // use; console/identity keeps one per provider and setting.
 type Client struct {
-	cfg    Config
-	meta   Metadata
-	http   *http.Client
-	now    func() time.Time
-	mu     sync.Mutex
-	keys   *jose.JSONWebKeySet
-	keysAt time.Time
+	cfg  Config
+	meta Metadata
+	http *http.Client
+	now  func() time.Time
+	mu   sync.Mutex
+	keys *jose.JSONWebKeySet
+	// keysAt is when the keys were last asked for, and keysErr why that
+	// failed, nil when it did not
+	keysAt  time.Time
+	keysErr error
 }
 
 // keyRefresh is how often the keys are read again at most when a token
-// names a key the client does not know.
-const keyRefresh = time.Minute
+// names a key the client does not know, and keyRetry after a read that
+// failed. Anyone can send a logout token, so what it says never makes the
+// server ask the provider more often.
+const (
+	keyRefresh = time.Minute
+	keyRetry   = 5 * time.Second
+)
 
 // New makes a client: discovery unless every endpoint it needs was typed,
 // then the endpoints typed win. now is the clock of the token checks.
@@ -251,15 +259,22 @@ type AuthRequest struct {
 	MaxAge time.Duration
 	// Prompt is sent as it is ("login", "select_account"), "" for none.
 	Prompt string
+	// Offline asks for a refresh token (scope offline_access), with which
+	// Refresh later asks whether the person may still sign in.
+	Offline bool
 }
 
 // AuthURL is where the browser goes to sign in.
 func (c *Client) AuthURL(r AuthRequest) string {
+	asked := c.cfg.Scopes
+	if r.Offline {
+		asked = append(slices.Clone(asked), "offline_access")
+	}
 	q := url.Values{
 		"response_type": {"code"},
 		"client_id":     {c.cfg.ClientID},
 		"redirect_uri":  {r.RedirectURL},
-		"scope":         {strings.Join(scopes(c.cfg.Scopes), " ")},
+		"scope":         {strings.Join(scopes(asked), " ")},
 		"state":         {r.State},
 		"nonce":         {r.Nonce},
 	}
@@ -332,6 +347,12 @@ type Identity struct {
 	Userinfo bool
 	// AuthTime is the ID token's auth_time, zero when it has none.
 	AuthTime time.Time
+	// SessionID is the ID token's sid, the provider's own session the
+	// person signed in with, "" when it has none. A logout token names it.
+	SessionID string
+	// RefreshToken is the token answer's, "" without one. It is a secret:
+	// kept sealed, never logged.
+	RefreshToken string
 }
 
 // ExchangeRequest is the provider's answer and what the sign-in kept.
@@ -352,38 +373,17 @@ func (c *Client) Exchange(ctx context.Context, x ExchangeRequest) (Identity, err
 	if x.Verifier != "" {
 		form.Set("code_verifier", x.Verifier)
 	}
-	usePost := c.cfg.ClientSecret != "" && len(c.meta.TokenAuthMethods) > 0 &&
-		!slices.Contains(c.meta.TokenAuthMethods, "client_secret_basic") && slices.Contains(c.meta.TokenAuthMethods, "client_secret_post")
-	if c.cfg.ClientSecret == "" || usePost {
-		form.Set("client_id", c.cfg.ClientID)
-	}
-	if usePost {
-		form.Set("client_secret", c.cfg.ClientSecret)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.meta.TokenEndpoint, strings.NewReader(form.Encode()))
+	status, body, err := c.askToken(ctx, form)
 	if err != nil {
-		return Identity{}, fmt.Errorf("%w: %v", ErrProvider, err)
+		return Identity{}, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	if c.cfg.ClientSecret != "" && !usePost {
-		req.SetBasicAuth(url.QueryEscape(c.cfg.ClientID), url.QueryEscape(c.cfg.ClientSecret))
-	}
-	res, err := c.http.Do(req)
-	if err != nil {
-		return Identity{}, fmt.Errorf("%w: %w", ErrProvider, err)
-	}
-	defer res.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(res.Body, maxBody))
-	if err != nil {
-		return Identity{}, fmt.Errorf("%w: %w", ErrProvider, err)
-	}
-	if res.StatusCode != http.StatusOK {
-		return Identity{}, fmt.Errorf("%w: the token endpoint answered %d", ErrProvider, res.StatusCode)
+	if status != http.StatusOK {
+		return Identity{}, fmt.Errorf("%w: the token endpoint answered %d", ErrProvider, status)
 	}
 	var tokens struct {
-		AccessToken string `json:"access_token"`
-		IDToken     string `json:"id_token"`
+		AccessToken  string `json:"access_token"`
+		IDToken      string `json:"id_token"`
+		RefreshToken string `json:"refresh_token"`
 	}
 	if err := json.Unmarshal(body, &tokens); err != nil {
 		return Identity{}, fmt.Errorf("%w: the token answer: %v", ErrProvider, err)
@@ -395,7 +395,9 @@ func (c *Client) Exchange(ctx context.Context, x ExchangeRequest) (Identity, err
 	if err != nil {
 		return Identity{}, err
 	}
-	id := Identity{Subject: claims["sub"].(string), Claims: claims}
+	id := Identity{Subject: claims["sub"].(string), Claims: claims, RefreshToken: tokens.RefreshToken}
+	// The signed token's sid, before the userinfo answer goes on top
+	id.SessionID, _ = claims["sid"].(string)
 	id.AuthTime, _ = numericDate(claims["auth_time"])
 	if c.meta.UserinfoEndpoint != "" && tokens.AccessToken != "" {
 		var info map[string]any
@@ -415,7 +417,7 @@ func (c *Client) Exchange(ctx context.Context, x ExchangeRequest) (Identity, err
 		}
 		for k, v := range info {
 			switch k {
-			case "iss", "aud", "exp", "iat", "nonce", "azp", "auth_time":
+			case "iss", "aud", "exp", "iat", "nonce", "azp", "auth_time", "sid":
 				continue
 			}
 			id.Claims[k] = v
@@ -425,15 +427,66 @@ func (c *Client) Exchange(ctx context.Context, x ExchangeRequest) (Identity, err
 	return id, nil
 }
 
+// askToken sends a form to the token endpoint with the client's
+// credentials and answers the status and the body.
+func (c *Client) askToken(ctx context.Context, form url.Values) (int, []byte, error) {
+	usePost := c.cfg.ClientSecret != "" && len(c.meta.TokenAuthMethods) > 0 &&
+		!slices.Contains(c.meta.TokenAuthMethods, "client_secret_basic") && slices.Contains(c.meta.TokenAuthMethods, "client_secret_post")
+	if c.cfg.ClientSecret == "" || usePost {
+		form.Set("client_id", c.cfg.ClientID)
+	}
+	if usePost {
+		form.Set("client_secret", c.cfg.ClientSecret)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.meta.TokenEndpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return 0, nil, fmt.Errorf("%w: %v", ErrProvider, err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	if c.cfg.ClientSecret != "" && !usePost {
+		req.SetBasicAuth(url.QueryEscape(c.cfg.ClientID), url.QueryEscape(c.cfg.ClientSecret))
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("%w: %w", ErrProvider, err)
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxBody))
+	if err != nil {
+		return 0, nil, fmt.Errorf("%w: %w", ErrProvider, err)
+	}
+	return res.StatusCode, body, nil
+}
+
 // Verify checks an ID token as the package comment says and returns its
 // claims.
 func (c *Client) Verify(ctx context.Context, raw, nonce string, maxAge time.Duration) (map[string]any, error) {
+	claims, err := c.signedClaims(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.checkClaims(claims, nonce, maxAge); err != nil {
+		return nil, err
+	}
+	return claims, nil
+}
+
+// signedClaims reads the claims of a token one key of the provider signed.
+// With types, a token that names its type (typ) must name one of them.
+func (c *Client) signedClaims(ctx context.Context, raw string, types ...string) (map[string]any, error) {
 	jws, err := jose.ParseSigned(raw, SigningAlgorithms)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrToken, err)
 	}
 	if len(jws.Signatures) != 1 {
 		return nil, fmt.Errorf("%w: not one signature", ErrToken)
+	}
+	if typ, has := jws.Signatures[0].Header.ExtraHeaders[jose.HeaderType]; has && len(types) > 0 {
+		s, _ := typ.(string)
+		if !slices.Contains(types, strings.TrimPrefix(strings.ToLower(s), "application/")) {
+			return nil, fmt.Errorf("%w: another type of token", ErrToken)
+		}
 	}
 	kid := jws.Signatures[0].Header.KeyID
 	payload, err := c.verifySignature(ctx, jws, kid)
@@ -445,9 +498,6 @@ func (c *Client) Verify(ctx context.Context, raw, nonce string, maxAge time.Dura
 	dec.UseNumber()
 	if err := dec.Decode(&claims); err != nil {
 		return nil, fmt.Errorf("%w: the claims: %v", ErrToken, err)
-	}
-	if err := c.checkClaims(claims, nonce, maxAge); err != nil {
-		return nil, err
 	}
 	return claims, nil
 }
@@ -481,28 +531,39 @@ func (c *Client) verifySignature(ctx context.Context, jws *jose.JSONWebSignature
 }
 
 // keySet is the provider's JWKS, read at the first use and again when
-// fresh is set and the last read is older than keyRefresh.
+// fresh is set, at most every keyRefresh, or keyRetry after a failure.
 func (c *Client) keySet(ctx context.Context, fresh bool) (*jose.JSONWebKeySet, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.keys != nil && (!fresh || c.now().Sub(c.keysAt) < keyRefresh) {
+	wait := keyRefresh
+	if c.keysErr != nil {
+		wait = keyRetry
+	}
+	recent := !c.keysAt.IsZero() && c.now().Sub(c.keysAt) < wait
+	if c.keys != nil && (!fresh || recent) {
 		return c.keys, nil
 	}
-	var set jose.JSONWebKeySet
-	if err := getJSON(ctx, c.http, c.meta.JWKSURI, "", &set); err != nil {
-		if c.keys != nil {
-			return c.keys, nil
-		}
-		return nil, err
+	if recent {
+		return nil, c.keysErr
 	}
-	c.keys, c.keysAt = &set, c.now()
+	var set jose.JSONWebKeySet
+	// The answer is for everybody, so a caller who hangs up does not end it
+	c.keysErr = getJSON(context.WithoutCancel(ctx), c.http, c.meta.JWKSURI, "", &set)
+	c.keysAt = c.now()
+	if c.keysErr == nil {
+		c.keys = &set
+	}
+	if c.keys == nil {
+		return nil, c.keysErr
+	}
 	return c.keys, nil
 }
 
-func (c *Client) checkClaims(claims map[string]any, nonce string, maxAge time.Duration) error {
-	now := c.now()
+// checkIssued checks what an ID token and a logout token share: the
+// issuer, the audience and that the token was not issued in the future.
+func (c *Client) checkIssued(claims map[string]any) error {
 	if iss, _ := claims["iss"].(string); iss == "" || iss != c.meta.Issuer {
-		return fmt.Errorf("%w: issuer %q", ErrToken, iss)
+		return fmt.Errorf("%w: another issuer than the provider's", ErrToken)
 	}
 	auds := audiences(claims["aud"])
 	if !slices.Contains(auds, c.cfg.ClientID) {
@@ -515,12 +576,20 @@ func (c *Client) checkClaims(claims map[string]any, nonce string, maxAge time.Du
 	if len(auds) > 1 && !hasAzp {
 		return fmt.Errorf("%w: several audiences and no azp", ErrToken)
 	}
+	if iat, ok := numericDate(claims["iat"]); !ok || iat.After(c.now().Add(Leeway)) {
+		return fmt.Errorf("%w: issued in the future or without iat", ErrToken)
+	}
+	return nil
+}
+
+func (c *Client) checkClaims(claims map[string]any, nonce string, maxAge time.Duration) error {
+	now := c.now()
+	if err := c.checkIssued(claims); err != nil {
+		return err
+	}
 	exp, ok := numericDate(claims["exp"])
 	if !ok || !now.Before(exp.Add(Leeway)) {
 		return fmt.Errorf("%w: expired", ErrToken)
-	}
-	if iat, ok := numericDate(claims["iat"]); !ok || iat.After(now.Add(Leeway)) {
-		return fmt.Errorf("%w: issued in the future or without iat", ErrToken)
 	}
 	if got, _ := claims["nonce"].(string); nonce == "" || subtle.ConstantTimeCompare([]byte(got), []byte(nonce)) != 1 {
 		return fmt.Errorf("%w: the nonce is not the one of this sign-in", ErrToken)

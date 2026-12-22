@@ -42,7 +42,7 @@ import {
 } from '../../../src/lib/api/departments.ts';
 import { MailSettings, OutboxPage } from '../../../src/lib/api/mail.ts';
 import { Me, StepUp, TotpStart, OwnSecurityEventPage } from '../../../src/lib/api/me.ts';
-import { PasskeyAdded, PasskeyPage } from '../../../src/lib/api/passkeys.ts';
+import { PasskeyAdded, PasskeyPage, UserPasskeyPage } from '../../../src/lib/api/passkeys.ts';
 import { PersonCreated, PersonDetail, PersonPage } from '../../../src/lib/api/people.ts';
 import { ExtensionStatusPage, Forwarding } from '../../../src/lib/api/forwarding.ts';
 import { PermissionCatalog, Role, RolePage } from '../../../src/lib/api/roles.ts';
@@ -107,6 +107,7 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['identity/ldap', 'get', '/api/settings/ldap', LdapSettings],
 	['identity/sign-in-options', 'get', '/api/auth/sign-in-options', SignInOptions],
 	['passkeys', 'get', '/api/me/passkeys', PasskeyPage],
+	['user-passkeys', 'get', '/api/users/{id}/passkeys', UserPasskeyPage],
 	['passkey-added', 'post', '/api/me/passkeys', PasskeyAdded],
 	['mail/mail-settings', 'get', '/api/settings/mail', MailSettings],
 	['mail/outbox', 'get', '/api/settings/mail/outbox', OutboxPage],

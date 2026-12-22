@@ -227,7 +227,12 @@ describe('ProviderSheet', () => {
 	});
 
 	test('a provider whose last sign-in carried no auth_time says so on its sheet', async () => {
-		const p = { ...providers.data.items[0]!, auth_time_claim: 'missing' as const, kind: '' };
+		const p = {
+			...providers.data.items[0]!,
+			auth_time_claim: 'missing' as const,
+			refresh_token_sent: 'missing' as const,
+			kind: ''
+		};
 		render(ProviderSheet, { provider: p, onclose: vi.fn(), onsaved: vi.fn() });
 		expect(
 			await screen.findByText(
@@ -240,5 +245,9 @@ describe('ProviderSheet', () => {
 			'href',
 			'https://neopbx.org/docs/administration/provider-check#what-neopbx-asks-for'
 		);
+		// Nor a refresh token, which the hours between two checks need
+		expect(screen.getByText(/brought no refresh token, so the server cannot ask/)).toBeInTheDocument();
+		// The addresses to register at the provider
+		expect(screen.getByText(p.backchannel_logout_url)).toBeInTheDocument();
 	});
 });

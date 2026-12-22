@@ -2351,6 +2351,31 @@
       ]
     },
     {
+      "name": "users passkeys",
+      "summary": "List an account's passkeys.",
+      "description": "Removing one needs a step-up: use the person's page in the console.",
+      "route": "GET /api/users/{id}/passkeys",
+      "permission": "account.edit",
+      "rows": "items",
+      "args": [
+        {
+          "name": "id",
+          "help": "the account's id, from neopbx users list"
+        }
+      ],
+      "columns": [
+        "id",
+        "name",
+        "rp_id",
+        "passwordless",
+        "created_at",
+        "last_used_at"
+      ],
+      "examples": [
+        "neopbx users passkeys 15"
+      ]
+    },
+    {
       "name": "users update",
       "summary": "Change an account's profile. Give only what changes.",
       "description": "Roles change with neopbx departments member-set and neopbx users system-role.",
@@ -2567,6 +2592,53 @@
       ],
       "examples": [
         "neopbx users sign-in-changes 15"
+      ]
+    },
+    {
+      "name": "users sign-in-source",
+      "summary": "Change where an account signs in: a password here, the directory or an identity provider.",
+      "description": "Every way into the account from before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. With local, make a password link afterwards. It takes account.edit in every department.",
+      "route": "PUT /api/users/{id}/sign-in-source",
+      "permission": "account.edit",
+      "destructive": true,
+      "changes_access": true,
+      "args": [
+        {
+          "name": "id",
+          "help": "the account's id, from neopbx users list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "source",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "help": "local, ldap (the directory) or oidc (a provider)"
+        },
+        {
+          "name": "provider-id",
+          "in": "body",
+          "type": "string",
+          "help": "the provider's id, for oidc, from neopbx oidc list"
+        },
+        {
+          "name": "subject",
+          "in": "body",
+          "type": "string",
+          "help": "the provider's ID of the person (sub), for oidc"
+        },
+        {
+          "name": "dn",
+          "in": "body",
+          "type": "string",
+          "help": "the directory entry, for ldap; left out finds it by the username"
+        }
+      ],
+      "examples": [
+        "neopbx users sign-in-source 15 --source oidc --provider-id 1 --subject 8f2c1b7e --yes",
+        "neopbx users sign-in-source 15 --source ldap --yes",
+        "neopbx users sign-in-source 15 --source local --yes"
       ]
     },
     {
@@ -3198,6 +3270,13 @@
           "type": "int",
           "help": "make accounts sign in at the provider again within this many days, else their passkeys, sessions and tokens stop; 0 is off",
           "field": "fresh_sign_in_days"
+        },
+        {
+          "name": "refresh-check-hours",
+          "in": "body",
+          "type": "int",
+          "help": "ask the provider this often, in hours up to 168, whether each person may still sign in, and sign out whoever may not; 0 is off",
+          "field": "refresh_check_hours"
         }
       ],
       "examples": [
@@ -3389,6 +3468,13 @@
           "type": "int",
           "help": "make accounts sign in at the provider again within this many days, else their passkeys, sessions and tokens stop; 0 is off",
           "field": "fresh_sign_in_days"
+        },
+        {
+          "name": "refresh-check-hours",
+          "in": "body",
+          "type": "int",
+          "help": "ask the provider this often, in hours up to 168, whether each person may still sign in, and sign out whoever may not; 0 is off",
+          "field": "refresh_check_hours"
         }
       ],
       "examples": [
@@ -3646,6 +3732,20 @@
           "field": "unchecked_alert_hours"
         },
         {
+          "name": "sync-hours",
+          "in": "body",
+          "type": "int",
+          "help": "update names, mail addresses and roles from the directory this often, in hours up to 168; 0 is never",
+          "field": "sync_hours"
+        },
+        {
+          "name": "sync-create",
+          "in": "body",
+          "type": "bool",
+          "help": "whether the sync makes accounts for people who never signed in",
+          "field": "sync_create"
+        },
+        {
           "name": "timeout-seconds",
           "in": "body",
           "type": "int",
@@ -3690,6 +3790,34 @@
       ],
       "examples": [
         "printf '%s' \"$BIND\" | neopbx ldap change --host dc1.fernhill.example --base-dn 'ou=people,dc=fernhill,dc=example' --bind-dn 'cn=neopbx,ou=service,dc=fernhill,dc=example' --bind-password-stdin --enabled true"
+      ]
+    },
+    {
+      "name": "ldap sync",
+      "summary": "Sync the accounts with the directory now, or with --dry-run say what a sync would do.",
+      "description": "Names, mail addresses and roles follow the directory; with sync_create on, people who never signed in get accounts. It changes nothing when the directory does not answer or its answer looks incomplete (held). The server must allow it: Settings, Server, API tokens (off on a new server).",
+      "route": "POST /api/settings/ldap/sync",
+      "permission": "integration.edit",
+      "changes_access": true,
+      "flags": [
+        {
+          "name": "dry-run",
+          "in": "body",
+          "type": "bool",
+          "help": "change nothing and say what a sync would do",
+          "field": "dry_run"
+        },
+        {
+          "name": "accept-role-changes",
+          "in": "body",
+          "type": "bool",
+          "help": "change roles also when so many accounts are affected that the sync would hold back",
+          "field": "accept_role_changes"
+        }
+      ],
+      "examples": [
+        "neopbx ldap sync --dry-run true",
+        "neopbx ldap sync"
       ]
     },
     {
@@ -3840,6 +3968,20 @@
           "type": "int",
           "help": "tell admins of accounts whose entry could not be checked for longer, 1 to 720",
           "field": "unchecked_alert_hours"
+        },
+        {
+          "name": "sync-hours",
+          "in": "body",
+          "type": "int",
+          "help": "update names, mail addresses and roles from the directory this often, in hours up to 168; 0 is never",
+          "field": "sync_hours"
+        },
+        {
+          "name": "sync-create",
+          "in": "body",
+          "type": "bool",
+          "help": "whether the sync makes accounts for people who never signed in",
+          "field": "sync_create"
         },
         {
           "name": "timeout-seconds",
@@ -23694,6 +23836,10 @@
       "reason": "Letting a disabled directory account's entry go needs a step-up in the browser (the person's page, Let the directory entry go); API tokens cannot use it. On the server: neopbx-server forget-directory-entry USERNAME --release."
     },
     {
+      "route": "DELETE /api/users/{id}/passkeys/{passkey_id}",
+      "reason": "Removing another account's passkey needs a step-up in the browser (the person's page, Passkeys); API tokens cannot use it."
+    },
+    {
       "route": "DELETE /api/users/{id}/second-factor",
       "reason": "Turning another account's second factor off needs a step-up in the browser; API tokens cannot use it. On the server: neopbx local reset-password USERNAME --remove-second-factor."
     },
@@ -23756,6 +23902,10 @@
     {
       "route": "GET /api/auth/oidc/{id}/start",
       "reason": "Starts a sign-in through a provider in the browser; neopbx oidc options lists the providers."
+    },
+    {
+      "route": "POST /api/auth/oidc/{id}/backchannel-logout",
+      "reason": "The identity provider's server calls it with a signed logout token; nobody calls it by hand."
     },
     {
       "route": "GET /api/auth/oidc/callback",

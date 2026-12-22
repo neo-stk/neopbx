@@ -229,6 +229,31 @@ set. The check runs when the setting is switched on and when the issuer changes.
 document lists no claims, or cannot be read at that moment, passes; each sign-in still links only
 a verified address.
 
+**Linking an account by hand.** On a person's page, **Change sign-in method…** (or
+`PUT /api/users/{id}/sign-in-source`, `neopbx users sign-in-source`) decides where the account signs
+in (`identity.LinkAccount`):
+
+- at a provider, as the person with that `sub`. An account is the provider's from then on, as if the
+  person had signed in for the first time; the audit entry of a refused sign-in
+  (`auth.provider_sign_in_failed`) has the `subject` and the username the provider gave, so an admin
+  can copy it from there when the provider does not show it;
+- at the directory, as the entry with that DN, or without a DN as the only entry that signs in with
+  the account's username. The user filter must find the entry, and its name must be the account's;
+- with a password here again. The account has none until somebody makes a password link.
+
+Whoever signs in afterwards may be another person, so every way in from before ends
+(`lifecycle.EndCredentials`, as for a link by address), phones with a password of their own keep
+working and are named, and the person gets the mail `identity_linked` (not when the account becomes a
+local one: the password link tells them). The audit log says `account.identity_linked` or
+`account.identity_unlinked` with who did it, the source before and after, and the provider's `sub` or
+the DN (a department's manager does not see DNs). A person of a provider or an entry has one account:
+`provider_subject_taken` and `directory_entry_taken` refuse a second one.
+
+It takes `account.edit` in every department and a step-up in a browser session; an account with a
+system role follows the rules of the sign-in settings (below). One active owner has to keep a
+password here (`last_local_owner`; one who has none yet does not count), so that a provider or a directory that is down or set up wrongly
+never locks everybody out.
+
 ## Roles from groups
 
 Each provider and the directory have a default department, a default department role and a
@@ -350,21 +375,56 @@ AUTHENTIK_ENV="$(.github/authentik/up.sh env-file stepup)" NEOPBX_URL=... E2E_SE
 .github/authentik/up.sh stop stepup
 ```
 
-**When a person leaves the provider.** The server cannot ask a provider whether a person is still
-there: OpenID Connect has no lookup by `sub` like the directory's search. A provider account signs in
-through the provider each time it uses the provider's button, but a passkey, a session, an app
-session or an API token never asks the provider. So without more, a person removed or disabled at
-the provider keeps using what they set up here until an admin disables the account. The standards
-offer three ways for the provider to tell, none of which the server takes yet:
+**When a person signs out at the provider or leaves it.** A provider account signs in through the
+provider each time it uses the provider's button, but a passkey, a session, an app session or an API
+token never asks the provider by itself, and OpenID Connect has no lookup by `sub` like the
+directory's search. Three things tell the server; the last one needs nothing from the provider:
 
-- a refresh token (scope `offline_access`) the server would use now and then; a provider refuses it
-  for a person it disabled. Providers also end refresh tokens after their own idle times, so a
-  refused one does not prove that the person left;
-- OpenID Connect Back-Channel Logout, where the provider posts a signed logout token for a `sub` or
-  a session; it says the person signed out at the provider, not that they left;
-- SCIM, where the provider's directory deactivates the user here.
+*Back-channel logout* (OpenID Connect Back-Channel Logout 1.0, `identity.ProviderLogout`). The
+provider's server posts a signed logout token to `POST /api/auth/oidc/{id}/backchannel-logout`, the
+**Back-channel logout URI** of the provider's settings, to be registered at the provider. The token is
+checked in full before anything ends (`oidc.VerifyLogout`): one asymmetric signature by a key of the
+provider's JWKS (no `none`, no HMAC), `typ`, when it has one, `logout+jwt` or `JWT`, `iss` the provider's issuer, `aud` the client ID, `iat` not
+ahead, `exp` not past (without `exp`, `iat` at most ten minutes ago), the back-channel logout event in
+`events`, no `nonce`, a `jti` this server did not take before (`oidc_logouts`, kept until the token
+would be refused by its age), and a `sid` or a `sub`.
 
-What the server has is **Sign in at the provider again after (days)** per provider
+- With a `sid`, the browser sessions and app sign-ins that came from that session of the provider end.
+  The server keeps the SHA-256 of the ID token's `sid` with each (`provider_sid_hash`). A `sub` next to
+  it must be the account's. A sign-in from that session that is still on its way is refused.
+- With a `sub` alone, every browser session and app sign-in of the account ends, whatever way it came,
+  and `provider_signed_in_at` is cleared: while the sign-in age below is set, its passkeys and API
+  tokens stop until the person signs in at the provider again. Without a sign-in age they keep
+  working, because a sign-out is not proof that the person left.
+
+Anything else ends nothing and answers 400 `invalid_request`, the same for every reason; the server's
+log says which check failed, never what the token held. While the provider's keys cannot be read the
+answer is 503, and the server asks the provider again every five seconds at most, however many tokens
+arrive. A provider that is switched off here is not heard. The route needs no session and stays
+open whatever the console's allow list says. The audit log has `auth.provider_logout` with the
+provider as the actor, the scope and how many sign-ins ended. A closed session closes its sockets
+within five seconds; a call on them ends after the grace time, an emergency call does not
+([web-caller.md](web-caller.md)). Keycloak and authentik send logout tokens; Microsoft Entra ID sends
+none.
+
+*Front-channel logout* is not taken: there the provider's page loads an address of the console in the
+person's browser, without a signature, so the server could not tell the provider from anybody else.
+
+*Refresh tokens* (`identity.CheckPeople`, the job "provider people"). With **Ask the provider about
+each person every (hours)** set (`refresh_check_hours`, 0 to 168, 0 by default: off), sign-ins ask for
+the scope `offline_access`, and the server keeps the refresh token of each account's last sign-in,
+sealed with its secret (`oidc_refresh_tokens`). It uses each one that often. When the provider answers
+`invalid_grant`, the account's sign-ins end as with a `sub` alone, audited with the reason
+`refresh_refused`. The account is not disabled: a provider also ends refresh tokens after times of its
+own (Keycloak an offline session after 30 idle days), and the person then only signs in again. Any
+other answer, and a provider that is down, change nothing. The tokens go when the setting is switched
+off, when the issuer, the client ID or the token address changes, and with everything else that ends
+when an account changes hands. `refresh_token_sent` says whether the last sign-in brought one; the
+provider's settings warn when it did not.
+
+SCIM, where the provider's directory deactivates the user here, is not built (#1071).
+
+*A sign-in age*: **Sign in at the provider again after (days)** per provider
 (`fresh_sign_in_days`, 0 to 3650, 0 by default: off). With it set, an account of the provider must
 have signed in or stepped up at the provider within that many days
 (`accounts.provider_signed_in_at`). After that, until it does:
@@ -377,7 +437,7 @@ have signed in or stepped up at the provider within that many days
 - the person cannot send faxes by mail.
 
 A person the provider no longer has cannot sign in there, so their account stops within that many
-days of leaving. Turn it on when people can leave the provider without an admin here hearing of it.
+days of leaving. A logout token for the person and a refused refresh token stop it at once. Turn it on when people can leave the provider without an admin here hearing of it.
 The shorter the days, the sooner the account stops, and the more often everyone signs in at the
 provider. The audit log records each refused passkey sign-in with `provider_sign_in_needed`. Local
 and directory accounts are never asked.
@@ -425,6 +485,37 @@ is asked for as for a local one.
 Connections are StartTLS by default, LDAPS or plain on request. Certificates are verified against
 the system's authorities and an optional CA certificate unless **Skip certificate check** is on.
 
+**The directory sync** (`identity.SyncDirectory`). Without it an account's names, address and roles
+follow the directory only when the person signs in. With **Update accounts from the directory every
+(hours)** set (`sync_hours`, 0 to 168, 0 by default: off), the job "directory sync" does for every
+active directory account what a sign-in does for one: names, the mail address and, with a group map,
+the roles. With **Create accounts ahead of the first sign-in** on (`sync_create`, off by default) it
+also makes an account for every person the user filter finds, under the same rules as a first
+sign-in. **Sync now** in the directory settings (`POST /api/settings/ldap/sync`, `neopbx ldap sync`)
+first shows what a sync would do (`dry_run`) and runs it once that is confirmed.
+
+- It lists the people with the service account (`ldap.People`, the user filter with any name, in pages
+  of 500), so it needs a base DN and no direct bind. The service account has to see the groups
+  (`memberOf`, or what the group filter finds).
+- It never disables or deletes an account: entries that are gone or disabled are the job "directory
+  entries". It leaves accounts that are not the directory's alone, also one that has an entry's
+  username, never gives or takes the owner role, and takes no account by its name.
+- For new accounts an entry has to be a person by its object classes (a group or a computer in Active
+  Directory has a `sAMAccountName` too), not disabled, and the only one with its username.
+- A search that fails, on any page, changes nothing. The settings then say that the directory did not
+  answer, and the job tries again five minutes later.
+- It holds back and changes nothing when the directory answers nobody while accounts are linked to it
+  (`empty`), when all or **Hold back from (%)** of the linked accounts are not among the people found
+  (`missing`), and when it would change the roles of that many at once (`roles`), as when the service
+  account no longer sees the groups. As for the directory check, a share counts from three accounts
+  on, or when it is all of two or more. The directory settings say why, and the event log says
+  `accounts.directory_sync_held` once (mailed with the topic `accounts`). An admin who changed the
+  group map on purpose confirms the numbers with **Sync now** (`accept_role_changes`).
+- Each account changes in a transaction of its own with its audit entry: `account.directory_synced`
+  (which of name, email and dn), `account.roles_synced`, `account.created_by_directory_sync`; the actor
+  is the directory. An admin's start is `settings.ldap_sync_started`. A first system role that a group
+  gives tells the owners, as at a sign-in.
+
 The entry's `thumbnailPhoto`, else its `jpegPhoto`, becomes the person's profile picture at each
 directory sign-in unless they set their own (see "Profile pictures" in [accounts.md](accounts.md)).
 
@@ -450,6 +541,7 @@ fields that changed, never their values.
 |---|---|
 | `GET /api/auth/sign-in-options` | none |
 | `GET /api/auth/oidc/{id}/start`, `GET /api/auth/oidc/callback` | none |
+| `POST /api/auth/oidc/{id}/backchannel-logout` | none, the provider's signed logout token |
 | `GET /api/auth/oidc/step-up` | a session |
 | `GET /api/auth/oidc/{id}/icon` | none, enabled providers only |
 | `GET /api/settings/oidc/providers`, `GET /api/settings/oidc/providers/{id}` | integration.view |
@@ -458,8 +550,9 @@ fields that changed, never their values.
 | `GET /api/settings/oidc/providers/{id}/icon` | integration.view |
 | `PUT` and `DELETE /api/settings/oidc/providers/{id}/icon` | integration.edit |
 | `POST /api/settings/oidc/discover` | integration.edit |
+| `PUT /api/users/{id}/sign-in-source` | account.edit in every department |
 | `GET /api/settings/ldap` | integration.view |
-| `PATCH /api/settings/ldap`, `POST /api/settings/ldap/test` | integration.edit |
+| `PATCH /api/settings/ldap`, `POST /api/settings/ldap/test`, `POST /api/settings/ldap/sync` | integration.edit |
 
 A test of the directory connection (`POST /api/settings/ldap/test`) lays the settings in the request
 over the saved ones and connects. When it names another host, port, connection type, certificate

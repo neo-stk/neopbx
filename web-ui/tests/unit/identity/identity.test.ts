@@ -54,11 +54,14 @@ const provider: OidcProvider = {
 	group_map: [{ group: 'phone-managers', role: 'manager', department_id: '1' }],
 	sign_out_at_provider: false,
 	fresh_sign_in_days: 0,
+	refresh_check_hours: 0,
 	linked_accounts: 2,
 	redirect_url: 'https://pbx.fernhill.example/api/auth/oidc/callback',
+	backchannel_logout_url: 'https://pbx.fernhill.example/api/auth/oidc/1/backchannel-logout',
 	created_at: '2026-12-05T09:00:00.000Z',
 	updated_at: '2026-12-05T09:00:00.000Z',
 	auth_time_claim: 'sent',
+	refresh_token_sent: 'unknown',
 	kind: ''
 };
 
@@ -162,6 +165,15 @@ describe('the checks the server makes again', () => {
 					fresh_sign_in_days: days
 				})
 			).toEqual({ fresh_sign_in_days: 'identity.fresh_sign_in_days_invalid' });
+		for (const hours of [-1, 169, 0.5])
+			expect(
+				providerProblems({
+					...filled,
+					allowed_networks: ['10.0.0.0/8'],
+					claim_groups: 'groups',
+					refresh_check_hours: hours
+				})
+			).toEqual({ refresh_check_hours: 'api_errors.refresh_check_invalid' });
 	});
 
 	test('the field of a refusal', () => {

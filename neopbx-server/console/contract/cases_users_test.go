@@ -141,6 +141,16 @@ func init() {
 		contract.Case{Name: "sessions", Path: "/api/users/{user}/sessions"},
 		contract.Case{Name: "end-sessions", Method: "DELETE", Path: "/api/users/{user}/sessions"},
 		contract.Case{Name: "end-session-missing", Method: "DELETE", Path: "/api/users/{user}/sessions/999999999"},
+		contract.Case{
+			Name: "sign-in-source-unknown-provider", Method: "PUT", Path: "/api/users/{user}/sign-in-source",
+			Body: map[string]any{"source": "oidc", "provider_id": "999999999", "subject": "sub-of-somebody"},
+		},
+		contract.Case{
+			Name: "sign-in-source-same", Method: "PUT", Path: "/api/users/{user}/sign-in-source",
+			Body: map[string]any{"source": "local"},
+		},
+		contract.Case{Name: "passkeys", Path: "/api/users/{user}/passkeys"},
+		contract.Case{Name: "remove-passkey-missing", Method: "DELETE", Path: "/api/users/{user}/passkeys/999999999"},
 		contract.Case{Name: "remove-second-factor", Method: "DELETE", Path: "/api/users/{user}/second-factor"},
 		// Late: an id captured here can equal one a golden shows as <id>
 		contract.Case{

@@ -45,6 +45,11 @@ type Service struct {
 
 	mu      sync.Mutex
 	clients map[int64]cachedClient
+	// reading holds one lock per provider: one request at a time reads its
+	// discovery, the others wait for that answer
+	reading map[int64]*sync.Mutex
+	// syncing lets one directory sync run at a time
+	syncing sync.Mutex
 
 	// taking is a test hook: it runs in take between reading a sign-in
 	// and removing it
@@ -66,14 +71,14 @@ type Service struct {
 	// its commit; set by the routes, which have calling (#766)
 	moved         func(ctx context.Context, tx *store.Tx, account int64, actor auditlog.Actor) error
 	accessChanged func()
-	// endedApps runs after the commit of a sign-in whose group mapping
-	// gave the account its first system role: its app sign-ins ended, and
-	// calling lets their devices go
+	// endedApps runs after the commit of what ended app sign-ins, and
+	// calling lets their devices go: a sign-in whose group mapping gave the
+	// account its first system role, and a provider's sign-out
 	endedApps func()
 }
 
-// SetEndedApps sets what runs after a sign-in's first system role ended
-// the account's app sign-ins.
+// SetEndedApps sets what runs after a sign-in's first system role or a
+// provider's sign-out ended app sign-ins.
 func (s *Service) SetEndedApps(fn func()) { s.endedApps = fn }
 
 func (s *Service) appsEnded(out Outcome) {
@@ -137,19 +142,26 @@ func (s *Service) SetLinked(fn func(ctx context.Context, tx *store.Tx, a authn.A
 	s.linked = fn
 }
 
+// cachedClient is a provider's client, or why there is none.
 type cachedClient struct {
 	updated string
 	client  *oidc.Client
+	err     error
 	at      time.Time
 }
 
-// clientLife is how long a provider's discovery is kept.
-const clientLife = time.Hour
+// clientLife is how long a provider's discovery is kept, and clientRetry
+// how long a failed one is: anyone can call the logout address, which must
+// not make the server ask a provider more often.
+const (
+	clientLife  = time.Hour
+	clientRetry = 5 * time.Second
+)
 
 // New builds the service and plugs the directory into a's password
 // sign-in.
 func New(a *authn.Service) *Service {
-	s := &Service{db: a.Store(), sealer: a.Sealer(), now: a.Now, clients: map[int64]cachedClient{}}
+	s := &Service{db: a.Store(), sealer: a.Sealer(), now: a.Now, clients: map[int64]cachedClient{}, reading: map[int64]*sync.Mutex{}}
 	a.SetDirectory(directory{s: s})
 	return s
 }
@@ -160,9 +172,12 @@ func (s *Service) Sealer() *auth.Sealer { return s.sealer }
 // Now is the service's clock.
 func (s *Service) Now() time.Time { return s.now() }
 
-// Housekeeping deletes sign-ins that did not come back.
+// Housekeeping deletes sign-ins that did not come back, and logout tokens
+// that would be refused by their age.
 func (s *Service) Housekeeping(h *housekeeping.Service) {
 	h.Add(housekeeping.Rule{Name: "provider sign-ins", Table: "oidc_sign_ins", Column: "expires_at",
+		Keep: func(context.Context) time.Duration { return time.Millisecond }})
+	h.Add(housekeeping.Rule{Name: "provider logouts", Table: "oidc_logouts", Key: "token_hash", Column: "expires_at",
 		Keep: func(context.Context) time.Duration { return time.Millisecond }})
 }
 

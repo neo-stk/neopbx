@@ -229,7 +229,12 @@ jobs:
               --annotation "org.opencontainers.image.revision=$GITHUB_SHA" \
               --annotation "org.opencontainers.image.description=NeoPBX sound pack $base" \
               "$(basename "$f"):application/gzip")
-            got=$(oras manifest fetch "$IMAGE:$tag" | jq -r '[.layers[] | .digest] | join(" ")')
+            # The registry can answer "not found" for a moment after a push
+            got=
+            for try in 1 2 3 4 5; do
+              got=$(oras manifest fetch "$IMAGE:$tag" | jq -r '[.layers[] | .digest] | join(" ")') && [ -n "$got" ] && break
+              sleep 5
+            done
             if [ "$got" != "$digest" ]; then
               echo "$IMAGE:$tag holds $got, the file is $digest"
               exit 1

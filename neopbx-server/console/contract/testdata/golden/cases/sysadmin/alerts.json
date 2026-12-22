@@ -165,6 +165,7 @@
          "accounts.directory_disabled",
          "accounts.directory_check_held",
          "accounts.directory_unchecked",
+         "accounts.directory_sync_held",
          "accounts.linked_phones_kept"
         ],
         "key": "accounts",

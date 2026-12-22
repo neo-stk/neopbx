@@ -76,8 +76,9 @@ var connectionTests = []string{
 // stateOnly write a store's state, not a setting: what the server notes
 // about a provider or a target as it works.
 var stateOnly = map[string]string{
-	"(*" + modulePath + "/backup.Service).noteUpload":             "the last upload's result of a backup target",
-	"(*" + modulePath + "/console/identity.Service).noteAuthTime": "when a provider's sign-in last answered",
+	"(*" + modulePath + "/backup.Service).noteUpload":                 "the last upload's result of a backup target",
+	"(*" + modulePath + "/console/identity.Service).noteAuthTime":     "when a provider's sign-in last answered",
+	"(*" + modulePath + "/console/identity.Service).noteRefreshToken": "whether a provider's last sign-in brought a refresh token",
 }
 
 // mappedRoles give the system role that the declared directory or single

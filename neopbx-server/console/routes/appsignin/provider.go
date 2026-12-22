@@ -42,6 +42,9 @@ type providerFlow struct {
 	Thumbprint string             `json:"thumbprint"`
 	Origin     string             `json:"origin"`
 	Install    appsession.Install `json:"install"`
+	// SIDHash is the provider's session the sign-in came from, once the
+	// provider sent the person back (identity.Finished.SIDHash).
+	SIDHash string `json:"sid_hash,omitempty"`
 }
 
 func (h *handlers) providerStart(w http.ResponseWriter, r *http.Request) {
@@ -196,7 +199,13 @@ func (h *handlers) providerComplete(w http.ResponseWriter, r *http.Request, f id
 		h.providerReturnError(w, r, flow, providerErrorCode(signInErr))
 		return
 	}
-	h.confirmPage(w, r, flow, f.Account, []byte(f.ReturnTo))
+	flow.SIDHash = f.SIDHash
+	data, err := json.Marshal(flow)
+	if err != nil {
+		h.providerFailed(w, r)
+		return
+	}
+	h.confirmPage(w, r, flow, f.Account, data)
 }
 
 func constantTime(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
@@ -261,7 +270,7 @@ func (h *handlers) providerExchange(w http.ResponseWriter, r *http.Request) {
 	hash := sha256.Sum256([]byte(in.Verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
 	pair, _, err := h.s.Redeem(ctx, in.Code, codeGrant, appsession.SignIn{Thumbprint: key, Method: "provider", IP: kit.ClientIP(r)},
-		func(_ store.Querier, g appsession.Grant, signIn *appsession.SignIn) error {
+		func(q store.Querier, g appsession.Grant, signIn *appsession.SignIn) error {
 			var flow providerFlow
 			if err := json.Unmarshal(g.Data, &flow); err != nil {
 				return err
@@ -270,7 +279,13 @@ func (h *handlers) providerExchange(w http.ResponseWriter, r *http.Request) {
 				!constantTime(flow.State, in.State) || flow.ReturnURL != returnURL || flow.Origin != secureOrigin {
 				return appsession.ErrInvalid
 			}
-			signIn.Install = flow.Install
+			// The person signed out at the provider before the app was done
+			if ended, err := identity.SessionEnded(ctx, q, flow.ProviderID, flow.SIDHash); err != nil {
+				return err
+			} else if ended {
+				return appsession.ErrInvalid
+			}
+			signIn.Install, signIn.ProviderID, signIn.ProviderSIDHash = flow.Install, flow.ProviderID, flow.SIDHash
 			return nil
 		})
 	if err != nil && isClientSignInError(err) && !h.chargeLogin(w, r) {

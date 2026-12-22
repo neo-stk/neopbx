@@ -149,7 +149,12 @@ jobs:
                 --annotation "org.opencontainers.image.version=$version" \
                 --annotation "org.opencontainers.image.description=$name $version as NeoPBX builds it for the native install, linux/$arch; recipe install/bundled/ at $GITHUB_SHA" \
                 "$f:application/gzip")
-              got=$(oras manifest fetch "$target" | jq -r '[.layers[] | .digest] | join(" ")')
+              # The registry can answer "not found" for a moment after a push
+              got=
+              for try in 1 2 3 4 5; do
+                got=$(oras manifest fetch "$target" | jq -r '[.layers[] | .digest] | join(" ")') && [ -n "$got" ] && break
+                sleep 5
+              done
               want=sha256:$(cut -d' ' -f1 "tarballs/$f.sha256")
               if [ "$got" != "$want" ]; then
                 echo "$target holds $got, the tarball is $want"

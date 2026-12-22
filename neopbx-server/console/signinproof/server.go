@@ -36,6 +36,11 @@ var (
 	// in to, as the provider's settings, themselves under the check, say;
 	// never an account with a system role (console/identity).
 	ProviderSignIn = Kind{"provider_sign_in"}
+	// ProviderLogout: a provider signs out the people it signed in here,
+	// with a logout token that passed every check, or by no longer taking a
+	// person's refresh token; it ends sign-ins and changes nothing else
+	// (console/identity).
+	ProviderLogout = Kind{"provider_logout"}
 	// CommandLine: root on the server, through neopbx-server's local
 	// commands (owner password, accounts), already holds every right
 	// (package main).
