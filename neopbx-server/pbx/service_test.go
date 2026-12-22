@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -1554,6 +1555,28 @@ func TestAnApplyLeavesOutALineWhoseNameLeadsToTheServer(t *testing.T) {
 	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12004 })
 	if !strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-7]") || len(h.svc.LeftOut()) != 0 || h.svc.trunkDown("7") {
 		t.Error("the line did not come back once its name was right")
+	}
+}
+
+// An apply leaves the registrar of a line behind a proxy out of the
+// addresses its calls come from while the name has no DNS records, and
+// takes the proxy's (#2656).
+func TestAnApplyKnowsALineBehindAProxyByTheProxy(t *testing.T) {
+	h := newHarness(t)
+	h.svc.o.Lookup = func(_ context.Context, name string) ([]netip.Addr, error) {
+		if name == "sip-domain.example.net" {
+			return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
+		}
+		return []netip.Addr{netip.MustParseAddr("203.0.113.30")}, nil
+	}
+	h.start()
+	h.change(func(m *Model) {
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{ID: "7", Mode: astconf.TrunkAddress, Host: "sip-domain.example.net",
+			OutboundProxy: "proxy.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
+	})
+	conf := h.file(astconf.FilePJSIPTrunks)
+	if !strings.Contains(conf, "endpoint = trk-7\nmatch = proxy.example.net\n") || strings.Contains(conf, "match = sip-domain.example.net") {
+		t.Errorf("the line's calls are matched by:\n%s", conf)
 	}
 }
 

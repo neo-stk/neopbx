@@ -536,8 +536,12 @@ type Trunk struct {
 	// Asterisk build of level pbx.LevelBulkRegistration.
 	BulkRegistration bool
 	// Match lists more addresses (IP, CIDR network or host name) the
-	// provider's calls come from. Host always counts.
+	// provider's calls come from. Host and OutboundProxy, and those of the
+	// second server, always count, except the ones in NoSource.
 	Match []string
+	// NoSource are host names of the trunk's servers its calls cannot come
+	// from now (WithTrunkSources).
+	NoSource []string
 	// Codecs in order of preference.
 	Codecs []string
 	// SRTP turns on SDES-SRTP. It needs the TLS transport.
