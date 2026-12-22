@@ -454,6 +454,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		Network:       Network{VLANID: ps.VLANID, VLANPriority: ps.VLANPriority, LLDP: true},
 		ResyncMinutes: set.ResyncMinutes,
 		KeyTransfer:   firstString(ps.KeyTransfer, set.KeyTransfer),
+		DoorCode:      dev.DoorCode,
 	}
 	if p.Lines[0].DisplayName == "" {
 		p.Lines[0].DisplayName = dev.Extension

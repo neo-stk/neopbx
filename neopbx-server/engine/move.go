@@ -771,6 +771,11 @@ type OwnCall struct {
 	Movable bool
 	// Move is the move that rings, nil when none does.
 	Move *MoveState
+	// DoorID is the door station on the call when the extension may open
+	// it (door.go), also while it rings; DoorOpens says OpenDoor sends its
+	// code now.
+	DoorID    string
+	DoorOpens bool
 }
 
 // OwnCalls returns the live calls an extension takes part in on its
@@ -815,6 +820,9 @@ func (e *Engine) OwnCalls(ctx context.Context, extensionID string) ([]OwnCall, e
 				st := c.moveState(m, MoveRinging, "")
 				st.At = m.started
 				oc.Move = &st
+			}
+			if d, ok := c.doorFor(extensionID); ok {
+				oc.DoorID, oc.DoorOpens = d.ExtensionID, c.state == CallTalking && d.Code != ""
 			}
 			oc.Call = c.snapshot()
 			out = append(out, oc)

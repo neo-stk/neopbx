@@ -125,6 +125,8 @@ type recorder struct {
 	announced  bool
 	continuing bool
 	objected   bool
+	// secret: a door's code goes out, the tracks are silent (SecretTones)
+	secret bool
 	// calledBack is the channel of the person a queue's callback called
 	// back: on such a call only their key agrees to the recording (#416).
 	calledBack asterisk.ChannelID
@@ -688,7 +690,7 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			t.started = e.At.At
 			c.SnapshotChanged()
 		}
-		if r.span.paused {
+		if r.span.paused || r.secret {
 			r.svc.mute(t.name, true)
 		}
 	case asterisk.RecordingFinished:
@@ -705,6 +707,21 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			t.done = true
 			c.SnapshotChanged()
 			c.Logger().Warn("a recording failed", "recording", e.Recording.Name, "cause", e.Recording.Cause)
+		}
+	}
+}
+
+// SecretTones implements engine.ToneGuard: while the code of a door goes
+// out, the recording holds silence. Its length and time line stay, and a
+// recording that is paused stays muted after it.
+func (r *recorder) SecretTones(c *engine.Call, sending bool) {
+	r.secret = sending
+	if r.span == nil || r.span.paused {
+		return
+	}
+	for _, t := range r.span.tracks {
+		if !t.started.IsZero() && !t.done {
+			r.svc.mute(t.name, sending)
 		}
 	}
 }
@@ -936,7 +953,7 @@ func (r *recorder) resume(c *engine.Call) {
 	sp := r.span
 	now := c.Now()
 	for _, t := range sp.tracks {
-		if !t.started.IsZero() {
+		if !t.started.IsZero() && !r.secret {
 			r.svc.mute(t.name, false)
 		}
 	}

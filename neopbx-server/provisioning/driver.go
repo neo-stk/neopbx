@@ -151,6 +151,9 @@ func (d *templateDriver) Render(spec FileSpec, in RenderInput) (Rendered, error)
 			if p.AdminPassword != "" {
 				p.AdminPassword = redactedPassword
 			}
+			if p.DoorCode != "" {
+				p.DoorCode = redactedPassword
+			}
 			in.Profile = &p
 		}
 	}
@@ -171,6 +174,9 @@ func (d *templateDriver) Render(spec FileSpec, in RenderInput) (Rendered, error)
 	if spec.Kind == FileConfig {
 		for _, l := range in.Profile.LeftOut {
 			warnCode(warn, l.Code, l.Value)
+		}
+		if in.Profile.DoorCode != "" && !writesDoorCode(in.Model) {
+			warnCode(warn, WarnDoorCode, in.Model.Name)
 		}
 		if in.Profile.Shared && !writesCallHistory(in.Model) {
 			warnCode(warn, WarnHistoryStays, in.Model.Name)

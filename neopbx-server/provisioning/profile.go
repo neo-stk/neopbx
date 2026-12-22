@@ -63,6 +63,9 @@ type Profile struct {
 	// every expansion module is written, so nothing of the person before is
 	// left on it (#454).
 	Shared bool
+	// DoorCode is the code a door station opens on during a call, "" to
+	// leave what is set on the station.
+	DoorCode string
 	// LeftOut are the settings the server's rules took out.
 	LeftOut []LeftOut
 

@@ -108,6 +108,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.TellPhones = h.tellPhones
 	d.ResyncPhones = h.resyncPhones
 	d.KeysChanged = h.keysChanged
+	d.DoorChanged = h.doorChanged
 	d.SharedBases = nil
 	for _, v := range svc.Catalog.Vendors() {
 		for _, m := range v.Models {

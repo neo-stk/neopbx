@@ -262,6 +262,14 @@ func writesCallHistory(m *Model) bool {
 	return false
 }
 
+// writesDoorCode reports whether the model's file sets the code its door
+// opens on during a call: the Grandstream door stations' P10457 (Remote
+// PIN to Open the Door) and P14858 (Enable DTMF Open Door), in the GDS3710
+// 1.0.13.15, GDS3702 and GDS3705 1.0.3.18 and GDS372x 1.0.3.9 templates.
+func writesDoorCode(m *Model) bool {
+	return m.VendorID == "grandstream" && strings.HasPrefix(m.Name, "GDS")
+}
+
 // writesKeyTransfer reports whether NeoPBX writes KeyTransfer into the
 // model's files: the makers whose documents name the setting, on the
 // models with keys to press.

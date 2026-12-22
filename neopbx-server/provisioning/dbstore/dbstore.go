@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
@@ -643,7 +644,7 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	if err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: media: %w", n, err)
 	}
-	return prov.Device{ID: id, Shared: shared, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
+	return prov.Device{ID: id, Shared: shared, DoorCode: doors.For(s.calling).Code(strconv.FormatInt(d.ExtensionID, 10)), DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
 		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind,
 		Transport: ep.Transport, SRTP: ep.SRTP, Codecs: codecsOf(ep.Codecs), Keys: keysOf(keys, number, statusCodes)}, nil
 }

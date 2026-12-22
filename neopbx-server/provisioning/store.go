@@ -253,6 +253,9 @@ type Device struct {
 	// Extension, Language and Keys are those of the person logged in, or
 	// of the device's own extension while nobody is.
 	Shared *Shared
+	// DoorCode is the code the station opens on when the extension is a
+	// door station with one (package doors), "" else.
+	DoorCode string
 }
 
 // Shared is what a shared phone's file needs besides the person's.

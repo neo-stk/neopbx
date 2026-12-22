@@ -3,6 +3,7 @@ package provisioning
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -149,5 +150,33 @@ func (h *handlers) tellShared(ctx context.Context, seen map[int64]told, device i
 			TargetID: ph.ID, DepartmentID: ph.DepartmentID, Details: named(ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": "hotdesk_changed"})}); err != nil {
 			logging.Logf("provisioning", "ERROR: %v", err)
 		}
+	}
+}
+
+// doorChanged tells the phones on a door station's devices to fetch their
+// files, which hold the code on some models (kit.Deps.DoorChanged). It opens
+// no window: the address a station is registered from may be anyone's who has
+// its login.
+func (h *handlers) doorChanged(r *http.Request, extension int64) {
+	rows, err := h.d.Store.Query(r.Context(), `SELECT p.id FROM phones p JOIN devices d ON d.id = p.device_id WHERE d.extension_id = ? ORDER BY p.id`, extension)
+	if err != nil {
+		logging.Logf("provisioning", "WARN: extension %d: its station is not told of its door: %v", extension, err)
+		return
+	}
+	var phones []string
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			phones = append(phones, strconv.FormatInt(id, 10))
+		}
+	}
+	rows.Close()
+	for _, id := range phones {
+		ph, err := h.svc.Store.Phone(r.Context(), id)
+		if err != nil {
+			continue
+		}
+		code := untold(ph, h.svc.Resync(r.Context(), ph, false))
+		h.audit(r, "phone.resynced", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": "door_changed", "resync": resyncResult(code)})
 	}
 }

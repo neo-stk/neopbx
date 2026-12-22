@@ -93,7 +93,10 @@ type Leg struct {
 	outsideOverBridge bool
 	call              *Call
 	bridge            asterisk.BridgeID
-	index             int // position in the call record's Legs
+	// absorbed says the leg's tones stay out of the bridge, because a door
+	// station is in it (door.go).
+	absorbed bool
+	index    int // position in the call record's Legs
 	// cameOn is the line whose endpoint the channel is on, when the call
 	// is another line's (Trunk): a provider that did not say which (#2708).
 	cameOn string
@@ -426,8 +429,10 @@ type Call struct {
 	// companions run next to the application once the call is answered
 	// (Companion); companionsDue asks for their Changed after this step,
 	// companionsAsked says Config.Companions was asked.
-	companions      []Companion
-	companionsDue   bool
+	companions    []Companion
+	companionsDue bool
+	// tonesOut counts the door codes on their way (openDoor).
+	tonesOut        int
 	companionsAsked bool
 	// stopsOut counts the recording stops whose answer is not in
 	// (StopRecordingLater); stopWaiters run when it is back at zero.
@@ -1659,9 +1664,10 @@ func (c *Call) addToBridge(l *Leg) error {
 		return nil
 	}
 	id := l.Channel
-	err := c.Do("add to bridge", func(ctx context.Context, p asterisk.Port) error {
-		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{})
-	})
+	err := c.seatForDoor(l)
+	if err == nil {
+		err = c.seat(l, c.deafDoor(l))
+	}
 	if err != nil && c.bridgeUnread && !errors.Is(err, asterisk.ErrNotFound) {
 		c.Logger().Error("could not see whether an emergency call taken over at the start is connected; it is left as it is", "channel", id, "err", err)
 		err = nil
