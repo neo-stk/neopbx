@@ -460,9 +460,14 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	addFlowRecordingsJob(registry, cfg.AsteriskSpoolDir)
 	// Discord voice channels: a bot runs only once an admin saved its
 	// token; without one nothing talks to Discord (docs/discord.md).
+	var discordHTTP *http.Client
+	if discordAPI != "" {
+		discordHTTP = discord.LocalClient()
+		slog.Warn("test stack: the Discord bots talk to a fake Discord on this machine ("+discord.TestURLEnv+")", "address", discordAPI)
+	}
 	discordService, err := discordcalls.New(discordcalls.Options{DB: db, Secret: secret, Version: version(), I18n: bundle,
-		API:      discordAPI,
-		Manager:  discord.NewManager(discord.Options{API: discordAPI, Gateway: discordGateway, Version: version(), Log: slog.Default()}),
+		API: discordAPI, HTTP: discordHTTP,
+		Manager:  discord.NewManager(discord.Options{API: discordAPI, Gateway: discordGateway, LocalOnly: discordAPI != "", Version: version(), Log: slog.Default()}),
 		Language: func() string { return cfg.DefaultLanguage }})
 	if err != nil {
 		log.Printf("FATAL: discord: %v", err)

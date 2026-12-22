@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/url"
 	"strconv"
 	"sync"
@@ -95,6 +96,9 @@ type voiceParams struct {
 	UserID    string
 	SessionID string
 	Token     string
+	// HTTP and LocalOnly are the Manager's (Options).
+	HTTP      *http.Client
+	LocalOnly bool
 }
 
 // voiceFrame is one Opus frame a person in the channel sent, after both
@@ -194,7 +198,7 @@ func (v *voiceConn) handshake(ctx context.Context, resume bool) (err error) {
 	u.RawQuery = q.Encode()
 	dctx, dcancel := context.WithTimeout(ctx, 15*time.Second)
 	defer dcancel()
-	ws, _, err := websocket.Dial(dctx, u.String(), nil)
+	ws, _, err := websocket.Dial(dctx, u.String(), &websocket.DialOptions{HTTPClient: v.p.HTTP})
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrVoiceUnreachable, err)
 	}
@@ -309,10 +313,15 @@ func (v *voiceConn) discover(ctx context.Context, ip string, port int) (string, 
 	if err != nil {
 		return "", 0, fmt.Errorf("%w: %v", ErrVoiceUnreachable, err)
 	}
-	conn, err := net.DialUDP("udp", nil, raddr)
+	dialer := &net.Dialer{}
+	if v.p.LocalOnly {
+		dialer = localDialer()
+	}
+	c, err := dialer.DialContext(ctx, "udp", raddr.String())
 	if err != nil {
 		return "", 0, fmt.Errorf("%w: %v", ErrVoiceUnreachable, err)
 	}
+	conn := c.(*net.UDPConn)
 	v.udp = conn
 	buf := make([]byte, 128)
 	for try := 0; try < 4; try++ {

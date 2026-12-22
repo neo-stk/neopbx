@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -81,6 +82,8 @@ type gateway struct {
 	log     *slog.Logger
 	// url is the gateway's address; "" asks the REST API for it.
 	url string
+	// http makes the connection; nil is the default client.
+	http *http.Client
 
 	mu         sync.Mutex
 	conn       *websocket.Conn
@@ -151,7 +154,7 @@ func (g *gateway) session(ctx context.Context) error {
 	q.Set("encoding", "json")
 	u.RawQuery = q.Encode()
 	dctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	conn, _, err := websocket.Dial(dctx, u.String(), nil)
+	conn, _, err := websocket.Dial(dctx, u.String(), &websocket.DialOptions{HTTPClient: g.http})
 	cancel()
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrUnreachable, err)

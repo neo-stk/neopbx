@@ -141,7 +141,7 @@ func newBot(m *Manager, id int64, token string) *Bot {
 	rest := NewREST(m.o.API, token, m.o.Version, m.o.HTTP)
 	b := &Bot{id: id, token: token, rest: rest, log: log, m: m, state: StateConnecting,
 		guilds: map[string]*guildState{}, joins: map[string]*joining{}, links: map[string]*Link{}, leaving: map[string]*Link{}, leftVoice: map[string]chan struct{}{}, lateLeaves: map[string]int{}, ready: make(chan struct{}), done: make(chan struct{})}
-	b.gw = &gateway{rest: rest, token: token, handler: b, log: log, url: m.o.Gateway}
+	b.gw = &gateway{rest: rest, token: token, handler: b, log: log, url: m.o.Gateway, http: m.o.HTTP}
 	return b
 }
 
@@ -578,7 +578,7 @@ func (b *Bot) joinVoice(ctx context.Context, guild, channel string, rep *daveRep
 		return nil, ErrJoinTimeout
 	}
 	b.mu.Lock()
-	p := voiceParams{Endpoint: j.endpoint, GuildID: guild, ChannelID: channel, UserID: me, SessionID: j.sessionID, Token: j.token}
+	p := voiceParams{Endpoint: j.endpoint, GuildID: guild, ChannelID: channel, UserID: me, SessionID: j.sessionID, Token: j.token, HTTP: b.m.o.HTTP, LocalOnly: b.m.o.LocalOnly}
 	b.mu.Unlock()
 	vc, err := dialVoice(ctx, p, b.log.With("guild", guild), rep)
 	if err != nil {
@@ -653,6 +653,10 @@ type Options struct {
 	Version string
 	Log     *slog.Logger
 	HTTP    *http.Client
+	// LocalOnly keeps the bots on this machine (a test stack with a fake
+	// Discord): the REST API, the gateway and the voice servers with their
+	// audio, whatever addresses the answers name.
+	LocalOnly bool
 	// JoinTimeout limits how long joining a channel may take; zero is 20
 	// seconds.
 	JoinTimeout time.Duration
@@ -665,6 +669,9 @@ func NewManager(o Options) *Manager {
 	}
 	if o.JoinTimeout <= 0 {
 		o.JoinTimeout = 20 * time.Second
+	}
+	if o.LocalOnly {
+		o.HTTP = LocalClient()
 	}
 	return &Manager{o: o, bots: map[int64]*Bot{}, links: map[string]*Link{}}
 }
