@@ -88,3 +88,51 @@ func (f *fixture) did(number string, trunk, dept int64) {
 		return err
 	})
 }
+
+// A department's rule names only a bridge its people may call across: its
+// own or, unless each department is a company, one of every department
+// (#443).
+func TestADepartmentsRuleNamesOnlyABridgeItMayUse(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		bridge := func(name string, dept *int64) string {
+			var id int64
+			f.tx(func(tx *store.Tx) (err error) {
+				now := store.TimeValue(f.s.now())
+				id, err = tx.Insert(f.ctx, `INSERT INTO bridges (name, mode, department_id, created_at, updated_at) VALUES (?, 'accept', ?, ?, ?)`,
+					name, dept, now, now)
+				return err
+			})
+			return "b" + idText(id)
+		}
+		open, own, other := bridge("Hamburg office", nil), bridge("Sales link", &f.sales), bridge("Head office", &f.main)
+		rule := func(dept *int64, id string) error {
+			return f.try(func(tx *store.Tx) error {
+				_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "R", DepartmentID: dept, TrunkIDs: []string{id}})
+				return err
+			})
+		}
+		for _, c := range []struct {
+			name, mode, bridge string
+			dept               *int64
+			want               error
+		}{
+			{"one company, a bridge of every department", "0", open, &f.sales, nil},
+			{"one company, its own", "0", own, &f.sales, nil},
+			{"one company, another department's", "0", other, &f.sales, ErrTrunkNotAssigned},
+			{"companies, a bridge of no company", "1", open, &f.sales, ErrTrunkNotAssigned},
+			{"companies, its own", "1", own, &f.sales, nil},
+			{"companies, another company's", "1", other, &f.sales, ErrTrunkNotAssigned},
+			{"companies, a rule of the server", "1", open, nil, nil},
+			{"no such bridge", "0", "b999", nil, ErrTrunkNotFound},
+			{"no id", "0", "b", nil, ErrRuleInvalid},
+		} {
+			if err := db.SetConfig(f.ctx, access.MultiCompanyKey, c.mode); err != nil {
+				t.Fatal(err)
+			}
+			if err := rule(c.dept, c.bridge); !errors.Is(err, c.want) {
+				t.Errorf("%s: %v, want %v", c.name, err, c.want)
+			}
+		}
+	})
+}
