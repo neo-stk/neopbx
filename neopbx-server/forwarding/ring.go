@@ -129,7 +129,8 @@ func (r *ringer) Enter(c *engine.Call) {
 	}
 	// The emergency service may be calling back: nothing the person set
 	// takes the call away before their devices rang
-	callBack := c.MayBeCallBack()
+	onEmergency := r.onEmergencyCall(c)
+	callBack := c.MayBeCallBack() && !onEmergency
 	local := r.st.local(now)
 	var plan *numbering.Plan
 	if routing, err := c.Routing(); err == nil && routing != nil {
@@ -143,7 +144,7 @@ func (r *ringer) Enter(c *engine.Call) {
 	}
 	status := r.st.Current(now)
 	r.prof = r.st.Profile(status)
-	if !callBack && !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
+	if onEmergency || !callBack && !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
 		r.apply(c, Busy, "")
 		return
 	}
@@ -166,6 +167,14 @@ func (r *ringer) Enter(c *engine.Call) {
 	r.ring(c)
 }
 
+// onEmergencyCall reports whether an outside call is for a person who is on
+// an emergency call themselves. It takes their busy rule, whatever their
+// status says about a second call: answered, it would put the emergency
+// call on hold. It rings everyone else.
+func (r *ringer) onEmergencyCall(c *engine.Call) bool {
+	return callerClass(c) == External && c.ExtensionInEmergencyCall(r.ext.ID)
+}
+
 // DirectRing says how the devices ring for a call that joins the person to
 // others (engine.DirectRing): by their status, without the mobile, the
 // exceptions and the rules that follow no answer. Added to a call that may
@@ -174,8 +183,9 @@ func (r *ringer) Enter(c *engine.Call) {
 func (r *ringer) DirectRing(c *engine.Call) (ring, wake bool, timeout time.Duration) {
 	status := r.st.Current(c.Now())
 	p := r.st.Profile(status)
-	callBack := c.MayBeCallBack()
-	ring = !r.mobileOnly && (callBack || p.RingDevices && status != DND && (p.AcceptMultipleCalls || !c.ExtensionOnCall(r.ext.ID)))
+	onEmergency := r.onEmergencyCall(c)
+	callBack := c.MayBeCallBack() && !onEmergency
+	ring = !r.mobileOnly && !onEmergency && (callBack || p.RingDevices && status != DND && (p.AcceptMultipleCalls || !c.ExtensionOnCall(r.ext.ID)))
 	return ring, p.Push || callBack, r.o.ringTime(p, r.ext)
 }
 

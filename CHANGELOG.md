@@ -187,6 +187,9 @@
   another is refused.
 
 ### Fixed
+- While somebody is on an emergency call, an outside call to them takes their busy rule instead of ringing
+  as a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
+  else still rings (#2697).
 - Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
   message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
   while SIP over IPv6 is off.

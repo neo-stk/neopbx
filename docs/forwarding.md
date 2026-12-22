@@ -78,6 +78,10 @@ as a member of a ring group ([ring-groups.md](ring-groups.md)) and as a person s
 call ([transfers.md](transfers.md)). A ring group still passes a member who is in a call. The mobile
 number follows the status as ever. After the ring time the no-answer rule takes the call as any other.
 
+A person who is on an emergency call themselves is not rung: while it goes on, every outside call to them
+takes their busy rule, whatever their status says about a second call, and nobody can add them to one.
+Answering it would put the emergency call on hold. Everyone else rings.
+
 The catch: nobody can tell the emergency service from any other caller, so for that hour every
 outside call to the department, or to everyone, rings through do not disturb. Calls between
 colleagues do not. Queues keep to their agents' log-ins: do not disturb logs an agent out by default,
@@ -126,12 +130,13 @@ call reaches an extension (a dialled number, a DID, an inbound rule, a trunk's d
 forward) rings it by its status:
 
 A call that may be the emergency service calling back skips steps 1 and 3 and rings the devices in step 4
-whatever the status says.
+whatever the status says, except for a person who is on the emergency call.
 
 1. The exceptions, in order. The first that matches forwards the call (segment `forward`, result
    `exception`).
 2. The status now (a temporary status that ended counts as its successor) and its profile.
-3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule.
+3. Busy: with `accept_multiple_calls` off and the extension on another call, the busy rule. An
+   outside call for a person on an emergency call always takes it.
 4. The devices that are online ring for the status's time, and the mobile with them when
    `ring_mobile` is on. A segment `ring` opens for the extension.
 5. The first device or the mobile to answer takes the call; the others stop.

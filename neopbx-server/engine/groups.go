@@ -35,7 +35,8 @@ func (c *Call) DeviceInCall(deviceID string) bool {
 
 // ExtensionInEmergencyCall reports whether one of the extension's devices
 // takes part in an emergency call that goes on. Paging and intercom never
-// reach such an extension, whatever their settings say.
+// reach such an extension, whatever their settings say, nor does an outside
+// call (package forwarding).
 func (c *Call) ExtensionInEmergencyCall(extensionID string) bool {
 	if extensionID == "" {
 		return false
