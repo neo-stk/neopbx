@@ -94,6 +94,9 @@ type Leg struct {
 	call              *Call
 	bridge            asterisk.BridgeID
 	index             int // position in the call record's Legs
+	// cameOn is the line whose endpoint the channel is on, when the call
+	// is another line's (Trunk): a provider that did not say which (#2708).
+	cameOn string
 	// onTrunk counts the leg against its trunk's call limit, and against
 	// trunkDept's share of the trunk, while it is not gone
 	// (Engine.trunkCalls).

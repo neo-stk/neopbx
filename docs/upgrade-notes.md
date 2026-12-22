@@ -3,14 +3,15 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
-## Calls for another company's number are refused
+## Several companies on one server: enter every number
 
-Only with several companies on one server: a call that arrives on one company's line for a number of
-another company's line is refused now. Until now it went to the default destination of the line it
-arrived on. If callers of one company report "number not in service" after the update, its provider
-sends calls without saying which line they are for: look at **Incoming calls** for the line, and ask
-the provider to call the registered contact as it was registered. A call back from the emergency service
-is not refused within an hour of the emergency call. Servers with one company change nothing.
+Only with several companies on one server. A call that arrives on one company's line for a number of
+another company's line now goes to that number's own line. Until now it went to the default destination of
+the line it arrived on. A call for a number no line has, or without a number, is refused, because nothing
+says whose it is. So look at each company's lines before the update and enter every number of theirs, also
+those that only go to the line's default destination. If callers report "number not in service" afterwards,
+the call log shows the number to enter. A call back from the emergency service is not refused within an hour of the
+emergency call. Servers with one company change nothing.
 
 ## Premium numbers of the server's country are refused
 

@@ -726,18 +726,24 @@ A trunk brings calls only for its own DIDs. A call on one trunk for a DID of ano
 this trunk does not know: it goes to the trunk's default destination or is refused, and counts
 against no department's limit.
 
-In multi-company mode a number of another company's trunk (a DID, a trunk's main number, or the
-account name a provider puts into To when it calls the registered contact) is refused instead, with
-the trunk's refusal cause and outcome `unknown_number`: the default destination would hand that
-company's call to this one (#2666). It happens when two companies have trunks at one provider address
+In multi-company mode a call for a number of another company's trunk (a DID, a trunk's main number, or
+the account name a provider puts into To when it calls the registered contact) goes where that trunk
+sends it, as if it had arrived there: that trunk's destination, call limit, switches and refusal cause
+count, and the call log names it (#2708). It happens when two companies have trunks at one provider address
 and the provider does not send back the `line` parameter of the registered contact, so Asterisk finds
-the trunk by the address only. A number of another trunk of the same company, one of a trunk without a
-company, and one nobody has still go to the default destination. On a trunk several companies share, a
-number of one of them, a main number included, never takes a default destination of another.
+the trunk by the address only. The log says so for each such call. The default destination of the trunk
+it arrived on never takes it, because that would hand the call to the wrong company (#2666).
 
-The emergency service calling back is never refused this way: within an hour of an emergency call that
-can be called back at the number (the rule of #2581), a call for it that arrives on another company's
-trunk goes where the number's own trunk sends it, and the log says so.
+A call that names no number of any trunk and no account of a trunk at that provider is refused in this mode
+(`unknown_number`): nothing says whose it is. So enter every number of a company, as a DID or as the
+trunk's main number, also those that only go to the default destination. That destination still takes the
+trunk's own numbers without a destination of their own, its account name, a number of another trunk of the
+same company and one of a trunk without a company. On a trunk several companies share, a number of one of
+them, a main number included, never takes a default destination of another.
+
+The emergency service calling back is never refused: within an hour of an emergency call that can be
+called back at the number (the rule of #2581), a call for it goes where the number's own trunk sends it,
+also while that trunk takes no calls, and one that names no number goes to the default destination.
 
 ## The call journal and the live calls
 
