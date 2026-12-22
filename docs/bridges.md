@@ -103,14 +103,18 @@ help line; without one there is no route. Emergency calls do not use rules at al
 
 `outside_calls` lets the other side place outside calls over this server's trunks. It is off for every
 bridge until a system role turns it on, and the audit log names the change. They are billed here, so
-this server decides about each of them, whatever the other one allowed: its outbound rules (those of
-the bridge's department and of the whole server), block lists, refused ranges, allowed countries, and
-the call limits. The bridge counts as one caller of its department for the calls at once and the daily
-minutes (`bridge:<trunk id>` in the journal's `outside_for`). The call shows the main number of the
-line, or what the rule sets. Only a number in E.164 with its plus is taken. An emergency number or a
-help line, of this server's country or of a site's, is refused with `bridge_refused` and never sent
-out, and its number is kept nowhere. Every refusal answers 404, so the other server tries its next
-trunk. In multi-company mode a bridge without a department has no trunk it may use.
+this server decides about each of them, whatever the other one allowed: its outbound rules (those of the
+bridge's department and of the whole server), block lists, refused ranges, allowed countries, and the
+call limits. The bridge counts as one caller of its department for the calls at once and the daily
+minutes (`bridge:<trunk id>` in the journal's `outside_for`); a bridge without a department has the
+server's limits. A new server has no daily minutes ([security.md](security.md)): set them before you
+turn this on. The call shows the main number of the line, or what the rule sets. Only a number in E.164
+with its plus is taken. An emergency number or a help line, of this server's country or of a site's, is
+refused with `bridge_refused` and never sent out, and its number is kept nowhere, live events included.
+The call never goes back over the bridge it came from, also when a system between the two servers drops
+the path header: a rule that names that bridge goes on to its next line. Every refusal answers 404, so
+the other server tries its next trunk. In multi-company mode a bridge without a department has no trunk
+it may use.
 
 **In.** A call over a bridge goes to the number in the request URI. The engine refuses it when:
 
