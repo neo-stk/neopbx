@@ -105,7 +105,10 @@ type Session struct {
 	csrf   string
 	// csrfValue is the CSRF cookie the token belongs to.
 	csrfValue string
-	signedIn  bool
+	// csrfSession is the session it is bound to: a case that signs in or
+	// out in this browser needs a new one.
+	csrfSession string
+	signedIn    bool
 }
 
 // NewSession returns a browser with no cookies for a role. It is signed out
@@ -122,7 +125,7 @@ func (s *Session) SignedIn() bool { return s.signedIn }
 // new token, which is bound to the session. It returns the answer of the
 // sign-in. The signed-out role only fetches the token.
 func (s *Session) SignIn() (*Answer, error) {
-	s.jar, s.csrf, s.csrfValue, s.signedIn = nil, "", "", false
+	s.jar, s.csrf, s.csrfValue, s.csrfSession, s.signedIn = nil, "", "", "", false
 	if err := s.fetchToken(); err != nil {
 		return nil, err
 	}
@@ -166,7 +169,7 @@ func (s *Session) fetchToken() error {
 	if status != http.StatusOK || token == "" {
 		return fmt.Errorf("get the CSRF token: GET /api/auth/state answered %d without data.csrf_token", status)
 	}
-	s.csrf, s.csrfValue = token, s.cookie(csrfCookie)
+	s.csrf, s.csrfValue, s.csrfSession = token, s.cookie(csrfCookie), s.cookie(sessionCookie)
 	return nil
 }
 
@@ -201,7 +204,7 @@ func (s *Session) keep(cookies []*http.Cookie) {
 // (Failed).
 func (s *Session) Do(r Request) Answer {
 	c := s.client
-	if !isSafeMethod(r.Method) && !r.NoCSRF && s.csrfValue != s.cookie(csrfCookie) {
+	if !isSafeMethod(r.Method) && !r.NoCSRF && (s.csrfValue != s.cookie(csrfCookie) || s.csrfSession != s.cookie(sessionCookie)) {
 		// The server replaced the CSRF cookie; the token must match it.
 		_ = s.fetchToken()
 	}
