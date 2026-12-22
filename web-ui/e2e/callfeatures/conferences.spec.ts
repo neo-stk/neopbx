@@ -40,7 +40,14 @@ function people(
 		started_at: new Date(now - 120_000).toISOString(),
 		can_moderate: true,
 		calling: over.calling ?? [],
-		recording: { recording: false, announcing: false, may_start: false, may_stop: false, halted: false, ...over.recording },
+		recording: {
+			recording: false,
+			announcing: false,
+			may_start: false,
+			may_stop: false,
+			halted: false,
+			...over.recording
+		},
 		participants: [
 			{
 				call_id: 'e2e-caller',
