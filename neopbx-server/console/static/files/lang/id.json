@@ -12857,6 +12857,7 @@
     "greeting_record": "Rekam lewat telepon",
     "greeting_record_browser": "Rekam dengan mikrofon…",
     "greeting_record_title": "Rekam {greeting}",
+    "greeting_recorded_state": "Direkam",
     "greeting_ringing": "Teleponmu berdering. Angkat dan bicara setelah nada.",
     "greeting_temporary": "Sementara",
     "greeting_temporary_hint": "Diputar sebagai ganti yang lain selama dinyalakan, misalnya saat liburan.",

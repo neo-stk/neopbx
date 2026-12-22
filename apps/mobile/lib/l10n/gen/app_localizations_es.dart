@@ -4440,6 +4440,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Se dice en la locución predeterminada en lugar del número.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Grabado';
+
+  @override
   String get voicemailGreetingTemporary => 'Temporal';
 
   @override

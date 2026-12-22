@@ -12865,6 +12865,7 @@
     "greeting_record": "Записати телефоном",
     "greeting_record_browser": "Записати мікрофоном…",
     "greeting_record_title": "Записати {greeting}",
+    "greeting_recorded_state": "Записано",
     "greeting_ringing": "Твій телефон дзвонить. Візьми слухавку і говори після сигналу.",
     "greeting_temporary": "Тимчасове",
     "greeting_temporary_hint": "Звучить замість інших, поки увімкнене, наприклад у відпустці.",

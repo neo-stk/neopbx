@@ -4417,6 +4417,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Řekne se ve výchozím hlášení místo čísla.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Namluveno';
+
+  @override
   String get voicemailGreetingTemporary => 'Dočasný';
 
   @override

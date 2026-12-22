@@ -161,7 +161,12 @@ in (decision P138). The recording also stops when its rule is changed so that it
 switched off or deleted, and when fewer than two people are left or a room that waits for its
 moderator plays music. A rule that begins to ask for a notice makes the room hear it first. Someone
 who waits at the door is judged again when their announcement ends: when the room needs a stricter one
-by then, they hear that too. When a person in the room moves their call to their mobile, the recording
+by then, they hear that too. Someone whose phone had the room on hold for a part of the announcement
+has not heard it: when they come back, the recording stops, the room hears the announcement again, and
+the recording goes on in a new file; at the door it plays to them again (#2721). The same happens
+when the server restarted or lost its connection to Asterisk meanwhile, as nobody saw whether they came back.
+The server knows of a hold only when the phone tells it (a hold in SIP); one that plays music of its own
+into the call instead counts as somebody who hears the room. When a person in the room moves their call to their mobile, the recording
 stops before that phone can be heard and goes on after a new announcement; when it does not stop, the
 move is refused.
 

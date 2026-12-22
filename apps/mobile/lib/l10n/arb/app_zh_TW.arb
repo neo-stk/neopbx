@@ -1319,6 +1319,7 @@
   "voicemailGreetingDeleted": "問候語「{greeting}」已刪除。",
   "voicemailGreetingName": "你的名字",
   "voicemailGreetingNameHint": "在預設提示音中代替號碼念出。",
+  "voicemailGreetingRecordedState": "已錄製",
   "voicemailGreetingTemporary": "暫時",
   "voicemailGreetingTemporaryHint": "開啟期間取代其他問候語播放，例如休假時。",
   "voicemailGreetingUnavailable": "無法接聽",

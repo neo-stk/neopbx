@@ -12860,6 +12860,7 @@
     "greeting_record": "Namluvit telefonem",
     "greeting_record_browser": "Nahrát mikrofonem…",
     "greeting_record_title": "Nahrát {greeting}",
+    "greeting_recorded_state": "Namluveno",
     "greeting_ringing": "Tvůj telefon zvoní. Zvedni ho a mluv po tónu.",
     "greeting_temporary": "Dočasný",
     "greeting_temporary_hint": "Hraje místo ostatních, dokud je zapnutý, třeba o dovolené.",

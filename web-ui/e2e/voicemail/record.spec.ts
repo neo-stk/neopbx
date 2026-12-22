@@ -46,7 +46,7 @@ test('records a greeting with the microphone, listens to it and saves it', async
 	await d.getByRole('button', { name: 'Save' }).click();
 	await sent;
 	await expectToast(page, 'The greeting For a while was saved.');
-	await expect(row).toContainText('Uploaded');
+	await expect(row).toContainText('Recorded');
 	const box = new URL((await sent).url()).pathname;
 	const audio = await page.request.get(`${box}/audio`);
 	expect(audio.status()).toBe(200);

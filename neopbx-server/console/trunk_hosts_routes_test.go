@@ -47,6 +47,25 @@ func TestATrunkNameThatLeadsToTheServerIsRefused(t *testing.T) {
 			t.Fatalf("a host that leads to the server: %d %s", a.status, a.code())
 		}
 		id := owner.do("POST", "/api/trunks", trunk("sip.example.net")).want(t, 201, "a provider's host").data()["id"].(string)
+		// A second name of the same server is kept, for the lines that count as
+		// one provider's (#2728), and forgotten with its line's name
+		second := trunk("voip.example.org")
+		second["name"] = "Carrier too"
+		other := owner.do("POST", "/api/trunks", second).want(t, 201, "a second name").data()["id"].(string)
+		pairs := func() string {
+			v, _, err := db.GetConfig(context.Background(), "calling.same_hosts")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return v
+		}
+		if got := pairs(); got != `[["sip.example.net","voip.example.org"]]` {
+			t.Errorf("after the second line: %s", got)
+		}
+		owner.do("PATCH", "/api/trunks/"+other, map[string]any{"settings": map[string]any{"mode": "address", "host": "other.example.org"}}).want(t, 200, "another host")
+		if got := pairs(); got != `[["other.example.org","sip.example.net"]]` {
+			t.Errorf("after the change: %s", got)
+		}
 		if a := owner.do("PATCH", "/api/trunks/"+id, map[string]any{"settings": map[string]any{"mode": "address", "host": "sip.example.net",
 			"match": []string{"loop.example.net"}}}); a.status != 400 || a.code() != "trunk_host_is_local" {
 			t.Fatalf("a provider address that leads to the server: %d %s", a.status, a.code())
