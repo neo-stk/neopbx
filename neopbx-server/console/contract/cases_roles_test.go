@@ -3,6 +3,8 @@
 package contract_test
 
 import (
+	"net/url"
+
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
 )
 
@@ -51,5 +53,7 @@ func init() {
 		},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/roles/night_shift"},
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/roles/night_shift", As: "owner"},
+		contract.Case{Name: "list-page", Path: "/api/roles", Query: url.Values{"limit": {"2"}, "offset": {"1"}}},
+		contract.Case{Name: "list-page-invalid", Path: "/api/roles", Query: url.Values{"limit": {"0"}}, Roles: contract.Roles("owner")},
 	)
 }

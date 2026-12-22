@@ -3,6 +3,8 @@
 package contract_test
 
 import (
+	"net/url"
+
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
 )
 
@@ -80,5 +82,6 @@ func init() {
 			Body: map[string]any{"login_max_failures": 10}, Roles: owner,
 		},
 		contract.Case{Name: "recovery-codes-after-step-up", Method: "POST", Path: "/api/me/second-factor/recovery-codes", Roles: owner},
+		contract.Case{Name: "sessions-page", Path: "/api/me/sessions", Query: url.Values{"limit": {"1"}, "offset": {"1000"}}, Volatile: []string{"data.total"}},
 	)
 }
