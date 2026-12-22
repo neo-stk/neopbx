@@ -386,7 +386,10 @@ adopts the calls it can rebuild instead of ending them (#2016):
   tone, whatever the snapshot says. Whichever application goes on with the ringing stops the tone
   when it leaves, before the caller is connected (`Call.StopRingingCaller`). An emergency call
   does the same; a phone that dialled one is not up and gets no such command. A call that talks at
-  the takeover gets no stop: Asterisk would end the music a held caller hears with it.
+  the takeover gets no stop: Asterisk would end the music a held caller hears with it. Neither
+  does one whose last snapshot still says it rings but whose caller is in the call's bridge with a
+  leg that answered: the takeover goes on with that bridge (#2623). An emergency call's caller is
+  connected first and the tone stopped after it, so a slow Asterisk does not delay the connect.
 - An application can hand its call over too (`AppTakeover`): it names the destination that makes
   it again and the little state it needs, and the new engine resolves that destination and lets a
   fresh application `Resume` with the caller (in its holding bridge, which Asterisk kept playing)
