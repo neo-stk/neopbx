@@ -15920,33 +15920,6 @@
       ]
     },
     {
-      "name": "voicemail purge",
-      "summary": "Delete every message of every mailbox you manage.",
-      "description": "The copies in the archive go too; greetings and settings stay.",
-      "route": "POST /api/voicemail/purge",
-      "permission": "voicemail.edit",
-      "destructive": true,
-      "flags": [
-        {
-          "name": "delete-all",
-          "in": "body",
-          "type": "bool",
-          "field": "confirm",
-          "help": "without it nothing is deleted"
-        },
-        {
-          "name": "department-id",
-          "in": "body",
-          "type": "string",
-          "field": "department_id",
-          "help": "only this department's mailboxes"
-        }
-      ],
-      "examples": [
-        "neopbx voicemail purge --delete-all"
-      ]
-    },
-    {
       "name": "voicemail usage",
       "summary": "Show how much voicemail the server holds.",
       "route": "GET /api/voicemail/usage",
@@ -24201,6 +24174,10 @@
     {
       "route": "PUT /api/system/standby",
       "reason": "A standby with automatic takeover restores the newest backup by itself, so an API token cannot change the standby's settings: change them in the console (Settings, Backup)."
+    },
+    {
+      "route": "POST /api/voicemail/purge",
+      "reason": "Deleting every message needs a step-up in the browser, so an API token cannot do it: delete them in the console (Admin, Incoming calls, Shared voicemail, Settings)."
     },
     {
       "route": "POST /api/system/standby/take-over",

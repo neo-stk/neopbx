@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -141,6 +142,101 @@ func TestVoicemailIsCopiedToABackupTarget(t *testing.T) {
 		if got := copies(t, dir); len(got) != 1 {
 			t.Fatalf("a kept copy went: %v", got)
 		}
+		// Without the copies kept, one goes with its message
+		set(map[string]any{"archive_keep": false})
+		leaveMessage(t, s, box, "+493023125019")
+		run()
+		if _, err := db.Exec(t.Context(), `UPDATE voicemail_messages SET received_at = ?`, "2026-12-01T08:00:00.000Z"); err != nil {
+			t.Fatal(err)
+		}
+		if got := copies(t, dir); messages() != 1 || len(got) != 2 {
+			t.Fatalf("before the retention %d messages, copies %v", messages(), got)
+		}
+		run()
+		if got := copies(t, dir); messages() != 0 || len(got) != 1 {
+			t.Fatalf("after the retention %d messages, copies %v", messages(), got)
+		}
+	})
+}
+
+// Whoever goes takes the copies of their messages along: deleting an
+// account removes them from the target. A copy that somebody removed on the
+// target already is no error and does not come up again.
+func TestADeletedAccountLeavesNoCopiesInTheVoicemailArchive(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		owner.stepUp(ownerPassword)
+		benID := s.addUser(owner, "ben", main, "user")
+		_, box := vmExtension(t, s, owner, "201", "Ben", main, benID)
+		dir := t.TempDir()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+			want(t, 201, "target").data()["id"].(string)
+		owner.do("PATCH", "/api/voicemail/settings", map[string]any{"archive_target_id": tgt}).want(t, 200, "settings")
+		leaveMessage(t, s, box, "+493023125017")
+		leaveMessage(t, s, box, "+493023125018")
+		run := func() {
+			t.Helper()
+			if _, err := s.srv.Deps().Voicemail.Housekeeping(t.Context(), nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run()
+		got := copies(t, dir)
+		if len(got) != 2 {
+			t.Fatalf("the target holds %v", got)
+		}
+		if err := os.Remove(got[0]); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("DELETE", "/api/users/"+benID, nil).want(t, 200, "delete the account")
+		run()
+		if got := copies(t, dir); len(got) != 0 {
+			t.Errorf("copies of a deleted account stay: %v", got)
+		}
+		var waiting int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM voicemail_archive_removals`).Scan(&waiting); err != nil || waiting != 0 {
+			t.Errorf("%d removals still wait, %v", waiting, err)
+		}
+	})
+}
+
+// Admin home names a mailbox whose PIN somebody keeps trying, to who may
+// see it, while it is locked.
+func TestAdminHomeNamesAMailboxWhosePINSomebodyTries(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		sales := s.department(owner, "Sales")
+		s.addUser(owner, "mara", sales, "manager")
+		_, box := vmExtension(t, s, owner, "201", "Ben", main, "")
+		mara := s.login("mara", "mara-password", "192.0.2.188")
+		names := func(c *client) any {
+			t.Helper()
+			item := homeAttentionMap(t, c.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["voicemail_wrong_pins"]
+			if item == nil {
+				return nil
+			}
+			return item["details"].(map[string]any)["names"]
+		}
+		for lockouts, want := range map[int]any{2: nil, 3: "Ben (201)"} {
+			if _, err := db.Exec(t.Context(), `UPDATE voicemail_boxes SET pin_lockouts = ?, locked_until = ? WHERE id = ?`,
+				lockouts, store.TimeValue(s.srv.Deps().Voicemail.Now().Add(time.Hour)), vmID(t, box)); err != nil {
+				t.Fatal(err)
+			}
+			if got := names(owner); got != want {
+				t.Errorf("after %d lockouts Admin home names %v, want %v", lockouts, got, want)
+			}
+			if got := names(mara); got != nil {
+				t.Errorf("another department's manager sees %v", got)
+			}
+		}
+		owner.do("POST", "/api/voicemail/boxes/"+box+"/unlock", nil).want(t, 200, "unlock")
+		if got := names(owner); got != nil {
+			t.Errorf("after the unlock Admin home names %v", got)
+		}
 	})
 }
 
@@ -216,6 +312,14 @@ func deleteAllVoicemail(t *testing.T, db *store.DB, companies bool) {
 	}
 	if a := mara.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}); a.status != 403 || count(salesBox) != 2 {
 		t.Errorf("deleted without the step-up: %d %s", a.status, a.raw)
+	}
+	// An API token has no password to confirm: it never deletes everything
+	token := owner.do("POST", "/api/tokens", map[string]any{"name": "Voicemail", "permissions": []string{"voicemail.edit"}}).
+		want(t, 201, "token").data()["token"].(string)
+	script := s.client("192.0.2.187")
+	script.headers["Authorization"] = "Bearer " + token
+	if a := script.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}); a.status != 403 || a.code() != "token_not_allowed" || count(salesBox) != 2 {
+		t.Errorf("an API token deleted all voicemail: %d %s", a.status, a.raw)
 	}
 	mara.stepUp("mara-password")
 	if a := mara.do("POST", "/api/voicemail/purge", map[string]any{}); a.code() != "voicemail_purge_unconfirmed" || count(salesBox) != 2 {

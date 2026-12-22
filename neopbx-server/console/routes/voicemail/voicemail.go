@@ -101,7 +101,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/voicemail/messages/{id}/audio", h.messageAudio, auth)
 	d.Router.Post("/api/voicemail/messages/{id}/move", h.moveMessage, auth)
 	d.Router.Post("/api/voicemail/messages/{id}/forward", h.forwardMessage, auth)
-	d.Router.Post("/api/voicemail/purge", h.purge, d.RequirePermission(PermEdit), a.StepUpForSessions)
+	d.Router.Post("/api/voicemail/purge", h.purge, d.RequirePermission(PermEdit), a.RequireStepUp)
 	d.Router.Get("/api/voicemail/settings", h.getSettings, d.RequirePermission("server.config"))
 	d.Router.Patch("/api/voicemail/settings", h.updateSettings, d.RequirePermission("server.config"), a.StepUpForSessions)
 	d.Router.Get("/api/voicemail/usage", h.usage, d.RequirePermission("server.config"))
@@ -1211,7 +1211,8 @@ func (h *handlers) getSettings(w http.ResponseWriter, r *http.Request) {
 
 // purge deletes every message of the boxes voicemail.edit reaches, or of
 // those of one department. confirm must be true: a request sent by mistake
-// deletes nothing.
+// deletes nothing. Only a signed-in person who confirmed their password
+// does it, never an API token.
 func (h *handlers) purge(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Confirm      bool   `json:"confirm"`
