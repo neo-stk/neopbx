@@ -606,6 +606,33 @@ func (c *Client) SetPresence(ctx context.Context, name string, p asterisk.Presen
 
 var _ asterisk.PresenceSetter = (*Client)(nil)
 
+// DeviceStates lists the device states Stasis:<name>.
+func (c *Client) DeviceStates(ctx context.Context) ([]string, error) {
+	var list []struct {
+		Name string `json:"name"`
+	}
+	if err := c.do(ctx, "list device states", http.MethodGet, "deviceStates", nil, nil, &list, nil); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(list))
+	for _, d := range list {
+		if name, ok := strings.CutPrefix(d.Name, "Stasis:"); ok {
+			out = append(out, name)
+		}
+	}
+	return out, nil
+}
+
+// DeletePresence removes CustomPresence:<name>. ARI has no resource for
+// it: Asterisk keeps custom presences in its database, where the dialplan
+// function DB_DELETE removes them.
+func (c *Client) DeletePresence(ctx context.Context, name string) error {
+	q := url.Values{"variable": {"DB_DELETE(CustomPresence/" + name + ")"}, "value": {""}}
+	return c.do(ctx, "delete presence", http.MethodPost, "asterisk/variable", q, nil, nil, nil)
+}
+
+var _ asterisk.StateLister = (*Client)(nil)
+
 // SetMailbox sets a mailbox's message counts.
 func (c *Client) SetMailbox(ctx context.Context, name string, state asterisk.MailboxState) error {
 	q := url.Values{"newMessages": {strconv.Itoa(state.New)}, "oldMessages": {strconv.Itoa(state.Old)}}

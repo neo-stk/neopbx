@@ -70,7 +70,9 @@ Asterisk takes the busiest state of the devices in a hint. The server adds its o
 otherwise, which leaves the devices' states to speak and makes an extension without a registered
 device offline. The person's status also goes to `CustomPresence:<number>` through the dialplan
 function `PRESENCE_STATE` (`dnd`, `away` with the status name as subtype and the message, or
-`available`).
+`available`). Asterisk keeps both in its database. When an extension is deleted, switched off or gets
+another number, the server removes the old number's two states, after each new connection to
+Asterisk also those of numbers that went while the server was down.
 
 What a phone sees, as the call tests check it through Asterisk 24:
 

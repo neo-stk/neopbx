@@ -159,8 +159,11 @@ type Service struct {
 	last    map[int64]Entry
 	pushed  map[string]string // extension number -> what Asterisk got
 	resync  bool
-	sig     string
-	started bool
+	// unlisted is set until the states Asterisk kept from before are
+	// listed and the stale ones removed (forget). Only step uses it.
+	unlisted bool
+	sig      string
+	started  bool
 
 	kick chan struct{}
 	// grantsLoader replaces access.Load in tests.
@@ -512,12 +515,70 @@ func (s *Service) push(ctx context.Context, entries []Entry, all bool) {
 		s.pushed[e.Number] = want
 		s.mu.Unlock()
 	}
+	if all {
+		s.unlisted = true
+	}
+	if err := s.forget(ctx, port, entries); err != nil {
+		logging.Logf("presence", "WARN: remove the states of extensions that are gone from Asterisk: %v", err)
+	}
 	if failed {
 		// Asterisk was not there: send everything once it is back.
 		s.mu.Lock()
 		s.resync = true
 		s.mu.Unlock()
 	}
+}
+
+// forget removes from Asterisk the custom state and presence of numbers no
+// enabled extension has: those this service set, and after a new connection
+// also those Asterisk kept from before (an extension deleted or renumbered
+// while the server was down). Asterisk's database keeps them otherwise
+// (#298). What fails is tried again with the next step.
+func (s *Service) forget(ctx context.Context, port asterisk.Port, entries []Entry) error {
+	lister, ok := port.(asterisk.StateLister)
+	if !ok {
+		return nil
+	}
+	has := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		has[e.Number] = true
+	}
+	gone := map[string]bool{}
+	s.mu.Lock()
+	for number := range s.pushed {
+		if !has[number] {
+			gone[number] = true
+		}
+	}
+	s.mu.Unlock()
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if s.unlisted {
+		names, err := lister.DeviceStates(cctx)
+		if err != nil {
+			return err
+		}
+		for _, name := range names {
+			number, ok := strings.CutPrefix(name, astconf.CustomStatePrefix)
+			if ok && !has[number] && number != "" && strings.Trim(number, "0123456789") == "" {
+				gone[number] = true
+			}
+		}
+	}
+	for number := range gone {
+		// The presence first: the device state is what a later list finds
+		if err := lister.DeletePresence(cctx, number); err != nil {
+			return err
+		}
+		if err := port.DeleteDeviceState(cctx, astconf.CustomStateName(number)); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			return err
+		}
+		s.mu.Lock()
+		delete(s.pushed, number)
+		s.mu.Unlock()
+	}
+	s.unlisted = false
+	return nil
 }
 
 // PushStatus sets an extension's custom state and presence in Asterisk

@@ -439,6 +439,61 @@ func TestEntriesFollowTheCallsAndTheRegistrations(t *testing.T) {
 	}
 }
 
+// Asterisk keeps the states the server set in its database. Those of a
+// deleted, renumbered or switched off extension go, also when that happened
+// while the server was down; states of other parts and of extensions that
+// are there stay. A number given out again gets its state anew (#298).
+func TestTheStatesOfAGoneExtensionLeaveAsterisk(t *testing.T) {
+	db := storetest.Migrated(t)
+	o := newOffice(t, db)
+	port := fake.New(clock.NewManual(time.Now()), fake.Options{})
+	names := func() string {
+		t.Helper()
+		list, err := port.DeviceStates(o.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(list, " ")
+	}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		o.tx(func(tx *store.Tx) error { _, err := tx.Exec(o.ctx, query, args...); return err })
+	}
+	for _, name := range []string{"ext-299", "queuelogin-7-1"} {
+		if err := port.SetDeviceState(o.ctx, name, asterisk.DeviceBusy); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := port.SetPresence(o.ctx, "299", asterisk.Presence{State: asterisk.PresenceDND}); err != nil {
+		t.Fatal(err)
+	}
+	s := New(Options{DB: db})
+	s.Attach(&link{port: port})
+	s.step(o.ctx)
+	if got := names(); got != "ext-200 ext-201 ext-300 ext-400 queuelogin-7-1" {
+		t.Errorf("after the start the states are %s", got)
+	}
+	if _, ok := port.Presence("299"); ok {
+		t.Error("the presence of 299 stayed")
+	}
+	exec(`UPDATE extensions SET number = '205' WHERE id = ?`, o.ada)
+	exec(`UPDATE extensions SET enabled = 0 WHERE id = ?`, o.x400)
+	s.Invalidate()
+	s.step(o.ctx)
+	if got := names(); got != "ext-200 ext-205 ext-300 queuelogin-7-1" {
+		t.Errorf("after a renumbering and a switch off the states are %s", got)
+	}
+	if _, ok := port.Presence("201"); ok {
+		t.Error("the presence of 201 stayed")
+	}
+	exec(`UPDATE extensions SET enabled = 1 WHERE id = ?`, o.x400)
+	s.Invalidate()
+	s.step(o.ctx)
+	if port.DeviceState("ext-400") != asterisk.DeviceUnavailable {
+		t.Error("400 is on again without its state")
+	}
+}
+
 // presenceEvents takes the extension.presence messages published so far.
 func presenceEvents(t *testing.T, sub *events.Subscriber) []live.Presence {
 	t.Helper()

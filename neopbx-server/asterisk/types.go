@@ -387,6 +387,18 @@ type PresenceSetter interface {
 	SetPresence(ctx context.Context, name string, p Presence) error
 }
 
+// StateLister is implemented by ports that can list the device states set
+// with SetDeviceState and forget a custom presence. Asterisk keeps both in
+// its database, also across its own restart.
+type StateLister interface {
+	// DeviceStates returns the names of the device states, without the
+	// "Stasis:" prefix.
+	DeviceStates(ctx context.Context) ([]string, error)
+	// DeletePresence removes CustomPresence:<name>; one that is not there
+	// is no error.
+	DeletePresence(ctx context.Context, name string) error
+}
+
 // Recordings is implemented by ports that can mute a live recording and
 // hand over and delete the files of finished ones. It is not part of
 // Port, so ports that do not record (and wrappers of them) keep working;
