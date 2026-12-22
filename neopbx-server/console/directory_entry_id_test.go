@@ -152,8 +152,8 @@ func TestARenamedOUDisablesNobodyWhenEntriesHaveAnID(t *testing.T) {
 		if dn, _ := entryID("u0007"); dn != "uid=u0007,ou=sales-team,dc=fernhill,dc=test" {
 			t.Errorf("u0007's DN: %s", dn)
 		}
-		if dn, _ := entryID("u2000"); dn != "uid=u2000,"+staff {
-			t.Errorf("u2000's DN: %s", dn)
+		if dn, _ := entryID("u1700"); dn != "uid=u1700,"+staff {
+			t.Errorf("u1700's DN: %s", dn)
 		}
 		var disabled, moves int
 		_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE status <> 'active'`).Scan(&disabled)
