@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Ikkuna antaa puhelimen tiedostot, kun sen ikkuna on auki, ja sen jälkeen vain osoitteisiin, joita se on käyttänyt.",
     "first_contact_open": "Kuka tahansa, jolla on URL",
     "first_contact_window": "Ikkuna, sitten tunnetut osoitteet",
+    "found_blocked": "SIP PnP ei voi kuunnella: palvelimen toinen ohjelma, yleensä Asterisk, käyttää UDP-porttia 5060. Anna puhelimille osoite DHCP-valinnalla 66 tai käsin.",
     "found_empty": "Mikään puhelin ei ole kysynyt osoitettaan viimeisten 24 tunnin aikana.",
     "found_off": "SIP PnP on pois päältä, joten puhelimia ei löydy. Ota se käyttöön provisiointiasetuksissa.",
     "handset_assign": "Anna alanumero",

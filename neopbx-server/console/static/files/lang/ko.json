@@ -8582,6 +8582,7 @@
     "first_contact_hint": "창 방식은 전화기의 창이 열려 있는 동안 파일을 제공하고, 그 뒤에는 전화기가 사용한 주소에만 제공합니다.",
     "first_contact_open": "URL이 있는 누구나",
     "first_contact_window": "창, 이후 알려진 주소",
+    "found_blocked": "SIP PnP가 수신할 수 없습니다. 서버의 다른 프로그램(보통 Asterisk)이 UDP 포트 5060을 사용하고 있습니다. DHCP 옵션 66이나 수동으로 전화기에 주소를 지정하세요.",
     "found_empty": "지난 24시간 동안 주소를 요청한 전화기가 없습니다.",
     "found_off": "SIP PnP가 꺼져 있어 전화기를 찾지 못합니다. 프로비저닝 설정에서 켜세요.",
     "handset_assign": "내선 지정",

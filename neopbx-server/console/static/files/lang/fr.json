@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Fenêtre sert les fichiers d'un téléphone tant que sa fenêtre est ouverte, puis seulement aux adresses qu'il a utilisées.",
     "first_contact_open": "Toute personne ayant l'URL",
     "first_contact_window": "Fenêtre, puis adresses connues",
+    "found_blocked": "SIP PnP ne peut pas écouter : un autre programme du serveur, en général Asterisk, occupe le port UDP 5060. Donnez leur adresse aux téléphones par l'option DHCP 66 ou à la main.",
     "found_empty": "Aucun téléphone n'a demandé son adresse ces dernières 24 heures.",
     "found_off": "SIP PnP est désactivé, aucun téléphone n'est donc trouvé. Activez-le dans les réglages de provisionnement.",
     "handset_assign": "Donner une extension",

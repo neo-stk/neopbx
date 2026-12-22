@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Az Ablak kiadja a telefon fájljait, amíg az ablaka nyitva van, utána csak azokra a címekre, amelyeket használt.",
     "first_contact_open": "Bárki, akinél az URL van",
     "first_contact_window": "Ablak, majd ismert címek",
+    "found_blocked": "A SIP PnP nem tud figyelni: a szerver egy másik programja, általában az Asterisk, foglalja az 5060-as UDP-portot. Adja meg a telefonok címét a DHCP 66-os opciójával vagy kézzel.",
     "found_empty": "Az elmúlt 24 órában egy telefon sem kérte le a címét.",
     "found_off": "A SIP PnP ki van kapcsolva, ezért nem található telefon. Kapcsolja be a kiépítési beállításokban.",
     "handset_assign": "Mellék megadása",

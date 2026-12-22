@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Vindue udleverer en telefons filer, mens dens vindue er åbent, og derefter kun til adresser, den har brugt.",
     "first_contact_open": "Alle med URL'en",
     "first_contact_window": "Vindue, derefter kendte adresser",
+    "found_blocked": "SIP PnP kan ikke lytte: et andet program på serveren, som regel Asterisk, bruger UDP-port 5060. Giv telefonerne deres adresse med DHCP-option 66 eller i hånden.",
     "found_empty": "Ingen telefon har spurgt efter sin adresse de seneste 24 timer.",
     "found_off": "SIP PnP er slået fra, så ingen telefon bliver fundet. Slå det til i provisioneringsindstillingerne.",
     "handset_assign": "Giv et lokalnummer",

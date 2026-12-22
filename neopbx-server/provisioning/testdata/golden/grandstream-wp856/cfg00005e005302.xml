@@ -41,6 +41,7 @@
     <item name="security.tls.minversion">TLS1.2</item>
     <item name="users.admin.password">ExampleAdminPassword17</item>
     <item name="language.gui">de</item>
+    <item name="dateTime.timezone.autoconfig.enable">No</item>
     <item name="dateTime.timezone">Europe/Amsterdam</item>
     <item name="dateTime.override.dhcp.allowOption2">No</item>
     <item name="dateTime.ntp.server.1">ntp1.example.com</item>

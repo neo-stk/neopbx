@@ -75543,6 +75543,7 @@
           "pnp",
           "key_transfer",
           "syslog_outside",
+          "pnp_state",
           "pnp_interface",
           "mac_url",
           "default_base_url",
@@ -75584,6 +75585,10 @@
           "syslog_outside": {
             "type": "boolean",
             "description": "Phones may send their log to a server outside the server's networks (private addresses and the local networks of the network settings)."
+          },
+          "pnp_state": {
+            "enum": ["off", "starting", "listening", "blocked"],
+            "description": "What the SIP PnP listener does. `blocked`: another program on the server holds UDP port 5060, usually Asterisk, so no phone is found."
           },
           "pnp_interface": {
             "type": "string",

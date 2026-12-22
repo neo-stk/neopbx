@@ -52,8 +52,9 @@ type PnP struct {
 	URL func(ctx context.Context) string
 	Now func() time.Time
 
-	mu   sync.Mutex
-	seen map[string]PnPPhone
+	mu    sync.Mutex
+	seen  map[string]PnPPhone
+	state string
 }
 
 // What the list keeps: anyone on the network can send an announcement and
@@ -74,6 +75,37 @@ func (p *PnP) now() time.Time {
 		return p.Now()
 	}
 	return time.Now()
+}
+
+// What the listener does (State).
+const (
+	PnPOff       = "off"
+	PnPStarting  = "starting"
+	PnPListening = "listening"
+	// PnPBlocked: another program holds UDP port 5060, as Asterisk does on
+	// the host's network (#226), or the group cannot be joined
+	PnPBlocked = "blocked"
+)
+
+// SetState is told by who runs the listener.
+func (p *PnP) SetState(state string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.state = state
+}
+
+// State is what the listener does, for the setting on: a setting that just
+// came on is starting until the listener follows it.
+func (p *PnP) State(on bool) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	switch {
+	case !on:
+		return PnPOff
+	case p.state == "" || p.state == PnPOff:
+		return PnPStarting
+	}
+	return p.state
 }
 
 // Seen lists the phones that asked, newest first.

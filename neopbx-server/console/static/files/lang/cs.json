@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Okno vydává soubory telefonu, dokud je jeho okno otevřené, potom jen na adresy, které použil.",
     "first_contact_open": "Kdokoli s adresou URL",
     "first_contact_window": "Okno, pak známé adresy",
+    "found_blocked": "SIP PnP nemůže naslouchat: port UDP 5060 drží jiný program na serveru, obvykle Asterisk. Zadejte telefonům adresu přes volbu DHCP 66 nebo ručně.",
     "found_empty": "Za posledních 24 hodin se žádný telefon nezeptal na svou adresu.",
     "found_off": "SIP PnP je vypnuté, proto se žádný telefon nenajde. Zapněte ho v nastavení zřizování.",
     "handset_assign": "Přidělit linku",

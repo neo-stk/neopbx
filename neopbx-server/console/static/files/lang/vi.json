@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Cửa sổ cấp tệp của điện thoại khi cửa sổ của nó mở, sau đó chỉ cho các địa chỉ nó đã dùng.",
     "first_contact_open": "Bất kỳ ai có URL",
     "first_contact_window": "Cửa sổ, sau đó các địa chỉ đã biết",
+    "found_blocked": "SIP PnP không thể lắng nghe: một chương trình khác trên máy chủ, thường là Asterisk, đang giữ cổng UDP 5060. Hãy cấp địa chỉ cho điện thoại qua tùy chọn DHCP 66 hoặc bằng tay.",
     "found_empty": "Không có điện thoại nào hỏi địa chỉ trong 24 giờ qua.",
     "found_off": "SIP PnP đang tắt nên không tìm thấy điện thoại nào. Hãy bật trong cài đặt cấp phép.",
     "handset_assign": "Gán số máy nhánh",

@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Pencere, bir telefonun dosyalarını penceresi açıkken verir, sonra yalnızca kullandığı adreslere.",
     "first_contact_open": "URL'ye sahip herkes",
     "first_contact_window": "Pencere, sonra bilinen adresler",
+    "found_blocked": "SIP PnP dinleyemiyor: sunucudaki başka bir program, genellikle Asterisk, UDP 5060 bağlantı noktasını kullanıyor. Telefonlara adreslerini DHCP seçeneği 66 ile veya elle verin.",
     "found_empty": "Son 24 saatte hiçbir telefon adresini sormadı.",
     "found_off": "SIP PnP kapalı, bu yüzden telefon bulunmuyor. Hazırlama ayarlarından açın.",
     "handset_assign": "Dahili ver",

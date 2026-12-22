@@ -157,6 +157,19 @@ func TestAPnPFloodPushesOutOnlyItself(t *testing.T) {
 	}
 }
 
+// The state says why no phone is found: the setting is off, or another
+// program holds the port.
+func TestThePnPStateFollowsTheListener(t *testing.T) {
+	p := &PnP{}
+	if off, on := p.State(false), p.State(true); off != PnPOff || on != PnPStarting {
+		t.Errorf("before the listener ran: %s and %s", off, on)
+	}
+	p.SetState(PnPBlocked)
+	if off, on := p.State(false), p.State(true); off != PnPOff || on != PnPBlocked {
+		t.Errorf("with the port taken: %s and %s", off, on)
+	}
+}
+
 func TestADiscoveredPhoneFindsItsModel(t *testing.T) {
 	c, _ := testDrivers(t)
 	for _, tc := range []struct{ vendor, model, want string }{

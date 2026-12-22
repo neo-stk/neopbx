@@ -8582,6 +8582,7 @@
     "first_contact_hint": "“窗口”模式在话机窗口打开期间提供其文件，之后只提供给它用过的地址。",
     "first_contact_open": "任何拥有 URL 的人",
     "first_contact_window": "窗口，然后是已知地址",
+    "found_blocked": "SIP PnP 无法监听：服务器上的另一个程序（通常是 Asterisk）占用了 UDP 端口 5060。请通过 DHCP 选项 66 或手动为电话设置地址。",
     "found_empty": "过去 24 小时内没有电话询问其地址。",
     "found_off": "SIP PnP 已关闭，因此找不到电话。请在配置设置中开启。",
     "handset_assign": "指定分机",

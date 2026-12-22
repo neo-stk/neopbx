@@ -38,8 +38,8 @@
 	let total = $state(0);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	/** Whether the server answers SIP PnP; unknown without server.config */
-	let on = $state(true);
+	/** What the SIP PnP listener does; unknown without server.config */
+	let pnp = $state('listening');
 
 	async function load(signal?: AbortSignal) {
 		loading = true;
@@ -66,17 +66,17 @@
 		if (!can('server.config')) return;
 		const ctrl = new AbortController();
 		getSettings(ctrl.signal).then(
-			(s) => (on = s.pnp),
-			() => (on = true)
+			(s) => (pnp = s.pnp_state),
+			() => (pnp = 'listening')
 		);
 		return () => ctrl.abort();
 	});
 
 	const columns = $derived<Column<DiscoveredPhone>[]>([
-		{ id: 'phone', label: t('phones.col_phone'), cell: phoneCell, primary: true, minWidth: '12rem' },
-		{ id: 'firmware', label: t('phones.firmware'), cell: firmwareCell },
-		{ id: 'address', label: t('phones.col_address'), cell: addressCell, class: 'col-nowrap' },
-		{ id: 'seen', label: t('sites.col_seen'), cell: seenCell, class: 'col-nowrap' },
+		{ id: 'phone', label: t('phones.col_phone'), cell: phoneCell, primary: true, minWidth: '9rem' },
+		{ id: 'firmware', label: t('phones.firmware'), cell: firmwareCell, class: 'col-wide' },
+		{ id: 'address', label: t('phones.col_address'), cell: addressCell, class: 'col-nowrap col-wide' },
+		{ id: 'seen', label: t('sites.col_seen'), cell: seenCell, class: 'col-nowrap col-wide' },
 		{ id: 'actions', label: t('presence.actions'), labelHidden: true, cell: actionCell, align: 'actions' }
 	]);
 </script>
@@ -88,6 +88,7 @@
 			: [p.vendor, p.model].filter(Boolean).join(' ') || t('phones.registration_unknown')}
 	</span>
 	<span class="found-mac mono" dir="ltr">{p.mac}</span>
+	<span class="found-mac found-narrow mono" dir="ltr">{p.address}</span>
 {/snippet}
 {#snippet firmwareCell(p: DiscoveredPhone)}{#if p.firmware}{p.firmware}{:else}<Empty />{/if}{/snippet}
 {#snippet addressCell(p: DiscoveredPhone)}<span class="mono" dir="ltr">{p.address}</span>{/snippet}
@@ -113,7 +114,11 @@
 		loadingText={t('phones.loading')}
 		{error}
 		onretry={() => void load()}
-		emptyText={on ? t('phones.found_empty') : t('phones.found_off')}
+		emptyText={pnp === 'off'
+			? t('phones.found_off')
+			: pnp === 'blocked'
+				? t('phones.found_blocked')
+				: t('phones.found_empty')}
 	/>
 	{#if total > PAGE_SIZE}
 		<Pagination {page} {total} pageSize={PAGE_SIZE} label={t('phones.pages')} onchange={onpage} />
@@ -130,6 +135,18 @@
 		display: block;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
+	}
+	.found-narrow {
+		display: none;
+	}
+	/* On a phone the button to add stays in view */
+	@media (max-width: 640px) {
+		.found-phones :global(.col-wide) {
+			display: none;
+		}
+		.found-narrow {
+			display: block;
+		}
 	}
 	.found-open {
 		display: inline-flex;

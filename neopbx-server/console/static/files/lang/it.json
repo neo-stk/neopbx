@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Finestra fornisce i file di un telefono finché la sua finestra è aperta, poi solo agli indirizzi che ha usato.",
     "first_contact_open": "Chiunque abbia l'URL",
     "first_contact_window": "Finestra, poi indirizzi noti",
+    "found_blocked": "SIP PnP non può restare in ascolto: un altro programma sul server, di solito Asterisk, occupa la porta UDP 5060. Dai ai telefoni il loro indirizzo con l'opzione DHCP 66 o a mano.",
     "found_empty": "Nessun telefono ha chiesto il suo indirizzo nelle ultime 24 ore.",
     "found_off": "SIP PnP è disattivato, quindi non viene trovato alcun telefono. Attivalo nelle impostazioni di provisioning.",
     "handset_assign": "Assegna un interno",

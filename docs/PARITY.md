@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 360 |
-| done | 120 |
+| planned | 359 |
+| done | 121 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -25,7 +25,7 @@ it names exist and pass.
 | 2 | Web caller | 22 | 7 |
 | 3 | Groups and call centre | 73 | 32 |
 | 4 | Voicemail, recording, fax | 31 | 2 |
-| 5 | Desk phones | 34 | 1 |
+| 5 | Desk phones | 34 | 2 |
 | 6 | Reports and logs | 29 | 21 |
 | 7 | Security and system | 40 | 5 |
 | 8 | Chat and messaging | 26 | 0 |
@@ -114,7 +114,7 @@ it names exist and pass.
 |---|---|---|---|---|---|
 | PHN-01 | Auto-provisioning | planned | 5 | `go:TestGoldenFiles`<br>`go:TestAPhoneGetsItsFilesInTheVendorsOrder`<br>`go:TestASnomPhoneProvisionsRegistersAndResyncs`<br>`go:TestPhonesAreStoredWithTheirDepartmentAndSealedAdminPassword`<br>`go:TestASnomPhoneProvisionsFromTheDatabaseThroughThePhonesListener`<br>`e2e:adds a phone with a scanned MAC address on a new desk phone device, then deletes it` | Engine, store, phones' listener, console pages and goldens for four vendors (docs/provisioning.md); website docs page missing. |
 | PHN-02 | Provisioning through vendor redirect services | planned | 5 | `go:TestTheYealinkRPSClient`<br>`go:TestRedirectGivesTheServiceThePhonesOwnURL`<br>`go:TestTheRedirectServiceFollowsANewURLAMoveAndADelete` | Yealink RPS client built and kept in step on rotate, move and delete (#247); Snom SRAPS has no public API reference (#222). |
-| PHN-03 | Plug and play discovery | planned | 5 | `go:TestPnPAnswersASubscribeWithTheURL` | SIP PnP answered by the server, list at GET /api/provisioning/discovered; not tried next to Asterisk on port 5060. |
+| PHN-03 | Plug and play discovery | planned | 5 | `go:TestPnPAnswersASubscribeWithTheURL`<br>`go:TestAFoundPhoneGetsNothingUntilItIsAdded`<br>`go:TestAPnPFloodPushesOutOnlyItself`<br>`e2e:adds a found phone with its model and MAC address filled in` | SIP PnP answered by the server, the phones found on the page Devices, Found on the network. Next to Asterisk on one host the listener cannot open port 5060 (#226), and the console says so. |
 | PHN-04 | DHCP option 66 | planned | 5 | `go:TestTheMACPath` | The MAC path /provisioning/mac/ serves under the first-contact rules. |
 | PHN-05 | Manual configuration | planned | 5 | `go:TestNewDeviceSaysWhereToRegister`<br>`e2e:adds a device and shows its SIP login once, again after a step-up, and a new one` | A generic SIP device shows server, port, transport, user, auth name, password and a QR code on the extension page; phones get the manual member of GET /api/phones/{id}/provisioning; the SBC address comes with phase 14. |
 | PHN-06 | Connection path | planned | 5 |  | NAT handling (automatic, off, ICE) per device kind and per device is on Settings › Media (docs/media.md); provisioning the path into the phone is open. |
@@ -125,7 +125,7 @@ it names exist and pass.
 | PHN-11 | Switch template | planned | 5 |  |  |
 | PHN-12 | View configuration | planned | 5 |  | GET /api/phones/{id}/config renders the files with passwords replaced; shown on the phone's console page. |
 | PHN-13 | Phone web console access | planned | 5 | `e2e:shows a phone's facts and keys, and its URL only after the password again` | A unique admin password per phone in GET /api/phones/{id}/provisioning, behind a step-up in the console. |
-| PHN-14 | Per-phone settings | planned | 5 |  | Codecs, SRTP, TLS, DTMF and NAT per device are built as media overrides (docs/media.md); the other phone settings are open. |
+| PHN-14 | Per-phone settings | planned | 5 | `go:TestAPhonesFirmwareAndLogServerAreHeldToTheRules`<br>`go:TestTheCatalogSaysWhichSettingsAModelCarries`<br>`e2e:sets the firmware and the log server under More settings, and a log server outside is refused` | Codecs, SRTP, TLS, DTMF and NAT per device are media overrides (docs/media.md); language, time zone, tones, VLAN, LLDP, phone book, firmware, log server, paging groups and the transfer method are on the phone's sheet. Ringtone, backlight, screensaver and date format are open. |
 | PHN-15 | Firmware library | planned | 5 |  |  |
 | PHN-16 | Per-phone firmware exception | planned | 5 |  |  |
 | PHN-17 | Firmware schedule | planned | 5 |  |  |
@@ -134,8 +134,8 @@ it names exist and pass.
 | PHN-20 | Directory refresh interval | planned | 5 |  |  |
 | PHN-21 | Queue ringtones | planned | 5 |  |  |
 | PHN-22 | DND key remap | planned | 5 | `go:TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys` | A status key (kind status) dials the code of its status on every model. Not built yet: the phone's own DND button. |
-| PHN-23 | BLF keys | planned | 5 | `e2e:adds a BLF key, moves it up and removes it again`<br>`go:TestAChangeOfModelChangesTheFiles`<br>`go:TestDeviceKeysBelongToTheirPersonAndShowOnlyWhatTheyMaySee`<br>`go:TestKeysAreCheckedNumberedAndKeptInOrder` | Line, BLF, speed dial, DTMF, intercom, voicemail and park keys, expansion modules. Keys per device in the store, API, CLI and console; provisioning still renders its own keys. |
-| PHN-24 | Default BLF transfer method | planned | 5 |  | Not built yet: the key data has no transfer method; provisioning adds it with the phone templates. |
+| PHN-23 | BLF keys | planned | 5 | `e2e:adds a BLF key, moves it up and removes it again`<br>`go:TestAChangeOfModelChangesTheFiles`<br>`go:TestDeviceKeysBelongToTheirPersonAndShowOnlyWhatTheyMaySee`<br>`go:TestKeysAreCheckedNumberedAndKeptInOrder`<br>`go:TestNewKeysTellThePhoneAndOpenNoWindow` | Line, BLF, speed dial, DTMF, intercom, voicemail, park, queue login and status keys, expansion modules. Provisioning writes the device's keys and tells the phone when they change. |
+| PHN-24 | Default BLF transfer method | done | 5 | `go:TestTheTransferMethodReachesEachMakersFile` | Blind or attended for every phone and per phone, on Yealink, Snom and Grandstream desk phones; a real phone has to confirm it. |
 | PHN-25 | Hot desking phones | planned | 5 | `go:TestAPhoneLogsInWithTheCodeAndThePINAndOutWithTheCodeAlone`<br>`go:TestASharedDeskPhoneRingsForWhoLoggedIn`<br>`go:TestWrongPINsLockTheExtensionOut` | Shared desk phones log in with *77*&lt;extension> and PIN, out with *77*; the endpoint stays dev-&lt;id>, the directory and Asterisk follow the person; provisioning of the person's keys is open. |
 | PHN-26 | Hot desking admin | done | 5 | `e2e:changes the logout time of a desk`<br>`e2e:shows a login made elsewhere at once, because the server pushes it`<br>`go:TestParkingConferenceAndHotDeskMessagesReachWhoMaySeeThem`<br>`e2e:lists the shared phones, who is logged in and the dial code, and axe finds nothing`<br>`e2e:logs Jonas in at the free desk and out again`<br>`e2e:shares a new desk phone and stops sharing it`<br>`go:TestOnlyDeskPhonesAreSharedAndALoginNeedsThePermission`<br>`go:TestTheLogoutTimeLogsThePhoneOutOnceADay`<br>`web:only desk phones, adapters and SIP devices that are not shared yet can be shared`<br>`web:the logout time and who is logged in` | Hot desking page with who is logged in, log in or out remotely and a daily logout time. |
 | PHN-27 | DECT | planned | 5 |  |  |

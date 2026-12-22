@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Fereastră servește fișierele unui telefon cât timp fereastra lui e deschisă, apoi doar către adresele pe care le-a folosit.",
     "first_contact_open": "Oricine are URL-ul",
     "first_contact_window": "Fereastră, apoi adrese cunoscute",
+    "found_blocked": "SIP PnP nu poate asculta: alt program de pe server, de obicei Asterisk, ocupă portul UDP 5060. Dă telefoanelor adresa prin opțiunea DHCP 66 sau manual.",
     "found_empty": "Niciun telefon nu și-a cerut adresa în ultimele 24 de ore.",
     "found_off": "SIP PnP este oprit, așa că nu se găsește niciun telefon. Pornește-l în setările de provizionare.",
     "handset_assign": "Dă un interior",

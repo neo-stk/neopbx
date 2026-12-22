@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Vindu leverer en telefons filer mens vinduet er åpent, deretter bare til adresser den har brukt.",
     "first_contact_open": "Alle som har URL-en",
     "first_contact_window": "Vindu, deretter kjente adresser",
+    "found_blocked": "SIP PnP kan ikke lytte: et annet program på serveren, som regel Asterisk, bruker UDP-port 5060. Gi telefonene adressen med DHCP-alternativ 66 eller for hånd.",
     "found_empty": "Ingen telefon har spurt etter adressen sin de siste 24 timene.",
     "found_off": "SIP PnP er av, så ingen telefon blir funnet. Slå det på i provisjoneringsinnstillingene.",
     "handset_assign": "Gi et internnummer",

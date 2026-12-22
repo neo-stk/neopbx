@@ -311,6 +311,9 @@
 					disabled={!writable}
 					bind:checked={values.pnp}
 				/>
+				{#if values.pnp && current.pnp_state === 'blocked'}
+					<p class="pnp-blocked">{t('phones.found_blocked')}</p>
+				{/if}
 				{#if values.pnp}
 					<Field label={t('phones.pnp_interface')} hint={t('phones.pnp_interface_hint')} width="medium">
 						{#snippet children(f)}<Input
@@ -370,6 +373,11 @@
 	}
 	.mac-url-label {
 		font-weight: var(--strong);
+	}
+	.pnp-blocked {
+		margin: 0;
+		color: var(--np-amber);
+		font-weight: 500;
 	}
 	.rps-state {
 		margin: 0;

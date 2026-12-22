@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Fönster lämnar ut en telefons filer medan dess fönster är öppet, sedan bara till adresser den har använt.",
     "first_contact_open": "Alla som har URL:en",
     "first_contact_window": "Fönster, sedan kända adresser",
+    "found_blocked": "SIP PnP kan inte lyssna: ett annat program på servern, oftast Asterisk, använder UDP-port 5060. Ge telefonerna deras adress med DHCP-alternativ 66 eller för hand.",
     "found_empty": "Ingen telefon har frågat efter sin adress de senaste 24 timmarna.",
     "found_off": "SIP PnP är avstängt, så ingen telefon hittas. Slå på det i provisioneringsinställningarna.",
     "handset_assign": "Ge en anknytning",

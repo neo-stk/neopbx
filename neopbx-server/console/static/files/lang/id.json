@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Jendela memberikan file telepon selama jendelanya terbuka, lalu hanya ke alamat yang pernah dipakainya.",
     "first_contact_open": "Siapa pun yang punya URL",
     "first_contact_window": "Jendela, lalu alamat yang dikenal",
+    "found_blocked": "SIP PnP tidak dapat mendengarkan: program lain di server, biasanya Asterisk, memakai port UDP 5060. Beri telepon alamatnya lewat opsi DHCP 66 atau secara manual.",
     "found_empty": "Tidak ada telepon yang meminta alamatnya dalam 24 jam terakhir.",
     "found_off": "SIP PnP mati, jadi tidak ada telepon yang ditemukan. Nyalakan di pengaturan provisioning.",
     "handset_assign": "Beri ekstensi",

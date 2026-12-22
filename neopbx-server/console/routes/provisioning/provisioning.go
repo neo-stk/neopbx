@@ -170,13 +170,18 @@ func runPnP(ctx context.Context, svc *prov.Service) {
 		if listening && (!want || set.PnPInterface != iface) {
 			stop()
 			listening = false
+			svc.PnP.SetState(prov.PnPOff)
 			logging.Logf("provisioning", "SIP PnP stopped")
+		}
+		if !want {
+			svc.PnP.SetState(prov.PnPOff)
 		}
 		if !want || listening {
 			return
 		}
 		in, out, err := prov.ListenPnP(set.PnPInterface)
 		if err != nil {
+			svc.PnP.SetState(prov.PnPBlocked)
 			if err.Error() != lastErr {
 				logging.Logf("provisioning", "WARN: SIP PnP cannot listen on %s: %v", prov.PnPGroup, err)
 				lastErr = err.Error()
@@ -187,6 +192,7 @@ func runPnP(ctx context.Context, svc *prov.Service) {
 		var c context.Context
 		c, stop = context.WithCancel(ctx)
 		listening, iface = true, set.PnPInterface
+		svc.PnP.SetState(prov.PnPListening)
 		logging.Logf("provisioning", "SIP PnP answers on %s", prov.PnPGroup)
 		go func() {
 			defer out.Close()
@@ -431,6 +437,9 @@ type settingsAnswer struct {
 	// MACURL is the URL for DHCP option 66 and SIP PnP, null until the
 	// base URL is set.
 	MACURL *string `json:"mac_url"`
+	// PnPState is what the SIP PnP listener does: off, starting,
+	// listening, or blocked by another program on its port.
+	PnPState string `json:"pnp_state"`
 	// DefaultBaseURL is the address phones get while base_url is empty:
 	// the phones' own HTTPS port on the public host; "" without one.
 	DefaultBaseURL string     `json:"default_base_url"`
@@ -453,7 +462,7 @@ func (h *handlers) settingsOf(ctx context.Context) (settingsAnswer, error) {
 		return settingsAnswer{}, err
 	}
 	out := settingsAnswer{savedSettings: savedOf(set), UntrustedProxySeenAt: routeutil.TimeOrNil(h.svc.UntrustedProxySeen()),
-		DefaultBaseURL: set.DefaultBaseURL}
+		DefaultBaseURL: set.DefaultBaseURL, PnPState: h.svc.PnP.State(set.PnP)}
 	if u, err := h.svc.MACURL(set); err == nil {
 		out.MACURL = &u
 	}

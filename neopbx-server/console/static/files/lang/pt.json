@@ -8582,6 +8582,7 @@
     "first_contact_hint": "Janela entrega os ficheiros de um telefone enquanto a sua janela está aberta e depois só aos endereços que usou.",
     "first_contact_open": "Qualquer pessoa com o URL",
     "first_contact_window": "Janela, depois endereços conhecidos",
+    "found_blocked": "O SIP PnP não consegue escutar: outro programa no servidor, normalmente o Asterisk, ocupa a porta UDP 5060. Dê aos telefones o seu endereço pela opção 66 do DHCP ou à mão.",
     "found_empty": "Nenhum telefone pediu o seu endereço nas últimas 24 horas.",
     "found_off": "O SIP PnP está desligado, por isso nenhum telefone é encontrado. Ligue-o nas definições de aprovisionamento.",
     "handset_assign": "Dar uma extensão",

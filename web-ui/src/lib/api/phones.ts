@@ -244,6 +244,8 @@ export const ProvisioningSettings = v.object({
 	resync_minutes: v.number(),
 	pnp: v.boolean(),
 	pnp_interface: v.string(),
+	/** What the SIP PnP listener does; blocked: another program holds its port */
+	pnp_state: v.picklist(['off', 'starting', 'listening', 'blocked']),
 	key_transfer: v.picklist(['', 'blind', 'attended']),
 	syslog_outside: v.boolean(),
 	mac_url: v.nullable(v.string()),
