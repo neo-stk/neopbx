@@ -862,7 +862,7 @@
 					{/if}
 					{#if status?.same_provider.length}
 						<div class="row">
-							<span>{t('lines.same_provider')}</span>
+							<span class="label">{t('lines.same_provider')}</span>
 							<ul class="same-provider">
 								{#each status.same_provider as mate (mate.trunk_id)}
 									<li>
