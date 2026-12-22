@@ -231,12 +231,12 @@
   another is refused.
 
 ### Fixed
-- Texts a phone sends inside a call over a bridge no longer delay the lamps of that bridge (#2762).
 - With several companies, two lines that name one provider's server by different host names count as the
   same provider while both names lead to the same addresses, so a call for the other company's number reaches
   its own line (#2728).
 - Someone whose phone had a recorded conference room on hold during the notice hears it when they come back,
   before they are recorded (#2721).
+- Texts a phone sends inside a call over a bridge no longer delay the lamps of that bridge (#2762).
 - A US number blocked as an area code and a star without the 1, such as `3125550*`, now matches (#2701).
 - A voicemail greeting recorded in the console or the phone app shows as recorded, not as uploaded (#2730).
 - A state of a bridged server's extension counts once, also across a server restart (#2726), and texts sent
