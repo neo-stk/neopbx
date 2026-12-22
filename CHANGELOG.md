@@ -1,6 +1,17 @@
 ## [Unreleased]
 
 ### Added
+- Change several extensions at once on Rooms and doors: select them, then **Change…** for the department,
+  on or off, outside calls, showing the number and the ring time. `POST /api/extensions/bulk/update` and
+  `neopbx extensions update-many` do the same, all or nothing (#330).
+- Import numbers from a CSV file on Incoming calls (More, **Import CSV**), with `POST /api/dids/import` or
+  `neopbx dids import`: number, name, trunk, department and destination (#345).
+- `neopbx extensions import` and `POST /api/extensions/import` read extensions from a CSV in the layout of
+  3CX's user export. The console's import uses them too, so it now takes files Excel saves in
+  Windows-1252 and up to 1000 rows (#332).
+- On People: import accounts from a CSV and export them, change the sign-in, department and role of
+  several people at once, and sort the list by extension or last sign-in. Your account lists the newest
+  sign-ins and security changes of the account (#145).
 - Try a number and Try an emergency call warn when an emergency call goes out without its caller ID
   (#381).
 - `GET /api/roles`, `/api/me/sessions`, `/api/users/{id}/sessions` and `/api/users/avatars` take
@@ -136,6 +147,8 @@
   another is refused.
 
 ### Fixed
+- New SIP passwords on Rooms and doors asks for the password when it has to; until now the button did
+  nothing then (#331).
 - After Asterisk stalled, the server could take a connection attempt that it or its former process
   had given up for another server and stay away for 30 seconds, while calls took the failsafe. It now
   connects again at once when nobody holds the connection (#2520).

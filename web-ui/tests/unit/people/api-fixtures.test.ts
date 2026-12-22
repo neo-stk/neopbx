@@ -41,7 +41,7 @@ import {
 	MemberSet
 } from '../../../src/lib/api/departments.ts';
 import { MailSettings, OutboxPage } from '../../../src/lib/api/mail.ts';
-import { Me, StepUp, TotpStart } from '../../../src/lib/api/me.ts';
+import { Me, StepUp, TotpStart, OwnSecurityEventPage } from '../../../src/lib/api/me.ts';
 import { PasskeyAdded, PasskeyPage, UserPasskeyPage } from '../../../src/lib/api/passkeys.ts';
 import { PersonCreated, PersonDetail, PersonPage } from '../../../src/lib/api/people.ts';
 import { ExtensionStatusPage, Forwarding } from '../../../src/lib/api/forwarding.ts';
@@ -97,6 +97,7 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['audit', 'get', '/api/audit-log', AuditPage],
 	['me', 'get', '/api/me', Me],
 	['me-sessions', 'get', '/api/me/sessions', SessionPage],
+	['me-security-events', 'get', '/api/me/security-events', OwnSecurityEventPage],
 	['me-app-sessions', 'get', '/api/me/app-sessions', AppSessionPage],
 	['totp-start', 'post', '/api/me/second-factor/totp', TotpStart],
 	['step-up', 'post', '/api/auth/step-up', StepUp],

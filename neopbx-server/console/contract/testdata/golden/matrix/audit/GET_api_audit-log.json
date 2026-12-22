@@ -334,6 +334,23 @@
         "via": "session"
        },
        {
+        "action": "account.exported",
+        "actor_id": "<id>",
+        "actor_name": "e2e_manager",
+        "at": "<time>",
+        "department_id": null,
+        "details": {
+         "count": 5
+        },
+        "id": "<id>",
+        "impersonator_id": null,
+        "impersonator_name": "",
+        "ip": "<client-ip>",
+        "target_id": "",
+        "target_type": "account",
+        "via": "session"
+       },
+       {
         "action": "phonebook.exported",
         "actor_id": "<id>",
         "actor_name": "e2e_manager",
@@ -523,6 +540,23 @@
         "via": "session"
        },
        {
+        "action": "account.exported",
+        "actor_id": "<id>",
+        "actor_name": "e2e_group_admin",
+        "at": "<time>",
+        "department_id": null,
+        "details": {
+         "count": 4
+        },
+        "id": "<id>",
+        "impersonator_id": null,
+        "impersonator_name": "",
+        "ip": "<client-ip>",
+        "target_id": "",
+        "target_type": "account",
+        "via": "session"
+       },
+       {
         "action": "phonebook.exported",
         "actor_id": "<id>",
         "actor_name": "e2e_group_admin",
@@ -702,6 +736,23 @@
         "details": {
          "reason": "invalid_credentials",
          "username": ""
+        },
+        "id": "<id>",
+        "impersonator_id": null,
+        "impersonator_name": "",
+        "ip": "<client-ip>",
+        "target_id": "",
+        "target_type": "account",
+        "via": "session"
+       },
+       {
+        "action": "account.exported",
+        "actor_id": "<id>",
+        "actor_name": "e2e_receptionist",
+        "at": "<time>",
+        "department_id": null,
+        "details": {
+         "count": 4
         },
         "id": "<id>",
         "impersonator_id": null,
@@ -1008,67 +1059,11 @@
         "target_id": "",
         "target_type": "account",
         "via": "session"
-       },
-       {
-        "action": "auth.provider_sign_in_failed",
-        "actor_id": null,
-        "actor_name": "",
-        "at": "<time>",
-        "department_id": null,
-        "details": {
-         "reason": "sign_in_ended"
-        },
-        "id": "<id>",
-        "impersonator_id": null,
-        "impersonator_name": "",
-        "ip": "<client-ip>",
-        "target_id": "",
-        "target_type": "oidc_provider",
-        "via": "session"
-       },
-       {
-        "action": "app_session.sign_in_failed",
-        "actor_id": null,
-        "actor_name": "",
-        "at": "<time>",
-        "department_id": null,
-        "details": {
-         "method": "provider",
-         "reason": "provider_refused"
-        },
-        "id": "<id>",
-        "impersonator_id": null,
-        "impersonator_name": "",
-        "ip": "<client-ip>",
-        "target_id": "",
-        "target_type": "account",
-        "via": "app"
-       },
-       {
-        "action": "certificate.self_signed_made",
-        "actor_id": null,
-        "actor_name": "",
-        "at": "<time>",
-        "department_id": null,
-        "details": {
-         "names": [
-          "localhost",
-          "<client-ip>"
-         ],
-         "not_after": "<time>"
-        },
-        "id": "<id>",
-        "impersonator_id": null,
-        "impersonator_name": "",
-        "ip": "",
-        "target_id": "",
-        "target_type": "certificate",
-        "via": "system"
        }
       ],
       "limit": 50,
       "offset": 0,
-      "total": 103
+      "total": 106
      },
      "success": true
     }
@@ -1365,6 +1360,23 @@
         "via": "session"
        },
        {
+        "action": "account.exported",
+        "actor_id": "<id>",
+        "actor_name": "e2e_system_admin",
+        "at": "<time>",
+        "department_id": null,
+        "details": {
+         "count": 15
+        },
+        "id": "<id>",
+        "impersonator_id": null,
+        "impersonator_name": "",
+        "ip": "<client-ip>",
+        "target_id": "",
+        "target_type": "account",
+        "via": "session"
+       },
+       {
         "action": "phonebook.exported",
         "actor_id": "<id>",
         "actor_name": "e2e_system_admin",
@@ -1574,6 +1586,23 @@
         "via": "session"
        },
        {
+        "action": "account.exported",
+        "actor_id": "<id>",
+        "actor_name": "e2e_manager",
+        "at": "<time>",
+        "department_id": null,
+        "details": {
+         "count": 5
+        },
+        "id": "<id>",
+        "impersonator_id": null,
+        "impersonator_name": "",
+        "ip": "<client-ip>",
+        "target_id": "",
+        "target_type": "account",
+        "via": "session"
+       },
+       {
         "action": "phonebook.exported",
         "actor_id": "<id>",
         "actor_name": "e2e_manager",
@@ -1763,6 +1792,23 @@
         "via": "session"
        },
        {
+        "action": "account.exported",
+        "actor_id": "<id>",
+        "actor_name": "e2e_group_admin",
+        "at": "<time>",
+        "department_id": null,
+        "details": {
+         "count": 4
+        },
+        "id": "<id>",
+        "impersonator_id": null,
+        "impersonator_name": "",
+        "ip": "<client-ip>",
+        "target_id": "",
+        "target_type": "account",
+        "via": "session"
+       },
+       {
         "action": "phonebook.exported",
         "actor_id": "<id>",
         "actor_name": "e2e_group_admin",
@@ -1917,62 +1963,11 @@
         "target_id": "<id>",
         "target_type": "account",
         "via": "session"
-       },
-       {
-        "action": "profile.updated",
-        "actor_id": "<id>",
-        "actor_name": "e2e_receptionist",
-        "at": "<time>",
-        "department_id": null,
-        "details": {},
-        "id": "<id>",
-        "impersonator_id": null,
-        "impersonator_name": "",
-        "ip": "<client-ip>",
-        "target_id": "<id>",
-        "target_type": "account",
-        "via": "session"
-       },
-       {
-        "action": "auth.sign_in_failed",
-        "actor_id": null,
-        "actor_name": "",
-        "at": "<time>",
-        "department_id": null,
-        "details": {
-         "reason": "invalid_credentials",
-         "username": ""
-        },
-        "id": "<id>",
-        "impersonator_id": null,
-        "impersonator_name": "",
-        "ip": "<client-ip>",
-        "target_id": "",
-        "target_type": "account",
-        "via": "session"
-       },
-       {
-        "action": "phonebook.exported",
-        "actor_id": "<id>",
-        "actor_name": "e2e_receptionist",
-        "at": "<time>",
-        "department_id": null,
-        "details": {
-         "entries": 0,
-         "format": "csv"
-        },
-        "id": "<id>",
-        "impersonator_id": null,
-        "impersonator_name": "",
-        "ip": "<client-ip>",
-        "target_id": "<id>",
-        "target_type": "phonebook",
-        "via": "session"
        }
       ],
       "limit": 50,
       "offset": 0,
-      "total": 122
+      "total": 126
      },
      "success": true
     }

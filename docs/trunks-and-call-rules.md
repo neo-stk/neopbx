@@ -63,7 +63,10 @@ end. The template stays; its numbers are DIDs.
 The numbers from outside (DIDs) with their trunk, department and destination. The search, the
 trunk and department filters and the page are in the address (`?q=&trunk=&department=&page=`), so
 one department's numbers are a link of their own. **Add numbers** takes one number or a range
-(`POST /api/dids/range`, at most 1000 numbers, all or none). Where calls go is picked from the
+(`POST /api/dids/range`, at most 1000 numbers, all or none). **Import CSV** under More reads a list
+with the columns number, name, trunk, department and destination (`POST /api/dids/import`); trunk and
+department are names, the destination is an internal number, and rows without a trunk or department
+take the ones chosen in the sheet. An emergency number or a help line is refused in every form. [CSV imports](extensions.md#csv-imports) has the rules. Where calls go is picked from the
 destinations the person may see (`GET /api/destinations`). That list reads the number space and
 the voicemail boxes, which mostly have no number of their own, so a
 destination kind a later feature adds (ring group, queue, voicemail) shows up in every picker
@@ -242,6 +245,7 @@ Asterisk takes the new country at once; phones take its tones at their next fetc
 |---|---|---|
 | `GET /api/destinations` | `neopbx call-rules destinations` | none |
 | `POST /api/dids/range` | `neopbx dids create-range` | `did.range_created` |
+| `POST /api/dids/import` | `neopbx dids import` | `did.created` with `import`, one per number |
 | `PUT /api/outbound-rules/order` | `neopbx call-rules order-outbound` | `outbound_rule.reordered` |
 | `POST /api/trunks/{id}/register` | `neopbx trunks register` | `trunk.registration_sent` |
 | `POST /api/trunks/{id}/test` | `neopbx trunks test` | `trunk.connection_tested` |

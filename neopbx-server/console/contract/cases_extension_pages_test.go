@@ -12,6 +12,9 @@ import (
 // list's filters, a bulk request checked without making anything, the
 // registration state of devices, a department's number space and the DIDs
 // of one extension. Nothing here changes the server.
+const extensionsCSV = "Number,FirstName,LastName,EmailAddress,DID,Disabled,MAC\r\n" +
+	"260,Meeting,room,nobody@fernhill-it.example,,1,000b82000001\r\n200,Taken,Row,,,,\r\n"
+
 func init() {
 	owner := contract.Role("owner")
 	contract.Group("extension-pages",
@@ -32,6 +35,38 @@ func init() {
 				map[string]any{"number": "112", "name": "Emergency"},
 			}},
 		},
+		// A CSV in 3CX's layout (#332) and a change of several extensions
+		// (#330), each refused whole first
+		contract.Case{
+			Name: "import-refused", Method: "POST", Path: "/api/extensions/import",
+			Multipart: []contract.Part{{Field: "file", FileName: "users.csv", ContentType: "text/csv", Content: []byte(extensionsCSV)}},
+		},
+		contract.Case{
+			Name: "import-no-csv", Method: "POST", Path: "/api/extensions/import", Roles: contract.Roles("owner"),
+			Multipart: []contract.Part{{Field: "file", FileName: "users.csv", ContentType: "text/csv", Content: []byte("Number")}},
+		},
+		contract.Case{
+			Name: "import-good-rows", Method: "POST", Path: "/api/extensions/import", Query: url.Values{"good_rows": {"true"}},
+			Multipart: []contract.Part{{Field: "file", FileName: "users.csv", ContentType: "text/csv", Content: []byte(extensionsCSV)}},
+			Capture:   map[string]string{"imported": "data.rows[0].id"},
+		},
+		contract.Case{
+			Name: "bulk-update-unknown", Method: "POST", Path: "/api/extensions/bulk/update",
+			Body: map[string]any{"ids": []string{"{imported}", "999999999"}, "enabled": false},
+		},
+		contract.Case{
+			Name: "bulk-update-check", Method: "POST", Path: "/api/extensions/bulk/update",
+			Body: map[string]any{"ids": []string{"{imported}"}, "ring_seconds": 900, "check": true},
+		},
+		contract.Case{
+			Name: "bulk-update", Method: "POST", Path: "/api/extensions/bulk/update",
+			Body: map[string]any{"ids": []string{"{imported}"}, "outbound_calls": "national", "ring_seconds": 30},
+		},
+		contract.Case{
+			Name: "bulk-update-nothing", Method: "POST", Path: "/api/extensions/bulk/update", Roles: contract.Roles("owner"),
+			Body: map[string]any{"ids": []string{"{imported}"}},
+		},
+		contract.Case{Name: "import-left", Method: "DELETE", Path: "/api/extensions/{imported}", As: owner},
 		contract.Case{Name: "registrations", Path: "/api/devices/registrations", Query: url.Values{"extension_id": {"{ext200}"}}},
 		contract.Case{Name: "space", Path: "/api/numbers/space"},
 		contract.Case{Name: "numbers-search", Path: "/api/numbers", Query: url.Values{"q": {"20"}, "kind": {"extension"}}},

@@ -6,6 +6,7 @@
 package users
 
 import (
+	"context"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
@@ -44,12 +45,15 @@ func Register(d *kit.Deps, a *authn.Service) {
 	h := &handlers{d: d, a: a}
 	d.Router.Get("/api/users", h.list, d.RequirePermission("account.view"))
 	d.Router.Post("/api/users", h.create, d.RequirePermission("account.create"))
+	d.Router.Get("/api/users/export", h.export, d.RequirePermission("account.view"))
+	d.Router.Post("/api/users/import", h.importAccounts, d.RequirePermission("account.create"), routeutil.ImportUpload())
 	d.Router.Post("/api/users/email-confirmations", h.confirmEmails, d.RequirePermission("account.edit"), a.StepUpForSessions)
 	d.Router.Get("/api/users/{id}", h.get, d.RequirePermission("account.view"))
 	// Who holds a system role is a sign-in setting (P151c), and so is how
 	// one signs in as such an account (P151d): the handlers call
 	// signinsettings.ChangeRoles for an account with a system role
 	roles := signinsettings.ChangesPart(d, a, signinsettings.AreaRoles)
+	d.Router.Post("/api/users/bulk/update", h.bulkUpdate, d.RequireAuth, roles)
 	d.Router.Patch("/api/users/{id}", h.update, d.RequirePermission("account.edit"), roles)
 	d.Router.Delete("/api/users/{id}", h.remove, d.RequirePermission("account.delete"), roles)
 	d.Router.Post("/api/users/{id}/disable", h.disable, d.RequirePermission("account.edit"), roles)
@@ -140,11 +144,67 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	g := authn.Grants(r)
-	scope := g.Scope("account.view")
+	order, ok := accountOrder(r.URL.Query().Get("sort"))
+	if !ok {
+		routeutil.BadFilter(w, r, "sort")
+		return
+	}
+	page := kit.Page[routeutil.User]{Limit: limit, Offset: offset}
+	where, args, some := accountFilter(r)
+	if !some {
+		kit.OK(w, r, page)
+		return
+	}
+	ctx := r.Context()
+	if err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM accounts a WHERE `+where, args...).Scan(&page.Total); err != nil {
+		routeutil.Internal(w, r, "count", err)
+		return
+	}
+	ids, err := h.accountIDs(ctx, `SELECT a.id FROM accounts a WHERE `+where+` ORDER BY `+order+` LIMIT ? OFFSET ?`, append(args, limit, offset))
+	if err != nil {
+		routeutil.Internal(w, r, "list", err)
+		return
+	}
+	if page.Items, err = h.usersOf(r, ids); err != nil {
+		routeutil.Internal(w, r, "view", err)
+		return
+	}
+	kit.OK(w, r, page)
+}
+
+// accountOrder is the order of a sort value: a column, with "-" in front
+// from the end; "" is by username. Accounts that never signed in come
+// last either way.
+func accountOrder(sort string) (string, bool) {
+	name, down := strings.CutPrefix(sort, "-")
+	dir := ""
+	if down {
+		dir = " DESC"
+	}
+	switch name {
+	case "":
+		return "a.username", !down
+	case "username":
+		return "a.username" + dir, true
+	case "name":
+		return "lower(a.first_name || ' ' || a.last_name)" + dir + ", a.username" + dir, true
+	case "email":
+		return "lower(a.email)" + dir + ", a.username" + dir, true
+	case "last_sign_in":
+		return "CASE WHEN a.last_sign_in_at IS NULL THEN 1 ELSE 0 END, a.last_sign_in_at" + dir + ", a.username", true
+	case "created":
+		return "a.created_at" + dir + ", a.id" + dir, true
+	}
+	return "", false
+}
+
+// accountFilter is the condition of the list's filters on accounts a for
+// the caller: q, department_id and status. some is false when nothing can
+// match, as for a department the caller may not see.
+func accountFilter(r *http.Request) (where string, args []any, some bool) {
+	scope := authn.Grants(r).Scope("account.view")
 	q := r.URL.Query()
-	conds := []string{}
-	args := []any{}
+	conds := []string{"1=1"}
 	if !scope.All {
 		cond, a := scope.SQL("m.department_id")
 		conds = append(conds, `a.id IN (SELECT m.account_id FROM memberships m WHERE `+cond+`)`)
@@ -153,8 +213,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if dept := q.Get("department_id"); dept != "" {
 		id, ok := routeutil.ParseID(dept)
 		if !ok || !scope.Contains(id) {
-			kit.OK(w, r, kit.Page[routeutil.User]{Limit: limit, Offset: offset})
-			return
+			return "", nil, false
 		}
 		conds = append(conds, `a.id IN (SELECT account_id FROM memberships WHERE department_id = ?)`)
 		args = append(args, id)
@@ -168,49 +227,42 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		conds = append(conds, `(a.username LIKE ? ESCAPE '\' OR lower(a.first_name || ' ' || a.last_name) LIKE ? ESCAPE '\' OR lower(a.email) LIKE ? ESCAPE '\')`)
 		args = append(args, like, like, like)
 	}
-	where := "1=1"
-	if len(conds) > 0 {
-		where = strings.Join(conds, " AND ")
-	}
-	ctx := r.Context()
-	page := kit.Page[routeutil.User]{Limit: limit, Offset: offset}
-	if err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM accounts a WHERE `+where, args...).Scan(&page.Total); err != nil {
-		routeutil.Internal(w, r, "count", err)
-		return
-	}
-	rows, err := h.d.Store.Query(ctx, `SELECT a.id FROM accounts a WHERE `+where+` ORDER BY a.username LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+	return strings.Join(conds, " AND "), args, true
+}
+
+func (h *handlers) accountIDs(ctx context.Context, query string, args []any) ([]int64, error) {
+	rows, err := h.d.Store.Query(ctx, query, args...)
 	if err != nil {
-		routeutil.Internal(w, r, "list", err)
-		return
+		return nil, err
 	}
+	defer rows.Close()
 	var ids []int64
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			routeutil.Internal(w, r, "list", err)
-			return
+			return nil, err
 		}
 		ids = append(ids, id)
 	}
-	rows.Close()
-	for _, id := range ids {
-		a, found, err := authn.GetAccount(ctx, h.d.Store, id)
-		if err != nil {
-			routeutil.Internal(w, r, "read", err)
-			return
-		}
-		if !found {
-			continue
-		}
-		u, err := routeutil.UserOf(ctx, r, h.d.Store, a)
-		if err != nil {
-			routeutil.Internal(w, r, "view", err)
-			return
-		}
-		page.Items = append(page.Items, u)
+	return ids, rows.Err()
+}
+
+// usersOf reads the accounts with the ids, in that order.
+func (h *handlers) usersOf(r *http.Request, ids []int64) ([]routeutil.User, error) {
+	if len(ids) == 0 {
+		return []routeutil.User{}, nil
 	}
-	kit.OK(w, r, page)
+	found, err := authn.GetAccounts(r.Context(), h.d.Store, ids)
+	if err != nil {
+		return nil, err
+	}
+	accounts := make([]authn.Account, 0, len(ids))
+	for _, id := range ids {
+		if a, ok := found[id]; ok {
+			accounts = append(accounts, a)
+		}
+	}
+	return routeutil.UsersOf(r.Context(), r, h.d.Store, accounts)
 }
 
 type createAnswer struct {
@@ -283,17 +335,13 @@ func (h *handlers) checkAccount(w http.ResponseWriter, r *http.Request, in accou
 	if role == "" {
 		role = auth.RoleUser
 	}
-	info, found, err := access.FindRole(ctx, h.d.Store, role)
+	no, err := assignable(ctx, h.d.Store, g, role, dept)
 	if err != nil {
 		routeutil.Internal(w, r, "role", err)
 		return newAccount{}, false
 	}
-	if !found || info.System() {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.role_not_department", "role_invalid")
-		return newAccount{}, false
-	}
-	if !g.CanAssign(info.Rank(), dept) {
-		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.role_above_yours", "permission_denied")
+	if no != nil {
+		routeutil.Fail(w, r, no.Status, no.Key, no.Code)
 		return newAccount{}, false
 	}
 	hash := ""
@@ -316,21 +364,34 @@ func (h *handlers) checkAccount(w http.ResponseWriter, r *http.Request, in accou
 	}
 	account := newAccount{in: in, dept: dept, role: role, hash: hash}
 	if hash == "" {
-		account.publicURL = h.a.MailURL(ctx)
-		if account.publicURL == "" && strings.TrimSpace(in.Email) != "" && (in.SendMail == nil || *in.SendMail) {
-			ready := false
-			if h.d.Mail != nil {
-				if _, ready, err = h.d.Mail.Ready(ctx, nil); err != nil {
-					routeutil.Internal(w, r, "mail settings", err)
-					return newAccount{}, false
-				}
-			}
-			if (ready || in.SendMail != nil) && !routeutil.RequireMailAddress(w, r, account.publicURL) {
-				return newAccount{}, false
-			}
+		if account.publicURL, ok = h.linkAddress(w, r, strings.TrimSpace(in.Email) != "", in.SendMail); !ok {
+			return newAccount{}, false
 		}
 	}
 	return account, true
+}
+
+// linkAddress is the console's address for the links in the mails to new
+// accounts, "" when none is set. It answers the refusal itself when a mail
+// would go out without one.
+func (h *handlers) linkAddress(w http.ResponseWriter, r *http.Request, hasEmail bool, send *bool) (string, bool) {
+	ctx := r.Context()
+	publicURL := h.a.MailURL(ctx)
+	if publicURL != "" || !hasEmail || send != nil && !*send {
+		return publicURL, true
+	}
+	ready := false
+	if h.d.Mail != nil {
+		var err error
+		if _, ready, err = h.d.Mail.Ready(ctx, nil); err != nil {
+			routeutil.Internal(w, r, "mail settings", err)
+			return "", false
+		}
+	}
+	if (ready || send != nil) && !routeutil.RequireMailAddress(w, r, publicURL) {
+		return "", false
+	}
+	return publicURL, true
 }
 
 // insertAccount writes a checked account in the transaction: the account,

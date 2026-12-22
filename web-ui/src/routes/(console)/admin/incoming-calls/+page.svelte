@@ -48,6 +48,7 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import DIDSheet from './DIDSheet.svelte';
+	import ImportSheet from './ImportSheet.svelte';
 
 	const PAGE_SIZE = 50;
 
@@ -155,6 +156,7 @@
 
 	const filtered = $derived(!!(view.q || view.trunk || view.department));
 	let adding = $state(false);
+	let importing = $state(false);
 
 	async function setFax(p: IncomingPath, on: boolean) {
 		const number = phoneText(p.number);
@@ -188,6 +190,14 @@
 					<Button class="add-number" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
 						>{t('numbers.add')}</Button
 					>
+					<MenuButton class="more-actions" label={t('extensions.more')}>
+						<MenuItem
+							class="act-import"
+							icon={ICONS.import}
+							haspopup="dialog"
+							onselect={() => (importing = true)}>{t('extensions.import_menu')}</MenuItem
+						>
+					</MenuButton>
 				</div>
 			{/if}
 		</div>
@@ -309,6 +319,14 @@
 			{departments}
 			trunkId={view.trunk}
 			onclose={() => (adding = false)}
+			onsaved={() => void load()}
+		/>
+	{:else if importing}
+		<ImportSheet
+			{trunks}
+			{departments}
+			trunkId={view.trunk}
+			onclose={() => (importing = false)}
 			onsaved={() => void load()}
 		/>
 	{/if}

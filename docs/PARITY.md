@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 386 |
-| done | 94 |
+| planned | 384 |
+| done | 96 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -21,7 +21,7 @@ it names exist and pass.
 | Phase | Name | Rows | Done |
 |---:|---|---:|---:|
 | 0 | Foundation | 20 | 2 |
-| 1 | Core calling | 78 | 22 |
+| 1 | Core calling | 78 | 24 |
 | 2 | Web caller | 22 | 1 |
 | 3 | Groups and call centre | 73 | 24 |
 | 4 | Voicemail, recording, fax | 31 | 1 |
@@ -44,7 +44,7 @@ it names exist and pass.
 |---|---|---|---|---|---|
 | EXT-01 | Create user | planned | 1 | `go:TestNumberSpaceKeepsEveryNumberOnce`<br>`go:TestBulkCheckSaysWhatEachItemWouldDoAndMakesNothing`<br>`e2e:a person's page shows their extension and devices` | Extension sheet with the next free number, the person and the caller ID, and the extension on a person's page (docs/extensions.md, docs/people.md); the welcome mail and a mobile number belong to the accounts part. |
 | EXT-02 | Extension number length | planned | 1 | `go:TestNumberSpaceShowsTheFreeRunsAndTheDepartmentsRange`<br>`e2e:the number plan shows the space, the free runs and what owns each number` | Numbers of 2 to 8 digits; a department range fixes the length in multi-company mode; the number plan page shows the space and its free runs. |
-| EXT-03 | Assigned DIDs per user | done | 1 | `go:TestInboundCallToADIDRingsTheExtensionsDevices`<br>`go:TestDIDsListByDestination`<br>`web:matches a DID exactly, by a 3CX mask, or not at all when two fit`<br>`e2e:adds an extension with the next free number, a DID and its caller ID, then deletes it`<br>`e2e:imports a CSV in 3CX layout after a preview of every row` | DIDs ticked in the extension sheet and listed on its page (docs/extensions.md). |
+| EXT-03 | Assigned DIDs per user | done | 1 | `go:TestInboundCallToADIDRingsTheExtensionsDevices`<br>`go:TestDIDsListByDestination`<br>`go:TestAnImportMatchesADIDExactlyByA3CXMaskOrNotAtAll`<br>`e2e:adds an extension with the next free number, a DID and its caller ID, then deletes it`<br>`e2e:imports a CSV in 3CX layout after a preview of every row` | DIDs ticked in the extension sheet and listed on its page (docs/extensions.md). |
 | EXT-04 | Outbound caller ID per user | done | 1 | `go:TestOutboundCallPresentsTheCallerIDInTheTrunksFormat`<br>`go:TestDryRunShowsTheRuleTrunkAndCallerID`<br>`e2e:adds an extension with the next free number, a DID and its caller ID, then deletes it` | Picked from the department's DIDs in the extension sheet; presented when it is one of the trunk's DIDs, else the trunk's main number. |
 | EXT-05 | User picks outbound number | planned | 1 |  |  |
 | EXT-06 | Statuses (profiles) | done | 1 | `go:TestStatusesAreSavedAndTemporaryOnesRevert`<br>`go:TestStatusAndForwardingRoutesFollowOwnershipAndDepartments`<br>`web:shows busy on a call, the own name of a custom status, and no form without the right to change`<br>`e2e:sets a status with a message for a while, and back`<br>`e2e:the live board shows statuses and opens an extension with its rules` | Statuses and forwarding (docs/forwarding.md); the website docs page is still to come. |
@@ -82,8 +82,8 @@ it names exist and pass.
 | EXT-38 | Personal call and meeting link name | planned | 11 |  |  |
 | EXT-39 | Calendar and contacts sync toggles | deferred by owner | none |  | Status and contacts can be set through the API and lookup providers instead. |
 | EXT-40 | User tags | planned | 1 |  |  |
-| EXT-41 | CSV import and export | planned | 1 | `go:TestBulkExtensionsAreAllOrNothing`<br>`go:TestBulkCheckSaysWhatEachItemWouldDoAndMakesNothing`<br>`web:plans an import: departments, accounts by address, DIDs, and what keeps a row out`<br>`e2e:imports a CSV in 3CX layout after a preview of every row`<br>`e2e:exports the filtered list as CSV in 3CX layout` | CSV import with a preview and export in 3CX layout in the console; the command line makes and checks many extensions from JSON, not CSV. |
-| EXT-42 | Multi-edit | planned | 1 |  |  |
+| EXT-41 | CSV import and export | done | 1 | `go:TestExtensionImportReadsThe3CXLayoutInTheCallersDepartment`<br>`go:TestAccountImportGivesNoMoreThanTheImporterMay`<br>`go:TestAccountsExportIsSafeInASpreadsheetAndSorted`<br>`go:TestReadsWhatSpreadsheetsWrite`<br>`go:TestImportsCheckFirst`<br>`go:TestBulkExtensionsAreAllOrNothing`<br>`go:TestBulkCheckSaysWhatEachItemWouldDoAndMakesNothing`<br>`web:checks the file, names the refused cell and imports only the good rows`<br>`e2e:imports a CSV in 3CX layout after a preview of every row`<br>`e2e:exports the filtered list as CSV in 3CX layout`<br>`e2e:imports people, changes them together and exports the list` | Extensions and accounts from a CSV in 3CX's documented layout or NeoPBX's own, through the API, the command line and the console, with a check of every row first; both lists export as CSV. Tested with a made-up file: a real 3CX export is the acceptance step. |
+| EXT-42 | Multi-edit | planned | 1 | `go:TestBulkExtensionChangeStaysInTheCallersDepartment`<br>`go:TestBulkExtensionChangeIsAllOrNothing`<br>`go:TestBulkAccountChangeStaysInTheCallersDepartment`<br>`e2e:changes the selected extensions together, and none when one cannot take it` | Several extensions at once: department, on or off, outside calls, showing the number, ring time; several people at once: sign-in, department and role. Forwarding and greetings of several at once are open. |
 | EXT-43 | Directory sync from Microsoft 365 and Google Workspace | deferred by owner | none |  | LDAP sync and OIDC sign-in are built instead. |
 | EXT-44 | Avatar | planned | 1 |  |  |
 | EXT-45 | DATEV integration flag | deferred by owner | none |  | Generic lookup providers, webhooks, LDAP and OIDC are built instead. |
@@ -160,7 +160,7 @@ it names exist and pass.
 | TRK-05 | Registrar, proxy, alternative proxy | planned | 1 | `go:TestTelekomTrunkTakesItsProxyTimersAndProfile`<br>`go:TestGenericTrunkTakesAProxyAndTheInboundNumbersPlace` | Registrar and outbound proxy from templates, on generic trunks and in astconf; no alternative proxy yet. |
 | TRK-06 | DNS NAPTR/SRV failover | planned | 1 |  |  |
 | TRK-07 | Main number and default route | planned | 1 | `go:TestUnknownDIDGoesToTheDefaultOrIsRefused` | Main number and default destination of a trunk in the API, CLI and the trunk page; no browser test of the default destination yet. |
-| TRK-08 | DID list | planned | 1 | `go:TestTrunksDIDsAndRules` | DIDs through the API, CLI and the Numbers page, one or a range; CSV import to come. |
+| TRK-08 | DID list | done | 1 | `go:TestTrunksDIDsAndRules`<br>`go:TestNumberImportStaysInTheCallersDepartment`<br>`e2e:imports numbers from a German spreadsheet and leaves out the refused row` | DIDs through the API, the command line and the Numbers page: one, a range, or a CSV of up to 1000 with trunk, department and destination. |
 | TRK-09 | Simultaneous call limit | planned | 1 | `go:TestTrunkCallLimit`<br>`go:TestTrunkCallLimitSendsTheNextCallToTheNextTrunk` | Per trunk and per department, in the engine; inbound over the limit is refused busy. |
 | TRK-10 | Allow inbound/outbound | planned | 1 |  |  |
 | TRK-11 | Trunk media options | planned | 1 |  |  |

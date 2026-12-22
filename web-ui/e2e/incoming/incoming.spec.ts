@@ -166,6 +166,30 @@ test.describe('Incoming calls as the owner', () => {
 		await expect(numberRow(page, '\\+49 30 23125 72[7-9]')).toHaveCount(3);
 	});
 
+	test('imports numbers from a German spreadsheet and leaves out the refused row', async ({ page }) => {
+		await open(page, '/admin/incoming-calls', 'Incoming calls');
+		await page.locator('.page-actions').getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: 'Import CSV…' }).click();
+		const sheet = dialog(page, 'Import numbers');
+		await sheet.getByLabel(/^Line/).selectOption({ label: LINE });
+		await sheet.getByLabel('CSV file').setInputFiles({
+			name: 'nummern.csv',
+			mimeType: 'text/csv',
+			// Windows-1252, as Excel saves it
+			buffer: Buffer.from(
+				'Number;Name;Destination\r\n030 23125724;B\xfcro;200\r\n4,93023E+11;;\r\n',
+				'latin1'
+			)
+		});
+		await expect(sheet.getByText('1 row is left out. Rows to import: 1.')).toBeVisible();
+		await expect(sheet.getByRole('row', { name: /Büro/ }).getByText('200 Clara Fernhill')).toBeVisible();
+		await expect(sheet.getByText(/^Number: The spreadsheet rounded this number/)).toBeVisible();
+		await expectNoAxeViolations(page);
+		await sheet.getByRole('button', { name: 'Import 1 row' }).click();
+		await page.getByRole('searchbox', { name: 'Search numbers' }).fill('23125724');
+		await expect(numberRow(page, '\\+49 30 23125 724')).toBeVisible();
+	});
+
 	test("a number's page changes where calls go in place, with a preview, and saves it", async ({ page }) => {
 		await openNumber(page, made.dids['1'], '+49 30 23125 721');
 		const preview = page.getByRole('region', {

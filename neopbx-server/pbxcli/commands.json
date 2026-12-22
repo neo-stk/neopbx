@@ -2015,6 +2015,24 @@
       "list": true,
       "flags": [
         {
+          "name": "sort",
+          "in": "query",
+          "type": "string",
+          "help": "the order; with a minus in front from the end",
+          "enum": [
+            "username",
+            "-username",
+            "name",
+            "-name",
+            "email",
+            "-email",
+            "last_sign_in",
+            "-last_sign_in",
+            "created",
+            "-created"
+          ]
+        },
+        {
           "name": "search",
           "in": "query",
           "type": "string",
@@ -2075,6 +2093,20 @@
       "permission": "account.view",
       "list": true,
       "flags": [
+        {
+          "name": "sort",
+          "in": "query",
+          "type": "string",
+          "help": "the order; with a minus in front from the end",
+          "enum": [
+            "name",
+            "-name",
+            "extension",
+            "-extension",
+            "last_sign_in",
+            "-last_sign_in"
+          ]
+        },
         {
           "name": "search",
           "in": "query",
@@ -2730,6 +2762,154 @@
           "field": "user_ids",
           "required": true
         }
+      ]
+    },
+    {
+      "name": "users update-many",
+      "summary": "Disable, enable or move several accounts at once.",
+      "description": "All or nothing: when one account cannot take the change, none is changed and the error names it. An account you may not change, your own included, answers as one that does not exist. Accounts with a system role are changed one by one.",
+      "route": "POST /api/users/bulk/update",
+      "changes_access": true,
+      "rows": "data.items",
+      "columns": [
+        "id",
+        "name",
+        "ok",
+        "error"
+      ],
+      "flags": [
+        {
+          "name": "ids",
+          "in": "body",
+          "type": "list",
+          "help": "the accounts' ids, from neopbx users list",
+          "required": true
+        },
+        {
+          "name": "enabled",
+          "in": "body",
+          "type": "bool",
+          "help": "false disables the accounts and signs them out, true enables them"
+        },
+        {
+          "name": "department",
+          "in": "body",
+          "type": "string",
+          "help": "the department they join",
+          "field": "department_id"
+        },
+        {
+          "name": "role",
+          "in": "body",
+          "type": "string",
+          "help": "their role in that department; without it they keep the one they have there, or become user"
+        },
+        {
+          "name": "move",
+          "in": "body",
+          "type": "bool",
+          "help": "take them out of their other departments"
+        },
+        {
+          "name": "check",
+          "in": "body",
+          "type": "bool",
+          "help": "only say what would happen to each, and change nothing"
+        }
+      ],
+      "examples": [
+        "neopbx users update-many --ids 14,15 --enabled false",
+        "neopbx users update-many --ids 14,15 --department 2 --role receptionist --move true"
+      ]
+    },
+    {
+      "name": "users import",
+      "summary": "Add accounts from a CSV file, each with a one-time password link.",
+      "description": "Reads username, email, first_name, last_name, department, role, language and time_zone, and the columns of 3CX's user export (EmailAddress, FirstName, LastName, Department, Role). Without a username the account gets one from its address or name. Without a role it gets user; a system role is refused. The links are shown this once and mailed unless --send-mail is false. At most 1000 rows.",
+      "route": "POST /api/users/import",
+      "permission": "account.create",
+      "changes_access": true,
+      "secrets": true,
+      "rows": "data.rows",
+      "columns": [
+        "row",
+        "ok",
+        "username",
+        "name",
+        "department",
+        "role",
+        "password_link.url"
+      ],
+      "flags": [
+        {
+          "name": "department",
+          "in": "query",
+          "type": "string",
+          "help": "the department of rows that name none",
+          "field": "department_id"
+        },
+        {
+          "name": "send-mail",
+          "in": "query",
+          "type": "bool",
+          "help": "false sends no mail with the password link",
+          "field": "send_mail"
+        },
+        {
+          "name": "check",
+          "in": "query",
+          "type": "bool",
+          "help": "only say what would happen to each row"
+        },
+        {
+          "name": "good-rows",
+          "in": "query",
+          "type": "bool",
+          "help": "import the rows that check out when others are refused; without it one refused row keeps the whole file out",
+          "field": "good_rows"
+        }
+      ],
+      "checks_first": true,
+      "upload": "file",
+      "examples": [
+        "neopbx users import --file people.csv",
+        "neopbx users import --file people.csv --send-mail false --yes"
+      ]
+    },
+    {
+      "name": "users export",
+      "summary": "Save the accounts you may see as CSV (use --output).",
+      "description": "The columns users import reads, then the other departments and the status.",
+      "route": "GET /api/users/export",
+      "permission": "account.view",
+      "flags": [
+        {
+          "name": "search",
+          "in": "query",
+          "type": "string",
+          "help": "only accounts whose username, name or mail address holds this",
+          "field": "q"
+        },
+        {
+          "name": "status",
+          "in": "query",
+          "type": "string",
+          "help": "only active or disabled accounts",
+          "enum": [
+            "active",
+            "disabled"
+          ]
+        },
+        {
+          "name": "department-id",
+          "in": "query",
+          "type": "string",
+          "help": "only members of this department",
+          "field": "department_id"
+        }
+      ],
+      "examples": [
+        "neopbx users export -o people.csv"
       ]
     },
     {
@@ -5528,6 +5708,128 @@
       ]
     },
     {
+      "name": "extensions update-many",
+      "summary": "Change several extensions at once. Give only what changes.",
+      "description": "All or nothing: when one extension cannot take the change, none is changed and the error names it. An extension you may not change answers as one that does not exist.",
+      "route": "POST /api/extensions/bulk/update",
+      "permission": "extension.edit",
+      "rows": "data.items",
+      "columns": [
+        "id",
+        "name",
+        "ok",
+        "error"
+      ],
+      "flags": [
+        {
+          "name": "ids",
+          "in": "body",
+          "type": "list",
+          "help": "the extensions' ids, from neopbx extensions list",
+          "required": true
+        },
+        {
+          "name": "department",
+          "in": "body",
+          "type": "string",
+          "help": "the department they move to",
+          "field": "department_id"
+        },
+        {
+          "name": "enabled",
+          "in": "body",
+          "type": "bool",
+          "help": "false keeps the extensions but lets nobody call from them or to them"
+        },
+        {
+          "name": "outbound-calls",
+          "in": "body",
+          "type": "string",
+          "help": "which outside numbers they may call",
+          "field": "outbound_calls",
+          "enum": [
+            "all",
+            "national",
+            "internal"
+          ]
+        },
+        {
+          "name": "show-number",
+          "in": "body",
+          "type": "string",
+          "help": "whether outside calls show their number; department takes the department's default",
+          "field": "show_number",
+          "enum": [
+            "department",
+            "always",
+            "never"
+          ]
+        },
+        {
+          "name": "ring-seconds",
+          "in": "body",
+          "type": "int",
+          "help": "how long their devices ring; 0 for the server's default",
+          "field": "ring_seconds"
+        },
+        {
+          "name": "check",
+          "in": "body",
+          "type": "bool",
+          "help": "only say what would happen to each, and change nothing"
+        }
+      ],
+      "examples": [
+        "neopbx extensions update-many --ids 5,6,7 --outbound-calls national",
+        "neopbx extensions update-many --ids 5,6,7 --department 2 --check"
+      ]
+    },
+    {
+      "name": "extensions import",
+      "summary": "Add extensions from a CSV file in the layout of 3CX's user export.",
+      "description": "Reads Number, FirstName, LastName, EmailAddress (links the account with that address), OutboundCallerID, DID (several joined with a colon; points numbers that exist at the extension), Department and Disabled, and NeoPBX's own OutboundCalls, EmergencyCallerID, RingSeconds and ShowNumber. Other columns are named and not read. At most 1000 rows.",
+      "route": "POST /api/extensions/import",
+      "permission": "extension.edit",
+      "rows": "data.rows",
+      "columns": [
+        "row",
+        "ok",
+        "number",
+        "name",
+        "department",
+        "person",
+        "dids"
+      ],
+      "flags": [
+        {
+          "name": "department",
+          "in": "query",
+          "type": "string",
+          "help": "the department of rows that name none",
+          "field": "department_id"
+        },
+        {
+          "name": "check",
+          "in": "query",
+          "type": "bool",
+          "help": "only say what would happen to each row"
+        },
+        {
+          "name": "good-rows",
+          "in": "query",
+          "type": "bool",
+          "help": "import the rows that check out when others are refused; without it one refused row keeps the whole file out",
+          "field": "good_rows"
+        }
+      ],
+      "checks_first": true,
+      "upload": "file",
+      "examples": [
+        "neopbx extensions import --file users.csv",
+        "neopbx extensions import --file users.csv --good-rows --yes"
+      ]
+    },
+    {
       "name": "extensions show",
       "summary": "Show one extension.",
       "route": "GET /api/extensions/{id}",
@@ -6697,6 +6999,58 @@
         }
       ],
       "examples": ["neopbx dids create-range --first +493023125100 --last +493023125199 --trunk 2"]
+    },
+    {
+      "name": "dids import",
+      "summary": "Add numbers from a CSV file.",
+      "description": "Reads number, name, trunk, department and destination (the internal number its calls go to). Trunk and department are names; the flags give the ones for rows that name none. Numbers may be written with a plus, with 00 or with the national prefix. At most 1000 rows.",
+      "route": "POST /api/dids/import",
+      "permission": "number.edit",
+      "rows": "data.rows",
+      "columns": [
+        "row",
+        "ok",
+        "number",
+        "name",
+        "trunk",
+        "department",
+        "destination"
+      ],
+      "flags": [
+        {
+          "name": "trunk",
+          "in": "query",
+          "type": "string",
+          "help": "the id of the trunk of rows that name none",
+          "field": "trunk_id"
+        },
+        {
+          "name": "department",
+          "in": "query",
+          "type": "string",
+          "help": "the department of rows that name none",
+          "field": "department_id"
+        },
+        {
+          "name": "check",
+          "in": "query",
+          "type": "bool",
+          "help": "only say what would happen to each row"
+        },
+        {
+          "name": "good-rows",
+          "in": "query",
+          "type": "bool",
+          "help": "import the rows that check out when others are refused; without it one refused row keeps the whole file out",
+          "field": "good_rows"
+        }
+      ],
+      "checks_first": true,
+      "upload": "file",
+      "examples": [
+        "neopbx dids import --file numbers.csv --trunk 2",
+        "neopbx dids import --file numbers.csv --trunk 2 --yes"
+      ]
     },
     {
       "name": "dids show",
@@ -23448,6 +23802,10 @@
     {
       "route": "PUT /api/me/password",
       "reason": "Your own account's sign-in data: API tokens cannot change it (a stolen token must not lock its owner out). Change it under Your account in the console."
+    },
+    {
+      "route": "GET /api/me/security-events",
+      "reason": "Your own sign-ins and security changes: API tokens cannot read them. See them under Your account in the console. neopbx audit list shows the changes of the accounts you manage."
     },
     {
       "route": "GET /api/me/sessions",

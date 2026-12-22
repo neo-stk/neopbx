@@ -16,10 +16,12 @@
 package people
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -212,6 +214,7 @@ type candidate struct {
 	devicesOn, devicesOnline int
 	numbers                  []string
 	reach                    string
+	lastSignIn               httpx.Time
 }
 
 // people reads what the list needs of the accounts the condition picks,
@@ -221,7 +224,7 @@ type candidate struct {
 // needs the engine's registrations, which only the engine knows, and the
 // search also matches direct numbers the caller may see.
 func (h *handlers) people(ctx context.Context, g *access.Grants, where string, args []any, engine string, online map[string]bool) ([]candidate, error) {
-	rows, err := h.d.Store.Query(ctx, `SELECT a.id, a.username, a.email, a.first_name, a.last_name, a.status,
+	rows, err := h.d.Store.Query(ctx, `SELECT a.id, a.username, a.email, a.first_name, a.last_name, a.status, a.last_sign_in_at,
 		e.id, e.number, e.name, e.department_id, e.enabled, e.outbound_caller_id
 		FROM accounts a LEFT JOIN extensions e ON e.account_id = a.id
 		WHERE `+where+` ORDER BY lower(a.first_name || ' ' || a.last_name), a.username`, args...)
@@ -236,7 +239,7 @@ func (h *handlers) people(ctx context.Context, g *access.Grants, where string, a
 		var extID, dept sql.NullInt64
 		var number, name, outbound sql.NullString
 		var enabled sql.NullInt64
-		if err := rows.Scan(&c.id, &c.username, &c.email, &c.first, &c.last, &c.status,
+		if err := rows.Scan(&c.id, &c.username, &c.email, &c.first, &c.last, &c.status, &c.lastSignIn,
 			&extID, &number, &name, &dept, &enabled, &outbound); err != nil {
 			rows.Close()
 			return nil, err
@@ -578,6 +581,18 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		routeutil.BadFilter(w, r, "reach")
 		return
 	}
+	order, down := strings.CutPrefix(q.Get("sort"), "-")
+	switch order {
+	case "name", SortExtension, SortLastSignIn:
+	case "":
+		if down {
+			routeutil.BadFilter(w, r, "sort")
+			return
+		}
+	default:
+		routeutil.BadFilter(w, r, "sort")
+		return
+	}
 	ctx := r.Context()
 	g := authn.Grants(r)
 	scope := g.Scope("account.view")
@@ -645,6 +660,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		}
 		matched = append(matched, c)
 	}
+	sortCandidates(matched, order, down)
 	out.Total = len(matched)
 	if offset < len(matched) {
 		end := min(offset+limit, len(matched))
@@ -654,6 +670,57 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	kit.OK(w, r, out)
+}
+
+// The orders of the list next to the one by name (?sort=, with "-" in
+// front from the end).
+const (
+	SortExtension  = "extension"
+	SortLastSignIn = "last_sign_in"
+)
+
+// sortCandidates puts the people, who come by name, into the order. People
+// without an extension the caller sees, or who never signed in, come last
+// either way.
+func sortCandidates(list []candidate, order string, down bool) {
+	switch order {
+	case SortExtension:
+		slices.SortStableFunc(list, func(a, b candidate) int {
+			if a.ext == nil || b.ext == nil {
+				return last(a.ext == nil, b.ext == nil)
+			}
+			return turn(cmp.Or(cmp.Compare(len(a.ext.Number), len(b.ext.Number)), cmp.Compare(a.ext.Number, b.ext.Number)), down)
+		})
+	case SortLastSignIn:
+		slices.SortStableFunc(list, func(a, b candidate) int {
+			if a.lastSignIn.IsZero() || b.lastSignIn.IsZero() {
+				return last(a.lastSignIn.IsZero(), b.lastSignIn.IsZero())
+			}
+			return turn(a.lastSignIn.Compare(b.lastSignIn.Time), down)
+		})
+	default:
+		if down {
+			slices.Reverse(list)
+		}
+	}
+}
+
+func turn(c int, down bool) int {
+	if down {
+		return -c
+	}
+	return c
+}
+
+// last puts the one without a value behind the other.
+func last(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
 }
 
 // matches says whether a person matches the search: the name, the

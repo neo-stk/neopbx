@@ -16,6 +16,7 @@ import (
 func init() {
 	contract.Group("people",
 		contract.Case{Name: "list", Path: "/api/people", Query: url.Values{"limit": {"3"}}},
+		contract.Case{Name: "list-bad-sort", Path: "/api/people", Query: url.Values{"sort": {"phone"}}, Roles: contract.Roles("owner")},
 		contract.Case{
 			Name: "list-filtered", Path: "/api/people", Query: url.Values{"q": {"schulz"}},
 			Capture: map[string]string{"person": "data.items[0].user.id"},

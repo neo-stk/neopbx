@@ -18,7 +18,10 @@
   account, the extension, the devices, forwarding and voicemail. The row
   menu makes a password link for a local account (account.edit) and
   deletes an account (account.delete), as the person's page does (#1244).
-  Add a person (account.create) opens the sheet.
+  Add a person (account.create) opens the sheet; Import CSV and Export CSV
+  are under More. People the caller may change (account.edit or
+  department.members), without themselves and accounts with a system role,
+  can be selected and changed together (ChangeSeveralSheet).
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -37,6 +40,7 @@
 	import { confirmEmails, createPasswordLink, deleteUser, type PasswordLink } from '#lib/api/users.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import type { ImportedUser } from '#lib/api/imports.ts';
 	import { link } from '#lib/nav.ts';
 	import PasswordLinkView from '#lib/people/PasswordLinkView.svelte';
 	import PersonRow from '#lib/people/PersonRow.svelte';
@@ -47,10 +51,12 @@
 		applyListEvent,
 		peopleViewFromParams,
 		peopleViewSearch,
+		type PeopleSort,
 		type PeopleView,
 		type ReachFilter
 	} from '#lib/people/reach.ts';
 	import EntryTabs from '#lib/shell/EntryTabs.svelte';
+	import SelectionBar from '#lib/shell/SelectionBar.svelte';
 	import { boardSync } from '#lib/supervisor/live-board.ts';
 	import { takeIntent } from '#lib/shell/intent.svelte.ts';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
@@ -73,6 +79,9 @@
 	import States from '#lib/ui/States.svelte';
 	import { ICONS } from '#lib/util/display.ts';
 	import AddPersonSheet from './AddPersonSheet.svelte';
+	import ChangeSeveralSheet from './ChangeSeveralSheet.svelte';
+	import ImportedLinksDialog from './ImportedLinksDialog.svelte';
+	import ImportSheet from './ImportSheet.svelte';
 
 	const PAGE_SIZE = 50;
 
@@ -80,6 +89,7 @@
 	const canCreate = canWrite('account.create');
 	const canEdit = canWrite('account.edit');
 	const canDelete = canWrite('account.delete');
+	const canChange = canEdit || canWrite('department.members');
 
 	/* ── The view, from the address ── */
 
@@ -129,13 +139,17 @@
 	async function load(silent = false) {
 		const gen = ++generation;
 		const v = view;
-		if (!silent) loading = true;
+		if (!silent) {
+			loading = true;
+			selection = new Set();
+		}
 		try {
 			const result = await listPeople({
 				q: v.q,
 				department_id: v.department,
 				reach: v.reach,
 				flag: v.flag,
+				sort: v.sort || undefined,
 				limit: PAGE_SIZE,
 				offset: (v.page - 1) * PAGE_SIZE
 			});
@@ -225,7 +239,7 @@
 
 	function clearFilters() {
 		searchInput = '';
-		show({ q: '', department: '', reach: '', flag: '', page: 1 });
+		show({ q: '', department: '', reach: '', flag: '', sort: view.sort, page: 1 });
 	}
 
 	/** The admin checked that the addresses on this page are their people's: one step-up, each audited */
@@ -268,6 +282,28 @@
 
 	const personHref = (p: Person) => link(`/admin/people/users/${encodeURIComponent(p.user.id)}`);
 
+	/* ── Several people at once, and the CSV import and export ── */
+
+	let selection = $state(new Set<string>());
+	let changing = $state.raw<string[] | null>(null);
+	let importing = $state(false);
+	let links = $state.raw<ImportedUser[]>([]);
+
+	const selectable = (p: Person) => canChange && !isSelf(p) && !p.user.system_role;
+	const selectableHere = $derived(rows.filter(selectable).map((p) => p.user.id));
+	const allSelected = $derived(selectableHere.length > 0 && selectableHere.every((id) => selection.has(id)));
+
+	function select(id: string, on: boolean) {
+		const others = [...selection].filter((x) => x !== id);
+		selection = new Set(on ? [...others, id] : others);
+	}
+
+	const exportHref = $derived(
+		link(
+			`/api/users/export?q=${encodeURIComponent(view.q)}&department_id=${encodeURIComponent(view.department)}`
+		)
+	);
+
 	/* ── The row menu (#1244) ── */
 
 	let linkFor = $state.raw<{ person: Person; link: PasswordLink } | null>(null);
@@ -304,6 +340,18 @@
 	}
 </script>
 
+{#snippet rowSelect(person: Person)}
+	{#if selectable(person)}
+		<input
+			type="checkbox"
+			class="form-check-input"
+			aria-label={t('extensions.select_row', { number: person.user.display_name })}
+			checked={selection.has(person.user.id)}
+			onchange={(e) => select(person.user.id, e.currentTarget.checked)}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet rowMenu(person: Person)}
 	<MenuButton kebab label={t('people.actions_for', { name: person.user.display_name })}>
 		{#if mayLink(person)}
@@ -326,13 +374,26 @@
 	<div class="page page-wide people-page">
 		<div class="page-head">
 			<h1>{entryTitle(session.nav, 'admin', 'people', t('server.nav.entry_people'))}</h1>
-			{#if canCreate}
-				<div class="page-actions">
+			<div class="page-actions">
+				{#if canCreate}
 					<Button class="add-person" variant="primary" icon={ICONS.add} onclick={() => (adding = true)}
 						>{t('people.add')}</Button
 					>
-				</div>
-			{/if}
+				{/if}
+				<MenuButton class="more-actions" label={t('extensions.more')}>
+					{#if canCreate}
+						<MenuItem
+							class="act-import"
+							icon={ICONS.import}
+							haspopup="dialog"
+							onselect={() => (importing = true)}>{t('extensions.import_menu')}</MenuItem
+						>
+					{/if}
+					<MenuItem class="act-export" icon={ICONS.export} href={exportHref} download
+						>{t('extensions.export_menu')}</MenuItem
+					>
+				</MenuButton>
+			</div>
 		</div>
 		<EntryTabs area="admin" entry="people" />
 
@@ -367,6 +428,18 @@
 						onchange={(e) => show({ ...view, flag: e.currentTarget.value as PeopleFlag | '', page: 1 })}
 					/>
 				{/if}
+				<Select
+					class="sort-people"
+					width="medium"
+					aria-label={t('people.sort')}
+					options={[
+						{ value: '', label: t('people.sort_name') },
+						{ value: 'extension', label: t('people.sort_extension') },
+						{ value: '-last_sign_in', label: t('people.sort_last_sign_in') }
+					]}
+					value={view.sort}
+					onchange={(e) => show({ ...view, sort: e.currentTarget.value as PeopleSort, page: 1 })}
+				/>
 				{#if canEdit && view.flag === 'email_unconfirmed' && rows.length}
 					<Button class="confirm-addresses" busy={confirming} onclick={() => void confirmAddresses()}
 						>{t('people.confirm_addresses')}</Button
@@ -404,12 +477,29 @@
 					{/if}
 				</div>
 			{:else}
+				{#if selection.size > 0}
+					<SelectionBar
+						text={tn('people.selected_one', 'people.selected_other', selection.size)}
+						count={selection.size}
+						onclear={() => (selection = new Set())}
+					>
+						<Button class="act-change-several" icon={ICONS.edit} onclick={() => (changing = [...selection])}
+							>{t('imports.change_menu')}</Button
+						>
+						{#if !allSelected}
+							<Button size="sm" variant="ghost" onclick={() => (selection = new Set(selectableHere))}
+								>{t('extensions.select_all')}</Button
+							>
+						{/if}
+					</SelectionBar>
+				{/if}
 				<ul class="rows" aria-label={t('server.nav.entry_people')} aria-busy={loading || undefined}>
 					{#each rows as person (person.user.id)}
 						<PersonRow
 							{person}
 							href={personHref(person)}
 							actions={mayLink(person) || mayDelete(person) ? rowMenu : undefined}
+							select={canChange ? rowSelect : undefined}
 						/>
 					{/each}
 				</ul>
@@ -441,6 +531,27 @@
 				<Button variant="primary" onclick={() => (linkFor = null)}>{t('users.done')}</Button>
 			{/snippet}
 		</Dialog>
+	{/if}
+	{#if changing}
+		<ChangeSeveralSheet
+			ids={changing}
+			{departments}
+			onclose={() => (changing = null)}
+			onsaved={() => void load()}
+		/>
+	{/if}
+	{#if importing}
+		<ImportSheet
+			{departments}
+			onclose={() => (importing = false)}
+			onsaved={(people) => {
+				links = people.filter((p) => p.password_link && !p.password_link.mail_queued);
+				void load();
+			}}
+		/>
+	{/if}
+	{#if links.length}
+		<ImportedLinksDialog people={links} onclose={() => (links = [])} />
 	{/if}
 	{#if adding}
 		<AddPersonSheet {departments} onclose={() => (adding = false)} onsaved={() => void load()} />

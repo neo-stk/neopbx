@@ -15,10 +15,11 @@
 		createExtensions,
 		freeNumbers,
 		type BulkVerdict,
+		type NewExtension,
 		type OutboundCalls
 	} from '#lib/api/extensions.ts';
 	import BulkPreview from '#lib/extensions/BulkPreview.svelte';
-	import { itemsToMake, previewRows, type PlannedRow } from '#lib/extensions/bulk.ts';
+	import { itemsToMake, previewRows } from '#lib/extensions/bulk.ts';
 	import { OUTBOUND_KEY } from '#lib/extensions/labels.ts';
 	import { MAX_SEVERAL, severalItems } from '#lib/extensions/sip.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
@@ -62,22 +63,14 @@
 			});
 			if (!items) return;
 			const answer = await checkExtensions(items);
-			planned = items.map((item) => ({
-				line: 0,
-				item,
-				department: '',
-				person: '',
-				dids: [],
-				problems: [],
-				usable: true
-			}));
+			planned = items;
 			verdicts = answer.items;
 			checkedFor = JSON.stringify($state.snapshot(form.values));
 		},
 		savedMessage: ''
 	});
 
-	let planned = $state.raw<PlannedRow[]>([]);
+	let planned = $state.raw<NewExtension[]>([]);
 	let verdicts = $state.raw<BulkVerdict[]>([]);
 	let checkedFor = $state('');
 	let adding = $state(false);
@@ -85,7 +78,7 @@
 
 	/** The preview stands for the fields as they are now */
 	const current = $derived(checkedFor !== '' && checkedFor === JSON.stringify(form.values));
-	const rows = $derived(current ? previewRows(planned, verdicts, t) : []);
+	const rows = $derived(current ? previewRows(planned, verdicts) : []);
 	const toMake = $derived(current ? itemsToMake(planned, verdicts) : []);
 
 	$effect(() => {
@@ -108,7 +101,7 @@
 		adding = true;
 		addError = '';
 		try {
-			const made = await createExtensions(toMake.map((r) => r.item));
+			const made = await createExtensions(toMake);
 			toast.success(
 				t(pluralKey('extensions.several_done_one', 'extensions.several_done_other', made.length), {
 					count: formatNumber(made.length)

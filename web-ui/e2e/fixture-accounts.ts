@@ -89,6 +89,7 @@ const ROUTES: Route[] = [
 	['GET', /^\/api\/me$/, 'me'],
 	['PATCH', /^\/api\/me$/, 'me'],
 	['GET', /^\/api\/me\/sessions$/, 'me-sessions'],
+	['GET', /^\/api\/me\/security-events$/, 'me-security-events'],
 	['GET', /^\/api\/me\/app-sessions$/, 'me-app-sessions'],
 	['GET', /^\/api\/me\/passkeys$/, 'passkeys'],
 	['DELETE', /^\/api\/me\/sessions\/\d+$/, null],

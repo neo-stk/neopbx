@@ -37,6 +37,8 @@ func init() {
 		contract.Case{Name: "email-confirmation-send", Method: "POST", Path: "/api/me/email-confirmation"},
 		contract.Case{Name: "email-confirmation-cancel", Method: "DELETE", Path: "/api/me/email-confirmation"},
 		contract.Case{Name: "sessions", Path: "/api/me/sessions"},
+		// Whatever this account did in the run so far
+		contract.Case{Name: "security-events", Path: "/api/me/security-events", Volatile: []string{"data.items", "data.total", "data.limit"}},
 		contract.Case{Name: "end-session-missing", Method: "DELETE", Path: "/api/me/sessions/999999999"},
 
 		// The password: a wrong current one, then a change and back

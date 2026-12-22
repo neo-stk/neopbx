@@ -94,6 +94,8 @@ export interface PeopleQuery {
 	reach?: '' | 'reachable' | 'unreachable' | 'no_device';
 	/** Accounts the Admin home's rows point at (FLAGS) */
 	flag?: '' | PeopleFlag;
+	/** A field, with '-' in front from the end */
+	sort?: string;
 	limit: number;
 	offset: number;
 }
