@@ -360,6 +360,7 @@
     "call_recording_not_found": "Ez a felvétel nem létezik.",
     "call_records_plain_refused": "TLS nélkül a hívásadatok csak erre a szerverre mennek. Kapcsold be a TLS-t, vagy engedélyezd a titkosítatlan küldést.",
     "call_records_setting_invalid": "A hívásadatok kiírásának ez a beállítása érvénytelen: {field}.",
+    "call_records_target_token": "API-token nem módosíthatja, hová mennek a hívásadatok. Jelentkezz be a böngészőből.",
     "caller_id_not_allowed": "A hívásaid nem jeleníthetik meg ezt a számot. Válassz egyet a listából.",
     "calls_not_joinable": "Ez a két hívás nem kapcsolható össze.",
     "cannot_manage_account": "Nem módosíthatod ezt a fiókot.",

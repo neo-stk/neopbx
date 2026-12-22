@@ -360,6 +360,7 @@
     "call_recording_not_found": "Den här inspelningen finns inte.",
     "call_records_plain_refused": "Utan TLS går samtalsdata bara till den här servern. Slå på TLS eller tillåt att de skickas okrypterade.",
     "call_records_setting_invalid": "Den här inställningen för utmatning av samtalsdata är inte giltig: {field}.",
+    "call_records_target_token": "En API-token kan inte ändra vart samtalsdata skickas. Logga in i webbläsaren.",
     "caller_id_not_allowed": "Dina samtal kan inte visa det här numret. Välj ett från listan.",
     "calls_not_joinable": "De två samtalen kan inte kopplas ihop.",
     "cannot_manage_account": "Du kan inte ändra det här kontot.",

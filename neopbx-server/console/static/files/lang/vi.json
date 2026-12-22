@@ -360,6 +360,7 @@
     "call_recording_not_found": "Bản ghi âm này không tồn tại.",
     "call_records_plain_refused": "Không có TLS, dữ liệu cuộc gọi chỉ đi đến máy chủ này. Hãy bật TLS hoặc cho phép gửi không mã hóa.",
     "call_records_setting_invalid": "Cài đặt này của việc xuất dữ liệu cuộc gọi không hợp lệ: {field}.",
+    "call_records_target_token": "Token API không thể thay đổi nơi nhận dữ liệu cuộc gọi. Hãy đăng nhập bằng trình duyệt.",
     "caller_id_not_allowed": "Cuộc gọi của bạn không thể hiển thị số này. Hãy chọn một số trong danh sách.",
     "calls_not_joinable": "Không thể nối hai cuộc gọi này.",
     "cannot_manage_account": "Bạn không thể sửa đổi tài khoản này.",

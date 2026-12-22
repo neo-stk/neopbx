@@ -360,6 +360,7 @@
     "call_recording_not_found": "Rekaman ini tidak ada.",
     "call_records_plain_refused": "Tanpa TLS, data panggilan hanya dikirim ke server ini. Nyalakan TLS atau izinkan pengiriman tanpa enkripsi.",
     "call_records_setting_invalid": "Pengaturan keluaran data panggilan ini tidak valid: {field}.",
+    "call_records_target_token": "Token API tidak dapat mengubah tujuan data panggilan. Masuk melalui browser.",
     "caller_id_not_allowed": "Panggilan Anda tidak dapat menampilkan nomor ini. Pilih satu dari daftar.",
     "calls_not_joinable": "Kedua panggilan ini tidak dapat disambungkan.",
     "cannot_manage_account": "Anda tidak dapat mengubah akun ini.",

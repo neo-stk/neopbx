@@ -360,6 +360,7 @@
     "call_recording_not_found": "Bu kayıt yok.",
     "call_records_plain_refused": "TLS olmadan çağrı verileri yalnızca bu sunucuya gider. TLS'yi aç ya da şifresiz gönderilmesine izin ver.",
     "call_records_setting_invalid": "Çağrı verisi çıktısının bu ayarı geçerli değil: {field}.",
+    "call_records_target_token": "Bir API belirteci çağrı verilerinin nereye gideceğini değiştiremez. Tarayıcıda oturum aç.",
     "caller_id_not_allowed": "Aramalarınız bu numarayı gösteremez. Listeden birini seçin.",
     "calls_not_joinable": "Bu iki arama birleştirilemez.",
     "cannot_manage_account": "Bu hesabı değiştiremezsin.",

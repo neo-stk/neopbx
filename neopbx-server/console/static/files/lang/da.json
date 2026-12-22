@@ -360,6 +360,7 @@
     "call_recording_not_found": "Denne optagelse findes ikke.",
     "call_records_plain_refused": "Uden TLS går opkaldsdata kun til denne server. Slå TLS til, eller tillad, at de sendes ukrypteret.",
     "call_records_setting_invalid": "Denne indstilling for udlæsning af opkaldsdata er ikke gyldig: {field}.",
+    "call_records_target_token": "Et API-token kan ikke ændre, hvor opkaldsdata sendes hen. Log ind i browseren.",
     "caller_id_not_allowed": "Dine opkald kan ikke vise dette nummer. Vælg et fra listen.",
     "calls_not_joinable": "De to opkald kan ikke forbindes.",
     "cannot_manage_account": "Du kan ikke ændre denne konto.",

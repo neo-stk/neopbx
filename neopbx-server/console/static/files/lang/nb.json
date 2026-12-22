@@ -360,6 +360,7 @@
     "call_recording_not_found": "Dette opptaket finnes ikke.",
     "call_records_plain_refused": "Uten TLS går samtaledata bare til denne serveren. Slå på TLS, eller tillat at de sendes ukryptert.",
     "call_records_setting_invalid": "Denne innstillingen for utskriving av samtaledata er ikke gyldig: {field}.",
+    "call_records_target_token": "Et API-token kan ikke endre hvor samtaledata sendes. Logg inn i nettleseren.",
     "caller_id_not_allowed": "Samtalene dine kan ikke vise dette nummeret. Velg et fra listen.",
     "calls_not_joinable": "Disse to anropene kan ikke kobles sammen.",
     "cannot_manage_account": "Du kan ikke endre denne kontoen.",

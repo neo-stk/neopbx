@@ -360,6 +360,7 @@
     "call_recording_not_found": "To nagranie nie istnieje.",
     "call_records_plain_refused": "Bez TLS dane połączeń trafiają tylko na ten serwer. Włącz TLS albo zezwól na wysyłanie ich bez szyfrowania.",
     "call_records_setting_invalid": "To ustawienie zapisu danych połączeń jest nieprawidłowe: {field}.",
+    "call_records_target_token": "Token API nie może zmienić miejsca, do którego trafiają dane połączeń. Zaloguj się w przeglądarce.",
     "caller_id_not_allowed": "Twoje połączenia nie mogą pokazywać tego numeru. Wybierz numer z listy.",
     "calls_not_joinable": "Tych dwóch połączeń nie można złączyć.",
     "cannot_manage_account": "Nie możesz zmienić tego konta.",

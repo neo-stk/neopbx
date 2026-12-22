@@ -360,6 +360,7 @@
     "call_recording_not_found": "Deze opname bestaat niet.",
     "call_records_plain_refused": "Zonder TLS gaan gespreksgegevens alleen naar deze server. Zet TLS aan of sta toe dat ze onversleuteld worden verstuurd.",
     "call_records_setting_invalid": "Deze instelling van de uitvoer van gespreksgegevens is ongeldig: {field}.",
+    "call_records_target_token": "Een API-token kan niet wijzigen waar gespreksgegevens naartoe gaan. Log in via je browser.",
     "caller_id_not_allowed": "Je gesprekken kunnen dit nummer niet tonen. Kies er een uit de lijst.",
     "calls_not_joinable": "Deze twee gesprekken kunnen niet worden verbonden.",
     "cannot_manage_account": "Je kunt dit account niet wijzigen.",

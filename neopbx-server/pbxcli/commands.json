@@ -21253,7 +21253,7 @@
     {
       "name": "call-records update-settings",
       "summary": "Change the call record output. Give only what changes.",
-      "description": "It is off until you switch it on, and writes the calls that end from then on.",
+      "description": "It is off until you switch it on, and writes the calls that end from then on. An API token cannot change where the records go; an administrator sets a TCP address in the console.",
       "route": "PATCH /api/settings/call-records",
       "permission": "server.config",
       "flags": [
@@ -21352,13 +21352,13 @@
         }
       ],
       "examples": [
-        "neopbx call-records update-settings --mode socket --host billing.example.com --port 6514 --enabled"
+        "neopbx call-records update-settings --mode file --format csv --enabled"
       ]
     },
     {
       "name": "call-records test",
       "summary": "Test whether the target answers, without sending a record.",
-      "description": "Give settings to test them before you save them.",
+      "description": "An API token tests the saved target only.",
       "route": "POST /api/settings/call-records/test",
       "permission": "server.config",
       "exec": true,
@@ -21452,7 +21452,7 @@
         }
       ],
       "examples": [
-        "neopbx call-records test --mode socket --host billing.example.com --port 6514"
+        "neopbx call-records test"
       ]
     },
     {

@@ -360,6 +360,7 @@
     "call_recording_not_found": "Tätä tallennetta ei ole.",
     "call_records_plain_refused": "Ilman TLS:ää puhelutiedot menevät vain tälle palvelimelle. Ota TLS käyttöön tai salli niiden lähetys salaamattomina.",
     "call_records_setting_invalid": "Tämä puhelutietojen kirjoituksen asetus ei kelpaa: {field}.",
+    "call_records_target_token": "API-tunnus ei voi muuttaa sitä, minne puhelutiedot lähetetään. Kirjaudu sisään selaimella.",
     "caller_id_not_allowed": "Puhelusi eivät voi näyttää tätä numeroa. Valitse numero luettelosta.",
     "calls_not_joinable": "Näitä kahta puhelua ei voi yhdistää.",
     "cannot_manage_account": "Et voi muuttaa tätä tiliä.",

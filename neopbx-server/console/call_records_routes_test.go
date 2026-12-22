@@ -55,6 +55,17 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 		if a := owner.do("POST", path+"/test", target).want(t, 200, "test").data(); a["ok"] != true {
 			t.Errorf("a target that answers: %v", a)
 		}
+		// An API token changes the settings, but not where the records go
+		script := s.client("192.0.2.175")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "script", "permissions": []string{"server.config"}}).want(t, 201, "token").data()["token"].(string)
+		for _, c := range []struct{ method, path string }{{"PATCH", path}, {"POST", path + "/test"}} {
+			if a := script.do(c.method, c.path, target); a.status != 403 || a.code() != "call_records_target_token" {
+				t.Errorf("a token chose another target: %s %s: %d %s", c.method, c.path, a.status, a.raw)
+			}
+		}
+		if a := script.do("POST", path+"/test", map[string]any{}).want(t, 200, "a token tests the saved target").data(); a["ok"] != true {
+			t.Errorf("a token's test of the saved target: %v", a)
+		}
 		l.Close()
 		if a := owner.do("POST", path+"/test", target).want(t, 200, "test").data(); a["ok"] != false || a["error"] != "connect_failed" {
 			t.Errorf("a target that does not answer: %v", a)
@@ -62,7 +73,7 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 		if got := owner.do("GET", path, nil).want(t, 200, "read").data(); got["enabled"] != false || got["mode"] != "file" {
 			t.Errorf("a test saved the settings: %v", got)
 		}
-		owner.do("PATCH", path, map[string]any{"enabled": true, "department_id": sales}).want(t, 200, "save")
+		script.do("PATCH", path, map[string]any{"enabled": true, "department_id": sales}).want(t, 200, "save")
 
 		attention := func() string { return string(owner.do("GET", "/api/console/home", nil).want(t, 200, "home").raw) }
 		if strings.Contains(attention(), "call_records_not_written") {
@@ -84,6 +95,11 @@ func TestTheCallRecordOutputIsTheServerAdministratorsAndAudited(t *testing.T) {
 		log := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw)
 		if strings.Count(log, `"call_records.settings_updated"`) != 1 || strings.Count(log, `"call_records.resent"`) != 1 {
 			t.Errorf("audit log: %s", log)
+		}
+		owner.do("PATCH", path, map[string]any{"mode": "socket", "host": "127.0.0.1", "port": port, "tls": false}).want(t, 200, "another target")
+		if log := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw); strings.Count(log, `"call_records.target_changed"`) != 1 ||
+			strings.Count(log, `"call_records.settings_updated"`) != 1 {
+			t.Errorf("audit log after a change of the target: %s", log)
 		}
 	})
 }

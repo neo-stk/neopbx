@@ -360,6 +360,7 @@
     "call_recording_not_found": "Această înregistrare nu există.",
     "call_records_plain_refused": "Fără TLS, datele apelurilor merg doar la acest server. Activează TLS sau permite trimiterea lor necriptată.",
     "call_records_setting_invalid": "Această setare a scrierii datelor apelurilor nu este validă: {field}.",
+    "call_records_target_token": "Un token API nu poate schimba destinația datelor apelurilor. Conectează-te din browser.",
     "caller_id_not_allowed": "Apelurile tale nu pot afișa acest număr. Alege unul din listă.",
     "calls_not_joinable": "Aceste două apeluri nu pot fi unite.",
     "cannot_manage_account": "Nu poți modifica acest cont.",

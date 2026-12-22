@@ -360,6 +360,7 @@
     "call_recording_not_found": "هذا التسجيل غير موجود.",
     "call_records_plain_refused": "من دون TLS تذهب بيانات المكالمات إلى هذا الخادم فقط. شغّل TLS أو اسمح بإرسالها غير مشفّرة.",
     "call_records_setting_invalid": "إعداد إخراج بيانات المكالمات هذا غير صالح: {field}.",
+    "call_records_target_token": "لا يمكن لرمز API تغيير وجهة بيانات المكالمات. سجّل الدخول من المتصفح.",
     "caller_id_not_allowed": "لا يمكن لمكالماتك إظهار هذا الرقم. اختر رقمًا من القائمة.",
     "calls_not_joinable": "لا يمكن ربط هاتين المكالمتين.",
     "cannot_manage_account": "لا يمكنك تعديل هذا الحساب.",

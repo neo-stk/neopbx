@@ -360,6 +360,7 @@
     "call_recording_not_found": "Tato nahrávka neexistuje.",
     "call_records_plain_refused": "Bez TLS jdou údaje o hovorech jen na tento server. Zapni TLS, nebo povol jejich nešifrované odesílání.",
     "call_records_setting_invalid": "Toto nastavení výstupu údajů o hovorech není platné: {field}.",
+    "call_records_target_token": "Token API nemůže změnit, kam údaje o hovorech jdou. Přihlas se v prohlížeči.",
     "caller_id_not_allowed": "Vaše hovory nemohou zobrazit toto číslo. Vyberte číslo ze seznamu.",
     "calls_not_joinable": "Tyto dva hovory nelze spojit.",
     "cannot_manage_account": "Tento účet nemůžete změnit.",

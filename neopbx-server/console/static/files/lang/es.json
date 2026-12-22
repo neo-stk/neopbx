@@ -360,6 +360,7 @@
     "call_recording_not_found": "Esta grabación no existe.",
     "call_records_plain_refused": "Sin TLS, los datos de llamadas solo van a este servidor. Activa TLS o permite enviarlos sin cifrar.",
     "call_records_setting_invalid": "Este ajuste de la salida de datos de llamadas no es válido: {field}.",
+    "call_records_target_token": "Un token de API no puede cambiar el destino de los datos de llamadas. Inicia sesión en el navegador.",
     "caller_id_not_allowed": "Tus llamadas no pueden mostrar este número. Elige uno de la lista.",
     "calls_not_joinable": "Estas dos llamadas no se pueden unir.",
     "cannot_manage_account": "No puedes modificar esta cuenta.",

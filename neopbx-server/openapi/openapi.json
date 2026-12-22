@@ -52023,7 +52023,7 @@
           "logs"
         ],
         "summary": "Change the call record output",
-        "description": "Members left out keep their value. A browser session needs a step-up first. Calls that end while the output is on go out; switching it off forgets those that still wait.",
+        "description": "Members left out keep their value. A browser session needs a step-up first. A change of where the records go (`mode` to or from `socket`, `host`, `port`, `tls`, `ca_certificate`, `allow_plain`) from an API token answers 403 `call_records_target_token`. Calls that end while the output is on go out; switching it off forgets those that still wait.",
         "x-permission": "server.config",
         "security": [
           {
@@ -52159,7 +52159,7 @@
           "logs"
         ],
         "summary": "Test the call record output's target",
-        "description": "Opens the target of the settings sent, over the saved ones, and closes it again. No record goes out and nothing is saved.",
+        "description": "Opens the target of the settings sent, over the saved ones, and closes it again. No record goes out and nothing is saved. An API token tests the saved target only; another one answers 403 `call_records_target_token`.",
         "x-permission": "server.config",
         "security": [
           {

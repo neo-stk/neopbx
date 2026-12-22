@@ -360,6 +360,7 @@
     "call_recording_not_found": "Cet enregistrement n'existe pas.",
     "call_records_plain_refused": "Sans TLS, les données d'appel ne vont que vers ce serveur. Active TLS ou autorise l'envoi non chiffré.",
     "call_records_setting_invalid": "Ce réglage de la sortie des données d'appel n'est pas valide : {field}.",
+    "call_records_target_token": "Un jeton d'API ne peut pas changer la destination des données d'appel. Connecte-toi dans le navigateur.",
     "caller_id_not_allowed": "Vos appels ne peuvent pas afficher ce numéro. Choisissez-en un dans la liste.",
     "calls_not_joinable": "Ces deux appels ne peuvent pas être reliés.",
     "cannot_manage_account": "Vous ne pouvez pas modifier ce compte.",

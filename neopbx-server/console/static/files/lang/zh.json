@@ -360,6 +360,7 @@
     "call_recording_not_found": "此录音不存在。",
     "call_records_plain_refused": "没有 TLS 时，通话数据只会发送到本服务器。请开启 TLS，或允许不加密发送。",
     "call_records_setting_invalid": "通话数据输出的这项设置无效：{field}。",
+    "call_records_target_token": "API 令牌不能更改通话数据的发送目标。请在浏览器中登录。",
     "caller_id_not_allowed": "你的通话不能显示此号码。请从列表中选择一个。",
     "calls_not_joinable": "这两个通话无法连接。",
     "cannot_manage_account": "您无法修改此账户。",

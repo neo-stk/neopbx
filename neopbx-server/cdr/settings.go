@@ -147,6 +147,14 @@ func (s *Settings) Check() error {
 	return nil
 }
 
+// SameTarget reports whether two settings send the records to the same
+// address in the same way. A file on the server counts as the same target
+// whatever its name.
+func (s Settings) SameTarget(o Settings) bool {
+	return (s.Mode == ModeSocket) == (o.Mode == ModeSocket) && s.Host == o.Host && s.Port == o.Port && s.TLS == o.TLS &&
+		s.CACertificate == o.CACertificate && s.AllowPlain == o.AllowPlain
+}
+
 // localHost reports whether a host names the server itself. The
 // connection's own address is checked again once it is up (dial).
 func localHost(host string) bool {

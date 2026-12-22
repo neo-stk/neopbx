@@ -360,6 +360,7 @@
     "call_recording_not_found": "Diese Aufzeichnung gibt es nicht.",
     "call_records_plain_refused": "Ohne TLS gehen Anrufdatensätze nur an diesen Server. Schalte TLS ein oder erlaube, sie unverschlüsselt zu senden.",
     "call_records_setting_invalid": "Diese Einstellung der Ausgabe der Anrufdatensätze ist ungültig: {field}.",
+    "call_records_target_token": "Ein API-Token kann nicht ändern, wohin die Anrufdatensätze gehen. Melde dich im Browser an.",
     "caller_id_not_allowed": "Diese Nummer kannst du bei deinen Anrufen nicht anzeigen. Wähl eine aus der Liste.",
     "calls_not_joinable": "Diese beiden Anrufe lassen sich nicht verbinden.",
     "cannot_manage_account": "Du kannst dieses Konto nicht ändern.",

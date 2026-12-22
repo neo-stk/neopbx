@@ -3,7 +3,8 @@
 // test of the target, and sending dropped records again. The output takes
 // every department's calls off the server, so all of it needs
 // server.config, a permission only a role of the server has, and every
-// change a step-up from a browser session.
+// change a step-up from a browser session. An API token has no step-up to
+// give, so it changes everything but the address the records go to.
 package callrecords
 
 import (
@@ -89,17 +90,18 @@ func set[T any](to *T, v *T) {
 }
 
 // changed reads the request over the saved settings and checks them, or
-// answers why not.
-func (h *handlers) changed(w http.ResponseWriter, r *http.Request) (cdr.Settings, bool) {
+// answers why not. before are the saved ones.
+func (h *handlers) changed(w http.ResponseWriter, r *http.Request) (s, before cdr.Settings, ok bool) {
 	var in change
 	if !kit.Bind(w, r, &in) {
-		return cdr.Settings{}, false
+		return s, before, false
 	}
 	s, err := cdr.Load(r.Context(), h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "call record settings", err)
-		return s, false
+		return s, before, false
 	}
+	before = s
 	set(&s.Enabled, in.Enabled)
 	set(&s.Mode, in.Mode)
 	set(&s.Format, in.Format)
@@ -129,32 +131,43 @@ func (h *handlers) changed(w http.ResponseWriter, r *http.Request) (cdr.Settings
 	if errors.As(err, &fe) {
 		if fe.Field == "allow_plain" {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.call_records_plain_refused", "call_records_plain_refused")
-			return s, false
+			return s, before, false
 		}
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.call_records_setting_invalid", kit.Vars{"field": fe.Field}), "call_records_setting_invalid")
-		return s, false
+		return s, before, false
 	}
 	if err != nil {
 		routeutil.Internal(w, r, "call record settings", err)
-		return s, false
+		return s, before, false
 	}
-	return s, true
+	if p := authn.From(r); p != nil && p.Token != nil && !s.SameTarget(before) {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.call_records_target_token", "call_records_target_token")
+		return s, before, false
+	}
+	return s, before, true
 }
 
 func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.changed(w, r)
+	s, before, ok := h.changed(w, r)
 	if !ok {
 		return
 	}
 	ctx := r.Context()
+	details := map[string]any{"enabled": s.Enabled, "mode": s.Mode, "format": s.Format, "fields": s.Fields, "department_id": s.DepartmentID,
+		"file_name": s.FileName, "max_file_mb": s.MaxFileMB, "max_total_mb": s.MaxTotalMB, "host": s.Host, "port": s.Port, "tls": s.TLS,
+		"own_ca_certificate": s.CACertificate != "", "allow_plain": s.AllowPlain}
+	action := "call_records.settings_updated"
+	if !s.SameTarget(before) {
+		// Records leave to another address from now on: an entry of its own
+		// kind, to find and to filter by
+		action = "call_records.target_changed"
+		details["previous_mode"], details["previous_host"], details["previous_port"] = before.Mode, before.Host, before.Port
+	}
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := cdr.Save(ctx, tx, s, time.Now()); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "call_records.settings_updated", TargetType: "settings", TargetID: "call_records",
-			Details: map[string]any{"enabled": s.Enabled, "mode": s.Mode, "format": s.Format, "fields": s.Fields, "department_id": s.DepartmentID,
-				"file_name": s.FileName, "max_file_mb": s.MaxFileMB, "max_total_mb": s.MaxTotalMB, "host": s.Host, "port": s.Port, "tls": s.TLS,
-				"own_ca_certificate": s.CACertificate != "", "allow_plain": s.AllowPlain}})
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: action, TargetType: "settings", TargetID: "call_records", Details: details})
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "save call record settings", err)
@@ -166,7 +179,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 // test opens the target of the settings sent, over the saved ones, and
 // closes it again: no record goes out and nothing is saved.
 func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.changed(w, r)
+	s, _, ok := h.changed(w, r)
 	if !ok {
 		return
 	}

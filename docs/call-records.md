@@ -31,7 +31,7 @@ There are two, and both are one record per line:
 - **CSV** for billing programs and spreadsheets: the values in the order of the fields, UTF-8, quoted
   as RFC 4180 says. Each file begins with a line of field names; a socket sends none. Text that a
   spreadsheet would read as a formula gets a single quote in front, as in every export; a phone
-  number stays as it is.
+  number stays as it is. A line break in a name becomes a space.
 - **JSON** for programs of your own: an object per line (JSON Lines) with the names in it, times and
   empty values as `null`.
 
@@ -48,6 +48,9 @@ link in the folder leads out of it.
 
 All files together take at most `max_total_mb` (1000) and number at most 100,000: the oldest are
 deleted first.
+
+The files do not follow the call journal's retention: a record stays in them until its file is the
+oldest over the limit or somebody removes it, also after the journal has deleted the call.
 
 ## A TCP address
 
@@ -83,8 +86,11 @@ The server's log names the reason a target fails (`connect_failed`, `tls_failed`
 ## The API
 
 All of it needs `server.config`, which only a role of the server has; changes, the test and sending
-again need a step-up from a browser session. Changes are in the audit log
-(`call_records.settings_updated`, `call_records.resent`).
+again need a step-up from a browser session. An API token has no step-up to give, so it cannot change
+where the records go (to or from a TCP address, its host, port, TLS, certificate authority and the
+switch for unencrypted records) and tests the saved target only: 403 `call_records_target_token`.
+Changes are in the audit log: `call_records.target_changed` with the target before and after,
+`call_records.settings_updated` for every other setting, `call_records.resent`.
 
 | Route | Command |
 |---|---|
@@ -94,8 +100,8 @@ again need a step-up from a browser session. Changes are in the audit log
 | `POST /api/settings/call-records/resend` | `neopbx call-records resend` |
 
 ```sh
-neopbx call-records test --mode socket --host billing.example.com --port 6514
-neopbx call-records update-settings --mode socket --host billing.example.com --port 6514 --enabled
+neopbx call-records update-settings --mode file --format csv --enabled
+neopbx call-records test
 ```
 
 ## Tests

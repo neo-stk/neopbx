@@ -360,6 +360,7 @@
     "call_recording_not_found": "この録音はありません。",
     "call_records_plain_refused": "TLS を使わない場合、通話データの送信先はこのサーバーだけです。TLS を有効にするか、暗号化なしの送信を許可してください。",
     "call_records_setting_invalid": "通話データ出力のこの設定は正しくありません: {field}",
+    "call_records_target_token": "API トークンでは通話データの送信先を変更できません。ブラウザーでサインインしてください。",
     "caller_id_not_allowed": "この番号は通話で通知できません。一覧から選んでください。",
     "calls_not_joinable": "この2つの通話はつなげません。",
     "cannot_manage_account": "このアカウントは変更できません。",

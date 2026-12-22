@@ -360,6 +360,7 @@
     "call_recording_not_found": "此錄音不存在。",
     "call_records_plain_refused": "沒有 TLS 時，通話資料只會傳送到本伺服器。請開啟 TLS，或允許不加密傳送。",
     "call_records_setting_invalid": "通話資料輸出的這項設定無效：{field}。",
+    "call_records_target_token": "API 權杖不能變更通話資料的傳送目標。請在瀏覽器中登入。",
     "caller_id_not_allowed": "你的通話不能顯示此號碼。請從清單中選擇一個。",
     "calls_not_joinable": "這兩通通話無法連接。",
     "cannot_manage_account": "您無法變更此帳號。",
