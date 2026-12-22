@@ -113,10 +113,7 @@ func (o *OutboundDial) KeepsBridgeMusic() bool { return true }
 // Enter tries the first trunk.
 func (o *OutboundDial) Enter(c *Call) {
 	c.helpLineFor(o.d)
-	if !c.bridgeMOH {
-		caller := c.Caller().Channel
-		c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
-	}
+	c.RingCaller()
 	o.tryNext(c)
 }
 
@@ -508,8 +505,10 @@ func (o *OutboundDial) Timer(c *Call, name string) {
 	}
 }
 
-// Leave hangs up the trunk's leg unless it was answered.
+// Leave stops the ringing tone, and hangs up the trunk's leg unless it was
+// answered.
 func (o *OutboundDial) Leave(c *Call) {
+	c.StopRingingCaller()
 	if o.winner != nil {
 		// The answer: the others end once the caller is connected (answer)
 		return

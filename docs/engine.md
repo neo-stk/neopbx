@@ -380,6 +380,13 @@ adopts the calls it can rebuild instead of ending them (#2016):
   restart. The device that answers is connected and the others stop as answered elsewhere. A
   decline stops the others and ends the call busy. When the ring time runs out, the status rules
   decide what follows (a forward, the voicemail box).
+- A caller who was up when the ringing began (a menu or a flow answered them, or the API made the
+  call) hears the ringing tone inside the call. The snapshot says so (`tones`), and a call that
+  rings at the takeover with its caller up and no music in its bridge counts as one that plays the
+  tone, whatever the snapshot says. Whichever application goes on with the ringing stops the tone
+  when it leaves, before the caller is connected (`Call.StopRingingCaller`). An emergency call
+  does the same; a phone that dialled one is not up and gets no such command. A call that talks at
+  the takeover gets no stop: Asterisk would end the music a held caller hears with it.
 - An application can hand its call over too (`AppTakeover`): it names the destination that makes
   it again and the little state it needs, and the new engine resolves that destination and lets a
   fresh application `Resume` with the caller (in its holding bridge, which Asterisk kept playing)

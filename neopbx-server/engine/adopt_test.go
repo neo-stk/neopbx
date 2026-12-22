@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -563,4 +564,45 @@ func TestTheFirstDialAfterARestartGetsANewChannelID(t *testing.T) {
 	s.a1.HangUp()
 	s.settle()
 	s.assertClean()
+}
+
+// An emergency call that rings at a restart: a caller who was up before it
+// (a call the API made) hears the ringing tone inside the call, which stops
+// when the line answers. A phone that dialled is not up and plays its own:
+// nothing is sent to it.
+func TestTheRingingToneOfAnEmergencyCallAfterARestart(t *testing.T) {
+	for _, up := range []bool{true, false} {
+		t.Run(fmt.Sprintf("caller up %v", up), func(t *testing.T) {
+			h := newRoutingHarness(t)
+			h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 10 * time.Second})
+			if up {
+				if _, err := h.eng.MakeCall(context.Background(), CallRequest{ExtensionID: "alice", DeviceID: "a1", Number: "112"}); err != nil {
+					t.Fatal(err)
+				}
+				h.settle()
+				h.a1.Answer()
+			} else {
+				h.a1.Dial("112")
+			}
+			h.settle()
+			h.advance(2 * time.Second)
+			if h.carrierA.Calls() != 1 || h.a1.TalksTo(h.carrierA) {
+				t.Fatalf("the line does not ring: %v", h.ast.Leftovers())
+			}
+			h.restart(nil)
+			if h.ast.Did("stop-ring") {
+				t.Fatal("the ringing stopped at the restart")
+			}
+			h.advance(10 * time.Second)
+			if !h.a1.TalksTo(h.carrierA) {
+				t.Fatalf("the caller does not talk to the line: %v", h.ast.Leftovers())
+			}
+			if got := h.ast.Did("stop-ring"); got != up {
+				t.Errorf("the ringing tone was stopped: %v, want %v", got, up)
+			}
+			h.a1.HangUp()
+			h.settle()
+			h.assertClean()
+		})
+	}
 }

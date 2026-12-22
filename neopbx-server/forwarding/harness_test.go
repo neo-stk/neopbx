@@ -40,6 +40,7 @@ type harness struct {
 	src     *forwarding.MemorySource
 	journal *engine.MemoryJournal
 	routing *engine.Routing
+	cfg     engine.Config
 	eng     *engine.Engine
 	stop    context.CancelFunc
 	done    chan struct{}
@@ -57,7 +58,7 @@ type harness struct {
 
 func newHarness(t *testing.T, change ...func(*engine.Routing)) *harness {
 	t.Helper()
-	h := &harness{t: t, done: make(chan struct{}), wakeable: map[string]bool{}, silent: map[string]bool{}}
+	h := &harness{t: t, wakeable: map[string]bool{}, silent: map[string]bool{}}
 	h.clk = clock.NewManual(start)
 	h.ast = fake.New(h.clk, fake.Options{})
 	h.dir = engine.NewMemoryDirectory()
@@ -94,7 +95,7 @@ func newHarness(t *testing.T, change ...func(*engine.Routing)) *harness {
 		h.mu.Unlock()
 		h.src.SetStatus(id, st)
 	})
-	eng, err := engine.New(engine.Config{
+	h.cfg = engine.Config{
 		Asterisk: h.ast, Directory: h.dir, Journal: h.journal, Clock: h.clk,
 		Logger:       slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelInfo})),
 		RingTimeout:  30 * time.Second,
@@ -107,16 +108,10 @@ func newHarness(t *testing.T, change ...func(*engine.Routing)) *harness {
 			h.ids++
 			return fmt.Sprintf("c%d", h.ids)
 		},
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
-	h.eng = eng
-	ctx, cancel := context.WithCancel(context.Background())
-	h.stop = cancel
-	go func() { _ = eng.Run(ctx); close(h.done) }()
+	h.startEngine()
 	t.Cleanup(func() {
-		cancel()
+		h.stop()
 		<-h.done
 	})
 	h.alice = h.user("alice", "201", "Alice")
@@ -129,6 +124,30 @@ func newHarness(t *testing.T, change ...func(*engine.Routing)) *harness {
 	h.d1 = h.device(h.dave, "d1", fake.Behaviour{})
 	h.carrier = h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
 	return h
+}
+
+// startEngine runs a fresh engine on the harness's Asterisk.
+func (h *harness) startEngine() {
+	h.t.Helper()
+	eng, err := engine.New(h.cfg)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	h.eng, h.stop, h.done = eng, cancel, done
+	go func() { _ = eng.Run(ctx); close(done) }()
+}
+
+// restart stops the engine and starts a fresh one that connects.
+func (h *harness) restart() {
+	h.t.Helper()
+	h.stop()
+	<-h.done
+	h.startEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
 }
 
 type testWriter struct{ t *testing.T }

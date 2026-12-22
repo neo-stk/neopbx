@@ -26,10 +26,6 @@ type RingExtension struct {
 	// leaveResult is what the legs that still ring get when the
 	// application leaves without a winner.
 	leaveResult LegResult
-	// tones is set when the caller was answered before the ringing (an
-	// IVR menu answered it): Asterisk then plays the ringing tone into the
-	// call, which must stop when the application leaves.
-	tones bool
 	// ends is when the ring time runs out, for the adoption snapshot.
 	ends time.Time
 }
@@ -40,16 +36,16 @@ func NewRingExtension(u Extension, timeout time.Duration) *RingExtension {
 }
 
 // RingingLegs reports the devices that ring (RingTakeover).
-func (r *RingExtension) RingingLegs() ([]*Leg, time.Time, bool, bool) {
+func (r *RingExtension) RingingLegs() ([]*Leg, time.Time, bool) {
 	if r.winner != nil || r.declined {
-		return nil, time.Time{}, false, false
+		return nil, time.Time{}, false
 	}
-	return r.legs, r.ends, r.tones, true
+	return r.legs, r.ends, true
 }
 
 // TakeOver goes on with devices that ring already (RingTakeover).
-func (r *RingExtension) TakeOver(c *Call, legs []*Leg, ends time.Time, tones bool) {
-	r.legs, r.ends, r.tones = append([]*Leg(nil), legs...), ends, tones
+func (r *RingExtension) TakeOver(c *Call, legs []*Leg, ends time.Time) {
+	r.legs, r.ends = append([]*Leg(nil), legs...), ends
 	for _, l := range legs {
 		if l.State == LegUp && !l.Gone {
 			r.winner = l
@@ -108,16 +104,7 @@ func (r *RingExtension) Enter(c *Call) {
 		c.GiveUp(OutcomeUnavailable, asterisk.CauseSubscriberAbsent)
 		return
 	}
-	if !c.bridgeMOH {
-		// A party that waits for a transfer target hears music instead.
-		caller := c.Caller().Channel
-		// A caller an IVR menu answered hears the ringing tone inside
-		// the call; it must stop when the application leaves.
-		r.tones = c.Caller().State == LegUp
-		c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error {
-			return p.Ring(ctx, caller)
-		})
-	}
+	c.RingCaller()
 	c.SetRinging(r.Extension.ID)
 	r.ends = c.e.now().Add(r.Timeout)
 	c.AfterDials("ring", r.Timeout)
@@ -293,14 +280,9 @@ func (r *RingExtension) Timer(c *Call, name string) {
 	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
 }
 
-// Leave stops the devices that still ring.
+// Leave stops the ringing tone and the devices that still ring.
 func (r *RingExtension) Leave(c *Call) {
-	if r.tones && !c.Caller().Gone {
-		caller := c.Caller().Channel
-		c.Do("stop ringing caller", func(ctx context.Context, p asterisk.Port) error {
-			return p.StopRing(ctx, caller)
-		})
-	}
+	c.StopRingingCaller()
 	for _, l := range r.legs {
 		if l == r.winner || l.Gone {
 			continue
