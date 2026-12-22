@@ -10715,6 +10715,7 @@
       "area_code_invalid": "请输入不超过 6 位数字。",
       "country": "国家",
       "country_help": "国家代码 {code}。紧急号码:{numbers}。",
+      "country_missing": "如果列表中没有你的国家/地区，此服务器不知道当地的紧急号码。",
       "failsafe_desc": "NeoPBX 服务器停止期间,Asterisk 仍会接听外部来电并让一个分机响铃。",
       "failsafe_title": "故障保护",
       "fallback": "接听来电的分机",

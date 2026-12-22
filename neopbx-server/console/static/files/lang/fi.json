@@ -10715,6 +10715,7 @@
       "area_code_invalid": "Anna enintään 6 numeroa.",
       "country": "Maa",
       "country_help": "Maatunnus {code}. Hätänumerot: {numbers}.",
+      "country_missing": "Jos maasi ei ole luettelossa, tämä palvelin ei tunne sen hätänumeroita.",
       "failsafe_desc": "Kun NeoPBX-palvelin on alhaalla, Asterisk ottaa silti vastaan ulkopuhelut ja soittaa yhteen alanumeroon.",
       "failsafe_title": "Varatila",
       "fallback": "Alanumero saapuville puheluille",

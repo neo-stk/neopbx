@@ -10717,6 +10717,7 @@
       "area_code_invalid": "Wpisz do 6 cyfr.",
       "country": "Kraj",
       "country_help": "Numer kierunkowy kraju {code}. Numery alarmowe: {numbers}.",
+      "country_missing": "Jeśli twojego kraju nie ma na liście, ten serwer nie zna jego numerów alarmowych.",
       "failsafe_desc": "Gdy serwer NeoPBX nie działa, Asterisk i tak przyjmuje połączenia z zewnątrz i dzwoni na jeden numer wewnętrzny.",
       "failsafe_title": "Tryb awaryjny",
       "fallback": "Numer wewnętrzny dla połączeń przychodzących",

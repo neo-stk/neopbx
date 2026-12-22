@@ -10715,6 +10715,7 @@
       "area_code_invalid": "Masukkan hingga 6 digit.",
       "country": "Negara",
       "country_help": "Kode negara {code}. Nomor darurat: {numbers}.",
+      "country_missing": "Jika negara Anda tidak ada dalam daftar, server ini tidak mengenal nomor daruratnya.",
       "failsafe_desc": "Selama server NeoPBX mati, Asterisk tetap menerima panggilan dari luar dan membunyikan satu ekstensi.",
       "failsafe_title": "Mode cadangan",
       "fallback": "Ekstensi untuk panggilan masuk",

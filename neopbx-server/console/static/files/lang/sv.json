@@ -10715,6 +10715,7 @@
       "area_code_invalid": "Ange upp till 6 siffror.",
       "country": "Land",
       "country_help": "Landsnummer {code}. Nödnummer: {numbers}.",
+      "country_missing": "Om ditt land inte finns i listan känner servern inte till dess nödnummer.",
       "failsafe_desc": "Medan NeoPBX-servern är nere tar Asterisk ändå emot samtal utifrån och ringer på en anknytning.",
       "failsafe_title": "Reservläge",
       "fallback": "Anknytning för inkommande samtal",

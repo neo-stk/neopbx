@@ -10715,6 +10715,7 @@
       "area_code_invalid": "Gib bis zu 6 Ziffern ein.",
       "country": "Land",
       "country_help": "Ländervorwahl {code}. Notrufnummern: {numbers}.",
+      "country_missing": "Fehlt dein Land in der Liste, kennt dieser Server seine Notrufnummern nicht.",
       "failsafe_desc": "Solange der NeoPBX-Server aus ist, nimmt Asterisk trotzdem Anrufe von außen an und lässt eine Nebenstelle klingeln.",
       "failsafe_title": "Notbetrieb",
       "fallback": "Nebenstelle für eingehende Anrufe",

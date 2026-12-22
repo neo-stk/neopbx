@@ -10715,6 +10715,7 @@
       "area_code_invalid": "Enter up to 6 digits.",
       "country": "Country",
       "country_help": "Country code {code}. Emergency numbers: {numbers}.",
+      "country_missing": "If your country is not in the list, this server does not know its emergency numbers.",
       "failsafe_desc": "While the NeoPBX server is down, Asterisk still takes calls from outside and rings one extension.",
       "failsafe_title": "Failsafe",
       "fallback": "Extension for incoming calls",

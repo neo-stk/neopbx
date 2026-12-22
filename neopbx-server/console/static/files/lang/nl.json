@@ -10715,6 +10715,7 @@
       "area_code_invalid": "Vul tot 6 cijfers in.",
       "country": "Land",
       "country_help": "Landcode {code}. Noodnummers: {numbers}.",
+      "country_missing": "Staat je land niet in de lijst, dan kent deze server de alarmnummers ervan niet.",
       "failsafe_desc": "Zolang de NeoPBX-server uit staat, neemt Asterisk toch gesprekken van buiten aan en laat één toestel overgaan.",
       "failsafe_title": "Noodbedrijf",
       "fallback": "Toestel voor inkomende gesprekken",

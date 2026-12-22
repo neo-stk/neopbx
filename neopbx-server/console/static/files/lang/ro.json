@@ -10716,6 +10716,7 @@
       "area_code_invalid": "Introdu până la 6 cifre.",
       "country": "Țara",
       "country_help": "Prefixul țării {code}. Numere de urgență: {numbers}.",
+      "country_missing": "Dacă țara ta nu este în listă, acest server nu îi cunoaște numerele de urgență.",
       "failsafe_desc": "Cât timp serverul NeoPBX este oprit, Asterisk preia totuși apelurile din exterior și sună la un interior.",
       "failsafe_title": "Mod de rezervă",
       "fallback": "Interior pentru apelurile de intrare",

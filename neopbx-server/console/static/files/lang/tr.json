@@ -10715,6 +10715,7 @@
       "area_code_invalid": "En fazla 6 rakam girin.",
       "country": "Ülke",
       "country_help": "Ülke kodu {code}. Acil numaralar: {numbers}.",
+      "country_missing": "Ülkeniz listede yoksa bu sunucu oranın acil durum numaralarını bilmez.",
       "failsafe_desc": "NeoPBX sunucusu kapalıyken Asterisk yine de dışarıdan gelen aramaları alır ve bir dahiliyi çaldırır.",
       "failsafe_title": "Yedek mod",
       "fallback": "Gelen aramalar için dahili",

@@ -10715,6 +10715,7 @@
       "area_code_invalid": "Nhập tối đa 6 chữ số.",
       "country": "Quốc gia",
       "country_help": "Mã quốc gia {code}. Số khẩn cấp: {numbers}.",
+      "country_missing": "Nếu quốc gia của bạn không có trong danh sách, máy chủ này không biết các số khẩn cấp của quốc gia đó.",
       "failsafe_desc": "Khi máy chủ NeoPBX ngừng, Asterisk vẫn nhận cuộc gọi từ bên ngoài và đổ chuông một máy nhánh.",
       "failsafe_title": "Chế độ dự phòng",
       "fallback": "Máy nhánh cho cuộc gọi đến",

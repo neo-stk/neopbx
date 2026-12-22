@@ -76,6 +76,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -87,6 +88,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -110,6 +112,23 @@
         ]
        },
        {
+        "country": "BE",
+        "emergency_numbers": [
+         "112",
+         "100",
+         "101",
+         "102",
+         "103",
+         "104",
+         "106",
+         "107",
+         "108",
+         "110",
+         "1813",
+         "1712"
+        ]
+       },
+       {
         "country": "CH",
         "emergency_numbers": [
          "112",
@@ -125,10 +144,40 @@
         ]
        },
        {
+        "country": "CZ",
+        "emergency_numbers": [
+         "112",
+         "150",
+         "155",
+         "156",
+         "158"
+        ]
+       },
+       {
         "country": "DE",
         "emergency_numbers": [
          "110",
          "112"
+        ]
+       },
+       {
+        "country": "DK",
+        "emergency_numbers": [
+         "112"
+        ]
+       },
+       {
+        "country": "ES",
+        "emergency_numbers": [
+         "112",
+         "061",
+         "062",
+         "080",
+         "085",
+         "088",
+         "091",
+         "092",
+         "1006"
         ]
        },
        {
@@ -149,6 +198,20 @@
         ]
        },
        {
+        "country": "GB",
+        "emergency_numbers": [
+         "999",
+         "112"
+        ]
+       },
+       {
+        "country": "IE",
+        "emergency_numbers": [
+         "112",
+         "999"
+        ]
+       },
+       {
         "country": "IT",
         "emergency_numbers": [
          "112",
@@ -160,10 +223,54 @@
         ]
        },
        {
+        "country": "LI",
+        "emergency_numbers": [
+         "112",
+         "117",
+         "118",
+         "143",
+         "144",
+         "145",
+         "147"
+        ]
+       },
+       {
         "country": "LU",
         "emergency_numbers": [
          "112",
          "113"
+        ]
+       },
+       {
+        "country": "NL",
+        "emergency_numbers": [
+         "112"
+        ]
+       },
+       {
+        "country": "PL",
+        "emergency_numbers": [
+         "112",
+         "984",
+         "985",
+         "986",
+         "987",
+         "991",
+         "992",
+         "993",
+         "994",
+         "995",
+         "996",
+         "997",
+         "998",
+         "999"
+        ]
+       },
+       {
+        "country": "US",
+        "emergency_numbers": [
+         "911",
+         "988"
         ]
        }
       ],
