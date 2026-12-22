@@ -72,6 +72,10 @@ test('Add a person makes the account and the next free extension, and the page s
 		await sheet.getByRole('button', { name: 'Done' }).click();
 
 		await page.getByRole('searchbox', { name: 'Search name or extension' }).fill(username);
+		// The whole list holds her too: a click before the search has applied can
+		// go down on her row and come up on the one that took its place, and
+		// then opens nobody
+		await expect(page.getByRole('list', { name: 'People' }).getByRole('link')).toHaveCount(1);
 		await page.getByRole('link', { name: /^Hannah Richter/ }).click();
 		await expect(page.getByRole('heading', { level: 1, name: 'Hannah Richter' })).toBeVisible();
 		await expect(page.getByText(`Extension ${number}`, { exact: true })).toBeVisible();
