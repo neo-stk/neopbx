@@ -1519,6 +1519,10 @@ func (c *Call) Connect(leg *Leg) {
 	// that answers is a new talk segment, not a new answer.
 	again := !c.rec.AnsweredAt.IsZero()
 	c.markAnswered(leg, now)
+	if o := leg.outside; o != nil && o.Since.IsZero() {
+		c.startOutside(leg, o)
+		c.syncLeg(leg)
+	}
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)
