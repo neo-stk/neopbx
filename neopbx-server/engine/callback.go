@@ -145,8 +145,8 @@ func (e *Engine) loadEmergencies(ctx context.Context) {
 }
 
 // mayBeCallBack reports whether the call may be the emergency service
-// calling back, also once it was handed on after the window
-// (emergencyCallBack).
+// calling back: it came in within the window (routeTrunkCall), however long
+// it waits or whoever it is handed to, or an emergency call went out since.
 func (c *Call) mayBeCallBack() bool { return c.calledBack || c.emergencyCallBack() }
 
 // emergencyCallBack reports whether the call is an incoming outside call

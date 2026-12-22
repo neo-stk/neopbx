@@ -91,9 +91,7 @@ func (c *Call) startDurationLimit() {
 	if c.limitFor <= 0 && c.rec.OutsideFor == "" && !c.helpLine {
 		if c.calledBack || c.emergencyCallBack() {
 			// It may be the emergency service calling back (#2581)
-			if !c.calledBack {
-				c.Logger().Info("an incoming call within an hour of an emergency call has no longest duration")
-			}
+			c.Logger().Info("an incoming call within an hour of an emergency call has no longest duration")
 			c.calledBack = true
 			return
 		}
