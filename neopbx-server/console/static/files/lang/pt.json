@@ -12887,6 +12887,7 @@
     "greeting_record": "Gravar pelo telefone",
     "greeting_record_browser": "Gravar com o microfone…",
     "greeting_record_title": "Gravar {greeting}",
+    "greeting_recorded_state": "Gravada",
     "greeting_ringing": "Seu telefone está tocando. Atenda e fale depois do sinal.",
     "greeting_temporary": "Temporária",
     "greeting_temporary_hint": "Toca no lugar das outras enquanto estiver ligada, por exemplo nas férias.",

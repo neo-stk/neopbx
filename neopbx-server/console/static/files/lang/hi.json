@@ -12887,6 +12887,7 @@
     "greeting_record": "फ़ोन से रिकॉर्ड करो",
     "greeting_record_browser": "माइक्रोफ़ोन से रिकॉर्ड करें…",
     "greeting_record_title": "{greeting} रिकॉर्ड करें",
+    "greeting_recorded_state": "रिकॉर्ड किया गया",
     "greeting_ringing": "तुम्हारा फ़ोन बज रहा है। उठाओ और टोन के बाद बोलो।",
     "greeting_temporary": "अस्थायी",
     "greeting_temporary_hint": "चालू रहने तक बाकी अभिवादनों की जगह बजता है, जैसे छुट्टियों में।",

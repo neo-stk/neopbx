@@ -288,10 +288,18 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
+	same, err := h.s.SameHosts(r.Context(), t)
+	if err != nil {
+		routeutil.Internal(w, r, "create", err)
+		return
+	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
 		if id, err = h.s.CreateTrunk(r.Context(), tx, t, password); err != nil {
+			return err
+		}
+		if err := h.s.SaveSameHosts(r.Context(), tx, same); err != nil {
 			return err
 		}
 		if _, err := h.s.CreateDIDs(r.Context(), tx, in.Numbers, calling.DID{TrunkID: id, DepartmentID: dept}); err != nil {
@@ -377,8 +385,16 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
+	same, err := h.s.SameHosts(r.Context(), t)
+	if err != nil {
+		routeutil.Internal(w, r, "update", err)
+		return
+	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
 		if err := h.s.UpdateTrunk(r.Context(), tx, t, in.Password); err != nil {
+			return err
+		}
+		if err := h.s.SaveSameHosts(r.Context(), tx, same); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "trunk.updated", TargetType: "trunk", TargetID: idText(t.ID),

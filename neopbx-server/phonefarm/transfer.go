@@ -304,3 +304,24 @@ func sipfragCode(body []byte) int {
 	n, _ := strconv.Atoi(f[1])
 	return n
 }
+
+// SendText sends a text (MESSAGE) inside the call and returns the status
+// code it was answered with.
+func (c *Call) SendText(ctx context.Context, body string) (int, error) {
+	if err := c.established(); err != nil {
+		return 0, err
+	}
+	c.mu.Lock()
+	target := c.target
+	c.mu.Unlock()
+	res, _, err := c.request(ctx, func() *sip.Request {
+		req := sip.NewRequest(sip.MESSAGE, target)
+		req.AppendHeader(sip.NewHeader("Content-Type", "text/plain"))
+		req.SetBody([]byte(body))
+		return req
+	})
+	if err != nil {
+		return 0, fmt.Errorf("phonefarm: MESSAGE: %w", err)
+	}
+	return res.StatusCode, nil
+}

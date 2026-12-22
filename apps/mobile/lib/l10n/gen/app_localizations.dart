@@ -8053,6 +8053,12 @@ abstract class AppLocalizations {
   /// **'Said in the default prompt instead of the number.'**
   String get voicemailGreetingNameHint;
 
+  /// Product key voicemail.greeting_recorded_state
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get voicemailGreetingRecordedState;
+
   /// Product key voicemail.greeting_temporary
   ///
   /// In en, this message translates to:

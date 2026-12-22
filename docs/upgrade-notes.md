@@ -17,7 +17,9 @@ line. Until now it went to the default destination of the line it arrived on. A 
 has, or without a number, is refused on these lines, because nothing says whose it is. So look at them
 before the update and enter every number, also those that only go to the line's default destination. If
 callers report "number not in service" afterwards, the call log shows the number to enter. A call back from
-the emergency service is not refused within an hour of the emergency call. A line only one company uses, at
+the emergency service is not refused within an hour of the emergency call. Two lines that name one provider's
+server by different host names count as the same provider once one of them was saved after the update, as long
+as both names lead to the same addresses. A line only one company uses, at
 a provider no other company has a line at, keeps sending numbers it does not know to its default
 destination, and servers with one company change nothing.
 

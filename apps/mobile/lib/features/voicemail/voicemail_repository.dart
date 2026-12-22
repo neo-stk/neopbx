@@ -237,7 +237,7 @@ class ServerVoicemailRepository implements VoicemailRepository {
       contentType: 'audio/wav',
       bytes: wavBytes,
     );
-    final uploaded = await _api.uploadVoicemailGreeting(id: boxId, kind: kind.wire, body: body);
+    final uploaded = await _api.uploadVoicemailGreeting(id: boxId, kind: kind.wire, recorded: true, body: body);
     return VoicemailGreetingItem.fromApi(uploaded);
   }
 
@@ -762,7 +762,7 @@ class FakeVoicemailRepository implements VoicemailRepository {
     final item = VoicemailGreetingItem(
       boxId: boxId,
       kind: kind,
-      source: 'upload',
+      source: 'microphone',
       duration: wavDuration(wavBytes),
       createdAt: DateTime.now().toUtc(),
     );

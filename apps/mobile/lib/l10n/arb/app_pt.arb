@@ -1319,6 +1319,7 @@
   "voicemailGreetingDeleted": "A saudação {greeting} foi excluída.",
   "voicemailGreetingName": "Seu nome",
   "voicemailGreetingNameHint": "Falado na mensagem padrão no lugar do número.",
+  "voicemailGreetingRecordedState": "Gravada",
   "voicemailGreetingTemporary": "Temporária",
   "voicemailGreetingTemporaryHint": "Toca no lugar das outras enquanto estiver ligada, por exemplo nas férias.",
   "voicemailGreetingUnavailable": "Indisponível",

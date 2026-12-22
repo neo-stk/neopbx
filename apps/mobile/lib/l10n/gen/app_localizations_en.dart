@@ -4414,6 +4414,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voicemailGreetingNameHint => 'Said in the default prompt instead of the number.';
 
   @override
+  String get voicemailGreetingRecordedState => 'Recorded';
+
+  @override
   String get voicemailGreetingTemporary => 'For a while';
 
   @override

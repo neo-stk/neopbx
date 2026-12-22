@@ -12887,6 +12887,7 @@
     "greeting_record": "Felvétel telefonon",
     "greeting_record_browser": "Felvétel mikrofonnal…",
     "greeting_record_title": "{greeting} felvétele",
+    "greeting_recorded_state": "Felvéve",
     "greeting_ringing": "Csörög a telefonod. Vedd fel, és a hangjelzés után beszélj.",
     "greeting_temporary": "Ideiglenes",
     "greeting_temporary_hint": "A többi helyett szól, amíg be van kapcsolva, például szabadság idején.",

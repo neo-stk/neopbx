@@ -25,6 +25,7 @@ class _FakeVoicemailServer {
   bool speechNotFound = false;
   Uint8List? uploadedGreetingBytes;
   String? uploadedGreetingContentType;
+  bool? uploadedGreetingRecorded;
   Map<String, Object?>? lastPatchBoxBody;
   String? lastSavedPin;
   String? lastForwardBoxId;
@@ -416,6 +417,7 @@ class _FakeVoicemailServer {
     if (r.method == 'PUT' && path == '/api/voicemail/boxes/box-200/greetings/temporary') {
       if (!_requireWriteAuth(r)) return;
       uploadedGreetingBytes = bodyBytes;
+      uploadedGreetingRecorded = r.uri.queryParameters['recorded'] == 'true';
       uploadedGreetingContentType = r.headers.value(HttpHeaders.contentTypeHeader);
       return _json(r, 200, {
         'success': true,
@@ -581,6 +583,7 @@ void main() {
 
     final uploaded = await repo.uploadGreeting('box-200', VoicemailGreetingKind.temporary, fake.sampleWav);
     expect(uploaded.kind, VoicemailGreetingKind.temporary);
+    expect(fake.uploadedGreetingRecorded, isTrue, reason: 'the app only sends what it recorded (#2730)');
     expect(fake.uploadedGreetingContentType, startsWith('multipart/form-data; boundary='));
     expect(fake.uploadedGreetingBytes, containsAllInOrder(fake.sampleWav));
 

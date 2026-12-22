@@ -482,6 +482,13 @@ void main() {
         expect(repo.uploadedGreetings, hasLength(1));
         expect(repo.uploadedGreetings.single.$2, VoicemailGreetingKind.temporary);
         expect(repo.uploadedGreetings.single.$3, greaterThan(44));
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('voicemail_greeting_slot_temporary')),
+            matching: find.textContaining('Recorded, '),
+          ),
+          findsOneWidget,
+        );
 
         // Switch temporary greeting ON and confirm active greeting updates to "For a while".
         final greetingsScroll = find

@@ -742,7 +742,14 @@ the trunk by the address only. The log says so for each such call. The default d
 it arrived on never takes it, because that would hand the call to the wrong company (#2666).
 
 This holds between trunks at the same provider: they have a host, an outbound proxy or another address of
-the provider's calls in common, or the same SIP domain. A call that arrives from one provider for a number
+the provider's calls in common, or the same SIP domain. Trunks that name the provider's server by different
+host names count too when the names lead to exactly the same addresses, both as one of the two trunks is
+saved and now (#2728, `calling/samehosts.go`). The server looks them up again at every reading of the
+tables and once a minute. Names that no longer agree, or do not resolve, let no call cross, and a call that
+names no number is refused meanwhile, as at a shared provider; the log says so. A trunk saved while a name
+does not resolve keeps what the save before found. Nothing is read from the names
+themselves. When the names lead to different addresses of one provider, an account with a system role can
+enter the other trunk's host as an extra address (`match`) of a trunk made by hand. A call that arrives from one provider for a number
 another company has at a different one is refused (`unknown_number`), and the log names both trunks.
 
 A call that names no number of any trunk and no account of a trunk at that provider goes to the default
