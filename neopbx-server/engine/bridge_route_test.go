@@ -84,7 +84,9 @@ func TestNoRuleSendsAnEmergencyCallOrAHelpLineOverABridge(t *testing.T) {
 	})
 	never := []string{"112", "110", "+112", "+49112", "+49110", "+33112", "+49116117", "+49116123", "+498001110111", "+333919"}
 	for _, n := range []string{"112", "110", "0112", "+112", "9112", "9110", "116117", "+49116117", "9116117", "116123", "08001110111",
-		"+498001110111", "549116117", "533112", "+333919", "00333919", "616117"} {
+		"+498001110111", "549116117", "533112", "+333919", "00333919", "616117", "+49112", "+490112", "0049112", "00112", "00049112",
+		"900112", "9+49112", "90049112", "#31#112", "*31#+49112", "112#", "112,5", "+49 (0) 112", "0116117", "0049116117", "+490116117",
+		"90116117", "90049116117", "#31#116117", "116 117#", "+49 116 117", "+4908001110111", "908001110111"} {
 		d := h.decide(t, h.alice, n)
 		for _, c := range d.Trunks {
 			if c.TrunkID == "b7" && c.Skipped == "" && (d.Kind == DecideEmergency || slices.Contains(never, c.Number)) {
@@ -238,3 +240,25 @@ func (g bridgeGuard) Admit(u Extension, _ string, _ []LiveOutside) string {
 func (bridgeGuard) OutsideEnded(string, string, LiveOutside)    {}
 func (bridgeGuard) MaxDuration(Extension) time.Duration         { return 0 }
 func (bridgeGuard) MaxInternalDuration(Extension) time.Duration { return 0 }
+
+// A help line the other side asks for is refused before anything is
+// published: no live event names it (P86).
+func TestAHelpLineOverABridgeIsInNoLiveEvent(t *testing.T) {
+	for _, number := range []string{"+49116117", "+490116117", "+498001110111", "+4908001110111", "+112", "+49112", "+490112"} {
+		h, other := newBridgeRouteHarness(t, []string{"1"}, fake.Behaviour{}, outsideOn)
+		other.CallIn(number, asterisk.Party{Number: "301"}, map[string]string{BridgePathHeader: "srvthere"})
+		h.settle()
+		if n := len(h.carrierA.Dials()); n != 0 {
+			t.Errorf("%s went out %d times", number, n)
+		}
+		if rec := h.call("c1"); rec.Outcome != OutcomeBridgeRefused {
+			t.Errorf("%s ended %s", number, rec.Outcome)
+		}
+		for _, ev := range h.sink.Events() {
+			if ev.Call != nil && ev.Call.To.Number != "" {
+				t.Errorf("%s: the event %s names %s", number, ev.Type, ev.Call.To.Number)
+			}
+		}
+		h.assertClean()
+	}
+}

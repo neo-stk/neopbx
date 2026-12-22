@@ -198,21 +198,25 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	})
 	c.bridgePath = parseBridgePath(raw)
 	c.bridgeTrunk = t.ID
+	// The other side asks for an outside number in E.164. Every refusal of
+	// this server then says "no route", which the other server answers with
+	// its next line (Leg.Failover).
+	outside := strings.HasPrefix(called, "+")
+	stays := outside && routing.staysOffBridges(called)
+	if stays {
+		// Before anything is published: no live event names it (P86)
+		c.helpLineFor(Decision{HelpLine: true})
+		c.rec.To = Party{}
+	}
 	c.publish(LiveCallStarted)
 
 	if !t.Enabled || !t.Inbound {
 		c.End(OutcomeNoRoute, EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}
-	// The other side asks for an outside number in E.164. Every refusal of
-	// this server then says "no route", which the other server answers with
-	// its next line (Leg.Failover).
-	outside := strings.HasPrefix(called, "+")
-	if outside && routing.staysOffBridges(called) {
+	if stays {
 		// It must leave from where the caller is, over a line there: never
 		// from here, also not when outside calls are on
-		c.helpLineFor(Decision{HelpLine: true})
-		c.rec.To = Party{}
 		c.Logger().Error("call over a bridge refused: an emergency number or a help line never comes in over a bridge", "trunk", t.ID)
 		c.End(OutcomeBridgeRefused, EndedBySystem, asterisk.CauseNoRoute)
 		return
