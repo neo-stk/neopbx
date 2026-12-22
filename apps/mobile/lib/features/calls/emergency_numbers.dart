@@ -13,30 +13,31 @@ class EmergencyNumbers {
   static const Map<String, Set<String>> byCountry = {
     'AT': {'112', '122', '128', '133', '140', '141', '142', '144', '147'},
     'AU': {'000', '112'},
-    'BE': {'100', '101', '112'},
+    'BE': {'112', '100', '101', '102', '103', '104', '106', '107', '108', '110', '1813', '1712'},
     'BR': {'190', '192', '193', '112', '911'},
     'CA': {'911', '112'},
     'CH': {'112', '117', '118', '142', '143', '144', '145', '147', '1414', '1415'},
     'CN': {'110', '119', '120', '112'},
-    'CZ': {'112', '150', '155', '158'},
+    'CZ': {'112', '150', '155', '156', '158'},
     'DE': {'110', '112'},
     'DK': {'112'},
-    'ES': {'112', '091', '092', '080', '061'},
+    'ES': {'112', '061', '062', '080', '085', '088', '091', '092', '1006'},
     'FI': {'112'},
     'FR': {'112', '15', '17', '18', '114', '115', '119', '191', '196', '197', '116000', '116117'},
     'GB': {'999', '112'},
     'HU': {'112', '104', '105', '107'},
     'ID': {'112', '110', '113', '118', '119'},
-    'IE': {'999', '112'},
+    'IE': {'112', '999'},
     'IN': {'112', '100', '101', '102', '108'},
     'IT': {'112', '113', '114', '115', '118', '1530'},
     'JP': {'110', '118', '119'},
     'KR': {'112', '119'},
+    'LI': {'112', '117', '118', '143', '144', '145', '147'},
     'LU': {'112', '113'},
     'NL': {'112'},
     'NO': {'110', '112', '113'},
     'NZ': {'111', '112'},
-    'PL': {'112', '997', '998', '999'},
+    'PL': {'112', '984', '985', '986', '987', '991', '992', '993', '994', '995', '996', '997', '998', '999'},
     'PT': {'112'},
     'RO': {'112'},
     'SE': {'112'},
@@ -44,7 +45,7 @@ class EmergencyNumbers {
     'TR': {'112', '110', '155'},
     'TW': {'110', '119', '112'},
     'UA': {'112', '101', '102', '103', '104'},
-    'US': {'911', '112'},
+    'US': {'911', '988'},
     'VN': {'113', '114', '115'},
   };
 
@@ -54,7 +55,24 @@ class EmergencyNumbers {
   /// (emergency_forms_test.dart fails when they differ). An app that does
   /// not have its server's list of emergency numbers takes those of all of
   /// them (P90): `match(..., countries: serverCountries)`.
-  static const Set<String> serverCountries = {'DE', 'AT', 'CH', 'FR', 'IT', 'LU'};
+  static const Set<String> serverCountries = {
+    'DE',
+    'AT',
+    'CH',
+    'FR',
+    'IT',
+    'LU',
+    'BE',
+    'CZ',
+    'DK',
+    'ES',
+    'GB',
+    'IE',
+    'LI',
+    'NL',
+    'PL',
+    'US',
+  };
 
   /// Codes of [serverCountries] that hide the caller's number for one call
   /// and come before the number, such as France's 3651 ("3651 17"), beside
@@ -62,12 +80,15 @@ class EmergencyNumbers {
   /// number after one of them as one.
   static const Map<String, List<String>> anonymousPrefixes = {
     'FR': ['3651'],
+    'GB': ['141'],
+    'IE': ['141'],
+    'ES': ['067'],
   };
 
   /// Countries of [serverCountries] whose numbers have no national prefix
   /// (their plans' national_prefix is empty): after their calling code a
   /// 0 belongs to the number, so "+39 0112" is no form of 112 there.
-  static const Set<String> withoutNationalPrefix = {'IT', 'LU'};
+  static const Set<String> withoutNationalPrefix = {'IT', 'LU', 'CZ', 'DK', 'ES', 'LI', 'PL'};
 
   static final Set<String> _anonymousPrefixDigits = {for (final p in anonymousPrefixes.values) ...p};
 
@@ -115,6 +136,7 @@ class EmergencyNumbers {
     '46': ['SE'],
     '47': ['NO'],
     '48': ['PL'],
+    '423': ['LI'],
     '49': ['DE'],
     '51': [],
     '52': [],
@@ -193,7 +215,7 @@ class EmergencyNumbers {
       final isDigit = code >= 0x30 && code <= 0x39;
       // A plus right after an anonymous prefix starts the number it hides
       // ("3651 +33 17").
-      if (ch == '+' && buf.length == 4 && _anonymousPrefixDigits.contains(buf.toString())) {
+      if (ch == '+' && _anonymousPrefixDigits.contains(buf.toString())) {
         buf.write('+');
         allowPlus = false;
       } else if (ch == '+' && allowPlus) {
@@ -246,8 +268,20 @@ class EmergencyNumbers {
     // outside North America: *82 then goes to the server, which reads it
     // by its own plan (P158d (5)).
     final codes = ['#31#', '*31#', '*67', ...anonymous, if (iso == 'US' || iso == 'CA') '*82'];
-    return _afterCodes(cleaned, codes, (k) => _matchWithOutsideLine(k, iso, extras, localAllowed, anonymous));
+    final northAmerica = scope.contains('US') || scope.contains('CA');
+    return _afterCodes(
+      cleaned,
+      codes,
+      (k) =>
+          _matchWithOutsideLine(k, iso, extras, localAllowed, anonymous) ??
+          (northAmerica ? _northAmerican.firstMatch(k)?.group(1) : null),
+    );
   }
+
+  /// North America's 911 and 988 as the server's plan takes them there: after
+  /// an outside-line 9 or 0, the national 1, 011 and the country code 1
+  /// ("9911", "1911", "01111911").
+  static final RegExp _northAmerican = RegExp(r'^(?:\+1{0,2}|[09]?(?:1|0111{0,2})?)(911|988)$');
 
   /// The longest string any reading here can take as an emergency number:
   /// a form of at most [maxFormLength] with an outside line, a code and a
@@ -451,7 +485,7 @@ class EmergencyNumbers {
 
   /// What a plus may follow in a dialled number: the codes that hide or
   /// show the caller's number ("#31#+49112", "3651+3317").
-  static const _plusAfter = ['#31#', '*31#', '*67', '*82', '3651'];
+  static const _plusAfter = ['#31#', '*31#', '*67', '*82', '3651', '141', '067'];
 
   /// Full-width and heavy forms of the dial pad's symbols, which text and
   /// keyboards carry, read as the symbols themselves, as the app did before.

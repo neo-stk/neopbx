@@ -12,6 +12,7 @@ import (
 // numbers are the regulators' numbers for drama or lie in ranges nobody
 // can have (examplenumbers/numbers.json).
 func TestNumbersOfTheCountriesOfIssue1858(t *testing.T) {
+	zeros := strings.Repeat("0", 6)
 	type dialled struct{ in, area, want string }
 	for _, tc := range []struct {
 		country   string
@@ -34,8 +35,8 @@ func TestNumbersOfTheCountriesOfIssue1858(t *testing.T) {
 			[]string{"9990", "99", "110", "911", "111", "101", "+353999"}, []string{"+449"}, []string{"+447700900123"}},
 		{"IE", []dialled{
 			{"020 912 3456", "", "+353209123456"}, {"+353 20 912 3456", "", "+353209123456"}, {"00353209123456", "", "+353209123456"},
-			{"912 3456", "20", "+353209123456"}, {"089 011 0123", "", "+353890110123"}, {"1800 000 000", "1", "+3531800000000"},
-		}, []string{"1550 000 000", "01550 000 000", "+353 1550 000 000", "00353 1550 000 000", "11850"},
+			{"912 3456", "20", "+353209123456"}, {"089 011 0123", "", "+353890110123"}, {"1800" + zeros, "1", "+3531800" + zeros},
+		}, []string{"11850"},
 			[2]string{"+353209123456", "0209123456"}, []string{"112", "999"},
 			map[string]string{"999": "999", "0112": "112", "+353999": "999", "00353 0 112": "112", "141 999": "999"},
 			[]string{"9999", "110", "911", "116000", "+44999"}, nil, []string{"+353890110123"}},

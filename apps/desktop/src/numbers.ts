@@ -1,9 +1,19 @@
 import at from '../../../neopbx-server/numbering/countries/at.json' with { type: 'json' };
+import be from '../../../neopbx-server/numbering/countries/be.json' with { type: 'json' };
 import ch from '../../../neopbx-server/numbering/countries/ch.json' with { type: 'json' };
+import cz from '../../../neopbx-server/numbering/countries/cz.json' with { type: 'json' };
 import de from '../../../neopbx-server/numbering/countries/de.json' with { type: 'json' };
+import dk from '../../../neopbx-server/numbering/countries/dk.json' with { type: 'json' };
+import es from '../../../neopbx-server/numbering/countries/es.json' with { type: 'json' };
 import fr from '../../../neopbx-server/numbering/countries/fr.json' with { type: 'json' };
+import gb from '../../../neopbx-server/numbering/countries/gb.json' with { type: 'json' };
+import ie from '../../../neopbx-server/numbering/countries/ie.json' with { type: 'json' };
 import it from '../../../neopbx-server/numbering/countries/it.json' with { type: 'json' };
+import li from '../../../neopbx-server/numbering/countries/li.json' with { type: 'json' };
 import lu from '../../../neopbx-server/numbering/countries/lu.json' with { type: 'json' };
+import nl from '../../../neopbx-server/numbering/countries/nl.json' with { type: 'json' };
+import pl from '../../../neopbx-server/numbering/countries/pl.json' with { type: 'json' };
+import us from '../../../neopbx-server/numbering/countries/us.json' with { type: 'json' };
 
 /**
  * Numbers that come from outside the web caller: tel:, callto: and sip:
@@ -19,7 +29,7 @@ import lu from '../../../neopbx-server/numbering/countries/lu.json' with { type:
  * emergency number in that form. numbers-plans.test.ts compares this list
  * with the plans.
  */
-export const PLUS_PREFIXES: readonly string[] = ['#31#', '*31#', '3651'];
+export const PLUS_PREFIXES: readonly string[] = ['#31#', '*31#', '3651', '141', '067'];
 
 const NUMBER = new RegExp(
 	`^(?:\\+|${PLUS_PREFIXES.map((p) => p.replace(/[*#+]/g, '\\$&') + '\\+').join('|')})?[0-9*#]{1,32}$`
@@ -31,7 +41,7 @@ const LINK_SCHEME = /^(tel|callto|sip):/i;
  * extension): every one of them, numbers-plans.test.ts fails when the
  * folder holds another.
  */
-export const PLAN_FILES = [at, ch, de, fr, it, lu] as const;
+export const PLAN_FILES = [at, be, ch, cz, de, dk, es, fr, gb, ie, it, li, lu, nl, pl, us] as const;
 
 export type LinkScheme = 'tel' | 'callto' | 'sip';
 
@@ -92,7 +102,7 @@ const EMERGENCY_NUMBERS = new Set([
 
 /**
  * Calling codes of the server's countries whose numbers have no national
- * prefix (Italy, Luxembourg): a 0 after them belongs to the number.
+ * prefix (Italy, Luxembourg, Poland): a 0 after them belongs to the number.
  */
 const KEEP_ZERO = new Set(PLAN_FILES.filter((p) => !p.national_prefix).map((p) => p.country_code));
 
@@ -216,7 +226,12 @@ export function isEmergencyNumber(input: string, lists: readonly (EmergencyList 
 }
 
 /** Codes of a country beside #31# and *31# that hide the caller's number for one call ("3651 17"). */
-const ANONYMOUS_PREFIXES: Record<string, readonly string[]> = { FR: ['3651'] };
+const ANONYMOUS_PREFIXES: Record<string, readonly string[]> = {
+	FR: ['3651'],
+	GB: ['141'],
+	IE: ['141'],
+	ES: ['067']
+};
 
 /**
  * The codes that hide or show the caller's number for one call before a
