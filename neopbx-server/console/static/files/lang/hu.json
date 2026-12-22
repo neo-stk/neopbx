@@ -10728,6 +10728,7 @@
       "area_code_invalid": "Adj meg legfeljebb 6 számjegyet.",
       "country": "Ország",
       "country_help": "Országhívószám: {code}. Segélyhívó számok: {numbers}.",
+      "country_missing": "Ha az országod nincs a listában, ez a szerver nem ismeri a segélyhívó számait.",
       "failsafe_desc": "Amíg a NeoPBX-szerver leállt, az Asterisk akkor is fogadja a külső hívásokat, és egy melléket csörget.",
       "failsafe_title": "Vészüzem",
       "fallback": "Mellék a bejövő hívásokhoz",

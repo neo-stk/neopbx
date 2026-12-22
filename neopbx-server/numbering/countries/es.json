@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "country": "ES",
+  "name": "Spain",
+  "country_code": "34",
+  "international_prefix": "00",
+  "national_prefix": "",
+  "national_number_min_digits": 9,
+  "national_number_max_digits": 9,
+  "not_public_prefixes": ["0"],
+  "mobile_prefixes": ["6", "71", "72", "73", "74"],
+  "emergency": {
+    "numbers": ["112", "061", "062", "080", "085", "088", "091", "092", "1006"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "112": "Real Decreto 2296/2004, national numbering plan: emergency calls",
+      "061": "Resolution of 21 November 2008 (BOE-A-2008-19663), first: medical emergencies",
+      "062": "Resolution of 21 November 2008 (BOE-A-2008-19663), first: Guardia Civil",
+      "080": "Resolution of 21 November 2008 (BOE-A-2008-19663), first: local fire brigades",
+      "085": "Resolution of 21 November 2008 (BOE-A-2008-19663), first: provincial fire brigades",
+      "088": "Resolution of 21 November 2008 (BOE-A-2008-19663), first: regional police",
+      "091": "Resolution of 21 November 2008 (BOE-A-2008-19663), first: national police",
+      "092": "Resolution of 21 November 2008 (BOE-A-2008-19663), first: local police",
+      "1006": "Resolution of 21 November 2008 (BOE-A-2008-19663), first: civil protection"
+    }
+  },
+  "help_lines": [
+    {"number": "016", "note": "Violence against women (Ministry for Digital Transformation, short numbers of social interest)"},
+    {"number": "017", "note": "Cybersecurity help line, also for minors and families (resolution of 4 October 2019; Ministry for Digital Transformation, numbers of social interest)"},
+    {"number": "024", "note": "Suicide prevention (Ministry of Health)"},
+    {"number": "028", "note": "Victims of violence and discrimination against LGTBI people (resolution of 6 July 2022, BOE-A-2022-12369)"},
+    {"number": "116000", "note": "Hotline for missing children (harmonised European services of social value, Decision 2007/116/EC)"},
+    {"number": "116006", "note": "Helpline for victims of crime (harmonised European services of social value, Decision 2007/116/EC)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (harmonised European services of social value, Decision 2007/116/EC)"},
+    {"number": "116111", "note": "Helpline for children (harmonised European services of social value, Decision 2007/116/EC)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (harmonised European services of social value, Decision 2007/116/EC)"},
+    {"number": "116123", "note": "Emotional support helpline (harmonised European services of social value, Decision 2007/116/EC)"}
+  ],
+  "short_numbers": [
+    {"prefix": "010", "digits": 3, "note": "Municipal information (010)"},
+    {"prefix": "011", "digits": 3, "note": "Traffic information and roadside help (011)"},
+    {"prefix": "012", "digits": 3, "note": "Regional information (012)"},
+    {"prefix": "060", "digits": 3, "note": "Information of the central government (060)"},
+    {"prefix": "118", "digits": 5, "note": "Directory enquiries (118xx)"}
+  ],
+  "anonymous_prefixes": ["067"],
+  "refused_by_default": [
+    {"prefix": "+34803", "note": "Priced services for adults (803)"},
+    {"prefix": "+34806", "note": "Priced services for leisure (806)"},
+    {"prefix": "+34807", "note": "Priced professional services (807)"},
+    {"prefix": "+34905", "note": "Mass calls (905)"},
+    {"prefix": "+34907", "note": "Priced data services (907)"},
+    {"prefix": "+34118", "note": "Directory enquiries (118)"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+34800", "class": "freephone", "note": "Freephone (800)"},
+    {"prefix": "+34900", "class": "freephone", "note": "Freephone (900)"},
+    {"prefix": "+34901", "class": "shared_cost", "note": "Shared cost (901)"},
+    {"prefix": "+34902", "class": "shared_cost", "note": "Paid by the caller (902)"},
+    {"prefix": "+3470", "class": "personal", "note": "Personal numbers (70)"}
+  ],
+  "sources": [
+    {"url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2008-19663", "read_date": "2026-12-22"},
+    {"url": "https://www.boe.es/buscar/act.php?id=BOE-A-2004-21841", "read_date": "2026-12-22"},
+    {"url": "https://conectemos.digital.gob.es/es/conectemos/Servicios/numeracion/numeros-cortos", "read_date": "2026-12-22"},
+    {"url": "https://www.sanidad.gob.es/linea024/home.htm", "read_date": "2026-12-22"},
+    {"url": "https://www.movistar.es/mas-servicios/servicios-de-fijo", "read_date": "2026-12-22"},
+    {"url": "https://noticias.juridicas.com/base_datos/Admin/res120310-itc.html", "read_date": "2026-12-22"},
+    {"url": "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2022-12369", "read_date": "2026-12-22"},
+    {"url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2011-19632", "read_date": "2026-12-22"},
+    {"url": "https://digital.gob.es/telecomunicaciones-infraestructuras-digitales/servicios/numeracion/normativa-aplicable/social", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+  ]
+}

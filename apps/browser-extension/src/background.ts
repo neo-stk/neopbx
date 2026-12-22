@@ -15,7 +15,7 @@ import { homePlan, PLANS } from './plans.ts';
 import { scriptMatches } from './sites.ts';
 import { load, prepareStorage } from './storage.ts';
 import { answer, ask, callFromPage, pendingCall, type AskDeps } from './ask.ts';
-import { isEmergencyCallNow, refreshEmergencyList } from './emergency.ts';
+import { isEmergencyCallNow, refreshEmergencyList, serverCountry } from './emergency.ts';
 import { callNumber } from './calling.ts';
 import { t } from './texts.ts';
 import { showToast } from './toast.ts';
@@ -110,15 +110,13 @@ function siteOf(url: string | undefined): string {
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
 	if (info.menuItemId !== MENU_ID) return;
-	const number = numberInSelection(info.selectionText ?? '', homePlan(navigator.languages), PLANS);
-	if (!number) {
-		void toast(tab?.id, t('extension.no_number'), false);
-		return;
-	}
-	// The person chose the selection, but an emergency number always asks
-	void isEmergencyCallNow(number, fetch).then((emergency) => {
-		if (emergency) return ask(number, siteOf(tab?.url), tab?.id ?? -1, asking);
-		return callNumber(number, t).then((r) => toast(tab?.id, r.text, r.ok));
+	void serverCountry().then(async (country) => {
+		const number = numberInSelection(info.selectionText ?? '', homePlan(navigator.languages, country), PLANS);
+		if (!number) return toast(tab?.id, t('extension.no_number'), false);
+		// The person chose the selection, but an emergency number always asks
+		if (await isEmergencyCallNow(number, fetch)) return ask(number, siteOf(tab?.url), tab?.id ?? -1, asking);
+		const r = await callNumber(number, t);
+		return toast(tab?.id, r.text, r.ok);
 	});
 });
 
@@ -131,6 +129,10 @@ chrome.runtime.onMessage.addListener((msg: unknown, sender, reply) => {
 			({ server }) => reply(typeof server === 'string' ? siteOf(server) : ''),
 			() => reply(null)
 		);
+		return true;
+	}
+	if (m.type === 'neopbx-server-country' && sender.tab) {
+		void serverCountry().then(reply, () => reply(null));
 		return true;
 	}
 	if (m.type === 'neopbx-call' && sender.tab) {

@@ -187,10 +187,11 @@ func readBothWays(t *testing.T, country string, ruleSets [][]OutsideLine) {
 	}
 	// Any number of codes that hide or show the number, before and after
 	// the line, as the engine reads them (P158).
-	for _, in := range []string{"#31#*31#9112", "#31##31#9112", "*31##31#9112", "9#31#*31#112", "#31#9#31#112"} {
+	n := p.EmergencyPlan.Numbers[0]
+	for _, in := range []string{"#31#*31#9" + n, "#31##31#9" + n, "*31##31#9" + n, "9#31#*31#" + n, "#31#9#31#" + n} {
 		e, eok := p.EmergencyVia(in, []OutsideLine{{Prefix: "9"}})
 		f, fok := failsafeReads(p, []OutsideLine{{Prefix: "9"}}, in)
-		if !eok || !fok || e != "112" || f != "112" {
+		if !eok || !fok || e != n || f != n {
 			t.Errorf("%s: %q after codes: engine %q %v, failsafe %q %v", country, in, e, eok, f, fok)
 		}
 	}

@@ -10728,6 +10728,7 @@
       "area_code_invalid": "6 桁以内で入力してください。",
       "country": "国",
       "country_help": "国番号 {code}。緊急番号: {numbers}。",
+      "country_missing": "お住まいの国が一覧にない場合、このサーバーはその国の緊急通報番号を認識しません。",
       "failsafe_desc": "NeoPBX サーバーが止まっている間も、Asterisk は外からの着信を受け、1 つの内線を呼び出します。",
       "failsafe_title": "フェイルセーフ",
       "fallback": "着信用の内線",

@@ -10728,6 +10728,7 @@
       "area_code_invalid": "최대 6자리를 입력하세요.",
       "country": "국가",
       "country_help": "국가 번호 {code}. 긴급 번호: {numbers}.",
+      "country_missing": "국가가 목록에 없으면 이 서버는 그 나라의 긴급 전화번호를 알지 못합니다.",
       "failsafe_desc": "NeoPBX 서버가 멈춘 동안에도 Asterisk가 외부 전화를 받아 내선 하나에 벨을 울립니다.",
       "failsafe_title": "비상 모드",
       "fallback": "수신 전화용 내선",

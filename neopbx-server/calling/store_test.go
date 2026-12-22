@@ -442,6 +442,47 @@ func TestRefusedRangesAndEmergencySettings(t *testing.T) {
 		if _, n, _ := ListRefusedRanges(f.ctx, db, 50, 0); n != total-1 {
 			t.Fatalf("the seed came back: %d ranges", n)
 		}
+		// Another country's premium numbers are refused from the change on,
+		// once: a range removed there stays removed, and the way back adds
+		// nothing (#1858).
+		has := func(prefix string) (id int64, found bool) {
+			ranges, _, err := ListRefusedRanges(f.ctx, db, 200, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range ranges {
+				if r.Prefix == prefix {
+					return r.ID, true
+				}
+			}
+			return 0, false
+		}
+		country := func(c string) {
+			f.tx(func(tx *store.Tx) error { return f.s.SetServerEmergency(f.ctx, tx, c, "", "", "") })
+		}
+		satellite, found := has("+881")
+		if !found {
+			t.Fatal("a new server does not refuse +881")
+		}
+		f.tx(func(tx *store.Tx) error { return f.s.DeleteRefusedRange(f.ctx, tx, satellite) })
+		country("GB")
+		if _, found := has("+881"); found {
+			t.Fatal("a range removed in Germany came back with another country that has it too")
+		}
+		id, found := has("+449")
+		if !found {
+			t.Fatal("a server moved to the United Kingdom does not refuse its 09 numbers")
+		}
+		f.tx(func(tx *store.Tx) error { return f.s.DeleteRefusedRange(f.ctx, tx, id) })
+		country("DE")
+		country("GB")
+		if _, found := has("+449"); found {
+			t.Fatal("a removed range came back with the country")
+		}
+		if _, found := has(list[0].Prefix); found {
+			t.Fatal("a range removed in Germany came back")
+		}
+		country("DE")
 		trunk := f.genericTrunk("Emergency")
 		wantProblem(t, f.try(func(tx *store.Tx) error {
 			return f.s.SetServerEmergency(f.ctx, tx, "DE", "30", idText(trunk), "")

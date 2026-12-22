@@ -84,7 +84,10 @@ void main() {
         final expected = read.isEmpty ? null : read;
         // A phone in that country, by the app's own numbers
         final own = EmergencyNumbers.match(dialled, countryIso: iso);
-        if (own != expected) wrong.add('"$dialled" on a phone in $iso: $own, the server: $expected');
+        // *82 shows the number for one call in North America, and only a phone
+        // there reads it; to the server it is the barge code (P158c (2))
+        final north = iso == 'US' && dialled.startsWith('*82') ? readings[dialled.substring(3)] : expected;
+        if (own != north) wrong.add('"$dialled" on a phone in $iso: $own, expected: $north');
         // By the server's list, as the app keeps it
         final key = EmergencyNumbers.serverKey(dialled);
         final listed = key == null ? null : EmergencyNumbers.readForms(key, forms, iso);

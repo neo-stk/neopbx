@@ -55,7 +55,7 @@ var date = regexp.MustCompile(`^[0-9]{2}[-/][0-9]{2}[-/](19|20)[0-9]{2}$`)
 
 // trunkZeroCountries are the countries of the table whose national numbers
 // begin with a 0 that the international form leaves out. Italy keeps it.
-var trunkZeroCountries = []string{"+49", "+43", "+41", "+33", "+44", "+39 0"}
+var trunkZeroCountries = []string{"+49", "+43", "+41", "+33", "+44", "+353", "+31", "+32", "+39 0"}
 
 // numberChecker decides whether a number may stand in the repository.
 type numberChecker struct {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { callFromPage, type AskDeps } from '../../src/ask.ts';
+import { homeOf } from '../../src/detect.ts';
+import { PLAN_FILES } from '../../../desktop/src/numbers.ts';
 import { isEmergencyCall, isEmergencyCallNow, refreshEmergencyList } from '../../src/emergency.ts';
 
 /** chrome.storage.local in memory */
@@ -61,7 +63,10 @@ describe("the paired server's emergency numbers (#1258)", () => {
 		expect(await isEmergencyCall('17', area)).toBe(false);
 		// Over the limits: every country's numbers count again
 		const many = Array.from({ length: 65 }, (_, i) => String(100 + i));
-		await refreshEmergencyList(answering(200, { country: 'DE', numbers: many, forms: { '112': '112' } }), area);
+		await refreshEmergencyList(
+			answering(200, { country: 'DE', numbers: many, forms: { '112': '112' } }),
+			area
+		);
 		expect(await isEmergencyCall('17', area)).toBe(true);
 		await refreshEmergencyList(answering(200, german), area);
 		expect(await isEmergencyCall('17', area)).toBe(false);
@@ -109,5 +114,17 @@ describe("the paired server's emergency numbers (#1258)", () => {
 		const started = Date.now();
 		expect(await isEmergencyCallNow('17', silent, area)).toBe(false);
 		expect(Date.now() - started).toBeLessThan(3_000);
+	});
+});
+
+describe('the country national numbers are read in', () => {
+	it("is the server's, whatever language the browser speaks (#1858)", () => {
+		expect(homeOf(['en-US'], 'DE', PLAN_FILES).country).toBe('DE');
+		expect(homeOf(['de-DE'], 'US', PLAN_FILES).country).toBe('US');
+	});
+
+	it("is the browser's before the server's list was read, else Germany", () => {
+		expect(homeOf(['de-AT'], null, PLAN_FILES).country).toBe('AT');
+		expect(homeOf(['sv-SE'], null, PLAN_FILES).country).toBe('DE');
 	});
 });

@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Added
+- A server or a site can be in ten more countries: Belgium, Czechia, Denmark, Ireland, Liechtenstein, the
+  Netherlands, Poland, Spain, the United Kingdom and the United States, each with its emergency numbers,
+  help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
+  country missing from the list has no emergency numbers here (#1858).
+- A server that changes its country now also refuses that country's premium numbers, once (#1858).
 - A trunk can sign in once for its whole block of numbers (RFC 6140): Telekom DeutschlandLAN's **All
   numbers in one registration**, and **Register all numbers at once** (`bulk_registration`) on a trunk
   made by hand. Telekom trunks from before keep signing in for one number until you turn it on on the

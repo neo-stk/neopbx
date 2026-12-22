@@ -10728,6 +10728,7 @@
       "area_code_invalid": "Saisissez jusqu'à 6 chiffres.",
       "country": "Pays",
       "country_help": "Indicatif du pays {code}. Numéros d'urgence : {numbers}.",
+      "country_missing": "Si votre pays n’est pas dans la liste, ce serveur ne connaît pas ses numéros d’urgence.",
       "failsafe_desc": "Tant que le serveur NeoPBX est arrêté, Asterisk prend quand même les appels de l'extérieur et fait sonner un poste.",
       "failsafe_title": "Mode de secours",
       "fallback": "Poste pour les appels entrants",

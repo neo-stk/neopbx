@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "country": "NL",
+  "name": "Netherlands",
+  "country_code": "31",
+  "international_prefix": "00",
+  "national_prefix": "0",
+  "national_number_min_digits": 7,
+  "national_number_max_digits": 11,
+  "mobile_prefixes": ["61", "62", "63", "64", "65", "68"],
+  "emergency": {
+    "numbers": ["112"],
+    "dialled_prefixes": ["0"],
+    "basis": {
+      "112": "Nummerplan telefoon- en ISDN-diensten, bijlage 1: the European emergency number"
+    }
+  },
+  "help_lines": [
+    {"number": "113", "note": "Suicide prevention (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 5)"},
+    {"number": "08000113", "note": "Suicide prevention, assigned together with 113 (Nummerplan telefoon- en ISDN-diensten, bijlage 1)"},
+    {"number": "116000", "note": "Hotline for missing children (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
+    {"number": "116006", "note": "Helpline for victims of crime (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
+    {"number": "116016", "note": "Helpline for victims of violence against women (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
+    {"number": "116111", "note": "Helpline for children (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"},
+    {"number": "116123", "note": "Emotional support helpline (Nummerplan telefoon- en ISDN-diensten, bijlage 1 and 4)"}
+  ],
+  "short_numbers": [
+    {"prefix": "144", "digits": 3, "note": "National number for animals in need (144)"},
+    {"prefix": "1400", "digits": 4, "note": "Contact centre of the national government (1400)"},
+    {"prefix": "140", "digits": 5, "note": "Contact centres of municipalities and of the government for companies (140xx)"},
+    {"prefix": "140", "digits": 6, "note": "Contact centres of municipalities (140xxx)"}
+  ],
+  "anonymous_prefixes": [],
+  "refused_by_default": [
+    {"prefix": "+31900", "note": "Paid information services (0900)"},
+    {"prefix": "+31906", "note": "Paid information services (0906)"},
+    {"prefix": "+31909", "note": "Paid information services (0909)"},
+    {"prefix": "+881", "note": "Global mobile satellite systems"},
+    {"prefix": "+882", "note": "International networks"}
+  ],
+  "classes": [
+    {"prefix": "+31800", "class": "freephone", "note": "Freephone (0800)"},
+    {"prefix": "+3184", "class": "personal", "note": "Personal assistant services (084)"},
+    {"prefix": "+3187", "class": "personal", "note": "Personal assistant services (087)"},
+    {"prefix": "+3185", "class": "national", "note": "Electronic communication services without a place (085)"},
+    {"prefix": "+3188", "class": "national", "note": "Companies and institutions (088)"}
+  ],
+  "sources": [
+    {"url": "https://wetten.overheid.nl/BWBR0010198/2025-10-03", "read_date": "2026-12-22"},
+    {"url": "https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0010198/2025-10-03_0/xml/BWBR0010198_2025-10-03_0.xml", "read_date": "2026-12-22"},
+    {"url": "https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164c-2011-pdf-e.pdf", "read_date": "2026-12-22"}
+  ]
+}
