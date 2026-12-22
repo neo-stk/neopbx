@@ -113,7 +113,9 @@ void main() {
       'platform',
       'platform',
     ]);
-    final text = File(log.path).readAsStringSync();
+    // Without the times, which may hold any digits ("…10.204244Z" holds
+    // "2042").
+    final text = jsonEncode(_plain(log.path));
     for (final s in [..._secrets, 'app_log_test', 'project', 'Sneaky']) {
       expect(text, isNot(contains(s)), reason: 'the log holds "$s"');
     }
