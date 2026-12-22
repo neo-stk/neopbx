@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ func TestRunCopiesABuildAndStampsTheConsoleFiles(t *testing.T) {
 	if err := os.Chtimes(en, at, at); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(from, to, static); err != nil {
+	if err := run(from, to, static, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"index.html", "_ui/a.js", embedfs.StampFile} {
@@ -55,6 +56,44 @@ func TestRunCopiesABuildAndStampsTheConsoleFiles(t *testing.T) {
 	}
 }
 
+// Two builds of the same files at different times embed the same bytes when
+// they are given the commit's time (#2585).
+func TestTheSameFilesAndDateEmbedTheSameBytes(t *testing.T) {
+	date := time.Date(2026, 12, 22, 4, 42, 18, 0, time.UTC)
+	var stamps []string
+	for _, built := range []time.Time{date.Add(time.Hour), date.Add(2 * time.Hour)} {
+		root := t.TempDir()
+		from, to, static := filepath.Join(root, "build"), filepath.Join(root, "dist"), filepath.Join(root, "files")
+		for name, content := range map[string]string{"build/index.html": "<html>", "build/_ui/a.js": "a", "files/lang/en.json": "{}"} {
+			path := filepath.Join(root, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chtimes(path, built, built); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := run(from, to, static, date); err != nil {
+			t.Fatal(err)
+		}
+		both := ""
+		for _, dir := range []string{to, static} {
+			raw, err := os.ReadFile(filepath.Join(dir, embedfs.StampFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			both += string(raw)
+		}
+		stamps = append(stamps, both)
+	}
+	if stamps[0] != stamps[1] || strings.Count(stamps[0], strconv.FormatInt(date.UnixNano(), 10)) != 3 {
+		t.Errorf("the embedded times differ or are not the date: %s and %s", stamps[0], stamps[1])
+	}
+}
+
 func TestRunRefuses(t *testing.T) {
 	root := t.TempDir()
 	noBuild := filepath.Join(root, "empty")
@@ -64,16 +103,16 @@ func TestRunRefuses(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := run(noBuild, filepath.Join(root, "dist"), static); err == nil || !strings.Contains(err.Error(), "npm run build") {
+	if err := run(noBuild, filepath.Join(root, "dist"), static, time.Time{}); err == nil || !strings.Contains(err.Error(), "npm run build") {
 		t.Errorf("a folder without index.html: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(noBuild, "index.html"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(noBuild, filepath.Join(root, "no", "such", "dist"), static); err == nil || !strings.Contains(err.Error(), "run this in neopbx-server") {
+	if err := run(noBuild, filepath.Join(root, "no", "such", "dist"), static, time.Time{}); err == nil || !strings.Contains(err.Error(), "run this in neopbx-server") {
 		t.Errorf("outside the module: %v", err)
 	}
-	if err := run(noBuild, filepath.Join(root, "dist"), filepath.Join(root, "no-static")); err == nil || !strings.Contains(err.Error(), "run this in neopbx-server") {
+	if err := run(noBuild, filepath.Join(root, "dist"), filepath.Join(root, "no-static"), time.Time{}); err == nil || !strings.Contains(err.Error(), "run this in neopbx-server") {
 		t.Errorf("without the console files: %v", err)
 	}
 	for _, dir := range []string{"no", "dist"} {

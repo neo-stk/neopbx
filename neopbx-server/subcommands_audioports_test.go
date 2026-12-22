@@ -17,6 +17,7 @@ import (
 // the line while the range is too small (#1815).
 func TestAudioPortsSaysWhatTheRangeCarriesAgainstTheCallLimits(t *testing.T) {
 	t.Setenv("NEOPBX_DATA_DIR", t.TempDir())
+	startFromMigrated(t)
 	cfg, err := config.Load(os.Getenv, nil)
 	if err != nil {
 		t.Fatal(err)

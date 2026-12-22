@@ -35,11 +35,13 @@
 		onstale?: () => void;
 		// A base with many slots: the number is a field, slot its default
 		pick?: { max: number; taken: Set<number> };
+		/** The base has one transport for all its handsets: the device moves to it (#2616) */
+		follows?: boolean;
 		onclose: () => void;
 		onsaved: (phone: Phone) => void;
 	}
 
-	let { phone: currentPhone, slot, pick, onclose, onsaved, onstale }: Props = $props();
+	let { phone: currentPhone, slot, pick, follows = false, onclose, onsaved, onstale }: Props = $props();
 	const phone = untrack(() => currentPhone);
 
 	let extensions = $state.raw<Extension[]>([]);
@@ -192,6 +194,7 @@
 						bind:value={form.values.device}
 					/>{/snippet}
 			</Field>
+			{#if follows}<p class="note follows">{t('phones.handset_follows_base')}</p>{/if}
 		{/if}
 	</form>
 	{#snippet footer()}

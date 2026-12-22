@@ -59,6 +59,16 @@ describe('HandsetList', () => {
 		expect(rows[2]).toHaveTextContent(en.phones.handset_remove);
 	});
 
+	test("handsets past the base's ten sets of settings are named (#2616)", () => {
+		render(HandsetList, {
+			phone: { ...base, handsets_over_sets: [12, 14] },
+			model: dp752,
+			canEdit: false,
+			onchanged: () => {}
+		});
+		expect(screen.getByText(en.phones.handsets_over_sets.replace('{slots}', '12, 14'))).toBeInTheDocument();
+	});
+
 	test("each row's buttons name their handset to a screen reader", () => {
 		render(HandsetList, { phone: base, model: dp752, canEdit: true, onchanged: () => {} });
 		const remove = screen.getByRole('button', { name: en.phones.handset_remove });
@@ -218,6 +228,11 @@ describe('HandsetList', () => {
 		expect(slot).toHaveValue('3');
 		await screen.findByRole('option', { name: '203 Lena Meyer' });
 		await fireEvent.change(screen.getByRole('combobox', { name: /Extension/ }), { target: { value: '7' } });
+		// Only a base with one transport for all its handsets takes the device along (#2616)
+		await screen.findByRole('option', { name: 'Desk phone' });
+		expect(screen.queryByText(en.phones.handset_follows_base)).toBeNull();
+		await rerender({ model: { ...m900, shared_sip_settings: true } });
+		expect(screen.getByText(en.phones.handset_follows_base)).toBeInTheDocument();
 		const refused = en.phones.handset_number_invalid.replace('{max}', '1000');
 		for (const taken of ['2', '1', '1001', 'x']) {
 			await fireEvent.input(slot, { target: { value: taken } });

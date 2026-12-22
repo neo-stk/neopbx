@@ -686,6 +686,10 @@ func (h *handlers) updateDevice(w http.ResponseWriter, r *http.Request) {
 		if err := h.s.UpdateDevice(r.Context(), tx, dev); err != nil {
 			return err
 		}
+		// The handsets of a base with one transport for all move with it
+		if err := routeutil.HandsetsFollow(r, tx, h.d, "base_transport", func(_, baseDevice int64) bool { return baseDevice == dev.ID }); err != nil {
+			return err
+		}
 		if err := phones.After(r.Context(), tx); err != nil {
 			return err
 		}

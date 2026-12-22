@@ -1,0 +1,85 @@
+{
+ "id": "users-second-factor/account",
+ "request": {
+  "method": "POST",
+  "path": "/api/users",
+  "body": {
+   "first_name": "Finn",
+   "last_name": "Brandt",
+   "password": "a long enough phrase for finn",
+   "role": "user",
+   "username": "f.brandt"
+  },
+  "notes": [
+   "sent as owner in every role's turn"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 201,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "password_link": null,
+      "user": {
+       "clock": "",
+       "created_at": "<time>",
+       "disabled_at": null,
+       "display_name": "Finn Brandt",
+       "email": "",
+       "email_confirmed": false,
+       "first_name": "Finn",
+       "formats": "",
+       "has_password": true,
+       "id": "{account}",
+       "identity_provider_id": "",
+       "identity_provider_kind": "",
+       "identity_provider_name": "",
+       "identity_source": "local",
+       "language": "",
+       "last_name": "Brandt",
+       "last_sign_in_at": null,
+       "memberships": [
+        {
+         "department_id": "<id>",
+         "department_name": "Fernhill IT",
+         "role": "user",
+         "role_label": "User"
+        }
+       ],
+       "password_changed_at": "<time>",
+       "second_factor": "",
+       "status": "active",
+       "system_role": "",
+       "system_role_label": "",
+       "time_zone": "",
+       "updated_at": "<time>",
+       "username": "f.brandt"
+      }
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

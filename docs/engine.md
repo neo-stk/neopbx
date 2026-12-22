@@ -386,7 +386,11 @@ adopts the calls it can rebuild instead of ending them (#2016):
   tone, whatever the snapshot says. Whichever application goes on with the ringing stops the tone
   when it leaves, before the caller is connected (`Call.StopRingingCaller`). An emergency call
   does the same; a phone that dialled one is not up and gets no such command. A call that talks at
-  the takeover gets no stop: Asterisk would end the music a held caller hears with it.
+  the takeover gets no stop: Asterisk would end the music a held caller hears with it. Neither
+  does one whose last snapshot still says it rings but whose caller is in the call's bridge with a
+  leg that answered: the takeover goes on with that bridge (#2623). An emergency call's caller is
+  connected first and the tone stopped after it, so a slow Asterisk does not delay the connect; its
+  takeover sends the stop also when the call was connected, if the tone had been played.
 - An application can hand its call over too (`AppTakeover`): it names the destination that makes
   it again and the little state it needs, and the new engine resolves that destination and lets a
   fresh application `Resume` with the caller (in its holding bridge, which Asterisk kept playing)
@@ -438,6 +442,12 @@ adopts the calls it can rebuild instead of ending them (#2016):
   pair is ended 10 seconds after the start, with its call's bridge, so the caller can dial again,
   unless it may be a line leg of an emergency call the engine has (see the rules); the orphan
   check and the orphan scan leave marked channels to that.
+- An emergency call that was answered is never ended by a takeover, whatever its last snapshot says
+  (#2625). The takeover goes on with the bridge of the call's id where there is one: a leg in it
+  counts as answered, also when its channel cannot be read, and is preferred to another leg that is
+  up. When the bridge cannot be read, both sides are added again, and a refusal does not end the
+  call. Two marked channels that talk in their call's bridge but cannot be paired stay up without
+  the engine; it asks every 3 seconds, and ends the one that is left once the other hung up.
 
 #### The lines of an emergency call
 

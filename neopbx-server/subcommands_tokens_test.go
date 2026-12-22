@@ -32,6 +32,12 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 			if dialect == "postgres" {
 				t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
 			}
+			// A console served under a base path (#2536)
+			ui := t.TempDir()
+			if err := os.WriteFile(filepath.Join(ui, "index.html"), []byte(`<script>__sveltekit = { base: "/pbx" };</script>`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("NEOPBX_WEB_UI_DIR", ui)
 			ctx := t.Context()
 			db := account(t)
 			cfg, err := config.Load(os.Getenv, nil)
@@ -89,7 +95,7 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 			var notice pbxmail.SinkMail
 			if err != nil || json.Unmarshal(raw, &notice) != nil || notice.Kind != securitymail.KindTokenCreated ||
 				notice.To != recipient || notice.Language != "de" || !strings.Contains(notice.Text, "Wallboard") ||
-				!strings.Contains(notice.Text, address) || bytes.Contains(raw, []byte("npt_")) {
+				!strings.Contains(notice.Text, address+"/pbx") || bytes.Contains(raw, []byte("npt_")) {
 				t.Fatal("expected the account's localized notice with the name and console address only")
 			}
 			if notice.Subject != subject {

@@ -17431,7 +17431,7 @@
         "operationId": "updatePhone",
         "tags": ["phones"],
         "summary": "Change a desk phone",
-        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). The errors of POST /api/phones, and 404 `phone_not_found`.",
+        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). The errors of POST /api/phones, and 404 `phone_not_found`. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -17574,7 +17574,7 @@
         "operationId": "setPhoneHandset",
         "tags": ["phones"],
         "summary": "Give a DECT handset an extension",
-        "description": "Puts an existing device (`device_id`) or a new desk phone device on an extension (`new_device`) on handset `slot` of a DECT base. The device must be in the base's department (400 `handset_department`), of a kind a phone may use (400 `device_kind`) and on no other phone or handset (409 `device_taken`). Its SIP password goes into the base's files, so it counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98) and a browser session needs a step-up first (403 `step_up_required`). Another device in place of the handset's old one gives the base a new URL. 404 `handset_not_found` for a slot the model lacks or a phone that is no DECT base, 409 `phone_not_ready` for a base without a device.",
+        "description": "Puts an existing device (`device_id`) or a new desk phone device on an extension (`new_device`) on handset `slot` of a DECT base. The device must be in the base's department (400 `handset_department`), of a kind a phone may use (400 `device_kind`) and on no other phone or handset (409 `device_taken`). Its SIP password goes into the base's files, so it counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98) and a browser session needs a step-up first (403 `step_up_required`). Another device in place of the handset's old one gives the base a new URL. 404 `handset_not_found` for a slot the model lacks or a phone that is no DECT base, 409 `phone_not_ready` for a base without a device. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
         "x-permission": "device.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -19496,7 +19496,7 @@
         "operationId": "updateDevice",
         "tags": ["extensions"],
         "summary": "Change a device",
-        "description": "A device keeps its extension and kind (device_fixed).",
+        "description": "A device keeps its extension and kind (device_fixed). The devices on the handsets of a DECT base with one transport for all its handsets (`shared_sip_settings` of its model) follow the transport of the base's own device; such a handset's device cannot take another one by itself (409 `handset_transport`), and the change is refused when a handset would encrypt audio differently from its base (409 `handset_encryption`).",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -19555,6 +19555,7 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -46008,7 +46009,7 @@
           "media"
         ],
         "summary": "Change the media settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Members left out keep their value.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Members left out keep their value. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
         "x-permission": "server.config",
         "security": [
           {
@@ -46129,6 +46130,7 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "409": { "$ref": "#/components/responses/Error" },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -46224,7 +46226,7 @@
           "media"
         ],
         "summary": "Set a device's own media settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Empty fields take the defaults.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Empty fields take the defaults. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
         "x-permission": "server.config",
         "security": [
           {
@@ -46343,6 +46345,7 @@
           "404": {
             "$ref": "#/components/responses/Error"
           },
+          "409": { "$ref": "#/components/responses/Error" },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -46360,7 +46363,7 @@
           "media"
         ],
         "summary": "Remove a device's own media settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
         "x-permission": "server.config",
         "security": [
           {
@@ -46410,6 +46413,7 @@
           "404": {
             "$ref": "#/components/responses/Error"
           },
+          "409": { "$ref": "#/components/responses/Error" },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -71980,6 +71984,10 @@
           "dect_handsets": {
             "type": "integer",
             "description": "How many handsets a DECT base pairs, each with its own extension (PUT /api/phones/{id}/handsets/{slot}); 0 for any other phone."
+          },
+          "shared_sip_settings": {
+            "type": "boolean",
+            "description": "Only on a DECT base with one transport and encryption setting for all its handsets, always true: the devices of its handsets follow the transport of the base's own device. Absent on any other model."
           }
         }
       },
@@ -72437,6 +72445,11 @@
             "enum": ["asterisk_off", "asterisk_not_running", "phone_unreachable", "resync_failed"],
             "description": "Only on a handset change of a DECT base that could not be told to fetch its file again: why. The change stands and the base takes it at its next fetch. Absent when the base was told."
           },
+          "handsets_over_sets": {
+            "type": "array",
+            "items": { "type": "integer" },
+            "description": "Only in GET /api/phones/{id} of a Snom DECT base: the slots of the handsets that get the transport, encryption and codecs of the base's own device, because the base holds ten different sets and theirs would be a further one. Absent when every handset gets its own."
+          },
           "firmware_needed": {
             "type": ["string", "null"],
             "description": "The oldest firmware the phone needs (the model's min_firmware) when its newest request named an older one; null otherwise, and always null in lists."
@@ -72522,10 +72535,12 @@
                 "description": "A DECT base's handsets past the first, each with the user name the base's file carries and its device, for a base set up by hand; a handset whose device is turned off or in another department has none. Empty on a desk phone.",
                 "items": {
                   "type": "object",
-                  "required": ["slot", "extension_number", "user", "device_id"],
+                  "required": ["slot", "extension_number", "user", "device_id", "sip_port", "transport"],
                   "additionalProperties": false,
                   "properties": {
                     "slot": { "type": "integer", "minimum": 2 },
+                    "sip_port": { "type": "integer", "description": "The port of the handset's own transport." },
+                    "transport": { "type": "string", "description": "The transport of the handset's own device, which can differ from the base's." },
                     "extension_number": { "type": "string" },
                     "user": { "type": "string" },
                     "device_id": { "type": "string", "description": "The handset's device, whose password POST /api/devices/{id}/password/reveal gives." }

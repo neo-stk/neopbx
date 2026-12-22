@@ -100,6 +100,8 @@ export const Phone = v.object({
 	// change at its next fetch
 	resync_error: v.optional(v.string()),
 	firmware_needed: v.nullable(v.string()),
+	// Handsets that get a Snom base's settings: it holds no further set
+	handsets_over_sets: v.optional(v.array(v.number())),
 	created_at: v.string(),
 	updated_at: v.string()
 });
@@ -129,7 +131,9 @@ export const PhoneProvisioning = v.object({
 				slot: v.number(),
 				extension_number: v.string(),
 				user: v.string(),
-				device_id: v.string()
+				device_id: v.string(),
+				sip_port: v.number(),
+				transport: v.string()
 			})
 		)
 	})
@@ -216,7 +220,9 @@ export const PhoneModel = v.object({
 	firmware: v.string(),
 	tested_firmware: v.string(),
 	min_firmware: v.nullable(v.string()),
-	dect_handsets: v.number()
+	dect_handsets: v.number(),
+	// A DECT base with one transport and encryption for all its handsets
+	shared_sip_settings: v.optional(v.boolean())
 });
 export type PhoneModel = v.InferOutput<typeof PhoneModel>;
 export const PhoneModelPage = pageOf(PhoneModel);

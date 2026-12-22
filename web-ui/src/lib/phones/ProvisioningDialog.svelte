@@ -3,7 +3,8 @@
   /api/phones/{id}/provisioning, written to the audit log): the phone's
   own URL with Copy and as a QR code, the MAC path for DHCP option 66,
   the phone's admin login, and what a phone set up by hand needs, with
-  the logins of a DECT base's handsets (#1121). The URL
+  the logins of a DECT base's handsets (#1121), each with its own port and
+  transport where they differ from the base's (#2611). The URL
   opens the phone's files, so the dialog says so and shows nothing until
   it is asked for. SIP passwords are not in the answer: each comes on its
   own Show password (decision P91).
@@ -87,6 +88,12 @@
 			label={t('phones.handset_line', { slot: String(h.slot) })}
 			items={[
 				{ label: t('phones.manual_extension'), value: h.extension_number },
+				...(h.sip_port !== data.manual.sip_port || h.transport !== data.manual.transport
+					? [
+							{ label: t('phones.manual_port'), value: String(h.sip_port) },
+							{ label: t('phones.manual_transport'), value: h.transport }
+						]
+					: []),
 				{ label: t('phones.manual_user'), value: h.user },
 				{ label: t('phones.manual_password'), value: handsetPassword }
 			]}

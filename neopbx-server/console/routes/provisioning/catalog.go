@@ -53,12 +53,15 @@ type modelView struct {
 	// DECTHandsets is how many handsets a DECT base pairs, 0 for any
 	// other phone.
 	DECTHandsets int `json:"dect_handsets"`
+	// SharedSIPSettings marks a DECT base with one transport and
+	// encryption setting for all its handsets: their devices follow it.
+	SharedSIPSettings bool `json:"shared_sip_settings,omitempty"`
 }
 
 func modelViewOf(m *prov.Model, d prov.Driver) modelView {
 	v := modelView{ID: m.ID, Vendor: m.VendorID, Name: m.Name, Family: m.Family, Lines: m.Lines, LineKeys: m.LineKeys,
 		Expansion: m.Expansion, KeyCapacity: m.KeyCapacity(), Codecs: m.Codecs, TLSVersions: m.TLSVersions, SRTP: m.SRTP,
-		Files: []string{}, TestedFirmware: m.TestedFirmware, DECTHandsets: m.DECTHandsets}
+		Files: []string{}, TestedFirmware: m.TestedFirmware, DECTHandsets: m.DECTHandsets, SharedSIPSettings: m.SharesSIPSettings()}
 	if m.MinFirmware != "" {
 		fw := m.MinFirmware
 		v.MinFirmware = &fw

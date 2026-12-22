@@ -781,9 +781,15 @@ base's own device, #2574, #2602). The W70B and the DP755 take them per account. 
 per SIP server, up to ten: the first is the base's, and each other set of the three gets one more,
 which the handsets that share it use. The DP750 and DP752 have one SIP setting for every handset:
 the file lists the codecs of all of them, the base's own first, so each handset finds one its
-endpoint takes. An existing device given to a handset there moves to the base's transport
-(`device.updated` with the reason `handset_set`). When a handset's device later gets another
-transport or SRTP setting than the base's, the file's preview warns and names the handset.
+endpoint takes. The devices of its handsets
+move with the base's own: when a handset gets a device, when the base gets another one and when the
+transport of the base's device changes (`device.updated` with the reason `handset_set`,
+`base_changed` or `base_transport`, #2616). A change that would leave a handset on another transport
+(409 `handset_transport`) or with other audio encryption than its base (409 `handset_encryption`) is
+refused where it is saved: the device, the media settings, the phone or the handset. A handset that
+differed before an update does not stop other changes; the file's preview warns and names it. The
+eleventh set on a Snom base gets the base's own: `GET /api/phones/{id}` names those handsets
+(`handsets_over_sets`) and the base's page shows them.
 
 | Rule | Where |
 |---|---|

@@ -606,3 +606,74 @@ func TestTheRingingToneOfAnEmergencyCallAfterARestart(t *testing.T) {
 		})
 	}
 }
+
+// The former engine had connected a call whose last snapshot still says it
+// rings, and the phone that answered holds it: the takeover sends no stop of
+// the ringing tone, which would end the music the held caller hears (#2623).
+func TestATakeoverKeepsTheMusicOfACallThatWasConnectedAndHeld(t *testing.T) {
+	h := newRoutingHarness(t)
+	if _, err := h.eng.MakeCall(context.Background(), CallRequest{ExtensionID: "alice", DeviceID: "a1", Number: "202"}); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	h.a1.Answer()
+	h.advance(2 * time.Second)
+	ringing := snapshots(h)
+	if !h.b1.Ringing() || len(ringing) == 0 {
+		t.Fatalf("bob does not ring: %v", h.ast.Leftovers())
+	}
+	h.b1.Answer()
+	h.settle()
+	h.b1.Hold()
+	h.settle()
+	if h.a1.Hears() != "moh" {
+		t.Fatalf("alice hears %q while bob holds", h.a1.Hears())
+	}
+	h.restart(func() { putSnapshots(h, ringing) })
+	h.advance(time.Second)
+	if live := h.liveCalls(); len(live) != 1 || live[0].State != CallTalking {
+		t.Fatalf("live calls %+v", live)
+	}
+	if got := h.a1.Hears(); got != "moh" {
+		t.Errorf("alice hears %q after the restart, want the music", got)
+	}
+	h.b1.Resume()
+	h.settle()
+	if !h.a1.TalksTo(h.b1) {
+		t.Errorf("alice and bob do not talk after the hold: %v", h.ast.Leftovers())
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
+// An Asterisk that is slow to end the ringing tone does not keep an
+// emergency call's caller from the line: they are connected first (#2623).
+func TestAnEmergencyCallIsConnectedBeforeTheRingingToneStops(t *testing.T) {
+	h := newRoutingHarness(t)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 5 * time.Second})
+	if _, err := h.eng.MakeCall(context.Background(), CallRequest{ExtensionID: "alice", DeviceID: "a1", Number: "112"}); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	h.a1.Answer()
+	h.advance(10 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) {
+		t.Fatalf("the caller does not talk to the line: %v", h.ast.Leftovers())
+	}
+	stop, bridged := -1, -1
+	for i, a := range h.ast.Actions() {
+		if strings.HasPrefix(a, "stop-ring ") {
+			stop = i
+		}
+		if strings.HasPrefix(a, "bridge-add ") {
+			bridged = i
+		}
+	}
+	if stop < 0 || stop < bridged {
+		t.Errorf("the stop of the ringing tone is action %d, the caller's bridging %d: %v", stop, bridged, h.ast.Actions())
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
+}

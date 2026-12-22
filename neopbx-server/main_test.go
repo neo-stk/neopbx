@@ -206,9 +206,11 @@ func TestPortsClash(t *testing.T) {
 	}
 }
 
-// The package's tests that start several fresh SQLite servers in a row
-// start them from one database migrated once (startFromMigrated): on CI
-// under -race the whole migration took 24 s of a server's start.
+// The package's tests start their SQLite servers and commands from one
+// database migrated once (startFromMigrated): under -race the whole
+// migration takes most of a test's time, and the package took nine minutes
+// with it (#2619). TestMigrateAndItsStatus and
+// TestTheStartMakesTheDataFolderWhateverTheDatabase migrate an empty one.
 var (
 	migratedOnce sync.Once
 	migratedFile string
@@ -216,12 +218,16 @@ var (
 )
 
 // startFromMigrated puts a migrated SQLite database into the data folder
-// isolate made, so the next startServer skips the migrations. Without
-// NEOPBX_DATA_DIR, or with another database, it does nothing.
+// isolate made, so the next start skips the migrations. Without
+// NEOPBX_DATA_DIR, with another database or with one there already, it
+// does nothing.
 func startFromMigrated(t *testing.T) {
 	t.Helper()
 	dir := os.Getenv("NEOPBX_DATA_DIR")
 	if dir == "" || os.Getenv("NEOPBX_DATABASE_URL") != "" {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(dir, "neopbx.db")); err == nil {
 		return
 	}
 	migratedOnce.Do(func() {
@@ -263,6 +269,7 @@ func TestMain(m *testing.M) {
 // address, its restart function, a stop channel and its exit code.
 func startServer(t *testing.T, args ...string) (addr string, restart func(), stop chan struct{}, exit chan int) {
 	t.Helper()
+	startFromMigrated(t)
 	if os.Getenv("NEOPBX_UPDATE_SOURCE") == "" {
 		t.Setenv("NEOPBX_UPDATE_SOURCE", updatertest.New(t).Source().Base)
 	}

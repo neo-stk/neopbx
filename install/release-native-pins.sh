@@ -12,8 +12,14 @@
 # changed. --check-asterisk checks that alone, without the registry, so a
 # release stops at once on a commit whose pins lag behind.
 #
+# --check-binary compares a binary the release built with the artifact of
+# its architecture: two builds of a commit are the same bytes (docs/updates.md),
+# so another digest means that the native install would get another binary
+# than the one the release ships and signs (#2474).
+#
 # Usage: install/release-native-pins.sh VERSION COMMIT
 #        install/release-native-pins.sh --check-asterisk
+#        install/release-native-pins.sh --check-binary VERSION COMMIT ARCH FILE
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -32,6 +38,12 @@ if [ "${1:-}" = --check-asterisk ]; then
 	exit 0
 fi
 
+binary=
+if [ "${1:-}" = --check-binary ]; then
+	shift
+	arch=${3:?usage: release-native-pins.sh --check-binary VERSION COMMIT ARCH FILE}
+	binary=${4:?usage: release-native-pins.sh --check-binary VERSION COMMIT ARCH FILE}
+fi
 version=${1:?usage: release-native-pins.sh VERSION COMMIT}
 commit=${2:?usage: release-native-pins.sh VERSION COMMIT}
 registry=${REGISTRY:-ghcr.io}
@@ -56,6 +68,16 @@ blob() {
 	fi
 	jq -r '.layers[0].digest' <<<"$m"
 }
+if [ -n "$binary" ]; then
+	want=$(blob "$arch")
+	got=sha256:$(sha256sum <"$binary" | cut -d' ' -f1)
+	if [ "$got" != "$want" ]; then
+		echo "$binary is $got, but Docker publish pushed $want for $arch from the same commit: the two builds differ. The native install would get another binary than the release ships." >&2
+		exit 1
+	fi
+	echo "$binary is the binary Docker publish pushed for $arch: $want"
+	exit 0
+fi
 amd64=$(blob amd64)
 arm64=$(blob arm64)
 

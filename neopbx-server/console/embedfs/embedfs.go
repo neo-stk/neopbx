@@ -229,7 +229,10 @@ func (o *openFile) ReadDir(n int) ([]fs.DirEntry, error) {
 // into StampFile. It answers the number of files and their bytes. A
 // symbolic link or another irregular file in from is an error, and so is a
 // file at the top of from named like StampFile or Placeholder.
-func Copy(from, to string) (files int, size int64, err error) {
+//
+// With at set every file gets that time in place of its own, so two builds
+// of the same files are the same bytes.
+func Copy(from, to string, at time.Time) (files int, size int64, err error) {
 	src, err := filepath.Abs(from)
 	if err != nil {
 		return 0, 0, err
@@ -272,10 +275,14 @@ func Copy(from, to string) (files int, size int64, err error) {
 		if err != nil {
 			return err
 		}
-		if err := copyFile(name, target, info.ModTime()); err != nil {
+		mod := info.ModTime()
+		if !at.IsZero() {
+			mod = at
+		}
+		if err := copyFile(name, target, mod); err != nil {
 			return err
 		}
-		stamp[slash] = info.ModTime().UnixNano()
+		stamp[slash] = mod.UnixNano()
 		files++
 		size += info.Size()
 		return nil
@@ -293,8 +300,9 @@ func Copy(from, to string) (files int, size int64, err error) {
 // without a copy: it writes StampFile into dir with the modification time
 // of every regular file below it. StampFile and Placeholder at the top
 // are left out. It answers the number of files and their bytes. A
-// symbolic link or another irregular file is an error.
-func Stamp(dir string) (files int, size int64, err error) {
+// symbolic link or another irregular file is an error. With at set every
+// file is stamped with that time in place of its own, as in Copy.
+func Stamp(dir string, at time.Time) (files int, size int64, err error) {
 	root, err := filepath.Abs(dir)
 	if err != nil {
 		return 0, 0, err
@@ -324,7 +332,11 @@ func Stamp(dir string) (files int, size int64, err error) {
 		if err != nil {
 			return err
 		}
-		stamp[slash] = info.ModTime().UnixNano()
+		mod := info.ModTime()
+		if !at.IsZero() {
+			mod = at
+		}
+		stamp[slash] = mod.UnixNano()
 		files++
 		size += info.Size()
 		return nil

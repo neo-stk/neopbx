@@ -125,6 +125,7 @@ func TestServeHTTPS(t *testing.T) {
 // status" lists the sources.
 func TestCertCommand(t *testing.T) {
 	isolate(t)
+	startFromMigrated(t)
 	var out, errOut bytes.Buffer
 	if code := run([]string{"migrate"}, &out, &errOut); code != 0 {
 		t.Fatal(errOut.String())

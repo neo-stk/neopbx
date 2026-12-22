@@ -57,9 +57,13 @@ type phoneView struct {
 	// FirmwareNeeded is the oldest firmware the phone needs when its
 	// newest request named an older one; null otherwise, and always in
 	// lists.
-	FirmwareNeeded *string    `json:"firmware_needed"`
-	CreatedAt      httpx.Time `json:"created_at"`
-	UpdatedAt      httpx.Time `json:"updated_at"`
+	FirmwareNeeded *string `json:"firmware_needed"`
+	// HandsetsOverSets are the slots of a DECT base's handsets that get
+	// the base's transport, encryption and codecs, because the base takes
+	// no further set of them (#2616); only on one phone's own answer.
+	HandsetsOverSets []int      `json:"handsets_over_sets,omitempty"`
+	CreatedAt        httpx.Time `json:"created_at"`
+	UpdatedAt        httpx.Time `json:"updated_at"`
 }
 
 type lastFetchView struct {
@@ -220,7 +224,31 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	if need != "" {
 		v.FirmwareNeeded = &need
 	}
+	if v.HandsetsOverSets, err = h.handsetsOverSets(r, ph); err != nil {
+		routeutil.Internal(w, r, "phone handsets", err)
+		return
+	}
 	kit.OK(w, r, v)
+}
+
+// handsetsOverSets asks the engine which handsets of the base get the
+// base's settings; none while the base has no file to write.
+func (h *handlers) handsetsOverSets(r *http.Request, ph prov.Phone) ([]int, error) {
+	if len(ph.Handsets) == 0 {
+		return nil, nil
+	}
+	set, err := h.svc.Settings(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	slots, err := h.svc.HandsetsOverSets(r.Context(), set, ph)
+	var field *prov.FieldError
+	switch {
+	case errors.Is(err, prov.ErrNoDevice), errors.Is(err, prov.ErrDeviceDisabled), errors.Is(err, prov.ErrNoServerAddress),
+		errors.Is(err, prov.ErrUnknownModel), errors.As(err, &field):
+		return nil, nil
+	}
+	return slots, err
 }
 
 // phoneInput is the body of create and update.
@@ -777,6 +805,10 @@ type manualHandset struct {
 	ExtensionNumber string `json:"extension_number"`
 	User            string `json:"user"`
 	DeviceID        string `json:"device_id"`
+	// SIPPort and Transport are the handset's own: its device's endpoint
+	// may be on another transport than the base's (#2611)
+	SIPPort   int    `json:"sip_port"`
+	Transport string `json:"transport"`
 }
 
 func (h *handlers) provisioningOf(w http.ResponseWriter, r *http.Request, ph prov.Phone) (provisioningView, bool) {
@@ -800,8 +832,9 @@ func (h *handlers) provisioningOf(w http.ResponseWriter, r *http.Request, ph pro
 			User: p.Lines[0].User, DeviceID: lineDevice(p.Lines[0]), Handsets: []manualHandset{}}
 		for _, l := range p.Lines {
 			if l.Handset > 1 {
+				own := p.ForLine(l).Server
 				v.Manual.Handsets = append(v.Manual.Handsets, manualHandset{Slot: l.Handset, ExtensionNumber: l.Extension,
-					User: l.User, DeviceID: lineDevice(l)})
+					User: l.User, DeviceID: lineDevice(l), SIPPort: own.Port, Transport: own.Transport})
 			}
 		}
 	}

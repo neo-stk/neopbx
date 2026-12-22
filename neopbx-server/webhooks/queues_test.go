@@ -42,12 +42,19 @@ func TestAChatChangeOfAQueueSendsTheLiveEventButNoWebhook(t *testing.T) {
 		go func() { defer close(bridged); r.s.Bridge(runCtx, bus, BridgeOptions{AuditEvery: time.Hour}) }()
 		go func() { defer close(pushed); supervisor.PushQueues(runCtx, db, bus) }()
 		t.Cleanup(func() { cancel(); <-bridged; <-pushed })
-		time.Sleep(50 * time.Millisecond)
+		// Both listen before the first change: the pages, the bridge's
+		// three subscriptions and the queues'
+		const patience = time.Minute
+		for deadline := time.Now().Add(patience); bus.Count() < 5; time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%d of 5 subscriptions", bus.Count())
+			}
+		}
 
 		// liveEvent waits for the live message of the queue with waiting.
 		liveEvent := func(waiting int) bool {
 			t.Helper()
-			deadline := time.After(3 * time.Second)
+			deadline := time.After(patience)
 			for {
 				select {
 				case ev := <-pages.Ch:
@@ -60,43 +67,32 @@ func TestAChatChangeOfAQueueSendsTheLiveEventButNoWebhook(t *testing.T) {
 				}
 			}
 		}
-		// delivered steps the deliveries for a while and answers what the
-		// webhook got.
-		delivered := func(want int) []Payload {
-			t.Helper()
-			deadline := time.Now().Add(time.Second)
-			for time.Now().Before(deadline) && len(hook.requests()) < want+1 {
-				r.step()
-				time.Sleep(20 * time.Millisecond)
-			}
-			var out []Payload
-			for _, req := range hook.requests() {
-				var p Payload
-				if err := json.Unmarshal(req.body, &p); err != nil {
-					t.Fatal(err)
-				}
-				out = append(out, p)
-			}
-			return out
-		}
-
 		// A chat change: the call numbers as before, ChatsOnly.
 		bus.Publish(queuestore.ChangedEvent(queues.LiveSummary{QueueID: queueID, Waiting: 1, ChatsOnly: true,
 			Agents: map[queues.AgentState]int{queues.AgentAvailable: 1}}))
 		if !liveEvent(1) {
 			t.Fatal("a chat change sent no live queue.changed to the pages")
 		}
-		if got := delivered(0); len(got) != 0 {
-			t.Fatalf("a chat change sent the queue.changed webhook: %+v", got)
-		}
 
-		// A call change: both.
+		// A call change: both. The bridge takes the changes in their order
+		// and queues each event before it reads the next, so once this
+		// change's webhook is here, one for the chat change would be too.
 		bus.Publish(queuestore.ChangedEvent(queues.LiveSummary{QueueID: queueID, Waiting: 2,
 			Agents: map[queues.AgentState]int{queues.AgentAvailable: 1}}))
 		if !liveEvent(2) {
 			t.Fatal("a call change sent no live queue.changed to the pages")
 		}
-		got := delivered(1)
+		for deadline := time.Now().Add(patience); len(hook.requests()) == 0 && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			r.step()
+		}
+		var got []Payload
+		for _, req := range hook.requests() {
+			var p Payload
+			if err := json.Unmarshal(req.body, &p); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, p)
+		}
 		if len(got) != 1 || got[0].Event.Type != TypeQueueChanged {
 			t.Fatalf("a call change sent %+v, want one queue.changed webhook", got)
 		}

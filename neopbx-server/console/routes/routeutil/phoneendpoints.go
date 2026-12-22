@@ -16,14 +16,17 @@ import (
 // endpoint in Asterisk does (#436). Take Before and After in the change's
 // transaction and Resync after it.
 type PhoneEndpoints struct {
+	d       *kit.Deps
 	offer   astconf.Offer
 	was, is map[string]string
+	// odd are the handsets that did something else than their base
+	odd map[oddHandset]map[string]string
 }
 
 // PhoneEndpointsOf starts a PhoneEndpoints under the transports the
 // server offers now (calling.Store.Offer).
 func PhoneEndpointsOf(d *kit.Deps) *PhoneEndpoints {
-	p := &PhoneEndpoints{offer: astconf.Offer{UDP: true, TCP: true, TLS: true}}
+	p := &PhoneEndpoints{d: d, offer: astconf.Offer{UDP: true, TCP: true, TLS: true}}
 	if d.Calling != nil {
 		p.offer = d.Calling.Offer()
 	}
@@ -32,14 +35,25 @@ func PhoneEndpointsOf(d *kit.Deps) *PhoneEndpoints {
 
 // Before reads the phones' endpoints before the change.
 func (p *PhoneEndpoints) Before(ctx context.Context, q store.Querier) (err error) {
-	p.was, err = mediaconf.PhoneEndpoints(ctx, q, p.offer)
+	if p.was, err = mediaconf.PhoneEndpoints(ctx, q, p.offer); err != nil {
+		return err
+	}
+	p.odd, err = p.oddHandsets(ctx, q)
 	return err
 }
 
-// After reads them after the change.
+// After reads them after the change. It refuses a change that leaves a
+// handset with another transport or other encryption than its base has
+// for all its handsets (a calling.Problem, #2616).
 func (p *PhoneEndpoints) After(ctx context.Context, q store.Querier) (err error) {
-	p.is, err = mediaconf.PhoneEndpoints(ctx, q, p.offer)
-	return err
+	if p.is, err = mediaconf.PhoneEndpoints(ctx, q, p.offer); err != nil {
+		return err
+	}
+	odd, err := p.oddHandsets(ctx, q)
+	if err != nil {
+		return err
+	}
+	return newOddHandset(p.odd, odd)
 }
 
 // Resync sends the phones whose endpoints changed the check-sync NOTIFY.

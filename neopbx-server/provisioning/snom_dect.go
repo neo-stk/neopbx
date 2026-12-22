@@ -1,6 +1,7 @@
 package provisioning
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -59,7 +60,7 @@ func snomDECTView(v *Vendor, base snomData, in RenderInput, warn func(string, ..
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s holds %d accounts", m.Name, m.Lines)
 	}
-	d.Servers = []snomDECTServer{snomDECTServerOf(v, m, p, 1, warn)}
+	sets := newSnomDECTSets(v, m, p, warn)
 	if p.Server.TLSMinVersion == "1.3" {
 		warn("Snom documents no setting for the lowest TLS version on the %s; the base negotiates", m.Name)
 	}
@@ -79,27 +80,16 @@ func snomDECTView(v *Vendor, base snomData, in RenderInput, warn func(string, ..
 			warn("the %s cannot answer calls by itself on handset %d", m.Name, slot)
 		}
 		a := snomDECTAccount{Line: l, Slot: slot, Server: 1}
-		if l.Media != nil {
-			own := snomDECTServerOf(v, m, p.ForLine(l), len(d.Servers)+1, warn)
-			at := slices.IndexFunc(d.Servers, func(s snomDECTServer) bool {
-				s.N = own.N
-				return s == own
-			})
-			switch {
-			case at >= 0:
-				a.Server = at + 1
-			case len(d.Servers) < snomDECTServers:
-				d.Servers = append(d.Servers, own)
-				a.Server = own.N
-			default:
-				warn("the %s takes %d sets of transport, SRTP and codecs; handset %d gets the base's", m.Name, snomDECTServers, slot)
-			}
+		var fits bool
+		if a.Server, fits = sets.of(l); !fits {
+			warn("the %s takes %d sets of transport, SRTP and codecs; handset %d gets the base's", m.Name, snomDECTServers, slot)
 		}
 		if d.SubscribedHS {
 			a.Bit = 1 << (slot - 1)
 		}
 		d.Accounts = append(d.Accounts, a)
 	}
+	d.Servers = sets.servers
 	for n := 1; n <= m.DECTHandsets; n++ {
 		if !used[n] {
 			d.Unused = append(d.Unused, n)
@@ -148,6 +138,64 @@ func snomDECTView(v *Vendor, base snomData, in RenderInput, warn func(string, ..
 		warn("the %s's handsets take no keys from the base's file", m.Name)
 	}
 	return d, nil
+}
+
+// snomDECTSets hands out the SIP servers of one base: server 1 does what
+// the base's own device does, and each other set of transport, SRTP and
+// codecs gets one of the next.
+type snomDECTSets struct {
+	v       *Vendor
+	m       *Model
+	p       *Profile
+	warn    func(string, ...any)
+	servers []snomDECTServer
+}
+
+func newSnomDECTSets(v *Vendor, m *Model, p *Profile, warn func(string, ...any)) *snomDECTSets {
+	return &snomDECTSets{v: v, m: m, p: p, warn: warn, servers: []snomDECTServer{snomDECTServerOf(v, m, p, 1, warn)}}
+}
+
+// of is the number of the line's SIP server; fits is false when the base
+// has no server left for it, and the line gets the base's.
+func (s *snomDECTSets) of(l Line) (server int, fits bool) {
+	if l.Media == nil {
+		return 1, true
+	}
+	own := snomDECTServerOf(s.v, s.m, s.p.ForLine(l), len(s.servers)+1, s.warn)
+	at := slices.IndexFunc(s.servers, func(x snomDECTServer) bool {
+		x.N = own.N
+		return x == own
+	})
+	switch {
+	case at >= 0:
+		return at + 1, true
+	case len(s.servers) < snomDECTServers:
+		s.servers = append(s.servers, own)
+		return own.N, true
+	}
+	return 1, false
+}
+
+// HandsetsOverSets lists the handsets of a DECT base that get the base's
+// transport, SRTP and codecs in place of their device's, because the base
+// takes no further set of them (the Snom bases hold ten).
+func (s *Service) HandsetsOverSets(ctx context.Context, set Settings, ph Phone) ([]int, error) {
+	m := s.Catalog.Model(ph.Model)
+	if m == nil || !snomDECT(m) || len(ph.Handsets) < snomDECTServers {
+		return nil, nil
+	}
+	p, err := s.Profile(ctx, set, ph)
+	if err != nil {
+		return nil, err
+	}
+	sets := newSnomDECTSets(s.Catalog.Vendor(m.VendorID), m, &p, func(string, ...any) {})
+	var out []int
+	for _, l := range p.Lines {
+		if _, fits := sets.of(l); !fits {
+			out = append(out, l.Handset)
+		}
+	}
+	return out, nil
 }
 
 // snomDECTServerOf is SIP server n of the base with the profile's

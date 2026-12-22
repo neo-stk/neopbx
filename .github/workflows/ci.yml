@@ -373,13 +373,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The packages' tests with the race detector take 40 to 50 minutes of
-    # a runner's four cores together. They run in five parts on their own
-    # runners: the server's main package and devseed, the longest two, in
-    # one each; every other package in turn in the other three
+    # a runner's four cores together. They run in six parts on their own
+    # runners: devseed in one; the server's main package in two, its backup
+    # and restore tests and the others (#2619); every other package in turn
+    # in the other three
     strategy:
       fail-fast: false
       matrix:
-        part: [main, devseed, rest-1, rest-2, rest-3]
+        part: [main, main-restore, devseed, rest-1, rest-2, rest-3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -397,8 +398,10 @@ jobs:
         run: |
           main=github.com/neodeskapp/neopbx/neopbx-server
           devseed=github.com/neodeskapp/neopbx/neopbx-server/cmd/devseed
+          tests=()
           case "$PART" in
-            main) pkgs=$main ;;
+            main) pkgs=$main tests=(-skip Restore) ;;
+            main-restore) pkgs=$main tests=(-run Restore) ;;
             devseed) pkgs=$devseed ;;
             *)
               n=${PART#rest-}
@@ -411,8 +414,7 @@ jobs:
             exit 1
           fi
           # shellcheck disable=SC2086
-          # The main package takes about nine minutes, close to Go's limit of ten
-          go test -race -count=1 -timeout 15m $pkgs
+          go test -race -count=1 "${tests[@]}" $pkgs
 
   go-foundation:
     needs: changes

@@ -264,7 +264,7 @@ func TestCopyKeepsTimesAndThePlaceholder(t *testing.T) {
 	writeFile(t, filepath.Join(to, "stale.txt"), "stale")
 	writeFile(t, filepath.Join(to, Placeholder), "kept")
 
-	files, size, err := Copy(from, to)
+	files, size, err := Copy(from, to, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestCopyKeepsTimesAndThePlaceholder(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(from, "fonts")); err != nil {
 		t.Fatal(err)
 	}
-	if files, _, err := Copy(from, to); err != nil || files != len(source) {
+	if files, _, err := Copy(from, to, time.Time{}); err != nil || files != len(source) {
 		t.Fatalf("second copy: %d %v", files, err)
 	}
 	if _, err := os.Stat(filepath.Join(to, "fonts")); !errors.Is(err, fs.ErrNotExist) {
@@ -346,25 +346,25 @@ func TestCopyRefuses(t *testing.T) {
 	at := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	for _, name := range []string{StampFile, Placeholder} {
 		from := makeTree(t, map[string]time.Time{"index.html": at, name: at})
-		if _, _, err := Copy(from, filepath.Join(t.TempDir(), "dist")); err == nil {
+		if _, _, err := Copy(from, filepath.Join(t.TempDir(), "dist"), time.Time{}); err == nil {
 			t.Errorf("a build with %s at its top was copied", name)
 		}
 	}
 	from := makeTree(t, map[string]time.Time{"index.html": at})
-	if _, _, err := Copy(from, from); err == nil {
+	if _, _, err := Copy(from, from, time.Time{}); err == nil {
 		t.Error("a folder was copied into itself")
 	}
-	if _, _, err := Copy(filepath.Join(from, "index.html"), filepath.Join(t.TempDir(), "dist")); err == nil || !strings.Contains(err.Error(), "is not a folder") {
+	if _, _, err := Copy(filepath.Join(from, "index.html"), filepath.Join(t.TempDir(), "dist"), time.Time{}); err == nil || !strings.Contains(err.Error(), "is not a folder") {
 		t.Error("a file was copied as a folder")
 	}
-	if _, _, err := Copy(filepath.Join(from, "missing"), filepath.Join(t.TempDir(), "dist")); err == nil {
+	if _, _, err := Copy(filepath.Join(from, "missing"), filepath.Join(t.TempDir(), "dist"), time.Time{}); err == nil {
 		t.Error("a missing folder was copied")
 	}
 	if runtime.GOOS != "windows" {
 		if err := os.Symlink(filepath.Join(from, "index.html"), filepath.Join(from, "link.html")); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := Copy(from, filepath.Join(t.TempDir(), "dist")); err == nil {
+		if _, _, err := Copy(from, filepath.Join(t.TempDir(), "dist"), time.Time{}); err == nil {
 			t.Error("a symbolic link was copied")
 		}
 	}
@@ -383,7 +383,7 @@ func TestStampRecordsTheTimesInPlace(t *testing.T) {
 	writeFile(t, filepath.Join(dir, Placeholder), "")
 	writeFile(t, filepath.Join(dir, StampFile), `{"stale.txt":1}`)
 
-	files, size, err := Stamp(dir)
+	files, size, err := Stamp(dir, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,17 +431,17 @@ func TestStampRecordsTheTimesInPlace(t *testing.T) {
 		t.Error(err)
 	}
 
-	if _, _, err := Stamp(filepath.Join(dir, "lang", "en.json")); err == nil || !strings.Contains(err.Error(), "is not a folder") {
+	if _, _, err := Stamp(filepath.Join(dir, "lang", "en.json"), time.Time{}); err == nil || !strings.Contains(err.Error(), "is not a folder") {
 		t.Errorf("a file was stamped as a folder: %v", err)
 	}
-	if _, _, err := Stamp(filepath.Join(dir, "missing")); err == nil {
+	if _, _, err := Stamp(filepath.Join(dir, "missing"), time.Time{}); err == nil {
 		t.Error("a missing folder was stamped")
 	}
 	if runtime.GOOS != "windows" {
 		if err := os.Symlink(filepath.Join(dir, "lang", "en.json"), filepath.Join(dir, "lang", "link.json")); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := Stamp(dir); err == nil {
+		if _, _, err := Stamp(dir, time.Time{}); err == nil {
 			t.Error("a symbolic link was stamped")
 		}
 	}
