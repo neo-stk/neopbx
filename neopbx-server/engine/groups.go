@@ -35,7 +35,8 @@ func (c *Call) DeviceInCall(deviceID string) bool {
 
 // ExtensionInEmergencyCall reports whether one of the extension's devices
 // takes part in an emergency call that goes on. Paging and intercom never
-// reach such an extension, whatever their settings say.
+// reach such an extension, whatever their settings say, nor does any
+// other call (package forwarding).
 func (c *Call) ExtensionInEmergencyCall(extensionID string) bool {
 	if extensionID == "" {
 		return false
@@ -102,6 +103,11 @@ func (c *Call) MarkAnswered(leg *Leg, segment string) {
 	c.dirty = true
 	c.publish(LiveCallAnswered)
 }
+
+// PublishChanged tells the sink the call's state now (LiveCallChanged), for
+// an application that rings devices without the call ringing: a queue
+// offering its caller to an agent.
+func (c *Call) PublishChanged() { c.publish(LiveCallChanged) }
 
 // AppendSegment adds a finished stretch to the journal record, such as
 // one member of a ring group that rang and did not answer. It leaves the

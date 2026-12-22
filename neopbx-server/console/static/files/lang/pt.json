@@ -1988,6 +1988,7 @@
   "caller": {
     "add": {
       "add": "Adicionar à chamada",
+      "ringing": "Tocando em {name}…",
       "title": "Adicionar uma pessoa à chamada"
     },
     "call": {
@@ -3206,6 +3207,14 @@
     "emergency_server_value": "O do servidor",
     "emergency_trunk": "Linha de emergência",
     "emergency_trunk_hint": "A linha que as chamadas de emergência tentam primeiro.",
+    "exception_add": "Permitir um número",
+    "exception_added": "{number} está sempre permitido.",
+    "exception_note": "As chamadas chegam a estes números mesmo que estejam num intervalo recusado.",
+    "exception_remove": "Remover exceção",
+    "exception_remove_confirm": "As chamadas para {number} voltam a ser recusadas se estiver num intervalo recusado.",
+    "exception_remove_menu": "Remover exceção…",
+    "exception_removed": "{number} já não está sempre permitido.",
+    "exception_title": "Números sempre permitidos",
     "extensions": "Das extensões",
     "extensions_hint": "Números e intervalos, como 200-299,301. Vazio para todas as extensões.",
     "extensions_invalid": "Escreva números e intervalos como 200-299,301.",
@@ -3264,7 +3273,7 @@
     "range_add_title": "Recusar um intervalo",
     "range_added": "{prefix} é recusado.",
     "range_prefix": "Números que começam por",
-    "range_prefix_hint": "Em E.164, como +49900.",
+    "range_prefix_hint": "Em E.164, como +49900. Um x vale por qualquer algarismo: +1xxx976.",
     "refused_empty": "Nenhum intervalo recusado.",
     "refused_note": "Nenhuma chamada de saída chega a estes números, como os serviços de valor acrescentado. Só uma função de sistema os altera.",
     "refused_title": "Intervalos recusados",

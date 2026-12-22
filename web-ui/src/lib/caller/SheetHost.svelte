@@ -216,7 +216,12 @@
 		<output class="readout" aria-label={t('caller.dial.tones_sent')}>{ui.dtmf}</output>
 		<Keypad label={t('caller.dial.keys')} small pressed={ui.pressed} onkey={(k) => ui.tone(k)} />
 	{:else if kind === 'transfer' || kind === 'add'}
-		<PickTarget colleagues={caller.others} picked={target} onpick={(x) => (target = x)} />
+		<PickTarget
+			colleagues={caller.others}
+			picked={target}
+			callBack={!!call && !!caller.ownCallOf(call)?.may_be_callback}
+			onpick={(x) => (target = x)}
+		/>
 	{:else if kind === 'move'}
 		{#if !hasMoveTarget}
 			<p class="quiet">{t('webcaller.move.none')}</p>
@@ -299,7 +304,7 @@
 		>
 		<Btn
 			variant="primary"
-			disabled={!target}
+			disabled={!target || target.quiet}
 			onclick={() => {
 				const c = call;
 				const to = target;
@@ -312,9 +317,11 @@
 			variant="primary"
 			disabled={!target}
 			onclick={() => {
+				const c = call;
 				const to = target;
 				ui.closeSheet();
-				if (to) void ui.dial(to.number);
+				if (c && to?.quiet) void ui.addPerson(c, to.number, to.name);
+				else if (to) void ui.dial(to.number);
 			}}>{t('caller.add.add')}</Btn
 		>
 	{/if}

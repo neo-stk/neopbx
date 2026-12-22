@@ -1988,6 +1988,7 @@
   "caller": {
     "add": {
       "add": "通話に追加",
+      "ringing": "{name} で着信中…",
       "title": "通話に人を追加"
     },
     "call": {
@@ -3206,6 +3207,14 @@
     "emergency_server_value": "サーバーの設定",
     "emergency_trunk": "緊急通報用回線",
     "emergency_trunk_hint": "緊急通報が最初に試す回線。",
+    "exception_add": "番号を許可",
+    "exception_added": "{number} を常に許可します。",
+    "exception_note": "拒否する範囲に含まれていても、これらの番号には発信できます。",
+    "exception_remove": "例外を削除",
+    "exception_remove_confirm": "{number} が拒否する範囲に含まれる場合、この番号への発信は再び拒否されます。",
+    "exception_remove_menu": "例外を削除…",
+    "exception_removed": "{number} は常に許可する番号ではなくなりました。",
+    "exception_title": "常に許可する番号",
     "extensions": "対象の内線",
     "extensions_hint": "番号と範囲 (例: 200-299,301)。空欄ですべての内線。",
     "extensions_invalid": "番号と範囲は 200-299,301 のように書いてください。",
@@ -3264,7 +3273,7 @@
     "range_add_title": "範囲を拒否",
     "range_added": "{prefix} を拒否します。",
     "range_prefix": "先頭の番号",
-    "range_prefix_hint": "E.164 形式 (例: +49900)。",
+    "range_prefix_hint": "E.164 形式 (例: +49900)。 x は任意の 1 桁を表します: +1xxx976。",
     "refused_empty": "拒否中の範囲はありません。",
     "refused_note": "有料サービスなど、これらの番号にはどの発信も届きません。変更できるのはシステムロールだけです。",
     "refused_title": "拒否する範囲",

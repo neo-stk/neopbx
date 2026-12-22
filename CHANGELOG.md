@@ -36,6 +36,8 @@
   help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
   country missing from the list has no emergency numbers here (#1858).
 - A server that changes its country now also refuses that country's premium numbers, once (#1858).
+- A number can be always allowed inside a refused range (the Dutch police's 0900-8844 is from the start), and
+  a US server refuses 976 numbers in every area code but the toll-free ones (#2695).
 - Recordings uploaded into the prompt set Standard now play in every call: queues, voicemail, call flows,
   refusals and meetings, not only in an IVR menu that names the set (#2679). With several companies on
   one server the set stays with the menus that name it.
@@ -221,6 +223,20 @@
   another is refused.
 
 ### Fixed
+- While somebody is on an emergency call, every call to them takes their busy rule instead of ringing, also
+  a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
+  else still rings (#2697).
+- In the web caller and the phone app, Transfer and Add person let you pick a colleague in do not disturb while
+  the emergency service may be calling back; the phone system then rings them (#2690).
+- An agent a queue offers a call to, and a person added to a call, get a push in browsers without an open web
+  caller, by the same rules as for a direct call (#2677).
+- With callers matched by the last digits, a lookup provider that knows the whole number names the caller
+  before a phonebook entry that only ends in the same digits (#2676).
+- An outbound rule that takes an outside-line 9 or 0 off now works for ordinary calls in every country: the
+  prefix and a whole national or international number is that number. Until now such calls were refused as
+  an unknown number in many countries, such as 9 in the United States and 0 in Spain and Poland. Emergency
+  calls and refused numbers are read as before. Digits that are also a help line stay hidden: a call to a
+  number such as 03 211 60 00 in Antwerp, dialled behind an outside-line 0, is logged as "Help line" (#2691).
 - A forwarding rule newly names only people and mailboxes the account sees, as it does for queues, groups
   and menus. Rules that are set stay (#2707).
 - A call that waits where a forwarding exception sent it still rings back to the person after a server

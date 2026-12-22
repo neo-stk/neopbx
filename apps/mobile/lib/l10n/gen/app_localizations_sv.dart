@@ -70,13 +70,38 @@ class AppLocalizationsSv extends AppLocalizations {
   String get callActionNotSent => 'Det gick inte igenom. Servern kan inte nås.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name är upptagen';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name avböjde';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name svarade inte';
+  }
+
+  @override
   String get callAddNow => 'Lägg till i samtalet';
 
   @override
   String get callAddPerson => 'Lägg till person';
 
   @override
+  String callAddRinging(String name) {
+    return 'Ringer hos $name…';
+  }
+
+  @override
   String get callAddTitle => 'Lägg till en person i samtalet';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name gick inte att nå';
+  }
 
   @override
   String callAnd(String first, String second) {

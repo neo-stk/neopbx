@@ -1988,6 +1988,7 @@
   "caller": {
     "add": {
       "add": "Add to call",
+      "ringing": "Ringing {name}…",
       "title": "Add a person to the call"
     },
     "call": {
@@ -3206,6 +3207,14 @@
     "emergency_server_value": "The server's",
     "emergency_trunk": "Emergency line",
     "emergency_trunk_hint": "The line emergency calls try first.",
+    "exception_add": "Allow a number",
+    "exception_added": "{number} is always allowed.",
+    "exception_note": "Calls reach these numbers although a refused range holds them.",
+    "exception_remove": "Remove exception",
+    "exception_remove_confirm": "Calls to {number} are refused again if a refused range holds it.",
+    "exception_remove_menu": "Remove exception…",
+    "exception_removed": "{number} is no longer always allowed.",
+    "exception_title": "Always allowed numbers",
     "extensions": "From extensions",
     "extensions_hint": "Numbers and ranges, like 200-299,301. Empty for every extension.",
     "extensions_invalid": "Write numbers and ranges like 200-299,301.",
@@ -3264,7 +3273,7 @@
     "range_add_title": "Refuse a range",
     "range_added": "{prefix} is refused.",
     "range_prefix": "Numbers starting with",
-    "range_prefix_hint": "In E.164, like +49900.",
+    "range_prefix_hint": "In E.164, like +49900. An x stands for any digit: +1xxx976.",
     "refused_empty": "No ranges are refused.",
     "refused_note": "No outbound call reaches these numbers, such as premium rate services. Only a system role changes them.",
     "refused_title": "Refused ranges",

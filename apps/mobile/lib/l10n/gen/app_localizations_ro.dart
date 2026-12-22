@@ -71,13 +71,38 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callActionNotSent => 'Nu a reușit. Serverul nu poate fi contactat.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name este ocupat';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name a refuzat';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name nu a răspuns';
+  }
+
+  @override
   String get callAddNow => 'Adaugă la apel';
 
   @override
   String get callAddPerson => 'Adaugă o persoană';
 
   @override
+  String callAddRinging(String name) {
+    return 'Sună la $name…';
+  }
+
+  @override
   String get callAddTitle => 'Adaugă o persoană la apel';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name nu a putut fi contactat';
+  }
 
   @override
   String callAnd(String first, String second) {

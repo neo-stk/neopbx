@@ -221,7 +221,9 @@ export function deleteBlockedNumber(id: string): Promise<unknown> {
 
 export const RefusedRange = v.object({
 	id: v.string(),
+	/** The start of the refused numbers, or the whole number that is allowed */
 	prefix: v.string(),
+	allowed: v.boolean(),
 	note: v.string(),
 	created_at: v.string()
 });
@@ -235,7 +237,11 @@ export function listRefusedRanges(signal?: AbortSignal): Promise<RefusedRange[]>
 	);
 }
 
-export function createRefusedRange(body: { prefix: string; note?: string }): Promise<RefusedRange> {
+export function createRefusedRange(body: {
+	prefix: string;
+	allowed?: boolean;
+	note?: string;
+}): Promise<RefusedRange> {
 	return api(wrapped(RefusedRange), '/api/refused-ranges', { method: 'POST', body });
 }
 

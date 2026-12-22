@@ -70,13 +70,38 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callActionNotSent => 'Se ei mennyt läpi. Palvelimeen ei saada yhteyttä.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name on varattu';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name hylkäsi';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name ei vastannut';
+  }
+
+  @override
   String get callAddNow => 'Lisää puheluun';
 
   @override
   String get callAddPerson => 'Lisää henkilö';
 
   @override
+  String callAddRinging(String name) {
+    return 'Hälyttää: $name…';
+  }
+
+  @override
   String get callAddTitle => 'Lisää henkilö puheluun';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name ei ole tavoitettavissa';
+  }
 
   @override
   String callAnd(String first, String second) {

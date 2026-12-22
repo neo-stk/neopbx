@@ -71,13 +71,38 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callActionNotSent => 'Ez nem sikerült. A szerver nem érhető el.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name foglalt';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name elutasította';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name nem vette fel';
+  }
+
+  @override
   String get callAddNow => 'Hozzáadás a híváshoz';
 
   @override
   String get callAddPerson => 'Személy hozzáadása';
 
   @override
+  String callAddRinging(String name) {
+    return 'Csörög itt: $name…';
+  }
+
+  @override
   String get callAddTitle => 'Személy hozzáadása a híváshoz';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name nem érhető el';
+  }
 
   @override
   String callAnd(String first, String second) {

@@ -25468,7 +25468,7 @@
         "operationId": "listRefusedRanges",
         "tags": ["call_rules"],
         "summary": "List refused ranges",
-        "description": "No outbound call reaches these E.164 prefixes; emergency calls are never refused.",
+        "description": "No outbound call reaches these ranges, except the whole numbers with allowed; emergency calls are never refused.",
         "x-permission": "route.view",
         "security": [
           { "session": [] },
@@ -25516,8 +25516,8 @@
       "post": {
         "operationId": "createRefusedRange",
         "tags": ["call_rules"],
-        "summary": "Refuse a range",
-        "description": "Needs route.edit from a system role.",
+        "summary": "Refuse a range or always allow a number",
+        "description": "Refuses a range or, with allowed, lets one whole number through although a refused range holds it. Needs route.edit from a system role.",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
@@ -25532,7 +25532,14 @@
                 "required": ["prefix"],
                 "additionalProperties": false,
                 "properties": {
-                  "prefix": { "type": "string" },
+                  "prefix": {
+                    "type": "string",
+                    "description": "The start of the numbers in E.164, where an x between digits stands for any digit (+1xxx976); with allowed, one whole number in E.164."
+                  },
+                  "allowed": {
+                    "type": "boolean",
+                    "description": "Always allow this one number instead of refusing a range."
+                  },
                   "note": { "type": "string" }
                 }
               }
@@ -76257,6 +76264,10 @@
             "type": "boolean"
           },
           "help_line": { "type": "boolean", "description": "Set for a call to a help line of the server's country (decision P86): the dialled number is stored and shown nowhere, people see \"Help line\"." },
+          "may_be_callback": {
+            "type": "boolean",
+            "description": "The emergency service may be on the call, calling back after an emergency call: transferred to a colleague or with one added, it rings them in do not disturb too."
+          },
           "shown_number": {
             "type": "string",
             "description": "The number an outside call you placed shows, as the line it went out on sends it (anonymous for a hidden call), once a line took it; empty otherwise."
@@ -78704,11 +78715,18 @@
       },
       "RefusedRange": {
         "type": "object",
-        "required": ["id", "prefix", "note", "created_at"],
+        "required": ["id", "prefix", "allowed", "note", "created_at"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
-          "prefix": { "type": "string", "description": "An E.164 prefix." },
+          "prefix": {
+            "type": "string",
+            "description": "The start of the numbers in E.164, an x for any digit; with allowed, the whole number."
+          },
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether this one number is always allowed, as against a refused range."
+          },
           "note": { "type": "string" },
           "created_at": {
             "type": "string",

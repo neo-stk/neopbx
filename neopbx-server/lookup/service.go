@@ -394,6 +394,9 @@ type BookMatch struct {
 	Company string
 	// Kind is the number's kind in the entry: work, mobile, ...
 	Kind string
+	// LastDigits: only the last digits of the number are the entry's, so a
+	// provider that has the whole number comes first.
+	LastDigits bool
 }
 
 // Query asks who has a number.
@@ -434,24 +437,33 @@ func (r Result) Name() string {
 }
 
 // Resolve is the one place a number gets its name: the phonebooks first,
-// then the providers in their order. The call engine, the web caller's
+// then the providers in their order, then a phonebook entry that has only
+// the number's last digits. The call engine, the web caller's
 // lookup and so the call log and the phones' display all go through it.
 func (s *Service) Resolve(ctx context.Context, q Query) (Result, error) {
+	var digits Result
 	if q.Book != nil {
 		m, found, err := q.Book(ctx, q.E164)
 		if err != nil {
 			return Result{}, err
 		}
 		if found {
-			return Result{Source: m.Source, Book: &m}, nil
+			digits = Result{Source: m.Source, Book: &m}
+			if !m.LastDigits {
+				return digits, nil
+			}
 		}
 	}
 	if q.NoProviders || s == nil {
-		return Result{}, nil
+		return digits, nil
 	}
 	c, err := s.Providers(ctx, q.Departments, q.E164)
+	if err != nil && digits.Book != nil {
+		s.log.Warn("lookup: the providers of a number", "err", err)
+		err = nil
+	}
 	if err != nil || c == nil {
-		return Result{}, err
+		return digits, err
 	}
 	return Result{Source: "provider", Contact: c}, nil
 }

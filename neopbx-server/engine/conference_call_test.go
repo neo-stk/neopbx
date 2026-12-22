@@ -221,6 +221,38 @@ func TestARoomCallsOnlyWhatThePersonMayCall(t *testing.T) {
 	w.assertClean()
 }
 
+// Refused ranges and the numbers always allowed in them hold for a number
+// called into a room or a meeting as for one a person dials (#2695).
+func TestCallingInKeepsToRefusedRangesAndTheirExceptions(t *testing.T) {
+	w := newCallInWorld(t, openRoom())
+	w.r.Refused, w.r.AlwaysAllowed = []string{"+4930231259"}, []string{outsideNumber}
+	w.carrierA.SetNumber(outsideNumber, fake.Behaviour{AnswerAfter: time.Hour})
+	for number, want := range map[string]DecisionKind{outsideNumber: DecideOutbound, "030 23125990": DecideOutbound,
+		"030 23125991": DecideRefused, outsideNumber + "1": DecideRefused} {
+		if d, err := w.eng.RouteCallIn(context.Background(), "alice", number); err != nil || d.Kind != want {
+			t.Errorf("a meeting calls %s: %s, %v, want %s", number, d.Kind, err, want)
+		}
+	}
+	if _, err := w.callIn("030 23125991"); !errors.Is(err, ErrConferenceNoRoute) {
+		t.Errorf("a room calls into the range: %v", err)
+	}
+	if n := len(w.carrierA.Dials()) + len(w.carrierB.Dials()); n != 0 {
+		t.Fatalf("%d numbers of the range were dialled", n)
+	}
+	id, err := w.callIn("030 23125990")
+	if err != nil {
+		t.Fatalf("a room calls the allowed number: %v", err)
+	}
+	if dials := w.carrierA.Dials(); len(dials) != 1 || dials[0].Number != outsideNumber {
+		t.Errorf("the carrier got %+v", dials)
+	}
+	if err := w.eng.HangUp(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	w.assertClean()
+}
+
 // The people who ring count toward the room's size.
 func TestARoomCallsNobodyPastItsSize(t *testing.T) {
 	room := openRoom()

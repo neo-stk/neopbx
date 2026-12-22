@@ -20,11 +20,13 @@ import {
 	type PresenceEntry
 } from '#lib/api/presence.ts';
 import { getWebCallerProfile, type WebCallerProfile } from '#lib/api/webcaller.ts';
-import { liveCalls, mergeCalls } from '#lib/api/calls.ts';
+import { liveCalls, mergeCalls, type LiveCall } from '#lib/api/calls.ts';
+import { addToCall } from '#lib/api/supervisor.ts';
 import { getForwarding } from '#lib/api/forwarding.ts';
 import { parkCall, type ParkedCall } from '#lib/api/parking.ts';
 import { listSMSNumbers } from '#lib/api/chat.ts';
 import {
+	answerMyCall,
 	callFromDevice,
 	getMyCallerIDs,
 	listMyCalls,
@@ -64,6 +66,9 @@ export const CALLER_PREF = {
 	noise: 'neopbx_noise_suppression'
 } as const;
 
+/** Why nobody joined a call somebody was added to */
+export type AddFailure = NonNullable<LiveCall['adding']>['reason'];
+
 export interface IncomingHooks {
 	/** A call started ringing here: announce it, notify when hidden */
 	onIncoming?(call: CallSnapshot): void;
@@ -96,9 +101,17 @@ class Caller {
 	 * call id: the engine's call and the others in it, read again on the
 	 * console's call events while one is up
 	 */
-	conferences = $state.raw<Record<string, { engineId: string; parties: { number: string; name: string }[] }>>(
-		{}
-	);
+	conferences = $state.raw<
+		Record<
+			string,
+			{
+				engineId: string;
+				parties: { number: string; name: string }[];
+				/** Told once when the person who rang to join did not */
+				onfail?: ((reason: AddFailure) => void) | undefined;
+			}
+		>
+	>({});
 	/** The person's devices, for "Move this call" */
 	myDevices = $state.raw<OwnDevice[]>([]);
 	/** The numbers the person's outside calls may show (#402); null until read */
@@ -309,7 +322,10 @@ class Caller {
 			const conf = this.conferences[id];
 			const call = live.find((c) => c.id === conf?.engineId);
 			const parties = call ? conferenceParties(call, device) : [];
-			if (conf && sip.has(id) && parties.length) next[id] = { engineId: conf.engineId, parties };
+			if (!conf || !sip.has(id)) continue;
+			if (parties.length) next[id] = { engineId: conf.engineId, parties };
+			else if (conf.onfail && call?.adding?.state === 'ringing') next[id] = conf;
+			else if (conf.onfail && call?.adding) conf.onfail(call.adding.reason);
 		}
 		this.conferences = next;
 	}
@@ -506,6 +522,29 @@ class Caller {
 		return null;
 	}
 
+	/**
+	 * Takes a call a push asked to take. One that rings at the person's
+	 * extension is picked up. A queue's offer and a call the person is added
+	 * to do not ring as a call of their own: the server rings this browser
+	 * for exactly that call and it answers by itself.
+	 */
+	async takePushed(call: LiveCall): Promise<void> {
+		const ext = this.profile?.extension;
+		const device = this.deviceId;
+		if (!this.phone || !ext || !device) throw new Error('webcaller: not started');
+		if (call.state === 'ringing') {
+			await this.pickup(ext.number);
+			return;
+		}
+		this.phone.phone.expectTake(call.id);
+		try {
+			await answerMyCall(call.id, device);
+		} catch (err) {
+			this.phone.phone.cancelTake(call.id);
+			throw err;
+		}
+	}
+
 	/** Picks up the call ringing at an extension (directed pickup). */
 	pickup(number: string): Promise<string> {
 		const code = this.profile?.features.pickup_code ?? '*20*';
@@ -527,6 +566,19 @@ class Caller {
 		await mergeCalls(a, b);
 		this.phone?.phone.resume(first.id);
 		this.conferences = { ...this.conferences, [first.id]: { engineId: a, parties: [] } };
+		await this.readConferences();
+	}
+
+	/**
+	 * Rings somebody to join one of the softphone's calls (POST
+	 * /api/calls/{id}/add); onfail hears why they did not.
+	 */
+	async addPerson(call: CallSnapshot, number: string, onfail: (reason: AddFailure) => void): Promise<void> {
+		const id = this.ownCallOf(call)?.id;
+		const ext = this.profile?.extension?.id;
+		if (!id || !ext) throw new ApiError('', 404, { code: 'call_not_found' });
+		await addToCall(id, ext, number);
+		this.conferences = { ...this.conferences, [call.id]: { engineId: id, parties: [], onfail } };
 		await this.readConferences();
 	}
 

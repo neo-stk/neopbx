@@ -1988,6 +1988,7 @@
   "caller": {
     "add": {
       "add": "Aan gesprek toevoegen",
+      "ringing": "Gaat over bij {name}…",
       "title": "Een persoon aan het gesprek toevoegen"
     },
     "call": {
@@ -3206,6 +3207,14 @@
     "emergency_server_value": "Die van de server",
     "emergency_trunk": "Noodlijn",
     "emergency_trunk_hint": "De lijn die noodoproepen het eerst proberen.",
+    "exception_add": "Nummer toestaan",
+    "exception_added": "{number} is altijd toegestaan.",
+    "exception_note": "Gesprekken bereiken deze nummers, ook al liggen ze in een geweigerde reeks.",
+    "exception_remove": "Uitzondering verwijderen",
+    "exception_remove_confirm": "Gesprekken naar {number} worden weer geweigerd als het nummer in een geweigerde reeks ligt.",
+    "exception_remove_menu": "Uitzondering verwijderen…",
+    "exception_removed": "{number} is niet langer altijd toegestaan.",
+    "exception_title": "Altijd toegestane nummers",
     "extensions": "Vanaf toestellen",
     "extensions_hint": "Nummers en reeksen, zoals 200-299,301. Leeg voor alle toestellen.",
     "extensions_invalid": "Schrijf nummers en reeksen zoals 200-299,301.",
@@ -3264,7 +3273,7 @@
     "range_add_title": "Reeks weigeren",
     "range_added": "{prefix} wordt geweigerd.",
     "range_prefix": "Nummers die beginnen met",
-    "range_prefix_hint": "In E.164, zoals +49900.",
+    "range_prefix_hint": "In E.164, zoals +49900. Een x staat voor een willekeurig cijfer: +1xxx976.",
     "refused_empty": "Geen reeksen geweigerd.",
     "refused_note": "Geen uitgaand gesprek bereikt deze nummers, zoals betaalnummers. Alleen een systeemrol wijzigt ze.",
     "refused_title": "Geweigerde reeksen",

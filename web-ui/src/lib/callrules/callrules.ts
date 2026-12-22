@@ -200,7 +200,7 @@ export function patternOk(p: string, allowAll = true): boolean {
 
 /** An E.164 prefix of a refused range: + and 1 to 15 digits */
 export function prefixOk(p: string): boolean {
-	return /^\+[1-9][0-9]{0,14}$/.test(p.trim());
+	return /^\+[1-9]([0-9x]{0,13}[0-9])?$/i.test(p.trim());
 }
 
 /** Extension numbers and ranges an outbound rule names: 200-299,301 */

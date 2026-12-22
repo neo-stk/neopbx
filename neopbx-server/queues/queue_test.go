@@ -1,6 +1,7 @@
 package queues
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -117,5 +118,30 @@ func TestACallOutsideTheQueuePublishesTheAgentBusyAndFreeAgain(t *testing.T) {
 	if got != AgentAvailable || !at.Equal(h.clk.Now()) {
 		t.Fatalf("after the call the agent is published %q at %s, want available now (%s)", got, at, h.clk.Now())
 	}
+	h.assertClean()
+}
+
+// Each offer to an agent goes out as a live event that names the agent and
+// the queue, the first one too: the push to a closed browser follows it
+// (#2677).
+func TestAnOfferIsALiveEventThatNamesTheAgent(t *testing.T) {
+	sink := &engine.MemorySink{}
+	h := newHarness(t, func(c *engine.Config) { c.Sink = sink })
+	h.agents(2, fake.Behaviour{})
+	k := h.callers(1)
+	h.load(h.queue("q1", "801", Hunt, 2))
+	k[0].Dial("801")
+	h.advance(20 * time.Second)
+	var offered []string
+	for _, ev := range sink.Events() {
+		if c := ev.Call; ev.Type == engine.LiveCallChanged && c.State != engine.CallTalking && slices.Equal(c.Queues, []string{"q1"}) {
+			offered = append(offered, c.RingingForIDs...)
+		}
+	}
+	if got := slices.Compact(offered); !slices.Equal(got, []string{"a1", "a2"}) {
+		t.Errorf("offers in the live events: %v, want a1 then a2", got)
+	}
+	k[0].HangUp()
+	h.settle()
 	h.assertClean()
 }

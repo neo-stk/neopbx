@@ -71,13 +71,38 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callActionNotSent => 'No se ha podido hacer. No se puede contactar con el servidor.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name está ocupado';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name ha rechazado';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name no ha contestado';
+  }
+
+  @override
   String get callAddNow => 'Añadir a la llamada';
 
   @override
   String get callAddPerson => 'Añadir persona';
 
   @override
+  String callAddRinging(String name) {
+    return 'Sonando en $name…';
+  }
+
+  @override
   String get callAddTitle => 'Añadir una persona a la llamada';
+
+  @override
+  String callAddUnavailable(String name) {
+    return 'No se ha podido localizar a $name';
+  }
 
   @override
   String callAnd(String first, String second) {

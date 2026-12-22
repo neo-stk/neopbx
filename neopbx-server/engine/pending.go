@@ -120,13 +120,11 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 		return AnswerPendingState{}, ErrCallNotRinging
 	}
 
-	// Device authorization: either this specific device holds an active wake
-	// offer for this call, or this call currently has a ringing callee leg on
-	// the person's extension.
-	authorized := false
-	if wd, ok := c.wakeDevices[dev.ID]; ok && wd.ExtensionID == req.ExtensionID {
-		authorized = true
-	}
+	// Device authorization: the call rings for the person now. One of their
+	// devices holds an active wake offer for it, or has a ringing callee leg:
+	// a browser its push opened answers for the app that sleeps (#2677). A
+	// device that declined the call has no say in it any more.
+	authorized := c.wakesFor(req.ExtensionID)
 	alreadyRinging := false
 	for _, l := range c.legs {
 		if ringingLeg(l) && l.Device.ExtensionID == req.ExtensionID {
@@ -136,7 +134,7 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 			}
 		}
 	}
-	if !authorized {
+	if !authorized || c.declinedWake[dev.ID] {
 		return AnswerPendingState{}, ErrNotParty
 	}
 	if alreadyRinging {

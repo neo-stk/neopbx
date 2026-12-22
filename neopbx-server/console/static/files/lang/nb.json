@@ -1988,6 +1988,7 @@
   "caller": {
     "add": {
       "add": "Legg til i samtalen",
+      "ringing": "Ringer hos {name}…",
       "title": "Legg til en person i samtalen"
     },
     "call": {
@@ -3206,6 +3207,14 @@
     "emergency_server_value": "Serverens",
     "emergency_trunk": "Nødlinje",
     "emergency_trunk_hint": "Linjen nødanrop prøver først.",
+    "exception_add": "Tillat et nummer",
+    "exception_added": "{number} er alltid tillatt.",
+    "exception_note": "Anrop når disse numrene selv om de ligger i et avvist område.",
+    "exception_remove": "Fjern unntak",
+    "exception_remove_confirm": "Anrop til {number} avvises igjen hvis nummeret ligger i et avvist område.",
+    "exception_remove_menu": "Fjern unntak…",
+    "exception_removed": "{number} er ikke lenger alltid tillatt.",
+    "exception_title": "Alltid tillatte numre",
     "extensions": "Fra internnumre",
     "extensions_hint": "Numre og områder, for eksempel 200-299,301. Tomt for alle internnumre.",
     "extensions_invalid": "Skriv numre og områder som 200-299,301.",
@@ -3264,7 +3273,7 @@
     "range_add_title": "Avvis et område",
     "range_added": "{prefix} avvises.",
     "range_prefix": "Numre som starter med",
-    "range_prefix_hint": "I E.164, for eksempel +49900.",
+    "range_prefix_hint": "I E.164, for eksempel +49900. En x står for et hvilket som helst siffer: +1xxx976.",
     "refused_empty": "Ingen områder avvises.",
     "refused_note": "Ingen utgående anrop når disse numrene, for eksempel betalingstjenester. Bare en systemrolle endrer dem.",
     "refused_title": "Avviste områder",

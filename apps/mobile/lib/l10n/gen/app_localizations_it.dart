@@ -70,13 +70,38 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callActionNotSent => 'Non è andato a buon fine. Il server non è raggiungibile.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name è occupato';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name ha rifiutato';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name non ha risposto';
+  }
+
+  @override
   String get callAddNow => 'Aggiungi alla chiamata';
 
   @override
   String get callAddPerson => 'Aggiungi persona';
 
   @override
+  String callAddRinging(String name) {
+    return 'Squilla su $name…';
+  }
+
+  @override
   String get callAddTitle => 'Aggiungi una persona alla chiamata';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name non è raggiungibile';
+  }
 
   @override
   String callAnd(String first, String second) {

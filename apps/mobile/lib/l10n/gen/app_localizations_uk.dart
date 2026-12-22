@@ -69,13 +69,38 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callActionNotSent => 'Не вдалося. Сервер недоступний.';
 
   @override
+  String callAddBusy(String name) {
+    return '$name: зайнято';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name: відхилено';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name не відповідає';
+  }
+
+  @override
   String get callAddNow => 'Додати до дзвінка';
 
   @override
   String get callAddPerson => 'Додати особу';
 
   @override
+  String callAddRinging(String name) {
+    return 'Дзвонить у $name…';
+  }
+
+  @override
   String get callAddTitle => 'Додати особу до дзвінка';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '$name: немає зв\'язку';
+  }
 
   @override
   String callAnd(String first, String second) {

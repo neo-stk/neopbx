@@ -69,13 +69,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callActionNotSent => '未能完成。无法连接到服务器。';
 
   @override
+  String callAddBusy(String name) {
+    return '$name 忙线';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name 已拒绝';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name 未接听';
+  }
+
+  @override
   String get callAddNow => '添加到通话';
 
   @override
   String get callAddPerson => '添加人员';
 
   @override
+  String callAddRinging(String name) {
+    return '正在振铃 $name…';
+  }
+
+  @override
   String get callAddTitle => '向通话添加人员';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '无法联系 $name';
+  }
 
   @override
   String callAnd(String first, String second) {
@@ -4626,13 +4651,38 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get callActionNotSent => '未能完成。無法連線到伺服器。';
 
   @override
+  String callAddBusy(String name) {
+    return '$name 忙線';
+  }
+
+  @override
+  String callAddDeclined(String name) {
+    return '$name 已拒絕';
+  }
+
+  @override
+  String callAddNoAnswer(String name) {
+    return '$name 未接聽';
+  }
+
+  @override
   String get callAddNow => '新增到通話';
 
   @override
   String get callAddPerson => '新增人員';
 
   @override
+  String callAddRinging(String name) {
+    return '正在響鈴 $name…';
+  }
+
+  @override
   String get callAddTitle => '在通話中新增人員';
+
+  @override
+  String callAddUnavailable(String name) {
+    return '無法聯絡 $name';
+  }
 
   @override
   String callAnd(String first, String second) {

@@ -73,6 +73,7 @@
 	import PhoneBottomRail from '#lib/shell/PhoneBottomRail.svelte';
 	import Rail from '#lib/shell/Rail.svelte';
 	import RailIcon from '#lib/shell/RailIcon.svelte';
+	import { ringsFor } from '#lib/webcaller/callmatch.ts';
 	import { hasRail } from '#lib/shell/nav-model.ts';
 	import { phoneMoreEntries } from '#lib/shell/phone-nav.ts';
 	import {
@@ -526,8 +527,8 @@
 			.then(({ items: live }) => {
 				const c = live.find((x) => x.id === id);
 				if (!c || c.state === 'ended') return ui.say(t('webcaller.push_call.ended'));
-				if (c.state !== 'ringing' && c.state !== 'routing') return ui.say(t('webcaller.push_call.taken'));
-				return caller.pickup(ext.number).then(() => undefined);
+				if (!ringsFor(c, ext.id)) return ui.say(t('webcaller.push_call.taken'));
+				return caller.takePushed(c);
 			})
 			.catch((err) => ui.say(ui.errorText(err)));
 	});
