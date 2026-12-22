@@ -714,3 +714,35 @@ func TestTheServicesPickupRuleIsNeverStale(t *testing.T) {
 		}
 	})
 }
+
+// A reading of the store that a change overtook does not replace the one
+// made after the change, whichever of the two ends last.
+func TestAnOvertakenReadingDoesNotReplaceANewerOne(t *testing.T) {
+	db := storetest.Migrated(t)
+	o := newOffice(t, db)
+	s := New(Options{DB: db})
+	o.publish(o.sales)
+	before := s.changes
+	old, err := Load(o.ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.tx(func(tx *store.Tx) error {
+		_, err := tx.Exec(o.ctx, `UPDATE departments SET published = 0 WHERE id = ?`, o.sales)
+		return err
+	})
+	s.Invalidate()
+	if _, err := s.FreshWorld(o.ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	s.keepLocked(old, before)
+	s.mu.Unlock()
+	w, err := s.World(o.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Published) != 0 {
+		t.Errorf("the reading from before the change is back: published %v", w.Published)
+	}
+}

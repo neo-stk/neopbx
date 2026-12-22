@@ -343,12 +343,14 @@ func (s *Service) FreshWorld(ctx context.Context) (*World, error) {
 	return w, nil
 }
 
-// keepLocked keeps a reading that began when changes was before. After a
-// change since then it stays stale, and the next question reads again.
+// keepLocked keeps a reading that began when changes was before. One that
+// a change overtook never replaces a reading made after that change; without
+// one it is kept as stale, and the next question reads again.
 func (s *Service) keepLocked(w *World, before int) {
-	s.world = w
 	if s.changes == before {
-		s.worldAt, s.stale = s.o.Now(), false
+		s.world, s.worldAt, s.stale = w, s.o.Now(), false
+	} else if s.world == nil || s.stale {
+		s.world = w
 	}
 }
 
