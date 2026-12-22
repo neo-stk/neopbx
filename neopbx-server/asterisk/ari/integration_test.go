@@ -18,6 +18,7 @@ package ari
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -127,8 +128,8 @@ func TestRealReplacedClientTellsAGoneClientFromALiveOne(t *testing.T) {
 			t.Fatal(err)
 		}
 		fmt.Fprintf(conn, "GET /ari/events?app=%[1]s,%[1]s-holder HTTP/1.1\r\nHost: asterisk\r\nAuthorization: %[2]s\r\n"+
-			"Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
-			c.cfg.App, basicAuth(c.cfg.Username, c.cfg.Password))
+			"Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %[3]s\r\n\r\n",
+			c.cfg.App, basicAuth(c.cfg.Username, c.cfg.Password), base64.StdEncoding.EncodeToString(make([]byte, 16)))
 		conn.Close()
 		waitFor(t, c, "ApplicationReplaced", kind("ApplicationReplaced"))
 		waitFor(t, c, "ConnectionRestored", kind("ConnectionRestored")) // within 10 s, not MaxBackoff
