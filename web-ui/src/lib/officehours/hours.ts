@@ -7,6 +7,7 @@
 
 import { DAYS, type Day, type HoursState, type ScheduleRange } from '#lib/api/schedules.ts';
 import { dayKey, dayStart, shiftDay, wallClockText } from '#lib/i18n/format.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
 
 const CLOCK = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const END = /^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/;
@@ -199,11 +200,11 @@ export function weekSummary(
 	t: (key: string, values?: Record<string, string>) => string
 ): string {
 	const text = DAYS.map((d) =>
-		dayRanges(hours, d)
-			.map((r) =>
+		joinParts(
+			dayRanges(hours, d).map((r) =>
 				t('officehours.summary_range', { start: r.start, end: r.end === '24:00' ? '00:00' : r.end })
 			)
-			.join(', ')
+		)
 	);
 	const parts: string[] = [];
 	for (let i = 0; i < DAYS.length;) {
@@ -215,7 +216,7 @@ export function weekSummary(
 		}
 		i = j + 1;
 	}
-	return parts.join(', ');
+	return joinParts(parts);
 }
 
 /** The weekday and the minute after midnight at an instant on the wall clock of zone (the reader's when empty) */

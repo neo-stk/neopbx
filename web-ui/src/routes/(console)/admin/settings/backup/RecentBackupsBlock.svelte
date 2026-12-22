@@ -21,7 +21,7 @@
 	import BackupSheet from '#lib/backups/BackupSheet.svelte';
 	import RestoreDialog from '#lib/backups/RestoreDialog.svelte';
 	import { KIND_KEY, groupKey, leftOut, operationFailed, operationLine } from '#lib/backups/backups.ts';
-	import { formatBytes, formatDateTime } from '#lib/i18n/format.ts';
+	import { formatBytes, formatDateTime, formatWords } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -242,7 +242,7 @@
 					{t('backups.restored_left_out', { lines: leftOut(lr.skipped_postgres_lines) })}
 				</p>{/if}
 			{#if lr.adjusted_postgres_sequences.length > 0}<p class="notice-text">
-					{t('backups.restored_sequences', { names: lr.adjusted_postgres_sequences.join(', ') })}
+					{t('backups.restored_sequences', { names: formatWords(lr.adjusted_postgres_sequences) })}
 				</p>{/if}
 		</Notice>
 	{/if}

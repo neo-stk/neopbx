@@ -4,6 +4,7 @@
  * initials and presence marks, the address of each tab, the layouts by
  * width, the search and the call views.
  */
+import { ltr } from '../../../src/lib/i18n/phone.ts';
 import { beforeEach, describe, expect, test } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { ChatConversation } from '../../../src/lib/api/chat.ts';
@@ -21,7 +22,6 @@ import { layoutFor } from '../../../src/lib/caller/viewport.svelte.ts';
 import {
 	callView,
 	conferenceName,
-	inSentence,
 	MOVE_MOBILE_ID,
 	moveAway,
 	moveDevices,
@@ -545,10 +545,10 @@ describe('call views', () => {
 
 describe('numbers in right-to-left sentences', () => {
 	test('keep their order inside an isolate, and stay plain in left-to-right languages', () => {
-		expect(inSentence('+49 30 23125 417')).toBe('+49 30 23125 417');
+		expect(ltr('+49 30 23125 417')).toBe('+49 30 23125 417');
 		setStrings('ar', 'rtl', en as unknown as Strings);
-		expect(inSentence('+49 30 23125 417')).toBe('⁦+49 30 23125 417⁩');
-		expect(inSentence('')).toBe('');
+		expect(ltr('+49 30 23125 417')).toBe('⁦+49 30 23125 417⁩');
+		expect(ltr('')).toBe('');
 	});
 });
 

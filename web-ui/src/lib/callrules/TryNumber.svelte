@@ -14,6 +14,7 @@
 	import { listDevices } from '#lib/api/phones.ts';
 	import { listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { ltr } from '#lib/i18n/phone.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -155,7 +156,7 @@
 		<div class="result" aria-live="polite">
 			<p class="result-head">
 				<Status tone={shown.tone} label={t(shown.key)} />
-				{#if result.number}<span>{t('callrules.try_goes_as', { number: result.number })}</span>{/if}
+				{#if result.number}<span>{t('callrules.try_goes_as', { number: ltr(result.number) })}</span>{/if}
 				{#if ruleName}<span>{t('callrules.try_rule', { name: ruleName })}</span>{/if}
 				{#if result.anonymous}<span>{t('callrules.try_hidden')}</span>{/if}
 			</p>
@@ -194,11 +195,11 @@
 							{#if tr.skipped}
 								<span class="muted">{t(skippedKey(tr.skipped))}</span>
 							{:else if tr.trunk_id}
-								<span>{t('callrules.try_dials', { number: tr.number })}</span>
+								<span>{t('callrules.try_dials', { number: ltr(tr.number) })}</span>
 								<span
 									>{tr.carries_caller_id
 										? t('callrules.try_caller_id', {
-												number: tr.caller_id || t('callrules.try_no_caller_id')
+												number: ltr(tr.caller_id) || t('callrules.try_no_caller_id')
 											})
 										: t('callrules.try_caller_id_own_line')}</span
 								>

@@ -24,7 +24,7 @@
 		type SpeechSettings,
 		type SpeechStatus
 	} from '#lib/api/speech.ts';
-	import { formatBytes, formatPercent, languageName } from '#lib/i18n/format.ts';
+	import { formatBytes, formatPercent, languageName, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -391,7 +391,7 @@
 				tone="warning"
 				title={t('speech.leaving_title')}
 				message={t('speech.leaving_roles', {
-					roles: leaving.map((r) => t(ROLE_KEY[r])).join(', '),
+					roles: formatWords(leaving.map((r) => t(ROLE_KEY[r]))),
 					host
 				})}
 			/>

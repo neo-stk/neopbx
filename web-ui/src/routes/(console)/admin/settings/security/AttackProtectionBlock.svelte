@@ -27,7 +27,8 @@
 		type SecurityFeedAnswer,
 		type SecurityStatus
 	} from '#lib/api/security.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { pluralKey, t, tf, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import AddressSheet from '#lib/security/AddressSheet.svelte';
@@ -317,7 +318,7 @@
 		} else if (e.kind === 'feed_failed') {
 			parts.push(e.detail);
 		}
-		return parts.join(', ');
+		return joinParts(parts);
 	}
 </script>
 
@@ -346,7 +347,7 @@
 		{#if status.sip_block.left.length > 0}
 			<Notice
 				tone="warning"
-				message={t('security.sip_block_left', { networks: status.sip_block.left.join(', ') })}
+				message={t('security.sip_block_left', { networks: formatWords(status.sip_block.left) })}
 			/>
 		{/if}
 		{#if status.sip_events === 'disconnected'}

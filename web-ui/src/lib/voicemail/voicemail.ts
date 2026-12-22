@@ -5,7 +5,7 @@
  */
 
 import type { Box, Delivery, GreetingKind, Message, MyBox, Settings } from '#lib/api/voicemail.ts';
-import { formatPhone } from '#lib/i18n/format.ts';
+import { phoneText } from '#lib/i18n/phone.ts';
 
 /** The language key of each delivery */
 export const DELIVERY_KEY: Readonly<Record<Delivery, string>> = {
@@ -34,7 +34,7 @@ export function callerText(
 	m: Pick<Message, 'caller_name' | 'caller_number'>
 ): { name: string; number: string } | null {
 	if (!m.caller_name && !m.caller_number) return null;
-	const number = formatPhone(m.caller_number);
+	const number = phoneText(m.caller_number);
 	return { name: m.caller_name || number, number: m.caller_name ? number : '' };
 }
 

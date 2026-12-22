@@ -6,6 +6,7 @@
 
 import { ACTIONS, KEYS, type Action, type Extension, type IVRMenu, type IVROption } from '#lib/api/ivr.ts';
 import type { Destination } from '#lib/api/schedules.ts';
+import type { DestinationOption } from '#lib/api/trunks.ts';
 
 /** A destination as a picker's value: "kind:id", '' for none */
 export function destValue(d: Destination | null | undefined): string {
@@ -27,8 +28,13 @@ export interface Target {
 	name: string;
 }
 
-/** The extensions and menus a picker offers, by number; except leaves one menu out (the menu itself) */
-export function targets(extensions: readonly Extension[], menus: readonly IVRMenu[], except = ''): Target[] {
+/** The extensions, menus and voicemail boxes a picker offers, by number; except leaves one menu out (the menu itself) */
+export function targets(
+	extensions: readonly Extension[],
+	menus: readonly IVRMenu[],
+	boxes: readonly Pick<DestinationOption, 'kind' | 'id' | 'number' | 'name'>[],
+	except = ''
+): Target[] {
 	const out: Target[] = [
 		...extensions.map((x) => ({
 			value: `extension:${x.id}`,
@@ -38,9 +44,17 @@ export function targets(extensions: readonly Extension[], menus: readonly IVRMen
 		})),
 		...menus
 			.filter((m) => m.id !== except)
-			.map((m) => ({ value: `ivr_menu:${m.id}`, kind: 'ivr_menu', number: m.number, name: m.name }))
+			.map((m) => ({ value: `ivr_menu:${m.id}`, kind: 'ivr_menu', number: m.number, name: m.name })),
+		...boxTargets(boxes)
 	];
 	return out.sort((a, b) => a.number.length - b.number.length || a.number.localeCompare(b.number));
+}
+
+/** Voicemail boxes as places of a picker */
+export function boxTargets(
+	boxes: readonly Pick<DestinationOption, 'kind' | 'id' | 'number' | 'name'>[]
+): Target[] {
+	return boxes.map((b) => ({ value: `${b.kind}:${b.id}`, kind: b.kind, number: b.number, name: b.name }));
 }
 
 /** The language keys of the actions */

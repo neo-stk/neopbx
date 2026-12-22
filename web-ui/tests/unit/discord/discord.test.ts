@@ -73,7 +73,7 @@ describe('testSentence', () => {
 		);
 		expect(r.ok).toBe(false);
 		expect(r.text).toBe(
-			'discord.test_missing_permissions(channel=Support;missing=discord.perm_view_channel, discord.perm_speak)'
+			'discord.test_missing_permissions(channel=Support;missing=discord.perm_view_channel and discord.perm_speak)'
 		);
 	});
 	test('a reason the page does not know reads as voice unreachable', () => {
@@ -101,8 +101,8 @@ describe('accessLines', () => {
 			has_pin: true
 		};
 		expect(accessLines(c, dept, t)).toEqual([
-			'discord.inside_departments(departments=D2, D3)',
-			'discord.outside_line(who=discord.outside_with_pin(who=discord.outside_people, discord.outside_callers(count=1)))'
+			'discord.inside_departments(departments=D2 and D3)',
+			'discord.outside_line(who=discord.outside_with_pin(who=discord.outside_people and discord.outside_callers(count=1)))'
 		]);
 	});
 	test('everyone inside wins over a department list', () => {

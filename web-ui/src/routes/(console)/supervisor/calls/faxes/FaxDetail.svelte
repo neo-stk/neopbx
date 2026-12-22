@@ -10,11 +10,12 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import { documentURL, type Fax } from '#lib/api/fax.ts';
 	import FaxState from '#lib/fax/FaxState.svelte';
 	import type { FaxStore } from '#lib/fax/store.svelte.ts';
-	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -41,7 +42,7 @@
 	const box = $derived(store.boxes.find((b) => b.id === f.box_id));
 	const subParts = $derived.by(() => {
 		const parts: string[] = [];
-		if (f.remote_number && name !== formatPhone(f.remote_number)) parts.push(formatPhone(f.remote_number));
+		if (f.remote_number && name !== phoneText(f.remote_number)) parts.push(phoneText(f.remote_number));
 		if (f.pages) parts.push(tn('caller.fax.pages_one', 'caller.fax.pages_other', f.pages));
 		parts.push(box ? store.boxName(box) : f.box_name);
 		return parts;
@@ -199,7 +200,7 @@
 			<Field
 				label={t('caller.fax.forward_to')}
 				hint={store.forward === 'domains' && store.forwardDomains.length
-					? t('caller.fax.forward_domains', { domains: store.forwardDomains.join(', ') })
+					? t('caller.fax.forward_domains', { domains: formatWords(store.forwardDomains) })
 					: undefined}
 			>
 				{#snippet children(fl)}<Input

@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import type { Country } from '#lib/api/security.ts';
-	import { collatorFor, regionName } from '#lib/i18n/format.ts';
+	import { collatorFor, regionName, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
@@ -29,7 +29,7 @@
 	function label(code: string): string {
 		const c = countries.find((x) => x.code === code);
 		const names = (c?.regions ?? []).slice(0, 2).map((r) => regionName(r, r));
-		return t('security.country_label', { name: names.join(', ') || code, code });
+		return t('security.country_label', { name: formatWords(names) || code, code });
 	}
 
 	const options = $derived(

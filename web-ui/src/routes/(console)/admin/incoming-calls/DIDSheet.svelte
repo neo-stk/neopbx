@@ -21,6 +21,7 @@
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { MAX_RANGE, rangeSize, toE164 } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -94,7 +95,7 @@
 			};
 			if (did) {
 				const saved = await updateDID(did.id, { ...common, number: toE164(v.number) ?? v.number });
-				toast.success(t('numbers.saved_done', { number: formatPhone(saved.number) }));
+				toast.success(t('numbers.saved_done', { number: phoneText(saved.number) }));
 			} else if (mode === 'range') {
 				const made = await createDIDRange({
 					...common,
@@ -104,7 +105,7 @@
 				toast.success(t('numbers.range_done', { count: formatNumber(made.length) }));
 			} else {
 				const saved = await createDID({ ...common, number: toE164(v.number) ?? '' });
-				toast.success(t('numbers.added_done', { number: formatPhone(saved.number) }));
+				toast.success(t('numbers.added_done', { number: phoneText(saved.number) }));
 			}
 			onsaved();
 			onclose();
@@ -123,7 +124,7 @@
 	class="did-sheet"
 	title={adding
 		? t('numbers.add_title')
-		: t('numbers.edit_title', { number: did ? formatPhone(did.number) : '' })}
+		: t('numbers.edit_title', { number: did ? phoneText(did.number) : '' })}
 	status={form.status.message}
 	statusTone={form.status.state === 'error' ? 'error' : 'neutral'}
 	beforeclose={() => !form.busy}

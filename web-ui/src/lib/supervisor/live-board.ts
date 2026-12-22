@@ -4,8 +4,8 @@
  */
 
 import * as v from 'valibot';
+import { phoneText } from '#lib/i18n/phone.ts';
 import { LiveCall, type LiveParty } from '#lib/api/calls.ts';
-import { formatPhone } from '#lib/i18n/format.ts';
 import type {
 	MonitorSession,
 	SupervisorLiveAgent,
@@ -51,13 +51,13 @@ export function partyLabel(
 	p: { name: string; extension?: string; number: string } | null | undefined
 ): string {
 	if (!p) return '';
-	return p.name || p.extension || formatPhone(p.number);
+	return p.name || p.extension || phoneText(p.number);
 }
 
 /** Formatted display number or extension for a party */
 export function partyNumber(p: { extension?: string; number: string } | null | undefined): string {
 	if (!p) return '';
-	return p.extension || formatPhone(p.number);
+	return p.extension || phoneText(p.number);
 }
 
 /** Who is speaking with the caller on an active call (the agent/answered side) */

@@ -1,13 +1,19 @@
 /**
  * The call rule pages and the destination picker read every page of their
  * lists: a server with more than 500 rules or destinations shows all of
- * them, and the outbound rule order sends every rule (#378).
+ * them, and the outbound rule order sends every rule (#378). So do the
+ * lists behind the office hours, trunk and queue pickers (#2560).
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import destinations from '../../fixtures/calling/destinations.json';
+import dids from '../../fixtures/calling/dids.json';
+import inbound from '../../fixtures/calling/inbound-rules.json';
+import lineStates from '../../fixtures/calling/line-states.json';
+import trunks from '../../fixtures/calling/trunks.json';
 import outbound from '../../fixtures/calling/outbound-rules.json';
 import { listOutboundRules } from '../../../src/lib/api/callrules.ts';
-import { listDestinations } from '../../../src/lib/api/trunks.ts';
+import { listInboundRules } from '../../../src/lib/api/schedules.ts';
+import { allDIDs, listDestinations, listLineStates, listTrunks } from '../../../src/lib/api/trunks.ts';
 
 const TOTAL = 1_234;
 let asked: URL[];
@@ -48,4 +54,14 @@ test('the destination picker gets every destination; a query with a limit stays 
 	asked = [];
 	expect((await listDestinations({ q: 'Person', limit: 20 })).length).toBe(20);
 	expect(asked).toHaveLength(1);
+});
+
+test.each<[string, { data: { items: object[] } }, () => Promise<unknown[]>]>([
+	['trunks', trunks, () => listTrunks()],
+	['line states', lineStates, () => listLineStates()],
+	['numbers', dids, () => allDIDs()],
+	['inbound rules', inbound, () => listInboundRules()]
+])('the %s behind the pickers come in full', async (_name, fixture, list) => {
+	serve((n) => ({ ...fixture.data.items[0], id: String(n + 1) }));
+	expect((await list()).length).toBe(TOTAL);
 });

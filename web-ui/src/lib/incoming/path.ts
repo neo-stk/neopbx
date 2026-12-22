@@ -8,7 +8,9 @@
  */
 
 import type { IncomingPath, IncomingStep } from '#lib/api/incoming.ts';
-import { formatPhone, languageName } from '#lib/i18n/format.ts';
+import { phoneText } from '#lib/i18n/phone.ts';
+import { joinParts } from '#lib/i18n/parts.ts';
+import { languageName } from '#lib/i18n/format.ts';
 
 /** A translation function: t from i18n.svelte.ts, or a stand-in in tests */
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -93,7 +95,7 @@ export function stepText(s: IncomingStep, t: Translate): string {
 		case 'my_mobile':
 			return t('incoming.step_mobile', { name });
 		case 'external_number':
-			return t('incoming.step_external', { number: formatPhone(s.number) });
+			return t('incoming.step_external', { number: phoneText(s.number) });
 		case 'voicemail':
 			return t('incoming.step_shared_voicemail', { name });
 		case 'fax':
@@ -150,9 +152,9 @@ export function rows(p: IncomingPath, t: Translate): PathRow[] {
 export function sentence(r: PathRow, t: Translate): string {
 	const parts = [r.first.text];
 	if (r.branches.length)
-		parts.push(r.branches.map((b) => t('incoming.key_sentence', { key: b.key, step: b.text })).join(', '));
+		parts.push(joinParts(r.branches.map((b) => t('incoming.key_sentence', { key: b.key, step: b.text }))));
 	if (r.next) parts.push(r.next.text);
-	return t('incoming.line_sentence', { cond: t(CONDITION_KEY[r.cond]), steps: parts.join(', ') });
+	return t('incoming.line_sentence', { cond: t(CONDITION_KEY[r.cond]), steps: joinParts(parts) });
 }
 
 /** What a menu key does that sends the call nowhere: play again, go back, change the language */

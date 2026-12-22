@@ -178,4 +178,3 @@ Sales only).
 
 - Outbound rules cannot name a bridge; a bridge is reached by its prefix only (#443).
 - BLF and presence across a bridge (#445).
-- The bridge sheet has no codec list; the API and the command line set it (#446).

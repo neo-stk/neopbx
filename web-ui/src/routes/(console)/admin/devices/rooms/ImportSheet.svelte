@@ -23,7 +23,7 @@
 	import BulkPreview from '#lib/extensions/BulkPreview.svelte';
 	import { itemsToMake, previewRows } from '#lib/extensions/bulk.ts';
 	import { MAX_ROWS, parseCsv, planImport, type ImportPlan } from '#lib/extensions/csv.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -158,7 +158,7 @@
 				<Notice tone="warning" message={t('extensions.import_cut', { max: MAX_ROWS })} />
 			{/if}
 			{#if plan.ignored.length}
-				<p class="ignored">{t('extensions.import_ignored', { columns: plan.ignored.join(', ') })}</p>
+				<p class="ignored">{t('extensions.import_ignored', { columns: formatWords(plan.ignored) })}</p>
 			{/if}
 			<BulkPreview {rows} withLine withMore />
 		</section>

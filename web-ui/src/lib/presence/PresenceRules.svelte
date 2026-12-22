@@ -11,6 +11,7 @@
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { getPresenceRules, updatePresenceRules, type PresenceRules } from '#lib/api/presence.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
@@ -77,10 +78,7 @@
 	]);
 	const shares = $derived(shareChoices(others, department));
 	const sharedNames = $derived(
-		others
-			.filter((d) => rules?.shared_with.includes(d.id))
-			.map((d) => d.name)
-			.join(', ')
+		joinParts(others.filter((d) => rules?.shared_with.includes(d.id)).map((d) => d.name))
 	);
 </script>
 

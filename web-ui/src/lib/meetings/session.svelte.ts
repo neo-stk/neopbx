@@ -20,6 +20,7 @@ import type {
 	State
 } from '#lib/api/meetings.ts';
 import { ApiError } from '#lib/api/client.ts';
+import { poll } from '#lib/state/live.ts';
 import type { EndReason, Layout, Peer, RoomPort, Source } from './room.ts';
 import { UPDATE_TOPIC, readUpdate, tileOrder } from './room.ts';
 
@@ -100,7 +101,7 @@ export class MeetingSession {
 	// Read only through tiles, which the peers' changes recompute
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private lastSpoke = new Map<string, number>();
-	private rosterTimer: ReturnType<typeof setInterval> | null = null;
+	private stopRoster: (() => void) | null = null;
 	private stopped = false;
 
 	constructor(link: string, deps: SessionDeps) {
@@ -169,6 +170,7 @@ export class MeetingSession {
 		}
 	}
 
+	/** Asks on in a hidden tab too: whoever waits in another tab is let in there (web-ui/README.md, "Live data") */
 	private async waitInLobby(media: MediaChoice) {
 		while (this.phase === 'waiting' && !this.stopped) {
 			await this.deps.wait(POLL_MS);
@@ -220,7 +222,12 @@ export class MeetingSession {
 			if (on && this.mayUse(source)) await this.setSource(source, true, device);
 		}
 		this.syncPeers();
-		this.rosterTimer = setInterval(() => void this.refreshRoster(), ROSTER_MS);
+		// The room's messages bring every change; this catches one that got lost
+		this.stopRoster = poll(() => this.refreshRoster(), {
+			every: ROSTER_MS,
+			immediate: false,
+			essential: true
+		});
 	}
 
 	/** Whether this participant may send a source */
@@ -406,8 +413,8 @@ export class MeetingSession {
 	/** Stops everything; the page calls it when it goes */
 	close() {
 		this.stopped = this.phase === 'ended' || this.stopped;
-		if (this.rosterTimer) clearInterval(this.rosterTimer);
-		this.rosterTimer = null;
+		this.stopRoster?.();
+		this.stopRoster = null;
 		for (const off of this.offs) off();
 		this.offs = [];
 		const room = this.room;

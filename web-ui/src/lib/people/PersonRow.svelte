@@ -10,8 +10,9 @@
 	import type { Snippet } from 'svelte';
 	import type { Person } from '#lib/api/people.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { formatPhone } from '#lib/i18n/format.ts';
 	import PersonMark from './PersonMark.svelte';
 	import { deviceWords, markOf, personState } from './reach.ts';
 
@@ -37,11 +38,11 @@
 			);
 		} else if (person.reach !== 'no_device' && person.reach !== 'extension_off' && person.devices)
 			parts.push(...deviceWords(person.devices).map((k) => t(k)));
-		return parts.join(', ');
+		return joinParts(parts);
 	});
 	const meta = $derived(
 		person.direct_numbers?.length
-			? formatPhone(person.direct_numbers[0] ?? '')
+			? phoneText(person.direct_numbers[0] ?? '')
 			: person.user.system_role_label || person.user.memberships[0]?.role_label || ''
 	);
 	const mark = $derived(markOf(person));

@@ -35,7 +35,7 @@
 	import { mailAddressSetting } from '#lib/people/mail-address.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { deleteExtension, getExtension, updateExtension } from '#lib/api/extensions.ts';
-	import { listDIDs, type DID } from '#lib/api/trunks.ts';
+	import { allDIDs, type DID } from '#lib/api/trunks.ts';
 	import { getForwarding, listStatuses, updateForwarding, type Forwarding } from '#lib/api/forwarding.ts';
 	import { getPerson, type Engine, type Person, type PersonDetail } from '#lib/api/people.ts';
 	import {
@@ -57,8 +57,10 @@
 	import { directNumbers, personTakesFaxes } from '#lib/fax/listen.ts';
 	import { profileForm, profileOf, firstIncomplete, type ProfileForm } from '#lib/forwarding/forwarding.ts';
 	import TargetPicker, { type BoxChoice, type ExtensionChoice } from '#lib/forwarding/TargetPicker.svelte';
-	import { formatPhone, formatWords, timeZones } from '#lib/i18n/format.ts';
+	import { formatWords, timeZones } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import { keepEdits } from '#lib/people/people.ts';
 	import PasswordLinkView from '#lib/people/PasswordLinkView.svelte';
@@ -229,8 +231,8 @@
 					() => (departments = [])
 				);
 			if (can('number.view'))
-				listDIDs({ limit: 500, offset: 0 }, ctrl.signal).then(
-					(p) => (dids = p.items),
+				allDIDs(ctrl.signal).then(
+					(list) => (dids = list),
 					() => (dids = [])
 				);
 			// The targets a rule may name, as the status page offers them
@@ -696,7 +698,7 @@
 		if (!p) return null;
 		const onDevices = (p.devices ?? []).filter((d) => d.enabled && d.state === 'online');
 		const words = deviceWords(onDevices).map((k) => t(k));
-		const list = words.join(', ');
+		const list = joinParts(words);
 		switch (p.reach) {
 			case 'reachable':
 				return personNow?.key === 'people.state_on_call'
@@ -749,18 +751,16 @@
 		const own = dids.filter((d) => d.department_id === values.department_id);
 		return [
 			{ value: '', label: t('extensions.caller_id_main') },
-			...own.map((d) => ({ value: d.number, label: formatPhone(d.number) })),
+			...own.map((d) => ({ value: d.number, label: phoneText(d.number) })),
 			...(values.caller_id && !own.some((d) => d.number === values.caller_id)
-				? [{ value: values.caller_id, label: formatPhone(values.caller_id) }]
+				? [{ value: values.caller_id, label: phoneText(values.caller_id) }]
 				: [])
 		];
 	});
 	const roleLine = $derived(
 		person ? person.user.system_role_label || person.user.memberships[0]?.role_label || '' : ''
 	);
-	const directLine = $derived(
-		person?.direct_numbers?.length ? person.direct_numbers.map((n) => formatPhone(n)).join(', ') : ''
-	);
+	const directLine = $derived(joinParts((person?.direct_numbers ?? []).map((n) => phoneText(n))));
 </script>
 
 {#if !allowed}
@@ -1113,7 +1113,7 @@
 					label={t(ownNumbers.length === 1 ? 'fax.switch_person_label_one' : 'fax.switch_person_label_other')}
 					value={personFax}
 					editable={canWrite('number.edit')}
-					covers={formatWords(ownNumbers.map((d) => formatPhone(d.number)))}
+					covers={formatWords(ownNumbers.map((d) => phoneText(d.number)))}
 					turnOn={async () => {
 						const r = keepFax(await setPersonFax(p.user.id));
 						if (!r) throw new Error(t('fax.action_failed'));

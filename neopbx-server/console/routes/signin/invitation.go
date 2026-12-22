@@ -56,7 +56,12 @@ func (h *handlers) peekInvitation(w http.ResponseWriter, r *http.Request) {
 	if !h.chargeInvitation(w, r, a.ID) {
 		return
 	}
-	kit.OK(w, r, linkInfo{Username: a.Username, DisplayName: a.DisplayName(), ExpiresAt: httpx.TimeOf(inv.ExpiresAt.Time)})
+	info, err := h.linkFor(r.Context(), a, httpx.TimeOf(inv.ExpiresAt.Time))
+	if err != nil {
+		routeutil.Internal(w, r, "password rules", err)
+		return
+	}
+	kit.OK(w, r, info)
 }
 
 func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {

@@ -33,6 +33,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
 
 type handlers struct {
@@ -661,6 +662,14 @@ type linkInfo struct {
 	Username    string     `json:"username"`
 	DisplayName string     `json:"display_name"`
 	ExpiresAt   httpx.Time `json:"expires_at"`
+	// PasswordPolicy are the rules the new password must meet.
+	PasswordPolicy security.PasswordPolicy `json:"password_policy"`
+}
+
+// linkFor says whose password a link sets and which rules it must meet.
+func (h *handlers) linkFor(ctx context.Context, a authn.Account, end httpx.Time) (linkInfo, error) {
+	p, err := security.LoadPasswordPolicy(ctx, h.d.Store)
+	return linkInfo{Username: a.Username, DisplayName: a.DisplayName(), ExpiresAt: end, PasswordPolicy: p}, err
 }
 
 func (h *handlers) peekLink(w http.ResponseWriter, r *http.Request) {
@@ -678,7 +687,12 @@ func (h *handlers) peekLink(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.link_invalid", "link_invalid")
 		return
 	}
-	kit.OK(w, r, linkInfo{Username: a.Username, DisplayName: a.DisplayName(), ExpiresAt: httpx.TimeOf(end)})
+	info, err := h.linkFor(r.Context(), a, httpx.TimeOf(end))
+	if err != nil {
+		routeutil.Internal(w, r, "password rules", err)
+		return
+	}
+	kit.OK(w, r, info)
 }
 
 func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {

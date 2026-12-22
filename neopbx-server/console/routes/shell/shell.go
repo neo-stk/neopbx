@@ -25,6 +25,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/serversettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
@@ -253,6 +254,9 @@ type bootstrap struct {
 	// MailReady says the server can send mail, so the console offers to
 	// send a link by mail only then.
 	MailReady bool `json:"mail_ready"`
+	// PasswordPolicy are the rules a new password must meet, for the
+	// pages where one is chosen.
+	PasswordPolicy security.PasswordPolicy `json:"password_policy"`
 }
 
 // FormatsLocales are the formats an account may pick for dates and
@@ -352,6 +356,10 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 	sort.Slice(out.Grants.Departments, func(i, j int) bool {
 		return out.Grants.Departments[i].Name < out.Grants.Departments[j].Name
 	})
+	if out.PasswordPolicy, err = security.LoadPasswordPolicy(ctx, h.d.Store); err != nil {
+		routeutil.Internal(w, r, "password rules", err)
+		return
+	}
 	if h.d.Mail != nil {
 		if _, ready, err := h.d.Mail.Ready(ctx, nil); err == nil {
 			out.MailReady = ready

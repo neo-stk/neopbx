@@ -281,6 +281,14 @@
 		"server_time_zone": "Europe/Berlin",
 		"server_name": "Head office",
 		"mail_ready": true,
+		"password_policy": {
+			"min_length": 8,
+			"require_mixed_case": false,
+			"require_digit": false,
+			"require_symbol": false,
+			"refuse_common": false,
+			"refuse_username": false
+		},
 		"default_formats": "",
 		"default_clock": "",
 		"formats_locales": ["en-US", "en-GB", "de-DE"],

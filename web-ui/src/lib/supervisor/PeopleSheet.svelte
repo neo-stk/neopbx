@@ -12,6 +12,7 @@
 	import { STATUSES, listStatuses, type ExtensionStatus, type StatusValue } from '#lib/api/forwarding.ts';
 	import { STATUS_KEY, mayOpenOthers, statusLabel, statusMark } from '#lib/forwarding/forwarding.ts';
 	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { i18n, pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { everyPage } from '#lib/supervisor/live-board.ts';
@@ -100,7 +101,7 @@
 		const parts = [mark.busy ? t('forwarding.busy_now') : statusLabel(r.status, r.names, t)];
 		if (r.message) parts.push(r.message);
 		if (r.until) parts.push(t('supervisor.live_status_until', { time: formatDateTime(r.until) }));
-		return parts.join(', ');
+		return joinParts(parts);
 	}
 
 	function dot(r: ExtensionStatus): string {

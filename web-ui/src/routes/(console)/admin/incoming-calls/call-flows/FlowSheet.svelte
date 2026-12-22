@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { departmentHours } from '#lib/callflows/officehours.ts';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import {
 		checkFlow,
 		createFlow,
@@ -223,7 +224,7 @@
 		<Field
 			label={t('callflows.number')}
 			hint={suggestions.length
-				? t('callflows.number_free', { numbers: suggestions.join(', ') })
+				? t('callflows.number_free', { numbers: formatWords(suggestions) })
 				: t('callflows.number_hint')}
 			error={form.errors.number}
 			required

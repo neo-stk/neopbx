@@ -6,8 +6,9 @@
  */
 
 import type { Fax } from '#lib/api/fax.ts';
-import { LANGUAGE_FORMATS, formatLocale, formatNumber, formatPhone, formatTime } from '#lib/i18n/format.ts';
+import { LANGUAGE_FORMATS, formatLocale, formatNumber, formatTime } from '#lib/i18n/format.ts';
 import { has, i18n, t } from '#lib/i18n/i18n.svelte.ts';
+import { phoneText } from '#lib/i18n/phone.ts';
 
 /**
  * Where a fax that goes out or comes in stands. The server reports the
@@ -101,7 +102,7 @@ export function nameOf(f: Fax, known: (number: string) => string = () => ''): st
 	if (f.remote_name) return f.remote_name;
 	const name = f.remote_number ? known(f.remote_number) : '';
 	if (name) return name;
-	return f.remote_number ? formatPhone(f.remote_number) : t('fax.unknown_number');
+	return f.remote_number ? phoneText(f.remote_number) : t('fax.unknown_number');
 }
 
 /** The digits of a number in its national form, so 030 23125 993 and +49 30 23125993 are one */

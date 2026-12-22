@@ -453,12 +453,16 @@ test.describe("A line's page", () => {
 			await expect(page.getByLabel('Register at the second server')).toHaveCount(0);
 			await page.getByLabel(/^Second server/).fill('192.0.2.45');
 			await page.getByLabel('Port of the second server').fill('5070');
+			await page.getByLabel('Outbound proxy', { exact: true }).fill('192.0.2.46');
+			await page.getByLabel('Port of the outbound proxy').fill('5080');
 			await page.getByLabel('Register at the second server').selectOption({ label: 'Always' });
 			const sent = nextRequest(page, 'PATCH', /\/api\/trunks\/\d+$/);
 			await page.getByRole('button', { name: 'Save changes' }).click();
 			expect(bodyOf(await sent)).toMatchObject({
 				settings: {
 					host: '192.0.2.44',
+					outbound_proxy: '192.0.2.46',
+					outbound_proxy_port: 5080,
 					second_server: { host: '192.0.2.45', port: 5070, register: 'always' }
 				}
 			});

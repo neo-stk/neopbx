@@ -11,6 +11,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { PasswordPolicy } from './password-policy.ts';
 import { PasskeyOptions, browserGet } from './passkeys.ts';
 import { User } from './users.ts';
 
@@ -123,7 +124,13 @@ export function requestPasswordReset(login: string): Promise<unknown> {
 }
 
 /** GET /api/auth/password-links/{token} */
-export const LinkInfo = v.object({ username: v.string(), display_name: v.string(), expires_at: v.string() });
+export const LinkInfo = v.object({
+	username: v.string(),
+	display_name: v.string(),
+	expires_at: v.string(),
+	/** The rules the new password must meet */
+	password_policy: PasswordPolicy
+});
 export type LinkInfo = v.InferOutput<typeof LinkInfo>;
 
 /** Whose password a link sets; 404 link_invalid for an unknown, used or expired link */

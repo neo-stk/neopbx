@@ -101,10 +101,10 @@
 
 	const columns = $derived<Column<IVRMenu>[]>([
 		{ id: 'number', label: t('ivr.number'), cell: numberCell, class: 'col-nowrap' },
-		{ id: 'name', label: t('ivr.name'), cell: nameCell, primary: true, minWidth: '12rem' },
-		{ id: 'keys', label: t('ivr.keys'), cell: keysCell },
-		{ id: 'direct', label: t('ivr.direct_dial_col'), cell: directCell },
-		{ id: 'hours', label: t('ivr.hours_col'), cell: hoursCell }
+		{ id: 'name', label: t('ivr.name'), cell: nameCell, primary: true },
+		{ id: 'keys', label: t('ivr.keys'), cell: keysCell, class: 'col-nowrap' },
+		{ id: 'direct', label: t('ivr.direct_dial_col'), cell: directCell, class: 'col-more' },
+		{ id: 'hours', label: t('ivr.hours_col'), cell: hoursCell, class: 'col-more' }
 	]);
 </script>
 
@@ -173,5 +173,11 @@
 	}
 	.receptionists-page :global(td.col-nowrap) {
 		white-space: nowrap;
+	}
+	/* A phone shows which menu it is; the menu's page has the rest (#386) */
+	@media (max-width: 720px) {
+		.receptionists-page :global(.col-more) {
+			display: none;
+		}
 	}
 </style>

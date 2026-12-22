@@ -21,7 +21,9 @@
 		type ExtensionChoice,
 		type RingGroup
 	} from '#lib/api/ringgroups.ts';
+	import { listVoicemailTargets, type DestinationOption } from '#lib/api/trunks.ts';
 	import { pluralKey, t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { link } from '#lib/nav.ts';
 	import { DESTINATION_KIND_KEY, STRATEGY_KEY, label as nameOf } from '#lib/ringgroups/groups.ts';
 	import { applyRingGroupCall, ringingIn, type RingingNow } from '#lib/ringgroups/ringing.ts';
@@ -87,11 +89,18 @@
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let groups = $state.raw<RingGroup[]>([]);
 	let departments = $state.raw<Department[]>([]);
+	let boxes = $state.raw<DestinationOption[]>([]);
 	async function loadChoices() {
-		const [x, g, d] = await Promise.allSettled([allExtensions(), allRingGroups(), allDepartments()]);
+		const [x, g, d, b] = await Promise.allSettled([
+			allExtensions(),
+			allRingGroups(),
+			allDepartments(),
+			listVoicemailTargets()
+		]);
 		extensions = x.status === 'fulfilled' ? x.value : [];
 		groups = g.status === 'fulfilled' ? g.value : [];
 		departments = d.status === 'fulfilled' ? d.value : [];
+		boxes = b.status === 'fulfilled' ? b.value : [];
 	}
 	$effect(() => {
 		if (allowed) untrack(() => void loadChoices());
@@ -104,13 +113,12 @@
 	let ringingNow = $state.raw<RingingNow>({});
 	$effect(() => onConsoleEvents((e) => (ringingNow = applyRingGroupCall(ringingNow, e))));
 	function ringingNames(g: RingGroup): string {
-		return ringingIn(ringingNow, g.id)
-			.map((id) => {
+		return joinParts(
+			ringingIn(ringingNow, g.id).map((id) => {
 				const x = extensionById.get(id);
 				return x ? x.name || x.number : '';
 			})
-			.filter(Boolean)
-			.join(', ');
+		);
 	}
 
 	let searchInput = $state(untrack(() => q));
@@ -166,6 +174,8 @@
 		const target =
 			d.kind === 'extension' ? extensionById.get(d.id) : d.kind === 'ring_group' ? groupById.get(d.id) : null;
 		if (target) return nameOf(target);
+		const box = d.kind === 'voicemail' ? boxes.find((b) => b.id === d.id) : null;
+		if (box) return `${t('incoming.kind_voicemail')} ${nameOf(box)}`;
 		const key = (DESTINATION_KIND_KEY as Record<string, string>)[d.kind];
 		return key ? t(key) : d.kind;
 	}
@@ -208,7 +218,7 @@
 			'ring_groups.members_count_one',
 			'ring_groups.members_count_other',
 			g.members.length
-		)}<span class="cell-sub">{g.members.map((m) => m.name).join(', ')}</span>{:else}<Empty
+		)}<span class="cell-sub">{joinParts(g.members.map((m) => m.name))}</span>{:else}<Empty
 			word={t('ring_groups.no_members')}
 		/>{/if}{/snippet}
 {#snippet noAnswerCell(g: RingGroup)}{@const text = destinationText(g)}{#if text}{text}{:else}<Empty
@@ -289,6 +299,7 @@
 			group={editing.group}
 			{extensions}
 			ringGroups={groups}
+			{boxes}
 			{departments}
 			onclose={() => (editing = null)}
 			onsaved={saved}

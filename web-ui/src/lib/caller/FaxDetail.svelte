@@ -7,7 +7,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { documentURL, type Fax } from '#lib/api/fax.ts';
-	import { formatPhone } from '#lib/i18n/format.ts';
+	import { formatPhone, formatWords } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import Menu from '#lib/ui/Menu.svelte';
@@ -41,7 +42,7 @@
 	let forwardError = $state('');
 	const domainsHint = $derived(
 		callerFax.forward === 'domains' && callerFax.forwardDomains.length
-			? t('caller.fax.forward_domains', { domains: callerFax.forwardDomains.join(', ') })
+			? t('caller.fax.forward_domains', { domains: formatWords(callerFax.forwardDomains) })
 			: ''
 	);
 
@@ -55,7 +56,7 @@
 		if (f.pages) parts.push(tn('caller.fax.pages_one', 'caller.fax.pages_other', f.pages));
 		const box = callerFax.boxes.find((b) => b.id === f.box_id);
 		if (callerFax.boxes.length > 1 && box) parts.push(boxName(box));
-		return parts.join(', ');
+		return joinParts(parts);
 	});
 
 	async function act(what: () => Promise<void>, done?: string) {

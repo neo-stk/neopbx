@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { ScheduleState } from '#lib/api/schedules.ts';
 	import { formatDateTime } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Status from '#lib/ui/Status.svelte';
 	import { STATE_KEY, stateTone } from './hours.ts';
@@ -21,7 +22,7 @@
 		const parts: string[] = [];
 		if (value.reason === 'override') parts.push(t('officehours.by_hand'));
 		if (value.until) parts.push(t('officehours.until', { time: formatDateTime(value.until) }));
-		return parts.join(', ');
+		return joinParts(parts);
 	});
 </script>
 

@@ -25,6 +25,8 @@
 		getSchedule,
 		listHolidaySets,
 		listScheduleHolidays,
+		setDIDHours,
+		setInboundRuleHours,
 		updateSchedule,
 		type HolidayDate,
 		type HolidaySet,
@@ -32,8 +34,10 @@
 		type ScheduleHoliday,
 		type ScheduleUse
 	} from '#lib/api/schedules.ts';
-	import { formatDate, formatDateTime, formatPhone, regionName } from '#lib/i18n/format.ts';
+	import { formatDate, formatDateTime, regionName, formatWords } from '#lib/i18n/format.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import WeekEditor from '#lib/officehours/WeekEditor.svelte';
 	import { groupSets, overlaps, rangeProblem, stateTone, zoneNow } from '#lib/officehours/hours.ts';
@@ -50,6 +54,8 @@
 	import Facts from '#lib/ui/Facts.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
+	import MenuButton from '#lib/ui/MenuButton.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import SaveBar from '#lib/ui/SaveBar.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
@@ -114,6 +120,15 @@
 	function fill(s: Schedule) {
 		schedule = s;
 		form.reset({ hours: s.hours, breaks: s.breaks, holidays: s.holidays, holiday_sets: s.holiday_sets });
+	}
+
+	/** What follows the hours, read again; a week that is being changed stays as it is */
+	async function loadUses() {
+		try {
+			schedule = await getSchedule(id);
+		} catch {
+			// The list keeps what it had
+		}
 	}
 
 	async function load() {
@@ -225,6 +240,36 @@
 		sms_number: 'officehours.use_sms_number'
 	};
 
+	const useName = (u: ScheduleUse) => (u.kind === 'did' ? phoneText(u.name) : u.name);
+	/** Numbers and inbound rules leave the office hours here; a menu, a queue or a widget on its own page */
+	const mayStop = (u: ScheduleUse) =>
+		(u.kind === 'did' && canWrite('number.edit')) || (u.kind === 'inbound_rule' && canWrite('route.edit'));
+
+	async function stopFollowing(u: ScheduleUse) {
+		const name = useName(u);
+		const ok = await confirm({
+			title: t('officehours.follow_stop_title'),
+			message: t('officehours.follow_stop_confirm', { name }),
+			confirmLabel: t('officehours.follow_stop'),
+			danger: true
+		});
+		if (!ok) return;
+		const body = {
+			schedule_id: '',
+			closed_destination: null,
+			break_destination: null,
+			holiday_destination: null
+		};
+		try {
+			if (u.kind === 'did') await setDIDHours(u.id, body);
+			else await setInboundRuleHours(u.id, body);
+			toast.success(t('officehours.follow_stopped', { name }));
+			await loadUses();
+		} catch (err) {
+			toast.error(failureText(err, t('officehours.action_failed')) ?? '');
+		}
+	}
+
 	async function removeSchedule() {
 		if (!schedule) return;
 		const ok = await confirm({
@@ -268,11 +313,11 @@
 					time: formatDateTime(st.until)
 				})
 			);
-		return parts.join(', ');
+		return joinParts(parts);
 	});
 	/** The numbers that follow these hours, for the line by the save button */
 	const usedNumbers = $derived(
-		(schedule?.used_by ?? []).filter((u) => u.kind === 'did').map((u) => formatPhone(u.name))
+		(schedule?.used_by ?? []).filter((u) => u.kind === 'did').map((u) => phoneText(u.name))
 	);
 
 	const facts = $derived(
@@ -314,7 +359,18 @@
 	]);
 	const useColumns = $derived<Column<ScheduleUse>[]>([
 		{ id: 'kind', label: t('officehours.use_kind'), cell: uKind },
-		{ id: 'name', label: t('officehours.use_name'), cell: uName, primary: true }
+		{ id: 'name', label: t('officehours.use_name'), cell: uName, primary: true },
+		...(canFollow
+			? [
+					{
+						id: 'actions',
+						label: t('callrules.actions'),
+						labelHidden: true,
+						cell: uActions,
+						align: 'actions'
+					} as Column<ScheduleUse>
+				]
+			: [])
 	]);
 </script>
 
@@ -331,15 +387,22 @@
 {#snippet cName(d: HolidayDate)}{d.name}{/snippet}
 {#snippet cSource(d: HolidayDate)}{d.set ? setName(d.set) : t('officehours.own_holiday')}{/snippet}
 {#snippet uKind(u: ScheduleUse)}{t(USE_KEY[u.kind])}{/snippet}
+{#snippet uActions(u: ScheduleUse)}{#if mayStop(u)}<MenuButton
+			kebab
+			label={t('callrules.actions_for', { name: useName(u) })}
+			><MenuItem class="stop-following" icon={ICONS.delete} danger onselect={() => void stopFollowing(u)}
+				>{t('officehours.follow_stop_menu')}</MenuItem
+			></MenuButton
+		>{/if}{/snippet}
 {#snippet uName(u: ScheduleUse)}{#if u.kind === 'ivr_menu'}<a
 			href={link(`/admin/incoming-calls/menus/${encodeURIComponent(u.id)}`)}>{u.name}</a
 		>{:else if u.kind === 'did'}{#if can('number.view')}<a
-				href={link(`/admin/incoming-calls/numbers/${encodeURIComponent(u.id)}`)}>{formatPhone(u.name)}</a
-			>{:else}{formatPhone(u.name)}{/if}{:else if u.kind === 'live_chat_widget' && can('chat.edit')}<a
+				href={link(`/admin/incoming-calls/numbers/${encodeURIComponent(u.id)}`)}>{phoneText(u.name)}</a
+			>{:else}{phoneText(u.name)}{/if}{:else if u.kind === 'live_chat_widget' && can('chat.edit')}<a
 			href={link('/admin/messaging/live-chat')}>{u.name}</a
 		>{:else if u.kind === 'sms_number'}{#if can('chat.edit')}<a href={link('/admin/messaging/sms')}
-				>{formatPhone(u.name)}</a
-			>{:else}{formatPhone(u.name)}{/if}{:else}{u.name}{/if}{/snippet}
+				>{phoneText(u.name)}</a
+			>{:else}{phoneText(u.name)}{/if}{:else}{u.name}{/if}{/snippet}
 
 {#if !allowed}
 	<NoAccess />
@@ -476,7 +539,7 @@
 			{#if canEdit}
 				<SaveBar {form} label={t('officehours.save_week')}>
 					{#if usedNumbers.length && !form.dirty && form.status.state === 'idle'}
-						<span class="save-note">{t('officehours.used_by', { numbers: usedNumbers.join(', ') })}</span>
+						<span class="save-note">{t('officehours.used_by', { numbers: formatWords(usedNumbers) })}</span>
 					{/if}
 				</SaveBar>
 			{/if}
@@ -576,7 +639,7 @@
 		/>
 	{/if}
 	{#if following}
-		<FollowDialog {schedule} onclose={() => (following = false)} onsaved={() => void load()} />
+		<FollowDialog {schedule} onclose={() => (following = false)} onsaved={() => void loadUses()} />
 	{/if}
 {/if}
 

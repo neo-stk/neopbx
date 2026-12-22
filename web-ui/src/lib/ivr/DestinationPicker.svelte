@@ -1,12 +1,13 @@
 <!--
-  Where a call goes: one select of the extensions and IVR menus the person
-  may see, by number, and "None" when none may be chosen. The value is
+  Where a call goes: one select of the extensions, IVR menus and voicemail
+  boxes the person may see, by number, and "None" when none may be chosen. The value is
   "kind:id" (destValue); a destination the list does not know (another
   department's, a kind of a later feature) stays selectable as it is.
   Inside a Field: <DestinationPicker {...f} {targets} bind:value />.
 -->
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
+	import { KIND_KEY } from '#lib/callrules/callrules.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Select from '#lib/ui/Select.svelte';
 	import type { Target } from './menu.ts';
@@ -21,9 +22,12 @@
 	let { value = $bindable(), targets, none = '', ...rest }: Props = $props();
 
 	function label(x: Target): string {
-		return x.kind === 'ivr_menu'
-			? t('ivr.target_menu', { number: x.number, name: x.name })
-			: t('ivr.target_extension', { number: x.number, name: x.name });
+		if (x.kind === 'ivr_menu') return t('ivr.target_menu', { number: x.number, name: x.name });
+		if (x.kind === 'extension') return t('ivr.target_extension', { number: x.number, name: x.name });
+		const kind = t(KIND_KEY[x.kind] ?? x.kind);
+		return x.number
+			? t('callrules.dest_option', { kind, number: x.number, name: x.name })
+			: `${kind} ${x.name}`;
 	}
 
 	const options = $derived([

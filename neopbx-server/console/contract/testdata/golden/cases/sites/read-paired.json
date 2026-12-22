@@ -40,6 +40,7 @@
       "enabled": true,
       "gateway_arch": "arm64",
       "gateway_host": "branch-pi",
+      "gateway_lan_address": "",
       "gateway_version": "0.0.70",
       "id": "{site}",
       "last_address": "<client-ip>",
