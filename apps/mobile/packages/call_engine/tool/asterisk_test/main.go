@@ -68,6 +68,13 @@ func run() error {
 		if err := api.configureEmulatorICECandidates(); err != nil {
 			return fmt.Errorf("configure emulator ICE candidates: %w", err)
 		}
+		// A slow emulator needs more than the seeded 20 s to start the app,
+		// draw the caller's name and take the tap on Answer. The no-answer
+		// rule then took the call away while a step still worked on it
+		// (#1850), or in the moment it was answered (#1930).
+		if err := api.setRingSeconds("200", 90); err != nil {
+			return fmt.Errorf("ring time of 200: %w", err)
+		}
 	}
 
 	devB, err := api.revealDeskPhone("201")
@@ -726,7 +733,8 @@ func (a *adminClient) configureEmulatorICECandidates() error {
 	return nil
 }
 
-func (a *adminClient) revealDeskPhone(extNumber string) (revealedDevice, error) {
+// extensionID finds the id of the extension with that number.
+func (a *adminClient) extensionID(number string) (string, error) {
 	var exts struct {
 		Data struct {
 			Items []struct {
@@ -736,17 +744,30 @@ func (a *adminClient) revealDeskPhone(extNumber string) (revealedDevice, error) 
 		} `json:"data"`
 	}
 	if err := a.getJSON("/api/extensions?limit=500", &exts); err != nil {
-		return revealedDevice{}, err
+		return "", err
 	}
-	var extID string
 	for _, x := range exts.Data.Items {
-		if x.Number == extNumber {
-			extID = x.ID
-			break
+		if x.Number == number {
+			return x.ID, nil
 		}
 	}
-	if extID == "" {
-		return revealedDevice{}, fmt.Errorf("extension %s not found", extNumber)
+	return "", fmt.Errorf("extension %s not found", number)
+}
+
+// setRingSeconds sets how long an extension rings before its no-answer rule
+// takes the call.
+func (a *adminClient) setRingSeconds(number string, seconds int) error {
+	id, err := a.extensionID(number)
+	if err != nil {
+		return err
+	}
+	return a.doJSON(http.MethodPatch, "/api/extensions/"+id, map[string]any{"ring_seconds": seconds}, nil)
+}
+
+func (a *adminClient) revealDeskPhone(extNumber string) (revealedDevice, error) {
+	extID, err := a.extensionID(extNumber)
+	if err != nil {
+		return revealedDevice{}, err
 	}
 
 	var devs struct {
