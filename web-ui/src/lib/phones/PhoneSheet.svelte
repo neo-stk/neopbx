@@ -356,7 +356,7 @@
 						/>{/snippet}
 				</Field>
 				{#if scanFormats.length}
-					<Button size="sm" onclick={() => (scanning = true)}>{t('phones.scan_camera')}</Button>
+					<div><Button size="sm" onclick={() => (scanning = true)}>{t('phones.scan_camera')}</Button></div>
 				{/if}
 				{#if macPreview && macPreview !== form.values.mac.trim().toLowerCase()}
 					<p class="mac-read">{t('phones.mac_read', { mac: macPreview })}</p>

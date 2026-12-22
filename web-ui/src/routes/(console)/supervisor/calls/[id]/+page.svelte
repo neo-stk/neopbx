@@ -384,6 +384,11 @@
 									{#if step.detail}
 										<span class="journey-detail">{step.detail}</span>
 									{/if}
+									{#if step.kind === 'end' && call.outcome === 'bridge_refused'}
+										<span class="journey-detail"
+											>{t('calls.bridge_refused_hint', { field: t('bridges.exposed') })}</span
+										>
+									{/if}
 								</div>
 							</li>
 						{/each}

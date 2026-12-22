@@ -92,6 +92,10 @@ same way: such a number answers `outbound` with the bridge as its one trunk and 
 - the bridge has no `exposed` list and the number is not an extension, ring group, queue, menu or call flow,
 - the call went in a circle or passed too many servers (below).
 
+A number that exists here but that the bridge does not reach has the outcome `bridge_refused` in the call
+log, with the hint to add it under **Numbers the other side reaches**, and a line in the server's log. The
+other side hears the same as for a number nobody has (`unknown_number`).
+
 The caller's number gets the prefix (`95` and `201` show as `95201`), so a phone can call back by
 pressing redial. A caller in E.164 form (a call the other side took from outside and forwarded) is
 shown in this country's national form instead, without the prefix.
