@@ -34,6 +34,10 @@ export interface FaxValues {
 	forward_domains: string;
 	forward_addresses: number;
 	forwards_per_hour: number;
+	/** The backup target faxes are copied to; '' for none */
+	archive_target_id: string;
+	archive_after_days: number;
+	archive_keep: boolean;
 	mail_enabled: boolean;
 	mail_host: string;
 	mail_port: number;
@@ -77,6 +81,9 @@ export function faxValues(s: FaxSettings | null, m: FaxMailSettings | null = nul
 		forward_domains: (s?.forward_domains ?? []).join('\n'),
 		forward_addresses: s?.forward_addresses ?? 5,
 		forwards_per_hour: s?.forwards_per_hour ?? 20,
+		archive_target_id: s?.archive_target_id ?? '',
+		archive_after_days: s?.archive_after_days ?? 0,
+		archive_keep: s?.archive_keep ?? false,
 		mail_enabled: m?.enabled ?? false,
 		mail_host: m?.host ?? '',
 		mail_port: m?.port ?? 993,

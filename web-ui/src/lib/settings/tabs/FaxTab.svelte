@@ -19,6 +19,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { listBackupTargets, type BackupTarget } from '#lib/api/backups.ts';
 	import {
 		checkFaxMailbox,
 		getFaxMail,
@@ -33,6 +34,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -100,6 +102,12 @@
 		forward_domains: { label: t('settings.fax.forward_domain_list') },
 		forward_addresses: { label: t('settings.fax.forward_addresses') },
 		forwards_per_hour: { label: t('settings.fax.forwards_per_hour') },
+		archive_target_id: {
+			label: t('voicemail.srv_archive_target'),
+			format: (v) => targetOptions.find((o) => o.value === v)?.label ?? String(v)
+		},
+		archive_after_days: { label: t('voicemail.srv_archive_after') },
+		archive_keep: { label: t('settings.fax.archive_keep') },
 		mail_enabled: { label: t('settings.fax.mail_enabled') },
 		mail_address: { label: t('settings.fax.mail_address') },
 		mail_number_in: {
@@ -135,6 +143,13 @@
 	let faxSaved = $state.raw<FaxSettings | null>(null);
 	/** The stored mail to fax settings; null on a server that has none */
 	let mailSaved = $state.raw<FaxMailSettings | null>(null);
+	let targets = $state.raw<BackupTarget[]>([]);
+	/** The archive sends faxes to a backup target: choosing it takes the right to see them */
+	const canArchive = can('backup.view');
+	const targetOptions = $derived([
+		{ value: '', label: t('voicemail.srv_archive_none') },
+		...targets.map((x) => ({ value: x.id, label: x.name }))
+	]);
 
 	async function load() {
 		try {
@@ -150,6 +165,10 @@
 		getLimits()
 			.then((l) => (placeholders = l.cover_placeholders))
 			.catch(() => (placeholders = []));
+		if (canArchive)
+			listBackupTargets()
+				.then((page) => (targets = page.items))
+				.catch(() => (targets = []));
 	}
 
 	$effect(() => {
@@ -223,6 +242,7 @@
 		| 'detect_seconds'
 		| 'max_faxes_per_10_minutes'
 		| 'retention_days'
+		| 'archive_after_days'
 		| 'forward_addresses'
 		| 'forwards_per_hour'
 		| 'mail_port'
@@ -384,6 +404,55 @@
 					/>{/snippet}
 			</SettingRow>
 		</SettingsGroup>
+
+		{#if canArchive}
+			<SettingsGroup
+				id="fax-archive"
+				title={t('voicemail.srv_archive_title')}
+				consequence={t('voicemail.srv_hourly')}
+			>
+				{#if faxSaved?.archive.failed}
+					<FormStatus
+						tone="error"
+						message={t('voicemail.srv_archive_failed', { error: faxSaved.archive.last_error })}
+					/>
+				{/if}
+				<SettingRow
+					id="fax-archive-target"
+					label={t('voicemail.srv_archive_target')}
+					help={targets.length ? undefined : t('voicemail.srv_archive_no_targets')}
+					changed={draft.isChanged('archive_target_id')}
+				>
+					{#snippet control(f)}<Select
+							id={f.id}
+							describedby={f.describedby}
+							width="medium"
+							options={targetOptions}
+							value={draft.values.archive_target_id}
+							onchange={(e) => draft.set('archive_target_id', e.currentTarget.value)}
+						/>{/snippet}
+				</SettingRow>
+				{#if draft.values.archive_target_id}
+					<SettingRow
+						id="fax-archive-after"
+						label={t('voicemail.srv_archive_after')}
+						help={t('settings.fax.archive_after_help')}
+						changed={draft.isChanged('archive_after_days')}
+						error={range('archive_after_days', 0, 3650)}
+					>
+						{#snippet control(f)}{@render number('archive_after_days', 0, 3650, f)}{/snippet}
+					</SettingRow>
+					<SettingRow
+						id="fax-archive-keep"
+						label={t('settings.fax.archive_keep')}
+						help={t('settings.fax.archive_keep_help')}
+						checked={draft.values.archive_keep}
+						changed={draft.isChanged('archive_keep')}
+						onchange={(on) => draft.set('archive_keep', on)}
+					/>
+				{/if}
+			</SettingsGroup>
+		{/if}
 
 		{#if mailSaved}
 			<SettingsMore

@@ -637,7 +637,7 @@ func deleteBox(ctx context.Context, tx *store.Tx, id int64) ([]string, calling.R
 	if err != nil {
 		return nil, rel, err
 	}
-	if err := dropCopies(ctx, tx, `m.box_id = ?`, id); err != nil {
+	if err := dropCopies(ctx, tx, `x.box_id = ?`, id); err != nil {
 		return nil, rel, err
 	}
 	var files []string
@@ -964,7 +964,7 @@ func setHeard(ctx context.Context, q store.Querier, id int64, heard bool, by int
 
 // deleteMessage removes a message's row and returns its file.
 func deleteMessage(ctx context.Context, q store.Querier, id int64) (string, error) {
-	if err := dropCopies(ctx, q, `m.id = ?`, id); err != nil {
+	if err := dropCopies(ctx, q, `x.id = ?`, id); err != nil {
 		return "", err
 	}
 	return deleteRow(ctx, q, id)
