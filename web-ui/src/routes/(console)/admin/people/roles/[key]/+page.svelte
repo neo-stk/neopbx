@@ -253,12 +253,11 @@
 						title={g.section ? t(SECTION_KEY[g.section] ?? g.section) : t(NO_SECTION_KEY)}
 					>
 						{#each g.permissions as p (p.name)}
+							{@const hint = PERMISSION_HINT_KEY[p.name]}
 							<SettingRow
 								id={`perm-${p.name.replace('.', '-')}`}
 								label={t(PERMISSION_KEY[p.name] ?? p.name)}
-								help={p.system
-									? t('roles.system_permission')
-									: PERMISSION_HINT_KEY[p.name] && t(PERMISSION_HINT_KEY[p.name]!)}
+								help={p.system ? t('roles.system_permission') : hint && t(hint)}
 								keyName={p.name}
 								checked={draft.values[p.name] ?? false}
 								disabled={!editable}
