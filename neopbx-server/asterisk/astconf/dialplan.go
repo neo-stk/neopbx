@@ -1002,7 +1002,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		// whether this is a call the failsafe sent out itself
 		w.dialplan(fmt.Sprintf(" same => n(ring),Gosub(%s,s,1)", FailsafeLoopContext))
 		w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "loop"]?looped)`)
-		w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "full"]?full)`)
+		w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "held"]?held)`)
 		w.dialplan(fmt.Sprintf(" same => n,Dial(%s,%d,%sb(%s^mark^1))", strings.Join(targets, "&"), ring, dialOptions, FailsafeLoopContext))
 	}
 	w.dialplan(" same => n,Hangup()")
@@ -1012,10 +1012,10 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.dialplan(" same => n(looped),Log(NOTICE,The failsafe refused a call its fallback number sent back on ${CHANNEL})")
 		w.dialplan(" same => n,Hangup(17)")
 		if devices := sortedEndpoints(fb.DeviceIDs); len(devices) > 0 {
-			w.dialplan(fmt.Sprintf(" same => n(full),Dial(%s,%d,%s)", strings.Join(devices, "&"), ring, dialOptions))
+			w.dialplan(fmt.Sprintf(" same => n(held),Dial(%s,%d,%s)", strings.Join(devices, "&"), ring, dialOptions))
 			w.dialplan(" same => n,Hangup()")
 		} else {
-			w.dialplan(" same => n(full),Log(NOTICE,The failsafe has its most calls to the fallback number up and refused ${CHANNEL})")
+			w.dialplan(" same => n(held),Log(NOTICE,The failsafe rings the fallback number for this caller already, or for its most callers without a number, and refused ${CHANNEL})")
 			w.dialplan(" same => n,Hangup(17)")
 		}
 		renderFailsafeLoop(w, ring)
@@ -1031,73 +1031,76 @@ func renderFailsafe(w *confWriter, cfg Config) {
 // The inbound failsafe's guard against a fallback number that forwards
 // back here (#111).
 const (
-	// fallbackHops is how many calls to the fallback's outside number the
-	// failsafe starts within a ring time while the ones before are still
-	// up: what ends a loop whose calls come back with another caller each
-	// time, or with none.
+	// fallbackHops is how many calls without a caller number the failsafe
+	// has up to the fallback's outside number at once, those it started
+	// within the ring time: what ends a loop whose calls come back without
+	// a caller. Callers with a number do not count.
 	fallbackHops = 5
 	// fallbackSlack is what a call that was sent out may take past the
 	// ring time to come back, in seconds.
 	fallbackSlack = 15
-	// fallbackKey and a hop's number are the key in Asterisk's database of
-	// a call to the outside number: when it started (ten digits of
-	// EPOCH), then the end of the caller's number (loopCallerVar).
-	fallbackKey   = "neopbx-failsafe/out"
-	loopCallerVar = "NPBX_FS_FROM"
-	loopHopVar    = "NPBX_FS_HOP"
-	loopFreeVar   = "NPBX_FS_FREE"
-	loopEntryVar  = "NPBX_FS_ENTRY"
-	loopMineVar   = "NPBX_FS_MINE"
+	// fallbackFamily holds the calls up to the outside number in
+	// Asterisk's database: from<end of the caller's number>, or out1 to
+	// out<fallbackHops> for callers without one. The value starts with the
+	// ten digits of EPOCH when the call started.
+	fallbackFamily = "neopbx-failsafe"
+	loopCallerVar  = "NPBX_FS_FROM"
+	loopHopVar     = "NPBX_FS_HOP"
+	loopKeyVar     = "NPBX_FS_KEY"
+	loopEntryVar   = "NPBX_FS_ENTRY"
+	loopMineVar    = "NPBX_FS_MINE"
 	// loopDigits are how many digits from the end of a number the guard
 	// compares: a provider may send the caller back in another form.
 	loopDigits = 9
 )
 
 // renderFailsafeLoop writes FailsafeLoopContext. Extension s returns loop
-// for a call the fallback number sent back, full when fallbackHops calls to
-// it are up, and nothing for one that may go out, which it then writes
-// down. A call that comes back is known by the failsafe's mark, when the
-// provider keeps unknown headers, and else by the caller's number, which
-// survives a forward: the failsafe is ringing the outside number for that
-// caller right now. The number it called does not count: the outside number
-// forwards to the office's main number, whichever one the caller dialled.
+// for a call that carries the failsafe's mark, which only a call it sent out
+// itself has; held for one that may be such a call and rings the fallback's
+// devices only; and nothing for one that may go out, which it then writes
+// down.
+//
+// A provider may drop the mark, so a caller whose number the failsafe is
+// ringing the outside number for right now is held: a forward keeps the
+// caller. It may as well be a second person of a company that shows one
+// number, or a control room that calls back twice, so held is not refused
+// while the fallback has devices. The number it called does not count: the
+// outside number forwards to the office's main number, whichever one the
+// caller dialled. Callers without a number cannot be told apart, and no one
+// of them is held for another: only fallbackHops of them at once are the
+// most. No caller with a number is ever held for somebody else's calls.
+//
 // The entry goes when the call ends (extension end, its hangup handler) and
 // counts for the ring time and fallbackSlack only, so a caller who tries
-// again, and a person who calls back, is never taken for a loop, and a crash
-// leaves nothing that sticks. A caller without a number is told by the mark
-// only; without it fallbackHops ends the loop.
+// again, and a person who calls back, goes out as ever, and a crash leaves
+// nothing that holds anybody.
 // Nothing here is on the way of a device's call or an emergency number.
 //
-// Everything that goes into an expression is digits by then.
+// Everything a caller sends goes into an expression as digits.
 func renderFailsafeLoop(w *confWriter, ring int) {
-	key := fmt.Sprintf("DB(%s${%s})", fallbackKey, loopHopVar)
+	entry := fmt.Sprintf("%s/${%s}", fallbackFamily, loopKeyVar)
 	w.section(FailsafeLoopContext, "Whether an inbound call is one the failsafe sent to its fallback number and",
-		"got back (loop), or one too many (full), and the mark of the calls it sends out.")
-	w.dialplan(fmt.Sprintf(`exten => s,1,GotoIf($["${PJSIP_HEADER(read,%s)}" != ""]?loop)`, FailsafeMarkHeader))
+		"got back (loop), or may be one (held), and the mark of the calls it sends out.")
+	w.dialplan(fmt.Sprintf(`exten => s,1,GotoIf($["${FILTER(0-9,${PJSIP_HEADER(read,%s)})}" != ""]?loop)`, FailsafeMarkHeader))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${FILTER(0-9,${%s:-%d})})", loopCallerVar, blockCallerVar, loopDigits))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=1)", loopHopVar))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", loopFreeVar))
-	w.dialplan(fmt.Sprintf(" same => n(hop),Set(%s=${FILTER(0-9,${%s})})", loopEntryVar, key))
+	w.dialplan(fmt.Sprintf(` same => n(next),Set(%s=${IF($["${%s}" = ""]?out${%s}:from${%s})})`, loopKeyVar, loopCallerVar, loopHopVar, loopCallerVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${FILTER(0-9,${DB(%s)})})", loopEntryVar, entry))
 	// An entry that is missing, broken, too old or in the future (a clock
 	// set back) is a free one
 	age := fmt.Sprintf("${EPOCH} - 0${%s:0:10}", loopEntryVar)
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s >= 0 & %s < %d]?up)", age, age, ring+fallbackSlack))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", loopFreeVar, loopHopVar))
-	w.dialplan(" same => n,Goto(next)")
-	w.dialplan(fmt.Sprintf(` same => n(up),GotoIf($["${%s}" != "" & "${%s:10}" = "${%s}"]?loop)`, loopCallerVar, loopEntryVar, loopCallerVar))
-	w.dialplan(fmt.Sprintf(" same => n(next),Set(%s=$[${%s} + 1])", loopHopVar, loopHopVar))
-	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${%s} <= %d]?hop)", loopHopVar, fallbackHops))
-	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" = ""]?full)`, loopFreeVar))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", loopHopVar, loopFreeVar))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EPOCH}${%s})", loopMineVar, loopCallerVar))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", key, loopMineVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EPOCH}-${UNIQUEID})", loopMineVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(DB(%s)=${%s})", entry, loopMineVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(CHANNEL(hangup_handler_push)=%s,end,1)", FailsafeLoopContext))
 	w.dialplan(" same => n,Return()")
+	w.dialplan(fmt.Sprintf(" same => n(up),Set(%s=$[${%s} + 1])", loopHopVar, loopHopVar))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" = "" & ${%s} <= %d]?next)`, loopCallerVar, loopHopVar, fallbackHops))
+	w.dialplan(" same => n,Return(held)")
 	w.dialplan(" same => n(loop),Return(loop)")
-	w.dialplan(" same => n(full),Return(full)")
 	// The call is over: its entry goes, unless another call has it by now
-	w.dialplan(fmt.Sprintf(`exten => end,1,GotoIf($["${%s}" != "${%s}"]?done)`, key, loopMineVar))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", key))
+	w.dialplan(fmt.Sprintf(`exten => end,1,GotoIf($["${DB(%s)}" != "${%s}"]?done)`, entry, loopMineVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(DB_DELETE(%s)=)", entry))
 	w.dialplan(" same => n(done),Return()")
 	// The pre-dial handler of the calls to the fallback
 	w.dialplan(fmt.Sprintf("exten => mark,1,Set(PJSIP_HEADER(add,%s)=1)", FailsafeMarkHeader))

@@ -235,8 +235,6 @@
 ### Fixed
 - A person keeps their own calls and recordings when they get another extension or none. Whoever has the old
   extension next still sees none of them (#2098).
-- While the server is down, a call the fallback number forwards back is busy instead of going out again and
-  again (#111).
 - A call to a help line no longer names the outbound rule it took, which could give the number away.
 - A search in the phonebook and the list of numbers takes digits for a phone number only when no letters
   were typed with them: a name like `ezb2f6` no longer finds a number with 26 in it. The list of numbers

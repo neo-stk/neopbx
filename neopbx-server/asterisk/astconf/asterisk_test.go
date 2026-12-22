@@ -561,37 +561,50 @@ func TestRealAsterisk(t *testing.T) {
 	}
 
 	// The calls the failsafe has up to the outside number (#111), as
-	// entries in Asterisk's database: five recent ones hold a sixth back,
-	// and one that is missing, empty, too old, in the future or broken is
-	// a free one. Reading them logs no error.
+	// entries in Asterisk's database: five recent ones without a caller
+	// hold a sixth back, and one that is missing, empty, too old, in the
+	// future or broken is a free one. A caller with a number is held by
+	// their own call only. Reading them logs no error, and a call that
+	// ended leaves no entry.
 	outside := regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*@trk-t2,45,ib\(neopbx-failsafe-loop`)
 	devicesOnly := regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8,45,i"\)`)
 	now := time.Now().Unix()
-	recent := fmt.Sprintf("%d023125410", now-2)
+	recent := fmt.Sprintf("%d-1797474855.7", now-2)
+	const caller = "+493023125410"
 	for _, st := range []struct {
-		name, last string // last "-" deletes the key
+		name, last string // last is out5, "-" deletes the key
+		caller     string
+		own        string // the caller's own entry
 		number     bool
 	}{
-		{"five calls up", recent, false},
-		{"a missing entry", "-", true},
-		{"an empty entry", `""`, true},
-		{"an old entry", fmt.Sprintf("%d023125410", now-61), true},
-		{"an entry in the future", fmt.Sprintf("%d023125410", now+3600), true},
-		{"a broken entry", `"1 2 ) &"`, true},
+		{"five calls up", recent, "", "", false},
+		{"a missing entry", "-", "", "", true},
+		{"an empty entry", `""`, "", "", true},
+		{"an old entry", fmt.Sprintf("%d-1797474855.7", now-61), "", "", true},
+		{"an entry in the future", fmt.Sprintf("%d-1797474855.7", now+3600), "", "", true},
+		{"a broken entry", `"1 2 ) &"`, "", "", true},
+		{"a caller with a number while five without one are up", recent, caller, "", true},
+		{"a caller whose own call is up", "-", caller, recent, false},
+		{"a caller whose own call was up a while ago", "-", caller, fmt.Sprintf("%d-1797474855.7", now-61), true},
 	} {
+		c.cli("database deltree neopbx-failsafe")
 		for i := 1; i <= 5; i++ {
 			v := recent
 			if i == 5 {
 				v = st.last
 			}
-			cmd := fmt.Sprintf("database put neopbx-failsafe out%d %s", i, v)
-			if v == "-" {
-				cmd = fmt.Sprintf("database del neopbx-failsafe out%d", i)
+			if v != "-" {
+				c.cli(fmt.Sprintf("database put neopbx-failsafe out%d %s", i, v))
 			}
-			c.cli(cmd)
+		}
+		if st.own != "" {
+			c.cli("database put neopbx-failsafe from023125410 " + st.own)
 		}
 		before := len(c.file("/var/log/asterisk/full.log"))
 		q := url.Values{"endpoint": {"Local/inbound-calls@neopbx-trunks"}, "context": {"test-answer"}, "extension": {"s"}, "priority": {"1"}}
+		if st.caller != "" {
+			q.Set("callerId", st.caller)
+		}
 		if code := ariCall(t, "POST", ari+"/channels?"+q.Encode(), cfg.System.ARIPassword); code != 200 {
 			t.Fatalf("%s: originate: HTTP %d", st.name, code)
 		}
@@ -606,6 +619,15 @@ func TestRealAsterisk(t *testing.T) {
 		for _, l := range strings.Split(added, "\n") {
 			if (strings.Contains(l, "ERROR[") || strings.Contains(l, "WARNING[")) && (strings.Contains(l, "func_strings") || strings.Contains(l, "FILTER") || strings.Contains(l, "pbx_expr") || strings.Contains(l, "ast_expr") || strings.Contains(l, "func_db")) {
 				t.Errorf("%s: %s", st.name, l)
+			}
+		}
+		if st.number && st.caller != "" {
+			var left string
+			if !waitFor(5*time.Second, func() bool {
+				left = c.cli("database show neopbx-failsafe")
+				return !strings.Contains(left, "from023125410")
+			}) {
+				t.Errorf("%s: the call left its entry behind:\n%s", st.name, left)
 			}
 		}
 	}

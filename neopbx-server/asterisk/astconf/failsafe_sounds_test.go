@@ -394,8 +394,8 @@ func TestNoDialFollowsARedirect(t *testing.T) {
 
 // A call to the fallback's outside number goes out only after the guard
 // against a number that forwards back here (#111): a call the failsafe sent
-// out itself is busy, one too many rings the devices, or is busy when the
-// fallback has none. Without an outside number there is no guard, and
+// out itself is busy, one that may be such a call rings the devices, or is
+// busy when the fallback has none. Without an outside number there is no guard, and
 // nothing of it is on the way of a device's call or an emergency number.
 func TestTheInboundFailsafeGuardsItsOutsideNumber(t *testing.T) {
 	for _, c := range []struct {
@@ -404,8 +404,8 @@ func TestTheInboundFailsafeGuardsItsOutsideNumber(t *testing.T) {
 		full   string
 		guard  bool
 	}{
-		{"devices and a number", func(*InboundFallback) {}, " same => n(full),Dial(PJSIP/dev-d1a2&PJSIP/dev-w9c8,45,i)", true},
-		{"a number alone", func(fb *InboundFallback) { fb.DeviceIDs = nil }, " same => n(full),Log(NOTICE,", true},
+		{"devices and a number", func(*InboundFallback) {}, " same => n(held),Dial(PJSIP/dev-d1a2&PJSIP/dev-w9c8,45,i)", true},
+		{"a number alone", func(fb *InboundFallback) { fb.DeviceIDs = nil }, " same => n(held),Log(NOTICE,", true},
 		{"devices alone", func(fb *InboundFallback) { fb.Number, fb.TrunkID = "", "" }, "", false},
 	} {
 		cfg := sampleConfig()
