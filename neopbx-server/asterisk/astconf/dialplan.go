@@ -417,7 +417,22 @@ func renderHints(w *confWriter, cfg Config) {
 	}
 	w.section(HintContext, "Hints for BLF keys and presence. Devices without a subscribe scope",
 		"subscribe here (the endpoints' subscribe_context).")
+	bridgeLine := func(b BridgeHint) string {
+		return fmt.Sprintf("exten => _%s.,hint,Stasis:%s&Stasis:%s", b.Prefix, BridgeNoState,
+			BridgeStateName(b.TrunkID, b.Prepend+fmt.Sprintf("${EXTEN:%d}", len(b.Prefix))))
+	}
+	bridgeHints := append([]BridgeHint(nil), cfg.BridgeHints...)
+	sort.Slice(bridgeHints, func(i, j int) bool { return bridgeHints[i].Prefix < bridgeHints[j].Prefix })
+	open := slices.ContainsFunc(bridgeHints, func(b BridgeHint) bool { return b.Department == "" })
+	if open {
+		w.obj("include", BridgeHintContext)
+	}
 	departments := map[string]bool{}
+	for _, b := range bridgeHints {
+		if b.Department != "" {
+			departments[b.Department] = true
+		}
+	}
 	for _, h := range hints {
 		if h.Department == "" {
 			w.dialplan(line(h))
@@ -442,6 +457,19 @@ func renderHints(w *confWriter, cfg Config) {
 				w.dialplan(line(h))
 			}
 		}
+		for _, b := range bridgeHints {
+			if b.Department == d {
+				w.dialplan(bridgeLine(b))
+			}
+		}
+	}
+	if open {
+		w.section(BridgeHintContext, "Numbers of the bridges' other sides, for the keys of every phone.")
+		for _, b := range bridgeHints {
+			if b.Department == "" {
+				w.dialplan(bridgeLine(b))
+			}
+		}
 	}
 	scopes := append([]SubscribeScope(nil), cfg.SubscribeScopes...)
 	sort.Slice(scopes, func(i, j int) bool { return scopes[i].ID < scopes[j].ID })
@@ -451,6 +479,9 @@ func renderHints(w *confWriter, cfg Config) {
 		sort.Strings(deps)
 		for _, d := range deps {
 			w.obj("include", DepartmentHintContext(d))
+		}
+		if open {
+			w.obj("include", BridgeHintContext)
 		}
 	}
 }

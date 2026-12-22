@@ -23,6 +23,7 @@
 		"inbound": true,
 		"outbound": true,
 		"outside_calls": false,
+		"share_presence": false,
 		"created_at": "2026-12-06T00:15:05.297Z",
 		"updated_at": "2026-12-06T00:15:05.297Z"
 	}

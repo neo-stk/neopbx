@@ -606,6 +606,14 @@ func (c *Client) SetPresence(ctx context.Context, name string, p asterisk.Presen
 
 var _ asterisk.PresenceSetter = (*Client)(nil)
 
+// SendMessage sends a text to a PJSIP endpoint as a SIP MESSAGE.
+func (c *Client) SendMessage(ctx context.Context, endpoint, from, body string) error {
+	q := url.Values{"from": {from}, "body": {body}}
+	return c.do(ctx, "send message", http.MethodPut, "endpoints/PJSIP/"+seg(endpoint)+"/sendMessage", q, nil, nil, nil)
+}
+
+var _ asterisk.MessageSender = (*Client)(nil)
+
 // DeviceStates lists the device states Stasis:<name>.
 func (c *Client) DeviceStates(ctx context.Context) ([]string, error) {
 	var list []struct {

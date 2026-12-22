@@ -1,0 +1,459 @@
+package bridges
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/presence"
+)
+
+// Presence shares whether extensions are free, ringing or busy across the
+// bridges (#445, docs/bridges.md). The sharing server sends the states of
+// the extensions the bridge reaches as SIP MESSAGEs over the bridge's own
+// connection; the other server cannot ask for anything, so nothing it
+// sends makes this one work. The receiving server sets a device state per
+// number, which the hints of its phones' keys follow
+// (astconf.BridgeHint).
+type Presence struct {
+	source PresenceSource
+	port   func() asterisk.Port
+	now    func() time.Time
+
+	kick  chan struct{}
+	inbox chan asterisk.TextMessage
+
+	mu      sync.Mutex
+	entries []presence.Entry
+	known   bool
+	bridges map[string]Bridge // by trunk id
+	multi   bool
+	reload  bool
+	resync  bool
+	// back is set when a bridge's line came or went: everything goes out
+	// again, but not more often than presencePause.
+	back    bool
+	budgets map[string]*budget
+
+	// Only the loop uses these.
+	sent map[string]map[string]string
+	got  map[string]map[string]heard
+	full time.Time
+}
+
+type heard struct {
+	state string
+	at    time.Time
+}
+
+// The limits of a bridge.
+const (
+	// MaxSharedNumbers is how many extensions a bridge shares and takes.
+	MaxSharedNumbers = 500
+	// presenceBurst and presenceRate are how many states a bridge may send
+	// at once and per second; more is dropped unread.
+	presenceBurst = 3 * MaxSharedNumbers
+	presenceRate  = 50
+	// presenceEvery is how often every state is sent again, and
+	// presenceExpiry how long one holds without.
+	presenceEvery  = time.Minute
+	presencePause  = 10 * time.Second
+	presenceExpiry = 3 * presenceEvery
+	// maxPresenceBody is the longest text sent; Asterisk takes 1024 bytes.
+	maxPresenceBody = 900
+	presenceHeader  = "neopbx-presence 1\n"
+)
+
+// The states as they go across. gone takes a number back.
+const (
+	stateFree    = "free"
+	stateRinging = "ringing"
+	stateBusy    = "busy"
+	stateGone    = "-"
+)
+
+var deviceStates = map[string]asterisk.DeviceState{
+	stateFree: asterisk.DeviceNotInUse, stateRinging: asterisk.DeviceRinging, stateBusy: asterisk.DeviceInUse,
+}
+
+// budget is a token bucket of states a bridge may send.
+type budget struct {
+	left float64
+	at   time.Time
+	told time.Time
+}
+
+// PresenceSource reads every bridge and whether the server is in
+// multi-company mode.
+type PresenceSource func(ctx context.Context) (bridges []Bridge, multiCompany bool, err error)
+
+// PresenceFromStore reads them from the store.
+func PresenceFromStore(db *store.DB) PresenceSource {
+	return func(ctx context.Context) ([]Bridge, bool, error) {
+		list, _, err := List(ctx, db, 1000000, 0)
+		if err != nil {
+			return nil, false, err
+		}
+		multi, err := access.MultiCompany(ctx, db)
+		return list, multi, err
+	}
+}
+
+// NewPresence returns the service; port answers nil while Asterisk is not
+// connected.
+func NewPresence(source PresenceSource, port func() asterisk.Port) *Presence {
+	return &Presence{source: source, port: port, now: time.Now, kick: make(chan struct{}, 1), inbox: make(chan asterisk.TextMessage, 64),
+		reload: true, resync: true, budgets: map[string]*budget{}, sent: map[string]map[string]string{}, got: map[string]map[string]heard{}}
+}
+
+func (p *Presence) poke() {
+	select {
+	case p.kick <- struct{}{}:
+	default:
+	}
+}
+
+// Reload reads the bridges again; the server calls it after every change.
+func (p *Presence) Reload() {
+	p.mu.Lock()
+	p.reload = true
+	p.mu.Unlock()
+	p.poke()
+}
+
+// SetEntries takes the presence of every extension (presence.Service).
+func (p *Presence) SetEntries(entries []presence.Entry) {
+	p.mu.Lock()
+	p.entries, p.known = entries, true
+	p.mu.Unlock()
+	p.poke()
+}
+
+// Observe takes the events of Asterisk. It never blocks: a text over a
+// bridge's budget is dropped before anyone reads it.
+func (p *Presence) Observe(ev asterisk.Event) {
+	switch ev := ev.(type) {
+	case asterisk.ConnectionRestored:
+		p.mu.Lock()
+		p.resync = true
+		p.mu.Unlock()
+		p.poke()
+	case asterisk.EndpointStateChange:
+		// The other side is back: it gets every state soon
+		if strings.HasPrefix(ev.Endpoint.Resource, astconf.TrunkEndpoint("b")) {
+			p.mu.Lock()
+			p.back = true
+			p.mu.Unlock()
+			p.poke()
+		}
+	case asterisk.TextMessage:
+		if !p.admit(ev) {
+			return
+		}
+		select {
+		case p.inbox <- ev:
+		default:
+		}
+	}
+}
+
+func trunkOf(endpoint string) string {
+	return strings.TrimPrefix(endpoint, astconf.TrunkEndpoint(""))
+}
+
+// admit says whether a text comes from a bridge and is within its budget.
+func (p *Presence) admit(m asterisk.TextMessage) bool {
+	if !strings.HasPrefix(m.Body, presenceHeader) || len(m.Body) > maxPresenceBody+len(presenceHeader) {
+		return false
+	}
+	id := trunkOf(m.Endpoint)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if b, ok := p.bridges[id]; !ok || !b.Enabled || astconf.TrunkEndpoint(id) != m.Endpoint {
+		return false
+	}
+	now := p.now()
+	b := p.budgets[id]
+	if b == nil {
+		b = &budget{left: presenceBurst, at: now}
+		p.budgets[id] = b
+	}
+	b.left, b.at = min(presenceBurst, b.left+now.Sub(b.at).Seconds()*presenceRate), now
+	if cost := float64(strings.Count(m.Body, "\n") + 1); b.left >= cost {
+		b.left -= cost
+		return true
+	}
+	if now.Sub(b.told) > time.Minute {
+		b.told = now
+		logging.Logf("bridges", "WARN: bridge %s sends more states of its extensions than it may; the rest is dropped", id)
+	}
+	return false
+}
+
+// Run sends and takes states until ctx ends.
+func (p *Presence) Run(ctx context.Context) {
+	tick := time.NewTicker(10 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case m := <-p.inbox:
+			p.take(ctx, m)
+			continue
+		case <-p.kick:
+			// One round for changes that come together
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+		case <-tick.C:
+		}
+		p.round(ctx)
+	}
+}
+
+// round reads the bridges when they changed, sends what changed, or
+// everything when it is time, and drops what expired.
+func (p *Presence) round(ctx context.Context) {
+	port := p.port()
+	now := p.now()
+	p.mu.Lock()
+	reload := p.reload || now.Sub(p.full) >= presenceEvery
+	p.reload = false
+	p.mu.Unlock()
+	if reload && !p.read(ctx) {
+		p.mu.Lock()
+		p.reload = true
+		p.mu.Unlock()
+		return
+	}
+	sender, ok := port.(asterisk.MessageSender)
+	if port == nil || !ok {
+		return
+	}
+	p.mu.Lock()
+	resync := p.resync
+	p.resync = false
+	entries, known, bridges, multi := p.entries, p.known, p.bridges, p.multi
+	full := known && (resync || now.Sub(p.full) >= presenceEvery || p.back && now.Sub(p.full) >= presencePause)
+	if full {
+		p.full, p.back = now, false
+	}
+	p.mu.Unlock()
+	if resync {
+		p.clean(ctx, port)
+	}
+	p.expire(ctx, port, bridges, now)
+	if !known {
+		return
+	}
+	for id := range p.sent {
+		if _, ok := bridges[id]; !ok {
+			delete(p.sent, id)
+		}
+	}
+	for id, b := range bridges {
+		want := shared(b, multi, entries)
+		lines := changes(p.sent[id], want, full)
+		if len(lines) == 0 {
+			continue
+		}
+		if err := send(ctx, sender, b, lines); err != nil {
+			// Not reachable now; the next full round tells everything
+			if !errors.Is(err, asterisk.ErrNotFound) && ctx.Err() == nil {
+				logging.Logf("bridges", "WARN: %s did not get the states of the extensions: %v", b, err)
+			}
+			continue
+		}
+		p.sent[id] = want
+	}
+}
+
+func (p *Presence) read(ctx context.Context) bool {
+	list, multi, err := p.source(ctx)
+	if err != nil {
+		logging.Logf("bridges", "WARN: the bridges could not be read; states are shared as before: %v", err)
+		return false
+	}
+	bridges := make(map[string]Bridge, len(list))
+	for _, b := range list {
+		bridges[b.TrunkID()] = b
+	}
+	p.mu.Lock()
+	p.bridges, p.multi = bridges, multi
+	p.mu.Unlock()
+	return true
+}
+
+// shared is what the other side of a bridge may see: nothing until an
+// administrator shares it, then the state of each extension a call over
+// the bridge reaches, and of no other company. Only the three states go
+// across, no status, name or call.
+func shared(b Bridge, multi bool, entries []presence.Entry) map[string]string {
+	if !b.Enabled || !b.SharePresence || !b.Inbound || (multi && b.DepartmentID == nil) {
+		return nil
+	}
+	t := EngineTrunk(b, "")
+	out := map[string]string{}
+	for _, e := range entries {
+		if len(out) == MaxSharedNumbers {
+			break
+		}
+		if t.ReachesExtension(e.Number, strconv.FormatInt(e.DepartmentID, 10)) {
+			out[e.Number] = stateOf(e)
+		}
+	}
+	return out
+}
+
+// stateOf is an entry as the other side sees it. Do not disturb is busy,
+// as on the keys here; an extension without a registered phone is free,
+// so the other side does not learn when someone's phone is off.
+func stateOf(e presence.Entry) string {
+	switch {
+	case e.Line == presence.LineCalling || e.Line == presence.LineInCall || e.Line == presence.LineOnHold || e.Status == presence.StatusDND:
+		return stateBusy
+	case e.Line == presence.LineRinging || e.Ringing:
+		return stateRinging
+	}
+	return stateFree
+}
+
+// changes are the lines that bring the other side from had to want, every
+// number of want when full.
+func changes(had, want map[string]string, full bool) []string {
+	var out []string
+	for n, s := range want {
+		if full || had[n] != s {
+			out = append(out, n+" "+s)
+		}
+	}
+	for n := range had {
+		if _, ok := want[n]; !ok {
+			out = append(out, n+" "+stateGone)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func send(ctx context.Context, port asterisk.MessageSender, b Bridge, lines []string) error {
+	// The other server knows a registered one by the From user, as for
+	// calls; elsewhere it must be nobody's name.
+	user := "neopbx"
+	if b.Mode == ModeRegister {
+		user = b.Username
+	}
+	for len(lines) > 0 {
+		n, size := 0, 0
+		for n < len(lines) && size+len(lines[n])+1 <= maxPresenceBody {
+			size += len(lines[n]) + 1
+			n++
+		}
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err := port.SendMessage(cctx, astconf.TrunkEndpoint(b.TrunkID()), "sip:"+user+"@neopbx.invalid", presenceHeader+strings.Join(lines[:n], "\n"))
+		cancel()
+		if err != nil {
+			return err
+		}
+		lines = lines[n:]
+	}
+	return nil
+}
+
+// take sets the states a text carries.
+func (p *Presence) take(ctx context.Context, m asterisk.TextMessage) {
+	port := p.port()
+	id := trunkOf(m.Endpoint)
+	if port == nil {
+		return
+	}
+	numbers := p.got[id]
+	if numbers == nil {
+		numbers = map[string]heard{}
+		p.got[id] = numbers
+	}
+	for _, line := range strings.Split(strings.TrimPrefix(m.Body, presenceHeader), "\n") {
+		n, state, _ := strings.Cut(strings.TrimSpace(line), " ")
+		if n == "" || len(n) > 20 || strings.Trim(n, "0123456789") != "" {
+			continue
+		}
+		had, ok := numbers[n]
+		if state == stateGone {
+			if ok {
+				p.drop(ctx, port, id, n)
+			}
+			continue
+		}
+		want, valid := deviceStates[state]
+		if !valid || !ok && len(numbers) >= MaxSharedNumbers {
+			continue
+		}
+		if had.state != state {
+			if err := port.SetDeviceState(ctx, astconf.BridgeStateName(id, n), want); err != nil {
+				continue
+			}
+		}
+		numbers[n] = heard{state: state, at: p.now()}
+	}
+}
+
+func (p *Presence) drop(ctx context.Context, port asterisk.Port, id, number string) {
+	if err := port.DeleteDeviceState(ctx, astconf.BridgeStateName(id, number)); err == nil || errors.Is(err, asterisk.ErrNotFound) {
+		delete(p.got[id], number)
+	}
+}
+
+// expire drops the states of bridges that are gone or off, and those the
+// other side has not sent again.
+func (p *Presence) expire(ctx context.Context, port asterisk.Port, bridges map[string]Bridge, now time.Time) {
+	for id, numbers := range p.got {
+		b, ok := bridges[id]
+		for n, h := range numbers {
+			if !ok || !b.Enabled || now.Sub(h.at) > presenceExpiry {
+				p.drop(ctx, port, id, n)
+			}
+		}
+		if len(numbers) == 0 {
+			delete(p.got, id)
+		}
+	}
+}
+
+// clean runs after a new connection: Asterisk keeps states across its own
+// restart, so those nobody sent since are removed, and the state that
+// makes a key for an unknown number show as not available is set.
+func (p *Presence) clean(ctx context.Context, port asterisk.Port) {
+	_ = port.SetDeviceState(ctx, astconf.BridgeNoState, asterisk.DeviceUnavailable)
+	lister, ok := port.(asterisk.StateLister)
+	if !ok {
+		return
+	}
+	names, err := lister.DeviceStates(ctx)
+	if err != nil {
+		return
+	}
+	have := map[string]bool{astconf.BridgeNoState: true}
+	for id, numbers := range p.got {
+		for n, h := range numbers {
+			have[astconf.BridgeStateName(id, n)] = true
+			_ = port.SetDeviceState(ctx, astconf.BridgeStateName(id, n), deviceStates[h.state])
+		}
+	}
+	for _, name := range names {
+		if strings.HasPrefix(name, astconf.BridgeStatePrefix) && !have[name] {
+			_ = port.DeleteDeviceState(ctx, name)
+		}
+	}
+}

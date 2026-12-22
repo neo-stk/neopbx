@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- A phone's key shows whether an extension of a bridged server is free, ringing or busy (key kind
+  `bridge`). The other server allows it per bridge (`share_presence`, off by default) and sends nothing
+  else about the extension (#445).
 - An outbound rule sets the number its calls show: the extension's, the trunk's main number, or one of
   the trunks' numbers (`shows`, `caller_id`). Emergency calls and help lines never follow it (#346).
 - An outbound rule may name a bridge next to trunks, so calls go out over another server's trunks when

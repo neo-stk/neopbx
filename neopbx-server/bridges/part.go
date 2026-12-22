@@ -4,9 +4,11 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -46,6 +48,17 @@ func EngineTrunk(b Bridge, serverID string) engine.Trunk {
 	return t
 }
 
+// Hint is what the keys of phones here follow for the numbers of the
+// bridge's other side: those of the people who may call across. In
+// multi-company mode a bridge without a department is nobody's.
+func Hint(b Bridge, multi bool) (astconf.BridgeHint, bool) {
+	h := astconf.BridgeHint{TrunkID: b.TrunkID(), Prefix: b.Prefix, Prepend: b.SendPrepend}
+	if b.DepartmentID != nil {
+		h.Department = strconv.FormatInt(*b.DepartmentID, 10)
+	}
+	return h, b.Outbound && b.Prefix != "" && strings.Trim(b.SendPrepend, "0123456789") == "" && (!multi || b.DepartmentID != nil)
+}
+
 // Part is the pbx.Part of bridges: every bridge that is on becomes a trunk
 // in Asterisk's configuration. A bridge on a transport the server does
 // not offer (TLS before a certificate is there) stays out with a warning.
@@ -60,6 +73,10 @@ var _ pbx.Part = Part{}
 // Fill adds the bridges' trunks.
 func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	list, _, err := List(ctx, p.DB, 1000000, 0)
+	if err != nil {
+		return err
+	}
+	multi, err := access.MultiCompany(ctx, p.DB)
 	if err != nil {
 		return err
 	}
@@ -79,6 +96,9 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 			continue
 		}
 		m.Asterisk.Trunks = append(m.Asterisk.Trunks, TrunkConfig(b, password))
+		if h, ok := Hint(b, multi); ok {
+			m.Asterisk.BridgeHints = append(m.Asterisk.BridgeHints, h)
+		}
 	}
 	return nil
 }

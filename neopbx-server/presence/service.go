@@ -164,6 +164,8 @@ type Service struct {
 	unlisted bool
 	sig      string
 	started  bool
+	// onEntries gets every extension's presence after each step.
+	onEntries func([]Entry)
 
 	kick chan struct{}
 	// grantsLoader replaces access.Load in tests.
@@ -198,6 +200,11 @@ func (s *Service) Attach(l Link) {
 func (s *Service) SetLoggedIn(fn func(ctx context.Context, deviceID string) string) {
 	s.o.LoggedIn = fn
 }
+
+// OnEntries has fn called with the presence of every extension whenever
+// it is worked out: the bridges share it from there. Set it before Run; fn
+// must not block or change the entries.
+func (s *Service) OnEntries(fn func([]Entry)) { s.onEntries = fn }
 
 func (s *Service) poke() {
 	select {
@@ -526,6 +533,9 @@ func (s *Service) work(ctx context.Context) (entries []Entry, all, ok bool) {
 	sight := w.Sight()
 	for _, e := range changed {
 		live.PublishPresence(s.o.Bus, e.Live(), sight.Audience(e.ExtensionID, e.DepartmentID))
+	}
+	if s.onEntries != nil {
+		s.onEntries(entries)
 	}
 	return entries, resync, true
 }
