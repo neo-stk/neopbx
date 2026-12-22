@@ -3,6 +3,7 @@ package ivr
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +29,16 @@ type Resolver struct {
 	// Extensions lists the extensions callers may dial during a menu
 	// (DirectDial); nil lets them dial none.
 	Extensions func(ctx context.Context) ([]engine.Extension, error)
+	// Hidden lists the ids of the extensions an admin hid in the
+	// phonebook: nobody finds them by name. A menu that cannot read them
+	// finds nobody.
+	Hidden func(ctx context.Context) (map[string]bool, error)
+	// RecordedName is the media of the name a person recorded for their
+	// voicemail, "" for none; nil says extension numbers.
+	RecordedName func(extensionID string) string
+	// HolidayPrompt is what a schedule's holiday plays at a moment, ""
+	// for nothing (schedules.Store.HolidayPrompt).
+	HolidayPrompt func(ctx context.Context, schedule string, at time.Time) string
 	// DefaultLanguage is the language of a menu that names none and of
 	// its department; "" is English.
 	DefaultLanguage func(departmentID int64) string
@@ -74,9 +85,17 @@ func (r *Resolver) Resolve(c *engine.Call, ref engine.Ref) (engine.Application, 
 		return nil, err
 	}
 	app := &menuApp{r: r, m: m, ref: engine.Ref{Kind: Kind, ID: ref.ID}}
-	if m.DirectDial && r.Extensions != nil {
+	if byName := m.hasByName(); (m.DirectDial || byName) && r.Extensions != nil {
 		users, err := r.Extensions(ctx)
 		if err == nil {
+			hidden, known := map[string]bool{}, false
+			if byName && r.Hidden != nil {
+				var herr error
+				hidden, herr = r.Hidden(ctx)
+				if known = herr == nil; !known && c != nil {
+					c.Logger().Warn("who is hidden in the phonebook does not read; nobody is found by name", "menu", m.ID, "err", herr)
+				}
+			}
 			// In multi-company mode callers reach the menu's own company
 			// only, and a caller who came over a bridge only what the
 			// bridge reaches (#2529)
@@ -91,7 +110,14 @@ func (r *Resolver) Resolve(c *engine.Call, ref engine.Ref) (engine.Application, 
 			app.extensions = map[string]engine.Extension{}
 			for _, u := range users {
 				if (!multi || u.DepartmentID == dept) && (c == nil || c.BridgeReaches(routing, u.Number, u.DepartmentID)) {
-					app.extensions[u.Number] = u
+					if m.DirectDial {
+						app.extensions[u.Number] = u
+					}
+					if known && !hidden[u.ID] {
+						if keys := nameKeys(u.Name); len(keys) > 0 {
+							app.people = append(app.people, person{ext: u, keys: keys})
+						}
+					}
 				}
 			}
 		}
@@ -126,6 +152,15 @@ type menuApp struct {
 	// again: the notice that plays leads back to the greeting (a wrong
 	// key), so a restart during it hands the caller over (#2016).
 	again bool
+	// holiday: the announcement of a holiday plays, and the call then goes
+	// where the office hours send it; a restart starts it again.
+	holiday bool
+	// Dial by name (byname.go): who can be found, and who fits what the
+	// caller spelled, with the one read out now.
+	people people
+	byName nameState
+	found  []engine.Extension
+	at     int
 	// call is the call in the menu, for its takeover snapshot.
 	call *engine.Call
 }
@@ -145,7 +180,42 @@ func (a *menuApp) Enter(c *engine.Call) {
 	}
 	// The menu's office hours come first: outside them the call goes
 	// where they say without a greeting.
-	if _, other := c.Hours(a.m.OfficeHours.Engine()); !other.IsZero() {
+	state, other := c.Hours(a.m.OfficeHours.Engine())
+	if state == engine.HoursHoliday && a.playHoliday(c, other) {
+		return
+	}
+	a.afterHours(c, other)
+}
+
+// playHoliday plays the holiday's announcement, if it has one, before the
+// call goes on to other; false when nothing plays.
+func (a *menuApp) playHoliday(c *engine.Call, other engine.Ref) bool {
+	if a.r.HolidayPrompt == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	prompt := a.r.HolidayPrompt(ctx, a.m.ScheduleID, c.Now())
+	if prompt == "" {
+		return false
+	}
+	if err := c.AnswerAsService(); err != nil {
+		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
+		return true
+	}
+	a.languages = a.chooseLanguages(c)
+	a.holiday = true
+	a.notice(c, prompt, func(c *engine.Call) {
+		a.holiday = false
+		a.afterHours(c, other)
+	})
+	return true
+}
+
+// afterHours goes on after the office hours: to the destination they name,
+// or into the menu.
+func (a *menuApp) afterHours(c *engine.Call, other engine.Ref) {
+	if !other.IsZero() {
 		c.SendToFrom(a.dept(), other)
 		return
 	}
@@ -261,6 +331,11 @@ func (a *menuApp) say(c *engine.Call, items []Item) bool {
 	if len(items) == 0 || a.r.Speaker == nil {
 		return false
 	}
+	set, _ := strconv.ParseInt(a.m.PromptSetID, 10, 64)
+	items = slices.Clone(items)
+	for i := range items {
+		items[i].Set, items[i].Company = set, c.CompanyOf(a.dept())
+	}
 	media, err := a.r.Speaker.Media(a.languages, items)
 	if err != nil {
 		c.Logger().Warn("the menu's prompts do not resolve", "menu", a.m.ID, "err", err)
@@ -341,6 +416,10 @@ func (a *menuApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			a.stopPlayback(c)
 			a.state = stateWaiting
 		}
+		if a.byName != nameOff {
+			a.nameKey(c, ev.Digit)
+			return
+		}
 		a.key(c, ev.Digit)
 	}
 }
@@ -349,6 +428,10 @@ func (a *menuApp) Timer(c *engine.Call, name string) {
 	defer c.SnapshotChanged()
 	switch name {
 	case "input":
+		if a.byName != nameOff {
+			a.nameTimeout(c)
+			return
+		}
 		a.noInput++
 		if a.noInput > a.m.Repeats {
 			a.entries = append(a.entries, "")
@@ -357,6 +440,10 @@ func (a *menuApp) Timer(c *engine.Call, name string) {
 		}
 		a.greet(c)
 	case "digit":
+		if a.byName != nameOff {
+			a.lookUp(c, true)
+			return
+		}
 		a.finish(c)
 	}
 }
@@ -482,6 +569,9 @@ func (a *menuApp) choose(c *engine.Call, o Option) {
 	case ActionRepeat:
 		a.noInput, a.invalid = 0, 0
 		a.greet(c)
+	case ActionDialByName:
+		a.noInput, a.invalid = 0, 0
+		a.spell(c)
 	case ActionEndCall:
 		c.CloseSegmentWith(ResultEndCall, detail)
 		a.notice(c, "general.goodbye", func(c *engine.Call) {

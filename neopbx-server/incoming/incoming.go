@@ -50,6 +50,8 @@ const (
 	KindRepeat   = "repeat"
 	KindBack     = "back"
 	KindLanguage = "language"
+	// KindDialByName is a menu key that lets the caller spell a name.
+	KindDialByName = "dial_by_name"
 	// KindPersonalVoicemail is an extension's own voicemail box, which has
 	// no number of its own; Name is the person's.
 	KindPersonalVoicemail = "personal_voicemail"
@@ -545,6 +547,8 @@ func optionStep(o ivr.Option) Step {
 		return Step{Kind: KindHangUp}
 	case ivr.ActionBack:
 		return Step{Kind: KindBack}
+	case ivr.ActionDialByName:
+		return Step{Kind: KindDialByName}
 	case ivr.ActionLanguage:
 		if o.Destination == nil {
 			return Step{Kind: KindLanguage, Name: o.Language}

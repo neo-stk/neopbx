@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 )
@@ -40,15 +41,19 @@ var (
 	ErrGreetingInvalid  = &Problem{http.StatusBadRequest, "ivr_greeting_invalid"}
 	ErrLanguageInvalid  = &Problem{http.StatusBadRequest, "ivr_language_invalid"}
 	ErrSettingsInvalid  = &Problem{http.StatusBadRequest, "ivr_settings_invalid"}
-	ErrLoop             = &Problem{http.StatusBadRequest, "ivr_loop"}
-	ErrAudioInvalid     = &Problem{http.StatusBadRequest, "audio_invalid"}
-	ErrAudioTooLarge    = &Problem{http.StatusRequestEntityTooLarge, "audio_too_large"}
-	ErrRecordingMissing = &Problem{http.StatusNotFound, "recording_not_found"}
+	ErrPromptSetInvalid = &Problem{http.StatusBadRequest, "ivr_prompt_set_invalid"}
+	// ErrAnnouncementInvalid: a greeting or an option plays an announcement
+	// that is gone or another company's.
+	ErrAnnouncementInvalid = &Problem{http.StatusBadRequest, announcements.ErrInvalid.Code}
+	ErrLoop                = &Problem{http.StatusBadRequest, "ivr_loop"}
+	ErrAudioInvalid        = &Problem{http.StatusBadRequest, "audio_invalid"}
+	ErrAudioTooLarge       = &Problem{http.StatusRequestEntityTooLarge, "audio_too_large"}
+	ErrRecordingMissing    = &Problem{http.StatusNotFound, "recording_not_found"}
 )
 
 // Refusals lists every refusal, so a test can check each has its text.
 var Refusals = []*Problem{ErrNotFound, ErrOptionInvalid, ErrGreetingInvalid, ErrLanguageInvalid, ErrSettingsInvalid,
-	ErrLoop, ErrAudioInvalid, ErrAudioTooLarge, ErrRecordingMissing}
+	ErrLoop, ErrAudioInvalid, ErrAudioTooLarge, ErrRecordingMissing, ErrPromptSetInvalid, ErrAnnouncementInvalid}
 
 // The actions of an option.
 const (
@@ -64,10 +69,13 @@ const (
 	// in it, or sends the call to the option's destination when it has
 	// one.
 	ActionLanguage = "language"
+	// ActionDialByName lets the caller spell the name of the person they
+	// want on the keypad (byname.go).
+	ActionDialByName = "dial_by_name"
 )
 
 // Actions lists the actions of an option.
-var Actions = []string{ActionDestination, ActionRepeat, ActionEndCall, ActionBack, ActionLanguage}
+var Actions = []string{ActionDestination, ActionRepeat, ActionEndCall, ActionBack, ActionLanguage, ActionDialByName}
 
 // Keys are the keys an option can take.
 var Keys = []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "#"}
@@ -108,7 +116,10 @@ type Menu struct {
 	Name         string `json:"name"`
 	// Language is the menu's language for callers no rule and no key
 	// gave one; "" takes the department's.
-	Language      string         `json:"language"`
+	Language string `json:"language"`
+	// PromptSetID is the prompt set the menu speaks with; "" takes the
+	// sound packs.
+	PromptSetID   string         `json:"prompt_set_id"`
 	Greetings     []Greeting     `json:"greetings"`
 	Options       []Option       `json:"options"`
 	LanguageRules []LanguageRule `json:"language_rules"`

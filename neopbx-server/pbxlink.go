@@ -190,6 +190,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		Menus: menus, Speaker: speaker,
 		Recordings:      &ivr.Recordings{Dir: ivrmenus.GreetingsDir(cfg.AsteriskSpoolDir)},
 		Extensions:      calls.Directory().Extensions,
+		Hidden:          menus.Hidden,
+		RecordedName:    vm.RecordedName,
+		HolidayPrompt:   calls.Schedules().HolidayPrompt,
 		DefaultLanguage: menus.DepartmentLanguage,
 	})
 	// Call flows are a destination kind of their own (docs/call-flows.md).
