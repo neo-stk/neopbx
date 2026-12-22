@@ -197,9 +197,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	if hasDID && did.TrunkID != t.ID {
 		// A trunk brings calls only for its own numbers. Another trunk's
-		// DID would reach another department (in multi-company mode,
-		// another company) and count against the wrong trunk's limits,
-		// so it is a number this trunk does not know.
+		// DID would reach another department and count against the wrong
+		// trunk's limits, so it is a number this trunk does not know, and
+		// another company's is refused below (foreignNumber).
 		e.log.Warn("call for a number of another trunk", "call", c.ID, "trunk", t.ID, "number", called, "did_trunk", did.TrunkID)
 		did, hasDID = DID{}, false
 	}
@@ -212,6 +212,13 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	if !t.Enabled || !t.Inbound {
 		c.End(OutcomeNoRoute, EndedBySystem, refuse)
+		return
+	}
+	if routing.foreignNumber(t, called) || fromContact && routing.foreignAccount(t, raw) {
+		// Another company's call: the line's default destination would
+		// hand it to this one's (#2666)
+		e.log.Warn("call for a number of another company's line refused", "call", c.ID, "trunk", t.ID, "number", called)
+		c.End(OutcomeUnknownNumber, EndedBySystem, refuse)
 		return
 	}
 	if t.CallLimit > 0 && e.trunkCalls(t.ID, "") >= t.CallLimit {
@@ -263,6 +270,65 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		}
 	}
 	c.sendTo(dest)
+}
+
+// foreignNumber reports whether a number (E.164) called on line t belongs
+// to another company's line (#2666). Such a call is refused: it never takes
+// t's default destination. A number of t itself, of another line of a
+// company of t, or that no line has is not foreign, so its call goes where
+// it always did, and without multi-company mode no number is.
+func (r *Routing) foreignNumber(t Trunk, number string) bool {
+	if !r.MultiCompany || number == "" || t.HasNumber(number) {
+		return false
+	}
+	if d, ok := r.DIDs[number]; ok && d.TrunkID == t.ID {
+		return false
+	} else if ok && d.DepartmentID != "" {
+		if _, mine := t.Departments[d.DepartmentID]; !mine {
+			return true
+		}
+		// On a line several companies share, the default destination may
+		// be another one's of them
+		to := r.Departments[t.Default]
+		_, shares := t.Departments[to]
+		return shares && to != d.DepartmentID
+	}
+	return r.otherCompanies(t, func(o Trunk) bool { return o.HasNumber(number) })
+}
+
+// foreignAccount reports whether user, which a call to the registered
+// contact named in place of a number, is the account another company's line
+// signs in with at the same provider: the provider's call was for that line
+// and came without what names it (the contact's line parameter).
+func (r *Routing) foreignAccount(t Trunk, user string) bool {
+	if !r.MultiCompany || user == "" || slices.Contains(t.AccountUsers, user) {
+		return false
+	}
+	return r.otherCompanies(t, func(o Trunk) bool {
+		return t.Domain != "" && strings.EqualFold(o.Domain, t.Domain) && slices.Contains(o.AccountUsers, user)
+	})
+}
+
+// otherCompanies reports whether lines other than t match, all of them
+// lines of companies t is not assigned to. One that shares a company with
+// t, or belongs to none, leaves the call to t.
+func (r *Routing) otherCompanies(t Trunk, matches func(Trunk) bool) bool {
+	found := false
+	for id, o := range r.Trunks {
+		if id == t.ID || !matches(o) {
+			continue
+		}
+		if len(o.Departments) == 0 {
+			return false
+		}
+		for d := range o.Departments {
+			if _, shared := t.Departments[d]; shared {
+				return false
+			}
+		}
+		found = true
+	}
+	return found
 }
 
 // InboundDestination answers where a call from the outside to a number of
