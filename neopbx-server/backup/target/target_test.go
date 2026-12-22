@@ -3,8 +3,12 @@ package target
 import (
 	"bytes"
 	"context"
+	"crypto"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/xml"
@@ -124,7 +128,21 @@ type sftpServer struct {
 
 func startSFTP(t *testing.T) *sftpServer {
 	t.Helper()
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	return startSFTPWith(t, newSigner(t, ssh.KeyAlgoED25519))
+}
+
+func newSigner(t *testing.T, kind string) ssh.Signer {
+	t.Helper()
+	var priv crypto.Signer
+	var err error
+	switch kind {
+	case ssh.KeyAlgoRSA:
+		priv, err = rsa.GenerateKey(rand.Reader, 2048)
+	case ssh.KeyAlgoECDSA256:
+		priv, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	default:
+		_, priv, err = ed25519.GenerateKey(rand.Reader)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,6 +150,12 @@ func startSFTP(t *testing.T) *sftpServer {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return signer
+}
+
+// startSFTPWith starts a server with these host keys.
+func startSFTPWith(t *testing.T, keys ...ssh.Signer) *sftpServer {
+	t.Helper()
 	cfg := &ssh.ServerConfig{
 		PasswordCallback: func(c ssh.ConnMetadata, pw []byte) (*ssh.Permissions, error) {
 			if c.User() == "backup" && string(pw) == "secret" {
@@ -140,7 +164,9 @@ func startSFTP(t *testing.T) *sftpServer {
 			return nil, errors.New("no")
 		},
 	}
-	cfg.AddHostKey(signer)
+	for _, k := range keys {
+		cfg.AddHostKey(k)
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +202,7 @@ func startSFTP(t *testing.T) *sftpServer {
 			}()
 		}
 	}()
-	return &sftpServer{addr: ln.Addr().String(), hostKey: signer.PublicKey(), root: root}
+	return &sftpServer{addr: ln.Addr().String(), hostKey: keys[0].PublicKey(), root: root}
 }
 
 func serveSFTP(conn net.Conn, cfg *ssh.ServerConfig, root string) {
@@ -252,6 +278,52 @@ func TestSFTPTarget(t *testing.T) {
 	s.HostKey = string(ssh.MarshalAuthorizedKey(otherSigner.PublicKey()))
 	if _, err := Open(ctx, s, Options{AllowLoopback: true}); !errors.Is(err, ErrHostKey) {
 		t.Errorf("open with another trusted key: %v", err)
+	}
+}
+
+// TestSFTPTakesEachHostKeyOfAServerThatHasSeveral, whichever kind the
+// server shows by itself, and no key that is not trusted.
+func TestSFTPTakesEachHostKeyOfAServerThatHasSeveral(t *testing.T) {
+	kinds := []string{ssh.KeyAlgoRSA, ssh.KeyAlgoECDSA256, ssh.KeyAlgoED25519}
+	var keys []ssh.Signer
+	for _, k := range kinds {
+		keys = append(keys, newSigner(t, k))
+	}
+	open := func(srv *sftpServer, hostKey string) error {
+		host, port, _ := net.SplitHostPort(srv.addr)
+		s := Settings{Kind: KindSFTP, Host: host, Port: mustAtoi(t, port), User: "backup", Password: "secret", HostKey: hostKey}
+		if err := s.Check(""); err != nil {
+			t.Fatal(err)
+		}
+		tg, err := Open(t.Context(), s, Options{AllowLoopback: true})
+		if err == nil {
+			tg.Close()
+		}
+		return err
+	}
+	line := func(k ssh.Signer) string { return string(ssh.MarshalAuthorizedKey(k.PublicKey())) }
+	all := startSFTPWith(t, keys...)
+	for i, kind := range kinds {
+		if err := open(all, line(keys[i])); err != nil {
+			t.Errorf("the server's own %s key: %v", kind, err)
+		}
+		// A key of the same kind that is not the server's
+		if err := open(all, line(newSigner(t, kind))); !errors.Is(err, ErrHostKey) {
+			t.Errorf("another %s key: %v", kind, err)
+		}
+		// The trusted kind is gone and the server has other keys: refused,
+		// with the key it shows now
+		one := startSFTPWith(t, keys[(i+1)%3])
+		var hk *HostKeyError
+		if err := open(one, line(keys[i])); !errors.As(err, &hk) || hk.Fingerprint != ssh.FingerprintSHA256(keys[(i+1)%3].PublicKey()) {
+			t.Errorf("a server without the trusted %s key: %v", kind, err)
+		}
+		if err := open(one, line(keys[i])+line(keys[(i+1)%3])); err != nil {
+			t.Errorf("the second trusted key: %v", err)
+		}
+	}
+	if err := open(all, ""); !errors.Is(err, ErrHostKey) {
+		t.Errorf("no trusted key: %v", err)
 	}
 }
 

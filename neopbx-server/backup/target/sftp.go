@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,9 +39,51 @@ func parsePrivateKey(pemText string) (ssh.Signer, error) {
 	return ssh.ParsePrivateKey([]byte(pemText))
 }
 
-func parseHostKey(line string) (ssh.PublicKey, error) {
-	key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(strings.TrimSpace(line)))
-	return key, err
+// parseHostKeys reads the trusted host keys, one a line: a server has one
+// of each kind.
+func parseHostKeys(lines string) ([]ssh.PublicKey, error) {
+	var keys []ssh.PublicKey
+	rest := []byte(strings.TrimSpace(lines))
+	for {
+		key, _, _, next, err := ssh.ParseAuthorizedKey(rest)
+		if err != nil && len(keys) == 0 {
+			return nil, err
+		}
+		if err != nil {
+			return keys, nil
+		}
+		keys = append(keys, key)
+		rest = next
+	}
+}
+
+// hostKeyAlgorithms asks a server for the kinds of the trusted keys first.
+// A server shows one of its keys, the first kind the client asks for, so
+// without this it may show a valid key nobody compared. The other kinds
+// follow, so a server without a trusted key still names the one it has and
+// the callback refuses it. Certificates are asked for only when one is
+// trusted, because no authority is checked.
+func hostKeyAlgorithms(trusted []ssh.PublicKey) []string {
+	var first []string
+	for _, k := range trusted {
+		switch k.Type() {
+		case ssh.KeyAlgoRSA:
+			first = append(first, ssh.KeyAlgoRSASHA256, ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSA)
+		case ssh.CertAlgoRSAv01:
+			first = append(first, ssh.CertAlgoRSASHA256v01, ssh.CertAlgoRSASHA512v01, ssh.CertAlgoRSAv01)
+		default:
+			first = append(first, k.Type())
+		}
+	}
+	// ssh-rsa last, for old servers that sign with nothing newer
+	out := []string{}
+	for _, a := range append(append(first, ssh.SupportedAlgorithms().HostKeys...), ssh.KeyAlgoRSA) {
+		if slices.Contains(out, a) || strings.Contains(a, "-cert-v01@") && !slices.Contains(first, a) {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
 }
 
 // sftpTarget is a folder on an SFTP server.
@@ -67,18 +110,21 @@ func openSFTP(ctx context.Context, s Settings, o Options) (Target, error) {
 	if s.Password != "" {
 		auth = append(auth, ssh.Password(s.Password))
 	}
-	var trusted ssh.PublicKey
+	var trusted []ssh.PublicKey
 	if s.HostKey != "" {
-		if trusted, err = parseHostKey(s.HostKey); err != nil {
+		if trusted, err = parseHostKeys(s.HostKey); err != nil {
 			return nil, bad("host_key", "not a public key")
 		}
 	}
 	cfg := &ssh.ClientConfig{
-		User: s.User,
-		Auth: auth,
+		User:              s.User,
+		Auth:              auth,
+		HostKeyAlgorithms: hostKeyAlgorithms(trusted),
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
-			if trusted != nil && bytes.Equal(trusted.Marshal(), key.Marshal()) {
-				return nil
+			for _, k := range trusted {
+				if bytes.Equal(k.Marshal(), key.Marshal()) {
+					return nil
+				}
 			}
 			return &HostKeyError{
 				Presented:   strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))),
