@@ -357,6 +357,24 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				: t('home.att_cert_expiring_detail');
 			return { title, detail, actionLabel: t('home.att_cert_action') };
 		}
+		case 'directory_certificate_expiring':
+			return {
+				title: t(d.ended === 'true' ? 'home.att_directory_cert_ended' : 'home.att_directory_cert_title'),
+				detail: t('home.att_directory_cert_detail', { host: d.host ?? '' }),
+				actionLabel: t('home.att_directory_held_action')
+			};
+		case 'recording_storage_full':
+			return {
+				title: t('home.att_recording_full_title'),
+				detail: t(d.reason === 'disk' ? 'home.att_recording_full_disk' : 'home.att_recording_full_quota'),
+				actionLabel: t('home.att_recording_full_action')
+			};
+		case 'clock_wrong':
+			return {
+				title: t('home.att_clock_title'),
+				detail: t('home.att_clock_detail', { seconds: formatNumber(Number(d.seconds ?? 0)) }),
+				actionLabel: t('home.att_disk_action')
+			};
 		case 'mail_failing': {
 			const failed = parseCount(d.failed);
 			const retrying = parseCount(d.retrying);

@@ -25,6 +25,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -36,6 +37,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -75,8 +77,24 @@
        },
        {
         "codes": [
+         "recording.storage_full"
+        ],
+        "key": "recording_storage",
+        "on": false
+       },
+       {
+        "codes": [
+         "clock.wrong"
+        ],
+        "key": "clock",
+        "on": false
+       },
+       {
+        "codes": [
          "certificate.order_failed",
-         "certificate.warning"
+         "certificate.warning",
+         "certificate.expiring",
+         "certificate.authority_expiring"
         ],
         "key": "certificate",
         "on": false

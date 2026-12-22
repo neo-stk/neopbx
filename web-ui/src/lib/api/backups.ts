@@ -7,7 +7,8 @@
  * download, upload and restore need a step-up in the browser. Secrets of
  * targets and the schedule's passphrase are write-only. Shapes as in
  * openapi.json (Backup, BackupPage, BackupOperation, BackupStatus,
- * BackupSchedule, BackupTarget, BackupTargetPage, BackupTargetTest).
+ * BackupSchedule, BackupTarget, BackupTargetPage, BackupTargetTest,
+ * RemoteBackup, RemoteBackupPage).
  */
 
 import * as v from 'valibot';
@@ -159,6 +160,40 @@ export const BackupTargetTest = v.object({
 	host_key: v.nullable(v.object({ presented: v.string(), fingerprint: v.string() }))
 });
 export type BackupTargetTest = v.InferOutput<typeof BackupTargetTest>;
+
+/** A backup on a target that this server can open */
+export const RemoteBackup = v.object({
+	backup: Backup,
+	opens_with: v.picklist(['server_key', 'passphrase']),
+	/** The server's signature or the passphrase vouches for it */
+	signed: v.boolean()
+});
+export type RemoteBackup = v.InferOutput<typeof RemoteBackup>;
+
+export const RemoteBackupPage = v.object({ ...pageOf(RemoteBackup).entries, left_out: v.number() });
+export type RemoteBackupPage = v.InferOutput<typeof RemoteBackupPage>;
+
+/** limit, offset and total count the target's files, also those left_out counts */
+export function listRemoteBackups(
+	target: string,
+	query: { limit: number; offset: number }
+): Promise<RemoteBackupPage> {
+	return api(wrapped(RemoteBackupPage), `/api/backup-targets/${encodeURIComponent(target)}/backups`, {
+		query: { ...query }
+	});
+}
+
+export function restoreRemoteBackup(
+	target: string,
+	id: string,
+	body: { passphrase?: string; accept_unsigned?: boolean }
+): Promise<BackupOperation> {
+	return api(
+		wrapped(BackupOperation),
+		`/api/backup-targets/${encodeURIComponent(target)}/backups/${encodeURIComponent(id)}/restore`,
+		{ method: 'POST', body }
+	);
+}
 
 export function listBackups(
 	query: { limit: number; offset: number },

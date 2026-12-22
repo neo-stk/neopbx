@@ -1,0 +1,65 @@
+{
+	"success": true,
+	"data": {
+		"items": [
+			{
+				"backup": {
+					"id": "neopbx-20261205-155944-manual-6b5424",
+					"name": "Before the phone rollout",
+					"kind": "manual",
+					"created_at": "2026-12-05T15:59:44.637Z",
+					"product_version": "0.0.32",
+					"schema_version": 7,
+					"database": "sqlite",
+					"encrypted": true,
+					"contents": ["database", "keys"],
+					"left_out": [
+						{
+							"group": "settings_file",
+							"reason": "not_found"
+						}
+					],
+					"size_bytes": 19456,
+					"files_count": 2,
+					"files_bytes": 282689,
+					"secret_matches": true
+				},
+				"opens_with": "passphrase",
+				"signed": true
+			},
+			{
+				"backup": {
+					"id": "neopbx-20261205-155943-scheduled-fe8df3",
+					"name": "",
+					"kind": "scheduled",
+					"created_at": "2026-12-05T15:59:43.550Z",
+					"product_version": "0.0.32",
+					"schema_version": 7,
+					"database": "sqlite",
+					"encrypted": false,
+					"contents": ["database"],
+					"left_out": [
+						{
+							"group": "keys",
+							"reason": "passphrase"
+						},
+						{
+							"group": "settings_file",
+							"reason": "not_found"
+						}
+					],
+					"size_bytes": 18944,
+					"files_count": 1,
+					"files_bytes": 282624,
+					"secret_matches": true
+				},
+				"opens_with": "server_key",
+				"signed": false
+			}
+		],
+		"total": 3,
+		"limit": 20,
+		"offset": 0,
+		"left_out": 1
+	}
+}

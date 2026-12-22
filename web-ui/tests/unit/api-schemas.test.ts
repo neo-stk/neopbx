@@ -264,6 +264,7 @@ import {
 	SSHStatus,
 	Standby,
 	StandbyState,
+	ServerClock,
 	StorageArea,
 	StorageDisk,
 	StorageReport,
@@ -828,6 +829,7 @@ const PAIRS: [string, unknown, string][] = [
 	['ParameterPage', ParameterPage, 'ParameterPage'],
 	['Standby', Standby, 'Standby'],
 	['StandbyState', StandbyState, 'StandbyState'],
+	['ServerClock', ServerClock, 'Clock'],
 	['StorageArea', StorageArea, 'StorageArea'],
 	['StorageDisk', StorageDisk, 'StorageDisk'],
 	['StorageReport', StorageReport, 'StorageReport'],
@@ -883,7 +885,9 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'BackupSchedule',
 		'BackupTarget',
 		'BackupTargetPage',
-		'BackupTargetTest'
+		'BackupTargetTest',
+		'RemoteBackup',
+		'RemoteBackupPage'
 	],
 	'bridges.ts': ['Bridge', 'BridgePage', 'BridgeWithCode', 'BridgeStatus'],
 	'callflows.ts': [

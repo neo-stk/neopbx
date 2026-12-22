@@ -10,6 +10,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import {
 		EVENT_KINDS,
+		SOURCES,
 		checkSecurityAddress,
 		deleteSecurityAddress,
 		deleteSecurityFeed,
@@ -18,6 +19,7 @@
 		listSecurityAddresses,
 		listSecurityEvents,
 		listSecurityFeeds,
+		removeSecurityAddresses,
 		updateSecurityAddress,
 		type EventKind,
 		type SecurityCheck,
@@ -25,7 +27,8 @@
 		type SecurityEvent,
 		type SecurityFeed,
 		type SecurityFeedAnswer,
-		type SecurityStatus
+		type SecurityStatus,
+		type Source
 	} from '#lib/api/security.ts';
 	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
@@ -45,6 +48,7 @@
 		sipBlockKey,
 		type ExpiryChoice
 	} from '#lib/security/security.ts';
+	import SelectionBar from '#lib/shell/SelectionBar.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -85,7 +89,9 @@
 	let addrLoading = $state(true);
 	let addrError = $state<string | null>(null);
 	let addrFilter = $state<'' | 'block' | 'allow'>('');
+	let addrSource = $state<'' | Source>('');
 	let addrSearch = $state('');
+	let addrPicked = $state.raw(new Set<string>());
 	let addrPage = $state(1);
 	let addrGen = 0;
 
@@ -98,12 +104,14 @@
 					limit: PAGE_SIZE,
 					offset: (addrPage - 1) * PAGE_SIZE,
 					action: addrFilter,
+					source: addrSource,
 					q: addrSearch.trim()
 				}),
 				getSecurityStatus()
 			]);
 			if (gen !== addrGen) return;
 			addrRows = list.items;
+			addrPicked = new Set(list.items.map((e) => e.id).filter((id) => addrPicked.has(id)));
 			addrTotal = list.total;
 			status = st;
 			addrError = null;
@@ -117,6 +125,7 @@
 
 	$effect(() => {
 		void addrFilter;
+		void addrSource;
 		void addrSearch;
 		void addrPage;
 		untrack(() => void loadAddresses());
@@ -164,6 +173,37 @@
 			const message = failureText(err, t('security.remove_failed'));
 			if (message) toast.error(message);
 		}
+	}
+
+	/** Every entry of the chosen source can go at once, while nothing else narrows the list */
+	const wholeSource = $derived(!addrFilter && !addrSearch.trim() && addrTotal > 0 ? addrSource : '');
+
+	async function removeMany(what: { ids: string[] } | { source: Source }, count: number) {
+		const ok = await confirm({
+			title: t('security.remove_many_title'),
+			message: t('security.remove_many_confirm', { count: formatNumber(count) }),
+			confirmLabel: t('security.remove_go'),
+			confirmIcon: ICONS.delete,
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			const removed = await withStepUp(() => removeSecurityAddresses(what));
+			addrPicked = new Set();
+			addrPage = 1;
+			toast.success(t('security.removed_many', { count: formatNumber(removed) }));
+			void loadAddresses();
+		} catch (err) {
+			const message = failureText(err, t('security.remove_failed'));
+			if (message) toast.error(message);
+		}
+	}
+
+	function pick(id: string, on: boolean) {
+		const next = new Set(addrPicked);
+		if (on) next.add(id);
+		else next.delete(id);
+		addrPicked = next;
 	}
 
 	/* ── Check an address ── */
@@ -300,6 +340,10 @@
 		{ value: 'block' as const, label: t('security.filter_blocked') },
 		{ value: 'allow' as const, label: t('security.filter_allowed') }
 	]);
+	const sourceOptions = $derived([
+		{ value: '' as const, label: t('security.source_all') },
+		...SOURCES.map((s) => ({ value: s, label: t(SOURCE_KEY[s]) }))
+	]);
 	const expiryOptions = $derived(EXPIRY_CHOICES.map((c) => ({ value: c, label: t(EXPIRY_KEY[c]) })));
 	const kindOptions = $derived([
 		{ value: '' as const, label: t('security.filter_kind_all') },
@@ -391,8 +435,43 @@
 						addrPage = 1;
 					}}
 				/>
+				<Select
+					options={sourceOptions}
+					value={addrSource}
+					aria-label={t('security.source_filter')}
+					width="medium"
+					onchange={(e) => {
+						addrSource = e.currentTarget.value as '' | Source;
+						addrPage = 1;
+					}}
+				/>
 				<SearchField label={t('security.search')} bind:value={addrSearch} small />
+				{#if writable && wholeSource}
+					{@const source = wholeSource}
+					<Button
+						class="remove-source"
+						size="sm"
+						icon={ICONS.delete}
+						onclick={() => void removeMany({ source }, addrTotal)}
+						>{t('security.remove_all', { count: formatNumber(addrTotal) })}</Button
+					>
+				{/if}
 			</div>
+			{#if addrPicked.size > 0}
+				<SelectionBar
+					text={t('security.selected')}
+					count={addrPicked.size}
+					onclear={() => (addrPicked = new Set())}
+				>
+					<Button
+						class="remove-picked"
+						size="sm"
+						icon={ICONS.delete}
+						onclick={() => void removeMany({ ids: [...addrPicked] }, addrPicked.size)}
+						>{t('security.remove')}</Button
+					>
+				</SelectionBar>
+			{/if}
 			{#if !addrLoading && !addrError && addrTotal > 0 && addrTotal > PAGE_SIZE}
 				<div class="list-count" aria-live="polite">
 					<CountLine
@@ -410,6 +489,16 @@
 					{#each addrRows as e (e.id)}
 						{@const st = entryStatus(e)}
 						<ListRow title={e.address}>
+							{#snippet start()}
+								{#if writable}
+									<input
+										type="checkbox"
+										aria-label={t('security.select_row', { address: e.address })}
+										checked={addrPicked.has(e.id)}
+										onchange={(ev) => pick(e.id, ev.currentTarget.checked)}
+									/>
+								{/if}
+							{/snippet}
 							{#snippet sub()}{@render addrSub(e)}{/snippet}
 							{#snippet end()}<Status tone={st.tone} label={t(st.key)} />{/snippet}
 							{#snippet actions()}
@@ -437,7 +526,9 @@
 					{:else}
 						<ListRow
 							empty
-							title={addrFilter || addrSearch.trim() ? t('security.empty_filtered') : t('security.empty')}
+							title={addrFilter || addrSource || addrSearch.trim()
+								? t('security.empty_filtered')
+								: t('security.empty')}
 						/>
 					{/each}
 				</RowList>

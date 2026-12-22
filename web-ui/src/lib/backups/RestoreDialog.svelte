@@ -4,11 +4,13 @@
   signs in again), asks for the passphrase of an encrypted backup, and for
   a backup without keys from another server the old server's secret.
   Restore sends POST /api/backups/{id}/restore; the check runs on the
-  server and the page follows it.
+  server and the page follows it. With `remote` the backup is only on that
+  target: the server checks it there first, so a wrong passphrase shows
+  here, and a backup without a signature says so.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { restoreBackup, type Backup, type BackupOperation } from '#lib/api/backups.ts';
+	import { restoreBackup, restoreRemoteBackup, type Backup, type BackupOperation } from '#lib/api/backups.ts';
 	import { formatDateTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -17,17 +19,20 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import { ICONS } from '#lib/util/display.ts';
 
 	interface Props {
 		backup: Backup;
+		remote?: { target: string; signed: boolean };
 		onclose: () => void;
 		onstarted: (op: BackupOperation) => void;
 	}
 
-	let { backup, onclose, onstarted }: Props = $props();
+	let { backup, remote, onclose, onstarted }: Props = $props();
 	const b = untrack(() => backup);
-	const needsSecret = !b.encrypted && !b.secret_matches;
+	const from = untrack(() => remote);
+	const needsSecret = !from && !b.encrypted && !b.secret_matches;
 
 	let passphrase = $state('');
 	let secret = $state('');
@@ -47,10 +52,15 @@
 		message = '';
 		try {
 			const op = await withStepUp(() =>
-				restoreBackup(b.id, {
-					...(b.encrypted ? { passphrase } : {}),
-					...(needsSecret ? { secret: secret.trim() } : {})
-				})
+				from
+					? restoreRemoteBackup(from.target, b.id, {
+							...(b.encrypted ? { passphrase } : {}),
+							...(from.signed ? {} : { accept_unsigned: true })
+						})
+					: restoreBackup(b.id, {
+							...(b.encrypted ? { passphrase } : {}),
+							...(needsSecret ? { secret: secret.trim() } : {})
+						})
 			);
 			onstarted(op);
 			onclose();
@@ -67,6 +77,9 @@
 		{t('backups.restore_what', { date: formatDateTime(b.created_at), version: b.product_version })}
 	</p>
 	<p class="text">{t('backups.restore_consequences')}</p>
+	{#if from && !from.signed}
+		<Notice tone="warning" message={t('backups.unsigned_note')} />
+	{/if}
 	{#if b.encrypted}
 		<Field label={t('backups.passphrase')}>
 			{#snippet children(f)}<Input

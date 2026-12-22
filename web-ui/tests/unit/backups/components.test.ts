@@ -18,6 +18,7 @@ import { session } from '../../../src/lib/state/session.svelte.ts';
 import DialogHost from '#lib/ui/DialogHost.svelte';
 import { fail, fakeServer, ok } from '../public/fake-server.ts';
 import backups from '../../fixtures/backups/backups.json';
+import remoteBackups from '../../fixtures/backups/remote-backups.json';
 import status from '../../fixtures/backups/status.json';
 import targets from '../../fixtures/backups/targets.json';
 import operation from '../../fixtures/backups/operation.json';
@@ -150,6 +151,40 @@ describe('without backup.restore', () => {
 });
 
 describe('TargetsGroup', () => {
+	test('restores a backup that is only on the target, and warns when it has no signature', async () => {
+		const [locked, unsigned] = remoteBackups.data.items;
+		const tg = targets.data.items[0]!;
+		const list = `/api/backup-targets/${tg.id}/backups`;
+		server.reply('GET /api/backup-targets', { body: targets });
+		server.reply(`GET ${list}`, { body: remoteBackups }, { body: remoteBackups });
+		server.reply(
+			`POST ${list}/${locked!.backup.id}/restore`,
+			fail(422, 'backup_passphrase_wrong', 'The passphrase does not open this backup.')
+		);
+		server.reply(`POST ${list}/${unsigned!.backup.id}/restore`, { status: 202, body: operation });
+		const onstarted = vi.fn();
+		render(TargetsGroup, { onstarted });
+		const user = userEvent.setup();
+		const open = async (row: RegExp) => {
+			await user.click(await screen.findByRole('button', { name: `Actions for ${tg.name}` }));
+			await user.click(await screen.findByRole('menuitem', { name: 'Restore from here…' }));
+			expect(await screen.findByText(/no key for them or they are damaged: 1\./)).toBeInTheDocument();
+			await user.click(screen.getByText(row));
+		};
+		await open(/Opens with its passphrase/);
+		await user.type(await screen.findByLabelText('Passphrase', { selector: 'input' }), 'a wrong passphrase');
+		expect(screen.queryByText(/This backup has no signature/)).toBeNull();
+		await user.click(screen.getByRole('button', { name: 'Restore' }));
+		expect(await screen.findByText('The passphrase does not open this backup.')).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+		await open(/Opens with this server's key/);
+		expect(await screen.findByText(/This backup has no signature/)).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Restore' }));
+		await waitFor(() => expect(onstarted).toHaveBeenCalled());
+		expect(server.posted(`POST ${list}/${unsigned!.backup.id}/restore`)).toEqual([{ accept_unsigned: true }]);
+	});
+
 	test('a test that meets an unknown host key asks to trust it and saves it', async () => {
 		const sftp: BackupTarget = {
 			...(targets.data.items[0] as BackupTarget),

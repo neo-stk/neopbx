@@ -35,7 +35,14 @@ export const GROUP_KEY: Readonly<Record<string, string>> = {
 };
 
 /** What a running operation does */
+/** What opens a backup on a target */
+export const OPENS_KEY = {
+	server_key: 'backups.opens_server',
+	passphrase: 'backups.opens_passphrase'
+} as const;
+
 export const STEP_KEY: Readonly<Record<string, string>> = {
+	download: 'backups.step_download',
 	database: 'backups.step_database',
 	upload: 'backups.step_upload',
 	retention: 'backups.step_retention',
