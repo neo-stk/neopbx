@@ -153,6 +153,9 @@ func TestRequiredModulesFollowTheConfig(t *testing.T) {
 		t.Error("a config without a trunk that sends P-Preferred-Identity requires res_pjsip_header_funcs")
 	}
 	ppi := sampleConfig()
+	// The sample's outside fallback number needs the module too
+	ppi.InboundFallback.Number, ppi.InboundFallback.TrunkID = "", ""
+	ppi.Modules = slices.DeleteFunc(ppi.Modules, func(m string) bool { return m == "res_pjsip_header_funcs" })
 	ppi.Trunks[0].SendPAI, ppi.Trunks[0].SendPPI = false, true
 	if err := Validate(ppi); err == nil || !strings.Contains(err.Error(), "res_pjsip_header_funcs") {
 		t.Errorf("Validate passes a module list without res_pjsip_header_funcs for a trunk that sends P-Preferred-Identity: %v", err)

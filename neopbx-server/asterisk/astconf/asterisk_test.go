@@ -543,7 +543,9 @@ func TestRealAsterisk(t *testing.T) {
 		regexp.MustCompile(`Executing \[493023125@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] GotoIf\(.*\?neopbx-failsafe-inbound,s,1"\)`),
-		regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8&PJSIP/\+491713920023@trk-t2,45,i"\)`),
+		regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8&PJSIP/\+491713920023@trk-t2,45,ib\(neopbx-failsafe-loop\^mark\^1\)"\)`),
+		// The calls to the fallback carry the failsafe's mark (#111)
+		regexp.MustCompile(`Executing \[mark@neopbx-failsafe-loop:1\] Set\(.*"PJSIP_HEADER\(add,X-NeoPBX-Failsafe\)=1"\)`),
 	} {
 		if !want.MatchString(full) {
 			t.Errorf("failsafe: no line matching %s", want)
@@ -555,6 +557,56 @@ func TestRealAsterisk(t *testing.T) {
 	for _, w := range wantInvites {
 		if !strings.Contains(got, w) {
 			t.Errorf("the provider did not receive %q; got:\n%s", w, got)
+		}
+	}
+
+	// The calls the failsafe has up to the outside number (#111), as
+	// entries in Asterisk's database: five recent ones hold a sixth back,
+	// and one that is missing, empty, too old, in the future or broken is
+	// a free one. Reading them logs no error.
+	outside := regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*@trk-t2,45,ib\(neopbx-failsafe-loop`)
+	devicesOnly := regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8,45,i"\)`)
+	now := time.Now().Unix()
+	recent := fmt.Sprintf("%d023125410", now-2)
+	for _, st := range []struct {
+		name, last string // last "-" deletes the key
+		number     bool
+	}{
+		{"five calls up", recent, false},
+		{"a missing entry", "-", true},
+		{"an empty entry", `""`, true},
+		{"an old entry", fmt.Sprintf("%d023125410", now-61), true},
+		{"an entry in the future", fmt.Sprintf("%d023125410", now+3600), true},
+		{"a broken entry", `"1 2 ) &"`, true},
+	} {
+		for i := 1; i <= 5; i++ {
+			v := recent
+			if i == 5 {
+				v = st.last
+			}
+			cmd := fmt.Sprintf("database put neopbx-failsafe out%d %s", i, v)
+			if v == "-" {
+				cmd = fmt.Sprintf("database del neopbx-failsafe out%d", i)
+			}
+			c.cli(cmd)
+		}
+		before := len(c.file("/var/log/asterisk/full.log"))
+		q := url.Values{"endpoint": {"Local/inbound-calls@neopbx-trunks"}, "context": {"test-answer"}, "extension": {"s"}, "priority": {"1"}}
+		if code := ariCall(t, "POST", ari+"/channels?"+q.Encode(), cfg.System.ARIPassword); code != 200 {
+			t.Fatalf("%s: originate: HTTP %d", st.name, code)
+		}
+		var added string
+		waitFor(5*time.Second, func() bool {
+			added = c.file("/var/log/asterisk/full.log")[before:]
+			return outside.MatchString(added) || devicesOnly.MatchString(added)
+		})
+		if outside.MatchString(added) != st.number || devicesOnly.MatchString(added) == st.number {
+			t.Errorf("%s: the failsafe rang the outside number: %v, want %v:\n%s", st.name, !st.number, st.number, added)
+		}
+		for _, l := range strings.Split(added, "\n") {
+			if (strings.Contains(l, "ERROR[") || strings.Contains(l, "WARNING[")) && (strings.Contains(l, "func_strings") || strings.Contains(l, "FILTER") || strings.Contains(l, "pbx_expr") || strings.Contains(l, "ast_expr") || strings.Contains(l, "func_db")) {
+				t.Errorf("%s: %s", st.name, l)
+			}
 		}
 	}
 

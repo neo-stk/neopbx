@@ -88,13 +88,13 @@ func TestTheInboundFailsafeChecksEveryBlockBeforeItRings(t *testing.T) {
 			read = "n(anonymous),Goto(blocked)"
 		}
 		for _, want := range []string{read,
-			`"${CHANNEL(endpoint)}" = "trk-t1"`, " same => n(ring),Dial(",
+			`"${CHANNEL(endpoint)}" = "trk-t1"`, " same => n(ring),",
 			" same => n(blocked),Log(NOTICE,The failsafe refused a caller the server blocks on ${CHANNEL})\n same => n,Hangup(21)"} {
 			if !strings.Contains(inbound, want) {
 				t.Errorf("anonymous blocked %v: the failsafe lacks %q:\n%s", anonymous, want, inbound)
 			}
 		}
-		if strings.Index(inbound, "n(ring),Dial(") < strings.Index(inbound, "Gosub("+FailsafeBlocksContext) {
+		if strings.Index(inbound, ",Dial(") < strings.Index(inbound, "Gosub("+FailsafeBlocksContext) {
 			t.Error("the failsafe rings before it checks the blocks")
 		}
 	}

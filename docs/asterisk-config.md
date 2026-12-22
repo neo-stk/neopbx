@@ -352,7 +352,20 @@ where the dialplan sends it.
 - From a trunk (`neopbx-failsafe-inbound`): the call rings the fallback destination, the listed
   devices together and an outside number through a trunk, for the set time. Without a fallback the
   call is refused with cause 34 at once: a call from outside never waits for the server, since
-  a ringing call holds one of the line's channels. Before it rings, the failsafe checks the server's blocks of inbound
+  a ringing call holds one of the line's channels. An outside number may forward back here (a
+  mobile that forwards to the office), so a call to it goes through a guard first
+  (`neopbx-failsafe-loop`, #111). A call from a number the failsafe is ringing the outside number for
+  right now is its own call coming back: it is refused as busy (cause 17) and goes out no second time.
+  So is a call that carries the failsafe's mark, the header `X-NeoPBX-Failsafe` it puts on the calls it
+  places, where the provider keeps unknown headers. The called number does not count, since the outside
+  number forwards to whichever number of yours it was given. At most five calls to the outside number
+  start within a ring time and 15 seconds while the ones before are still up, which ends a loop whose
+  calls come back without a caller; one more rings the fallback's devices only, or is busy when it has
+  none. The calls up are entries in Asterisk's database (`neopbx-failsafe/out1` to `out5`), removed
+  when the call ends and void after that time, so a caller who tries again and a person who calls back
+  go out as ever, and a crash leaves nothing that sticks. A second person who calls from the same
+  number while the first call still rings is busy too. No emergency number and no call from a device
+  goes through the guard. Before it rings, the failsafe checks the server's blocks of inbound
   callers (`InboundFallback.Blocks`, the blocks without a department whose direction is inbound or
   both). A blocked caller gets one NOTICE line in the log, without the number, and is refused with
   cause 21, as the engine refuses one. The failsafe reads the caller number Asterisk took for the
