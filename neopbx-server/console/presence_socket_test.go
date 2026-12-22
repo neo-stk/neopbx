@@ -176,8 +176,13 @@ func TestAnOpenSocketHearsOfAnExtensionExactlyWhenThePresenceListShowsIt(t *test
 				if should := slices.Contains(want, r.name); listed != should || inState != should {
 					t.Errorf("%s: %s: listed %v, in the call control state %v, want %v", stage, r.name, listed, inState, should)
 				}
-				if a := r.c.do("GET", "/api/presence/"+alice, nil); (a.status == 200) != slices.Contains(want, r.name) {
-					t.Errorf("%s: %s reads 301: %d", stage, r.name, a.status)
+				for _, path := range []string{"/api/presence/" + alice, "/api/extensions/" + alice + "/status"} {
+					if a := r.c.do("GET", path, nil); (a.status == 200) != slices.Contains(want, r.name) {
+						t.Errorf("%s: %s reads %s: %d", stage, r.name, path, a.status)
+					}
+				}
+				if in := slices.Contains(numbersOf(r.c.do("GET", "/api/statuses", nil).want(t, 200, "statuses").items(), "number"), "301"); in != slices.Contains(want, r.name) {
+					t.Errorf("%s: %s has 301 in the status list: %v", stage, r.name, in)
 				}
 			}
 		}

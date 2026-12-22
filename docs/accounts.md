@@ -600,7 +600,8 @@ a scoped token with 403 `token_not_for_self` ("This token acts only through its 
 has no extension of its own"), not with the answer for an account without an extension
 (`routeutil.RefuseTokenNotForSelf`). A route that also serves others, like the chat list, answers a
 scoped token without what reaches the account through its extension. Presence and statuses,
-in the API and on `/ws/api-events`, take `presence.view` among the token's permissions
+in the API and on `/ws/api-events`, take `presence.view` among the token's permissions; the status
+of an extension also a permission over that extension
 ([presence.md](presence.md#who-may-see-whom)).
 
 A token can also be made for one purpose. The browser extension's token (purpose `click_to_call`,

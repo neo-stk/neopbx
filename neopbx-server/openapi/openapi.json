@@ -25455,7 +25455,7 @@
           "statuses"
         ],
         "summary": "List the statuses of extensions",
-        "description": "By number, of the extensions in the departments presence.view reaches; empty without it.",
+        "description": "By number, of the extensions GET /api/presence shows. A scoped token without presence.view sees none.",
         "security": [
           {
             "session": []

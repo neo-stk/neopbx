@@ -41,11 +41,13 @@ Presence is a directory view, as `access.Grants.Directory` describes it in
   shared with it;
 - in multi-company mode a company sees only itself: published departments and shares do not count
   there, and a share is refused (`presence_share_multi_company`);
-- a scoped API token sees presence only when `presence.view` is among its permissions.
+- a scoped API token sees presence only when `presence.view` is among its permissions. One with
+  `extension.view`, `status.edit` or `extension.edit` still reads the status of an extension in that
+  permission's departments ([forwarding.md](forwarding.md)).
 
-The same rule (`presence.World.SeenBy`) decides the presence list, `GET /api/call-control/state`,
-the SIP subscriptions of the phones, and who gets `extension.presence` on an
-open socket: the server asks it for each socket with the rights its account has now. A change of a
+The same rule (`presence.World.SeenBy`) decides the presence list, the list of statuses,
+`GET /api/call-control/state`, the SIP subscriptions of the phones, and who gets
+`extension.presence` on an open socket: the server asks it for each socket with the rights its account has now. A change of a
 membership, a role a person holds, multi-company mode or an extension's person reaches the open
 sockets at once, any other change of rights within 10 seconds. The targets of BLF keys follow the
 same departments; a token that manages phones knows them without `presence.view`
