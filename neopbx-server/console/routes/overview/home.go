@@ -28,6 +28,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/people"
@@ -43,6 +44,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
+	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
@@ -125,8 +127,16 @@ const (
 	AttentionDiskLow             = "disk_low"
 	AttentionCertificateExpired  = "certificate_expired"
 	AttentionCertificateExpiring = "certificate_expiring"
-	AttentionMailFailing         = "mail_failing"
-	AttentionUpdateReady         = "update_ready"
+	// AttentionDirectoryCertificate: the certificate authority saved for the
+	// directory connection ends within the warning days or has ended; after
+	// that nobody signs in through the directory. Details host, days ("0"
+	// once it ended).
+	AttentionDirectoryCertificate = "directory_certificate_expiring"
+	// AttentionRecordingStorageFull: the recording storage is full, so new
+	// calls are not recorded; details reason "quota" or "disk".
+	AttentionRecordingStorageFull = "recording_storage_full"
+	AttentionMailFailing          = "mail_failing"
+	AttentionUpdateReady          = "update_ready"
 	// AttentionRTPBlockedPort: the audio ports hold 10080, which browsers
 	// never send to, so a browser call that gets it has no sound (#1201).
 	AttentionRTPBlockedPort = "rtp_blocked_port"
@@ -160,6 +170,9 @@ const (
 	AttentionApplianceClock           = "appliance_clock_not_synced"
 	AttentionApplianceBackupLocal     = "appliance_backup_on_vm_only"
 	AttentionApplianceRolledBack      = "appliance_update_rolled_back"
+	// AttentionClockWrong: the clock is further off than the clock check
+	// allows; details seconds, direction "ahead" or "behind".
+	AttentionClockWrong = "clock_wrong"
 	// AttentionRTPTooSmall: the audio ports carry fewer calls at once than
 	// the trunks' and bridges' call limits add up to (decision P96).
 	AttentionRTPTooSmall = "rtp_too_small"
@@ -482,6 +495,18 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		attention = append(attention, items...)
+		if item, ok := h.recordingStorageAttention(); ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.directoryCertificateAttention(ctx, now); err != nil {
+			routeutil.Internal(w, r, "directory certificate", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok := h.clockAttention(); ok {
+			attention = append(attention, item)
+		}
 		if item, ok := h.certificateAttention(now); ok {
 			attention = append(attention, item)
 		}
@@ -960,7 +985,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionFilesAway, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionFilesAway, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionClockWrong:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -968,9 +993,9 @@ func kindRank(kind string) int {
 		return 3
 	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed:
 		return 4
-	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
+	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5
-	case AttentionDiskFull, AttentionDiskLow:
+	case AttentionDiskFull, AttentionDiskLow, AttentionRecordingStorageFull:
 		return 6
 	case AttentionMailFailing:
 		return 7
@@ -1259,7 +1284,8 @@ func (h *homeHandlers) applianceAttention(ctx context.Context, now time.Time) ([
 			}
 			out = append(out, AttentionItem{Kind: AttentionApplianceRestart, Severity: SeverityWarning, Count: 1, Href: updatesHref, Details: d})
 		}
-		if !st.ClockSynced {
+		// The clock check's own row says more
+		if !st.ClockSynced && h.d.Clock.State() != timesync.StateWrong {
 			out = append(out, AttentionItem{Kind: AttentionApplianceClock, Severity: SeverityWarning, Count: 1, Href: updatesHref,
 				Details: map[string]string{}})
 		}
@@ -1325,6 +1351,60 @@ func (h *homeHandlers) rtpSizeAttention(ctx context.Context) (AttentionItem, boo
 	}, true, nil
 }
 
+func (h *homeHandlers) recordingStorageAttention() (AttentionItem, bool) {
+	if h.d.Recording == nil {
+		return AttentionItem{}, false
+	}
+	st := h.d.Recording.Storage()
+	if !st.Full {
+		return AttentionItem{}, false
+	}
+	return AttentionItem{
+		Kind: AttentionRecordingStorageFull, Severity: SeverityCritical, Count: 1,
+		Href: "/admin/settings/recording", Details: map[string]string{"reason": st.Reason},
+	}, true
+}
+
+// directoryCertificateAttention names the directory's own certificate
+// authority before it ends, with the same warning days as the server's
+// certificate.
+func (h *homeHandlers) directoryCertificateAttention(ctx context.Context, now time.Time) (AttentionItem, bool, error) {
+	if h.d.Certs == nil {
+		return AttentionItem{}, false, nil
+	}
+	c, err := identity.DirectoryAuthority(ctx, h.d.Store)
+	days := h.d.Certs.Status().WarnDays
+	if err != nil || c == nil || days <= 0 || c.NotAfter.Sub(now) > time.Duration(days)*24*time.Hour {
+		return AttentionItem{}, false, err
+	}
+	item := AttentionItem{
+		Kind: AttentionDirectoryCertificate, Severity: SeverityWarning, Count: 1, Href: "/admin/settings/security#ldap-enabled",
+		Details: map[string]string{"host": c.Host, "days": strconv.Itoa(max(int(c.NotAfter.Sub(now).Hours()/24), 0)), "ended": "false"},
+	}
+	if now.After(c.NotAfter) {
+		item.Severity = SeverityCritical
+		item.Details["ended"] = "true"
+	}
+	return item, true, nil
+}
+
+// clockAttention names a clock that is further off than the check allows. A
+// check no time server answered is no fault of the clock and no row.
+func (h *homeHandlers) clockAttention() (AttentionItem, bool) {
+	if h.d.Clock.State() != timesync.StateWrong {
+		return AttentionItem{}, false
+	}
+	st := h.d.Clock.GetStatus()
+	direction := "behind"
+	if st.OffsetMS < 0 {
+		direction = "ahead"
+	}
+	return AttentionItem{
+		Kind: AttentionClockWrong, Severity: SeverityWarning, Count: 1, Href: "/admin/settings/backup#system-clock",
+		Details: map[string]string{"seconds": st.OffsetSeconds(), "direction": direction},
+	}, true
+}
+
 func (h *homeHandlers) certificateAttention(now time.Time) (AttentionItem, bool) {
 	if h.d.Certs == nil {
 		return AttentionItem{}, false
@@ -1354,7 +1434,7 @@ func (h *homeHandlers) certificateAttention(now time.Time) (AttentionItem, bool)
 			Details: map[string]string{"host": st.PublicHost},
 		}, true
 	}
-	if st.WarnDays > 0 && st.Active.NotAfter.Sub(now) <= time.Duration(st.WarnDays)*24*time.Hour {
+	if st.WarnWithin > 0 && st.Active.NotAfter.Sub(now) <= st.WarnWithin {
 		days := int(st.Active.NotAfter.Sub(now).Hours() / 24)
 		if days < 0 {
 			days = 0

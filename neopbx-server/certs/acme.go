@@ -88,7 +88,8 @@ func dueAt(i Info, jitterParts int) time.Time {
 	return at.Add(-time.Duration(frac * float64(life) / float64(jitterParts)))
 }
 
-// RenewAt is when the manager renews an ACME certificate by itself.
+// RenewAt is when the manager renews an ACME certificate whose directory
+// does not say when (renewalOf).
 func RenewAt(i Info) time.Time { return dueAt(i, 30) }
 
 // canOrder says whether the settings allow an order at all.
@@ -138,7 +139,8 @@ func (m *Manager) dueForOrder(s Settings, now time.Time) bool {
 	if m.acme.Directory != "" && m.acme.Directory != s.ACMEDirectory {
 		return true
 	}
-	return !RenewAt(b.Info).After(now)
+	at, _ := m.renewalOf(b)
+	return !at.After(now)
 }
 
 // maybeOrder starts an order in the background when the manager runs, one

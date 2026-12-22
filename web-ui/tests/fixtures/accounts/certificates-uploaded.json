@@ -83,7 +83,8 @@
 			"failures": 0,
 			"rate_limited": false,
 			"next_attempt_at": null,
-			"renew_at": null
+			"renew_at": null,
+			"renew_by_directory": false
 		},
 		"https": { "enabled": false, "port": 443, "http_port": 80 },
 		"sip_tls": { "enabled": true, "port": 5061, "asterisk": false, "asterisk_file": null, "error": null }

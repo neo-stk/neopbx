@@ -376,6 +376,42 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'clock_wrong',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-clock',
+				details: { seconds: '312.4' }
+			},
+			title: "The server's clock is wrong",
+			detail: 'It is 312.4 seconds off. Calls, certificates and sign-in codes need the right time.',
+			action: 'Open system'
+		},
+		{
+			item: {
+				kind: 'recording_storage_full',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/recording',
+				details: { reason: 'disk' }
+			},
+			title: 'New calls are not recorded',
+			detail: 'The disk has too little free space.',
+			action: 'Open recording settings'
+		},
+		{
+			item: {
+				kind: 'directory_certificate_expiring',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/security#ldap-enabled',
+				details: { host: 'dc.fernhill.example', days: '0', ended: 'true' }
+			},
+			title: "The directory's certificate authority has ended",
+			detail: 'Save the new one for dc.fernhill.example, or nobody can sign in with a directory account.',
+			action: 'Open the directory settings'
+		},
+		{
+			item: {
 				kind: 'certificate_expired',
 				severity: 'critical',
 				count: 1,

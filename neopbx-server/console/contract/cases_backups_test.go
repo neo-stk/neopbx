@@ -76,6 +76,11 @@ func init() {
 		contract.Case{Name: "target-delete-left", Method: "DELETE", Path: "/api/backup-targets/{target}", As: "owner"},
 		contract.Case{Name: "target-test-unknown", Method: "POST", Path: "/api/backup-targets/999999999/test", Roles: owner},
 		contract.Case{Name: "target-test", Method: "POST", Path: "/api/backup-targets/1/test", Roles: owner},
+		contract.Case{Name: "target-backups", Path: "/api/backup-targets/1/backups", Roles: readers,
+			Volatile: []string{"data.items", "data.left_out", "data.total"}},
+		// A restore from a target ends at the step-up of a session here and
+		// at the refusal of a token below, as one of a backup on the server
+		contract.Case{Name: "target-restore-without-step-up", Method: "POST", Path: "/api/backup-targets/1/backups/{backup}/restore", Roles: readers},
 		// A backup with keys holds the server secret and a target is where
 		// backups leave the server: both need backup.restore, which the
 		// system admin does not hold (review 85 of #2254). The owner's

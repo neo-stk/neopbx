@@ -67,6 +67,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
+	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 	"github.com/neodeskapp/neopbx/neopbx-server/transcripts"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 	"github.com/neodeskapp/neopbx/neopbx-server/webhooks"
@@ -110,6 +111,9 @@ type Options struct {
 	Fax *fax.Service
 	// Voicemail is the voicemail service; nil makes one on Store.
 	Voicemail *voicemail.Service
+	// Clock is the clock check, nil while it is off.
+	Clock *timesync.Service
+
 	// Certs holds the server's certificate. Nil makes a manager without
 	// Asterisk and background work, for tests.
 	Certs *certs.Manager
@@ -486,6 +490,7 @@ func New(o Options) (*Server, error) {
 		Fax:          o.Fax,
 		Voicemail:    o.Voicemail,
 		Certs:        o.Certs,
+		Clock:        o.Clock,
 		HasPage:      o.WebUI.HasPage,
 		UIBase:       o.WebUI.Base,
 		Media:        mediaFolder,

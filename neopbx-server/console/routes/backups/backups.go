@@ -96,6 +96,10 @@ func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, restore, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
 	d.Router.Delete("/api/backup-targets/{id}", h.deleteTarget, restore, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
 	d.Router.Post("/api/backup-targets/{id}/test", h.testTarget, restore, signinsettings.Tests(signinsettings.AreaStandbyTarget))
+	// Reading a target takes its stored credentials to it, as the test does
+	d.Router.Get("/api/backup-targets/{id}/backups", h.remoteBackups, restore)
+	d.Router.Post("/api/backup-targets/{id}/backups/{backup}/restore", h.remoteRestore, restore,
+		routeutil.RestoreNeedsConsole(a, "api_errors.restore_needs_console", "restore_needs_console"))
 	d.Router.Get("/api/backups/{id}", h.get, view)
 	d.Router.Delete("/api/backups/{id}", h.delete, run)
 	d.Router.Get("/api/backups/{id}/download", h.download, run, a.StepUpForSessions)
@@ -144,6 +148,17 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	code := backup.ErrorCode(err)
+	var te *backup.TargetError
+	if errors.As(err, &te) {
+		// What the target or the network said, as the target's test shows it
+		logging.Logf("backup", "WARN: %q", err.Error())
+		text := kit.T(r, "api_errors."+code, nil)
+		if code == "backup_target_failed" {
+			text += " " + targetSaid(te.Err)
+		}
+		kit.FailCode(w, r, http.StatusBadGateway, text, code)
+		return
+	}
 	status := http.StatusInternalServerError
 	switch {
 	case errors.Is(err, backup.ErrTargetName):
@@ -166,7 +181,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	case "backup_too_large":
 		status = http.StatusRequestEntityTooLarge
 	case "backup_passphrase_wrong", "backup_passphrase_short", "backup_corrupt", "backup_not_backup", "backup_newer",
-		"backup_database_kind", "backup_secret_missing", "backup_secret_env", "backup_leave_out":
+		"backup_database_kind", "backup_secret_missing", "backup_secret_env", "backup_leave_out", "backup_unsigned", "backup_no_space":
 		status = http.StatusUnprocessableEntity
 	case "backup_postgres_tools":
 		status = http.StatusServiceUnavailable
@@ -574,6 +589,120 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.audit(r, "backup.restore_started", "backup", id, nil)
+	accepted(w, r, operationOf(r, op))
+}
+
+// targetSaid is an error of a target for people: one line, not too long.
+// Part of it may be the target's own words.
+func targetSaid(err error) string {
+	text := []rune(strings.Join(strings.Fields(err.Error()), " "))
+	return string(text[:min(len(text), 300)])
+}
+
+// RemoteBackup is a backup on a target.
+type RemoteBackup struct {
+	Backup Backup `json:"backup"`
+	// OpensWith is server_key (this server's, or one it keeps from an
+	// earlier restore) or passphrase.
+	OpensWith string `json:"opens_with"`
+	// Signed: this server's signature or the passphrase vouches for the
+	// backup. false for one from before backups were signed, or changed on
+	// the target.
+	Signed bool `json:"signed"`
+}
+
+type remotePage struct {
+	Items  []RemoteBackup `json:"items"`
+	Total  int            `json:"total"`
+	Limit  int            `json:"limit"`
+	Offset int            `json:"offset"`
+	// LeftOut counts the files of this page that this server cannot open.
+	LeftOut int `json:"left_out"`
+	// NewestSignedAt is when the newest signed backup on the target was
+	// made, null for none or when every item is signed.
+	NewestSignedAt *httpx.Time `json:"newest_signed_at"`
+}
+
+// remoteTimeout ends a list of a target, and the checks before a restore
+// from it.
+const remoteTimeout = time.Minute
+
+// remoteBackups answers GET /api/backup-targets/{id}/backups: the backups
+// on the target that this server can open, newest first. limit, offset and
+// total count the target's files.
+func (h *handlers) remoteBackups(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.targetID(w, r)
+	if !ok {
+		return
+	}
+	limit, offset, ok := kit.PageParams(w, r, 20, 100)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), remoteTimeout)
+	defer cancel()
+	list, err := h.svc.RemoteBackups(ctx, id, limit, offset)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	out := remotePage{Items: []RemoteBackup{}, Total: list.Total, Limit: limit, Offset: offset, LeftOut: list.LeftOut,
+		NewestSignedAt: routeutil.TimeOrNil(list.NewestSigned)}
+	for _, b := range list.Items {
+		out.Items = append(out.Items, RemoteBackup{Backup: h.backupOf(backup.Info{Manifest: b.Manifest, SizeBytes: b.SizeBytes}),
+			OpensWith: b.Opens, Signed: b.Signed})
+	}
+	kit.OK(w, r, out)
+}
+
+// remoteRestore answers POST /api/backup-targets/{id}/backups/{backup}/restore:
+// the backup is checked on the target, then fetched and restored in the
+// background as one that is on the server.
+func (h *handlers) remoteRestore(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.targetID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Passphrase string `json:"passphrase"`
+		// Confirm is the backup's name, or its id when it has none, typed
+		// to restore a backup without a signature.
+		Confirm string `json:"confirm"`
+	}
+	if len(middleware.Body(r)) > 0 && !kit.Bind(w, r, &in) {
+		return
+	}
+	t, err := h.svc.Target(r.Context(), id)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	// Every try counts before it runs, so many at once are no way round the
+	// limit; one whose passphrase was not wrong is taken back
+	if in.Passphrase != "" && !h.d.Limits.BackupPassphrase.Allow(w, r) {
+		return
+	}
+	backupID := r.PathValue("backup")
+	ctx, cancel := context.WithTimeout(r.Context(), remoteTimeout)
+	defer cancel()
+	op, err := h.svc.StartRemoteRestore(ctx, backup.RemoteRestoreRequest{TargetID: id, ID: backupID, Passphrase: in.Passphrase,
+		Confirm: in.Confirm}, authn.Actor(r))
+	details := map[string]any{"target_id": routeutil.IDText(id), "target": t.Name}
+	if in.Passphrase != "" {
+		if errors.Is(err, backup.ErrPassphrase) {
+			h.audit(r, "backup.passphrase_wrong", "backup", backupID, details)
+		} else {
+			h.d.Limits.BackupPassphrase.Forgive(r)
+		}
+	}
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	if op.Unsigned {
+		details["unsigned"] = true
+	}
+	h.audit(r, "backup.restore_started", "backup", backupID, details)
 	accepted(w, r, operationOf(r, op))
 }
 
