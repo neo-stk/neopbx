@@ -2,9 +2,9 @@ package discord_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -13,44 +13,60 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/discord/discordfake"
 )
 
-// audioScale stretches the audio checks' windows and deadlines on a
-// machine that runs the bridge slower than real time: under the race
-// detector (the Opus library is Go, so every frame is checked) and on two
-// CPUs or fewer. The bridge then gets the CPU in bursts and, keeping its
-// delay down, drops what is older than 200 ms, so a short window holds
-// fewer frames although the audio flows.
-func audioScale() time.Duration {
-	s := time.Duration(1)
-	if raceEnabled {
-		s *= 2
+// windowFrames is an audio check's window: 300 ms of audio, counted in the
+// bridge's own 20 ms frames and not by the wall clock. A bridge that gets a
+// fifth of a CPU (the race detector, a busy runner) takes a frame every
+// 100 ms and keeps its delay down by dropping the rest: a window of
+// wall-clock time then holds hardly any audio although all the bridge took
+// arrived, and says how busy the machine is, not whether the audio flows
+// (#1136).
+const windowFrames = 15
+
+const frameTime = discord.FrameMillis * time.Millisecond
+
+// bridgeStuck is how long a window may take before the bridge counts as
+// standing still.
+const bridgeStuck = 20 * time.Second
+
+// window waits until the bridge took windowFrames from the phone and gave
+// the phone as many, and returns what the phone heard in it. It is false
+// when the bridge stands still.
+func (p *phone) window() ([]int16, bool) {
+	p.clear()
+	from, _ := p.uplink()
+	start := time.Now()
+	for {
+		took, _ := p.uplink()
+		heard := p.last(time.Second)
+		if took-from >= windowFrames && len(heard) >= windowFrames*discord.FrameLen {
+			return heard, true
+		}
+		if time.Since(start) > bridgeStuck {
+			return heard, false
+		}
+		time.Sleep(frameTime / 2)
 	}
-	if runtime.GOMAXPROCS(0) <= 2 {
-		s *= 2
-	}
-	return s
 }
 
 // carries reports whether pcm, what arrived in one window, carries hz: a
-// sixth of the window's samples at least, and the tone a clear part of
-// them. Silence brings none; a starved machine brings a fraction.
-func carries(pcm []int16, rate int, window time.Duration, hz, level float64) bool {
-	return len(pcm) >= int(window.Seconds()*float64(rate))/6 && discordfake.Level(pcm, rate, hz) > level
+// third of the window's audio at least (the rest may still be on its way),
+// and the tone a clear part of it.
+func carries(pcm []int16, rate int, hz, level float64) bool {
+	return len(pcm) >= windowFrames*rate/50/3 && discordfake.Level(pcm, rate, hz) > level
 }
 
 // bothWays waits until, within d, a phone and the speakers carry audio
 // both ways for hold without a break: the phone hears every speaker's
 // tone and every speaker hears the phone. A break is two windows in a row
-// without that; one alone is a slow moment of the machine, not silence.
+// without that. d and hold are the bridge's time: the audio it passed on.
 // It returns how long it took until the audio was up.
 func bothWays(p *phone, speakers []*discordfake.Speaker, d, hold time.Duration) (time.Duration, error) {
-	window := 300 * time.Millisecond * audioScale()
-	d *= audioScale()
-	hold = max(hold, 2*window)
+	const window = windowFrames * frameTime
 	began := time.Now()
 	var up time.Time
+	var waited, held time.Duration
 	bad := 0
 	for {
-		p.clear()
 		var before []int
 		for _, s := range speakers {
 			s.Clear()
@@ -59,46 +75,45 @@ func bothWays(p *phone, speakers []*discordfake.Speaker, d, hold time.Duration) 
 		sent0 := p.sent.Load()
 		from0, to0 := p.uplink()
 		start := time.Now()
-		time.Sleep(window)
-		heard := p.last(window)
+		heard, moves := p.window()
 		from1, to1 := p.uplink()
-		took := time.Since(start)
 		// What happened in this window, for a failure.
-		note := fmt.Sprintf("in the window of %v the phone sent %d frames, the link took %d and sent %d to Discord", took.Round(time.Millisecond), p.sent.Load()-sent0, from1-from0, to1-to0)
+		note := fmt.Sprintf("in the window of %v the phone sent %d frames, the link took %d and sent %d to Discord", time.Since(start).Round(time.Millisecond), p.sent.Load()-sent0, from1-from0, to1-to0)
 		for i, s := range speakers {
 			note += fmt.Sprintf(", %s decoded %d of the bot's frames and failed to decrypt %d", s.UserID, s.Frames()-before[2*i], s.Undecrypted()-before[2*i+1])
 		}
-		ok := true
-		var missing string
+		if !moves {
+			return 0, fmt.Errorf("the bridge stands still: %s; %s", note, flowNote(p, speakers))
+		}
+		missing := ""
 		for _, s := range speakers {
-			if !carries(heard, discord.SampleRate, window, s.Hz, 0.05) {
-				ok, missing = false, fmt.Sprintf("the phone does not hear %s (%d samples, level %.3f)", s.UserID, len(heard), discordfake.Level(heard, discord.SampleRate, s.Hz))
+			if !carries(heard, discord.SampleRate, s.Hz, 0.05) {
+				missing = fmt.Sprintf("the phone does not hear %s (%d samples, level %.3f)", s.UserID, len(heard), discordfake.Level(heard, discord.SampleRate, s.Hz))
 				break
 			}
-			if got := s.Heard(window); !carries(got, discordfake.SampleRate, window, p.hz, 0.2) {
-				ok, missing = false, fmt.Sprintf("%s does not hear the phone (%d samples, level %.3f)", s.UserID, len(got), discordfake.Level(got, discordfake.SampleRate, p.hz))
+			if got := s.Heard(time.Second); !carries(got, discordfake.SampleRate, p.hz, 0.2) {
+				missing = fmt.Sprintf("%s does not hear the phone (%d samples, level %.3f)", s.UserID, len(got), discordfake.Level(got, discordfake.SampleRate, p.hz))
 				break
 			}
 		}
-		if !ok && missing == "" {
-			missing = "the phone hears nothing"
-		}
-		if ok {
+		if missing == "" {
 			bad = 0
 		} else {
 			bad++
 		}
-		switch {
-		case ok && up.IsZero():
-			up = time.Now()
-		case bad >= 2 && !up.IsZero():
-			return 0, fmt.Errorf("audio broke off %v after it came back: %s; %s; %s", time.Since(up).Round(10*time.Millisecond), missing, note, flowNote(p, speakers))
+		if up.IsZero() {
+			if missing == "" {
+				up = time.Now()
+			} else if waited += window; waited > d {
+				return 0, fmt.Errorf("no audio both ways within %v: %s; %s; %s", d, missing, note, flowNote(p, speakers))
+			}
+			continue
 		}
-		if !up.IsZero() && time.Since(up) >= hold {
+		if bad >= 2 {
+			return 0, fmt.Errorf("audio broke off after %v: %s; %s; %s", held, missing, note, flowNote(p, speakers))
+		}
+		if held += window; held >= hold {
 			return up.Sub(began), nil
-		}
-		if up.IsZero() && time.Since(began) > d {
-			return 0, fmt.Errorf("no audio both ways within %v: %s; %s; %s", d, missing, note, flowNote(p, speakers))
 		}
 	}
 }
@@ -116,39 +131,38 @@ func flowNote(p *phone, speakers []*discordfake.Speaker) string {
 }
 
 // roomAudio watches a room for its whole life: audio must start both ways
-// within start, and from then on every window must bring new audio with
+// within start, and from then on every window (life and start count the
+// bridge's time, as in bothWays) must bring new audio with
 // the speaker's tone to the phone and new audio with the phone's tone to
 // the speaker. What arrived before a window does not count, so audio that
 // stops is seen at once.
 func roomAudio(p *phone, s *discordfake.Speaker, life, start time.Duration) error {
-	window := 300 * time.Millisecond * audioScale()
-	start *= audioScale()
-	began := time.Now()
-	var up time.Time
-	bad := 0
+	const window = windowFrames * frameTime
+	up, bad := false, 0
+	var waited, held time.Duration
 	for {
-		p.clear()
 		s.Clear()
-		time.Sleep(window)
-		toPhone := carries(p.last(window), discord.SampleRate, window, 700, 0.2)
-		toSpeaker := carries(s.Heard(window), discordfake.SampleRate, window, 1100, 0.2)
+		heard, moves := p.window()
+		if !moves {
+			return errors.New("the bridge stands still")
+		}
+		toPhone := carries(heard, discord.SampleRate, 700, 0.2)
+		toSpeaker := carries(s.Heard(time.Second), discordfake.SampleRate, 1100, 0.2)
 		if toPhone && toSpeaker {
-			bad = 0
+			up, bad = true, 0
 		} else {
 			bad++
 		}
-		if up.IsZero() {
-			if toPhone && toSpeaker {
-				up = time.Now()
-			} else if time.Since(began) > start {
+		if !up {
+			if waited += window; waited > start {
 				return fmt.Errorf("no audio after %v (to the phone %v, to the channel %v)", start, toPhone, toSpeaker)
 			}
 			continue
 		}
 		if bad >= 2 {
-			return fmt.Errorf("audio stopped %v after it started (to the phone %v, to the channel %v)", time.Since(up).Round(10*time.Millisecond), toPhone, toSpeaker)
+			return fmt.Errorf("audio stopped %v after it started (to the phone %v, to the channel %v)", held, toPhone, toSpeaker)
 		}
-		if time.Since(up) >= life {
+		if held += window; held >= life {
 			return nil
 		}
 	}
